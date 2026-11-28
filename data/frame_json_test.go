@@ -113,6 +113,54 @@ func TestGoldenFrameJSON(t *testing.T) {
 	}
 }
 
+// TestArrowBufferToJSONNoRows makes sure that a frame with no rows, which MarshalArrow writes without a record batch,
+// produces the same json as the frame itself.
+func TestArrowBufferToJSONNoRows(t *testing.T) {
+	frames := []*data.Frame{
+		data.NewFrame("empty", data.NewField("v", nil, []float64{})),
+		data.NewFrame("labels", data.NewField("v", data.Labels{"a": "b"}, []string{})),
+		data.NewFrame("nullable", data.NewField("n", nil, []*int64{})),
+		data.NewFrame("time", data.NewField("t", nil, []time.Time{}), data.NewField("v", nil, []int64{})),
+		data.NewFrame("meta", data.NewField("v", nil, []float64{})).SetMeta(&data.FrameMeta{Type: data.FrameTypeTimeSeriesWide}).SetRefID("A"),
+		data.NewFrame("no-fields"),
+	}
+
+	includes := map[string]data.FrameInclude{
+		"all":    data.IncludeAll,
+		"schema": data.IncludeSchemaOnly,
+		"data":   data.IncludeDataOnly,
+	}
+
+	for _, frame := range frames {
+		for name, include := range includes {
+			t.Run(fmt.Sprintf("%s/%s", frame.Name, name), func(t *testing.T) {
+				a, err := frame.MarshalArrow()
+				require.NoError(t, err)
+
+				want, err := data.FrameToJSON(frame, include)
+				require.NoError(t, err)
+
+				got, err := data.ArrowBufferToJSON(a, include)
+				require.NoError(t, err)
+				require.Equal(t, string(want), string(got))
+			})
+		}
+	}
+
+	t.Run("all equals json.Marshal", func(t *testing.T) {
+		frame := data.NewFrame("empty", data.NewField("v", nil, []float64{}))
+		a, err := frame.MarshalArrow()
+		require.NoError(t, err)
+
+		want, err := json.Marshal(frame)
+		require.NoError(t, err)
+
+		got, err := data.ArrowBufferToJSON(a, data.IncludeAll)
+		require.NoError(t, err)
+		require.Equal(t, string(want), string(got))
+	})
+}
+
 func TestMarshalFieldTypeJSON(t *testing.T) {
 	testJSON := func(ft data.FieldType) {
 		msg := json.RawMessage([]byte(`{"l1":"v1"}`))
