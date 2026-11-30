@@ -101,6 +101,10 @@ type instanceManager struct {
 	disposeTTL time.Duration
 }
 
+// Get returns the cached instance for the plugin context, creating it when none
+// exists or when the cached one is stale. If NewInstance fails while rebuilding a
+// stale instance, the error is returned and the stale instance stays cached (and
+// is not disposed), so each later Get retries NewInstance.
 func (im *instanceManager) Get(ctx context.Context, pluginContext backend.PluginContext) (Instance, error) {
 	cacheKey, err := im.provider.GetKey(ctx, pluginContext)
 	if err != nil {
