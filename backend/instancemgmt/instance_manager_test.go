@@ -103,8 +103,9 @@ func TestInstanceManagerFailedRebuild(t *testing.T) {
 	require.NotSame(t, instance, newInstance)
 	instance.(*testInstance).wg.Wait()
 	require.Equal(t, int64(1), instance.(*testInstance).disposedTimes.Load())
-	time.Sleep(20 * time.Millisecond)
-	require.Equal(t, gaugeBefore+1, gaugeValue(t))
+	require.Eventually(t, func() bool {
+		return gaugeValue(t) == gaugeBefore+1
+	}, 2*time.Second, 5*time.Millisecond)
 }
 
 func TestInstanceManagerConcurrency(t *testing.T) {
