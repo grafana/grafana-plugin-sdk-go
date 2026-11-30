@@ -103,7 +103,10 @@ func (opts ServeOpts) HandlerWithMiddlewares() (Handler, error) {
 }
 
 func defaultCheckHealth(context.Context, *CheckHealthRequest) (*CheckHealthResult, error) {
-	return &CheckHealthResult{Status: HealthStatusOk}, nil
+	return &CheckHealthResult{
+		Status:  HealthStatusError,
+		Message: "Health check not implemented by this plugin",
+	}, nil
 }
 
 func GRPCServeOpts(opts ServeOpts) (grpcplugin.ServeOpts, error) {

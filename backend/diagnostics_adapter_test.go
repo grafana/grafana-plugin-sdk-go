@@ -40,8 +40,13 @@ func TestGRPCServeOptsCheckHealth(t *testing.T) {
 		name    string
 		handler CheckHealthHandler
 		status  pluginv2.CheckHealthResponse_HealthStatus
+		message string
 	}{
-		{name: "no handler", status: pluginv2.CheckHealthResponse_OK},
+		{
+			name:    "no handler",
+			status:  pluginv2.CheckHealthResponse_ERROR,
+			message: "Health check not implemented by this plugin",
+		},
 		{
 			name: "custom handler",
 			handler: CheckHealthHandlerFunc(func(context.Context, *CheckHealthRequest) (*CheckHealthResult, error) {
@@ -58,6 +63,7 @@ func TestGRPCServeOptsCheckHealth(t *testing.T) {
 			})
 			require.NoError(t, err)
 			require.Equal(t, tc.status, res.Status)
+			require.Equal(t, tc.message, res.Message)
 		})
 	}
 }
