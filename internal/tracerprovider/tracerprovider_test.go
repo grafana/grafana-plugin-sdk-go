@@ -1,6 +1,7 @@
 package tracerprovider
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,9 +17,9 @@ func TestNewTextMapPropagator(t *testing.T) {
 		exp   propagation.TextMapPropagator
 	}{
 		{name: "jaeger", input: "jaeger", exp: jaegerpropagator.Jaeger{}},
-		{name: "w3c", input: "w3c", exp: propagation.TraceContext{}},
+		{name: "w3c", input: "w3c", exp: propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})},
 		{name: "default", input: "", exp: propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})},
-		{name: "composite", input: "w3c,jaeger", exp: propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, jaegerpropagator.Jaeger{})},
+		{name: "composite", input: "w3c,jaeger", exp: propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}, jaegerpropagator.Jaeger{})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, err := NewTextMapPropagator(tc.input)
@@ -31,4 +32,19 @@ func TestNewTextMapPropagator(t *testing.T) {
 		_, err := NewTextMapPropagator("unknown")
 		require.Error(t, err)
 	})
+}
+
+func TestNewTextMapPropagatorForwardsBaggage(t *testing.T) {
+	for _, input := range []string{"", "w3c", "jaeger,w3c", "w3c,jaeger"} {
+		t.Run(input, func(t *testing.T) {
+			p, err := NewTextMapPropagator(input)
+			require.NoError(t, err)
+
+			ctx := p.Extract(context.Background(), propagation.MapCarrier{"baggage": "key1=value1"})
+			out := propagation.MapCarrier{}
+			p.Inject(ctx, out)
+
+			assert.Equal(t, "key1=value1", out.Get("baggage"))
+		})
+	}
 }
