@@ -30,17 +30,33 @@ type Settings struct {
 	// Requests without a token have no identity. Resolve also sets it from
 	// EnvVarInsecureSkipAuthentication. Use it only for local development.
 	InsecureSkipAuthentication bool
+
+	// exchanger gets tokens on behalf of callers. Resolve builds it from the
+	// environment, and it stays nil if the plugin has no token exchange credentials.
+	exchanger *tokenExchanger
 }
 
 // Resolve fills in s from the environment:
 //   - InsecureSkipAuthentication is set if EnvVarInsecureSkipAuthentication is "true".
+//   - The token exchange is built from the environment. It stays unset if no
+//     token exchange credentials are set.
 //   - If Authenticator is nil, it is built with NewAuthenticatorFromEnv, for
 //     pluginID and s.Audiences. It stays nil if no signing keys are set.
 //
-// Invalid signing keys return an error.
+// Invalid signing keys, or token exchange credentials that are only partly
+// set, return an error.
 func (s Settings) Resolve(pluginID string) (Settings, error) {
 	if os.Getenv(EnvVarInsecureSkipAuthentication) == "true" {
 		s.InsecureSkipAuthentication = true
+	}
+	if s.exchanger == nil {
+		exchanger, err := newExchangerFromEnv()
+		switch {
+		case err == nil:
+			s.exchanger = exchanger
+		case !errors.Is(err, ErrNoCredentials):
+			return s, err
+		}
 	}
 	if s.Authenticator != nil {
 		return s, nil
