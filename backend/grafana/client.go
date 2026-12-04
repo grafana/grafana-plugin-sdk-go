@@ -115,7 +115,7 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 
 func (c *Client) resolve(requestPath string) (string, error) {
 	if !strings.HasPrefix(requestPath, apisPrefix) {
-		return "", fmt.Errorf("path %q: only /apis/... is served, not the legacy /api/...", requestPath)
+		return "", fmt.Errorf("path %q: only paths under /apis/ are served, not the legacy /api/ endpoints", requestPath)
 	}
 	requestPath = strings.ReplaceAll(requestPath, placeholder, url.PathEscape(c.namespace))
 	rel, err := url.Parse(requestPath)

@@ -63,21 +63,21 @@ func newServer(t *testing.T, handler http.HandlerFunc) *server {
 	return s
 }
 
-// get builds and sends a GET, as a plugin would, and decodes a 2xx JSON body.
-func get(ctx context.Context, c *Client, path string, out any) (*http.Response, error) {
+// get builds and sends a GET, as a plugin would, decodes a 200 JSON body and returns the status.
+func get(ctx context.Context, c *Client, path string, out any) (int, error) {
 	req, err := c.NewRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	resp, err := c.Do(req)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusOK {
 		err = json.NewDecoder(resp.Body).Decode(out)
 	}
-	return resp, err
+	return resp.StatusCode, err
 }
 
 func ok(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"name":"team-a"}`)) }
@@ -185,9 +185,9 @@ func TestResponses(t *testing.T) {
 		client, err := ClientFor(ctx)
 		require.NoError(t, err)
 
-		resp, err := get(ctx, client, "/apis/g/v1/things", new(map[string]any))
+		status, err := get(ctx, client, "/apis/g/v1/things", new(map[string]any))
 		require.NoError(t, err)
-		require.Equal(t, http.StatusForbidden, resp.StatusCode)
+		require.Equal(t, http.StatusForbidden, status)
 	})
 
 	t.Run("a redirect is not followed", func(t *testing.T) {
@@ -202,9 +202,9 @@ func TestResponses(t *testing.T) {
 		client, err := ClientFor(ctx)
 		require.NoError(t, err)
 
-		resp, err := get(ctx, client, "/apis/g/v1/things", new(map[string]any))
+		status, err := get(ctx, client, "/apis/g/v1/things", new(map[string]any))
 		require.NoError(t, err)
-		require.Equal(t, http.StatusFound, resp.StatusCode)
+		require.Equal(t, http.StatusFound, status)
 	})
 
 	t.Run("calls with another context act for that context's caller, or fail", func(t *testing.T) {

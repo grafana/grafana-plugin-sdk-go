@@ -189,10 +189,10 @@ func TestNewExchangerFromEnv(t *testing.T) {
 		isNone  bool
 	}{
 		{name: "neither", isNone: true},
-		{name: "both", env: map[string]string{EnvVarAPIAccessCAPToken: "cap", EnvVarAPIAccessTokenExchangeURL: "http://auth.example/v1/sign-access-token"}, noErr: true},
-		{name: "the older names", env: map[string]string{"API_ACCESS_CAP_TOKEN": "cap", "API_ACCESS_TOKEN_EXCHANGE_URL": "http://auth.example/v1/sign-access-token"}, noErr: true},
+		{name: "both", env: map[string]string{EnvVarAPIAccessCAPToken: "cap", EnvVarAPIAccessTokenExchangeURL: "http://auth.example/v1/sign-access-token"}, noErr: true},           //nolint:gosec // test values, not credentials
+		{name: "the older names", env: map[string]string{"API_ACCESS_CAP_TOKEN": "cap", "API_ACCESS_TOKEN_EXCHANGE_URL": "http://auth.example/v1/sign-access-token"}, noErr: true}, //nolint:gosec // test values, not credentials
 		{name: "only the token", env: map[string]string{EnvVarAPIAccessCAPToken: "cap"}, wantErr: EnvVarAPIAccessTokenExchangeURL},
-		{name: "only the URL", env: map[string]string{EnvVarAPIAccessTokenExchangeURL: "http://auth.example"}, wantErr: EnvVarAPIAccessCAPToken},
+		{name: "only the URL", env: map[string]string{EnvVarAPIAccessTokenExchangeURL: "http://auth.example"}, wantErr: EnvVarAPIAccessCAPToken}, //nolint:gosec // test values, not credentials
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, name := range []string{EnvVarAPIAccessCAPToken, EnvVarAPIAccessTokenExchangeURL, "API_ACCESS_CAP_TOKEN", "API_ACCESS_TOKEN_EXCHANGE_URL"} {
