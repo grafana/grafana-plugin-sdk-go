@@ -902,6 +902,70 @@ func TestQueryChunkedDataErrorAfterFrames(t *testing.T) {
 	}
 }
 
+// TestQueryChunkedDataInstanceErrorSourceParity verifies that QueryData and QueryChunkedData
+// both preserve per-query ErrorWithSource attribution when instance creation fails.
+func TestQueryChunkedDataInstanceErrorSourceParity(t *testing.T) {
+	cases := []struct {
+		name       string
+		factoryErr error
+		wantSource backend.ErrorSource
+	}{
+		{
+			name:       "downstream error",
+			factoryErr: backend.DownstreamError(errors.New("ORA-01017: invalid username/password")),
+			wantSource: backend.ErrorSourceDownstream,
+		},
+		{
+			name:       "plugin error",
+			factoryErr: backend.PluginError(errors.New("invalid plugin configuration")),
+			wantSource: backend.ErrorSourcePlugin,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			port, err := testutil.GetFreePort()
+			require.NoError(t, err)
+			addr := "127.0.0.1:" + strconv.Itoa(port)
+
+			prometheus.DefaultRegisterer = prometheus.NewRegistry()
+
+			factory := datasource.InstanceFactoryFunc(func(context.Context, backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
+				return nil, tc.factoryErr
+			})
+			tp, err := Manage(factory, ManageOpts{Address: addr})
+			require.NoError(t, err)
+			defer func() {
+				if err := tp.Shutdown(); err != nil {
+					t.Error("failed to shutdown plugin", err)
+				}
+			}()
+
+			ctx := context.Background()
+			pCtx := backend.PluginContext{DataSourceInstanceSettings: &backend.DataSourceInstanceSettings{UID: "1"}}
+			queries := []backend.DataQuery{{RefID: "A"}, {RefID: "B"}}
+
+			want, err := tp.Client.QueryData(ctx, &backend.QueryDataRequest{PluginContext: pCtx, Queries: queries})
+			require.NoError(t, err)
+			require.Contains(t, want.Responses, "A")
+			require.Equal(t, tc.wantSource, want.Responses["A"].ErrorSource)
+
+			for _, format := range []backend.DataFrameFormat{backend.DataFrameFormat_ARROW, backend.DataFrameFormat_JSON} {
+				got, err := tp.Client.QueryChunkedData(ctx, &backend.QueryChunkedDataRequest{
+					PluginContext: pCtx,
+					Queries:       queries,
+					Format:        format,
+				})
+				require.NoError(t, err)
+				require.Len(t, got.Responses, len(want.Responses))
+				require.Contains(t, got.Responses, "A")
+				require.EqualError(t, got.Responses["A"].Error, want.Responses["A"].Error.Error())
+				require.Equal(t, tc.wantSource, got.Responses["A"].ErrorSource)
+			}
+		})
+	}
+}
+
 // chunkSeq returns the chunks as the stream that the accumulators read.
 func chunkSeq(chunks []*pluginv2.QueryChunkedDataResponse) iter.Seq2[*pluginv2.QueryChunkedDataResponse, error] {
 	return func(yield func(*pluginv2.QueryChunkedDataResponse, error) bool) {

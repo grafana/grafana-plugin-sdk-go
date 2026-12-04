@@ -53,7 +53,14 @@ func (m *Manager) QueryData(ctx context.Context, req *backend.QueryDataRequest) 
 func (m *Manager) QueryChunkedData(ctx context.Context, req *backend.QueryChunkedDataRequest, w backend.ChunkedDataWriter) error {
 	h, err := m.Get(ctx, req.PluginContext)
 	if err != nil {
-		return err
+		if len(req.Queries) == 0 {
+			// shouldn't be possible, but just in case
+			return err
+		}
+		if _, ok := errors.AsType[backend.ErrorWithSource](err); !ok { // not an errorsource error, return opaquely
+			return err
+		}
+		return w.WriteError(ctx, req.Queries[0].RefID, 0, err)
 	}
 	if ds, ok := h.(backend.QueryChunkedDataHandler); ok {
 		return ds.QueryChunkedData(ctx, req, w)
