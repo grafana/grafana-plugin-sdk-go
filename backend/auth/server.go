@@ -28,19 +28,34 @@ type RequestAuthenticator struct {
 	// verifies is false when tokens are only parsed, for
 	// InsecureSkipAuthentication.
 	verifies bool
+	// exchanger is put in the context of every request that passes. It is nil
+	// when the plugin has no token exchange credentials.
+	exchanger *tokenExchanger
 }
 
 // NewRequestAuthenticator returns a RequestAuthenticator for s, which should
 // already be resolved (see Settings.Resolve).
 func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
+	var a *RequestAuthenticator
 	switch {
 	case s.Authenticator != nil:
-		return &RequestAuthenticator{authenticator: s.Authenticator, verifies: true}
+		a = &RequestAuthenticator{authenticator: s.Authenticator, verifies: true}
 	case s.InsecureSkipAuthentication:
-		return &RequestAuthenticator{authenticator: authn.NewAccessTokenAuthenticator(authn.NewUnsafeAccessTokenVerifier(authn.VerifierConfig{}))}
+		a = &RequestAuthenticator{authenticator: authn.NewAccessTokenAuthenticator(authn.NewUnsafeAccessTokenVerifier(authn.VerifierConfig{}))}
 	default:
-		return &RequestAuthenticator{}
+		a = &RequestAuthenticator{}
 	}
+	a.exchanger = s.exchanger
+	return a
+}
+
+// withRequest puts the exchanger and the request's namespace in ctx.
+func (a *RequestAuthenticator) withRequest(ctx context.Context, namespace string) context.Context {
+	ctx = withNamespace(ctx, namespace)
+	if a.exchanger == nil {
+		return ctx
+	}
+	return withExchanger(ctx, a.exchanger)
 }
 
 // AuthenticateHeader checks the token in a plugin protocol v2 call's
@@ -55,6 +70,22 @@ func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
 //   - A token but no authenticator: a warning is logged and the call has no
 //     identity.
 func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace, header string) (context.Context, error) {
+	ctx, err := a.authenticateHeader(ctx, namespace, header)
+	if err != nil {
+		return nil, err
+	}
+	// The request's own namespace, which the token has been checked to cover.
+	// Without one, and with a checked token, the token's, if it names one tenant.
+	namespace = concreteNamespace(namespace)
+	if namespace == "" && a.verifies && trimBearer(header) != "" {
+		if info, ok := types.AuthInfoFrom(ctx); ok && info != nil {
+			namespace = concreteNamespace(info.GetNamespace())
+		}
+	}
+	return a.withRequest(ctx, namespace), nil
+}
+
+func (a *RequestAuthenticator) authenticateHeader(ctx context.Context, namespace, header string) (context.Context, error) {
 	token := trimBearer(header)
 	if token == "" {
 		return ctx, nil
@@ -89,6 +120,23 @@ func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace
 // The v3 services still need to check the request's API group and
 // namespaces, which only they can read.
 func (a *RequestAuthenticator) AuthenticateMetadata(ctx context.Context) (context.Context, error) {
+	ctx, err := a.authenticateMetadata(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The request message isn't visible here, so the namespace can only be the
+	// token's. A token for every namespace leaves none, and tokens for the
+	// request fail until a handler has a namespace of its own.
+	namespace := ""
+	if a.verifies {
+		if info, ok := types.AuthInfoFrom(ctx); ok && info != nil {
+			namespace = concreteNamespace(info.GetNamespace())
+		}
+	}
+	return a.withRequest(ctx, namespace), nil
+}
+
+func (a *RequestAuthenticator) authenticateMetadata(ctx context.Context) (context.Context, error) {
 	if a.authenticator == nil {
 		return nil, status.Error(codes.FailedPrecondition, "plugin has no authenticator configured; set "+EnvVarGrafanaJWKSURL+" or "+EnvVarGrafanaJWKS)
 	}

@@ -1,11 +1,10 @@
-// Package auth checks the access tokens that Grafana sends with a request on
-// behalf of a user.
+// Package auth checks the access tokens Grafana sends with a request on behalf
+// of a user, and exchanges them for tokens to call other services as that user.
 //
-// The plugin SDK checks every plugin protocol v2 call that has an
-// X-Access-Token header, and every plugin protocol v3 request. A handler can
-// then get the caller from its context with types.AuthInfoFrom, and use the
-// caller's token to act on their behalf.
+// The SDK checks every plugin protocol v2 call that has an X-Access-Token
+// header, and every v3 request. A handler gets the caller with types.AuthInfoFrom.
+// To call Grafana, use the backend/grafana package. For another service, give an
+// http.Client NewTransport, or use TokenFor.
 //
-// Settings configure this. backend.Manage reads them from the environment
-// variables Grafana sets.
+// Settings configure this. backend.Manage reads them from the environment.
 package auth
