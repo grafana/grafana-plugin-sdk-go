@@ -55,7 +55,7 @@ func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authentica
 		if errors.Is(err, context.DeadlineExceeded) {
 			return nil, status.FromContextError(context.DeadlineExceeded).Err()
 		}
-		if isInvalidTokenErr(err) {
+		if authn.IsUnauthenticatedErr(err) {
 			return nil, status.Error(codes.Unauthenticated, "invalid access token")
 		}
 		return nil, status.Error(codes.Internal, "authentication failed")
