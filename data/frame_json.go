@@ -14,6 +14,7 @@ import (
 	"github.com/apache/arrow-go/v18/arrow"
 	"github.com/apache/arrow-go/v18/arrow/array"
 	"github.com/apache/arrow-go/v18/arrow/ipc"
+	"github.com/apache/arrow-go/v18/arrow/memory"
 	jsoniter "github.com/json-iterator/go"
 	"github.com/mattetti/filebuffer"
 
@@ -1101,7 +1102,12 @@ func ArrowBufferToJSON(b []byte, include FrameInclude) ([]byte, error) {
 
 	record, err := fR.Read()
 	if errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("no records found")
+		// A frame with no rows is written as schema and footer only, without a record batch.
+		builder := array.NewRecordBuilder(memory.DefaultAllocator, fR.Schema())
+		defer builder.Release()
+		empty := builder.NewRecordBatch()
+		defer empty.Release()
+		return ArrowToJSON(empty, include)
 	}
 	if err != nil {
 		return nil, err
