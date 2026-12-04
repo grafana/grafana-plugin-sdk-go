@@ -230,6 +230,13 @@ func TestQueryTypeMuxQueryChunkedData(t *testing.T) {
 			"D": backend.ErrorSourcePlugin,
 			"E": "",
 		}, w.errorSources)
+		require.Equal(t, map[string]string{
+			"A": "downstream failure",
+			"B": "reclassified as plugin",
+			"C": "embedded source",
+			"D": "no handler found for query type 'unhandled'",
+			"E": "",
+		}, w.errorMsgs)
 	})
 }
 
@@ -242,6 +249,7 @@ type recordingChunkedWriter struct {
 	frames       []string
 	errors       map[string]backend.Status
 	errorSources map[string]backend.ErrorSource
+	errorMsgs    map[string]string
 }
 
 func (w *recordingChunkedWriter) WriteFrame(_ context.Context, refID string, frameID string, f *data.Frame) error {
@@ -266,11 +274,16 @@ func (w *recordingChunkedWriter) WriteError(_ context.Context, refID string, sta
 	if w.errorSources == nil {
 		w.errorSources = map[string]backend.ErrorSource{}
 	}
+	if w.errorMsgs == nil {
+		w.errorMsgs = map[string]string{}
+	}
 	w.errors[refID] = status
 	if err != nil {
 		w.errorSources[refID] = backend.ErrorSourceFromError(err)
+		w.errorMsgs[refID] = err.Error()
 	} else {
 		w.errorSources[refID] = ""
+		w.errorMsgs[refID] = ""
 	}
 	if w.errorErr != nil {
 		return fmt.Errorf("write %s: %w", refID, w.errorErr)

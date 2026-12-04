@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -32,21 +33,37 @@ func TestManagerQueryChunkedDataErrorWithSource(t *testing.T) {
 		name       string
 		getErr     error
 		wantSource backend.ErrorSource
+		wantStatus backend.Status
 	}{
 		{
 			name:       "downstream error",
 			getErr:     backend.DownstreamError(errors.New("ORA-01017: invalid username/password")),
 			wantSource: backend.ErrorSourceDownstream,
+			wantStatus: backend.StatusInternal,
 		},
 		{
 			name:       "plugin error",
 			getErr:     backend.PluginError(errors.New("bad plugin config")),
 			wantSource: backend.ErrorSourcePlugin,
+			wantStatus: backend.StatusInternal,
 		},
 		{
-			name:       "wrapped downstream error",
+			name:       "wrapped ECONNREFUSED downstream error",
+			getErr:     backend.DownstreamError(fmt.Errorf("connect: %w", syscall.ECONNREFUSED)),
+			wantSource: backend.ErrorSourceDownstream,
+			wantStatus: backend.StatusBadGateway,
+		},
+		{
+			name:       "timeout downstream error",
+			getErr:     backend.DownstreamError(context.DeadlineExceeded),
+			wantSource: backend.ErrorSourceDownstream,
+			wantStatus: backend.StatusTimeout,
+		},
+		{
+			name:       "outer wrapped downstream error",
 			getErr:     fmt.Errorf("connect failed: %w", backend.DownstreamError(errors.New("connection refused"))),
 			wantSource: backend.ErrorSourceDownstream,
+			wantStatus: backend.StatusInternal,
 		},
 	}
 
@@ -56,6 +73,8 @@ func TestManagerQueryChunkedDataErrorWithSource(t *testing.T) {
 
 			unaryResp, unaryErr := mgr.QueryData(context.Background(), &backend.QueryDataRequest{Queries: queries})
 			require.NoError(t, unaryErr)
+			protoUnary, err := backend.ToProto().QueryDataResponse(backend.DataFrameFormat_JSON, unaryResp)
+			require.NoError(t, err)
 
 			var chunks []*pluginv2.QueryChunkedDataResponse
 			w := backend.NewChunkedDataWriter(backend.DataFrameFormat_JSON, func(c *pluginv2.QueryChunkedDataResponse) error {
@@ -67,13 +86,14 @@ func TestManagerQueryChunkedDataErrorWithSource(t *testing.T) {
 			require.NoError(t, chunkedErr)
 			require.Len(t, chunks, 1)
 
-			// Verify parity with QueryData: error is attached to Queries[0].RefID with matching text, status, and source.
-			wantResp := unaryResp.Responses["A"]
+			// Verify wire-level parity with QueryData: error is attached to Queries[0].RefID with matching text, status, and source.
+			wantProto := protoUnary.Responses["A"]
 			require.Equal(t, "A", chunks[0].RefId)
-			require.Equal(t, wantResp.Status, backend.Status(chunks[0].Status))
-			require.Equal(t, wantResp.Error.Error(), chunks[0].Error)
+			require.Equal(t, tc.wantStatus, backend.Status(chunks[0].Status))
+			require.Equal(t, wantProto.Status, chunks[0].Status)
+			require.Equal(t, wantProto.Error, chunks[0].Error)
 			require.Equal(t, string(tc.wantSource), chunks[0].ErrorSource)
-			require.Equal(t, string(wantResp.ErrorSource), chunks[0].ErrorSource)
+			require.Equal(t, wantProto.ErrorSource, chunks[0].ErrorSource)
 		})
 	}
 }
