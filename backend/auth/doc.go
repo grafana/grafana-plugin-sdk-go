@@ -1,11 +1,14 @@
-// Package auth checks the access tokens that Grafana sends with a request on
-// behalf of a user.
+// Package auth authenticates incoming plugin requests and outgoing API calls.
 //
-// The plugin SDK checks every plugin protocol v2 call that has an
-// X-Access-Token header, and every plugin protocol v3 request. A handler can
-// then get the caller from its context with types.AuthInfoFrom, and use the
-// caller's token to act on their behalf.
+// The SDK checks every plugin protocol v2 call that has an X-Access-Token
+// header, and every v3 request. A handler gets the caller with types.AuthInfoFrom.
+// To call Grafana, use experimental/grafanaclient. It automatically uses the
+// caller's identity when present and the plugin's identity for background work.
+// NewTransportWrapper supports integrations that supply their own HTTP clients,
+// such as rest.Config.WrapTransport. WithRequestNamespace lets v3 integrations
+// attach the namespace read from the request before calling a handler.
 //
-// Settings configure this. backend.Manage reads them from the environment
-// variables Grafana sets.
+// Settings configure incoming authentication. backend.Manage resolves them
+// from the environment. Outgoing clients read their own connection settings
+// and credentials when constructed.
 package auth
