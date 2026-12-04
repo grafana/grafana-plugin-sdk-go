@@ -55,10 +55,12 @@ func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
 //   - A token but no authenticator: a warning is logged and the call has no
 //     identity.
 func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace, header string) (context.Context, error) {
+	ctx = withNamespace(ctx, namespace)
 	token := trimBearer(header)
 	if token == "" {
 		return ctx, nil
 	}
+	ctx = withCallerToken(ctx)
 	if a.authenticator == nil {
 		// TODO: fail the call once every plugin that gets tokens has signing keys.
 		log.DefaultLogger.FromContext(ctx).Warn("Ignoring the access token: no authenticator is configured; set "+EnvVarGrafanaJWKSURL+" or "+EnvVarGrafanaJWKS,
@@ -87,7 +89,8 @@ func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace
 // request without tokens has no identity.
 //
 // The v3 services still need to check the request's API group and
-// namespaces, which only they can read.
+// namespaces, which only they can read. Use WithRequestNamespace to attach
+// a concrete request namespace before calling a handler that makes API requests.
 func (a *RequestAuthenticator) AuthenticateMetadata(ctx context.Context) (context.Context, error) {
 	if a.authenticator == nil {
 		return nil, status.Error(codes.FailedPrecondition, "plugin has no authenticator configured; set "+EnvVarGrafanaJWKSURL+" or "+EnvVarGrafanaJWKS)
@@ -102,7 +105,7 @@ func (a *RequestAuthenticator) AuthenticateMetadata(ctx context.Context) (contex
 	if len(tokens) != 1 || tokens[0] == "" || len(idTokens) != 0 {
 		return nil, status.Error(codes.Unauthenticated, "a single access token and no separate ID token are required")
 	}
-	return AuthenticateAccessToken(ctx, a.authenticator, tokens[0])
+	return AuthenticateAccessToken(withCallerToken(ctx), a.authenticator, tokens[0])
 }
 
 // UnaryServerInterceptor checks plugin protocol v3 unary requests with
