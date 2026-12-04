@@ -56,6 +56,10 @@ func (c *chunkedDataWriter) WriteError(ctx context.Context, refID string, status
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	if err != nil && !status.IsValid() {
+		status = statusFromError(err)
+	}
+
 	chunk := &pluginv2.QueryChunkedDataResponse{
 		RefId:  refID,
 		Status: int32(status), //nolint:gosec // disable G115
