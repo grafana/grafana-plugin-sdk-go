@@ -450,7 +450,7 @@ func defaultHandlerMiddlewares() []HandlerMiddleware {
 		NewTracingMiddleware(tracing.DefaultTracer()),
 		NewMetricsMiddleware(prometheus.DefaultRegisterer, "grafana", false),
 		NewLoggerMiddleware(Logger, nil),
-		newHeaderMiddleware(),
+		NewHeaderMiddleware(),
 		NewAlertForwarderMiddleware(),
 		newHARCaptureMiddleware(),
 		NewErrorSourceMiddleware(),
