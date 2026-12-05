@@ -98,9 +98,13 @@ func deleteHTTPHeaderInStringMap(headers map[string]string, key string) {
 	}
 }
 
-// newHeaderMiddleware creates a new handler middleware that forwards HTTP headers to outgoing
+// NewHeaderMiddleware creates a new handler middleware that forwards HTTP headers to outgoing
 // HTTP request sent using the HTTP client from the httpclient package.
-func newHeaderMiddleware() HandlerMiddleware {
+//
+// The middleware is installed by default by Serve and Manage. It is exported so that
+// plugins can assemble the same chain in tests, for example with HandlerFromMiddlewares.
+// See the headertest package for a ready-made conformance suite.
+func NewHeaderMiddleware() HandlerMiddleware {
 	return HandlerMiddlewareFunc(func(next Handler) Handler {
 		return &headerMiddleware{
 			BaseHandler: NewBaseHandler(next),

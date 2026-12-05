@@ -64,7 +64,7 @@ func TestChunkedQueryForwardsHTTPHeaders(t *testing.T) {
 				require.NoError(t, err)
 				return resp.Body.Close()
 			})}
-			chain, err := HandlerFromMiddlewares(plugin, newHeaderMiddleware(), NewAlertForwarderMiddleware())
+			chain, err := HandlerFromMiddlewares(plugin, NewHeaderMiddleware(), NewAlertForwarderMiddleware())
 			require.NoError(t, err)
 			require.NoError(t, chain.QueryChunkedData(t.Context(), &QueryChunkedDataRequest{Headers: tc.headers}, nil))
 		})
