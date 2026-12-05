@@ -100,7 +100,7 @@ func Test_QueryData(t *testing.T) {
 
 	t.Run("logs the panic with the details needed to find it", func(t *testing.T) {
 		var logged []any
-		fn := func(_ context.Context, query Query) (res backend.DataResponse) { panic("boom") }
+		fn := func(_ context.Context, query Query) (res backend.DataResponse) { return panicsInNamedFunc() }
 		old := log.DefaultLogger
 		log.DefaultLogger = &captureLogger{Logger: old, onError: func(kv []any) { logged = kv }}
 		defer func() { log.DefaultLogger = old }()
@@ -116,7 +116,7 @@ func Test_QueryData(t *testing.T) {
 		require.Equal(t, "boom", fields["error"])
 		require.Equal(t, "A", fields["refID"])
 		require.Equal(t, "table", fields["queryType"])
-		require.Contains(t, fields["stack"], "concurrent.QueryData")
+		require.Contains(t, fields["stack"], "panicsInNamedFunc")
 	})
 }
 
@@ -129,3 +129,9 @@ type captureLogger struct {
 func (l *captureLogger) Error(_ string, args ...any) { l.onError(args) }
 
 func (l *captureLogger) FromContext(context.Context) log.Logger { return l }
+
+// panicsInNamedFunc panics from a named function, so that the test can check that the logged
+// stack contains the frame where the panic started.
+//
+//go:noinline
+func panicsInNamedFunc() backend.DataResponse { panic("boom") }
