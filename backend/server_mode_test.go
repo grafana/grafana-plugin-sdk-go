@@ -19,12 +19,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/genproto/pluginv2"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tenant"
 )
 
 type serverModeAuthenticator func(ctx context.Context, provider authn.TokenProvider) (types.AuthInfo, error)
@@ -78,11 +76,9 @@ var acceptAnyToken = serverModeAuthenticator(func(_ context.Context, _ authn.Tok
 })
 
 func TestServeServerCalls(t *testing.T) {
-	var gotTenant atomic.Value
 	conn, _ := testServer(t, ServeOpts{
 		Authentication: auth.Settings{Authenticator: acceptAnyToken},
-		CheckHealthHandler: CheckHealthHandlerFunc(func(ctx context.Context, _ *CheckHealthRequest) (*CheckHealthResult, error) {
-			gotTenant.Store(tenant.IDFromContext(ctx))
+		CheckHealthHandler: CheckHealthHandlerFunc(func(context.Context, *CheckHealthRequest) (*CheckHealthResult, error) {
 			return &CheckHealthResult{Status: HealthStatusOk, Message: "ok"}, nil
 		}),
 	})
@@ -94,16 +90,13 @@ func TestServeServerCalls(t *testing.T) {
 		require.Equal(t, codes.Unauthenticated, status.Code(err), err)
 	})
 
-	t.Run("a v2 call with a token is served, with the tenant of its namespace", func(t *testing.T) {
-		// The tenant the caller claims in metadata is replaced by the namespace's.
-		ctx := metadata.NewOutgoingContext(context.Background(), metadata.Pairs(tenant.CtxKey, "999"))
-		resp, err := client.CheckHealth(ctx, &pluginv2.CheckHealthRequest{
+	t.Run("a v2 call with a token is served", func(t *testing.T) {
+		resp, err := client.CheckHealth(context.Background(), &pluginv2.CheckHealthRequest{
 			PluginContext: pluginCtx,
 			Headers:       map[string]string{"http_" + auth.AccessTokenHeader: "token"},
 		})
 		require.NoError(t, err)
 		assert.Equal(t, pluginv2.CheckHealthResponse_OK, resp.Status)
-		assert.Equal(t, "123", gotTenant.Load())
 	})
 }
 

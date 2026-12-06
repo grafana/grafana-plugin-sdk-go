@@ -416,14 +416,8 @@ func TestStandaloneServe(opts ServeOpts, address string) (*grpc.Server, error) {
 }
 
 func defaultHandlerMiddlewares() []HandlerMiddleware {
-	return handlerMiddlewares(newTenantIDMiddleware())
-}
-
-// handlerMiddlewares are the SDK's handler middlewares, starting with
-// tenantMiddleware, which sets each call's tenant.
-func handlerMiddlewares(tenantMiddleware HandlerMiddleware) []HandlerMiddleware {
 	return []HandlerMiddleware{
-		tenantMiddleware,
+		newTenantIDMiddleware(),
 		newContextualLoggerMiddleware(),
 		NewTracingMiddleware(tracing.DefaultTracer()),
 		NewMetricsMiddleware(prometheus.DefaultRegisterer, "grafana", false),

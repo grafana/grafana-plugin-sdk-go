@@ -103,7 +103,6 @@ func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 //   - requires an access token on every call, plugin protocol v2 included, and
 //     fails to start without signing keys to check them (see auth.Settings),
 //     unless auth.EnvVarInsecureSkipAuthentication is set;
-//   - takes each v2 call's tenant from the stack its namespace names;
 //   - serves grpc.health.v1, SERVING while the plugin is ready (see
 //     ServeOpts.ReadinessCheck);
 //   - accepts the keepalive pings and message sizes of clients that dial
@@ -140,7 +139,7 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	defer adminListener.Close() //nolint:errcheck
 
 	opts.Authentication.RequireAccessToken = true
-	opts, err := withAuthentication(pluginID, opts, serverHandlerMiddlewares)
+	opts, err := withAuthentication(pluginID, opts, defaultHandlerMiddlewares)
 	if err != nil {
 		return err
 	}
@@ -285,10 +284,4 @@ func adminHandler(ready *atomic.Bool, withPprof bool) http.Handler {
 		mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	}
 	return mux
-}
-
-// serverHandlerMiddlewares are the default handler middlewares, with the
-// tenant taken from each call's namespace rather than from gRPC metadata.
-func serverHandlerMiddlewares() []HandlerMiddleware {
-	return handlerMiddlewares(newNamespaceTenantMiddleware())
 }
