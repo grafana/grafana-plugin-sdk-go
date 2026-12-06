@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -37,6 +38,12 @@ type ManageOpts struct {
 	// Authentication configures how access tokens are checked. The zero value
 	// uses the environment (see auth.Settings.Resolve).
 	Authentication auth.Settings
+
+	// ReadinessCheck reports whether the app is ready to serve calls, in server
+	// mode (see backend.ServeOpts.ReadinessCheck).
+	//
+	// This is EXPERIMENTAL and is subject to change.
+	ReadinessCheck func(context.Context) error
 }
 
 // Manage starts serving the app over gPRC with automatic instance management.
@@ -67,6 +74,7 @@ func Manage(pluginID string, instanceFactory InstanceFactoryFunc, opts ManageOpt
 		ExtraPlugins:            opts.ExtraPlugins,
 		HandlerMiddlewares:      opts.HandlerMiddlewares,
 		Authentication:          opts.Authentication,
+		ReadinessCheck:          opts.ReadinessCheck,
 	}
 	if opts.Licensing != nil {
 		var err error

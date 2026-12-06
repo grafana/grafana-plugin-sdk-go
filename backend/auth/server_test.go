@@ -135,3 +135,24 @@ type testServerStream struct {
 }
 
 func (s *testServerStream) Context() context.Context { return s.ctx }
+
+func TestAuthenticateHeaderRequireAccessToken(t *testing.T) {
+	authenticator, sign := serverTestTokens(t)
+	token := sign("stacks-1", serverTestPluginID)
+	for _, tt := range []struct {
+		name     string
+		settings Settings
+		header   string
+		wantCode codes.Code
+	}{
+		{name: "no token, not required", settings: Settings{Authenticator: authenticator}},
+		{name: "no token, required", settings: Settings{Authenticator: authenticator, RequireAccessToken: true}, wantCode: codes.Unauthenticated},
+		{name: "token, required", settings: Settings{Authenticator: authenticator, RequireAccessToken: true}, header: "Bearer " + token},
+		{name: "no token, required but insecure", settings: Settings{InsecureSkipAuthentication: true, RequireAccessToken: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewRequestAuthenticator(tt.settings).AuthenticateHeader(context.Background(), "stacks-1", tt.header)
+			require.Equal(t, tt.wantCode, status.Code(err), err)
+		})
+	}
+}

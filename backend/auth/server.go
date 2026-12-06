@@ -28,6 +28,9 @@ type RequestAuthenticator struct {
 	// verifies is false when tokens are only parsed, for
 	// InsecureSkipAuthentication.
 	verifies bool
+	// requireToken fails v2 calls without a token (see
+	// Settings.RequireAccessToken).
+	requireToken bool
 }
 
 // NewRequestAuthenticator returns a RequestAuthenticator for s, which should
@@ -35,7 +38,7 @@ type RequestAuthenticator struct {
 func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
 	switch {
 	case s.Authenticator != nil:
-		return &RequestAuthenticator{authenticator: s.Authenticator, verifies: true}
+		return &RequestAuthenticator{authenticator: s.Authenticator, verifies: true, requireToken: s.RequireAccessToken}
 	case s.InsecureSkipAuthentication:
 		return &RequestAuthenticator{authenticator: authn.NewAccessTokenAuthenticator(authn.NewUnsafeAccessTokenVerifier(authn.VerifierConfig{}))}
 	default:
@@ -49,6 +52,7 @@ func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
 //
 //   - No token: the call has no identity. Grafana only sends tokens on calls
 //     made for a user, such as an app's settings health and resource calls.
+//     With Settings.RequireAccessToken and an authenticator, the call fails.
 //   - A valid token: it must cover namespace (or have a namespace, if
 //     namespace is empty).
 //   - An invalid token: the call fails.
@@ -57,6 +61,9 @@ func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
 func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace, header string) (context.Context, error) {
 	token := trimBearer(header)
 	if token == "" {
+		if a.requireToken {
+			return nil, status.Error(codes.Unauthenticated, "the call has no access token")
+		}
 		return ctx, nil
 	}
 	if a.authenticator == nil {

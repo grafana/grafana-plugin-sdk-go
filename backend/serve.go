@@ -76,6 +76,14 @@ type ServeOpts struct {
 	// Authentication configures how access tokens are checked. Manage fills it
 	// in from the environment (see auth.Settings.Resolve).
 	Authentication auth.Settings
+
+	// ReadinessCheck, if set, reports whether the plugin is ready to serve
+	// calls. Server mode runs it every second, and reports the plugin
+	// NOT_SERVING, and /readyz failing, while it returns an error. It is not
+	// used otherwise.
+	//
+	// This is EXPERIMENTAL and is subject to change.
+	ReadinessCheck func(context.Context) error
 }
 
 // ServeOptsDecorator receives the ServeOpts a plugin is about to be served with and returns the
@@ -265,32 +273,10 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 
 	server := pluginOpts.GRPCServer(nil)
 
-	var plugKeys []string
-	if pluginOpts.DiagnosticsServer != nil {
-		pluginv2.RegisterDiagnosticsServer(server, pluginOpts.DiagnosticsServer)
-		plugKeys = append(plugKeys, "diagnostics")
-	}
-
-	if pluginOpts.ResourceServer != nil {
-		pluginv2.RegisterResourceServer(server, pluginOpts.ResourceServer)
-		plugKeys = append(plugKeys, "resources")
-	}
-
-	if pluginOpts.DataServer != nil {
-		pluginv2.RegisterDataServer(server, pluginOpts.DataServer)
-		plugKeys = append(plugKeys, "data")
-	}
-
-	if pluginOpts.StreamServer != nil {
-		pluginv2.RegisterStreamServer(server, pluginOpts.StreamServer)
-		plugKeys = append(plugKeys, "stream")
-	}
-
-	extraKeys, err := registerExtraPlugins(server, pluginOpts.ExtraPlugins)
+	plugKeys, err := registerServers(server, pluginOpts)
 	if err != nil {
 		return err
 	}
-	plugKeys = append(plugKeys, extraKeys...)
 
 	// Start the GRPC server and handle graceful shutdown to ensure we execute deferred functions correctly
 	log.DefaultLogger.Debug("Standalone plugin server", "capabilities", plugKeys)
@@ -329,7 +315,8 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 	return nil
 }
 
-// Manage runs the plugin in either standalone mode, dummy locator or normal (hashicorp) mode.
+// Manage runs the plugin in either server mode (see ServeServer), standalone mode, dummy locator
+// or normal (hashicorp) mode.
 //
 // Manage checks the access token on plugin protocol v2 calls that have one,
 // and on every plugin protocol v3 request (see the auth package). Handlers get
@@ -349,6 +336,13 @@ func Manage(pluginID string, serveOpts ServeOpts) error {
 			Logger.Error("error while shutting down tracer", "error", err)
 		}
 	}()
+
+	if s, enabled, err := ServerSettingsFromEnv(); err != nil {
+		return err
+	} else if enabled {
+		// Serve the plugin as its own service, dialed directly
+		return ServeServer(pluginID, serveOpts, s)
+	}
 
 	serveOpts, err := withAuthentication(pluginID, serveOpts, defaultHandlerMiddlewares)
 	if err != nil {
@@ -392,32 +386,10 @@ func TestStandaloneServe(opts ServeOpts, address string) (*grpc.Server, error) {
 
 	server := pluginOpts.GRPCServer(nil)
 
-	var plugKeys []string
-	if pluginOpts.DiagnosticsServer != nil {
-		pluginv2.RegisterDiagnosticsServer(server, pluginOpts.DiagnosticsServer)
-		plugKeys = append(plugKeys, "diagnostics")
-	}
-
-	if pluginOpts.ResourceServer != nil {
-		pluginv2.RegisterResourceServer(server, pluginOpts.ResourceServer)
-		plugKeys = append(plugKeys, "resources")
-	}
-
-	if pluginOpts.DataServer != nil {
-		pluginv2.RegisterDataServer(server, pluginOpts.DataServer)
-		plugKeys = append(plugKeys, "data")
-	}
-
-	if pluginOpts.StreamServer != nil {
-		pluginv2.RegisterStreamServer(server, pluginOpts.StreamServer)
-		plugKeys = append(plugKeys, "stream")
-	}
-
-	extraKeys, err := registerExtraPlugins(server, pluginOpts.ExtraPlugins)
+	plugKeys, err := registerServers(server, pluginOpts)
 	if err != nil {
 		return nil, err
 	}
-	plugKeys = append(plugKeys, extraKeys...)
 
 	// Start the GRPC server and handle graceful shutdown to ensure we execute deferred functions correctly
 	log.DefaultLogger.Info("Standalone plugin server", "capabilities", plugKeys)
@@ -444,8 +416,14 @@ func TestStandaloneServe(opts ServeOpts, address string) (*grpc.Server, error) {
 }
 
 func defaultHandlerMiddlewares() []HandlerMiddleware {
+	return handlerMiddlewares(newTenantIDMiddleware())
+}
+
+// handlerMiddlewares are the SDK's handler middlewares, starting with
+// tenantMiddleware, which sets each call's tenant.
+func handlerMiddlewares(tenantMiddleware HandlerMiddleware) []HandlerMiddleware {
 	return []HandlerMiddleware{
-		newTenantIDMiddleware(),
+		tenantMiddleware,
 		newContextualLoggerMiddleware(),
 		NewTracingMiddleware(tracing.DefaultTracer()),
 		NewMetricsMiddleware(prometheus.DefaultRegisterer, "grafana", false),
@@ -455,6 +433,37 @@ func defaultHandlerMiddlewares() []HandlerMiddleware {
 		newHARCaptureMiddleware(),
 		NewErrorSourceMiddleware(),
 	}
+}
+
+// registerServers registers the plugin's services on server, and returns
+// their names.
+func registerServers(server *grpc.Server, pluginOpts grpcplugin.ServeOpts) ([]string, error) {
+	var plugKeys []string
+	if pluginOpts.DiagnosticsServer != nil {
+		pluginv2.RegisterDiagnosticsServer(server, pluginOpts.DiagnosticsServer)
+		plugKeys = append(plugKeys, "diagnostics")
+	}
+
+	if pluginOpts.ResourceServer != nil {
+		pluginv2.RegisterResourceServer(server, pluginOpts.ResourceServer)
+		plugKeys = append(plugKeys, "resources")
+	}
+
+	if pluginOpts.DataServer != nil {
+		pluginv2.RegisterDataServer(server, pluginOpts.DataServer)
+		plugKeys = append(plugKeys, "data")
+	}
+
+	if pluginOpts.StreamServer != nil {
+		pluginv2.RegisterStreamServer(server, pluginOpts.StreamServer)
+		plugKeys = append(plugKeys, "stream")
+	}
+
+	extraKeys, err := registerExtraPlugins(server, pluginOpts.ExtraPlugins)
+	if err != nil {
+		return nil, err
+	}
+	return append(plugKeys, extraKeys...), nil
 }
 
 func registerExtraPlugins(server *grpc.Server, extraPlugins plugin.PluginSet) ([]string, error) {
