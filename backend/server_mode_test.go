@@ -163,7 +163,7 @@ func TestServerSettingsFromEnv(t *testing.T) {
 	s, enabled, err := ServerSettingsFromEnv()
 	require.NoError(t, err)
 	assert.True(t, enabled)
-	assert.Equal(t, ServerSettings{Address: ":50051", AdminAddress: DefaultAdminAddress, ShutdownTimeout: 30 * time.Second}, s)
+	assert.Equal(t, ServerSettings{Address: ":50051", AdminAddress: defaultAdminAddress, ShutdownTimeout: 30 * time.Second}, s)
 
 	t.Setenv(EnvVarServerShutdownTimeout, "soon")
 	_, _, err = ServerSettingsFromEnv()

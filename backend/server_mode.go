@@ -31,7 +31,7 @@ const (
 	EnvVarServerAddress = "GF_PLUGIN_SERVER_ADDRESS"
 
 	// EnvVarAdminAddress is the address of server mode's admin HTTP server.
-	// It defaults to DefaultAdminAddress.
+	// It defaults to ":9090".
 	EnvVarAdminAddress = "GF_PLUGIN_ADMIN_ADDRESS"
 
 	// EnvVarAdminPprof, set to "true", adds /debug/pprof to the admin server.
@@ -39,11 +39,11 @@ const (
 
 	// EnvVarServerShutdownTimeout bounds how long server mode lets calls in
 	// flight finish on shutdown, as a Go duration such as "30s". It defaults
-	// to DefaultServerShutdownTimeout.
+	// to 10s.
 	EnvVarServerShutdownTimeout = "GF_PLUGIN_SERVER_SHUTDOWN_TIMEOUT"
 
-	DefaultAdminAddress          = ":9090"
-	DefaultServerShutdownTimeout = 10 * time.Second
+	defaultAdminAddress          = ":9090"
+	defaultServerShutdownTimeout = 10 * time.Second
 
 	// serverMaxMessageSize is server mode's default limit on received and
 	// sent messages, matching the clients that dial plugins directly.
@@ -74,13 +74,13 @@ func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 		Address:         os.Getenv(EnvVarServerAddress),
 		AdminAddress:    os.Getenv(EnvVarAdminAddress),
 		Pprof:           os.Getenv(EnvVarAdminPprof) == "true",
-		ShutdownTimeout: DefaultServerShutdownTimeout,
+		ShutdownTimeout: defaultServerShutdownTimeout,
 	}
 	if s.Address == "" {
 		return s, false, nil
 	}
 	if s.AdminAddress == "" {
-		s.AdminAddress = DefaultAdminAddress
+		s.AdminAddress = defaultAdminAddress
 	}
 	if v := os.Getenv(EnvVarServerShutdownTimeout); v != "" {
 		d, err := time.ParseDuration(v)
