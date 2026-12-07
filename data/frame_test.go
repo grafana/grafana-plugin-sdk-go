@@ -483,6 +483,59 @@ Dimensions: 3 Fields by 3 Rows
 	}
 }
 
+func TestStringTableMultiline(t *testing.T) {
+	frame := data.NewFrame("multiline",
+		data.NewField("message", nil, []string{"first\nsecond", "last"}),
+		data.NewField("value", nil, []int64{1, 2}),
+	)
+	s, err := frame.StringTable(-1, -1)
+	require.NoError(t, err)
+	require.Equal(t, `Name: multiline
+Dimensions: 2 Fields by 2 Rows
++----------------+---------------+
+| Name: message  | Name: value   |
+| Labels:        | Labels:       |
+| Type: []string | Type: []int64 |
++----------------+---------------+
+| first          | 1             |
+| second         |               |
+| last           | 2             |
++----------------+---------------+
+`, s)
+}
+
+func TestStringTableValues(t *testing.T) {
+	value := "café\tvalue"
+	message := json.RawMessage(`{"value":1}`)
+	frame := data.NewFrame("values",
+		data.NewField("text", nil, []*string{&value, nil}),
+		data.NewField("json", nil, []json.RawMessage{message, nil}),
+		data.NewField("nullable json", nil, []*json.RawMessage{&message, nil}),
+	)
+	s, err := frame.StringTable(-1, -1)
+	require.NoError(t, err)
+	require.Contains(t, s, value)
+	require.Contains(t, s, string(message))
+	require.Contains(t, s, "null")
+}
+
+func TestStringTableEmptyAndInvalid(t *testing.T) {
+	frame := data.NewFrame("empty")
+	s, err := frame.StringTable(-1, -1)
+	require.NoError(t, err)
+	require.Equal(t, "Name: empty\nDimensions: 0 Fields by 0 Rows\n", s)
+
+	_, err = frame.StringTable(1, -1)
+	require.Error(t, err)
+
+	frame = data.NewFrame("mismatched",
+		data.NewField("a", nil, []int64{1}),
+		data.NewField("b", nil, []int64{1, 2}),
+	)
+	_, err = frame.StringTable(-1, -1)
+	require.Error(t, err)
+}
+
 func TestDataFrameFilterRowsByField(t *testing.T) {
 	tests := []struct {
 		name          string
