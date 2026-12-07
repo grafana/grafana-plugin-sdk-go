@@ -19,7 +19,7 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/google/uuid v1.6.0
 	github.com/grafana/authlib v0.0.0-20261204045759-fefd5a58f761
-	github.com/grafana/authlib/types v0.0.0-20261204045759-fefd5a58f761
+	github.com/grafana/authlib/types v0.0.0-20261207032310-3013ee7e3f94
 	github.com/grafana/otel-profiling-go v0.7.0
 	github.com/grafana/pyroscope-go/godeltaprof v0.1.12
 	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.1
