@@ -13,6 +13,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/experimental/featuretoggles"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/togglelist"
 )
 
 const (
@@ -71,21 +72,9 @@ func (c *GrafanaCfg) Get(key string) string {
 	return c.config[key]
 }
 
+// FeatureToggles returns the feature toggles that Grafana enables for the plugin.
 func (c *GrafanaCfg) FeatureToggles() FeatureToggles {
-	features, exists := c.config[featuretoggles.EnabledFeatures]
-	if !exists || features == "" {
-		return FeatureToggles{}
-	}
-
-	fs := strings.Split(features, ",")
-	enabledFeatures := make(map[string]struct{}, len(fs))
-	for _, f := range fs {
-		enabledFeatures[f] = struct{}{}
-	}
-
-	return FeatureToggles{
-		enabled: enabledFeatures,
-	}
+	return FeatureToggles{enabled: togglelist.New(c.config[featuretoggles.EnabledFeatures])}
 }
 
 // Equal reports whether c and c2 hold the same configuration, ignoring keys that neither config can use.
@@ -205,14 +194,12 @@ func (c *GrafanaCfg) ProxyHash() string {
 
 // FeatureToggles represents Grafana feature toggles.
 type FeatureToggles struct {
-	// enabled is a set-like map of feature flags that are enabled.
-	enabled map[string]struct{}
+	enabled togglelist.List
 }
 
-// IsEnabled returns true if feature f is contained in ft.enabled.
+// IsEnabled returns true if feature f is one of the enabled feature toggles.
 func (ft FeatureToggles) IsEnabled(f string) bool {
-	_, exists := ft.enabled[f]
-	return exists
+	return ft.enabled.Contains(f)
 }
 
 // Proxy represents Grafana PDC proxy configuration.
