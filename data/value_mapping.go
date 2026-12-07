@@ -3,9 +3,6 @@ package data
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
-
-	jsoniter "github.com/json-iterator/go"
 )
 
 // MappingType see https://github.com/grafana/grafana/blob/main/packages/grafana-data/src/types/valueMapping.ts
@@ -42,71 +39,57 @@ type ValueMapping interface {
 
 type ValueMappings []ValueMapping
 
+type valueMappingJSON struct {
+	Type    mappingType     `json:"type"`
+	Options json.RawMessage `json:"options"`
+}
+
 // MarshalJSON writes the results as json
 func (m ValueMappings) MarshalJSON() ([]byte, error) {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
-
-	stream.WriteArrayStart()
-	for idx, v := range m {
-		if idx > 0 {
-			stream.WriteMore()
+	out := make([]valueMappingJSON, len(m))
+	for i, v := range m {
+		options, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
 		}
-
-		stream.WriteObjectStart()
-		stream.WriteObjectField("type")
-		stream.WriteString(string(v.getType()))
-
-		stream.WriteMore()
-		stream.WriteObjectField("options")
-		stream.WriteVal(v)
-		stream.WriteObjectEnd()
+		out[i] = valueMappingJSON{Type: v.getType(), Options: options}
 	}
-
-	stream.WriteArrayEnd()
-	return append([]byte(nil), stream.Buffer()...), stream.Error
+	return json.Marshal(out)
 }
 
 // UnmarshalJSON will read JSON into the appropriate go types
 func (m *ValueMappings) UnmarshalJSON(b []byte) error {
-	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
+	var items []valueMappingJSON
+	if err := json.Unmarshal(b, &items); err != nil {
+		return err
+	}
 	var mappings ValueMappings
-
-	for iter.ReadArray() {
-		var objMap map[string]json.RawMessage
-		iter.ReadVal(&objMap)
-		mt := mappingType(strings.Trim(string(objMap["type"]), `"`))
-
-		switch mt {
+	for _, item := range items {
+		var mapper ValueMapping
+		switch item.Type {
 		case valueToText:
-			var mapper ValueMapper
-			err := json.Unmarshal(objMap["options"], &mapper)
-			if err != nil {
-				return err
-			}
-			mappings = append(mappings, mapper)
+			mapper = &ValueMapper{}
 		case rangeToText:
-			var mapper RangeValueMapper
-			err := json.Unmarshal(objMap["options"], &mapper)
-			if err != nil {
-				return err
-			}
-			mappings = append(mappings, mapper)
+			mapper = &RangeValueMapper{}
 		case specialValue:
-			var mapper SpecialValueMapper
-			err := json.Unmarshal(objMap["options"], &mapper)
-			if err != nil {
-				return err
-			}
-			mappings = append(mappings, mapper)
+			mapper = &SpecialValueMapper{}
 		default:
-			return fmt.Errorf("unknown mapping type: %s", mt)
+			return fmt.Errorf("unknown mapping type: %s", item.Type)
+		}
+		if err := json.Unmarshal(item.Options, mapper); err != nil {
+			return err
+		}
+		switch v := mapper.(type) { // the mappings are stored as values
+		case *ValueMapper:
+			mappings = append(mappings, *v)
+		case *RangeValueMapper:
+			mappings = append(mappings, *v)
+		case *SpecialValueMapper:
+			mappings = append(mappings, *v)
 		}
 	}
-
 	*m = mappings
-	return iter.Error
+	return nil
 }
 
 // ValueMapper converts one set of strings to another

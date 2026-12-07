@@ -3,21 +3,21 @@ package data
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"math"
 	"strconv"
 	"time"
-	"unsafe"
 
 	"github.com/apache/arrow-go/v18/arrow"
 	"github.com/apache/arrow-go/v18/arrow/array"
 	"github.com/apache/arrow-go/v18/arrow/ipc"
-	jsoniter "github.com/json-iterator/go"
 	"github.com/mattetti/filebuffer"
 
-	sdkjsoniter "github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 const simpleTypeString = "string"
@@ -29,36 +29,6 @@ const simpleTypeOther = "other"
 
 const jsonKeySchema = "schema"
 const jsonKeyData = "data"
-
-func init() { //nolint:gochecknoinits
-	jsoniter.RegisterTypeEncoder("data.Frame", &dataFrameCodec{})
-	jsoniter.RegisterTypeDecoder("data.Frame", &dataFrameCodec{})
-}
-
-type dataFrameCodec struct{}
-
-func (codec *dataFrameCodec) IsEmpty(ptr unsafe.Pointer) bool {
-	f := (*Frame)(ptr)
-	return f.Fields == nil && f.RefID == "" && f.Meta == nil
-}
-
-func (codec *dataFrameCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
-	f := (*Frame)(ptr)
-	writeDataFrame(f, stream, true, true)
-}
-
-func (codec *dataFrameCodec) Decode(ptr unsafe.Pointer, iter *jsoniter.Iterator) {
-	frame := Frame{}
-	err := readDataFrameJSON(&frame, iter)
-	if err != nil {
-		// keep existing iter error if it exists
-		if iter.Error == nil {
-			iter.Error = err
-		}
-		return
-	}
-	*((*Frame)(ptr)) = frame
-}
 
 // FrameInclude - custom type to hold Frame serialization options.
 type FrameInclude int
@@ -111,39 +81,27 @@ func (f *FrameJSONCache) SameSchema(dst *FrameJSONCache) bool {
 	return bytes.Equal(f.schema, dst.schema)
 }
 
-// SetData updates the data bytes with new values
+// setData updates the data bytes with new values
 func (f *FrameJSONCache) setData(frame *Frame) error {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
-
-	writeDataFrameData(frame, stream)
-	if stream.Error != nil {
-		return stream.Error
+	data, err := sdkjson.Marshal(func(enc *jsontext.Encoder) error {
+		return writeDataFrameData(enc, frame)
+	})
+	if err != nil {
+		return err
 	}
-
-	buf := stream.Buffer()
-	data := make([]byte, len(buf))
-	copy(data, buf) // don't hold the internal jsoniter buffer
 	f.data = data
 	return nil
 }
 
-// SetSchema updates the schema bytes with new values
+// setSchema updates the schema bytes with new values
 func (f *FrameJSONCache) setSchema(frame *Frame) error {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
-
-	writeDataFrameSchema(frame, stream)
-	if stream.Error != nil {
-		return stream.Error
+	schema, err := sdkjson.Marshal(func(enc *jsontext.Encoder) error {
+		return writeDataFrameSchema(enc, frame)
+	})
+	if err != nil {
+		return err
 	}
-
-	buf := stream.Buffer()
-	data := make([]byte, len(buf))
-	copy(data, buf) // don't hold the internal jsoniter buffer
-	f.schema = data
+	f.schema = schema
 	return nil
 }
 
@@ -158,22 +116,14 @@ func (f *FrameJSONCache) MarshalJSON() ([]byte, error) {
 //
 // NOTE: the format should be considered experimental until grafana 8 is released.
 func FrameToJSON(frame *Frame, include FrameInclude) ([]byte, error) {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
-
 	includeSchema := include == IncludeAll || include == IncludeSchemaOnly
 	includeData := include == IncludeAll || include == IncludeDataOnly
-
-	writeDataFrame(frame, stream, includeSchema, includeData)
-	if stream.Error != nil {
-		return nil, stream.Error
-	}
-
-	return append([]byte(nil), stream.Buffer()...), nil
+	return sdkjson.Marshal(func(enc *jsontext.Encoder) error {
+		return writeDataFrame(enc, frame, includeSchema, includeData)
+	})
 }
 
-// FrameToJSON creates an object that holds schema and data independently.  This is
+// FrameToJSONCache creates an object that holds schema and data independently.  This is
 // useful for explicit control between the data and schema.
 // For standard json serialization use `json.Marshal(frame)`
 //
@@ -212,37 +162,40 @@ type schemaField struct {
 	TypeInfo fieldTypeInfo `json:"typeInfo,omitempty"`
 }
 
+// AppendJSONData reads a {"data":...} payload and appends its rows to frame.
 func AppendJSONData(frame *Frame, data []byte) error {
-	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, data)
-	for l1Field := iter.ReadObject(); l1Field != ""; l1Field = iter.ReadObject() {
-		switch l1Field {
-		case jsonKeySchema:
-			return fmt.Errorf("the payload may not include the schema")
-
-		case jsonKeyData:
-			buffer := frame.EmptyCopy()
-			if err := readFrameData(iter, buffer); err != nil {
-				return err
+	return sdkjson.Unmarshal(data, func(dec *jsontext.Decoder) error {
+		return sdkjson.ReadObject(dec, func(name string) error {
+			switch name {
+			case jsonKeySchema:
+				return fmt.Errorf("the payload may not include the schema")
+			case jsonKeyData:
+				buffer := frame.EmptyCopy()
+				if err := readFrameData(dec, buffer); err != nil {
+					return err
+				}
+				for i, field := range frame.Fields {
+					field.AppendAll(buffer.Fields[i])
+				}
+				return nil
+			default:
+				return fmt.Errorf("append data: unexpected field: %s", name)
 			}
-			for i, field := range frame.Fields {
-				field.AppendAll(buffer.Fields[i])
-			}
-
-		default:
-			iter.ReportError("append data", "unexpected field: "+l1Field)
-		}
-	}
-	return iter.Error
+		})
+	})
 }
 
-func readDataFrameJSON(frame *Frame, iter *jsoniter.Iterator) error {
-	for l1Field := iter.ReadObject(); l1Field != ""; l1Field = iter.ReadObject() {
-		switch l1Field {
+//-----------------------------------------------------------------
+// Readers
+//-----------------------------------------------------------------
+
+func readDataFrameJSON(dec *jsontext.Decoder, frame *Frame) error {
+	return sdkjson.ReadObject(dec, func(name string) error {
+		switch name {
 		case jsonKeySchema:
 			schema := frameSchema{}
-			iter.ReadVal(&schema)
-			if iter.Error != nil {
-				return iter.Error
+			if err := jsonv2.UnmarshalDecode(dec, &schema, sdkjson.V1); err != nil {
+				return err
 			}
 			frame.Name = schema.Name
 			frame.RefID = schema.RefID
@@ -250,10 +203,12 @@ func readDataFrameJSON(frame *Frame, iter *jsoniter.Iterator) error {
 
 			// Create a new field for each object
 			for _, f := range schema.Fields {
+				if f == nil {
+					return errors.New("bind schema: null field")
+				}
 				ft := f.TypeInfo.Frame
 				if ft == FieldTypeUnknown {
-					iter.ReportError("bind schema", fmt.Sprintf("field %q has no type", f.Name))
-					return iter.Error
+					return fmt.Errorf("bind schema: field %q has no type", f.Name)
 				}
 				if f.TypeInfo.Nullable {
 					ft = ft.NullableType()
@@ -264,140 +219,157 @@ func readDataFrameJSON(frame *Frame, iter *jsoniter.Iterator) error {
 				tmp.Config = f.Config
 				frame.Fields = append(frame.Fields, tmp)
 			}
+			return nil
 
 		case jsonKeyData:
-			err := readFrameData(iter, frame)
-			if err != nil {
-				return err
-			}
+			return readFrameData(dec, frame)
 
 		default:
-			iter.ReportError("bind l1", "unexpected field: "+l1Field)
+			return fmt.Errorf("bind l1: unexpected field: %s", name)
 		}
-	}
-	return iter.Error
+	})
 }
 
-func readDataFramesJSON(frames *Frames, iter *jsoniter.Iterator) error {
-	for iter.ReadArray() {
+func readDataFramesJSON(dec *jsontext.Decoder, frames *Frames) error {
+	return sdkjson.ReadArray(dec, func() error {
+		if null, err := sdkjson.ReadNull(dec); null || err != nil {
+			if err == nil {
+				*frames = append(*frames, nil)
+			}
+			return err
+		}
 		frame := &Frame{}
-		iter.ReadVal(frame)
-		if iter.Error != nil {
-			return iter.Error
+		if err := readDataFrameJSON(dec, frame); err != nil {
+			return err
 		}
 		*frames = append(*frames, frame)
-	}
-	return iter.Error
+		return nil
+	})
 }
 
-func readFrameData(iter *jsoniter.Iterator, frame *Frame) error {
-	var readValues, readNanos bool
-	nanos := make([][]int64, len(frame.Fields))
-	for l2Field := iter.ReadObject(); l2Field != ""; l2Field = iter.ReadObject() {
-		switch l2Field {
+func readFrameData(dec *jsontext.Decoder, frame *Frame) error {
+	var haveValues bool
+	nanos := make([][]int64, len(frame.Fields)) // nanos that arrive before the values
+	return sdkjson.ReadObject(dec, func(name string) error {
+		switch name {
 		case "values":
-			if !iter.ReadArray() {
-				continue // empty fields
-			}
-			var fieldIndex int
-			// Load the first field with a generic interface.
-			// The length of the first will be assumed for the other fields
-			// and can have a specialized parser
-			if frame.Fields == nil {
-				return errors.New("fields is nil, malformed key order or frame without schema")
-			}
-
-			field := frame.Fields[0]
-			vec, err := jsonValuesToVector(iter, field.Type())
-			if err != nil {
-				return err
-			}
-			field.vector = vec
-			size := vec.Len()
-
-			addNanos := func() {
-				if readNanos {
-					if nanos[fieldIndex] != nil {
-						for i := range size {
-							t, ok := field.ConcreteAt(i)
-							if !ok {
-								continue
-							}
-							field.Set(i, t.(time.Time).Add(time.Nanosecond*time.Duration(nanos[fieldIndex][i])))
-						}
-					}
+			fieldIndex := 0
+			size := -1 // the first array sets the length that the others must match
+			err := sdkjson.ReadArray(dec, func() error {
+				if frame.Fields == nil {
+					return errors.New("fields is nil, malformed key order or frame without schema")
 				}
-			}
-
-			addNanos()
-			fieldIndex++
-			for iter.ReadArray() {
 				if fieldIndex >= len(frame.Fields) {
 					return fmt.Errorf("data has more value arrays than the %d fields in the schema", len(frame.Fields))
 				}
-				field = frame.Fields[fieldIndex]
-				vec, err = readVector(iter, field.Type(), size)
+				field := frame.Fields[fieldIndex]
+				vec, err := readVector(dec, field.Type(), size)
 				if err != nil {
-					return err
+					return fmt.Errorf("field %d (%q): %w", fieldIndex, field.Name, err)
 				}
-
 				field.vector = vec
-				addNanos()
+				size = vec.Len()
+				if ns := nanos[fieldIndex]; ns != nil {
+					if err := addNanos(field, ns); err != nil {
+						return err
+					}
+				}
 				fieldIndex++
-			}
-			readValues = true
+				return nil
+			})
+			haveValues = true
+			return err
 
 		case "entities":
 			fieldIndex := 0
-			for iter.ReadArray() {
-				t := iter.WhatIsNext()
-				if t == sdkjsoniter.ObjectValue {
-					for l3Field := iter.ReadObject(); l3Field != ""; l3Field = iter.ReadObject() {
-						field := frame.Fields[fieldIndex]
-						replace := getReplacementValue(l3Field, field.Type())
-						for iter.ReadArray() {
-							idx := iter.ReadInt()
-							field.vector.SetConcrete(idx, replace)
-						}
-					}
-				} else {
-					iter.ReadAny() // skip nils
+			return sdkjson.ReadArray(dec, func() error {
+				if fieldIndex >= len(frame.Fields) {
+					return fmt.Errorf("data has more entity lists than the %d fields in the schema", len(frame.Fields))
 				}
+				field := frame.Fields[fieldIndex]
 				fieldIndex++
-			}
+				if null, err := sdkjson.ReadNull(dec); null || err != nil {
+					return err
+				}
+				if ft := field.Type().NonNullableType(); ft != FieldTypeFloat64 && ft != FieldTypeFloat32 {
+					return fmt.Errorf("entities: field %q is not a float field", field.Name)
+				}
+				return sdkjson.ReadObject(dec, func(key string) error {
+					replace := getReplacementValue(key, field.Type())
+					return sdkjson.ReadArray(dec, func() error {
+						idx, err := readIndex(dec, field.Len())
+						if err != nil {
+							return fmt.Errorf("entities: %w", err)
+						}
+						field.vector.SetConcrete(idx, replace)
+						return nil
+					})
+				})
+			})
 
 		case "nanos":
 			fieldIndex := 0
-			for iter.ReadArray() {
-				field := frame.Fields[fieldIndex]
-
-				t := iter.WhatIsNext()
-				if t == sdkjsoniter.ArrayValue {
-					for idx := 0; iter.ReadArray(); idx++ {
-						ns := iter.ReadInt64()
-						if readValues {
-							t, ok := field.vector.ConcreteAt(idx)
-							if !ok {
-								continue
-							}
-							tWithNS := t.(time.Time).Add(time.Nanosecond * time.Duration(ns))
-							field.vector.SetConcrete(idx, tWithNS)
-							continue
-						}
-						if idx == 0 {
-							nanos[fieldIndex] = append(nanos[fieldIndex], ns)
-						}
-					}
-				} else {
-					iter.ReadAny() // skip nils
+			return sdkjson.ReadArray(dec, func() error {
+				if fieldIndex >= len(frame.Fields) {
+					return fmt.Errorf("data has more nanosecond lists than the %d fields in the schema", len(frame.Fields))
 				}
+				field := frame.Fields[fieldIndex]
+				i := fieldIndex
 				fieldIndex++
-			}
+				if null, err := sdkjson.ReadNull(dec); null || err != nil {
+					return err
+				}
+				ns, err := readValues(dec, -1, parseInt[int64])
+				if err != nil {
+					return fmt.Errorf("nanos: %w", err)
+				}
+				if !haveValues {
+					nanos[i] = ns
+					return nil
+				}
+				return addNanos(field, ns)
+			})
 
-			readNanos = true
+		default:
+			return dec.SkipValue()
 		}
+	})
+}
+
+// addNanos adds the sub-millisecond part of each time, which the values only carry to the millisecond.
+func addNanos(field *Field, ns []int64) error {
+	if !field.Type().Time() {
+		return fmt.Errorf("nanos: field %q is not a time field", field.Name)
+	}
+	if len(ns) > field.Len() {
+		return fmt.Errorf("nanos: %d offsets for %d values", len(ns), field.Len())
+	}
+	for i, n := range ns {
+		if n == 0 {
+			continue
+		}
+		t, ok := field.ConcreteAt(i)
+		if !ok {
+			continue
+		}
+		field.vector.SetConcrete(i, t.(time.Time).Add(time.Duration(n)))
 	}
 	return nil
+}
+
+func readIndex(dec *jsontext.Decoder, size int) (int, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return 0, err
+	}
+	idx, err := parseInt[int64](tok)
+	if err != nil {
+		return 0, err
+	}
+	if idx < 0 || idx >= int64(size) {
+		return 0, fmt.Errorf("index %d out of range for %d values", idx, size)
+	}
+	return int(idx), nil
 }
 
 func getReplacementValue(key string, ft FieldType) any {
@@ -414,350 +386,335 @@ func getReplacementValue(key string, ft FieldType) any {
 	return v
 }
 
-func float64FromJSON(v any) (float64, error) {
-	fV, ok := v.(float64)
-	if ok {
-		return fV, nil
-	}
-	iV, ok := v.(int64)
-	if ok {
-		fV = float64(iV)
-		return fV, nil
-	}
-	iiV, ok := v.(int)
-	if ok {
-		fV = float64(iiV)
-		return fV, nil
-	}
-	sV, ok := v.(string)
-	if ok {
-		return strconv.ParseFloat(sV, 64)
-	}
-
-	return 0, fmt.Errorf("unable to convert float64 in json [%T]", v)
-}
-
-func int64FromJSON(v any) (int64, error) {
-	iV, ok := v.(int64)
-	if ok {
-		return iV, nil
-	}
-	sV, ok := v.(string)
-	if ok {
-		return strconv.ParseInt(sV, 0, 64)
-	}
-	fV, ok := v.(float64)
-	if ok {
-		return int64(fV), nil
-	}
-
-	return 0, fmt.Errorf("unable to convert int64 in json [%T]", v)
-}
-
-// in this path, we do not yet know the length and must discover it from the array
+// readVector reads one array of values. size is the length the array must have, or -1 if unknown.
+//
 // nolint:gocyclo
-func jsonValuesToVector(iter *jsoniter.Iterator, ft FieldType) (vector, error) {
-	itere := sdkjsoniter.NewIterator(iter)
-	// we handle Uint64 differently because the regular method for unmarshalling to []any does not work for uint64 correctly
-	// due to jsoniter parsing logic that automatically converts all numbers to float64.
-	// We can't use readUint64VectorJSON here because the size of the array is not known and the function requires the length parameter
+func readVector(dec *jsontext.Decoder, ft FieldType, size int) (vector, error) {
 	switch ft {
-	case FieldTypeUint64:
-		parseUint64 := func(s string) (uint64, error) {
-			return strconv.ParseUint(s, 0, 64)
-		}
-		u, err := readArrayOfNumbers[uint64](itere, parseUint64, itere.ReadUint64)
-		if err != nil {
-			return nil, err
-		}
-		return newUint64VectorWithValues(u), nil
-
-	case FieldTypeNullableUint64:
-		parseUint64 := func(s string) (*uint64, error) {
-			u, err := strconv.ParseUint(s, 0, 64)
-			if err != nil {
-				return nil, err
-			}
-			return &u, nil
-		}
-		u, err := readArrayOfNumbers[*uint64](itere, parseUint64, itere.ReadUint64Pointer)
-		if err != nil {
-			return nil, err
-		}
-		return newNullableUint64VectorWithValues(u), nil
-
-	case FieldTypeInt64:
-		vals := newInt64Vector(0)
-		for iter.ReadArray() {
-			v := iter.ReadInt64()
-			vals.Append(v)
-		}
-		return vals, nil
-
-	case FieldTypeNullableInt64:
-		vals := newNullableInt64Vector(0)
-		for iter.ReadArray() {
-			t := iter.WhatIsNext()
-			if t == sdkjsoniter.NilValue {
-				iter.ReadNil()
-				vals.Append(nil)
-			} else {
-				v := iter.ReadInt64()
-				vals.Append(&v)
-			}
-		}
-		return vals, nil
-
-	case FieldTypeJSON, FieldTypeNullableJSON:
-		vals := newJsonRawMessageVector(0)
-		for iter.ReadArray() {
-			var v json.RawMessage
-			t := iter.WhatIsNext()
-			if t == sdkjsoniter.NilValue {
-				iter.ReadNil()
-			} else {
-				iter.ReadVal(&v)
-			}
-			vals.Append(v)
-		}
-
-		// Convert this to the pointer flavor
-		if ft == FieldTypeNullableJSON {
-			size := vals.Len()
-			nullable := newNullableJsonRawMessageVector(size)
-			for i := range size {
-				v := vals.At(i).(json.RawMessage)
-				nullable.Set(i, &v)
-			}
-			return nullable, nil
-		}
-
-		return vals, nil
-	}
-
-	// if it's not uint64 field, handle the array the old way
-	convert := func(v any) (any, error) {
-		return v, nil
-	}
-
-	switch ft.NonNullableType() {
-	case FieldTypeTime:
-		convert = func(v any) (any, error) {
-			fV, ok := v.(float64)
-			if !ok {
-				return nil, fmt.Errorf("error reading time")
-			}
-			return time.Unix(0, int64(fV)*int64(time.Millisecond)).UTC(), nil
-		}
-
 	case FieldTypeUint8:
-		convert = func(v any) (any, error) {
-			iV, err := int64FromJSON(v)
-			return uint8(iV), err // #nosec G115
-		}
-
-	case FieldTypeUint16: // enums and uint16 share the same backings
-		convert = func(v any) (any, error) {
-			iV, err := int64FromJSON(v)
-			return uint16(iV), err // #nosec G115
-		}
-
-	case FieldTypeEnum: // enums and uint16 share the same backings
-		convert = func(v any) (any, error) {
-			iV, err := int64FromJSON(v)
-			return EnumItemIndex(iV), err // #nosec G115
-		}
-
+		return readVec[uint8, uint8Vector](dec, size, parseUint[uint8])
+	case FieldTypeNullableUint8:
+		return readNullableVec[uint8, nullableUint8Vector](dec, size, parseUint[uint8])
+	case FieldTypeUint16:
+		return readVec[uint16, uint16Vector](dec, size, parseUint[uint16])
+	case FieldTypeNullableUint16:
+		return readNullableVec[uint16, nullableUint16Vector](dec, size, parseUint[uint16])
 	case FieldTypeUint32:
-		convert = func(v any) (any, error) {
-			iV, err := int64FromJSON(v)
-			return uint32(iV), err // #nosec G115
-		}
+		return readVec[uint32, uint32Vector](dec, size, parseUint[uint32])
+	case FieldTypeNullableUint32:
+		return readNullableVec[uint32, nullableUint32Vector](dec, size, parseUint[uint32])
+	case FieldTypeUint64:
+		return readVec[uint64, uint64Vector](dec, size, parseUint[uint64])
+	case FieldTypeNullableUint64:
+		return readNullableVec[uint64, nullableUint64Vector](dec, size, parseUint[uint64])
 	case FieldTypeInt8:
-		convert = func(v any) (any, error) {
-			iV, err := int64FromJSON(v)
-			return int8(iV), err // #nosec G115
-		}
-
+		return readVec[int8, int8Vector](dec, size, parseInt[int8])
+	case FieldTypeNullableInt8:
+		return readNullableVec[int8, nullableInt8Vector](dec, size, parseInt[int8])
 	case FieldTypeInt16:
-		convert = func(v any) (any, error) {
-			iV, err := int64FromJSON(v)
-			return int16(iV), err // #nosec G115
-		}
-
+		return readVec[int16, int16Vector](dec, size, parseInt[int16])
+	case FieldTypeNullableInt16:
+		return readNullableVec[int16, nullableInt16Vector](dec, size, parseInt[int16])
 	case FieldTypeInt32:
-		convert = func(v any) (any, error) {
-			iV, err := int64FromJSON(v)
-			return int32(iV), err // #nosec G115
-		}
-
+		return readVec[int32, int32Vector](dec, size, parseInt[int32])
+	case FieldTypeNullableInt32:
+		return readNullableVec[int32, nullableInt32Vector](dec, size, parseInt[int32])
+	case FieldTypeInt64:
+		return readVec[int64, int64Vector](dec, size, parseInt[int64])
+	case FieldTypeNullableInt64:
+		return readNullableVec[int64, nullableInt64Vector](dec, size, parseInt[int64])
 	case FieldTypeFloat32:
-		convert = func(v any) (any, error) {
-			fV, err := float64FromJSON(v)
-			return float32(fV), err
-		}
-
+		return readVec[float32, float32Vector](dec, size, parseFloat[float32])
+	case FieldTypeNullableFloat32:
+		return readNullableVec[float32, nullableFloat32Vector](dec, size, parseFloat[float32])
 	case FieldTypeFloat64:
-		convert = func(v any) (any, error) {
-			return float64FromJSON(v)
-		}
-
+		return readVec[float64, float64Vector](dec, size, parseFloat[float64])
+	case FieldTypeNullableFloat64:
+		return readNullableVec[float64, nullableFloat64Vector](dec, size, parseFloat[float64])
 	case FieldTypeString:
-		convert = func(v any) (any, error) {
-			str, ok := v.(string)
-			if ok {
-				return str, nil
-			}
-			return fmt.Sprintf("%v", v), nil
-		}
-
+		return readVec[string, stringVector](dec, size, parseString)
+	case FieldTypeNullableString:
+		return readNullableVec[string, nullableStringVector](dec, size, parseString)
 	case FieldTypeBool:
-		convert = func(v any) (any, error) {
-			val := v.(bool)
-			return val, nil
-		}
-
-	case FieldTypeJSON:
-		convert = func(v any) (any, error) {
-			r, ok := v.(json.RawMessage)
-			if ok {
-				return r, nil
-			}
-			return nil, fmt.Errorf("unable to convert to json.RawMessage")
-		}
+		return readVec[bool, boolVector](dec, size, parseBool)
+	case FieldTypeNullableBool:
+		return readNullableVec[bool, nullableBoolVector](dec, size, parseBool)
+	case FieldTypeEnum:
+		return readVec[EnumItemIndex, enumVector](dec, size, parseUint[EnumItemIndex])
+	case FieldTypeNullableEnum:
+		return readNullableVec[EnumItemIndex, nullableEnumVector](dec, size, parseUint[EnumItemIndex])
+	case FieldTypeTime:
+		return readVec[time.Time, timeTimeVector](dec, size, parseTime)
+	case FieldTypeNullableTime:
+		return readNullableVec[time.Time, nullableTimeTimeVector](dec, size, parseTime)
+	case FieldTypeJSON, FieldTypeNullableJSON:
+		return readJSONVector(dec, ft == FieldTypeNullableJSON, size)
 	}
+	return nil, fmt.Errorf("unsupported type: %s", ft.ItemTypeString())
+}
 
-	arr := make([]any, 0)
-	err := itere.ReadVal(&arr)
+// readVec reads an array into a vector whose nulls are zero values.
+func readVec[T any, V ~[]T, P interface {
+	*V
+	vector
+}](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) (vector, error) {
+	vals, _, err := readValuesNulls(dec, size, parse, false)
 	if err != nil {
 		return nil, err
 	}
-	f := NewFieldFromFieldType(ft, len(arr))
-	for i, v := range arr {
-		if v != nil {
-			norm, err := convert(v)
-			if err != nil {
-				return nil, err
-			}
-			f.vector.SetConcrete(i, norm) // will be pointer for nullable types
-		}
-	}
-	return f.vector, nil
+	v := V(vals)
+	return P(&v), nil
 }
 
-func readArrayOfNumbers[T any](iter *sdkjsoniter.Iterator, parse func(string) (T, error), reader func() (T, error)) ([]T, error) {
-	var def T
-	var result []T
+// readNullableVec reads an array into a vector of pointers. The values share one backing array,
+// so a column costs a few allocations however long it is.
+func readNullableVec[T any, V ~[]*T, P interface {
+	*V
+	vector
+}](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) (vector, error) {
+	vals, nulls, err := readValuesNulls(dec, size, parse, true)
+	if err != nil {
+		return nil, err
+	}
+	ptrs := make(V, len(vals))
+	for i := range vals {
+		if nulls == nil || !nulls[i] {
+			ptrs[i] = &vals[i]
+		}
+	}
+	return P(&ptrs), nil
+}
+
+func readValues[T any](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) ([]T, error) {
+	vals, _, err := readValuesNulls(dec, size, parse, false)
+	return vals, err
+}
+
+// readValuesNulls reads an array of scalars; a null is read as the zero value. If trackNulls is
+// set, nulls[i] reports whether element i was null (nulls stays nil when there were none).
+func readValuesNulls[T any](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error), trackNulls bool) ([]T, []bool, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return nil, nil, err
+	}
+	switch tok.Kind() {
+	case '[':
+	case 'n':
+		if size <= 0 {
+			return []T{}, nil, nil
+		}
+		fallthrough
+	default:
+		return nil, nil, fmt.Errorf("expected an array of values, found %v", tok.Kind())
+	}
+
+	vals := make([]T, 0, max(size, 0))
+	var nulls []bool
 	for {
-		next, err := iter.ReadArray()
+		tok, err := dec.ReadToken()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if !next {
-			break
+		switch tok.Kind() {
+		case ']':
+			if size >= 0 && len(vals) != size {
+				return nil, nil, fmt.Errorf("expected %d values, found %d", size, len(vals))
+			}
+			return vals, nulls, nil
+		case 'n':
+			if trackNulls {
+				if nulls == nil {
+					nulls = make([]bool, len(vals), max(size, len(vals)+1))
+				}
+				nulls = append(nulls, true)
+			}
+			var zero T
+			vals = append(vals, zero)
+		default:
+			v, err := parse(tok)
+			if err != nil {
+				return nil, nil, fmt.Errorf("value %d: %w", len(vals), err)
+			}
+			if nulls != nil {
+				nulls = append(nulls, false)
+			}
+			vals = append(vals, v)
 		}
-		nextType, err := iter.WhatIsNext()
-		if err != nil {
-			return nil, err
-		}
-		switch nextType {
-		case sdkjsoniter.StringValue:
-			str, err := iter.ReadString()
-			if err != nil {
-				return nil, err
-			}
-			u, err := parse(str)
-			if err != nil {
-				return nil, iter.ReportError(fmt.Sprintf("readArrayOfNumbers[%T]", def), "cannot parse string")
-			}
-			result = append(result, u)
-		case sdkjsoniter.NilValue:
-			_, err := iter.ReadNil()
-			if err != nil {
-				return nil, err
-			}
-			// add T's default value. For reference type it will be nil, for value types the default value such as 0, false, ""
-			// This is the same logic as in `read<Type>VectorJSON`
-			result = append(result, def)
-		default: // read as a number, if it is not expected field type, there will be error.
-			u, err := reader()
-			if err != nil {
-				return nil, err
-			}
-			result = append(result, u)
+		if size >= 0 && len(vals) > size {
+			return nil, nil, fmt.Errorf("expected %d values, found more", size)
 		}
 	}
-	return result, nil
 }
 
-// nolint:gocyclo
-func readVector(iter *jsoniter.Iterator, ft FieldType, size int) (vector, error) {
-	switch ft {
-	// Manual
-	case FieldTypeTime:
-		return readTimeVectorJSON(iter, false, size)
-	case FieldTypeNullableTime:
-		return readTimeVectorJSON(iter, true, size)
-	case FieldTypeJSON:
-		return readJSONVectorJSON(iter, false, size)
-	case FieldTypeNullableJSON:
-		return readJSONVectorJSON(iter, true, size)
-
-	// Generated
-	case FieldTypeUint8:
-		return readUint8VectorJSON(iter, size)
-	case FieldTypeNullableUint8:
-		return readNullableUint8VectorJSON(iter, size)
-	case FieldTypeUint16:
-		return readUint16VectorJSON(iter, size)
-	case FieldTypeNullableUint16:
-		return readNullableUint16VectorJSON(iter, size)
-	case FieldTypeUint32:
-		return readUint32VectorJSON(iter, size)
-	case FieldTypeNullableUint32:
-		return readNullableUint32VectorJSON(iter, size)
-	case FieldTypeUint64:
-		return readUint64VectorJSON(iter, size)
-	case FieldTypeNullableUint64:
-		return readNullableUint64VectorJSON(iter, size)
-	case FieldTypeInt8:
-		return readInt8VectorJSON(iter, size)
-	case FieldTypeNullableInt8:
-		return readNullableInt8VectorJSON(iter, size)
-	case FieldTypeInt16:
-		return readInt16VectorJSON(iter, size)
-	case FieldTypeNullableInt16:
-		return readNullableInt16VectorJSON(iter, size)
-	case FieldTypeInt32:
-		return readInt32VectorJSON(iter, size)
-	case FieldTypeNullableInt32:
-		return readNullableInt32VectorJSON(iter, size)
-	case FieldTypeInt64:
-		return readInt64VectorJSON(iter, size)
-	case FieldTypeNullableInt64:
-		return readNullableInt64VectorJSON(iter, size)
-	case FieldTypeFloat32:
-		return readFloat32VectorJSON(iter, size)
-	case FieldTypeNullableFloat32:
-		return readNullableFloat32VectorJSON(iter, size)
-	case FieldTypeFloat64:
-		return readFloat64VectorJSON(iter, size)
-	case FieldTypeNullableFloat64:
-		return readNullableFloat64VectorJSON(iter, size)
-	case FieldTypeString:
-		return readStringVectorJSON(iter, size)
-	case FieldTypeNullableString:
-		return readNullableStringVectorJSON(iter, size)
-	case FieldTypeBool:
-		return readBoolVectorJSON(iter, size)
-	case FieldTypeNullableBool:
-		return readNullableBoolVectorJSON(iter, size)
-	case FieldTypeEnum:
-		return readEnumVectorJSON(iter, size)
-	case FieldTypeNullableEnum:
-		return readNullableEnumVectorJSON(iter, size)
+func readJSONVector(dec *jsontext.Decoder, nullable bool, size int) (vector, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return nil, err
 	}
-	return nil, fmt.Errorf("unsuppoted type: %s", ft.ItemTypeString())
+	switch tok.Kind() {
+	case '[':
+	case 'n':
+		if size <= 0 {
+			if nullable {
+				return newNullableJsonRawMessageVector(0), nil
+			}
+			return newJsonRawMessageVector(0), nil
+		}
+		fallthrough
+	default:
+		return nil, fmt.Errorf("expected an array of values, found %v", tok.Kind())
+	}
+
+	var vals []*json.RawMessage
+	for dec.PeekKind() != ']' {
+		if dec.PeekKind() == 0 { // a read or syntax error; ReadToken reports it
+			if _, err := dec.ReadToken(); err != nil {
+				return nil, err
+			}
+			return nil, io.ErrUnexpectedEOF
+		}
+		if null, err := sdkjson.ReadNull(dec); err != nil {
+			return nil, err
+		} else if null {
+			vals = append(vals, nil)
+			continue
+		}
+		v, err := dec.ReadValue()
+		if err != nil {
+			return nil, err
+		}
+		raw := json.RawMessage(bytes.Clone(v))
+		vals = append(vals, &raw)
+	}
+	if _, err := dec.ReadToken(); err != nil {
+		return nil, err
+	}
+	if size >= 0 && len(vals) != size {
+		return nil, fmt.Errorf("expected %d values, found %d", size, len(vals))
+	}
+
+	if nullable {
+		v := nullableJsonRawMessageVector(vals)
+		return &v, nil
+	}
+	v := make(jsonRawMessageVector, len(vals))
+	for i, raw := range vals {
+		if raw != nil {
+			v[i] = *raw
+		}
+	}
+	return &v, nil
+}
+
+// The parse functions are lenient in the same ways the json-iterator reader was: numbers may be
+// quoted, integers may be written as floats, and strings may be numbers or booleans.
+
+type signed interface {
+	~int8 | ~int16 | ~int32 | ~int64
+}
+
+type unsigned interface {
+	~uint8 | ~uint16 | ~uint32 | ~uint64
+}
+
+func parseInt[T signed](tok jsontext.Token) (T, error) {
+	var n int64
+	var err error
+	switch tok.Kind() {
+	case '0':
+		n, err = tok.Int()
+		if err != nil && errors.Is(err, strconv.ErrSyntax) { // a fraction or an exponent
+			var f float64
+			if f, err = tok.Float(); err == nil {
+				if f < math.MinInt64 || f >= math.MaxInt64 {
+					err = strconv.ErrRange
+				}
+				n = int64(f)
+			}
+		}
+	case '"':
+		n, err = strconv.ParseInt(tok.String(), 0, 64)
+	default:
+		return 0, fmt.Errorf("expected a number, found %v", tok.Kind())
+	}
+	if err != nil {
+		return 0, err
+	}
+	if v := T(n); int64(v) == n {
+		return v, nil
+	}
+	return 0, fmt.Errorf("%d overflows %T", n, T(0))
+}
+
+func parseUint[T unsigned](tok jsontext.Token) (T, error) {
+	var n uint64
+	var err error
+	switch tok.Kind() {
+	case '0':
+		n, err = tok.Uint()
+		if err != nil && errors.Is(err, strconv.ErrSyntax) { // a fraction, an exponent or a sign
+			var f float64
+			if f, err = tok.Float(); err == nil {
+				if f < 0 || f >= math.MaxUint64 {
+					err = strconv.ErrRange
+				}
+				n = uint64(f)
+			}
+		}
+	case '"':
+		n, err = strconv.ParseUint(tok.String(), 0, 64)
+	default:
+		return 0, fmt.Errorf("expected a number, found %v", tok.Kind())
+	}
+	if err != nil {
+		return 0, err
+	}
+	if v := T(n); uint64(v) == n {
+		return v, nil
+	}
+	return 0, fmt.Errorf("%d overflows %T", n, T(0))
+}
+
+func parseFloat[T ~float32 | ~float64](tok jsontext.Token) (T, error) {
+	switch tok.Kind() {
+	case '0':
+		f, err := tok.Float()
+		return T(f), err
+	case '"':
+		f, err := strconv.ParseFloat(tok.String(), 64)
+		return T(f), err
+	}
+	return 0, fmt.Errorf("expected a number, found %v", tok.Kind())
+}
+
+func parseString(tok jsontext.Token) (string, error) {
+	switch tok.Kind() {
+	case '"':
+		return tok.String(), nil
+	case '0':
+		f, err := tok.Float()
+		return fmt.Sprint(f), err
+	case 't', 'f':
+		return strconv.FormatBool(tok.Bool()), nil
+	}
+	return "", fmt.Errorf("expected a string, found %v", tok.Kind())
+}
+
+func parseBool(tok jsontext.Token) (bool, error) {
+	switch tok.Kind() {
+	case 't', 'f':
+		return tok.Bool(), nil
+	}
+	return false, fmt.Errorf("expected a boolean, found %v", tok.Kind())
+}
+
+// parseTime reads epoch milliseconds.
+func parseTime(tok jsontext.Token) (time.Time, error) {
+	ms, err := parseInt[int64](tok)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Unix(ms/1e3, (ms%1e3)*1e6).UTC(), nil
 }
 
 // This returns the type name that is used in javascript
@@ -831,263 +788,429 @@ type fieldEntityLookup struct {
 	NegInf []int `json:"NegInf,omitempty"`
 }
 
-const (
-	entityNaN         = "NaN"
-	entityPositiveInf = "+Inf"
-	entityNegativeInf = "-Inf"
-)
-
-func (f *fieldEntityLookup) add(str string, idx int) {
-	switch str {
-	case entityPositiveInf:
-		f.Inf = append(f.Inf, idx)
-	case entityNegativeInf:
-		f.NegInf = append(f.NegInf, idx)
-	case entityNaN:
-		f.NaN = append(f.NaN, idx)
+// addSpecial records idx if v is NaN or infinite, which JSON cannot represent, and reports whether it did.
+func addSpecial(f **fieldEntityLookup, v float64, idx int) bool {
+	if !math.IsNaN(v) && !math.IsInf(v, 0) {
+		return false
 	}
-}
-
-func isSpecialEntity(v float64) (string, bool) {
+	if *f == nil {
+		*f = &fieldEntityLookup{}
+	}
 	switch {
 	case math.IsNaN(v):
-		return entityNaN, true
-	case math.IsInf(v, 1):
-		return entityPositiveInf, true
-	case math.IsInf(v, -1):
-		return entityNegativeInf, true
+		(*f).NaN = append((*f).NaN, idx)
+	case v > 0:
+		(*f).Inf = append((*f).Inf, idx)
 	default:
-		return "", false
+		(*f).NegInf = append((*f).NegInf, idx)
 	}
+	return true
 }
 
-func writeDataFrame(frame *Frame, stream *jsoniter.Stream, includeSchema bool, includeData bool) {
-	stream.WriteObjectStart()
+//-----------------------------------------------------------------
+// Writers
+//-----------------------------------------------------------------
+
+func writeDataFrame(enc *jsontext.Encoder, frame *Frame, includeSchema bool, includeData bool) error {
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
 	if includeSchema {
-		stream.WriteObjectField(jsonKeySchema)
-		writeDataFrameSchema(frame, stream)
-	}
-
-	if includeData {
-		if includeSchema {
-			stream.WriteMore()
+		if err := enc.WriteToken(jsontext.String(jsonKeySchema)); err != nil {
+			return err
 		}
-
-		stream.WriteObjectField(jsonKeyData)
-		writeDataFrameData(frame, stream)
+		if err := writeDataFrameSchema(enc, frame); err != nil {
+			return err
+		}
 	}
-	stream.WriteObjectEnd()
+	if includeData {
+		if err := enc.WriteToken(jsontext.String(jsonKeyData)); err != nil {
+			return err
+		}
+		if err := writeDataFrameData(enc, frame); err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndObject)
 }
 
-func writeDataFrameSchema(frame *Frame, stream *jsoniter.Stream) {
-	started := false
-	stream.WriteObjectStart()
+func writeDataFrameSchema(enc *jsontext.Encoder, frame *Frame) error {
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
 
 	if len(frame.Name) > 0 {
-		stream.WriteObjectField("name")
-		stream.WriteString(frame.Name)
-		started = true
+		w.Name("name")
+		w.String(frame.Name)
 	}
-
 	if len(frame.RefID) > 0 {
-		if started {
-			stream.WriteMore()
-		}
-		stream.WriteObjectField("refId")
-		stream.WriteString(frame.RefID)
-		started = true
+		w.Name("refId")
+		w.String(frame.RefID)
 	}
-
 	if frame.Meta != nil {
-		if started {
-			stream.WriteMore()
-		}
-		stream.WriteObjectField("meta")
-		stream.WriteVal(frame.Meta)
-		started = true
+		w.Name("meta")
+		w.Value(frame.Meta)
 	}
 
-	if started {
-		stream.WriteMore()
-	}
-	stream.WriteObjectField("fields")
-	stream.WriteArrayStart()
-	for i, f := range frame.Fields {
-		if i > 0 {
-			stream.WriteMore()
-		}
-		started = false
-		stream.WriteObjectStart()
+	w.Name("fields")
+	w.BeginArray()
+	for _, f := range frame.Fields {
+		w.BeginObject()
 		if len(f.Name) > 0 {
-			stream.WriteObjectField("name")
-			stream.WriteString(f.Name)
-			started = true
-		}
-
-		t, ok := getTypeScriptTypeString(f.Type())
-		if ok {
-			if started {
-				stream.WriteMore()
-			}
-			stream.WriteObjectField("type")
-			stream.WriteString(t)
-			started = true
+			w.Name("name")
+			w.String(f.Name)
 		}
 
 		ft := f.Type()
-		nnt := ft.NonNullableType()
-		if started {
-			stream.WriteMore()
+		if t, ok := getTypeScriptTypeString(ft); ok {
+			w.Name("type")
+			w.String(t)
 		}
-		stream.WriteObjectField("typeInfo")
-		stream.WriteObjectStart()
-		stream.WriteObjectField("frame")
-		stream.WriteString(nnt.ItemTypeString())
+
+		w.Name("typeInfo")
+		w.BeginObject()
+		w.Name("frame")
+		w.String(ft.NonNullableType().ItemTypeString())
 		if ft.Nullable() {
-			stream.WriteMore()
-			stream.WriteObjectField("nullable")
-			stream.WriteBool(true)
+			w.Name("nullable")
+			w.Bool(true)
 		}
-		stream.WriteObjectEnd()
-		started = true
+		w.EndObject()
 
 		if f.Labels != nil {
-			if started {
-				stream.WriteMore()
-			}
-			stream.WriteObjectField("labels")
-			stream.WriteVal(f.Labels)
-			started = true
+			w.Name("labels")
+			w.Do(f.Labels.MarshalJSONTo)
 		}
-
 		if f.Config != nil {
-			if started {
-				stream.WriteMore()
-			}
-			stream.WriteObjectField("config")
-			stream.WriteVal(f.Config)
+			w.Name("config")
+			w.Value(f.Config)
 		}
-
-		stream.WriteObjectEnd()
+		w.EndObject()
 	}
-	stream.WriteArrayEnd()
+	w.EndArray()
 
-	stream.WriteObjectEnd()
+	w.EndObject()
+	return w.Err()
 }
 
-func writeDataFrameData(frame *Frame, stream *jsoniter.Stream) {
-	rowCount, err := frame.RowLen()
-	if err != nil {
-		stream.Error = err
-		return
+func writeDataFrameData(enc *jsontext.Encoder, frame *Frame) error {
+	if _, err := frame.RowLen(); err != nil {
+		return err
 	}
 
-	stream.WriteObjectStart()
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
 
 	entities := make([]*fieldEntityLookup, len(frame.Fields))
 	entityCount := 0
-
 	nanos := make([][]int64, len(frame.Fields))
-	nsOffSetCount := 0
+	nanoCount := 0
 
-	stream.WriteObjectField("values")
-	stream.WriteArrayStart()
+	w.Name("values")
+	w.BeginArray()
 	for fidx, f := range frame.Fields {
-		if fidx > 0 {
-			stream.WriteMore()
-		}
-		isTime := f.Type().Time()
-		nsTime := make([]int64, rowCount)
-		var hasNSTime bool
-		isFloat := f.Type() == FieldTypeFloat64 || f.Type() == FieldTypeNullableFloat64 ||
-			f.Type() == FieldTypeFloat32 || f.Type() == FieldTypeNullableFloat32
-
-		stream.WriteArrayStart()
-		for i := range rowCount {
-			if i > 0 {
-				stream.WriteRaw(",")
+		w.Do(func(enc *jsontext.Encoder) error {
+			ent, ns, err := writeVector(enc, f.vector)
+			if ent != nil {
+				entities[fidx] = ent
+				entityCount++
 			}
-			if v, ok := f.ConcreteAt(i); ok {
-				switch {
-				case isTime:
-					t := v.(time.Time)
-					stream.WriteVal(t.UnixMilli())
-					msRes := t.Truncate(time.Millisecond)
-					ns := t.Sub(msRes).Nanoseconds()
-					if ns != 0 {
-						hasNSTime = true
-						nsTime[i] = ns
-					}
-				case isFloat:
-					// For float and nullable float we check whether a value is a special
-					// entity (NaN, -Inf, +Inf) not supported by JSON spec, we then encode this
-					// information into a separate field to restore on a consumer side (setting
-					// null to the entity position in data). Since we are using f.ConcreteAt
-					// above the value is always float64 or float32 types, and never a *float64
-					// or *float32.
-					var f64 float64
-					switch vt := v.(type) {
-					case float64:
-						f64 = vt
-					case float32:
-						f64 = float64(vt)
-					default:
-						stream.Error = fmt.Errorf("unsupported float type: %T", v)
-						return
-					}
-					if entityType, found := isSpecialEntity(f64); found {
-						if entities[fidx] == nil {
-							entities[fidx] = &fieldEntityLookup{}
-						}
-						entities[fidx].add(entityType, i)
-						entityCount++
-						stream.WriteNil()
-					} else {
-						stream.WriteVal(v)
-					}
-				default:
-					stream.WriteVal(v)
-				}
-			} else {
-				stream.WriteNil()
+			if ns != nil {
+				nanos[fidx] = ns
+				nanoCount++
 			}
-		}
-		stream.WriteArrayEnd()
-		if hasNSTime {
-			nanos[fidx] = nsTime
-			nsOffSetCount++
-		}
+			return err
+		})
 	}
-	stream.WriteArrayEnd()
+	w.EndArray()
 
 	if entityCount > 0 {
-		stream.WriteMore()
-		stream.WriteObjectField("entities")
-		stream.WriteVal(entities)
+		w.Name("entities")
+		w.Value(entities)
+	}
+	if nanoCount > 0 {
+		w.Name("nanos")
+		w.Value(nanos)
 	}
 
-	if nsOffSetCount > 0 {
-		stream.WriteMore()
-		stream.WriteObjectField("nanos")
-		stream.WriteVal(nanos)
-	}
-
-	stream.WriteObjectEnd()
+	w.EndObject()
+	return w.Err()
 }
 
-func writeDataFrames(frames *Frames, stream *jsoniter.Stream) {
-	if frames == nil {
-		return
+// writeVector writes a field's values. NaN and infinite floats are written as null and returned
+// as entities; times are written as epoch milliseconds and any sub-millisecond part is returned.
+//
+// nolint:gocyclo
+func writeVector(enc *jsontext.Encoder, vec vector) (*fieldEntityLookup, []int64, error) {
+	switch v := vec.(type) {
+	case *float64Vector:
+		ent, err := writeFloats(enc, *v, writeFloat64)
+		return ent, nil, err
+	case *nullableFloat64Vector:
+		ent, err := writeNullableFloats(enc, *v, writeFloat64)
+		return ent, nil, err
+	case *float32Vector:
+		ent, err := writeFloats(enc, *v, writeFloat32)
+		return ent, nil, err
+	case *nullableFloat32Vector:
+		ent, err := writeNullableFloats(enc, *v, writeFloat32)
+		return ent, nil, err
+	case *timeTimeVector:
+		ns, err := writeTimes(enc, *v)
+		return nil, ns, err
+	case *nullableTimeTimeVector:
+		ns, err := writeNullableTimes(enc, *v)
+		return nil, ns, err
+	case *stringVector:
+		return nil, nil, writeValues(enc, *v, jsontext.String)
+	case *nullableStringVector:
+		return nil, nil, writeNullableValues(enc, *v, jsontext.String)
+	case *boolVector:
+		return nil, nil, writeValues(enc, *v, jsontext.Bool)
+	case *nullableBoolVector:
+		return nil, nil, writeNullableValues(enc, *v, jsontext.Bool)
+	case *int64Vector:
+		return nil, nil, writeValues(enc, *v, intToken[int64])
+	case *nullableInt64Vector:
+		return nil, nil, writeNullableValues(enc, *v, intToken[int64])
+	case *int32Vector:
+		return nil, nil, writeValues(enc, *v, intToken[int32])
+	case *nullableInt32Vector:
+		return nil, nil, writeNullableValues(enc, *v, intToken[int32])
+	case *int16Vector:
+		return nil, nil, writeValues(enc, *v, intToken[int16])
+	case *nullableInt16Vector:
+		return nil, nil, writeNullableValues(enc, *v, intToken[int16])
+	case *int8Vector:
+		return nil, nil, writeValues(enc, *v, intToken[int8])
+	case *nullableInt8Vector:
+		return nil, nil, writeNullableValues(enc, *v, intToken[int8])
+	case *uint64Vector:
+		return nil, nil, writeValues(enc, *v, uintToken[uint64])
+	case *nullableUint64Vector:
+		return nil, nil, writeNullableValues(enc, *v, uintToken[uint64])
+	case *uint32Vector:
+		return nil, nil, writeValues(enc, *v, uintToken[uint32])
+	case *nullableUint32Vector:
+		return nil, nil, writeNullableValues(enc, *v, uintToken[uint32])
+	case *uint16Vector:
+		return nil, nil, writeValues(enc, *v, uintToken[uint16])
+	case *nullableUint16Vector:
+		return nil, nil, writeNullableValues(enc, *v, uintToken[uint16])
+	case *uint8Vector:
+		return nil, nil, writeValues(enc, *v, uintToken[uint8])
+	case *nullableUint8Vector:
+		return nil, nil, writeNullableValues(enc, *v, uintToken[uint8])
+	case *enumVector:
+		return nil, nil, writeValues(enc, *v, uintToken[EnumItemIndex])
+	case *nullableEnumVector:
+		return nil, nil, writeNullableValues(enc, *v, uintToken[EnumItemIndex])
+	case *jsonRawMessageVector:
+		return nil, nil, writeRawValues(enc, len(*v), func(i int) (json.RawMessage, bool) { return (*v)[i], true })
+	case *nullableJsonRawMessageVector:
+		return nil, nil, writeRawValues(enc, len(*v), func(i int) (json.RawMessage, bool) {
+			if p := (*v)[i]; p != nil {
+				return *p, true
+			}
+			return nil, false
+		})
 	}
-	stream.WriteArrayStart()
-	for i, frame := range *frames {
-		if i > 0 {
-			stream.WriteMore()
+
+	// Not reached for the vector types in this package.
+	w := sdkjson.NewWriter(enc)
+	w.BeginArray()
+	for i := range vec.Len() {
+		if v, ok := vec.ConcreteAt(i); ok {
+			w.Value(v)
+		} else {
+			w.Null()
 		}
-		stream.WriteVal(frame)
 	}
-	stream.WriteArrayEnd()
+	w.EndArray()
+	return nil, nil, w.Err()
 }
+
+func intToken[T signed](v T) jsontext.Token               { return jsontext.Int(int64(v)) }
+func uintToken[T unsigned](v T) jsontext.Token            { return jsontext.Uint(uint64(v)) }
+func writeFloat64(enc *jsontext.Encoder, v float64) error { return enc.WriteToken(jsontext.Float(v)) }
+
+// writeFloat32 formats with 32-bit precision, as encoding/json v1 does: jsontext.Float would
+// write the float64 expansion (0.1 becomes 0.10000000149011612).
+func writeFloat32(enc *jsontext.Encoder, v float32) error {
+	var buf [32]byte
+	return enc.WriteValue(appendFloat32(buf[:0], v))
+}
+
+func appendFloat32(b []byte, v float32) []byte {
+	format := byte('f')
+	if abs := math.Abs(float64(v)); abs != 0 && (float32(abs) < 1e-6 || float32(abs) >= 1e21) {
+		format = 'e'
+	}
+	b = strconv.AppendFloat(b, float64(v), format, -1, 32)
+	if format == 'e' {
+		// clean up e-09 to e-9
+		if n := len(b); n >= 4 && b[n-4] == 'e' && b[n-3] == '-' && b[n-2] == '0' {
+			b[n-2] = b[n-1]
+			b = b[:n-1]
+		}
+	}
+	return b
+}
+
+func writeValues[T any](enc *jsontext.Encoder, vals []T, tok func(T) jsontext.Token) error {
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for _, v := range vals {
+		if err := enc.WriteToken(tok(v)); err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndArray)
+}
+
+func writeNullableValues[T any](enc *jsontext.Encoder, vals []*T, tok func(T) jsontext.Token) error {
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for _, v := range vals {
+		t := jsontext.Null
+		if v != nil {
+			t = tok(*v)
+		}
+		if err := enc.WriteToken(t); err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndArray)
+}
+
+func writeFloats[T ~float32 | ~float64](enc *jsontext.Encoder, vals []T, write func(*jsontext.Encoder, T) error) (*fieldEntityLookup, error) {
+	var ent *fieldEntityLookup
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return nil, err
+	}
+	for i, v := range vals {
+		var err error
+		if addSpecial(&ent, float64(v), i) {
+			err = enc.WriteToken(jsontext.Null)
+		} else {
+			err = write(enc, v)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return ent, enc.WriteToken(jsontext.EndArray)
+}
+
+func writeNullableFloats[T ~float32 | ~float64](enc *jsontext.Encoder, vals []*T, write func(*jsontext.Encoder, T) error) (*fieldEntityLookup, error) {
+	var ent *fieldEntityLookup
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return nil, err
+	}
+	for i, v := range vals {
+		var err error
+		if v == nil || addSpecial(&ent, float64(*v), i) {
+			err = enc.WriteToken(jsontext.Null)
+		} else {
+			err = write(enc, *v)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return ent, enc.WriteToken(jsontext.EndArray)
+}
+
+// writeTimes writes epoch milliseconds and returns the sub-millisecond offsets, or nil if there are none.
+func writeTimes(enc *jsontext.Encoder, vals []time.Time) ([]int64, error) {
+	var nanos []int64
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return nil, err
+	}
+	for i, t := range vals {
+		if err := enc.WriteToken(jsontext.Int(t.UnixMilli())); err != nil {
+			return nil, err
+		}
+		if ns := t.Sub(t.Truncate(time.Millisecond)).Nanoseconds(); ns != 0 {
+			if nanos == nil {
+				nanos = make([]int64, len(vals))
+			}
+			nanos[i] = ns
+		}
+	}
+	return nanos, enc.WriteToken(jsontext.EndArray)
+}
+
+func writeNullableTimes(enc *jsontext.Encoder, vals []*time.Time) ([]int64, error) {
+	var nanos []int64
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return nil, err
+	}
+	for i, t := range vals {
+		if t == nil {
+			if err := enc.WriteToken(jsontext.Null); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if err := enc.WriteToken(jsontext.Int(t.UnixMilli())); err != nil {
+			return nil, err
+		}
+		if ns := t.Sub(t.Truncate(time.Millisecond)).Nanoseconds(); ns != 0 {
+			if nanos == nil {
+				nanos = make([]int64, len(vals))
+			}
+			nanos[i] = ns
+		}
+	}
+	return nanos, enc.WriteToken(jsontext.EndArray)
+}
+
+// writeRawValues writes JSON values as they are. Empty or invalid values are written as null.
+func writeRawValues(enc *jsontext.Encoder, n int, at func(int) (json.RawMessage, bool)) error {
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for i := range n {
+		v, ok := at(i)
+		var err error
+		if ok && v.IsValid() {
+			err = enc.WriteValue(v)
+		} else {
+			err = enc.WriteToken(jsontext.Null)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndArray)
+}
+
+func writeDataFrames(enc *jsontext.Encoder, frames *Frames) error {
+	if frames == nil || *frames == nil {
+		return enc.WriteToken(jsontext.Null)
+	}
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for _, frame := range *frames {
+		var err error
+		if frame == nil {
+			err = enc.WriteToken(jsontext.Null)
+		} else {
+			err = writeDataFrame(enc, frame, true, true)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndArray)
+}
+
+//-----------------------------------------------------------------
+// Arrow
+//-----------------------------------------------------------------
 
 // ArrowBufferToJSON writes a frame to JSON
 // NOTE: the format should be considered experimental until grafana 8 is released.
@@ -1114,84 +1237,50 @@ func ArrowBufferToJSON(b []byte, include FrameInclude) ([]byte, error) {
 // ArrowToJSON writes a frame to JSON
 // NOTE: the format should be considered experimental until grafana 8 is released.
 func ArrowToJSON(record arrow.Record, include FrameInclude) ([]byte, error) { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
-
-	started := false
-	stream.WriteObjectStart()
-	if include == IncludeAll || include == IncludeSchemaOnly {
-		stream.WriteObjectField("schema")
-		writeArrowSchema(stream, record)
-		started = true
-	}
-	if include == IncludeAll || include == IncludeDataOnly {
-		if started {
-			stream.WriteMore()
+	return sdkjson.Marshal(func(enc *jsontext.Encoder) error {
+		w := sdkjson.NewWriter(enc)
+		w.BeginObject()
+		if include == IncludeAll || include == IncludeSchemaOnly {
+			w.Name("schema")
+			w.Do(func(enc *jsontext.Encoder) error { return writeArrowSchema(enc, record) })
 		}
-		stream.WriteObjectField("data")
-		err := writeArrowData(stream, record)
-		if err != nil {
-			return nil, err
+		if include == IncludeAll || include == IncludeDataOnly {
+			w.Name("data")
+			w.Do(func(enc *jsontext.Encoder) error { return writeArrowData(enc, record) })
 		}
-	}
-
-	stream.WriteObjectEnd()
-
-	if stream.Error != nil {
-		return nil, stream.Error
-	}
-	return append([]byte(nil), stream.Buffer()...), nil
+		w.EndObject()
+		return w.Err()
+	})
 }
 
-func writeArrowSchema(stream *jsoniter.Stream, record arrow.Record) { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
-	started := false
+func writeArrowSchema(enc *jsontext.Encoder, record arrow.Record) error { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
 	metaData := record.Schema().Metadata()
-
-	stream.WriteObjectStart()
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
 
 	name, _ := getMDKey(metadataKeyName, metaData) // No need to check ok, zero value ("") is returned
 	refID, _ := getMDKey(metadataKeyRefID, metaData)
 
 	if len(name) > 0 {
-		stream.WriteObjectField("name")
-		stream.WriteString(name)
-		started = true
+		w.Name("name")
+		w.String(name)
 	}
-
 	if len(refID) > 0 {
-		if started {
-			stream.WriteMore()
-		}
-		stream.WriteObjectField("refId")
-		stream.WriteString(refID)
-		started = true
+		w.Name("refId")
+		w.String(refID)
 	}
-
 	if metaAsString, ok := getMDKey("meta", metaData); ok {
-		if started {
-			stream.WriteMore()
-		}
-		stream.WriteObjectField("meta")
-		stream.WriteRaw(metaAsString)
-		started = true
+		w.Name("meta")
+		w.Raw([]byte(metaAsString))
 	}
 
-	if started {
-		stream.WriteMore()
-	}
-	stream.WriteObjectField("fields")
-	stream.WriteArrayStart()
-	for i, f := range record.Schema().Fields() {
-		if i > 0 {
-			stream.WriteMore()
-		}
-		started = false
-		stream.WriteObjectStart()
+	w.Name("fields")
+	w.BeginArray()
+	for _, f := range record.Schema().Fields() {
+		w.BeginObject()
 		if len(f.Name) > 0 {
-			stream.WriteObjectField("name")
-			stream.WriteString(f.Name)
-			started = true
+			w.Name("name")
+			w.String(f.Name)
 		}
 
 		tsType, ok := getMDKey(metadataKeyTSType, f.Metadata)
@@ -1199,222 +1288,186 @@ func writeArrowSchema(stream *jsoniter.Stream, record arrow.Record) { //nolint:s
 		if !ok {
 			tsType, ok = getTypeScriptTypeString(ft)
 		}
-
 		if ok {
-			if started {
-				stream.WriteMore()
-			}
-			stream.WriteObjectField("type")
-			stream.WriteString(tsType)
+			w.Name("type")
+			w.String(tsType)
 
-			nnt := ft.NonNullableType()
-			stream.WriteMore()
-			stream.WriteObjectField("typeInfo")
-			stream.WriteObjectStart()
-			stream.WriteObjectField("frame")
-			stream.WriteString(nnt.ItemTypeString())
+			w.Name("typeInfo")
+			w.BeginObject()
+			w.Name("frame")
+			w.String(ft.NonNullableType().ItemTypeString())
 			if f.Nullable {
-				stream.WriteMore()
-				stream.WriteObjectField("nullable")
-				stream.WriteBool(true)
+				w.Name("nullable")
+				w.Bool(true)
 			}
-			stream.WriteObjectEnd()
+			w.EndObject()
 		}
 
-		if labelsAsString, ok := getMDKey("labels", f.Metadata); ok {
-			stream.WriteMore()
-			stream.WriteObjectField("labels")
-			stream.WriteRaw(labelsAsString)
+		if labels, ok := getMDKey("labels", f.Metadata); ok {
+			w.Name("labels")
+			w.Raw([]byte(labels))
 		}
-		if labelsAsString, ok := getMDKey("config", f.Metadata); ok {
-			stream.WriteMore()
-			stream.WriteObjectField("config")
-			stream.WriteRaw(labelsAsString)
+		if config, ok := getMDKey("config", f.Metadata); ok {
+			w.Name("config")
+			w.Raw([]byte(config))
 		}
-
-		stream.WriteObjectEnd()
+		w.EndObject()
 	}
-	stream.WriteArrayEnd()
+	w.EndArray()
 
-	stream.WriteObjectEnd()
+	w.EndObject()
+	return w.Err()
 }
 
-func writeArrowData(stream *jsoniter.Stream, record arrow.Record) error { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
+func writeArrowData(enc *jsontext.Encoder, record arrow.Record) error { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
 	fieldCount := len(record.Schema().Fields())
-
-	stream.WriteObjectStart()
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
 
 	entities := make([]*fieldEntityLookup, fieldCount)
 	nanos := make([][]int64, fieldCount)
 	var hasNano bool
 	entityCount := 0
 
-	stream.WriteObjectField("values")
-	stream.WriteArrayStart()
+	w.Name("values")
+	w.BeginArray()
+	if err := w.Err(); err != nil {
+		return err
+	}
 	for fidx := range fieldCount {
-		if fidx > 0 {
-			stream.WriteMore()
-		}
 		col := record.Column(fidx)
 		var ent *fieldEntityLookup
-
+		var err error
 		switch col.DataType().ID() {
 		case arrow.TIMESTAMP:
-			nanoOffset := writeArrowDataTIMESTAMP(stream, col)
-			if nanoOffset != nil {
-				nanos[fidx] = nanoOffset
+			var ns []int64
+			ns, err = writeArrowTimestamps(enc, array.NewTimestampData(col.Data()))
+			if ns != nil {
+				nanos[fidx] = ns
 				hasNano = true
 			}
-
 		case arrow.UINT8:
-			ent = writeArrowDataUint8(stream, col)
+			err = writeArrowValues(enc, array.NewUint8Data(col.Data()), uintToken[uint8])
 		case arrow.UINT16:
-			ent = writeArrowDataUint16(stream, col)
+			err = writeArrowValues(enc, array.NewUint16Data(col.Data()), uintToken[uint16])
 		case arrow.UINT32:
-			ent = writeArrowDataUint32(stream, col)
+			err = writeArrowValues(enc, array.NewUint32Data(col.Data()), uintToken[uint32])
 		case arrow.UINT64:
-			ent = writeArrowDataUint64(stream, col)
+			err = writeArrowValues(enc, array.NewUint64Data(col.Data()), uintToken[uint64])
 		case arrow.INT8:
-			ent = writeArrowDataInt8(stream, col)
+			err = writeArrowValues(enc, array.NewInt8Data(col.Data()), intToken[int8])
 		case arrow.INT16:
-			ent = writeArrowDataInt16(stream, col)
+			err = writeArrowValues(enc, array.NewInt16Data(col.Data()), intToken[int16])
 		case arrow.INT32:
-			ent = writeArrowDataInt32(stream, col)
+			err = writeArrowValues(enc, array.NewInt32Data(col.Data()), intToken[int32])
 		case arrow.INT64:
-			ent = writeArrowDataInt64(stream, col)
+			err = writeArrowValues(enc, array.NewInt64Data(col.Data()), intToken[int64])
 		case arrow.FLOAT32:
-			ent = writeArrowDataFloat32(stream, col)
+			ent, err = writeArrowFloats(enc, array.NewFloat32Data(col.Data()), writeFloat32)
 		case arrow.FLOAT64:
-			ent = writeArrowDataFloat64(stream, col)
+			ent, err = writeArrowFloats(enc, array.NewFloat64Data(col.Data()), writeFloat64)
 		case arrow.STRING:
-			ent = writeArrowDataString(stream, col)
+			err = writeArrowValues(enc, array.NewStringData(col.Data()), jsontext.String)
 		case arrow.BOOL:
-			ent = writeArrowDataBool(stream, col)
+			err = writeArrowValues(enc, array.NewBooleanData(col.Data()), jsontext.Bool)
 		case arrow.BINARY:
-			ent = writeArrowDataBinary(stream, col)
+			v := array.NewBinaryData(col.Data())
+			err = writeRawValues(enc, v.Len(), func(i int) (json.RawMessage, bool) {
+				return v.Value(i), !v.IsNull(i)
+			})
 		default:
 			return fmt.Errorf("unsupported arrow type %s for JSON", col.DataType().ID())
 		}
-
+		if err != nil {
+			return err
+		}
 		if ent != nil {
 			entities[fidx] = ent
 			entityCount++
 		}
 	}
-	stream.WriteArrayEnd()
+	w.EndArray()
 
 	if entityCount > 0 {
-		stream.WriteMore()
-		stream.WriteObjectField("entities")
-		stream.WriteVal(entities)
+		w.Name("entities")
+		w.Value(entities)
 	}
-
 	if hasNano {
-		stream.WriteMore()
-		stream.WriteObjectField("nanos")
-		stream.WriteVal(nanos)
+		w.Name("nanos")
+		w.Value(nanos)
 	}
 
-	stream.WriteObjectEnd()
-	return nil
+	w.EndObject()
+	return w.Err()
 }
 
-// Custom timestamp extraction... assumes nanoseconds for everything now
-func writeArrowDataTIMESTAMP(stream *jsoniter.Stream, col arrow.Array) []int64 {
-	count := col.Len()
-	var hasNSTime bool
-	nsTime := make([]int64, count)
-	v := array.NewTimestampData(col.Data())
-	stream.WriteArrayStart()
-	for i := range count {
-		if i > 0 {
-			stream.WriteRaw(",")
+type arrowValues[T any] interface {
+	Len() int
+	IsNull(i int) bool
+	Value(i int) T
+}
+
+func writeArrowValues[T any](enc *jsontext.Encoder, col arrowValues[T], tok func(T) jsontext.Token) error {
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for i := range col.Len() {
+		t := jsontext.Null
+		if !col.IsNull(i) {
+			t = tok(col.Value(i))
 		}
+		if err := enc.WriteToken(t); err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndArray)
+}
+
+func writeArrowFloats[T ~float32 | ~float64](enc *jsontext.Encoder, col arrowValues[T], write func(*jsontext.Encoder, T) error) (*fieldEntityLookup, error) {
+	var ent *fieldEntityLookup
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return nil, err
+	}
+	for i := range col.Len() {
+		var err error
 		if col.IsNull(i) {
-			stream.WriteNil()
+			err = enc.WriteToken(jsontext.Null)
+		} else if v := col.Value(i); addSpecial(&ent, float64(v), i) {
+			err = enc.WriteToken(jsontext.Null)
+		} else {
+			err = write(enc, v)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return ent, enc.WriteToken(jsontext.EndArray)
+}
+
+// writeArrowTimestamps assumes nanosecond timestamps.
+func writeArrowTimestamps(enc *jsontext.Encoder, col *array.Timestamp) ([]int64, error) {
+	var nanos []int64
+	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
+		return nil, err
+	}
+	for i := range col.Len() {
+		if col.IsNull(i) {
+			if err := enc.WriteToken(jsontext.Null); err != nil {
+				return nil, err
+			}
 			continue
 		}
-		ns := v.Value(i)
-		ms := int64(ns) / int64(time.Millisecond) // nanosecond assumption
-		stream.WriteInt64(ms)
-
-		nsOffSet := int64(ns) - ms*int64(1e6)
-		if nsOffSet != 0 {
-			hasNSTime = true
-			nsTime[i] = nsOffSet
+		ns := int64(col.Value(i))
+		ms := ns / int64(time.Millisecond)
+		if err := enc.WriteToken(jsontext.Int(ms)); err != nil {
+			return nil, err
 		}
-
-		if stream.Error != nil { // ???
-			stream.Error = nil
-			stream.WriteNil()
+		if offset := ns - ms*int64(time.Millisecond); offset != 0 {
+			if nanos == nil {
+				nanos = make([]int64, col.Len())
+			}
+			nanos[i] = offset
 		}
 	}
-	stream.WriteArrayEnd()
-	if hasNSTime {
-		return nsTime
-	}
-	return nil
-}
-
-func readTimeVectorJSON(iter *jsoniter.Iterator, nullable bool, size int) (vector, error) {
-	var arr vector
-	if nullable {
-		arr = newNullableTimeTimeVector(size)
-	} else {
-		arr = newTimeTimeVector(size)
-	}
-
-	for i := range size {
-		if !iter.ReadArray() {
-			iter.ReportError("readUint8VectorJSON", "expected array")
-			return nil, iter.Error
-		}
-
-		t := iter.WhatIsNext()
-		if t == sdkjsoniter.NilValue {
-			iter.ReadNil()
-		} else {
-			ms := iter.ReadInt64()
-
-			tv := time.Unix(ms/int64(1e+3), (ms%int64(1e+3))*int64(1e+6)).UTC()
-			arr.SetConcrete(i, tv)
-		}
-	}
-
-	if iter.ReadArray() {
-		iter.ReportError("read", "expected close array")
-		return nil, iter.Error
-	}
-	return arr, nil
-}
-
-func readJSONVectorJSON(iter *jsoniter.Iterator, nullable bool, size int) (vector, error) {
-	var arr vector
-	if nullable {
-		arr = newNullableJsonRawMessageVector(size)
-	} else {
-		arr = newJsonRawMessageVector(size)
-	}
-
-	for i := range size {
-		if !iter.ReadArray() {
-			iter.ReportError("readJSONVectorJSON", "expected array")
-			return nil, iter.Error
-		}
-
-		t := iter.WhatIsNext()
-		if t == sdkjsoniter.NilValue {
-			iter.ReadNil()
-		} else {
-			var v json.RawMessage
-			iter.ReadVal(&v)
-			arr.SetConcrete(i, v)
-		}
-	}
-
-	if iter.ReadArray() {
-		iter.ReportError("read", "expected close array")
-		return nil, iter.Error
-	}
-	return arr, nil
+	return nanos, enc.WriteToken(jsontext.EndArray)
 }

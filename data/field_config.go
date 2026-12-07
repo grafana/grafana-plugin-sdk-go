@@ -1,12 +1,13 @@
 package data
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
 	"math"
 	"strconv"
 	"time"
 
-	jsoniter "github.com/json-iterator/go"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 // FieldConfig represents the display properties for a Field.
@@ -218,26 +219,49 @@ type Threshold struct {
 
 // UnmarshalJSON fulfills the json.Unmarshaler interface.
 func (t *Threshold) UnmarshalJSON(data []byte) error {
-	t.Value = ConfFloat64(math.Inf(-1))
+	return sdkjson.Unmarshal(data, t.UnmarshalJSONFrom)
+}
 
-	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, data)
-	for l1Field := iter.ReadObject(); l1Field != ""; l1Field = iter.ReadObject() {
-		switch l1Field {
+// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom]. A value that is not a number
+// (null for the first step) reads as -Infinity.
+func (t *Threshold) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	t.Value = ConfFloat64(math.Inf(-1))
+	return sdkjson.ReadObject(dec, func(name string) error {
+		switch name {
 		case "value":
-			if iter.WhatIsNext() == jsoniter.NumberValue {
-				t.Value = ConfFloat64(iter.ReadFloat64())
-			} else {
-				_ = iter.Read() // skip item
+			if dec.PeekKind() != '0' {
+				return dec.SkipValue()
 			}
-		case "color":
-			t.Color = iter.ReadString()
-		case "state":
-			t.State = iter.ReadString()
+			tok, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			v, err := tok.Float()
+			t.Value = ConfFloat64(v)
+			return err
+		case "color", "state":
+			tok, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			var str string
+			switch tok.Kind() {
+			case '"':
+				str = tok.String()
+			case 'n':
+			default:
+				return fmt.Errorf("threshold %s: expected a string, found %v", name, tok.Kind())
+			}
+			if name == "color" {
+				t.Color = str
+			} else {
+				t.State = str
+			}
+			return nil
 		default:
-			iter.ReportError("bind l1", "unexpected field: "+l1Field)
+			return fmt.Errorf("bind l1: unexpected field: %s", name)
 		}
-	}
-	return iter.Error
+	})
 }
 
 // NewThreshold Creates a new Threshold object

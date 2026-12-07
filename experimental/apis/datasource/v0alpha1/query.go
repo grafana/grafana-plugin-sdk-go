@@ -2,18 +2,18 @@ package v0alpha1
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
-	"unsafe"
-
-	j "github.com/json-iterator/go"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 	"github.com/grafana/grafana-plugin-sdk-go/data/converters"
-	"github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 const (
@@ -28,12 +28,6 @@ const (
 
 	openAPIPrefix = "com.github.grafana.grafana-plugin-sdk-go.experimental.apis.datasource.v0alpha1."
 )
-
-func init() { //nolint:gochecknoinits
-	jsoniter.RegisterTypeEncoder("v0alpha1.DataQuery", &genericQueryCodec{})
-	jsoniter.RegisterTypeDecoder("v0alpha1.DataQuery", &genericQueryCodec{})
-	jsoniter.RegisterTypeDecoder("v0alpha1.DataSourceRef", &datasourceRefCodec{})
-}
 
 type QueryDataRequest struct {
 	// Time range applied to each query (when not included in the query body)
@@ -177,86 +171,76 @@ func (g *DataQuery) GetString(key string) string {
 	return ""
 }
 
-type genericQueryCodec struct{}
-type datasourceRefCodec struct{}
-
-func (codec *genericQueryCodec) IsEmpty(_ unsafe.Pointer) bool {
-	return false
-}
-
-func (codec *genericQueryCodec) Encode(ptr unsafe.Pointer, stream *j.Stream) {
-	q := (*DataQuery)(ptr)
-	writeQuery(q, stream)
-}
-
-func (codec *genericQueryCodec) Decode(ptr unsafe.Pointer, iter *j.Iterator) {
-	q := DataQuery{}
-	err := q.readQuery(jsoniter.NewIterator(iter))
-	if err != nil {
-		// keep existing iter error if it exists
-		if iter.Error == nil {
-			iter.Error = err
-		}
-		return
-	}
-	*((*DataQuery)(ptr)) = q
-}
-
-// Long ago dashboards referenced data sources with only the name
-func (codec *datasourceRefCodec) Decode(ptr unsafe.Pointer, iter *j.Iterator) {
-	q := DataSourceRef{}
-	switch iter.WhatIsNext() {
-	case j.StringValue:
-		q.UID = iter.ReadString()
-	case j.ObjectValue:
-		for field := iter.ReadObject(); field != ""; field = iter.ReadObject() {
-			if iter.Error != nil {
-				return
-			}
-			switch field {
-			case "type":
-				q.Type = iter.ReadString()
-			case "uid":
-				q.UID = iter.ReadString()
-			case "apiVersion":
-				q.APIVersion = iter.ReadString()
-			default:
-				_ = iter.Read() // ignore unused properties
-			}
-		}
-	default:
-		iter.Error = fmt.Errorf("expected string or object")
-		return
-	}
-	*((*DataSourceRef)(ptr)) = q
-}
-
 // MarshalJSON writes JSON including the common and custom values
 func (g DataQuery) MarshalJSON() ([]byte, error) {
-	cfg := j.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
+	return sdkjson.Marshal(g.MarshalJSONTo)
+}
 
-	writeQuery(&g, stream)
-	return append([]byte(nil), stream.Buffer()...), stream.Error
+// MarshalJSONTo implements [encoding/json/v2.MarshalerTo].
+func (g DataQuery) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return writeQuery(&g, enc)
 }
 
 // UnmarshalJSON reads a query from json byte array
 func (g *DataQuery) UnmarshalJSON(b []byte) error {
-	iter, err := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
-	if err != nil {
-		return err
-	}
-	return g.readQuery(iter)
+	return sdkjson.Unmarshal(b, g.UnmarshalJSONFrom)
 }
 
-// UnmarshalJSON reads a query from json byte array
-func (g *DataSourceRef) UnmarshalJSON(b []byte) error {
-	iter, err := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
-	if err != nil {
+// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom].
+func (g *DataQuery) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	q := DataQuery{}
+	if err := q.readQuery(dec); err != nil {
 		return err
 	}
-	return iter.Unmarshal(b, g)
+	*g = q
+	return nil
+}
+
+// UnmarshalJSON reads a datasource reference from json byte array
+func (g *DataSourceRef) UnmarshalJSON(b []byte) error {
+	return sdkjson.Unmarshal(b, g.UnmarshalJSONFrom)
+}
+
+// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom].
+// Long ago dashboards referenced data sources with only the name, so a string is read as the UID.
+func (g *DataSourceRef) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	q := DataSourceRef{}
+	switch dec.PeekKind() {
+	case 'n':
+		_, err := dec.ReadToken()
+		return err
+	case '"':
+		uid, err := readString(dec)
+		if err != nil {
+			return err
+		}
+		q.UID = uid
+	case '{':
+		err := sdkjson.ReadObject(dec, func(name string) error {
+			var err error
+			switch name {
+			case "type":
+				q.Type, err = readString(dec)
+			case "uid":
+				q.UID, err = readString(dec)
+			case "apiVersion":
+				q.APIVersion, err = readString(dec)
+			default:
+				err = dec.SkipValue() // ignore unused properties
+			}
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	default:
+		if _, err := dec.ReadToken(); err != nil {
+			return err
+		}
+		return fmt.Errorf("expected string or object")
+	}
+	*g = q
+	return nil
 }
 
 func (g *DataQuery) DeepCopyInto(out *DataQuery) {
@@ -273,137 +257,170 @@ func (g *DataQuery) DeepCopyInto(out *DataQuery) {
 	}
 }
 
-func writeQuery(g *DataQuery, stream *j.Stream) {
+func writeQuery(g *DataQuery, enc *jsontext.Encoder) error {
 	q := g.CommonQueryProperties
-	stream.WriteObjectStart()
-	stream.WriteObjectField(refIDKey)
-	stream.WriteVal(g.RefID)
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
+	w.Name(refIDKey)
+	w.String(g.RefID)
 
 	if q.ResultAssertions != nil {
-		stream.WriteMore()
-		stream.WriteObjectField(resultAssertionsKey)
-		stream.WriteVal(g.ResultAssertions)
+		w.Name(resultAssertionsKey)
+		w.Value(g.ResultAssertions)
 	}
-
 	if q.TimeRange != nil {
-		stream.WriteMore()
-		stream.WriteObjectField(timeRangeKey)
-		stream.WriteVal(g.TimeRange)
+		w.Name(timeRangeKey)
+		w.Value(g.TimeRange)
 	}
-
 	if q.Datasource != nil {
-		stream.WriteMore()
-		stream.WriteObjectField(datasourceKey)
-		stream.WriteVal(g.Datasource)
+		w.Name(datasourceKey)
+		w.Value(g.Datasource)
 	}
-
 	if q.DatasourceID > 0 {
-		stream.WriteMore()
-		stream.WriteObjectField(datasourceIDKey)
-		stream.WriteVal(g.DatasourceID)
+		w.Name(datasourceIDKey)
+		w.Int(g.DatasourceID)
 	}
-
 	if q.QueryType != "" {
-		stream.WriteMore()
-		stream.WriteObjectField(queryTypeKey)
-		stream.WriteVal(g.QueryType)
+		w.Name(queryTypeKey)
+		w.String(g.QueryType)
 	}
-
 	if q.MaxDataPoints > 0 {
-		stream.WriteMore()
-		stream.WriteObjectField(maxDataPointsKey)
-		stream.WriteVal(g.MaxDataPoints)
+		w.Name(maxDataPointsKey)
+		w.Int(g.MaxDataPoints)
 	}
-
 	if q.IntervalMS > 0 {
-		stream.WriteMore()
-		stream.WriteObjectField(intervalMsKey)
-		stream.WriteVal(g.IntervalMS)
+		w.Name(intervalMsKey)
+		w.Value(g.IntervalMS)
 	}
-
 	if q.Hide {
-		stream.WriteMore()
-		stream.WriteObjectField(hideKey)
-		stream.WriteVal(g.Hide)
+		w.Name(hideKey)
+		w.Bool(g.Hide)
 	}
 
-	// The additional properties
-	if g.additional != nil {
-		// we must sort the map-keys to always produce the same JSON
-		keys := slices.Sorted(maps.Keys(g.additional))
-
-		for _, k := range keys {
-			v := g.additional[k]
-			stream.WriteMore()
-			stream.WriteObjectField(k)
-			stream.WriteVal(v)
-		}
+	// The additional properties, sorted so the same query always produces the same JSON
+	for _, k := range slices.Sorted(maps.Keys(g.additional)) {
+		w.Name(k)
+		w.Value(g.additional[k])
 	}
-	stream.WriteObjectEnd()
+	w.EndObject()
+	return w.Err()
 }
 
-func (g *DataQuery) readQuery(iter *jsoniter.Iterator) error {
-	return g.CommonQueryProperties.readQuery(iter, func(key string, iter *jsoniter.Iterator) error {
+func (g *DataQuery) readQuery(dec *jsontext.Decoder) error {
+	return g.CommonQueryProperties.readQuery(dec, func(key string, dec *jsontext.Decoder) error {
 		if g.additional == nil {
 			g.additional = make(map[string]any)
 		}
-		v, err := iter.Read()
+		var v any
+		err := jsonv2.UnmarshalDecode(dec, &v, sdkjson.V1)
 		g.additional[key] = v
 		return err
 	})
 }
 
-func (g *CommonQueryProperties) readQuery(iter *jsoniter.Iterator,
-	processUnknownKey func(key string, iter *jsoniter.Iterator) error,
+func (g *CommonQueryProperties) readQuery(dec *jsontext.Decoder,
+	processUnknownKey func(key string, dec *jsontext.Decoder) error,
 ) error {
-	var err error
-	var next j.ValueType
-	field := ""
-	for field, err = iter.ReadObject(); field != ""; field, err = iter.ReadObject() {
+	return sdkjson.ReadObject(dec, func(field string) error {
+		var err error
 		switch field {
 		case refIDKey:
-			g.RefID, err = iter.ReadString()
+			g.RefID, err = readString(dec)
 		case resultAssertionsKey:
-			err = iter.ReadVal(&g.ResultAssertions)
+			err = jsonv2.UnmarshalDecode(dec, &g.ResultAssertions, sdkjson.V1)
 		case timeRangeKey:
-			err = iter.ReadVal(&g.TimeRange)
+			err = jsonv2.UnmarshalDecode(dec, &g.TimeRange, sdkjson.V1)
 		case datasourceKey:
 			// Old datasource values may just be a string
-			err = iter.ReadVal(&g.Datasource)
-
+			err = jsonv2.UnmarshalDecode(dec, &g.Datasource, sdkjson.V1)
 		case datasourceIDKey:
-			g.DatasourceID, err = iter.ReadInt64()
+			g.DatasourceID, err = readInt64(dec, false)
 		case queryTypeKey:
-			g.QueryType, err = iter.ReadString()
+			g.QueryType, err = readString(dec)
 		case maxDataPointsKey:
-			next, err = iter.WhatIsNext()
-			if err != nil {
-				return err
-			}
-			switch next {
-			case j.StringValue:
-				var v string
-				v, err = iter.ReadString()
-				if err == nil {
-					g.MaxDataPoints, err = strconv.ParseInt(v, 10, 64)
-				}
-			case j.NumberValue:
-				g.MaxDataPoints, err = iter.ReadInt64()
-			default:
-				return fmt.Errorf("expected number or string for maxDataPoints")
-			}
+			g.MaxDataPoints, err = readInt64(dec, true)
 		case intervalMsKey:
-			g.IntervalMS, err = iter.ReadFloat64()
+			g.IntervalMS, err = readFloat64(dec)
 		case hideKey:
-			g.Hide, err = iter.ReadBool()
+			g.Hide, err = readBool(dec)
 		default:
-			err = processUnknownKey(field, iter)
+			err = processUnknownKey(field, dec)
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", field, err)
 		}
+		return nil
+	})
+}
+
+// readString reads a string; null reads as "".
+func readString(dec *jsontext.Decoder) (string, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return "", err
 	}
-	return err
+	switch tok.Kind() {
+	case '"':
+		return tok.String(), nil
+	case 'n':
+		return "", nil
+	}
+	return "", fmt.Errorf("expected a string, found %v", tok.Kind())
+}
+
+// readInt64 reads an integer; null reads as 0. A float is truncated.
+func readInt64(dec *jsontext.Decoder, allowString bool) (int64, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return 0, err
+	}
+	switch tok.Kind() {
+	case '0':
+		v, err := tok.Int()
+		if errors.Is(err, strconv.ErrSyntax) {
+			var f float64
+			f, err = tok.Float()
+			v = int64(f)
+		}
+		return v, err
+	case '"':
+		if allowString {
+			return strconv.ParseInt(tok.String(), 10, 64)
+		}
+	case 'n':
+		return 0, nil
+	}
+	return 0, fmt.Errorf("expected a number, found %v", tok.Kind())
+}
+
+// readFloat64 reads a number; null reads as 0.
+func readFloat64(dec *jsontext.Decoder) (float64, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return 0, err
+	}
+	switch tok.Kind() {
+	case '0':
+		return tok.Float()
+	case 'n':
+		return 0, nil
+	}
+	return 0, fmt.Errorf("expected a number, found %v", tok.Kind())
+}
+
+// readBool reads a boolean; null reads as false.
+func readBool(dec *jsontext.Decoder) (bool, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return false, err
+	}
+	switch tok.Kind() {
+	case 't', 'f':
+		return tok.Bool(), nil
+	case 'n':
+		return false, nil
+	}
+	return false, fmt.Errorf("expected a boolean, found %v", tok.Kind())
 }
 
 // CommonQueryProperties are properties that can be added to all queries.

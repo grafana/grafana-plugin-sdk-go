@@ -1,201 +1,161 @@
 package backend
 
 import (
+	"encoding/json/jsontext"
 	"errors"
-	"sort"
-	"unsafe"
+	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
-	jsoniter "github.com/json-iterator/go"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
-func init() { //nolint:gochecknoinits
-	jsoniter.RegisterTypeEncoder("backend.DataResponse", &dataResponseCodec{})
-	jsoniter.RegisterTypeEncoder("backend.QueryDataResponse", &queryDataResponseCodec{})
-	jsoniter.RegisterTypeDecoder("backend.QueryDataResponse", &queryDataResponseCodec{})
-}
-
-type dataResponseCodec struct{}
-
-func (codec *dataResponseCodec) IsEmpty(ptr unsafe.Pointer) bool {
-	dr := (*DataResponse)(ptr)
-	return dr.Error == nil && dr.Frames == nil
-}
-
-func (codec *dataResponseCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
-	dr := (*DataResponse)(ptr)
-	writeDataResponseJSON(dr, stream)
-}
-
-type queryDataResponseCodec struct{}
-
-func (codec *queryDataResponseCodec) IsEmpty(ptr unsafe.Pointer) bool {
-	qdr := *((*QueryDataResponse)(ptr))
-	return qdr.Responses == nil
-}
-
-func (codec *queryDataResponseCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
-	qdr := (*QueryDataResponse)(ptr)
-	writeQueryDataResponseJSON(qdr, stream)
-}
-
-func (codec *queryDataResponseCodec) Decode(ptr unsafe.Pointer, iter *jsoniter.Iterator) {
-	readQueryDataResultsJSON((*QueryDataResponse)(ptr), iter)
-}
-
 //-----------------------------------------------------------------
-// Private stream readers
+// Writers
 //-----------------------------------------------------------------
 
-func writeDataResponseJSON(dr *DataResponse, stream *jsoniter.Stream) {
-	stream.WriteObjectStart()
-	started := false
+func writeDataResponseJSON(dr *DataResponse, enc *jsontext.Encoder) error {
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
 
 	status := dr.Status
-
 	if dr.Error != nil {
-		stream.WriteObjectField("error")
-		stream.WriteString(dr.Error.Error())
-		started = true
+		w.Name("error")
+		w.String(dr.Error.Error())
 
 		if !status.IsValid() {
 			status = statusFromError(dr.Error)
 		}
 
-		stream.WriteMore()
-		stream.WriteObjectField("errorSource")
-		stream.WriteString(string(dr.ErrorSource))
+		w.Name("errorSource")
+		w.String(string(dr.ErrorSource))
 	}
 
-	if status.IsValid() || status == 0 {
-		if started {
-			stream.WriteMore()
-		}
-		stream.WriteObjectField("status")
-		if status.IsValid() {
-			stream.WriteInt32(int32(status)) // #nosec G115 -- Status values are HTTP status codes (100-599), always fit in int32
-		} else if status == 0 {
-			stream.WriteInt32(int32(StatusOK))
-		}
-		started = true
+	if status.IsValid() {
+		w.Name("status")
+		w.Int(int64(status))
+	} else if status == 0 {
+		w.Name("status")
+		w.Int(int64(StatusOK))
 	}
 
 	if dr.Frames != nil {
-		if started {
-			stream.WriteMore()
-		}
-
-		started = false
-		stream.WriteObjectField("frames")
-		stream.WriteArrayStart()
+		w.Name("frames")
+		w.BeginArray()
 		for _, frame := range dr.Frames {
-			if started {
-				stream.WriteMore()
+			if frame == nil {
+				w.Null()
+				continue
 			}
-			stream.WriteVal(frame)
-			started = true
+			w.Do(frame.MarshalJSONTo)
 		}
-		stream.WriteArrayEnd()
+		w.EndArray()
 	}
 
-	stream.WriteObjectEnd()
+	w.EndObject()
+	return w.Err()
 }
 
-func writeQueryDataResponseJSON(qdr *QueryDataResponse, stream *jsoniter.Stream) {
-	stream.WriteObjectStart()
-	stream.WriteObjectField("results")
-	stream.WriteObjectStart()
-	started := false
-
-	refIDs := []string{}
-	for refID := range qdr.Responses {
-		refIDs = append(refIDs, refID)
-	}
-	sort.Strings(refIDs)
-
-	// Make sure all keys in the result are written
-	for _, refID := range refIDs {
+func writeQueryDataResponseJSON(qdr *QueryDataResponse, enc *jsontext.Encoder) error {
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
+	w.Name("results")
+	w.BeginObject()
+	// Sorted, so the same response always produces the same JSON
+	for _, refID := range slices.Sorted(maps.Keys(qdr.Responses)) {
 		res := qdr.Responses[refID]
-
-		if started {
-			stream.WriteMore()
-		}
-		stream.WriteObjectField(refID)
-		obj := res // avoid implicit memory
-		writeDataResponseJSON(&obj, stream)
-		started = true
+		w.Name(refID)
+		w.Do(func(enc *jsontext.Encoder) error { return writeDataResponseJSON(&res, enc) })
 	}
-	stream.WriteObjectEnd()
-
-	stream.WriteObjectEnd()
+	w.EndObject()
+	w.EndObject()
+	return w.Err()
 }
 
 //-----------------------------------------------------------------
-// Private stream readers
+// Readers
 //-----------------------------------------------------------------
 
-func readQueryDataResultsJSON(qdr *QueryDataResponse, iter *jsoniter.Iterator) {
+func readQueryDataResultsJSON(qdr *QueryDataResponse, dec *jsontext.Decoder) error {
 	found := false
-
-	for l1Field := iter.ReadObject(); l1Field != ""; l1Field = iter.ReadObject() {
-		switch l1Field {
+	return sdkjson.ReadObject(dec, func(name string) error {
+		switch name {
 		case "results":
 			if found {
-				iter.ReportError("read results", "already found results")
-				return
+				return errors.New("read results: already found results")
 			}
 			found = true
 
 			qdr.Responses = make(Responses)
-
-			l2Field := iter.ReadObject()
-			// the response may have an empty-string refId. this is not allowed,
-			// but it may happen, and we want to be able to handle the case.
-			// jsonIter uses empty-string to signalize both of these cases:
-			// - end of object
-			// - key found with the value empty-string
-			// to be able to differentiate between these two cases, we use the `WhatIsNext()`
-			// function, that tells us what is coming next, but does not consume content.
-			for l2Field != "" || iter.WhatIsNext() == jsoniter.ObjectValue {
+			// An empty refId is not allowed, but it may happen and is kept.
+			return sdkjson.ReadObject(dec, func(refID string) error {
 				dr := DataResponse{}
-				readDataResponseJSON(&dr, iter)
-				qdr.Responses[l2Field] = dr
-
-				l2Field = iter.ReadObject()
-			}
+				if err := readDataResponseJSON(&dr, dec); err != nil {
+					return err
+				}
+				qdr.Responses[refID] = dr
+				return nil
+			})
 
 		default:
-			iter.ReportError("bind l1", "unexpected field: "+l1Field)
-			return
+			return fmt.Errorf("bind l1: unexpected field: %s", name)
 		}
-	}
+	})
 }
 
-func readDataResponseJSON(rsp *DataResponse, iter *jsoniter.Iterator) {
-	for l2Field := iter.ReadObject(); l2Field != ""; l2Field = iter.ReadObject() {
-		switch l2Field {
+func readDataResponseJSON(rsp *DataResponse, dec *jsontext.Decoder) error {
+	return sdkjson.ReadObject(dec, func(name string) error {
+		switch name {
 		case "error":
-			rsp.Error = errors.New(iter.ReadString())
+			msg, err := readString(dec)
+			rsp.Error = errors.New(msg)
+			return err
 
 		case "status":
-			rsp.Status = Status(iter.ReadInt32())
+			tok, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			if tok.Kind() != '0' {
+				return fmt.Errorf("status: expected a number, found %v", tok.Kind())
+			}
+			status, err := tok.Int()
+			rsp.Status = Status(status)
+			return err
 
 		case "errorSource":
-			rsp.ErrorSource = ErrorSource(iter.ReadString())
+			src, err := readString(dec)
+			rsp.ErrorSource = ErrorSource(src)
+			return err
 
 		case "frames":
-			for iter.ReadArray() {
+			return sdkjson.ReadArray(dec, func() error {
 				frame := &data.Frame{}
-				iter.ReadVal(frame)
-				if iter.Error != nil {
-					return
+				if err := frame.UnmarshalJSONFrom(dec); err != nil {
+					return err
 				}
 				rsp.Frames = append(rsp.Frames, frame)
-			}
+				return nil
+			})
 
 		default:
-			iter.ReportError("bind l2", "unexpected field: "+l2Field)
-			return
+			return fmt.Errorf("bind l2: unexpected field: %s", name)
 		}
+	})
+}
+
+// readString reads a string; null reads as "".
+func readString(dec *jsontext.Decoder) (string, error) {
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return "", err
 	}
+	switch tok.Kind() {
+	case '"':
+		return tok.String(), nil
+	case 'n':
+		return "", nil
+	}
+	return "", fmt.Errorf("expected a string, found %v", tok.Kind())
 }

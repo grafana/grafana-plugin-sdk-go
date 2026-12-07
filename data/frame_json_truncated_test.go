@@ -3,6 +3,7 @@ package data_test
 import (
 	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"testing"
@@ -10,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
-	"github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
 )
 
 var errCut = errors.New("cut")
@@ -45,10 +45,10 @@ func TestFrameJSONCutAtEveryByte(t *testing.T) {
 			require.Error(t, err, "cut at byte %d", i)
 		})
 		t.Run("stream", func(t *testing.T) {
-			iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, &cutReader{r: bytes.NewReader(b), n: i}, 64)
-			require.NoError(t, err)
 			f := &data.Frame{}
-			require.NotPanics(t, func() { err = iter.ReadVal(f) }, "cut at byte %d", i)
+			var err error
+			require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(&cutReader{r: bytes.NewReader(b), n: i}, f) }, "cut at byte %d", i)
+			require.ErrorIs(t, err, errCut, "cut at byte %d", i)
 			require.Error(t, err, "cut at byte %d", i)
 		})
 	}

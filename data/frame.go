@@ -12,6 +12,7 @@ package data
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"math"
 	"reflect"
@@ -21,7 +22,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
-	jsoniter "github.com/json-iterator/go"
+
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 // Frame is a columnar data structure where each column is a Field.
@@ -54,22 +56,29 @@ func (Frame) OpenAPIModelName() string {
 
 // UnmarshalJSON allows unmarshalling Frame from JSON.
 func (f *Frame) UnmarshalJSON(b []byte) error {
-	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
-	return readDataFrameJSON(f, iter)
+	return sdkjson.Unmarshal(b, f.UnmarshalJSONFrom)
+}
+
+// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom], so a frame can be decoded
+// from a stream without reading it into memory first.
+func (f *Frame) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	frame := Frame{}
+	if err := readDataFrameJSON(dec, &frame); err != nil {
+		return err
+	}
+	*f = frame
+	return nil
 }
 
 // MarshalJSON marshals Frame to JSON.
 func (f *Frame) MarshalJSON() ([]byte, error) {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
+	return sdkjson.Marshal(f.MarshalJSONTo)
+}
 
-	writeDataFrame(f, stream, true, true)
-	if stream.Error != nil {
-		return nil, stream.Error
-	}
-
-	return append([]byte(nil), stream.Buffer()...), nil
+// MarshalJSONTo implements [encoding/json/v2.MarshalerTo]. encoding/json (v1 and v2) calls it
+// instead of MarshalJSON, writing straight to the output.
+func (f *Frame) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return writeDataFrame(enc, f, true, true)
 }
 
 // Frames is a slice of Frame pointers.
@@ -80,22 +89,22 @@ func (f *Frame) MarshalJSON() ([]byte, error) {
 type Frames []*Frame
 
 func (frames *Frames) MarshalJSON() ([]byte, error) {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
+	return sdkjson.Marshal(frames.MarshalJSONTo)
+}
 
-	writeDataFrames(frames, stream)
-	if stream.Error != nil {
-		return nil, stream.Error
-	}
-
-	return append([]byte(nil), stream.Buffer()...), nil
+// MarshalJSONTo implements [encoding/json/v2.MarshalerTo].
+func (frames *Frames) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return writeDataFrames(enc, frames)
 }
 
 // UnmarshalJSON allows unmarshalling Frame from JSON.
 func (frames *Frames) UnmarshalJSON(b []byte) error {
-	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
-	return readDataFramesJSON(frames, iter)
+	return sdkjson.Unmarshal(b, frames.UnmarshalJSONFrom)
+}
+
+// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom].
+func (frames *Frames) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	return readDataFramesJSON(dec, frames)
 }
 
 // AppendRow adds a new row to the Frame by appending to each element of vals to

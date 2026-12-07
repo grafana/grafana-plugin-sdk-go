@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -82,7 +83,16 @@ func randomResponse(rng *rand.Rand) *backend.QueryDataResponse {
 
 var sampleStrings = []string{"plain", "tab\there", `quote"`, "ünïcode", "</script>", "emoji 😀", "line\nbreak"}
 
-func readValFrom(t *testing.T, cfg j.API, body []byte) (*backend.QueryDataResponse, error) {
+// readFrom decodes a response from a reader, streaming it through UnmarshalJSONFrom.
+func readFrom(t *testing.T, body []byte) (*backend.QueryDataResponse, error) {
+	t.Helper()
+	qdr := &backend.QueryDataResponse{}
+	return qdr, jsonv2.UnmarshalRead(bytes.NewReader(body), qdr)
+}
+
+// jsoniterReadVal decodes the way callers that still use json-iterator do. Without registered
+// codecs it falls back to UnmarshalJSON, so it still works but buffers the value first.
+func jsoniterReadVal(t *testing.T, cfg j.API, body []byte) (*backend.QueryDataResponse, error) {
 	t.Helper()
 	iter, err := jsoniter.Parse(cfg, bytes.NewReader(body), 64)
 	require.NoError(t, err)
@@ -90,7 +100,7 @@ func readValFrom(t *testing.T, cfg j.API, body []byte) (*backend.QueryDataRespon
 	return qdr, iter.ReadVal(qdr)
 }
 
-func TestQueryDataResponseReadValMatchesUnmarshalJSON(t *testing.T) {
+func TestQueryDataResponseReadMatchesUnmarshalJSON(t *testing.T) {
 	for name, qdr := range streamTestResponses(t) {
 		t.Run(name, func(t *testing.T) {
 			body, err := qdr.MarshalJSON()
@@ -100,23 +110,33 @@ func TestQueryDataResponseReadValMatchesUnmarshalJSON(t *testing.T) {
 			wantJSON, err := want.MarshalJSON()
 			require.NoError(t, err)
 
+			got, err := readFrom(t, body)
+			require.NoError(t, err)
+			gotJSON, err := got.MarshalJSON()
+			require.NoError(t, err)
+			require.Equal(t, string(wantJSON), string(gotJSON))
+
 			for _, cfg := range []j.API{jsoniter.ConfigCompatibleWithStandardLibrary, jsoniter.ConfigDefault} {
-				got, err := readValFrom(t, cfg, body)
+				got, err := jsoniterReadVal(t, cfg, body)
 				require.NoError(t, err)
 				gotJSON, err := got.MarshalJSON()
 				require.NoError(t, err)
-				require.JSONEq(t, string(wantJSON), string(gotJSON))
+				require.Equal(t, string(wantJSON), string(gotJSON))
+
+				viaJsoniter, err := cfg.Marshal(qdr)
+				require.NoError(t, err)
+				require.Equal(t, string(body), string(viaJsoniter), "json-iterator falls back to MarshalJSON")
 			}
 		})
 	}
 }
 
-func TestQueryDataResponseReadValSpecialBodies(t *testing.T) {
+func TestQueryDataResponseReadSpecialBodies(t *testing.T) {
 	for _, body := range []string{`{}`, `null`, `{"results":null}`, `{"results":{}}`, `{"results":{"A":{"status":200}}}`} {
 		t.Run(body, func(t *testing.T) {
 			want := &backend.QueryDataResponse{}
 			require.NoError(t, want.UnmarshalJSON([]byte(body)))
-			got, err := readValFrom(t, jsoniter.ConfigCompatibleWithStandardLibrary, []byte(body))
+			got, err := readFrom(t, []byte(body))
 			require.NoError(t, err)
 			require.Equal(t, want, got)
 		})
@@ -125,13 +145,13 @@ func TestQueryDataResponseReadValSpecialBodies(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			want := &backend.QueryDataResponse{}
 			require.Error(t, want.UnmarshalJSON([]byte(body)))
-			_, err := readValFrom(t, jsoniter.ConfigCompatibleWithStandardLibrary, []byte(body))
+			_, err := readFrom(t, []byte(body))
 			require.Error(t, err)
 		})
 	}
 }
 
-func TestQueryDataResponseReadValIntoExistingValue(t *testing.T) {
+func TestQueryDataResponseReadIntoExistingValue(t *testing.T) {
 	existing := func() *backend.QueryDataResponse {
 		q := backend.NewQueryDataResponse()
 		q.Responses["old"] = backend.DataResponse{Status: backend.StatusOK}
@@ -141,16 +161,14 @@ func TestQueryDataResponseReadValIntoExistingValue(t *testing.T) {
 		t.Run(body, func(t *testing.T) {
 			want := existing()
 			require.NoError(t, want.UnmarshalJSON([]byte(body)))
-			iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, bytes.NewReader([]byte(body)), 64)
-			require.NoError(t, err)
 			got := existing()
-			require.NoError(t, iter.ReadVal(got))
+			require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader([]byte(body)), got))
 			require.Equal(t, want, got)
 		})
 	}
 }
 
-func TestQueryDataResponseReadValDoesNotCopyBody(t *testing.T) {
+func TestQueryDataResponseReadDoesNotCopyBody(t *testing.T) {
 	body, err := streamTestResponses(t)["rich"].MarshalJSON()
 	require.NoError(t, err)
 	big := backend.NewQueryDataResponse()
@@ -168,23 +186,22 @@ func TestQueryDataResponseReadValDoesNotCopyBody(t *testing.T) {
 		q := &backend.QueryDataResponse{}
 		require.NoError(t, q.UnmarshalJSON(body))
 	})
-	readValBytes := allocatedBytes(func() {
-		_, err := readValFrom(t, jsoniter.ConfigCompatibleWithStandardLibrary, body)
+	readBytes := allocatedBytes(func() {
+		_, err := readFrom(t, body)
 		require.NoError(t, err)
 	})
-	require.LessOrEqual(t, readValBytes, unmarshalBytes*11/10, "ReadVal allocated %d bytes, UnmarshalJSON %d, body %d", readValBytes, unmarshalBytes, len(body))
+	require.LessOrEqual(t, readBytes, unmarshalBytes*11/10, "UnmarshalRead allocated %d bytes, UnmarshalJSON %d, body %d", readBytes, unmarshalBytes, len(body))
 }
 
-func TestQueryDataResponseReadValKeepsReadError(t *testing.T) {
+func TestQueryDataResponseReadKeepsReadError(t *testing.T) {
 	body, err := streamTestResponses(t)["rich"].MarshalJSON()
 	require.NoError(t, err)
 	for _, cause := range []error{context.Canceled, fmt.Errorf("read tcp: %w", context.DeadlineExceeded)} {
 		t.Run(cause.Error(), func(t *testing.T) {
 			for n := range len(body) {
-				iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, &failAfter{r: bytes.NewReader(body), n: n, err: cause}, 64)
-				require.NoError(t, err)
 				qdr := &backend.QueryDataResponse{}
-				require.NotPanics(t, func() { err = iter.ReadVal(qdr) }, "read fails after %d bytes", n)
+				var err error
+				require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(&failAfter{r: bytes.NewReader(body), n: n, err: cause}, qdr) }, "read fails after %d bytes", n)
 				require.ErrorIs(t, err, cause, "read fails after %d bytes", n)
 			}
 		})
@@ -218,15 +235,11 @@ func BenchmarkQueryDataResponseDecode(b *testing.B) {
 			}
 		}
 	})
-	b.Run("ReadVal from a reader", func(b *testing.B) {
+	b.Run("UnmarshalRead from a reader", func(b *testing.B) {
 		b.ReportAllocs()
 		b.SetBytes(int64(len(body)))
 		for b.Loop() {
-			iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, bytes.NewReader(body), 10*1024)
-			if err != nil {
-				b.Fatal(err)
-			}
-			if err := iter.ReadVal(&backend.QueryDataResponse{}); err != nil {
+			if err := jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}); err != nil {
 				b.Fatal(err)
 			}
 		}
