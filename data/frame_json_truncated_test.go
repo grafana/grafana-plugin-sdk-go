@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 var errCut = errors.New("cut")
@@ -45,10 +47,11 @@ func TestFrameJSONCutAtEveryByte(t *testing.T) {
 			require.Error(t, err, "cut at byte %d", i)
 		})
 		t.Run("stream", func(t *testing.T) {
+			defer sdkjson.SetV2(false)() // the json-iterator stream path
+			iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, &cutReader{r: bytes.NewReader(b), n: i}, 64)
+			require.NoError(t, err)
 			f := &data.Frame{}
-			var err error
-			require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(&cutReader{r: bytes.NewReader(b), n: i}, f) }, "cut at byte %d", i)
-			require.ErrorIs(t, err, errCut, "cut at byte %d", i)
+			require.NotPanics(t, func() { err = iter.ReadVal(f) }, "cut at byte %d", i)
 			require.Error(t, err, "cut at byte %d", i)
 		})
 	}
@@ -78,4 +81,20 @@ func TestFrameJSONMoreValuesThanFields(t *testing.T) {
 	var err error
 	require.NotPanics(t, func() { err = f.UnmarshalJSON([]byte(body)) })
 	require.ErrorContains(t, err, "more value arrays than the 1 fields in the schema")
+}
+
+func TestFrameJSONCutAtEveryByteUnmarshalRead(t *testing.T) {
+	for _, c := range codecs {
+		t.Run(c.name, func(t *testing.T) {
+			c.use(t)
+			b, err := json.Marshal(goldenDF())
+			require.NoError(t, err)
+			for i := range len(b) {
+				f := &data.Frame{}
+				var err error
+				require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(&cutReader{r: bytes.NewReader(b), n: i}, f) }, "cut at byte %d", i)
+				require.ErrorIs(t, err, errCut, "cut at byte %d", i)
+			}
+		})
+	}
 }

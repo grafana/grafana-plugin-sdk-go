@@ -8,11 +8,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 // FuzzFrameUnmarshalJSON checks that decoding never panics, and that anything that decodes and
-// encodes again is stable from then on.
+// encodes again is stable from then on. It runs the encoding/json/v2 codecs only: the
+// json-iterator decoder is main's, which panics on inputs such as {"schema":{"fields":[null]}}.
 func FuzzFrameUnmarshalJSON(f *testing.F) {
+	f.Cleanup(sdkjson.SetV2(true))
 	golden, err := os.ReadFile("testdata/all_types.golden.json")
 	require.NoError(f, err)
 	f.Add(golden)

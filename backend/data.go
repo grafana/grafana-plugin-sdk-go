@@ -207,23 +207,36 @@ type QueryDataResponse struct {
 
 // MarshalJSON writes the results as json
 func (r QueryDataResponse) MarshalJSON() ([]byte, error) {
+	if !sdkjson.V2() {
+		return iterMarshalQueryDataResponse(&r)
+	}
 	return sdkjson.Marshal(r.MarshalJSONTo)
 }
 
 // MarshalJSONTo implements [encoding/json/v2.MarshalerTo]. encoding/json (v1 and v2) calls it
 // instead of MarshalJSON, writing straight to the output.
 func (r QueryDataResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if !sdkjson.V2() {
+		b, err := iterMarshalQueryDataResponse(&r)
+		return sdkjson.WriteIterBytes(enc, b, err)
+	}
 	return writeQueryDataResponseJSON(&r, enc)
 }
 
 // UnmarshalJSON will read JSON into a QueryDataResponse
 func (r *QueryDataResponse) UnmarshalJSON(b []byte) error {
+	if !sdkjson.V2() {
+		return iterUnmarshalQueryDataResponse(r, b)
+	}
 	return sdkjson.Unmarshal(b, r.UnmarshalJSONFrom)
 }
 
 // UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom], so a response can be decoded
 // from a stream (for example with json.UnmarshalRead on an HTTP body) without buffering it.
 func (r *QueryDataResponse) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	if !sdkjson.V2() {
+		return sdkjson.ReadIterBytes(dec, r.UnmarshalJSON)
+	}
 	return readQueryDataResultsJSON(r, dec)
 }
 
@@ -307,17 +320,27 @@ func ErrDataResponseWithSource(status Status, src ErrorSource, message string) D
 
 // MarshalJSON writes the results as json
 func (r DataResponse) MarshalJSON() ([]byte, error) {
+	if !sdkjson.V2() {
+		return iterMarshalDataResponse(&r)
+	}
 	return sdkjson.Marshal(r.MarshalJSONTo)
 }
 
 // MarshalJSONTo implements [encoding/json/v2.MarshalerTo].
 func (r DataResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if !sdkjson.V2() {
+		b, err := iterMarshalDataResponse(&r)
+		return sdkjson.WriteIterBytes(enc, b, err)
+	}
 	return writeDataResponseJSON(&r, enc)
 }
 
 func (r *DataResponse) DeepCopy() *DataResponse {
 	if r == nil {
 		return nil
+	}
+	if !sdkjson.V2() {
+		return iterDeepCopyDataResponse(r)
 	}
 	out := &DataResponse{}
 	body, err := r.MarshalJSON()

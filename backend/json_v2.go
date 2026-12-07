@@ -1,5 +1,8 @@
 package backend
 
+// The encoding/json/v2 codecs, used when GF_PLUGIN_JSON_V2 is set (see internal/sdkjson).
+// json_iter.go has the json-iterator codecs; both write the same JSON values.
+
 import (
 	"encoding/json/jsontext"
 	"errors"

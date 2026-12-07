@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	jsoniter "github.com/json-iterator/go"
+
 	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
@@ -219,12 +221,18 @@ type Threshold struct {
 
 // UnmarshalJSON fulfills the json.Unmarshaler interface.
 func (t *Threshold) UnmarshalJSON(data []byte) error {
+	if !sdkjson.V2() {
+		return iterUnmarshalThreshold(t, data)
+	}
 	return sdkjson.Unmarshal(data, t.UnmarshalJSONFrom)
 }
 
 // UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom]. A value that is not a number
 // (null for the first step) reads as -Infinity.
 func (t *Threshold) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	if !sdkjson.V2() {
+		return sdkjson.ReadIterBytes(dec, t.UnmarshalJSON)
+	}
 	t.Value = ConfFloat64(math.Inf(-1))
 	return sdkjson.ReadObject(dec, func(name string) error {
 		switch name {
@@ -262,6 +270,29 @@ func (t *Threshold) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			return fmt.Errorf("bind l1: unexpected field: %s", name)
 		}
 	})
+}
+
+func iterUnmarshalThreshold(t *Threshold, data []byte) error {
+	t.Value = ConfFloat64(math.Inf(-1))
+
+	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, data)
+	for l1Field := iter.ReadObject(); l1Field != ""; l1Field = iter.ReadObject() {
+		switch l1Field {
+		case "value":
+			if iter.WhatIsNext() == jsoniter.NumberValue {
+				t.Value = ConfFloat64(iter.ReadFloat64())
+			} else {
+				_ = iter.Read() // skip item
+			}
+		case "color":
+			t.Color = iter.ReadString()
+		case "state":
+			t.State = iter.ReadString()
+		default:
+			iter.ReportError("bind l1", "unexpected field: "+l1Field)
+		}
+	}
+	return iter.Error
 }
 
 // NewThreshold Creates a new Threshold object

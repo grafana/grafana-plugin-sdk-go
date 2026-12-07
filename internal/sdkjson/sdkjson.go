@@ -1,8 +1,13 @@
 // Package sdkjson holds the shared encoding/json/v2 plumbing for the SDK's hand-written codecs
-// (frames, labels, query data responses).
+// (frames, labels, query data responses), and the switch between those codecs and the
+// json-iterator ones.
 //
 // The codecs implement json.MarshalerTo and json.UnmarshalerFrom, so encoding/json (v1 and v2)
 // streams through them without the copy and re-validation that MarshalJSON and UnmarshalJSON cost.
+//
+// The json-iterator codecs are used unless the process starts with GF_PLUGIN_JSON_V2 set to a
+// true value (see strconv.ParseBool). The setting is read once and applies to the whole process.
+// Both write the same JSON values, so processes in either mode can read each other's output.
 package sdkjson
 
 import (
@@ -13,8 +18,33 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"strconv"
 	"sync"
+	"sync/atomic"
+
+	jsoniter "github.com/json-iterator/go"
 )
+
+// EnvV2 is the environment variable that turns on the encoding/json/v2 codecs.
+const EnvV2 = "GF_PLUGIN_JSON_V2"
+
+var v2 atomic.Bool
+
+func init() { //nolint:gochecknoinits
+	on, _ := strconv.ParseBool(os.Getenv(EnvV2))
+	v2.Store(on)
+}
+
+// V2 reports whether the encoding/json/v2 codecs are in use.
+func V2() bool { return v2.Load() }
+
+// SetV2 switches between the codecs and returns a function that restores the previous setting.
+// It is meant for tests; values encoded before and after a switch are compatible.
+func SetV2(on bool) (restore func()) {
+	prev := v2.Swap(on)
+	return func() { v2.Store(prev) }
+}
 
 // encodeOptions make the encoder write what encoding/json (v1) and json-iterator's
 // ConfigCompatibleWithStandardLibrary wrote, so the wire format does not change.
@@ -204,4 +234,48 @@ func (w *Writer) Value(v any) {
 	if w.err == nil {
 		w.err = json.MarshalEncode(w.Enc, v, V1)
 	}
+}
+
+// IterWriteV2 writes a value with a v2 codec into a json-iterator stream, so json-iterator
+// callers get the same output as encoding/json while V2 is on.
+func IterWriteV2(stream *jsoniter.Stream, write func(*jsontext.Encoder) error) {
+	b, err := Marshal(write)
+	if err != nil {
+		stream.Error = err
+		return
+	}
+	stream.WriteRaw(string(b))
+}
+
+// IterReadV2 reads the next value from a json-iterator iterator with a v2 codec and reports
+// whether it succeeded; on failure the iterator's error is set.
+func IterReadV2(iter *jsoniter.Iterator, read func(*jsontext.Decoder) error) bool {
+	b := iter.SkipAndReturnBytes()
+	if iter.Error != nil {
+		return false
+	}
+	if err := Unmarshal(b, read); err != nil {
+		iter.Error = err
+		return false
+	}
+	return true
+}
+
+// WriteIterBytes writes JSON produced by a json-iterator codec to enc, for the MarshalJSONTo
+// methods while V2 is off.
+func WriteIterBytes(enc *jsontext.Encoder, b []byte, err error) error {
+	if err != nil {
+		return err
+	}
+	return enc.WriteValue(b)
+}
+
+// ReadIterBytes reads the next value from dec and passes a copy to a json-iterator codec, for the
+// UnmarshalJSONFrom methods while V2 is off.
+func ReadIterBytes(dec *jsontext.Decoder, read func([]byte) error) error {
+	v, err := dec.ReadValue()
+	if err != nil {
+		return err
+	}
+	return read(bytes.Clone(v))
 }
