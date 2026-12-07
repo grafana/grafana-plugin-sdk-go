@@ -17,13 +17,11 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	jsoniter "github.com/json-iterator/go"
-	"github.com/olekukonko/tablewriter"
-	"github.com/olekukonko/tablewriter/renderer"
-	"github.com/olekukonko/tablewriter/tw"
 )
 
 // Frame is a columnar data structure where each column is a Field.
@@ -489,32 +487,8 @@ func (f *Frame) StringTable(maxFields, maxRows int) (string, error) {
 	fmt.Fprintf(sb, "Name: %v\n", f.Name)
 	fmt.Fprintf(sb, "Dimensions: %v Fields by %v Rows\n", len(f.Fields), rowLen)
 
-	table := tablewriter.NewTable(sb,
-		tablewriter.WithRenderer(renderer.NewBlueprint(tw.Rendition{
-			Symbols: tw.NewSymbols(tw.StyleASCII),
-		})),
-		tablewriter.WithConfig(tablewriter.Config{
-			Header: tw.CellConfig{
-				Formatting: tw.CellFormatting{
-					AutoFormat: tw.Off,
-				},
-				Alignment: tw.CellAlignment{
-					Global: tw.AlignLeft,
-				},
-			},
-			Row: tw.CellConfig{
-				Formatting: tw.CellFormatting{
-					AutoWrap: tw.WrapNone,
-				},
-				Alignment: tw.CellAlignment{
-					Global: tw.AlignLeft,
-				},
-			},
-		}),
-	)
-
 	// set table headers
-	headers := make([]any, width)
+	headers := make([]string, width)
 	for colIdx, field := range f.Fields {
 		if exceedsWidth && colIdx == maxFields-1 { // if Frame has more Fields than output table width and last Field
 			headers[colIdx] = fmt.Sprintf("...+%v field...", len(f.Fields)-colIdx)
@@ -522,11 +496,10 @@ func (f *Frame) StringTable(maxFields, maxRows int) (string, error) {
 		}
 		headers[colIdx] = fmt.Sprintf("Name: %v\nLabels: %s\nType: %s", field.Name, field.Labels, field.Type())
 	}
-	table.Header(headers...)
+	rows := [][]string{headers}
 
 	if maxRows == 0 {
-		err = table.Render()
-		return sb.String(), err
+		length = 0
 	}
 
 	for rowIdx := 0; rowIdx < length; rowIdx++ {
@@ -537,9 +510,7 @@ func (f *Frame) StringTable(maxFields, maxRows int) (string, error) {
 			for i := range sRow {
 				sRow[i] = maxLengthExceededStr
 			}
-			if err = table.Append(sRow); err != nil {
-				return "", err
-			}
+			rows = append(rows, sRow)
 			break
 		}
 
@@ -564,13 +535,69 @@ func (f *Frame) StringTable(maxFields, maxRows int) (string, error) {
 				sRow[colIdx] = fmt.Sprintf("%v", val)
 			}
 		}
-		if err = table.Append(sRow); err != nil {
-			return "", err
+		rows = append(rows, sRow)
+	}
+
+	writeStringTable(sb, rows)
+	return sb.String(), nil
+}
+
+// writeStringTable renders a header and rows with fixed ASCII borders.
+func writeStringTable(sb *strings.Builder, rows [][]string) {
+	if len(rows) == 0 || len(rows[0]) == 0 {
+		return
+	}
+
+	widths := make([]int, len(rows[0]))
+	var lines [][]string
+	headerHeight := 0
+	for rowIdx, row := range rows {
+		// Expand multiline cells before measuring columns so borders and values align.
+		cells := make([][]string, len(row))
+		height := 0
+		for col, cell := range row {
+			cells[col] = strings.Split(cell, "\n")
+			height = max(height, len(cells[col]))
+			for _, line := range cells[col] {
+				widths[col] = max(widths[col], utf8.RuneCountInString(line))
+			}
+		}
+		for lineIdx := 0; lineIdx < height; lineIdx++ {
+			line := make([]string, len(row))
+			for col, cell := range cells {
+				if lineIdx < len(cell) {
+					line[col] = cell[lineIdx]
+				}
+			}
+			lines = append(lines, line)
+		}
+		if rowIdx == 0 {
+			headerHeight = height
 		}
 	}
 
-	err = table.Render()
-	return sb.String(), err
+	var border strings.Builder
+	border.WriteByte('+')
+	for _, width := range widths {
+		border.WriteString(strings.Repeat("-", width+2))
+		border.WriteByte('+')
+	}
+	border.WriteByte('\n')
+	separator := border.String()
+	sb.WriteString(separator)
+	for lineIdx, line := range lines {
+		sb.WriteByte('|')
+		for col, cell := range line {
+			fmt.Fprintf(sb, " %-*s |", widths[col], cell)
+		}
+		sb.WriteByte('\n')
+		if lineIdx == headerHeight-1 {
+			sb.WriteString(separator)
+		}
+	}
+	if len(lines) > headerHeight {
+		sb.WriteString(separator)
+	}
 }
 
 // FieldByName returns Field by its name and its index in Frame.Fields.
