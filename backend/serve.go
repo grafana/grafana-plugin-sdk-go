@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/tracing"
@@ -63,18 +64,6 @@ type ServeOpts struct {
 	// StreamHandler handler for streaming queries.
 	StreamHandler StreamHandler
 
-	// AdmissionHandler validates resource storage
-	// This is EXPERIMENTAL and is a subject to change till Grafana 12
-	AdmissionHandler AdmissionHandler
-
-	// ConversionHandler converts resources between versions
-	// This is EXPERIMENTAL and is a subject to change till Grafana 12
-	ConversionHandler ConversionHandler
-
-	// QueryConversionHandler converts queries between versions
-	// This is EXPERIMENTAL and is a subject to change till Grafana 12
-	QueryConversionHandler QueryConversionHandler
-
 	// GRPCSettings settings for gPRC.
 	GRPCSettings GRPCSettings
 
@@ -83,20 +72,46 @@ type ServeOpts struct {
 
 	// Attach custom plugins plugins to the gRPC server.
 	ExtraPlugins plugin.PluginSet
+
+	// Authentication configures how access tokens are checked. Manage fills it
+	// in from the environment (see auth.Settings.Resolve).
+	Authentication auth.Settings
 }
 
+// ServeOptsDecorator receives the ServeOpts a plugin is about to be served with and returns the
+// ServeOpts to serve instead. pluginID is the plugin's own ID, as in its plugin.json.
+//
+// A decorator may return opts unchanged, or replace handlers, for example to serve only error
+// responses when the plugin is not licensed. It should return an error only when the plugin
+// cannot be served at all.
+//
+// This is EXPERIMENTAL and is subject to change. It exists for marketplace plugin licensing; see
+// the experimental/marketplace package.
+type ServeOptsDecorator func(pluginID string, opts ServeOpts) (ServeOpts, error)
+
 func (opts ServeOpts) HandlerWithMiddlewares() (Handler, error) {
+	checkHealthHandler := opts.CheckHealthHandler
+	if checkHealthHandler == nil {
+		// Supply a default because middleware may forward to a nil handler.
+		checkHealthHandler = CheckHealthHandlerFunc(defaultCheckHealth)
+	}
+
 	handlers := Handlers{
-		CheckHealthHandler:      opts.CheckHealthHandler,
+		CheckHealthHandler:      checkHealthHandler,
 		CallResourceHandler:     opts.CallResourceHandler,
 		QueryDataHandler:        opts.QueryDataHandler,
 		QueryChunkedDataHandler: opts.QueryChunkedDataHandler,
 		StreamHandler:           opts.StreamHandler,
-		AdmissionHandler:        opts.AdmissionHandler,
-		ConversionHandler:       opts.ConversionHandler,
 	}
 
 	return HandlerFromMiddlewares(handlers, opts.HandlerMiddlewares...)
+}
+
+func defaultCheckHealth(context.Context, *CheckHealthRequest) (*CheckHealthResult, error) {
+	return &CheckHealthResult{
+		Status:  HealthStatusError,
+		Message: "Health check not implemented by this plugin",
+	}, nil
 }
 
 func GRPCServeOpts(opts ServeOpts) (grpcplugin.ServeOpts, error) {
@@ -115,19 +130,17 @@ func GRPCServeOpts(opts ServeOpts) (grpcplugin.ServeOpts, error) {
 	}
 
 	if opts.QueryDataHandler != nil {
-		pluginOpts.DataServer = newDataSDKAdapter(handler, handler)
+		// The middleware handler always implements QueryChunkedData, so the adapter
+		// must get nil when the plugin has no QueryChunkedDataHandler.
+		var queryChunkedDataHandler QueryChunkedDataHandler
+		if opts.QueryChunkedDataHandler != nil {
+			queryChunkedDataHandler = handler
+		}
+		pluginOpts.DataServer = newDataSDKAdapter(handler, queryChunkedDataHandler)
 	}
 
 	if opts.StreamHandler != nil {
 		pluginOpts.StreamServer = newStreamSDKAdapter(handler)
-	}
-
-	if opts.AdmissionHandler != nil {
-		pluginOpts.AdmissionServer = newAdmissionSDKAdapter(handler)
-	}
-
-	if opts.ConversionHandler != nil || opts.QueryConversionHandler != nil {
-		pluginOpts.ConversionServer = newConversionSDKAdapter(handler, opts.QueryConversionHandler)
 	}
 	return pluginOpts, nil
 }
@@ -156,16 +169,21 @@ func defaultGRPCMiddlewares(opts ServeOpts) []grpc.ServerOption {
 	srvMetrics := grpc_prometheus.NewServerMetrics(grpc_prometheus.WithServerHandlingTimeHistogram())
 	prometheus.MustRegister(srvMetrics)
 
+	// Checks the access token on plugin protocol v3 requests.
+	reqAuth := auth.NewRequestAuthenticator(opts.Authentication)
+
 	grpcMiddlewares := []grpc.ServerOption{
 		grpc.MaxRecvMsgSize(opts.GRPCSettings.MaxReceiveMsgSize),
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(
 			srvMetrics.UnaryServerInterceptor(),
 			recovery.UnaryServerInterceptor(recovery.WithRecoveryHandler(handlePanic)),
+			reqAuth.UnaryServerInterceptor(),
 		),
 		grpc.ChainStreamInterceptor(
 			srvMetrics.StreamServerInterceptor(),
 			recovery.StreamServerInterceptor(recovery.WithRecoveryHandler(handlePanic)),
+			reqAuth.StreamServerInterceptor(),
 		),
 	}
 	if opts.GRPCSettings.MaxSendMsgSize > 0 {
@@ -268,16 +286,6 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 		plugKeys = append(plugKeys, "stream")
 	}
 
-	if pluginOpts.AdmissionServer != nil {
-		pluginv2.RegisterAdmissionControlServer(server, pluginOpts.AdmissionServer)
-		plugKeys = append(plugKeys, "admission")
-	}
-
-	if pluginOpts.ConversionServer != nil {
-		pluginv2.RegisterResourceConversionServer(server, pluginOpts.ConversionServer)
-		plugKeys = append(plugKeys, "conversion")
-	}
-
 	extraKeys, err := registerExtraPlugins(server, pluginOpts.ExtraPlugins)
 	if err != nil {
 		return err
@@ -322,6 +330,11 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 }
 
 // Manage runs the plugin in either standalone mode, dummy locator or normal (hashicorp) mode.
+//
+// Manage checks the access token on plugin protocol v2 calls that have one,
+// and on every plugin protocol v3 request (see the auth package). Handlers get
+// the caller with types.AuthInfoFrom. Invalid signing keys in the environment
+// make Manage fail.
 func Manage(pluginID string, serveOpts ServeOpts) error {
 	defer func() {
 		tp, ok := otel.GetTracerProvider().(tracerprovider.TracerProvider)
@@ -337,12 +350,10 @@ func Manage(pluginID string, serveOpts ServeOpts) error {
 		}
 	}()
 
-	if serveOpts.HandlerMiddlewares == nil {
-		serveOpts.HandlerMiddlewares = make([]HandlerMiddleware, 0)
+	serveOpts, err := withAuthentication(pluginID, serveOpts, defaultHandlerMiddlewares)
+	if err != nil {
+		return err
 	}
-
-	middlewares := defaultHandlerMiddlewares()
-	serveOpts.HandlerMiddlewares = append(middlewares, serveOpts.HandlerMiddlewares...)
 
 	if s, enabled := standalone.ServerModeEnabled(pluginID); enabled {
 		// Run the standalone GRPC server
@@ -363,12 +374,10 @@ func Manage(pluginID string, serveOpts ServeOpts) error {
 // TestStandaloneServe starts a gRPC server that is not managed by hashicorp.
 // The function returns the gRPC server which should be closed by the consumer.
 func TestStandaloneServe(opts ServeOpts, address string) (*grpc.Server, error) {
-	if opts.HandlerMiddlewares == nil {
-		opts.HandlerMiddlewares = make([]HandlerMiddleware, 0)
+	opts, err := withAuthentication("", opts, defaultHandlerMiddlewares)
+	if err != nil {
+		return nil, err
 	}
-
-	middlewares := defaultHandlerMiddlewares()
-	opts.HandlerMiddlewares = append(middlewares, opts.HandlerMiddlewares...)
 
 	pluginOpts, err := GRPCServeOpts(opts)
 	if err != nil {
@@ -402,16 +411,6 @@ func TestStandaloneServe(opts ServeOpts, address string) (*grpc.Server, error) {
 	if pluginOpts.StreamServer != nil {
 		pluginv2.RegisterStreamServer(server, pluginOpts.StreamServer)
 		plugKeys = append(plugKeys, "stream")
-	}
-
-	if pluginOpts.AdmissionServer != nil {
-		pluginv2.RegisterAdmissionControlServer(server, pluginOpts.AdmissionServer)
-		plugKeys = append(plugKeys, "admission")
-	}
-
-	if pluginOpts.ConversionServer != nil {
-		pluginv2.RegisterResourceConversionServer(server, pluginOpts.ConversionServer)
-		plugKeys = append(plugKeys, "conversion")
 	}
 
 	extraKeys, err := registerExtraPlugins(server, pluginOpts.ExtraPlugins)

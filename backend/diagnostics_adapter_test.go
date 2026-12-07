@@ -35,6 +35,39 @@ func TestCollectMetrcis(t *testing.T) {
 	require.Contains(t, mfs, "go_goroutines")
 }
 
+func TestGRPCServeOptsCheckHealth(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		handler CheckHealthHandler
+		status  pluginv2.CheckHealthResponse_HealthStatus
+		message string
+	}{
+		{
+			name:    "no handler",
+			status:  pluginv2.CheckHealthResponse_ERROR,
+			message: "Health check not implemented by this plugin",
+		},
+		{
+			name: "custom handler",
+			handler: CheckHealthHandlerFunc(func(context.Context, *CheckHealthRequest) (*CheckHealthResult, error) {
+				return &CheckHealthResult{Status: HealthStatusError}, nil
+			}),
+			status: pluginv2.CheckHealthResponse_ERROR,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts, err := GRPCServeOpts(ServeOpts{CheckHealthHandler: tc.handler})
+			require.NoError(t, err)
+			res, err := opts.DiagnosticsServer.CheckHealth(context.Background(), &pluginv2.CheckHealthRequest{
+				PluginContext: &pluginv2.PluginContext{},
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.status, res.Status)
+			require.Equal(t, tc.message, res.Message)
+		})
+	}
+}
+
 func TestCheckHealth(t *testing.T) {
 	t.Run("When check health handler not set should use default implementation", func(t *testing.T) {
 		adapter := &diagnosticsSDKAdapter{}
@@ -51,10 +84,12 @@ func TestCheckHealth(t *testing.T) {
 			status              HealthStatus
 			message             string
 			jsonDetails         []byte
+			errorSource         ErrorSource
 			err                 error
 			expectedStatus      pluginv2.CheckHealthResponse_HealthStatus
 			expectedMessage     string
 			expectedJSONDetails []byte
+			expectedErrorSource string
 			expectedError       bool
 		}{
 			{
@@ -77,9 +112,11 @@ func TestCheckHealth(t *testing.T) {
 				status:              HealthStatusError,
 				message:             "BOOM",
 				jsonDetails:         []byte(`{"error": "boom"}`),
+				errorSource:         ErrorSourceDownstream,
 				expectedStatus:      pluginv2.CheckHealthResponse_ERROR,
 				expectedMessage:     "BOOM",
 				expectedJSONDetails: []byte(`{"error": "boom"}`),
+				expectedErrorSource: "downstream",
 			},
 			{
 				err:           errors.New("BOOM"),
@@ -92,6 +129,7 @@ func TestCheckHealth(t *testing.T) {
 				status:      tc.status,
 				message:     tc.message,
 				jsonDetails: tc.jsonDetails,
+				errorSource: tc.errorSource,
 				err:         tc.err,
 			})
 
@@ -108,8 +146,22 @@ func TestCheckHealth(t *testing.T) {
 				require.Equal(t, tc.expectedStatus, res.Status)
 				require.Equal(t, tc.expectedMessage, res.Message)
 				require.Equal(t, tc.expectedJSONDetails, res.JsonDetails)
+				require.Equal(t, tc.expectedErrorSource, res.ErrorSource)
 			}
 		}
+	})
+
+	t.Run("When check health handler returns a sourced error it should preserve the source in gRPC metadata", func(t *testing.T) {
+		adapter := newDiagnosticsSDKAdapter(nil, &testCheckHealthHandler{
+			err: DownstreamError(errors.New("BOOM")),
+		})
+
+		res, err := adapter.CheckHealth(context.Background(), &pluginv2.CheckHealthRequest{PluginContext: &pluginv2.PluginContext{}})
+		require.Error(t, err)
+		require.Nil(t, res)
+		source, ok := ErrorSourceFromGrpcStatusError(initErrorSource(context.Background()), err)
+		require.True(t, ok)
+		require.Equal(t, ErrorSourceDownstream, source)
 	})
 
 	t.Run("When headers are present", func(t *testing.T) {
@@ -156,6 +208,7 @@ type testCheckHealthHandler struct {
 	status      HealthStatus
 	message     string
 	jsonDetails []byte
+	errorSource ErrorSource
 	err         error
 }
 
@@ -164,6 +217,7 @@ func (h *testCheckHealthHandler) CheckHealth(_ context.Context, _ *CheckHealthRe
 		Status:      h.status,
 		Message:     h.message,
 		JSONDetails: h.jsonDetails,
+		ErrorSource: h.errorSource,
 	}, h.err
 }
 

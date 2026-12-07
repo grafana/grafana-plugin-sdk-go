@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/go-plugin"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/internal/automanagement"
 	"github.com/grafana/grafana-plugin-sdk-go/internal/buildinfo"
@@ -21,14 +22,21 @@ type ManageOpts struct {
 	// TracingOpts contains settings for tracing setup.
 	TracingOpts tracing.Opts
 
-	// Stateless admission handler
-	AdmissionHandler backend.AdmissionHandler
-
-	// Stateless conversion handler
-	ConversionHandler backend.ConversionHandler
-
 	// Attach custom plugins plugins to the gRPC server.
 	ExtraPlugins plugin.PluginSet
+
+	// Licensing, if set, is applied to the serve options before the plugin is served.
+	// Use marketplace.Licensing from the experimental/marketplace package for marketplace plugins.
+	// This is EXPERIMENTAL and is subject to change.
+	Licensing backend.ServeOptsDecorator
+
+	// HandlerMiddlewares wrap the app's handlers. They run after the SDK's
+	// default middlewares and token check, so they see the caller's AuthInfo.
+	HandlerMiddlewares []backend.HandlerMiddleware
+
+	// Authentication configures how access tokens are checked. The zero value
+	// uses the environment (see auth.Settings.Resolve).
+	Authentication auth.Settings
 }
 
 // Manage starts serving the app over gPRC with automatic instance management.
@@ -49,15 +57,22 @@ func Manage(pluginID string, instanceFactory InstanceFactoryFunc, opts ManageOpt
 		return fmt.Errorf("setup tracer: %w", err)
 	}
 	handler := automanagement.NewManager(NewInstanceManager(instanceFactory))
-	return backend.Manage(pluginID, backend.ServeOpts{
+	serveOpts := backend.ServeOpts{
 		CheckHealthHandler:      handler,
 		CallResourceHandler:     handler,
 		QueryDataHandler:        handler,
 		QueryChunkedDataHandler: handler,
 		StreamHandler:           handler,
-		AdmissionHandler:        opts.AdmissionHandler,
-		ConversionHandler:       opts.ConversionHandler,
 		GRPCSettings:            opts.GRPCSettings,
 		ExtraPlugins:            opts.ExtraPlugins,
-	})
+		HandlerMiddlewares:      opts.HandlerMiddlewares,
+		Authentication:          opts.Authentication,
+	}
+	if opts.Licensing != nil {
+		var err error
+		if serveOpts, err = opts.Licensing(pluginID, serveOpts); err != nil {
+			return fmt.Errorf("licensing: %w", err)
+		}
+	}
+	return backend.Manage(pluginID, serveOpts)
 }

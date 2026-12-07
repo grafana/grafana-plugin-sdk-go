@@ -17,12 +17,17 @@ type ChunkedDataCallback = func(chunk *pluginv2.QueryChunkedDataResponse) error
 // back to the client in chunks.
 type ChunkedDataWriter interface {
 	// WriteFrame writes a data frame (f) for the given query refID.
-	// The first time the frameID is written, the metadata and rows will be included.
-	// Subsequent calls with the same frameID will append the rows to the existing frame
-	// with a matching frameID. The metadata structure must match the initial request.
+	// The frameID identifies one logical frame within the refID, and it must not be empty.
+	// The first call with a frameID sends the schema, the metadata and the rows.
+	// Later calls with the same frameID append their rows to that frame, so they must have
+	// the same fields. The receiver ignores the name and the metadata of later calls.
+	// Calls for different frameIDs can alternate.
+	// To add fields to a frame, write a new frameID with all the fields, and set
+	// f.Meta.Continues in its first call. The earlier frameID then takes no more calls.
 	WriteFrame(ctx context.Context, refID string, frameID string, f *data.Frame) error
 
 	// WriteError writes an error associated with the specified refID.
+	// The frames that were written before the error stay in the response.
 	WriteError(ctx context.Context, refID string, status Status, err error) error
 }
 
@@ -31,10 +36,19 @@ func NewChunkedDataWriter(format DataFrameFormat, write ChunkedDataCallback) Chu
 }
 
 type chunkedDataWriter struct {
-	mu     sync.Mutex
-	sent   map[string]bool
-	format DataFrameFormat
-	write  ChunkedDataCallback
+	mu   sync.Mutex
+	sent map[sentKey]bool
+	// continued has the frame ID that continued each frame.
+	continued map[sentKey]string
+	format    DataFrameFormat
+	write     ChunkedDataCallback
+}
+
+// sentKey identifies a frame that the writer already sent. A joined string can collide,
+// for example ("a-b", "c") and ("a", "b-c").
+type sentKey struct {
+	refID   string
+	frameID string
 }
 
 // WriteError implements [ChunkedDataWriter].
@@ -48,6 +62,7 @@ func (c *chunkedDataWriter) WriteError(ctx context.Context, refID string, status
 	}
 	if err != nil {
 		chunk.Error = err.Error()
+		chunk.ErrorSource = string(ErrorSourceFromError(err))
 	}
 	return c.write(chunk)
 }
@@ -65,6 +80,25 @@ func (c *chunkedDataWriter) WriteFrame(ctx context.Context, refID string, frameI
 		return fmt.Errorf("missing frame identifier")
 	}
 
+	key := sentKey{refID: refID, frameID: frameID}
+	if by, ok := c.continued[key]; ok {
+		return fmt.Errorf("frame %q of refID %q was continued by frame %q, so it takes no more rows", frameID, refID, by)
+	}
+	first := !c.sent[key]
+	var continues *data.FrameContinuation
+	if first && f.Meta != nil {
+		continues = f.Meta.Continues
+	}
+	if continues != nil {
+		earlier := sentKey{refID: refID, frameID: continues.FrameID}
+		if !c.sent[earlier] {
+			return fmt.Errorf("frame %q of refID %q continues frame %q, which was not written", frameID, refID, continues.FrameID)
+		}
+		if by, ok := c.continued[earlier]; ok {
+			return fmt.Errorf("frame %q of refID %q continues frame %q, which frame %q already continued", frameID, refID, continues.FrameID, by)
+		}
+	}
+
 	f.SetRefID(refID)
 
 	chunk := &pluginv2.QueryChunkedDataResponse{
@@ -79,15 +113,10 @@ func (c *chunkedDataWriter) WriteFrame(ctx context.Context, refID string, frameI
 		chunk.Frame, err = f.MarshalArrow()
 
 	case DataFrameFormat_JSON:
-		if c.sent == nil {
-			c.sent = make(map[string]bool)
-		}
 		// Only send the schema the first time we see the frame identifier
 		include := data.IncludeDataOnly
-		key := fmt.Sprintf("%s-%s", refID, frameID)
-		if !c.sent[key] {
+		if first {
 			include = data.IncludeAll
-			c.sent[key] = true
 		}
 		chunk.Frame, err = data.FrameToJSON(f, include)
 	}
@@ -96,5 +125,19 @@ func (c *chunkedDataWriter) WriteFrame(ctx context.Context, refID string, frameI
 		return err
 	}
 
-	return c.write(chunk)
+	// The state changes only after the write, so that a failed write can be sent again with the schema.
+	if err := c.write(chunk); err != nil {
+		return err
+	}
+	if c.sent == nil {
+		c.sent = make(map[sentKey]bool)
+	}
+	c.sent[key] = true
+	if continues != nil {
+		if c.continued == nil {
+			c.continued = make(map[sentKey]string)
+		}
+		c.continued[sentKey{refID: refID, frameID: continues.FrameID}] = frameID
+	}
+	return nil
 }
