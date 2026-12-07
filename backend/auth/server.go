@@ -20,6 +20,17 @@ import (
 // package checks in a handler middleware.
 const v3MethodPrefix = "/grafana.plugin.v3."
 
+// listManifestsMethod needs no token. It names no tenant, namespace or group,
+// and returns the same manifests to every caller, which are public: they ship
+// in the plugin's bundle and image. A caller that dials the backend learns what
+// it serves before it has a token for it.
+const listManifestsMethod = "/grafana.plugin.v3.DiscoveryService/ListManifests"
+
+// authenticates reports whether the interceptors check the token on method.
+func authenticates(method string) bool {
+	return strings.HasPrefix(method, v3MethodPrefix) && method != listManifestsMethod
+}
+
 // RequestAuthenticator checks the access tokens on the requests a plugin
 // serves.
 type RequestAuthenticator struct {
@@ -113,10 +124,11 @@ func (a *RequestAuthenticator) AuthenticateMetadata(ctx context.Context) (contex
 }
 
 // UnaryServerInterceptor checks plugin protocol v3 unary requests with
-// AuthenticateMetadata. Other requests pass through.
+// AuthenticateMetadata. Other requests, and DiscoveryService.ListManifests,
+// pass through.
 func (a *RequestAuthenticator) UnaryServerInterceptor() grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if !strings.HasPrefix(info.FullMethod, v3MethodPrefix) {
+		if !authenticates(info.FullMethod) {
 			return handler(ctx, req)
 		}
 		ctx, err := a.AuthenticateMetadata(ctx)
@@ -128,10 +140,11 @@ func (a *RequestAuthenticator) UnaryServerInterceptor() grpc.UnaryServerIntercep
 }
 
 // StreamServerInterceptor checks plugin protocol v3 streaming requests with
-// AuthenticateMetadata. Other requests pass through.
+// AuthenticateMetadata. Other requests, and DiscoveryService.ListManifests,
+// pass through.
 func (a *RequestAuthenticator) StreamServerInterceptor() grpc.StreamServerInterceptor {
 	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-		if !strings.HasPrefix(info.FullMethod, v3MethodPrefix) {
+		if !authenticates(info.FullMethod) {
 			return handler(srv, stream)
 		}
 		ctx, err := a.AuthenticateMetadata(stream.Context())

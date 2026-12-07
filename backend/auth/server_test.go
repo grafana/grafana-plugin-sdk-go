@@ -93,6 +93,8 @@ func TestServerInterceptors(t *testing.T) {
 		{name: "insecure with a separate ID token", settings: Settings{InsecureSkipAuthentication: true}, method: v3Method, ctx: incoming(idTokenMetadataKey, "id"), want: codes.Unauthenticated},
 		{name: "insecure does not apply with an authenticator", settings: Settings{Authenticator: authenticator, InsecureSkipAuthentication: true}, method: v3Method, ctx: context.Background(), want: codes.Unauthenticated},
 		{name: "v2 methods are left to the handler middleware", settings: Settings{}, method: v2Method, ctx: incoming(AccessTokenMetadataKey, token)},
+		{name: "listing manifests needs no token", settings: Settings{Authenticator: authenticator}, method: "/grafana.plugin.v3.DiscoveryService/ListManifests", ctx: context.Background()},
+		{name: "listing manifests needs no authenticator", settings: Settings{}, method: "/grafana.plugin.v3.DiscoveryService/ListManifests", ctx: context.Background()},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a := NewRequestAuthenticator(tt.settings)

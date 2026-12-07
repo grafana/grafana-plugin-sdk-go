@@ -180,7 +180,7 @@ func defaultGRPCMiddlewares(opts ServeOpts) []grpc.ServerOption {
 	srvMetrics := grpc_prometheus.NewServerMetrics(grpc_prometheus.WithServerHandlingTimeHistogram())
 	prometheus.MustRegister(srvMetrics)
 
-	// Checks the access token on plugin protocol v3 requests.
+	// Checks the access token on plugin protocol v3 requests, except ListManifests.
 	reqAuth := auth.NewRequestAuthenticator(opts.Authentication)
 
 	grpcMiddlewares := []grpc.ServerOption{
@@ -337,7 +337,8 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 // or normal (hashicorp) mode.
 //
 // Manage checks the access token on plugin protocol v2 calls that have one,
-// and on every plugin protocol v3 request (see the auth package). Handlers get
+// and on every plugin protocol v3 request but DiscoveryService.ListManifests,
+// which lists public manifests (see the auth package). Handlers get
 // the caller with types.AuthInfoFrom. Invalid signing keys in the environment
 // make Manage fail.
 func Manage(pluginID string, serveOpts ServeOpts) error {
