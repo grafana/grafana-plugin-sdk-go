@@ -16,7 +16,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 
@@ -166,13 +165,11 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	if err != nil {
 		return err
 	}
-	healthServer := health.NewServer()
-	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+	healthServer := newReadinessHealth()
 	healthpb.RegisterHealthServer(server, healthServer)
 
-	var ready atomic.Bool
 	admin := &http.Server{
-		Handler:           adminHandler(&ready, s.Pprof),
+		Handler:           adminHandler(&healthServer.ready, s.Pprof),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -185,14 +182,7 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	checksDone := make(chan struct{})
 	go func() {
 		defer close(checksDone)
-		runReadinessChecks(checkCtx, opts.ReadinessCheck, func(ok bool) {
-			ready.Store(ok)
-			if ok {
-				healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
-			} else {
-				healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
-			}
-		})
+		healthServer.run(checkCtx, opts.ReadinessCheck)
 	}()
 
 	Logger.Info("Serving the plugin", "pluginId", pluginID, "address", listener.Addr().String(),
@@ -208,7 +198,7 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 
 	stopChecks()
 	<-checksDone
-	ready.Store(false)
+	healthServer.ready.Store(false)
 	healthServer.Shutdown()
 
 	stopped := make(chan struct{})
@@ -230,35 +220,6 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 		return nil
 	}
 	return runErr
-}
-
-// runReadinessChecks reports whether the plugin is ready now, and then every
-// readinessInterval until ctx is done. With no check, it is ready.
-func runReadinessChecks(ctx context.Context, check func(context.Context) error, report func(bool)) {
-	run := func() {
-		if check == nil {
-			report(true)
-			return
-		}
-		checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		err := check(checkCtx)
-		if err != nil && ctx.Err() == nil {
-			Logger.Debug("Plugin not ready", "error", err)
-		}
-		report(err == nil)
-	}
-	run()
-	ticker := time.NewTicker(readinessInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			run()
-		}
-	}
 }
 
 // adminHandler serves server mode's admin endpoints. They are unauthenticated:

@@ -39,8 +39,8 @@ type ManageOpts struct {
 	// uses the environment (see auth.Settings.Resolve).
 	Authentication auth.Settings
 
-	// ReadinessCheck reports whether the app is ready to serve calls, in server
-	// mode (see backend.ServeOpts.ReadinessCheck).
+	// ReadinessCheck reports whether the app is ready to serve calls, over
+	// grpc.health.v1 in every mode (see backend.ServeOpts.ReadinessCheck).
 	//
 	// This is EXPERIMENTAL and is subject to change.
 	ReadinessCheck func(context.Context) error
