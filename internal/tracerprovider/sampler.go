@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"go.opentelemetry.io/contrib/samplers/jaegerremote"
 	tracesdk "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -46,10 +45,7 @@ func newOtelSampler(opts SamplerOptions) (tracesdk.Sampler, error) {
 	case SamplerTypeRateLimiting:
 		return newRateLimiter(opts.Param), nil
 	case SamplerTypeRemote:
-		return jaegerremote.New(opts.Remote.ServiceName,
-			jaegerremote.WithSamplingServerURL(opts.Remote.URL),
-			jaegerremote.WithInitialSampler(tracesdk.TraceIDRatioBased(opts.Param)),
-		), nil
+		return newRemoteSampler(opts)
 	default:
 		return nil, fmt.Errorf("invalid SamplerType type: %s", opts.SamplerType)
 	}

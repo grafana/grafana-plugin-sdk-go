@@ -287,6 +287,27 @@ func Test_getBuildBackendCmdInfoAllowsEnableDebugMarketplaceFromCallback(t *test
 	require.Contains(t, args, "arrow_json_stdlib,marketplace_dev")
 }
 
+func Test_getBuildBackendCmdInfoAllowsDisablingJaegerRemoteSampler(t *testing.T) {
+	originalBeforeBuild := beforeBuild
+	t.Cleanup(func() {
+		beforeBuild = originalBeforeBuild
+	})
+
+	pluginDir := filepath.Join(t.TempDir(), "sampler-datasource")
+	createPluginJSON(t, pluginDir, "gpx_sampler")
+	beforeBuild = func(cfg Config) (Config, error) {
+		cfg.DisableJaegerRemoteSampler = true
+		cfg.EnableDebugMarketplace = true
+		cfg.PluginJSONPath = pluginDir
+		return cfg, nil
+	}
+
+	cfg, args, err := getBuildBackendCmdInfo(newBuildConfig("linux", "arm64"))
+	require.NoError(t, err)
+	require.True(t, cfg.DisableJaegerRemoteSampler)
+	require.Contains(t, args, "arrow_json_stdlib,marketplace_dev,grafana_no_jaeger_remote")
+}
+
 func TestBuildTargetsSelectEnableDebugMarketplaceDevelopmentModeExplicitly(t *testing.T) {
 	originalBeforeBuild := beforeBuild
 	t.Cleanup(func() {

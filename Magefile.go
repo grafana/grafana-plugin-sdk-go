@@ -35,6 +35,9 @@ func Test() error {
 	if err := sh.RunV("go", "test", "./..."); err != nil {
 		return err
 	}
+	if err := sh.RunV("go", "test", "-tags=grafana_no_jaeger_remote", "./backend", "./internal/tracerprovider"); err != nil {
+		return err
+	}
 	return sh.RunV("go", "test", "-tags=marketplace_dev", "./experimental/marketplace")
 }
 
@@ -42,6 +45,7 @@ func Test() error {
 func TestRace() error {
 	for _, args := range [][]string{
 		{"test", "-race", "./..."},
+		{"test", "-race", "-tags=grafana_no_jaeger_remote", "./backend", "./internal/tracerprovider"},
 		{"test", "-race", "-tags=marketplace_dev", "./experimental/marketplace"},
 	} {
 		if err := sh.RunV("go", args...); err != nil {

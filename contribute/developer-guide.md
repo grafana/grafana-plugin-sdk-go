@@ -28,6 +28,40 @@ mage -v build
 
 The `-v` flag can be used to show verbose output when running Mage targets.
 
+### Building without Jaeger remote sampling
+
+The SDK includes Jaeger remote sampling by default. Grafana selects it at runtime
+by passing `GF_INSTANCE_OTLP_SAMPLER_TYPE=remote` and a sampling server URL to the
+plugin. The sampling protocol is independent of the trace exporter: an OTLP
+deployment can still use Jaeger remote sampling.
+
+For deployments that do not use remote sampling, exclude its implementation to
+reduce the plugin binary size:
+
+```shell
+go build -tags=arrow_json_stdlib,grafana_no_jaeger_remote -o dist/plugin ./pkg
+```
+
+When using the SDK's Mage build targets, set the corresponding build option in
+your existing `build.SetBeforeBuildCallback` callback:
+
+```go
+cfg.DisableJaegerRemoteSampler = true
+```
+
+The Mage builder adds the tag alongside its existing build tags. Setting a
+runtime environment variable does not remove code from a binary.
+
+A binary built with this tag returns an explicit tracing setup error if Grafana
+requests `remote` sampling; `app.Manage` and `datasource.Manage` then fail to start.
+It does not silently fall back to a different sampling strategy. To restore remote
+sampling, rebuild without the tag (or leave `DisableJaegerRemoteSampler` false).
+Constant, probabilistic, and rate-limiting samplers, parent sampling decisions,
+OTLP exporting, and Jaeger/W3C propagation remain available.
+
+This reduces linked binary size, not the module requirements in `go.mod`: Go
+retains dependencies needed by other build configurations during `go mod tidy`.
+
 ### Testing
 
 ```bash

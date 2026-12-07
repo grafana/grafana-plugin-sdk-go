@@ -82,6 +82,7 @@ func NewTracerProvider(address string, samplerOpts SamplerOptions, opts tracing.
 	}
 	sampler, err := newOtelSampler(samplerOpts)
 	if err != nil {
+		_ = exp.Shutdown(context.Background())
 		return nil, fmt.Errorf("new otel SamplerType: %w", err)
 	}
 	tp, err := newOtelTracerProvider(exp, sampler, opts.CustomAttributes...)

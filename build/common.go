@@ -170,6 +170,9 @@ func getBuildBackendCmdInfo(cfg Config) (Config, []string, error) {
 	if cfg.EnableDebugMarketplace {
 		tags = append(tags, "marketplace_dev")
 	}
+	if cfg.DisableJaegerRemoteSampler {
+		tags = append(tags, "grafana_no_jaeger_remote")
+	}
 	args = append(args, "-tags", strings.Join(tags, ","))
 
 	flags := make(map[string]string, 10)

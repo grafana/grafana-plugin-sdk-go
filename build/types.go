@@ -12,6 +12,10 @@ type Config struct {
 	RootPackagePath        string
 	OutputBinaryPath       string
 	PluginJSONPath         string
+
+	// DisableJaegerRemoteSampler excludes remote sampling from the plugin binary.
+	// Only use this for deployments that do not configure sampler_type=remote.
+	DisableJaegerRemoteSampler bool
 }
 
 // BeforeBuildCallback hooks into the build process

@@ -42,11 +42,6 @@ func TestNewOtelSampler(t *testing.T) {
 			opts:           SamplerOptions{SamplerType: "rateLimiting", Param: 0.5},
 			expDescription: "RateLimitingSampler{0.5}",
 		},
-		{
-			name:           "remote",
-			opts:           SamplerOptions{SamplerType: "remote", Remote: RemoteSamplerOptions{}},
-			expDescription: "JaegerRemoteSampler{}",
-		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sampler, err := newOtelSampler(tc.opts)

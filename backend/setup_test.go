@@ -124,6 +124,10 @@ func TestGetTracingConfig(t *testing.T) {
 			require.Equal(t, tc.expCfg, cfg)
 
 			err := SetupTracer("test", tracing.Opts{})
+			if tc.expCfg.sampler.SamplerType == tracerprovider.SamplerTypeRemote && !tracerprovider.RemoteSamplerEnabled {
+				require.ErrorContains(t, err, "remote sampling is disabled by the grafana_no_jaeger_remote build tag")
+				return
+			}
 			require.NoError(t, err)
 
 			tp := otel.GetTracerProvider()
