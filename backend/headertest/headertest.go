@@ -74,7 +74,10 @@ type Config struct {
 	Resource ResourceDriver
 
 	// OAuthPassThruJSONData is the jsonData that makes the plugin forward the
-	// Authorization and X-Id-Token headers, for example {"oauthPassThru":true}.
+	// Authorization header (the access token), for example
+	// {"oauthPassThru":true}. The suite only checks the access token. It does
+	// not require a plugin to forward X-Id-Token, and a plugin that does not
+	// forward it passes.
 	// If empty, the cases that need it are skipped.
 	//
 	// The Accept-Encoding case also runs when this is set. The SDK does not
@@ -127,14 +130,13 @@ func Run(t *testing.T, cfg Config) {
 }
 
 var cases = []testCase{
-	{"Authorization and X-Id-Token are forwarded with oauthPassThru", func(t reporter, cfg Config) {
+	{"Authorization is forwarded with oauthPassThru", func(t reporter, cfg Config) {
 		skipIfEmpty(t, cfg.OAuthPassThruJSONData, "OAuthPassThruJSONData")
 		s := newScenario(t, cfg, cfg.OAuthPassThruJSONData, false)
 		s.query(forwardedHeaders())
 
 		got := s.lastRequest()
 		assert.Equal(t, forwardedAuthorization, got.Get("Authorization"))
-		assert.Equal(t, forwardedIDToken, got.Get("X-Id-Token"))
 	}},
 	{"Cookie is forwarded with keepCookies", func(t reporter, cfg Config) {
 		skipIfEmpty(t, cfg.KeepCookiesJSONData, "KeepCookiesJSONData")

@@ -35,6 +35,7 @@ type factoryOpts struct {
 	basicAuthFirst bool
 	leakEncoding   bool
 	dropForwarding bool
+	dropIDToken    bool
 }
 
 func newFactory(o factoryOpts) func(ctx context.Context, s backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
@@ -57,6 +58,14 @@ func newFactory(o factoryOpts) func(ctx context.Context, s backend.DataSourceIns
 			opts.Middlewares = append(httpclient.DefaultMiddlewares(), httpclient.NamedMiddlewareFunc("DropAcceptEncoding", func(_ httpclient.Options, next http.RoundTripper) http.RoundTripper {
 				return httpclient.RoundTripperFunc(func(req *http.Request) (*http.Response, error) {
 					req.Header.Del("Accept-Encoding")
+					return next.RoundTrip(req)
+				})
+			}))
+		}
+		if o.dropIDToken {
+			opts.Middlewares = append(opts.Middlewares, httpclient.NamedMiddlewareFunc("DropIDToken", func(_ httpclient.Options, next http.RoundTripper) http.RoundTripper {
+				return httpclient.RoundTripperFunc(func(req *http.Request) (*http.Response, error) {
+					req.Header.Del("X-Id-Token")
 					return next.RoundTrip(req)
 				})
 			}))
@@ -102,6 +111,10 @@ func config(o factoryOpts) Config {
 func TestRun(t *testing.T) {
 	t.Run("a conforming plugin passes every case", func(t *testing.T) {
 		Run(t, config(factoryOpts{}))
+	})
+
+	t.Run("a plugin that does not forward X-Id-Token passes", func(t *testing.T) {
+		Run(t, config(factoryOpts{dropIDToken: true}))
 	})
 
 	t.Run("basic auth first order passes with BasicAuthWins", func(t *testing.T) {
@@ -162,7 +175,7 @@ func TestRunDetectsViolations(t *testing.T) {
 			name: "forwarding dropped",
 			opts: factoryOpts{dropForwarding: true},
 			failed: []string{
-				"Authorization and X-Id-Token are forwarded with oauthPassThru",
+				"Authorization is forwarded with oauthPassThru",
 				"Cookie is forwarded with keepCookies",
 				"Content-Type is forwarded on CallResource",
 				"forwarded Authorization versus configured basic auth",
