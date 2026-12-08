@@ -68,11 +68,14 @@ func (e *tokenExchanger) token(ctx context.Context, audiences ...string) (string
 }
 
 // pluginToken returns a token for audiences that acts as the plugin itself.
-// Use the request's namespace when available, otherwise every namespace its
-// CAP allows. The CAP token is exchanged with no subject.
+// A request namespace is required unless WithAllNamespaces explicitly allows
+// every namespace its CAP permits. The CAP token is exchanged with no subject.
 func (e *tokenExchanger) pluginToken(ctx context.Context, audiences ...string) (string, error) {
 	namespace, _ := ctx.Value(namespaceContextKey{}).(string)
 	if namespace == "" {
+		if allowed, _ := ctx.Value(allNamespacesContextKey{}).(bool); !allowed {
+			return "", fmt.Errorf("%w: set WithRequestNamespace or explicitly use WithAllNamespaces", ErrNamespace)
+		}
 		namespace = "*"
 	}
 	return e.exchange(ctx, authn.TokenExchangeRequest{Namespace: namespace, Audiences: audiences})

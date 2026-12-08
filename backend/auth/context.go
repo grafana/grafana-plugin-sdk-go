@@ -26,9 +26,25 @@ func WithRequestNamespace(ctx context.Context, namespace string) (context.Contex
 	return ctx, nil
 }
 
+// RequestNamespace returns the concrete namespace for outgoing calls, checking
+// that the caller's identity covers it. It returns ErrNamespace if none is set.
+func RequestNamespace(ctx context.Context) (string, error) {
+	caller, _ := types.AuthInfoFrom(ctx)
+	return requestNamespace(ctx, caller)
+}
+
+// WithAllNamespaces explicitly allows plugin calls without a request namespace
+// to request every namespace permitted by the plugin's CAP credentials.
+// A concrete request namespace still takes precedence. This does not change
+// identity selection or relax namespace requirements for calls with a caller.
+func WithAllNamespaces(ctx context.Context) context.Context {
+	return context.WithValue(ctx, allNamespacesContextKey{}, true)
+}
+
 type (
-	namespaceContextKey   struct{}
-	callerTokenContextKey struct{}
+	namespaceContextKey     struct{}
+	callerTokenContextKey   struct{}
+	allNamespacesContextKey struct{}
 )
 
 // withCallerToken records that a request supplied a caller token, even if the

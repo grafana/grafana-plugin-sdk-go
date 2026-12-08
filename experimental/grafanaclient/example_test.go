@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/datasource"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
@@ -20,7 +21,7 @@ type teamsDataSource struct {
 }
 
 func (d *teamsDataSource) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
-	path := "/apis/iam.grafana.app/v0alpha1/namespaces/" + url.PathEscape(req.PluginContext.Namespace) + "/teams/" + url.PathEscape(req.Path)
+	path := "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams/" + url.PathEscape(req.Path)
 	request, err := d.client.NewRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return err
@@ -56,14 +57,20 @@ func ExampleNew() {
 }
 
 // Background tasks use the same client with their own context. With no caller
-// in that context, Grafana sees the plugin's identity.
+// in that context, Grafana sees the plugin's identity. Scope the task to the
+// namespace it is working for.
 func ExampleClient_NewRequest() {
 	client, err := grafanaclient.New()
 	if err != nil {
 		log.DefaultLogger.Error("create Grafana client", "error", err)
 		return
 	}
-	request, err := client.NewRequest(context.Background(), http.MethodGet, "/api/health", nil)
+	ctx, err := auth.WithRequestNamespace(context.Background(), "stacks-1")
+	if err != nil {
+		log.DefaultLogger.Error("scope background task", "error", err)
+		return
+	}
+	request, err := client.NewRequest(ctx, http.MethodGet, "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams", nil)
 	if err != nil {
 		log.DefaultLogger.Error("create request", "error", err)
 		return
@@ -74,5 +81,5 @@ func ExampleClient_NewRequest() {
 		return
 	}
 	defer func() { _ = response.Body.Close() }()
-	log.DefaultLogger.Info("Grafana health", "status", response.StatusCode)
+	log.DefaultLogger.Info("list teams", "status", response.StatusCode)
 }

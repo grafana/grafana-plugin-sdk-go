@@ -60,7 +60,7 @@ func TestClient(t *testing.T) {
 		env.reset()
 
 		// Such as a background job, with no request.
-		_, err := get(context.Background(), client, "/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/team-a", new(map[string]any))
+		_, err := get(auth.WithAllNamespaces(context.Background()), client, "/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/team-a", new(map[string]any))
 		require.NoError(t, err)
 
 		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "*", Audiences: []string{"iam.grafana.app"}}}, env.exchanges)
@@ -82,7 +82,7 @@ func TestClient(t *testing.T) {
 		client, err := New(WithRequireCaller())
 		require.NoError(t, err)
 
-		_, err = get(context.Background(), client, "/apis/g/v1/things", new(map[string]any))
+		_, err = get(auth.WithAllNamespaces(context.Background()), client, "/apis/g/v1/things", new(map[string]any))
 		require.ErrorIs(t, err, auth.ErrNoCaller)
 		_, err = get(env.request(t, ""), client, "/apis/g/v1/things", new(map[string]any))
 		require.ErrorIs(t, err, auth.ErrNoCaller)
@@ -111,7 +111,7 @@ func TestClient(t *testing.T) {
 
 	t.Run("cancellation stops background requests", func(t *testing.T) {
 		env.reset()
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(auth.WithAllNamespaces(context.Background()))
 		cancel()
 		_, err := get(ctx, client, "/api/user", new(map[string]any))
 		require.ErrorIs(t, err, context.Canceled)
@@ -124,7 +124,7 @@ func TestAudiences(t *testing.T) {
 	env := newEnvironment(t, ok)
 	contexts := map[string]context.Context{
 		"caller":         env.request(t, "Bearer "+env.callerToken),
-		"background":     context.Background(),
+		"background":     auth.WithAllNamespaces(context.Background()),
 		"SDK background": env.request(t, ""),
 	}
 	// The URL's audience, for each path, when no audiences are set.
@@ -195,7 +195,7 @@ func TestConcurrentIdentities(t *testing.T) {
 		{env.request(t, "Bearer "+env.callerToken), env.callerToken},
 		{env.request(t, "Bearer "+env.otherCallerToken), env.otherCallerToken},
 		{env.request(t, ""), env.pluginToken},
-		{context.Background(), env.pluginToken},
+		{auth.WithAllNamespaces(context.Background()), env.pluginToken},
 	}
 	for _, caller := range callers {
 		status, err := get(caller.ctx, client, "/api/user?expected="+caller.token, new(map[string]any))
@@ -351,11 +351,60 @@ func TestPaths(t *testing.T) {
 	})
 }
 
+func TestNamespacePlaceholder(t *testing.T) {
+	env := newEnvironment(t, ok)
+	client, err := New(WithBaseURL(env.api.URL + "/grafana"))
+	require.NoError(t, err)
+	ctx := env.request(t, "Bearer "+env.callerToken)
+
+	_, err = get(ctx, client, "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams/a%2Fb?filter={namespace}", new(map[string]any))
+	require.NoError(t, err)
+	require.Equal(t, "/grafana/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/a%2Fb?filter={namespace}", env.only(t).RequestURI)
+	require.Equal(t, "stacks-1", env.exchanges[0].Namespace, "URL and token use the same namespace")
+
+	for name, ctx := range map[string]context.Context{
+		"missing namespace":                          context.Background(),
+		"all namespaces is not a concrete namespace": auth.WithAllNamespaces(context.Background()),
+	} {
+		t.Run(name, func(t *testing.T) {
+			env.reset()
+			_, err := get(ctx, client, "/apis/g/v1/namespaces/{namespace}/things", new(map[string]any))
+			require.ErrorIs(t, err, auth.ErrNamespace)
+			require.Empty(t, env.exchanges)
+			require.Empty(t, env.requests)
+		})
+	}
+
+	for _, namespace := range []string{".", "..", "stacks-1/other", `stacks-1\2`} {
+		ctx, err := auth.WithRequestNamespace(context.Background(), namespace)
+		require.NoError(t, err)
+		_, err = client.NewRequest(ctx, http.MethodGet, "/apis/g/v1/namespaces/{namespace}/things", nil)
+		require.ErrorIs(t, err, auth.ErrNamespace, namespace)
+	}
+
+	// Only the namespace slot is substituted; resource names and query values
+	// are supplied by the caller and may contain literal braces.
+	req, err := client.NewRequest(ctx, http.MethodGet, "/apis/g/v1/namespaces/%7Bnamespace%7D/things/{namespace}?ns={namespace}", nil)
+	require.NoError(t, err)
+	require.Equal(t, "/grafana/apis/g/v1/namespaces/stacks-1/things/%7Bnamespace%7D", req.URL.EscapedPath())
+	require.Equal(t, "ns={namespace}", req.URL.RawQuery)
+}
+
+func TestBackgroundNamespaceRequired(t *testing.T) {
+	env := newEnvironment(t, ok)
+	client, err := New()
+	require.NoError(t, err)
+	_, err = get(context.Background(), client, "/apis/g/v1/things", new(map[string]any))
+	require.ErrorIs(t, err, auth.ErrNamespace)
+	require.Empty(t, env.exchanges)
+	require.Empty(t, env.requests)
+}
+
 func TestEscapedPathsOnWire(t *testing.T) {
 	env := newEnvironment(t, ok)
 	client, err := New(WithBaseURL(env.api.URL + "/grafana%20instance"))
 	require.NoError(t, err)
-	_, err = get(context.Background(), client, "/api/things/a%2Fb?filter=a%2Fb", new(map[string]any))
+	_, err = get(auth.WithAllNamespaces(context.Background()), client, "/api/things/a%2Fb?filter=a%2Fb", new(map[string]any))
 	require.NoError(t, err)
 	require.Equal(t, "/grafana%20instance/api/things/a%2Fb?filter=a%2Fb", env.only(t).RequestURI)
 }

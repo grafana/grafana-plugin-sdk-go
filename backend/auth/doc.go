@@ -7,6 +7,8 @@
 // NewTransportWrapper supports integrations that supply their own HTTP clients,
 // such as rest.Config.WrapTransport. WithRequestNamespace lets v3 integrations
 // attach the namespace read from the request before calling a handler.
+// Background work also needs WithRequestNamespace, unless it explicitly uses
+// WithAllNamespaces to request every namespace the plugin's credentials permit.
 //
 // Settings configure incoming authentication. backend.Manage resolves them
 // from the environment. Outgoing clients read their own connection settings

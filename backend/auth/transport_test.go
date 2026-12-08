@@ -144,7 +144,7 @@ func TestTransportWrapper(t *testing.T) {
 		wrap, err := NewTransportWrapper(TransportConfig{Audiences: []string{"example.grafana.app", ""}})
 		require.NoError(t, err)
 
-		_, err = do(t, wrap, context.Background())
+		_, err = do(t, wrap, WithAllNamespaces(context.Background()))
 		require.NoError(t, err)
 		require.Equal(t, "Bearer from-env", got.Get("Authorization"))
 		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "*", Audiences: []string{"example.grafana.app"}}}, exchanges, "the CAP alone, with no subject")
@@ -180,9 +180,11 @@ func TestTransportWrapper(t *testing.T) {
 		require.NoError(t, err)
 		ctx, err := NewRequestAuthenticator(Settings{InsecureSkipAuthentication: true}).AuthenticateMetadata(metadata.NewIncomingContext(context.Background(), metadata.MD{}))
 		require.NoError(t, err)
+		ctx, err = WithRequestNamespace(ctx, "stacks-1")
+		require.NoError(t, err)
 		_, err = do(t, wrap, ctx)
 		require.NoError(t, err)
-		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "*", Audiences: []string{"grafana"}}}, exchanges)
+		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"grafana"}}}, exchanges)
 	})
 
 	t.Run("an unusable caller never falls back to the plugin", func(t *testing.T) {
@@ -249,7 +251,7 @@ func TestTransportWrapper(t *testing.T) {
 				"/api/user": "grafana",
 			} {
 				exchanges = nil
-				for _, ctx := range []context.Context{requestContext(&caller, "stacks-1"), context.Background()} {
+				for _, ctx := range []context.Context{requestContext(&caller, "stacks-1"), WithAllNamespaces(context.Background())} {
 					req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+path, nil)
 					require.NoError(t, err)
 					resp, err := wrap(nil).RoundTrip(req)
@@ -295,6 +297,42 @@ func TestAudienceFor(t *testing.T) {
 		require.Equal(t, want, audienceFor(u), raw)
 	}
 	require.Equal(t, "grafana", audienceFor(nil))
+}
+
+func TestNamespaceSelection(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ctx           context.Context
+		cfg           TransportConfig
+		wantNamespace string
+		wantSubject   string
+		wantErr       error
+	}{
+		"missing scope":                            {ctx: context.Background(), wantErr: ErrNamespace},
+		"plugin in one namespace":                  {ctx: requestContext(nil, "stacks-1"), wantNamespace: "stacks-1"},
+		"explicit all namespaces":                  {ctx: WithAllNamespaces(context.Background()), wantNamespace: "*"},
+		"concrete scope takes precedence":          {ctx: WithAllNamespaces(requestContext(nil, "stacks-1")), wantNamespace: "stacks-1"},
+		"opt-in preserves caller":                  {ctx: WithAllNamespaces(requestContext(&callerInfo{accessToken: "access", namespace: "stacks-1"}, "")), wantNamespace: "stacks-1", wantSubject: "access"},
+		"wildcard caller still needs scope":        {ctx: WithAllNamespaces(requestContext(&callerInfo{accessToken: "access", namespace: "*"}, "")), wantErr: ErrNamespace},
+		"opt-in does not bypass RequireCaller":     {ctx: WithAllNamespaces(context.Background()), cfg: TransportConfig{RequireCaller: true}, wantErr: ErrNoCaller},
+		"opt-in does not bypass unverified caller": {ctx: WithAllNamespaces(withCallerToken(context.Background())), wantErr: ErrNoCaller},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := &fakeExchanger{}
+			transport := newTokenTransport(nil, &tokenExchanger{client: fake}, tc.cfg)
+			req, err := http.NewRequestWithContext(tc.ctx, http.MethodPost, "http://router.example/apis/g/v1/things", &trackedBody{Reader: strings.NewReader("payload")})
+			require.NoError(t, err)
+			if tc.wantErr != nil {
+				_, err = transport.RoundTrip(req) //nolint:bodyclose // refused before sending
+				require.ErrorIs(t, err, tc.wantErr)
+				require.Empty(t, fake.requests)
+				require.True(t, req.Body.(*trackedBody).closed)
+				return
+			}
+			_, err = transport.(*tokenTransport).token(req)
+			require.NoError(t, err)
+			require.Equal(t, []authn.TokenExchangeRequest{{Namespace: tc.wantNamespace, SubjectToken: tc.wantSubject, Audiences: []string{"g"}}}, fake.requests)
+		})
+	}
 }
 
 // countHeader counts the keys of h that spell name, in any case.

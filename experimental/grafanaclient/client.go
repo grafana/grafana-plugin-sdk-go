@@ -1,4 +1,4 @@
-// Package grafanaclient calls Grafana's APIs, such as /apis/... and /api/..., on
+// Package grafanaclient calls Grafana's APIs on
 // behalf of each request's caller, or as the plugin when there is no caller.
 // It is experimental.
 //
@@ -17,6 +17,13 @@
 //
 // Pass the incoming context to NewRequest in a handler, or the background
 // task's context for work the plugin starts itself. The SDK handles authentication.
+// Background tasks must set auth.WithRequestNamespace, or explicitly opt into
+// all namespaces permitted by the plugin's credentials with auth.WithAllNamespaces.
+// Use /namespaces/{namespace}/ in API paths to insert the context's namespace.
+//
+// Available endpoints depend on the configured API server. In particular,
+// legacy /api/* routes require a server that serves them; selecting the
+// "grafana" audience does not make those routes available on an API router.
 package grafanaclient
 
 import (
@@ -144,15 +151,57 @@ func New(opts ...Option) (*Client, error) {
 }
 
 // NewRequest returns a request to path under the base URL, such as
-// /apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams or /api/user, for the
+// /apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams, for the
 // caller of the request ctx belongs to. path must start with "/", and may have a
 // query; ".." cannot leave the base URL. Send it with Do.
+// A {namespace} path segment immediately after namespaces is replaced with the
+// concrete namespace from ctx, or returns auth.ErrNamespace if none is available.
+// Literal namespaces are sent as supplied; prefer the placeholder for tenant calls.
 func (c *Client) NewRequest(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
+	// Encode literal braces before parsing so they do not invalidate RawPath
+	// and discard other escapes, such as an encoded slash in a resource name.
+	pathPart, query, hasQuery := strings.Cut(path, "?")
+	path = strings.NewReplacer("{", "%7B", "}", "%7D").Replace(pathPart)
+	if hasQuery {
+		path += "?" + query
+	}
 	target, err := c.resolve(path)
 	if err != nil {
 		return nil, err
 	}
-	return http.NewRequestWithContext(ctx, method, target, body)
+	req, err := http.NewRequestWithContext(ctx, method, target, body)
+	if err != nil {
+		return nil, err
+	}
+	segments := strings.Split(req.URL.EscapedPath(), "/")
+	for i := 1; i < len(segments); i++ {
+		segment, _ := url.PathUnescape(segments[i])
+		previous, _ := url.PathUnescape(segments[i-1])
+		if previous != "namespaces" || segment != "{namespace}" {
+			continue
+		}
+		namespace, err := auth.RequestNamespace(ctx)
+		if err != nil {
+			return nil, err
+		}
+		switch namespace {
+		case "*":
+			return nil, fmt.Errorf("%w: namespace must be a concrete namespace, not '*'", auth.ErrNamespace)
+		case ".", "..":
+			return nil, fmt.Errorf("%w: namespace may not contain path traversal", auth.ErrNamespace)
+		}
+		// A namespace occupies one path segment, including after URL decoding.
+		if strings.ContainsAny(namespace, "/\\") {
+			return nil, fmt.Errorf("%w: namespace must be a single path segment", auth.ErrNamespace)
+		}
+		segments[i] = url.PathEscape(namespace)
+	}
+	req.URL.RawPath = strings.Join(segments, "/")
+	req.URL.Path, err = url.PathUnescape(req.URL.RawPath)
+	if err != nil {
+		return nil, err
+	}
+	return req, nil
 }
 
 // Do sends req as the caller in its context, or as the plugin when there is no

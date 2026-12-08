@@ -31,6 +31,8 @@ type TransportConfig struct {
 //
 // Create the wrapper once and pass the incoming context to outgoing requests.
 // Requests use the caller's identity when present, otherwise the plugin's.
+// Plugin calls require WithRequestNamespace unless WithAllNamespaces explicitly
+// allows requesting every namespace permitted by the plugin's credentials.
 // Grafana supplies the credentials through the environment; missing or incomplete
 // credentials return an error. Transports made by one wrapper share a cache.
 // A nil base uses http.DefaultTransport.
