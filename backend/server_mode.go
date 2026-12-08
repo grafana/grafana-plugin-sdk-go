@@ -13,9 +13,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hashicorp/go-plugin"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 
@@ -47,8 +49,6 @@ const (
 	// serverMaxMessageSize is server mode's default limit on received and
 	// sent messages, matching the clients that dial plugins directly.
 	serverMaxMessageSize = 100 * 1024 * 1024
-	// readinessInterval is how often server mode runs the readiness check.
-	readinessInterval = time.Second
 )
 
 // ServerSettings configure server mode. See ServeServer.
@@ -102,8 +102,7 @@ func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 //   - requires an access token on every call, plugin protocol v2 included, and
 //     fails to start without signing keys to check them (see auth.Settings),
 //     unless auth.EnvVarInsecureSkipAuthentication is set;
-//   - serves grpc.health.v1, SERVING while the plugin is ready (see
-//     ServeOpts.ReadinessCheck);
+//   - serves grpc.health.v1, reporting SERVING until shutdown;
 //   - accepts the keepalive pings and message sizes of clients that dial
 //     plugins directly, and ages connections out so that clients spread over
 //     new replicas;
@@ -165,11 +164,14 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	if err != nil {
 		return err
 	}
-	healthServer := newReadinessHealth()
+	healthServer := health.NewServer()
+	healthServer.SetServingStatus(plugin.GRPCServiceName, healthpb.HealthCheckResponse_SERVING)
 	healthpb.RegisterHealthServer(server, healthServer)
 
+	var ready atomic.Bool
+	ready.Store(true)
 	admin := &http.Server{
-		Handler:           adminHandler(&healthServer.ready, s.Pprof),
+		Handler:           adminHandler(&ready, s.Pprof),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -177,13 +179,6 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	go func() { serverErr <- server.Serve(listener) }()
 	adminErr := make(chan error, 1)
 	go func() { adminErr <- admin.Serve(adminListener) }()
-
-	checkCtx, stopChecks := context.WithCancel(context.WithoutCancel(ctx))
-	checksDone := make(chan struct{})
-	go func() {
-		defer close(checksDone)
-		healthServer.run(checkCtx, opts.ReadinessCheck)
-	}()
 
 	Logger.Info("Serving the plugin", "pluginId", pluginID, "address", listener.Addr().String(),
 		"adminAddress", adminListener.Addr().String(), "services", services)
@@ -196,9 +191,7 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	case runErr = <-adminErr:
 	}
 
-	stopChecks()
-	<-checksDone
-	healthServer.ready.Store(false)
+	ready.Store(false)
 	healthServer.Shutdown()
 
 	stopped := make(chan struct{})

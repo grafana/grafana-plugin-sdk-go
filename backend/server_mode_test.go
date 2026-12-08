@@ -2,11 +2,9 @@ package backend
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net"
 	"net/http"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -101,15 +99,8 @@ func TestServeServerCalls(t *testing.T) {
 }
 
 func TestServeServerReadiness(t *testing.T) {
-	var ready atomic.Bool
 	conn, admin := testServer(t, ServeOpts{
 		Authentication: auth.Settings{Authenticator: acceptAnyToken},
-		ReadinessCheck: func(context.Context) error {
-			if !ready.Load() {
-				return errors.New("informers not synced")
-			}
-			return nil
-		},
 	})
 	health := healthpb.NewHealthClient(conn)
 
@@ -126,16 +117,11 @@ func TestServeServerReadiness(t *testing.T) {
 		return resp.StatusCode
 	}
 
-	assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, servingStatus())
-	assert.Equal(t, http.StatusServiceUnavailable, get("/readyz"))
+	assert.Equal(t, healthpb.HealthCheckResponse_SERVING, servingStatus())
+	assert.Equal(t, http.StatusOK, get("/readyz"))
 	assert.Equal(t, http.StatusOK, get("/healthz"))
 	assert.Equal(t, http.StatusOK, get("/metrics"))
 	assert.Equal(t, http.StatusNotFound, get("/debug/pprof/"))
-
-	ready.Store(true)
-	require.Eventually(t, func() bool {
-		return servingStatus() == healthpb.HealthCheckResponse_SERVING && get("/readyz") == http.StatusOK
-	}, 5*time.Second, 50*time.Millisecond)
 }
 
 func TestServeServerNeedsSigningKeys(t *testing.T) {

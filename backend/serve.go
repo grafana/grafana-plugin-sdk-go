@@ -20,7 +20,6 @@ import (
 	"go.opentelemetry.io/otel"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
@@ -77,16 +76,6 @@ type ServeOpts struct {
 	// Authentication configures how access tokens are checked. Manage fills it
 	// in from the environment (see auth.Settings.Resolve).
 	Authentication auth.Settings
-
-	// ReadinessCheck, if set, reports whether the plugin is ready to serve
-	// calls. It runs every second, and while it returns an error, grpc.health.v1
-	// reports the plugin, the service "", NOT_SERVING, and in server mode
-	// /readyz fails. This holds in every mode: when Grafana starts the plugin,
-	// the health service otherwise registered by go-plugin answers from it, and
-	// go-plugin's own service, "plugin", stays SERVING while the process is up.
-	//
-	// This is EXPERIMENTAL and is subject to change.
-	ReadinessCheck func(context.Context) error
 }
 
 // ServeOptsDecorator receives the ServeOpts a plugin is about to be served with and returns the
@@ -213,16 +202,8 @@ func Serve(opts ServeOpts) error {
 		return err
 	}
 
-	var healthOpts []grpc.ServerOption
-	if opts.ReadinessCheck != nil {
-		h := newReadinessHealth()
-		ctx, stop := context.WithCancel(context.Background())
-		defer stop()
-		go h.run(ctx, opts.ReadinessCheck)
-		healthOpts = h.serverOptions()
-	}
 	pluginOpts.GRPCServer = func(customOptions []grpc.ServerOption) *grpc.Server {
-		return grpc.NewServer(grpcServerOptions(opts, append(customOptions, healthOpts...)...)...)
+		return grpc.NewServer(grpcServerOptions(opts, customOptions...)...)
 	}
 	return grpcplugin.Serve(pluginOpts)
 }
@@ -287,13 +268,6 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 	plugKeys, err := registerServers(server, pluginOpts)
 	if err != nil {
 		return err
-	}
-	if dsopts.ReadinessCheck != nil {
-		h := newReadinessHealth()
-		healthpb.RegisterHealthServer(server, h)
-		ctx, stop := context.WithCancel(context.Background())
-		defer stop()
-		go h.run(ctx, dsopts.ReadinessCheck)
 	}
 
 	// Start the GRPC server and handle graceful shutdown to ensure we execute deferred functions correctly
