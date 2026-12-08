@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -104,6 +106,7 @@ func config(o factoryOpts) Config {
 		Query:                 queryDriver,
 		Resource:              resourceDriver,
 		OAuthPassThruJSONData: json.RawMessage(`{"oauthPassThru":true}`),
+		StripsAcceptEncoding:  true,
 		KeepCookiesJSONData:   json.RawMessage(`{"keepCookies":["session"]}`),
 	}
 }
@@ -127,15 +130,19 @@ func TestRun(t *testing.T) {
 // fakeReporter collects failures instead of failing the surrounding test.
 type fakeReporter struct {
 	failed   bool
+	messages []string
 	skipped  bool
 	cleanups []func()
 }
 
-func (f *fakeReporter) Errorf(string, ...any) { f.failed = true }
-func (f *fakeReporter) FailNow()              { f.failed = true; runtime.Goexit() }
-func (f *fakeReporter) Helper()               {}
-func (f *fakeReporter) Cleanup(fn func())     { f.cleanups = append(f.cleanups, fn) }
-func (f *fakeReporter) Skipf(string, ...any)  { f.skipped = true; runtime.Goexit() }
+func (f *fakeReporter) Errorf(format string, args ...any) {
+	f.failed = true
+	f.messages = append(f.messages, fmt.Sprintf(format, args...))
+}
+func (f *fakeReporter) FailNow()             { f.failed = true; runtime.Goexit() }
+func (f *fakeReporter) Helper()              {}
+func (f *fakeReporter) Cleanup(fn func())    { f.cleanups = append(f.cleanups, fn) }
+func (f *fakeReporter) Skipf(string, ...any) { f.skipped = true; runtime.Goexit() }
 
 // runCases runs every case against cfg and returns the names of the failed ones.
 func runCases(cfg Config) []string {
@@ -237,4 +244,50 @@ func TestNewHeaderMiddlewareIsExported(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAcceptEncodingIsOptIn checks that the Accept-Encoding case runs only when
+// StripsAcceptEncoding is set, independently of OAuthPassThruJSONData.
+func TestAcceptEncodingIsOptIn(t *testing.T) {
+	cfg := config(factoryOpts{leakEncoding: true})
+	cfg.StripsAcceptEncoding = false
+	assert.Empty(t, runCases(cfg))
+
+	cfg.StripsAcceptEncoding = true
+	assert.Equal(t, []string{"Accept-Encoding is not forwarded on QueryData"}, runCases(cfg))
+}
+
+// TestDriverErrorReportedWithoutRequest checks that the error returned by the
+// query driver is part of the failure message when the upstream got no request,
+// and is left out when it did.
+func TestDriverErrorReportedWithoutRequest(t *testing.T) {
+	run := func(driver QueryDriver) *fakeReporter {
+		cfg := config(factoryOpts{})
+		cfg.Query = driver
+		f := &fakeReporter{}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			cases[0].run(f, cfg)
+		}()
+		<-done
+		for _, fn := range f.cleanups {
+			fn()
+		}
+		return f
+	}
+
+	f := run(func(context.Context, instancemgmt.Instance, *backend.QueryDataRequest) error {
+		return errors.New("driver exploded")
+	})
+	require.True(t, f.failed)
+	require.NotEmpty(t, f.messages)
+	assert.Contains(t, strings.Join(f.messages, "\n"), "driver exploded")
+
+	f = run(func(ctx context.Context, inst instancemgmt.Instance, req *backend.QueryDataRequest) error {
+		_ = queryDriver(ctx, inst, req)
+		return errors.New("late error")
+	})
+	assert.False(t, f.failed)
+	assert.NotContains(t, strings.Join(f.messages, "\n"), "late error")
 }

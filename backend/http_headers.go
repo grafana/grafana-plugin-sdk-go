@@ -104,6 +104,10 @@ func deleteHTTPHeaderInStringMap(headers map[string]string, key string) {
 // The middleware is installed by default by Serve and Manage. It is exported so that
 // plugins can assemble the same chain in tests, for example with HandlerFromMiddlewares.
 // See the headertest package for a ready-made conformance suite.
+//
+// Plugins must not add this middleware to the middlewares they pass to Serve or Manage,
+// since those already install it. Adding it a second time would apply the header
+// forwarding twice.
 func NewHeaderMiddleware() HandlerMiddleware {
 	return HandlerMiddlewareFunc(func(next Handler) Handler {
 		return &headerMiddleware{

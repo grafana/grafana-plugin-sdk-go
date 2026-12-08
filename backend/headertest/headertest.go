@@ -17,6 +17,7 @@
 //				return err
 //			},
 //			OAuthPassThruJSONData: json.RawMessage(`{"oauthPassThru":true}`),
+//			StripsAcceptEncoding:  true,
 //			KeepCookiesJSONData:   json.RawMessage(`{"keepCookies":["session"]}`),
 //		})
 //	}
@@ -53,7 +54,8 @@ const (
 //
 // An error returned by the driver is not a test failure by itself, since the
 // upstream used by the suite only answers with an empty JSON object. The suite
-// asserts on the request the upstream received.
+// asserts on the request the upstream received. The error is only reported
+// when the upstream got no request at all.
 type QueryDriver func(ctx context.Context, instance instancemgmt.Instance, req *backend.QueryDataRequest) error
 
 // ResourceDriver sends a resource call through the plugin instance created by Config.Factory.
@@ -80,10 +82,15 @@ type Config struct {
 	// forward it passes.
 	// If empty, the cases that need it are skipped.
 	//
-	// The Accept-Encoding case also runs when this is set. The SDK does not
-	// strip an unsupported Accept-Encoding itself, so the plugin must do it, for
-	// example with an httpclient middleware that drops the header.
 	OAuthPassThruJSONData json.RawMessage
+
+	// StripsAcceptEncoding opts in to the Accept-Encoding case. Set it when the
+	// plugin removes a forwarded Accept-Encoding header itself, for example with
+	// an httpclient middleware that drops the header. The SDK does not strip an
+	// unsupported Accept-Encoding, so a plugin that forwards headers must do it.
+	// The case also needs OAuthPassThruJSONData, since that is what turns
+	// forwarding on. If false, the case is skipped.
+	StripsAcceptEncoding bool
 
 	// KeepCookiesJSONData is the jsonData that makes the plugin forward the
 	// Cookie header, for example {"keepCookies":["session"]}.
@@ -199,6 +206,9 @@ var cases = []testCase{
 		assert.Equal(t, "true", got.Get(backend.FromAlertHeaderName))
 	}},
 	{"Accept-Encoding is not forwarded on QueryData", func(t reporter, cfg Config) {
+		if !cfg.StripsAcceptEncoding {
+			t.Skipf("headertest: Config.StripsAcceptEncoding is not set")
+		}
 		skipIfEmpty(t, cfg.OAuthPassThruJSONData, "OAuthPassThruJSONData")
 		s := newScenario(t, cfg, cfg.OAuthPassThruJSONData, false)
 		headers := forwardedHeaders()
@@ -244,6 +254,7 @@ type scenario struct {
 
 	mu       sync.Mutex
 	received []http.Header
+	driveErr error
 }
 
 func newScenario(t reporter, cfg Config, jsonData json.RawMessage, basicAuth bool) *scenario {
@@ -285,7 +296,7 @@ func newScenario(t reporter, cfg Config, jsonData json.RawMessage, basicAuth boo
 			if err != nil {
 				return nil, err
 			}
-			_ = cfg.Query(ctx, inst, req)
+			s.setDriveErr(cfg.Query(ctx, inst, req))
 			return backend.NewQueryDataResponse(), nil
 		}),
 		CallResourceHandler: backend.CallResourceHandlerFunc(func(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
@@ -293,7 +304,7 @@ func newScenario(t reporter, cfg Config, jsonData json.RawMessage, basicAuth boo
 			if err != nil {
 				return err
 			}
-			_ = cfg.Resource(ctx, inst, req, sender)
+			s.setDriveErr(cfg.Resource(ctx, inst, req, sender))
 			return nil
 		}),
 	}
@@ -302,6 +313,12 @@ func newScenario(t reporter, cfg Config, jsonData json.RawMessage, basicAuth boo
 	s.handler = h
 
 	return s
+}
+
+func (s *scenario) setDriveErr(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.driveErr = err
 }
 
 func (s *scenario) query(headers map[string]string) {
@@ -345,6 +362,9 @@ func (s *scenario) lastRequest() http.Header {
 	s.t.Helper()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(s.received) == 0 && s.driveErr != nil {
+		require.NotEmpty(s.t, s.received, "the plugin did not send a request to the upstream URL in DataSourceInstanceSettings.URL, the driver returned: %v", s.driveErr)
+	}
 	require.NotEmpty(s.t, s.received, "the plugin did not send a request to the upstream URL in DataSourceInstanceSettings.URL")
 	return s.received[len(s.received)-1]
 }
