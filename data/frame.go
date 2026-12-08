@@ -59,15 +59,10 @@ func (f *Frame) UnmarshalJSON(b []byte) error {
 	if !sdkjson.V2() {
 		return iterUnmarshalFrame(f, b)
 	}
-	return sdkjson.Unmarshal(b, f.UnmarshalJSONFrom)
+	return sdkjson.Unmarshal(b, f.unmarshalJSONFrom, jsonV2Options)
 }
 
-// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom], so a frame can be decoded
-// from a stream without reading it into memory first.
-func (f *Frame) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	if !sdkjson.V2() {
-		return sdkjson.ReadIterBytes(dec, f.UnmarshalJSON)
-	}
+func (f *Frame) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 	frame := Frame{}
 	if err := readDataFrameJSON(dec, &frame); err != nil {
 		return err
@@ -81,16 +76,10 @@ func (f *Frame) MarshalJSON() ([]byte, error) {
 	if !sdkjson.V2() {
 		return iterMarshalFrame(f)
 	}
-	return sdkjson.Marshal(f.MarshalJSONTo)
+	return sdkjson.Marshal(f.marshalJSONTo, jsonV2Options)
 }
 
-// MarshalJSONTo implements [encoding/json/v2.MarshalerTo]. encoding/json (v1 and v2) calls it
-// instead of MarshalJSON, writing straight to the output.
-func (f *Frame) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if !sdkjson.V2() {
-		b, err := iterMarshalFrame(f)
-		return sdkjson.WriteIterBytes(enc, b, err)
-	}
+func (f *Frame) marshalJSONTo(enc *jsontext.Encoder) error {
 	return writeDataFrame(enc, f, true, true)
 }
 
@@ -105,15 +94,10 @@ func (frames *Frames) MarshalJSON() ([]byte, error) {
 	if !sdkjson.V2() {
 		return iterMarshalFrames(frames)
 	}
-	return sdkjson.Marshal(frames.MarshalJSONTo)
+	return sdkjson.Marshal(frames.marshalJSONTo, jsonV2Options)
 }
 
-// MarshalJSONTo implements [encoding/json/v2.MarshalerTo].
-func (frames *Frames) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if !sdkjson.V2() {
-		b, err := iterMarshalFrames(frames)
-		return sdkjson.WriteIterBytes(enc, b, err)
-	}
+func (frames *Frames) marshalJSONTo(enc *jsontext.Encoder) error {
 	return writeDataFrames(enc, frames)
 }
 
@@ -122,14 +106,10 @@ func (frames *Frames) UnmarshalJSON(b []byte) error {
 	if !sdkjson.V2() {
 		return iterUnmarshalFrames(frames, b)
 	}
-	return sdkjson.Unmarshal(b, frames.UnmarshalJSONFrom)
+	return sdkjson.Unmarshal(b, frames.unmarshalJSONFrom, jsonV2Options)
 }
 
-// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom].
-func (frames *Frames) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	if !sdkjson.V2() {
-		return sdkjson.ReadIterBytes(dec, frames.UnmarshalJSON)
-	}
+func (frames *Frames) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return readDataFramesJSON(dec, frames)
 }
 

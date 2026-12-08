@@ -210,16 +210,10 @@ func (r QueryDataResponse) MarshalJSON() ([]byte, error) {
 	if !sdkjson.V2() {
 		return iterMarshalQueryDataResponse(&r)
 	}
-	return sdkjson.Marshal(r.MarshalJSONTo)
+	return sdkjson.Marshal(r.marshalJSONTo, jsonV2Options)
 }
 
-// MarshalJSONTo implements [encoding/json/v2.MarshalerTo]. encoding/json (v1 and v2) calls it
-// instead of MarshalJSON, writing straight to the output.
-func (r QueryDataResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if !sdkjson.V2() {
-		b, err := iterMarshalQueryDataResponse(&r)
-		return sdkjson.WriteIterBytes(enc, b, err)
-	}
+func (r QueryDataResponse) marshalJSONTo(enc *jsontext.Encoder) error {
 	return writeQueryDataResponseJSON(&r, enc)
 }
 
@@ -228,15 +222,10 @@ func (r *QueryDataResponse) UnmarshalJSON(b []byte) error {
 	if !sdkjson.V2() {
 		return iterUnmarshalQueryDataResponse(r, b)
 	}
-	return sdkjson.Unmarshal(b, r.UnmarshalJSONFrom)
+	return sdkjson.Unmarshal(b, r.unmarshalJSONFrom, jsonV2Options)
 }
 
-// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom], so a response can be decoded
-// from a stream (for example with json.UnmarshalRead on an HTTP body) without buffering it.
-func (r *QueryDataResponse) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	if !sdkjson.V2() {
-		return sdkjson.ReadIterBytes(dec, r.UnmarshalJSON)
-	}
+func (r *QueryDataResponse) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return readQueryDataResultsJSON(r, dec)
 }
 
@@ -323,15 +312,10 @@ func (r DataResponse) MarshalJSON() ([]byte, error) {
 	if !sdkjson.V2() {
 		return iterMarshalDataResponse(&r)
 	}
-	return sdkjson.Marshal(r.MarshalJSONTo)
+	return sdkjson.Marshal(r.marshalJSONTo, jsonV2Options)
 }
 
-// MarshalJSONTo implements [encoding/json/v2.MarshalerTo].
-func (r DataResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if !sdkjson.V2() {
-		b, err := iterMarshalDataResponse(&r)
-		return sdkjson.WriteIterBytes(enc, b, err)
-	}
+func (r DataResponse) marshalJSONTo(enc *jsontext.Encoder) error {
 	return writeDataResponseJSON(&r, enc)
 }
 
@@ -347,7 +331,7 @@ func (r *DataResponse) DeepCopy() *DataResponse {
 	if err == nil {
 		_ = sdkjson.Unmarshal(body, func(dec *jsontext.Decoder) error {
 			return readDataResponseJSON(out, dec)
-		})
+		}, jsonV2Options)
 	}
 	return out
 }

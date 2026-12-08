@@ -81,7 +81,7 @@ func TestQueryDataResponseUnmarshalReadMatchesUnmarshalJSON(t *testing.T) {
 				require.NoError(t, err, name)
 
 				got := &backend.QueryDataResponse{}
-				require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader(body), got), name)
+				require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader(body), got, c.jsonOptions()), name)
 				gotJSON, err := got.MarshalJSON()
 				require.NoError(t, err, name)
 				require.Equal(t, string(wantJSON), string(gotJSON), name)
@@ -106,11 +106,11 @@ func TestQueryDataResponseUnmarshalReadSpecialBodies(t *testing.T) {
 				want := &backend.QueryDataResponse{}
 				require.NoError(t, want.UnmarshalJSON([]byte(body)), body)
 				got := &backend.QueryDataResponse{}
-				require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader([]byte(body)), got), body)
+				require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader([]byte(body)), got, c.jsonOptions()), body)
 				require.Equal(t, want, got, body)
 			}
 			for _, body := range []string{`{"kind":"Status","status":"Failure"}`, `{"results":{"A":{"frames":[{"schema":{"name":"x`, `[1,2]`} {
-				require.Error(t, jsonv2.UnmarshalRead(bytes.NewReader([]byte(body)), &backend.QueryDataResponse{}), body)
+				require.Error(t, jsonv2.UnmarshalRead(bytes.NewReader([]byte(body)), &backend.QueryDataResponse{}, c.jsonOptions()), body)
 			}
 		})
 	}
@@ -129,7 +129,7 @@ func TestQueryDataResponseUnmarshalReadIntoExistingValue(t *testing.T) {
 				want := existing()
 				require.NoError(t, want.UnmarshalJSON([]byte(body)), body)
 				got := existing()
-				require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader([]byte(body)), got), body)
+				require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader([]byte(body)), got, c.jsonOptions()), body)
 				require.Equal(t, want, got, body)
 			}
 		})
@@ -146,7 +146,9 @@ func TestQueryDataResponseUnmarshalReadKeepsReadError(t *testing.T) {
 				for n := range len(body) {
 					qdr := &backend.QueryDataResponse{}
 					var err error
-					require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(&failAfter{r: bytes.NewReader(body), n: n, err: cause}, qdr) }, "read fails after %d bytes", n)
+					require.NotPanics(t, func() {
+						err = jsonv2.UnmarshalRead(&failAfter{r: bytes.NewReader(body), n: n, err: cause}, qdr, c.jsonOptions())
+					}, "read fails after %d bytes", n)
 					require.ErrorIs(t, err, cause, "read fails after %d bytes", n)
 				}
 			}
@@ -175,7 +177,7 @@ func TestQueryDataResponseUnmarshalReadDoesNotCopyBody(t *testing.T) {
 		require.NoError(t, q.UnmarshalJSON(body))
 	})
 	readBytes := allocatedBytes(func() {
-		require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}))
+		require.NoError(t, jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}, backend.ExperimentalJSONV2Options()))
 	})
 	require.LessOrEqual(t, readBytes, unmarshalBytes*11/10, "UnmarshalRead allocated %d bytes, UnmarshalJSON %d, body %d", readBytes, unmarshalBytes, len(body))
 }
@@ -194,9 +196,18 @@ func TestQueryDataResponseJSONCutAtEveryByteUnmarshalRead(t *testing.T) {
 			require.NoError(t, err)
 			for i := range len(b) {
 				var err error
-				require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(bytes.NewReader(b[:i]), &backend.QueryDataResponse{}) }, "cut at byte %d", i)
+				require.NotPanics(t, func() {
+					err = jsonv2.UnmarshalRead(bytes.NewReader(b[:i]), &backend.QueryDataResponse{}, c.jsonOptions())
+				}, "cut at byte %d", i)
 				require.Error(t, err, "cut at byte %d", i)
 			}
 		})
 	}
+}
+
+func (c codec) jsonOptions() jsonv2.Options {
+	if c.v2 {
+		return backend.ExperimentalJSONV2Options()
+	}
+	return nil
 }

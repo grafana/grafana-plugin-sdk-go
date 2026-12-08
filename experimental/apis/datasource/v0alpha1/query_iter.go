@@ -32,7 +32,7 @@ func (codec *genericQueryCodec) IsEmpty(_ unsafe.Pointer) bool {
 func (codec *genericQueryCodec) Encode(ptr unsafe.Pointer, stream *j.Stream) {
 	q := (*DataQuery)(ptr)
 	if sdkjson.V2() {
-		sdkjson.IterWriteV2(stream, q.MarshalJSONTo)
+		sdkjson.IterWriteV2(stream, q.marshalJSONTo, jsonV2Options)
 		return
 	}
 	iterWriteQuery(q, stream)
@@ -41,7 +41,7 @@ func (codec *genericQueryCodec) Encode(ptr unsafe.Pointer, stream *j.Stream) {
 func (codec *genericQueryCodec) Decode(ptr unsafe.Pointer, iter *j.Iterator) {
 	q := DataQuery{}
 	if sdkjson.V2() {
-		if sdkjson.IterReadV2(iter, q.UnmarshalJSONFrom) {
+		if sdkjson.IterReadV2(iter, q.unmarshalJSONFrom, jsonV2Options) {
 			*((*DataQuery)(ptr)) = q
 		}
 		return
@@ -61,7 +61,7 @@ func (codec *genericQueryCodec) Decode(ptr unsafe.Pointer, iter *j.Iterator) {
 func (codec *datasourceRefCodec) Decode(ptr unsafe.Pointer, iter *j.Iterator) {
 	q := DataSourceRef{}
 	if sdkjson.V2() {
-		if sdkjson.IterReadV2(iter, q.UnmarshalJSONFrom) {
+		if sdkjson.IterReadV2(iter, q.unmarshalJSONFrom, jsonV2Options) {
 			*((*DataSourceRef)(ptr)) = q
 		}
 		return

@@ -35,7 +35,7 @@ func (codec *dataFrameCodec) IsEmpty(ptr unsafe.Pointer) bool {
 func (codec *dataFrameCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
 	f := (*Frame)(ptr)
 	if sdkjson.V2() {
-		sdkjson.IterWriteV2(stream, f.MarshalJSONTo)
+		sdkjson.IterWriteV2(stream, f.marshalJSONTo, jsonV2Options)
 		return
 	}
 	iterWriteDataFrame(f, stream, true, true)
@@ -44,7 +44,7 @@ func (codec *dataFrameCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream)
 func (codec *dataFrameCodec) Decode(ptr unsafe.Pointer, iter *jsoniter.Iterator) {
 	frame := Frame{}
 	if sdkjson.V2() {
-		if sdkjson.IterReadV2(iter, frame.UnmarshalJSONFrom) {
+		if sdkjson.IterReadV2(iter, frame.unmarshalJSONFrom, jsonV2Options) {
 			*((*Frame)(ptr)) = frame
 		}
 		return

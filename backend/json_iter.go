@@ -30,7 +30,7 @@ func (codec *dataResponseCodec) IsEmpty(ptr unsafe.Pointer) bool {
 func (codec *dataResponseCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
 	dr := (*DataResponse)(ptr)
 	if sdkjson.V2() {
-		sdkjson.IterWriteV2(stream, dr.MarshalJSONTo)
+		sdkjson.IterWriteV2(stream, dr.marshalJSONTo, jsonV2Options)
 		return
 	}
 	iterWriteDataResponseJSON(dr, stream)
@@ -46,7 +46,7 @@ func (codec *queryDataResponseCodec) IsEmpty(ptr unsafe.Pointer) bool {
 func (codec *queryDataResponseCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
 	qdr := (*QueryDataResponse)(ptr)
 	if sdkjson.V2() {
-		sdkjson.IterWriteV2(stream, qdr.MarshalJSONTo)
+		sdkjson.IterWriteV2(stream, qdr.marshalJSONTo, jsonV2Options)
 		return
 	}
 	iterWriteQueryDataResponseJSON(qdr, stream)
@@ -54,7 +54,7 @@ func (codec *queryDataResponseCodec) Encode(ptr unsafe.Pointer, stream *jsoniter
 
 func (codec *queryDataResponseCodec) Decode(ptr unsafe.Pointer, iter *jsoniter.Iterator) {
 	if sdkjson.V2() {
-		sdkjson.IterReadV2(iter, (*QueryDataResponse)(ptr).UnmarshalJSONFrom)
+		sdkjson.IterReadV2(iter, (*QueryDataResponse)(ptr).unmarshalJSONFrom, jsonV2Options)
 		return
 	}
 	iterReadQueryDataResultsJSON((*QueryDataResponse)(ptr), iter)

@@ -22,25 +22,33 @@ import (
 )
 
 func v2AppendJSONData(frame *Frame, data []byte) error {
-	return sdkjson.Unmarshal(data, func(dec *jsontext.Decoder) error {
+	var buffer *Frame
+	err := sdkjson.Unmarshal(data, func(dec *jsontext.Decoder) error {
 		return sdkjson.ReadObject(dec, func(name string) error {
 			switch name {
 			case jsonKeySchema:
 				return fmt.Errorf("the payload may not include the schema")
 			case jsonKeyData:
-				buffer := frame.EmptyCopy()
-				if err := readFrameData(dec, buffer); err != nil {
-					return err
+				if buffer != nil {
+					return errors.New("append data: duplicate data field")
 				}
-				for i, field := range frame.Fields {
-					field.AppendAll(buffer.Fields[i])
-				}
-				return nil
+				buffer = frame.EmptyCopy()
+				return readFrameData(dec, buffer)
 			default:
 				return fmt.Errorf("append data: unexpected field: %s", name)
 			}
 		})
 	})
+	if err != nil {
+		return err
+	}
+	// Commit only after the complete payload (including trailing data) is validated.
+	if buffer != nil {
+		for i, field := range frame.Fields {
+			field.AppendAll(buffer.Fields[i])
+		}
+	}
+	return nil
 }
 
 //-----------------------------------------------------------------
@@ -107,7 +115,7 @@ func readDataFramesJSON(dec *jsontext.Decoder, frames *Frames) error {
 
 func readFrameData(dec *jsontext.Decoder, frame *Frame) error {
 	var haveValues bool
-	nanos := make([][]int64, len(frame.Fields)) // nanos that arrive before the values
+	var nanos [][]int64 // allocated only when nanos arrive before the values
 	return sdkjson.ReadObject(dec, func(name string) error {
 		switch name {
 		case "values":
@@ -127,16 +135,22 @@ func readFrameData(dec *jsontext.Decoder, frame *Frame) error {
 				}
 				field.vector = vec
 				size = vec.Len()
-				if ns := nanos[fieldIndex]; ns != nil {
-					if err := addNanos(field, ns); err != nil {
+				if nanos != nil && nanos[fieldIndex] != nil {
+					if err := addNanos(field, nanos[fieldIndex]); err != nil {
 						return err
 					}
 				}
 				fieldIndex++
 				return nil
 			})
+			if err != nil {
+				return err
+			}
+			if fieldIndex != len(frame.Fields) {
+				return fmt.Errorf("data has %d value arrays for %d fields", fieldIndex, len(frame.Fields))
+			}
 			haveValues = true
-			return err
+			return nil
 
 		case "entities":
 			fieldIndex := 0
@@ -182,6 +196,9 @@ func readFrameData(dec *jsontext.Decoder, frame *Frame) error {
 					return fmt.Errorf("nanos: %w", err)
 				}
 				if !haveValues {
+					if nanos == nil {
+						nanos = make([][]int64, len(frame.Fields))
+					}
 					nanos[i] = ns
 					return nil
 				}
@@ -651,7 +668,7 @@ func writeDataFrameSchema(enc *jsontext.Encoder, frame *Frame) error {
 
 		if f.Labels != nil {
 			w.Name("labels")
-			w.Do(f.Labels.MarshalJSONTo)
+			w.Do(f.Labels.marshalJSONTo)
 		}
 		if f.Config != nil {
 			w.Name("config")
@@ -673,10 +690,8 @@ func writeDataFrameData(enc *jsontext.Encoder, frame *Frame) error {
 	w := sdkjson.NewWriter(enc)
 	w.BeginObject()
 
-	entities := make([]*fieldEntityLookup, len(frame.Fields))
-	entityCount := 0
-	nanos := make([][]int64, len(frame.Fields))
-	nanoCount := 0
+	var entities []*fieldEntityLookup
+	var nanos [][]int64
 
 	w.Name("values")
 	w.BeginArray()
@@ -684,23 +699,27 @@ func writeDataFrameData(enc *jsontext.Encoder, frame *Frame) error {
 		w.Do(func(enc *jsontext.Encoder) error {
 			ent, ns, err := writeVector(enc, f.vector)
 			if ent != nil {
+				if entities == nil {
+					entities = make([]*fieldEntityLookup, len(frame.Fields))
+				}
 				entities[fidx] = ent
-				entityCount++
 			}
 			if ns != nil {
+				if nanos == nil {
+					nanos = make([][]int64, len(frame.Fields))
+				}
 				nanos[fidx] = ns
-				nanoCount++
 			}
 			return err
 		})
 	}
 	w.EndArray()
 
-	if entityCount > 0 {
+	if entities != nil {
 		w.Name("entities")
 		w.Value(entities)
 	}
-	if nanoCount > 0 {
+	if nanos != nil {
 		w.Name("nanos")
 		w.Value(nanos)
 	}
@@ -948,7 +967,9 @@ func writeRawValues(enc *jsontext.Encoder, n int, at func(int) (json.RawMessage,
 	for i := range n {
 		v, ok := at(i)
 		var err error
-		if ok && v.IsValid() {
+		// Use v1 validity rules: duplicate object names are valid raw JSON.
+		// jsontext.Value.IsValid defaults to rejecting them and would lose data.
+		if ok && json.Valid(v) {
 			err = enc.WriteValue(v)
 		} else {
 			err = enc.WriteToken(jsontext.Null)
@@ -1073,10 +1094,8 @@ func writeArrowData(enc *jsontext.Encoder, record arrow.Record) error { //nolint
 	w := sdkjson.NewWriter(enc)
 	w.BeginObject()
 
-	entities := make([]*fieldEntityLookup, fieldCount)
-	nanos := make([][]int64, fieldCount)
-	var hasNano bool
-	entityCount := 0
+	var entities []*fieldEntityLookup
+	var nanos [][]int64
 
 	w.Name("values")
 	w.BeginArray()
@@ -1087,42 +1106,43 @@ func writeArrowData(enc *jsontext.Encoder, record arrow.Record) error { //nolint
 		col := record.Column(fidx)
 		var ent *fieldEntityLookup
 		var err error
-		switch col.DataType().ID() {
-		case arrow.TIMESTAMP:
+		switch col := col.(type) {
+		case *array.Timestamp:
 			var ns []int64
-			ns, err = writeArrowTimestamps(enc, array.NewTimestampData(col.Data()))
+			ns, err = writeArrowTimestamps(enc, col)
 			if ns != nil {
+				if nanos == nil {
+					nanos = make([][]int64, fieldCount)
+				}
 				nanos[fidx] = ns
-				hasNano = true
 			}
-		case arrow.UINT8:
-			err = writeArrowValues(enc, array.NewUint8Data(col.Data()), uintToken[uint8])
-		case arrow.UINT16:
-			err = writeArrowValues(enc, array.NewUint16Data(col.Data()), uintToken[uint16])
-		case arrow.UINT32:
-			err = writeArrowValues(enc, array.NewUint32Data(col.Data()), uintToken[uint32])
-		case arrow.UINT64:
-			err = writeArrowValues(enc, array.NewUint64Data(col.Data()), uintToken[uint64])
-		case arrow.INT8:
-			err = writeArrowValues(enc, array.NewInt8Data(col.Data()), intToken[int8])
-		case arrow.INT16:
-			err = writeArrowValues(enc, array.NewInt16Data(col.Data()), intToken[int16])
-		case arrow.INT32:
-			err = writeArrowValues(enc, array.NewInt32Data(col.Data()), intToken[int32])
-		case arrow.INT64:
-			err = writeArrowValues(enc, array.NewInt64Data(col.Data()), intToken[int64])
-		case arrow.FLOAT32:
-			ent, err = writeArrowFloats(enc, array.NewFloat32Data(col.Data()), writeFloat32)
-		case arrow.FLOAT64:
-			ent, err = writeArrowFloats(enc, array.NewFloat64Data(col.Data()), writeFloat64)
-		case arrow.STRING:
-			err = writeArrowValues(enc, array.NewStringData(col.Data()), jsontext.String)
-		case arrow.BOOL:
-			err = writeArrowValues(enc, array.NewBooleanData(col.Data()), jsontext.Bool)
-		case arrow.BINARY:
-			v := array.NewBinaryData(col.Data())
-			err = writeRawValues(enc, v.Len(), func(i int) (json.RawMessage, bool) {
-				return v.Value(i), !v.IsNull(i)
+		case *array.Uint8:
+			err = writeArrowValues(enc, col, uintToken[uint8])
+		case *array.Uint16:
+			err = writeArrowValues(enc, col, uintToken[uint16])
+		case *array.Uint32:
+			err = writeArrowValues(enc, col, uintToken[uint32])
+		case *array.Uint64:
+			err = writeArrowValues(enc, col, uintToken[uint64])
+		case *array.Int8:
+			err = writeArrowValues(enc, col, intToken[int8])
+		case *array.Int16:
+			err = writeArrowValues(enc, col, intToken[int16])
+		case *array.Int32:
+			err = writeArrowValues(enc, col, intToken[int32])
+		case *array.Int64:
+			err = writeArrowValues(enc, col, intToken[int64])
+		case *array.Float32:
+			ent, err = writeArrowFloats(enc, col, writeFloat32)
+		case *array.Float64:
+			ent, err = writeArrowFloats(enc, col, writeFloat64)
+		case *array.String:
+			err = writeArrowValues(enc, col, jsontext.String)
+		case *array.Boolean:
+			err = writeArrowValues(enc, col, jsontext.Bool)
+		case *array.Binary:
+			err = writeRawValues(enc, col.Len(), func(i int) (json.RawMessage, bool) {
+				return col.Value(i), !col.IsNull(i)
 			})
 		default:
 			return fmt.Errorf("unsupported arrow type %s for JSON", col.DataType().ID())
@@ -1131,17 +1151,19 @@ func writeArrowData(enc *jsontext.Encoder, record arrow.Record) error { //nolint
 			return err
 		}
 		if ent != nil {
+			if entities == nil {
+				entities = make([]*fieldEntityLookup, fieldCount)
+			}
 			entities[fidx] = ent
-			entityCount++
 		}
 	}
 	w.EndArray()
 
-	if entityCount > 0 {
+	if entities != nil {
 		w.Name("entities")
 		w.Value(entities)
 	}
-	if hasNano {
+	if nanos != nil {
 		w.Name("nanos")
 		w.Value(nanos)
 	}
@@ -1172,7 +1194,16 @@ func writeArrowValues[T any](enc *jsontext.Encoder, col arrowValues[T], tok func
 	return enc.WriteToken(jsontext.EndArray)
 }
 
-func writeArrowFloats[T ~float32 | ~float64](enc *jsontext.Encoder, col arrowValues[T], write func(*jsontext.Encoder, T) error) (*fieldEntityLookup, error) {
+func writeArrowFloats[T ~float32 | ~float64](enc *jsontext.Encoder, col interface {
+	arrowValues[T]
+	NullN() int
+	Values() []T
+}, write func(*jsontext.Encoder, T) error) (*fieldEntityLookup, error) {
+	// Dense numeric columns can use their backing slice without per-row
+	// interface calls or null bitmap checks.
+	if col.NullN() == 0 {
+		return writeFloats(enc, col.Values(), write)
+	}
 	var ent *fieldEntityLookup
 	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
 		return nil, err
@@ -1193,9 +1224,13 @@ func writeArrowFloats[T ~float32 | ~float64](enc *jsontext.Encoder, col arrowVal
 	return ent, enc.WriteToken(jsontext.EndArray)
 }
 
-// writeArrowTimestamps assumes nanosecond timestamps.
+// writeArrowTimestamps preserves the timestamp unit declared by the Arrow column.
 func writeArrowTimestamps(enc *jsontext.Encoder, col *array.Timestamp) ([]int64, error) {
 	var nanos []int64
+	unit := col.DataType().(*arrow.TimestampType).Unit
+	if unit < arrow.Second || unit > arrow.Nanosecond {
+		return nil, fmt.Errorf("unsupported timestamp unit %v", unit)
+	}
 	if err := enc.WriteToken(jsontext.BeginArray); err != nil {
 		return nil, err
 	}
@@ -1206,12 +1241,25 @@ func writeArrowTimestamps(enc *jsontext.Encoder, col *array.Timestamp) ([]int64,
 			}
 			continue
 		}
-		ns := int64(col.Value(i))
-		ms := ns / int64(time.Millisecond)
+		value := int64(col.Value(i))
+		var ms, offset int64
+		switch unit {
+		case arrow.Second:
+			if value > math.MaxInt64/1000 || value < math.MinInt64/1000 {
+				return nil, fmt.Errorf("timestamp %d seconds overflows milliseconds", value)
+			}
+			ms = value * 1000
+		case arrow.Millisecond:
+			ms = value
+		case arrow.Microsecond:
+			ms, offset = value/1000, (value%1000)*1000
+		case arrow.Nanosecond:
+			ms, offset = value/1e6, value%1e6
+		}
 		if err := enc.WriteToken(jsontext.Int(ms)); err != nil {
 			return nil, err
 		}
-		if offset := ns - ms*int64(time.Millisecond); offset != 0 {
+		if offset != 0 {
 			if nanos == nil {
 				nanos = make([]int64, col.Len())
 			}

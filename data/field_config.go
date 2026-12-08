@@ -224,15 +224,10 @@ func (t *Threshold) UnmarshalJSON(data []byte) error {
 	if !sdkjson.V2() {
 		return iterUnmarshalThreshold(t, data)
 	}
-	return sdkjson.Unmarshal(data, t.UnmarshalJSONFrom)
+	return sdkjson.Unmarshal(data, t.unmarshalJSONFrom, jsonV2Options)
 }
 
-// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom]. A value that is not a number
-// (null for the first step) reads as -Infinity.
-func (t *Threshold) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	if !sdkjson.V2() {
-		return sdkjson.ReadIterBytes(dec, t.UnmarshalJSON)
-	}
+func (t *Threshold) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 	t.Value = ConfFloat64(math.Inf(-1))
 	return sdkjson.ReadObject(dec, func(name string) error {
 		switch name {

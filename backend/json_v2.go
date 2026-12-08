@@ -5,6 +5,7 @@ package backend
 
 import (
 	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -51,7 +52,7 @@ func writeDataResponseJSON(dr *DataResponse, enc *jsontext.Encoder) error {
 				w.Null()
 				continue
 			}
-			w.Do(frame.MarshalJSONTo)
+			w.Do(func(enc *jsontext.Encoder) error { return jsonv2.MarshalEncode(enc, frame) })
 		}
 		w.EndArray()
 	}
@@ -135,7 +136,7 @@ func readDataResponseJSON(rsp *DataResponse, dec *jsontext.Decoder) error {
 		case "frames":
 			return sdkjson.ReadArray(dec, func() error {
 				frame := &data.Frame{}
-				if err := frame.UnmarshalJSONFrom(dec); err != nil {
+				if err := jsonv2.UnmarshalDecode(dec, frame); err != nil {
 					return err
 				}
 				rsp.Frames = append(rsp.Frames, frame)

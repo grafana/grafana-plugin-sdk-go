@@ -176,15 +176,10 @@ func (g DataQuery) MarshalJSON() ([]byte, error) {
 	if !sdkjson.V2() {
 		return iterMarshalQuery(g)
 	}
-	return sdkjson.Marshal(g.MarshalJSONTo)
+	return sdkjson.Marshal(g.marshalJSONTo, jsonV2Options)
 }
 
-// MarshalJSONTo implements [encoding/json/v2.MarshalerTo].
-func (g DataQuery) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if !sdkjson.V2() {
-		b, err := iterMarshalQuery(g)
-		return sdkjson.WriteIterBytes(enc, b, err)
-	}
+func (g DataQuery) marshalJSONTo(enc *jsontext.Encoder) error {
 	return writeQuery(&g, enc)
 }
 
@@ -193,14 +188,10 @@ func (g *DataQuery) UnmarshalJSON(b []byte) error {
 	if !sdkjson.V2() {
 		return iterUnmarshalQuery(g, b)
 	}
-	return sdkjson.Unmarshal(b, g.UnmarshalJSONFrom)
+	return sdkjson.Unmarshal(b, g.unmarshalJSONFrom, jsonV2Options)
 }
 
-// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom].
-func (g *DataQuery) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	if !sdkjson.V2() {
-		return sdkjson.ReadIterBytes(dec, g.UnmarshalJSON)
-	}
+func (g *DataQuery) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 	q := DataQuery{}
 	if err := q.readQuery(dec); err != nil {
 		return err
@@ -214,15 +205,10 @@ func (g *DataSourceRef) UnmarshalJSON(b []byte) error {
 	if !sdkjson.V2() {
 		return iterUnmarshalDataSourceRef(g, b)
 	}
-	return sdkjson.Unmarshal(b, g.UnmarshalJSONFrom)
+	return sdkjson.Unmarshal(b, g.unmarshalJSONFrom, jsonV2Options)
 }
 
-// UnmarshalJSONFrom implements [encoding/json/v2.UnmarshalerFrom].
-// Long ago dashboards referenced data sources with only the name, so a string is read as the UID.
-func (g *DataSourceRef) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	if !sdkjson.V2() {
-		return sdkjson.ReadIterBytes(dec, g.UnmarshalJSON)
-	}
+func (g *DataSourceRef) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 	q := DataSourceRef{}
 	switch dec.PeekKind() {
 	case 'n':

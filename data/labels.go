@@ -155,15 +155,10 @@ func (l Labels) MarshalJSON() ([]byte, error) {
 	if !sdkjson.V2() {
 		return iterMarshalLabels(l)
 	}
-	return sdkjson.Marshal(l.MarshalJSONTo)
+	return sdkjson.Marshal(l.marshalJSONTo, jsonV2Options)
 }
 
-// MarshalJSONTo implements [encoding/json/v2.MarshalerTo]. Keys are sorted.
-func (l Labels) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if !sdkjson.V2() {
-		b, err := iterMarshalLabels(l)
-		return sdkjson.WriteIterBytes(enc, b, err)
-	}
+func (l Labels) marshalJSONTo(enc *jsontext.Encoder) error {
 	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
 		return err
 	}
@@ -225,7 +220,7 @@ func (codec *dataLabelsCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream
 		return
 	}
 	if sdkjson.V2() {
-		sdkjson.IterWriteV2(stream, v.MarshalJSONTo)
+		sdkjson.IterWriteV2(stream, v.marshalJSONTo, jsonV2Options)
 		return
 	}
 	writeLabelsJSON(*v, stream)

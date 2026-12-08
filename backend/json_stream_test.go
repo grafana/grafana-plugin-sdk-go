@@ -224,11 +224,11 @@ func BenchmarkQueryDataResponseDecode(b *testing.B) {
 			}
 		}
 	})
-	b.Run("UnmarshalRead from a reader", func(b *testing.B) {
+	b.Run("UnmarshalRead with ExperimentalJSONV2Options", func(b *testing.B) {
 		b.ReportAllocs()
 		b.SetBytes(int64(len(body)))
 		for b.Loop() {
-			if err := jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}); err != nil {
+			if err := jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}, backend.ExperimentalJSONV2Options()); err != nil {
 				b.Fatal(err)
 			}
 		}

@@ -2,16 +2,19 @@ package backend_test
 
 import (
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
+	"io"
 	"testing"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	jsoniter "github.com/json-iterator/go"
 )
 
-// BenchmarkQueryDataResponseJSON only uses the public API, so the same file runs against any
-// implementation of the response codec.
+// BenchmarkQueryDataResponseJSON compares existing response APIs with the explicit
+// experimental streaming API. JSONStreaming mirrors Grafana's jsoniter response writer.
 func BenchmarkQueryDataResponseJSON(b *testing.B) {
 	qdr := backend.NewQueryDataResponse()
 	ts := make([]time.Time, 600)
@@ -46,6 +49,24 @@ func BenchmarkQueryDataResponseJSON(b *testing.B) {
 		b.SetBytes(int64(len(body)))
 		for b.Loop() {
 			if err := json.Unmarshal(body, &backend.QueryDataResponse{}); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("JSONStreaming", func(b *testing.B) {
+		b.ReportAllocs()
+		b.SetBytes(int64(len(body)))
+		for b.Loop() {
+			if err := jsoniter.ConfigCompatibleWithStandardLibrary.NewEncoder(io.Discard).Encode(qdr); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("ExperimentalV2Streaming", func(b *testing.B) {
+		b.ReportAllocs()
+		b.SetBytes(int64(len(body)))
+		for b.Loop() {
+			if err := jsonv2.MarshalWrite(io.Discard, qdr, backend.ExperimentalJSONV2Options()); err != nil {
 				b.Fatal(err)
 			}
 		}

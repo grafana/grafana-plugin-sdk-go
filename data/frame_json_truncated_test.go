@@ -92,7 +92,7 @@ func TestFrameJSONCutAtEveryByteUnmarshalRead(t *testing.T) {
 			for i := range len(b) {
 				f := &data.Frame{}
 				var err error
-				require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(&cutReader{r: bytes.NewReader(b), n: i}, f) }, "cut at byte %d", i)
+				require.NotPanics(t, func() { err = jsonv2.UnmarshalRead(&cutReader{r: bytes.NewReader(b), n: i}, f, c.jsonOptions()) }, "cut at byte %d", i)
 				require.ErrorIs(t, err, errCut, "cut at byte %d", i)
 			}
 		})

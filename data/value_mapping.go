@@ -54,6 +54,10 @@ func (m ValueMappings) MarshalJSON() ([]byte, error) {
 	if !sdkjson.V2() {
 		return iterMarshalValueMappings(m)
 	}
+	return m.marshalJSONV2()
+}
+
+func (m ValueMappings) marshalJSONV2() ([]byte, error) {
 	out := make([]valueMappingJSON, len(m))
 	for i, v := range m {
 		options, err := json.Marshal(v)
@@ -70,6 +74,10 @@ func (m *ValueMappings) UnmarshalJSON(b []byte) error {
 	if !sdkjson.V2() {
 		return iterUnmarshalValueMappings(m, b)
 	}
+	return m.unmarshalJSONV2(b)
+}
+
+func (m *ValueMappings) unmarshalJSONV2(b []byte) error {
 	var items []valueMappingJSON
 	if err := json.Unmarshal(b, &items); err != nil {
 		return err
