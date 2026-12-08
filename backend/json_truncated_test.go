@@ -31,6 +31,7 @@ func TestQueryDataResponseJSONCutAtEveryByte(t *testing.T) {
 			require.Error(t, err, "cut at byte %d", i)
 		})
 		t.Run("ReadVal", func(t *testing.T) {
+			jsoniterCodecs(t)
 			iter, err := jsoniter.ParseBytes(jsoniter.ConfigCompatibleWithStandardLibrary, b[:i])
 			require.NoError(t, err)
 			out := &backend.QueryDataResponse{}

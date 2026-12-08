@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	jsoniter "github.com/json-iterator/go"
+
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 // MappingType see https://github.com/grafana/grafana/blob/main/packages/grafana-data/src/types/valueMapping.ts
@@ -43,8 +45,74 @@ type ValueMapping interface {
 
 type ValueMappings []ValueMapping
 
+type valueMappingJSON struct {
+	Type    mappingType     `json:"type"`
+	Options json.RawMessage `json:"options"`
+}
+
 // MarshalJSON writes the results as json
 func (m ValueMappings) MarshalJSON() ([]byte, error) {
+	if !sdkjson.V2() {
+		return iterMarshalValueMappings(m)
+	}
+	return m.marshalJSONV2()
+}
+
+func (m ValueMappings) marshalJSONV2() ([]byte, error) {
+	out := make([]valueMappingJSON, len(m))
+	for i, v := range m {
+		options, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = valueMappingJSON{Type: v.getType(), Options: options}
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalJSON will read JSON into the appropriate go types
+func (m *ValueMappings) UnmarshalJSON(b []byte) error {
+	if !sdkjson.V2() {
+		return iterUnmarshalValueMappings(m, b)
+	}
+	return m.unmarshalJSONV2(b)
+}
+
+func (m *ValueMappings) unmarshalJSONV2(b []byte) error {
+	var items []valueMappingJSON
+	if err := json.Unmarshal(b, &items); err != nil {
+		return err
+	}
+	var mappings ValueMappings
+	for _, item := range items {
+		var mapper ValueMapping
+		switch item.Type {
+		case valueToText:
+			mapper = &ValueMapper{}
+		case rangeToText:
+			mapper = &RangeValueMapper{}
+		case specialValue:
+			mapper = &SpecialValueMapper{}
+		default:
+			return fmt.Errorf("unknown mapping type: %s", item.Type)
+		}
+		if err := json.Unmarshal(item.Options, mapper); err != nil {
+			return err
+		}
+		switch v := mapper.(type) { // the mappings are stored as values
+		case *ValueMapper:
+			mappings = append(mappings, *v)
+		case *RangeValueMapper:
+			mappings = append(mappings, *v)
+		case *SpecialValueMapper:
+			mappings = append(mappings, *v)
+		}
+	}
+	*m = mappings
+	return nil
+}
+
+func iterMarshalValueMappings(m ValueMappings) ([]byte, error) {
 	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
 	stream := cfg.BorrowStream(nil)
 	defer cfg.ReturnStream(stream)
@@ -69,8 +137,7 @@ func (m ValueMappings) MarshalJSON() ([]byte, error) {
 	return append([]byte(nil), stream.Buffer()...), stream.Error
 }
 
-// UnmarshalJSON will read JSON into the appropriate go types
-func (m *ValueMappings) UnmarshalJSON(b []byte) error {
+func iterUnmarshalValueMappings(m *ValueMappings, b []byte) error {
 	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
 	var mappings ValueMappings
 

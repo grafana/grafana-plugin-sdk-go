@@ -1,6 +1,7 @@
 package data
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
 	"math"
 	"slices"
@@ -8,6 +9,8 @@ import (
 	"time"
 
 	jsoniter "github.com/json-iterator/go"
+
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 // FieldConfig represents the display properties for a Field.
@@ -315,6 +318,53 @@ type Threshold struct {
 
 // UnmarshalJSON fulfills the json.Unmarshaler interface.
 func (t *Threshold) UnmarshalJSON(data []byte) error {
+	if !sdkjson.V2() {
+		return iterUnmarshalThreshold(t, data)
+	}
+	return sdkjson.Unmarshal(data, t.unmarshalJSONFrom, jsonV2Options)
+}
+
+func (t *Threshold) unmarshalJSONFrom(dec *jsontext.Decoder) error {
+	t.Value = ConfFloat64(math.Inf(-1))
+	return sdkjson.ReadObject(dec, func(name string) error {
+		switch name {
+		case "value":
+			if dec.PeekKind() != '0' {
+				return dec.SkipValue()
+			}
+			tok, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			v, err := tok.Float()
+			t.Value = ConfFloat64(v)
+			return err
+		case "color", "state":
+			tok, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			var str string
+			switch tok.Kind() {
+			case '"':
+				str = tok.String()
+			case 'n':
+			default:
+				return fmt.Errorf("threshold %s: expected a string, found %v", name, tok.Kind())
+			}
+			if name == "color" {
+				t.Color = str
+			} else {
+				t.State = str
+			}
+			return nil
+		default:
+			return fmt.Errorf("bind l1: unexpected field: %s", name)
+		}
+	})
+}
+
+func iterUnmarshalThreshold(t *Threshold, data []byte) error {
 	t.Value = ConfFloat64(math.Inf(-1))
 
 	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, data)
