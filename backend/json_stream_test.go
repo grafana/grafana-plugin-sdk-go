@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -91,6 +92,7 @@ func readValFrom(t *testing.T, cfg j.API, body []byte) (*backend.QueryDataRespon
 }
 
 func TestQueryDataResponseReadValMatchesUnmarshalJSON(t *testing.T) {
+	jsoniterCodecs(t) // these test the json-iterator stream path
 	for name, qdr := range streamTestResponses(t) {
 		t.Run(name, func(t *testing.T) {
 			body, err := qdr.MarshalJSON()
@@ -112,6 +114,7 @@ func TestQueryDataResponseReadValMatchesUnmarshalJSON(t *testing.T) {
 }
 
 func TestQueryDataResponseReadValSpecialBodies(t *testing.T) {
+	jsoniterCodecs(t) // these test the json-iterator stream path
 	for _, body := range []string{`{}`, `null`, `{"results":null}`, `{"results":{}}`, `{"results":{"A":{"status":200}}}`} {
 		t.Run(body, func(t *testing.T) {
 			want := &backend.QueryDataResponse{}
@@ -132,6 +135,7 @@ func TestQueryDataResponseReadValSpecialBodies(t *testing.T) {
 }
 
 func TestQueryDataResponseReadValIntoExistingValue(t *testing.T) {
+	jsoniterCodecs(t) // these test the json-iterator stream path
 	existing := func() *backend.QueryDataResponse {
 		q := backend.NewQueryDataResponse()
 		q.Responses["old"] = backend.DataResponse{Status: backend.StatusOK}
@@ -151,6 +155,7 @@ func TestQueryDataResponseReadValIntoExistingValue(t *testing.T) {
 }
 
 func TestQueryDataResponseReadValDoesNotCopyBody(t *testing.T) {
+	jsoniterCodecs(t) // these test the json-iterator stream path
 	body, err := streamTestResponses(t)["rich"].MarshalJSON()
 	require.NoError(t, err)
 	big := backend.NewQueryDataResponse()
@@ -176,6 +181,7 @@ func TestQueryDataResponseReadValDoesNotCopyBody(t *testing.T) {
 }
 
 func TestQueryDataResponseReadValKeepsReadError(t *testing.T) {
+	jsoniterCodecs(t) // these test the json-iterator stream path
 	body, err := streamTestResponses(t)["rich"].MarshalJSON()
 	require.NoError(t, err)
 	for _, cause := range []error{context.Canceled, fmt.Errorf("read tcp: %w", context.DeadlineExceeded)} {
@@ -214,6 +220,15 @@ func BenchmarkQueryDataResponseDecode(b *testing.B) {
 		for b.Loop() {
 			q := &backend.QueryDataResponse{}
 			if err := q.UnmarshalJSON(body); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("UnmarshalRead with ExperimentalJSONV2Options", func(b *testing.B) {
+		b.ReportAllocs()
+		b.SetBytes(int64(len(body)))
+		for b.Loop() {
+			if err := jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}, backend.ExperimentalJSONV2Options()); err != nil {
 				b.Fatal(err)
 			}
 		}

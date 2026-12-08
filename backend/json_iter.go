@@ -1,5 +1,8 @@
 package backend
 
+// The json-iterator codecs, used unless GF_PLUGIN_JSON_V2 is set (see internal/sdkjson).
+// json_v2.go has the encoding/json/v2 codecs; both write the same JSON values.
+
 import (
 	"errors"
 	"sort"
@@ -7,6 +10,8 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 	jsoniter "github.com/json-iterator/go"
+
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 func init() { //nolint:gochecknoinits
@@ -24,7 +29,11 @@ func (codec *dataResponseCodec) IsEmpty(ptr unsafe.Pointer) bool {
 
 func (codec *dataResponseCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
 	dr := (*DataResponse)(ptr)
-	writeDataResponseJSON(dr, stream)
+	if sdkjson.V2() {
+		sdkjson.IterWriteV2(stream, dr.marshalJSONTo, jsonV2Options)
+		return
+	}
+	iterWriteDataResponseJSON(dr, stream)
 }
 
 type queryDataResponseCodec struct{}
@@ -36,18 +45,26 @@ func (codec *queryDataResponseCodec) IsEmpty(ptr unsafe.Pointer) bool {
 
 func (codec *queryDataResponseCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
 	qdr := (*QueryDataResponse)(ptr)
-	writeQueryDataResponseJSON(qdr, stream)
+	if sdkjson.V2() {
+		sdkjson.IterWriteV2(stream, qdr.marshalJSONTo, jsonV2Options)
+		return
+	}
+	iterWriteQueryDataResponseJSON(qdr, stream)
 }
 
 func (codec *queryDataResponseCodec) Decode(ptr unsafe.Pointer, iter *jsoniter.Iterator) {
-	readQueryDataResultsJSON((*QueryDataResponse)(ptr), iter)
+	if sdkjson.V2() {
+		sdkjson.IterReadV2(iter, (*QueryDataResponse)(ptr).unmarshalJSONFrom, jsonV2Options)
+		return
+	}
+	iterReadQueryDataResultsJSON((*QueryDataResponse)(ptr), iter)
 }
 
 //-----------------------------------------------------------------
 // Private stream readers
 //-----------------------------------------------------------------
 
-func writeDataResponseJSON(dr *DataResponse, stream *jsoniter.Stream) {
+func iterWriteDataResponseJSON(dr *DataResponse, stream *jsoniter.Stream) {
 	stream.WriteObjectStart()
 	started := false
 
@@ -101,7 +118,7 @@ func writeDataResponseJSON(dr *DataResponse, stream *jsoniter.Stream) {
 	stream.WriteObjectEnd()
 }
 
-func writeQueryDataResponseJSON(qdr *QueryDataResponse, stream *jsoniter.Stream) {
+func iterWriteQueryDataResponseJSON(qdr *QueryDataResponse, stream *jsoniter.Stream) {
 	stream.WriteObjectStart()
 	stream.WriteObjectField("results")
 	stream.WriteObjectStart()
@@ -122,7 +139,7 @@ func writeQueryDataResponseJSON(qdr *QueryDataResponse, stream *jsoniter.Stream)
 		}
 		stream.WriteObjectField(refID)
 		obj := res // avoid implicit memory
-		writeDataResponseJSON(&obj, stream)
+		iterWriteDataResponseJSON(&obj, stream)
 		started = true
 	}
 	stream.WriteObjectEnd()
@@ -134,7 +151,7 @@ func writeQueryDataResponseJSON(qdr *QueryDataResponse, stream *jsoniter.Stream)
 // Private stream readers
 //-----------------------------------------------------------------
 
-func readQueryDataResultsJSON(qdr *QueryDataResponse, iter *jsoniter.Iterator) {
+func iterReadQueryDataResultsJSON(qdr *QueryDataResponse, iter *jsoniter.Iterator) {
 	found := false
 
 	for l1Field := iter.ReadObject(); l1Field != ""; l1Field = iter.ReadObject() {
@@ -158,7 +175,7 @@ func readQueryDataResultsJSON(qdr *QueryDataResponse, iter *jsoniter.Iterator) {
 			// function, that tells us what is coming next, but does not consume content.
 			for l2Field != "" || iter.WhatIsNext() == jsoniter.ObjectValue {
 				dr := DataResponse{}
-				readDataResponseJSON(&dr, iter)
+				iterReadDataResponseJSON(&dr, iter)
 				qdr.Responses[l2Field] = dr
 
 				l2Field = iter.ReadObject()
@@ -171,7 +188,7 @@ func readQueryDataResultsJSON(qdr *QueryDataResponse, iter *jsoniter.Iterator) {
 	}
 }
 
-func readDataResponseJSON(rsp *DataResponse, iter *jsoniter.Iterator) {
+func iterReadDataResponseJSON(rsp *DataResponse, iter *jsoniter.Iterator) {
 	for l2Field := iter.ReadObject(); l2Field != ""; l2Field = iter.ReadObject() {
 		switch l2Field {
 		case "error":
@@ -198,4 +215,38 @@ func readDataResponseJSON(rsp *DataResponse, iter *jsoniter.Iterator) {
 			return
 		}
 	}
+}
+
+func iterMarshalQueryDataResponse(r *QueryDataResponse) ([]byte, error) {
+	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
+	stream := cfg.BorrowStream(nil)
+	defer cfg.ReturnStream(stream)
+
+	iterWriteQueryDataResponseJSON(r, stream)
+	return append([]byte(nil), stream.Buffer()...), stream.Error
+}
+
+func iterUnmarshalQueryDataResponse(r *QueryDataResponse, b []byte) error {
+	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
+	iterReadQueryDataResultsJSON(r, iter)
+	return iter.Error
+}
+
+func iterMarshalDataResponse(r *DataResponse) ([]byte, error) {
+	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
+	stream := cfg.BorrowStream(nil)
+	defer cfg.ReturnStream(stream)
+
+	iterWriteDataResponseJSON(r, stream)
+	return append([]byte(nil), stream.Buffer()...), stream.Error
+}
+
+func iterDeepCopyDataResponse(r *DataResponse) *DataResponse {
+	out := &DataResponse{}
+	body, err := iterMarshalDataResponse(r)
+	if err == nil {
+		iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, body)
+		iterReadDataResponseJSON(out, iter)
+	}
+	return out
 }

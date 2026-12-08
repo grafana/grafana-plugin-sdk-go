@@ -167,16 +167,89 @@ func TestQueryTypeMuxQueryChunkedData(t *testing.T) {
 		require.ErrorIs(t, err, errBoom)
 		require.ElementsMatch(t, []string{"B/f0", "B/f1"}, w.frames)
 	})
+
+	t.Run("preserves the error source of fallback responses", func(t *testing.T) {
+		mux := NewQueryTypeMux()
+		mux.HandleFunc("downstream", func(_ context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
+			rsp := backend.NewQueryDataResponse()
+			for _, q := range req.Queries {
+				rsp.Responses[q.RefID] = backend.ErrDataResponseWithSource(backend.StatusBadRequest, backend.ErrorSourceDownstream, "downstream failure")
+			}
+			return rsp, nil
+		})
+		mux.HandleFunc("override", func(_ context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
+			rsp := backend.NewQueryDataResponse()
+			for _, q := range req.Queries {
+				rsp.Responses[q.RefID] = backend.DataResponse{
+					Error:       backend.DownstreamError(errors.New("reclassified as plugin")),
+					ErrorSource: backend.ErrorSourcePlugin,
+					Status:      backend.StatusInternal,
+				}
+			}
+			return rsp, nil
+		})
+		mux.HandleFunc("wrapped", func(_ context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
+			rsp := backend.NewQueryDataResponse()
+			for _, q := range req.Queries {
+				rsp.Responses[q.RefID] = backend.DataResponse{
+					Error:  backend.DownstreamError(errors.New("embedded source")),
+					Status: backend.StatusBadRequest,
+				}
+			}
+			return rsp, nil
+		})
+		mux.HandleFunc("statusOnly", func(_ context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
+			rsp := backend.NewQueryDataResponse()
+			for _, q := range req.Queries {
+				rsp.Responses[q.RefID] = backend.DataResponse{Status: backend.StatusForbidden}
+			}
+			return rsp, nil
+		})
+
+		w := &recordingChunkedWriter{}
+		err := mux.QueryChunkedData(context.Background(), request(
+			backend.DataQuery{RefID: "A", QueryType: "downstream"},
+			backend.DataQuery{RefID: "B", QueryType: "override"},
+			backend.DataQuery{RefID: "C", QueryType: "wrapped"},
+			backend.DataQuery{RefID: "D", QueryType: "unhandled"},
+			backend.DataQuery{RefID: "E", QueryType: "statusOnly"},
+		), w)
+
+		require.NoError(t, err)
+		require.Equal(t, map[string]backend.Status{
+			"A": backend.StatusBadRequest,
+			"B": backend.StatusInternal,
+			"C": backend.StatusBadRequest,
+			"D": 0,
+			"E": backend.StatusForbidden,
+		}, w.errors)
+		require.Equal(t, map[string]backend.ErrorSource{
+			"A": backend.ErrorSourceDownstream,
+			"B": backend.ErrorSourcePlugin,
+			"C": backend.ErrorSourceDownstream,
+			"D": backend.ErrorSourcePlugin,
+			"E": "",
+		}, w.errorSources)
+		require.Equal(t, map[string]string{
+			"A": "downstream failure",
+			"B": "reclassified as plugin",
+			"C": "embedded source",
+			"D": "no handler found for query type 'unhandled'",
+			"E": "",
+		}, w.errorMsgs)
+	})
 }
 
 // recordingChunkedWriter records the writes, and fails them with frameErr and errorErr.
 // The mux calls it from several goroutines, so it uses a lock.
 type recordingChunkedWriter struct {
-	mu       sync.Mutex
-	frameErr error
-	errorErr error
-	frames   []string
-	errors   map[string]backend.Status
+	mu           sync.Mutex
+	frameErr     error
+	errorErr     error
+	frames       []string
+	errors       map[string]backend.Status
+	errorSources map[string]backend.ErrorSource
+	errorMsgs    map[string]string
 }
 
 func (w *recordingChunkedWriter) WriteFrame(_ context.Context, refID string, frameID string, f *data.Frame) error {
@@ -192,13 +265,26 @@ func (w *recordingChunkedWriter) WriteFrame(_ context.Context, refID string, fra
 	return nil
 }
 
-func (w *recordingChunkedWriter) WriteError(_ context.Context, refID string, status backend.Status, _ error) error {
+func (w *recordingChunkedWriter) WriteError(_ context.Context, refID string, status backend.Status, err error) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.errors == nil {
 		w.errors = map[string]backend.Status{}
 	}
+	if w.errorSources == nil {
+		w.errorSources = map[string]backend.ErrorSource{}
+	}
+	if w.errorMsgs == nil {
+		w.errorMsgs = map[string]string{}
+	}
 	w.errors[refID] = status
+	if err != nil {
+		w.errorSources[refID] = backend.ErrorSourceFromError(err)
+		w.errorMsgs[refID] = err.Error()
+	} else {
+		w.errorSources[refID] = ""
+		w.errorMsgs[refID] = ""
+	}
 	if w.errorErr != nil {
 		return fmt.Errorf("write %s: %w", refID, w.errorErr)
 	}
