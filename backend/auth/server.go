@@ -20,6 +20,17 @@ import (
 // package checks in a handler middleware.
 const v3MethodPrefix = "/grafana.plugin.v3."
 
+// listManifestsMethod needs no token. It names no tenant, namespace or group,
+// and returns the same manifests to every caller, which are public: they ship
+// in the plugin's bundle and image. A caller that dials the backend learns what
+// it serves before it has a token for it.
+const listManifestsMethod = "/grafana.plugin.v3.DiscoveryService/ListManifests"
+
+// authenticates reports whether the interceptors check the token on method.
+func authenticates(method string) bool {
+	return strings.HasPrefix(method, v3MethodPrefix) && method != listManifestsMethod
+}
+
 // RequestAuthenticator checks the access tokens on the requests a plugin
 // serves.
 type RequestAuthenticator struct {
@@ -28,6 +39,9 @@ type RequestAuthenticator struct {
 	// verifies is false when tokens are only parsed, for
 	// InsecureSkipAuthentication.
 	verifies bool
+	// requireToken fails v2 calls without a token (see
+	// Settings.RequireAccessToken).
+	requireToken bool
 }
 
 // NewRequestAuthenticator returns a RequestAuthenticator for s, which should
@@ -35,7 +49,7 @@ type RequestAuthenticator struct {
 func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
 	switch {
 	case s.Authenticator != nil:
-		return &RequestAuthenticator{authenticator: s.Authenticator, verifies: true}
+		return &RequestAuthenticator{authenticator: s.Authenticator, verifies: true, requireToken: s.RequireAccessToken}
 	case s.InsecureSkipAuthentication:
 		return &RequestAuthenticator{authenticator: authn.NewAccessTokenAuthenticator(authn.NewUnsafeAccessTokenVerifier(authn.VerifierConfig{}))}
 	default:
@@ -49,6 +63,7 @@ func NewRequestAuthenticator(s Settings) *RequestAuthenticator {
 //
 //   - No token: the call has no identity. Grafana only sends tokens on calls
 //     made for a user, such as an app's settings health and resource calls.
+//     With Settings.RequireAccessToken and an authenticator, the call fails.
 //   - A valid token: it must cover namespace (or have a namespace, if
 //     namespace is empty).
 //   - An invalid token: the call fails.
@@ -58,6 +73,9 @@ func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace
 	ctx = withNamespace(ctx, namespace)
 	token := trimBearer(header)
 	if token == "" {
+		if a.requireToken {
+			return nil, status.Error(codes.Unauthenticated, "the call has no access token")
+		}
 		return ctx, nil
 	}
 	ctx = withCallerToken(ctx)
@@ -109,10 +127,11 @@ func (a *RequestAuthenticator) AuthenticateMetadata(ctx context.Context) (contex
 }
 
 // UnaryServerInterceptor checks plugin protocol v3 unary requests with
-// AuthenticateMetadata. Other requests pass through.
+// AuthenticateMetadata. Other requests, and DiscoveryService.ListManifests,
+// pass through.
 func (a *RequestAuthenticator) UnaryServerInterceptor() grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		if !strings.HasPrefix(info.FullMethod, v3MethodPrefix) {
+		if !authenticates(info.FullMethod) {
 			return handler(ctx, req)
 		}
 		ctx, err := a.AuthenticateMetadata(ctx)
@@ -124,10 +143,11 @@ func (a *RequestAuthenticator) UnaryServerInterceptor() grpc.UnaryServerIntercep
 }
 
 // StreamServerInterceptor checks plugin protocol v3 streaming requests with
-// AuthenticateMetadata. Other requests pass through.
+// AuthenticateMetadata. Other requests, and DiscoveryService.ListManifests,
+// pass through.
 func (a *RequestAuthenticator) StreamServerInterceptor() grpc.StreamServerInterceptor {
 	return func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-		if !strings.HasPrefix(info.FullMethod, v3MethodPrefix) {
+		if !authenticates(info.FullMethod) {
 			return handler(srv, stream)
 		}
 		ctx, err := a.AuthenticateMetadata(stream.Context())
