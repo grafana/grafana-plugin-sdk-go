@@ -33,6 +33,16 @@ jobs:
           skip-cache: true
           install-mode: binary
 
+      - name: Run golangci-lint on the tools module
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: tools
+          args: |
+            "./..." --timeout=7m
+          skip-cache: true
+          install-mode: binary
+
       - name: Setup Mage
         uses: magefile/mage-action@a662bd8c29d8106879588cfff83b2faf6e6f59db # v4
         with:

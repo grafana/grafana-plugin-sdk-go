@@ -20,9 +20,9 @@ import (
 	bra "github.com/unknwon/bra/cmd" // nolint:misspell
 	"github.com/urfave/cli"
 
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/build/utils"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/build/utils"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal"
 )
 
 var (
@@ -46,11 +46,11 @@ var exname string
 
 // Deprecated: Use getExecutableNameForPlugin instead.
 // getExecutableName returns the name of the executable for the current platform.
-// It reads the plugin.json from the directory specified in `pluginJSONPath`. It uses internal.GetExecutableFromPluginJSON
+// It reads the plugin.json from the directory specified in `pluginJSONPath`. It uses pluginjson.GetExecutableFromPluginJSON
 // which will also retrieve the executable from a nested datasource directory which may not be the desired behavior.
 func getExecutableName(os string, arch string, pluginJSONPath string) (string, error) {
 	if exname == "" {
-		exename, err := internal.GetExecutableFromPluginJSON(pluginJSONPath)
+		exename, err := pluginjson.GetExecutableFromPluginJSON(pluginJSONPath)
 		if err != nil {
 			return "", err
 		}
@@ -71,7 +71,7 @@ func getExecutableNameForPlugin(os string, arch string, pluginDir string) (strin
 	if cached, ok := executableNameCache.Load(pluginDir); ok {
 		return asExecutableName(os, arch, cached.(string)), nil
 	}
-	exe, err := internal.GetStringValueFromJSON(path.Join(pluginDir, "plugin.json"), "executable")
+	exe, err := pluginjson.GetStringValueFromJSON(path.Join(pluginDir, "plugin.json"), "executable")
 	if err != nil {
 		return "", err
 	}
@@ -157,11 +157,11 @@ func getBuildBackendCmdInfo(cfg Config) (Config, []string, error) {
 	info := buildinfo.Info{
 		Time: now().UnixNano() / int64(time.Millisecond),
 	}
-	pluginID, err := internal.GetStringValueFromJSON(filepath.Join(pluginJSONPath, "plugin.json"), "id")
+	pluginID, err := pluginjson.GetStringValueFromJSON(filepath.Join(pluginJSONPath, "plugin.json"), "id")
 	if err == nil && len(pluginID) > 0 {
 		info.PluginID = pluginID
 	}
-	version, err := internal.GetStringValueFromJSON("package.json", "version")
+	version, err := pluginjson.GetStringValueFromJSON("package.json", "version")
 	if err == nil && len(version) > 0 {
 		info.Version = version
 	}

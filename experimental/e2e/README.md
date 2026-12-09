@@ -45,9 +45,9 @@ package main
  
 import (
 	// mage:import
-	build "github.com/grafana/grafana-plugin-sdk-go/v3/build"
+	build "github.com/grafana/grafana-plugin-sdk-go/tools/v3/build"
 +	// mage:import
-+	_ "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/mage"
++	_ "github.com/grafana/grafana-plugin-sdk-go/tools/v3/e2e/mage"
 )
 ```
 
@@ -249,7 +249,7 @@ package main
 
 import (
 	// mage:import
-	build "github.com/grafana/grafana-plugin-sdk-go/v3/build"
+	build "github.com/grafana/grafana-plugin-sdk-go/tools/v3/build"
 
 	"bytes"
 	"net/http"

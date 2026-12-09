@@ -36,10 +36,16 @@ func (Protobuf) Validate() error {
 
 // Test runs the test suite.
 func Test() error {
-	if err := sh.RunV("go", "test", "./..."); err != nil {
-		return err
+	for _, args := range [][]string{
+		{"test", "./..."},
+		{"test", "-tags=marketplace_dev", "./experimental/marketplace"},
+		{"-C", "tools", "test", "./..."},
+	} {
+		if err := sh.RunV("go", args...); err != nil {
+			return err
+		}
 	}
-	return sh.RunV("go", "test", "-tags=marketplace_dev", "./experimental/marketplace")
+	return nil
 }
 
 // TestRace runs the test suite with the data race detector enabled.
@@ -47,6 +53,7 @@ func TestRace() error {
 	for _, args := range [][]string{
 		{"test", "-race", "./..."},
 		{"test", "-race", "-tags=marketplace_dev", "./experimental/marketplace"},
+		{"-C", "tools", "test", "-race", "./..."},
 	} {
 		if err := sh.RunV("go", args...); err != nil {
 			return err
@@ -59,8 +66,7 @@ func Lint() error {
 	if err := sh.RunV("golangci-lint", "run", "./..."); err != nil {
 		return err
 	}
-
-	return nil
+	return sh.RunV("sh", "-c", "cd tools && golangci-lint run ./...")
 }
 
 // Drone signs the Drone configuration file
