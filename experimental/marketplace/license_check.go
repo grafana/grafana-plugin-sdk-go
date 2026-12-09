@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/marketplace/licensing"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // errLicenseNotValidated is returned for a token that is neither accepted nor carries an error,
@@ -21,7 +21,7 @@ var errLicenseNotValidated = errors.New("license token was not validated")
 // It is shared by startup and request-time validation. It returns nil if the token is valid,
 // or is expired but within its grace period (logging a warning). Otherwise it logs an error and
 // returns the token's error.
-func validateLicenseToken(token *licensing.LicenseToken, pluginID, licensePluginID string, logger log.Logger) error {
+func validateLicenseToken(token *licensing.LicenseToken, pluginID, licensePluginID string, logger logging.Logger) error {
 	if token.Accepted() {
 		if token.Status == licensing.ExpiredInGracePeriod {
 			logger.Warn("Marketplace license expired, update your instance soon to avoid any errors. The plugin will work until", "date", token.GraceDeadline(),

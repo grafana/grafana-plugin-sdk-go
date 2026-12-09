@@ -10,8 +10,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/datasource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/grafanaclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // teamsDataSource reads teams using the incoming request's identity.
@@ -44,7 +44,7 @@ func (d *teamsDataSource) CallResource(ctx context.Context, req *backend.CallRes
 func ExampleNew() {
 	client, err := grafanaclient.New()
 	if err != nil {
-		log.DefaultLogger.Error("no API access", "error", err)
+		logging.DefaultLogger.Error("no API access", "error", err)
 		return
 	}
 
@@ -52,7 +52,7 @@ func ExampleNew() {
 		return &teamsDataSource{client: client}, nil
 	}, datasource.ManageOpts{})
 	if err != nil {
-		log.DefaultLogger.Error("serve", "error", err)
+		logging.DefaultLogger.Error("serve", "error", err)
 	}
 }
 
@@ -62,24 +62,24 @@ func ExampleNew() {
 func ExampleClient_NewRequest() {
 	client, err := grafanaclient.New()
 	if err != nil {
-		log.DefaultLogger.Error("create Grafana client", "error", err)
+		logging.DefaultLogger.Error("create Grafana client", "error", err)
 		return
 	}
 	ctx, err := auth.WithRequestNamespace(context.Background(), "stacks-1")
 	if err != nil {
-		log.DefaultLogger.Error("scope background task", "error", err)
+		logging.DefaultLogger.Error("scope background task", "error", err)
 		return
 	}
 	request, err := client.NewRequest(ctx, http.MethodGet, "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams", nil)
 	if err != nil {
-		log.DefaultLogger.Error("create request", "error", err)
+		logging.DefaultLogger.Error("create request", "error", err)
 		return
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		log.DefaultLogger.Error("call Grafana", "error", err)
+		logging.DefaultLogger.Error("call Grafana", "error", err)
 		return
 	}
 	defer func() { _ = response.Body.Close() }()
-	log.DefaultLogger.Info("list teams", "status", response.StatusCode)
+	logging.DefaultLogger.Info("list teams", "status", response.StatusCode)
 }

@@ -13,10 +13,10 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.25.0"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
@@ -88,7 +88,7 @@ func setupProfiler(pluginID string) {
 		// compare value to plugin name
 		if value == pluginID {
 			profilerEnabled = true
-			Logger.Warn("Use of GF_PLUGINS_PROFILER environment variable is deprecated and won't be supported in the future. Please use GF_PLUGIN_PROFILING_ENABLED instead.")
+			logging.DefaultLogger.Warn("Use of GF_PLUGINS_PROFILER environment variable is deprecated and won't be supported in the future. Please use GF_PLUGIN_PROFILING_ENABLED instead.")
 		}
 	} else if value, ok = os.LookupEnv(PluginProfilingEnabledEnv); ok {
 		if value == "true" {
@@ -103,7 +103,7 @@ func setupProfiler(pluginID string) {
 				profilerPort = value
 
 				if env == PluginProfilerPortEnvDeprecated {
-					Logger.Warn("Use of GF_PLUGINS_PROFILER_PORT environment variable is deprecated and won't be supported in the future. Please use GF_PLUGIN_PROFILING_PORT instead.")
+					logging.DefaultLogger.Warn("Use of GF_PLUGINS_PROFILER_PORT environment variable is deprecated and won't be supported in the future. Please use GF_PLUGIN_PROFILING_PORT instead.")
 				}
 
 				break
@@ -116,7 +116,7 @@ func setupProfiler(pluginID string) {
 				var innerErr error
 				blockProfileRate, innerErr = strconv.Atoi(value)
 				if innerErr != nil {
-					Logger.Error("Failed to parse environment variable as integer", "envVar", PluginProfilingBlockRateEnv, "error", innerErr)
+					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", PluginProfilingBlockRateEnv, "error", innerErr)
 				}
 			}
 		}
@@ -127,12 +127,12 @@ func setupProfiler(pluginID string) {
 				var innerErr error
 				mutexProfileRate, innerErr = strconv.Atoi(value)
 				if innerErr != nil {
-					Logger.Error("Failed to parse environment variable as integer", "envVar", PluginProfilingMutexRateEnv, "error", innerErr)
+					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", PluginProfilingMutexRateEnv, "error", innerErr)
 				}
 			}
 		}
 
-		Logger.Info("Profiling enabled", "port", profilerPort, "blockProfileRate", blockProfileRate, "mutexProfileRate", mutexProfileRate)
+		logging.DefaultLogger.Info("Profiling enabled", "port", profilerPort, "blockProfileRate", blockProfileRate, "mutexProfileRate", mutexProfileRate)
 		portConfig := fmt.Sprintf(":%s", profilerPort)
 
 		runtime.SetBlockProfileRate(blockProfileRate)
@@ -154,7 +154,7 @@ func setupProfiler(pluginID string) {
 		go func() {
 			//nolint:gosec
 			if err := http.ListenAndServe(portConfig, r); err != nil {
-				Logger.Error("Error Running profiler", "error", err)
+				logging.DefaultLogger.Error("Error Running profiler", "error", err)
 			}
 		}()
 	}
@@ -168,7 +168,7 @@ func getTracerCustomAttributes(pluginID string) []attribute.KeyValue {
 	var pluginVersion string
 	buildInfo, err := buildinfo.GetBuildInfo()
 	if err != nil {
-		Logger.Debug("Failed to get build info", "error", err)
+		logging.DefaultLogger.Debug("Failed to get build info", "error", err)
 	} else {
 		pluginVersion = buildInfo.Version
 	}
@@ -218,8 +218,8 @@ func SetupTracer(pluginID string, tracingOpts tracing.Opts) error {
 
 	enabled := tracingCfg.isEnabled()
 	if enabled {
-		Logger.Info("Tracing enabled")
-		Logger.Debug(
+		logging.DefaultLogger.Info("Tracing enabled")
+		logging.DefaultLogger.Debug(
 			"Tracing configuration",
 			"propagation", tracingCfg.propagation,
 			"samplerType", tracingCfg.sampler.SamplerType,
@@ -262,7 +262,7 @@ func getTracingConfig(buildInfoGetter buildinfo.Getter) tracingConfig {
 		samplerParam, err = strconv.ParseFloat(samplerParamString, 64)
 		if err != nil {
 			// Default value if invalid float is provided is 1.0 (AlwaysSample)
-			log.DefaultLogger.Warn(
+			logging.DefaultLogger.Warn(
 				"Could not parse sampler param to float, defaulting to 1.0",
 				"samplerParam", samplerParamString, "error", err,
 			)
@@ -294,7 +294,7 @@ func remoteSamplerServiceName(buildInfoGetter buildinfo.Getter) string {
 	// Use plugin id as service name, if possible. Otherwise, use a generic default value.
 	bi, err := buildInfoGetter.GetInfo()
 	if err != nil {
-		log.DefaultLogger.Warn("Could not get build info for remote sampler service name", "error", err)
+		logging.DefaultLogger.Warn("Could not get build info for remote sampler service name", "error", err)
 		return defaultRemoteSamplerServiceName
 	}
 	if bi.PluginID == "" {

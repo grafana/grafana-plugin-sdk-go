@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -33,7 +33,7 @@ type QueryDataFunc func(ctx context.Context, query Query) (res backend.DataRespo
 // QueryData executes all queries from a request concurrently, using the provided function to execute each query.
 // The concurrency limit is set by the limit parameter. A negative limit means no limit.
 func QueryData(ctx context.Context, req *backend.QueryDataRequest, fn QueryDataFunc, limit int) (*backend.QueryDataResponse, error) {
-	ctxLogger := log.DefaultLogger.FromContext(ctx)
+	ctxLogger := logging.FromContext(ctx)
 	ctxLogger.Debug("Concurrent QueryData", "queries", len(req.Queries))
 
 	if limit <= 0 || limit > 10 {

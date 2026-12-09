@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 func DoActionCommand(ctx context.Context, req *backend.CallResourceRequest, handler ActionHandler, sender backend.CallResourceResponseSender) error {
@@ -31,7 +32,7 @@ func DoActionCommand(ctx context.Context, req *backend.CallResourceRequest, hand
 	}
 
 	// Log results somewhere
-	backend.Logger.Info("ACTION", "user", req.PluginContext.User, "cmd", cmd, "result", rsp)
+	logging.DefaultLogger.Info("ACTION", "user", req.PluginContext.User, "cmd", cmd, "result", rsp)
 
 	return sender.Send(&backend.CallResourceResponse{
 		Status: rsp.Code,

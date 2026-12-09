@@ -11,6 +11,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 var (
@@ -72,7 +73,7 @@ func (ip *instanceProvider) NeedsUpdate(ctx context.Context, pluginContext backe
 	dsUpdated := !curDataSourceSettings.Updated.Equal(cachedDataSourceSettings.Updated)
 
 	if dsUpdated || configUpdated {
-		logger := backend.Logger.FromContext(ctx)
+		logger := logging.FromContext(ctx)
 
 		ik := instanceKey(ctx, pluginContext)
 		if dsUpdated {
@@ -88,7 +89,7 @@ func (ip *instanceProvider) NeedsUpdate(ctx context.Context, pluginContext backe
 
 func (ip *instanceProvider) NewInstance(ctx context.Context, pluginContext backend.PluginContext) (instancemgmt.Instance, error) {
 	datasourceInstancesCreated.Inc()
-	backend.Logger.FromContext(ctx).Debug("Datasource instance created", "key", instanceKey(ctx, pluginContext))
+	logging.FromContext(ctx).Debug("Datasource instance created", "key", instanceKey(ctx, pluginContext))
 	return ip.factory(ctx, *pluginContext.DataSourceInstanceSettings)
 }
 
@@ -102,6 +103,6 @@ func instanceKey(ctx context.Context, pluginContext backend.PluginContext) strin
 		return fmt.Sprintf("%s#%s", tID, defaultKey)
 	}
 
-	backend.Logger.FromContext(ctx).Debug("Missing tenantID in context", "namespace", pluginContext.Namespace, "dsUid", settings.UID)
+	logging.FromContext(ctx).Debug("Missing tenantID in context", "namespace", pluginContext.Namespace, "dsUid", settings.UID)
 	return defaultKey
 }

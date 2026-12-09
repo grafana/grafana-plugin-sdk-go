@@ -2,18 +2,33 @@ package backend
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
+
+// attrLog records the attributes that With adds. With returns a copy, so each request keeps its own.
+type attrLog struct {
+	logging.NoOpLogger
+	attrs []any
+}
+
+func (l *attrLog) With(args ...any) logging.Logger {
+	return &attrLog{attrs: append(slices.Clone(l.attrs), args...)}
+}
+
+func (l *attrLog) WithContext(context.Context) logging.Logger { return l }
 
 func checkCtxLogger(ctx context.Context, t *testing.T, expParams map[string]any) {
 	t.Helper()
-	logAttrs := log.ContextualAttributesFromContext(ctx)
+	logger, ok := logging.FromContext(ctx).(*attrLog)
+	require.True(t, ok, "expected the contextual logger")
+	logAttrs := logger.attrs
 	if len(expParams) == 0 {
 		require.Empty(t, logAttrs)
 		return
@@ -32,6 +47,10 @@ func checkCtxLogger(ctx context.Context, t *testing.T, expParams map[string]any)
 }
 
 func TestContextualLogger(t *testing.T) {
+	previous := logging.DefaultLogger
+	logging.DefaultLogger = &attrLog{}
+	t.Cleanup(func() { logging.DefaultLogger = previous })
+
 	const pluginID = "plugin-id"
 	const pluginVersion = "1.0.0"
 	pCtx := &pluginv2.PluginContext{PluginId: pluginID, PluginVersion: pluginVersion}

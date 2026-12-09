@@ -7,6 +7,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/datasource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 func newDataSource(context.Context, backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
@@ -15,7 +16,7 @@ func newDataSource(context.Context, backend.DataSourceInstanceSettings) (instanc
 
 func main() {
 	if err := datasource.Manage("datasource-fixture", newDataSource, datasource.ManageOpts{}); err != nil {
-		backend.Logger.Error(err.Error())
+		logging.DefaultLogger.Error(err.Error())
 		os.Exit(1)
 	}
 }

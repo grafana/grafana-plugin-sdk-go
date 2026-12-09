@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // withAuthentication resolves opts.Authentication from the environment, and
@@ -21,11 +22,11 @@ func withAuthentication(pluginID string, opts ServeOpts, defaults func() []Handl
 	switch {
 	case settings.Authenticator != nil:
 	case settings.InsecureSkipAuthentication:
-		Logger.Warn("Access tokens are not checked: callers can claim any identity; use this only for local development", "pluginId", pluginID)
+		logging.DefaultLogger.Warn("Access tokens are not checked: callers can claim any identity; use this only for local development", "pluginId", pluginID)
 	case len(opts.ExtraPlugins) > 0:
-		Logger.Warn("No authenticator configured: plugin protocol v3 requests will be rejected; set "+auth.EnvVarGrafanaJWKSURL+" or "+auth.EnvVarGrafanaJWKS+"; for local development, set "+auth.EnvVarInsecureSkipAuthentication+"=true", "pluginId", pluginID)
+		logging.DefaultLogger.Warn("No authenticator configured: plugin protocol v3 requests will be rejected; set "+auth.EnvVarGrafanaJWKSURL+" or "+auth.EnvVarGrafanaJWKS+"; for local development, set "+auth.EnvVarInsecureSkipAuthentication+"=true", "pluginId", pluginID)
 	default:
-		Logger.Debug("No authenticator configured: access tokens will be ignored", "pluginId", pluginID)
+		logging.DefaultLogger.Debug("No authenticator configured: access tokens will be ignored", "pluginId", pluginID)
 	}
 
 	middlewares := append(defaults(), newAuthenticationMiddleware(auth.NewRequestAuthenticator(settings)))

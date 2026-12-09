@@ -9,6 +9,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/marketplace"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 type fixtureApp struct{}
@@ -29,7 +30,7 @@ func main() {
 	if err := app.Manage("marketplace-app-fixture", newApp, app.ManageOpts{
 		Licensing: marketplace.Licensing(marketplace.Opts{}),
 	}); err != nil {
-		backend.Logger.Error(err.Error())
+		logging.DefaultLogger.Error(err.Error())
 		os.Exit(1)
 	}
 }

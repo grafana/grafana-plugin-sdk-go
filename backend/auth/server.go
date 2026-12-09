@@ -11,7 +11,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // v3MethodPrefix starts the gRPC method name of every plugin protocol v3
@@ -81,7 +81,7 @@ func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace
 	ctx = withCallerToken(ctx)
 	if a.authenticator == nil {
 		// TODO: fail the call once every plugin that gets tokens has signing keys.
-		log.DefaultLogger.FromContext(ctx).Warn("Ignoring the access token: no authenticator is configured; set "+EnvVarGrafanaJWKSURL+" or "+EnvVarGrafanaJWKS,
+		logging.FromContext(ctx).Warn("Ignoring the access token: no authenticator is configured; set "+EnvVarGrafanaJWKSURL+" or "+EnvVarGrafanaJWKS,
 			"namespace", namespace)
 		return ctx, nil
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/marketplace/licensing"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 var errNoLicenseFound = errors.New("no license found in the request metadata")
@@ -83,7 +84,7 @@ func (m *licenseMiddleware) ensureValidLicense(ctx context.Context) *invalidLice
 		// parse also validates the license and sets LicenseToken.Error if it is invalid.
 		token = m.parse(info.LicenseToken, info.AppURL, info.ValidationKeys, m.licensePluginID)
 	}
-	if err := validateLicenseToken(token, m.pluginID, m.licensePluginID, backend.Logger.FromContext(ctx)); err != nil {
+	if err := validateLicenseToken(token, m.pluginID, m.licensePluginID, logging.FromContext(ctx)); err != nil {
 		return newInvalidLicenseHandler(m.pluginID, m.licensePluginID, err)
 	}
 	return nil

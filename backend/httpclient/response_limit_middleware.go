@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // ResponseLimitMiddlewareName is the middleware name used by ResponseLimitMiddleware.
@@ -124,7 +124,7 @@ func (b *responseLimitBody) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
 	if err != nil && errors.Is(err, ErrResponseBodyTooLarge) {
 		b.once.Do(func() {
-			log.DefaultLogger.FromContext(b.ctx).Warn("downstream response body exceeded limit",
+			logging.FromContext(b.ctx).Warn("downstream response body exceeded limit",
 				"datasource_uid", b.dsUID,
 				"datasource_name", b.dsName,
 				"limit_bytes", b.limit,

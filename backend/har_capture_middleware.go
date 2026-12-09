@@ -11,6 +11,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/querycapture"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const harCaptureRequestHeader = "X-Grafana-HAR-Capture"
@@ -91,7 +92,7 @@ func (h *harCaptureHandler) QueryData(ctx context.Context, req *QueryDataRequest
 	// reserved refID. Don't clobber the panel's real data: skip attaching capture for this
 	// request and leave the plugin's result (and error) untouched.
 	if _, taken := resp.Responses[harRefID]; taken {
-		warnHARRefIDCollision(harRefID)
+		warnHARRefIDCollision(ctx, harRefID)
 		return resp, err
 	}
 
@@ -112,8 +113,8 @@ func (h *harCaptureHandler) QueryData(ctx context.Context, req *QueryDataRequest
 	return resp, nil
 }
 
-func warnHARRefIDCollision(refID string) {
-	Logger.Warn("HAR capture: reserved refID already used by the plugin response; skipping capture frame to avoid overwriting real data", "refID", refID)
+func warnHARRefIDCollision(ctx context.Context, refID string) {
+	logging.FromContext(ctx).Warn("HAR capture: reserved refID already used by the plugin response; skipping capture frame to avoid overwriting real data", "refID", refID)
 }
 
 func withQueryCapture(ctx context.Context) (context.Context, *harcapture.Buffer) {
@@ -183,7 +184,7 @@ func (h *harCaptureHandler) QueryChunkedData(ctx context.Context, req *QueryChun
 		return err
 	}
 	if collision.Load() {
-		warnHARRefIDCollision(refID)
+		warnHARRefIDCollision(ctx, refID)
 		return err
 	}
 	// A raw receiver can reject typed writes. Encode the synthetic response just

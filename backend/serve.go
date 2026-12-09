@@ -24,11 +24,11 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/grpcplugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/standalone"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const defaultServerMaxReceiveMessageSize = 1024 * 1024 * 16
@@ -157,7 +157,7 @@ func grpcServerOptions(serveOpts ServeOpts, customOpts ...grpc.ServerOption) []g
 }
 
 func handlePanic(p any) (err error) {
-	log.DefaultLogger.Error("panic triggered", "error", p, "stack", string(debug.Stack()))
+	logging.DefaultLogger.Error("panic triggered", "error", p, "stack", string(debug.Stack()))
 	return status.Errorf(codes.Unknown, "panic triggered: %v", p)
 }
 
@@ -223,7 +223,7 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 	}
 
 	// Write the address and PID to local files
-	log.DefaultLogger.Info("Creating standalone address and pid files", "dir", info.Dir)
+	logging.DefaultLogger.Info("Creating standalone address and pid files", "dir", info.Dir)
 	if err := standalone.CreateStandaloneAddressFile(info.Address, info.Dir); err != nil {
 		return fmt.Errorf("create standalone address file: %w", err)
 	}
@@ -237,12 +237,12 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 	// Cleanup function that deletes standalone.txt and pid.txt, if it exists. Fails silently.
 	// This is so the address file is deleted when the plugin shuts down gracefully, if possible.
 	defer func() {
-		log.DefaultLogger.Info("Cleaning up standalone address and pid files")
+		logging.DefaultLogger.Info("Cleaning up standalone address and pid files")
 		if err := standalone.CleanupStandaloneAddressFile(info); err != nil {
-			log.DefaultLogger.Error("Error while cleaning up standalone address file", "error", err)
+			logging.DefaultLogger.Error("Error while cleaning up standalone address file", "error", err)
 		}
 		if err := standalone.CleanupStandalonePIDFile(info); err != nil {
-			log.DefaultLogger.Error("Error while cleaning up standalone pid file", "error", err)
+			logging.DefaultLogger.Error("Error while cleaning up standalone pid file", "error", err)
 		}
 		// Kill the dummy locator so Grafana reloads the plugin
 		standalone.FindAndKillCurrentPlugin(info.Dir)
@@ -271,7 +271,7 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 	}
 
 	// Start the GRPC server and handle graceful shutdown to ensure we execute deferred functions correctly
-	log.DefaultLogger.Debug("Standalone plugin server", "capabilities", plugKeys)
+	logging.DefaultLogger.Debug("Standalone plugin server", "capabilities", plugKeys)
 	listener, err := net.Listen("tcp", info.Address)
 	if err != nil {
 		return err
@@ -303,7 +303,7 @@ func GracefulStandaloneServe(dsopts ServeOpts, info standalone.ServerSettings) e
 		return err
 	}
 
-	log.DefaultLogger.Debug("Plugin server exited")
+	logging.DefaultLogger.Debug("Plugin server exited")
 	return nil
 }
 
@@ -322,11 +322,11 @@ func Manage(pluginID string, serveOpts ServeOpts) error {
 			return
 		}
 
-		Logger.Debug("Closing tracing")
+		logging.DefaultLogger.Debug("Closing tracing")
 		ctx, canc := context.WithTimeout(context.Background(), time.Second*5)
 		defer canc()
 		if err := tp.Shutdown(ctx); err != nil {
-			Logger.Error("error while shutting down tracer", "error", err)
+			logging.DefaultLogger.Error("error while shutting down tracer", "error", err)
 		}
 	}()
 
@@ -349,7 +349,7 @@ func Manage(pluginID string, serveOpts ServeOpts) error {
 
 	if s, enabled := standalone.ClientModeEnabled(pluginID); enabled {
 		// Grafana is trying to run the dummy plugin locator to connect to the standalone GRPC server (separate process)
-		Logger.Debug("Running dummy plugin locator", "addr", s.TargetAddress, "pid", strconv.Itoa(s.TargetPID))
+		logging.DefaultLogger.Debug("Running dummy plugin locator", "addr", s.TargetAddress, "pid", strconv.Itoa(s.TargetPID))
 		standalone.RunDummyPluginLocator(s.TargetAddress)
 		return nil
 	}
@@ -385,7 +385,7 @@ func TestStandaloneServe(opts ServeOpts, address string) (*grpc.Server, error) {
 	}
 
 	// Start the GRPC server and handle graceful shutdown to ensure we execute deferred functions correctly
-	log.DefaultLogger.Info("Standalone plugin server", "capabilities", plugKeys)
+	logging.DefaultLogger.Info("Standalone plugin server", "capabilities", plugKeys)
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return nil, err
@@ -401,7 +401,7 @@ func TestStandaloneServe(opts ServeOpts, address string) (*grpc.Server, error) {
 	go func() {
 		err := <-serverErrChan
 		if err != nil {
-			log.DefaultLogger.Error("Server experienced an error", "error", err)
+			logging.DefaultLogger.Error("Server experienced an error", "error", err)
 		}
 	}()
 
@@ -414,7 +414,7 @@ func defaultHandlerMiddlewares() []HandlerMiddleware {
 		newContextualLoggerMiddleware(),
 		NewTracingMiddleware(tracing.DefaultTracer()),
 		NewMetricsMiddleware(prometheus.DefaultRegisterer, "grafana", false),
-		NewLoggerMiddleware(Logger, nil),
+		NewLoggerMiddleware(nil),
 		newHeaderMiddleware(),
 		NewAlertForwarderMiddleware(),
 		newHARCaptureMiddleware(),
@@ -458,7 +458,7 @@ func registerExtraPlugins(server *grpc.Server, extraPlugins plugin.PluginSet) ([
 	for name, p := range extraPlugins {
 		gp, ok := p.(plugin.GRPCPlugin)
 		if !ok {
-			log.DefaultLogger.Warn("Skipping extra plugin that does not implement GRPCPlugin", "plugin", name)
+			logging.DefaultLogger.Warn("Skipping extra plugin that does not implement GRPCPlugin", "plugin", name)
 			continue
 		}
 		// No broker in standalone mode; plugins relying on it (e.g. Accept/Dial) will panic.

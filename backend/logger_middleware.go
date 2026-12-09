@@ -5,16 +5,15 @@ import (
 	"errors"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// NewLoggerMiddleware creates a new HandlerMiddleware that will
-// log requests.
-func NewLoggerMiddleware(logger log.Logger, extractLogParamsFn func(ctx context.Context, pCtx PluginContext) []any) HandlerMiddleware {
+// NewLoggerMiddleware creates a new HandlerMiddleware that logs each request with the logger from
+// logging.FromContext, so the request carries the contextual attributes of the contextual logger middleware.
+func NewLoggerMiddleware(extractLogParamsFn func(ctx context.Context, pCtx PluginContext) []any) HandlerMiddleware {
 	return HandlerMiddlewareFunc(func(next Handler) Handler {
 		return &loggerMiddleware{
 			BaseHandler:        NewBaseHandler(next),
-			logger:             logger,
 			extractLogParamsFn: extractLogParamsFn,
 		}
 	})
@@ -22,7 +21,6 @@ func NewLoggerMiddleware(logger log.Logger, extractLogParamsFn func(ctx context.
 
 type loggerMiddleware struct {
 	BaseHandler
-	logger             log.Logger
 	extractLogParamsFn func(ctx context.Context, pCtx PluginContext) []any
 }
 
@@ -34,7 +32,7 @@ func (m *loggerMiddleware) logRequest(ctx context.Context, pCtx PluginContext, f
 		logParams = append(logParams, m.extractLogParamsFn(ctx, pCtx)...)
 	}
 
-	ctxLogger := m.logger.FromContext(ctx)
+	ctxLogger := logging.FromContext(ctx)
 	ctxLogger.Debug("Plugin Request Started", logParams...)
 
 	status, err := fn(ctx)
@@ -81,7 +79,7 @@ func (m *loggerMiddleware) QueryData(ctx context.Context, req *QueryDataRequest)
 }
 
 func (m *loggerMiddleware) logQueryErrors(ctx context.Context, resp *QueryDataResponse) {
-	ctxLogger := m.logger.FromContext(ctx)
+	ctxLogger := logging.FromContext(ctx)
 	for refID, dr := range resp.Responses {
 		if dr.Error != nil {
 			logParams := []any{

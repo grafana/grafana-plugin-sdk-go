@@ -8,6 +8,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // InstanceFactoryFunc factory method for creating app instances.
@@ -61,7 +62,7 @@ func (ip *instanceProvider) NeedsUpdate(ctx context.Context, pluginContext backe
 	appUpdated := !curAppSettings.Updated.Equal(cachedAppSettings.Updated)
 
 	if appUpdated || configUpdated {
-		logger := backend.Logger.FromContext(ctx)
+		logger := logging.FromContext(ctx)
 
 		ik := instanceKey(ctx, pluginContext)
 		if appUpdated {
@@ -76,7 +77,7 @@ func (ip *instanceProvider) NeedsUpdate(ctx context.Context, pluginContext backe
 }
 
 func (ip *instanceProvider) NewInstance(ctx context.Context, pluginContext backend.PluginContext) (instancemgmt.Instance, error) {
-	backend.Logger.FromContext(ctx).Debug("App instance created", "key", instanceKey(ctx, pluginContext))
+	logging.FromContext(ctx).Debug("App instance created", "key", instanceKey(ctx, pluginContext))
 	return ip.factory(ctx, *pluginContext.AppInstanceSettings)
 }
 
@@ -91,6 +92,6 @@ func instanceKey(ctx context.Context, pluginContext backend.PluginContext) strin
 		return fmt.Sprintf("%s#%s", tID, defaultKey)
 	}
 
-	backend.Logger.FromContext(ctx).Debug("Missing tenantID in context", "namespace", pluginContext.Namespace, "pluginId", pluginContext.PluginID)
+	logging.FromContext(ctx).Debug("Missing tenantID in context", "namespace", pluginContext.Namespace, "pluginId", pluginContext.PluginID)
 	return defaultKey
 }

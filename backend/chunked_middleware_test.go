@@ -17,22 +17,24 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/querycapture"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 type queryLog struct {
-	log.Logger
+	logging.Logger
+	attrs    []any
 	messages []string
 }
 
-func (l *queryLog) FromContext(context.Context) log.Logger { return l }
-func (l *queryLog) Debug(msg string, _ ...any)             { l.messages = append(l.messages, msg) }
-func (l *queryLog) Error(msg string, _ ...any)             { l.messages = append(l.messages, msg) }
-func (l *queryLog) Info(msg string, _ ...any)              { l.messages = append(l.messages, msg) }
+func (l *queryLog) With(args ...any) logging.Logger            { l.attrs = append(l.attrs, args...); return l }
+func (l *queryLog) WithContext(context.Context) logging.Logger { return l }
+func (l *queryLog) Debug(msg string, _ ...any)                 { l.messages = append(l.messages, msg) }
+func (l *queryLog) Error(msg string, _ ...any)                 { l.messages = append(l.messages, msg) }
+func (l *queryLog) Info(msg string, _ ...any)                  { l.messages = append(l.messages, msg) }
 
 func (l *queryLog) Warn(msg string, _ ...any) { l.messages = append(l.messages, msg) }
 
@@ -90,19 +92,19 @@ func TestChunkedQueryInstrumentation(t *testing.T) {
 			registry := prometheus.NewRegistry()
 			spans := tracetest.NewSpanRecorder()
 			tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)).Tracer("test")
-			logger := &queryLog{Logger: log.NewNullLogger()}
+			logger := &queryLog{Logger: &logging.NoOpLogger{}}
 			plugin := Handlers{QueryChunkedDataHandler: QueryChunkedDataHandlerFunc(func(ctx context.Context, _ *QueryChunkedDataRequest, w ChunkedDataWriter) error {
 				require.Equal(t, tc.tenantID, tenant.IDFromContext(ctx))
-				require.Contains(t, log.ContextualAttributesFromContext(ctx), "test-plugin")
-				require.Contains(t, log.ContextualAttributesFromContext(ctx), string(EndpointQueryChunkedData))
+				require.Contains(t, logger.attrs, "test-plugin")
+				require.Contains(t, logger.attrs, string(EndpointQueryChunkedData))
 				for i, err := range tc.errors {
 					require.NoError(t, w.WriteError(ctx, []string{"A", "B"}[i], StatusBadRequest, err))
 				}
 				return tc.terminal
 			})}
-			chain, err := HandlerFromMiddlewares(plugin, newTenantIDMiddleware(), newContextualLoggerMiddleware(), NewTracingMiddleware(tracer), NewMetricsMiddleware(registry, "test", false), NewLoggerMiddleware(logger, nil), NewErrorSourceMiddleware())
+			chain, err := HandlerFromMiddlewares(plugin, newTenantIDMiddleware(), newContextualLoggerMiddleware(), NewTracingMiddleware(tracer), NewMetricsMiddleware(registry, "test", false), NewLoggerMiddleware(nil), NewErrorSourceMiddleware())
 			require.NoError(t, err)
-			ctx := t.Context()
+			ctx := logging.Context(t.Context(), logger)
 			if tc.tenantID != "" {
 				ctx = metadata.NewIncomingContext(ctx, metadata.Pairs(tenant.CtxKey, tc.tenantID))
 			}
@@ -153,14 +155,8 @@ func TestChunkedQueryCapture(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const refID = "__har__uid"
-			var captureLog *queryLog
-			if tc.collision {
-				previous := Logger
-				captureLog = &queryLog{Logger: log.NewNullLogger()}
-				Logger = captureLog
-				t.Cleanup(func() { Logger = previous })
-			}
-			ctx := t.Context()
+			captureLog := &queryLog{Logger: &logging.NoOpLogger{}}
+			ctx := logging.Context(t.Context(), captureLog)
 			plugin := Handlers{QueryChunkedDataHandler: QueryChunkedDataHandlerFunc(func(ctx context.Context, _ *QueryChunkedDataRequest, w ChunkedDataWriter) error {
 				recorder, ok := querycapture.RecorderFromContext(ctx)
 				require.Equal(t, tc.capture, ok)

@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/togglelist"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
@@ -153,16 +153,16 @@ func (c *GrafanaCfg) ProxyHash() string {
 	}
 	block, _ := pem.Decode([]byte(contents))
 	if block == nil {
-		log.DefaultLogger.Warn("ProxyHash(): key contents are not PEM-encoded")
+		logging.DefaultLogger.Warn("ProxyHash(): key contents are not PEM-encoded")
 		return ""
 	}
 	if block.Type != "PRIVATE KEY" {
-		log.DefaultLogger.Warn("ProxyHash(): key contents are not PEM-encoded private key")
+		logging.DefaultLogger.Warn("ProxyHash(): key contents are not PEM-encoded private key")
 		return ""
 	}
 	bl := len(block.Bytes)
 	if bl < 3 {
-		log.DefaultLogger.Warn("ProxyHash(): key contents too short")
+		logging.DefaultLogger.Warn("ProxyHash(): key contents too short")
 		return ""
 	}
 	return base64.StdEncoding.EncodeToString(block.Bytes[bl-3:])

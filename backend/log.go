@@ -3,20 +3,10 @@ package backend
 import (
 	"context"
 
-	"go.opentelemetry.io/otel/trace"
-
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// Logger is the default logger instance. This can be used directly to log from
-// your plugin to grafana-server with calls like Logger.Debug(...).
-var Logger = log.DefaultLogger
-
-// NewLoggerWith creates a new logger with the given arguments.
-var NewLoggerWith = func(args ...any) log.Logger {
-	return log.New().With(args...)
-}
-
+// withContextualLogAttributes stores a logger with the request's attributes in the context, for logging.FromContext.
 func withContextualLogAttributes(ctx context.Context, pCtx PluginContext) context.Context {
 	args := []any{"pluginId", pCtx.PluginID, "pluginVersion", pCtx.PluginVersion}
 
@@ -25,9 +15,6 @@ func withContextualLogAttributes(ctx context.Context, pCtx PluginContext) contex
 		args = append(args, "endpoint", string(endpoint))
 	}
 
-	if tid := trace.SpanContextFromContext(ctx).TraceID(); tid.IsValid() {
-		args = append(args, "traceId", tid.String())
-	}
 	if pCtx.DataSourceInstanceSettings != nil {
 		args = append(
 			args,
@@ -39,12 +26,12 @@ func withContextualLogAttributes(ctx context.Context, pCtx PluginContext) contex
 		}
 	}
 
-	if ctxLogAttributes := log.ContextualAttributesFromIncomingContext(ctx); len(ctxLogAttributes) > 0 {
+	if ctxLogAttributes := logging.ContextualAttributesFromIncomingContext(ctx); len(ctxLogAttributes) > 0 {
 		args = append(args, ctxLogAttributes...)
 	}
 
-	ctx = log.WithContextualAttributes(ctx, args)
-	return ctx
+	// The SLogLogger adds traceID itself, from the span in the context it logs with.
+	return logging.Context(ctx, logging.FromContext(ctx).With(args...))
 }
 
 // newContextualLoggerMiddleware creates a new handler middleware that setup contextual logging.

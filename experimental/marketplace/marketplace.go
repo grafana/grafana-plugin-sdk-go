@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // Opts are the options for Licensing.
@@ -70,7 +71,7 @@ func Licensing(opts Opts) backend.ServeOptsDecorator {
 	return func(pluginID string, serveOpts backend.ServeOpts) (backend.ServeOpts, error) {
 		// developmentLicenseBypass can only be set at plugin build time
 		if developmentLicenseBypass {
-			backend.Logger.Warn(
+			logging.DefaultLogger.Warn(
 				"Marketplace license checks are disabled in this development build. Do not distribute this executable.",
 				"pluginId", pluginID,
 			)

@@ -6,7 +6,7 @@ import (
 	plugin "github.com/hashicorp/go-plugin"
 	"google.golang.org/grpc"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // ServeOpts contains options for serving plugins.
@@ -66,13 +66,13 @@ func Serve(opts ServeOpts) error {
 	for k := range pSet {
 		plugKeys = append(plugKeys, k)
 	}
-	log.DefaultLogger.Debug("Serving plugin", "plugins", plugKeys)
+	logging.DefaultLogger.Debug("Serving plugin", "plugins", plugKeys)
 	plugin.Serve(&plugin.ServeConfig{
 		HandshakeConfig:  handshake,
 		VersionedPlugins: versionedPlugins,
 		GRPCServer:       opts.GRPCServer,
 	})
-	log.DefaultLogger.Debug("Plugin server exited")
+	logging.DefaultLogger.Debug("Plugin server exited")
 
 	return nil
 }

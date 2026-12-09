@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"golang.org/x/net/proxy"
@@ -283,7 +283,7 @@ func (d *instrumentedSocksDialer) Dial(network, addr string) (net.Conn, error) {
 // DialContext -
 func (d *instrumentedSocksDialer) DialContext(ctx context.Context, n, addr string) (net.Conn, error) {
 	if ctx.Err() != nil {
-		log.DefaultLogger.Debug("context cancelled or deadline exceeded, returning context error")
+		logging.DefaultLogger.Debug("context cancelled or deadline exceeded, returning context error")
 		return nil, ctx.Err()
 	}
 
@@ -342,9 +342,9 @@ func (d *instrumentedSocksDialer) DialContext(ctx context.Context, n, addr strin
 		default:
 			code = "socks_unknown_error"
 		}
-		log.DefaultLogger.Error("received opErr from dialer", "network", n, "addr", addr, "opErr", opErr, "code", code)
+		logging.DefaultLogger.Error("received opErr from dialer", "network", n, "addr", addr, "opErr", opErr, "code", code)
 	default:
-		log.DefaultLogger.Error("received err from dialer", "network", n, "addr", addr, "err", err)
+		logging.DefaultLogger.Error("received err from dialer", "network", n, "addr", addr, "err", err)
 		code = "dial_error"
 	}
 	if err != nil {

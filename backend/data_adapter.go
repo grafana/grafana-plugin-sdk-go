@@ -11,6 +11,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/status"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
@@ -115,13 +116,13 @@ func ErrorSourceFromGrpcStatusError(ctx context.Context, err error) (status.Sour
 			case string(ErrorSourceDownstream):
 				innerErr := WithErrorSource(ctx, ErrorSourceDownstream)
 				if innerErr != nil {
-					Logger.Error("Could not set downstream error source", "error", innerErr)
+					logging.DefaultLogger.Error("Could not set downstream error source", "error", innerErr)
 				}
 				return status.SourceDownstream, true
 			case string(ErrorSourcePlugin):
 				errorSourceErr := WithErrorSource(ctx, ErrorSourcePlugin)
 				if errorSourceErr != nil {
-					Logger.Error("Could not set plugin error source", "error", errorSourceErr)
+					logging.DefaultLogger.Error("Could not set plugin error source", "error", errorSourceErr)
 				}
 				return status.SourcePlugin, true
 			}

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	endpointctx "github.com/grafana/grafana-plugin-sdk-go/v3/backend/internal/endpointctx"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -112,7 +112,7 @@ func DataSourceMetricsMiddleware() Middleware {
 		// if the datasource type cannot be turned into a prometheus
 		// label we will skip instrumenting these metrics.
 		if err != nil {
-			log.DefaultLogger.Error("failed to sanitize datasource type", "error", err)
+			logging.DefaultLogger.Error("failed to sanitize datasource type", "error", err)
 			return next
 		}
 

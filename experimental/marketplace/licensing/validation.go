@@ -7,8 +7,7 @@ import (
 	"maps"
 	"os"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	jose "gopkg.in/go-jose/go-jose.v2"
 )
 
@@ -92,7 +91,7 @@ func unwrapSignedJWT(keys map[string]string, parsed *jose.JSONWebSignature) ([]b
 		return nil, fmt.Errorf("%w: %w", errVerifyToken, err)
 	}
 
-	backend.Logger.Debug("license token validated",
+	logging.DefaultLogger.Debug("license token validated",
 		"headers", signature.Protected,
 		"keyID", jwk.KeyID,
 		"algorithm", jwk.Algorithm)
@@ -110,7 +109,7 @@ func keySet(validationKeys string) map[string]string {
 	}
 	keys, err := loadKeySet(validationKeys)
 	if err != nil {
-		backend.Logger.Debug("Ignoring marketplace license validation keys that cannot be verified", "error", err)
+		logging.DefaultLogger.Debug("Ignoring marketplace license validation keys that cannot be verified", "error", err)
 		return embeddedKeys
 	}
 	return keys
@@ -145,7 +144,7 @@ func loadKeySet(bundle string) (map[string]string, error) {
 		}
 		if other, exists := keys[key.KeyID]; exists {
 			// If duplicates were handled as an error, a bundle could not add a key next to the embedded keys.
-			backend.Logger.Debug("license validation key duplicate detected, using embedded",
+			logging.DefaultLogger.Debug("license validation key duplicate detected, using embedded",
 				"keyID", key.KeyID,
 				"embedded", other,
 				"provided", string(rawKey),

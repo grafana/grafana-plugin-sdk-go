@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // UserAgentMiddlewareName is the middleware name used by UserAgentMiddleware.
@@ -17,7 +17,7 @@ func UserAgentMiddleware() Middleware {
 	info, err := buildinfo.GetBuildInfo.GetInfo()
 
 	if err != nil {
-		log.DefaultLogger.Debug("failed to get plugin build info, HTTP requests will not have a user agent set", "error", err)
+		logging.DefaultLogger.Debug("failed to get plugin build info, HTTP requests will not have a user agent set", "error", err)
 
 		return newUserAgentMiddleware("", "", false)
 	}

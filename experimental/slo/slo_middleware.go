@@ -7,10 +7,10 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-var Logger = log.DefaultLogger
+var Logger = logging.DefaultLogger
 
 // DataSourceSLOMiddlewareName is the middleware name used by Middleware.
 const DataSourceSLOMiddlewareName = "slo"

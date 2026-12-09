@@ -8,6 +8,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/datasource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/marketplace"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 type fixtureDataSource struct{}
@@ -32,7 +33,7 @@ func main() {
 	if err := datasource.Manage("marketplace-fixture", newDataSource, datasource.ManageOpts{
 		Licensing: marketplace.Licensing(marketplace.Opts{}),
 	}); err != nil {
-		backend.Logger.Error(err.Error())
+		logging.DefaultLogger.Error(err.Error())
 		os.Exit(1)
 	}
 }

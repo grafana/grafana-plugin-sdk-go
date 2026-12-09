@@ -8,6 +8,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/marketplace/licensing"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
@@ -47,7 +48,7 @@ func applyStartupTimeLicenseWithDeps(
 	loadToken func(string) *licensing.LicenseToken,
 ) backend.ServeOpts {
 	token := loadToken(licensePluginID)
-	if err := validateLicenseToken(token, pluginID, licensePluginID, backend.Logger); err != nil {
+	if err := validateLicenseToken(token, pluginID, licensePluginID, logging.DefaultLogger); err != nil {
 		return invalidLicenseServeOpts(newInvalidLicenseHandler(pluginID, licensePluginID, err), serveOpts)
 	}
 	return serveOpts
@@ -72,10 +73,10 @@ func readPluginLicense(pluginID string) *licensing.LicenseToken {
 	jwks := os.Getenv(marketplaceLicenseValidationKeyEnv)
 	appUrl := os.Getenv(marketplaceAppURLEnv)
 
-	backend.Logger.Debug("Validating marketplace plugin license")
+	logging.DefaultLogger.Debug("Validating marketplace plugin license")
 	val := os.Getenv(marketplaceLicenseTextEnv)
 	if len(val) > 0 {
-		backend.Logger.Debug("Parsing license token from $GF_MARKETPLACE_LICENSE_TEXT")
+		logging.DefaultLogger.Debug("Parsing license token from $GF_MARKETPLACE_LICENSE_TEXT")
 		return licensing.LoadTokenFromValue(val, appUrl, jwks, pluginID)
 	}
 
@@ -97,7 +98,7 @@ func readPluginLicense(pluginID string) *licensing.LicenseToken {
 			}
 		}
 	}
-	backend.Logger.Debug("Loading license from file", "path", val)
+	logging.DefaultLogger.Debug("Loading license from file", "path", val)
 
 	return licensing.LoadTokenFromFile(val, appUrl, jwks, pluginID)
 }

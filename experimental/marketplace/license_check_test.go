@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/marketplace/licensing"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 func TestInvalidLicenseHandlerCheckHealthJSONDetails(t *testing.T) {
@@ -143,6 +143,6 @@ func TestInvalidLicenseError(t *testing.T) {
 }
 
 func TestValidateLicenseTokenRejectsUnparsedToken(t *testing.T) {
-	err := validateLicenseToken(&licensing.LicenseToken{}, "example-app", "example-app", log.NewNullLogger())
+	err := validateLicenseToken(&licensing.LicenseToken{}, "example-app", "example-app", &logging.NoOpLogger{})
 	require.ErrorIs(t, err, errLicenseNotValidated)
 }

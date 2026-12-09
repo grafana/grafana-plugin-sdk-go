@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // callResourceResponseWriter is an implementation of http.ResponseWriter that
@@ -122,7 +122,7 @@ func (rw *callResourceResponseWriter) Flush() {
 	resp := rw.getResponse()
 	if resp != nil {
 		if err := rw.stream.Send(resp); err != nil {
-			log.DefaultLogger.Error("Failed to send resource response", "error", err)
+			logging.DefaultLogger.Error("Failed to send resource response", "error", err)
 		}
 	}
 

@@ -14,7 +14,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/handlertest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const loggerMiddlewareChildEnv = "SDK_TEST_LOGGER_MIDDLEWARE_CHILD"
@@ -39,7 +39,7 @@ func TestLoggerMiddlewareLevelFromEnv(t *testing.T) {
 	for _, tc := range tests {
 		t.Run("level="+tc.level, func(t *testing.T) {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestLoggerMiddlewareLevelFromEnv$") // #nosec G204 G702
-			cmd.Env = append(os.Environ(), loggerMiddlewareChildEnv+"=1", log.PluginLogLevelEnv+"="+tc.level)
+			cmd.Env = append(os.Environ(), loggerMiddlewareChildEnv+"=1", logging.PluginLogLevelEnv+"="+tc.level)
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
 			require.NoError(t, cmd.Run(), stderr.String())
@@ -68,7 +68,7 @@ func logOneSuccessAndOneFailure(t *testing.T) {
 			}
 			return backend.NewQueryDataResponse(), nil
 		},
-	}, backend.NewLoggerMiddleware(backend.Logger, nil))
+	}, backend.NewLoggerMiddleware(nil))
 	require.NoError(t, err)
 
 	_, err = handler.QueryData(context.Background(), &backend.QueryDataRequest{})

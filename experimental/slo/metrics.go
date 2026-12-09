@@ -9,6 +9,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 )
@@ -92,7 +93,7 @@ var durationMetric = promauto.NewHistogramVec(prometheus.HistogramOpts{
 func NewMetrics(dsName, dsType string) Collector {
 	dsName, ok := sanitizeLabelName(dsName)
 	if !ok {
-		backend.Logger.Warn("Failed to sanitize datasource name for prometheus label", dsName)
+		logging.DefaultLogger.Warn("Failed to sanitize datasource name for prometheus label", dsName)
 	}
 	return Metrics{DSName: dsName, DSType: dsType}
 }
@@ -112,7 +113,7 @@ func (m Metrics) CollectDuration(source Source, status Status, statusCode int, d
 // copied from https://github.com/grafana/grafana/blob/main/pkg/infra/metrics/metricutil/utils.go#L14
 func sanitizeLabelName(name string) (string, bool) {
 	if len(name) == 0 {
-		backend.Logger.Warn(fmt.Sprintf("label name cannot be empty: %s", name))
+		logging.DefaultLogger.Warn(fmt.Sprintf("label name cannot be empty: %s", name))
 		return "", false
 	}
 
@@ -126,7 +127,7 @@ func sanitizeLabelName(name string) (string, bool) {
 	}
 
 	if out.Len() == 0 {
-		backend.Logger.Warn(fmt.Sprintf("label name only contains invalid chars: %q", name))
+		logging.DefaultLogger.Warn(fmt.Sprintf("label name only contains invalid chars: %q", name))
 		return "", false
 	}
 

@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data/converters"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
@@ -77,7 +77,7 @@ func (g *DataQuery) Set(key string, val any) *DataQuery {
 		if err == nil {
 			err = json.Unmarshal(body, &g.ResultAssertions)
 			if err != nil {
-				backend.Logger.Warn("error reading resultAssertions from value. %w", err)
+				logging.DefaultLogger.Warn("error reading resultAssertions from value. %w", err)
 			}
 		}
 	case timeRangeKey:
@@ -90,7 +90,7 @@ func (g *DataQuery) Set(key string, val any) *DataQuery {
 		if err == nil {
 			err = json.Unmarshal(body, &g.TimeRange)
 			if err != nil {
-				backend.Logger.Warn("error reading timeRange from value. %w", err)
+				logging.DefaultLogger.Warn("error reading timeRange from value. %w", err)
 			}
 		}
 	case datasourceKey:
@@ -103,7 +103,7 @@ func (g *DataQuery) Set(key string, val any) *DataQuery {
 		if err == nil {
 			err = json.Unmarshal(body, &g.Datasource)
 			if err != nil {
-				backend.Logger.Warn("error reading datasource from value. %w", err)
+				logging.DefaultLogger.Warn("error reading datasource from value. %w", err)
 			}
 		}
 	case datasourceIDKey:

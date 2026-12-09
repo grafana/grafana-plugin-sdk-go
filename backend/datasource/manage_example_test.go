@@ -10,6 +10,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/resource/httpadapter"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 type testDataSource struct {
@@ -78,7 +79,7 @@ func (ds *testDataSource) handleTest(rw http.ResponseWriter, _ *http.Request) {
 func Example() {
 	err := datasource.Manage("myds-plugin-id", newDataSource, datasource.ManageOpts{})
 	if err != nil {
-		backend.Logger.Error(err.Error())
+		logging.DefaultLogger.Error(err.Error())
 		os.Exit(1)
 	}
 }

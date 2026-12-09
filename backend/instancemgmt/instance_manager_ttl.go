@@ -8,6 +8,7 @@ import (
 	gocache "github.com/patrickmn/go-cache"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
@@ -31,7 +32,7 @@ func newTTLInstanceManager(provider InstanceProvider, instanceTTL, instanceClean
 	// Get evicts a live instance when it replaces it, so requests that already hold it get disposeTTL to finish.
 	cache.OnEvicted(func(key string, value any) {
 		ci := value.(CachedInstance)
-		backend.Logger.Debug("Evicted instance", "key", key)
+		logging.DefaultLogger.Debug("Evicted instance", "key", key)
 		time.AfterFunc(disposeTTL, func() {
 			if disposer, valid := ci.instance.(InstanceDisposer); valid {
 				disposer.Dispose()

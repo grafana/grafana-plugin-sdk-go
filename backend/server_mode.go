@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
@@ -180,13 +181,13 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	adminErr := make(chan error, 1)
 	go func() { adminErr <- admin.Serve(adminListener) }()
 
-	Logger.Info("Serving the plugin", "pluginId", pluginID, "address", listener.Addr().String(),
+	logging.DefaultLogger.Info("Serving the plugin", "pluginId", pluginID, "address", listener.Addr().String(),
 		"adminAddress", adminListener.Addr().String(), "services", services)
 
 	var runErr error
 	select {
 	case <-ctx.Done():
-		Logger.Info("Shutting down the plugin server")
+		logging.DefaultLogger.Info("Shutting down the plugin server")
 	case runErr = <-serverErr:
 	case runErr = <-adminErr:
 	}
@@ -202,7 +203,7 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	select {
 	case <-stopped:
 	case <-time.After(s.ShutdownTimeout):
-		Logger.Warn("Calls still in flight at the shutdown timeout; stopping", "timeout", s.ShutdownTimeout.String())
+		logging.DefaultLogger.Warn("Calls still in flight at the shutdown timeout; stopping", "timeout", s.ShutdownTimeout.String())
 		server.Stop()
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -11,7 +11,7 @@ import (
 	"github.com/gobwas/glob"
 	jose "gopkg.in/go-jose/go-jose.v2"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // GracePeriod is how long after its license expiration (lexp) an expired token is still accepted.
@@ -116,7 +116,7 @@ func (token *LicenseToken) Parse(tokenStr, appUrl, validationKeys, pluginId stri
 		token.UpdateDays = 1
 	}
 
-	backend.Logger.Debug(
+	logging.DefaultLogger.Debug(
 		"license token parsed",
 		"id", token.Id,
 		"licenseId", token.LicenseId,
