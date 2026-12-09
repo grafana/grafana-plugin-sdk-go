@@ -144,8 +144,8 @@ func TestRun(t *testing.T) {
 			t.Errorf("expected pluginID %q, got %q", "my-app", call.pluginID)
 		}
 		// appadapter serves the plugin v3 services, and nothing else.
-		if got := len(call.opts.Plugins); got != 3 {
-			t.Errorf("expected the three plugin v3 services, got %d", got)
+		if got := len(call.opts.Plugins); got != 4 {
+			t.Errorf("expected the four plugin v3 services, got %d", got)
 		}
 		if !call.opts.Authentication.InsecureSkipAuthentication {
 			t.Error("expected Run to pass the plugin SDK its authentication settings")

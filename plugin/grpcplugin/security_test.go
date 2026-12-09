@@ -123,3 +123,46 @@ func TestServerRequestScope(t *testing.T) {
 		})
 	}
 }
+
+func TestServerDiagnosticsScope(t *testing.T) {
+	const pluginID = "example-app"
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	keys := testSigningKey{key: &jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test"}}
+	authenticator := authn.NewAccessTokenAuthenticator(authn.NewAccessTokenVerifier(authn.VerifierConfig{AllowedAudiences: []string{pluginID, delegationGroup}}, keys))
+	for _, tt := range []struct {
+		name, audience, tokenNamespace, requestNamespace string
+		health, metrics                                  codes.Code
+	}{
+		{"plugin audience, same tenant", pluginID, "stacks-1", "stacks-1", codes.OK, codes.PermissionDenied},
+		{"plugin audience, other tenant", pluginID, "stacks-1", "stacks-2", codes.PermissionDenied, codes.PermissionDenied},
+		{"plugin audience, wildcard token", pluginID, "*", "stacks-1", codes.OK, codes.OK},
+		{"group audience", delegationGroup, "*", "stacks-1", codes.PermissionDenied, codes.PermissionDenied},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			received := make(chan struct{}, 2)
+			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
+			protocol := delegationProtocol(t, ServeOpts{DiagnosticsServer: server, Authenticator: authenticator, PluginID: pluginID})
+			client := protocol.plugins[pluginKeyDiagnostics].(pluginv3.DiagnosticsServiceClient)
+			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
+			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
+			defer cancel()
+
+			req := &pluginv3.CheckHealthRequest{}
+			req.SetNamespace(tt.requestNamespace)
+			_, err := client.CheckHealth(ctx, req)
+			require.Equal(t, tt.health, status.Code(err), "CheckHealth")
+
+			_, err = client.CollectMetrics(ctx, &pluginv3.CollectMetricsRequest{})
+			require.Equal(t, tt.metrics, status.Code(err), "CollectMetrics")
+
+			want := 0
+			for _, c := range []codes.Code{tt.health, tt.metrics} {
+				if c == codes.OK {
+					want++
+				}
+			}
+			require.Len(t, received, want)
+		})
+	}
+}

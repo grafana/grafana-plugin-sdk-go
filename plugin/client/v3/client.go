@@ -44,6 +44,16 @@ type RouteClient interface {
 	CallRoute(ctx context.Context, in *pluginv3.CallRouteRequest) (grpc.ServerStreamingClient[pluginv3.CallRouteResponse], error)
 }
 
+// DiagnosticsClient calls a plugin's health checks and metrics collection.
+// Plugins that do not serve them answer with codes.Unimplemented.
+//
+// Experimental: Plugin protocol v3 is a work in progress and may change or be
+// removed without notice.
+type DiagnosticsClient interface {
+	CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error)
+	CollectMetrics(ctx context.Context, in *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error)
+}
+
 // Client calls all of a plugin's v3 services.
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
@@ -52,4 +62,5 @@ type Client interface {
 	AdmissionClient
 	ConversionClient
 	RouteClient
+	DiagnosticsClient
 }

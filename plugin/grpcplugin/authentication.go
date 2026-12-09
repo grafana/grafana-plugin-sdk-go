@@ -131,6 +131,53 @@ func (s *authenticatedRouteServer) CallRoute(req *pluginv3.CallRouteRequest, str
 	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream{ServerStreamingServer: stream, ctx: ctx})
 }
 
+type authenticatedDiagnosticsServer struct {
+	pluginv3.DiagnosticsServiceServer
+	auth serverAuth
+}
+
+func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+	ctx, err := s.auth.diagnosticsContext(ctx, req.GetNamespace(), false)
+	if err != nil {
+		return nil, err
+	}
+	return s.DiagnosticsServiceServer.CheckHealth(ctx, req)
+}
+
+func (s *authenticatedDiagnosticsServer) CollectMetrics(ctx context.Context, req *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
+	// Metrics are process-wide and may describe every tenant, so they need a
+	// token for all namespaces.
+	ctx, err := s.auth.diagnosticsContext(ctx, "", true)
+	if err != nil {
+		return nil, err
+	}
+	return s.DiagnosticsServiceServer.CollectMetrics(ctx, req)
+}
+
+// diagnosticsContext checks a diagnostics request. It names no API group, so a
+// verified token must have the plugin ID as its audience. A health check's
+// namespace is checked as for routes; allNamespaces requires a wildcard token.
+func (a serverAuth) diagnosticsContext(ctx context.Context, namespace string, allNamespaces bool) (context.Context, error) {
+	verified, err := a.authenticated(ctx)
+	if err != nil || !verified {
+		return ctx, err
+	}
+	info, _ := types.AuthInfoFrom(ctx)
+	if a.pluginID == "" || !slices.Contains(info.GetAudience(), a.pluginID) {
+		return nil, status.Error(codes.PermissionDenied, "access token does not cover this plugin's diagnostics")
+	}
+	if allNamespaces {
+		if err := checkNamespace(ctx, ""); err != nil {
+			return nil, err
+		}
+		return ctx, nil
+	}
+	if err := checkRouteNamespace(ctx, namespace); err != nil {
+		return nil, err
+	}
+	return withRequestNamespace(ctx, namespace)
+}
+
 // The verifier checks the service's configured audiences. Also bind the token
 // to this particular request, as a plugin may serve more than one API group:
 // the token must name the request's group, or the plugin, which covers all of them.

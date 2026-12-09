@@ -1,5 +1,5 @@
 // Package appadapter implements the process-wide grafana.plugin.v3 services
-// (admission, conversion, and routes) in terms of an app-sdk App. These
+// (admission, conversion, routes and diagnostics) in terms of an app-sdk App. These
 // services are registered once per plugin process via grpcplugin.ServeOpts.
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
@@ -14,7 +14,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
 )
 
-// New is a convenience function to create the three service adapters,
+// New is a convenience function to create the service adapters,
 // and return the plugin.PluginSet for use in the plugin backend ManageOpts.
 // The authenticator verifies each request's access token (see
 // grpcplugin.ServeOpts.Authenticator). If it is nil, every request is rejected.
@@ -26,12 +26,13 @@ func New(a app.App, authenticator authn.Authenticator) plugin.PluginSet {
 	return opts.PluginSet()
 }
 
-// ServeOpts returns grpcplugin.ServeOpts serving the three service adapters for a.
+// ServeOpts returns grpcplugin.ServeOpts serving the service adapters for a.
 // Callers must set its Authenticator, or explicitly skip authentication.
 func ServeOpts(a app.App) grpcplugin.ServeOpts {
 	return grpcplugin.ServeOpts{
-		RouteServer:      NewRouteAdapter(a),
-		AdmissionServer:  NewAdmissionAdapter(a),
-		ConversionServer: NewConversionAdapter(a),
+		RouteServer:       NewRouteAdapter(a),
+		AdmissionServer:   NewAdmissionAdapter(a),
+		ConversionServer:  NewConversionAdapter(a),
+		DiagnosticsServer: NewDiagnosticsAdapter(a),
 	}
 }

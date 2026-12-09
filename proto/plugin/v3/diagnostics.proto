@@ -4,6 +4,8 @@ edition = "2024";
 
 package grafana.plugin.v3;
 
+import "plugin/v3/route.proto";
+
 // DiagnosticsService reports a plugin's health and metrics.
 //
 // Copied from the pluginv2 Diagnostics service (proto/backend.proto), without
@@ -23,6 +25,11 @@ message CheckHealthRequest {
 
   // headers are forwarded request headers.
   map<string, string> headers = 2;
+
+  // parent is the object the check runs against, such as the app's or the data
+  // source's settings, with its decrypted secure values. It is unset when the
+  // check is for the plugin as a whole.
+  RouteResource parent = 3;
 }
 
 // CheckHealthResponse is the response for DiagnosticsService.CheckHealth.
@@ -48,10 +55,9 @@ message CheckHealthResponse {
 }
 
 // CollectMetricsRequest is the request for DiagnosticsService.CollectMetrics.
-message CollectMetricsRequest {
-  // namespace identifies the tenant.
-  string namespace = 1;
-}
+// Metrics are process-wide, the same as a /metrics endpoint, so the request
+// names no tenant.
+message CollectMetricsRequest {}
 
 // CollectMetricsResponse is the response for DiagnosticsService.CollectMetrics.
 message CollectMetricsResponse {

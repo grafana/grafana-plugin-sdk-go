@@ -17,16 +17,18 @@ func TestServeOptsPluginSet(t *testing.T) {
 		{name: "admission", opts: ServeOpts{AdmissionServer: server}, key: pluginKeyAdmission},
 		{name: "conversion", opts: ServeOpts{ConversionServer: server}, key: pluginKeyConversion},
 		{name: "route", opts: ServeOpts{RouteServer: server}, key: pluginKeyRouter},
+		{name: "diagnostics", opts: ServeOpts{DiagnosticsServer: server}, key: pluginKeyDiagnostics},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			plugins := tt.opts.PluginSet()
-			require.Len(t, plugins, 3)
+			require.Len(t, plugins, 4)
 			require.Contains(t, plugins, tt.key)
 			require.Contains(t, plugins, pluginKeyAdmission)
 			require.Contains(t, plugins, pluginKeyConversion)
 			require.Contains(t, plugins, pluginKeyRouter)
+			require.Contains(t, plugins, pluginKeyDiagnostics)
 		})
 	}
 }
@@ -38,8 +40,9 @@ func TestServeOptsPluginSetIsEmptyWhenV3IsNotConfigured(t *testing.T) {
 func TestClientPluginSet(t *testing.T) {
 	plugins := ClientPluginSet()
 
-	require.Len(t, plugins, 3)
+	require.Len(t, plugins, 4)
 	require.Contains(t, plugins, pluginKeyAdmission)
 	require.Contains(t, plugins, pluginKeyConversion)
 	require.Contains(t, plugins, pluginKeyRouter)
+	require.Contains(t, plugins, pluginKeyDiagnostics)
 }

@@ -145,6 +145,12 @@ func (s *authenticationTestServer) AdmissionReview(ctx context.Context, _ *plugi
 func (s *authenticationTestServer) ConvertObjects(ctx context.Context, _ *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
 	return &pluginv3.ConvertObjectsResponse{}, s.check(ctx)
 }
+func (s *authenticationTestServer) CheckHealth(ctx context.Context, _ *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+	return &pluginv3.CheckHealthResponse{}, s.check(ctx)
+}
+func (s *authenticationTestServer) CollectMetrics(ctx context.Context, _ *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
+	return &pluginv3.CollectMetricsResponse{}, s.check(ctx)
+}
 func (s *authenticationTestServer) CallRoute(_ *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
 	if err := stream.Send(&pluginv3.CallRouteResponse{}); err != nil {
 		return err

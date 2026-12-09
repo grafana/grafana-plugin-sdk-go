@@ -283,6 +283,7 @@ func delegationProtocol(t *testing.T, opts ServeOpts) *testClientProtocol {
 	t.Cleanup(func() { _ = conn.Close() })
 	return &testClientProtocol{plugins: map[string]any{
 		pluginKeyAdmission: pluginv3.NewAdmissionServiceClient(conn), pluginKeyConversion: pluginv3.NewConversionServiceClient(conn), pluginKeyRouter: pluginv3.NewRouteServiceClient(conn),
+		pluginKeyDiagnostics: pluginv3.NewDiagnosticsServiceClient(conn),
 	}}
 }
 

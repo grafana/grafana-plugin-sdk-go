@@ -23,9 +23,13 @@ import (
 )
 
 // Run serves an App to Grafana over the grafana.plugin.v3 services (admission,
-// conversion and routes), and runs its background work. It blocks until the plugin
-// is stopped. It serves no plugin protocol v2 services, so Grafana reports the
-// plugin's health check as not implemented.
+// conversion, routes and diagnostics), and runs its background work. It blocks
+// until the plugin is stopped. Health checks run the App's HealthChecks and, if
+// the App implements it, app.HealthCheckHandler; metrics come from the default
+// Prometheus registry and the App's PrometheusCollectors.
+//
+// Run serves no plugin protocol v2 services. Grafana versions that only call
+// diagnostics over protocol v2 report the health check as not implemented.
 //
 // Run serves the plugin as a process Grafana starts (go-plugin), in server mode
 // when GF_PLUGIN_SERVER_ADDRESS is set, or standalone when debugging. It also

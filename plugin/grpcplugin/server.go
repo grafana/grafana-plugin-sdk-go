@@ -21,6 +21,8 @@ type ServeOpts struct {
 	AdmissionServer  pluginv3.AdmissionServiceServer
 	ConversionServer pluginv3.ConversionServiceServer
 	RouteServer      pluginv3.RouteServiceServer
+	// DiagnosticsServer answers health checks and metrics collection.
+	DiagnosticsServer pluginv3.DiagnosticsServiceServer
 
 	// Authenticator is the authenticator the plugin SDK verifies each request's
 	// access token with (backend.ServeOpts.Authentication, which plugin.Run
@@ -50,6 +52,9 @@ const (
 	pluginKeyAdmission  = "v3-admit"
 	pluginKeyConversion = "v3-convert"
 	pluginKeyRouter     = "v3-route"
+	// pluginKeyDiagnostics is new in plugin-sdk v3: hosts built on app-sdk's
+	// client do not dispense it, and plugins built on app-sdk do not serve it.
+	pluginKeyDiagnostics = "v3-diagnostics"
 )
 
 // PluginSet returns the go-plugin server registrations configured in opts.
@@ -60,7 +65,7 @@ const (
 // removed without notice.
 func (opts ServeOpts) PluginSet() plugin.PluginSet {
 	pSet := make(plugin.PluginSet)
-	if opts.AdmissionServer == nil && opts.ConversionServer == nil && opts.RouteServer == nil {
+	if opts.AdmissionServer == nil && opts.ConversionServer == nil && opts.RouteServer == nil && opts.DiagnosticsServer == nil {
 		return pSet
 	}
 
@@ -77,6 +82,10 @@ func (opts ServeOpts) PluginSet() plugin.PluginSet {
 	if routeServer == nil {
 		routeServer = fallback
 	}
+	diagnosticsServer := opts.DiagnosticsServer
+	if diagnosticsServer == nil {
+		diagnosticsServer = fallback
+	}
 
 	// A nil Authenticator rejects requests unless authentication is explicitly skipped.
 	auth := serverAuth{
@@ -87,10 +96,12 @@ func (opts ServeOpts) PluginSet() plugin.PluginSet {
 	admissionServer = &authenticatedAdmissionServer{admissionServer, auth}
 	conversionServer = &authenticatedConversionServer{conversionServer, auth}
 	routeServer = &authenticatedRouteServer{routeServer, auth}
+	diagnosticsServer = &authenticatedDiagnosticsServer{diagnosticsServer, auth}
 
 	pSet[pluginKeyAdmission] = &admissionGRPCPlugin{server: admissionServer}
 	pSet[pluginKeyConversion] = &conversionGRPCPlugin{server: conversionServer}
 	pSet[pluginKeyRouter] = &routeGRPCPlugin{server: routeServer}
+	pSet[pluginKeyDiagnostics] = &diagnosticsGRPCPlugin{server: diagnosticsServer}
 
 	return pSet
 }
@@ -102,9 +113,10 @@ func (opts ServeOpts) PluginSet() plugin.PluginSet {
 // removed without notice.
 func ClientPluginSet() plugin.PluginSet {
 	return plugin.PluginSet{
-		pluginKeyAdmission:  &admissionGRPCPlugin{},
-		pluginKeyConversion: &conversionGRPCPlugin{},
-		pluginKeyRouter:     &routeGRPCPlugin{},
+		pluginKeyAdmission:   &admissionGRPCPlugin{},
+		pluginKeyConversion:  &conversionGRPCPlugin{},
+		pluginKeyRouter:      &routeGRPCPlugin{},
+		pluginKeyDiagnostics: &diagnosticsGRPCPlugin{},
 	}
 }
 
@@ -123,6 +135,7 @@ type V3Server interface {
 	pluginv3.AdmissionServiceServer
 	pluginv3.ConversionServiceServer
 	pluginv3.RouteServiceServer
+	pluginv3.DiagnosticsServiceServer
 }
 
 // UnimplementedV3Server is the stub that plugin authors embed to implement the
@@ -136,6 +149,7 @@ type UnimplementedV3Server struct {
 	pluginv3.UnimplementedAdmissionServiceServer
 	pluginv3.UnimplementedConversionServiceServer
 	pluginv3.UnimplementedRouteServiceServer
+	pluginv3.UnimplementedDiagnosticsServiceServer
 }
 
 // Compile-time assurance that the stub satisfies the V3 contract.
@@ -189,4 +203,19 @@ func (p *routeGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error
 
 func (*routeGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
 	return pluginv3.NewRouteServiceClient(c), nil
+}
+
+type diagnosticsGRPCPlugin struct {
+	plugin.NetRPCUnsupportedPlugin
+	plugin.GRPCPlugin
+	server pluginv3.DiagnosticsServiceServer
+}
+
+func (p *diagnosticsGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
+	pluginv3.RegisterDiagnosticsServiceServer(s, p.server)
+	return nil
+}
+
+func (*diagnosticsGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
+	return pluginv3.NewDiagnosticsServiceClient(c), nil
 }
