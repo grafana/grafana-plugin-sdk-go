@@ -21,7 +21,6 @@ func testConfig(goEnabled bool) *config.Config {
 		Kinds: &config.KindsConfig{Grouping: config.KindGroupingGroup},
 		Definitions: &config.DefinitionsConfig{
 			GenManifest:     true,
-			GenCRDs:         true,
 			ManifestSchemas: true,
 			Encoding:        "json",
 			Path:            "definitions",

@@ -12,13 +12,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
-// CRDGenerator returns a Generator which will create a CRD file
-func CRDGenerator(outputEncoder jennies.CRDOutputEncoder, outputExtension string) *codejen.JennyList[codegen.AppManifest] {
-	g := codejen.JennyListWithNamer(namerFuncManifest)
-	g.Append(jennies.CRDGenerator(outputEncoder, outputExtension))
-	return g
-}
-
 // ResourceGenerator returns a collection of jennies which generate backend resource code from kinds.
 // The `versioned` parameter governs whether to generate all versions where codegen.backend == true,
 // or just generate code for the current version.
@@ -66,37 +59,6 @@ func TypeScriptResourceGenerator() *codejen.JennyList[codegen.AppManifest] {
 	g.Append(&jennies.TypeScriptTypes{
 		Depth: 1,
 	}, &jennies.TypeScriptResourceTypes{})
-	return g
-}
-
-// OperatorGenerator returns a Generator which will build out watcher boilerplate for each resource,
-// and a main func to run an operator for the watchers.
-func OperatorGenerator(projectRepo, codegenPath string, groupKinds bool) *codejen.JennyList[codegen.AppManifest] {
-	g := codejen.JennyListWithNamer(namerFuncManifest)
-	g.Append(
-		&jennies.OperatorKubeConfigJenny{},
-		jennies.OperatorMainJenny(projectRepo, codegenPath, !groupKinds),
-		&jennies.OperatorConfigJenny{},
-	)
-	return g
-}
-
-func AppGenerator(projectRepo, codegenPath string, manifestGoFilePath string, groupKinds bool) *codejen.JennyList[codegen.AppManifest] {
-	parts := strings.Split(projectRepo, "/")
-	if len(parts) == 0 {
-		parts = []string{""}
-	}
-	g := codejen.JennyListWithNamer(namerFuncManifest)
-	g.Append(
-		jennies.WatcherJenny(projectRepo, codegenPath, !groupKinds),
-		&jennies.AppGenerator{
-			GroupByKind:         !groupKinds,
-			ProjectRepo:         projectRepo,
-			ProjectName:         parts[len(parts)-1],
-			CodegenPath:         codegenPath,
-			ManifestPackagePath: manifestGoFilePath,
-		},
-	)
 	return g
 }
 

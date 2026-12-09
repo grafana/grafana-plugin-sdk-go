@@ -89,7 +89,7 @@ func errorOnDeprecatedFlags(_ *cobra.Command, err error) error {
 		"-g":                    "codegen.goGenPath",
 		"--tsgenpath":           "codegen.tsGenPath",
 		"-t":                    "codegen.tsGenPath",
-		"--defencoding":         "definitions.encoding (if set to 'none' -> definitions.genManifest=false, definitions.genCRDs=false)",
+		"--defencoding":         "definitions.encoding (if set to 'none' -> definitions.genManifest=false)",
 		"--defpath":             "definitions.path",
 		"--grouping":            "kinds.grouping",
 		"--postprocess":         "codegen.enableK8sPostProcessing",

@@ -115,15 +115,6 @@ func TestSecureValuesGeneration(t *testing.T) {
 		}
 	}
 	assert.True(t, found)
-	crd, err := jennies.KindVersionToCRDSpecVersion(kind.Schema, kind, "v1", true)
-	require.NoError(t, err)
-	assert.NotContains(t, crd.Subresources, "secure")
-	assert.NotContains(t, crd.Schema["openAPIV3Schema"].(map[string]any)["properties"], "secure")
-	kindWithoutSecure := kind
-	kindWithoutSecure.SecureValues = nil
-	crdWithoutSecure, err := jennies.KindVersionToCRDSpecVersion(kind.Schema, kindWithoutSecure, "v1", true)
-	require.NoError(t, err)
-	assert.Equal(t, crdWithoutSecure, crd)
 
 	convertedCRD, err := openapi.CRDSchema(converted.Schema, "Connection")
 	require.NoError(t, err)
@@ -253,15 +244,6 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 				assert.Empty(t, secure.Properties)
 			}
 
-			crd, err := jennies.KindVersionToCRDSpecVersion(kind.Schema, kind, "v1", true)
-			require.NoError(t, err)
-			assert.NotContains(t, crd.Subresources, "secure")
-			assert.NotContains(t, crd.Schema["openAPIV3Schema"].(map[string]any)["properties"], "secure")
-			kindWithoutSecure := kind
-			kindWithoutSecure.SecureValues = nil
-			crdWithoutSecure, err := jennies.KindVersionToCRDSpecVersion(kind.Schema, kindWithoutSecure, "v1", true)
-			require.NoError(t, err)
-			assert.Equal(t, crdWithoutSecure, crd)
 			convertedCRD, err := openapi.CRDSchema(converted.Schema, "Connection")
 			require.NoError(t, err)
 			schemas := map[string]any{"served OpenAPI": secure}

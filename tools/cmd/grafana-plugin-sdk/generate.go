@@ -1,14 +1,12 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/grafana/codejen"
 	"github.com/spf13/cobra"
-	"sigs.k8s.io/yaml"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
@@ -148,24 +146,6 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	for i, f := range tsResourceFiles {
 		tsResourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.TsGenPath, f.RelativePath)
 	}
-	// CRD
-	var crdFiles codejen.Files
-	if cfg.Definitions.GenCRDs {
-		encFunc := func(v any) ([]byte, error) {
-			return json.MarshalIndent(v, "", "    ")
-		}
-		if cfg.Definitions.Encoding == "yaml" {
-			encFunc = yaml.Marshal
-		}
-		crdFiles, err = generatorForManifest.Generate(cuekind.CRDGenerator(encFunc, cfg.Definitions.Encoding), cfg.ManifestSelectors...)
-		if err != nil {
-			return nil, err
-		}
-		for i, f := range crdFiles {
-			crdFiles[i].RelativePath = filepath.Join(cfg.Definitions.Path, f.RelativePath)
-		}
-	}
-
 	// Manifest
 	var goManifestFiles codejen.Files
 	if cfg.Codegen.GoEnabled {
@@ -196,7 +176,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 		}
 	}
 
-	// Manifest CRD
+	// App manifest
 	var manifestFiles codejen.Files
 	if cfg.Definitions.GenManifest {
 		// One manifest is generated per manifest selector, and a fixed filename would make
@@ -228,7 +208,6 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 
 	allFiles := append(make(codejen.Files, 0), resourceFiles...)
 	allFiles = append(allFiles, tsResourceFiles...)
-	allFiles = append(allFiles, crdFiles...)
 	allFiles = append(allFiles, manifestFiles...)
 	allFiles = append(allFiles, goManifestFiles...)
 	return allFiles, nil

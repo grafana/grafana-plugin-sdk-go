@@ -13,15 +13,13 @@ import (
 	"strings"
 	"text/template"
 
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
 
-//go:embed *.tmpl operator/*.tmpl app/*.tmpl
+//go:embed *.tmpl
 var templates embed.FS
 
 //go:embed custom/*.tmpl
@@ -66,12 +64,7 @@ var (
 	templateGoVersionedRouteClient, _ = template.ParseFS(templates, "client.tmpl")
 	templateRuntimeObject, _          = template.ParseFS(templates, "runtimeobject.tmpl")
 
-	templateWatcher, _ = template.ParseFS(templates, "app/watcher.tmpl")
-	templateApp, _     = template.ParseFS(templates, "app/app.tmpl")
 
-	templateOperatorKubeconfig, _ = template.ParseFS(templates, "operator/kubeconfig.tmpl")
-	templateOperatorMain, _       = template.ParseFS(templates, "operator/main.tmpl")
-	templateOperatorConfig, _     = template.ParseFS(templates, "operator/config.tmpl")
 
 	templateManifestGoFile, _ = template.New("manifest_go.tmpl").Funcs(funcMap).ParseFS(templates, "manifest_go.tmpl")
 )
@@ -289,62 +282,6 @@ func WriteWrappedType(metadata WrappedTypeMetadata, out io.Writer) error {
 	return templateWrappedType.Execute(out, metadata)
 }
 
-type WatcherMetadata struct {
-	codegen.KindProperties
-	PackageName      string
-	Repo             string
-	CodegenPath      string
-	Version          string
-	KindPackage      string
-	KindsAreGrouped  bool
-	KindPackageAlias string
-}
-
-func (WatcherMetadata) ToPackageName(input string) string {
-	return ToPackageName(input)
-}
-
-func WriteWatcher(metadata WatcherMetadata, out io.Writer) error {
-	if metadata.KindPackageAlias == "" {
-		metadata.KindPackageAlias = metadata.MachineName
-	}
-	metadata.KindPackageAlias = ToPackageName(metadata.KindPackageAlias)
-	return templateWatcher.Execute(out, metadata)
-}
-
-func WriteOperatorKubeConfig(out io.Writer) error {
-	return templateOperatorKubeconfig.Execute(out, nil)
-}
-
-type OperatorMainMetadata struct {
-	PackageName     string
-	ProjectName     string
-	Repo            string
-	CodegenPath     string
-	WatcherPackage  string
-	KindsAreGrouped bool
-}
-
-func (OperatorMainMetadata) ToPackageName(input string) string {
-	return ToPackageName(input)
-}
-
-func (OperatorMainMetadata) ToPackageNameVariable(input string) string {
-	return strings.ReplaceAll(ToPackageName(input), "_", "")
-}
-
-func (OperatorMainMetadata) GroupToPackageName(input string) string {
-	return ToPackageName(strings.Split(input, ".")[0])
-}
-
-func WriteOperatorMain(metadata OperatorMainMetadata, out io.Writer) error {
-	return templateOperatorMain.Execute(out, metadata)
-}
-
-func WriteOperatorConfig(out io.Writer) error {
-	return templateOperatorConfig.Execute(out, nil)
-}
-
 type ManifestGoFileMetadata struct {
 	Package              string
 	Repo                 string
@@ -522,67 +459,6 @@ func (m ManifestGoFileMetadata) SortedRoleKeys() []string {
 
 func WriteManifestGoFile(metadata ManifestGoFileMetadata, out io.Writer) error {
 	return templateManifestGoFile.Execute(out, metadata)
-}
-
-type AppMetadata struct {
-	PackageName         string
-	ProjectName         string
-	Repo                string
-	CodegenPath         string
-	WatcherPackage      string
-	ManifestPackagePath string
-	KindsAreGrouped     bool
-	Resources           []AppMetadataKind
-}
-
-type AppMetadataKind struct {
-	codegen.KindProperties
-	Versions []string
-}
-
-type extendedAppMetadata struct {
-	AppMetadata
-	GVToKindAll     map[schema.GroupVersion][]codegen.KindProperties
-	GVToKindCurrent map[schema.GroupVersion][]codegen.KindProperties
-}
-
-func (AppMetadata) ToPackageName(input string) string {
-	return ToPackageName(input)
-}
-
-func (AppMetadata) ToPackageNameVariable(input string) string {
-	return strings.ReplaceAll(ToPackageName(input), "_", "")
-}
-
-func (AppMetadata) GroupToPackageName(input string) string {
-	return ToPackageName(strings.Split(input, ".")[0])
-}
-
-func WriteAppGoFile(metadata AppMetadata, out io.Writer) error {
-	md := extendedAppMetadata{
-		AppMetadata:     metadata,
-		GVToKindAll:     make(map[schema.GroupVersion][]codegen.KindProperties),
-		GVToKindCurrent: make(map[schema.GroupVersion][]codegen.KindProperties),
-	}
-	for _, k := range md.Resources {
-		gv := schema.GroupVersion{Group: k.Group, Version: k.Current}
-		l, ok := md.GVToKindCurrent[gv]
-		if !ok {
-			l = make([]codegen.KindProperties, 0)
-		}
-		l = append(l, k.KindProperties)
-		md.GVToKindCurrent[gv] = l
-		for _, v := range k.Versions {
-			gv := schema.GroupVersion{Group: k.Group, Version: v}
-			l, ok := md.GVToKindAll[gv]
-			if !ok {
-				l = make([]codegen.KindProperties, 0)
-			}
-			l = append(l, k.KindProperties)
-			md.GVToKindAll[gv] = l
-		}
-	}
-	return templateApp.Execute(out, md)
 }
 
 type ConstantsMetadata struct {

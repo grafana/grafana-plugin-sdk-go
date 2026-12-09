@@ -176,34 +176,6 @@ const (
 	ReferenceOutputDirectory = "../testing/golden_generated"
 )
 
-func TestCRDGenerator(t *testing.T) {
-	// Ideally, we test only that this outputs the right jennies,
-	// but right now we just test the whole pipeline from thema -> written files
-
-	parser, err := NewParser(testingCue(t), true)
-	require.NoError(t, err)
-	kinds, err := parser.ManifestParser().Parse("customManifest", "testManifest")
-	require.NoError(t, err)
-
-	t.Run("JSON", func(t *testing.T) {
-		files, err := CRDGenerator(jsonEncoder, "json").Generate(kinds...)
-		require.NoError(t, err)
-		// Check number of files generated
-		assert.Len(t, files, 3)
-		// Check content against the golden files
-		compareToGolden(t, files, "crd")
-	})
-
-	t.Run("YAML", func(t *testing.T) {
-		files, err := CRDGenerator(yaml.Marshal, "yaml").Generate(kinds...)
-		require.NoError(t, err)
-		// Check number of files generated
-		assert.Len(t, files, 3)
-		// Check content against the golden files
-		compareToGolden(t, files, "crd")
-	})
-}
-
 func TestResourceGenerator(t *testing.T) {
 	// Ideally, we test only that this outputs the right jennies,
 	// but right now we just test the whole pipeline from thema -> written files

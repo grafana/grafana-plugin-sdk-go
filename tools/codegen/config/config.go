@@ -20,7 +20,6 @@ type KindsConfig struct {
 
 type DefinitionsConfig struct {
 	GenManifest     bool
-	GenCRDs         bool
 	ManifestSchemas bool
 	Encoding        string
 	Path            string

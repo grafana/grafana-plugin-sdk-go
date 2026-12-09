@@ -33,10 +33,11 @@ _kubeObjectMetadata: {
 #DefinitionsConfig: {
 	// Whether to generate app manifest files.
 	genManifest: bool | *true
-	// Whether to generate CRD definition files.
-	genCRDs: bool | *true
-	// Path where kubernetes manifests will be created (AppManifest and/or CRDs).
-	// Only applicable if genManifest and/or genCRDs is true.
+	// Deprecated: ignored. v3 does not generate CRDs: apps run only through the plugin gRPC model.
+	// The field is still accepted so existing configs load.
+	genCRDs: bool | *false
+	// Path where the app manifest will be created.
+	// Only applicable if genManifest is true.
 	path: string | *"definitions"
 	// Encoding for kubernetes manifest files.
 	// Allowed values are "json" and "yaml"
