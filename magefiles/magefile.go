@@ -22,16 +22,13 @@ type Protobuf mg.Namespace
 
 // Generate generates protobuf files.
 func (Protobuf) Generate() error {
-	if err := sh.RunV("buf", "generate", "proto", "--template", "./proto/buf.gen.yaml"); err != nil {
-		return err
-	}
-	// grafana.plugin.v3 is its own buf module, generated into genproto/pluginv3.
-	return sh.RunV("buf", "generate", "proto/plugin", "--template", "./proto/plugin/buf.gen.yaml")
+	// genproto/pluginv2 is not generated here: it is kept by hand while v3 still serves pluginv2.
+	return sh.RunV("buf", "generate", "proto", "--template", "./proto/buf.gen.yaml")
 }
 
-// Validate validate breaking changes in protobuf files.
+// Validate lints the protobuf files.
 func (Protobuf) Validate() error {
-	return sh.RunV("buf", "breaking", "proto", "--against", "https://github.com/grafana/grafana-plugin-sdk-go.git#branch=main,subdir=proto")
+	return sh.RunV("buf", "lint", "proto")
 }
 
 // Test runs the test suite.

@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/admission.proto
+// source: plugin/v3/admission.proto
 
 package pluginv3
 
@@ -61,11 +61,11 @@ func (x AdmissionReviewRequest_Operation) String() string {
 }
 
 func (AdmissionReviewRequest_Operation) Descriptor() protoreflect.EnumDescriptor {
-	return file_grafana_plugin_v3_admission_proto_enumTypes[0].Descriptor()
+	return file_plugin_v3_admission_proto_enumTypes[0].Descriptor()
 }
 
 func (AdmissionReviewRequest_Operation) Type() protoreflect.EnumType {
-	return &file_grafana_plugin_v3_admission_proto_enumTypes[0]
+	return &file_plugin_v3_admission_proto_enumTypes[0]
 }
 
 func (x AdmissionReviewRequest_Operation) Number() protoreflect.EnumNumber {
@@ -88,7 +88,7 @@ type AdmissionReviewRequest struct {
 
 func (x *AdmissionReviewRequest) Reset() {
 	*x = AdmissionReviewRequest{}
-	mi := &file_grafana_plugin_v3_admission_proto_msgTypes[0]
+	mi := &file_plugin_v3_admission_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -100,7 +100,7 @@ func (x *AdmissionReviewRequest) String() string {
 func (*AdmissionReviewRequest) ProtoMessage() {}
 
 func (x *AdmissionReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_admission_proto_msgTypes[0]
+	mi := &file_plugin_v3_admission_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -263,7 +263,7 @@ type AdmissionReviewResponse struct {
 
 func (x *AdmissionReviewResponse) Reset() {
 	*x = AdmissionReviewResponse{}
-	mi := &file_grafana_plugin_v3_admission_proto_msgTypes[1]
+	mi := &file_plugin_v3_admission_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -275,7 +275,7 @@ func (x *AdmissionReviewResponse) String() string {
 func (*AdmissionReviewResponse) ProtoMessage() {}
 
 func (x *AdmissionReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_admission_proto_msgTypes[1]
+	mi := &file_plugin_v3_admission_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -403,11 +403,11 @@ func (b0 AdmissionReviewResponse_builder) Build() *AdmissionReviewResponse {
 	return m0
 }
 
-var File_grafana_plugin_v3_admission_proto protoreflect.FileDescriptor
+var File_plugin_v3_admission_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_admission_proto_rawDesc = "" +
+const file_plugin_v3_admission_proto_rawDesc = "" +
 	"\n" +
-	"!grafana/plugin/v3/admission.proto\x12\x11grafana.plugin.v3\x1a\x1egrafana/plugin/v3/common.proto\x1a\x1egrafana/plugin/v3/status.proto\"\xdb\x02\n" +
+	"\x19plugin/v3/admission.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\x1a\x16plugin/v3/status.proto\"\xdb\x02\n" +
 	"\x16AdmissionReviewRequest\x12Q\n" +
 	"\toperation\x18\x01 \x01(\x0e23.grafana.plugin.v3.AdmissionReviewRequest.OperationR\toperation\x127\n" +
 	"\x04kind\x18\x02 \x01(\v2#.grafana.plugin.v3.GroupVersionKindR\x04kind\x12!\n" +
@@ -427,16 +427,16 @@ const file_grafana_plugin_v3_admission_proto_rawDesc = "" +
 	"\x0fAdmissionReview\x12).grafana.plugin.v3.AdmissionReviewRequest\x1a*.grafana.plugin.v3.AdmissionReviewResponseB\xd3\x01\n" +
 	"\x15com.grafana.plugin.v3B\x0eAdmissionProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_admission_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_grafana_plugin_v3_admission_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
-var file_grafana_plugin_v3_admission_proto_goTypes = []any{
+var file_plugin_v3_admission_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_plugin_v3_admission_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_plugin_v3_admission_proto_goTypes = []any{
 	(AdmissionReviewRequest_Operation)(0), // 0: grafana.plugin.v3.AdmissionReviewRequest.Operation
 	(*AdmissionReviewRequest)(nil),        // 1: grafana.plugin.v3.AdmissionReviewRequest
 	(*AdmissionReviewResponse)(nil),       // 2: grafana.plugin.v3.AdmissionReviewResponse
 	(*GroupVersionKind)(nil),              // 3: grafana.plugin.v3.GroupVersionKind
 	(*StatusResult)(nil),                  // 4: grafana.plugin.v3.StatusResult
 }
-var file_grafana_plugin_v3_admission_proto_depIdxs = []int32{
+var file_plugin_v3_admission_proto_depIdxs = []int32{
 	0, // 0: grafana.plugin.v3.AdmissionReviewRequest.operation:type_name -> grafana.plugin.v3.AdmissionReviewRequest.Operation
 	3, // 1: grafana.plugin.v3.AdmissionReviewRequest.kind:type_name -> grafana.plugin.v3.GroupVersionKind
 	4, // 2: grafana.plugin.v3.AdmissionReviewResponse.error:type_name -> grafana.plugin.v3.StatusResult
@@ -449,29 +449,29 @@ var file_grafana_plugin_v3_admission_proto_depIdxs = []int32{
 	0, // [0:3] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_admission_proto_init() }
-func file_grafana_plugin_v3_admission_proto_init() {
-	if File_grafana_plugin_v3_admission_proto != nil {
+func init() { file_plugin_v3_admission_proto_init() }
+func file_plugin_v3_admission_proto_init() {
+	if File_plugin_v3_admission_proto != nil {
 		return
 	}
-	file_grafana_plugin_v3_common_proto_init()
-	file_grafana_plugin_v3_status_proto_init()
+	file_plugin_v3_common_proto_init()
+	file_plugin_v3_status_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_admission_proto_rawDesc), len(file_grafana_plugin_v3_admission_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_admission_proto_rawDesc), len(file_plugin_v3_admission_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_grafana_plugin_v3_admission_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_admission_proto_depIdxs,
-		EnumInfos:         file_grafana_plugin_v3_admission_proto_enumTypes,
-		MessageInfos:      file_grafana_plugin_v3_admission_proto_msgTypes,
+		GoTypes:           file_plugin_v3_admission_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_admission_proto_depIdxs,
+		EnumInfos:         file_plugin_v3_admission_proto_enumTypes,
+		MessageInfos:      file_plugin_v3_admission_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_admission_proto = out.File
-	file_grafana_plugin_v3_admission_proto_goTypes = nil
-	file_grafana_plugin_v3_admission_proto_depIdxs = nil
+	File_plugin_v3_admission_proto = out.File
+	file_plugin_v3_admission_proto_goTypes = nil
+	file_plugin_v3_admission_proto_depIdxs = nil
 }

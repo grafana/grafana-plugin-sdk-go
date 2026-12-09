@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/data.proto
+// source: plugin/v3/data.proto
 
 package pluginv3
 
@@ -61,11 +61,11 @@ func (x DataFrameFormat) String() string {
 }
 
 func (DataFrameFormat) Descriptor() protoreflect.EnumDescriptor {
-	return file_grafana_plugin_v3_data_proto_enumTypes[0].Descriptor()
+	return file_plugin_v3_data_proto_enumTypes[0].Descriptor()
 }
 
 func (DataFrameFormat) Type() protoreflect.EnumType {
-	return &file_grafana_plugin_v3_data_proto_enumTypes[0]
+	return &file_plugin_v3_data_proto_enumTypes[0]
 }
 
 func (x DataFrameFormat) Number() protoreflect.EnumNumber {
@@ -85,7 +85,7 @@ type TimeRange struct {
 
 func (x *TimeRange) Reset() {
 	*x = TimeRange{}
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[0]
+	mi := &file_plugin_v3_data_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -97,7 +97,7 @@ func (x *TimeRange) String() string {
 func (*TimeRange) ProtoMessage() {}
 
 func (x *TimeRange) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[0]
+	mi := &file_plugin_v3_data_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -197,7 +197,7 @@ type DataQuery struct {
 
 func (x *DataQuery) Reset() {
 	*x = DataQuery{}
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[1]
+	mi := &file_plugin_v3_data_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -209,7 +209,7 @@ func (x *DataQuery) String() string {
 func (*DataQuery) ProtoMessage() {}
 
 func (x *DataQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[1]
+	mi := &file_plugin_v3_data_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -431,7 +431,7 @@ type QueryChunkedDataRequest struct {
 
 func (x *QueryChunkedDataRequest) Reset() {
 	*x = QueryChunkedDataRequest{}
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[2]
+	mi := &file_plugin_v3_data_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -443,7 +443,7 @@ func (x *QueryChunkedDataRequest) String() string {
 func (*QueryChunkedDataRequest) ProtoMessage() {}
 
 func (x *QueryChunkedDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[2]
+	mi := &file_plugin_v3_data_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +598,7 @@ type QueryChunkedDataResponse struct {
 
 func (x *QueryChunkedDataResponse) Reset() {
 	*x = QueryChunkedDataResponse{}
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[3]
+	mi := &file_plugin_v3_data_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -610,7 +610,7 @@ func (x *QueryChunkedDataResponse) String() string {
 func (*QueryChunkedDataResponse) ProtoMessage() {}
 
 func (x *QueryChunkedDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_data_proto_msgTypes[3]
+	mi := &file_plugin_v3_data_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,11 +868,11 @@ func (b0 QueryChunkedDataResponse_builder) Build() *QueryChunkedDataResponse {
 	return m0
 }
 
-var File_grafana_plugin_v3_data_proto protoreflect.FileDescriptor
+var File_plugin_v3_data_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_data_proto_rawDesc = "" +
+const file_plugin_v3_data_proto_rawDesc = "" +
 	"\n" +
-	"\x1cgrafana/plugin/v3/data.proto\x12\x11grafana.plugin.v3\"O\n" +
+	"\x14plugin/v3/data.proto\x12\x11grafana.plugin.v3\"O\n" +
 	"\tTimeRange\x12\"\n" +
 	"\rfrom_epoch_ms\x18\x01 \x01(\x03R\vfromEpochMs\x12\x1e\n" +
 	"\vto_epoch_ms\x18\x02 \x01(\x03R\ttoEpochMs\"\xdb\x01\n" +
@@ -910,9 +910,9 @@ const file_grafana_plugin_v3_data_proto_rawDesc = "" +
 	"\x10QueryChunkedData\x12*.grafana.plugin.v3.QueryChunkedDataRequest\x1a+.grafana.plugin.v3.QueryChunkedDataResponse0\x01B\xce\x01\n" +
 	"\x15com.grafana.plugin.v3B\tDataProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_data_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_grafana_plugin_v3_data_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
-var file_grafana_plugin_v3_data_proto_goTypes = []any{
+var file_plugin_v3_data_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_plugin_v3_data_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_plugin_v3_data_proto_goTypes = []any{
 	(DataFrameFormat)(0),             // 0: grafana.plugin.v3.DataFrameFormat
 	(*TimeRange)(nil),                // 1: grafana.plugin.v3.TimeRange
 	(*DataQuery)(nil),                // 2: grafana.plugin.v3.DataQuery
@@ -920,7 +920,7 @@ var file_grafana_plugin_v3_data_proto_goTypes = []any{
 	(*QueryChunkedDataResponse)(nil), // 4: grafana.plugin.v3.QueryChunkedDataResponse
 	nil,                              // 5: grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry
 }
-var file_grafana_plugin_v3_data_proto_depIdxs = []int32{
+var file_plugin_v3_data_proto_depIdxs = []int32{
 	1, // 0: grafana.plugin.v3.DataQuery.time_range:type_name -> grafana.plugin.v3.TimeRange
 	5, // 1: grafana.plugin.v3.QueryChunkedDataRequest.headers:type_name -> grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry
 	2, // 2: grafana.plugin.v3.QueryChunkedDataRequest.queries:type_name -> grafana.plugin.v3.DataQuery
@@ -935,27 +935,27 @@ var file_grafana_plugin_v3_data_proto_depIdxs = []int32{
 	0, // [0:5] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_data_proto_init() }
-func file_grafana_plugin_v3_data_proto_init() {
-	if File_grafana_plugin_v3_data_proto != nil {
+func init() { file_plugin_v3_data_proto_init() }
+func file_plugin_v3_data_proto_init() {
+	if File_plugin_v3_data_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_data_proto_rawDesc), len(file_grafana_plugin_v3_data_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_data_proto_rawDesc), len(file_plugin_v3_data_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_grafana_plugin_v3_data_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_data_proto_depIdxs,
-		EnumInfos:         file_grafana_plugin_v3_data_proto_enumTypes,
-		MessageInfos:      file_grafana_plugin_v3_data_proto_msgTypes,
+		GoTypes:           file_plugin_v3_data_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_data_proto_depIdxs,
+		EnumInfos:         file_plugin_v3_data_proto_enumTypes,
+		MessageInfos:      file_plugin_v3_data_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_data_proto = out.File
-	file_grafana_plugin_v3_data_proto_goTypes = nil
-	file_grafana_plugin_v3_data_proto_depIdxs = nil
+	File_plugin_v3_data_proto = out.File
+	file_plugin_v3_data_proto_goTypes = nil
+	file_plugin_v3_data_proto_depIdxs = nil
 }

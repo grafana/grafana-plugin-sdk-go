@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/route.proto
+// source: plugin/v3/route.proto
 
 package pluginv3
 
@@ -39,7 +39,7 @@ type RouteResource struct {
 
 func (x *RouteResource) Reset() {
 	*x = RouteResource{}
-	mi := &file_grafana_plugin_v3_route_proto_msgTypes[0]
+	mi := &file_plugin_v3_route_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -51,7 +51,7 @@ func (x *RouteResource) String() string {
 func (*RouteResource) ProtoMessage() {}
 
 func (x *RouteResource) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_route_proto_msgTypes[0]
+	mi := &file_plugin_v3_route_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -240,7 +240,7 @@ type CallRouteRequest struct {
 
 func (x *CallRouteRequest) Reset() {
 	*x = CallRouteRequest{}
-	mi := &file_grafana_plugin_v3_route_proto_msgTypes[1]
+	mi := &file_plugin_v3_route_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -252,7 +252,7 @@ func (x *CallRouteRequest) String() string {
 func (*CallRouteRequest) ProtoMessage() {}
 
 func (x *CallRouteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_route_proto_msgTypes[1]
+	mi := &file_plugin_v3_route_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -562,7 +562,7 @@ type CallRouteResponse struct {
 
 func (x *CallRouteResponse) Reset() {
 	*x = CallRouteResponse{}
-	mi := &file_grafana_plugin_v3_route_proto_msgTypes[2]
+	mi := &file_plugin_v3_route_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +574,7 @@ func (x *CallRouteResponse) String() string {
 func (*CallRouteResponse) ProtoMessage() {}
 
 func (x *CallRouteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_route_proto_msgTypes[2]
+	mi := &file_plugin_v3_route_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -676,11 +676,11 @@ func (b0 CallRouteResponse_builder) Build() *CallRouteResponse {
 	return m0
 }
 
-var File_grafana_plugin_v3_route_proto protoreflect.FileDescriptor
+var File_plugin_v3_route_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_route_proto_rawDesc = "" +
+const file_plugin_v3_route_proto_rawDesc = "" +
 	"\n" +
-	"\x1dgrafana/plugin/v3/route.proto\x12\x11grafana.plugin.v3\x1a\x1egrafana/plugin/v3/common.proto\"\xa0\x02\n" +
+	"\x15plugin/v3/route.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"\xa0\x02\n" +
 	"\rRouteResource\x12\x1a\n" +
 	"\bresource\x18\x01 \x01(\tR\bresource\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -715,8 +715,8 @@ const file_grafana_plugin_v3_route_proto_rawDesc = "" +
 	"\x15com.grafana.plugin.v3B\n" +
 	"RouteProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_route_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
-var file_grafana_plugin_v3_route_proto_goTypes = []any{
+var file_plugin_v3_route_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_plugin_v3_route_proto_goTypes = []any{
 	(*RouteResource)(nil),     // 0: grafana.plugin.v3.RouteResource
 	(*CallRouteRequest)(nil),  // 1: grafana.plugin.v3.CallRouteRequest
 	(*CallRouteResponse)(nil), // 2: grafana.plugin.v3.CallRouteResponse
@@ -725,7 +725,7 @@ var file_grafana_plugin_v3_route_proto_goTypes = []any{
 	nil,                       // 5: grafana.plugin.v3.CallRouteResponse.HeadersEntry
 	(*StringList)(nil),        // 6: grafana.plugin.v3.StringList
 }
-var file_grafana_plugin_v3_route_proto_depIdxs = []int32{
+var file_plugin_v3_route_proto_depIdxs = []int32{
 	3, // 0: grafana.plugin.v3.RouteResource.decrypted_secure_values:type_name -> grafana.plugin.v3.RouteResource.DecryptedSecureValuesEntry
 	0, // 1: grafana.plugin.v3.CallRouteRequest.parent:type_name -> grafana.plugin.v3.RouteResource
 	4, // 2: grafana.plugin.v3.CallRouteRequest.headers:type_name -> grafana.plugin.v3.CallRouteRequest.HeadersEntry
@@ -741,27 +741,27 @@ var file_grafana_plugin_v3_route_proto_depIdxs = []int32{
 	0, // [0:6] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_route_proto_init() }
-func file_grafana_plugin_v3_route_proto_init() {
-	if File_grafana_plugin_v3_route_proto != nil {
+func init() { file_plugin_v3_route_proto_init() }
+func file_plugin_v3_route_proto_init() {
+	if File_plugin_v3_route_proto != nil {
 		return
 	}
-	file_grafana_plugin_v3_common_proto_init()
+	file_plugin_v3_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_route_proto_rawDesc), len(file_grafana_plugin_v3_route_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_route_proto_rawDesc), len(file_plugin_v3_route_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_grafana_plugin_v3_route_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_route_proto_depIdxs,
-		MessageInfos:      file_grafana_plugin_v3_route_proto_msgTypes,
+		GoTypes:           file_plugin_v3_route_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_route_proto_depIdxs,
+		MessageInfos:      file_plugin_v3_route_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_route_proto = out.File
-	file_grafana_plugin_v3_route_proto_goTypes = nil
-	file_grafana_plugin_v3_route_proto_depIdxs = nil
+	File_plugin_v3_route_proto = out.File
+	file_plugin_v3_route_proto_goTypes = nil
+	file_plugin_v3_route_proto_depIdxs = nil
 }

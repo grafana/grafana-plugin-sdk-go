@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/conversion.proto
+// source: plugin/v3/conversion.proto
 
 package pluginv3
 
@@ -38,7 +38,7 @@ type ConvertObjectsRequest struct {
 
 func (x *ConvertObjectsRequest) Reset() {
 	*x = ConvertObjectsRequest{}
-	mi := &file_grafana_plugin_v3_conversion_proto_msgTypes[0]
+	mi := &file_plugin_v3_conversion_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -50,7 +50,7 @@ func (x *ConvertObjectsRequest) String() string {
 func (*ConvertObjectsRequest) ProtoMessage() {}
 
 func (x *ConvertObjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_conversion_proto_msgTypes[0]
+	mi := &file_plugin_v3_conversion_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -195,7 +195,7 @@ type ConvertObjectsResponse struct {
 
 func (x *ConvertObjectsResponse) Reset() {
 	*x = ConvertObjectsResponse{}
-	mi := &file_grafana_plugin_v3_conversion_proto_msgTypes[1]
+	mi := &file_plugin_v3_conversion_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -207,7 +207,7 @@ func (x *ConvertObjectsResponse) String() string {
 func (*ConvertObjectsResponse) ProtoMessage() {}
 
 func (x *ConvertObjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_conversion_proto_msgTypes[1]
+	mi := &file_plugin_v3_conversion_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -318,7 +318,7 @@ type ConvertObjectsResponse_Object struct {
 
 func (x *ConvertObjectsResponse_Object) Reset() {
 	*x = ConvertObjectsResponse_Object{}
-	mi := &file_grafana_plugin_v3_conversion_proto_msgTypes[2]
+	mi := &file_plugin_v3_conversion_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -330,7 +330,7 @@ func (x *ConvertObjectsResponse_Object) String() string {
 func (*ConvertObjectsResponse_Object) ProtoMessage() {}
 
 func (x *ConvertObjectsResponse_Object) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_conversion_proto_msgTypes[2]
+	mi := &file_plugin_v3_conversion_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -400,11 +400,11 @@ func (b0 ConvertObjectsResponse_Object_builder) Build() *ConvertObjectsResponse_
 	return m0
 }
 
-var File_grafana_plugin_v3_conversion_proto protoreflect.FileDescriptor
+var File_plugin_v3_conversion_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_conversion_proto_rawDesc = "" +
+const file_plugin_v3_conversion_proto_rawDesc = "" +
 	"\n" +
-	"\"grafana/plugin/v3/conversion.proto\x12\x11grafana.plugin.v3\x1a\x1egrafana/plugin/v3/common.proto\x1a\x1egrafana/plugin/v3/status.proto\"\x9e\x01\n" +
+	"\x1aplugin/v3/conversion.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\x1a\x16plugin/v3/status.proto\"\x9e\x01\n" +
 	"\x15ConvertObjectsRequest\x12;\n" +
 	"\x06target\x18\n" +
 	" \x01(\v2#.grafana.plugin.v3.GroupVersionKindR\x06target\x12\x1c\n" +
@@ -422,15 +422,15 @@ const file_grafana_plugin_v3_conversion_proto_rawDesc = "" +
 	"\x0eConvertObjects\x12(.grafana.plugin.v3.ConvertObjectsRequest\x1a).grafana.plugin.v3.ConvertObjectsResponseB\xd4\x01\n" +
 	"\x15com.grafana.plugin.v3B\x0fConversionProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_conversion_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
-var file_grafana_plugin_v3_conversion_proto_goTypes = []any{
+var file_plugin_v3_conversion_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_plugin_v3_conversion_proto_goTypes = []any{
 	(*ConvertObjectsRequest)(nil),         // 0: grafana.plugin.v3.ConvertObjectsRequest
 	(*ConvertObjectsResponse)(nil),        // 1: grafana.plugin.v3.ConvertObjectsResponse
 	(*ConvertObjectsResponse_Object)(nil), // 2: grafana.plugin.v3.ConvertObjectsResponse.Object
 	(*GroupVersionKind)(nil),              // 3: grafana.plugin.v3.GroupVersionKind
 	(*StatusResult)(nil),                  // 4: grafana.plugin.v3.StatusResult
 }
-var file_grafana_plugin_v3_conversion_proto_depIdxs = []int32{
+var file_plugin_v3_conversion_proto_depIdxs = []int32{
 	3, // 0: grafana.plugin.v3.ConvertObjectsRequest.target:type_name -> grafana.plugin.v3.GroupVersionKind
 	4, // 1: grafana.plugin.v3.ConvertObjectsResponse.error:type_name -> grafana.plugin.v3.StatusResult
 	2, // 2: grafana.plugin.v3.ConvertObjectsResponse.converted:type_name -> grafana.plugin.v3.ConvertObjectsResponse.Object
@@ -443,28 +443,28 @@ var file_grafana_plugin_v3_conversion_proto_depIdxs = []int32{
 	0, // [0:3] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_conversion_proto_init() }
-func file_grafana_plugin_v3_conversion_proto_init() {
-	if File_grafana_plugin_v3_conversion_proto != nil {
+func init() { file_plugin_v3_conversion_proto_init() }
+func file_plugin_v3_conversion_proto_init() {
+	if File_plugin_v3_conversion_proto != nil {
 		return
 	}
-	file_grafana_plugin_v3_common_proto_init()
-	file_grafana_plugin_v3_status_proto_init()
+	file_plugin_v3_common_proto_init()
+	file_plugin_v3_status_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_conversion_proto_rawDesc), len(file_grafana_plugin_v3_conversion_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_conversion_proto_rawDesc), len(file_plugin_v3_conversion_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_grafana_plugin_v3_conversion_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_conversion_proto_depIdxs,
-		MessageInfos:      file_grafana_plugin_v3_conversion_proto_msgTypes,
+		GoTypes:           file_plugin_v3_conversion_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_conversion_proto_depIdxs,
+		MessageInfos:      file_plugin_v3_conversion_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_conversion_proto = out.File
-	file_grafana_plugin_v3_conversion_proto_goTypes = nil
-	file_grafana_plugin_v3_conversion_proto_depIdxs = nil
+	File_plugin_v3_conversion_proto = out.File
+	file_plugin_v3_conversion_proto_goTypes = nil
+	file_plugin_v3_conversion_proto_depIdxs = nil
 }

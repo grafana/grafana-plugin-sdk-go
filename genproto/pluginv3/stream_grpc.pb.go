@@ -5,7 +5,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             (unknown)
-// source: grafana/plugin/v3/stream.proto
+// source: plugin/v3/stream.proto
 
 package pluginv3
 
@@ -224,5 +224,5 @@ var StreamService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "grafana/plugin/v3/stream.proto",
+	Metadata: "plugin/v3/stream.proto",
 }

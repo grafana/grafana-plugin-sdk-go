@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/stream.proto
+// source: plugin/v3/stream.proto
 
 package pluginv3
 
@@ -60,11 +60,11 @@ func (x SubscribeStreamResponse_Status) String() string {
 }
 
 func (SubscribeStreamResponse_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_grafana_plugin_v3_stream_proto_enumTypes[0].Descriptor()
+	return file_plugin_v3_stream_proto_enumTypes[0].Descriptor()
 }
 
 func (SubscribeStreamResponse_Status) Type() protoreflect.EnumType {
-	return &file_grafana_plugin_v3_stream_proto_enumTypes[0]
+	return &file_plugin_v3_stream_proto_enumTypes[0]
 }
 
 func (x SubscribeStreamResponse_Status) Number() protoreflect.EnumNumber {
@@ -108,11 +108,11 @@ func (x PublishStreamResponse_Status) String() string {
 }
 
 func (PublishStreamResponse_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_grafana_plugin_v3_stream_proto_enumTypes[1].Descriptor()
+	return file_plugin_v3_stream_proto_enumTypes[1].Descriptor()
 }
 
 func (PublishStreamResponse_Status) Type() protoreflect.EnumType {
-	return &file_grafana_plugin_v3_stream_proto_enumTypes[1]
+	return &file_plugin_v3_stream_proto_enumTypes[1]
 }
 
 func (x PublishStreamResponse_Status) Number() protoreflect.EnumNumber {
@@ -134,7 +134,7 @@ type SubscribeStreamRequest struct {
 
 func (x *SubscribeStreamRequest) Reset() {
 	*x = SubscribeStreamRequest{}
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[0]
+	mi := &file_plugin_v3_stream_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -146,7 +146,7 @@ func (x *SubscribeStreamRequest) String() string {
 func (*SubscribeStreamRequest) ProtoMessage() {}
 
 func (x *SubscribeStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[0]
+	mi := &file_plugin_v3_stream_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -295,7 +295,7 @@ type SubscribeStreamResponse struct {
 
 func (x *SubscribeStreamResponse) Reset() {
 	*x = SubscribeStreamResponse{}
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[1]
+	mi := &file_plugin_v3_stream_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -307,7 +307,7 @@ func (x *SubscribeStreamResponse) String() string {
 func (*SubscribeStreamResponse) ProtoMessage() {}
 
 func (x *SubscribeStreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[1]
+	mi := &file_plugin_v3_stream_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -411,7 +411,7 @@ type PublishStreamRequest struct {
 
 func (x *PublishStreamRequest) Reset() {
 	*x = PublishStreamRequest{}
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[2]
+	mi := &file_plugin_v3_stream_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +423,7 @@ func (x *PublishStreamRequest) String() string {
 func (*PublishStreamRequest) ProtoMessage() {}
 
 func (x *PublishStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[2]
+	mi := &file_plugin_v3_stream_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +572,7 @@ type PublishStreamResponse struct {
 
 func (x *PublishStreamResponse) Reset() {
 	*x = PublishStreamResponse{}
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[3]
+	mi := &file_plugin_v3_stream_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -584,7 +584,7 @@ func (x *PublishStreamResponse) String() string {
 func (*PublishStreamResponse) ProtoMessage() {}
 
 func (x *PublishStreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[3]
+	mi := &file_plugin_v3_stream_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +689,7 @@ type RunStreamRequest struct {
 
 func (x *RunStreamRequest) Reset() {
 	*x = RunStreamRequest{}
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[4]
+	mi := &file_plugin_v3_stream_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -701,7 +701,7 @@ func (x *RunStreamRequest) String() string {
 func (*RunStreamRequest) ProtoMessage() {}
 
 func (x *RunStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[4]
+	mi := &file_plugin_v3_stream_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -849,7 +849,7 @@ type RunStreamResponse struct {
 
 func (x *RunStreamResponse) Reset() {
 	*x = RunStreamResponse{}
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[5]
+	mi := &file_plugin_v3_stream_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -861,7 +861,7 @@ func (x *RunStreamResponse) String() string {
 func (*RunStreamResponse) ProtoMessage() {}
 
 func (x *RunStreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_stream_proto_msgTypes[5]
+	mi := &file_plugin_v3_stream_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -917,11 +917,11 @@ func (b0 RunStreamResponse_builder) Build() *RunStreamResponse {
 	return m0
 }
 
-var File_grafana_plugin_v3_stream_proto protoreflect.FileDescriptor
+var File_plugin_v3_stream_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_stream_proto_rawDesc = "" +
+const file_plugin_v3_stream_proto_rawDesc = "" +
 	"\n" +
-	"\x1egrafana/plugin/v3/stream.proto\x12\x11grafana.plugin.v3\"\xec\x01\n" +
+	"\x16plugin/v3/stream.proto\x12\x11grafana.plugin.v3\"\xec\x01\n" +
 	"\x16SubscribeStreamRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
@@ -970,9 +970,9 @@ const file_grafana_plugin_v3_stream_proto_rawDesc = "" +
 	"\rPublishStream\x12'.grafana.plugin.v3.PublishStreamRequest\x1a(.grafana.plugin.v3.PublishStreamResponseB\xd0\x01\n" +
 	"\x15com.grafana.plugin.v3B\vStreamProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_stream_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_grafana_plugin_v3_stream_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
-var file_grafana_plugin_v3_stream_proto_goTypes = []any{
+var file_plugin_v3_stream_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_plugin_v3_stream_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_plugin_v3_stream_proto_goTypes = []any{
 	(SubscribeStreamResponse_Status)(0), // 0: grafana.plugin.v3.SubscribeStreamResponse.Status
 	(PublishStreamResponse_Status)(0),   // 1: grafana.plugin.v3.PublishStreamResponse.Status
 	(*SubscribeStreamRequest)(nil),      // 2: grafana.plugin.v3.SubscribeStreamRequest
@@ -985,7 +985,7 @@ var file_grafana_plugin_v3_stream_proto_goTypes = []any{
 	nil,                                 // 9: grafana.plugin.v3.PublishStreamRequest.HeadersEntry
 	nil,                                 // 10: grafana.plugin.v3.RunStreamRequest.HeadersEntry
 }
-var file_grafana_plugin_v3_stream_proto_depIdxs = []int32{
+var file_plugin_v3_stream_proto_depIdxs = []int32{
 	8,  // 0: grafana.plugin.v3.SubscribeStreamRequest.headers:type_name -> grafana.plugin.v3.SubscribeStreamRequest.HeadersEntry
 	0,  // 1: grafana.plugin.v3.SubscribeStreamResponse.status:type_name -> grafana.plugin.v3.SubscribeStreamResponse.Status
 	9,  // 2: grafana.plugin.v3.PublishStreamRequest.headers:type_name -> grafana.plugin.v3.PublishStreamRequest.HeadersEntry
@@ -1004,27 +1004,27 @@ var file_grafana_plugin_v3_stream_proto_depIdxs = []int32{
 	0,  // [0:5] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_stream_proto_init() }
-func file_grafana_plugin_v3_stream_proto_init() {
-	if File_grafana_plugin_v3_stream_proto != nil {
+func init() { file_plugin_v3_stream_proto_init() }
+func file_plugin_v3_stream_proto_init() {
+	if File_plugin_v3_stream_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_stream_proto_rawDesc), len(file_grafana_plugin_v3_stream_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_stream_proto_rawDesc), len(file_plugin_v3_stream_proto_rawDesc)),
 			NumEnums:      2,
 			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_grafana_plugin_v3_stream_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_stream_proto_depIdxs,
-		EnumInfos:         file_grafana_plugin_v3_stream_proto_enumTypes,
-		MessageInfos:      file_grafana_plugin_v3_stream_proto_msgTypes,
+		GoTypes:           file_plugin_v3_stream_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_stream_proto_depIdxs,
+		EnumInfos:         file_plugin_v3_stream_proto_enumTypes,
+		MessageInfos:      file_plugin_v3_stream_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_stream_proto = out.File
-	file_grafana_plugin_v3_stream_proto_goTypes = nil
-	file_grafana_plugin_v3_stream_proto_depIdxs = nil
+	File_plugin_v3_stream_proto = out.File
+	file_plugin_v3_stream_proto_goTypes = nil
+	file_plugin_v3_stream_proto_depIdxs = nil
 }

@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/common.proto
+// source: plugin/v3/common.proto
 
 package pluginv3
 
@@ -36,7 +36,7 @@ type GroupVersion struct {
 
 func (x *GroupVersion) Reset() {
 	*x = GroupVersion{}
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[0]
+	mi := &file_plugin_v3_common_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -48,7 +48,7 @@ func (x *GroupVersion) String() string {
 func (*GroupVersion) ProtoMessage() {}
 
 func (x *GroupVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[0]
+	mi := &file_plugin_v3_common_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -151,7 +151,7 @@ type GroupVersionKind struct {
 
 func (x *GroupVersionKind) Reset() {
 	*x = GroupVersionKind{}
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[1]
+	mi := &file_plugin_v3_common_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -163,7 +163,7 @@ func (x *GroupVersionKind) String() string {
 func (*GroupVersionKind) ProtoMessage() {}
 
 func (x *GroupVersionKind) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[1]
+	mi := &file_plugin_v3_common_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -299,7 +299,7 @@ type GroupVersionResource struct {
 
 func (x *GroupVersionResource) Reset() {
 	*x = GroupVersionResource{}
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[2]
+	mi := &file_plugin_v3_common_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -311,7 +311,7 @@ func (x *GroupVersionResource) String() string {
 func (*GroupVersionResource) ProtoMessage() {}
 
 func (x *GroupVersionResource) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[2]
+	mi := &file_plugin_v3_common_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -450,7 +450,7 @@ type ResourceObject struct {
 
 func (x *ResourceObject) Reset() {
 	*x = ResourceObject{}
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[3]
+	mi := &file_plugin_v3_common_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -462,7 +462,7 @@ func (x *ResourceObject) String() string {
 func (*ResourceObject) ProtoMessage() {}
 
 func (x *ResourceObject) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[3]
+	mi := &file_plugin_v3_common_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -654,7 +654,7 @@ type StringList struct {
 
 func (x *StringList) Reset() {
 	*x = StringList{}
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[4]
+	mi := &file_plugin_v3_common_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -666,7 +666,7 @@ func (x *StringList) String() string {
 func (*StringList) ProtoMessage() {}
 
 func (x *StringList) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_common_proto_msgTypes[4]
+	mi := &file_plugin_v3_common_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -702,11 +702,11 @@ func (b0 StringList_builder) Build() *StringList {
 	return m0
 }
 
-var File_grafana_plugin_v3_common_proto protoreflect.FileDescriptor
+var File_plugin_v3_common_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_common_proto_rawDesc = "" +
+const file_plugin_v3_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1egrafana/plugin/v3/common.proto\x12\x11grafana.plugin.v3\">\n" +
+	"\x16plugin/v3/common.proto\x12\x11grafana.plugin.v3\">\n" +
 	"\fGroupVersion\x12\x14\n" +
 	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\"V\n" +
@@ -729,15 +729,15 @@ const file_grafana_plugin_v3_common_proto_rawDesc = "" +
 	"\x06values\x18\x01 \x03(\tR\x06valuesB\xd0\x01\n" +
 	"\x15com.grafana.plugin.v3B\vCommonProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
-var file_grafana_plugin_v3_common_proto_goTypes = []any{
+var file_plugin_v3_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_plugin_v3_common_proto_goTypes = []any{
 	(*GroupVersion)(nil),         // 0: grafana.plugin.v3.GroupVersion
 	(*GroupVersionKind)(nil),     // 1: grafana.plugin.v3.GroupVersionKind
 	(*GroupVersionResource)(nil), // 2: grafana.plugin.v3.GroupVersionResource
 	(*ResourceObject)(nil),       // 3: grafana.plugin.v3.ResourceObject
 	(*StringList)(nil),           // 4: grafana.plugin.v3.StringList
 }
-var file_grafana_plugin_v3_common_proto_depIdxs = []int32{
+var file_plugin_v3_common_proto_depIdxs = []int32{
 	2, // 0: grafana.plugin.v3.ResourceObject.type:type_name -> grafana.plugin.v3.GroupVersionResource
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
@@ -746,26 +746,26 @@ var file_grafana_plugin_v3_common_proto_depIdxs = []int32{
 	0, // [0:1] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_common_proto_init() }
-func file_grafana_plugin_v3_common_proto_init() {
-	if File_grafana_plugin_v3_common_proto != nil {
+func init() { file_plugin_v3_common_proto_init() }
+func file_plugin_v3_common_proto_init() {
+	if File_plugin_v3_common_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_common_proto_rawDesc), len(file_grafana_plugin_v3_common_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_common_proto_rawDesc), len(file_plugin_v3_common_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file_grafana_plugin_v3_common_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_common_proto_depIdxs,
-		MessageInfos:      file_grafana_plugin_v3_common_proto_msgTypes,
+		GoTypes:           file_plugin_v3_common_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_common_proto_depIdxs,
+		MessageInfos:      file_plugin_v3_common_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_common_proto = out.File
-	file_grafana_plugin_v3_common_proto_goTypes = nil
-	file_grafana_plugin_v3_common_proto_depIdxs = nil
+	File_plugin_v3_common_proto = out.File
+	file_plugin_v3_common_proto_goTypes = nil
+	file_plugin_v3_common_proto_depIdxs = nil
 }

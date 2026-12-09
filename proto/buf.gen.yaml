@@ -1,9 +1,16 @@
-version: v1
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      value: github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3
 plugins:
-  - plugin: go
-    out: genproto/pluginv2
-    protoc_path: protoc
-  - plugin: go-grpc
-    out: genproto/pluginv2
+  - local: protoc-gen-go
+    out: .
     opt:
+      - module=github.com/grafana/grafana-plugin-sdk-go/v3
+  - local: protoc-gen-go-grpc
+    out: .
+    opt:
+      - module=github.com/grafana/grafana-plugin-sdk-go/v3
       - require_unimplemented_servers=false

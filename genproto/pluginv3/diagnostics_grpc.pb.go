@@ -5,7 +5,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             (unknown)
-// source: grafana/plugin/v3/diagnostics.proto
+// source: plugin/v3/diagnostics.proto
 
 package pluginv3
 
@@ -170,5 +170,5 @@ var DiagnosticsService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "grafana/plugin/v3/diagnostics.proto",
+	Metadata: "plugin/v3/diagnostics.proto",
 }

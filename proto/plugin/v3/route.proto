@@ -4,7 +4,7 @@ edition = "2024";
 
 package grafana.plugin.v3;
 
-import "grafana/plugin/v3/common.proto";
+import "plugin/v3/common.proto";
 
 // RouteService enables HTTP-style requests over gRPC.
 service RouteService {

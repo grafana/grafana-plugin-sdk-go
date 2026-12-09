@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/diagnostics.proto
+// source: plugin/v3/diagnostics.proto
 
 package pluginv3
 
@@ -57,11 +57,11 @@ func (x CheckHealthResponse_HealthStatus) String() string {
 }
 
 func (CheckHealthResponse_HealthStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_grafana_plugin_v3_diagnostics_proto_enumTypes[0].Descriptor()
+	return file_plugin_v3_diagnostics_proto_enumTypes[0].Descriptor()
 }
 
 func (CheckHealthResponse_HealthStatus) Type() protoreflect.EnumType {
-	return &file_grafana_plugin_v3_diagnostics_proto_enumTypes[0]
+	return &file_plugin_v3_diagnostics_proto_enumTypes[0]
 }
 
 func (x CheckHealthResponse_HealthStatus) Number() protoreflect.EnumNumber {
@@ -81,7 +81,7 @@ type CheckHealthRequest struct {
 
 func (x *CheckHealthRequest) Reset() {
 	*x = CheckHealthRequest{}
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[0]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -93,7 +93,7 @@ func (x *CheckHealthRequest) String() string {
 func (*CheckHealthRequest) ProtoMessage() {}
 
 func (x *CheckHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[0]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -178,7 +178,7 @@ type CheckHealthResponse struct {
 
 func (x *CheckHealthResponse) Reset() {
 	*x = CheckHealthResponse{}
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[1]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -190,7 +190,7 @@ func (x *CheckHealthResponse) String() string {
 func (*CheckHealthResponse) ProtoMessage() {}
 
 func (x *CheckHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[1]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -356,7 +356,7 @@ type CollectMetricsRequest struct {
 
 func (x *CollectMetricsRequest) Reset() {
 	*x = CollectMetricsRequest{}
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[2]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -368,7 +368,7 @@ func (x *CollectMetricsRequest) String() string {
 func (*CollectMetricsRequest) ProtoMessage() {}
 
 func (x *CollectMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[2]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +434,7 @@ type CollectMetricsResponse struct {
 
 func (x *CollectMetricsResponse) Reset() {
 	*x = CollectMetricsResponse{}
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[3]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -446,7 +446,7 @@ func (x *CollectMetricsResponse) String() string {
 func (*CollectMetricsResponse) ProtoMessage() {}
 
 func (x *CollectMetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[3]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -506,7 +506,7 @@ type CollectMetricsResponse_Payload struct {
 
 func (x *CollectMetricsResponse_Payload) Reset() {
 	*x = CollectMetricsResponse_Payload{}
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[5]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -518,7 +518,7 @@ func (x *CollectMetricsResponse_Payload) String() string {
 func (*CollectMetricsResponse_Payload) ProtoMessage() {}
 
 func (x *CollectMetricsResponse_Payload) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_diagnostics_proto_msgTypes[5]
+	mi := &file_plugin_v3_diagnostics_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,11 +574,11 @@ func (b0 CollectMetricsResponse_Payload_builder) Build() *CollectMetricsResponse
 	return m0
 }
 
-var File_grafana_plugin_v3_diagnostics_proto protoreflect.FileDescriptor
+var File_plugin_v3_diagnostics_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_diagnostics_proto_rawDesc = "" +
+const file_plugin_v3_diagnostics_proto_rawDesc = "" +
 	"\n" +
-	"#grafana/plugin/v3/diagnostics.proto\x12\x11grafana.plugin.v3\"\xbc\x01\n" +
+	"\x1bplugin/v3/diagnostics.proto\x12\x11grafana.plugin.v3\"\xbc\x01\n" +
 	"\x12CheckHealthRequest\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12L\n" +
 	"\aheaders\x18\x02 \x03(\v22.grafana.plugin.v3.CheckHealthRequest.HeadersEntryR\aheaders\x1a:\n" +
@@ -607,9 +607,9 @@ const file_grafana_plugin_v3_diagnostics_proto_rawDesc = "" +
 	"\x0eCollectMetrics\x12(.grafana.plugin.v3.CollectMetricsRequest\x1a).grafana.plugin.v3.CollectMetricsResponseB\xd5\x01\n" +
 	"\x15com.grafana.plugin.v3B\x10DiagnosticsProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_diagnostics_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_grafana_plugin_v3_diagnostics_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
-var file_grafana_plugin_v3_diagnostics_proto_goTypes = []any{
+var file_plugin_v3_diagnostics_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_plugin_v3_diagnostics_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_plugin_v3_diagnostics_proto_goTypes = []any{
 	(CheckHealthResponse_HealthStatus)(0),  // 0: grafana.plugin.v3.CheckHealthResponse.HealthStatus
 	(*CheckHealthRequest)(nil),             // 1: grafana.plugin.v3.CheckHealthRequest
 	(*CheckHealthResponse)(nil),            // 2: grafana.plugin.v3.CheckHealthResponse
@@ -618,7 +618,7 @@ var file_grafana_plugin_v3_diagnostics_proto_goTypes = []any{
 	nil,                                    // 5: grafana.plugin.v3.CheckHealthRequest.HeadersEntry
 	(*CollectMetricsResponse_Payload)(nil), // 6: grafana.plugin.v3.CollectMetricsResponse.Payload
 }
-var file_grafana_plugin_v3_diagnostics_proto_depIdxs = []int32{
+var file_plugin_v3_diagnostics_proto_depIdxs = []int32{
 	5, // 0: grafana.plugin.v3.CheckHealthRequest.headers:type_name -> grafana.plugin.v3.CheckHealthRequest.HeadersEntry
 	0, // 1: grafana.plugin.v3.CheckHealthResponse.status:type_name -> grafana.plugin.v3.CheckHealthResponse.HealthStatus
 	6, // 2: grafana.plugin.v3.CollectMetricsResponse.metrics:type_name -> grafana.plugin.v3.CollectMetricsResponse.Payload
@@ -633,27 +633,27 @@ var file_grafana_plugin_v3_diagnostics_proto_depIdxs = []int32{
 	0, // [0:3] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_diagnostics_proto_init() }
-func file_grafana_plugin_v3_diagnostics_proto_init() {
-	if File_grafana_plugin_v3_diagnostics_proto != nil {
+func init() { file_plugin_v3_diagnostics_proto_init() }
+func file_plugin_v3_diagnostics_proto_init() {
+	if File_plugin_v3_diagnostics_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_diagnostics_proto_rawDesc), len(file_grafana_plugin_v3_diagnostics_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_diagnostics_proto_rawDesc), len(file_plugin_v3_diagnostics_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_grafana_plugin_v3_diagnostics_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_diagnostics_proto_depIdxs,
-		EnumInfos:         file_grafana_plugin_v3_diagnostics_proto_enumTypes,
-		MessageInfos:      file_grafana_plugin_v3_diagnostics_proto_msgTypes,
+		GoTypes:           file_plugin_v3_diagnostics_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_diagnostics_proto_depIdxs,
+		EnumInfos:         file_plugin_v3_diagnostics_proto_enumTypes,
+		MessageInfos:      file_plugin_v3_diagnostics_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_diagnostics_proto = out.File
-	file_grafana_plugin_v3_diagnostics_proto_goTypes = nil
-	file_grafana_plugin_v3_diagnostics_proto_depIdxs = nil
+	File_plugin_v3_diagnostics_proto = out.File
+	file_plugin_v3_diagnostics_proto_goTypes = nil
+	file_plugin_v3_diagnostics_proto_depIdxs = nil
 }

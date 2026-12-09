@@ -4,10 +4,13 @@
 > Plugin protocol v3 is a work in progress. Its APIs and wire format may change
 > or be removed without notice.
 
-This is the wire protocol for v3 plugins. It is a separate buf module from the
-pluginv2 contract in [`../backend.proto`](../backend.proto), which v3 still
-serves for older Grafana hosts. Generated Go code is checked in under
-[`genproto/pluginv3`](../../genproto/pluginv3).
+This is the wire protocol for v3 plugins, in the `grafana.plugin.v3` package under
+[`plugin/v3`](plugin/v3). Generated Go code is checked in under
+[`genproto/pluginv3`](../genproto/pluginv3).
+
+[`genproto/pluginv2`](../genproto/pluginv2), the pluginv2 contract that v3 still
+serves for older Grafana hosts, is kept by hand on this branch. Its source is
+`proto/backend.proto` on `main`.
 
 | File | Service | Source |
 | --- | --- | --- |
@@ -41,9 +44,9 @@ go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
 Then, from the repository root:
 
 ```sh
-buf lint proto/plugin
-buf generate proto/plugin --template ./proto/plugin/buf.gen.yaml
+buf lint proto
+buf generate proto --template ./proto/buf.gen.yaml
 ```
 
-`mage protobuf:generate` runs this together with the pluginv2 generation. Do
-not edit the generated `*.pb.go` files by hand.
+`mage protobuf:generate` runs the generation, and `mage protobuf:validate`
+runs the lint. Do not edit the generated `*.pb.go` files by hand.

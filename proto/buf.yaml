@@ -1,12 +1,13 @@
-version: v1
-build:
-  # grafana.plugin.v3 is a separate buf module rooted at proto/plugin;
-  # its imports resolve against that root, not this one.
-  excludes:
-    - plugin
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  except:
+    # The files live in plugin/v3 but keep the grafana.plugin.v3 package, so the
+    # gRPC names (/grafana.plugin.v3.RouteService/CallRoute) match grafana-app-sdk.
+    - PACKAGE_DIRECTORY_MATCH
 breaking:
   use:
     - FILE
-lint:
-  use:
-    - DEFAULT

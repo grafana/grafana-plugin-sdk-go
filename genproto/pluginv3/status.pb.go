@@ -5,7 +5,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: grafana/plugin/v3/status.proto
+// source: plugin/v3/status.proto
 
 package pluginv3
 
@@ -41,7 +41,7 @@ type StatusResult struct {
 
 func (x *StatusResult) Reset() {
 	*x = StatusResult{}
-	mi := &file_grafana_plugin_v3_status_proto_msgTypes[0]
+	mi := &file_plugin_v3_status_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -53,7 +53,7 @@ func (x *StatusResult) String() string {
 func (*StatusResult) ProtoMessage() {}
 
 func (x *StatusResult) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_status_proto_msgTypes[0]
+	mi := &file_plugin_v3_status_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -265,7 +265,7 @@ type StatusDetails struct {
 
 func (x *StatusDetails) Reset() {
 	*x = StatusDetails{}
-	mi := &file_grafana_plugin_v3_status_proto_msgTypes[1]
+	mi := &file_plugin_v3_status_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -277,7 +277,7 @@ func (x *StatusDetails) String() string {
 func (*StatusDetails) ProtoMessage() {}
 
 func (x *StatusDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_status_proto_msgTypes[1]
+	mi := &file_plugin_v3_status_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -508,7 +508,7 @@ type StatusCause struct {
 
 func (x *StatusCause) Reset() {
 	*x = StatusCause{}
-	mi := &file_grafana_plugin_v3_status_proto_msgTypes[2]
+	mi := &file_plugin_v3_status_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -520,7 +520,7 @@ func (x *StatusCause) String() string {
 func (*StatusCause) ProtoMessage() {}
 
 func (x *StatusCause) ProtoReflect() protoreflect.Message {
-	mi := &file_grafana_plugin_v3_status_proto_msgTypes[2]
+	mi := &file_plugin_v3_status_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -657,11 +657,11 @@ func (b0 StatusCause_builder) Build() *StatusCause {
 	return m0
 }
 
-var File_grafana_plugin_v3_status_proto protoreflect.FileDescriptor
+var File_plugin_v3_status_proto protoreflect.FileDescriptor
 
-const file_grafana_plugin_v3_status_proto_rawDesc = "" +
+const file_plugin_v3_status_proto_rawDesc = "" +
 	"\n" +
-	"\x1egrafana/plugin/v3/status.proto\x12\x11grafana.plugin.v3\"\xa8\x01\n" +
+	"\x16plugin/v3/status.proto\x12\x11grafana.plugin.v3\"\xa8\x01\n" +
 	"\fStatusResult\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12\x16\n" +
@@ -681,13 +681,13 @@ const file_grafana_plugin_v3_status_proto_rawDesc = "" +
 	"\x05field\x18\x03 \x01(\tR\x05fieldB\xd0\x01\n" +
 	"\x15com.grafana.plugin.v3B\vStatusProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_grafana_plugin_v3_status_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
-var file_grafana_plugin_v3_status_proto_goTypes = []any{
+var file_plugin_v3_status_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_plugin_v3_status_proto_goTypes = []any{
 	(*StatusResult)(nil),  // 0: grafana.plugin.v3.StatusResult
 	(*StatusDetails)(nil), // 1: grafana.plugin.v3.StatusDetails
 	(*StatusCause)(nil),   // 2: grafana.plugin.v3.StatusCause
 }
-var file_grafana_plugin_v3_status_proto_depIdxs = []int32{
+var file_plugin_v3_status_proto_depIdxs = []int32{
 	1, // 0: grafana.plugin.v3.StatusResult.details:type_name -> grafana.plugin.v3.StatusDetails
 	2, // 1: grafana.plugin.v3.StatusDetails.causes:type_name -> grafana.plugin.v3.StatusCause
 	2, // [2:2] is the sub-list for method output_type
@@ -697,26 +697,26 @@ var file_grafana_plugin_v3_status_proto_depIdxs = []int32{
 	0, // [0:2] is the sub-list for field type_name
 }
 
-func init() { file_grafana_plugin_v3_status_proto_init() }
-func file_grafana_plugin_v3_status_proto_init() {
-	if File_grafana_plugin_v3_status_proto != nil {
+func init() { file_plugin_v3_status_proto_init() }
+func file_plugin_v3_status_proto_init() {
+	if File_plugin_v3_status_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_grafana_plugin_v3_status_proto_rawDesc), len(file_grafana_plugin_v3_status_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_status_proto_rawDesc), len(file_plugin_v3_status_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file_grafana_plugin_v3_status_proto_goTypes,
-		DependencyIndexes: file_grafana_plugin_v3_status_proto_depIdxs,
-		MessageInfos:      file_grafana_plugin_v3_status_proto_msgTypes,
+		GoTypes:           file_plugin_v3_status_proto_goTypes,
+		DependencyIndexes: file_plugin_v3_status_proto_depIdxs,
+		MessageInfos:      file_plugin_v3_status_proto_msgTypes,
 	}.Build()
-	File_grafana_plugin_v3_status_proto = out.File
-	file_grafana_plugin_v3_status_proto_goTypes = nil
-	file_grafana_plugin_v3_status_proto_depIdxs = nil
+	File_plugin_v3_status_proto = out.File
+	file_plugin_v3_status_proto_goTypes = nil
+	file_plugin_v3_status_proto_depIdxs = nil
 }
