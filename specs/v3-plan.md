@@ -38,6 +38,8 @@ These are settled. Changing one means updating this list and the design doc.
 | App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, `operator`, `k8s`, …), so an app changes only its import prefix. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
 | Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
+| pluginv2 | v3 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v3 plugin needs a Grafana that calls the v3 services. |
+| Instance management | v3 has no `instancemgmt`, `datasource.Manage` or `app.Manage`. It may come back, keyed by namespace and settings object, if plugins need it. |
 | Process modes | v3 keeps the go-plugin subprocess mode, alongside server mode. |
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
 | Settings | Two kinds, `AppSettings` and `DataSourceSettings`, passed explicitly on each request in place of instance settings. |
@@ -81,7 +83,6 @@ Exceptions:
 - **The app runtime** (`app`, `resource`, `simple`, `operator`) keeps its own types. They are
   protocol-independent and also serve operators and webhooks outside plugins. `plugin/appadapter`
   maps the messages onto them, as it did in app-sdk.
-- **Serving older hosts** over pluginv2 (phase 3) maps pluginv2 messages to v3 messages, at the edge.
 
 Why:
 
@@ -121,7 +122,7 @@ Done:
 
 - [x] Create `v3` from `main`, set the module path to `…/v3` and rewrite imports (`fc9e158`).
 - [x] Add the `grafana.plugin.v3` protobuf: app-sdk's services plus copies of Diagnostics, Data and Stream
-  (`8bb7399`, moved to `proto/plugin/v3` in `3db0bf7`). `genproto/pluginv2` stays, kept by hand.
+  (`8bb7399`, moved to `proto/plugin/v3` in `3db0bf7`).
 - [x] Lay out the modules: `tools/` (with `build` and `e2e/mage`), `magefiles/`, and placeholder
   packages `app`, `plugin`, `resource`, `openapi`, `data/arrow` and `backend/v0adapter` (`3abb8e7`).
 - [x] Copy app-sdk's code generation into `tools/codegen` (`40c3083`).
@@ -148,11 +149,25 @@ Done:
 - [x] Write the v0 adapter for apps: `v0adapter.Wrap` serves v2-style `CallResource` and `CheckHealth`
   handlers over v3 (`42f5a89`). [app-examples#154](https://github.com/grafana/app-examples/pull/154)
   ports example-appsdktest-app with its v2 handlers unchanged, 20% smaller.
+- [x] Remove pluginv2 and instance management. Deleted:
+  - `genproto/pluginv2` and `backend/grpcplugin`;
+  - the pluginv2 adapters and `convert_*_protobuf.go`;
+  - `backend.Serve`, `Manage`, `ServeOpts`, `ServeServer` and `TestStandaloneServe`, and v2 authentication;
+  - `datasource.Manage` and `Serve`, and `backend/app`;
+  - `backend/instancemgmt` and `internal/automanagement`;
+  - `experimental/datasourcetest`, and `experimental/marketplace` except `licensing`;
+  - the middlewares that ran only in the v2 default chain: tenant ID, contextual logger, header
+    forwarding and HAR capture (with `backend/harcapture` and `backend/querycapture`).
+
+  `ChunkedDataWriter` now writes `pluginv3.QueryChunkedDataResponse`. Until the next item lands, a
+  datasource cannot be served on v3.
 
 To do:
 
-- [ ] Serve the `grafana.plugin.v3` services from `backend`, in both subprocess and server mode. Start
-  from the `V3Server` work on the `plugin-v3-api-kickstart` branch.
+- [ ] Serve datasources over the `grafana.plugin.v3` Data, Stream and Diagnostics services, in both
+  subprocess and server mode, with handlers on the generated types. The datasource entry point must not
+  link `k8s.io/client-go`: a datasource that calls Grafana's APIs uses `experimental/grafanaclient`, and
+  the SDK does not expose a Kubernetes watch client to datasources.
 - [ ] Switch the create-plugin `generate-kinds.mjs` script to the v3 CLI. Either add it as a `tool` in
   the plugin's `go.mod` (its dependencies join the module graph, not the binary), or drop the `replace`
   in `tools/go.mod` so `go run …@version` works.
@@ -184,7 +199,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
 
 - [ ] Rewrite the v3 `backend` handler interfaces on the generated types
   (`pluginv3.DataServiceServer`, `StreamServiceServer`, `DiagnosticsServiceServer`). Then delete
-  `convert_from_protobuf.go`, `convert_to_protobuf.go` and the hand-written request and response types.
+  the hand-written request and response types (the conversions are already gone).
   The generated requests have no `PluginContext`, unlike the eight v0 types that carry it:
   `QueryDataRequest`, `QueryChunkedDataRequest`, `CheckHealthRequest`, `CollectMetricsRequest`,
   `CallResourceRequest`, `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`.
@@ -194,21 +209,20 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   - Settings, and their API version, come from the phase 2 objects.
 - [ ] Replace the handler middleware chain (`handler_middleware.go` and the `*_middleware.go` files)
   with gRPC interceptors, or drop what v3 does not need. Decide this for each middleware: logging,
-  tracing, metrics, error source, tenant, chunked, HAR capture and alert forwarding.
+  tracing, metrics, error source, chunked and alert forwarding. Tenant ID, contextual logger, header
+  forwarding and HAR capture were removed with pluginv2; give each an interceptor if v3 needs it.
 - [ ] Remove `GrafanaConfig` and `UserAgent`. List every value plugins read from `GrafanaConfig` today
   (such as the SQL row limit and the response limit), and give each an environment variable.
-- [ ] Make `ServeOpts` multi-tenant first: per-tenant state is keyed by namespace and settings object, and
-  instance management follows.
+- [ ] Make serving multi-tenant first: per-tenant state is keyed by namespace and settings object. Bring
+  back instance management only if plugins need it.
 - [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v3 handler interfaces.
-- [ ] Serve older Grafana hosts that lack the v3 services: answer pluginv2 calls by mapping
-  `PluginContext` into the v3 fields, and answer unary `QueryData` by collecting the chunks.
 - [ ] Make `encoding/json/v2` the only JSON codec and remove json-iterator.
 - [ ] Ship a rewrite tool in `…/tools/v3` for the mechanical part of migration: import paths, moved
   packages and renamed functions. `//go:fix inline` cannot express removing `PluginContext`, so the tool
   does not rely on it.
 
-Done when a datasource written against `…/v3/backend` uses only generated request and response types, serves both the v3
-services and pluginv2, and passes its tests against both.
+Done when a datasource written against `…/v3/backend` uses only generated request and response types,
+serves the v3 services, and passes its tests against them.
 
 ### Phase 4: arrow package
 

@@ -2,8 +2,6 @@ package httpadapter
 
 import (
 	"net/http"
-
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 )
 
 func Example() {
@@ -14,9 +12,7 @@ func Example() {
 		}
 		rw.WriteHeader(http.StatusOK)
 	}))
-	_ = backend.ServeOpts{
-		CallResourceHandler: handler,
-	}
+	_ = handler
 }
 
 func Example_serve_mux() {
@@ -29,7 +25,5 @@ func Example_serve_mux() {
 		rw.WriteHeader(http.StatusOK)
 	})
 	handler := New(mux)
-	_ = backend.ServeOpts{
-		CallResourceHandler: handler,
-	}
+	_ = handler
 }

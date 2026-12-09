@@ -18,7 +18,5 @@ func ExampleQueryTypeMux() {
 		return nil, nil
 	})
 
-	_ = datasource.ServeOpts{
-		QueryDataHandler: mux,
-	}
+	var _ backend.QueryDataHandler = mux
 }

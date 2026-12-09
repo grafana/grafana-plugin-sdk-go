@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
@@ -144,11 +143,8 @@ type MetricsWrapper struct {
 	healthcheckHandler backend.CheckHealthHandler
 	queryDataHandler   backend.QueryDataHandler
 	resourceHandler    backend.CallResourceHandler
-	disposer           instancemgmt.InstanceDisposer
 	Metrics            Collector
 }
-
-var _ instancemgmt.InstanceDisposer = (*MetricsWrapper)(nil)
 
 // NewMetricsWrapper creates a new MetricsWrapper instance
 func NewMetricsWrapper(plugin any, s backend.DataSourceInstanceSettings, c ...Collector) *MetricsWrapper {
@@ -170,17 +166,7 @@ func NewMetricsWrapper(plugin any, s backend.DataSourceInstanceSettings, c ...Co
 	if r, ok := plugin.(backend.CallResourceHandler); ok {
 		wrapper.resourceHandler = r
 	}
-	if d, ok := plugin.(instancemgmt.InstanceDisposer); ok {
-		wrapper.disposer = d
-	}
 	return wrapper
-}
-
-// Dispose forwards Dispose to the wrapped plugin instance, if it implements instancemgmt.InstanceDisposer
-func (ds *MetricsWrapper) Dispose() {
-	if ds.disposer != nil {
-		ds.disposer.Dispose()
-	}
 }
 
 // QueryData calls the QueryDataHandler and collects metrics

@@ -26,7 +26,6 @@ type Protobuf mg.Namespace
 
 // Generate generates protobuf files.
 func (Protobuf) Generate() error {
-	// genproto/pluginv2 is not generated here: it is kept by hand while v3 still serves pluginv2.
 	return sh.RunV("buf", "generate", "proto", "--template", "./proto/buf.gen.yaml")
 }
 
@@ -39,7 +38,6 @@ func (Protobuf) Validate() error {
 func Test() error {
 	return runGo(
 		[]string{"test", "./..."},
-		[]string{"test", "-tags=marketplace_dev", "./experimental/marketplace"},
 		[]string{"-C", "tools", "test", "./..."},
 	)
 }
@@ -48,7 +46,6 @@ func Test() error {
 func TestRace() error {
 	return runGo(
 		[]string{"test", "-race", "./..."},
-		[]string{"test", "-race", "-tags=marketplace_dev", "./experimental/marketplace"},
 		[]string{"-C", "tools", "test", "-race", "./..."},
 	)
 }

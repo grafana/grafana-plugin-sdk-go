@@ -58,8 +58,6 @@ const (
 )
 
 // PluginSet returns the go-plugin server registrations configured in opts.
-// Pass the result as backend.ServeOpts.ExtraPlugins or
-// backend/app.ManageOpts.ExtraPlugins.
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
@@ -121,7 +119,7 @@ func ClientPluginSet() plugin.PluginSet {
 }
 
 // V3Server is implemented by plugins that serve the grafana.plugin.v3 API — the
-// modern successor to the legacy genproto/pluginv2 (backend.proto) contract.
+// successor to the pluginv2 contract (proto/backend.proto on main).
 //
 // Unlike the legacy services (Data, Resource, Diagnostics, ...), the V3 service
 // contracts are the generated gRPC interfaces themselves: there is

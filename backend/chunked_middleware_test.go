@@ -3,8 +3,6 @@ package backend
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"sync"
 	"testing"
@@ -14,13 +12,9 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"google.golang.org/grpc/metadata"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/querycapture"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -38,52 +32,16 @@ func (l *queryLog) Info(msg string, _ ...any)                  { l.messages = ap
 
 func (l *queryLog) Warn(msg string, _ ...any) { l.messages = append(l.messages, msg) }
 
-func TestChunkedQueryForwardsHTTPHeaders(t *testing.T) {
-	for _, tc := range []struct {
-		name                string
-		forward             bool
-		headers             map[string]string
-		wantAuth, wantAlert string
-	}{
-		{"identity and alert", true, map[string]string{"Authorization": "Bearer test", FromAlertHeaderName: "true"}, "Bearer test", "true"},
-		{"alert without identity forwarding", false, map[string]string{"Authorization": "Bearer test", FromAlertHeaderName: "true"}, "", "true"},
-		{"no headers", true, nil, "", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Header.Get("Authorization") != tc.wantAuth || r.Header.Get(FromAlertHeaderName) != tc.wantAlert {
-					t.Errorf("unexpected forwarded headers: %v", r.Header)
-				}
-				w.WriteHeader(http.StatusNoContent)
-			}))
-			t.Cleanup(server.Close)
-			client, err := httpclient.New(httpclient.Options{ForwardHTTPHeaders: tc.forward})
-			require.NoError(t, err)
-			plugin := Handlers{QueryChunkedDataHandler: QueryChunkedDataHandlerFunc(func(ctx context.Context, _ *QueryChunkedDataRequest, _ ChunkedDataWriter) error {
-				req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, nil)
-				require.NoError(t, err)
-				resp, err := client.Do(req)
-				require.NoError(t, err)
-				return resp.Body.Close()
-			})}
-			chain, err := HandlerFromMiddlewares(plugin, newHeaderMiddleware(), NewAlertForwarderMiddleware())
-			require.NoError(t, err)
-			require.NoError(t, chain.QueryChunkedData(t.Context(), &QueryChunkedDataRequest{Headers: tc.headers}, nil))
-		})
-	}
-}
-
 func TestChunkedQueryInstrumentation(t *testing.T) {
 	downstream := DownstreamError(errors.New("query failed"))
 	for _, tc := range []struct {
 		name           string
-		tenantID       string
 		errors         []error
 		terminal       error
 		status, source string
 	}{
 		{name: "success", status: "ok", source: "plugin"},
-		{name: "partial failure", tenantID: "example", errors: []error{downstream}, status: "error", source: "downstream"},
+		{name: "partial failure", errors: []error{downstream}, status: "error", source: "downstream"},
 		{name: "mixed sources", errors: []error{downstream, errors.New("plugin failure")}, status: "error", source: "plugin"},
 		{name: "terminal failure", terminal: downstream, status: "error", source: "downstream"},
 		{name: "canceled", terminal: context.Canceled, status: "cancelled", source: "downstream"},
@@ -94,22 +52,16 @@ func TestChunkedQueryInstrumentation(t *testing.T) {
 			tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)).Tracer("test")
 			logger := &queryLog{Logger: &logging.NoOpLogger{}}
 			plugin := Handlers{QueryChunkedDataHandler: QueryChunkedDataHandlerFunc(func(ctx context.Context, _ *QueryChunkedDataRequest, w ChunkedDataWriter) error {
-				require.Equal(t, tc.tenantID, tenant.IDFromContext(ctx))
-				require.Contains(t, logger.attrs, "test-plugin")
-				require.Contains(t, logger.attrs, string(EndpointQueryChunkedData))
 				for i, err := range tc.errors {
 					require.NoError(t, w.WriteError(ctx, []string{"A", "B"}[i], StatusBadRequest, err))
 				}
 				return tc.terminal
 			})}
-			chain, err := HandlerFromMiddlewares(plugin, newTenantIDMiddleware(), newContextualLoggerMiddleware(), NewTracingMiddleware(tracer), NewMetricsMiddleware(registry, "test", false), NewLoggerMiddleware(nil), NewErrorSourceMiddleware())
+			chain, err := HandlerFromMiddlewares(plugin, NewTracingMiddleware(tracer), NewMetricsMiddleware(registry, "test", false), NewLoggerMiddleware(nil), NewErrorSourceMiddleware())
 			require.NoError(t, err)
 			ctx := logging.Context(t.Context(), logger)
-			if tc.tenantID != "" {
-				ctx = metadata.NewIncomingContext(ctx, metadata.Pairs(tenant.CtxKey, tc.tenantID))
-			}
 			writes := 0
-			sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(c *pluginv2.QueryChunkedDataResponse) error { writes++; return nil })
+			sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(c *pluginv3.QueryChunkedDataResponse) error { writes++; return nil })
 			err = chain.QueryChunkedData(ctx, &QueryChunkedDataRequest{PluginContext: PluginContext{PluginID: "test-plugin"}}, sink)
 			require.ErrorIs(t, err, tc.terminal)
 			require.Equal(t, len(tc.errors), writes)
@@ -138,108 +90,14 @@ func TestChunkedQueryInstrumentation(t *testing.T) {
 	}
 }
 
-func TestChunkedQueryCapture(t *testing.T) {
-	failure := errors.New("query failed")
-	for _, tc := range []struct {
-		name                         string
-		capture, activity, collision bool
-		queryErr, writeErr           error
-		writes                       int
-	}{
-		{name: "off", activity: true},
-		{name: "no traffic", capture: true},
-		{name: "captured", capture: true, activity: true, writes: 1},
-		{name: "reserved ID in use", capture: true, activity: true, collision: true, writes: 1},
-		{name: "query failure", capture: true, activity: true, queryErr: failure, writes: 2},
-		{name: "writer failure", capture: true, activity: true, writeErr: errors.New("send failed"), writes: 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			const refID = "__har__uid"
-			captureLog := &queryLog{Logger: &logging.NoOpLogger{}}
-			ctx := logging.Context(t.Context(), captureLog)
-			plugin := Handlers{QueryChunkedDataHandler: QueryChunkedDataHandlerFunc(func(ctx context.Context, _ *QueryChunkedDataRequest, w ChunkedDataWriter) error {
-				recorder, ok := querycapture.RecorderFromContext(ctx)
-				require.Equal(t, tc.capture, ok)
-				if ok && tc.activity {
-					recorder.Record(querycapture.Interaction{Kind: querycapture.KindSQLQuery, Statement: "SELECT 1"})
-				}
-				if tc.collision {
-					return w.WriteFrame(ctx, refID, "own", data.NewFrame("own"))
-				}
-				return tc.queryErr
-			})}
-			chain, err := HandlerFromMiddlewares(plugin, newHARCaptureMiddleware())
-			require.NoError(t, err)
-			req := &QueryChunkedDataRequest{PluginContext: PluginContext{DataSourceInstanceSettings: &DataSourceInstanceSettings{UID: "uid"}}}
-			if tc.capture {
-				req.Headers = map[string]string{harCaptureRequestHeader: "true"}
-			}
-			var chunks []*pluginv2.QueryChunkedDataResponse
-			sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(c *pluginv2.QueryChunkedDataResponse) error { chunks = append(chunks, c); return tc.writeErr })
-			require.ErrorIs(t, chain.QueryChunkedData(ctx, req, sink), tc.writeErr)
-			require.Len(t, chunks, tc.writes)
-			if tc.writes == 0 {
-				return
-			}
-			require.Equal(t, refID, chunks[0].RefId)
-			if tc.collision {
-				require.Equal(t, "own", chunks[0].FrameId)
-				require.Len(t, captureLog.messages, 1)
-				require.Contains(t, captureLog.messages[0], "reserved refID")
-				return
-			}
-			var f data.Frame
-			require.NoError(t, f.UnmarshalJSON(chunks[0].Frame))
-			custom := f.Meta.Custom.(map[string]any)
-			require.Contains(t, custom["har"], "SELECT 1")
-			if tc.queryErr != nil {
-				require.Equal(t, tc.queryErr.Error(), custom["queryError"])
-				require.Equal(t, tc.queryErr.Error(), chunks[1].Error)
-			}
-		})
-	}
-}
-
-type rawTestSink struct {
-	ChunkedDataWriter
-	chunks []*pluginv2.QueryChunkedDataResponse
-}
-
-func (w *rawTestSink) OnChunk(c *pluginv2.QueryChunkedDataResponse) error {
-	w.chunks = append(w.chunks, c)
-	return nil
-}
-
-func TestChunkedCapturePreservesRawWriter(t *testing.T) {
-	original := &pluginv2.QueryChunkedDataResponse{RefId: "A", Frame: []byte("opaque")}
-	sink := &rawTestSink{}
-	plugin := Handlers{QueryChunkedDataHandler: QueryChunkedDataHandlerFunc(func(ctx context.Context, _ *QueryChunkedDataRequest, w ChunkedDataWriter) error {
-		recorder, ok := querycapture.RecorderFromContext(ctx)
-		require.True(t, ok)
-		recorder.Record(querycapture.Interaction{Kind: querycapture.KindSQLQuery, Statement: "SELECT 1"})
-		raw, ok := w.(rawChunkSink)
-		require.True(t, ok)
-		return raw.OnChunk(original)
-	})}
-	chain, err := HandlerFromMiddlewares(plugin, newHARCaptureMiddleware(), NewErrorSourceMiddleware())
-	require.NoError(t, err)
-	req := &QueryChunkedDataRequest{Headers: map[string]string{harCaptureRequestHeader: "true"}, Format: DataFrameFormat_JSON}
-	require.NoError(t, chain.QueryChunkedData(t.Context(), req, sink))
-	require.Len(t, sink.chunks, 2)
-	require.Same(t, original, sink.chunks[0])
-	require.Equal(t, harResponseRefIDPrefix, sink.chunks[1].RefId)
-	require.Contains(t, string(sink.chunks[1].Frame), "SELECT 1")
-}
-
 func TestChunkedQueryObserverConcurrentWrites(t *testing.T) {
 	const queries = 16
-	var written []*pluginv2.QueryChunkedDataResponse
-	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(c *pluginv2.QueryChunkedDataResponse) error {
+	var written []*pluginv3.QueryChunkedDataResponse
+	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(c *pluginv3.QueryChunkedDataResponse) error {
 		written = append(written, c)
 		return nil
 	})
 	observer, writer := recordChunkedErrors(sink)
-	require.NotImplements(t, (*rawChunkSink)(nil), writer)
 	var workers sync.WaitGroup
 	for i := range queries {
 		workers.Go(func() {
@@ -257,10 +115,10 @@ func TestChunkedQueryObserverConcurrentWrites(t *testing.T) {
 	require.Len(t, written, 2*queries)
 	for _, chunk := range written {
 		want := ErrorSourceDownstream
-		if chunk.Error == "last" {
+		if chunk.GetError() == "last" {
 			want = ErrorSourcePlugin
 		}
-		require.Equal(t, string(want), chunk.ErrorSource)
+		require.Equal(t, string(want), chunk.GetErrorSource())
 	}
 	require.Len(t, observer.result.Responses, queries)
 	for _, response := range observer.result.Responses {
@@ -269,23 +127,13 @@ func TestChunkedQueryObserverConcurrentWrites(t *testing.T) {
 	}
 }
 
-func TestRawQueryErrorKeepsCancellationAndMessage(t *testing.T) {
-	sink := &rawTestSink{}
-	observer, writer := recordChunkedErrors(sink)
-	chunk := &pluginv2.QueryChunkedDataResponse{RefId: "A", Error: "request: context canceled", ErrorSource: "downstream"}
-	require.NoError(t, writer.(rawChunkSink).OnChunk(chunk))
-	require.Same(t, chunk, sink.chunks[0])
-	require.EqualError(t, observer.result.Responses["A"].Error, chunk.Error)
-	require.Equal(t, RequestStatusCancelled, observer.requestStatus(nil))
-}
-
 func TestObserveChunkedErrors(t *testing.T) {
 	sendErr := errors.New("send failed")
 	var writes, observed []string
-	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginv2.QueryChunkedDataResponse) error {
-		writes = append(writes, chunk.RefId)
-		if chunk.Error != "" {
-			require.Equal(t, []string{chunk.RefId}, observed)
+	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginv3.QueryChunkedDataResponse) error {
+		writes = append(writes, chunk.GetRefId())
+		if chunk.GetError() != "" {
+			require.Equal(t, []string{chunk.GetRefId()}, observed)
 			return sendErr
 		}
 		return nil
@@ -297,7 +145,6 @@ func TestObserveChunkedErrors(t *testing.T) {
 		require.Equal(t, StatusBadRequest, status)
 		require.Equal(t, ErrorSourcePlugin, source)
 	})
-	require.NotImplements(t, (*rawChunkSink)(nil), writer)
 	require.NoError(t, writer.WriteFrame(t.Context(), "A", "frame", data.NewFrame("A")))
 	require.NoError(t, writer.WriteError(t.Context(), "A", StatusOK, nil))
 	require.ErrorIs(t, writer.WriteError(t.Context(), "B", StatusBadRequest, queryErr), sendErr)

@@ -8,9 +8,8 @@ This is the wire protocol for v3 plugins, in the `grafana.plugin.v3` package und
 [`plugin/v3`](plugin/v3). Generated Go code is checked in under
 [`genproto/pluginv3`](../genproto/pluginv3).
 
-[`genproto/pluginv2`](../genproto/pluginv2), the pluginv2 contract that v3 still
-serves for older Grafana hosts, is kept by hand on this branch. Its source is
-`proto/backend.proto` on `main`.
+v3 does not include the pluginv2 contract. Its source is `proto/backend.proto`
+on `main`, and the services marked pluginv2 below were copied from it.
 
 | File | Service | Source |
 | --- | --- | --- |

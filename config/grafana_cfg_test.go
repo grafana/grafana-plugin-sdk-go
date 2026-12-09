@@ -61,7 +61,7 @@ func TestFeatureTogglesIsEnabled(t *testing.T) {
 }
 
 func TestFeatureTogglesIsEnabledMatchesSplitSet(t *testing.T) {
-	names := []string{"", "a", "ab", "b", "ba", " a", "a ", featuretoggles.TTLInstanceManager, featuretoggles.PluginsForceTLS13}
+	names := []string{"", "a", "ab", "b", "ba", " a", "a ", "someFeature", featuretoggles.PluginsForceTLS13}
 	flags := append([]string{"a,b", ",", "a,"}, names...)
 	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // G404: deterministic test data
 	for i := range 500 {
@@ -80,7 +80,7 @@ func TestFeatureTogglesIsEnabledMatchesSplitSet(t *testing.T) {
 func TestFeatureTogglesAllocs(t *testing.T) {
 	cfg := NewGrafanaCfg(map[string]string{featuretoggles.EnabledFeatures: toggleList(300)})
 	allocs := testing.AllocsPerRun(100, func() {
-		cfg.FeatureToggles().IsEnabled(featuretoggles.TTLInstanceManager)
+		cfg.FeatureToggles().IsEnabled("someFeature")
 	})
 	require.Zero(t, allocs)
 }
@@ -101,14 +101,14 @@ func BenchmarkFeatureToggles(b *testing.B) {
 		b.Run(fmt.Sprintf("per-call/toggles=%d", n), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				isEnabledSink = cfg.FeatureToggles().IsEnabled(featuretoggles.TTLInstanceManager)
+				isEnabledSink = cfg.FeatureToggles().IsEnabled("someFeature")
 			}
 		})
 		toggles := cfg.FeatureToggles()
 		b.Run(fmt.Sprintf("held/toggles=%d", n), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				isEnabledSink = toggles.IsEnabled(featuretoggles.TTLInstanceManager)
+				isEnabledSink = toggles.IsEnabled("someFeature")
 			}
 		})
 	}

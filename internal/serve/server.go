@@ -14,7 +14,7 @@ import (
 
 const (
 	// EnvVarServerAddress, when set, runs the plugin in server mode, serving
-	// its gRPC on this address, such as ":50051". See backend.ServeServer and Manage.
+	// its gRPC on this address, such as ":50051". See ServeServer.
 	//
 	// This is EXPERIMENTAL and is subject to change.
 	EnvVarServerAddress = "GF_PLUGIN_SERVER_ADDRESS"
@@ -40,7 +40,7 @@ const (
 	ServerMaxMessageSize = 100 * 1024 * 1024
 )
 
-// ServerSettings configure server mode. See backend.ServeServer and Manage.
+// ServerSettings configure server mode. See ServeServer.
 //
 // This is EXPERIMENTAL and is subject to change.
 type ServerSettings struct {

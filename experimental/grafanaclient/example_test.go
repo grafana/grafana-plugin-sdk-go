@@ -8,8 +8,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/datasource"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
@@ -48,12 +46,8 @@ func ExampleNew() {
 		return
 	}
 
-	err = datasource.Manage("example-datasource", func(context.Context, backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
-		return &teamsDataSource{client: client}, nil
-	}, datasource.ManageOpts{})
-	if err != nil {
-		logging.DefaultLogger.Error("serve", "error", err)
-	}
+	var handler backend.CallResourceHandler = &teamsDataSource{client: client}
+	_ = handler
 }
 
 // Background tasks use the same client with their own context. With no caller

@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/status"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 )
 
 type RequestStatus int
@@ -60,31 +59,6 @@ func RequestStatusFromQueryDataResponse(res *QueryDataResponse, err error) Reque
 		for _, dr := range res.Responses {
 			if dr.Error != nil {
 				s := RequestStatusFromError(dr.Error)
-				if s > status {
-					status = s
-				}
-
-				if status == RequestStatusError {
-					break
-				}
-			}
-		}
-	}
-
-	return status
-}
-
-func RequestStatusFromProtoQueryDataResponse(res *pluginv2.QueryDataResponse, err error) RequestStatus {
-	if err != nil {
-		return RequestStatusFromError(err)
-	}
-
-	status := RequestStatusOK
-
-	if res != nil {
-		for _, dr := range res.Responses {
-			if dr.Error != "" {
-				s := RequestStatusFromErrorString(dr.Error)
 				if s > status {
 					status = s
 				}

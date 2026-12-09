@@ -10,7 +10,7 @@ import (
 	// The tests of this package run with Arrow, so that the Arrow cases of the other tests use it.
 	// withoutArrow turns it off for a test.
 	_ "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 )
 
@@ -35,50 +35,11 @@ func TestResponseFormat(t *testing.T) {
 	require.Equal(t, DataFrameFormat_JSON, responseFormat(DataFrameFormat_JSON))
 }
 
-func TestQueryDataResponseFormat(t *testing.T) {
-	encode := func(t *testing.T, format DataFrameFormat) *pluginv2.DataResponse {
-		t.Helper()
-		res, err := ToProto().QueryDataResponse(format, &QueryDataResponse{
-			Responses: Responses{"A": {Frames: data.Frames{formatTestFrame()}}},
-		})
-		require.NoError(t, err)
-		return res.Responses["A"]
-	}
-
-	t.Run("arrow", func(t *testing.T) {
-		dr := encode(t, DataFrameFormat_ARROW)
-		require.Equal(t, pluginv2.DataFrameFormat_ARROW, dr.Format)
-		require.Equal(t, "ARROW1", string(dr.Frames[0][:6]))
-	})
-
-	t.Run("json without data/arrow", func(t *testing.T) {
-		withoutArrow(t)
-		dr := encode(t, DataFrameFormat_ARROW)
-		require.Equal(t, pluginv2.DataFrameFormat_JSON, dr.Format)
-		require.Equal(t, byte('{'), dr.Frames[0][0])
-
-		rsp, err := FromProto().QueryDataResponse(&pluginv2.QueryDataResponse{Responses: map[string]*pluginv2.DataResponse{"A": dr}})
-		require.NoError(t, err)
-		require.Len(t, rsp.Responses["A"].Frames, 1)
-	})
-
-	t.Run("decoding arrow without data/arrow", func(t *testing.T) {
-		dr := encode(t, DataFrameFormat_ARROW)
-		withoutArrow(t)
-		_, err := FromProto().QueryDataResponse(&pluginv2.QueryDataResponse{Responses: map[string]*pluginv2.DataResponse{"A": dr}})
-		require.ErrorIs(t, err, arrowcodec.ErrNotLinked)
-
-		// A response without frames has the zero format, Arrow, and decodes without data/arrow.
-		_, err = FromProto().QueryDataResponse(&pluginv2.QueryDataResponse{Responses: map[string]*pluginv2.DataResponse{"A": {Error: "failed"}}})
-		require.NoError(t, err)
-	})
-}
-
 func TestChunkedDataWriterFormat(t *testing.T) {
-	write := func(t *testing.T, format DataFrameFormat) *pluginv2.QueryChunkedDataResponse {
+	write := func(t *testing.T, format DataFrameFormat) *pluginv3.QueryChunkedDataResponse {
 		t.Helper()
-		var chunk *pluginv2.QueryChunkedDataResponse
-		w := NewChunkedDataWriter(format, func(c *pluginv2.QueryChunkedDataResponse) error {
+		var chunk *pluginv3.QueryChunkedDataResponse
+		w := NewChunkedDataWriter(format, func(c *pluginv3.QueryChunkedDataResponse) error {
 			chunk = c
 			return nil
 		})
@@ -88,14 +49,14 @@ func TestChunkedDataWriterFormat(t *testing.T) {
 
 	t.Run("arrow", func(t *testing.T) {
 		chunk := write(t, DataFrameFormat_ARROW)
-		require.Equal(t, pluginv2.DataFrameFormat_ARROW, chunk.Format)
-		require.Equal(t, "ARROW1", string(chunk.Frame[:6]))
+		require.Equal(t, pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_ARROW, chunk.GetFormat())
+		require.Equal(t, "ARROW1", string(chunk.GetFrame()[:6]))
 	})
 
 	t.Run("json without data/arrow", func(t *testing.T) {
 		withoutArrow(t)
 		chunk := write(t, DataFrameFormat_ARROW)
-		require.Equal(t, pluginv2.DataFrameFormat_JSON, chunk.Format)
-		require.Equal(t, byte('{'), chunk.Frame[0])
+		require.Equal(t, pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON, chunk.GetFormat())
+		require.Equal(t, byte('{'), chunk.GetFrame()[0])
 	})
 }

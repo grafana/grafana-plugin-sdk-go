@@ -264,7 +264,7 @@ func callDelegationMethod(ctx context.Context, client clientv3.Client, method st
 }
 
 // delegationProtocol serves opts over an in-memory gRPC connection, with the
-// plugin SDK's authentication, as backend.Manage serves them.
+// plugin SDK's authentication, as plugin.Run serves them.
 func delegationProtocol(t *testing.T, opts ServeOpts) *testClientProtocol {
 	t.Helper()
 	listener := bufconn.Listen(1024 * 1024)

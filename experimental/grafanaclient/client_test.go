@@ -584,14 +584,14 @@ func newEnvironment(t *testing.T, handler http.HandlerFunc) *environment {
 	t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, exchange.URL)
 	t.Setenv(auth.EnvVarAPIAccessRouterURL, env.api.URL)
 
-	// What backend.Manage does when the plugin starts.
+	// What plugin.Run does when the plugin starts.
 	env.settings, err = auth.Settings{}.Resolve("example-app")
 	require.NoError(t, err)
 	return env
 }
 
-// request returns the context a handler gets for a plugin protocol v2 call
-// with header, as backend.Manage authenticates it.
+// request returns the context a handler gets for a call with header, once
+// its access token is checked.
 func (e *environment) request(t *testing.T, header string) context.Context {
 	t.Helper()
 	ctx, err := auth.NewRequestAuthenticator(e.settings).AuthenticateHeader(context.Background(), "stacks-1", header)

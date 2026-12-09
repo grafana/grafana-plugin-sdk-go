@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 )
 
 const (
@@ -313,10 +312,7 @@ func (s *StreamSender) SendFrame(frame *data.Frame, include data.FrameInclude) e
 	if err != nil {
 		return err
 	}
-	packet := &pluginv2.StreamPacket{
-		Data: frameJSON,
-	}
-	return s.packetSender.Send(FromProto().StreamPacket(packet))
+	return s.packetSender.Send(&StreamPacket{Data: frameJSON})
 }
 
 // SendJSON allow sending arbitrary JSON to a stream. When sending data.Frame
@@ -325,20 +321,14 @@ func (s *StreamSender) SendJSON(data []byte) error {
 	if !json.Valid(data) {
 		return fmt.Errorf("invalid JSON data")
 	}
-	packet := &pluginv2.StreamPacket{
-		Data: data,
-	}
-	return s.packetSender.Send(FromProto().StreamPacket(packet))
+	return s.packetSender.Send(&StreamPacket{Data: data})
 }
 
 // SendBytes allow sending arbitrary Bytes to a stream. When sending data.Frame
 // prefer using SendFrame method. When sending an arbitrary raw JSON prefer
 // using SendJSON method.
 func (s *StreamSender) SendBytes(data []byte) error {
-	packet := &pluginv2.StreamPacket{
-		Data: data,
-	}
-	return s.packetSender.Send(FromProto().StreamPacket(packet))
+	return s.packetSender.Send(&StreamPacket{Data: data})
 }
 
 var _ ForwardHTTPHeaders = (*SubscribeStreamRequest)(nil)

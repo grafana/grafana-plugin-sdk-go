@@ -1,2 +1,2 @@
-// Package datasource provides utilities for creating and serving a data source plugin over gRPC.
+// Package datasource provides utilities for data source plugins, such as QueryTypeMux.
 package datasource

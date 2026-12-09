@@ -8,10 +8,6 @@ import (
 const (
 	EnabledFeatures = "GF_INSTANCE_FEATURE_TOGGLES_ENABLE"
 
-	// TTLInstanceManager is a feature toggle for enabling the TTL-based instance manager.
-	// When enabled, instances will be automatically evicted from the cache after a certain TTL.
-	TTLInstanceManager = "ttlPluginInstanceManager"
-
 	// PluginsForceTLS13 is a feature toggle that forces the plugins (apps and data sources) HTTP client to
 	// use TLS 1.3 as both the minimum and maximum TLS version when making requests from the plugin..
 	PluginsForceTLS13 = "pluginsForceTls13"
