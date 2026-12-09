@@ -31,3 +31,9 @@ enable = [
 
 [linters.settings.modernize]
 disable = ["omitzero"]
+
+# The codegen tests (copied from grafana-app-sdk) cover deprecated manifest fields on purpose.
+[[linters.exclusions.rules]]
+path = 'tools/codegen/.*_test\.go'
+linters = ["staticcheck"]
+text = "SA1019"

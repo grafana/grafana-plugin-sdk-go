@@ -1,0 +1,318 @@
+apiVersion: apps.grafana.app/v1alpha2
+kind: AppManifest
+metadata:
+  name: custom-app
+spec:
+  appDisplayName: custom-app
+  appName: custom-app
+  group: customapp.ext.grafana.app
+  preferredVersion: v1-0
+  roleBindings:
+    admin:
+    - custom-app:admin
+    editor:
+    - custom-app:editor
+    viewer:
+    - custom-app:reader
+  roles:
+    custom-app:admin:
+      description: Allows all actions on CustomKinds
+      kinds:
+      - kind: CustomKind
+        permissionSet: admin
+      title: custom-app Admin
+    custom-app:editor:
+      description: Create, Read, Update, and Delete CustomKinds
+      kinds:
+      - kind: CustomKind
+        permissionSet: editor
+      title: custom-app Editor
+    custom-app:reader:
+      description: Read CustomKinds
+      kinds:
+      - kind: CustomKind
+        permissionSet: viewer
+      title: custom-app Reader
+  versions:
+  - kinds:
+    - conversion: false
+      kind: CustomKind
+      plural: CustomKinds
+      resource: customkinds
+      schemas:
+        CustomKind:
+          properties:
+            spec:
+              $ref: '#/components/schemas/spec'
+            status:
+              $ref: '#/components/schemas/status'
+          required:
+          - spec
+        OperatorState:
+          additionalProperties: false
+          properties:
+            descriptiveState:
+              description: descriptiveState is an optional more descriptive state
+                field which has no requirements on format
+              type: string
+            details:
+              additionalProperties: true
+              description: details contains any extra information that is operator-specific
+              type: object
+            lastEvaluation:
+              description: lastEvaluation is the ResourceVersion last evaluated
+              type: string
+            state:
+              description: |-
+                state describes the state of the lastEvaluation.
+                It is limited to three possible states for machine evaluation.
+              enum:
+              - success
+              - in_progress
+              - failed
+              type: string
+          required:
+          - lastEvaluation
+          - state
+          type: object
+        spec:
+          additionalProperties: false
+          properties:
+            deprecatedField:
+              type: string
+            field1:
+              type: string
+          required:
+          - field1
+          - deprecatedField
+          type: object
+        status:
+          additionalProperties: false
+          properties:
+            additionalFields:
+              additionalProperties: true
+              description: additionalFields is reserved for future use
+              type: object
+            operatorStates:
+              additionalProperties:
+                $ref: '#/components/schemas/OperatorState'
+              description: |-
+                operatorStates is a map of operator ID to operator state evaluations.
+                Any operator which consumes this kind SHOULD add its state evaluation information to this field.
+              type: object
+          type: object
+      scope: Namespaced
+      userReadable: false
+    name: v0-0
+    served: true
+  - kinds:
+    - conversion: false
+      kind: CustomKind
+      plural: CustomKinds
+      resource: customkinds
+      schemas:
+        CustomKind:
+          properties:
+            spec:
+              $ref: '#/components/schemas/spec'
+            status:
+              $ref: '#/components/schemas/status'
+          required:
+          - spec
+        InnerObject1:
+          additionalProperties: false
+          properties:
+            innerField1:
+              type: string
+            innerField2:
+              items:
+                type: string
+              type: array
+            innerField3:
+              items:
+                $ref: '#/components/schemas/InnerObject2'
+              type: array
+            innerField4:
+              items:
+                additionalProperties: true
+                type: object
+              type: array
+          required:
+          - innerField1
+          - innerField2
+          - innerField3
+          - innerField4
+          type: object
+        InnerObject2:
+          additionalProperties: false
+          properties:
+            details:
+              additionalProperties: true
+              type: object
+            name:
+              type: string
+          required:
+          - name
+          - details
+          type: object
+        OperatorState:
+          additionalProperties: false
+          properties:
+            descriptiveState:
+              description: descriptiveState is an optional more descriptive state
+                field which has no requirements on format
+              type: string
+            details:
+              additionalProperties: true
+              description: details contains any extra information that is operator-specific
+              type: object
+            lastEvaluation:
+              description: lastEvaluation is the ResourceVersion last evaluated
+              type: string
+            state:
+              description: |-
+                state describes the state of the lastEvaluation.
+                It is limited to three possible states for machine evaluation.
+              enum:
+              - success
+              - in_progress
+              - failed
+              type: string
+          required:
+          - lastEvaluation
+          - state
+          type: object
+        RecursiveList:
+          additionalProperties: false
+          properties:
+            next:
+              $ref: '#/components/schemas/RecursiveList'
+            val:
+              type: string
+          required:
+          - val
+          type: object
+        Type1:
+          additionalProperties: false
+          properties:
+            group:
+              type: string
+            options:
+              items:
+                type: string
+              type: array
+            type:
+              allOf:
+              - $ref: '#/components/schemas/UnionTypeDiscriminator'
+              default: Type1
+          required:
+          - type
+          - group
+          type: object
+        Type2:
+          additionalProperties: false
+          properties:
+            details:
+              additionalProperties: true
+              type: object
+            group:
+              type: string
+            type:
+              allOf:
+              - $ref: '#/components/schemas/UnionTypeDiscriminator'
+              default: Type2
+          required:
+          - type
+          - group
+          - details
+          type: object
+        UnionType:
+          oneOf:
+          - $ref: '#/components/schemas/Type1'
+          - $ref: '#/components/schemas/Type2'
+        UnionTypeDiscriminator:
+          enum:
+          - Type1
+          - Type2
+          type: string
+        spec:
+          additionalProperties: false
+          properties:
+            boolField:
+              default: false
+              type: boolean
+            enum:
+              default: default
+              enum:
+              - val1
+              - val2
+              - val3
+              - val4
+              - default
+              type: string
+            exclusiveInt:
+              exclusiveMaximum: true
+              exclusiveMinimum: true
+              maximum: 100
+              minimum: 10
+              type: integer
+            field1:
+              type: string
+            floatField:
+              type: number
+            i32:
+              maximum: 123456
+              type: integer
+            i64:
+              minimum: 123456
+              type: integer
+            inner:
+              $ref: '#/components/schemas/InnerObject1'
+            linkedList:
+              $ref: '#/components/schemas/RecursiveList'
+            map:
+              additionalProperties:
+                $ref: '#/components/schemas/Type2'
+              type: object
+            timestamp:
+              format: date-time
+              type: string
+            union:
+              $ref: '#/components/schemas/UnionType'
+          required:
+          - field1
+          - inner
+          - union
+          - map
+          - timestamp
+          - enum
+          - i32
+          - i64
+          - boolField
+          - floatField
+          - linkedList
+          - exclusiveInt
+          type: object
+        status:
+          additionalProperties: {}
+          properties:
+            additionalFields:
+              additionalProperties: true
+              description: additionalFields is reserved for future use
+              type: object
+            operatorStates:
+              additionalProperties:
+                $ref: '#/components/schemas/OperatorState'
+              description: |-
+                operatorStates is a map of operator ID to operator state evaluations.
+                Any operator which consumes this kind SHOULD add its state evaluation information to this field.
+              type: object
+            statusField1:
+              type: string
+          required:
+          - statusField1
+          type: object
+      scope: Namespaced
+      userReadable: false
+    name: v1-0
+    served: true

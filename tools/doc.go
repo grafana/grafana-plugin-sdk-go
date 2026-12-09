@@ -6,6 +6,8 @@
 //
 //   - build: the standard mage targets for building plugins.
 //   - e2e/mage: the mage targets for end-to-end test fixtures.
+//   - codegen: kind and app manifest code generation from CUE (codegen/cuekind), copied
+//     from grafana-app-sdk v0.65.0.
 //
-// Code generation and the plugin CLI from grafana-app-sdk move here too.
+// The plugin CLI from grafana-app-sdk moves here too.
 package tools

@@ -1,0 +1,19 @@
+// Code generated - EDITING IS FUTILE. DO NOT EDIT.
+
+package v0_0
+
+// +k8s:openapi-gen=true
+type Spec struct {
+	Field1          string `json:"field1"`
+	DeprecatedField string `json:"deprecatedField"`
+}
+
+// NewSpec creates a new Spec object.
+func NewSpec() *Spec {
+	return &Spec{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for Spec.
+func (Spec) OpenAPIModelName() string {
+	return "codegen-tests.pkg.generated.customkind.v0_0.Spec"
+}

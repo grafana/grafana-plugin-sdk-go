@@ -1,0 +1,24 @@
+// Code generated - EDITING IS FUTILE. DO NOT EDIT.
+
+package v3
+
+// query is the schema of the query parameters, whose fields are the parameters.
+// Deprecated: declare them in parameters, with in: "query".
+type GetTestKindSearchResultRequestParams struct {
+	Q      string `json:"q"`
+	Limit  *int64 `json:"limit,omitempty"`
+	Offset *int64 `json:"offset,omitempty"`
+}
+
+// NewGetTestKindSearchResultRequestParams creates a new GetTestKindSearchResultRequestParams object.
+func NewGetTestKindSearchResultRequestParams() *GetTestKindSearchResultRequestParams {
+	return &GetTestKindSearchResultRequestParams{
+		Limit:  (func(input int64) *int64 { return &input })(10),
+		Offset: (func(input int64) *int64 { return &input })(0),
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for GetTestKindSearchResultRequestParams.
+func (GetTestKindSearchResultRequestParams) OpenAPIModelName() string {
+	return "codegen-tests.pkg.generated.testapp.v3.GetTestKindSearchResultRequestParams"
+}
