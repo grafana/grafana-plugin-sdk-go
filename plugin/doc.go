@@ -1,8 +1,9 @@
-// Package plugin is the entry point for v3 plugins: plugin.Run(provider) serves every app,
-// datasources included, as a go-plugin subprocess or in server mode.
+// Package plugin is the entry point for v3 plugins: Run serves an App to Grafana over the
+// grafana.plugin.v3 services, as a go-plugin subprocess, in server mode, or standalone when
+// debugging. It serves no plugin protocol v2 services and does not link their protobuf.
 //
-// It moves here from grafana-app-sdk's plugin package. Options that need Kubernetes live in
-// the k8s package instead.
+// It is grafana-app-sdk's plugin package (v0.65.0), moved here under the same name, without
+// the options that served v0 handlers (WithAppFunc, WithManageOpts).
 //
-// This package is a placeholder in the v3 layout. It is EXPERIMENTAL and will change.
+// It is EXPERIMENTAL and will change.
 package plugin

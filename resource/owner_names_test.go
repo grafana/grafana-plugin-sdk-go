@@ -1,0 +1,66 @@
+package resource_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+)
+
+func TestParseOwnerFromName(t *testing.T) {
+	tests := []struct {
+		name   string
+		input  string
+		output resource.OwnerReference
+		found  bool
+	}{
+		{
+			name:   "invalid",
+			input:  "xxx-yyy",
+			output: resource.OwnerReference{},
+			found:  false,
+		},
+		{
+			name:   "with user",
+			input:  "user-a",
+			output: resource.UserOwner("a"),
+			found:  true,
+		},
+		{
+			name:   "missing user",
+			input:  "user-",
+			output: resource.OwnerReference{},
+			found:  false,
+		},
+		{
+			name:   "with team",
+			input:  "team-b",
+			output: resource.TeamOwner("b"),
+			found:  true,
+		},
+		{
+			name:   "missing team",
+			input:  "team-",
+			output: resource.OwnerReference{},
+			found:  false,
+		},
+		{
+			name:   "for namespace",
+			input:  "namespace",
+			output: resource.NamespaceOwner(),
+			found:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			output, found := resource.ParseOwnerFromName(tt.input)
+			require.Equal(t, tt.output, output)
+			require.Equal(t, tt.found, found)
+			if tt.found {
+				require.Equal(t, tt.input, output.AsName())
+			}
+		})
+	}
+}

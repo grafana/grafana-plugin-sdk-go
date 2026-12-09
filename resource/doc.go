@@ -1,8 +1,7 @@
 // Package resource holds the resource types that apps and datasources share, such as
 // resource.Kind and resource objects, built on apimachinery types.
 //
-// It moves here from grafana-app-sdk's resource package. Client implementations go to the
-// k8s package, so core plugin code never imports client-go.
+// It is grafana-app-sdk's resource package (v0.65.0), moved here under the same name.
 //
-// This package is a placeholder in the v3 layout. It is EXPERIMENTAL and will change.
+// It is EXPERIMENTAL and will change.
 package resource
