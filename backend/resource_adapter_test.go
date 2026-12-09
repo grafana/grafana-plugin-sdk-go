@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/genproto/pluginv2"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
 
 func TestCallResource(t *testing.T) {

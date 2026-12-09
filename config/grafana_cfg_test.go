@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/featuretoggles"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 )
 
 func splitSetIsEnabled(cfg map[string]string, f string) bool {

@@ -10,9 +10,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/data"
-	"github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/jsoniter"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 var errCut = errors.New("cut")

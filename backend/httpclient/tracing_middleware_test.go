@@ -14,8 +14,8 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.25.0"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tracerprovider"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 )
 
 func TestTracingMiddlewareWithDefaultTracerDataRace(t *testing.T) {

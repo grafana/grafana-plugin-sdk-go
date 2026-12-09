@@ -5,7 +5,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/useragent"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
 )
 
 var (

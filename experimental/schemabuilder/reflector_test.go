@@ -15,8 +15,8 @@ import (
 	"github.com/invopop/jsonschema"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/data"
-	apisdata "github.com/grafana/grafana-plugin-sdk-go/experimental/apis/datasource/v0alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	apisdata "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/apis/datasource/v0alpha1"
 )
 
 //go:embed testdata/draft-04-schema.json
@@ -27,11 +27,11 @@ func TestWriteQuerySchema(t *testing.T) {
 		PluginID: []string{"dummy"},
 		ScanCode: []CodePaths{
 			{
-				BasePackage: "github.com/grafana/grafana-plugin-sdk-go/experimental/apis",
+				BasePackage: "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/apis",
 				CodePath:    "../apis/datasource/v0alpha1",
 			},
 			{
-				BasePackage: "github.com/grafana/grafana-plugin-sdk-go/data",
+				BasePackage: "github.com/grafana/grafana-plugin-sdk-go/v3/data",
 				CodePath:    "../../data",
 			},
 		},
@@ -78,7 +78,7 @@ func TestWriteQuerySchema(t *testing.T) {
 	require.NoError(t, err)
 	validateOpenAPIv2Schema(t, bytes, outfile)
 
-	def := apisdata.GetOpenAPIDefinitions(nil)["github.com/grafana/grafana-plugin-sdk-go/experimental/apis/datasource/v0alpha1.QueryTypeDefinitionSpec"]
+	def := apisdata.GetOpenAPIDefinitions(nil)["github.com/grafana/grafana-plugin-sdk-go/v3/experimental/apis/datasource/v0alpha1.QueryTypeDefinitionSpec"]
 	require.Equal(t, query.Properties.Len(), len(def.Schema.Properties))
 }
 

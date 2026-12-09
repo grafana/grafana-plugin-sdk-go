@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/slo"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/slo/test"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/slo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/slo/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -6,15 +6,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	data "github.com/grafana/grafana-plugin-sdk-go/experimental/apis/datasource/v0alpha1"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/schemabuilder"
+	data "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/apis/datasource/v0alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/schemabuilder"
 )
 
 func TestPluginSchema(t *testing.T) {
 	schema, err := schemabuilder.NewSchemaBuilder(schemabuilder.BuilderOptions{
 		PluginID: []string{"__expr__"},
 		ScanCode: []schemabuilder.CodePaths{{
-			BasePackage: "github.com/grafana/grafana-plugin-sdk-go/experimental/schemabuilder/example",
+			BasePackage: "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/schemabuilder/example",
 			CodePath:    "./",
 		}},
 		Enums: []reflect.Type{

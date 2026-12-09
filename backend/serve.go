@@ -22,13 +22,13 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/grpcplugin"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/tracing"
-	"github.com/grafana/grafana-plugin-sdk-go/genproto/pluginv2"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/standalone"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tracerprovider"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/standalone"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 )
 
 const defaultServerMaxReceiveMessageSize = 1024 * 1024 * 16

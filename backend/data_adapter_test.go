@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/status"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -18,9 +18,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	grpcstatus "google.golang.org/grpc/status"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/genproto/pluginv2"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
 
 type fakeDataHandlerWithOAuth struct {

@@ -4,8 +4,8 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 
-	"github.com/grafana/grafana-plugin-sdk-go/data"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 // ExperimentalJSONV2Options selects the streaming v2 codecs for query responses, frames and metadata.

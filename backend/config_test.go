@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/proxy"
-	"github.com/grafana/grafana-plugin-sdk-go/config"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/featuretoggles"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 )
 
 func TestConfig(t *testing.T) {

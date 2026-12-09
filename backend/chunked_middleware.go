@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/data"
-	"github.com/grafana/grafana-plugin-sdk-go/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 )
 
 type rawChunkSink interface {

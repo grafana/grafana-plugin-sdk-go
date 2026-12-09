@@ -13,7 +13,7 @@ package main
 
 import (
 	// mage:import
-	build "github.com/grafana/grafana-plugin-sdk-go/build"
+	build "github.com/grafana/grafana-plugin-sdk-go/v3/build"
 )
 
 // Default configures the default target.

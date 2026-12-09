@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 // The slice data in the Field is a not exported, so methods on the Field are used to to manipulate its data.

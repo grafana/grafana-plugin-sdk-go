@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 )
 
 // FromAlertHeaderName is the header name used to mark a request as originating

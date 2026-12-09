@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/featuretoggles"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 )
 
 // NewInstanceManagerWrapper creates a new instance manager that dynamically selects

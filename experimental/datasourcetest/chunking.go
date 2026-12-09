@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"iter"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/data"
-	"github.com/grafana/grafana-plugin-sdk-go/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 )
 
 // Experimental: AccumulateArrow collects a stream of Arrow chunks into one QueryDataResponse.

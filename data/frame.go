@@ -23,7 +23,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
-	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 // Frame is a columnar data structure where each column is a Field.

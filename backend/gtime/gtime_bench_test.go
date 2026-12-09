@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// go test -benchmem -run=^$ -bench=BenchmarkParse$ github.com/grafana/grafana-plugin-sdk-go/backend/gtime/ -memprofile p_mem.out -count 6 | tee pmem.0.txt
+// go test -benchmem -run=^$ -bench=BenchmarkParse$ github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime/ -memprofile p_mem.out -count 6 | tee pmem.0.txt
 func BenchmarkParse(b *testing.B) {
 	testCases := []struct {
 		name  string

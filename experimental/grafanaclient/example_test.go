@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/datasource"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/grafanaclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/datasource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/grafanaclient"
 )
 
 // teamsDataSource reads teams using the incoming request's identity.

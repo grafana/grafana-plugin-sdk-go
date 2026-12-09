@@ -13,10 +13,10 @@ import (
 	j "github.com/json-iterator/go"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/data"
-	"github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/jsoniter"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 // jsoniterCodecs pins a test to the json-iterator codecs, whatever GF_PLUGIN_JSON_V2 says.

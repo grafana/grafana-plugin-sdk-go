@@ -3,7 +3,7 @@ package sqlutil
 import (
 	"errors"
 
-	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 // NewFrame creates a new data.Frame with empty fields given the columns and converters

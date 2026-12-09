@@ -1,6 +1,6 @@
 package backend
 
-import "github.com/grafana/grafana-plugin-sdk-go/data"
+import "github.com/grafana/grafana-plugin-sdk-go/v3/data"
 
 // FrameResponse creates a DataResponse that contains the Framer's data.Frames.
 func FrameResponse(f data.Framer) *DataResponse {

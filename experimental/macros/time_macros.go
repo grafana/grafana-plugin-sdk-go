@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 )
 
 func FromMacro(inputString string, timeRange backend.TimeRange) (string, error) {

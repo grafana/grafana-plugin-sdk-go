@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/useragent"
-	"github.com/grafana/grafana-plugin-sdk-go/build/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
 )
 
 // UserAgentMiddlewareName is the middleware name used by UserAgentMiddleware.

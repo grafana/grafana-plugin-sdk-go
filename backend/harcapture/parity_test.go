@@ -10,7 +10,7 @@ import (
 
 	chhar "github.com/chromedp/cdproto/har"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/querycapture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/querycapture"
 )
 
 // TestHARParity_UnmarshalsIntoChromedpHAR verifies our hand-rolled HAR output parses into the

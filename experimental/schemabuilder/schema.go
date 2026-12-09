@@ -6,7 +6,7 @@ import (
 
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/experimental/apis/datasource/v0alpha1"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/apis/datasource/v0alpha1"
 )
 
 // The k8s compatible jsonschema version

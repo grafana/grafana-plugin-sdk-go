@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/querycapture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/querycapture"
 )
 
 // queryMimeType labels the statement carried in a query entry's postData. HAR has no notion of a

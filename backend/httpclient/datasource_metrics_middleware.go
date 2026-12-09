@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	endpointctx "github.com/grafana/grafana-plugin-sdk-go/backend/internal/endpointctx"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	endpointctx "github.com/grafana/grafana-plugin-sdk-go/v3/backend/internal/endpointctx"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"

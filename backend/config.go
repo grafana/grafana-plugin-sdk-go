@@ -3,8 +3,8 @@ package backend
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/useragent"
-	"github.com/grafana/grafana-plugin-sdk-go/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
 )
 
 const (

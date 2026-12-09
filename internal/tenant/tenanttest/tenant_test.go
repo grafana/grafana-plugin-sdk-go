@@ -5,15 +5,15 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/internal/testutil"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/testutil"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/datasource"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
-	experimentalDS "github.com/grafana/grafana-plugin-sdk-go/experimental/datasourcetest"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/datasource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
+	experimentalDS "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/datasourcetest"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
 
 const (

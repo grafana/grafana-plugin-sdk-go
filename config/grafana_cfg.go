@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/proxy"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/featuretoggles"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/togglelist"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/togglelist"
 )
 
 const (

@@ -45,9 +45,9 @@ package main
  
 import (
 	// mage:import
-	build "github.com/grafana/grafana-plugin-sdk-go/build"
+	build "github.com/grafana/grafana-plugin-sdk-go/v3/build"
 +	// mage:import
-+	_ "github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/mage"
++	_ "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/mage"
 )
 ```
 
@@ -249,15 +249,15 @@ package main
 
 import (
 	// mage:import
-	build "github.com/grafana/grafana-plugin-sdk-go/build"
+	build "github.com/grafana/grafana-plugin-sdk-go/v3/build"
 
 	"bytes"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/config"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/fixture"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/storage"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/fixture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/storage"
 )
 
 // Default configures the default target.

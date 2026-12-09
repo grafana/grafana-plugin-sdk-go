@@ -19,7 +19,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
 )
 
 const authTestPluginID = "my-app"

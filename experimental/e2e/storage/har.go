@@ -14,7 +14,7 @@ import (
 
 	"github.com/chromedp/cdproto/har"
 	"github.com/google/uuid"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/utils"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/utils"
 )
 
 // harFiles is a global map of HAR files that are currently being read or written.

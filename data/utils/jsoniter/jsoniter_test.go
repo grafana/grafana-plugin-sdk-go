@@ -10,8 +10,8 @@ import (
 	j "github.com/json-iterator/go"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	sdkjsoniter "github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	sdkjsoniter "github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/jsoniter"
 )
 
 func TestNewIterator(t *testing.T) {

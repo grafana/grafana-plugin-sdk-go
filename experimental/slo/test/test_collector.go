@@ -1,7 +1,7 @@
 package test
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/slo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/slo"
 )
 
 type Collector struct {

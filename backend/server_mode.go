@@ -21,7 +21,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
 )
 
 const (

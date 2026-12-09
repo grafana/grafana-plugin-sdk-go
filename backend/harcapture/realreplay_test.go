@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/storage"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/utils"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/storage"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/utils"
 )
 
 // TestHARReplay_RealCapturedFile replays an actual diagnostics-bundle traffic.har through the

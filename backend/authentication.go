@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
 )
 
 // withAuthentication resolves opts.Authentication from the environment, and

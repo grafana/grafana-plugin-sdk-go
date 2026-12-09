@@ -5,10 +5,10 @@ import (
 	"log"
 	"os"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/tracing"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/automanagement"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/automanagement"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/buildinfo"
 )
 
 // ManageOpts can modify Manage behavior.

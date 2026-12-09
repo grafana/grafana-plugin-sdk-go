@@ -8,7 +8,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/experimental/apis/datasource/v0alpha1"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/apis/datasource/v0alpha1"
 )
 
 type SchemaProvider interface {

@@ -7,7 +7,7 @@ import (
 	"maps"
 	"os"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 
 	jose "gopkg.in/go-jose/go-jose.v2"
 )

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 )
 
 // HTTPSettings is a convenient struct for holding decoded HTTP settings from

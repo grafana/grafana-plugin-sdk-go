@@ -16,8 +16,8 @@ import (
 	"github.com/apache/arrow-go/v18/arrow/array"
 	jsoniter "github.com/json-iterator/go"
 
-	sdkjsoniter "github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
-	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
+	sdkjsoniter "github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/jsoniter"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 func init() { //nolint:gochecknoinits

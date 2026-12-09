@@ -2,10 +2,10 @@ package data_test
 
 import (
 	jsonv2 "encoding/json/v2"
-	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 // codecs lists both JSON codecs. Tests run a subtest for each and call use(t) first.

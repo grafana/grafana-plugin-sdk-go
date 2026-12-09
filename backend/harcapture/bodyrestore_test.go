@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/querycapture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/querycapture"
 )
 
 // flakyBody yields data and then returns err (not io.EOF), simulating a body whose read fails

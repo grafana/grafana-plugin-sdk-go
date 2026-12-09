@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/marketplace/licensing"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/marketplace/licensing"
 )
 
 func TestReadPluginLicenseFallbackFileName(t *testing.T) {

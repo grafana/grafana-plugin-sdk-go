@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/handlertest"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/handlertest"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 )
 
 const loggerMiddlewareChildEnv = "SDK_TEST_LOGGER_MIDDLEWARE_CHILD"

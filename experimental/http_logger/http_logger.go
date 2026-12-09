@@ -9,9 +9,9 @@ import (
 	"path"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/fixture"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/storage"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/utils"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/fixture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/storage"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/utils"
 )
 
 const (

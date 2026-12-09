@@ -12,10 +12,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/config"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/fixture"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/storage"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/fixture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/storage"
 )
 
 const handlerFoo = "/foo"

@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 )
 
 // New creates a new backend.CallResourceHandler adapter for

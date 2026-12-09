@@ -9,10 +9,10 @@ import (
 
 	"github.com/elazarl/goproxy"
 
-	ca "github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/certificate_authority"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/config"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/fixture"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/utils"
+	ca "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/certificate_authority"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/fixture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/utils"
 )
 
 // ProxyMode is the record or playback mode of the Proxy.
@@ -177,6 +177,6 @@ func setupCA(cfg *config.Config) error {
 	goproxy.GoproxyCa = goproxyCa
 	goproxy.OkConnect = &goproxy.ConnectAction{Action: goproxy.ConnectAccept, TLSConfig: goproxy.TLSConfigFromCA(&goproxyCa)}
 	goproxy.MitmConnect = &goproxy.ConnectAction{Action: goproxy.ConnectMitm, TLSConfig: goproxy.TLSConfigFromCA(&goproxyCa)}
-goproxy.RejectConnect = &goproxy.ConnectAction{Action: goproxy.ConnectReject, TLSConfig: goproxy.TLSConfigFromCA(&goproxyCa)}
+	goproxy.RejectConnect = &goproxy.ConnectAction{Action: goproxy.ConnectReject, TLSConfig: goproxy.TLSConfigFromCA(&goproxyCa)}
 	return nil
 }

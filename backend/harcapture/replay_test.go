@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/storage"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/storage"
 )
 
 // TestHARReplay_ThroughFixtureStorage captures a request/response with our middleware's HAR buffer,

@@ -7,7 +7,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/embedded"
 
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
 
 const (

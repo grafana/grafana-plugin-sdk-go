@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/status"
 	"github.com/stretchr/testify/require"
 )
 

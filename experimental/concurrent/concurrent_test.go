@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/stretchr/testify/require"
 )
 

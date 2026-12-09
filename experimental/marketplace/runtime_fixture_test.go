@@ -16,8 +16,8 @@ import (
 	plugin "github.com/hashicorp/go-plugin"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/grpcplugin"
-	"github.com/grafana/grafana-plugin-sdk-go/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 )
 
 const runtimeCallTimeout = 30 * time.Second

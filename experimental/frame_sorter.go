@@ -1,6 +1,6 @@
 package experimental
 
-import "github.com/grafana/grafana-plugin-sdk-go/data"
+import "github.com/grafana/grafana-plugin-sdk-go/v3/data"
 
 // NewFrameSorter returns a new frameSorter.
 func NewFrameSorter(frame *data.Frame, sortField *data.Field) FrameSorter {

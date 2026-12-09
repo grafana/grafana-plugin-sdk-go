@@ -11,7 +11,7 @@ import (
 	"github.com/gobwas/glob"
 	jose "gopkg.in/go-jose/go-jose.v2"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 )
 
 // GracePeriod is how long after its license expiration (lexp) an expired token is still accepted.

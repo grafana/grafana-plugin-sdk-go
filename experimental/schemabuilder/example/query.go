@@ -1,6 +1,6 @@
 package example
 
-import "github.com/grafana/grafana-plugin-sdk-go/data"
+import "github.com/grafana/grafana-plugin-sdk-go/v3/data"
 
 // +enum
 type QueryType string

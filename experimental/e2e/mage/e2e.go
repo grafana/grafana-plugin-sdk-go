@@ -3,11 +3,11 @@ package mage
 import (
 	"fmt"
 
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e"
-	ca "github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/certificate_authority"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/config"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/fixture"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/storage"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e"
+	ca "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/certificate_authority"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/fixture"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/e2e/storage"
 	"github.com/magefile/mage/mg"
 )
 

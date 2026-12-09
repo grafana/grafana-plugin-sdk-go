@@ -6,7 +6,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/grafana/grafana-plugin-sdk-go/build/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
 )
 
 var (

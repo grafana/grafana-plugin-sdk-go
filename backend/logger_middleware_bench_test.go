@@ -7,9 +7,9 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/handlertest"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/handlertest"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/log"
 )
 
 // Set GF_PLUGIN_LOG_LEVEL to compare levels. The lines go to io.Discard, so this measures their encoding only.

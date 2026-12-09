@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/experimental/authclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/authclient"
 )
 
 const (
@@ -35,22 +35,22 @@ func TestNew(t *testing.T) {
 				}, authclient.AuthOptions{
 					AuthMethod: authclient.AuthMethodOAuth2,
 					OAuth2Options: &authclient.OAuth2Options{
-					OAuth2Type: authclient.OAuth2TypeClientCredentials,
-					TokenURL:   server.URL + handlerToken,
-				},
-			})
-			require.Nil(t, err)
-			require.NotNil(t, hc)
-			res, err := hc.Get(server.URL + handlerFoo)
-			require.Nil(t, err)
-			require.NotNil(t, res)
-			if res != nil && res.Body != nil {
-				defer func() { _ = res.Body.Close() }()
-			}
-			bodyBytes, err := io.ReadAll(res.Body)
-			require.Nil(t, err)
-			assert.Equal(t, http.StatusOK, res.StatusCode)
-			assert.Equal(t, `"hello world"`, string(bodyBytes))
+						OAuth2Type: authclient.OAuth2TypeClientCredentials,
+						TokenURL:   server.URL + handlerToken,
+					},
+				})
+				require.Nil(t, err)
+				require.NotNil(t, hc)
+				res, err := hc.Get(server.URL + handlerFoo)
+				require.Nil(t, err)
+				require.NotNil(t, res)
+				if res != nil && res.Body != nil {
+					defer func() { _ = res.Body.Close() }()
+				}
+				bodyBytes, err := io.ReadAll(res.Body)
+				require.Nil(t, err)
+				assert.Equal(t, http.StatusOK, res.StatusCode)
+				assert.Equal(t, `"hello world"`, string(bodyBytes))
 			})
 			t.Run("valid client credentials with basic auth settings", func(t *testing.T) {
 				hc, err := authclient.New(httpclient.Options{

@@ -3,7 +3,7 @@ package backend
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/internal/tenant"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
 
 // newTenantIDMiddleware creates a new handler middleware that extract tenant ID from the incoming gRPC context, if available.

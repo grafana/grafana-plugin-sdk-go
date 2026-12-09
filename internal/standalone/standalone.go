@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/internal"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal"
 )
 
 var (

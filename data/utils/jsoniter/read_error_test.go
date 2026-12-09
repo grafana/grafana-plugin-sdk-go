@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	sdkjsoniter "github.com/grafana/grafana-plugin-sdk-go/data/utils/jsoniter"
+	sdkjsoniter "github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/jsoniter"
 )
 
 type nestedItem struct {

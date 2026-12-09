@@ -3,7 +3,7 @@ package backend
 import (
 	"context"
 
-	endpointctx "github.com/grafana/grafana-plugin-sdk-go/backend/internal/endpointctx"
+	endpointctx "github.com/grafana/grafana-plugin-sdk-go/v3/backend/internal/endpointctx"
 )
 
 // Endpoint used for defining names for endpoints/handlers.
