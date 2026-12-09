@@ -1,27 +1,23 @@
 package grpcplugin
 
 import (
-	plugin "github.com/hashicorp/go-plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 )
 
 const (
 	// ProtocolVersion is the current (latest) supported protocol version.
-	ProtocolVersion = 2
+	ProtocolVersion = serve.ProtocolVersion
 
 	// MagicCookieKey is the the magic cookie key that will be used for negotiating
 	// between plugin host and client.
 	// Should NEVER be changed.
-	MagicCookieKey = "grafana_plugin_type"
+	MagicCookieKey = serve.MagicCookieKey
 
 	// MagicCookieValue is the the magic cookie value that will be used for negotiating
 	// between plugin host and client.
 	// Should NEVER be changed.
-	MagicCookieValue = "datasource"
+	MagicCookieValue = serve.MagicCookieValue
 )
 
 // handshake is the HandshakeConfig used to configure clients and servers.
-var handshake = plugin.HandshakeConfig{
-	ProtocolVersion:  ProtocolVersion,
-	MagicCookieKey:   MagicCookieKey,
-	MagicCookieValue: MagicCookieValue,
-}
+var handshake = serve.Handshake

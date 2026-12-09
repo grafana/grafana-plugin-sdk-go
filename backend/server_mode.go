@@ -6,22 +6,19 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"net/http/pprof"
-	"os"
 	"os/signal"
 	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/hashicorp/go-plugin"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -30,66 +27,32 @@ const (
 	// its gRPC on this address, such as ":50051". See ServeServer.
 	//
 	// This is EXPERIMENTAL and is subject to change.
-	EnvVarServerAddress = "GF_PLUGIN_SERVER_ADDRESS"
+	EnvVarServerAddress = serve.EnvVarServerAddress
 
 	// EnvVarAdminAddress is the address of server mode's admin HTTP server.
 	// It defaults to ":9090".
-	EnvVarAdminAddress = "GF_PLUGIN_ADMIN_ADDRESS"
+	EnvVarAdminAddress = serve.EnvVarAdminAddress
 
 	// EnvVarAdminPprof, set to "true", adds /debug/pprof to the admin server.
-	EnvVarAdminPprof = "GF_PLUGIN_ADMIN_PPROF"
+	EnvVarAdminPprof = serve.EnvVarAdminPprof
 
 	// EnvVarServerShutdownTimeout bounds how long server mode lets calls in
 	// flight finish on shutdown, as a Go duration such as "30s". It defaults
 	// to 10s.
-	EnvVarServerShutdownTimeout = "GF_PLUGIN_SERVER_SHUTDOWN_TIMEOUT"
+	EnvVarServerShutdownTimeout = serve.EnvVarServerShutdownTimeout
 
-	defaultAdminAddress          = ":9090"
-	defaultServerShutdownTimeout = 10 * time.Second
-
-	// serverMaxMessageSize is server mode's default limit on received and
-	// sent messages, matching the clients that dial plugins directly.
-	serverMaxMessageSize = 100 * 1024 * 1024
+	serverMaxMessageSize = serve.ServerMaxMessageSize
 )
 
 // ServerSettings configure server mode. See ServeServer.
 //
 // This is EXPERIMENTAL and is subject to change.
-type ServerSettings struct {
-	// Address is the address the plugin's gRPC is served on.
-	Address string
-	// AdminAddress is the address of the admin HTTP server.
-	AdminAddress string
-	// Pprof adds /debug/pprof to the admin server.
-	Pprof bool
-	// ShutdownTimeout bounds how long calls in flight get to finish on
-	// shutdown.
-	ShutdownTimeout time.Duration
-}
+type ServerSettings = serve.ServerSettings
 
 // ServerSettingsFromEnv returns the server mode settings in the environment,
 // and whether server mode is enabled: it is when EnvVarServerAddress is set.
 func ServerSettingsFromEnv() (ServerSettings, bool, error) {
-	s := ServerSettings{
-		Address:         os.Getenv(EnvVarServerAddress),
-		AdminAddress:    os.Getenv(EnvVarAdminAddress),
-		Pprof:           os.Getenv(EnvVarAdminPprof) == "true",
-		ShutdownTimeout: defaultServerShutdownTimeout,
-	}
-	if s.Address == "" {
-		return s, false, nil
-	}
-	if s.AdminAddress == "" {
-		s.AdminAddress = defaultAdminAddress
-	}
-	if v := os.Getenv(EnvVarServerShutdownTimeout); v != "" {
-		d, err := time.ParseDuration(v)
-		if err != nil {
-			return s, true, fmt.Errorf("%s: %w", EnvVarServerShutdownTimeout, err)
-		}
-		s.ShutdownTimeout = d
-	}
-	return s, true, nil
+	return serve.ServerSettingsFromEnv()
 }
 
 // ServeServer serves the plugin's gRPC on s.Address until the process gets
@@ -216,27 +179,7 @@ func serveServer(ctx context.Context, pluginID string, opts ServeOpts, s ServerS
 	return runErr
 }
 
-// adminHandler serves server mode's admin endpoints. They are unauthenticated:
-// expose the admin address only to the kubelet and the metrics scraper.
+// adminHandler serves server mode's admin endpoints (see serve.AdminHandler).
 func adminHandler(ready *atomic.Bool, withPprof bool) http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle("GET /metrics", promhttp.HandlerFor(prometheus.DefaultGatherer, promhttp.HandlerOpts{}))
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("ok\n"))
-	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
-		if !ready.Load() {
-			http.Error(w, "not ready", http.StatusServiceUnavailable)
-			return
-		}
-		_, _ = w.Write([]byte("ok\n"))
-	})
-	if withPprof {
-		mux.HandleFunc("/debug/pprof/", pprof.Index)
-		mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
-		mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
-		mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
-		mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
-	}
-	return mux
+	return serve.AdminHandler(ready, withPprof)
 }
