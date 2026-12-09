@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-app-sdk/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 func TestRouteSchemaSet(t *testing.T) {

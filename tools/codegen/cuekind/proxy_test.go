@@ -10,9 +10,9 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-app-sdk/app"
-	"github.com/grafana/grafana-app-sdk/app/appmanifest/v1alpha2"
-	"github.com/grafana/grafana-app-sdk/routes"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 

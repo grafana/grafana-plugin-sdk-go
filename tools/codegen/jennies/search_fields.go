@@ -7,7 +7,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"github.com/grafana/grafana-app-sdk/searchfields"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/searchfields"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
 

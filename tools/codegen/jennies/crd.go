@@ -14,8 +14,8 @@ import (
 	"github.com/grafana/codejen"
 	"github.com/grafana/cog"
 
-	"github.com/grafana/grafana-app-sdk/app"
-	"github.com/grafana/grafana-app-sdk/k8s"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
 

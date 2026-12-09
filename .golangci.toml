@@ -46,5 +46,5 @@ text = "embedlit"
 
 # Tests moved from grafana-app-sdk (v0.65.0) carry its lint debt; clean up incrementally.
 [[linters.exclusions.rules]]
-path = '^(app|resource|simple|operator|k8s|health|metrics|resourcebus|plugin)/.*_test\.go'
+path = '^(app|resource|routes|searchfields|simple|operator|k8s|health|metrics|resourcebus|plugin)/.*_test\.go'
 linters = ["errcheck", "errorlint", "gosec", "govet", "modernize", "staticcheck", "thelper", "unparam", "unused", "whitespace", "gocritic", "ineffassign", "bodyclose", "gocyclo", "misspell", "unconvert", "copyloopvar", "nakedret", "dogsled"]

@@ -10,7 +10,7 @@ import ({{ range .CustomMetadataFields }}{{ range $imp := .GoType.AdditionalImpo
     "encoding/json"
     "io"
 
-    "github.com/grafana/grafana-app-sdk/resource"
+    "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // JSONCodec is an implementation of resource.Codec for kubernetes JSON encoding using thema

@@ -10,7 +10,7 @@ import (
 	"net/url"
 
     "k8s.io/apimachinery/pkg/runtime/schema"
-	"github.com/grafana/grafana-app-sdk/resource"{{ range .Imports }}
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{ range .Imports }}
 	{{.Alias}} "{{.Path}}"{{ end }}
 )
 

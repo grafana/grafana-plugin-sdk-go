@@ -7,7 +7,7 @@ package {{.Package}}{{$root := .}}
 import ({{ range .CustomMetadataFields }}{{ range $imp := .GoType.AdditionalImports }}
 	"{{$imp}}"{{ end }}{{ end }}
 	"fmt"
-	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"

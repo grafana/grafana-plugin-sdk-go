@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"io"
 
-	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // CustomKindJSONCodec is an implementation of resource.Codec for kubernetes JSON encoding

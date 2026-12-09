@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/grafana/grafana-app-sdk/app"
-	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	v0_0 "codegen-tests/pkg/generated/customapp/v0_0"

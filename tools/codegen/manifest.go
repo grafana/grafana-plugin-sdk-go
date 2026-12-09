@@ -9,8 +9,8 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"github.com/grafana/grafana-app-sdk/app"
-	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 type AppManifest interface {

@@ -4,9 +4,9 @@ import (
     "context"
     "fmt"
 
-    "github.com/grafana/grafana-app-sdk/logging"
-    "github.com/grafana/grafana-app-sdk/operator"
-	"github.com/grafana/grafana-app-sdk/resource"
+    "github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+    "github.com/grafana/grafana-plugin-sdk-go/v3/operator"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"go.opentelemetry.io/otel"
 
 	{{ if ne .Version "" }}{{.KindPackageAlias}} "{{.Repo}}/{{.CodegenPath}}{{ if not .KindsAreGrouped }}{{end}}/{{.KindPackage}}"

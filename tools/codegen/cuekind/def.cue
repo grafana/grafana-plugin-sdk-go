@@ -294,7 +294,7 @@ SchemaWithOperatorState: Schema & {
 // #SearchField describes a field exposed for search indexing and querying.
 // The type and capabilities values, and which capabilities are valid on which
 // type, are defined by the searchfields package
-// (github.com/grafana/grafana-app-sdk/searchfields), the shared source of
+// (github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of
 // truth for both the SDK codegen validator and the runtime search backend.
 #SearchField: {
 	// name is the field name as it appears in search documents and queries.

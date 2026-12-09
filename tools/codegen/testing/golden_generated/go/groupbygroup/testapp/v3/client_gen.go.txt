@@ -8,7 +8,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
