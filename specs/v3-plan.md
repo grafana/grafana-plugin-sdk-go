@@ -35,7 +35,10 @@ These are settled. Changing one means updating this list and the design doc.
 | API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. |
 | App plugins | `plugin.Run` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
-| App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, `operator`, `k8s`, …), so an app changes only its import prefix. |
+| App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, `k8s`, …), so an app changes only its import prefix. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
+| Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
+| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `k8s.APIClient`, which `experimental/grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
+| Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
 | Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
 | pluginv2 | v3 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v3 plugin needs a Grafana that calls the v3 services. |
@@ -80,9 +83,9 @@ Exceptions:
 
 - **`backend/v0adapter`** is the migration path. It keeps v0-shaped types so existing handlers run
   unchanged, and it is the one place that converts.
-- **The app runtime** (`app`, `resource`, `simple`, `operator`) keeps its own types. They are
-  protocol-independent and also serve operators and webhooks outside plugins. `plugin/appadapter`
-  maps the messages onto them, as it did in app-sdk.
+- **The app runtime** (`app`, `resource`, `simple`) keeps its own types, for now. `plugin/appadapter`
+  maps the messages onto them, as it did in app-sdk. Apps run only as plugins, so the runtime no
+  longer needs to be protocol-independent (see [Combine and reduce](#combine-and-reduce)).
 
 Why:
 
@@ -161,6 +164,25 @@ Done:
 
   `ChunkedDataWriter` now writes `pluginv3.QueryChunkedDataResponse`. Until the next item lands, a
   datasource cannot be served on v3.
+- [x] Drop client-go, watch and native Kubernetes (`6092d0f`, `6be08fb`). The root module no longer
+  requires `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`; `tools` uses
+  apiextensions only in tests.
+  - The `k8s` resource and schemaless clients send plain HTTP requests to `/apis` through
+    `k8s.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
+    Discovery is a GET. `k8s` now holds only this client.
+  - `plugin.NewAPIClient` returns an `experimental/grafanaclient` client with token exchange (or the
+    deprecated bearer-token fallback). `app.Config.ClientGenerator` replaces `KubeConfig`, and
+    `plugin.WithClientGenerator` replaces `WithKubeConfig`.
+  - Removed: `operator` (copy it back from app-sdk if needed), `k8s/cache`, `Watch` with
+    `WatchOptions`, `WatchResponse` and `WatchEvent`, webhooks and the admission controllers, CRD
+    registration (`resource.Manager`), the negotiator, wrappers, stream errors, the dynamic patcher,
+    `k8s/token_exchange.go`, `metrics.Provider` and `Exporter`, and `health.Observer`.
+  - `simple` serves admission, conversion and routes; its informers, watchers, reconcilers and
+    unmanaged kinds are gone. `Converter` and `RawKind` moved from `k8s` to `simple`.
+  - `tools/codegen` no longer generates CRDs or operator and app scaffolding. The `genCRDs` CUE field
+    is kept, deprecated and ignored.
+  - The todo app builds without client-go, with its watchers left unwired (`TODO(resourcebus)`). A
+    stripped linux/amd64 build (`-ldflags '-w -s'`) went from 31.2 MB to 26.9 MB (-13.8%).
 
 To do:
 
@@ -179,8 +201,14 @@ To do:
   same header handling as v2 resource responses. Manifest v3 routes get it from app-sdk's
   `plugin/httpadapter`: [grafana-app-sdk#1766](https://github.com/grafana/grafana-app-sdk/pull/1766).
 - [ ] Clean up the app-sdk lint debt in the moved tests (excluded in `.golangci.toml` for now).
-- [ ] Fix the timing-sensitive `app` and `operator` tests, which sometimes fail when the whole suite runs
-  under load, and pass on their own (also seen upstream in app-sdk).
+- [ ] Fix the timing-sensitive `app` tests, which sometimes fail when the whole suite runs under load,
+  and pass on their own (also seen upstream in app-sdk).
+- [ ] Give apps a resourcebus client for resource events, in place of the watchers and reconcilers that
+  were removed with client-go. `simple.AppManagedKind` has no `Watcher` or `Reconciler` until then,
+  and the example apps leave theirs commented out with `TODO(resourcebus)`.
+- [ ] Remove the deprecated `GF_API_ACCESS_BEARER_TOKEN` fallback from `plugin.NewAPIClient` once
+  Grafana always sets the token exchange variables.
+- [ ] Decide whether `k8s`, which now holds only the HTTP resource client, keeps its name.
 - [ ] Extend the v0 adapter to datasources: `CollectMetricsHandler`, `QueryChunkedDataHandler` (or
   `QueryDataHandler`, one chunk per frame) and `StreamHandler`.
 - [ ] Run CI on pushes to `v3`: `ci.yml` already runs on every pull request, but on pushes to `main` only.
@@ -253,8 +281,8 @@ serves the v3 services, and passes its tests against them.
 ## Combine and reduce
 
 v3 holds two SDKs' worth of mechanisms for the same jobs. An audit on 2026-12-10, after pluginv2 was
-removed, found these. Each one needs one mechanism before GA. Items marked *(client work)* go with the
-removal of client-go, `operator` and webhooks, which is in progress.
+removed, found these. Each one needs one mechanism before GA. Items marked *(client work)* went with the
+removal of client-go, `operator` and webhooks (`6be08fb`).
 
 - [ ] **Tracing: three setups.**
   - `plugin.WithTracingOpts(tracing.Opts)` runs `internal/serve.SetupTracer`. It is configured by
@@ -262,21 +290,22 @@ removal of client-go, `operator` and webhooks, which is in progress.
     linking (`internal/tracerprovider`).
   - `simple.SetTraceProvider(OpenTelemetryConfig)` is app-sdk's explicit host, port and connection
     type OTLP exporter, over an insecure gRPC connection.
-  - Package tracers: `k8s.SetTracer` and `GetTracer` *(client work)*, `operator.SetTracer` (removed
-    with `operator`), `backend/tracing.DefaultTracer` with its contextual tracer, and the
-    `backend.NewTracingMiddleware(tracer)` argument.
+  - Package tracers: `k8s.SetTracer` and `GetTracer` (kept by the client rewrite, whose HTTP client
+    starts its spans from them), `backend/tracing.DefaultTracer` with its contextual tracer, and the
+    `backend.NewTracingMiddleware(tracer)` argument. `operator.SetTracer` went with `operator`.
 
   Keep the environment-driven setup that `plugin.Run` runs. Delete `simple.SetTraceProvider` and the
   package setters; packages call `otel.Tracer(name)` on the global provider.
-- [ ] **Metrics: two registration models.**
+- [x] **Metrics: two registration models.**
   - plugin-sdk registers on `prometheus.DefaultRegisterer`: the `backend` metrics middleware, the gRPC
     server metrics in `internal/serve`, and `experimental/slo`.
-  - app-sdk components return collectors through `metrics.Provider.PrometheusCollectors()`: runners,
+  - app-sdk components returned collectors through `metrics.Provider.PrometheusCollectors()`: runners,
     clients and informers.
 
-  `CollectMetrics` gathers both. Metrics are process-wide (as `CollectMetrics` already is), so register
-  everything on the default registry and drop `metrics.Provider` and the `PrometheusCollectors`
-  plumbing. Keep `metrics.Config` only if a namespace or prefix option is still needed.
+  Done *(client work)*: everything registers on the default registry through `metrics.Register`, which
+  returns the registered collector when the same one is registered twice. `metrics.Provider`,
+  `Exporter` and the `PrometheusCollectors` plumbing are gone, and `CollectMetrics` gathers only the
+  default gatherer. `metrics.Config` stays for its namespace option.
 - [ ] **Tracing and metrics run twice per call.** Handler middleware (`NewTracingMiddleware`,
   `NewMetricsMiddleware`) and `internal/serve` interceptors (`otelgrpc`, `grpc_prometheus`) both
   instrument the same call. This is the phase 3 middleware item: keep the interceptors.
@@ -290,12 +319,15 @@ removal of client-go, `operator` and webhooks, which is in progress.
   variable, read once by `plugin.Run` and passed down. This absorbs the phase 3 item that removes
   `GrafanaConfig`.
 - [ ] **Token exchange: two implementations.** `backend/auth` (`exchange.go`, `transport.go`, used by
-  `experimental/grafanaclient` and `plugin/kubeconfig.go`) and `k8s/token_exchange.go`. Keep
-  `backend/auth` *(client work)*. Also move `backend/auth` out of `backend`, for example to a top-level
-  `auth`: it serves apps and datasources alike, and `backend` is the v0-shaped package.
-- [ ] **Clients for Grafana's APIs: three.** The client-go-based `k8s` client, `plugin/kubeconfig.go`
-  with `clientgenerator.go`, and `experimental/grafanaclient`. Make it one *(client work)*.
-  `backend/httpclient`, for a datasource's own upstream, stays separate.
+  `experimental/grafanaclient`) and `k8s/token_exchange.go`. Done *(client work)*:
+  `k8s/token_exchange.go` is gone, and the resource clients exchange tokens through `grafanaclient`.
+  Also move `backend/auth` out of `backend`, for example to a top-level `auth`: it serves apps and
+  datasources alike, and `backend` is the v0-shaped package.
+- [x] **Clients for Grafana's APIs: three.** The client-go-based `k8s` client, `plugin/kubeconfig.go`
+  with `clientgenerator.go`, and `experimental/grafanaclient`. Done *(client work)*: one transport,
+  `k8s.APIClient`, which `grafanaclient.Client` implements; the `k8s` clients build requests on it,
+  and `plugin/apiclient.go` builds it. `backend/httpclient`, for a datasource's own upstream, stays
+  separate.
 - [ ] **Health: four type sets.**
   - `backend.CheckHealthHandler` and `CheckHealthResult` (hand-written);
   - `health.Check` and `Checker` (app-sdk; `App.HealthChecks`);
@@ -306,8 +338,8 @@ removal of client-go, `operator` and webhooks, which is in progress.
   phase 3. `v0adapter` keeps its mirrors.
 - [ ] **Errors: two vocabularies.**
   - plugin-sdk: `backend.ErrorSource` (plugin or downstream) with `backend.Status`.
-  - app-sdk: apimachinery `APIStatus` (`k8s.ServerResponseError`, `resource.AdmissionError`,
-    `k8s.SimpleAdmissionError`).
+  - app-sdk: apimachinery `APIStatus` (`k8s.ServerResponseError`, `resource.AdmissionError`;
+    `k8s.SimpleAdmissionError` went with the admission controllers).
 
   `plugin/appadapter/status.go` maps the app-sdk errors to gRPC statuses. Pick one error model on the
   wire, a gRPC status with the error source as a detail, and one set of constructors.
@@ -325,14 +357,16 @@ removal of client-go, `operator` and webhooks, which is in progress.
   shape.
 - [ ] **Runners: three plus the server.** `app.MultiRunner`, `SingletonRunner` and
   `DynamicMultiRunner`, plus the lifecycle in `internal/serve`. Keep one runner group that `plugin.Run`
-  starts and stops with the server. `SingletonRunner` existed for operator leader election.
+  starts and stops with the server. `SingletonRunner` existed for operator leader election, and
+  `operator` is gone.
 - [ ] **Resource clients and stores: seven client types and three stores.**
   - Clients in `resource`: `Client`, `SchemalessClient`, `TypedClient`, `NamespacedClient`,
     `CustomRouteClient`, `ClientGenerator` and `DiscoveryClient`.
   - Stores: `Store`, `SimpleStore` and `TypedStore`.
 
   Reduce to one generic client and one typed client generated per kind, and drop the stores or keep
-  one. Do this after the client rewrite *(client work)*, which removes `Watch`.
+  one. The client rewrite *(client work)* removed `Watch` and put every client on `k8s.APIClient`,
+  so this can start.
 - [ ] **JSON: two codecs.** `json_iter.go` and `json_v2.go` in `backend`, switched by
   `GF_PLUGIN_JSON_V2`, plus `internal/sdkjson`. This is the phase 3 item that makes
   `encoding/json/v2` the only codec.
