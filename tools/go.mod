@@ -8,7 +8,7 @@ require (
 	github.com/grafana/authlib/types v0.0.0-20261207032310-3013ee7e3f94
 	github.com/grafana/codejen v0.0.4
 	github.com/grafana/cog v0.2.4
-	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-00010101000000-000000000000
+	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-20261209160040-109f9f0d87ff
 	github.com/magefile/mage v1.17.2
 	github.com/stretchr/testify v1.12.1
 	github.com/unknwon/bra v0.0.0-20200517080246-1e3013ecaff8
