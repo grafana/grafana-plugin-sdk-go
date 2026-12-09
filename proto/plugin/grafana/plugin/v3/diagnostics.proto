@@ -1,0 +1,66 @@
+// EXPERIMENTAL: Plugin protocol v3 is a work in progress.
+// The APIs and wire format may change or be removed without notice.
+edition = "2024";
+
+package grafana.plugin.v3;
+
+// DiagnosticsService reports a plugin's health and metrics.
+//
+// Copied from the pluginv2 Diagnostics service (proto/backend.proto), without
+// the PluginContext.
+service DiagnosticsService {
+  // CheckHealth checks that the plugin, and the settings it was called with, work.
+  rpc CheckHealth(CheckHealthRequest) returns (CheckHealthResponse);
+
+  // CollectMetrics returns the plugin's metrics in the Prometheus text format.
+  rpc CollectMetrics(CollectMetricsRequest) returns (CollectMetricsResponse);
+}
+
+// CheckHealthRequest is the request for DiagnosticsService.CheckHealth.
+message CheckHealthRequest {
+  // namespace identifies the tenant.
+  string namespace = 1;
+
+  // headers are forwarded request headers.
+  map<string, string> headers = 2;
+}
+
+// CheckHealthResponse is the response for DiagnosticsService.CheckHealth.
+message CheckHealthResponse {
+  // HealthStatus is the result of a health check.
+  enum HealthStatus {
+    HEALTH_STATUS_UNSPECIFIED = 0;
+    HEALTH_STATUS_OK = 1;
+    HEALTH_STATUS_ERROR = 2;
+  }
+
+  // status is the result of the check.
+  HealthStatus status = 1;
+
+  // message is a human-readable summary of the result.
+  string message = 2;
+
+  // json_details holds JSON-encoded details for the user.
+  bytes json_details = 3;
+
+  // error_source says whether an error came from the plugin or from a downstream service.
+  string error_source = 4;
+}
+
+// CollectMetricsRequest is the request for DiagnosticsService.CollectMetrics.
+message CollectMetricsRequest {
+  // namespace identifies the tenant.
+  string namespace = 1;
+}
+
+// CollectMetricsResponse is the response for DiagnosticsService.CollectMetrics.
+message CollectMetricsResponse {
+  // Payload holds the collected metrics.
+  message Payload {
+    // prometheus holds the metrics in the Prometheus text format.
+    bytes prometheus = 1;
+  }
+
+  // metrics are the collected metrics.
+  Payload metrics = 1;
+}

@@ -22,7 +22,11 @@ type Protobuf mg.Namespace
 
 // Generate generates protobuf files.
 func (Protobuf) Generate() error {
-	return sh.RunV("buf", "generate", "proto", "--template", "./proto/buf.gen.yaml")
+	if err := sh.RunV("buf", "generate", "proto", "--template", "./proto/buf.gen.yaml"); err != nil {
+		return err
+	}
+	// grafana.plugin.v3 is its own buf module, generated into genproto/pluginv3.
+	return sh.RunV("buf", "generate", "proto/plugin", "--template", "./proto/plugin/buf.gen.yaml")
 }
 
 // Validate validate breaking changes in protobuf files.

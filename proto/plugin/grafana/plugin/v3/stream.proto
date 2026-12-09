@@ -1,0 +1,113 @@
+// EXPERIMENTAL: Plugin protocol v3 is a work in progress.
+// The APIs and wire format may change or be removed without notice.
+edition = "2024";
+
+package grafana.plugin.v3;
+
+// StreamService runs plugin-managed live channels.
+//
+// Copied from the pluginv2 Stream service (proto/backend.proto), without the
+// PluginContext.
+service StreamService {
+  // SubscribeStream is called when a user subscribes to a channel path that the plugin
+  // manages, so the plugin can check permissions and return options. When the first
+  // subscriber joins a channel, RunStream is called.
+  rpc SubscribeStream(SubscribeStreamRequest) returns (SubscribeStreamResponse);
+
+  // RunStream is started by Grafana to consume a stream. It is called once, for the
+  // first client that subscribes to a channel path. When a channel has no subscribers
+  // left, the call is ended, possibly after a delay, until the next subscriber appears.
+  rpc RunStream(RunStreamRequest) returns (stream RunStreamResponse);
+
+  // PublishStream is called when a user publishes to a channel path that the plugin
+  // manages. The plugin can check permissions and change the published data.
+  rpc PublishStream(PublishStreamRequest) returns (PublishStreamResponse);
+}
+
+// SubscribeStreamRequest is the request for StreamService.SubscribeStream.
+message SubscribeStreamRequest {
+  // namespace identifies the tenant.
+  string namespace = 1;
+
+  // path is the path part of the channel.
+  string path = 2;
+
+  // data is an optional payload sent with the subscription, such as a JSON query.
+  bytes data = 3;
+
+  // headers are forwarded request headers.
+  map<string, string> headers = 4;
+}
+
+// SubscribeStreamResponse is the response for StreamService.SubscribeStream.
+message SubscribeStreamResponse {
+  // Status is the result of a subscription.
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    STATUS_OK = 1;
+    STATUS_NOT_FOUND = 2;
+    STATUS_PERMISSION_DENIED = 3;
+  }
+
+  // status is the result of the subscription.
+  Status status = 1;
+
+  // data is JSON returned to the client in a successful subscription, such as the
+  // JSON-encoded schema of a data frame stream.
+  bytes data = 2;
+}
+
+// PublishStreamRequest is the request for StreamService.PublishStream.
+message PublishStreamRequest {
+  // namespace identifies the tenant.
+  string namespace = 1;
+
+  // path is the path part of the channel.
+  string path = 2;
+
+  // data is the JSON the user wants to publish.
+  bytes data = 3;
+
+  // headers are forwarded request headers.
+  map<string, string> headers = 4;
+}
+
+// PublishStreamResponse is the response for StreamService.PublishStream.
+message PublishStreamResponse {
+  // Status is the result of a publication.
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    STATUS_OK = 1;
+    STATUS_NOT_FOUND = 2;
+    STATUS_PERMISSION_DENIED = 3;
+  }
+
+  // status is the result of the publication.
+  Status status = 1;
+
+  // data is the JSON to publish into the channel: the request's data, or a changed copy.
+  // When it is empty, Grafana does not publish anything itself but still reports success,
+  // for a plugin that published the data on its own.
+  bytes data = 2;
+}
+
+// RunStreamRequest is the request for StreamService.RunStream.
+message RunStreamRequest {
+  // namespace identifies the tenant.
+  string namespace = 1;
+
+  // path is the path part of the channel.
+  string path = 2;
+
+  // data is an optional payload sent with the subscription, such as a JSON query.
+  bytes data = 3;
+
+  // headers are forwarded request headers.
+  map<string, string> headers = 4;
+}
+
+// RunStreamResponse is one packet of a RunStream stream. It is pluginv2's StreamPacket.
+message RunStreamResponse {
+  // data is the JSON to publish into the channel.
+  bytes data = 1;
+}
