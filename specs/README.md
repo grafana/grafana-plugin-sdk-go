@@ -1,0 +1,10 @@
+# Specs
+
+Plans and designs for work on this SDK that takes more than one pull request.
+
+A spec says what we are building, what has been decided, and what is left. Update it in the same pull
+request as the change that makes it out of date: a ticked task, a decision, a new open question.
+
+| Spec | Status |
+| --- | --- |
+| [Moving to v3](v3-plan.md) | In progress (phase 1) |
