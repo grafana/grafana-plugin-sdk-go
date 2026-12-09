@@ -24,11 +24,6 @@ func (c *NamespacedClient[T, L]) List(ctx context.Context, opts ListOptions) (L,
 	return c.cli.List(ctx, c.namespace, opts)
 }
 
-// Watch watches all resources in the namespace.
-func (c *NamespacedClient[T, L]) Watch(ctx context.Context, opts WatchOptions) (WatchResponse, error) {
-	return c.cli.Watch(ctx, c.namespace, opts)
-}
-
 // Get gets a resource by name in the namespace.
 func (c *NamespacedClient[T, L]) Get(ctx context.Context, uid string) (T, error) {
 	return c.cli.Get(ctx, Identifier{

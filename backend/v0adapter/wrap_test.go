@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
@@ -25,7 +24,6 @@ type baseApp struct {
 	routed []string
 }
 
-func (*baseApp) PrometheusCollectors() []prometheus.Collector          { return nil }
 func (*baseApp) HealthChecks() []health.Check                          { return nil }
 func (*baseApp) Validate(context.Context, *app.AdmissionRequest) error { return nil }
 func (*baseApp) Mutate(context.Context, *app.AdmissionRequest) (*app.MutatingResponse, error) {

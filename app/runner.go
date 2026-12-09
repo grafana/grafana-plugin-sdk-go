@@ -6,11 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 )
 
 var ErrRunnerExitTimeout = errors.New("exit wait time exceeded waiting for Runners to complete")
@@ -107,18 +105,6 @@ func (m *MultiRunner) Run(ctx context.Context) error {
 			return nil
 		}
 	}
-}
-
-// PrometheusCollectors implements metrics.Provider by returning prometheus collectors for all Runners that also
-// implement metrics.Provider.
-func (m *MultiRunner) PrometheusCollectors() []prometheus.Collector {
-	collectors := make([]prometheus.Collector, 0)
-	for _, runner := range m.Runners {
-		if cast, ok := runner.(metrics.Provider); ok {
-			collectors = append(collectors, cast.PrometheusCollectors()...)
-		}
-	}
-	return collectors
 }
 
 // HealthChecks implements health.Checker
@@ -222,14 +208,6 @@ func (s *SingletonRunner) Run(ctx context.Context) error {
 	case <-s.ctx.Done():
 		return context.Cause(s.ctx)
 	case <-ctx.Done():
-	}
-	return nil
-}
-
-// PrometheusCollectors implements metrics.Provider by returning prometheus collectors for the wrapped Runnable if it implements metrics.Provider.
-func (s *SingletonRunner) PrometheusCollectors() []prometheus.Collector {
-	if cast, ok := s.Wrapped.(metrics.Provider); ok {
-		return cast.PrometheusCollectors()
 	}
 	return nil
 }
@@ -358,18 +336,6 @@ func (d *DynamicMultiRunner) RemoveRunnable(runnable Runnable) {
 			}
 		}
 	}
-}
-
-// PrometheusCollectors implements metrics.Provider by returning prometheus collectors for all Runners that also
-// implement metrics.Provider.
-func (d *DynamicMultiRunner) PrometheusCollectors() []prometheus.Collector {
-	collectors := make([]prometheus.Collector, 0)
-	for _, runner := range d.runners {
-		if cast, ok := runner.runner.(metrics.Provider); ok {
-			collectors = append(collectors, cast.PrometheusCollectors()...)
-		}
-	}
-	return collectors
 }
 
 // HealthChecks implements health.Checker

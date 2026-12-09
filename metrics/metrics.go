@@ -1,11 +1,14 @@
+// Package metrics holds the shared settings of the SDK's Prometheus metrics.
+//
+// Every SDK metric is registered with prometheus.DefaultRegisterer, and the plugin's
+// CollectMetrics serves prometheus.DefaultGatherer. An app registers its own metrics there too,
+// for example with promauto or Register.
 package metrics
 
 import (
 	"errors"
-	"net/http"
 
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 var (
@@ -15,48 +18,20 @@ var (
 	LatencyBuckets = []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 25, 50, 100}
 )
 
-// NewExporter returns a new Exporter using the provided config.
-// Empty values in the config apply default prometheus values.
-func NewExporter(cfg ExporterConfig) *Exporter {
-	if cfg.Registerer == nil {
-		cfg.Registerer = prometheus.DefaultRegisterer
+// Register registers c with prometheus.DefaultRegisterer and returns it. If a collector with
+// the same metrics is already registered, it returns that one instead, so code that creates
+// its metrics more than once (such as two clients, or an app created twice in a test) shares them.
+// It panics if c conflicts with a registered collector in another way, as
+// prometheus.MustRegister does.
+func Register[T prometheus.Collector](c T) T {
+	err := prometheus.DefaultRegisterer.Register(c)
+	if err == nil {
+		return c
 	}
-	if cfg.Gatherer == nil {
-		cfg.Gatherer = prometheus.DefaultGatherer
-	}
-	return &Exporter{
-		Registerer: cfg.Registerer,
-		Gatherer:   cfg.Gatherer,
-	}
-}
-
-// Provider is an interface which describes any object which can provide the prometheus Collectors is uses for registration
-type Provider interface {
-	PrometheusCollectors() []prometheus.Collector
-}
-
-// Exporter exports prometheus metrics
-type Exporter struct {
-	Registerer prometheus.Registerer
-	Gatherer   prometheus.Gatherer
-}
-
-// RegisterCollectors registers the provided collectors with the Exporter's Registerer.
-// Already-registered collectors are silently skipped.
-func (e *Exporter) RegisterCollectors(metrics ...prometheus.Collector) error {
-	for _, m := range metrics {
-		if err := e.Registerer.Register(m); err != nil {
-			if _, ok := errors.AsType[prometheus.AlreadyRegisteredError](err); ok {
-				continue
-			}
-			return err
+	if registered, ok := errors.AsType[prometheus.AlreadyRegisteredError](err); ok {
+		if existing, ok := registered.ExistingCollector.(T); ok {
+			return existing
 		}
 	}
-	return nil
-}
-
-func (e *Exporter) HTTPHandler() http.Handler {
-	return promhttp.InstrumentMetricHandler(
-		e.Registerer, promhttp.HandlerFor(e.Gatherer, promhttp.HandlerOpts{}),
-	)
+	panic(err)
 }

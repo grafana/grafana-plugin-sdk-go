@@ -132,42 +132,6 @@ type DeleteOptionsPreconditions struct {
 	UID string
 }
 
-// WatchOptions are the options passed to a Client.Watch call
-type WatchOptions struct {
-	// ResourceVersion is the resource version to target with the call
-	ResourceVersion string
-	// ResourceVersionMatch is the way to match against the resource version
-	ResourceVersionMatch string
-	// EventBufferSize determines the size of the watch event buffer (typically implemented as the channel buffer size)
-	// Only nonzero positive values are accepted, implementations will use the default value for cases where
-	// EventBufferSize <= 0
-	EventBufferSize int
-	// LabelFilters are a set of label filter strings applied to watched resources
-	LabelFilters []string
-	// FieldSelectors are a set of field selector strings applied to watched resources
-	FieldSelectors      []string
-	AllowWatchBookmarks bool
-	TimeoutSeconds      *int64
-	// SendInitialEvents is used by streaming ListWatch
-	SendInitialEvents *bool
-}
-
-// WatchResponse is an interface describing the response to a Client.Watch call
-type WatchResponse interface {
-	// Stop stops the watch request, and the channel returned by ResultChan
-	Stop()
-	// WatchEvents returns a channel that receives events from the watch request
-	WatchEvents() <-chan WatchEvent
-}
-
-// WatchEvent is an event returned from a watch request
-type WatchEvent struct {
-	// EventType is the type of the event
-	EventType string
-	// Object is the affected object
-	Object Object
-}
-
 // CustomRouteRequestOptions contains the options for a custom route request
 type CustomRouteRequestOptions struct {
 	// Path is the path of the custom route, from the base of the resource or namespace/api version
@@ -183,6 +147,10 @@ type CustomRouteRequestOptions struct {
 }
 
 // Client is any object which interfaces with schema Objects.
+//
+// Client has no Watch: v3 does not expose the Kubernetes watch API. Change events are meant to reach
+// apps through a resourcebus client instead (see the resourcebus package); until that exists, an app
+// that needs to react to changes lists or gets objects itself.
 // A single client should work on a per-Schema basis,
 // where each instance of a client operates on a specific (group, version, kind).
 // The implementation of the Client interface may re-use the same underlying communication client to the storage system,
@@ -224,9 +192,6 @@ type Client interface {
 	// For resources with a schema.Scope() of ClusterScope, `namespace` must be resource.NamespaceAll.
 	ListInto(ctx context.Context, namespace string, options ListOptions, into ListObject) error
 
-	// Watch makes a watch request to the provided namespace, and returns an object which implements WatchResponse
-	Watch(ctx context.Context, namespace string, options WatchOptions) (WatchResponse, error)
-
 	// SubresourceRequest makes a request to a resource's subresource path using the provided verb.
 	// It returns the raw bytes of the response, or an error if the request returns an error.
 	SubresourceRequest(ctx context.Context, identifier Identifier, req CustomRouteRequestOptions) ([]byte, error)
@@ -258,11 +223,6 @@ type SchemalessClient interface {
 	// `exampleListItem` must be provided for proper type unmarshaling, and should be the same kind of object
 	// that would be passed to a Get call for `into`
 	List(ctx context.Context, identifier FullIdentifier, options ListOptions, into ListObject, exampleListItem Object) error
-
-	// Watch watches all resources that satisfy the identifier, ignoring `Name`.
-	// The WatchResponse's WatchEvent Objects are created by unmarshaling into an object created by calling
-	// example.Copy().
-	Watch(ctx context.Context, identifier FullIdentifier, options WatchOptions, example Object) (WatchResponse, error)
 }
 
 // CustomRouteClient is an interface for making requests to custom routes that are not covered by the standard CRUD operations of Client.

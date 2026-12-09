@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/grafana/authlib/authn"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
@@ -20,6 +19,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // Run serves an App to Grafana over the grafana.plugin.v3 services (admission,
@@ -50,27 +50,29 @@ import (
 //		}
 //	}
 //
-// If the App needs to talk to the Kubernetes API server, the rest.Config
-// can be overridden via WithKubeConfig. Without one from WithKubeConfig or
-// BuildKubeConfig, the App's runner is not started, since its informers and
-// other runnables have no API server to talk to:
+// The App gets clients for Grafana's API server as app.Config.ClientGenerator. Run builds them
+// from the environment with NewAPIClient and BuildClientGenerator, or uses the ones from
+// WithClientGenerator. Without either, the App's runner is not started, since its runnables
+// have no API server to talk to:
 //
-//	err = plugin.Run(myapp.Provider(), plugin.WithKubeConfig(kubeConfig))
+//	err = plugin.Run(myapp.Provider(), plugin.WithClientGenerator(clients))
+//
+// The clients have no watch: Run starts no informers, and serves no Kubernetes webhooks.
+// Change events are meant to reach apps through a resourcebus client, which does not exist yet.
 //
 // An App that implements app.NamedRunnerProvider (simple.App does, see
 // simple.App.AddNamedRunnable) can run just some of its named runnables, for
-// example to split its informers from its other background work across
-// deployments. Select them with WithTarget or GF_APP_TARGET, as a
+// example to split its background work across deployments. Select them with WithTarget or GF_APP_TARGET, as a
 // comma-separated list of names. The default, "all", runs the whole App runner,
 // and "none" runs no runnables. The plugin server always runs. For example, to
 // split an App across two deployments:
 //
-//	GF_APP_TARGET=none ./my-plugin       # serves the API only
-//	GF_APP_TARGET=informers ./my-plugin  # also runs the informers (reconcilers and watchers)
+//	GF_APP_TARGET=none ./my-plugin     # serves the API only
+//	GF_APP_TARGET=my-task ./my-plugin  # also runs the "my-task" runnable
 //
-// simple.App registers its informers as "informers". Any other name is one the
-// App registered itself, for example with AddNamedRunnable("my-task", runnable),
-// and several names can be selected with GF_APP_TARGET=informers,my-task.
+// The names are the ones the App registered, for example with
+// AddNamedRunnable("my-task", runnable), and several names can be selected with
+// GF_APP_TARGET=my-task,other-task.
 func Run(provider app.Provider, opts ...RunOption) error {
 	var cfg runConfig
 	for _, o := range opts {
@@ -115,24 +117,19 @@ func Run(provider app.Provider, opts ...RunOption) error {
 		return err
 	}
 
-	if cfg.kubeConfig == nil {
-		kubeConfig, err := BuildKubeConfig(*manifestData)
+	if cfg.clientGenerator == nil {
+		apiClient, err := NewAPIClient(*manifestData, APIClientOptions{})
 		if err != nil {
-			logging.DefaultLogger.Warn("no kube config for api access", "error", err)
+			logging.DefaultLogger.Warn("no api access", "error", err)
 		} else {
-			cfg.kubeConfig = kubeConfig
+			cfg.clientGenerator = BuildClientGenerator(apiClient)
 		}
 	}
 
-	var kubeConfig rest.Config
-	if cfg.kubeConfig != nil {
-		kubeConfig = *cfg.kubeConfig
-	}
-
 	appConfig := app.Config{
-		KubeConfig:     kubeConfig,
-		ManifestData:   *manifestData,
-		SpecificConfig: provider.SpecificConfig(),
+		ClientGenerator: cfg.clientGenerator,
+		ManifestData:    *manifestData,
+		SpecificConfig:  provider.SpecificConfig(),
 	}
 	a, err := provider.NewApp(appConfig)
 	if err != nil {
@@ -224,14 +221,14 @@ func parseTargets(v string) []string {
 }
 
 // startRunner starts any background operations that the App requires in the background, if it can
-// reach the API server. Without a kube config, they would only fail repeatedly.
+// reach the API server. Without API access, they would only fail repeatedly.
 // The returned func stops the runner and waits for it to exit.
 func startRunner(runner app.Runnable, cfg *runConfig) (stop func()) {
 	if runner == nil {
 		return func() {}
 	}
-	if cfg.kubeConfig == nil {
-		logging.DefaultLogger.Info("not starting the app runner: no kube config for api access", "pluginId", cfg.pluginID)
+	if cfg.clientGenerator == nil {
+		logging.DefaultLogger.Info("not starting the app runner: no api access", "pluginId", cfg.pluginID)
 		return func() {}
 	}
 	var wait sync.WaitGroup
@@ -273,12 +270,12 @@ func (cfg *runConfig) resolveAuthentication(manifestData *app.ManifestData) erro
 // manage is serve.Manage, indirected so that tests can run Run without a plugin host.
 var manage = serve.Manage
 
-// WithKubeConfig sets the rest.Config used to communicate with the Kubernetes API server.
-// If not provided, Run will attempt to build one via BuildKubeConfig, and
-// without either, the App's runner is not started.
-func WithKubeConfig(kubeConfig rest.Config) RunOption {
+// WithClientGenerator sets the clients the App uses to call the API server, passed to it as
+// app.Config.ClientGenerator. If not provided, Run builds them with NewAPIClient and
+// BuildClientGenerator, and without either, the App's runner is not started.
+func WithClientGenerator(clients resource.ClientGenerator) RunOption {
 	return func(cfg *runConfig) {
-		cfg.kubeConfig = &kubeConfig
+		cfg.clientGenerator = clients
 	}
 }
 
@@ -331,7 +328,7 @@ func WithInsecureSkipAuthentication() RunOption {
 type RunOption func(cfg *runConfig)
 
 type runConfig struct {
-	kubeConfig                 *rest.Config
+	clientGenerator            resource.ClientGenerator
 	pluginID                   string
 	tracingOpts                tracing.Opts
 	authenticator              authn.Authenticator

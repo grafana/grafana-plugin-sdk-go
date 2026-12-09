@@ -8,15 +8,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/operator"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -29,14 +25,6 @@ func TestNewApp(t *testing.T) {
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "cannot manage an empty kind")
 	})
-	t.Run("empty unmanaged kind", func(t *testing.T) {
-		a, err := NewApp(AppConfig{
-			UnmanagedKinds: []AppUnmanagedKind{{}},
-		})
-		assert.Nil(t, a)
-		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "cannot watch an empty kind")
-	})
 	t.Run("success", func(t *testing.T) {
 		a, err := NewApp(AppConfig{
 			ManagedKinds: []AppManagedKind{{
@@ -48,32 +36,13 @@ func TestNewApp(t *testing.T) {
 	})
 }
 
-func TestApp_PrometheusCollectors(t *testing.T) {
-	t.Run("default ClientGenerator", func(t *testing.T) {
-		a, err := NewApp(AppConfig{})
-		require.NoError(t, err)
-		reg, ok := a.clientGenerator.(*k8s.ClientRegistry)
-		require.True(t, ok)
-		assert.Subset(t, a.PrometheusCollectors(), reg.PrometheusCollectors())
-	})
-	t.Run("provided ClientGenerator with metrics.Provider", func(t *testing.T) {
-		reg := k8s.NewClientRegistry(rest.Config{}, k8s.DefaultClientConfig())
-		a, err := NewApp(AppConfig{ClientGenerator: reg})
-		require.NoError(t, err)
-		assert.Subset(t, a.PrometheusCollectors(), reg.PrometheusCollectors())
-	})
-	t.Run("manual registration does not duplicate", func(t *testing.T) {
-		reg := k8s.NewClientRegistry(rest.Config{}, k8s.DefaultClientConfig())
-		a, err := NewApp(AppConfig{ClientGenerator: reg})
-		require.NoError(t, err)
-		before := len(a.PrometheusCollectors())
-		a.RegisterMetricsCollectors(reg.PrometheusCollectors()...)
-		assert.Len(t, a.PrometheusCollectors(), before)
-		promReg := prometheus.NewRegistry()
-		for _, c := range a.PrometheusCollectors() {
-			assert.NoError(t, promReg.Register(c))
-		}
-	})
+func TestNewApp_SharesMetrics(t *testing.T) {
+	// Metrics are registered with the default registry, so a second app shares the first one's.
+	first, err := NewApp(AppConfig{})
+	require.NoError(t, err)
+	second, err := NewApp(AppConfig{})
+	require.NoError(t, err)
+	assert.Same(t, first.admissionTotal, second.admissionTotal)
 }
 
 func TestApp_Convert(t *testing.T) {
@@ -116,7 +85,7 @@ func TestApp_Convert(t *testing.T) {
 				Group: req.SourceGVK.Group,
 				Kind:  req.SourceGVK.Kind,
 			}: &testConverter{
-				func(obj k8s.RawKind, targetAPIVersion string) ([]byte, error) {
+				func(obj RawKind, targetAPIVersion string) ([]byte, error) {
 					return nil, expectedErr
 				},
 			}},
@@ -145,7 +114,7 @@ func TestApp_Convert(t *testing.T) {
 				Group: req.SourceGVK.Group,
 				Kind:  req.SourceGVK.Kind,
 			}: &testConverter{
-				func(obj k8s.RawKind, targetAPIVersion string) ([]byte, error) {
+				func(obj RawKind, targetAPIVersion string) ([]byte, error) {
 					return converted, nil
 				},
 			}},
@@ -523,120 +492,6 @@ func TestApp_Validate(t *testing.T) {
 	})
 }
 
-func TestApp_ManageKind(t *testing.T) {
-	t.Run("error creating informer", func(t *testing.T) {
-		expected := errors.New("I AM ERROR")
-		a, err := NewApp(AppConfig{
-			InformerConfig: AppInformerConfig{
-				InformerSupplier: func(kind resource.Kind, clients resource.ClientGenerator, options operator.InformerOptions) (operator.Informer, error) {
-					return nil, expected
-				},
-			},
-			ManagedKinds: []AppManagedKind{{
-				Kind:       testKind(),
-				Reconciler: &Reconciler{},
-			}},
-		})
-		assert.Nil(t, a)
-		assert.Equal(t, expected, err)
-	})
-	t.Run("custom InformerSupplier", func(t *testing.T) {
-		supplierCalled := false
-		kind := testKind()
-		options := operator.ListWatchOptions{
-			Namespace:      "ns",
-			FieldSelectors: []string{"f1", "f2"},
-			LabelFilters:   []string{"l1", "l2"},
-		}
-		createTestApp(t, AppConfig{
-			InformerConfig: AppInformerConfig{
-				InformerSupplier: func(k resource.Kind, clients resource.ClientGenerator, opts operator.InformerOptions) (operator.Informer, error) {
-					supplierCalled = true
-					assert.Equal(t, kind, k)
-					assert.Equal(t, options, opts.ListWatchOptions)
-					return &mockInformer{}, nil
-				},
-			},
-			ManagedKinds: []AppManagedKind{{
-				Kind:       kind,
-				Reconciler: &Reconciler{},
-				ReconcileOptions: BasicReconcileOptions{
-					Namespace:      options.Namespace,
-					LabelFilters:   options.LabelFilters,
-					FieldSelectors: options.FieldSelectors,
-				},
-			}},
-		})
-		assert.True(t, supplierCalled, "custom InformerSupplier was not called")
-	})
-}
-
-func TestApp_OpinionatedWatcherRefreshesUnfinishedRelist(t *testing.T) {
-	type object = resource.TypedSpecStatusObject[map[string]string, map[string]string]
-	kind := resource.Kind{
-		Schema: resource.NewSimpleSchema("foo", "v1", &object{}, &resource.TypedList[*object]{}, resource.WithKind("Bar"), resource.WithPlural("bars")),
-		Codecs: map[resource.KindEncoding]resource.Codec{resource.KindEncodingJSON: resource.NewJSONCodec()},
-	}
-	responses := map[string]string{
-		"/api":         `{"kind":"APIVersions","apiVersion":"v1","versions":["v1"]}`,
-		"/api/v1":      `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"v1","resources":[]}`,
-		"/apis":        `{"kind":"APIGroupList","apiVersion":"v1","groups":[{"name":"foo","versions":[{"groupVersion":"foo/v1","version":"v1"}],"preferredVersion":{"groupVersion":"foo/v1","version":"v1"}}]}`,
-		"/apis/foo/v1": `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"foo/v1","resources":[{"name":"bars","kind":"Bar","namespaced":true}]}`,
-		"/apis/foo/v1/namespaces/default/bars/item": `{
-			"metadata":{"name":"item","namespace":"default","uid":"original","resourceVersion":"12","generation":2,"finalizers":["bars-finalizer"]},
-			"spec":{"value":"current spec"}, "status":{"value":"current status"}
-		}`,
-	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, ok := responses[r.URL.Path]
-		if r.Method != http.MethodGet || !ok {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, body)
-	}))
-	t.Cleanup(server.Close)
-
-	var eventHandler operator.ResourceWatcher
-	var received resource.Object
-	a := createTestApp(t, AppConfig{
-		KubeConfig: rest.Config{Host: server.URL},
-		InformerConfig: AppInformerConfig{InformerSupplier: func(resource.Kind, resource.ClientGenerator, operator.InformerOptions) (operator.Informer, error) {
-			return &mockInformer{AddEventHandlerFunc: func(handler operator.ResourceWatcher) error {
-				eventHandler = handler
-				return nil
-			}}, nil
-		}},
-		UnmanagedKinds: []AppUnmanagedKind{{
-			Kind:             kind,
-			ReconcileOptions: UnmanagedKindReconcileOptions{UseOpinionated: true},
-			Watcher: &Watcher{UpdateFunc: func(_ context.Context, _, current resource.Object) error {
-				received = current
-				return nil
-			}},
-		}},
-	})
-	a.informerController.ErrorHandler = func(_ context.Context, err error) { t.Error(err) }
-	old := kind.ZeroValue()
-	old.SetGroupVersionKind(kind.GroupVersionKind())
-	old.SetName("item")
-	old.SetNamespace("default")
-	old.SetUID("original")
-	old.SetResourceVersion("10")
-	old.SetGeneration(1)
-	listed := old.Copy()
-	listed.SetResourceVersion("11")
-	require.NotNil(t, eventHandler)
-	require.NoError(t, eventHandler.Update(operator.ContextWithDelivery(t.Context(), operator.DeliveryRelist), old, listed))
-	current, ok := received.(*object)
-	require.True(t, ok, "expected a typed update, received %T", received)
-	assert.Equal(t, kind.GroupVersionKind(), current.GroupVersionKind())
-	assert.Equal(t, int64(2), current.GetGeneration())
-	assert.Equal(t, "current spec", current.Spec["value"])
-	assert.Equal(t, "current status", current.Status["value"])
-}
-
 func TestApp_Runner(t *testing.T) {
 	// TODO
 }
@@ -668,35 +523,12 @@ func testKind() resource.Kind {
 }
 
 type testConverter struct {
-	convertFunc func(obj k8s.RawKind, targetAPIVersion string) ([]byte, error)
+	convertFunc func(obj RawKind, targetAPIVersion string) ([]byte, error)
 }
 
-func (c *testConverter) Convert(obj k8s.RawKind, targetAPIVersion string) ([]byte, error) {
+func (c *testConverter) Convert(obj RawKind, targetAPIVersion string) ([]byte, error) {
 	if c.convertFunc != nil {
 		return c.convertFunc(obj, targetAPIVersion)
 	}
 	return nil, nil
-}
-
-type mockInformer struct {
-	RunFunc             func(context.Context) error
-	AddEventHandlerFunc func(operator.ResourceWatcher) error
-}
-
-func (m mockInformer) Run(ctx context.Context) error {
-	if m.RunFunc != nil {
-		return m.RunFunc(ctx)
-	}
-	return nil
-}
-
-func (m mockInformer) AddEventHandler(handler operator.ResourceWatcher) error {
-	if m.AddEventHandlerFunc != nil {
-		return m.AddEventHandlerFunc(handler)
-	}
-	return nil
-}
-
-func (m mockInformer) WaitForSync(ctx context.Context) error {
-	return nil
 }

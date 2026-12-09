@@ -11,46 +11,28 @@ import (
 	"strings"
 	"time"
 
-	"github.com/puzpuzpuz/xsync/v4"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
-// discoveryTimeout matches client-go's discovery client, which applies a 32 second
-// timeout when the rest.Config doesn't set one.
+// discoveryTimeout matches client-go's discovery client, which applies a 32 second timeout.
 const discoveryTimeout = 32 * time.Second
 
 var _ resource.DiscoveryClient = (*DiscoveryClient)(nil)
 
 // DiscoveryClient is a resource.DiscoveryClient that reads the Kubernetes discovery documents
-// for a single API group.
-// In installations where different API groups are routed to different API servers
-// (via ClientConfig.KubeConfigProvider / NewClientConfigWithExternalClients), it keeps a separate
-// HTTP client per group so each group hits its authoritative API server.
-//
-// It issues the discovery requests itself rather than using k8s.io/client-go/discovery, which
-// links k8s.io/client-go/kubernetes/scheme and with it every built-in Kubernetes API type.
+// for a single API group, with plain GET requests to /apis (or /api for the core group).
 type DiscoveryClient struct {
-	defaultKubeConfig  rest.Config
-	kubeConfigProvider func(kind resource.Kind, kubeConfig rest.Config) rest.Config
-	clients            *xsync.Map[string, *groupDiscoveryClient]
+	client *groupDiscoveryClient
 }
 
-// NewDiscoveryClient returns a new DiscoveryClient. If kubeConfigProvider is non-nil, it is used
-// to resolve the rest.Config for each API group (called with a synthetic Kind whose Group is the
-// only field carrying caller intent — Version/Kind/Plural are left as NewSimpleSchema defaults,
-// matching how DefaultClientConfig's KubeConfigProvider only reads kind.Group()).
-func NewDiscoveryClient(cfg rest.Config, kubeConfigProvider func(kind resource.Kind, kubeConfig rest.Config) rest.Config) *DiscoveryClient {
-	return &DiscoveryClient{
-		defaultKubeConfig:  cfg,
-		kubeConfigProvider: kubeConfigProvider,
-		clients:            xsync.NewMap[string, *groupDiscoveryClient](),
-	}
+// NewDiscoveryClient returns a new DiscoveryClient which sends its requests with api.
+func NewDiscoveryClient(api APIClient) *DiscoveryClient {
+	return &DiscoveryClient{client: &groupDiscoveryClient{api: api}}
 }
 
 // PreferredVersion returns the APIResourceList for the preferred version of the given API group.
@@ -59,11 +41,12 @@ func NewDiscoveryClient(cfg rest.Config, kubeConfigProvider func(kind resource.K
 // version, or for a resource the preferred version doesn't serve, the first other version
 // that does (the same selection client-go's ServerPreferredResources makes).
 func (d *DiscoveryClient) PreferredVersion(apiGroup string) (*metav1.APIResourceList, error) {
-	client, err := d.getClient(apiGroup)
-	if err != nil {
-		return nil, err
+	if d.client.api == nil {
+		return nil, errNoAPIClient
 	}
-	ctx := context.Background()
+	client := d.client
+	ctx, cancel := context.WithTimeout(context.Background(), discoveryTimeout)
+	defer cancel()
 
 	group, found, err := client.group(ctx, apiGroup)
 	if err != nil {
@@ -122,63 +105,9 @@ func (d *DiscoveryClient) PreferredVersion(apiGroup string) (*metav1.APIResource
 	return result, nil
 }
 
-func (d *DiscoveryClient) kubeConfigForGroup(group string) rest.Config {
-	cfg := d.defaultKubeConfig
-	if d.kubeConfigProvider != nil {
-		sch := resource.NewSimpleSchema(group, "", &resource.UntypedObject{}, &resource.UntypedList{})
-		cfg = d.kubeConfigProvider(resource.Kind{Schema: sch}, cfg)
-	}
-	return cfg
-}
-
-func (d *DiscoveryClient) getClient(group string) (*groupDiscoveryClient, error) {
-	if c, ok := d.clients.Load(group); ok {
-		return c, nil
-	}
-	// Compute holds the shard lock for `group`, so concurrent first-time callers for the same
-	// group won't both construct a client. On failure we return xsync.DeleteOp so the
-	// failure isn't cached and a subsequent call gets to retry.
-	var createErr error
-	c, _ := d.clients.Compute(group, func(existing *groupDiscoveryClient, loaded bool) (*groupDiscoveryClient, xsync.ComputeOp) {
-		if loaded {
-			return existing, xsync.CancelOp
-		}
-		newClient, err := newGroupDiscoveryClient(d.kubeConfigForGroup(group))
-		if err != nil {
-			createErr = err
-			return nil, xsync.DeleteOp
-		}
-		return newClient, xsync.UpdateOp
-	})
-	if createErr != nil {
-		return nil, fmt.Errorf("error creating discovery client for group %q: %w", group, createErr)
-	}
-	return c, nil
-}
-
-// groupDiscoveryClient fetches discovery documents from one API server.
+// groupDiscoveryClient fetches discovery documents from the API server.
 type groupDiscoveryClient struct {
-	base   *url.URL
-	client *http.Client
-}
-
-func newGroupDiscoveryClient(cfg rest.Config) (*groupDiscoveryClient, error) {
-	// Apply the same defaults client-go's discovery client does.
-	if cfg.Timeout == 0 {
-		cfg.Timeout = discoveryTimeout
-	}
-	if cfg.UserAgent == "" {
-		cfg.UserAgent = rest.DefaultKubernetesUserAgent()
-	}
-	base, _, err := rest.DefaultServerUrlFor(&cfg)
-	if err != nil {
-		return nil, err
-	}
-	client, err := rest.HTTPClientFor(&cfg)
-	if err != nil {
-		return nil, err
-	}
-	return &groupDiscoveryClient{base: base, client: client}, nil
+	api APIClient
 }
 
 // group returns the discovery entry for apiGroup. found is false when the server doesn't
@@ -232,13 +161,17 @@ func (c *groupDiscoveryClient) resources(ctx context.Context, apiGroup string, v
 // into out. A non-2xx response becomes an *apierrors.StatusError, as it would from a
 // client-go REST client.
 func (c *groupDiscoveryClient) get(ctx context.Context, out any, elem ...string) error {
-	u := c.base.JoinPath(elem...)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	var p strings.Builder
+	for _, e := range elem {
+		p.WriteString("/" + url.PathEscape(e))
+	}
+	req, err := c.api.NewRequest(ctx, http.MethodGet, p.String(), nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := c.client.Do(req)
+	req.Header.Set("User-Agent", userAgent)
+	resp, err := c.api.Do(req)
 	if err != nil {
 		return err
 	}
@@ -251,7 +184,7 @@ func (c *groupDiscoveryClient) get(ctx context.Context, out any, elem ...string)
 		return statusError(resp.StatusCode, body)
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("error decoding discovery response from %s: %w", u.Redacted(), err)
+		return fmt.Errorf("error decoding discovery response from %s: %w", req.URL.Redacted(), err)
 	}
 	return nil
 }

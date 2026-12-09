@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -175,21 +174,6 @@ func TestMultiRunner_Run(t *testing.T) {
 	})
 }
 
-func TestMultiRunner_PrometheusCollectors(t *testing.T) {
-	runner := NewMultiRunner()
-	collectors := []prometheus.Collector{
-		prometheus.NewCounter(prometheus.CounterOpts{}),
-		prometheus.NewGauge(prometheus.GaugeOpts{}),
-		prometheus.NewHistogram(prometheus.HistogramOpts{}),
-	}
-	for _, collector := range collectors {
-		runner.AddRunnable(&testRunnable{
-			Collectors: []prometheus.Collector{collector},
-		})
-	}
-	assert.ElementsMatch(t, collectors, runner.PrometheusCollectors())
-}
-
 func TestSingletonRunner_Run(t *testing.T) {
 	t.Run("single run, cancel", func(t *testing.T) {
 		// This should behave like a normal Runnable
@@ -265,18 +249,6 @@ func TestSingletonRunner_Run(t *testing.T) {
 		}()
 		wg.Wait()
 	})
-}
-
-func TestSingletonRunner_PrometheusCollectors(t *testing.T) {
-	collectors := []prometheus.Collector{
-		prometheus.NewCounter(prometheus.CounterOpts{}),
-		prometheus.NewGauge(prometheus.GaugeOpts{}),
-		prometheus.NewHistogram(prometheus.HistogramOpts{}),
-	}
-	runner := NewSingletonRunner(&testRunnable{
-		Collectors: collectors,
-	}, false)
-	assert.ElementsMatch(t, collectors, runner.PrometheusCollectors())
 }
 
 func TestDynamicMultiRunner_Run(t *testing.T) {
@@ -472,8 +444,7 @@ func TestDynamicMultiRunner_Run(t *testing.T) {
 }
 
 type testRunnable struct {
-	RunFunc    func(ctx context.Context) error
-	Collectors []prometheus.Collector
+	RunFunc func(ctx context.Context) error
 }
 
 func (t *testRunnable) Run(ctx context.Context) error {
@@ -481,10 +452,6 @@ func (t *testRunnable) Run(ctx context.Context) error {
 		return t.RunFunc(ctx)
 	}
 	return nil
-}
-
-func (t *testRunnable) PrometheusCollectors() []prometheus.Collector {
-	return t.Collectors
 }
 
 var testTimeoutError = errors.New("test timeout error")

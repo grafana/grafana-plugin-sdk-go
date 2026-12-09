@@ -8,10 +8,8 @@ import (
 	"net/url"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -78,11 +76,16 @@ type CustomRouteResponseWriter interface {
 }
 
 // Config is the app configuration used in a Provider for instantiating a new App.
-// It contains kubernetes configuration for communicating with an API server, the App's ManifestData as fetched
+// It contains the clients for the API server, the App's ManifestData as fetched
 // by the runner, and additional arbitrary configuration details that may be app-specific.
 type Config struct {
-	// KubeConfig is a kubernetes rest.Config used to communicate with the API server where the App's Kinds are stored.
-	KubeConfig rest.Config
+	// ClientGenerator makes clients for the API server where the App's Kinds are stored (Grafana's /apis).
+	// plugin.Run sets it from the environment Grafana starts the plugin with. It is nil when the
+	// plugin has no API access configured.
+	//
+	// The clients have no Watch. Change events are meant to reach apps through a resourcebus client
+	// (see the resourcebus package), which does not exist yet.
+	ClientGenerator resource.ClientGenerator
 	// ManifestData is the fetched ManifestData the runner is using for determining app kinds and capabilities.
 	ManifestData ManifestData
 	// SpecificConfig is app-specific config (as opposed to generic config)
@@ -118,14 +121,12 @@ type AdmissionRequest resource.AdmissionRequest
 type MutatingResponse resource.MutatingResponse
 
 // App represents an app platform application logical structure.
-// An App is typically run with a wrapper, such as simple.NewStandaloneOperator,
-// which will present a runtime layer (such as kubernetes webhooks in the case of an operator),
-// and translate those into calls to the App. The wrapper is typically also responsible for lifecycle management
+// An App is run with a wrapper, plugin.Run, which serves it over the grafana.plugin.v3 gRPC services
+// and translates those calls into calls to the App. The wrapper is typically also responsible for lifecycle management
 // and running the Runnable provided by Runner().
 // Pre-built implementations of App exist in the simple package, but any type which implements App
 // should be capable of being run by an app wrapper.
 type App interface {
-	metrics.Provider
 	health.Checker
 	// Validate validates the incoming request, and returns an error if validation fails
 	Validate(ctx context.Context, request *AdmissionRequest) error

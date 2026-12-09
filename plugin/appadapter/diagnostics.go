@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -33,22 +32,14 @@ type CheckHealthHandler interface {
 // NewDiagnosticsAdapter returns a [pluginv3.DiagnosticsServiceServer] backed by a.
 //
 // CheckHealth runs a's HealthChecks, then [CheckHealthHandler] if a implements it.
-// CollectMetrics returns the process's default Prometheus registry together with a's
-// PrometheusCollectors, in the Prometheus text format.
+// CollectMetrics returns the process's default Prometheus registry (prometheus.DefaultGatherer),
+// where the SDK and the App register their metrics, in the Prometheus text format.
 func NewDiagnosticsAdapter(a app.App) pluginv3.DiagnosticsServiceServer {
-	registry := prometheus.NewRegistry()
-	for _, c := range a.PrometheusCollectors() {
-		if err := registry.Register(c); err != nil {
-			if _, ok := errors.AsType[prometheus.AlreadyRegisteredError](err); !ok {
-				logging.DefaultLogger.Warn("Could not register app metrics collector", "error", err)
-			}
-		}
-	}
 	handler, _ := a.(CheckHealthHandler)
 	return &diagnosticsAdapter{
 		app:      a,
 		handler:  handler,
-		gatherer: prometheus.Gatherers{prometheus.DefaultGatherer, registry},
+		gatherer: prometheus.DefaultGatherer,
 	}
 }
 

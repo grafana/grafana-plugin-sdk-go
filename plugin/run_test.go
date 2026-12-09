@@ -16,14 +16,12 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/grafana/authlib/authn"
 	goplugin "github.com/hashicorp/go-plugin"
-	"github.com/prometheus/client_golang/prometheus"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
@@ -32,6 +30,7 @@ import (
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -45,7 +44,6 @@ type fakeApp struct {
 
 func (a *fakeApp) NamedRunners() map[string]app.Runnable { return a.named }
 
-func (*fakeApp) PrometheusCollectors() []prometheus.Collector          { return nil }
 func (*fakeApp) HealthChecks() []health.Check                          { return nil }
 func (*fakeApp) Validate(context.Context, *app.AdmissionRequest) error { return nil }
 func (*fakeApp) Mutate(context.Context, *app.AdmissionRequest) (*app.MutatingResponse, error) {
@@ -152,19 +150,19 @@ func TestRun(t *testing.T) {
 		}
 	})
 
-	t.Run("passes manifest data, kube config and specific config to NewApp", func(t *testing.T) {
+	t.Run("passes manifest data, client generator and specific config to NewApp", func(t *testing.T) {
 		stubManage(t, nil)
 		p := newFakeProvider("my-app")
 		p.specificConfig = "specific"
-		kubeConfig := rest.Config{Host: "https://example.com"}
+		clients := testClientGenerator(t)
 
-		if err := Run(p, WithKubeConfig(kubeConfig), WithInsecureSkipAuthentication()); err != nil {
+		if err := Run(p, WithClientGenerator(clients), WithInsecureSkipAuthentication()); err != nil {
 			t.Fatalf("Run returned error: %v", err)
 		}
 
 		got := p.app.cfg
-		if got.KubeConfig.Host != kubeConfig.Host {
-			t.Errorf("expected kube config host %q, got %q", kubeConfig.Host, got.KubeConfig.Host)
+		if got.ClientGenerator != clients {
+			t.Errorf("expected the client generator to be passed through, got %v", got.ClientGenerator)
 		}
 		if got.ManifestData.AppName != "my-app" {
 			t.Errorf("expected manifest data to be passed through, got %+v", got.ManifestData)
@@ -179,7 +177,7 @@ func TestRun(t *testing.T) {
 		p := newFakeProvider("my-app")
 		runner := p.app.runner.(*fakeRunner)
 
-		if err := Run(p, WithKubeConfig(rest.Config{Host: "https://example.com"}), WithInsecureSkipAuthentication()); err != nil {
+		if err := Run(p, WithClientGenerator(testClientGenerator(t)), WithInsecureSkipAuthentication()); err != nil {
 			t.Fatalf("Run returned error: %v", err)
 		}
 
@@ -203,7 +201,7 @@ func TestRun(t *testing.T) {
 		other := newFakeRunner()
 		p.app.named = map[string]app.Runnable{"one": named, "two": other}
 
-		if err := Run(p, WithKubeConfig(rest.Config{Host: "https://example.com"}), WithInsecureSkipAuthentication(), WithTarget("one")); err != nil {
+		if err := Run(p, WithClientGenerator(testClientGenerator(t)), WithInsecureSkipAuthentication(), WithTarget("one")); err != nil {
 			t.Fatalf("Run returned error: %v", err)
 		}
 		for name, r := range map[string]*fakeRunner{"all": all, "two": other} {
@@ -227,7 +225,7 @@ func TestRun(t *testing.T) {
 		named := newFakeRunner()
 		p.app.named = map[string]app.Runnable{"one": named}
 
-		if err := Run(p, WithKubeConfig(rest.Config{Host: "https://example.com"}), WithInsecureSkipAuthentication()); err != nil {
+		if err := Run(p, WithClientGenerator(testClientGenerator(t)), WithInsecureSkipAuthentication()); err != nil {
 			t.Fatalf("Run returned error: %v", err)
 		}
 		select {
@@ -244,7 +242,7 @@ func TestRun(t *testing.T) {
 		one, two, three := newFakeRunner(), newFakeRunner(), newFakeRunner()
 		p.app.named = map[string]app.Runnable{"one": one, "two": two, "three": three}
 
-		if err := Run(p, WithKubeConfig(rest.Config{Host: "https://example.com"}), WithInsecureSkipAuthentication()); err != nil {
+		if err := Run(p, WithClientGenerator(testClientGenerator(t)), WithInsecureSkipAuthentication()); err != nil {
 			t.Fatalf("Run returned error: %v", err)
 		}
 		for name, r := range map[string]*fakeRunner{"one": one, "two": two} {
@@ -266,7 +264,7 @@ func TestRun(t *testing.T) {
 		p := newFakeProvider("my-app")
 		all := p.app.runner.(*fakeRunner)
 
-		if err := Run(p, WithKubeConfig(rest.Config{Host: "https://example.com"}), WithInsecureSkipAuthentication(), WithTarget(TargetNone)); err != nil {
+		if err := Run(p, WithClientGenerator(testClientGenerator(t)), WithInsecureSkipAuthentication(), WithTarget(TargetNone)); err != nil {
 			t.Fatalf("Run returned error: %v", err)
 		}
 		select {
@@ -295,7 +293,7 @@ func TestRun(t *testing.T) {
 		p := newFakeProvider("my-app")
 		all := p.app.runner.(*fakeRunner)
 
-		if err := Run(p, WithKubeConfig(rest.Config{Host: "https://example.com"}), WithInsecureSkipAuthentication(), WithTarget(TargetAll)); err != nil {
+		if err := Run(p, WithClientGenerator(testClientGenerator(t)), WithInsecureSkipAuthentication(), WithTarget(TargetAll)); err != nil {
 			t.Fatalf("Run returned error: %v", err)
 		}
 		select {
@@ -319,9 +317,9 @@ func TestRun(t *testing.T) {
 		}
 	})
 
-	t.Run("does not start the app runner without a kube config", func(t *testing.T) {
+	t.Run("does not start the app runner without api access", func(t *testing.T) {
 		stubManage(t, nil)
-		// BuildKubeConfig needs a router URL.
+		// NewAPIClient needs a router URL.
 		t.Setenv(auth.EnvVarAPIAccessRouterURL, "")
 		t.Setenv(legacyAPIAccessEnvVars[auth.EnvVarAPIAccessRouterURL], "")
 		p := newFakeProvider("my-app")
@@ -573,4 +571,14 @@ func signTestToken(t *testing.T, key *ecdsa.PrivateKey, keyID, audience string) 
 		t.Fatal(err)
 	}
 	return token
+}
+
+// testClientGenerator returns clients for an API server that is never called.
+func testClientGenerator(t *testing.T) resource.ClientGenerator {
+	t.Helper()
+	api, err := k8s.NewHTTPAPIClient("https://example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return BuildClientGenerator(api)
 }

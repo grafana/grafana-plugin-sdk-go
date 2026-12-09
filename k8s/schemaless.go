@@ -6,14 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
-	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
-	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/rest"
-
-	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -21,72 +14,32 @@ var (
 	_ resource.SchemalessClient = &SchemalessClient{}
 )
 
-// SchemalessClient implements resource.SchemalessClient and allows for working with Schemas as kubernetes
-// Custom Resource Definitions without being tied to a particular Schema (or GroupVerson).
-// Since the largest unit a kubernetes rest.Interface can work with is a GroupVersion,
-// SchemalessClient is actually an arbitrary number of kubernetes REST clients under-the-hood.
+// SchemalessClient implements resource.SchemalessClient and works with any kind on an API server that
+// serves Kubernetes-style APIs, without being tied to a particular Schema (or GroupVersion).
+// It sends plain HTTP requests through an APIClient.
 type SchemalessClient struct {
-	// config REST config used to generate new clients
-	kubeConfig rest.Config
-
+	api          APIClient
 	clientConfig ClientConfig
 
 	// codec is used for encoding/decoding JSON bytes into objects
 	codec resource.Codec
 
-	// clients is the actual k8s clients, groupversion -> client
-	clients map[string]*groupVersionClient
-
-	mutex sync.Mutex
-
-	// prometheus collectors for the client
-	requestDurations *prometheus.HistogramVec
-	totalRequests    *prometheus.CounterVec
-	watchEventsTotal *prometheus.CounterVec
-	watchErrorsTotal *prometheus.CounterVec
+	metrics clientMetrics
 }
 
-// NewSchemalessClient creates a new SchemalessClient using the provided rest.Config and ClientConfig.
-func NewSchemalessClient(kubeConfig rest.Config, clientConfig ClientConfig) *SchemalessClient {
-	return NewSchemalessClientWithCodec(kubeConfig, clientConfig, resource.NewJSONCodec())
+// NewSchemalessClient creates a new SchemalessClient which sends its requests with api.
+func NewSchemalessClient(api APIClient, clientConfig ClientConfig) *SchemalessClient {
+	return NewSchemalessClientWithCodec(api, clientConfig, resource.NewJSONCodec())
 }
 
-func NewSchemalessClientWithCodec(kubeConfig rest.Config, clientConfig ClientConfig, jsonCodec resource.Codec) *SchemalessClient {
-	kubeConfig.NegotiatedSerializer = &GenericNegotiatedSerializer{}
-	kubeConfig.UserAgent = rest.DefaultKubernetesUserAgent()
+// NewSchemalessClientWithCodec creates a new SchemalessClient which sends its requests with api,
+// and reads and writes objects with jsonCodec.
+func NewSchemalessClientWithCodec(api APIClient, clientConfig ClientConfig, jsonCodec resource.Codec) *SchemalessClient {
 	return &SchemalessClient{
-		kubeConfig:   kubeConfig,
+		api:          api,
 		clientConfig: clientConfig,
 		codec:        jsonCodec,
-		clients:      make(map[string]*groupVersionClient),
-		requestDurations: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Namespace:                       clientConfig.MetricsConfig.Namespace,
-			Subsystem:                       "kubernetes_client",
-			Name:                            "request_duration_seconds",
-			Help:                            "Time (in seconds) spent serving HTTP requests.",
-			Buckets:                         metrics.LatencyBuckets,
-			NativeHistogramBucketFactor:     clientConfig.MetricsConfig.NativeHistogramBucketFactor,
-			NativeHistogramMaxBucketNumber:  clientConfig.MetricsConfig.NativeHistogramMaxBucketNumber,
-			NativeHistogramMinResetDuration: time.Hour,
-		}, []string{"status_code", "verb", "kind", "subresource"}),
-		totalRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name:      "requests_total",
-			Subsystem: "kubernetes_client",
-			Namespace: clientConfig.MetricsConfig.Namespace,
-			Help:      "Total number of kubernetes requests",
-		}, []string{"status_code", "verb", "kind", "subresource"}),
-		watchEventsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name:      "watch_events_total",
-			Subsystem: "kubernetes_client",
-			Namespace: clientConfig.MetricsConfig.Namespace,
-			Help:      "Total number of watch events received by type",
-		}, []string{"event_type", "kind"}),
-		watchErrorsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name:      "watch_errors_total",
-			Subsystem: "kubernetes_client",
-			Namespace: clientConfig.MetricsConfig.Namespace,
-			Help:      "Total number of watch event parsing/translation errors",
-		}, []string{"error_type", "kind"}),
+		metrics:      newClientMetrics(clientConfig),
 	}
 }
 
@@ -221,55 +174,11 @@ func (s *SchemalessClient) List(ctx context.Context, identifier resource.FullIde
 		})
 }
 
-// Watch watches all resources that satisfy the identifier, ignoring `Name`.
-// The WatchResponse's WatchEvent Objects are created by unmarshaling into an object created by calling
-// example.Copy().
-func (s *SchemalessClient) Watch(ctx context.Context, identifier resource.FullIdentifier, options resource.WatchOptions,
-	exampleObject resource.Object) (resource.WatchResponse, error) {
-	if exampleObject == nil {
-		return nil, errors.New("exampleItem cannot be nil")
-	}
-	client, err := s.getClient(identifier)
-	if err != nil {
-		return nil, err
-	}
-	return client.watch(ctx, identifier.Namespace, s.getPlural(identifier), exampleObject, options, s.codec)
-}
-
-// PrometheusCollectors returns the prometheus metric collectors used by this client to allow for registration
-func (s *SchemalessClient) PrometheusCollectors() []prometheus.Collector {
-	return []prometheus.Collector{
-		s.totalRequests, s.requestDurations, s.watchEventsTotal, s.watchErrorsTotal,
-	}
-}
-
 func (s *SchemalessClient) getClient(identifier resource.FullIdentifier) (*groupVersionClient, error) {
-	gv := schema.GroupVersion{
-		Group:   identifier.Group,
-		Version: identifier.Version,
+	if s.api == nil {
+		return nil, errNoAPIClient
 	}
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-
-	if c, ok := s.clients[gv.Identifier()]; ok {
-		return c, nil
-	}
-
-	s.kubeConfig.GroupVersion = &gv
-	client, err := rest.RESTClientFor(&s.kubeConfig)
-	if err != nil {
-		return nil, err
-	}
-	s.clients[gv.Identifier()] = &groupVersionClient{
-		client:           client,
-		version:          identifier.Version,
-		config:           s.clientConfig,
-		requestDurations: s.requestDurations,
-		totalRequests:    s.totalRequests,
-		watchEventsTotal: s.watchEventsTotal,
-		watchErrorsTotal: s.watchErrorsTotal,
-	}
-	return s.clients[gv.Identifier()], nil
+	return s.metrics.client(s.api, identifier.Group, identifier.Version, s.clientConfig), nil
 }
 
 //nolint:revive

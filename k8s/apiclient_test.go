@@ -1,0 +1,171 @@
+package k8s
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+)
+
+// recordedRequest is what a test server received.
+type recordedRequest struct {
+	method      string
+	path        string
+	rawPath     string
+	query       url.Values
+	contentType string
+	header      http.Header
+	body        string
+}
+
+// newRecordingServer returns a server that records each request and answers with status and body.
+func newRecordingServer(t *testing.T, status int, body string) (*httptest.Server, *[]recordedRequest) {
+	t.Helper()
+	var requests []recordedRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		requests = append(requests, recordedRequest{
+			method:      r.Method,
+			path:        r.URL.Path,
+			rawPath:     r.URL.EscapedPath(),
+			query:       r.URL.Query(),
+			contentType: r.Header.Get("Content-Type"),
+			header:      r.Header.Clone(),
+			body:        string(b),
+		})
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &requests
+}
+
+func TestNewHTTPAPIClient(t *testing.T) {
+	t.Run("rejects relative URLs", func(t *testing.T) {
+		_, err := NewHTTPAPIClient("/apis", nil)
+		require.Error(t, err)
+	})
+	t.Run("keeps the base path and the query", func(t *testing.T) {
+		api, err := NewHTTPAPIClient("https://grafana.example/sub/", nil)
+		require.NoError(t, err)
+		req, err := api.NewRequest(context.Background(), http.MethodGet, "/apis/g/v1/things?limit=1", nil)
+		require.NoError(t, err)
+		assert.Equal(t, "https://grafana.example/sub/apis/g/v1/things?limit=1", req.URL.String())
+	})
+	t.Run("requires a rooted path", func(t *testing.T) {
+		api, err := NewHTTPAPIClient("https://grafana.example", nil)
+		require.NoError(t, err)
+		_, err = api.NewRequest(context.Background(), http.MethodGet, "apis", nil)
+		require.Error(t, err)
+	})
+}
+
+func TestClient_Paths(t *testing.T) {
+	srv, requests := newRecordingServer(t, http.StatusOK, string(responseBytes))
+	api, err := NewHTTPAPIClient(srv.URL, srv.Client())
+	require.NoError(t, err)
+	registry := NewClientRegistry(api, DefaultClientConfig())
+	c, err := registry.ClientFor(testKind)
+	require.NoError(t, err)
+	ctx := context.Background()
+	id := resource.Identifier{Namespace: "ns", Name: "testo"}
+
+	_, err = c.Patch(ctx, id, resource.PatchRequest{Operations: []resource.PatchOperation{{
+		Operation: resource.PatchOpReplace, Path: "/spec/Test1", Value: "x",
+	}}}, resource.PatchOptions{Subresource: "status", DryRun: true})
+	require.NoError(t, err)
+	_, err = c.SubresourceRequest(ctx, id, resource.CustomRouteRequestOptions{
+		Path: "/do/thing", Verb: http.MethodPost, Query: url.Values{"a": []string{"b"}},
+		Headers: http.Header{"X-Test": []string{"1"}}, Body: io.NopCloser(strings.NewReader("payload")),
+	})
+	require.NoError(t, err)
+	require.NoError(t, c.Delete(ctx, id, resource.DeleteOptions{PropagationPolicy: resource.DeleteOptionsPropagationPolicyForeground}))
+
+	routes, err := registry.GetCustomRouteClient(schema.GroupVersion{Group: "group", Version: "version"}, "default-ns")
+	require.NoError(t, err)
+	_, err = routes.NamespacedRequest(ctx, "", resource.CustomRouteRequestOptions{Path: "search", Verb: http.MethodGet})
+	require.NoError(t, err)
+	_, err = routes.ClusteredRequest(ctx, resource.CustomRouteRequestOptions{Path: "search", Verb: http.MethodGet})
+	require.NoError(t, err)
+
+	require.Len(t, *requests, 5)
+	patch := (*requests)[0]
+	assert.Equal(t, http.MethodPatch, patch.method)
+	assert.Equal(t, "/apis/group/version/namespaces/ns/tests/testo/status", patch.path)
+	assert.Equal(t, "application/json-patch+json", patch.contentType)
+	assert.Equal(t, "All", patch.query.Get("dryRun"))
+	assert.JSONEq(t, `[{"op":"replace","path":"/spec/Test1","value":"x"}]`, patch.body)
+
+	sub := (*requests)[1]
+	assert.Equal(t, http.MethodPost, sub.method)
+	assert.Equal(t, "/apis/group/version/namespaces/ns/tests/testo/do/thing", sub.path)
+	assert.Equal(t, "b", sub.query.Get("a"))
+	assert.Equal(t, "1", sub.header.Get("X-Test"))
+	assert.Equal(t, "payload", sub.body)
+
+	del := (*requests)[2]
+	assert.Equal(t, http.MethodDelete, del.method)
+	assert.JSONEq(t, `{"kind":"DeleteOptions","apiVersion":"meta.k8s.io/v1","propagationPolicy":"Foreground"}`, del.body)
+
+	assert.Equal(t, "/apis/group/version/namespaces/default-ns/search", (*requests)[3].path)
+	assert.Equal(t, "/apis/group/version/search", (*requests)[4].path)
+	for _, r := range *requests {
+		assert.Equal(t, "application/json", r.header.Get("Accept"))
+		assert.Equal(t, userAgent, r.header.Get("User-Agent"))
+	}
+}
+
+func TestClient_CoreGroupAndEscaping(t *testing.T) {
+	srv, requests := newRecordingServer(t, http.StatusOK, string(responseBytes))
+	api, err := NewHTTPAPIClient(srv.URL, srv.Client())
+	require.NoError(t, err)
+	core := resource.Kind{
+		Schema: resource.NewSimpleSchema("", "v1", &resource.UntypedObject{}, &resource.UntypedList{}, resource.WithKind("ConfigMap")),
+		Codecs: map[resource.KindEncoding]resource.Codec{resource.KindEncodingJSON: resource.NewJSONCodec()},
+	}
+	c, err := NewClient(api, core, DefaultClientConfig())
+	require.NoError(t, err)
+	_, err = c.Get(context.Background(), resource.Identifier{Namespace: "ns", Name: "a/b"})
+	require.NoError(t, err)
+	require.Len(t, *requests, 1)
+	assert.Equal(t, "/api/v1/namespaces/ns/configmaps/a%2Fb", (*requests)[0].rawPath)
+}
+
+func TestClient_Errors(t *testing.T) {
+	t.Run("status body", func(t *testing.T) {
+		srv, _ := newRecordingServer(t, http.StatusNotFound,
+			`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404,"message":"tests \"testo\" not found"}`)
+		api, err := NewHTTPAPIClient(srv.URL, srv.Client())
+		require.NoError(t, err)
+		c, err := NewClient(api, testKind, ClientConfig{})
+		require.NoError(t, err)
+		_, err = c.Get(context.Background(), resource.Identifier{Namespace: "ns", Name: "testo"})
+		require.Error(t, err)
+		assert.True(t, apierrors.IsNotFound(err))
+		assert.Contains(t, err.Error(), `tests "testo" not found`)
+	})
+	t.Run("plain body", func(t *testing.T) {
+		srv, _ := newRecordingServer(t, http.StatusConflict, "conflict")
+		api, err := NewHTTPAPIClient(srv.URL, srv.Client())
+		require.NoError(t, err)
+		c, err := NewClient(api, testKind, ClientConfig{})
+		require.NoError(t, err)
+		_, err = c.Get(context.Background(), resource.Identifier{Namespace: "ns", Name: "testo"})
+		require.Error(t, err)
+		assert.True(t, apierrors.IsConflict(err))
+	})
+	t.Run("no APIClient", func(t *testing.T) {
+		_, err := NewClientRegistry(nil, ClientConfig{}).ClientFor(testKind)
+		require.ErrorIs(t, err, errNoAPIClient)
+	})
+}

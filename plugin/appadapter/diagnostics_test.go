@@ -23,11 +23,9 @@ func (c testCheck) HealthCheckName() string           { return c.name }
 type diagnosticsFakeApp struct {
 	fakeApp
 	checks     []health.Check
-	collectors []prometheus.Collector
 }
 
 func (a *diagnosticsFakeApp) HealthChecks() []health.Check                 { return a.checks }
-func (a *diagnosticsFakeApp) PrometheusCollectors() []prometheus.Collector { return a.collectors }
 
 type healthHandlerApp struct {
 	diagnosticsFakeApp
@@ -90,9 +88,12 @@ func TestDiagnosticsCheckHealth(t *testing.T) {
 }
 
 func TestDiagnosticsCollectMetrics(t *testing.T) {
+	// The app registers its metrics with the default registry.
 	counter := prometheus.NewCounter(prometheus.CounterOpts{Name: "diagnostics_test_app_total", Help: "test"})
+	prometheus.MustRegister(counter)
+	t.Cleanup(func() { prometheus.Unregister(counter) })
 	counter.Add(3)
-	res, err := NewDiagnosticsAdapter(&diagnosticsFakeApp{collectors: []prometheus.Collector{counter}}).
+	res, err := NewDiagnosticsAdapter(&diagnosticsFakeApp{}).
 		CollectMetrics(context.Background(), &pluginv3.CollectMetricsRequest{})
 	require.NoError(t, err)
 	text := string(res.GetMetrics().GetPrometheus())

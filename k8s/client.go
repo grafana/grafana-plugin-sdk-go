@@ -5,11 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-
-	"github.com/prometheus/client_golang/prometheus"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -17,9 +12,10 @@ import (
 
 var _ resource.Client = &Client{}
 
-// Client is a kubernetes-specific implementation of resource.Client, using custom resource definitions.
+// Client is an implementation of resource.Client for an API server that serves Kubernetes-style APIs,
+// such as Grafana's /apis. It sends plain HTTP requests through an APIClient.
 // A Client is specific to the Schema it was created with.
-// New Clients should only be created via the ClientRegistry.ClientFor method.
+// Create Clients with ClientRegistry.ClientFor or NewClient.
 type Client struct {
 	client *groupVersionClient
 	schema resource.Schema
@@ -39,141 +35,34 @@ type ClientConfig struct {
 	// turning strings into non-string types when unmarshaling if you plan to have custom metadata keys which have non-string values.
 	CustomMetadataIsAnyType bool
 
+	// MetricsConfig configures the request metrics of the clients, which are registered with
+	// prometheus.DefaultRegisterer.
 	MetricsConfig metrics.Config
-
-	// NegotiatedSerializerProvider is a function which provides a runtime.NegotiatedSerializer for the underlying
-	// kubernetes rest.RESTClient, if defined.
-	NegotiatedSerializerProvider func(kind resource.Kind) runtime.NegotiatedSerializer
-
-	// KubeConfigProvider can be used to provide an altered or alternative rest.Config based on kind.
-	// It is passed the Kind and existing rest.Config, and should return a valid rest.Config
-	// (returning the same rest.Config as the input is valid)
-	KubeConfigProvider func(kind resource.Kind, kubeConfig rest.Config) rest.Config
-
-	// EnableStreamErrorHandling wraps the HTTP transport to handle transient gRPC stream errors gracefully.
-	// When enabled, errors like "stream error:", "INTERNAL_ERROR", "connection reset", and "broken pipe"
-	// are converted to connection-like errors that trigger automatic reconnection rather than failing
-	// the watch permanently. This improves resilience of Kubernetes watch connections during transient
-	// network issues or server-side errors.
-	// Default: true (enabled for better reliability)
-	EnableStreamErrorHandling bool
 }
 
 // DefaultClientConfig returns a ClientConfig using defaults that assume you have used the SDK codegen tooling
 func DefaultClientConfig() ClientConfig {
 	return ClientConfig{
-		CustomMetadataIsAnyType:   false,
-		MetricsConfig:             metrics.DefaultConfig(""),
-		EnableStreamErrorHandling: true,
-		KubeConfigProvider: func(kind resource.Kind, kubeConfig rest.Config) rest.Config {
-			if kubeConfig.APIPath != "" {
-				return kubeConfig // Don't modify the kubeConfig if the APIPath is already configured
-			}
-			// If it isn't configured, set the APIPath based on the kind's group
-			if kind.Group() == "" {
-				kubeConfig.APIPath = "/api"
-			} else {
-				kubeConfig.APIPath = "/apis"
-			}
-			return kubeConfig
-		},
-		/* NegotiatedSerializerProvider: func(kind resource.Kind) runtime.NegotiatedSerializer {
-			return &KindNegotiatedSerializer{
-				Kind: kind,
-			}
-		},*/
+		CustomMetadataIsAnyType: false,
+		MetricsConfig:           metrics.DefaultConfig(""),
 	}
 }
 
-// NewClientWithRESTInterface creates a Client with a custom rest.Interface.
-// This is primarily useful for testing with mock HTTP transports.
-// For production use, prefer using ClientRegistry.ClientFor() instead.
-func NewClientWithRESTInterface(
-	restClient rest.Interface,
-	kind resource.Kind,
-	config ClientConfig,
-) (*Client, error) {
+// NewClient returns a Client for kind, which sends its requests with api.
+func NewClient(api APIClient, kind resource.Kind, config ClientConfig) (*Client, error) {
+	if api == nil {
+		return nil, errNoAPIClient
+	}
 	codec := kind.Codec(resource.KindEncodingJSON)
 	if codec == nil {
 		return nil, errors.New("no codec for KindEncodingJSON")
 	}
-
 	return &Client{
-		client: &groupVersionClient{
-			client:  restClient,
-			version: kind.Version(),
-			config:  config,
-			// Metrics fields can be nil for testing/benchmarks
-			requestDurations: nil,
-			totalRequests:    nil,
-			watchEventsTotal: nil,
-			watchErrorsTotal: nil,
-		},
+		client: newClientMetrics(config).client(api, kind.Group(), kind.Version(), config),
 		schema: kind,
 		codec:  codec,
 		config: config,
 	}, nil
-}
-
-type RemoteRestConfig struct {
-	Host            string
-	TLSClientConfig rest.TLSClientConfig
-	WrapTransport   func(rt http.RoundTripper) http.RoundTripper
-	// OverrideAuth, when set to true, will cause the kubeConfig fields related to authentication (BearerToken, BearerTokenFile, CertData, CertFile, KeyData, KeyFile) to be cleared when overlaying the RemoteRestConfig onto the base kubeConfig. This is useful in cases where the remote API server uses a different authentication mechanism than the local kubeConfig.
-	OverrideAuth bool
-}
-
-// NewClientConfigWithExternalClients creates a ClientConfig that will use the RemoteRestConfig map to route
-// requests to different API servers based on the group of the resource.Kind being requested.
-func NewClientConfigWithExternalClients(remoteRestConfigsByGroup map[string]*RemoteRestConfig) ClientConfig {
-	config := DefaultClientConfig()
-	config.KubeConfigProvider = func(kind resource.Kind, kubeConfig rest.Config) rest.Config {
-		// Set APIPath if not already configured
-		if kubeConfig.APIPath == "" {
-			if kind.Group() == "" {
-				kubeConfig.APIPath = "/api"
-			} else {
-				kubeConfig.APIPath = "/apis"
-			}
-		}
-
-		// Always apply remote config overlay when one exists for this group.
-		// This must run independently of the APIPath check above, because
-		// configs created by NewTokenExchangeRestConfig already have APIPath
-		// set and still need the remote host/TLS/auth overlay applied.
-		if remoteCfg, ok := remoteRestConfigsByGroup[kind.Group()]; ok && remoteCfg != nil {
-			kubeConfig = overlayRemoteRestConfig(kubeConfig, remoteCfg)
-		}
-
-		return kubeConfig
-	}
-
-	return config
-}
-
-// overlayRemoteRestConfig takes the provided kubeConfig and overlays the Host, TLSClientConfig, and WrapTransport
-// In standalone apiserver mode, the default KubeConfig points to the
-// local loopback which doesn't serve remote resources.
-// We overlay the remote connection details (host, TLS, auth) onto the
-// base kubeConfig to preserve SDK-set fields like ContentConfig.GroupVersion.
-func overlayRemoteRestConfig(kubeConfig rest.Config, remoteCfg *RemoteRestConfig) rest.Config {
-	kubeConfig.Host = remoteCfg.Host
-	kubeConfig.TLSClientConfig = remoteCfg.TLSClientConfig
-	kubeConfig.WrapTransport = remoteCfg.WrapTransport
-	kubeConfig.Transport = nil
-
-	// Clear inherited auth that doesn't apply to the remote target.
-	if remoteCfg.OverrideAuth {
-		kubeConfig.BearerToken = ""
-		kubeConfig.BearerTokenFile = ""
-		kubeConfig.CertData = nil
-		kubeConfig.CertFile = ""
-		kubeConfig.KeyData = nil
-		kubeConfig.KeyFile = ""
-		kubeConfig.Transport = nil
-	}
-
-	return kubeConfig
 }
 
 // List lists resources in the provided namespace.
@@ -346,23 +235,11 @@ func (c *Client) Delete(ctx context.Context, identifier resource.Identifier, opt
 	return c.client.delete(ctx, identifier, c.schema.Resource(), options)
 }
 
-// Watch makes a watch request for the namespace, and returns a WatchResponse which wraps a kubernetes
-// watch.Interface. The underlying watch.Interface can be accessed using KubernetesWatch()
-func (c *Client) Watch(ctx context.Context, namespace string, options resource.WatchOptions) (
-	resource.WatchResponse, error,
-) {
-	if c.schema.Scope() == resource.ClusterScope && namespace != resource.NamespaceAll {
-		return nil, fmt.Errorf("cannot watch resources with schema scope \"%s\" in namespace \"%s\", must be NamespaceAll (\"%s\")",
-			resource.ClusterScope, namespace, resource.NamespaceAll)
-	}
-	return c.client.watch(ctx, namespace, c.schema.Resource(), c.schema.ZeroValue(), options, c.codec)
-}
-
 // SubresourceRequest makes a request to an arbitrary subresource of the object identified by identifier.
 // Verb and Path should be included in the options.
 func (c *Client) SubresourceRequest(ctx context.Context, identifier resource.Identifier, opts resource.CustomRouteRequestOptions) ([]byte, error) {
 	if c.schema.Scope() == resource.ClusterScope && identifier.Namespace != resource.NamespaceAll {
-		return nil, fmt.Errorf("cannot watch resources with schema scope \"%s\" in namespace \"%s\", must be NamespaceAll (\"%s\")",
+		return nil, fmt.Errorf("cannot request a subresource of a resource with schema scope \"%s\" in namespace \"%s\", must be NamespaceAll (\"%s\")",
 			resource.ClusterScope, identifier.Namespace, resource.NamespaceAll)
 	}
 	if opts.Path == "" {
@@ -372,14 +249,4 @@ func (c *Client) SubresourceRequest(ctx context.Context, identifier resource.Ide
 		return nil, errors.New("request Verb is required")
 	}
 	return c.client.customRouteRequest(ctx, identifier.Namespace, c.schema.Resource(), identifier.Name, opts)
-}
-
-// Metrics returns the prometheus collectors used by this Client for registration with a prometheus exporter
-func (c *Client) PrometheusCollectors() []prometheus.Collector {
-	return c.client.metrics()
-}
-
-// RESTClient returns the underlying rest.Interface used to communicate with kubernetes
-func (c *Client) RESTClient() rest.Interface {
-	return c.client.client
 }

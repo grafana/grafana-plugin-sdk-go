@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/emicklei/go-restful/v3"
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
 
@@ -27,7 +26,6 @@ type fakeApp struct {
 	callCustomRoute func(ctx context.Context, writer app.CustomRouteResponseWriter, req *app.CustomRouteRequest) error
 }
 
-func (*fakeApp) PrometheusCollectors() []prometheus.Collector          { return nil }
 func (*fakeApp) HealthChecks() []health.Check                          { return nil }
 func (*fakeApp) Validate(context.Context, *app.AdmissionRequest) error { return nil }
 func (*fakeApp) Mutate(context.Context, *app.AdmissionRequest) (*app.MutatingResponse, error) {

@@ -13,14 +13,19 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
 )
 
-// Keep compatibility with callers that store the original function value.
-var _ func(app.ManifestData) (*rest.Config, error) = BuildKubeConfig
+// get sends a GET for path with client, in ctx.
+func get(ctx context.Context, client k8s.APIClient, path string) (*http.Response, error) {
+	req, err := client.NewRequest(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return client.Do(req)
+}
 
 func TestTokenExchangeAudiences(t *testing.T) {
 	manifest := app.ManifestData{
@@ -88,7 +93,7 @@ var legacyAPIAccessEnvVars = map[string]string{ //nolint:gosec // variable names
 	auth.EnvVarAPIAccessBearerToken:      "API_ACCESS_BEARER_TOKEN",
 }
 
-func setKubeConfigEnv(t *testing.T) {
+func setAPIAccessEnv(t *testing.T) {
 	t.Helper()
 	for key, legacy := range legacyAPIAccessEnvVars {
 		t.Setenv(key, "")
@@ -97,27 +102,37 @@ func setKubeConfigEnv(t *testing.T) {
 	t.Setenv(auth.EnvVarAPIAccessRouterURL, "https://router.test")
 }
 
-func TestBuildKubeConfigWithOptions(t *testing.T) {
+func TestNewAPIClient(t *testing.T) {
 	tests := []struct {
-		name    string
-		env     map[string]string
-		want    *rest.Config
-		wantErr string
+		name string
+		env  map[string]string
+		// tls serves the API over TLS with a certificate the client does not trust.
+		tls        bool
+		wantToken  string
+		wantLegacy bool
+		wantErr    string
 	}{
 		{
-			name: "bearer authentication",
-			env:  map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token"},
-			want: &rest.Config{Host: "https://router.test", APIPath: "/apis", BearerToken: "test-token"},
+			name:      "bearer authentication",
+			env:       map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token"},
+			wantToken: "test-token",
 		},
 		{
-			name: "CA file is preserved",
-			env:  map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", auth.EnvVarAPIAccessCAFile: "/example/ca.pem"},
-			want: &rest.Config{Host: "https://router.test", APIPath: "/apis", BearerToken: "test-token", TLSClientConfig: rest.TLSClientConfig{CAFile: "/example/ca.pem"}},
+			name:    "CA file is read",
+			env:     map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", auth.EnvVarAPIAccessCAFile: "/example/ca.pem"},
+			wantErr: "read CA file",
 		},
 		{
-			name: "insecure TLS is preserved",
-			env:  map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", auth.EnvVarAPIAccessInsecureTLS: "true"},
-			want: &rest.Config{Host: "https://router.test", APIPath: "/apis", BearerToken: "test-token", TLSClientConfig: rest.TLSClientConfig{Insecure: true}},
+			name:      "insecure TLS is applied",
+			env:       map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", auth.EnvVarAPIAccessInsecureTLS: "true"},
+			tls:       true,
+			wantToken: "test-token",
+		},
+		{
+			name:    "certificates are checked without insecure TLS",
+			env:     map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token"},
+			tls:     true,
+			wantErr: "certificate",
 		},
 		{
 			name:    "missing credentials",
@@ -129,14 +144,15 @@ func TestBuildKubeConfigWithOptions(t *testing.T) {
 			wantErr: "token exchange: GF_API_ACCESS_CAP_TOKEN is set but GF_API_ACCESS_TOKEN_EXCHANGE_URL is not",
 		},
 		{
-			name: "legacy names are still read",
-			env:  map[string]string{auth.EnvVarAPIAccessRouterURL: "", "API_ACCESS_ROUTER_URL": "https://legacy.test", "API_ACCESS_BEARER_TOKEN": "test-token", "API_ACCESS_CA_FILE": "/example/ca.pem"},
-			want: &rest.Config{Host: "https://legacy.test", APIPath: "/apis", BearerToken: "test-token", TLSClientConfig: rest.TLSClientConfig{CAFile: "/example/ca.pem"}},
+			name:       "legacy names are still read",
+			env:        map[string]string{"API_ACCESS_BEARER_TOKEN": "test-token"},
+			wantLegacy: true,
+			wantToken:  "test-token",
 		},
 		{
-			name: "new names take precedence over legacy names",
-			env:  map[string]string{"API_ACCESS_ROUTER_URL": "https://legacy.test", auth.EnvVarAPIAccessBearerToken: "test-token", "API_ACCESS_BEARER_TOKEN": "legacy-token"},
-			want: &rest.Config{Host: "https://router.test", APIPath: "/apis", BearerToken: "test-token"},
+			name:      "new names take precedence over legacy names",
+			env:       map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", "API_ACCESS_BEARER_TOKEN": "legacy-token"},
+			wantToken: "test-token",
 		},
 		{
 			name:    "missing URL",
@@ -146,31 +162,47 @@ func TestBuildKubeConfigWithOptions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			setKubeConfigEnv(t)
+			setAPIAccessEnv(t)
+			var gotToken atomic.Value
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotToken.Store(r.Header.Get("Authorization"))
+				w.WriteHeader(http.StatusOK)
+			})
+			backend := httptest.NewServer(handler)
+			if tt.tls {
+				backend.Close()
+				backend = httptest.NewTLSServer(handler)
+			}
+			defer backend.Close()
+			if tt.wantLegacy {
+				t.Setenv(auth.EnvVarAPIAccessRouterURL, "")
+				t.Setenv("API_ACCESS_ROUTER_URL", backend.URL)
+			} else {
+				t.Setenv(auth.EnvVarAPIAccessRouterURL, backend.URL)
+			}
 			for key, value := range tt.env {
 				t.Setenv(key, value)
 			}
 			manifest := app.ManifestData{Group: "example.test"}
-			// Both entry points must preserve these concrete authentication settings.
-			for _, build := range []func(app.ManifestData) (*rest.Config, error){
-				BuildKubeConfig,
-				func(m app.ManifestData) (*rest.Config, error) {
-					return BuildKubeConfigWithOptions(m, KubeConfigOptions{AdditionalTokenAudiences: []string{"router.test"}})
-				},
-			} {
-				got, err := build(manifest)
-				if tt.wantErr != "" {
-					require.EqualError(t, err, tt.wantErr)
-					continue
+			client, err := NewAPIClient(manifest, APIClientOptions{AdditionalTokenAudiences: []string{"router.test"}})
+			if err == nil {
+				var resp *http.Response
+				resp, err = get(context.Background(), client, "/apis/example.test/v1/examples")
+				if err == nil {
+					_ = resp.Body.Close()
 				}
-				require.NoError(t, err)
-				assert.Equal(t, tt.want, got)
 			}
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "Bearer "+tt.wantToken, gotToken.Load())
 		})
 	}
 }
 
-func TestBuildKubeConfigWithOptions_TokenExchange(t *testing.T) {
+func TestNewAPIClient_TokenExchange(t *testing.T) {
 	tests := []struct {
 		name          string
 		additions     []string
@@ -183,7 +215,7 @@ func TestBuildKubeConfigWithOptions_TokenExchange(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			setKubeConfigEnv(t)
+			setAPIAccessEnv(t)
 			var signerCalls atomic.Int32
 			signer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				signerCalls.Add(1)
@@ -220,11 +252,9 @@ func TestBuildKubeConfigWithOptions_TokenExchange(t *testing.T) {
 			t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, signer.URL)
 			t.Setenv(auth.EnvVarAPIAccessCAPToken, "test-cap")
 
-			cfg, err := BuildKubeConfigWithOptions(app.ManifestData{Group: "example.test"}, KubeConfigOptions{AdditionalTokenAudiences: tt.additions})
+			client, err := NewAPIClient(app.ManifestData{Group: "example.test"}, APIClientOptions{AdditionalTokenAudiences: tt.additions})
 			require.NoError(t, err)
-			client, err := rest.HTTPClientFor(cfg)
-			require.NoError(t, err)
-			response, err := client.Get(backend.URL + "/apis/example.test/v1/examples")
+			response, err := get(context.Background(), client, "/apis/example.test/v1/examples")
 			assert.Equal(t, int32(1), signerCalls.Load())
 			if tt.deny {
 				require.ErrorContains(t, err, "audience not allowed")
@@ -249,7 +279,7 @@ func (c kubeConfigCaller) GetAccessToken() string { return c.accessToken }
 func (c kubeConfigCaller) GetIDToken() string     { return c.idToken }
 func (c kubeConfigCaller) GetNamespace() string   { return c.namespace }
 
-func TestBuildKubeConfigWithOptions_ExchangesOnBehalfOfCaller(t *testing.T) {
+func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 	scopedWildcard, err := auth.WithRequestNamespace(types.WithAuthInfo(context.Background(), kubeConfigCaller{accessToken: "caller-access-token", namespace: "*"}), "stacks-2")
 	require.NoError(t, err)
 	scopedBackground, err := auth.WithRequestNamespace(context.Background(), "stacks-2")
@@ -276,7 +306,7 @@ func TestBuildKubeConfigWithOptions_ExchangesOnBehalfOfCaller(t *testing.T) {
 		},
 		{
 			name:             "caller access token takes precedence over ID tokens",
-			ctx:              k8s.ContextWithIDToken(types.WithAuthInfo(context.Background(), kubeConfigCaller{accessToken: "caller-access-token", idToken: "auth-info-id-token", namespace: "stacks-1"}), "legacy-id-token"),
+			ctx:              types.WithAuthInfo(context.Background(), kubeConfigCaller{accessToken: "caller-access-token", idToken: "auth-info-id-token", namespace: "stacks-1"}),
 			wantSubjectToken: "caller-access-token",
 			wantNamespace:    "stacks-1",
 		},
@@ -325,18 +355,12 @@ func TestBuildKubeConfigWithOptions_ExchangesOnBehalfOfCaller(t *testing.T) {
 			denyExchange:     true,
 		},
 		{
-			name:    "a legacy ID token is refused, not dropped",
-			ctx:     k8s.ContextWithIDToken(context.Background(), "caller-id-token"),
-			wantErr: errLegacyIDToken.Error(),
-		},
-		{
 			name:             "a scoped wildcard caller retains its identity",
 			ctx:              scopedWildcard,
 			wantSubjectToken: "caller-access-token",
 			wantNamespace:    "stacks-2",
 		},
 		{
-			// k8s.NewTokenExchangeRestConfig exchanges for "*" here.
 			name:    "a caller for every namespace needs a request namespace",
 			ctx:     types.WithAuthInfo(context.Background(), kubeConfigCaller{accessToken: "caller-access-token", namespace: "*"}),
 			wantErr: auth.ErrNamespace.Error(),
@@ -344,7 +368,7 @@ func TestBuildKubeConfigWithOptions_ExchangesOnBehalfOfCaller(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			setKubeConfigEnv(t)
+			setAPIAccessEnv(t)
 			var exchanges atomic.Int32
 			var gotSubjectToken, gotNamespace string
 			signer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -374,11 +398,9 @@ func TestBuildKubeConfigWithOptions_ExchangesOnBehalfOfCaller(t *testing.T) {
 			t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, signer.URL)
 			t.Setenv(auth.EnvVarAPIAccessCAPToken, "test-cap")
 
-			cfg, err := BuildKubeConfigWithOptions(app.ManifestData{Group: "example.test"}, KubeConfigOptions{})
+			client, err := NewAPIClient(app.ManifestData{Group: "example.test"}, APIClientOptions{})
 			require.NoError(t, err)
-			client, err := rest.HTTPClientFor(cfg)
-			require.NoError(t, err)
-			request, err := http.NewRequestWithContext(tt.ctx, http.MethodGet, backend.URL+"/apis/example.test/v1/examples", nil)
+			request, err := client.NewRequest(tt.ctx, http.MethodGet, "/apis/example.test/v1/examples", nil)
 			require.NoError(t, err)
 			response, err := client.Do(request)
 			assert.True(t, request.Context() == tt.ctx, "the original request context is unchanged")

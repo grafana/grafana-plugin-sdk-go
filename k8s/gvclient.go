@@ -4,23 +4,28 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/apimachinery/pkg/watch"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -29,52 +34,157 @@ const (
 
 	// AnnotationPrefix is the prefix used in annotations which contain grafana kind metadata
 	AnnotationPrefix = "grafana.com/"
+
+	// userAgent is sent with every request.
+	userAgent = "grafana-plugin-sdk-go/v3"
+
+	// maxResponseBytes limits how much of a response body is read.
+	maxResponseBytes = 64 << 20
 )
 
 // groupVersionClient is the underlying client both Client and SchemalessClient use.
-// GroupVersion is the unit with which kubernetes rest.Interface clients exist, so at minimum,
-// we require one rest.Interface for each unique GroupVersion.
+// It makes the requests for one API group and version, over plain HTTP.
 type groupVersionClient struct {
-	client           rest.Interface
+	api              APIClient
+	group            string
 	version          string
 	config           ClientConfig
 	requestDurations *prometheus.HistogramVec
 	totalRequests    *prometheus.CounterVec
-	watchEventsTotal *prometheus.CounterVec
-	watchErrorsTotal *prometheus.CounterVec
+}
+
+// request describes one call to the API server.
+type request struct {
+	verb        string // the metrics verb, such as GET, LIST or CREATE
+	method      string // the HTTP method
+	namespace   string
+	plural      string
+	name        string
+	subresource []string
+	query       url.Values
+	body        io.Reader
+	contentType string
+	headers     http.Header
+	// metricsSubresource is the subresource label of the request metrics.
+	metricsSubresource string
+}
+
+// path returns the request's path: /apis/<group>/<version> (or /api/<version> for the core group),
+// then namespaces/<namespace>, <plural>, <name> and the subresource, each one when set.
+func (g *groupVersionClient) path(r request) string {
+	segments := []string{"apis", g.group, g.version}
+	if g.group == "" {
+		segments = []string{"api", g.version}
+	}
+	if strings.TrimSpace(r.namespace) != "" {
+		segments = append(segments, "namespaces", r.namespace)
+	}
+	if r.plural != "" {
+		segments = append(segments, r.plural)
+		if r.name != "" {
+			segments = append(segments, r.name)
+		}
+	}
+	segments = append(segments, r.subresource...)
+	var b strings.Builder
+	for _, s := range segments {
+		if s == "" {
+			continue
+		}
+		b.WriteByte('/')
+		b.WriteString(url.PathEscape(s))
+	}
+	if len(r.query) > 0 {
+		b.WriteByte('?')
+		b.WriteString(r.query.Encode())
+	}
+	return b.String()
+}
+
+// do sends r and returns the response body. A response outside 2xx is returned as an error from
+// ParseKubernetesError, as is a failure to send the request.
+func (g *groupVersionClient) do(ctx context.Context, spanName string, r request) ([]byte, error) {
+	ctx, span := GetTracer().Start(ctx, spanName)
+	defer span.End()
+	logger := logging.FromContext(ctx)
+
+	req, err := g.api.NewRequest(ctx, r.method, g.path(r), r.body)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	if r.body != nil {
+		contentType := r.contentType
+		if contentType == "" {
+			contentType = "application/json"
+		}
+		req.Header.Set("Content-Type", contentType)
+	}
+	for k, v := range r.headers {
+		for _, vv := range v {
+			req.Header.Add(k, vv)
+		}
+	}
+	if req.Header.Get("User-Agent") == "" {
+		req.Header.Set("User-Agent", userAgent)
+	}
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
+
+	subresource := r.metricsSubresource
+	if subresource == "" {
+		subresource = "spec"
+	}
+	logger.Debug("executing kubernetes request", "method", r.method, "url", req.URL.String())
+	start := time.Now()
+	sc := 0
+	raw, err := g.send(req, &sc)
+	g.logRequestDuration(time.Since(start), sc, r.verb, r.plural, subresource)
+	g.incRequestCounter(sc, r.verb, r.plural, subresource)
+	span.SetAttributes(
+		attribute.Int("http.response.status_code", sc),
+		attribute.String("http.request.method", r.method),
+		attribute.String("server.address", req.URL.Hostname()),
+		attribute.String("server.port", req.URL.Port()),
+		attribute.String("url.full", req.URL.String()),
+	)
+	if err != nil {
+		err = ParseKubernetesError(raw, sc, err)
+		span.SetStatus(codes.Error, err.Error())
+		return nil, err
+	}
+	return raw, nil
+}
+
+// send sends req, setting *statusCode to the response status. A non-2xx response returns the
+// body and an error.
+func (g *groupVersionClient) send(req *http.Request, statusCode *int) ([]byte, error) {
+	resp, err := g.api.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	*statusCode = resp.StatusCode
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return raw, apierrors.NewGenericServerResponse(resp.StatusCode, req.Method,
+			schema.GroupResource{Group: g.group}, "", strings.TrimSpace(string(raw)), 0, true)
+	}
+	return raw, nil
 }
 
 func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identifier, plural string,
 	into resource.Object, codec resource.Codec) error {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-get")
-	defer span.End()
-	sc := 0
-	request := g.client.Get().Resource(plural).Name(identifier.Name)
-	if strings.TrimSpace(identifier.Namespace) != "" {
-		request = request.Namespace(identifier.Namespace)
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes get request", "method", "GET", "url", request.URL().String())
-	start := time.Now()
-	raw, err := request.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, "GET", plural, "spec")
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodGet),
-		attribute.String("server.address", request.URL().Hostname()),
-		attribute.String("server.port", request.URL().Port()),
-		attribute.String("url.full", request.URL().String()),
-	)
-	g.incRequestCounter(sc, "GET", plural, "spec")
+	raw, err := g.do(ctx, "kubernetes-get", request{
+		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
+	})
 	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-	err = codec.Read(bytes.NewReader(raw), into)
-	if err != nil {
-		span.SetStatus(codes.Error, err.Error())
-	}
-	return err
+	return codec.Read(bytes.NewReader(raw), into)
 }
 
 type metadataObject struct {
@@ -82,74 +192,26 @@ type metadataObject struct {
 	metav1.ObjectMeta `json:"metadata"`
 }
 
-// dryRun=All
-
 func (g *groupVersionClient) getMetadata(ctx context.Context, identifier resource.Identifier, plural string) (
 	*metadataObject, error) {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-getmetadata")
-	defer span.End()
-	sc := 0
-	request := g.client.Get().Resource(plural).Name(identifier.Name)
-	if strings.TrimSpace(identifier.Namespace) != "" {
-		request = request.Namespace(identifier.Namespace)
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes get request", "method", "GET", "url", request.URL().String())
-	start := time.Now()
-	raw, err := request.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, "GET", plural, "spec")
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodGet),
-		attribute.String("server.address", request.URL().Hostname()),
-		attribute.String("server.port", request.URL().Port()),
-		attribute.String("url.full", request.URL().String()),
-	)
-	g.incRequestCounter(sc, "GET", plural, "spec")
+	raw, err := g.do(ctx, "kubernetes-getmetadata", request{
+		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
+	})
 	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
 		return nil, err
 	}
 	md := metadataObject{}
-	err = json.Unmarshal(raw, &md)
-	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("unable to unmarshal request body: %s", err.Error()))
-		return nil, err
+	if err := json.Unmarshal(raw, &md); err != nil {
+		return nil, fmt.Errorf("unable to unmarshal response body: %w", err)
 	}
 	return &md, nil
 }
 
-//nolint:unused
-func (g *groupVersionClient) exists(ctx context.Context, identifier resource.Identifier, plural string) (
-	bool, error) {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-exists")
-	defer span.End()
-	statusCode := 0
-	request := g.client.Get().Resource(plural).Name(identifier.Name)
-	if strings.TrimSpace(identifier.Namespace) != "" {
-		request = request.Namespace(identifier.Namespace)
+func dryRunQuery(dryRun bool) url.Values {
+	if !dryRun {
+		return nil
 	}
-	start := time.Now()
-	err := request.Do(ctx).StatusCode(&statusCode).Error()
-	g.logRequestDuration(time.Since(start), statusCode, "GET", plural, "spec")
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", statusCode),
-		attribute.String("http.request.method", http.MethodGet),
-		attribute.String("server.address", request.URL().Hostname()),
-		attribute.String("server.port", request.URL().Port()),
-		attribute.String("url.full", request.URL().String()),
-	)
-	g.incRequestCounter(statusCode, "GET", plural, "spec")
-	if err != nil {
-		// Ignore not found errors.
-		if statusCode == http.StatusNotFound {
-			return false, nil
-		}
-
-		span.SetStatus(codes.Error, err.Error())
-		return false, ParseKubernetesError(nil, statusCode, err)
-	}
-	return true, nil
+	return url.Values{"dryRun": []string{"All"}}
 }
 
 func (g *groupVersionClient) create(
@@ -160,51 +222,21 @@ func (g *groupVersionClient) create(
 	opts resource.CreateOptions,
 	codec resource.Codec,
 ) error {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-create")
-	defer span.End()
 	addLabels(obj, map[string]string{
 		versionLabel: g.version,
 	})
 	buf := &bytes.Buffer{}
-	err := codec.Write(buf, obj)
+	if err := codec.Write(buf, obj); err != nil {
+		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
+	}
+	raw, err := g.do(ctx, "kubernetes-create", request{
+		verb: "CREATE", method: http.MethodPost, namespace: obj.GetNamespace(), plural: plural,
+		query: dryRunQuery(opts.DryRun), body: buf,
+	})
 	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("error marshaling kubernetes JSON: %s", err.Error()))
 		return err
 	}
-
-	sc := 0
-	request := g.client.Post().Resource(plural).Body(buf.Bytes())
-	if strings.TrimSpace(obj.GetNamespace()) != "" {
-		request = request.Namespace(obj.GetNamespace())
-	}
-
-	if opts.DryRun {
-		request = request.Param("dryRun", "All")
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes create request", "method", "POST", "url", request.URL().String())
-
-	start := time.Now()
-	raw, err := request.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, "CREATE", plural, "spec")
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodPost),
-		attribute.String("server.address", request.URL().Hostname()),
-		attribute.String("server.port", request.URL().Port()),
-		attribute.String("url.full", request.URL().String()),
-	)
-	g.incRequestCounter(sc, "CREATE", plural, "spec")
-	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
-		return err
-	}
-	err = codec.Read(bytes.NewReader(raw), into)
-	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("unable to convert kubernetes response to resource: %s", err.Error()))
-		return err
-	}
-	return nil
+	return readInto(raw, into, codec)
 }
 
 func (g *groupVersionClient) update(
@@ -215,50 +247,7 @@ func (g *groupVersionClient) update(
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-update")
-	defer span.End()
-	addLabels(obj, map[string]string{
-		versionLabel: g.version,
-	})
-	buf := &bytes.Buffer{}
-	err := codec.Write(buf, obj)
-	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("error marshaling kubernetes JSON: %s", err.Error()))
-		return err
-	}
-
-	req := g.client.Put().Resource(plural).
-		Name(obj.GetName()).Body(buf.Bytes())
-	if strings.TrimSpace(obj.GetNamespace()) != "" {
-		req = req.Namespace(obj.GetNamespace())
-	}
-	if opts.DryRun {
-		req = req.Param("dryRun", "All")
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes update request", "method", "PUT", "url", req.URL().String())
-	sc := 0
-	start := time.Now()
-	raw, err := req.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, "UPDATE", plural, "spec")
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodPut),
-		attribute.String("server.address", req.URL().Hostname()),
-		attribute.String("server.port", req.URL().Port()),
-		attribute.String("url.full", req.URL().String()),
-	)
-	g.incRequestCounter(sc, "UPDATE", plural, "spec")
-	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
-		return err
-	}
-	err = codec.Read(bytes.NewReader(raw), into)
-	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("unable to convert kubernetes response to resource: %s", err.Error()))
-		return err
-	}
-	return nil
+	return g.put(ctx, "kubernetes-update", plural, "", obj, into, opts, codec)
 }
 
 func (g *groupVersionClient) updateSubresource(
@@ -269,55 +258,38 @@ func (g *groupVersionClient) updateSubresource(
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-update-subresource")
-	defer span.End()
+	return g.put(ctx, "kubernetes-update-subresource", plural, subresource, obj, into, opts, codec)
+}
+
+func (g *groupVersionClient) put(
+	ctx context.Context,
+	spanName, plural, subresource string,
+	obj resource.Object,
+	into resource.Object,
+	opts resource.UpdateOptions,
+	codec resource.Codec,
+) error {
 	addLabels(obj, map[string]string{
 		versionLabel: g.version,
 	})
 	buf := &bytes.Buffer{}
-	err := codec.Write(buf, obj)
+	if err := codec.Write(buf, obj); err != nil {
+		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
+	}
+	r := request{
+		verb: "UPDATE", method: http.MethodPut, namespace: obj.GetNamespace(), plural: plural, name: obj.GetName(),
+		query: dryRunQuery(opts.DryRun), body: buf, metricsSubresource: subresource,
+	}
+	if subresource != "" {
+		r.subresource = []string{subresource}
+	}
+	raw, err := g.do(ctx, spanName, r)
 	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("error marshaling kubernetes JSON: %s", err.Error()))
 		return err
 	}
-
-	req := g.client.Put().Resource(plural).SubResource(subresource).
-		Name(obj.GetName()).Body(buf.Bytes())
-	if strings.TrimSpace(obj.GetNamespace()) != "" {
-		req = req.Namespace(obj.GetNamespace())
-	}
-
-	if opts.DryRun {
-		req = req.Param("dryRun", "All")
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes update subresource request", "method", "PUT", "url", req.URL().String())
-
-	sc := 0
-	start := time.Now()
-	raw, err := req.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, "UPDATE", plural, subresource)
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodPut),
-		attribute.String("server.address", req.URL().Hostname()),
-		attribute.String("server.port", req.URL().Port()),
-		attribute.String("url.full", req.URL().String()),
-	)
-	g.incRequestCounter(sc, "UPDATE", plural, subresource)
-	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
-		return err
-	}
-	err = codec.Read(bytes.NewReader(raw), into)
-	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("unable to convert kubernetes response to resource: %s", err.Error()))
-		return err
-	}
-	return nil
+	return readInto(raw, into, codec)
 }
 
-//nolint:revive,unused
 func (g *groupVersionClient) patch(
 	ctx context.Context,
 	identifier resource.Identifier,
@@ -327,58 +299,28 @@ func (g *groupVersionClient) patch(
 	opts resource.PatchOptions,
 	codec resource.Codec,
 ) error {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-patch")
-	defer span.End()
 	patchBytes, err := marshalJSONPatch(patch)
 	if err != nil {
 		return err
 	}
-	sr := "spec"
-	req := g.client.Patch(types.JSONPatchType).Resource(plural)
+	r := request{
+		verb: "PATCH", method: http.MethodPatch, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
+		query: dryRunQuery(opts.DryRun), body: bytes.NewReader(patchBytes), contentType: string(types.JSONPatchType),
+		metricsSubresource: opts.Subresource,
+	}
 	if opts.Subresource != "" {
-		req = req.SubResource(opts.Subresource)
-		sr = opts.Subresource
+		r.subresource = []string{opts.Subresource}
 	}
-	req = req.Name(identifier.Name).Body(patchBytes)
-	if strings.TrimSpace(identifier.Namespace) != "" {
-		req = req.Namespace(identifier.Namespace)
-	}
-	if opts.DryRun {
-		req = req.Param("dryRun", "All")
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes patch request", "method", "PATCH", "url", req.URL().String())
-	sc := 0
-	start := time.Now()
-	raw, err := req.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, "PATCH", plural, sr)
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodPatch),
-		attribute.String("server.address", req.URL().Hostname()),
-		attribute.String("server.port", req.URL().Port()),
-		attribute.String("url.full", req.URL().String()),
-	)
-	g.incRequestCounter(sc, "PATCH", plural, sr)
+	raw, err := g.do(ctx, "kubernetes-patch", r)
 	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-	err = codec.Read(bytes.NewReader(raw), into)
-	if err != nil {
-		span.SetStatus(codes.Error, fmt.Sprintf("unable to convert kubernetes response to resource: %s", err.Error()))
-		return err
-	}
-	return nil
+	return readInto(raw, into, codec)
 }
 
 func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Identifier, plural string, options resource.DeleteOptions) error {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-delete")
-	defer span.End()
-	sc := 0
-	request := g.client.Delete().Resource(plural).Name(identifier.Name)
-	if strings.TrimSpace(identifier.Namespace) != "" {
-		request = request.Namespace(identifier.Namespace)
+	r := request{
+		verb: "DELETE", method: http.MethodDelete, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
 	}
 	deleteOptions := metav1.DeleteOptions{
 		Kind:       "DeleteOptions",
@@ -401,185 +343,69 @@ func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Ide
 	if deleteOptions.Preconditions != nil || deleteOptions.PropagationPolicy != nil {
 		opts, err := json.Marshal(deleteOptions)
 		if err != nil {
-			return fmt.Errorf("unable to marshal delete options: %s", err.Error())
+			return fmt.Errorf("unable to marshal delete options: %w", err)
 		}
-		request = request.Body(opts)
+		r.body = bytes.NewReader(opts)
 	}
-	logging.FromContext(ctx).Debug("executing kubernetes delete request", "method", "DELETE", "url", request.URL().String())
-	start := time.Now()
-	err := request.Do(ctx).StatusCode(&sc).Error()
-	g.logRequestDuration(time.Since(start), sc, "DELETE", plural, "spec")
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodDelete),
-		attribute.String("server.address", request.URL().Hostname()),
-		attribute.String("server.port", request.URL().Port()),
-		attribute.String("url.full", request.URL().String()),
-	)
-	g.incRequestCounter(sc, "DELETE", plural, "spec")
-	if err != nil && sc >= 300 {
-		return ParseKubernetesError(nil, sc, err)
-	}
+	_, err := g.do(ctx, "kubernetes-delete", r)
 	return err
 }
 
 func (g *groupVersionClient) list(ctx context.Context, namespace, plural string, into resource.ListObject,
 	options resource.ListOptions, itemParser func([]byte) (resource.Object, error)) error {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-list")
-	defer span.End()
-	req := g.client.Get().Resource(plural)
-	if strings.TrimSpace(namespace) != "" {
-		req = req.Namespace(namespace)
-	}
+	query := url.Values{}
 	if len(options.LabelFilters) > 0 {
-		req = req.Param("labelSelector", strings.Join(options.LabelFilters, ","))
+		query.Set("labelSelector", strings.Join(options.LabelFilters, ","))
 	}
 	if len(options.FieldSelectors) > 0 {
-		req = req.Param("fieldSelector", strings.Join(options.FieldSelectors, ","))
+		query.Set("fieldSelector", strings.Join(options.FieldSelectors, ","))
 	}
 	if options.Limit > 0 {
-		req = req.Param("limit", strconv.Itoa(options.Limit))
+		query.Set("limit", strconv.Itoa(options.Limit))
 	}
 	if options.Continue != "" {
-		req = req.Param("continue", options.Continue)
+		query.Set("continue", options.Continue)
 	}
 	if options.ResourceVersion != "" {
-		req = req.Param("resourceVersion", options.ResourceVersion)
+		query.Set("resourceVersion", options.ResourceVersion)
 	}
-	logging.FromContext(ctx).Debug("executing kubernetes list request", "method", "GET", "url", req.URL().String())
-	sc := 0
-	start := time.Now()
-	raw, err := req.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, "LIST", plural, "spec")
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodGet),
-		attribute.String("server.address", req.URL().Hostname()),
-		attribute.String("server.port", req.URL().Port()),
-		attribute.String("url.full", req.URL().String()),
-	)
-	g.incRequestCounter(sc, "LIST", plural, "spec")
+	raw, err := g.do(ctx, "kubernetes-list", request{
+		verb: "LIST", method: http.MethodGet, namespace: namespace, plural: plural, query: query,
+	})
 	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
 	return rawToListWithParser(raw, into, itemParser)
 }
 
-func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, plural, name string, request resource.CustomRouteRequestOptions) ([]byte, error) {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-custom-route")
-	defer span.End()
-	req := g.client.Verb(request.Verb)
-	if plural != "" {
-		req = req.Resource(plural).Name(name)
+func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, plural, name string, opts resource.CustomRouteRequestOptions) ([]byte, error) {
+	var subresource []string
+	if p := strings.Trim(opts.Path, "/"); p != "" {
+		subresource = strings.Split(p, "/")
 	}
-	req = req.SubResource(strings.Split(strings.Trim(request.Path, "/"), "/")...)
-	if namespace != "" {
-		req = req.Namespace(namespace)
+	r := request{
+		verb: opts.Verb, method: opts.Verb, namespace: namespace, plural: plural, name: name,
+		subresource: subresource, query: opts.Query, headers: opts.Headers, metricsSubresource: opts.Path,
 	}
-	if request.Body != nil {
-		req.Body(request.Body)
+	if opts.Body != nil {
+		r.body = opts.Body
+		defer func() { _ = opts.Body.Close() }()
 	}
-	for k, v := range request.Query {
-		for _, vv := range v {
-			req = req.Param(k, vv)
-		}
-	}
-	for k, v := range request.Headers {
-		req = req.SetHeader(k, v...)
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes custom route request", "method", request.Verb, "url", req.URL().String())
-	sc := 0
-	start := time.Now()
-	raw, err := req.Do(ctx).StatusCode(&sc).Raw()
-	g.logRequestDuration(time.Since(start), sc, request.Verb, plural, request.Path)
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", http.MethodGet),
-		attribute.String("server.address", req.URL().Hostname()),
-		attribute.String("server.port", req.URL().Port()),
-		attribute.String("url.full", req.URL().String()),
-	)
-	g.incRequestCounter(sc, request.Verb, plural, request.Path)
-	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
-		span.SetStatus(codes.Error, err.Error())
-		return nil, err
-	}
-	return raw, nil
+	return g.do(ctx, "kubernetes-custom-route", r)
 }
 
-//nolint:revive
-func (g *groupVersionClient) watch(ctx context.Context, namespace, plural string,
-	exampleObject resource.Object, options resource.WatchOptions, codec resource.Codec) (*WatchResponse, error) {
-	ctx, span := GetTracer().Start(ctx, "kubernetes-watch")
-	defer span.End()
-	g.client.Get()
-	req := g.client.Get().Resource(plural).
-		Param("watch", "1")
-	if strings.TrimSpace(namespace) != "" {
-		req = req.Namespace(namespace)
+// readInto decodes raw into into with codec.
+func readInto(raw []byte, into resource.Object, codec resource.Codec) error {
+	if err := codec.Read(bytes.NewReader(raw), into); err != nil {
+		return fmt.Errorf("unable to convert kubernetes response to resource: %w", err)
 	}
-	if len(options.LabelFilters) > 0 {
-		req = req.Param("labelSelector", strings.Join(options.LabelFilters, ","))
-	}
-	if len(options.FieldSelectors) > 0 {
-		req = req.Param("fieldSelector", strings.Join(options.FieldSelectors, ","))
-	}
-	if options.ResourceVersion != "" {
-		req = req.Param("resourceVersion", options.ResourceVersion)
-	}
-	if options.ResourceVersionMatch != "" {
-		req = req.Param("resourceVersionMatch", options.ResourceVersionMatch)
-	}
-	if options.AllowWatchBookmarks {
-		req = req.Param("allowWatchBookmarks", "true")
-	}
-	if options.TimeoutSeconds != nil {
-		req = req.Param("timeoutSeconds", fmt.Sprintf("%d", *options.TimeoutSeconds))
-	}
-	if options.SendInitialEvents != nil {
-		req = req.Param("sendInitialEvents", strconv.FormatBool(*options.SendInitialEvents))
-	}
-	logging.FromContext(ctx).Debug("executing kubernetes watch request", "method", "GET", "url", req.URL().String())
-	resp, err := req.Watch(ctx)
-	if err != nil {
-		span.SetStatus(codes.Error, err.Error())
-		return nil, err
-	}
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", http.StatusOK),
-		attribute.String("http.request.method", http.MethodGet),
-		attribute.String("server.address", req.URL().Hostname()),
-		attribute.String("server.port", req.URL().Port()),
-		attribute.String("url.full", req.URL().String()),
-	)
-	g.incRequestCounter(http.StatusOK, "WATCH", plural, "spec")
-	channelBufferSize := options.EventBufferSize
-	if channelBufferSize <= 0 {
-		channelBufferSize = 1
-	}
-	w := &WatchResponse{
-		ex:               exampleObject,
-		codec:            codec,
-		watch:            resp,
-		ch:               make(chan resource.WatchEvent, channelBufferSize),
-		stopCh:           make(chan struct{}, 1),
-		ctx:              ctx,
-		namespace:        namespace,
-		plural:           plural,
-		watchEventsTotal: g.watchEventsTotal,
-		watchErrorsTotal: g.watchErrorsTotal,
-	}
-	return w, nil
+	return nil
 }
 
 func (g *groupVersionClient) incRequestCounter(statusCode int, verb, kind, subresource string) {
 	if g.totalRequests == nil {
 		return
 	}
-
 	g.totalRequests.WithLabelValues(strconv.Itoa(statusCode), verb, kind, subresource).Inc()
 }
 
@@ -587,262 +413,49 @@ func (g *groupVersionClient) logRequestDuration(dur time.Duration, statusCode in
 	if g.requestDurations == nil {
 		return
 	}
-
 	g.requestDurations.WithLabelValues(strconv.Itoa(statusCode), verb, kind, subresource).Observe(dur.Seconds())
 }
 
-func (g *groupVersionClient) metrics() []prometheus.Collector {
-	return []prometheus.Collector{
-		g.totalRequests, g.requestDurations, g.watchEventsTotal, g.watchErrorsTotal,
+// clientMetrics are the request metrics of the clients, registered with prometheus.DefaultRegisterer
+// and shared by every client with the same MetricsConfig.
+type clientMetrics struct {
+	requestDurations *prometheus.HistogramVec
+	totalRequests    *prometheus.CounterVec
+}
+
+func newClientMetrics(cfg ClientConfig) clientMetrics {
+	return clientMetrics{
+		requestDurations: metrics.Register(prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Namespace:                       cfg.MetricsConfig.Namespace,
+			Subsystem:                       "kubernetes_client",
+			Name:                            "request_duration_seconds",
+			Help:                            "Time (in seconds) spent serving HTTP requests.",
+			Buckets:                         metrics.LatencyBuckets,
+			NativeHistogramBucketFactor:     cfg.MetricsConfig.NativeHistogramBucketFactor,
+			NativeHistogramMaxBucketNumber:  cfg.MetricsConfig.NativeHistogramMaxBucketNumber,
+			NativeHistogramMinResetDuration: time.Hour,
+		}, []string{"status_code", "verb", "kind", "subresource"})),
+		totalRequests: metrics.Register(prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name:      "requests_total",
+			Subsystem: "kubernetes_client",
+			Namespace: cfg.MetricsConfig.Namespace,
+			Help:      "Total number of kubernetes requests",
+		}, []string{"status_code", "verb", "kind", "subresource"})),
 	}
 }
 
-// WatchResponse wraps a kubernetes watch.Interface in order to implement resource.WatchResponse.
-// The underlying watch.Interface can be accessed with KubernetesWatch().
-type WatchResponse struct {
-	watch            watch.Interface
-	ch               chan resource.WatchEvent
-	stopCh           chan struct{}
-	ex               resource.Object
-	codec            resource.Codec
-	started          bool
-	startMux         sync.Mutex
-	ctx              context.Context
-	namespace        string
-	plural           string
-	watchEventsTotal *prometheus.CounterVec
-	watchErrorsTotal *prometheus.CounterVec
-}
-
-//nolint:revive,staticcheck,gocritic
-func (w *WatchResponse) start() {
-	defer close(w.ch)
-
-	logger := logging.FromContext(w.ctx).With(
-		"kind", w.plural,
-		"namespace", w.namespace,
-	)
-	logger.Debug("watch stream started")
-
-	for {
-		select {
-		case evt, ok := <-w.watch.ResultChan():
-			if !ok {
-				w.startMux.Lock()
-				if w.started {
-					w.watch.Stop()
-					w.started = false
-				}
-				w.startMux.Unlock()
-				logger.Debug("watch stream stopped due to ResultChan end")
-				return
-			}
-			if evt.Object == nil {
-				logger.Warn("received nil object in watch event",
-					"eventType", string(evt.Type))
-				w.incWatchErrorCounter("nil_object")
-				break
-			}
-			var obj resource.Object
-			if cast, ok := evt.Object.(resource.Object); ok {
-				obj = cast
-			} else if cast, ok := evt.Object.(intoObject); ok {
-				obj = w.ex.Copy()
-				err := cast.Into(obj, w.codec)
-				if err != nil {
-					logger.Error("failed to translate watch event using Into() method",
-						"error", err,
-						"eventType", string(evt.Type),
-						"groupVersionKind", evt.Object.GetObjectKind().GroupVersionKind().String())
-					w.incWatchErrorCounter("translation_error")
-					break
-				}
-			} else if cast, ok := evt.Object.(wrappedObject); ok {
-				obj = cast.ResourceObject()
-			} else {
-				logger.Error(
-					"unable to parse watch event object, does not implement resource.Object or have Into() or ResourceObject(). Please check your NegotiatedSerializer",
-					"eventType", string(evt.Type),
-					"groupVersionKind", evt.Object.GetObjectKind().GroupVersionKind().String())
-				w.incWatchErrorCounter("unparseable_object")
-				break
-			}
-
-			logger.Debug("received watch event",
-				"eventType", string(evt.Type),
-				"objectName", obj.GetName(),
-				"objectNamespace", obj.GetNamespace())
-
-			w.incWatchEventCounter(string(evt.Type))
-
-			select {
-			case w.ch <- resource.WatchEvent{
-				EventType: string(evt.Type),
-				Object:    obj,
-			}:
-			case <-w.stopCh:
-				return
-			}
-		case <-w.stopCh:
-			logger.Debug("watch stream stopped")
-			return
-		}
+func (m clientMetrics) client(api APIClient, group, version string, cfg ClientConfig) *groupVersionClient {
+	return &groupVersionClient{
+		api:              api,
+		group:            group,
+		version:          version,
+		config:           cfg,
+		requestDurations: m.requestDurations,
+		totalRequests:    m.totalRequests,
 	}
 }
 
-// Stop stops the translation channel between the kubernetes watch.Interface,
-// and stops the continued watch request encapsulated by the watch.Interface.
-func (w *WatchResponse) Stop() {
-	w.startMux.Lock()
-	defer w.startMux.Unlock()
-	if !w.started {
-		return
-	}
-	w.stopCh <- struct{}{}
-	w.watch.Stop()
-	w.started = false
-}
-
-// WatchEvents returns a channel that receives watch events.
-// All calls to this method will return the same channel.
-// This channel will stop receiving events if KubernetesWatch() is called, as that halts the event translation process.
-// If Stop() is called, ths channel is closed.
-func (w *WatchResponse) WatchEvents() <-chan resource.WatchEvent {
-	w.startMux.Lock()
-	defer w.startMux.Unlock()
-	if !w.started {
-		// Start the translation buffer
-		go w.start()
-		w.started = true
-	}
-	return w.ch
-}
-
-// KubernetesWatch returns the underlying watch.Interface.
-// Calling this method will shut down the translation channel between the watch.Interface and ResultChan().
-// Using both KubernetesWatch() and ResultChan() simultaneously is not supported, and may result in undefined behavior.
-func (w *WatchResponse) KubernetesWatch() watch.Interface {
-	w.startMux.Lock()
-	defer w.startMux.Unlock()
-	// Stop the internal channel with the translation layer
-	if w.started {
-		w.stopCh <- struct{}{}
-		w.started = false
-	}
-
-	// If metrics are configured, wrap the watch to record metrics
-	if w.watchEventsTotal != nil {
-		return &metricsWatchWrapper{
-			underlying:       w.watch,
-			plural:           w.plural,
-			watchEventsTotal: w.watchEventsTotal,
-			watchErrorsTotal: w.watchErrorsTotal,
-			ctx:              w.ctx,
-			ch:               make(chan watch.Event, cap(w.ch)),
-			stopCh:           make(chan struct{}, 1),
-		}
-	}
-
-	return w.watch
-}
-
-func (w *WatchResponse) incWatchEventCounter(eventType string) {
-	if w.watchEventsTotal == nil {
-		return
-	}
-	w.watchEventsTotal.WithLabelValues(eventType, w.plural).Inc()
-}
-
-func (w *WatchResponse) incWatchErrorCounter(errorType string) {
-	if w.watchErrorsTotal == nil {
-		return
-	}
-	w.watchErrorsTotal.WithLabelValues(errorType, w.plural).Inc()
-}
-
-// metricsWatchWrapper wraps a watch.Interface to transparently record metrics for watch events
-type metricsWatchWrapper struct {
-	underlying       watch.Interface
-	plural           string
-	watchEventsTotal *prometheus.CounterVec
-	watchErrorsTotal *prometheus.CounterVec
-	ctx              context.Context
-	ch               chan watch.Event
-	once             sync.Once
-	stopCh           chan struct{}
-}
-
-// Stop delegates to the underlying watch
-func (w *metricsWatchWrapper) Stop() {
-	w.underlying.Stop()
-	// Signal the goroutine to stop if it was started
-	select {
-	case w.stopCh <- struct{}{}:
-	default:
-	}
-}
-
-// ResultChan returns a channel that intercepts events and records metrics
-func (w *metricsWatchWrapper) ResultChan() <-chan watch.Event {
-	// Use sync.Once to ensure we only spawn the goroutine once
-	w.once.Do(func() {
-		go w.interceptEvents()
-	})
-	return w.ch
-}
-
-// interceptEvents reads from the underlying watch, records metrics, and forwards events
-func (w *metricsWatchWrapper) interceptEvents() {
-	defer close(w.ch)
-
-	logger := logging.FromContext(w.ctx).With("kind", w.plural)
-
-	underlyingCh := w.underlying.ResultChan()
-	for {
-		select {
-		case evt, ok := <-underlyingCh:
-			if !ok {
-				// Underlying channel closed
-				logger.Debug("underlying watch channel closed")
-				return
-			}
-
-			// Record event type metric
-			w.incWatchEventCounter(string(evt.Type))
-
-			// Check for nil object and record error if needed
-			if evt.Object == nil {
-				logger.Warn("received nil object in watch event", "eventType", string(evt.Type))
-				w.incWatchErrorCounter("nil_object")
-			}
-
-			// Forward event to wrapper's channel
-			select {
-			case w.ch <- evt:
-			case <-w.stopCh:
-				return
-			}
-
-		case <-w.stopCh:
-			logger.Debug("metrics watch wrapper stopped")
-			return
-		}
-	}
-}
-
-func (w *metricsWatchWrapper) incWatchEventCounter(eventType string) {
-	if w.watchEventsTotal == nil {
-		return
-	}
-	w.watchEventsTotal.WithLabelValues(eventType, w.plural).Inc()
-}
-
-func (w *metricsWatchWrapper) incWatchErrorCounter(errorType string) {
-	if w.watchErrorsTotal == nil {
-		return
-	}
-	w.watchErrorsTotal.WithLabelValues(errorType, w.plural).Inc()
-}
+var errNoAPIClient = errors.New("no APIClient: the client was created without one")
 
 func addLabels(obj resource.Object, labels map[string]string) {
 	l := obj.GetLabels()

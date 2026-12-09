@@ -1,14 +1,12 @@
 package k8s
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 
-	admission "k8s.io/api/admission/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -107,62 +105,4 @@ func getV1ObjectMetaFields() map[string]struct{} {
 		fields[jsonTag] = struct{}{}
 	}
 	return fields
-}
-
-func unmarshalKubernetesAdmissionReview(raw []byte, format resource.WireFormat) (*admission.AdmissionReview, error) {
-	if format != resource.WireFormatJSON {
-		return nil, fmt.Errorf("unsupported WireFormat '%s'", fmt.Sprint(format))
-	}
-
-	rev := admission.AdmissionReview{}
-	err := json.Unmarshal(raw, &rev)
-	if err != nil {
-		return nil, err
-	}
-	return &rev, nil
-}
-
-func translateKubernetesAdmissionRequest(req *admission.AdmissionRequest, sch resource.Kind) (*resource.AdmissionRequest, error) {
-	var err error
-	var obj, old resource.Object
-
-	if len(req.Object.Raw) > 0 {
-		obj, err = sch.Read(bytes.NewReader(req.Object.Raw), resource.KindEncodingJSON)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if len(req.OldObject.Raw) > 0 {
-		old, err = sch.Read(bytes.NewReader(req.OldObject.Raw), resource.KindEncodingJSON)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	var action resource.AdmissionAction
-	switch req.Operation {
-	case admission.Create:
-		action = resource.AdmissionActionCreate
-	case admission.Update:
-		action = resource.AdmissionActionUpdate
-	case admission.Delete:
-		action = resource.AdmissionActionDelete
-	case admission.Connect:
-		action = resource.AdmissionActionConnect
-	default:
-	}
-
-	return &resource.AdmissionRequest{
-		Action:  action,
-		Kind:    req.Kind.Kind,
-		Group:   req.Kind.Group,
-		Version: req.Kind.Version,
-		UserInfo: resource.AdmissionUserInfo{
-			Username: req.UserInfo.Username,
-			UID:      req.UserInfo.UID,
-			Groups:   req.UserInfo.Groups,
-		},
-		Object:    obj,
-		OldObject: old,
-	}, nil
 }

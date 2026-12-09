@@ -8,6 +8,8 @@ import (
 
 var _ resource.CustomRouteClient = &CustomRouteClient{}
 
+// CustomRouteClient implements resource.CustomRouteClient for the routes of one API group and version
+// that are not tied to a kind. Create it with ClientRegistry.GetCustomRouteClient.
 type CustomRouteClient struct {
 	groupVersionClient *groupVersionClient
 	defaultNamespace   string

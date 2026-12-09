@@ -41,13 +41,6 @@ func (c *TypedClient[T, L]) List(ctx context.Context, namespace string, opts Lis
 	return res, nil
 }
 
-// Watch returns an untyped watch response.
-// It is the same as calling the underlying client's Watch method.
-// Due to how the SDK handles watch responses, it is currently not possible to provide a type-safe watch response.
-func (c *TypedClient[T, L]) Watch(ctx context.Context, namespace string, opts WatchOptions) (WatchResponse, error) {
-	return c.cli.Watch(ctx, namespace, opts)
-}
-
 // Get returns an object of the provided type.
 func (c *TypedClient[T, L]) Get(ctx context.Context, id Identifier) (T, error) {
 	var res T

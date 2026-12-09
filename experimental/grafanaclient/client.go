@@ -56,6 +56,7 @@ type options struct {
 	insecureSkipVerify bool
 	audiences          []string
 	requireCaller      bool
+	allNamespaces      bool
 }
 
 // envOptions are the options Grafana sets in the plugin's environment: the base
@@ -92,10 +93,19 @@ func WithRequireCaller() Option {
 	return func(o *options) { o.requireCaller = true }
 }
 
+// WithAllNamespaces lets plugin calls whose context has no request namespace
+// request every namespace permitted by the plugin's credentials, as if each
+// context had auth.WithAllNamespaces. A concrete request namespace still takes
+// precedence, and calls with a caller are unchanged.
+func WithAllNamespaces() Option {
+	return func(o *options) { o.allNamespaces = true }
+}
+
 // Client makes authenticated requests to Grafana. It is safe for concurrent use.
 type Client struct {
-	base *url.URL
-	http *http.Client
+	base          *url.URL
+	http          *http.Client
+	allNamespaces bool
 }
 
 // New returns a client for the API server in auth.EnvVarAPIAccessRouterURL,
@@ -140,7 +150,8 @@ func New(opts ...Option) (*Client, error) {
 		return nil, err
 	}
 	return &Client{
-		base: base,
+		base:          base,
+		allNamespaces: o.allNamespaces,
 		http: &http.Client{
 			Transport: wrap(transport),
 			Timeout:   30 * time.Second,
@@ -216,6 +227,9 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 			_ = req.Body.Close()
 		}
 		return nil, fmt.Errorf("only requests under %s with a matching Host are served", c.base.Redacted())
+	}
+	if c.allNamespaces {
+		req = req.WithContext(auth.WithAllNamespaces(req.Context()))
 	}
 	return c.http.Do(req)
 }

@@ -967,7 +967,6 @@ type mockClient struct {
 	DeleteFunc             func(ctx context.Context, identifier Identifier, options DeleteOptions) error
 	ListFunc               func(ctx context.Context, namespace string, options ListOptions) (ListObject, error)
 	ListIntoFunc           func(ctx context.Context, namespace string, options ListOptions, into ListObject) error
-	WatchFunc              func(ctx context.Context, namespace string, options WatchOptions) (WatchResponse, error)
 	SubresourceRequestFunc func(ctx context.Context, identifier Identifier, options CustomRouteRequestOptions) ([]byte, error)
 }
 
@@ -1046,13 +1045,6 @@ func (c *mockClient) ListInto(ctx context.Context, namespace string, options Lis
 		return c.ListIntoFunc(ctx, namespace, options, into)
 	}
 	return nil
-}
-
-func (c *mockClient) Watch(ctx context.Context, namespace string, options WatchOptions) (WatchResponse, error) {
-	if c.WatchFunc != nil {
-		return c.WatchFunc(ctx, namespace, options)
-	}
-	return nil, nil
 }
 
 func (c *mockClient) SubresourceRequest(ctx context.Context, identifier Identifier, options CustomRouteRequestOptions) ([]byte, error) {

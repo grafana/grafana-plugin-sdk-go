@@ -1,9 +1,9 @@
-package k8s
+package simple
 
-// Converter describes a type which can convert a kubernetes kind from one API version to another.
+// Converter describes a type which can convert a kind from one API version to another.
 // Typically there is one converter per-kind, but a single converter can also handle multiple kinds.
 type Converter interface {
-	// Convert converts a raw kubernetes kind into the target APIVersion.
+	// Convert converts a raw object into the target APIVersion.
 	// The RawKind argument will contain kind information and the raw kubernetes object,
 	// and the returned bytes are expected to be a raw kubernetes object of the same kind and targetAPIVersion
 	// APIVersion. The returned kubernetes object MUST have an apiVersion that matches targetAPIVersion.

@@ -4,14 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/client-go/rest"
 )
 
 // discoveryDocs serves fixed discovery documents by path. Paths without a document return 404,
@@ -66,7 +64,7 @@ func TestDiscoveryClient_PreferredVersion_SelectsLikeServerPreferredResources(t 
 		}},
 	}.serve(t)
 
-	list, err := NewDiscoveryClient(rest.Config{Host: srv.URL}, nil).PreferredVersion(group)
+	list, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion(group)
 	require.NoError(t, err)
 	assert.Equal(t, group+"/v1", list.GroupVersion)
 
@@ -91,7 +89,7 @@ func TestDiscoveryClient_PreferredVersion_CoreGroup(t *testing.T) {
 		}},
 	}.serve(t)
 
-	list, err := NewDiscoveryClient(rest.Config{Host: srv.URL}, nil).PreferredVersion("")
+	list, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion("")
 	require.NoError(t, err)
 	assert.Equal(t, "v1", list.GroupVersion)
 	require.Len(t, list.APIResources, 1)
@@ -109,7 +107,7 @@ func TestDiscoveryClient_PreferredVersion_GroupNotServed(t *testing.T) {
 		}}},
 	}.serve(t)
 
-	list, err := NewDiscoveryClient(rest.Config{Host: srv.URL}, nil).PreferredVersion("alpha.example.com")
+	list, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion("alpha.example.com")
 	require.NoError(t, err)
 	assert.Empty(t, list.APIResources)
 }
@@ -125,7 +123,7 @@ func TestDiscoveryClient_PreferredVersion_GroupListStatusError(t *testing.T) {
 		},
 	}.serve(t)
 
-	_, err := NewDiscoveryClient(rest.Config{Host: srv.URL}, nil).PreferredVersion("alpha.example.com")
+	_, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion("alpha.example.com")
 	require.Error(t, err)
 	assert.True(t, apierrors.IsForbidden(err), "want a forbidden StatusError, got %T: %v", err, err)
 }
@@ -133,7 +131,7 @@ func TestDiscoveryClient_PreferredVersion_GroupListStatusError(t *testing.T) {
 func TestDiscoveryClient_PreferredVersion_GroupListPlainError(t *testing.T) {
 	srv := discoveryDocs{"/apis": http.StatusServiceUnavailable}.serve(t)
 
-	_, err := NewDiscoveryClient(rest.Config{Host: srv.URL}, nil).PreferredVersion("alpha.example.com")
+	_, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion("alpha.example.com")
 	require.Error(t, err)
 	assert.True(t, apierrors.IsServiceUnavailable(err), "want a service-unavailable StatusError, got %T: %v", err, err)
 }
@@ -148,7 +146,7 @@ func TestDiscoveryClient_PreferredVersion_VersionFailures(t *testing.T) {
 
 	t.Run("all versions fail", func(t *testing.T) {
 		srv := discoveryDocs{"/apis": groups}.serve(t)
-		_, err := NewDiscoveryClient(rest.Config{Host: srv.URL}, nil).PreferredVersion(group)
+		_, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion(group)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `discovery failed for group "alpha.example.com"`)
 	})
@@ -160,7 +158,7 @@ func TestDiscoveryClient_PreferredVersion_VersionFailures(t *testing.T) {
 				{Name: "widgets", Kind: "Widget"},
 			}},
 		}.serve(t)
-		list, err := NewDiscoveryClient(rest.Config{Host: srv.URL}, nil).PreferredVersion(group)
+		list, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion(group)
 		require.NoError(t, err)
 		require.Len(t, list.APIResources, 1)
 		assert.Equal(t, "v0alpha1", list.APIResources[0].Version)
@@ -180,7 +178,7 @@ func TestDiscoveryClient_PreferredVersion_HostPathPrefix(t *testing.T) {
 		}},
 	}.serve(t)
 
-	list, err := NewDiscoveryClient(rest.Config{Host: srv.URL + prefix}, nil).PreferredVersion(group)
+	list, err := newTestDiscoveryClient(t, srv.URL+prefix).PreferredVersion(group)
 	require.NoError(t, err)
 	require.Len(t, list.APIResources, 1)
 }
@@ -196,10 +194,19 @@ func TestDiscoveryClient_PreferredVersion_RequestDefaults(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, err := NewDiscoveryClient(rest.Config{Host: srv.URL, BearerToken: "token"}, nil).PreferredVersion("alpha.example.com")
+	_, err := newTestDiscoveryClient(t, srv.URL).PreferredVersion("alpha.example.com")
 	require.NoError(t, err)
 	require.Len(t, accept, 1)
 	assert.Equal(t, "application/json", accept[0])
-	assert.Equal(t, rest.DefaultKubernetesUserAgent(), userAgent[0])
-	assert.True(t, strings.HasPrefix(auth[0], "Bearer "), "credentials from the rest.Config must be sent")
+	assert.Equal(t, userAgent, []string{"grafana-plugin-sdk-go/v3"})
+	assert.Equal(t, []string{""}, auth, "the APIClient adds credentials, not the discovery client")
+}
+
+func newTestDiscoveryClient(t *testing.T, baseURL string) *DiscoveryClient {
+	t.Helper()
+	api, err := NewHTTPAPIClient(baseURL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewDiscoveryClient(api)
 }

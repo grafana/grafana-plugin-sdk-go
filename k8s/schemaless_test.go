@@ -15,7 +15,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/client-go/rest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
@@ -78,7 +77,7 @@ func TestSchemalessClient_Get(t *testing.T) {
 		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s", id1.Namespace, fmt.Sprintf("%ss", id1.Kind), id1.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id1.Group, id1.Version, id1.Namespace, fmt.Sprintf("%ss", id1.Kind), id1.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -94,7 +93,7 @@ func TestSchemalessClient_Get(t *testing.T) {
 		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s", id2.Namespace, id2.Plural, id2.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id2.Group, id2.Version, id2.Namespace, id2.Plural, id2.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -161,7 +160,7 @@ func TestSchemalessClient_Create(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -228,7 +227,7 @@ func TestSchemalessClient_Update(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -260,7 +259,7 @@ func TestSchemalessClient_Update(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -285,7 +284,7 @@ func TestSchemalessClient_Update(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s/status", id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s/status", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -330,7 +329,7 @@ func TestSchemalessClient_Delete(t *testing.T) {
 			assert.Equal(t, http.MethodDelete, r.Method)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
 		}
 
 		err := client.Delete(ctx, id, resource.DeleteOptions{})
@@ -342,7 +341,7 @@ func TestSchemalessClient_Delete(t *testing.T) {
 			assert.Equal(t, http.MethodDelete, r.Method)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
 			body, err := io.ReadAll(r.Body)
 			require.NoError(t, err)
 			opts := metav1.DeleteOptions{}
@@ -363,7 +362,7 @@ func TestSchemalessClient_Delete(t *testing.T) {
 			assert.Equal(t, http.MethodDelete, r.Method)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind), id.Name), r.URL.Path)
 			body, err := io.ReadAll(r.Body)
 			require.NoError(t, err)
 			opts := metav1.DeleteOptions{}
@@ -428,7 +427,7 @@ func TestSchemalessClient_List(t *testing.T) {
 			assert.Nil(t, err)
 			writer.Write(listBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
 		}
 
 		into := resource.TypedList[*resource.TypedSpecObject[testSpec]]{}
@@ -452,7 +451,7 @@ func TestSchemalessClient_List(t *testing.T) {
 			assert.Nil(t, err)
 			writer.Write(listBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
 		}
 
 		into := resource.TypedList[*resource.TypedSpecObject[testSpec]]{}
@@ -478,7 +477,7 @@ func TestSchemalessClient_List(t *testing.T) {
 			assert.Nil(t, err)
 			writer.Write(listBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/namespaces/%s/%s", id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s", id.Group, id.Version, id.Namespace, fmt.Sprintf("%ss", id.Kind)), r.URL.Path)
 		}
 
 		into := resource.TypedList[*resource.TypedSpecObject[testSpec]]{}
@@ -496,7 +495,7 @@ func TestSchemalessClient_List(t *testing.T) {
 	})
 }
 
-func getSchemalessClientTestSetup(gvs ...schema.GroupVersion) (*SchemalessClient, *testServer) {
+func getSchemalessClientTestSetup(_ ...schema.GroupVersion) (*SchemalessClient, *testServer) {
 	s := testServer{}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if s.responseFunc != nil {
@@ -504,13 +503,6 @@ func getSchemalessClientTestSetup(gvs ...schema.GroupVersion) (*SchemalessClient
 		}
 	}))
 	s.Server = server
-
-	client := NewSchemalessClient(rest.Config{}, ClientConfig{CustomMetadataIsAnyType: false})
-
-	for _, gv := range gvs {
-		client.clients[gv.Identifier()] = &groupVersionClient{
-			client: getMockClient(server.URL, gv.Group, gv.Version),
-		}
-	}
-	return client, &s
+	api, _ := NewHTTPAPIClient(server.URL, server.Client())
+	return NewSchemalessClient(api, ClientConfig{CustomMetadataIsAnyType: false}), &s
 }
