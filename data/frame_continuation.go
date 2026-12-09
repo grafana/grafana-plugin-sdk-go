@@ -108,29 +108,34 @@ func JoinContinuationWithLimit(earlier, next *Frame, cellLimit int64) error {
 		fields[i].AppendAll(next.Fields[i])
 	}
 	earlier.Fields = fields
+	joinContinuationMeta(earlier, next, mappedFrom)
+	return nil
+}
+
+func joinContinuationMeta(earlier, next *Frame, mappedFrom []int) {
 	hasUniqueRowIDs := earlier.Meta != nil && len(earlier.Meta.UniqueRowIDFields) > 0
 	hasNewNotices := next.Meta != nil && len(next.Meta.Notices) > 0
-	if hasUniqueRowIDs || hasNewNotices {
-		// The meta can be shared with other frames, so the join changes a copy.
-		var meta FrameMeta
-		if earlier.Meta != nil {
-			meta = *earlier.Meta
-		}
-		if hasUniqueRowIDs {
-			meta.UniqueRowIDFields = make([]int, len(earlier.Meta.UniqueRowIDFields))
-			for k, j := range earlier.Meta.UniqueRowIDFields {
-				meta.UniqueRowIDFields[k] = mappedFrom[j]
-			}
-		}
-		if hasNewNotices {
-			notices := make([]Notice, 0, len(meta.Notices)+len(next.Meta.Notices))
-			notices = append(notices, meta.Notices...)
-			notices = append(notices, next.Meta.Notices...)
-			meta.Notices = notices
-		}
-		earlier.Meta = &meta
+	if !hasUniqueRowIDs && !hasNewNotices {
+		return
 	}
-	return nil
+	// The meta can be shared with other frames, so the join changes a copy.
+	var meta FrameMeta
+	if earlier.Meta != nil {
+		meta = *earlier.Meta
+	}
+	if hasUniqueRowIDs {
+		meta.UniqueRowIDFields = make([]int, len(earlier.Meta.UniqueRowIDFields))
+		for k, j := range earlier.Meta.UniqueRowIDFields {
+			meta.UniqueRowIDFields[k] = mappedFrom[j]
+		}
+	}
+	if hasNewNotices {
+		notices := make([]Notice, 0, len(meta.Notices)+len(next.Meta.Notices))
+		notices = append(notices, meta.Notices...)
+		notices = append(notices, next.Meta.Notices...)
+		meta.Notices = notices
+	}
+	earlier.Meta = &meta
 }
 
 // newContinuedField returns a new field with the schema and the rows of next, after earlierRows rows of

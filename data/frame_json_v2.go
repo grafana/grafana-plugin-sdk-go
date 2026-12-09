@@ -1090,10 +1090,11 @@ func v2ArrowToJSON(record arrow.Record, include FrameInclude) ([]byte, error) { 
 	return sdkjson.Marshal(func(enc *jsontext.Encoder) error {
 		w := sdkjson.NewWriter(enc)
 		w.BeginObject()
-		if include == IncludeAll || include == IncludeSchemaOnly {
+		switch include {
+		case IncludeAll, IncludeSchemaOnly:
 			w.Name("schema")
 			w.Do(func(enc *jsontext.Encoder) error { return writeArrowSchema(enc, record) })
-		} else if include == IncludeDataAndNotices {
+		case IncludeDataAndNotices:
 			notices, err := arrowRecordNotices(record)
 			if err != nil {
 				return err

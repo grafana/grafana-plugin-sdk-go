@@ -1002,11 +1002,12 @@ func iterArrowToJSON(record arrow.Record, include FrameInclude) ([]byte, error) 
 
 	started := false
 	stream.WriteObjectStart()
-	if include == IncludeAll || include == IncludeSchemaOnly {
+	switch include {
+	case IncludeAll, IncludeSchemaOnly:
 		stream.WriteObjectField("schema")
 		iterWriteArrowSchema(stream, record)
 		started = true
-	} else if include == IncludeDataAndNotices {
+	case IncludeDataAndNotices:
 		notices, err := arrowRecordNotices(record)
 		if err != nil {
 			return nil, err
