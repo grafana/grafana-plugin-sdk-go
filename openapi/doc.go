@@ -1,8 +1,10 @@
-// Package openapi converts app manifests to OpenAPI definitions (kin-openapi and
-// kube-openapi), together with the OpenAPI definitions for secure values.
+// Package openapi converts app manifest schemas between OpenAPI representations: it loads an
+// app.VersionSchema into kin-openapi (github.com/getkin/kin-openapi), resolves it into a CRD
+// structural schema, and converts it into kube-openapi definitions for the Kubernetes API server.
 //
-// It moves here from grafana-app-sdk. The plugin runtime does not import it, so plugins
-// only link the OpenAPI libraries when they use them.
+// The manifest data model, which uses kube-openapi types, stays in package app. Only these
+// converters need kin-openapi, so they live here: app, plugin, simple and resource do not import
+// this package, and plugins link kin-openapi only when they use it.
 //
-// This package is a placeholder in the v3 layout. It is EXPERIMENTAL and will change.
+// This package is EXPERIMENTAL and may change.
 package openapi

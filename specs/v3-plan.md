@@ -143,9 +143,10 @@ services and pluginv2, and passes its tests against both.
   (`fc8ef2f`).
 - [x] Measure binary size with and without it: a test binary was 20.4 MB without arrow and 26.7 MB
   with it. Repeat on a real datasource.
-- [ ] Move the OpenAPI support apps need into `…/v3/openapi`. The kin-openapi code in `app/manifest.go`
-  can move; the kube-openapi types in the manifest data model (`ManifestVersionOpenAPI`,
-  `ManifestVersionRoutes`) are the blocker.
+- [x] Move the kin-openapi converters from `app/manifest.go` into `…/v3/openapi`. The manifest data
+  model keeps its kube-openapi types (`ManifestVersionOpenAPI`, `ManifestVersionRoutes`) in `app`.
+  `app`, `plugin`, `simple` and `resource` no longer link kin-openapi: a test binary importing
+  `app` and `plugin` went from 24.4 MB to 22.7 MB.
 
 ### Phase 5: GA
 

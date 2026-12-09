@@ -14,8 +14,8 @@ import (
 	"github.com/grafana/codejen"
 	"github.com/grafana/cog"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
 
@@ -244,7 +244,7 @@ func cueToCRDOpenAPI(v cue.Value, name string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	converted, err := app.GetCRDOpenAPISchema(doc.Components, name)
+	converted, err := openapi.ResolveCRDSchema(doc.Components, name)
 	if err != nil {
 		return nil, err
 	}

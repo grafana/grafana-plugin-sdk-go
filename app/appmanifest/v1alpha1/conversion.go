@@ -11,6 +11,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -284,7 +285,7 @@ func SpecFromManifestData(data app.ManifestData) (*AppManifestSpec, error) {
 			k.NamingStrategy = namingStrategyFromManifestData(kind.NamingStrategy)
 			// Convert the ManifestData's Schema into CRD Schema for v1alpha1
 			if kind.Schema != nil {
-				sch, err := kind.Schema.AsCRDMap(k.Kind)
+				sch, err := openapi.CRDMap(kind.Schema, k.Kind)
 				if err != nil {
 					return nil, fmt.Errorf("unable to convert %s/%s schema: %w", k.Kind, ver.Name, err)
 				}

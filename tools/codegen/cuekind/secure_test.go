@@ -18,6 +18,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/validate"
 
 	v1alpha2 "github.com/grafana/grafana-plugin-sdk-go/v3/app/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
@@ -50,7 +51,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	data, err := document.Spec.ToManifestData()
 	require.NoError(t, err)
 	converted := data.Versions[0].Kinds[0]
-	openAPI, err := converted.Schema.AsOpenAPI3()
+	openAPI, err := openapi.Components(converted.Schema)
 	require.NoError(t, err)
 	sharedName := resource.InlineSecureValue{}.OpenAPIModelName()
 	require.Contains(t, openAPI.Schemas, sharedName)
@@ -65,7 +66,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	assert.Empty(t, apiKey.OneOf)
 	assert.Equal(t, kind.SecureValues, converted.SecureValues)
 	assert.NotContains(t, converted.Subresources(), "secure")
-	definitions, err := converted.Schema.AsKubeOpenAPI(schema.GroupVersionKind{Group: data.Group, Version: "v1", Kind: "Connection"}, spec.MustCreateRef, "example", converted.SecureValues...)
+	definitions, err := openapi.KubeDefinitions(converted.Schema, schema.GroupVersionKind{Group: data.Group, Version: "v1", Kind: "Connection"}, spec.MustCreateRef, "example", converted.SecureValues...)
 	require.NoError(t, err)
 	secure := definitions["example.Connection"].Schema.Properties["secure"]
 	assert.Equal(t, "API key from the service", secure.Properties["apiKey"].Description)
@@ -124,7 +125,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, crdWithoutSecure, crd)
 
-	convertedCRD, err := converted.Schema.AsCRDOpenAPI3("Connection")
+	convertedCRD, err := openapi.CRDSchema(converted.Schema, "Connection")
 	require.NoError(t, err)
 	encoded, err := json.Marshal(convertedCRD)
 	require.NoError(t, err)
@@ -228,7 +229,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			data, err := document.Spec.ToManifestData()
 			require.NoError(t, err)
 			converted := data.Versions[0].Kinds[0]
-			openAPI, err := converted.Schema.AsOpenAPI3()
+			openAPI, err := openapi.Components(converted.Schema)
 			require.NoError(t, err)
 			sharedName := resource.InlineSecureValue{}.OpenAPIModelName()
 			require.Contains(t, openAPI.Schemas, sharedName)
@@ -238,7 +239,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			assert.Equal(t, "#/components/schemas/"+sharedName, wildcard.AllOf[0].Ref)
 			assert.Empty(t, wildcard.Properties)
 			assert.Equal(t, kind.SecureValues, converted.SecureValues)
-			definitions, err := converted.Schema.AsKubeOpenAPI(schema.GroupVersionKind{Group: data.Group, Version: "v1", Kind: "Connection"}, spec.MustCreateRef, "example", converted.SecureValues...)
+			definitions, err := openapi.KubeDefinitions(converted.Schema, schema.GroupVersionKind{Group: data.Group, Version: "v1", Kind: "Connection"}, spec.MustCreateRef, "example", converted.SecureValues...)
 			require.NoError(t, err)
 			secure := definitions["example.Connection"].Schema.Properties["secure"]
 			require.NotNil(t, secure.AdditionalProperties)
@@ -261,7 +262,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			crdWithoutSecure, err := jennies.KindVersionToCRDSpecVersion(kind.Schema, kindWithoutSecure, "v1", true)
 			require.NoError(t, err)
 			assert.Equal(t, crdWithoutSecure, crd)
-			convertedCRD, err := converted.Schema.AsCRDOpenAPI3("Connection")
+			convertedCRD, err := openapi.CRDSchema(converted.Schema, "Connection")
 			require.NoError(t, err)
 			schemas := map[string]any{"served OpenAPI": secure}
 			encoded, err := json.Marshal(convertedCRD)
