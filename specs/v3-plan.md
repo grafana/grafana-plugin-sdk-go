@@ -176,8 +176,8 @@ To do:
   Diagnostics, and Grafana cannot link both. It follows Grafana's move to the v3 module.
 - [ ] Grafana forwards app `resources` calls to `CallRoute` for v3-only plugins:
   [grafana#140081](https://github.com/grafana/grafana/pull/140081) (draft). Its responses get the
-  same header filtering as v2 resource responses. Manifest v3 routes need the same in app-sdk's
-  `plugin/httpadapter` (prepared, not yet pushed).
+  same header handling as v2 resource responses. Manifest v3 routes get it from app-sdk's
+  `plugin/httpadapter`: [grafana-app-sdk#1766](https://github.com/grafana/grafana-app-sdk/pull/1766).
 - [ ] Clean up the app-sdk lint debt in the moved tests (excluded in `.golangci.toml` for now).
 - [ ] Fix the timing-sensitive `app` and `operator` tests, which sometimes fail when the whole suite runs
   under load, and pass on their own (also seen upstream in app-sdk).
