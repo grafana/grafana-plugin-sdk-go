@@ -7,14 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/json/jsontext"
-	"errors"
-	"fmt"
-	"io"
 	"math"
-
-	"github.com/apache/arrow-go/v18/arrow"
-	"github.com/apache/arrow-go/v18/arrow/ipc"
-	"github.com/mattetti/filebuffer"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
@@ -213,43 +206,6 @@ func getTypeScriptTypeString(t FieldType) (string, bool) {
 	return "", false
 }
 
-func getFieldTypeForArrow(t arrow.DataType, tsType string) FieldType {
-	switch t.ID() {
-	case arrow.TIMESTAMP:
-		return FieldTypeTime
-	case arrow.UINT8:
-		return FieldTypeUint8
-	case arrow.UINT16:
-		if tsType == simpleTypeEnum {
-			return FieldTypeEnum
-		}
-		return FieldTypeUint16
-	case arrow.UINT32:
-		return FieldTypeUint32
-	case arrow.UINT64:
-		return FieldTypeUint64
-	case arrow.INT8:
-		return FieldTypeInt8
-	case arrow.INT16:
-		return FieldTypeInt16
-	case arrow.INT32:
-		return FieldTypeInt32
-	case arrow.INT64:
-		return FieldTypeInt64
-	case arrow.FLOAT32:
-		return FieldTypeFloat32
-	case arrow.FLOAT64:
-		return FieldTypeFloat64
-	case arrow.STRING:
-		return FieldTypeString
-	case arrow.BOOL:
-		return FieldTypeBool
-	case arrow.BINARY:
-		return FieldTypeJSON
-	}
-	return FieldTypeUnknown
-}
-
 // export interface FieldValueEntityLookup {
 // 	NaN?: number[];
 // 	Undef?: number[]; // Missing because of absence or join
@@ -261,35 +217,4 @@ type fieldEntityLookup struct {
 	NaN    []int `json:"NaN,omitempty"`
 	Inf    []int `json:"Inf,omitempty"`
 	NegInf []int `json:"NegInf,omitempty"`
-}
-
-// ArrowBufferToJSON writes a frame to JSON
-// NOTE: the format should be considered experimental until grafana 8 is released.
-func ArrowBufferToJSON(b []byte, include FrameInclude) ([]byte, error) {
-	fB := filebuffer.New(b)
-	fR, err := ipc.NewFileReader(fB)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = fR.Close() }()
-
-	record, err := fR.Read()
-	if errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("no records found")
-	}
-	if err != nil {
-		return nil, err
-	}
-	// TODO?? multiple records in one file?
-
-	return ArrowToJSON(record, include)
-}
-
-// ArrowToJSON writes a frame to JSON
-// NOTE: the format should be considered experimental until grafana 8 is released.
-func ArrowToJSON(record arrow.Record, include FrameInclude) ([]byte, error) { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
-	if sdkjson.V2() {
-		return v2ArrowToJSON(record, include)
-	}
-	return iterArrowToJSON(record, include)
 }

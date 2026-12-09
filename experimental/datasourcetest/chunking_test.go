@@ -19,6 +19,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/datasource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	sdkarrow "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/testutil"
 )
@@ -1016,7 +1017,7 @@ func encodeRawChunk(t *testing.T, format backend.DataFrameFormat, c rawChunk) *p
 	var err error
 	switch {
 	case format == backend.DataFrameFormat_ARROW:
-		b, err = c.frame.MarshalArrow()
+		b, err = sdkarrow.MarshalFrame(c.frame)
 	case c.dataOnly:
 		b, err = data.FrameToJSON(c.frame, data.IncludeDataOnly)
 	default:

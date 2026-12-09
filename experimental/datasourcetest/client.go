@@ -57,12 +57,8 @@ func (p *TestPluginClient) QueryChunkedData(ctx context.Context, r *backend.Quer
 		return nil, err
 	}
 
-	accumulate := AccumulateArrow
-	if r.Format == backend.DataFrameFormat_JSON {
-		accumulate = AccumulateJSON
-	}
-
-	return accumulate(func(yield func(*pluginv2.QueryChunkedDataResponse, error) bool) {
+	// The plugin answers a request for Arrow with JSON unless it imports data/arrow.
+	return Accumulate(func(yield func(*pluginv2.QueryChunkedDataResponse, error) bool) {
 		for {
 			chunk, err := stream.Recv()
 			if errors.Is(err, io.EOF) {

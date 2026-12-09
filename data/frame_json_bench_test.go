@@ -97,18 +97,5 @@ func BenchmarkFrameJSON(b *testing.B) {
 				}
 			}
 		})
-		arrow, err := frame.MarshalArrow()
-		if err != nil {
-			b.Fatal(err)
-		}
-		b.Run(name+"/ArrowBufferToJSON", func(b *testing.B) {
-			b.ReportAllocs()
-			b.SetBytes(int64(len(body)))
-			for b.Loop() {
-				if _, err := data.ArrowBufferToJSON(arrow, data.IncludeAll); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
 	}
 }

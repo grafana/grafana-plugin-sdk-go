@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"text/template"
@@ -21,29 +20,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data/internal/testframes"
 )
 
-// TestGoldenFrameJSON makes sure that the JSON produced from arrow and dataframes match
+func goldenDF() *data.Frame { return testframes.Golden() }
+
+// TestGoldenFrameJSON makes sure that the JSON of the golden frame matches testdata/all_types.golden.json.
+// data/arrow checks that the JSON of its Arrow encoding matches too.
 func TestGoldenFrameJSON(t *testing.T) {
 	f := goldenDF()
-	a, err := f.MarshalArrow()
-	require.NoError(t, err)
-
-	b, err := data.FrameToJSON(f, data.IncludeAll) // json.Marshal(f2)
+	b, err := data.FrameToJSON(f, data.IncludeAll)
 	require.NoError(t, err)
 	strF := string(b)
-
-	b, err = data.ArrowBufferToJSON(a, data.IncludeAll)
-	require.NoError(t, err)
-	strA := string(b)
-
-	fmt.Println(`{ "arrow": `)
-	fmt.Println(strA)
-	fmt.Println(`, "slice": `)
-	fmt.Println(strF)
-	fmt.Println(`}`)
-
-	require.JSONEq(t, strF, strA, "arrow and frames should produce the same json")
 
 	goldenFile := filepath.Join("testdata", "all_types.golden.json")
 	if _, err := os.Stat(goldenFile); os.IsNotExist(err) {
@@ -254,7 +242,7 @@ func TestFieldTypeToJSON(t *testing.T) {
 	assert.Equal(t, data.FieldTypeInt8, v.FType)
 	assert.Equal(t, data.FieldTypeTime, *v.FType2)
 
-	field := newField("enum", data.FieldTypeEnum, []data.EnumItemIndex{
+	field := data.NewField("enum", nil, []data.EnumItemIndex{
 		1, 2, 2, 1, 1,
 	})
 
@@ -407,7 +395,7 @@ func TestFrame_UnmarshallUint64(t *testing.T) {
 
 // This function will write code to the console that should be copy/pasted into frame_json.gen.go
 // when changes are required. Typically this function will always be skipped.
-func TestGenerateGenericArrowCode(t *testing.T) {
+func TestGenerateVectorJSONCode(t *testing.T) {
 	t.Skip()
 
 	types := []string{
@@ -418,39 +406,6 @@ func TestGenerateGenericArrowCode(t *testing.T) {
 	}
 
 	code := `
-func writeArrowData{{.Type}}(stream *jsoniter.Stream, col array.Interface) *fieldEntityLookup {
-	var entities *fieldEntityLookup
-	count := col.Len()
-
-	v := array.New{{.Typex}}Data(col.Data())
-	stream.WriteArrayStart()
-	for i := 0; i < count; i++ {
-		if i > 0 {
-			stream.WriteRaw(",")
-		}
-		if col.IsNull(i) {
-			stream.WriteNil()
-			continue
-		}
-{{- if .HasSpecialEntities }}
-		val := v.Value(i)
-		f64 := float64(val)
-		if entityType, found := isSpecialEntity(f64); found {
-			if entities == nil {
-				entities = &fieldEntityLookup{}
-			}
-			entities.add(entityType, i)
-			stream.WriteNil()
-		} else {
-			stream.Write{{.IterType}}(val)
-		}
-{{ else }}
-		stream.Write{{.IterType}}(v.Value(i)){{ end }}
-	}
-	stream.WriteArrayEnd()
-	return entities
-}
-
 func read{{.Type}}VectorJSON(iter *jsoniter.Iterator, size int) (*{{.Typen}}Vector, error) {
 	arr := new{{.Type}}Vector(size)
 	for i := 0; i < size; i++ {
@@ -501,16 +456,6 @@ func readNullable{{.Type}}VectorJSON(iter *jsoniter.Iterator, size int) (*nullab
 
 `
 	caser := cases.Title(language.English, cases.NoLower)
-
-	// switch col.DataType().ID() {
-	// 	// case arrow.STRING:
-	// 	// 	ent := writeArrowSTRING(stream, col)
-	for _, tstr := range types {
-		tname := caser.String(tstr)
-		tuppr := strings.ToUpper(tstr)
-
-		fmt.Printf("    case arrow.%s:\n\t\tent = writeArrowData%s(stream, col)\n", tuppr, tname)
-	}
 
 	for _, tstr := range types {
 		itertype := caser.String(tstr)

@@ -1,4 +1,4 @@
-package data_test
+package arrow_test
 
 import (
 	"encoding/json"

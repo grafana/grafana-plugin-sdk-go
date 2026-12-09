@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
@@ -52,7 +53,7 @@ type QueryDataRequest struct {
 	// Queries the data queries for the request.
 	Queries []DataQuery
 
-	// Requested response format
+	// Format is the requested response format. See DataFrameFormat.
 	Format DataFrameFormat
 }
 
@@ -135,15 +136,30 @@ func (fn QueryChunkedDataHandlerFunc) QueryChunkedData(ctx context.Context, req 
 	return fn(ctx, req, w)
 }
 
-// Specify the response bytes format
+// DataFrameFormat is the encoding of the frames in a response.
+//
+// Frames are JSON unless the plugin imports github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow.
+// In a request, DataFrameFormat_ARROW is the zero value, so it means that the caller accepts Arrow,
+// not that it requires it. A plugin that does not import data/arrow answers it with JSON, and the
+// response says which format its frames have. JSON frames need Grafana 13.0.0 or later.
 type DataFrameFormat int32
 
 const (
-	// Full arrow schema+data
+	// DataFrameFormat_ARROW is an Arrow file with the schema and the data. It is used only
+	// when the plugin imports data/arrow.
 	DataFrameFormat_ARROW DataFrameFormat = 0
-	// JSON Encoded schema+data
+	// DataFrameFormat_JSON is the JSON encoding of the schema and the data.
 	DataFrameFormat_JSON DataFrameFormat = 1
 )
+
+// responseFormat returns the format of the frames in a response to a request for the requested
+// format: Arrow if the request accepts it and the plugin imports data/arrow, JSON otherwise.
+func responseFormat(requested DataFrameFormat) DataFrameFormat {
+	if requested == DataFrameFormat_ARROW && arrowcodec.Arrow != nil {
+		return DataFrameFormat_ARROW
+	}
+	return DataFrameFormat_JSON
+}
 
 // Experimental: QueryChunkedDataRequest contains all information needed for a chunked data request.
 // It's similar to QueryDataRequest but designed for chunked data transmission.
@@ -158,7 +174,7 @@ type QueryChunkedDataRequest struct {
 	// Queries the data queries for the request.
 	Queries []DataQuery
 
-	// Requested response format
+	// Format is the requested response format. See DataFrameFormat.
 	Format DataFrameFormat
 }
 

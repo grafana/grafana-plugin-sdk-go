@@ -9,26 +9,35 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 )
 
+// Experimental: Accumulate collects a stream of chunks into one QueryDataResponse. Each chunk is
+// decoded in the format it says it has, so the stream can be JSON or Arrow. Arrow chunks can only be
+// decoded when the program imports data/arrow.
+// It applies the frame ID rule of QueryChunkedDataResponse in proto/backend.proto.
+func Accumulate(chunks iter.Seq2[*pluginv2.QueryChunkedDataResponse, error]) (*backend.QueryDataResponse, error) {
+	return accumulate(chunks, nil)
+}
+
 // Experimental: AccumulateArrow collects a stream of Arrow chunks into one QueryDataResponse.
+// It fails on a chunk in another format, and it needs the program to import data/arrow.
 // It applies the frame ID rule of QueryChunkedDataResponse in proto/backend.proto.
 func AccumulateArrow(chunks iter.Seq2[*pluginv2.QueryChunkedDataResponse, error]) (*backend.QueryDataResponse, error) {
-	return accumulate(chunks, pluginv2.DataFrameFormat_ARROW, data.UnmarshalArrowFrame, appendArrowRows)
+	format := pluginv2.DataFrameFormat_ARROW
+	return accumulate(chunks, &format)
 }
 
 // Experimental: AccumulateJSON collects a stream of JSON chunks into one QueryDataResponse.
+// It fails on a chunk in another format.
 // It applies the frame ID rule of QueryChunkedDataResponse in proto/backend.proto.
 func AccumulateJSON(chunks iter.Seq2[*pluginv2.QueryChunkedDataResponse, error]) (*backend.QueryDataResponse, error) {
-	return accumulate(chunks, pluginv2.DataFrameFormat_JSON, unmarshalJSONFrame, appendJSONRows)
+	format := pluginv2.DataFrameFormat_JSON
+	return accumulate(chunks, &format)
 }
 
-func accumulate(
-	chunks iter.Seq2[*pluginv2.QueryChunkedDataResponse, error],
-	format pluginv2.DataFrameFormat,
-	decode func([]byte) (*data.Frame, error),
-	appendRows func(*data.Frame, []byte) error,
-) (*backend.QueryDataResponse, error) {
+// accumulate collects chunks. When format is not nil, every chunk with a frame must have that format.
+func accumulate(chunks iter.Seq2[*pluginv2.QueryChunkedDataResponse, error], format *pluginv2.DataFrameFormat) (*backend.QueryDataResponse, error) {
 	// The frame ID is unique only within its refID.
 	type frameKey struct {
 		refID   string
@@ -65,8 +74,18 @@ func accumulate(
 
 		// A chunk from WriteError has no frame, and its format is not set.
 		if len(chunk.Frame) > 0 {
-			if chunk.Format != format {
-				return nil, fmt.Errorf("expected %s format, got %s", format, chunk.Format)
+			if format != nil && chunk.Format != *format {
+				return nil, fmt.Errorf("expected %s format, got %s", *format, chunk.Format)
+			}
+			var decode func([]byte) (*data.Frame, error)
+			var appendRows func(*data.Frame, []byte) error
+			switch chunk.Format {
+			case pluginv2.DataFrameFormat_JSON:
+				decode, appendRows = unmarshalJSONFrame, appendJSONRows
+			case pluginv2.DataFrameFormat_ARROW:
+				decode, appendRows = unmarshalArrowFrame, appendArrowRows
+			default:
+				return nil, fmt.Errorf("unknown data frame format %s", chunk.Format)
 			}
 
 			key := frameKey{refID: chunk.RefId, frameID: chunk.FrameId}
@@ -118,7 +137,7 @@ func accumulate(
 // appendArrowRows appends the rows of an Arrow chunk to frame. Each Arrow chunk has its own schema, so the
 // fields must match those of the first chunk. The name and the meta of the chunk are ignored.
 func appendArrowRows(frame *data.Frame, b []byte) error {
-	chunk, err := data.UnmarshalArrowFrame(b)
+	chunk, err := unmarshalArrowFrame(b)
 	if err != nil {
 		return err
 	}
@@ -134,6 +153,14 @@ func appendArrowRows(frame *data.Frame, b []byte) error {
 		frame.Fields[i].AppendAll(field)
 	}
 	return nil
+}
+
+// unmarshalArrowFrame decodes an Arrow chunk with the codec of data/arrow.
+func unmarshalArrowFrame(b []byte) (*data.Frame, error) {
+	if arrowcodec.Arrow == nil {
+		return nil, arrowcodec.ErrNotLinked
+	}
+	return arrowcodec.Arrow.UnmarshalFrame(b)
 }
 
 func unmarshalJSONFrame(b []byte) (*data.Frame, error) {

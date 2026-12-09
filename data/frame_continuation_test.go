@@ -392,12 +392,4 @@ func TestFrameContinuationRoundTrip(t *testing.T) {
 		require.NoError(t, got.UnmarshalJSON(b))
 		require.Equal(t, frame.Meta, got.Meta)
 	})
-
-	t.Run("arrow", func(t *testing.T) {
-		b, err := frame.MarshalArrow()
-		require.NoError(t, err)
-		got, err := data.UnmarshalArrowFrame(b)
-		require.NoError(t, err)
-		require.Equal(t, frame.Meta, got.Meta)
-	})
 }

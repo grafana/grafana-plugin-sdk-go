@@ -1,7 +1,6 @@
 package experimental
 
 import (
-	"path"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -11,6 +10,12 @@ func TestFolderInfoFrame(t *testing.T) {
 	frame, err := GetDirectoryFrame(".", false)
 	require.NoError(t, err)
 
-	err = CheckGoldenFrame(path.Join("testdata", "folder.golden.txt"), frame, true)
-	require.NoError(t, err)
+	names := frame.Fields[0]
+	found := false
+	for i := range names.Len() {
+		if names.At(i) == "fileinfo.go" {
+			found = true
+		}
+	}
+	require.True(t, found, "the frame lists fileinfo.go")
 }

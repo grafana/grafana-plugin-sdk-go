@@ -3,7 +3,6 @@ package experimental
 import (
 	"encoding/json"
 	"flag"
-	"path/filepath"
 	"testing"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
@@ -102,21 +101,8 @@ func TestGoldenJSONFramer(t *testing.T) {
 	CheckGoldenJSONFramer(t, "testdata", "single-json-framer.golden", &fakeFramer{}, *update)
 }
 
-func TestReadGoldenFile(t *testing.T) {
-	t.Run("read a large golden file", func(t *testing.T) {
-		goldenFile := filepath.Join("testdata", "large.golden.txt")
-		dr, err := readGoldenFile(goldenFile)
-		require.NotEmpty(t, dr)
-		require.NoError(t, err)
-	})
-}
-
 func checkGoldenFiles(t *testing.T, name string, dr *backend.DataResponse) {
 	t.Helper()
-	goldenFile := filepath.Join("testdata", name)
-	err := CheckGoldenDataResponse(goldenFile+".txt", dr, *update)
-	require.NoError(t, err)
-
 	CheckGoldenJSONResponse(t, "testdata", name, dr, *update)
 }
 

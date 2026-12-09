@@ -8,6 +8,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 )
 
 // Experimental: ChunkedDataCallback is called with each response
@@ -31,8 +32,11 @@ type ChunkedDataWriter interface {
 	WriteError(ctx context.Context, refID string, status Status, err error) error
 }
 
+// NewChunkedDataWriter returns a ChunkedDataWriter that encodes each frame as a chunk and passes
+// it to write. format is the requested format. The chunks are Arrow only if format is
+// DataFrameFormat_ARROW and the program imports data/arrow, and JSON otherwise. See DataFrameFormat.
 func NewChunkedDataWriter(format DataFrameFormat, write ChunkedDataCallback) ChunkedDataWriter {
-	return &chunkedDataWriter{format: format, write: write}
+	return &chunkedDataWriter{format: responseFormat(format), write: write}
 }
 
 type chunkedDataWriter struct {
@@ -112,11 +116,9 @@ func (c *chunkedDataWriter) WriteFrame(ctx context.Context, refID string, frameI
 		Format:  pluginv2.DataFrameFormat(c.format),
 	}
 
-	switch c.format {
-	case DataFrameFormat_ARROW:
-		chunk.Frame, err = f.MarshalArrow()
-
-	case DataFrameFormat_JSON:
+	if c.format == DataFrameFormat_ARROW {
+		chunk.Frame, err = arrowcodec.Arrow.MarshalFrame(f)
+	} else {
 		// Only send the schema the first time we see the frame identifier
 		include := data.IncludeDataOnly
 		if first {
