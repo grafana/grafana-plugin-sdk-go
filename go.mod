@@ -23,7 +23,6 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/grafana/authlib v0.0.0-20261207032310-3013ee7e3f94
 	github.com/grafana/authlib/types v0.0.0-20261207032310-3013ee7e3f94
-	github.com/grafana/grafana-plugin-sdk-go v0.303.3
 	github.com/grafana/otel-profiling-go v0.7.0
 	github.com/grafana/pyroscope-go/godeltaprof v0.1.12
 	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.1
