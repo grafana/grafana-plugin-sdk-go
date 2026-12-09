@@ -20,6 +20,9 @@ Background and the reasoning behind each decision:
 - **One behaviour per import path.** `…/backend` (v0) behaves exactly as it does today; `…/v3/backend`
   has the v3 contract. No facades or aliases join the two lines.
 - **Smaller plugins:** arrow is optional, and build tooling stays out of a plugin's module graph.
+- **The protobuf types are the API.** Handlers take and return the generated messages, with no
+  hand-written types, conversions or middleware in front of them. This is the largest change from v0;
+  see [below](#the-protobuf-types-are-the-api).
 
 ## Decisions
 
@@ -29,6 +32,7 @@ These are settled. Changing one means updating this list and the design doc.
 | --- | --- |
 | Module path | `github.com/grafana/grafana-plugin-sdk-go/v3`, at the root of the `v3` branch |
 | Modules | One runtime module (`…/v3`) holds everything plugins link. Build tooling is a separate module, `…/tools/v3` in `tools/`, so it never enters a plugin's graph. `magefiles/` is a module of its own. No `go.work`. |
+| API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. |
 | App plugins | `plugin.Run` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
 | App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, `operator`, `k8s`, …), so an app changes only its import prefix. |
@@ -43,6 +47,57 @@ These are settled. Changing one means updating this list and the design doc.
 | v0 adapter | `…/v3/backend/v0adapter` serves existing v2-style handlers through v3, so a plugin can move its entry point before its handlers. It cannot import v0 (v0 and v3 conflict at init), so it mirrors v0's request types. App `CallResource` maps onto `CallRoute`: Grafana forwards the settings' `resources` subresource there, with the settings object as parent. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
+
+## The protobuf types are the API
+
+This is the largest difference between v0 and v3, and every v0 plugin feels it.
+
+v0's `backend` package sits between the wire and the plugin:
+
+- **Hand-written types** (`QueryDataRequest`, `CheckHealthResult`, `PluginContext`, …) mirror the
+  pluginv2 messages.
+- **Conversions:** every request and response is copied through `convert_from_protobuf.go` and
+  `convert_to_protobuf.go`.
+- **Handler middleware:** `handler_middleware.go` and the `*_middleware.go` files wrap the handler
+  interfaces with logging, tracing, metrics, error source, tenant, chunked, HAR capture and alert
+  forwarding.
+
+v3 removes that layer:
+
+- **Generated types:** handlers implement the generated service interfaces, or SDK interfaces with the
+  same method signatures (such as `appadapter.CheckHealthHandler`).
+- **Generated accessors:** requests are read with the generated getters, and responses are built with
+  the generated builders (protobuf edition 2024, opaque API).
+- **No conversion:** the message that came off the wire reaches the handler, and the handler's response
+  is sent as is.
+- **Interceptors:** cross-cutting behaviour runs as gRPC interceptors on the server (`internal/serve`
+  already has authentication, metrics, panic recovery and tracing), not as wrappers around handler
+  interfaces. Each v0 middleware gets an interceptor before GA, or is dropped (phase 3).
+
+Exceptions:
+
+- **`backend/v0adapter`** is the migration path. It keeps v0-shaped types so existing handlers run
+  unchanged, and it is the one place that converts.
+- **The app runtime** (`app`, `resource`, `simple`, `operator`) keeps its own types. They are
+  protocol-independent and also serve operators and webhooks outside plugins. `plugin/appadapter`
+  maps the messages onto them, as it did in app-sdk.
+- **Serving older hosts** over pluginv2 (phase 3) maps pluginv2 messages to v3 messages, at the edge.
+
+Why:
+
+- Less code and smaller binaries.
+- No copies on every call.
+- One source of truth: a field added to the `.proto` reaches handlers without SDK changes.
+- The same types on both sides of the wire, since Grafana uses them too.
+
+The cost is a breaking change for every v0 plugin and for every shared library built on v0's types
+(`sqlds`, `grafana-aws-sdk`, …). It touches:
+
+- the handler signatures;
+- the request and settings types;
+- `backend.HandlerMiddleware` and everything that uses it.
+
+The v0 adapter, the rewrite tool and the migration guide have to cover it.
 
 ## Branches and releases
 
@@ -127,13 +182,19 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
 
 ### Phase 3: the v3 contracts
 
-- [ ] Remove `PluginContext` from the eight request types that carry it: `QueryDataRequest`,
-  `QueryChunkedDataRequest`, `CheckHealthRequest`, `CollectMetricsRequest`, `CallResourceRequest`,
-  `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`.
+- [ ] Rewrite the v3 `backend` handler interfaces on the generated types
+  (`pluginv3.DataServiceServer`, `StreamServiceServer`, `DiagnosticsServiceServer`). Then delete
+  `convert_from_protobuf.go`, `convert_to_protobuf.go` and the hand-written request and response types.
+  The generated requests have no `PluginContext`, unlike the eight v0 types that carry it:
+  `QueryDataRequest`, `QueryChunkedDataRequest`, `CheckHealthRequest`, `CollectMetricsRequest`,
+  `CallResourceRequest`, `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`.
   - Namespace becomes an explicit request field; `OrgID` goes.
   - Plugin ID and version become process-level, known at startup.
   - The user comes from the identity in `context.Context`.
   - Settings, and their API version, come from the phase 2 objects.
+- [ ] Replace the handler middleware chain (`handler_middleware.go` and the `*_middleware.go` files)
+  with gRPC interceptors, or drop what v3 does not need. Decide this for each middleware: logging,
+  tracing, metrics, error source, tenant, chunked, HAR capture and alert forwarding.
 - [ ] Remove `GrafanaConfig` and `UserAgent`. List every value plugins read from `GrafanaConfig` today
   (such as the SQL row limit and the response limit), and give each an environment variable.
 - [ ] Make `ServeOpts` multi-tenant first: per-tenant state is keyed by namespace and settings object, and
@@ -146,7 +207,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   packages and renamed functions. `//go:fix inline` cannot express removing `PluginContext`, so the tool
   does not rely on it.
 
-Done when a datasource written against `…/v3/backend` has no `PluginContext`, serves both the v3
+Done when a datasource written against `…/v3/backend` uses only generated request and response types, serves both the v3
 services and pluginv2, and passes its tests against both.
 
 ### Phase 4: arrow package
@@ -164,7 +225,9 @@ services and pluginv2, and passes its tests against both.
 
 - [ ] Port the shared libraries that take v0 types: `sqlds`, `grafana-aws-sdk`, `grafana-azure-sdk-go`
   and any others found while listing them.
-- [ ] Publish a migration guide that covers the rewrite tool, the v0 adapter and the manual changes.
+- [ ] Publish a migration guide. It covers the rewrite tool, the v0 adapter and the manual changes,
+  starting with moving handlers from v0's hand-written types and middleware to the generated types
+  and interceptors.
 - [ ] Tag `v3.0.0` and `tools/v3.0.0`.
 - [ ] Rename `main` to `v0` and make `v3` the default branch.
 - [ ] Switch the create-plugin templates to v3.

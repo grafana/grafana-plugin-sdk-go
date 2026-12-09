@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -15,14 +14,25 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 var _ pluginv3.DiagnosticsServiceServer = (*diagnosticsAdapter)(nil)
 
+// CheckHealthHandler is optionally implemented by an App to answer the host's health checks,
+// for example to test the credentials in the settings object the request carries as its parent.
+// It takes and returns the generated protobuf types: v3 puts no hand-written types in front of
+// them.
+//
+// The adapter runs the App's HealthChecks first: if any of them fails, the check reports an error
+// without calling CheckHealth. An error returned by CheckHealth fails the request itself; report a
+// failed check as a response with HEALTH_STATUS_ERROR instead.
+type CheckHealthHandler interface {
+	CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error)
+}
+
 // NewDiagnosticsAdapter returns a [pluginv3.DiagnosticsServiceServer] backed by a.
 //
-// CheckHealth runs a's HealthChecks, then app.HealthCheckHandler if a implements it.
+// CheckHealth runs a's HealthChecks, then [CheckHealthHandler] if a implements it.
 // CollectMetrics returns the process's default Prometheus registry together with a's
 // PrometheusCollectors, in the Prometheus text format.
 func NewDiagnosticsAdapter(a app.App) pluginv3.DiagnosticsServiceServer {
@@ -34,7 +44,7 @@ func NewDiagnosticsAdapter(a app.App) pluginv3.DiagnosticsServiceServer {
 			}
 		}
 	}
-	handler, _ := a.(app.HealthCheckHandler)
+	handler, _ := a.(CheckHealthHandler)
 	return &diagnosticsAdapter{
 		app:      a,
 		handler:  handler,
@@ -44,7 +54,7 @@ func NewDiagnosticsAdapter(a app.App) pluginv3.DiagnosticsServiceServer {
 
 type diagnosticsAdapter struct {
 	app      app.App
-	handler  app.HealthCheckHandler
+	handler  CheckHealthHandler
 	gatherer prometheus.Gatherer
 }
 
@@ -83,14 +93,14 @@ func (d *diagnosticsAdapter) CheckHealth(ctx context.Context, req *pluginv3.Chec
 		return healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, msg, nil), nil
 	}
 
-	res, err := d.handler.CheckHealth(ctx, healthCheckRequest(req))
+	res, err := d.handler.CheckHealth(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	if res == nil {
 		return healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_UNSPECIFIED, "", nil), nil
 	}
-	return healthResponse(healthStatusToProto(res.Status), res.Message, res.JSONDetails), nil
+	return res, nil
 }
 
 // CollectMetrics implements [pluginv3.DiagnosticsServiceServer].
@@ -114,42 +124,6 @@ func (d *diagnosticsAdapter) CollectMetrics(_ context.Context, _ *pluginv3.Colle
 	}.Build(), nil
 }
 
-func healthCheckRequest(req *pluginv3.CheckHealthRequest) *app.HealthCheckRequest {
-	out := &app.HealthCheckRequest{
-		Namespace: req.GetNamespace(),
-		Headers:   make(http.Header, len(req.GetHeaders())),
-	}
-	for k, v := range req.GetHeaders() {
-		out.Headers.Set(k, v)
-	}
-	if p := req.GetParent(); p != nil {
-		out.Parent = &app.HealthCheckParent{
-			Resource:        p.GetResource(),
-			Name:            p.GetName(),
-			ResourceVersion: p.GetRv(),
-			Raw:             p.GetRaw(),
-		}
-		if values := p.GetDecryptedSecureValues(); len(values) > 0 {
-			out.Parent.DecryptedSecureValues = make(resource.DecryptedSecureValues, len(values))
-			for k, v := range values {
-				out.Parent.DecryptedSecureValues[k] = resource.RawSecureValue(v)
-			}
-		}
-	}
-	return out
-}
-
 func healthResponse(status pluginv3.CheckHealthResponse_HealthStatus, message string, details []byte) *pluginv3.CheckHealthResponse {
 	return pluginv3.CheckHealthResponse_builder{Status: &status, Message: &message, JsonDetails: details}.Build()
-}
-
-func healthStatusToProto(s app.HealthStatus) pluginv3.CheckHealthResponse_HealthStatus {
-	switch s {
-	case app.HealthStatusOK:
-		return pluginv3.CheckHealthResponse_HEALTH_STATUS_OK
-	case app.HealthStatusError:
-		return pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR
-	default:
-		return pluginv3.CheckHealthResponse_HEALTH_STATUS_UNSPECIFIED
-	}
 }

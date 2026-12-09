@@ -15,7 +15,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -182,22 +184,22 @@ func TestWrapCheckHealth(t *testing.T) {
 		got = req
 		return &CheckHealthResult{Status: HealthStatusError, Message: "bad settings"}, nil
 	})})
-	res, err := a.(app.HealthCheckHandler).CheckHealth(context.Background(), &app.HealthCheckRequest{
-		Namespace: "stacks-1",
-		Headers:   http.Header{"X-Test": {"yes"}},
-		Parent: &app.HealthCheckParent{
-			Resource: "app", Name: "instance", ResourceVersion: "42", Raw: []byte(settingsJSON),
-			DecryptedSecureValues: resource.DecryptedSecureValues{"apiKey": "test-value"},
-		},
-	})
+	res, err := a.(appadapter.CheckHealthHandler).CheckHealth(context.Background(), pluginv3.CheckHealthRequest_builder{
+		Namespace: new("stacks-1"),
+		Headers:   map[string]string{"X-Test": "yes"},
+		Parent: pluginv3.RouteResource_builder{
+			Resource: new("app"), Name: new("instance"), Rv: new("42"), Raw: []byte(settingsJSON),
+			DecryptedSecureValues: map[string]string{"apiKey": "test-value"},
+		}.Build(),
+	}.Build())
 	require.NoError(t, err)
-	require.Equal(t, app.HealthStatusError, res.Status)
-	require.Equal(t, "bad settings", res.Message)
+	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
+	require.Equal(t, "bad settings", res.GetMessage())
 	require.Equal(t, "yes", got.Headers["X-Test"])
 	requireSettingsContext(t, got.PluginContext)
 
 	// Without a handler, a health check passes.
-	res, err = Wrap(&baseApp{}, Options{}).(app.HealthCheckHandler).CheckHealth(context.Background(), &app.HealthCheckRequest{})
+	res, err = Wrap(&baseApp{}, Options{}).(appadapter.CheckHealthHandler).CheckHealth(context.Background(), &pluginv3.CheckHealthRequest{})
 	require.NoError(t, err)
-	require.Equal(t, app.HealthStatusOK, res.Status)
+	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus())
 }

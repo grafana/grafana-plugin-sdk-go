@@ -25,7 +25,7 @@ import (
 // Run serves an App to Grafana over the grafana.plugin.v3 services (admission,
 // conversion, routes and diagnostics), and runs its background work. It blocks
 // until the plugin is stopped. Health checks run the App's HealthChecks and, if
-// the App implements it, app.HealthCheckHandler; metrics come from the default
+// the App implements it, appadapter.CheckHealthHandler; metrics come from the default
 // Prometheus registry and the App's PrometheusCollectors.
 //
 // Run serves no plugin protocol v2 services. Grafana versions that only call

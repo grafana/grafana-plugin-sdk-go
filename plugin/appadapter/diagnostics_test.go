@@ -8,7 +8,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
 )
@@ -32,12 +31,12 @@ func (a *diagnosticsFakeApp) PrometheusCollectors() []prometheus.Collector { ret
 
 type healthHandlerApp struct {
 	diagnosticsFakeApp
-	got *app.HealthCheckRequest
-	res *app.HealthCheckResult
+	got *pluginv3.CheckHealthRequest
+	res *pluginv3.CheckHealthResponse
 	err error
 }
 
-func (a *healthHandlerApp) CheckHealth(_ context.Context, req *app.HealthCheckRequest) (*app.HealthCheckResult, error) {
+func (a *healthHandlerApp) CheckHealth(_ context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 	a.got = req
 	return a.res, a.err
 }
@@ -70,33 +69,17 @@ func TestDiagnosticsCheckHealth(t *testing.T) {
 		require.Nil(t, a.got)
 	})
 
-	t.Run("handler gets the parent and decides the result", func(t *testing.T) {
-		a := &healthHandlerApp{res: &app.HealthCheckResult{Status: app.HealthStatusError, Message: "bad key", JSONDetails: []byte(`{"x":1}`)}}
+	t.Run("handler gets the request and decides the result", func(t *testing.T) {
+		want := healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, "bad key", []byte(`{"x":1}`))
+		a := &healthHandlerApp{res: want}
 		req := pluginv3.CheckHealthRequest_builder{
 			Namespace: new("stacks-1"),
-			Headers:   map[string]string{"X-Test": "yes"},
-			Parent: pluginv3.RouteResource_builder{
-				Resource:              new("settings"),
-				Name:                  new("default"),
-				Rv:                    new("7"),
-				Raw:                   []byte(`{"spec":{}}`),
-				DecryptedSecureValues: map[string]string{"apiKey": "test-value"},
-			}.Build(),
+			Parent:    pluginv3.RouteResource_builder{Resource: new("app"), Name: new("instance")}.Build(),
 		}.Build()
 		res, err := NewDiagnosticsAdapter(a).CheckHealth(context.Background(), req)
 		require.NoError(t, err)
-		require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
-		require.Equal(t, "bad key", res.GetMessage())
-		require.JSONEq(t, `{"x":1}`, string(res.GetJsonDetails()))
-
-		require.Equal(t, "stacks-1", a.got.Namespace)
-		require.Equal(t, "yes", a.got.Headers.Get("X-Test"))
-		require.NotNil(t, a.got.Parent)
-		require.Equal(t, "settings", a.got.Parent.Resource)
-		require.Equal(t, "default", a.got.Parent.Name)
-		require.Equal(t, "7", a.got.Parent.ResourceVersion)
-		require.JSONEq(t, `{"spec":{}}`, string(a.got.Parent.Raw))
-		require.Equal(t, "test-value", string(a.got.Parent.DecryptedSecureValues["apiKey"]))
+		require.Same(t, want, res, "the handler's response is returned as is")
+		require.Same(t, req, a.got, "the handler gets the request as is")
 	})
 
 	t.Run("handler errors fail the request", func(t *testing.T) {

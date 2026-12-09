@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -37,7 +39,7 @@ type Options struct {
 //	return v0adapter.Wrap(a, v0adapter.Options{CallResourceHandler: httpadapter}), nil
 //
 // The returned App keeps a's route handler (app.RouteHandlerProvider), named runners
-// (app.NamedRunnerProvider) and health check handler (app.HealthCheckHandler).
+// (app.NamedRunnerProvider) and health check handler (appadapter.CheckHealthHandler).
 func Wrap(a app.App, opts Options) app.App {
 	return &wrapped{App: a, resources: opts.CallResourceHandler, health: opts.CheckHealthHandler}
 }
@@ -49,9 +51,9 @@ type wrapped struct {
 }
 
 var (
-	_ app.RouteHandlerProvider = (*wrapped)(nil)
-	_ app.NamedRunnerProvider  = (*wrapped)(nil)
-	_ app.HealthCheckHandler   = (*wrapped)(nil)
+	_ app.RouteHandlerProvider      = (*wrapped)(nil)
+	_ app.NamedRunnerProvider       = (*wrapped)(nil)
+	_ appadapter.CheckHealthHandler = (*wrapped)(nil)
 )
 
 // ProvideRouteHandler implements app.RouteHandlerProvider. Without a handler from the
@@ -119,44 +121,50 @@ func (w *wrapped) NamedRunners() map[string]app.Runnable {
 	return nil
 }
 
-// CheckHealth implements app.HealthCheckHandler.
-func (w *wrapped) CheckHealth(ctx context.Context, req *app.HealthCheckRequest) (*app.HealthCheckResult, error) {
+// CheckHealth implements appadapter.CheckHealthHandler, converting the v3 request to the
+// v2-style one, with the settings from the request's parent.
+func (w *wrapped) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 	if w.health == nil {
-		if h, ok := w.App.(app.HealthCheckHandler); ok {
+		if h, ok := w.App.(appadapter.CheckHealthHandler); ok {
 			return h.CheckHealth(ctx, req)
 		}
-		return &app.HealthCheckResult{Status: app.HealthStatusOK, Message: "OK"}, nil
+		return healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, "OK", nil), nil
 	}
 	info := &resource.RouteRequestInfo{}
-	info.Namespace = req.Namespace
-	if p := req.Parent; p != nil {
-		info.Plural = p.Resource
-		info.Name = p.Name
-		info.ResourceVersion = p.ResourceVersion
-		info.Parent = p.Raw
-		info.DecryptedSecureValues = p.DecryptedSecureValues
+	info.Namespace = req.GetNamespace()
+	if p := req.GetParent(); p != nil {
+		info.Plural = p.GetResource()
+		info.Name = p.GetName()
+		info.ResourceVersion = p.GetRv()
+		info.Parent = p.GetRaw()
+		if values := p.GetDecryptedSecureValues(); len(values) > 0 {
+			info.DecryptedSecureValues = make(resource.DecryptedSecureValues, len(values))
+			for k, v := range values {
+				info.DecryptedSecureValues[k] = resource.RawSecureValue(v)
+			}
+		}
 	}
 	pc, err := pluginContext(info)
 	if err != nil {
-		return &app.HealthCheckResult{Status: app.HealthStatusError, Message: err.Error()}, nil
+		return healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error(), nil), nil
 	}
-	headers := make(map[string]string, len(req.Headers))
-	for k := range req.Headers {
-		headers[k] = req.Headers.Get(k)
-	}
-	res, err := w.health.CheckHealth(ctx, &CheckHealthRequest{PluginContext: pc, Headers: headers})
+	res, err := w.health.CheckHealth(ctx, &CheckHealthRequest{PluginContext: pc, Headers: req.GetHeaders()})
 	if err != nil || res == nil {
 		return nil, err
 	}
-	status := app.HealthStatusUnknown
+	status := pluginv3.CheckHealthResponse_HEALTH_STATUS_UNSPECIFIED
 	switch res.Status {
 	case HealthStatusOk:
-		status = app.HealthStatusOK
+		status = pluginv3.CheckHealthResponse_HEALTH_STATUS_OK
 	case HealthStatusError:
-		status = app.HealthStatusError
+		status = pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR
 	case HealthStatusUnknown:
 	}
-	return &app.HealthCheckResult{Status: status, Message: res.Message, JSONDetails: res.JSONDetails}, nil
+	return healthResponse(status, res.Message, res.JSONDetails), nil
+}
+
+func healthResponse(status pluginv3.CheckHealthResponse_HealthStatus, message string, details []byte) *pluginv3.CheckHealthResponse {
+	return pluginv3.CheckHealthResponse_builder{Status: &status, Message: &message, JsonDetails: details}.Build()
 }
 
 func (w *wrapped) serveResource(ctx context.Context, rw http.ResponseWriter, info *resource.RouteRequestInfo, path, query, method string, header http.Header, body []byte) {
