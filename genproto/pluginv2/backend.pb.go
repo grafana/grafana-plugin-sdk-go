@@ -1274,9 +1274,11 @@ type QueryChunkedDataResponse struct {
 	// that no later chunk can extend.
 	FrameId string `protobuf:"bytes,2,opt,name=frameId,proto3" json:"frameId,omitempty"`
 	// Encoded frame -- the format is determined by the format parameter.
-	// In JSON, a later chunk of a frame has only the data, without the schema.
+	// In JSON, a later chunk of a frame has only the data, plus an optional notices-only
+	// schema ({"meta":{"notices":[...]}}) when adding notices.
 	// In Arrow, each chunk is a complete Arrow file. Its fields must match the fields
-	// of the first chunk, and receivers ignore its name and metadata.
+	// of the first chunk, and receivers ignore its name and all FrameMeta fields except
+	// Notices, which are appended.
 	Frame []byte `protobuf:"bytes,3,opt,name=frame,proto3" json:"frame,omitempty"`
 	// Error message. A later error replaces the earlier error of the refId,
 	// together with its own status and error source.

@@ -40,6 +40,10 @@ const (
 	IncludeDataOnly
 	// IncludeSchemaOnly only serializes schema part of a frame.
 	IncludeSchemaOnly
+	// IncludeDataAndNotices serializes the data part of a frame and, when
+	// frame.Meta.Notices is non-empty, includes a minimal schema containing
+	// only meta.notices. This is used for later chunks of a chunked frame.
+	IncludeDataAndNotices
 )
 
 // FrameJSONCache holds a byte representation of the schema separate from the data.
@@ -125,9 +129,10 @@ func FrameToJSON(frame *Frame, include FrameInclude) ([]byte, error) {
 		return iterFrameToJSON(frame, include)
 	}
 	includeSchema := include == IncludeAll || include == IncludeSchemaOnly
-	includeData := include == IncludeAll || include == IncludeDataOnly
+	includeData := include == IncludeAll || include == IncludeDataOnly || include == IncludeDataAndNotices
+	includeNotices := include == IncludeDataAndNotices && frame.Meta != nil && len(frame.Meta.Notices) > 0
 	return sdkjson.Marshal(func(enc *jsontext.Encoder) error {
-		return writeDataFrame(enc, frame, includeSchema, includeData)
+		return writeDataFrame(enc, frame, includeSchema, includeNotices, includeData)
 	})
 }
 
@@ -170,12 +175,27 @@ type schemaField struct {
 	TypeInfo fieldTypeInfo `json:"typeInfo,omitempty"`
 }
 
-// AppendJSONData reads a {"data":...} payload and appends its rows to frame.
+// AppendJSONData reads a {"data":...} payload (and optional notices-only
+// {"schema":{"meta":{"notices":[...]}}}) and appends its rows and notices to frame.
 func AppendJSONData(frame *Frame, data []byte) error {
 	if sdkjson.V2() {
 		return v2AppendJSONData(frame, data)
 	}
 	return iterAppendJSONData(frame, data)
+}
+
+func arrowRecordNotices(record arrow.Record) ([]Notice, error) { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
+	metaAsString, ok := getMDKey("meta", record.Schema().Metadata())
+	if !ok || metaAsString == "" {
+		return nil, nil
+	}
+	var meta struct {
+		Notices []Notice `json:"notices"`
+	}
+	if err := json.Unmarshal([]byte(metaAsString), &meta); err != nil {
+		return nil, err
+	}
+	return meta.Notices, nil
 }
 
 func getReplacementValue(key string, ft FieldType) any {

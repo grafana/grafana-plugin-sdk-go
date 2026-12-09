@@ -240,9 +240,11 @@ message QueryChunkedDataResponse {
   string frameId = 2;
 
   // Encoded frame -- the format is determined by the format parameter.
-  // In JSON, a later chunk of a frame has only the data, without the schema.
+  // In JSON, a later chunk of a frame has only the data, plus an optional notices-only
+  // schema ({"meta":{"notices":[...]}}) when adding notices.
   // In Arrow, each chunk is a complete Arrow file. Its fields must match the fields
-  // of the first chunk, and receivers ignore its name and metadata.
+  // of the first chunk, and receivers ignore its name and all FrameMeta fields except
+  // Notices, which are appended.
   bytes frame = 3;
 
   // Error message. A later error replaces the earlier error of the refId,

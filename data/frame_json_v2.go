@@ -23,11 +23,19 @@ import (
 
 func v2AppendJSONData(frame *Frame, data []byte) error {
 	var buffer *Frame
+	var notices []Notice
+	var seenSchema bool
 	err := sdkjson.Unmarshal(data, func(dec *jsontext.Decoder) error {
 		return sdkjson.ReadObject(dec, func(name string) error {
 			switch name {
 			case jsonKeySchema:
-				return fmt.Errorf("the payload may not include the schema")
+				if seenSchema {
+					return errors.New("append data: duplicate schema field")
+				}
+				seenSchema = true
+				var err error
+				notices, err = v2ReadLaterChunkNotices(dec)
+				return err
 			case jsonKeyData:
 				if buffer != nil {
 					return errors.New("append data: duplicate data field")
@@ -48,7 +56,60 @@ func v2AppendJSONData(frame *Frame, data []byte) error {
 			field.AppendAll(buffer.Fields[i])
 		}
 	}
+	if len(notices) > 0 {
+		frame.AppendNotices(notices...)
+	}
 	return nil
+}
+
+// v2ReadLaterChunkNotices parses a notices-only schema object: {"meta":{"notices":[...]}}.
+// Any other schema or metadata fields are rejected.
+func v2ReadLaterChunkNotices(dec *jsontext.Decoder) ([]Notice, error) {
+	if dec.PeekKind() != '{' {
+		return nil, fmt.Errorf("the payload may not include the schema")
+	}
+	var notices []Notice
+	var seenMeta bool
+	err := sdkjson.ReadObject(dec, func(schemaField string) error {
+		if schemaField != "meta" {
+			return fmt.Errorf("the payload may not include the schema")
+		}
+		if seenMeta {
+			return errors.New("append data: duplicate meta field")
+		}
+		seenMeta = true
+		if dec.PeekKind() != '{' {
+			return fmt.Errorf("the payload may not include the schema")
+		}
+		var seenNotices bool
+		err := sdkjson.ReadObject(dec, func(metaField string) error {
+			if metaField != "notices" {
+				return fmt.Errorf("the payload may not include schema metadata other than notices")
+			}
+			if seenNotices {
+				return errors.New("append data: duplicate notices field")
+			}
+			seenNotices = true
+			if dec.PeekKind() != '[' {
+				return fmt.Errorf("the payload may not include the schema")
+			}
+			return jsonv2.UnmarshalDecode(dec, &notices, sdkjson.V1)
+		})
+		if err != nil {
+			return err
+		}
+		if !seenNotices {
+			return fmt.Errorf("the payload may not include the schema")
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !seenMeta {
+		return nil, fmt.Errorf("the payload may not include the schema")
+	}
+	return notices, nil
 }
 
 //-----------------------------------------------------------------
@@ -601,7 +662,7 @@ func addSpecial(f **fieldEntityLookup, v float64, idx int) bool {
 // Writers
 //-----------------------------------------------------------------
 
-func writeDataFrame(enc *jsontext.Encoder, frame *Frame, includeSchema bool, includeData bool) error {
+func writeDataFrame(enc *jsontext.Encoder, frame *Frame, includeSchema bool, includeNotices bool, includeData bool) error {
 	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
 		return err
 	}
@@ -610,6 +671,13 @@ func writeDataFrame(enc *jsontext.Encoder, frame *Frame, includeSchema bool, inc
 			return err
 		}
 		if err := writeDataFrameSchema(enc, frame); err != nil {
+			return err
+		}
+	} else if includeNotices {
+		if err := enc.WriteToken(jsontext.String(jsonKeySchema)); err != nil {
+			return err
+		}
+		if err := writeDataFrameNoticesSchema(enc, frame.Meta.Notices); err != nil {
 			return err
 		}
 	}
@@ -622,6 +690,18 @@ func writeDataFrame(enc *jsontext.Encoder, frame *Frame, includeSchema bool, inc
 		}
 	}
 	return enc.WriteToken(jsontext.EndObject)
+}
+
+func writeDataFrameNoticesSchema(enc *jsontext.Encoder, notices []Notice) error {
+	w := sdkjson.NewWriter(enc)
+	w.BeginObject()
+	w.Name("meta")
+	w.BeginObject()
+	w.Name("notices")
+	w.Value(notices)
+	w.EndObject()
+	w.EndObject()
+	return w.Err()
 }
 
 func writeDataFrameSchema(enc *jsontext.Encoder, frame *Frame) error {
@@ -993,7 +1073,7 @@ func writeDataFrames(enc *jsontext.Encoder, frames *Frames) error {
 		if frame == nil {
 			err = enc.WriteToken(jsontext.Null)
 		} else {
-			err = writeDataFrame(enc, frame, true, true)
+			err = writeDataFrame(enc, frame, true, false, true)
 		}
 		if err != nil {
 			return err
@@ -1013,8 +1093,17 @@ func v2ArrowToJSON(record arrow.Record, include FrameInclude) ([]byte, error) { 
 		if include == IncludeAll || include == IncludeSchemaOnly {
 			w.Name("schema")
 			w.Do(func(enc *jsontext.Encoder) error { return writeArrowSchema(enc, record) })
+		} else if include == IncludeDataAndNotices {
+			notices, err := arrowRecordNotices(record)
+			if err != nil {
+				return err
+			}
+			if len(notices) > 0 {
+				w.Name("schema")
+				w.Do(func(enc *jsontext.Encoder) error { return writeDataFrameNoticesSchema(enc, notices) })
+			}
 		}
-		if include == IncludeAll || include == IncludeDataOnly {
+		if include == IncludeAll || include == IncludeDataOnly || include == IncludeDataAndNotices {
 			w.Name("data")
 			w.Do(func(enc *jsontext.Encoder) error { return writeArrowData(enc, record) })
 		}
