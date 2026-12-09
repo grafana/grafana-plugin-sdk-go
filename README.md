@@ -1,4 +1,4 @@
-# Grafana Plugin SDK for Go
+# Grafana Plugin SDK for Go (v3)
 
 This SDK enables building [Grafana](https://github.com/grafana/grafana) backend plugins using Go.
 

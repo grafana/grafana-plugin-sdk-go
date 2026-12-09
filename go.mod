@@ -1,4 +1,4 @@
-module github.com/grafana/grafana-plugin-sdk-go
+module github.com/grafana/grafana-plugin-sdk-go/v3
 
 go 1.27.3
 
