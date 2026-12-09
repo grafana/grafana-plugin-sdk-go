@@ -3,6 +3,10 @@
 package main
 
 import (
+	"fmt"
+	"slices"
+	"strings"
+
 	"github.com/magefile/mage/mg"
 	"github.com/magefile/mage/sh"
 )
@@ -33,25 +37,30 @@ func (Protobuf) Validate() error {
 
 // Test runs the test suite.
 func Test() error {
-	for _, args := range [][]string{
-		{"test", "./..."},
-		{"test", "-tags=marketplace_dev", "./experimental/marketplace"},
-		{"-C", "tools", "test", "./..."},
-	} {
-		if err := sh.RunV("go", args...); err != nil {
-			return err
-		}
-	}
-	return nil
+	return runGo(
+		[]string{"test", "./..."},
+		[]string{"test", "-tags=marketplace_dev", "./experimental/marketplace"},
+		[]string{"-C", "tools", "test", "./..."},
+	)
 }
 
 // TestRace runs the test suite with the data race detector enabled.
 func TestRace() error {
-	for _, args := range [][]string{
-		{"test", "-race", "./..."},
-		{"test", "-race", "-tags=marketplace_dev", "./experimental/marketplace"},
-		{"-C", "tools", "test", "-race", "./..."},
-	} {
+	return runGo(
+		[]string{"test", "-race", "./..."},
+		[]string{"test", "-race", "-tags=marketplace_dev", "./experimental/marketplace"},
+		[]string{"-C", "tools", "test", "-race", "./..."},
+	)
+}
+
+// runGo runs each go command in turn, printing it first: go test prints a package only when it finishes,
+// so a slow package otherwise looks like a hang.
+func runGo(commands ...[]string) error {
+	for _, args := range commands {
+		fmt.Println("==> go", strings.Join(args, " "))
+		if slices.Contains(args, "tools") {
+			fmt.Println("    (tools/codegen/cuekind takes about 30s: its generators run goimports on every file)")
+		}
 		if err := sh.RunV("go", args...); err != nil {
 			return err
 		}
