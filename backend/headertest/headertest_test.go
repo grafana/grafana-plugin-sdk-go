@@ -34,10 +34,22 @@ type fakeDatasource struct {
 }
 
 type factoryOpts struct {
-	basicAuthFirst bool
-	leakEncoding   bool
-	dropForwarding bool
-	dropIDToken    bool
+	basicAuthFirst  bool
+	leakEncoding    bool
+	dropForwarding  bool
+	dropIDToken     bool
+	alwaysForward   bool
+	ignoreBasicAuth bool
+	dropFromAlert   bool
+}
+
+func dropHeader(name string) httpclient.Middleware {
+	return httpclient.NamedMiddlewareFunc("Drop"+name, func(_ httpclient.Options, next http.RoundTripper) http.RoundTripper {
+		return httpclient.RoundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			req.Header.Del(name)
+			return next.RoundTrip(req)
+		})
+	})
 }
 
 func newFactory(o factoryOpts) func(ctx context.Context, s backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
@@ -52,25 +64,22 @@ func newFactory(o factoryOpts) func(ctx context.Context, s backend.DataSourceIns
 		if err != nil {
 			return nil, err
 		}
-		opts.ForwardHTTPHeaders = !o.dropForwarding && (jd.OAuthPassThru || len(jd.KeepCookies) > 0)
+		opts.ForwardHTTPHeaders = !o.dropForwarding && (o.alwaysForward || jd.OAuthPassThru || len(jd.KeepCookies) > 0)
+		if o.ignoreBasicAuth {
+			opts.BasicAuth = nil
+		}
 		if !o.basicAuthFirst {
 			opts.ConfigureMiddleware = httpclient.ConfigureBasicAuthAfterContextualMiddleware
 		}
+		opts.Middlewares = httpclient.DefaultMiddlewares()
 		if !o.leakEncoding {
-			opts.Middlewares = append(httpclient.DefaultMiddlewares(), httpclient.NamedMiddlewareFunc("DropAcceptEncoding", func(_ httpclient.Options, next http.RoundTripper) http.RoundTripper {
-				return httpclient.RoundTripperFunc(func(req *http.Request) (*http.Response, error) {
-					req.Header.Del("Accept-Encoding")
-					return next.RoundTrip(req)
-				})
-			}))
+			opts.Middlewares = append(opts.Middlewares, dropHeader("Accept-Encoding"))
 		}
 		if o.dropIDToken {
-			opts.Middlewares = append(opts.Middlewares, httpclient.NamedMiddlewareFunc("DropIDToken", func(_ httpclient.Options, next http.RoundTripper) http.RoundTripper {
-				return httpclient.RoundTripperFunc(func(req *http.Request) (*http.Response, error) {
-					req.Header.Del("X-Id-Token")
-					return next.RoundTrip(req)
-				})
-			}))
+			opts.Middlewares = append(opts.Middlewares, dropHeader("X-Id-Token"))
+		}
+		if o.dropFromAlert {
+			opts.Middlewares = append(opts.Middlewares, dropHeader(backend.FromAlertHeaderName))
 		}
 		client, err := httpclient.New(opts)
 		if err != nil {
@@ -102,12 +111,14 @@ func resourceDriver(ctx context.Context, inst instancemgmt.Instance, _ *backend.
 
 func config(o factoryOpts) Config {
 	return Config{
-		Factory:               newFactory(o),
-		Query:                 queryDriver,
-		Resource:              resourceDriver,
-		OAuthPassThruJSONData: json.RawMessage(`{"oauthPassThru":true}`),
-		StripsAcceptEncoding:  true,
-		KeepCookiesJSONData:   json.RawMessage(`{"keepCookies":["session"]}`),
+		Factory:                   newFactory(o),
+		Query:                     queryDriver,
+		Resource:                  resourceDriver,
+		OAuthPassThruJSONData:     json.RawMessage(`{"oauthPassThru":true}`),
+		StripsAcceptEncoding:      true,
+		KeepCookiesJSONData:       json.RawMessage(`{"keepCookies":["session"]}`),
+		GatesForwardingOnJSONData: true,
+		SupportsBasicAuth:         true,
 	}
 }
 
@@ -144,24 +155,39 @@ func (f *fakeReporter) Helper()              {}
 func (f *fakeReporter) Cleanup(fn func())    { f.cleanups = append(f.cleanups, fn) }
 func (f *fakeReporter) Skipf(string, ...any) { f.skipped = true; runtime.Goexit() }
 
-// runCases runs every case against cfg and returns the names of the failed ones.
-func runCases(cfg Config) []string {
-	var failed []string
+// runOne runs fn with a fakeReporter and returns the reporter once fn is done.
+func runOne(fn func(t reporter)) *fakeReporter {
+	f := &fakeReporter{}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		fn(f)
+	}()
+	<-done
+	for _, c := range f.cleanups {
+		c()
+	}
+	return f
+}
+
+// runCasesWithSkips runs every case against cfg and returns the names of the
+// failed and of the skipped ones.
+func runCasesWithSkips(cfg Config) (failed, skipped []string) {
 	for _, tc := range cases {
-		f := &fakeReporter{}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			tc.run(f, cfg)
-		}()
-		<-done
-		for _, fn := range f.cleanups {
-			fn()
-		}
+		f := runOne(func(t reporter) { tc.run(t, cfg) })
 		if f.failed {
 			failed = append(failed, tc.name)
 		}
+		if f.skipped {
+			skipped = append(skipped, tc.name)
+		}
 	}
+	return failed, skipped
+}
+
+// runCases runs every case against cfg and returns the names of the failed ones.
+func runCases(cfg Config) []string {
+	failed, _ := runCasesWithSkips(cfg)
 	return failed
 }
 
@@ -197,6 +223,21 @@ func TestRunDetectsViolations(t *testing.T) {
 			name:   "accept encoding leaks",
 			opts:   factoryOpts{leakEncoding: true},
 			failed: []string{"Accept-Encoding is not forwarded on QueryData"},
+		},
+		{
+			name:   "forwarding not gated on jsonData",
+			opts:   factoryOpts{alwaysForward: true},
+			failed: []string{"nothing is forwarded when forwarding is off"},
+		},
+		{
+			name:   "basic auth ignored",
+			opts:   factoryOpts{ignoreBasicAuth: true},
+			failed: []string{"alert request keeps basic auth"},
+		},
+		{
+			name:   "FromAlert marker dropped",
+			opts:   factoryOpts{dropFromAlert: true},
+			failed: []string{"FromAlert marker is forwarded"},
 		},
 	}
 	for _, tc := range tests {
@@ -257,6 +298,54 @@ func TestAcceptEncodingIsOptIn(t *testing.T) {
 	assert.Equal(t, []string{"Accept-Encoding is not forwarded on QueryData"}, runCases(cfg))
 }
 
+// TestForwardingOffIsOptIn checks that a plugin which always forwards HTTP
+// headers and leaves the decision to Grafana passes when
+// GatesForwardingOnJSONData is not set.
+func TestForwardingOffIsOptIn(t *testing.T) {
+	cfg := config(factoryOpts{alwaysForward: true})
+	cfg.GatesForwardingOnJSONData = false
+	failed, skipped := runCasesWithSkips(cfg)
+	assert.Empty(t, failed)
+	assert.Equal(t, []string{"nothing is forwarded when forwarding is off"}, skipped)
+}
+
+// TestBasicAuthIsOptIn checks that a data source without basic auth passes
+// when SupportsBasicAuth is not set, and that the other cases still run.
+func TestBasicAuthIsOptIn(t *testing.T) {
+	cfg := config(factoryOpts{ignoreBasicAuth: true})
+	cfg.SupportsBasicAuth = false
+	failed, skipped := runCasesWithSkips(cfg)
+	assert.Empty(t, failed)
+	assert.ElementsMatch(t, []string{
+		"forwarded Authorization versus configured basic auth",
+		"alert request keeps basic auth",
+	}, skipped)
+}
+
+// TestFromAlertRunsWithoutOAuthPassThru checks that the FromAlert case does not
+// depend on OAuthPassThruJSONData.
+func TestFromAlertRunsWithoutOAuthPassThru(t *testing.T) {
+	cfg := config(factoryOpts{dropFromAlert: true})
+	cfg.OAuthPassThruJSONData = nil
+	failed, skipped := runCasesWithSkips(cfg)
+	assert.Equal(t, []string{"FromAlert marker is forwarded"}, failed)
+	assert.NotContains(t, skipped, "FromAlert marker is forwarded")
+}
+
+// TestBasicAuthWinsNeedsSupportsBasicAuth checks that Run rejects a Config
+// that expects basic auth to win without saying the plugin supports it.
+func TestBasicAuthWinsNeedsSupportsBasicAuth(t *testing.T) {
+	cfg := config(factoryOpts{basicAuthFirst: true})
+	cfg.BasicAuthWins = true
+	cfg.SupportsBasicAuth = false
+	f := runOne(func(t reporter) { checkConfig(t, cfg) })
+	require.True(t, f.failed)
+	assert.Contains(t, strings.Join(f.messages, "\n"), "BasicAuthWins needs Config.SupportsBasicAuth")
+
+	cfg.SupportsBasicAuth = true
+	assert.False(t, runOne(func(t reporter) { checkConfig(t, cfg) }).failed)
+}
+
 // TestDriverErrorReportedWithoutRequest checks that the error returned by the
 // query driver is part of the failure message when the upstream got no request,
 // and is left out when it did.
@@ -264,17 +353,7 @@ func TestDriverErrorReportedWithoutRequest(t *testing.T) {
 	run := func(driver QueryDriver) *fakeReporter {
 		cfg := config(factoryOpts{})
 		cfg.Query = driver
-		f := &fakeReporter{}
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			cases[0].run(f, cfg)
-		}()
-		<-done
-		for _, fn := range f.cleanups {
-			fn()
-		}
-		return f
+		return runOne(func(t reporter) { cases[0].run(t, cfg) })
 	}
 
 	f := run(func(context.Context, instancemgmt.Instance, *backend.QueryDataRequest) error {

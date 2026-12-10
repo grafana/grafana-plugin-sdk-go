@@ -19,8 +19,12 @@
 //			OAuthPassThruJSONData: json.RawMessage(`{"oauthPassThru":true}`),
 //			StripsAcceptEncoding:  true,
 //			KeepCookiesJSONData:   json.RawMessage(`{"keepCookies":["session"]}`),
+//			SupportsBasicAuth:     true,
 //		})
 //	}
+//
+// Cases that depend on how a plugin is built are opt-in, see
+// StripsAcceptEncoding, GatesForwardingOnJSONData and SupportsBasicAuth.
 package headertest
 
 import (
@@ -97,8 +101,26 @@ type Config struct {
 	// If empty, the Cookie case is skipped.
 	KeepCookiesJSONData json.RawMessage
 
-	// DisabledJSONData is the jsonData with forwarding turned off. Defaults to {}.
+	// GatesForwardingOnJSONData opts in to the case that checks nothing is
+	// forwarded when forwarding is off. Set it when the plugin itself turns
+	// httpclient.Options.ForwardHTTPHeaders on or off from its jsonData.
+	//
+	// In Grafana it is the server that decides, from oauthPassThru and
+	// keepCookies, whether Authorization, X-Id-Token and Cookie are sent to the
+	// plugin at all. A plugin that always sets ForwardHTTPHeaders and relies on
+	// that is correct, and should leave this false. If false, the case is skipped.
+	GatesForwardingOnJSONData bool
+
+	// DisabledJSONData is the jsonData with forwarding turned off. It is used by
+	// the forwarding off case and by the FromAlert case. Defaults to {}.
 	DisabledJSONData json.RawMessage
+
+	// SupportsBasicAuth opts in to the cases that need the plugin to apply basic
+	// auth from DataSourceInstanceSettings.BasicAuthUser and the
+	// basicAuthPassword secure field. Leave it false for a data source that
+	// authenticates some other way, for example with an API key. If false, the
+	// basic auth precedence case and the alert basic auth case are skipped.
+	SupportsBasicAuth bool
 
 	// BasicAuthWins makes the suite expect that configured basic auth beats a
 	// forwarded Authorization header. This is the behavior of an httpclient
@@ -106,6 +128,7 @@ type Config struct {
 	// forwarded header to win, which is what a plugin gets when it sets
 	// httpclient.Options.ConfigureMiddleware to
 	// httpclient.ConfigureBasicAuthAfterContextualMiddleware.
+	// It needs SupportsBasicAuth.
 	BasicAuthWins bool
 }
 
@@ -126,14 +149,20 @@ type testCase struct {
 // Run runs the header forwarding conformance suite as subtests of t.
 func Run(t *testing.T, cfg Config) {
 	t.Helper()
-	require.NotNil(t, cfg.Factory, "headertest: Config.Factory is required")
-	require.NotNil(t, cfg.Query, "headertest: Config.Query is required")
+	checkConfig(t, cfg)
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.run(t, cfg)
 		})
 	}
+}
+
+func checkConfig(t reporter, cfg Config) {
+	t.Helper()
+	require.NotNil(t, cfg.Factory, "headertest: Config.Factory is required")
+	require.NotNil(t, cfg.Query, "headertest: Config.Query is required")
+	require.False(t, cfg.BasicAuthWins && !cfg.SupportsBasicAuth, "headertest: Config.BasicAuthWins needs Config.SupportsBasicAuth")
 }
 
 var cases = []testCase{
@@ -167,12 +196,13 @@ var cases = []testCase{
 		assert.Equal(t, "application/json", got.Get("Content-Type"))
 		assert.Equal(t, forwardedAuthorization, got.Get("Authorization"))
 	}},
+	// This case assumes the plugin turns forwarding on and off from jsonData,
+	// see Config.GatesForwardingOnJSONData.
 	{"nothing is forwarded when forwarding is off", func(t reporter, cfg Config) {
-		disabled := cfg.DisabledJSONData
-		if len(disabled) == 0 {
-			disabled = json.RawMessage(`{}`)
+		if !cfg.GatesForwardingOnJSONData {
+			t.Skipf("headertest: Config.GatesForwardingOnJSONData is not set")
 		}
-		s := newScenario(t, cfg, disabled, false)
+		s := newScenario(t, cfg, disabledJSONData(cfg), false)
 		s.query(forwardedHeaders())
 
 		got := s.lastRequest()
@@ -180,7 +210,16 @@ var cases = []testCase{
 		assert.Empty(t, got.Get("X-Id-Token"))
 		assert.Empty(t, got.Get("Cookie"))
 	}},
+	// The FromAlert marker is added by NewAlertForwarderMiddleware whether or not
+	// the plugin forwards HTTP headers, so this case runs for every plugin.
+	{"FromAlert marker is forwarded", func(t reporter, cfg Config) {
+		s := newScenario(t, cfg, disabledJSONData(cfg), false)
+		s.query(map[string]string{backend.FromAlertHeaderName: "true"})
+
+		assert.Equal(t, "true", s.lastRequest().Get(backend.FromAlertHeaderName))
+	}},
 	{"forwarded Authorization versus configured basic auth", func(t reporter, cfg Config) {
+		skipIfNoBasicAuth(t, cfg)
 		skipIfEmpty(t, cfg.OAuthPassThruJSONData, "OAuthPassThruJSONData")
 		s := newScenario(t, cfg, cfg.OAuthPassThruJSONData, true)
 		s.query(forwardedHeaders())
@@ -192,18 +231,17 @@ var cases = []testCase{
 		}
 		assert.Equal(t, forwardedAuthorization, got.Get("Authorization"))
 	}},
-	// This case only checks that the FromAlert marker reaches the wire and that
-	// configured basic auth is still applied when no Authorization header is
-	// forwarded. Precedence between a forwarded bearer and basic auth is covered
-	// by the case above.
+	// This case only checks that configured basic auth is still applied to an
+	// alert request that carries no Authorization header, with forwarding on.
+	// Precedence between a forwarded bearer and basic auth is covered by the
+	// case above, and the FromAlert marker by its own case.
 	{"alert request keeps basic auth", func(t reporter, cfg Config) {
+		skipIfNoBasicAuth(t, cfg)
 		skipIfEmpty(t, cfg.OAuthPassThruJSONData, "OAuthPassThruJSONData")
 		s := newScenario(t, cfg, cfg.OAuthPassThruJSONData, true)
 		s.query(map[string]string{backend.FromAlertHeaderName: "true"})
 
-		got := s.lastRequest()
-		assertBasicAuth(t, got)
-		assert.Equal(t, "true", got.Get(backend.FromAlertHeaderName))
+		assertBasicAuth(t, s.lastRequest())
 	}},
 	{"Accept-Encoding is not forwarded on QueryData", func(t reporter, cfg Config) {
 		if !cfg.StripsAcceptEncoding {
@@ -227,6 +265,20 @@ func skipIfEmpty(t reporter, data json.RawMessage, name string) {
 	if len(data) == 0 {
 		t.Skipf("headertest: Config.%s is not set", name)
 	}
+}
+
+func skipIfNoBasicAuth(t reporter, cfg Config) {
+	t.Helper()
+	if !cfg.SupportsBasicAuth {
+		t.Skipf("headertest: Config.SupportsBasicAuth is not set")
+	}
+}
+
+func disabledJSONData(cfg Config) json.RawMessage {
+	if len(cfg.DisabledJSONData) == 0 {
+		return json.RawMessage(`{}`)
+	}
+	return cfg.DisabledJSONData
 }
 
 func forwardedHeaders() map[string]string {
