@@ -16,8 +16,7 @@ Two ported apps show the result:
 - [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): keeps its v2
   `CallResource` and `CheckHealth` handlers through `backend/v0adapter`.
 
-Both were ported before `k8s` was renamed `apiclient` and before `operator` and CRDs were removed, so
-use the tables below where they differ.
+Both follow this guide. Each pull request's description names the `v3` commit it builds on.
 
 ## Imports
 
@@ -105,7 +104,9 @@ Change `kinds/config.cue` before you regenerate:
 - The CUE module path of the kind definitions stays `github.com/grafana/grafana-app-sdk/codegen/cuekind`.
 
 create-plugin's `npm run generate:kinds` (`.config/app-sdk/generate-kinds.mjs`) still downloads the
-app-sdk CLI, which writes app-sdk imports. Run the v3 CLI directly until create-plugin switches.
+app-sdk CLI, which writes app-sdk imports. Until create-plugin switches, point the script at the v3
+CLI in `package.json`, as the example apps do:
+`"generate:kinds": "go tool grafana-plugin-sdk generate --source kinds"`.
 
 ## Things to watch for
 
