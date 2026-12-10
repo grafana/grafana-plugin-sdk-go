@@ -9,5 +9,5 @@
 //
 // A second test keeps the outbound HTTP stack (backend/httpclient, backend/proxy and the
 // Prometheus client) out of backend and backend/datasource. Plugins link it only if they
-// import backend/httpsettings, backend/middleware or the client packages themselves.
+// import backend/httpsettings or the client packages themselves.
 package optionaldeps

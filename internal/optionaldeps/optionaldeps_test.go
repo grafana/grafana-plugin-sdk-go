@@ -25,7 +25,7 @@ var outboundHTTP = []string{
 }
 
 // TestBackendLinksNoHTTPClient keeps the outbound HTTP stack out of a plugin whose handlers make
-// no outbound requests. Plugins get it from backend/httpsettings or backend/middleware.
+// no outbound requests. Plugins get it from backend/httpsettings.
 func TestBackendLinksNoHTTPClient(t *testing.T) {
 	for pkg, deps := range listDeps(t, module+"/backend", module+"/backend/datasource") {
 		for _, dep := range deps {

@@ -16,9 +16,8 @@ var (
 // HandlerMiddleware is an interface representing the ability to create a middleware
 // that implements the Handler interface.
 //
-// Package backend has the logger, tracing and error source middlewares. Package
-// backend/middleware has those that link Prometheus or the HTTP client: metrics and alert
-// header forwarding.
+// Package backend has the logger, tracing and error source middlewares. Request metrics come
+// from the plugin server's gRPC interceptors (see plugin.Run), not from a middleware.
 type HandlerMiddleware interface {
 	// CreateHandlerMiddleware creates a new Handler by decorating next Handler.
 	CreateHandlerMiddleware(next Handler) Handler
