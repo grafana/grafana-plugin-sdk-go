@@ -4,7 +4,6 @@ go 1.27.3
 
 require (
 	github.com/apache/arrow-go/v18 v18.9.0
-	github.com/cheekybits/genny v1.0.0
 	github.com/emicklei/go-restful/v3 v3.14.0
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-jose/go-jose/v4 v4.1.9

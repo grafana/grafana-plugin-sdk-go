@@ -68,65 +68,65 @@ func NewField(name string, labels Labels, values any) *Field {
 	var vec vector
 	switch v := values.(type) {
 	case []int8:
-		vec = newInt8VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*int8:
-		vec = newNullableInt8VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []int16:
-		vec = newInt16VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*int16:
-		vec = newNullableInt16VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []int32:
-		vec = newInt32VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*int32:
-		vec = newNullableInt32VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []int64:
-		vec = newInt64VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*int64:
-		vec = newNullableInt64VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []uint8:
-		vec = newUint8VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*uint8:
-		vec = newNullableUint8VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []uint16:
-		vec = newUint16VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*uint16:
-		vec = newNullableUint16VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []uint32:
-		vec = newUint32VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*uint32:
-		vec = newNullableUint32VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []uint64:
-		vec = newUint64VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*uint64:
-		vec = newNullableUint64VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []float32:
-		vec = newFloat32VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*float32:
-		vec = newNullableFloat32VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []float64:
-		vec = newFloat64VectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*float64:
-		vec = newNullableFloat64VectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []string:
-		vec = newStringVectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*string:
-		vec = newNullableStringVectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []bool:
-		vec = newBoolVectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*bool:
-		vec = newNullableBoolVectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []time.Time:
-		vec = newTimeTimeVectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*time.Time:
-		vec = newNullableTimeTimeVectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []json.RawMessage:
-		vec = newJsonRawMessageVectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*json.RawMessage:
-		vec = newNullableJsonRawMessageVectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	case []EnumItemIndex:
-		vec = newEnumVectorWithValues(v)
+		vec = newGenericVectorWithValues(v)
 	case []*EnumItemIndex:
-		vec = newNullableEnumVectorWithValues(v)
+		vec = newNullableGenericVectorWithValues(v)
 	default:
 		panic(fmt.Errorf("field '%s' specified with unsupported type %T", name, v))
 	}

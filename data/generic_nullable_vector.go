@@ -1,100 +1,98 @@
-//nolint:unused
 package data
 
-type nullablegenVector []*gen
+// nullableGenericVector is the vector of a nullable field: a nil element is a null value.
+type nullableGenericVector[T vectorValue] []*T
 
-func newNullablegenVector(n int) *nullablegenVector {
-	v := nullablegenVector(make([]*gen, n))
+func newNullableGenericVector[T vectorValue](n int) *nullableGenericVector[T] {
+	v := nullableGenericVector[T](make([]*T, n))
 	return &v
 }
 
-func newNullablegenVectorWithValues(s []*gen) *nullablegenVector {
-	v := make([]*gen, len(s))
+func newNullableGenericVectorWithValues[T vectorValue](s []*T) *nullableGenericVector[T] {
+	v := make(nullableGenericVector[T], len(s))
 	copy(v, s)
-	return (*nullablegenVector)(&v)
+	return &v
 }
 
-func (v *nullablegenVector) Set(idx int, i any) {
+func (v *nullableGenericVector[T]) Set(idx int, i any) {
 	if i == nil {
 		(*v)[idx] = nil
 		return
 	}
-	(*v)[idx] = i.(*gen)
+	(*v)[idx] = i.(*T)
 }
 
-func (v *nullablegenVector) SetConcrete(idx int, i any) {
-	val := i.(gen)
+func (v *nullableGenericVector[T]) SetConcrete(idx int, i any) {
+	val := i.(T)
 	(*v)[idx] = &val
 }
 
-func (v *nullablegenVector) Append(i any) {
+func (v *nullableGenericVector[T]) Append(i any) {
 	if i == nil {
 		*v = append(*v, nil)
 		return
 	}
-	*v = append(*v, i.(*gen))
+	*v = append(*v, i.(*T))
 }
 
-func (v *nullablegenVector) NilAt(i int) bool {
+func (v *nullableGenericVector[T]) NilAt(i int) bool {
 	return (*v)[i] == nil
 }
 
-func (v *nullablegenVector) At(i int) any {
+func (v *nullableGenericVector[T]) At(i int) any {
 	return (*v)[i]
 }
 
-func (v *nullablegenVector) CopyAt(i int) any {
+func (v *nullableGenericVector[T]) CopyAt(i int) any {
 	if (*v)[i] == nil {
-		var g *gen
+		var g *T
 		return g
 	}
-	var g gen //nolint:staticcheck // S1021: generated code pattern
-	g = *(*v)[i]
+	g := *(*v)[i]
 	return &g
 }
 
-func (v *nullablegenVector) ConcreteAt(i int) (any, bool) {
-	var g gen
+func (v *nullableGenericVector[T]) ConcreteAt(i int) (any, bool) {
 	val := (*v)[i]
 	if val == nil {
+		var g T
 		return g, false
 	}
-	g = *val
-	return g, true
+	return *val, true
 }
 
-func (v *nullablegenVector) PointerAt(i int) any {
+func (v *nullableGenericVector[T]) PointerAt(i int) any {
 	return &(*v)[i]
 }
 
-func (v *nullablegenVector) Len() int {
+func (v *nullableGenericVector[T]) Len() int {
 	return len(*v)
 }
 
-func (v *nullablegenVector) Cap() int {
+func (v *nullableGenericVector[T]) Cap() int {
 	return cap(*v)
 }
 
-func (v *nullablegenVector) Type() FieldType {
+func (v *nullableGenericVector[T]) Type() FieldType {
 	return vectorFieldType(v)
 }
 
-func (v *nullablegenVector) Extend(i int) {
-	*v = append(*v, make([]*gen, i)...)
+func (v *nullableGenericVector[T]) Extend(i int) {
+	*v = append(*v, make([]*T, i)...)
 }
 
 // Grow reserves capacity for at least n additional elements without changing
 // the vector's length. It is a no-op if the existing capacity already fits.
-func (v *nullablegenVector) Grow(n int) {
+func (v *nullableGenericVector[T]) Grow(n int) {
 	if n <= 0 || cap(*v)-len(*v) >= n {
 		return
 	}
-	grown := make([]*gen, len(*v), len(*v)+n)
+	grown := make([]*T, len(*v), len(*v)+n)
 	copy(grown, *v)
 	*v = grown
 }
 
-func (v *nullablegenVector) Insert(i int, val any) {
+func (v *nullableGenericVector[T]) Insert(i int, val any) {
 	switch {
 	case i < v.Len():
 		v.Extend(1)
@@ -107,11 +105,15 @@ func (v *nullablegenVector) Insert(i int, val any) {
 	}
 }
 
-func (v *nullablegenVector) Delete(i int) {
+func (v *nullableGenericVector[T]) Delete(i int) {
 	*v = append((*v)[:i], (*v)[i+1:]...)
 }
 
-// set the length to zero, but keep the same capacity
-func (v *nullablegenVector) Clear() {
+// Clear sets the length to zero, but keeps the same capacity.
+func (v *nullableGenericVector[T]) Clear() {
 	*v = (*v)[:0]
+}
+
+func (v *nullableGenericVector[T]) slice() any {
+	return (*[]*T)(v)
 }

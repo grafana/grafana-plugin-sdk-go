@@ -249,61 +249,61 @@ func readIndex(dec *jsontext.Decoder, size int) (int, error) {
 func readVector(dec *jsontext.Decoder, ft FieldType, size int) (vector, error) {
 	switch ft {
 	case FieldTypeUint8:
-		return readVec[uint8, uint8Vector](dec, size, parseUint[uint8])
+		return readVec(dec, size, parseUint[uint8])
 	case FieldTypeNullableUint8:
-		return readNullableVec[uint8, nullableUint8Vector](dec, size, parseUint[uint8])
+		return readNullableVec(dec, size, parseUint[uint8])
 	case FieldTypeUint16:
-		return readVec[uint16, uint16Vector](dec, size, parseUint[uint16])
+		return readVec(dec, size, parseUint[uint16])
 	case FieldTypeNullableUint16:
-		return readNullableVec[uint16, nullableUint16Vector](dec, size, parseUint[uint16])
+		return readNullableVec(dec, size, parseUint[uint16])
 	case FieldTypeUint32:
-		return readVec[uint32, uint32Vector](dec, size, parseUint[uint32])
+		return readVec(dec, size, parseUint[uint32])
 	case FieldTypeNullableUint32:
-		return readNullableVec[uint32, nullableUint32Vector](dec, size, parseUint[uint32])
+		return readNullableVec(dec, size, parseUint[uint32])
 	case FieldTypeUint64:
-		return readVec[uint64, uint64Vector](dec, size, parseUint[uint64])
+		return readVec(dec, size, parseUint[uint64])
 	case FieldTypeNullableUint64:
-		return readNullableVec[uint64, nullableUint64Vector](dec, size, parseUint[uint64])
+		return readNullableVec(dec, size, parseUint[uint64])
 	case FieldTypeInt8:
-		return readVec[int8, int8Vector](dec, size, parseInt[int8])
+		return readVec(dec, size, parseInt[int8])
 	case FieldTypeNullableInt8:
-		return readNullableVec[int8, nullableInt8Vector](dec, size, parseInt[int8])
+		return readNullableVec(dec, size, parseInt[int8])
 	case FieldTypeInt16:
-		return readVec[int16, int16Vector](dec, size, parseInt[int16])
+		return readVec(dec, size, parseInt[int16])
 	case FieldTypeNullableInt16:
-		return readNullableVec[int16, nullableInt16Vector](dec, size, parseInt[int16])
+		return readNullableVec(dec, size, parseInt[int16])
 	case FieldTypeInt32:
-		return readVec[int32, int32Vector](dec, size, parseInt[int32])
+		return readVec(dec, size, parseInt[int32])
 	case FieldTypeNullableInt32:
-		return readNullableVec[int32, nullableInt32Vector](dec, size, parseInt[int32])
+		return readNullableVec(dec, size, parseInt[int32])
 	case FieldTypeInt64:
-		return readVec[int64, int64Vector](dec, size, parseInt[int64])
+		return readVec(dec, size, parseInt[int64])
 	case FieldTypeNullableInt64:
-		return readNullableVec[int64, nullableInt64Vector](dec, size, parseInt[int64])
+		return readNullableVec(dec, size, parseInt[int64])
 	case FieldTypeFloat32:
-		return readVec[float32, float32Vector](dec, size, parseFloat[float32])
+		return readVec(dec, size, parseFloat[float32])
 	case FieldTypeNullableFloat32:
-		return readNullableVec[float32, nullableFloat32Vector](dec, size, parseFloat[float32])
+		return readNullableVec(dec, size, parseFloat[float32])
 	case FieldTypeFloat64:
-		return readVec[float64, float64Vector](dec, size, parseFloat[float64])
+		return readVec(dec, size, parseFloat[float64])
 	case FieldTypeNullableFloat64:
-		return readNullableVec[float64, nullableFloat64Vector](dec, size, parseFloat[float64])
+		return readNullableVec(dec, size, parseFloat[float64])
 	case FieldTypeString:
-		return readVec[string, stringVector](dec, size, parseString)
+		return readVec(dec, size, parseString)
 	case FieldTypeNullableString:
-		return readNullableVec[string, nullableStringVector](dec, size, parseString)
+		return readNullableVec(dec, size, parseString)
 	case FieldTypeBool:
-		return readVec[bool, boolVector](dec, size, parseBool)
+		return readVec(dec, size, parseBool)
 	case FieldTypeNullableBool:
-		return readNullableVec[bool, nullableBoolVector](dec, size, parseBool)
+		return readNullableVec(dec, size, parseBool)
 	case FieldTypeEnum:
-		return readVec[EnumItemIndex, enumVector](dec, size, parseUint[EnumItemIndex])
+		return readVec(dec, size, parseUint[EnumItemIndex])
 	case FieldTypeNullableEnum:
-		return readNullableVec[EnumItemIndex, nullableEnumVector](dec, size, parseUint[EnumItemIndex])
+		return readNullableVec(dec, size, parseUint[EnumItemIndex])
 	case FieldTypeTime:
-		return readVec[time.Time, timeTimeVector](dec, size, parseTime)
+		return readVec(dec, size, parseTime)
 	case FieldTypeNullableTime:
-		return readNullableVec[time.Time, nullableTimeTimeVector](dec, size, parseTime)
+		return readNullableVec(dec, size, parseTime)
 	case FieldTypeJSON, FieldTypeNullableJSON:
 		return readJSONVector(dec, ft == FieldTypeNullableJSON, size)
 	}
@@ -311,35 +311,29 @@ func readVector(dec *jsontext.Decoder, ft FieldType, size int) (vector, error) {
 }
 
 // readVec reads an array into a vector whose nulls are zero values.
-func readVec[T any, V ~[]T, P interface {
-	*V
-	vector
-}](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) (vector, error) {
+func readVec[T vectorValue](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) (vector, error) {
 	vals, _, err := readValuesNulls(dec, size, parse, false)
 	if err != nil {
 		return nil, err
 	}
-	v := V(vals)
-	return P(&v), nil
+	v := genericVector[T](vals)
+	return &v, nil
 }
 
 // readNullableVec reads an array into a vector of pointers. The values share one backing array,
 // so a column costs a few allocations however long it is.
-func readNullableVec[T any, V ~[]*T, P interface {
-	*V
-	vector
-}](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) (vector, error) {
+func readNullableVec[T vectorValue](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) (vector, error) {
 	vals, nulls, err := readValuesNulls(dec, size, parse, true)
 	if err != nil {
 		return nil, err
 	}
-	ptrs := make(V, len(vals))
+	ptrs := make(nullableGenericVector[T], len(vals))
 	for i := range vals {
 		if nulls == nil || !nulls[i] {
 			ptrs[i] = &vals[i]
 		}
 	}
-	return P(&ptrs), nil
+	return &ptrs, nil
 }
 
 func readValues[T any](dec *jsontext.Decoder, size int, parse func(jsontext.Token) (T, error)) ([]T, error) {
@@ -413,9 +407,9 @@ func readJSONVector(dec *jsontext.Decoder, nullable bool, size int) (vector, err
 	case 'n':
 		if size <= 0 {
 			if nullable {
-				return newNullableJsonRawMessageVector(0), nil
+				return newNullableGenericVector[json.RawMessage](0), nil
 			}
-			return newJsonRawMessageVector(0), nil
+			return newGenericVector[json.RawMessage](0), nil
 		}
 		fallthrough
 	default:
@@ -451,10 +445,10 @@ func readJSONVector(dec *jsontext.Decoder, nullable bool, size int) (vector, err
 	}
 
 	if nullable {
-		v := nullableJsonRawMessageVector(vals)
+		v := nullableGenericVector[json.RawMessage](vals)
 		return &v, nil
 	}
-	v := make(jsonRawMessageVector, len(vals))
+	v := make(genericVector[json.RawMessage], len(vals))
 	for i, raw := range vals {
 		if raw != nil {
 			v[i] = *raw
@@ -730,71 +724,71 @@ func writeDataFrameData(enc *jsontext.Encoder, frame *Frame) error {
 // nolint:gocyclo
 func writeVector(enc *jsontext.Encoder, vec vector) (*fieldEntityLookup, []int64, error) {
 	switch v := vec.(type) {
-	case *float64Vector:
+	case *genericVector[float64]:
 		ent, err := writeFloats(enc, *v, writeFloat64)
 		return ent, nil, err
-	case *nullableFloat64Vector:
+	case *nullableGenericVector[float64]:
 		ent, err := writeNullableFloats(enc, *v, writeFloat64)
 		return ent, nil, err
-	case *float32Vector:
+	case *genericVector[float32]:
 		ent, err := writeFloats(enc, *v, writeFloat32)
 		return ent, nil, err
-	case *nullableFloat32Vector:
+	case *nullableGenericVector[float32]:
 		ent, err := writeNullableFloats(enc, *v, writeFloat32)
 		return ent, nil, err
-	case *timeTimeVector:
+	case *genericVector[time.Time]:
 		ns, err := writeTimes(enc, *v)
 		return nil, ns, err
-	case *nullableTimeTimeVector:
+	case *nullableGenericVector[time.Time]:
 		ns, err := writeNullableTimes(enc, *v)
 		return nil, ns, err
-	case *stringVector:
+	case *genericVector[string]:
 		return nil, nil, writeValues(enc, *v, jsontext.String)
-	case *nullableStringVector:
+	case *nullableGenericVector[string]:
 		return nil, nil, writeNullableValues(enc, *v, jsontext.String)
-	case *boolVector:
+	case *genericVector[bool]:
 		return nil, nil, writeValues(enc, *v, jsontext.Bool)
-	case *nullableBoolVector:
+	case *nullableGenericVector[bool]:
 		return nil, nil, writeNullableValues(enc, *v, jsontext.Bool)
-	case *int64Vector:
+	case *genericVector[int64]:
 		return nil, nil, writeValues(enc, *v, intToken[int64])
-	case *nullableInt64Vector:
+	case *nullableGenericVector[int64]:
 		return nil, nil, writeNullableValues(enc, *v, intToken[int64])
-	case *int32Vector:
+	case *genericVector[int32]:
 		return nil, nil, writeValues(enc, *v, intToken[int32])
-	case *nullableInt32Vector:
+	case *nullableGenericVector[int32]:
 		return nil, nil, writeNullableValues(enc, *v, intToken[int32])
-	case *int16Vector:
+	case *genericVector[int16]:
 		return nil, nil, writeValues(enc, *v, intToken[int16])
-	case *nullableInt16Vector:
+	case *nullableGenericVector[int16]:
 		return nil, nil, writeNullableValues(enc, *v, intToken[int16])
-	case *int8Vector:
+	case *genericVector[int8]:
 		return nil, nil, writeValues(enc, *v, intToken[int8])
-	case *nullableInt8Vector:
+	case *nullableGenericVector[int8]:
 		return nil, nil, writeNullableValues(enc, *v, intToken[int8])
-	case *uint64Vector:
+	case *genericVector[uint64]:
 		return nil, nil, writeValues(enc, *v, uintToken[uint64])
-	case *nullableUint64Vector:
+	case *nullableGenericVector[uint64]:
 		return nil, nil, writeNullableValues(enc, *v, uintToken[uint64])
-	case *uint32Vector:
+	case *genericVector[uint32]:
 		return nil, nil, writeValues(enc, *v, uintToken[uint32])
-	case *nullableUint32Vector:
+	case *nullableGenericVector[uint32]:
 		return nil, nil, writeNullableValues(enc, *v, uintToken[uint32])
-	case *uint16Vector:
+	case *genericVector[uint16]:
 		return nil, nil, writeValues(enc, *v, uintToken[uint16])
-	case *nullableUint16Vector:
+	case *nullableGenericVector[uint16]:
 		return nil, nil, writeNullableValues(enc, *v, uintToken[uint16])
-	case *uint8Vector:
+	case *genericVector[uint8]:
 		return nil, nil, writeValues(enc, *v, uintToken[uint8])
-	case *nullableUint8Vector:
+	case *nullableGenericVector[uint8]:
 		return nil, nil, writeNullableValues(enc, *v, uintToken[uint8])
-	case *enumVector:
+	case *genericVector[EnumItemIndex]:
 		return nil, nil, writeValues(enc, *v, uintToken[EnumItemIndex])
-	case *nullableEnumVector:
+	case *nullableGenericVector[EnumItemIndex]:
 		return nil, nil, writeNullableValues(enc, *v, uintToken[EnumItemIndex])
-	case *jsonRawMessageVector:
+	case *genericVector[json.RawMessage]:
 		return nil, nil, writeRawValues(enc, len(*v), func(i int) (json.RawMessage, bool) { return (*v)[i], true })
-	case *nullableJsonRawMessageVector:
+	case *nullableGenericVector[json.RawMessage]:
 		return nil, nil, writeRawValues(enc, len(*v), func(i int) (json.RawMessage, bool) {
 			if p := (*v)[i]; p != nil {
 				return *p, true

@@ -1,92 +1,98 @@
-//nolint:unused
 package data
 
 import (
-	"github.com/cheekybits/genny/generic"
+	"encoding/json"
+	"time"
 )
 
-type gen generic.Type
+// vectorValue lists the element types a vector can hold. A nullable vector holds pointers to
+// them.
+type vectorValue interface {
+	int8 | int16 | int32 | int64 |
+		uint8 | uint16 | uint32 | uint64 |
+		float32 | float64 |
+		string | bool | time.Time | json.RawMessage | EnumItemIndex
+}
 
-type genVector []gen
+// genericVector is the vector of a non-nullable field: its values are never nil.
+type genericVector[T vectorValue] []T
 
-func newgenVector(n int) *genVector {
-	v := genVector(make([]gen, n))
+func newGenericVector[T vectorValue](n int) *genericVector[T] {
+	v := genericVector[T](make([]T, n))
 	return &v
 }
 
-func newgenVectorWithValues(s []gen) *genVector {
-	v := make([]gen, len(s))
+func newGenericVectorWithValues[T vectorValue](s []T) *genericVector[T] {
+	v := make(genericVector[T], len(s))
 	copy(v, s)
-	return (*genVector)(&v)
+	return &v
 }
 
-func (v *genVector) Set(idx int, i any) {
-	(*v)[idx] = i.(gen)
+func (v *genericVector[T]) Set(idx int, i any) {
+	(*v)[idx] = i.(T)
 }
 
-func (v *genVector) SetConcrete(idx int, i any) {
+func (v *genericVector[T]) SetConcrete(idx int, i any) {
 	v.Set(idx, i)
 }
 
-func (v *genVector) Append(i any) {
-	*v = append(*v, i.(gen))
+func (v *genericVector[T]) Append(i any) {
+	*v = append(*v, i.(T))
 }
 
-func (v *genVector) NilAt(i int) bool {
+func (v *genericVector[T]) NilAt(_ int) bool {
 	return false
 }
 
-func (v *genVector) At(i int) any {
+func (v *genericVector[T]) At(i int) any {
 	return (*v)[i]
 }
 
-func (v *genVector) PointerAt(i int) any {
+func (v *genericVector[T]) PointerAt(i int) any {
 	return &(*v)[i]
 }
 
-func (v *genVector) Len() int {
+func (v *genericVector[T]) Len() int {
 	return len(*v)
 }
 
-func (v *genVector) Cap() int {
+func (v *genericVector[T]) Cap() int {
 	return cap(*v)
 }
 
-func (v *genVector) CopyAt(i int) any {
-	var g gen //nolint:staticcheck // S1021: generated code pattern
-	g = (*v)[i]
-	return g
+func (v *genericVector[T]) CopyAt(i int) any {
+	return (*v)[i]
 }
 
-func (v *genVector) ConcreteAt(i int) (any, bool) {
-	return v.At(i), true
+func (v *genericVector[T]) ConcreteAt(i int) (any, bool) {
+	return (*v)[i], true
 }
 
-func (v *genVector) Type() FieldType {
+func (v *genericVector[T]) Type() FieldType {
 	return vectorFieldType(v)
 }
 
-func (v *genVector) Extend(i int) {
-	*v = append(*v, make([]gen, i)...)
+func (v *genericVector[T]) Extend(i int) {
+	*v = append(*v, make([]T, i)...)
 }
 
 // Grow reserves capacity for at least n additional elements without changing
 // the vector's length. It is a no-op if the existing capacity already fits.
-func (v *genVector) Grow(n int) {
+func (v *genericVector[T]) Grow(n int) {
 	if n <= 0 || cap(*v)-len(*v) >= n {
 		return
 	}
-	grown := make([]gen, len(*v), len(*v)+n)
+	grown := make([]T, len(*v), len(*v)+n)
 	copy(grown, *v)
 	*v = grown
 }
 
-// set the length to zero, but keep the same capacity
-func (v *genVector) Clear() {
+// Clear sets the length to zero, but keeps the same capacity.
+func (v *genericVector[T]) Clear() {
 	*v = (*v)[:0]
 }
 
-func (v *genVector) Insert(i int, val any) {
+func (v *genericVector[T]) Insert(i int, val any) {
 	switch {
 	case i < v.Len():
 		v.Extend(1)
@@ -99,6 +105,10 @@ func (v *genVector) Insert(i int, val any) {
 	}
 }
 
-func (v *genVector) Delete(i int) {
+func (v *genericVector[T]) Delete(i int) {
 	*v = append((*v)[:i], (*v)[i+1:]...)
+}
+
+func (v *genericVector[T]) slice() any {
+	return (*[]T)(v)
 }
