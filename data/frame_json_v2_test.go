@@ -190,6 +190,15 @@ func TestIncludeDataAndNoticesAndAppendJSONData(t *testing.T) {
 				require.JSONEq(t, want, string(ab))
 			})
 
+			t.Run("FrameJSONCache gives only the data", func(t *testing.T) {
+				f := data.NewFrame("later", data.NewField("v", nil, []int64{3})).
+					SetMeta(&data.FrameMeta{Notices: []data.Notice{rowLimitNotice}})
+
+				cache, err := data.FrameToJSONCache(f)
+				require.NoError(t, err)
+				require.JSONEq(t, `{"data":{"values":[[3]]}}`, string(cache.Bytes(data.IncludeDataAndNotices)))
+			})
+
 			t.Run("IncludeDataOnly still omits notices", func(t *testing.T) {
 				f := data.NewFrame("later", data.NewField("v", nil, []int64{3})).
 					SetMeta(&data.FrameMeta{Notices: []data.Notice{rowLimitNotice}})
@@ -255,6 +264,7 @@ func TestIncludeDataAndNoticesAndAppendJSONData(t *testing.T) {
 					`{"schema":{"meta":{"notices":[{"severity":"info","text":"ok"}]},"name":"x"},"data":{"values":[[2]]}}`,
 					`{"schema":{"meta":{"notices":[{"severity":"info","text":"ok"}]}},"schema":{"meta":{"notices":[{"severity":"info","text":"dup"}]}},"data":{"values":[[2]]}}`,
 					`{"schema":{"meta":{"notices":[{"severity":"info","text":"ok"}]}},"data":{"values":[[1,2],[3,4]]}}`,
+					`{"data":{"values":[[2]]},"data":{"values":[[3]]}}`,
 				}
 				for _, payload := range badPayloads {
 					frame := data.NewFrame("first", data.NewField("v", nil, []int64{1})).

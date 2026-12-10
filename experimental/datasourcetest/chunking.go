@@ -148,8 +148,8 @@ func unmarshalJSONFrame(b []byte) (*data.Frame, error) {
 	return frame, nil
 }
 
-// appendJSONRows appends the rows of a JSON chunk to frame. The chunk has only data, so a chunk with too few
-// columns shows up only as fields of different lengths.
+// appendJSONRows appends the rows and any notices of a JSON chunk to frame. The chunk has no fields in its
+// schema, so a chunk with too few columns shows up only as fields of different lengths.
 func appendJSONRows(frame *data.Frame, b []byte) error {
 	if err := data.AppendJSONData(frame, b); err != nil {
 		return err

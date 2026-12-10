@@ -42,7 +42,9 @@ const (
 	IncludeSchemaOnly
 	// IncludeDataAndNotices serializes the data part of a frame and, when
 	// frame.Meta.Notices is non-empty, includes a minimal schema containing
-	// only meta.notices. This is used for later chunks of a chunked frame.
+	// only meta.notices. Use it only for later chunks of a chunked frame.
+	// Other readers, such as Grafana Live, read a schema key as a new schema.
+	// FrameJSONCache does not keep the notices, so its Bytes gives only the data.
 	IncludeDataAndNotices
 )
 
@@ -54,7 +56,9 @@ type FrameJSONCache struct {
 }
 
 // Bytes can return a subset of the cached frame json.  Note that requesting a section
-// that was not serialized on creation will return an empty value
+// that was not serialized on creation will return an empty value.
+// The cache does not keep the notices separately, so IncludeDataAndNotices gives the
+// same bytes as IncludeDataOnly.
 func (f *FrameJSONCache) Bytes(args FrameInclude) []byte {
 	if f.schema != nil && (args == IncludeAll || args == IncludeSchemaOnly) {
 		out := append([]byte(`{"`+jsonKeySchema+`":`), f.schema...)
@@ -67,7 +71,7 @@ func (f *FrameJSONCache) Bytes(args FrameInclude) []byte {
 	}
 
 	// only data
-	if f.data != nil && (args == IncludeAll || args == IncludeDataOnly) {
+	if f.data != nil && (args == IncludeAll || args == IncludeDataOnly || args == IncludeDataAndNotices) {
 		out := []byte(`{"` + jsonKeyData + `":`)
 		out = append(out, f.data...)
 		return append(out, []byte("}")...)
