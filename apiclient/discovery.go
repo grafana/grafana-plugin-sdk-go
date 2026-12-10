@@ -163,7 +163,8 @@ func (c *groupDiscoveryClient) resources(ctx context.Context, apiGroup string, v
 func (c *groupDiscoveryClient) get(ctx context.Context, out any, elem ...string) error {
 	var p strings.Builder
 	for _, e := range elem {
-		p.WriteString("/" + url.PathEscape(e))
+		p.WriteString("/")
+		p.WriteString(url.PathEscape(e))
 	}
 	req, err := c.api.NewRequest(ctx, http.MethodGet, p.String(), nil)
 	if err != nil {
