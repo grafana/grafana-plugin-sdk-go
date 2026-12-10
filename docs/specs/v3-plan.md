@@ -39,6 +39,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
 | SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
+| Object metadata | One accessor, `resource.Meta(obj)`, reads and writes object metadata, based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` keeps only what codecs and clients need (`metav1.Object`, `runtime.Object`, spec and subresources); `StaticMetadata`, `CommonMetadata` and their methods go, from the runtime, the hand-written types and the generated code. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
@@ -427,8 +428,8 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
 
   `plugin/appadapter/status.go` maps the app-sdk errors to gRPC statuses. Pick one error model on the
   wire, a gRPC status with the error source as a detail, and one set of constructors. Grafana's
-  `pkg/apimachinery/errutil` (relicensed Apache-2.0, so it can be copied) is a candidate; it was
-  added in `ac22c9e` and removed again until a ported plugin needs it.
+  `pkg/apimachinery/errutil` is a candidate. It is AGPL in Grafana, and copying it into v3 under
+  Apache-2.0 was approved. It was added in `ac22c9e` and removed again until a ported plugin needs it.
 - [ ] **Handler contracts: two.** `backend`'s handler interfaces (`QueryDataHandler`,
   `CallResourceHandler`, `StreamHandler`, …) and `app.App` (`CallCustomRoute`, admission,
   conversion, `ManagedKinds`, runners). The goal is that a datasource is an app that also serves Data
