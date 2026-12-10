@@ -370,19 +370,15 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
 
   Keep `health.Check` for named checks and the generated-type handler. Delete `backend`'s types in
   phase 3. `v0adapter` keeps its mirrors.
-- [ ] **Errors: three vocabularies.**
-  - `errutil` (added from Grafana's `pkg/apimachinery/errutil` at `fc99e518c040`, relicensed
-    Apache-2.0): a `Base` per error category with status, message ID and log level, public messages
-    and templates, an apiserver `metav1.Status`, and its own `Source` (server or downstream). It is
-    the model Grafana uses, so it is the candidate for the one model. It links apimachinery (7.7 MB
-    for a blank import).
+- [ ] **Errors: two vocabularies.**
   - plugin-sdk: `backend.ErrorSource` (plugin or downstream) with `backend.Status`.
   - app-sdk: apimachinery `APIStatus` (`k8s.ServerResponseError`, `resource.AdmissionError`;
     `k8s.SimpleAdmissionError` went with the admission controllers).
 
   `plugin/appadapter/status.go` maps the app-sdk errors to gRPC statuses. Pick one error model on the
-  wire, a gRPC status with the error source as a detail, and one set of constructors: build them on
-  `errutil`, and fold `backend/status` into `errutil.Source`.
+  wire, a gRPC status with the error source as a detail, and one set of constructors. Grafana's
+  `pkg/apimachinery/errutil` (relicensed Apache-2.0, so it can be copied) is a candidate; it was
+  added in `ac22c9e` and removed again until a ported plugin needs it.
 - [ ] **Handler contracts: two.** `backend`'s handler interfaces (`QueryDataHandler`,
   `CallResourceHandler`, `StreamHandler`, …) and `app.App` (`CallCustomRoute`, admission,
   conversion, `ManagedKinds`, runners). The goal is that a datasource is an app that also serves Data
