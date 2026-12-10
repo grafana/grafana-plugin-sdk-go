@@ -15,11 +15,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 )
 
 // get sends a GET for path with client, in ctx.
-func get(ctx context.Context, client k8s.APIClient, path string) (*http.Response, error) {
+func get(ctx context.Context, client apiclient.APIClient, path string) (*http.Response, error) {
 	req, err := client.NewRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err

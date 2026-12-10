@@ -30,7 +30,7 @@ import (
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -576,7 +576,7 @@ func signTestToken(t *testing.T, key *ecdsa.PrivateKey, keyID, audience string) 
 // testClientGenerator returns clients for an API server that is never called.
 func testClientGenerator(t *testing.T) resource.ClientGenerator {
 	t.Helper()
-	api, err := k8s.NewHTTPAPIClient("https://example.com", nil)
+	api, err := apiclient.NewHTTPAPIClient("https://example.com", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/grafanaclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
@@ -58,7 +58,7 @@ type APIClientOptions struct {
 // The legacy names without the GF_ prefix are read when the new names are unset.
 //
 // The client sends plain HTTP requests: it does not use k8s.io/client-go, and has no watch.
-func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (k8s.APIClient, error) {
+func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (apiclient.APIClient, error) {
 	routerURL := getEnv(auth.EnvVarAPIAccessRouterURL)
 	if routerURL == "" {
 		return nil, errors.New("no url provided: set " + auth.EnvVarAPIAccessRouterURL)
@@ -92,7 +92,7 @@ func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (k8s.
 		if err != nil {
 			return nil, err
 		}
-		return k8s.NewHTTPAPIClient(routerURL, &http.Client{
+		return apiclient.NewHTTPAPIClient(routerURL, &http.Client{
 			Transport: transport,
 			Timeout:   30 * time.Second,
 			// Return redirects, so the token isn't sent on to another host.
@@ -105,8 +105,8 @@ func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (k8s.
 
 // BuildClientGenerator returns a ClientGenerator whose clients send their requests with apiClient,
 // such as the one from NewAPIClient.
-func BuildClientGenerator(apiClient k8s.APIClient) resource.ClientGenerator {
-	return k8s.NewClientRegistry(apiClient, k8s.DefaultClientConfig())
+func BuildClientGenerator(apiClient apiclient.APIClient) resource.ClientGenerator {
+	return apiclient.NewClientRegistry(apiClient, apiclient.DefaultClientConfig())
 }
 
 // TokenExchangeAudiences returns the manifest's API-group audiences followed by

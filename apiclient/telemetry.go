@@ -1,4 +1,4 @@
-package k8s
+package apiclient
 
 import (
 	"sync"
@@ -20,7 +20,7 @@ func SetTracer(t trace.Tracer) {
 }
 
 // GetTracer returns the trace.Tracer set by SetTracer, or a tracer generated from
-// otel.GetTracerProvider().Tracer("k8s") if none has been set.
+// otel.GetTracerProvider().Tracer("github.com/grafana/grafana-plugin-sdk-go/v3/apiclient") if none has been set.
 func GetTracer() trace.Tracer {
 	tracerMux.RLock()
 	t := tracer
@@ -32,7 +32,7 @@ func GetTracer() trace.Tracer {
 	tracerMux.Lock()
 	defer tracerMux.Unlock()
 	if tracer == nil {
-		tracer = otel.GetTracerProvider().Tracer("k8s")
+		tracer = otel.GetTracerProvider().Tracer("github.com/grafana/grafana-plugin-sdk-go/v3/apiclient")
 	}
 	return tracer
 }

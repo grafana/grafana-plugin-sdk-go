@@ -35,9 +35,9 @@ These are settled. Changing one means updating this list and the design doc.
 | API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. |
 | App plugins | `plugin.Run` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
-| App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, `k8s`, …), so an app changes only its import prefix. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
+| App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, …), so an app changes only its import prefix. `k8s`, which holds only the HTTP resource client, is renamed `apiclient`. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
-| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `k8s.APIClient`, which `experimental/grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
+| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `experimental/grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
 | Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
@@ -167,9 +167,9 @@ Done:
 - [x] Drop client-go, watch and native Kubernetes (`6092d0f`, `6be08fb`). The root module no longer
   requires `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`; `tools` uses
   apiextensions only in tests.
-  - The `k8s` resource and schemaless clients send plain HTTP requests to `/apis` through
-    `k8s.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
-    Discovery is a GET. `k8s` now holds only this client.
+  - The resource and schemaless clients (in `k8s`, now `apiclient`) send plain HTTP requests to `/apis` through
+    `apiclient.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
+    Discovery is a GET. The package holds only this client.
   - `plugin.NewAPIClient` returns an `experimental/grafanaclient` client with token exchange (or the
     deprecated bearer-token fallback). `app.Config.ClientGenerator` replaces `KubeConfig`, and
     `plugin.WithClientGenerator` replaces `WithKubeConfig`.
@@ -208,7 +208,7 @@ To do:
   and the example apps leave theirs commented out with `TODO(resourcebus)`.
 - [ ] Remove the deprecated `GF_API_ACCESS_BEARER_TOKEN` fallback from `plugin.NewAPIClient` once
   Grafana always sets the token exchange variables.
-- [ ] Decide whether `k8s`, which now holds only the HTTP resource client, keeps its name.
+- [x] Rename `k8s`, which holds only the HTTP resource client, to `apiclient`.
 - [ ] Extend the v0 adapter to datasources: `CollectMetricsHandler`, `QueryChunkedDataHandler` (or
   `QueryDataHandler`, one chunk per frame) and `StreamHandler`.
 - [ ] Run CI on pushes to `v3`: `ci.yml` already runs on every pull request, but on pushes to `main` only.
@@ -347,7 +347,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   and `backend` is the v0-shaped package.
 - [x] **Clients for Grafana's APIs: three.** The client-go-based `k8s` client, `plugin/kubeconfig.go`
   with `clientgenerator.go`, and `experimental/grafanaclient`. Done *(client work)*: one transport,
-  `k8s.APIClient`, which `grafanaclient.Client` implements; the `k8s` clients build requests on it,
+  `apiclient.APIClient`, which `grafanaclient.Client` implements; the `apiclient` clients build requests on it,
   and `plugin/apiclient.go` builds it. `backend/httpclient`, for a datasource's own upstream, stays
   separate.
 - [ ] **Health: four type sets.**
@@ -387,7 +387,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   - Stores: `Store`, `SimpleStore` and `TypedStore`.
 
   Reduce to one generic client and one typed client generated per kind, and drop the stores or keep
-  one. The client rewrite *(client work)* removed `Watch` and put every client on `k8s.APIClient`,
+  one. The client rewrite *(client work)* removed `Watch` and put every client on `apiclient.APIClient`,
   so this can start.
 - [x] **JSON: two codecs.** `json_iter.go` and `json_v2.go` in `backend`, switched by
   `GF_PLUGIN_JSON_V2`, plus `internal/sdkjson`. Done with the phase 3 item that makes
