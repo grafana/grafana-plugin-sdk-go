@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 type SchemaScope string
@@ -32,7 +34,7 @@ type Schema interface {
 	// machine-friendly form (e.g. "foo_bars") while the API serves "foo-bars".
 	Resource() string
 	// ZeroValue returns the "zero-value", "default", or "empty" version of an Object of this Schema
-	ZeroValue() Object
+	ZeroValue() runtime.Object
 	// ZeroListValue returns a ListObject implementation which represents an empty (or appropriately "zero-value")
 	// version of the Schema's List.
 	ZeroListValue() ListObject
@@ -49,7 +51,7 @@ type SelectableField struct {
 	FieldSelector string
 	// FieldValueFunc is a function which returns the value of the FieldSelector in the provided Object,
 	// or an error if the Object is not of the correct underlying type, or the value cannot be retrieved for any reason
-	FieldValueFunc func(Object) (string, error)
+	FieldValueFunc func(runtime.Object) (string, error)
 }
 
 // SchemaGroup represents a group of Schemas. The interface does not require commonality between Schemas,
@@ -71,7 +73,7 @@ type SimpleSchema struct {
 	resource         string
 	scope            SchemaScope
 	selectableFields []SelectableField
-	zero             Object
+	zero             runtime.Object
 	zeroList         ListObject
 }
 
@@ -114,14 +116,15 @@ func (s *SimpleSchema) Scope() SchemaScope {
 
 // ZeroValue returns a copy the SimpleSchema's zero-valued Object instance
 // It can be used directly, as the returned interface is a copy.
-func (s *SimpleSchema) ZeroValue() Object {
-	return s.zero.Copy()
+func (s *SimpleSchema) ZeroValue() runtime.Object {
+	return s.zero.DeepCopyObject()
 }
 
 // ZeroListValue returns a copy the SimpleSchema's zero-valued ListObject instance
 // It can be used directly, as the returned interface is a copy.
 func (s *SimpleSchema) ZeroListValue() ListObject {
-	return s.zeroList.Copy()
+	cpy, _ := s.zeroList.DeepCopyObject().(ListObject)
+	return cpy
 }
 
 // SelectableFields returns the list of field selectors that can be used for querying this schema
@@ -146,7 +149,7 @@ func (g *SimpleSchemaGroup) Schemas() []Schema {
 
 // AddSchema creates a new SimpleSchema with the SimpleSchemaGroup's group and version,
 // adds it to the SimpleSchemaGroup, and returns the created SimpleSchema
-func (g *SimpleSchemaGroup) AddSchema(zeroVal Object, zeroList ListObject, opts ...SimpleSchemaOption) *SimpleSchema {
+func (g *SimpleSchemaGroup) AddSchema(zeroVal runtime.Object, zeroList ListObject, opts ...SimpleSchemaOption) *SimpleSchema {
 	s := NewSimpleSchema(g.group, g.version, zeroVal, zeroList, opts...)
 	g.schemas = append(g.schemas, s)
 	return s
@@ -194,7 +197,7 @@ func WithSelectableFields(selectableFields []SelectableField) func(schema *Simpl
 }
 
 // NewSimpleSchema returns a new SimpleSchema
-func NewSimpleSchema(group, version string, zeroVal Object, zeroList ListObject, opts ...SimpleSchemaOption) *SimpleSchema {
+func NewSimpleSchema(group, version string, zeroVal runtime.Object, zeroList ListObject, opts ...SimpleSchemaOption) *SimpleSchema {
 	s := SimpleSchema{
 		group:    group,
 		version:  version,

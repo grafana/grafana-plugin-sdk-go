@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var (
@@ -47,7 +48,7 @@ func NewSchemalessClientWithCodec(api APIClient, clientConfig ClientConfig, json
 // using the namespace and name in FullIdentifier. If identifier.Plural is present, it will use that,
 // otherwise, LOWER(identifier.Kind) + s is used for the resource.
 // The returned resource is marshaled into `into`.
-func (s *SchemalessClient) Get(ctx context.Context, identifier resource.FullIdentifier, into resource.Object) error {
+func (s *SchemalessClient) Get(ctx context.Context, identifier resource.FullIdentifier, into runtime.Object) error {
 	if into == nil {
 		return errors.New("into cannot be nil")
 	}
@@ -63,7 +64,7 @@ func (s *SchemalessClient) Get(ctx context.Context, identifier resource.FullIden
 
 // Create creates a new resource, and marshals the storage response (the created object) into the `into` field.
 func (s *SchemalessClient) Create(
-	ctx context.Context, id resource.FullIdentifier, obj resource.Object, opt resource.CreateOptions, out resource.Object,
+	ctx context.Context, id resource.FullIdentifier, obj runtime.Object, opt resource.CreateOptions, out runtime.Object,
 ) error {
 	if obj == nil {
 		return errors.New("obj cannot be nil")
@@ -76,20 +77,16 @@ func (s *SchemalessClient) Create(
 		return err
 	}
 
-	obj.SetStaticMetadata(resource.StaticMetadata{
-		Namespace: id.Namespace,
-		Name:      id.Name,
-		Group:     id.Group,
-		Version:   id.Version,
-		Kind:      id.Kind,
-	})
+	if _, err := setIdentity(obj, id); err != nil {
+		return err
+	}
 
 	return client.create(ctx, s.getPlural(id), obj, out, opt, s.codec)
 }
 
 // Update updates an existing resource, and marshals the updated version into the `into` field
-func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullIdentifier, obj resource.Object,
-	options resource.UpdateOptions, into resource.Object) error {
+func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullIdentifier, obj runtime.Object,
+	options resource.UpdateOptions, into runtime.Object) error {
 	if obj == nil {
 		return errors.New("obj cannot be nil")
 	}
@@ -101,13 +98,10 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 		return err
 	}
 
-	obj.SetStaticMetadata(resource.StaticMetadata{
-		Namespace: identifier.Namespace,
-		Name:      identifier.Name,
-		Group:     identifier.Group,
-		Version:   identifier.Version,
-		Kind:      identifier.Kind,
-	})
+	m, err := setIdentity(obj, identifier)
+	if err != nil {
+		return err
+	}
 	if options.ResourceVersion == "" {
 		existingMd, err := client.getMetadata(ctx, resource.Identifier{
 			Namespace: identifier.Namespace,
@@ -117,9 +111,9 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 			return err
 		}
 
-		obj.SetResourceVersion(existingMd.GetResourceVersion())
+		m.SetResourceVersion(existingMd.GetResourceVersion())
 	} else {
-		obj.SetResourceVersion(options.ResourceVersion)
+		m.SetResourceVersion(options.ResourceVersion)
 	}
 
 	if options.Subresource != "" {
@@ -130,7 +124,7 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 
 // Patch performs a JSON Patch on the provided resource, and marshals the updated version into the `into` field
 func (s *SchemalessClient) Patch(ctx context.Context, identifier resource.FullIdentifier, patch resource.PatchRequest,
-	options resource.PatchOptions, into resource.Object) error {
+	options resource.PatchOptions, into runtime.Object) error {
 	client, err := s.getClient(identifier)
 	if err != nil {
 		return err
@@ -157,7 +151,7 @@ func (s *SchemalessClient) Delete(ctx context.Context, identifier resource.FullI
 
 // List lists all resources that satisfy identifier, ignoring `Name`. The response is marshaled into `into`
 func (s *SchemalessClient) List(ctx context.Context, identifier resource.FullIdentifier,
-	options resource.ListOptions, into resource.ListObject, exampleListItem resource.Object) error {
+	options resource.ListOptions, into resource.ListObject, exampleListItem runtime.Object) error {
 	if into == nil {
 		return errors.New("into cannot be nil")
 	}
@@ -167,8 +161,8 @@ func (s *SchemalessClient) List(ctx context.Context, identifier resource.FullIde
 	}
 
 	return client.list(ctx, identifier.Namespace, s.getPlural(identifier), into, options,
-		func(raw []byte) (resource.Object, error) {
-			into := exampleListItem.Copy()
+		func(raw []byte) (runtime.Object, error) {
+			into := exampleListItem.DeepCopyObject()
 			err := s.codec.Read(bytes.NewReader(raw), into)
 			return into, err
 		})

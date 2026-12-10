@@ -23,133 +23,24 @@ const (
 	WireFormatJSON
 )
 
-// Object implements kubernetes' runtime.Object and meta/v1.Object, as well as some additional methods useful for the app-sdk
-type Object interface {
-	runtime.Object
-	schema.ObjectKind
-	metav1.Object
-
-	// GetSpec returns the Spec of the Object
-	GetSpec() any
-	// SetSpec sets the Spec of the Object. It will error if the underlying type is incompatible with the spec type
-	SetSpec(any) error
-	// GetSubresources returns all known and populated subresouces of the Object, in a map of subresource name -> subresource
-	// TODO: should this exist? Originally it was added for arbitrary typed kind unmarshal, which didn't work right anyway
-	GetSubresources() map[string]any
-	// GetSubresource returns a specific subresource object, or nil if one does not exist. The boolean value is true if the subresource is valid.
-	GetSubresource(string) (any, bool)
-	// SetSubresource sets a specific subresource by name. If will error if the subresource does not exist, or if the
-	// `val` type is incompatible with the subresource type.
-	// TODO: should this exist? Originally it was added for arbitrary typed kind unmarshal, which didn't work right anyway
-	SetSubresource(key string, val any) error
-	// GetStaticMetadata returns the StaticMetadata of the Object
-	GetStaticMetadata() StaticMetadata
-	// SetStaticMetadata sets the StaticMetadata of the Object. This is equivalent to calling all the SetX methods
-	// for each piece of metadata contained in StaticMetadata
-	SetStaticMetadata(metadata StaticMetadata)
-	// GetCommonMetadata returns the app-sdk CommonMetadata, which is a combination of kubernetes metadata
-	// and additional app-sdk-specific metadata
-	GetCommonMetadata() CommonMetadata
-	// SetCommonMetadata sets the Object metadata fields contained in the provided CommonMetadata
-	SetCommonMetadata(CommonMetadata)
-
-	// Copy returns a Deep Copy of the object. This is the equivalent of the runtime.Object DeepCopyObject() method,
-	// but one which returns Object instead of runtime.Object.
-	Copy() Object
-}
-
-// ListObject represents a list of Object-implementing objects with list metadata.
-// This interface extends the metav1.List
+// ListObject is a list of typed objects with list metadata.
 type ListObject interface {
 	runtime.Object
 	schema.ObjectKind
 	metav1.ListInterface
-	GetItems() []Object
-	SetItems([]Object)
-	Copy() ListObject
+	GetItems() []runtime.Object
+	SetItems([]runtime.Object)
 }
 
-// StaticMetadata consists of all non-mutable metadata for an object.
-// It is set in the initial Create call for an Object, then will always remain the same.
-type StaticMetadata struct {
-	Group     string `json:"group"`
-	Version   string `json:"version"`
-	Kind      string `json:"kind"`
-	Namespace string `json:"namespace"`
-	Name      string `json:"name"`
-}
-
-// Identifier creates an Identifier struct from the StaticMetadata
-func (s StaticMetadata) Identifier() Identifier {
-	return Identifier{
-		Namespace: s.Namespace,
-		Name:      s.Name,
-	}
-}
-
-// FullIdentifier returns a FullIdentifier struct from the StaticMetadata.
-// Plural cannot be inferred so is left empty.
-func (s StaticMetadata) FullIdentifier() FullIdentifier {
-	return FullIdentifier{
-		Group:     s.Group,
-		Version:   s.Version,
-		Kind:      s.Kind,
-		Namespace: s.Namespace,
-		Name:      s.Name,
-	}
-}
-
-// CommonMetadata is the generic common metadata for a resource.Object
-// TODO: should this be in kindsys, based on the CUE type (once kindsys changes are in effect)?
-type CommonMetadata struct {
-	// UID is the unique ID of the object. This can be used to uniquely identify objects,
-	// but is not guaranteed to be able to be used for lookups.
-	UID string `json:"uid"`
-	// ResourceVersion is a version string used to identify any and all changes to the object.
-	// Any time the object changes in storage, the ResourceVersion will be changed.
-	// This can be used to block updates if a change has been made to the object between when the object was
-	// retrieved, and when the update was applied.
-	ResourceVersion string `json:"resourceVersion"`
-	// Generation is a number which is incremented every time the spec of the object changes.
-	// It is distinct from ResourceVersion, as it tracks only updates to the spec, and not subresources or metadata.
-	Generation int64 `json:"generation"`
-	// Labels are string key/value pairs attached to the object. They can be used for filtering,
-	// or as additional metadata
-	Labels map[string]string `json:"labels"`
-	// CreationTimestamp indicates when the resource has been created.
-	CreationTimestamp time.Time `json:"creationTimestamp"`
-	// DeletionTimestamp indicates that the resource is pending deletion as of the provided time if non-nil.
-	// Depending on implementation, this field may always be nil, or it may be a "tombstone" indicator.
-	// It may also indicate that the system is waiting on some task to finish before the object is fully removed.
-	DeletionTimestamp *time.Time `json:"deletionTimestamp"`
-	// Finalizers are a list of identifiers of interested parties for delete events for this resource.
-	// Once a resource with finalizers has been deleted, the object should remain in the store,
-	// DeletionTimestamp is set to the time of the "delete," and the resource will continue to exist
-	// until the finalizers list is cleared.
-	Finalizers []string `json:"finalizers"`
-	// UpdateTimestamp is the timestamp of the last update to the resource
-	UpdateTimestamp time.Time `json:"updateTimestamp"`
-	// CreatedBy is a string which indicates the user or process which created the resource.
-	// Implementations may choose what this indicator should be.
-	CreatedBy string `json:"createdBy"`
-	// UpdatedBy is a string which indicates the user or process which last updated the resource.
-	// Implementations may choose what this indicator should be.
-	UpdatedBy string `json:"updatedBy"`
-	// TODO: additional fields?
-
-	// ExtraFields stores implementation-specific metadata.
-	// Not all Object implementations will respect or use all possible ExtraFields.
-	ExtraFields map[string]any `json:"extraFields"`
-}
-
-// CopyObject is an implementation of the receiver method `Copy()` required for implementing Object.
-// It should be used in your own runtime.Object implementations if you do not wish to implement custom behavior.
-// Example:
+// CopyObject deep copies in, which must be a pointer to a struct, using reflection.
+// It can implement DeepCopyObject for a type with no generated deep copy:
 //
-//	func (c *CustomObject) Copy() resource.Object {
+//	func (c *CustomObject) DeepCopyObject() runtime.Object {
 //	    return resource.CopyObject(c)
 //	}
-func CopyObject(in any) Object {
+//
+// It returns nil if the copy fails.
+func CopyObject(in any) runtime.Object {
 	if in == nil {
 		return nil
 	}
@@ -164,11 +55,9 @@ func CopyObject(in any) Object {
 	}
 
 	// Using the <obj>, <ok> for the type conversion ensures that it doesn't panic if it can't be converted
-	if obj, ok := cpy.(Object); ok {
+	if obj, ok := cpy.(runtime.Object); ok {
 		return obj
 	}
-
-	// TODO: better return than nil?
 	return nil
 }
 

@@ -4,26 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/types"
-)
-
-// Annotation name constants which are used by the Typed and Untyped Objects for converting non-kubernetes metadata
-// into CommonMetadata attributes. While it is not required for Object implementations to use these annotations
-// for storing non-kubernetes CommonMetadata fields, it is encouraged for maximum compatibility.
-const (
-	AnnotationUpdateTimestamp = "grafana.com/updateTimestamp"
-	AnnotationCreatedBy       = "grafana.com/createdBy"
-	AnnotationUpdatedBy       = "grafana.com/updatedBy"
 )
 
 var (
-	_ Object     = &UntypedObject{}
-	_ ListObject = &UntypedList{}
+	_ runtime.Object = &UntypedObject{}
+	_ ListObject     = &UntypedList{}
 )
 
 // UntypedObject implements Object and represents a generic implementation of an instance of any kubernetes Kind.
@@ -86,10 +74,6 @@ func (u *UntypedObject) SetSubresource(key string, val any) error {
 	return nil
 }
 
-func (u *UntypedObject) DeepCopyObject() runtime.Object {
-	return u.Copy()
-}
-
 func (u *UntypedObject) UnmarshalJSON(data []byte) error {
 	m := make(map[string]json.RawMessage)
 	err := json.Unmarshal(data, &m)
@@ -146,97 +130,10 @@ func (u *UntypedObject) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
-func (u *UntypedObject) GetStaticMetadata() StaticMetadata {
-	return StaticMetadata{
-		Name:      u.Name,
-		Namespace: u.Namespace,
-		Group:     u.GroupVersionKind().Group,
-		Version:   u.GroupVersionKind().Version,
-		Kind:      u.GroupVersionKind().Kind,
-	}
-}
-
-func (u *UntypedObject) SetStaticMetadata(metadata StaticMetadata) {
-	u.Name = metadata.Name
-	u.Namespace = metadata.Namespace
-	u.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   metadata.Group,
-		Version: metadata.Version,
-		Kind:    metadata.Kind,
-	})
-}
-
-// GetCommonMetadata returns CommonMetadata for the object
-// nolint:revive,staticcheck
-func (u *UntypedObject) GetCommonMetadata() CommonMetadata {
-	var err error
-	dt := u.DeletionTimestamp
-	var deletionTimestamp *time.Time
-	if dt != nil {
-		deletionTimestamp = &dt.Time
-	}
-	updt := time.Time{}
-	createdBy := ""
-	updatedBy := ""
-	if u.Annotations != nil {
-		strUpdt, ok := u.Annotations[AnnotationUpdateTimestamp]
-		if ok {
-			updt, err = time.Parse(time.RFC3339, strUpdt)
-			if err != nil {
-				// HMMMM
-			}
-		}
-		createdBy = u.Annotations[AnnotationCreatedBy]
-		updatedBy = u.Annotations[AnnotationUpdatedBy]
-	}
-	return CommonMetadata{
-		UID:               string(u.UID),
-		ResourceVersion:   u.ResourceVersion,
-		Generation:        u.Generation,
-		Labels:            u.Labels,
-		CreationTimestamp: u.CreationTimestamp.Time,
-		DeletionTimestamp: deletionTimestamp,
-		Finalizers:        u.Finalizers,
-		UpdateTimestamp:   updt,
-		CreatedBy:         createdBy,
-		UpdatedBy:         updatedBy,
-		// TODO: populate ExtraFields in UntypedObject?
-	}
-}
-
-// SetCommonMetadata sets metadata in the UntypedObject based on the contents of the provided CommonMetadata
-// nolint:dupl
-func (u *UntypedObject) SetCommonMetadata(metadata CommonMetadata) {
-	u.UID = types.UID(metadata.UID)
-	u.ResourceVersion = metadata.ResourceVersion
-	u.Generation = metadata.Generation
-	u.Labels = metadata.Labels
-	u.CreationTimestamp = metav1.NewTime(metadata.CreationTimestamp)
-	if metadata.DeletionTimestamp != nil {
-		dt := metav1.NewTime(*metadata.DeletionTimestamp)
-		u.DeletionTimestamp = &dt
-	} else {
-		u.DeletionTimestamp = nil
-	}
-	u.Finalizers = metadata.Finalizers
-	if u.Annotations == nil {
-		u.Annotations = make(map[string]string)
-	}
-	if !metadata.UpdateTimestamp.IsZero() {
-		u.Annotations[AnnotationUpdateTimestamp] = metadata.UpdateTimestamp.Format(time.RFC3339)
-	}
-	if metadata.CreatedBy != "" {
-		u.Annotations[AnnotationCreatedBy] = metadata.CreatedBy
-	}
-	if metadata.UpdatedBy != "" {
-		u.Annotations[AnnotationUpdatedBy] = metadata.UpdatedBy
-	}
-}
-
-// Copy creates a copy of the object, using JSON marshaling to copy the spec,
+// DeepCopyObject creates a copy of the object, using JSON marshaling to copy the spec,
 // and slice copy for the subresource bytes
 // nolint:revive,staticcheck
-func (u *UntypedObject) Copy() Object {
+func (u *UntypedObject) DeepCopyObject() runtime.Object {
 	cpy := &UntypedObject{}
 	cpy.APIVersion = u.APIVersion
 	cpy.Kind = u.Kind
@@ -265,30 +162,26 @@ func (u *UntypedObject) Copy() Object {
 type UntypedList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata"`
-	Items           []Object `json:"items"`
+	Items           []runtime.Object `json:"items"`
 }
 
 func (u *UntypedList) DeepCopyObject() runtime.Object {
-	return u.Copy()
-}
-
-func (u *UntypedList) Copy() ListObject {
 	cpy := &UntypedList{
 		TypeMeta: u.TypeMeta,
-		Items:    make([]Object, len(u.Items)),
+		Items:    make([]runtime.Object, len(u.Items)),
 	}
 	u.DeepCopyInto(&cpy.ListMeta)
 	for i := 0; i < len(u.Items); i++ {
-		cpy.Items[i] = u.Items[i].Copy()
+		cpy.Items[i] = u.Items[i].DeepCopyObject()
 	}
 	return cpy
 }
 
-func (u *UntypedList) GetItems() []Object {
+func (u *UntypedList) GetItems() []runtime.Object {
 	return u.Items
 }
 
-func (u *UntypedList) SetItems(items []Object) {
+func (u *UntypedList) SetItems(items []runtime.Object) {
 	u.Items = items
 }
 

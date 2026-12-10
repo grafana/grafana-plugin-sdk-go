@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/kube-openapi/pkg/common"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 )
@@ -109,7 +110,7 @@ type DecryptedSecureValues = map[string]RawSecureValue
 // ObjectWithSecureValues is an optional capability for objects with a top-level secure map.
 // Secure values are not REST subresources.
 type ObjectWithSecureValues interface {
-	Object
+	runtime.Object
 	GetSecureValues() InlineSecureValues
 	SetSecureValues(InlineSecureValues) error
 }

@@ -3,13 +3,16 @@ package resource
 import (
 	"context"
 	"fmt"
+
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // TypedClient is a wrapper around a Client that works with a specific Object type.
 // It is used to provide type safety and convenience methods for working with a specific object type.
 // It automatically sets the GroupVersionKind on the provided object type when creating or updating resources,
 // which means that the caller doesn't need to ensure that they are set in advance.
-type TypedClient[T Object, L ListObject] struct {
+type TypedClient[T runtime.Object, L ListObject] struct {
 	cli  Client
 	kind Kind
 }
@@ -17,7 +20,7 @@ type TypedClient[T Object, L ListObject] struct {
 // NewTypedClient creates a new TypedClient.
 // It requires the caller to provide the kind, because it's possible that empty objects of the provided type
 // will not have their kind set.
-func NewTypedClient[T Object, L ListObject](cli Client, kind Kind) *TypedClient[T, L] {
+func NewTypedClient[T runtime.Object, L ListObject](cli Client, kind Kind) *TypedClient[T, L] {
 	return &TypedClient[T, L]{
 		cli:  cli,
 		kind: kind,
@@ -62,11 +65,13 @@ func (c *TypedClient[T, L]) Get(ctx context.Context, id Identifier) (T, error) {
 // It automatically sets the GroupVersionKind on the provided object type when creating resources,
 // so the caller doesn't need to ensure that they are set in advance.
 func (c *TypedClient[T, L]) Create(ctx context.Context, obj T, opts CreateOptions) (T, error) {
-	obj.SetGroupVersionKind(c.kind.GroupVersionKind())
-
 	var res T
+	id, err := c.prepare(obj)
+	if err != nil {
+		return res, err
+	}
 
-	v, err := c.cli.Create(ctx, obj.GetStaticMetadata().Identifier(), obj, opts)
+	v, err := c.cli.Create(ctx, id, obj, opts)
 	if err != nil {
 		return res, err
 	}
@@ -83,10 +88,13 @@ func (c *TypedClient[T, L]) Create(ctx context.Context, obj T, opts CreateOption
 // It automatically sets the GroupVersionKind on the provided object type when updating resources,
 // so the caller doesn't need to ensure that they are set in advance.
 func (c *TypedClient[T, L]) Update(ctx context.Context, obj T, opts UpdateOptions) (T, error) {
-	obj.SetGroupVersionKind(c.kind.GroupVersionKind())
-
 	var res T
-	v, err := c.cli.Update(ctx, obj.GetStaticMetadata().Identifier(), obj, opts)
+	id, err := c.prepare(obj)
+	if err != nil {
+		return res, err
+	}
+
+	v, err := c.cli.Update(ctx, id, obj, opts)
 	if err != nil {
 		return res, err
 	}
@@ -97,6 +105,16 @@ func (c *TypedClient[T, L]) Update(ctx context.Context, obj T, opts UpdateOption
 	}
 
 	return res, nil
+}
+
+// prepare sets the kind's GroupVersionKind on obj and returns its Identifier.
+func (c *TypedClient[T, L]) prepare(obj T) (Identifier, error) {
+	m, err := meta.Accessor(obj)
+	if err != nil {
+		return Identifier{}, err
+	}
+	obj.GetObjectKind().SetGroupVersionKind(c.kind.GroupVersionKind())
+	return IdentifierOf(m), nil
 }
 
 // Patch patches the provided object.

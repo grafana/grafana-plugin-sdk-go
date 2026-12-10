@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 type ComplexTestObject struct {
@@ -198,7 +199,7 @@ func TestCopyObject(t *testing.T) {
 	tests := []struct {
 		name     string
 		obj      any
-		expected Object
+		expected runtime.Object
 	}{{
 		name:     "nil",
 		obj:      nil,

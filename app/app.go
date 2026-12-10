@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
@@ -30,10 +31,10 @@ type ConversionRequest struct {
 }
 
 // RawObject represents the raw bytes of the object and its encoding, optionally with a decoded version of the object,
-// which may be any valid resource.Object implementation.
+// which may be any typed object.
 type RawObject struct {
 	Raw      []byte                `json:",inline"`
-	Object   resource.Object       `json:"-"`
+	Object   runtime.Object        `json:"-"`
 	Encoding resource.KindEncoding `json:"-"`
 }
 

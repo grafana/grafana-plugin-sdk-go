@@ -30,9 +30,11 @@ func TestObjectWithSecureValuesRoundTrip(t *testing.T) {
 			payload := `{"apiVersion":"test/v1","kind":"Foo","metadata":{},"spec":{},"secure":{"key":{"create":"test-plaintext","description":"a key"},"ref":{"name":"existing"},"delete":{"remove":true}}}`
 			require.NoError(t, json.Unmarshal([]byte(payload), obj))
 			require.Len(t, obj.GetSecureValues(), 3)
-			assert.NotContains(t, obj.GetSubresources(), "secure")
+			accessor, err := Accessor(obj)
+			require.NoError(t, err)
+			assert.NotContains(t, accessor.GetSubresources(), "secure")
 			assert.Equal(t, "test-plaintext", string(obj.GetSecureValues()["key"].Create))
-			copied, ok := obj.Copy().(ObjectWithSecureValues)
+			copied, ok := obj.DeepCopyObject().(ObjectWithSecureValues)
 			require.True(t, ok)
 			*copied.GetSecureValues()["key"].Description = "changed"
 			assert.Equal(t, "a key", *obj.GetSecureValues()["key"].Description)

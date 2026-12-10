@@ -6,7 +6,7 @@ For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 ## What changes
 
 v3 contains the app-sdk runtime under the same package names, so most of a port is a change of import
-prefix. The app runs only as a plugin, served by `plugin.Run` over the `grafana.plugin.v3` services
+prefix, plus the [object and metadata changes](#objects-and-metadata). The app runs only as a plugin, served by `plugin.Run` over the `grafana.plugin.v3` services
 (admission, conversion, routes and diagnostics), and talks to Grafana's APIs over plain HTTP. v3 has no
 Kubernetes client, operator, watch, webhooks or CRDs.
 
@@ -40,6 +40,33 @@ these packages, including in generated code:
 | `k8s.Converter`, `k8s.RawKind` | `simple.Converter`, `simple.RawKind` |
 | Webhook servers for admission and conversion | Served as v3 services: `simple` `KindValidator`, `KindMutator` and `Converter` on the managed kind. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
+
+## Objects and metadata
+
+Typed objects, generated or hand-written, are passed as `runtime.Object`. Their metadata is read and
+written through `resource.Accessor`, which is based on Grafana's `utils.MetaAccessor` and uses the same
+annotation keys.
+
+| app-sdk | v3 |
+| --- | --- |
+| `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status, subresources and the Grafana annotation helpers. |
+| `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` |
+| `obj.GetStaticMetadata().FullIdentifier()` | `resource.FullIdentifierOf(obj)` |
+| `obj.GetStaticMetadata().Kind` (`.Group`, `.Version`) | `obj.GroupVersionKind().Kind` on a generated kind, or `GetGroupVersionKind()` on the accessor |
+| `obj.SetStaticMetadata(...)` | `SetName`, `SetNamespace` and `SetGroupVersionKind` on the typed object |
+| `obj.GetCommonMetadata()`, `SetCommonMetadata` | The `metav1.Object` methods (`GetUID`, `GetLabels`, `GetCreationTimestamp`, ...) |
+| `obj.GetCreatedBy()`, `GetUpdatedBy()`, `GetUpdateTimestamp()` and their setters | `m, err := resource.Accessor(obj)`, then `m.GetCreatedBy()`, `m.GetUpdatedBy()`, `m.GetUpdatedTimestamp()` |
+| `obj.GetSpec()`, `GetSubresource("status")` on any object | `m.GetSpec()`, `m.GetStatus()`, `m.GetSubresource(name)`. Generated kinds keep their own `GetSpec` and subresource methods. |
+| `obj.Copy()` | `obj.DeepCopyObject()` |
+| `resource.Store`, `TypedStore`, `SimpleStore` | The generated `<Kind>Client` or `apiclient.Client`. Set status with `UpdateOptions{Subresource: "status"}` (or the generated `UpdateStatus`) after changing it through `resource.Accessor`. |
+| `resource.SubresourceStatus` | The string `"status"` |
+
+The accessor writes `grafana.app/createdBy`, `grafana.app/updatedBy` and
+`grafana.app/updatedTimestamp`, the keys Grafana's storage writes. It still reads app-sdk's
+`grafana.com/createdBy`, `grafana.com/updatedBy` and `grafana.com/updateTimestamp` when the new key is
+missing, and removes the old key when it writes the new one. A JSON patch on `/metadata/createdBy`,
+`/metadata/updatedBy` or `/metadata/updateTimestamp` goes to the new keys. Regenerate the kinds to drop
+the removed methods from generated code.
 
 ## Not in v3
 

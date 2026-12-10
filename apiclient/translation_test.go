@@ -11,11 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/types"
 )
 
-var _ resource.Object = &TestResourceObject{}
+var _ runtime.Object = &TestResourceObject{}
 
 var createdTime = time.Now().Truncate(time.Second)
 var updatedTime = time.Now()
@@ -37,7 +35,7 @@ func TestRawToListWithParser(t *testing.T) {
 		name          string
 		raw           []byte
 		into          resource.ListObject
-		parser        func([]byte) (resource.Object, error)
+		parser        func([]byte) (runtime.Object, error)
 		expectedList  resource.ListObject
 		expectedError error
 	}{
@@ -46,7 +44,7 @@ func TestRawToListWithParser(t *testing.T) {
 			name: "parser error",
 			raw:  completeListJSON,
 			into: &resource.UntypedList{},
-			parser: func(bytes []byte) (resource.Object, error) {
+			parser: func(bytes []byte) (runtime.Object, error) {
 				return nil, fmt.Errorf("I AM ERROR")
 			},
 			expectedList:  &resource.UntypedList{},
@@ -56,7 +54,7 @@ func TestRawToListWithParser(t *testing.T) {
 			name: "success",
 			raw:  completeListJSON,
 			into: &resource.UntypedList{},
-			parser: func(bytes []byte) (resource.Object, error) {
+			parser: func(bytes []byte) (runtime.Object, error) {
 				// We're not testing the unmarshal of the objects, so let's just put the raw bytes of the list item
 				// into the spec of a simpleobject. We can check against a SimpleObject with a spec of the bytes
 				// in our expectedList.Items
@@ -70,7 +68,7 @@ func TestRawToListWithParser(t *testing.T) {
 					Continue:           completeList.Metadata.Continue,
 					RemainingItemCount: completeList.Metadata.RemainingItemCount,
 				},
-				Items: []resource.Object{
+				Items: []runtime.Object{
 					&resource.TypedSpecObject[[]byte]{
 						Spec: []byte(`["a"]`),
 					}, &resource.TypedSpecObject[[]byte]{
@@ -154,12 +152,17 @@ func TestMarshalJSONPatch(t *testing.T) {
 						Path:      "/metadata/customKey",
 						Operation: resource.PatchOpReplace,
 						Value:     "bar",
+					}, {
+						Path:      "/metadata/updateTimestamp",
+						Operation: resource.PatchOpAdd,
+						Value:     "2026-01-02T03:04:05Z",
 					},
 				},
 			},
 			expectedJSON: []byte(`[
-						{"path":"/metadata/annotations/grafana.com~1createdBy","op":"add","value":"foo"},
-						{"path":"/metadata/annotations/grafana.com~1customKey","op":"add","value":"bar"}]`),
+						{"path":"/metadata/annotations/grafana.app~1createdBy","op":"add","value":"foo"},
+						{"path":"/metadata/annotations/grafana.com~1customKey","op":"add","value":"bar"},
+						{"path":"/metadata/annotations/grafana.app~1updatedTimestamp","op":"add","value":"2026-01-02T03:04:05Z"}]`),
 			expectedError: nil,
 		},
 		{
@@ -178,7 +181,7 @@ func TestMarshalJSONPatch(t *testing.T) {
 				},
 			},
 			expectedJSON: []byte(`[
-						{"path":"/metadata/annotations/grafana.com~1createdBy","op":"add","value":"foo"},
+						{"path":"/metadata/annotations/grafana.app~1createdBy","op":"add","value":"foo"},
 						{"path":"/metadata/finalizers","op":"add","value":"bar"}]`),
 			expectedError: nil,
 		},
@@ -231,18 +234,18 @@ func TestMarshalJSONPatch(t *testing.T) {
 }
 
 type TestCodec struct {
-	ReadFunc  func(reader io.Reader, object resource.Object) error
-	WriteFunc func(writer io.Writer, object resource.Object) error
+	ReadFunc  func(reader io.Reader, object runtime.Object) error
+	WriteFunc func(writer io.Writer, object runtime.Object) error
 }
 
-func (tc *TestCodec) Read(reader io.Reader, object resource.Object) error {
+func (tc *TestCodec) Read(reader io.Reader, object runtime.Object) error {
 	if tc.ReadFunc != nil {
 		return tc.ReadFunc(reader, object)
 	}
 	return nil
 }
 
-func (tc *TestCodec) Write(writer io.Writer, object resource.Object) error {
+func (tc *TestCodec) Write(writer io.Writer, object runtime.Object) error {
 	if tc.WriteFunc != nil {
 		return tc.WriteFunc(writer, object)
 	}
@@ -254,12 +257,6 @@ type TestResourceObject struct {
 	metav1.ObjectMeta `json:"metadata"`
 	Spec              TestResourceSpec   `json:"spec"`
 	Status            TestResourceStatus `json:"status"`
-}
-
-type TestResourceObjectMetadata struct {
-	resource.CommonMetadata `json:",inline"`
-	CustomField1            string `json:"customField1"`
-	CustomField2            string `json:"customField2"`
 }
 
 type TestResourceSpec struct {
@@ -275,89 +272,6 @@ type TestResourceSpecInner struct {
 }
 
 type TestResourceStatus struct {
-}
-
-func (tro *TestResourceObject) GetStaticMetadata() resource.StaticMetadata {
-	return resource.StaticMetadata{
-		Name:      tro.GetName(),
-		Namespace: tro.GetNamespace(),
-		Group:     tro.GroupVersionKind().Group,
-		Version:   tro.GroupVersionKind().Version,
-		Kind:      tro.GroupVersionKind().Kind,
-	}
-}
-
-func (tro *TestResourceObject) SetStaticMetadata(metadata resource.StaticMetadata) {
-	tro.Name = metadata.Name
-	tro.Namespace = metadata.Namespace
-	tro.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   metadata.Group,
-		Version: metadata.Version,
-		Kind:    metadata.Kind,
-	})
-}
-
-func (tro *TestResourceObject) GetCommonMetadata() resource.CommonMetadata {
-	var err error
-	dt := tro.DeletionTimestamp
-	var deletionTimestamp *time.Time
-	if dt != nil {
-		deletionTimestamp = &dt.Time
-	}
-	updt := time.Time{}
-	createdBy := ""
-	updatedBy := ""
-	if tro.Annotations != nil {
-		strUpdt, ok := tro.Annotations[resource.AnnotationUpdateTimestamp]
-		if ok {
-			updt, err = time.Parse(time.RFC3339, strUpdt)
-			if err != nil {
-				// HMMMM
-			}
-		}
-		createdBy = tro.Annotations[resource.AnnotationCreatedBy]
-		updatedBy = tro.Annotations[resource.AnnotationUpdatedBy]
-	}
-	return resource.CommonMetadata{
-		UID:               string(tro.UID),
-		ResourceVersion:   tro.ResourceVersion,
-		Generation:        tro.Generation,
-		Labels:            tro.Labels,
-		CreationTimestamp: tro.CreationTimestamp.Time,
-		DeletionTimestamp: deletionTimestamp,
-		Finalizers:        tro.Finalizers,
-		UpdateTimestamp:   updt,
-		CreatedBy:         createdBy,
-		UpdatedBy:         updatedBy,
-		// TODO: populate ExtraFields in UntypedObject?
-	}
-}
-
-func (tro *TestResourceObject) SetCommonMetadata(metadata resource.CommonMetadata) {
-	tro.UID = types.UID(metadata.UID)
-	tro.ResourceVersion = metadata.ResourceVersion
-	tro.Generation = metadata.Generation
-	tro.Labels = metadata.Labels
-	tro.CreationTimestamp = metav1.NewTime(metadata.CreationTimestamp)
-	if metadata.DeletionTimestamp != nil {
-		dt := metav1.NewTime(*metadata.DeletionTimestamp)
-		tro.DeletionTimestamp = &dt
-	} else {
-		tro.DeletionTimestamp = nil
-	}
-	tro.Finalizers = metadata.Finalizers
-	if tro.Annotations == nil {
-		tro.Annotations = make(map[string]string)
-	}
-	if !metadata.UpdateTimestamp.IsZero() {
-		tro.Annotations[resource.AnnotationUpdateTimestamp] = metadata.UpdateTimestamp.Format(time.RFC3339)
-	}
-	if metadata.CreatedBy != "" {
-		tro.Annotations[resource.AnnotationCreatedBy] = metadata.CreatedBy
-	}
-	if metadata.UpdatedBy != "" {
-		tro.Annotations[resource.AnnotationUpdatedBy] = metadata.UpdatedBy
-	}
 }
 
 func (tro *TestResourceObject) GetCustomField1() string {
@@ -422,12 +336,8 @@ func (tro *TestResourceObject) SetSubresource(name string, value any) error {
 	return fmt.Errorf("wrong type for spec")
 }
 
-func (tro *TestResourceObject) Copy() resource.Object {
-	return resource.CopyObject(tro)
-}
-
 func (tro *TestResourceObject) DeepCopyObject() runtime.Object {
-	return tro.Copy()
+	return resource.CopyObject(tro)
 }
 
 type TestResourceObjectList struct {
@@ -437,32 +347,28 @@ type TestResourceObjectList struct {
 }
 
 func (o *TestResourceObjectList) DeepCopyObject() runtime.Object {
-	return o.Copy()
-}
-
-func (o *TestResourceObjectList) Copy() resource.ListObject {
 	cpy := &TestResourceObjectList{
 		TypeMeta: o.TypeMeta,
 		Items:    make([]TestResourceObject, len(o.Items)),
 	}
 	o.ListMeta.DeepCopyInto(&cpy.ListMeta)
 	for i := 0; i < len(o.Items); i++ {
-		if item, ok := o.Items[i].Copy().(*TestResourceObject); ok {
+		if item, ok := o.Items[i].DeepCopyObject().(*TestResourceObject); ok {
 			cpy.Items[i] = *item
 		}
 	}
 	return cpy
 }
 
-func (o *TestResourceObjectList) GetItems() []resource.Object {
-	items := make([]resource.Object, len(o.Items))
+func (o *TestResourceObjectList) GetItems() []runtime.Object {
+	items := make([]runtime.Object, len(o.Items))
 	for i := 0; i < len(o.Items); i++ {
 		items[i] = &o.Items[i]
 	}
 	return items
 }
 
-func (o *TestResourceObjectList) SetItems(items []resource.Object) {
+func (o *TestResourceObjectList) SetItems(items []runtime.Object) {
 	o.Items = make([]TestResourceObject, len(items))
 	for i := range items {
 		o.Items[i] = *items[i].(*TestResourceObject)

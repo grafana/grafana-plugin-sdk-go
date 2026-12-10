@@ -2,17 +2,20 @@ package resource
 
 import (
 	"context"
+
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // NamespacedClient is a typed client that is scoped to a single namespace.
 // It prevents the user from having to specify the namespace in every request.
-type NamespacedClient[T Object, L ListObject] struct {
+type NamespacedClient[T runtime.Object, L ListObject] struct {
 	cli       *TypedClient[T, L]
 	namespace string
 }
 
 // NewNamespacedClient creates a new NamespacedClient.
-func NewNamespaced[T Object, L ListObject](cli *TypedClient[T, L], namespace string) *NamespacedClient[T, L] {
+func NewNamespaced[T runtime.Object, L ListObject](cli *TypedClient[T, L], namespace string) *NamespacedClient[T, L] {
 	return &NamespacedClient[T, L]{
 		cli:       cli,
 		namespace: namespace,
@@ -34,13 +37,28 @@ func (c *NamespacedClient[T, L]) Get(ctx context.Context, uid string) (T, error)
 
 // Create creates a resource in the namespace.
 func (c *NamespacedClient[T, L]) Create(ctx context.Context, obj T, opts CreateOptions) (T, error) {
-	obj.SetNamespace(c.namespace)
+	if err := c.setNamespace(obj); err != nil {
+		var res T
+		return res, err
+	}
 	return c.cli.Create(ctx, obj, opts)
+}
+
+func (c *NamespacedClient[T, L]) setNamespace(obj T) error {
+	m, err := meta.Accessor(obj)
+	if err != nil {
+		return err
+	}
+	m.SetNamespace(c.namespace)
+	return nil
 }
 
 // Update updates a resource in the namespace.
 func (c *NamespacedClient[T, L]) Update(ctx context.Context, obj T, opts UpdateOptions) (T, error) {
-	obj.SetNamespace(c.namespace)
+	if err := c.setNamespace(obj); err != nil {
+		var res T
+		return res, err
+	}
 	return c.cli.Update(ctx, obj, opts)
 }
 

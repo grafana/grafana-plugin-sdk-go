@@ -227,7 +227,7 @@ type ObjectMetadataField struct {
 }
 
 // CustomMetadataFieldGoType is a struct that contains information and codegen functions for a Go type which needs
-// setters and getters in a resource.Object implementation
+// setters and getters in a generated kind
 // TODO: do we need the approach to be this generic/is there a less-confusing way to implement this?
 type CustomMetadataFieldGoType struct {
 	// GoType is the type string (ex. "string", "time.Time")

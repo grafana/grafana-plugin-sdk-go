@@ -35,11 +35,11 @@ These are settled. Changing one means updating this list and the design doc.
 | API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. |
 | App plugins | `plugin.Run` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
-| App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, …), so an app changes only its import prefix. `k8s`, which holds only the HTTP resource client, is renamed `apiclient`. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
+| App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, …), so an app changes mostly its import prefix (typed objects and their metadata changed too; see the "Object metadata" row). `k8s`, which holds only the HTTP resource client, is renamed `apiclient`. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
 | SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
-| Object metadata | One accessor, `resource.Meta(obj)`, reads and writes object metadata, based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` keeps only what codecs and clients need (`metav1.Object`, `runtime.Object`, spec and subresources); `StaticMetadata`, `CommonMetadata` and their methods go, from the runtime, the hand-written types and the generated code. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
+| Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status, subresources and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep their `GetSpec`, `SetSpec` and subresource methods, which the accessor uses, and copy with `DeepCopyObject`. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
@@ -245,6 +245,21 @@ To do:
 - [ ] Remove the deprecated `GF_API_ACCESS_BEARER_TOKEN` fallback from `plugin.NewAPIClient` once
   Grafana always sets the token exchange variables.
 - [x] Rename `k8s`, which holds only the HTTP resource client, to `apiclient`.
+- [x] One metadata accessor. `resource.Accessor(obj)` returns a `resource.Object`, based on Grafana's
+  `GrafanaMetaAccessor`, with `ManagerProperties` and `SourceProperties` from `manager.go`; Grafana's
+  `GetSourceProperties` bug (found only when the timestamp failed to parse) is fixed. Typed objects are
+  `runtime.Object` in every signature (`apiclient`, `Codec`, `Schema.ZeroValue`, `ListObject` items,
+  `AdmissionRequest`, `TypedClient`, `UpdateObject`). Removed: `StaticMetadata`, `CommonMetadata`,
+  `Get`/`SetStaticMetadata`, `Get`/`SetCommonMetadata`, `Copy()`, the generated `GetCreatedBy`,
+  `GetUpdatedBy`, `GetUpdateTimestamp` and setters, the `grafana.com/` annotation constants,
+  `resource.Store`, `TypedStore`, `SimpleStore` and `SubresourceName`. Added: `IdentifierOf`,
+  `FullIdentifierOf`, the `AnnoKey…` constants. createdBy, updatedBy and the update timestamp are
+  written to `grafana.app/createdBy`, `grafana.app/updatedBy` and `grafana.app/updatedTimestamp`, and
+  read from the old `grafana.com/` keys when the new one is missing. The stores had no users; the
+  update timestamp they wrote on Update went to a key Grafana's storage overwrites. A generated kind
+  is about 170 lines shorter. Downstream: apps regenerate their kinds, and Grafana's 17 non-test uses of
+  `GetStaticMetadata()` (16 `.Identifier()`, 1 `.Name`) become `resource.IdentifierOf(obj)` or
+  `GetName()` when they move to v3.
 - [ ] Extend the v0 adapter to datasources: `CollectMetricsHandler`, `QueryChunkedDataHandler` (or
   `QueryDataHandler`, one chunk per frame) and `StreamHandler`.
 - [ ] Run CI on pushes to `v3`: `ci.yml` already runs on every pull request, but on pushes to `main` only.

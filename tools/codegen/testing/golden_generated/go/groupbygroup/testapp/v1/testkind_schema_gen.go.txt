@@ -8,6 +8,7 @@ import (
 	"errors"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // schema is unexported to prevent accidental overwrites
@@ -15,7 +16,7 @@ var (
 	schemaTestKind = resource.NewSimpleSchema("testapp.ext.grafana.app", "v1", NewTestKind(), &TestKindList{}, resource.WithKind("TestKind"),
 		resource.WithPlural("testkinds"), resource.WithScope(resource.NamespacedScope), resource.WithSelectableFields([]resource.SelectableField{resource.SelectableField{
 			FieldSelector: ".spec.stringField",
-			FieldValueFunc: func(o resource.Object) (string, error) {
+			FieldValueFunc: func(o runtime.Object) (string, error) {
 				cast, ok := o.(*TestKind)
 				if !ok {
 					return "", errors.New("provided object must be of type *TestKind")

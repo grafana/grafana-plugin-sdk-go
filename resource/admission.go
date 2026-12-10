@@ -1,6 +1,10 @@
 package resource
 
-import "context"
+import (
+	"context"
+
+	"k8s.io/apimachinery/pkg/runtime"
+)
 
 type AdmissionAction string
 
@@ -24,9 +28,9 @@ type AdmissionRequest struct {
 	// UserInfo is user information about the user making the request
 	UserInfo AdmissionUserInfo
 	// Object is the object in the request
-	Object Object
+	Object runtime.Object
 	// OldObject is the object as it currently exists in storage
-	OldObject Object
+	OldObject runtime.Object
 }
 
 // AdmissionUserInfo contains user information for an admission request
@@ -53,11 +57,11 @@ type AdmissionError interface {
 // MutatingResponse is the mutation to perform on a request
 type MutatingResponse struct {
 	// UpdatedObject is an updated version of the object which was passed to the MutatingAdmissionController.
-	UpdatedObject Object
+	UpdatedObject runtime.Object
 }
 
 // ValidatingAdmissionController is an interface that describes any object which should validate admission of
-// a request to manipulate a resource.Object.
+// a request to manipulate a resource.
 type ValidatingAdmissionController interface {
 	// Validate consumes an AdmissionRequest, then returns an error if the request should be denied.
 	// The returned error SHOULD satisfy the AdmissionError interface, but callers will fallback
@@ -66,7 +70,7 @@ type ValidatingAdmissionController interface {
 }
 
 // MutatingAdmissionController is an interface that describes any object which should mutate a request to
-// manipulate a resource.Object.
+// manipulate a resource.
 type MutatingAdmissionController interface {
 	// Mutate consumes an AdmissionRequest, then returns a MutatingResponse with the relevant patch operations
 	// to apply. If the request should not be admitted, ths function should return an error.

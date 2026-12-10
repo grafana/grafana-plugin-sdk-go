@@ -11,7 +11,8 @@ import (
     "fmt"{{end}}
     {{end}}
 
-    "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+    "github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{if gt $sfl 0}}
+    "k8s.io/apimachinery/pkg/runtime"{{end}}
 )
 {{$root:=.}}
 // schema is unexported to prevent accidental overwrites
@@ -19,7 +20,7 @@ var (
     schema{{.Kind}} = resource.NewSimpleSchema("{{.Group}}", "{{.Version}}", New{{.Kind}}(), &{{.Kind}}List{}, resource.WithKind("{{.Kind}}"),
         resource.WithPlural("{{.Plural}}"),{{if .Resource}} resource.WithResource("{{.Resource}}"),{{end}} resource.WithScope(resource.{{.Scope}}Scope) {{if gt $sfl 0}}, resource.WithSelectableFields([]resource.SelectableField{ {{ range .SelectableFields }}resource.SelectableField{
             FieldSelector: "{{.Field}}",
-            FieldValueFunc: func(o resource.Object) (string, error) {
+            FieldValueFunc: func(o runtime.Object) (string, error) {
                 cast, ok := o.(*{{$root.Kind}})
                 if !ok {
                     return "", errors.New("provided object must be of type *{{$root.Kind}}")

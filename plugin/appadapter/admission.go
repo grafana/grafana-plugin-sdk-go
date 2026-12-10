@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
@@ -98,9 +99,9 @@ func findManagedKind(a app.App, group, version, kind string) (resource.Kind, boo
 	return resource.Kind{}, false
 }
 
-// decodeObject decodes raw into a resource.Object using kind's JSON codec.
+// decodeObject decodes raw into a typed object using kind's JSON codec.
 // It returns nil if raw is empty.
-func decodeObject(kind resource.Kind, raw []byte) (resource.Object, error) {
+func decodeObject(kind resource.Kind, raw []byte) (runtime.Object, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}
@@ -108,7 +109,7 @@ func decodeObject(kind resource.Kind, raw []byte) (resource.Object, error) {
 }
 
 // encodeObject encodes obj using kind's JSON codec.
-func encodeObject(kind resource.Kind, obj resource.Object) ([]byte, error) {
+func encodeObject(kind resource.Kind, obj runtime.Object) ([]byte, error) {
 	var buf bytes.Buffer
 	if err := kind.Write(obj, &buf, resource.KindEncodingJSON); err != nil {
 		return nil, err

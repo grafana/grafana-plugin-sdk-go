@@ -6,6 +6,7 @@ import (
 	"io"
 	"maps"
 
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -27,8 +28,8 @@ var _ Schema = &Kind{}
 // A codec is often specific to an encoding of the bytes in the reader/writer, and may also be specific to
 // Object implementations.
 type Codec interface {
-	Read(in io.Reader, into Object) error
-	Write(out io.Writer, obj Object) error
+	Read(in io.Reader, into runtime.Object) error
+	Write(out io.Writer, obj runtime.Object) error
 }
 
 // Kind is a struct which encapsulates Schema information and Codecs for reading/writing Objects which are instances
@@ -48,7 +49,7 @@ func (k *Kind) Codec(encoding KindEncoding) Codec {
 }
 
 // Read is a convenience wrapper for getting the Codec for a particular KindEncoding and reading into Schema.ZeroObject()
-func (k *Kind) Read(in io.Reader, encoding KindEncoding) (Object, error) {
+func (k *Kind) Read(in io.Reader, encoding KindEncoding) (runtime.Object, error) {
 	codec := k.Codec(encoding)
 	if codec == nil {
 		return nil, fmt.Errorf("no codec for encoding '%s'", encoding)
@@ -62,7 +63,7 @@ func (k *Kind) Read(in io.Reader, encoding KindEncoding) (Object, error) {
 }
 
 // Write is a convenience wrapper for getting the Codec for a particular KindEncoding and calling Codec.Write
-func (k *Kind) Write(obj Object, out io.Writer, encoding KindEncoding) error {
+func (k *Kind) Write(obj runtime.Object, out io.Writer, encoding KindEncoding) error {
 	codec := k.Codec(encoding)
 	if codec == nil {
 		return fmt.Errorf("no codec for encoding '%s'", encoding)
@@ -72,13 +73,17 @@ func (k *Kind) Write(obj Object, out io.Writer, encoding KindEncoding) error {
 
 // NewIdentityObject creates an object of this kind with its namespace, name,
 // and resource version set. Other fields retain the kind's zero values.
-func (k Kind) NewIdentityObject(id Identifier, resourceVersion string) Object {
+func (k Kind) NewIdentityObject(id Identifier, resourceVersion string) (runtime.Object, error) {
 	obj := k.ZeroValue()
-	obj.SetGroupVersionKind(k.GroupVersionKind())
-	obj.SetNamespace(id.Namespace)
-	obj.SetName(id.Name)
-	obj.SetResourceVersion(resourceVersion)
-	return obj
+	m, err := meta.Accessor(obj)
+	if err != nil {
+		return nil, err
+	}
+	obj.GetObjectKind().SetGroupVersionKind(k.GroupVersionKind())
+	m.SetNamespace(id.Namespace)
+	m.SetName(id.Name)
+	m.SetResourceVersion(resourceVersion)
+	return obj, nil
 }
 
 // GroupVersionKind is a convenience method that assembles a schema.GroupVersionKind from Group(), Version(), and Kind()
@@ -116,16 +121,20 @@ type JSONCodec struct{}
 
 // Read is a simple wrapper for the json package unmarshal into the object.
 // TODO: expect kubernetes-formatted bytes on input?
-func (*JSONCodec) Read(in io.Reader, out Object) error {
+func (*JSONCodec) Read(in io.Reader, out runtime.Object) error {
 	// TODO: make this work similar to Write, where the shape of the golang object shouldn't have to match the kubernetes JSON
 	return json.NewDecoder(in).Decode(&out)
 }
 
 // Write marshals the provided Object into kubernetes-formatted JSON bytes.
 // Secure create values are written as plaintext without consuming them.
-func (*JSONCodec) Write(out io.Writer, in Object) error {
+func (*JSONCodec) Write(out io.Writer, obj runtime.Object) error {
+	in, err := Accessor(obj)
+	if err != nil {
+		return err
+	}
 	m := make(map[string]any)
-	m["apiVersion"], m["kind"] = in.GetObjectKind().GroupVersionKind().ToAPIVersionAndKind()
+	m["apiVersion"], m["kind"] = obj.GetObjectKind().GroupVersionKind().ToAPIVersionAndKind()
 	m["metadata"] = metav1.ObjectMeta{
 		Name:                       in.GetName(),
 		GenerateName:               in.GetGenerateName(),
@@ -143,9 +152,9 @@ func (*JSONCodec) Write(out io.Writer, in Object) error {
 		Finalizers:                 in.GetFinalizers(),
 		ManagedFields:              in.GetManagedFields(),
 	}
-	m["spec"] = in.GetSpec()
+	m["spec"], _ = in.GetSpec() // nil if the object has no spec
 	maps.Copy(m, in.GetSubresources())
-	if secure, ok := in.(ObjectWithSecureValues); ok && len(secure.GetSecureValues()) > 0 {
+	if secure, ok := obj.(ObjectWithSecureValues); ok && len(secure.GetSecureValues()) > 0 {
 		// Use a string for create to bypass RawSecureValue's redacting marshaler.
 		type inlineSecureValueJSON struct {
 			Create      string  `json:"create,omitempty"`
@@ -166,40 +175,36 @@ func (*JSONCodec) Write(out io.Writer, in Object) error {
 	return json.NewEncoder(out).Encode(m)
 }
 
-type TypedList[T Object] struct {
+type TypedList[T runtime.Object] struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata"`
 	Items           []T `json:"items"`
 }
 
-func (t *TypedList[T]) DeepCopyObject() runtime.Object {
-	return t.Copy()
-}
-
-// Copy creates a copy of the list
+// DeepCopyObject creates a copy of the list
 // nolint:revive
-func (t *TypedList[T]) Copy() ListObject {
+func (t *TypedList[T]) DeepCopyObject() runtime.Object {
 	cpy := &TypedList[T]{
 		TypeMeta: t.TypeMeta,
 		Items:    make([]T, len(t.Items)),
 	}
 	t.DeepCopyInto(&cpy.ListMeta)
 	for i := 0; i < len(t.Items); i++ {
-		cpy.Items[i], _ = t.Items[i].Copy().(T)
+		cpy.Items[i], _ = t.Items[i].DeepCopyObject().(T)
 	}
 	return cpy
 }
 
-func (t *TypedList[T]) GetItems() []Object {
+func (t *TypedList[T]) GetItems() []runtime.Object {
 	// TODO: this should be a pointer copy without too much new allocation, but let's double-check
-	tmp := make([]Object, len(t.Items))
+	tmp := make([]runtime.Object, len(t.Items))
 	for i := 0; i < len(t.Items); i++ {
 		tmp[i] = t.Items[i]
 	}
 	return tmp
 }
 
-func (t *TypedList[T]) SetItems(items []Object) {
+func (t *TypedList[T]) SetItems(items []runtime.Object) {
 	t.Items = make([]T, len(items))
 	for i := 0; i < len(t.Items); i++ {
 		cast, ok := items[i].(T)

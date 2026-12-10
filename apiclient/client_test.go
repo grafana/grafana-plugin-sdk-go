@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
@@ -32,17 +33,17 @@ var (
 		Spec              testSpec `json:"spec"`
 	}{
 		TypeMeta: metav1.TypeMeta{
-			Kind: responseObj.GetStaticMetadata().Kind,
+			Kind: responseObj.GroupVersionKind().Kind,
 			APIVersion: schema.GroupVersion{
-				Group:   responseObj.GetStaticMetadata().Group,
-				Version: responseObj.GetStaticMetadata().Version,
+				Group:   responseObj.GroupVersionKind().Group,
+				Version: responseObj.GroupVersionKind().Version,
 			}.Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:            responseObj.GetStaticMetadata().Name,
-			Namespace:       responseObj.GetStaticMetadata().Namespace,
-			ResourceVersion: responseObj.GetCommonMetadata().ResourceVersion,
-			Labels:          responseObj.GetCommonMetadata().Labels,
+			Name:            responseObj.GetName(),
+			Namespace:       responseObj.GetNamespace(),
+			ResourceVersion: responseObj.GetResourceVersion(),
+			Labels:          responseObj.GetLabels(),
 		},
 		Spec: responseObj.Spec,
 	}
@@ -80,10 +81,10 @@ func TestClient_Get(t *testing.T) {
 
 		resp, err := client.Get(ctx, id)
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), resp.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), resp.GetCommonMetadata())
-		assert.Equal(t, responseObj.GetSpec(), resp.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), resp.GetSubresources())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
+		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
+		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 }
 
@@ -129,8 +130,8 @@ func TestClient_GetInto(t *testing.T) {
 		into := resource.TypedSpecObject[testSpec]{}
 		err := client.GetInto(ctx, id, &into)
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), into.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), into.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.Spec, into.Spec)
 		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
@@ -185,10 +186,10 @@ func TestClient_Create(t *testing.T) {
 
 		resp, err := client.Create(ctx, id, getTestObject(), resource.CreateOptions{})
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), resp.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), resp.GetCommonMetadata())
-		assert.Equal(t, responseObj.GetSpec(), resp.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), resp.GetSubresources())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
+		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
+		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 }
 
@@ -249,8 +250,8 @@ func TestClient_CreateInto(t *testing.T) {
 		into := resource.TypedSpecObject[testSpec]{}
 		err := client.CreateInto(ctx, id, getTestObject(), resource.CreateOptions{}, &into)
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), into.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), into.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
 		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
@@ -304,13 +305,13 @@ func TestClient_Update(t *testing.T) {
 		}
 
 		resp, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{
-			ResourceVersion: responseObj.GetCommonMetadata().ResourceVersion,
+			ResourceVersion: responseObj.GetResourceVersion(),
 		})
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), resp.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), resp.GetCommonMetadata())
-		assert.Equal(t, responseObj.GetSpec(), resp.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), resp.GetSubresources())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
+		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
+		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 
 	t.Run("success, no RV", func(t *testing.T) {
@@ -336,10 +337,10 @@ func TestClient_Update(t *testing.T) {
 
 		resp, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{})
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), resp.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), resp.GetCommonMetadata())
-		assert.Equal(t, responseObj.GetSpec(), resp.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), resp.GetSubresources())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
+		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
+		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 
 	t.Run("success, subresource", func(t *testing.T) {
@@ -359,14 +360,14 @@ func TestClient_Update(t *testing.T) {
 		}
 
 		resp, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{
-			ResourceVersion: responseObj.GetCommonMetadata().ResourceVersion,
+			ResourceVersion: responseObj.GetResourceVersion(),
 			Subresource:     "status",
 		})
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), resp.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), resp.GetCommonMetadata())
-		assert.Equal(t, responseObj.GetSpec(), resp.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), resp.GetSubresources())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
+		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
+		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 }
 
@@ -426,11 +427,11 @@ func TestClient_UpdateInto(t *testing.T) {
 
 		into := resource.TypedSpecObject[testSpec]{}
 		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{
-			ResourceVersion: responseObj.GetCommonMetadata().ResourceVersion,
+			ResourceVersion: responseObj.GetResourceVersion(),
 		}, &into)
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), into.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), into.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
 		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
@@ -459,8 +460,8 @@ func TestClient_UpdateInto(t *testing.T) {
 		into := resource.TypedSpecObject[testSpec]{}
 		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{}, &into)
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), into.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), into.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
 		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
@@ -483,12 +484,12 @@ func TestClient_UpdateInto(t *testing.T) {
 
 		into := resource.TypedSpecObject[testSpec]{}
 		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{
-			ResourceVersion: responseObj.GetCommonMetadata().ResourceVersion,
+			ResourceVersion: responseObj.GetResourceVersion(),
 			Subresource:     "status",
 		}, &into)
 		assert.Nil(t, err)
-		assert.Equal(t, responseObj.GetStaticMetadata(), into.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), into.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
 		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
@@ -582,7 +583,7 @@ func TestClient_List(t *testing.T) {
 	ns := "ns"
 	listResp := testList{
 		TypeMeta: metav1.TypeMeta{
-			Kind: responseObj.GetStaticMetadata().Kind,
+			Kind: responseObj.GroupVersionKind().Kind,
 		},
 		Metadata: metav1.ListMeta{},
 		Items: []submittedObj{{
@@ -621,8 +622,8 @@ func TestClient_List(t *testing.T) {
 		assert.Len(t, list.GetItems(), 1)
 		item, ok := list.GetItems()[0].(*resource.TypedSpecObject[testSpec])
 		assert.True(t, ok)
-		assert.Equal(t, responseObj.GetStaticMetadata(), item.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), item.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
 		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
@@ -647,8 +648,8 @@ func TestClient_List(t *testing.T) {
 		assert.Len(t, list.GetItems(), 1)
 		item, ok := list.GetItems()[0].(*resource.TypedSpecObject[testSpec])
 		assert.True(t, ok)
-		assert.Equal(t, responseObj.GetStaticMetadata(), item.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), item.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
 		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
@@ -672,8 +673,8 @@ func TestClient_List(t *testing.T) {
 		assert.Len(t, list.GetItems(), 1)
 		item, ok := list.GetItems()[0].(*resource.TypedSpecObject[testSpec])
 		assert.True(t, ok)
-		assert.Equal(t, responseObj.GetStaticMetadata(), item.GetStaticMetadata())
-		assert.Equal(t, responseObj.GetCommonMetadata(), item.GetCommonMetadata())
+		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
+		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
 		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
@@ -735,4 +736,50 @@ func getClientTestSetup(kind resource.Kind) (*Client, *testServer) {
 	api, _ := NewHTTPAPIClient(server.URL, server.Client())
 	client, _ := NewClient(api, kind, ClientConfig{})
 	return client, &s
+}
+
+// objectMetaOf returns the object metadata fields the tests compare.
+func objectMetaOf(obj any) metav1.ObjectMeta {
+	o, err := meta.Accessor(obj)
+	if err != nil {
+		panic(err)
+	}
+	return metav1.ObjectMeta{
+		UID:               o.GetUID(),
+		ResourceVersion:   o.GetResourceVersion(),
+		Generation:        o.GetGeneration(),
+		Labels:            o.GetLabels(),
+		Annotations:       o.GetAnnotations(),
+		CreationTimestamp: o.GetCreationTimestamp(),
+		DeletionTimestamp: o.GetDeletionTimestamp(),
+		Finalizers:        o.GetFinalizers(),
+	}
+}
+
+// fullIdentifierOf returns the identifier of a typed object.
+func fullIdentifierOf(obj any) resource.FullIdentifier {
+	o, err := resource.Accessor(obj)
+	if err != nil {
+		panic(err)
+	}
+	return resource.FullIdentifierOf(o)
+}
+
+// specOf returns the spec of a typed object.
+func specOf(obj any) any {
+	o, err := resource.Accessor(obj)
+	if err != nil {
+		panic(err)
+	}
+	spec, _ := o.GetSpec()
+	return spec
+}
+
+// subresourcesOf returns the subresources of a typed object.
+func subresourcesOf(obj any) map[string]any {
+	o, err := resource.Accessor(obj)
+	if err != nil {
+		panic(err)
+	}
+	return o.GetSubresources()
 }

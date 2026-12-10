@@ -7,18 +7,15 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/types"
 )
 
 var (
-	_ Object = &TypedObject[any, any]{}
-	_ Object = &TypedSpecObject[any]{}
-	_ Object = &TypedSpecStatusObject[any, any]{}
+	_ runtime.Object = &TypedObject[any, any]{}
+	_ runtime.Object = &TypedSpecObject[any]{}
+	_ runtime.Object = &TypedSpecStatusObject[any, any]{}
 )
 
 // TypedSpecObject is an implementation of Object which has a typed Spec,
@@ -30,93 +27,6 @@ type TypedSpecObject[T any] struct {
 	Spec              T `json:"spec"`
 
 	Secure InlineSecureValues `json:"secure,omitempty"`
-}
-
-func (t *TypedSpecObject[T]) GetStaticMetadata() StaticMetadata {
-	return StaticMetadata{
-		Name:      t.Name,
-		Namespace: t.Namespace,
-		Group:     t.GroupVersionKind().Group,
-		Version:   t.GroupVersionKind().Version,
-		Kind:      t.GroupVersionKind().Kind,
-	}
-}
-
-func (t *TypedSpecObject[T]) SetStaticMetadata(metadata StaticMetadata) {
-	t.Name = metadata.Name
-	t.Namespace = metadata.Namespace
-	t.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   metadata.Group,
-		Version: metadata.Version,
-		Kind:    metadata.Kind,
-	})
-}
-
-// GetCommonMetadata returns CommonMetadata for the object
-// nolint:revive,staticcheck
-func (t *TypedSpecObject[T]) GetCommonMetadata() CommonMetadata {
-	var err error
-	dt := t.DeletionTimestamp
-	var deletionTimestamp *time.Time
-	if dt != nil {
-		deletionTimestamp = &dt.Time
-	}
-	updt := time.Time{}
-	createdBy := ""
-	updatedBy := ""
-	if t.Annotations != nil {
-		strUpdt, ok := t.Annotations[AnnotationUpdateTimestamp]
-		if ok {
-			updt, err = time.Parse(time.RFC3339, strUpdt)
-			if err != nil {
-				// HMMMM
-			}
-		}
-		createdBy = t.Annotations[AnnotationCreatedBy]
-		updatedBy = t.Annotations[AnnotationUpdatedBy]
-	}
-	return CommonMetadata{
-		UID:               string(t.UID),
-		ResourceVersion:   t.ResourceVersion,
-		Generation:        t.Generation,
-		Labels:            t.Labels,
-		CreationTimestamp: t.CreationTimestamp.Time,
-		DeletionTimestamp: deletionTimestamp,
-		Finalizers:        t.Finalizers,
-		UpdateTimestamp:   updt,
-		CreatedBy:         createdBy,
-		UpdatedBy:         updatedBy,
-		// TODO: populate ExtraFields in UntypedObject?
-	}
-}
-
-// SetCommonMetadata sets metadata in the TypedSpecObject based on the contents of the provided CommonMetadata
-// nolint:dupl
-func (t *TypedSpecObject[T]) SetCommonMetadata(metadata CommonMetadata) {
-	t.UID = types.UID(metadata.UID)
-	t.ResourceVersion = metadata.ResourceVersion
-	t.Generation = metadata.Generation
-	t.Labels = metadata.Labels
-	t.CreationTimestamp = metav1.NewTime(metadata.CreationTimestamp)
-	if metadata.DeletionTimestamp != nil {
-		dt := metav1.NewTime(*metadata.DeletionTimestamp)
-		t.DeletionTimestamp = &dt
-	} else {
-		t.DeletionTimestamp = nil
-	}
-	t.Finalizers = metadata.Finalizers
-	if t.Annotations == nil {
-		t.Annotations = make(map[string]string)
-	}
-	if !metadata.UpdateTimestamp.IsZero() {
-		t.Annotations[AnnotationUpdateTimestamp] = metadata.UpdateTimestamp.Format(time.RFC3339)
-	}
-	if metadata.CreatedBy != "" {
-		t.Annotations[AnnotationCreatedBy] = metadata.CreatedBy
-	}
-	if metadata.UpdatedBy != "" {
-		t.Annotations[AnnotationUpdatedBy] = metadata.UpdatedBy
-	}
 }
 
 func (t *TypedSpecObject[T]) GetSpec() any {
@@ -144,13 +54,9 @@ func (*TypedSpecObject[T]) SetSubresource(_ string, _ any) error {
 	return errors.New("TypedSpecObject does not allow subresources")
 }
 
-func (t *TypedSpecObject[T]) DeepCopyObject() runtime.Object {
-	return t.Copy()
-}
-
-// Copy creates a copy of the object. It uses JSON marshaling for copying the spec data.
+// DeepCopyObject creates a copy of the object. It uses JSON marshaling for copying the spec data.
 // nolint:revive,staticcheck
-func (t *TypedSpecObject[T]) Copy() Object {
+func (t *TypedSpecObject[T]) DeepCopyObject() runtime.Object {
 	cpy := &TypedSpecObject[T]{}
 	cpy.APIVersion = t.APIVersion
 	cpy.Kind = t.Kind
@@ -177,93 +83,6 @@ type TypedSpecStatusObject[Spec, Status any] struct {
 	Status            Status `json:"status"`
 }
 
-func (t *TypedSpecStatusObject[T, S]) GetStaticMetadata() StaticMetadata {
-	return StaticMetadata{
-		Name:      t.Name,
-		Namespace: t.Namespace,
-		Group:     t.GroupVersionKind().Group,
-		Version:   t.GroupVersionKind().Version,
-		Kind:      t.GroupVersionKind().Kind,
-	}
-}
-
-func (t *TypedSpecStatusObject[T, S]) SetStaticMetadata(metadata StaticMetadata) {
-	t.Name = metadata.Name
-	t.Namespace = metadata.Namespace
-	t.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   metadata.Group,
-		Version: metadata.Version,
-		Kind:    metadata.Kind,
-	})
-}
-
-// GetCommonMetadata returns CommonMetadata for the object
-// nolint:revive,staticcheck
-func (t *TypedSpecStatusObject[T, S]) GetCommonMetadata() CommonMetadata {
-	var err error
-	dt := t.DeletionTimestamp
-	var deletionTimestamp *time.Time
-	if dt != nil {
-		deletionTimestamp = &dt.Time
-	}
-	updt := time.Time{}
-	createdBy := ""
-	updatedBy := ""
-	if t.Annotations != nil {
-		strUpdt, ok := t.Annotations[AnnotationUpdateTimestamp]
-		if ok {
-			updt, err = time.Parse(time.RFC3339, strUpdt)
-			if err != nil {
-				// HMMMM
-			}
-		}
-		createdBy = t.Annotations[AnnotationCreatedBy]
-		updatedBy = t.Annotations[AnnotationUpdatedBy]
-	}
-	return CommonMetadata{
-		UID:               string(t.UID),
-		ResourceVersion:   t.ResourceVersion,
-		Generation:        t.Generation,
-		Labels:            t.Labels,
-		CreationTimestamp: t.CreationTimestamp.Time,
-		DeletionTimestamp: deletionTimestamp,
-		Finalizers:        t.Finalizers,
-		UpdateTimestamp:   updt,
-		CreatedBy:         createdBy,
-		UpdatedBy:         updatedBy,
-		// TODO: populate ExtraFields in UntypedObject?
-	}
-}
-
-// SetCommonMetadata sets metadata in the TypedSpecStatusObject based on the contents of the provided CommonMetadata
-// nolint:dupl
-func (t *TypedSpecStatusObject[T, S]) SetCommonMetadata(metadata CommonMetadata) {
-	t.UID = types.UID(metadata.UID)
-	t.ResourceVersion = metadata.ResourceVersion
-	t.Generation = metadata.Generation
-	t.Labels = metadata.Labels
-	t.CreationTimestamp = metav1.NewTime(metadata.CreationTimestamp)
-	if metadata.DeletionTimestamp != nil {
-		dt := metav1.NewTime(*metadata.DeletionTimestamp)
-		t.DeletionTimestamp = &dt
-	} else {
-		t.DeletionTimestamp = nil
-	}
-	t.Finalizers = metadata.Finalizers
-	if t.Annotations == nil {
-		t.Annotations = make(map[string]string)
-	}
-	if !metadata.UpdateTimestamp.IsZero() {
-		t.Annotations[AnnotationUpdateTimestamp] = metadata.UpdateTimestamp.Format(time.RFC3339)
-	}
-	if metadata.CreatedBy != "" {
-		t.Annotations[AnnotationCreatedBy] = metadata.CreatedBy
-	}
-	if metadata.UpdatedBy != "" {
-		t.Annotations[AnnotationUpdatedBy] = metadata.UpdatedBy
-	}
-}
-
 func (t *TypedSpecStatusObject[T, S]) GetSpec() any {
 	return t.Spec
 }
@@ -278,18 +97,18 @@ func (t *TypedSpecStatusObject[T, S]) SetSpec(spec any) error {
 }
 
 func (t *TypedSpecStatusObject[T, S]) GetSubresources() map[string]any {
-	return map[string]any{string(SubresourceStatus): t.Status}
+	return map[string]any{"status": t.Status}
 }
 
 func (t *TypedSpecStatusObject[T, S]) GetSubresource(key string) (any, bool) {
-	if key == string(SubresourceStatus) {
+	if key == "status" {
 		return t.Status, true
 	}
 	return nil, false
 }
 
 func (t *TypedSpecStatusObject[T, S]) SetSubresource(key string, val any) error {
-	if key != string(SubresourceStatus) {
+	if key != "status" {
 		return fmt.Errorf("subresource '%s' is not valid", key)
 	}
 	cast, ok := val.(S)
@@ -300,13 +119,9 @@ func (t *TypedSpecStatusObject[T, S]) SetSubresource(key string, val any) error 
 	return nil
 }
 
-func (t *TypedSpecStatusObject[T, S]) DeepCopyObject() runtime.Object {
-	return t.Copy()
-}
-
-// Copy creates a copy of the object, using JSON marshaling to copy the spec and status objects.
+// DeepCopyObject creates a copy of the object, using JSON marshaling to copy the spec and status objects.
 // nolint:revive,staticcheck
-func (t *TypedSpecStatusObject[T, S]) Copy() Object {
+func (t *TypedSpecStatusObject[T, S]) DeepCopyObject() runtime.Object {
 	cpy := &TypedSpecStatusObject[T, S]{}
 	cpy.APIVersion = t.APIVersion
 	cpy.Kind = t.Kind
@@ -340,93 +155,6 @@ type TypedObject[Spec, SubresourceCatalog any] struct {
 	metav1.ObjectMeta `                   json:"metadata"`
 	Spec              Spec               `json:"spec"`
 	Subresources      SubresourceCatalog `json:"-"`
-}
-
-func (t *TypedObject[Spec, Sub]) GetStaticMetadata() StaticMetadata {
-	return StaticMetadata{
-		Name:      t.Name,
-		Namespace: t.Namespace,
-		Group:     t.GroupVersionKind().Group,
-		Version:   t.GroupVersionKind().Version,
-		Kind:      t.GroupVersionKind().Kind,
-	}
-}
-
-func (t *TypedObject[Spec, Sub]) SetStaticMetadata(metadata StaticMetadata) {
-	t.Name = metadata.Name
-	t.Namespace = metadata.Namespace
-	t.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   metadata.Group,
-		Version: metadata.Version,
-		Kind:    metadata.Kind,
-	})
-}
-
-// GetCommonMetadata returns CommonMetadata for the object
-// nolint:revive,staticcheck
-func (t *TypedObject[Spec, Sub]) GetCommonMetadata() CommonMetadata {
-	var err error
-	dt := t.DeletionTimestamp
-	var deletionTimestamp *time.Time
-	if dt != nil {
-		deletionTimestamp = &dt.Time
-	}
-	updt := time.Time{}
-	createdBy := ""
-	updatedBy := ""
-	if t.Annotations != nil {
-		strUpdt, ok := t.Annotations[AnnotationUpdateTimestamp]
-		if ok {
-			updt, err = time.Parse(time.RFC3339, strUpdt)
-			if err != nil {
-				// HMMMM
-			}
-		}
-		createdBy = t.Annotations[AnnotationCreatedBy]
-		updatedBy = t.Annotations[AnnotationUpdatedBy]
-	}
-	return CommonMetadata{
-		UID:               string(t.UID),
-		ResourceVersion:   t.ResourceVersion,
-		Generation:        t.Generation,
-		Labels:            t.Labels,
-		CreationTimestamp: t.CreationTimestamp.Time,
-		DeletionTimestamp: deletionTimestamp,
-		Finalizers:        t.Finalizers,
-		UpdateTimestamp:   updt,
-		CreatedBy:         createdBy,
-		UpdatedBy:         updatedBy,
-		// TODO: populate ExtraFields in UntypedObject?
-	}
-}
-
-// SetCommonMetadata sets metadata in the TypedObject based on the contents of the provided CommonMetadata
-// nolint:dupl
-func (t *TypedObject[Spec, Sub]) SetCommonMetadata(metadata CommonMetadata) {
-	t.UID = types.UID(metadata.UID)
-	t.ResourceVersion = metadata.ResourceVersion
-	t.Generation = metadata.Generation
-	t.Labels = metadata.Labels
-	t.CreationTimestamp = metav1.NewTime(metadata.CreationTimestamp)
-	if metadata.DeletionTimestamp != nil {
-		dt := metav1.NewTime(*metadata.DeletionTimestamp)
-		t.DeletionTimestamp = &dt
-	} else {
-		t.DeletionTimestamp = nil
-	}
-	t.Finalizers = metadata.Finalizers
-	if t.Annotations == nil {
-		t.Annotations = make(map[string]string)
-	}
-	if !metadata.UpdateTimestamp.IsZero() {
-		t.Annotations[AnnotationUpdateTimestamp] = metadata.UpdateTimestamp.Format(time.RFC3339)
-	}
-	if metadata.CreatedBy != "" {
-		t.Annotations[AnnotationCreatedBy] = metadata.CreatedBy
-	}
-	if metadata.UpdatedBy != "" {
-		t.Annotations[AnnotationUpdatedBy] = metadata.UpdatedBy
-	}
 }
 
 func (t *TypedObject[Spec, Sub]) GetSpec() any {
@@ -536,13 +264,9 @@ func (t *TypedObject[Spec, Sub]) SetSubresource(key string, value any) error {
 	return fmt.Errorf("subresource '%s' does not exist", key)
 }
 
-func (t *TypedObject[Spec, Sub]) DeepCopyObject() runtime.Object {
-	return t.Copy()
-}
-
-// Copy creates a copy of the object, using JSON marshaling to copy the spec and status objects.
+// DeepCopyObject creates a copy of the object, using JSON marshaling to copy the spec and status objects.
 // nolint:revive,staticcheck
-func (t *TypedObject[Spec, Sub]) Copy() Object {
+func (t *TypedObject[Spec, Sub]) DeepCopyObject() runtime.Object {
 	cpy := &TypedObject[Spec, Sub]{}
 	cpy.APIVersion = t.APIVersion
 	cpy.Kind = t.Kind

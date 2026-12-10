@@ -10,8 +10,6 @@ import ({{ range .CustomMetadataFields }}{{ range $imp := .GoType.AdditionalImpo
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/types"
 )
 
 // +k8s:openapi-gen=true
@@ -87,104 +85,6 @@ func ({{.ObjectShortName}} *{{.TypeName}}) SetSubresource(name string, value any
 	}
 }
 
-func ({{.ObjectShortName}} *{{.TypeName}}) GetStaticMetadata() resource.StaticMetadata {
-	gvk := {{.ObjectShortName}}.GroupVersionKind()
-	return resource.StaticMetadata{
-		Name:	  {{.ObjectShortName}}.ObjectMeta.Name,
-		Namespace: {{.ObjectShortName}}.ObjectMeta.Namespace,
-		Group:	 gvk.Group,
-		Version:   gvk.Version,
-		Kind:	  gvk.Kind,
-	}
-}
-
-func ({{.ObjectShortName}} *{{.TypeName}}) SetStaticMetadata(metadata resource.StaticMetadata) {
-	{{.ObjectShortName}}.Name = metadata.Name
-	{{.ObjectShortName}}.Namespace = metadata.Namespace
-	{{.ObjectShortName}}.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   metadata.Group,
-		Version: metadata.Version,
-		Kind:	metadata.Kind,
-	})
-}
-
-func ({{.ObjectShortName}} *{{.TypeName}}) GetCommonMetadata() resource.CommonMetadata {
-	dt := {{.ObjectShortName}}.DeletionTimestamp
-	var deletionTimestamp *time.Time
-	if dt != nil {
-		deletionTimestamp = &dt.Time
-	}
-	// Legacy ExtraFields support
-	extraFields := make(map[string]any)
-	if {{.ObjectShortName}}.Annotations != nil {
-		extraFields["annotations"] = {{.ObjectShortName}}.Annotations
-	}
-	if {{.ObjectShortName}}.ManagedFields != nil {
-		extraFields["managedFields"] = {{.ObjectShortName}}.ManagedFields
-	}
-	if {{.ObjectShortName}}.OwnerReferences != nil {
-		extraFields["ownerReferences"] = {{.ObjectShortName}}.OwnerReferences
-	}
-	return resource.CommonMetadata{
-		UID:			   string({{.ObjectShortName}}.UID),
-		ResourceVersion:   {{.ObjectShortName}}.ResourceVersion,
-		Generation:		{{.ObjectShortName}}.Generation,
-		Labels:			{{.ObjectShortName}}.Labels,
-		CreationTimestamp: {{.ObjectShortName}}.CreationTimestamp.Time,
-		DeletionTimestamp: deletionTimestamp,
-		Finalizers:		{{.ObjectShortName}}.Finalizers,
-		UpdateTimestamp:   {{.ObjectShortName}}.GetUpdateTimestamp(),
-		CreatedBy:		 {{.ObjectShortName}}.GetCreatedBy(),
-		UpdatedBy:		 {{.ObjectShortName}}.GetUpdatedBy(),
-		ExtraFields:	   extraFields,
-	}
-}
-
-func ({{.ObjectShortName}} *{{.TypeName}}) SetCommonMetadata(metadata resource.CommonMetadata) {
-	{{.ObjectShortName}}.UID = types.UID(metadata.UID)
-	{{.ObjectShortName}}.ResourceVersion = metadata.ResourceVersion
-	{{.ObjectShortName}}.Generation = metadata.Generation
-	{{.ObjectShortName}}.Labels = metadata.Labels
-	{{.ObjectShortName}}.CreationTimestamp = metav1.NewTime(metadata.CreationTimestamp)
-	if metadata.DeletionTimestamp != nil {
-		dt := metav1.NewTime(*metadata.DeletionTimestamp)
-		{{.ObjectShortName}}.DeletionTimestamp = &dt
-	} else {
-		{{.ObjectShortName}}.DeletionTimestamp = nil
-	}
-	{{.ObjectShortName}}.Finalizers = metadata.Finalizers
-	if {{.ObjectShortName}}.Annotations == nil {
-		{{.ObjectShortName}}.Annotations = make(map[string]string)
-	}
-	if !metadata.UpdateTimestamp.IsZero() {
-		{{.ObjectShortName}}.SetUpdateTimestamp(metadata.UpdateTimestamp)
-	}
-	if metadata.CreatedBy != "" {
-		{{.ObjectShortName}}.SetCreatedBy(metadata.CreatedBy)
-	}
-	if metadata.UpdatedBy != "" {
-		{{.ObjectShortName}}.SetUpdatedBy(metadata.UpdatedBy)
-	}
-	// Legacy support for setting Annotations, ManagedFields, and OwnerReferences via ExtraFields
-	if metadata.ExtraFields != nil {
-		if annotations, ok := metadata.ExtraFields["annotations"]; ok {
-			if cast, ok := annotations.(map[string]string); ok {
-				 {{.ObjectShortName}}.Annotations = cast
-			}
-		}
-		if managedFields, ok := metadata.ExtraFields["managedFields"]; ok {
-			if cast, ok := managedFields.([]metav1.ManagedFieldsEntry); ok {
-				 {{.ObjectShortName}}.ManagedFields = cast
-			}
-		}
-		if ownerReferences, ok := metadata.ExtraFields["ownerReferences"]; ok {
-			if cast, ok := ownerReferences.([]metav1.OwnerReference); ok {
-				 {{.ObjectShortName}}.OwnerReferences = cast
-			}
-		}
-	}
-}
-
 {{range .CustomMetadataFields}}func ({{$root.ObjectShortName}} *{{$root.TypeName}}) Get{{.FieldName}}() {{.GoType.GoType}} {
 	if {{$root.ObjectShortName}}.ObjectMeta.Annotations == nil {
 		{{$root.ObjectShortName}}.ObjectMeta.Annotations = make(map[string]string)
@@ -205,12 +105,8 @@ func ({{$root.ObjectShortName}} *{{$root.TypeName}}) Set{{.FieldName}}({{.JSONNa
 
 {{end}}
 
-func ({{.ObjectShortName}} *{{.TypeName}}) Copy() resource.Object {
-	return resource.CopyObject({{.ObjectShortName}})
-}
-
 func ({{.ObjectShortName}} *{{.TypeName}}) DeepCopyObject() runtime.Object {
-	return {{.ObjectShortName}}.Copy()
+	return {{.ObjectShortName}}.DeepCopy()
 }
 
 func ({{.ObjectShortName}} *{{.TypeName}}) DeepCopy() *{{.TypeName}} {
@@ -233,7 +129,7 @@ func ({{.TypeName}}) OpenAPIModelName() string {
 }{{ end }}
 
 // Interface compliance compile-time check
-var _ resource.Object = &{{.TypeName}}{}
+var _ runtime.Object = &{{.TypeName}}{}
 
 // +k8s:openapi-gen=true
 type {{.TypeName}}List struct {
@@ -243,32 +139,18 @@ type {{.TypeName}}List struct {
 }
 
 func ({{.ObjectShortName}} *{{.TypeName}}List) DeepCopyObject() runtime.Object {
-	return {{.ObjectShortName}}.Copy()
+	return {{.ObjectShortName}}.DeepCopy()
 }
 
-func ({{.ObjectShortName}} *{{.TypeName}}List) Copy() resource.ListObject {
-	cpy := &{{.TypeName}}List{
-		TypeMeta: {{.ObjectShortName}}.TypeMeta,
-		Items:	make([]{{.TypeName}}, len({{.ObjectShortName}}.Items)),
-	}
-	{{.ObjectShortName}}.ListMeta.DeepCopyInto(&cpy.ListMeta)
-	for i := 0; i < len({{.ObjectShortName}}.Items); i++ {
-		if item, ok := o.Items[i].Copy().(*{{.TypeName}}); ok {
-			cpy.Items[i] = *item
-		}
-	}
-	return cpy
-}
-
-func ({{.ObjectShortName}} *{{.TypeName}}List) GetItems() []resource.Object {
-	items := make([]resource.Object, len(o.Items))
+func ({{.ObjectShortName}} *{{.TypeName}}List) GetItems() []runtime.Object {
+	items := make([]runtime.Object, len(o.Items))
 	for i := 0; i < len(o.Items); i++ {
 		items[i] = &o.Items[i]
 	}
 	return items
 }
 
-func ({{.ObjectShortName}} *{{.TypeName}}List) SetItems(items []resource.Object) {
+func ({{.ObjectShortName}} *{{.TypeName}}List) SetItems(items []runtime.Object) {
 	o.Items = make([]{{.TypeName}}, len(items))
 	for i := 0; i < len(items); i++ {
 		o.Items[i] = *items[i].(*{{.TypeName}})

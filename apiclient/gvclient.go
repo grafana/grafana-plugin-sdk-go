@@ -20,7 +20,9 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 
@@ -177,7 +179,7 @@ func (g *groupVersionClient) send(req *http.Request, statusCode *int) ([]byte, e
 }
 
 func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identifier, plural string,
-	into resource.Object, codec resource.Codec) error {
+	into runtime.Object, codec resource.Codec) error {
 	raw, err := g.do(ctx, "kubernetes-get", request{
 		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
 	})
@@ -217,20 +219,23 @@ func dryRunQuery(dryRun bool) url.Values {
 func (g *groupVersionClient) create(
 	ctx context.Context,
 	plural string,
-	obj resource.Object,
-	into resource.Object,
+	obj runtime.Object,
+	into runtime.Object,
 	opts resource.CreateOptions,
 	codec resource.Codec,
 ) error {
-	addLabels(obj, map[string]string{
+	m, err := addLabels(obj, map[string]string{
 		versionLabel: g.version,
 	})
+	if err != nil {
+		return err
+	}
 	buf := &bytes.Buffer{}
 	if err := codec.Write(buf, obj); err != nil {
 		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
 	}
 	raw, err := g.do(ctx, "kubernetes-create", request{
-		verb: "CREATE", method: http.MethodPost, namespace: obj.GetNamespace(), plural: plural,
+		verb: "CREATE", method: http.MethodPost, namespace: m.GetNamespace(), plural: plural,
 		query: dryRunQuery(opts.DryRun), body: buf,
 	})
 	if err != nil {
@@ -242,8 +247,8 @@ func (g *groupVersionClient) create(
 func (g *groupVersionClient) update(
 	ctx context.Context,
 	plural string,
-	obj resource.Object,
-	into resource.Object,
+	obj runtime.Object,
+	into runtime.Object,
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
@@ -253,8 +258,8 @@ func (g *groupVersionClient) update(
 func (g *groupVersionClient) updateSubresource(
 	ctx context.Context,
 	plural, subresource string,
-	obj resource.Object,
-	into resource.Object,
+	obj runtime.Object,
+	into runtime.Object,
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
@@ -264,20 +269,23 @@ func (g *groupVersionClient) updateSubresource(
 func (g *groupVersionClient) put(
 	ctx context.Context,
 	spanName, plural, subresource string,
-	obj resource.Object,
-	into resource.Object,
+	obj runtime.Object,
+	into runtime.Object,
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
-	addLabels(obj, map[string]string{
+	m, err := addLabels(obj, map[string]string{
 		versionLabel: g.version,
 	})
+	if err != nil {
+		return err
+	}
 	buf := &bytes.Buffer{}
 	if err := codec.Write(buf, obj); err != nil {
 		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
 	}
 	r := request{
-		verb: "UPDATE", method: http.MethodPut, namespace: obj.GetNamespace(), plural: plural, name: obj.GetName(),
+		verb: "UPDATE", method: http.MethodPut, namespace: m.GetNamespace(), plural: plural, name: m.GetName(),
 		query: dryRunQuery(opts.DryRun), body: buf, metricsSubresource: subresource,
 	}
 	if subresource != "" {
@@ -295,7 +303,7 @@ func (g *groupVersionClient) patch(
 	identifier resource.Identifier,
 	plural string,
 	patch resource.PatchRequest,
-	into resource.Object,
+	into runtime.Object,
 	opts resource.PatchOptions,
 	codec resource.Codec,
 ) error {
@@ -352,7 +360,7 @@ func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Ide
 }
 
 func (g *groupVersionClient) list(ctx context.Context, namespace, plural string, into resource.ListObject,
-	options resource.ListOptions, itemParser func([]byte) (resource.Object, error)) error {
+	options resource.ListOptions, itemParser func([]byte) (runtime.Object, error)) error {
 	query := url.Values{}
 	if len(options.LabelFilters) > 0 {
 		query.Set("labelSelector", strings.Join(options.LabelFilters, ","))
@@ -395,7 +403,7 @@ func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, 
 }
 
 // readInto decodes raw into into with codec.
-func readInto(raw []byte, into resource.Object, codec resource.Codec) error {
+func readInto(raw []byte, into runtime.Object, codec resource.Codec) error {
 	if err := codec.Read(bytes.NewReader(raw), into); err != nil {
 		return fmt.Errorf("unable to convert kubernetes response to resource: %w", err)
 	}
@@ -457,11 +465,17 @@ func (m clientMetrics) client(api APIClient, group, version string, cfg ClientCo
 
 var errNoAPIClient = errors.New("no APIClient: the client was created without one")
 
-func addLabels(obj resource.Object, labels map[string]string) {
-	l := obj.GetLabels()
+// addLabels adds labels to obj and returns its object metadata.
+func addLabels(obj runtime.Object, labels map[string]string) (metav1.Object, error) {
+	m, err := meta.Accessor(obj)
+	if err != nil {
+		return nil, err
+	}
+	l := m.GetLabels()
 	if l == nil {
 		l = make(map[string]string)
 	}
 	maps.Copy(l, labels)
-	obj.SetLabels(l)
+	m.SetLabels(l)
+	return m, nil
 }

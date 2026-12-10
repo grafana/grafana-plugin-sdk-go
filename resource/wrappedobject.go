@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -23,11 +22,11 @@ func NewPassthroughJSONCodec() *PassthroughJSONCodec {
 	return &PassthroughJSONCodec{}
 }
 
-func (PassthroughJSONCodec) Read(in io.Reader, into Object) error {
+func (PassthroughJSONCodec) Read(in io.Reader, into runtime.Object) error {
 	return json.NewDecoder(in).Decode(into)
 }
 
-func (PassthroughJSONCodec) Write(out io.Writer, obj Object) error {
+func (PassthroughJSONCodec) Write(out io.Writer, obj runtime.Object) error {
 	return json.NewEncoder(out).Encode(obj)
 }
 
@@ -39,8 +38,8 @@ type WrappedObjectType interface {
 
 // Compile-time interface compliance checks
 var (
-	_ Codec  = NewPassthroughJSONCodec()
-	_ Object = NewWrappedObject(&UntypedObject{})
+	_ Codec          = NewPassthroughJSONCodec()
+	_ runtime.Object = NewWrappedObject(&UntypedObject{})
 )
 
 // WrappedObject wraps a kubernetes object which can't be easily represented with TypedObject (for example, kubernetes
@@ -70,10 +69,6 @@ func (o *WrappedObject[T]) UnmarshalJSON(data []byte) error {
 
 func (o *WrappedObject[T]) GetObjectKind() schema.ObjectKind {
 	return o.Object.GetObjectKind()
-}
-
-func (o *WrappedObject[T]) DeepCopyObject() runtime.Object {
-	return o.Object.DeepCopyObject()
 }
 
 func (o *WrappedObject[T]) SetGroupVersionKind(kind schema.GroupVersionKind) {
@@ -224,93 +219,7 @@ func (*WrappedObject[T]) SetSubresource(_ string, _ any) error {
 	return errors.New("cannot set subresource in wrapped object")
 }
 
-func (o *WrappedObject[T]) GetStaticMetadata() StaticMetadata {
-	return StaticMetadata{
-		Name:      o.Object.GetName(),
-		Namespace: o.Object.GetNamespace(),
-		Group:     o.Object.GroupVersionKind().Group,
-		Version:   o.Object.GroupVersionKind().Version,
-		Kind:      o.Object.GroupVersionKind().Kind,
-	}
-}
-
-func (o *WrappedObject[T]) SetStaticMetadata(metadata StaticMetadata) {
-	o.Object.SetName(metadata.Name)
-	o.Object.SetNamespace(metadata.Namespace)
-	o.Object.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   metadata.Group,
-		Version: metadata.Version,
-		Kind:    metadata.Kind,
-	})
-}
-
-//nolint:revive,staticcheck
-func (o *WrappedObject[T]) GetCommonMetadata() CommonMetadata {
-	var err error
-	dt := o.Object.GetDeletionTimestamp()
-	var deletionTimestamp *time.Time
-	if dt != nil {
-		deletionTimestamp = &dt.Time
-	}
-	updt := time.Time{}
-	createdBy := ""
-	updatedBy := ""
-	annotations := o.Object.GetAnnotations()
-	if annotations != nil {
-		strUpdt, ok := annotations[AnnotationUpdateTimestamp]
-		if ok {
-			updt, err = time.Parse(time.RFC3339, strUpdt)
-			if err != nil {
-				// HMMMM
-			}
-		}
-		createdBy = annotations[AnnotationCreatedBy]
-		updatedBy = annotations[AnnotationUpdatedBy]
-	}
-	return CommonMetadata{
-		UID:               string(o.Object.GetUID()),
-		ResourceVersion:   o.Object.GetResourceVersion(),
-		Generation:        o.Object.GetGeneration(),
-		Labels:            o.Object.GetLabels(),
-		CreationTimestamp: o.Object.GetCreationTimestamp().Time,
-		DeletionTimestamp: deletionTimestamp,
-		Finalizers:        o.Object.GetFinalizers(),
-		UpdateTimestamp:   updt,
-		CreatedBy:         createdBy,
-		UpdatedBy:         updatedBy,
-	}
-}
-
-func (o *WrappedObject[T]) SetCommonMetadata(metadata CommonMetadata) {
-	o.Object.SetUID(types.UID(metadata.UID))
-	o.Object.SetResourceVersion(metadata.ResourceVersion)
-	o.Object.SetGeneration(metadata.Generation)
-	o.Object.SetLabels(metadata.Labels)
-	o.Object.SetCreationTimestamp(metav1.NewTime(metadata.CreationTimestamp))
-	if metadata.DeletionTimestamp != nil {
-		dt := metav1.NewTime(*metadata.DeletionTimestamp)
-		o.Object.SetDeletionTimestamp(&dt)
-	} else {
-		o.Object.SetDeletionTimestamp(nil)
-	}
-	o.Object.SetFinalizers(metadata.Finalizers)
-	annotations := o.Object.GetAnnotations()
-	if annotations == nil {
-		annotations = make(map[string]string)
-	}
-	if !metadata.UpdateTimestamp.IsZero() {
-		annotations[AnnotationUpdateTimestamp] = metadata.UpdateTimestamp.Format(time.RFC3339)
-	}
-	if metadata.CreatedBy != "" {
-		annotations[AnnotationCreatedBy] = metadata.CreatedBy
-	}
-	if metadata.UpdatedBy != "" {
-		annotations[AnnotationUpdatedBy] = metadata.UpdatedBy
-	}
-	o.Object.SetAnnotations(annotations)
-}
-
-func (o *WrappedObject[T]) Copy() Object {
+func (o *WrappedObject[T]) DeepCopyObject() runtime.Object {
 	cpy := o.Object.DeepCopyObject()
 	cast, ok := cpy.(T)
 	if !ok {

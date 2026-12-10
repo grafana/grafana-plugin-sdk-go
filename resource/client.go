@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
@@ -27,6 +28,34 @@ type FullIdentifier struct {
 	Version   string `json:"version,omitempty"`
 	Kind      string `json:"kind,omitempty"`
 	Plural    string `json:"plural,omitempty"`
+}
+
+// IdentifierOf returns the namespace and name of obj.
+func IdentifierOf(obj metav1.Object) Identifier {
+	return Identifier{
+		Namespace: obj.GetNamespace(),
+		Name:      obj.GetName(),
+	}
+}
+
+// FullIdentifierOf returns the group, version, kind, namespace and name of obj,
+// which is a typed object (a runtime.Object) or an Object from Accessor.
+// Plural cannot be inferred from the object, so it is left empty.
+func FullIdentifierOf(obj metav1.Object) FullIdentifier {
+	var gvk schema.GroupVersionKind
+	switch o := obj.(type) {
+	case Object:
+		gvk = o.GetGroupVersionKind()
+	case runtime.Object:
+		gvk = o.GetObjectKind().GroupVersionKind()
+	}
+	return FullIdentifier{
+		Namespace: obj.GetNamespace(),
+		Name:      obj.GetName(),
+		Group:     gvk.Group,
+		Version:   gvk.Version,
+		Kind:      gvk.Kind,
+	}
 }
 
 // CreateOptions are the options passed to a Client.Create call
@@ -157,29 +186,29 @@ type CustomRouteRequestOptions struct {
 // but the exposed Client should be created with a Schema in mind. For schema-agnostic Clients, use SchemalessClient.
 type Client interface {
 	// Get retrieves a resource with the given namespace and name
-	Get(ctx context.Context, identifier Identifier) (Object, error)
+	Get(ctx context.Context, identifier Identifier) (runtime.Object, error)
 
 	// GetInto retrieves a resource with the given namespace and name, and unmarshals it into `into`
-	GetInto(ctx context.Context, identifier Identifier, into Object) error
+	GetInto(ctx context.Context, identifier Identifier, into runtime.Object) error
 
 	// Create creates a new resource, returning the created resource from the storage layer
-	Create(ctx context.Context, identifier Identifier, obj Object, options CreateOptions) (Object, error)
+	Create(ctx context.Context, identifier Identifier, obj runtime.Object, options CreateOptions) (runtime.Object, error)
 
 	// CreateInto creates a new resource, and unmarshals the storage response (the created object) into the `into` field
-	CreateInto(ctx context.Context, identifier Identifier, obj Object, options CreateOptions, into Object) error
+	CreateInto(ctx context.Context, identifier Identifier, obj runtime.Object, options CreateOptions, into runtime.Object) error
 
 	// Update updates a resource
-	Update(ctx context.Context, identifier Identifier, obj Object, options UpdateOptions) (Object, error)
+	Update(ctx context.Context, identifier Identifier, obj runtime.Object, options UpdateOptions) (runtime.Object, error)
 
 	// UpdateInto updates a response, and marshals the updated version into the `into` field
-	UpdateInto(ctx context.Context, identifier Identifier, obj Object, options UpdateOptions, into Object) error
+	UpdateInto(ctx context.Context, identifier Identifier, obj runtime.Object, options UpdateOptions, into runtime.Object) error
 
 	// Patch performs a JSON Patch on an object, using the content of the PatchRequest
-	Patch(ctx context.Context, identifier Identifier, patch PatchRequest, options PatchOptions) (Object, error)
+	Patch(ctx context.Context, identifier Identifier, patch PatchRequest, options PatchOptions) (runtime.Object, error)
 
 	// PatchInto performs a JSON Patch on an object, using the content of the PatchRequest,
 	// marshaling the returned (full) object into `into`
-	PatchInto(ctx context.Context, identifier Identifier, patch PatchRequest, options PatchOptions, into Object) error
+	PatchInto(ctx context.Context, identifier Identifier, patch PatchRequest, options PatchOptions, into runtime.Object) error
 
 	// Delete deletes an exiting resource
 	Delete(ctx context.Context, identifier Identifier, options DeleteOptions) error
@@ -204,17 +233,17 @@ type Client interface {
 // Reading/Writing of objects to wire format is left to the discretion of the implementer.
 type SchemalessClient interface {
 	// Get retrieves a resource identified by identifier, and marshals it into `into`
-	Get(ctx context.Context, identifier FullIdentifier, into Object) error
+	Get(ctx context.Context, identifier FullIdentifier, into runtime.Object) error
 
 	// Create creates a new resource, and marshals the storage response (the created object) into the `into` field
-	Create(ctx context.Context, identifier FullIdentifier, obj Object, options CreateOptions, into Object) error
+	Create(ctx context.Context, identifier FullIdentifier, obj runtime.Object, options CreateOptions, into runtime.Object) error
 
 	// Update updates an existing resource, and marshals the updated version into the `into` field
-	Update(ctx context.Context, identifier FullIdentifier, obj Object, options UpdateOptions, into Object) error
+	Update(ctx context.Context, identifier FullIdentifier, obj runtime.Object, options UpdateOptions, into runtime.Object) error
 
 	// Patch performs a JSON Patch on an object, using the content of the PatchRequest,
 	// marshaling the returned (full) object into `into`
-	Patch(ctx context.Context, identifier FullIdentifier, path PatchRequest, options PatchOptions, into Object) error
+	Patch(ctx context.Context, identifier FullIdentifier, path PatchRequest, options PatchOptions, into runtime.Object) error
 
 	// Delete deletes a resource identified by identifier
 	Delete(ctx context.Context, identifier FullIdentifier, options DeleteOptions) error
@@ -222,7 +251,7 @@ type SchemalessClient interface {
 	// List lists all resources that satisfy identifier, ignoring `Name`. The response is marshaled into `into`.
 	// `exampleListItem` must be provided for proper type unmarshaling, and should be the same kind of object
 	// that would be passed to a Get call for `into`
-	List(ctx context.Context, identifier FullIdentifier, options ListOptions, into ListObject, exampleListItem Object) error
+	List(ctx context.Context, identifier FullIdentifier, options ListOptions, into ListObject, exampleListItem runtime.Object) error
 }
 
 // CustomRouteClient is an interface for making requests to custom routes that are not covered by the standard CRUD operations of Client.

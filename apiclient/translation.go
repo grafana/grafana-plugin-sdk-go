@@ -3,11 +3,11 @@ package apiclient
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
@@ -19,7 +19,7 @@ type k8sListWithItems struct {
 }
 
 //nolint:staticcheck
-func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([]byte) (resource.Object, error)) error {
+func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([]byte) (runtime.Object, error)) error {
 	um := k8sListWithItems{}
 	err := json.Unmarshal(raw, &um)
 	if err != nil {
@@ -27,7 +27,7 @@ func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([
 	}
 	// Attempt to parse all items in the list before setting the parsed metadata,
 	// as the parser could return an error, and we don't want to _partially_ unmarshal the list (just metadata) into `into`
-	items := make([]resource.Object, 0)
+	items := make([]runtime.Object, 0)
 	for _, item := range um.Items {
 		parsed, err := itemParser(item)
 		if err != nil {
@@ -45,6 +45,14 @@ func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([
 }
 
 var metaV1Fields = getV1ObjectMetaFields()
+
+// grafanaMetadataAnnotations maps the metadata fields Grafana stores in its own annotations
+// to their annotation keys.
+var grafanaMetadataAnnotations = map[string]string{
+	"createdBy":       resource.AnnoKeyCreatedBy,
+	"updatedBy":       resource.AnnoKeyUpdatedBy,
+	"updateTimestamp": resource.AnnoKeyUpdatedTimestamp,
+}
 
 func marshalJSONPatch(patch resource.PatchRequest) ([]byte, error) {
 	// Correct for differing metadata paths in kubernetes
@@ -77,11 +85,15 @@ func marshalJSONPatch(patch resource.PatchRequest) ([]byte, error) {
 			// and it wouldn't be properly encoded/decoded by the translator anyway
 			op.Path = "/metadata/" + strings.Join(parts[2:], "/")
 		} else {
-			// Otherwise, update the path to be in annotations, as that's where all the custom and non-kubernetes common metadata goes
-			// We just have to prefic the remaining part of the path with the AnnotationPrefix
-			// And replace '/' with '~1' for encoding into a patch path
-			endPart := strings.Join(parts[1:], "~1") // If there were slashes, we need to encode them
-			op.Path = fmt.Sprintf("/metadata/annotations/%s%s", strings.ReplaceAll(AnnotationPrefix, "/", "~1"), endPart)
+			// Otherwise, update the path to be in annotations, as that's where all the custom and non-kubernetes common metadata goes.
+			// createdBy, updatedBy and updateTimestamp map to Grafana's annotation keys (see resource.Accessor),
+			// other fields get the AnnotationPrefix.
+			// Replace '/' with '~1' for encoding into a patch path.
+			key, ok := grafanaMetadataAnnotations[parts[1]]
+			if !ok || len(parts) > 2 {
+				key = AnnotationPrefix + strings.Join(parts[1:], "/")
+			}
+			op.Path = "/metadata/annotations/" + strings.ReplaceAll(key, "/", "~1")
 			if op.Operation == resource.PatchOpReplace {
 				op.Operation = resource.PatchOpAdd // We change this for safety--they behave the same within a map, but if they key is absent, replace won't work
 			}
