@@ -86,7 +86,10 @@ keeps its v2 handlers this way.
 | `settings.HTTPClientOptions(ctx)`, `ProxyOptions` | `backend/httpsettings`: `DataSourceOptions(ctx, s)`, `AppOptions(ctx, s)`, `ProxyOptions(ctx, s)`, `ProxyClient(ctx, s)` |
 | `backend/auth` | `auth` |
 | `backend.GrafanaConfig`, `backend.UserAgent` | Being removed. Report each value the plugin reads, so it gets an environment variable. |
-| `GrafanaCfg.OpenFeature()`, `experimental/featuretoggles` | `featureflags.New()`, an OpenFeature client configured from the environment. The variable names are in `config` (`EnabledFeatures`). |
+| `GrafanaCfg.OpenFeature()`, `GrafanaCfg.FeatureToggles()`, `experimental/featuretoggles` | `featureflags.New()`, an OpenFeature client configured from the environment. It is the only way to read feature toggles. The variable names are in `env` (`env.OpenFeatureProviderURL`, …, `env.FeatureTogglesEnable`). |
+| Environment variable names (`backend/proxy`, `logging.PluginLogLevelEnv`, …) | `env`, which lists every variable the SDK reads. Read them with `env.Get` and `env.Lookup`. |
+| `backend.GrafanaCfg`, `config.GrafanaCfg` | `backend.GrafanaCfg`, until it is removed with `PluginContext`. It has no `AppURL`, `PluginAppClientSecret` or `FeatureToggles`. |
+| `httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13` | Removed. Report it if the plugin needs TLS 1.3 only; it would come back as an environment variable. |
 | `data` | `data`. Arrow is opt-in: import `data/arrow` only if the plugin needs it. |
 | `build/buildinfo` | `buildinfo` |
 | `github.com/grafana/grafana-plugin-sdk-go/build` (mage) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |

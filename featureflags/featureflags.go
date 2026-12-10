@@ -36,7 +36,7 @@ type options struct {
 }
 
 // WithLookup makes New read the environment through lookup instead of
-// os.LookupEnv. It is meant for tests.
+// env.Lookup. It is meant for tests.
 func WithLookup(lookup LookupFunc) Option {
 	return func(o *options) { o.lookup = lookup }
 }

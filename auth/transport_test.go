@@ -15,6 +15,8 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // trackedBody records whether it was closed.
@@ -121,8 +123,8 @@ func TestTransportWrapper(t *testing.T) {
 	t.Cleanup(authAPI.Close)
 	setCredentials := func(t *testing.T) {
 		t.Helper()
-		t.Setenv(EnvVarAPIAccessCAPToken, "cap-token")
-		t.Setenv(EnvVarAPIAccessTokenExchangeURL, authAPI.URL)
+		t.Setenv(env.APIAccessCAPToken, "cap-token")
+		t.Setenv(env.APIAccessTokenExchangeURL, authAPI.URL)
 	}
 
 	do := func(t *testing.T, wrap func(http.RoundTripper) http.RoundTripper, ctx context.Context) (*trackedBody, error) {
@@ -235,8 +237,8 @@ func TestTransportWrapper(t *testing.T) {
 	})
 
 	t.Run("missing credentials fail at construction", func(t *testing.T) {
-		t.Setenv(EnvVarAPIAccessCAPToken, "")
-		t.Setenv(EnvVarAPIAccessTokenExchangeURL, "")
+		t.Setenv(env.APIAccessCAPToken, "")
+		t.Setenv(env.APIAccessTokenExchangeURL, "")
 		_, err := NewTransportWrapper(TransportConfig{Audiences: []string{"grafana"}})
 		require.ErrorIs(t, err, ErrNoCredentials)
 	})
@@ -267,7 +269,7 @@ func TestTransportWrapper(t *testing.T) {
 
 	t.Run("invalid configuration", func(t *testing.T) {
 		setCredentials(t)
-		t.Setenv(EnvVarAPIAccessTokenExchangeURL, "")
+		t.Setenv(env.APIAccessTokenExchangeURL, "")
 		_, err := NewTransportWrapper(TransportConfig{Audiences: []string{"grafana"}})
 		require.ErrorContains(t, err, "is set but")
 	})

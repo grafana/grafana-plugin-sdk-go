@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 func TestLevelFromEnv(t *testing.T) {
@@ -30,7 +32,7 @@ func TestLevelFromEnv(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run("env="+tc.env, func(t *testing.T) {
-			t.Setenv(PluginLogLevelEnv, tc.env)
+			t.Setenv(env.LogLevel, tc.env)
 			assert.Equal(t, tc.want, levelFromEnv())
 		})
 	}

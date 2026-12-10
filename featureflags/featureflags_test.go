@@ -16,13 +16,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 var noContext = openfeature.EvaluationContext{}
 
 func newClient(t *testing.T, vars map[string]string, opts ...Option) *openfeature.Client {
 	t.Helper()
-	opts = append([]Option{WithLookup(env(vars)), WithDomain(t.Name())}, opts...)
+	opts = append([]Option{WithLookup(lookupFrom(vars)), WithDomain(t.Name())}, opts...)
 	client, err := New(opts...)
 	require.NoError(t, err)
 	return client
@@ -30,7 +31,7 @@ func newClient(t *testing.T, vars map[string]string, opts ...Option) *openfeatur
 
 func TestStaticProvider(t *testing.T) {
 	ctx := context.Background()
-	client := newClient(t, map[string]string{EnabledTogglesEnv: "enabledToggle,other"})
+	client := newClient(t, map[string]string{env.FeatureTogglesEnable: "enabledToggle,other"})
 
 	t.Run("enabled toggles are true", func(t *testing.T) {
 		details, err := client.BooleanValueDetails(ctx, "enabledToggle", false, noContext)
@@ -71,13 +72,13 @@ func TestNotConfigured(t *testing.T) {
 }
 
 func TestMalformedConfiguration(t *testing.T) {
-	_, err := New(WithLookup(env(map[string]string{ProviderURLEnv: "http://localhost:3000"})), WithDomain(t.Name()))
-	require.ErrorContains(t, err, ProviderTypeEnv)
+	_, err := New(WithLookup(lookupFrom(map[string]string{env.OpenFeatureProviderURL: "http://localhost:3000"})), WithDomain(t.Name()))
+	require.ErrorContains(t, err, env.OpenFeatureProviderType)
 }
 
 func TestDomain(t *testing.T) {
 	before := openfeature.ProviderMetadata()
-	client := newClient(t, map[string]string{EnabledTogglesEnv: "a"})
+	client := newClient(t, map[string]string{env.FeatureTogglesEnable: "a"})
 	require.Equal(t, t.Name(), client.Metadata().Domain())
 	require.Equal(t, "Grafana feature toggles", openfeature.NamedProviderMetadata(t.Name()).Name)
 	require.Equal(t, before, openfeature.ProviderMetadata(), "the default provider must not change")
@@ -141,11 +142,11 @@ func (s *ofrepServer) Requests() []ofrepRequest {
 func TestOFREPProvider(t *testing.T) {
 	server := newOFREPServer(t, map[string]any{"boolFlag": true, "stringFlag": "blue"})
 	client := newClient(t, map[string]string{
-		ProviderTypeEnv:   "ofrep",
-		ProviderURLEnv:    server.URL,
-		CacheTTLEnv:       "60",
-		ContextEnv:        `{"namespace":"stacks-1","slug":"host-slug"}`,
-		EnabledTogglesEnv: "ignoredWhenRemote",
+		env.OpenFeatureProviderType: "ofrep",
+		env.OpenFeatureProviderURL:  server.URL,
+		env.OpenFeatureCacheTTL:     "60",
+		env.OpenFeatureContext:      `{"namespace":"stacks-1","slug":"host-slug"}`,
+		env.FeatureTogglesEnable:    "ignoredWhenRemote",
 	})
 	ctx, err := auth.WithRequestNamespace(context.Background(), "stacks-7")
 	require.NoError(t, err)
@@ -207,8 +208,8 @@ func TestOFREPProviderHTTPClient(t *testing.T) {
 	server := newOFREPServer(t, map[string]any{"boolFlag": true})
 	hc := &http.Client{Transport: headerTransport{"Authorization", "Bearer token"}}
 	client := newClient(t, map[string]string{
-		ProviderTypeEnv: "static",
-		ProviderURLEnv:  server.URL,
+		env.OpenFeatureProviderType: "static",
+		env.OpenFeatureProviderURL:  server.URL,
 	}, WithHTTPClient(hc))
 
 	v, err := client.BooleanValue(context.Background(), "boolFlag", false, noContext)

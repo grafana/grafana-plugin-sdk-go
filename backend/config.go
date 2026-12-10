@@ -4,44 +4,40 @@ import (
 	"context"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grafanacfg"
 )
 
+// Keys of the configuration Grafana passes with each request (GrafanaCfg).
 const (
-	AppURL                           = config.AppURL
-	ConcurrentQueryCount             = config.ConcurrentQueryCount
-	UserFacingDefaultError           = config.UserFacingDefaultError
-	SQLRowLimit                      = config.SQLRowLimit
-	SQLMaxOpenConnsDefault           = config.SQLMaxOpenConnsDefault
-	SQLMaxIdleConnsDefault           = config.SQLMaxIdleConnsDefault
-	SQLMaxConnLifetimeSecondsDefault = config.SQLMaxConnLifetimeSecondsDefault
-	ResponseLimit                    = config.ResponseLimit
-	AppClientSecret                  = config.AppClientSecret
-	LiveClientQueueMaxSize           = config.LiveClientQueueMaxSize
+	ConcurrentQueryCount             = grafanacfg.ConcurrentQueryCount
+	UserFacingDefaultError           = grafanacfg.UserFacingDefaultError
+	SQLRowLimit                      = grafanacfg.SQLRowLimit
+	SQLMaxOpenConnsDefault           = grafanacfg.SQLMaxOpenConnsDefault
+	SQLMaxIdleConnsDefault           = grafanacfg.SQLMaxIdleConnsDefault
+	SQLMaxConnLifetimeSecondsDefault = grafanacfg.SQLMaxConnLifetimeSecondsDefault
+	ResponseLimit                    = grafanacfg.ResponseLimit
+	LiveClientQueueMaxSize           = grafanacfg.LiveClientQueueMaxSize
 )
 
-// Deprecated: Use the config package instead.
-type GrafanaCfg = config.GrafanaCfg
+// GrafanaCfg is the configuration Grafana passes with each request.
+type GrafanaCfg = grafanacfg.GrafanaCfg
 
-// Deprecated: Use the config package instead.
-type FeatureToggles = config.FeatureToggles
+// SQLConfig is the SQL datasource configuration in GrafanaCfg (GrafanaCfg.SQL).
+type SQLConfig = grafanacfg.SQLConfig
 
-// Deprecated: Use the config package instead.
-type SQLConfig = config.SQLConfig
-
-// Deprecated: Use the config package instead.
-func NewGrafanaCfg(m map[string]string) *config.GrafanaCfg {
-	return config.NewGrafanaCfg(m)
+// NewGrafanaCfg returns the GrafanaCfg for the key-value pairs in m.
+func NewGrafanaCfg(m map[string]string) *GrafanaCfg {
+	return grafanacfg.NewGrafanaCfg(m)
 }
 
-// Deprecated: Use the config package instead.
-func GrafanaConfigFromContext(ctx context.Context) *config.GrafanaCfg {
-	return config.GrafanaConfigFromContext(ctx)
+// GrafanaConfigFromContext returns the GrafanaCfg in ctx, or an empty one.
+func GrafanaConfigFromContext(ctx context.Context) *GrafanaCfg {
+	return grafanacfg.GrafanaConfigFromContext(ctx)
 }
 
-// Deprecated: Use the config package instead.
-func WithGrafanaConfig(ctx context.Context, cfg *config.GrafanaCfg) context.Context {
-	return config.WithGrafanaConfig(ctx, cfg)
+// WithGrafanaConfig returns a copy of ctx that holds cfg.
+func WithGrafanaConfig(ctx context.Context, cfg *GrafanaCfg) context.Context {
+	return grafanacfg.WithGrafanaConfig(ctx, cfg)
 }
 
 // Deprecated: use useragent.FromContext instead.

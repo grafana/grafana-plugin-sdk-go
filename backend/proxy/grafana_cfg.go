@@ -5,12 +5,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grafanacfg"
 )
 
 // ClientCfgFromGrafanaConfig returns the secure socks proxy client configuration that Grafana
 // passes in cfg. It returns nil if cfg is nil or the proxy is not enabled.
-func ClientCfgFromGrafanaConfig(cfg *config.GrafanaCfg) (*ClientCfg, error) {
+func ClientCfgFromGrafanaConfig(cfg *grafanacfg.GrafanaCfg) (*ClientCfg, error) {
 	if cfg == nil || cfg.Get(PluginSecureSocksProxyEnabled) != strconv.FormatBool(true) {
 		return nil, nil
 	}

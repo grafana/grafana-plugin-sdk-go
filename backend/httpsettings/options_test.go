@@ -2,14 +2,12 @@ package httpsettings
 
 import (
 	"context"
-	"crypto/tls"
 	"testing"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -72,47 +70,6 @@ func TestAppOptions(t *testing.T) {
 				assert.Empty(t, secureJSONData)
 			}
 		}
-	})
-}
-
-func TestAppOptionsForceTLS13(t *testing.T) {
-	newCtxWithToggle := func(enabled bool) context.Context {
-		cfgMap := map[string]string{}
-		if enabled {
-			cfgMap[config.EnabledFeatures] = config.PluginsForceTLS13
-		}
-		return config.WithGrafanaConfig(context.Background(), config.NewGrafanaCfg(cfgMap))
-	}
-
-	t.Run("does not touch TLS options when toggle is disabled", func(t *testing.T) {
-		instance := &backend.AppInstanceSettings{JSONData: []byte("{}")}
-		opts, err := AppOptions(newCtxWithToggle(false), instance)
-		require.NoError(t, err)
-		require.Nil(t, opts.TLS)
-	})
-
-	t.Run("forces TLS 1.3 when toggle is enabled and no TLS options were set", func(t *testing.T) {
-		instance := &backend.AppInstanceSettings{JSONData: []byte("{}")}
-		opts, err := AppOptions(newCtxWithToggle(true), instance)
-		require.NoError(t, err)
-		require.NotNil(t, opts.TLS)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MinVersion)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MaxVersion)
-	})
-
-	t.Run("forces TLS 1.3 while preserving existing TLS options", func(t *testing.T) {
-		instance := &backend.AppInstanceSettings{
-			JSONData:                []byte(`{ "tlsSkipVerify": true, "tlsAuthWithCACert": true, "serverName": "example.com" }`),
-			DecryptedSecureJSONData: map[string]string{"tlsCACert": "cacert"},
-		}
-		opts, err := AppOptions(newCtxWithToggle(true), instance)
-		require.NoError(t, err)
-		require.NotNil(t, opts.TLS)
-		require.True(t, opts.TLS.InsecureSkipVerify)
-		require.Equal(t, "example.com", opts.TLS.ServerName)
-		require.Equal(t, "cacert", opts.TLS.CACertificate)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MinVersion)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MaxVersion)
 	})
 }
 
@@ -261,47 +218,6 @@ func TestDataSourceOptions(t *testing.T) {
 				assert.Empty(t, secureJSONData)
 			}
 		}
-	})
-}
-
-func TestDataSourceOptionsForceTLS13(t *testing.T) {
-	newCtxWithToggle := func(enabled bool) context.Context {
-		cfgMap := map[string]string{}
-		if enabled {
-			cfgMap[config.EnabledFeatures] = config.PluginsForceTLS13
-		}
-		return config.WithGrafanaConfig(context.Background(), config.NewGrafanaCfg(cfgMap))
-	}
-
-	t.Run("does not touch TLS options when toggle is disabled", func(t *testing.T) {
-		instance := &backend.DataSourceInstanceSettings{JSONData: []byte("{}")}
-		opts, err := DataSourceOptions(newCtxWithToggle(false), instance)
-		require.NoError(t, err)
-		require.Nil(t, opts.TLS)
-	})
-
-	t.Run("forces TLS 1.3 when toggle is enabled and no TLS options were set", func(t *testing.T) {
-		instance := &backend.DataSourceInstanceSettings{JSONData: []byte("{}")}
-		opts, err := DataSourceOptions(newCtxWithToggle(true), instance)
-		require.NoError(t, err)
-		require.NotNil(t, opts.TLS)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MinVersion)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MaxVersion)
-	})
-
-	t.Run("forces TLS 1.3 while preserving existing TLS options", func(t *testing.T) {
-		instance := &backend.DataSourceInstanceSettings{
-			JSONData:                []byte(`{ "tlsSkipVerify": true, "tlsAuthWithCACert": true, "serverName": "example.com" }`),
-			DecryptedSecureJSONData: map[string]string{"tlsCACert": "cacert"},
-		}
-		opts, err := DataSourceOptions(newCtxWithToggle(true), instance)
-		require.NoError(t, err)
-		require.NotNil(t, opts.TLS)
-		require.True(t, opts.TLS.InsecureSkipVerify)
-		require.Equal(t, "example.com", opts.TLS.ServerName)
-		require.Equal(t, "cacert", opts.TLS.CACertificate)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MinVersion)
-		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MaxVersion)
 	})
 }
 
@@ -488,7 +404,7 @@ func TestProxyOptions(t *testing.T) {
 	tcs := []struct {
 		name                  string
 		instanceSettings      *backend.DataSourceInstanceSettings
-		grafanaCfg            *config.GrafanaCfg
+		grafanaCfg            *backend.GrafanaCfg
 		expectedClientOptions *proxy.Options
 		err                   error
 	}{
@@ -500,7 +416,7 @@ func TestProxyOptions(t *testing.T) {
 				JSONData:                []byte("{ \"enableSecureSocksProxy\": true, \"timeout\": 10, \"keepAlive\": 15, \"secureSocksProxyUsername\": \"user\" }"),
 				DecryptedSecureJSONData: map[string]string{"secureSocksProxyPassword": "pass"},
 			},
-			grafanaCfg: config.NewGrafanaCfg(
+			grafanaCfg: backend.NewGrafanaCfg(
 				map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:            "true",
 					proxy.PluginSecureSocksProxyClientCert:         "/path/to/client-cert",
@@ -548,7 +464,7 @@ func TestProxyOptions(t *testing.T) {
 				JSONData:                []byte("{ \"enableSecureSocksProxy\": true, \"timeout\": 10, \"keepAlive\": 15 }"),
 				DecryptedSecureJSONData: map[string]string{"secureSocksProxyPassword": "pass"},
 			},
-			grafanaCfg: config.NewGrafanaCfg(
+			grafanaCfg: backend.NewGrafanaCfg(
 				map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:            "true",
 					proxy.PluginSecureSocksProxyClientCert:         "/path/to/client-cert",
@@ -595,7 +511,7 @@ func TestProxyOptions(t *testing.T) {
 				Type:     "example-datasource",
 				JSONData: []byte("{ \"enableSecureSocksProxy\": false }"),
 			},
-			grafanaCfg: config.NewGrafanaCfg(
+			grafanaCfg: backend.NewGrafanaCfg(
 				map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:            "true",
 					proxy.PluginSecureSocksProxyClientCert:         "/path/to/client-cert",
@@ -619,7 +535,7 @@ func TestProxyOptions(t *testing.T) {
 				Type:     "example-datasource",
 				JSONData: []byte("{ \"enableSecureSocksProxy\": true }"),
 			},
-			grafanaCfg: config.NewGrafanaCfg(
+			grafanaCfg: backend.NewGrafanaCfg(
 				map[string]string{
 					proxy.PluginSecureSocksProxyEnabled: "false",
 				},
@@ -641,7 +557,7 @@ func TestProxyOptions(t *testing.T) {
 	}
 
 	for _, tc := range tcs {
-		ctx := config.WithGrafanaConfig(context.Background(), tc.grafanaCfg)
+		ctx := backend.WithGrafanaConfig(context.Background(), tc.grafanaCfg)
 		opts, err := ProxyOptions(ctx, tc.instanceSettings)
 		if tc.err != nil {
 			require.ErrorIs(t, err, tc.err)

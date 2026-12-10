@@ -18,6 +18,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 func TestNewAuthenticatorFromEnvVerifiesSignedAccessTokens(t *testing.T) {
@@ -35,11 +37,11 @@ func TestNewAuthenticatorFromEnvVerifiesSignedAccessTokens(t *testing.T) {
 				_, _ = w.Write([]byte(jwks))
 			}))
 			t.Cleanup(server.Close)
-			t.Setenv(EnvVarGrafanaJWKSURL, server.URL)
+			t.Setenv(env.JWKSURL, server.URL)
 		}},
 		{name: "explicit JWKS", env: func(t *testing.T) {
 			t.Helper()
-			t.Setenv(EnvVarGrafanaJWKS, jwks)
+			t.Setenv(env.JWKS, jwks)
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,8 +115,8 @@ func TestNewAuthenticatorFromEnvConfiguration(t *testing.T) {
 		{name: "empty audience", jwks: validJWKS, audiences: []string{""}, wantErr: "a plugin ID or API group is required"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv(EnvVarGrafanaJWKSURL, tt.url)
-			t.Setenv(EnvVarGrafanaJWKS, tt.jwks)
+			t.Setenv(env.JWKSURL, tt.url)
+			t.Setenv(env.JWKS, tt.jwks)
 			authenticator, err := NewAuthenticatorFromEnv(tt.audiences...)
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
@@ -126,8 +128,8 @@ func TestNewAuthenticatorFromEnvConfiguration(t *testing.T) {
 		})
 	}
 
-	t.Setenv(EnvVarGrafanaJWKSURL, "")
-	t.Setenv(EnvVarGrafanaJWKS, "")
+	t.Setenv(env.JWKSURL, "")
+	t.Setenv(env.JWKS, "")
 	_, err = NewAuthenticatorFromEnv(audiences...)
 	require.ErrorIs(t, err, ErrNoSigningKeys)
 
@@ -141,8 +143,8 @@ func TestNewAuthenticatorFromEnvConfiguration(t *testing.T) {
 func TestNewAuthenticatorFromEnvOwnsAudiences(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	t.Setenv(EnvVarGrafanaJWKSURL, "")
-	t.Setenv(EnvVarGrafanaJWKS, testJWKS(t, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test"}))
+	t.Setenv(env.JWKSURL, "")
+	t.Setenv(env.JWKS, testJWKS(t, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test"}))
 	audiences := []string{"example-app", ""}
 	authenticator, err := NewAuthenticatorFromEnv(audiences...)
 	require.NoError(t, err)
@@ -165,9 +167,9 @@ func TestSettingsResolve(t *testing.T) {
 	validJWKS := testJWKS(t, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "a", Algorithm: string(jose.ES256), Use: "sig"})
 
 	t.Run("no signing keys leaves the authenticator unset", func(t *testing.T) {
-		t.Setenv(EnvVarGrafanaJWKSURL, "")
-		t.Setenv(EnvVarGrafanaJWKS, "")
-		t.Setenv(EnvVarInsecureSkipAuthentication, "")
+		t.Setenv(env.JWKSURL, "")
+		t.Setenv(env.JWKS, "")
+		t.Setenv(env.InsecureSkipAuthentication, "")
 		s, err := Settings{}.Resolve("example-app")
 		require.NoError(t, err)
 		require.Nil(t, s.Authenticator)
@@ -175,26 +177,26 @@ func TestSettingsResolve(t *testing.T) {
 	})
 
 	t.Run("signing keys build the authenticator", func(t *testing.T) {
-		t.Setenv(EnvVarGrafanaJWKS, validJWKS)
+		t.Setenv(env.JWKS, validJWKS)
 		s, err := Settings{}.Resolve("example-app")
 		require.NoError(t, err)
 		require.NotNil(t, s.Authenticator)
 	})
 
 	t.Run("invalid signing keys are an error", func(t *testing.T) {
-		t.Setenv(EnvVarGrafanaJWKS, "not json")
+		t.Setenv(env.JWKS, "not json")
 		_, err := Settings{}.Resolve("example-app")
 		require.ErrorContains(t, err, "decode JWKS")
 	})
 
 	t.Run("signing keys without an audience are an error", func(t *testing.T) {
-		t.Setenv(EnvVarGrafanaJWKS, validJWKS)
+		t.Setenv(env.JWKS, validJWKS)
 		_, err := Settings{}.Resolve("")
 		require.ErrorContains(t, err, "a plugin ID or API group is required")
 	})
 
 	t.Run("an explicit authenticator is kept", func(t *testing.T) {
-		t.Setenv(EnvVarGrafanaJWKS, "not json")
+		t.Setenv(env.JWKS, "not json")
 		explicit := authn.NewAccessTokenAuthenticator(authn.NewUnsafeAccessTokenVerifier(authn.VerifierConfig{}))
 		s, err := Settings{Authenticator: explicit}.Resolve("example-app")
 		require.NoError(t, err)
@@ -202,7 +204,7 @@ func TestSettingsResolve(t *testing.T) {
 	})
 
 	t.Run("the environment can skip authentication", func(t *testing.T) {
-		t.Setenv(EnvVarInsecureSkipAuthentication, "true")
+		t.Setenv(env.InsecureSkipAuthentication, "true")
 		s, err := Settings{}.Resolve("example-app")
 		require.NoError(t, err)
 		require.True(t, s.InsecureSkipAuthentication)
@@ -210,15 +212,15 @@ func TestSettingsResolve(t *testing.T) {
 }
 
 func TestGetEnv(t *testing.T) {
-	t.Setenv(EnvVarAPIAccessRouterURL, "")
+	t.Setenv(env.APIAccessRouterURL, "")
 	t.Setenv("API_ACCESS_ROUTER_URL", "https://legacy")
-	require.Equal(t, "https://legacy", GetEnv(EnvVarAPIAccessRouterURL))
+	require.Equal(t, "https://legacy", env.Get(env.APIAccessRouterURL))
 
-	t.Setenv(EnvVarAPIAccessRouterURL, "https://current")
-	require.Equal(t, "https://current", GetEnv(EnvVarAPIAccessRouterURL))
+	t.Setenv(env.APIAccessRouterURL, "https://current")
+	require.Equal(t, "https://current", env.Get(env.APIAccessRouterURL))
 
 	t.Setenv("GF_SOME_OTHER_VAR", "value")
-	require.Equal(t, "value", GetEnv("GF_SOME_OTHER_VAR"))
+	require.Equal(t, "value", env.Get("GF_SOME_OTHER_VAR"))
 }
 
 func testJWKS(t *testing.T, keys ...jose.JSONWebKey) string {

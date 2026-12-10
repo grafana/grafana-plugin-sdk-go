@@ -15,6 +15,8 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // fakeExchanger records the requests it gets.
@@ -186,13 +188,13 @@ func TestNewExchangerFromEnv(t *testing.T) {
 		isNone  bool
 	}{
 		{name: "neither", isNone: true},
-		{name: "both", env: map[string]string{EnvVarAPIAccessCAPToken: "cap", EnvVarAPIAccessTokenExchangeURL: "http://auth.example/v1/sign-access-token"}, noErr: true},           //nolint:gosec // test values, not credentials
+		{name: "both", env: map[string]string{env.APIAccessCAPToken: "cap", env.APIAccessTokenExchangeURL: "http://auth.example/v1/sign-access-token"}, noErr: true},               //nolint:gosec // test values, not credentials
 		{name: "the older names", env: map[string]string{"API_ACCESS_CAP_TOKEN": "cap", "API_ACCESS_TOKEN_EXCHANGE_URL": "http://auth.example/v1/sign-access-token"}, noErr: true}, //nolint:gosec // test values, not credentials
-		{name: "only the token", env: map[string]string{EnvVarAPIAccessCAPToken: "cap"}, wantErr: EnvVarAPIAccessTokenExchangeURL},
-		{name: "only the URL", env: map[string]string{EnvVarAPIAccessTokenExchangeURL: "http://auth.example"}, wantErr: EnvVarAPIAccessCAPToken}, //nolint:gosec // test values, not credentials
+		{name: "only the token", env: map[string]string{env.APIAccessCAPToken: "cap"}, wantErr: env.APIAccessTokenExchangeURL},
+		{name: "only the URL", env: map[string]string{env.APIAccessTokenExchangeURL: "http://auth.example"}, wantErr: env.APIAccessCAPToken}, //nolint:gosec // test values, not credentials
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, name := range []string{EnvVarAPIAccessCAPToken, EnvVarAPIAccessTokenExchangeURL, "API_ACCESS_CAP_TOKEN", "API_ACCESS_TOKEN_EXCHANGE_URL"} {
+			for _, name := range []string{env.APIAccessCAPToken, env.APIAccessTokenExchangeURL, "API_ACCESS_CAP_TOKEN", "API_ACCESS_TOKEN_EXCHANGE_URL"} {
 				t.Setenv(name, "")
 			}
 			for name, value := range tt.env {
@@ -232,8 +234,8 @@ func signTestTokenIn(t *testing.T, key *ecdsa.PrivateKey, keyID, audience, names
 func TestRequestAuthenticatorGivesHandlersTheNamespace(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	t.Setenv(EnvVarGrafanaJWKS, testJWKS(t, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Algorithm: string(jose.ES256), Use: "sig"}))
-	t.Setenv(EnvVarGrafanaJWKSURL, "")
+	t.Setenv(env.JWKS, testJWKS(t, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Algorithm: string(jose.ES256), Use: "sig"}))
+	t.Setenv(env.JWKSURL, "")
 
 	newAuthenticator := func(t *testing.T) (*RequestAuthenticator, *fakeExchanger) {
 		t.Helper()

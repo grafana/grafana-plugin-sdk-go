@@ -30,7 +30,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 
 - `app`, `resource`, `routes`, `apiclient`, `grafanaclient`, `plugin`, `simple`: versioned APIs and the app runtime.
 - `backend`, `backend/*`: the plugin protocol handlers, data responses, HTTP client (`backend/httpclient`, `backend/httpsettings`).
-- `data`, `logging`, `metrics`, `auth`, `buildinfo`: core packages.
+- `data`, `logging`, `metrics`, `auth`, `buildinfo`, `env`: core packages.
 - `data/arrow`, `resourcebus/nats`, `featureflags`: opt-in packages (see below).
 - `openapi`: OpenAPI conversion for build tools and the Grafana server.
 - `kinds/`: CUE sources for the kinds the SDK owns. `apis/`: code generated from them.
@@ -50,6 +50,10 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 - **Tracing:** take tracers from the global provider with `otel.Tracer("<package path>")`. No
   package-level tracer setters.
 - **Metrics:** register on `prometheus.DefaultRegisterer` through `metrics.Register`.
+- **Environment variables:** read them with `env.Get` or `env.Lookup`, and add new names to
+  package `env`, which lists every variable the SDK reads. `env` imports only the standard library.
+- **Feature toggles:** read them only through the OpenFeature client from `featureflags.New`.
+  Do not add other ways to read toggles (from `GrafanaCfg`, the environment or a list).
 - **JSON:** `encoding/json/v2` is the only codec. Do not add json-iterator.
 - **No `experimental` packages.** Add a package back only when a plugin being ported needs it.
 - **Keep binaries small.** Before adding a dependency, check what it links
@@ -62,8 +66,8 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
   of the plugin runtime. Runtime packages may use only kube-openapi's `spec3`, `validation/spec`
   and `common` types.
 
-The last two rules are enforced by depguard rules in `.golangci.toml` and by tests in
-`internal/optionaldeps`. If one fails, fix the import; do not widen the exemptions without a
+The environment, opt-in and OpenAPI rules are enforced by forbidigo and depguard rules in
+`.golangci.toml` and by tests in `internal/optionaldeps`. If one fails, fix the import; do not widen the exemptions without a
 decision in the plan.
 
 ## Commands

@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -81,7 +82,7 @@ func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace
 	ctx = withCallerToken(ctx)
 	if a.authenticator == nil {
 		// TODO: fail the call once every plugin that gets tokens has signing keys.
-		logging.FromContext(ctx).Warn("Ignoring the access token: no authenticator is configured; set "+EnvVarGrafanaJWKSURL+" or "+EnvVarGrafanaJWKS,
+		logging.FromContext(ctx).Warn("Ignoring the access token: no authenticator is configured; set "+env.JWKSURL+" or "+env.JWKS,
 			"namespace", namespace)
 		return ctx, nil
 	}
@@ -111,7 +112,7 @@ func (a *RequestAuthenticator) AuthenticateHeader(ctx context.Context, namespace
 // a concrete request namespace before calling a handler that makes API requests.
 func (a *RequestAuthenticator) AuthenticateMetadata(ctx context.Context) (context.Context, error) {
 	if a.authenticator == nil {
-		return nil, status.Error(codes.FailedPrecondition, "plugin has no authenticator configured; set "+EnvVarGrafanaJWKSURL+" or "+EnvVarGrafanaJWKS)
+		return nil, status.Error(codes.FailedPrecondition, "plugin has no authenticator configured; set "+env.JWKSURL+" or "+env.JWKS)
 	}
 	md, _ := metadata.FromIncomingContext(ctx)
 	tokens := md.Get(AccessTokenMetadataKey)

@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal"
 )
 
@@ -220,8 +221,7 @@ func createStandaloneAddress(pluginID string) (string, error) {
 }
 
 func standaloneAddressFromEnv(pluginID string) (string, bool) {
-	addressEnvVar := "GF_PLUGIN_GRPC_ADDRESS_" + strings.ReplaceAll(strings.ToUpper(pluginID), "-", "_")
-	if v, ok := os.LookupEnv(addressEnvVar); ok {
+	if v, ok := env.Lookup(env.StandaloneAddress(pluginID)); ok {
 		return v, true
 	}
 	return "", false

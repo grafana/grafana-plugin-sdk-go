@@ -41,11 +41,12 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
-// ErrNoAPIServerURL means New has no base URL: auth.EnvVarAPIAccessRouterURL
+// ErrNoAPIServerURL means New has no base URL: env.APIAccessRouterURL
 // is not set, and WithBaseURL was not used.
-var ErrNoAPIServerURL = errors.New("no API server URL: set " + auth.EnvVarAPIAccessRouterURL + ", or use WithBaseURL")
+var ErrNoAPIServerURL = errors.New("no API server URL: set " + env.APIAccessRouterURL + ", or use WithBaseURL")
 
 // Option configures New, overriding what the environment sets.
 type Option func(*options)
@@ -60,19 +61,19 @@ type options struct {
 }
 
 // envOptions are the options Grafana sets in the plugin's environment: the base
-// URL from auth.EnvVarAPIAccessRouterURL, the CA file from
-// auth.EnvVarAPIAccessCAFile, and skipping certificate checks if
-// auth.EnvVarAPIAccessInsecureTLS is "true", for local development.
+// URL from env.APIAccessRouterURL, the CA file from
+// env.APIAccessCAFile, and skipping certificate checks if
+// env.APIAccessInsecureTLS is "true", for local development.
 func envOptions() options {
 	return options{
-		baseURL:            auth.GetEnv(auth.EnvVarAPIAccessRouterURL),
-		caFile:             auth.GetEnv(auth.EnvVarAPIAccessCAFile),
-		insecureSkipVerify: auth.GetEnv(auth.EnvVarAPIAccessInsecureTLS) == "true",
+		baseURL:            env.Get(env.APIAccessRouterURL),
+		caFile:             env.Get(env.APIAccessCAFile),
+		insecureSkipVerify: env.Get(env.APIAccessInsecureTLS) == "true",
 	}
 }
 
 // WithBaseURL sets the API server's root URL, without /apis, instead of
-// auth.EnvVarAPIAccessRouterURL. It may have a path, such as Grafana's sub-path.
+// env.APIAccessRouterURL. It may have a path, such as Grafana's sub-path.
 func WithBaseURL(baseURL string) Option {
 	return func(o *options) { o.baseURL = baseURL }
 }
@@ -108,7 +109,7 @@ type Client struct {
 	allNamespaces bool
 }
 
-// New returns a client for the API server in auth.EnvVarAPIAccessRouterURL,
+// New returns a client for the API server in env.APIAccessRouterURL,
 // with the CA and TLS settings Grafana sets in the plugin's environment, and
 // opts applied in order. Each call acts on behalf of the caller of the request
 // its context belongs to, or as the plugin when there is no caller. New validates

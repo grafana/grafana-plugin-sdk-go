@@ -2,14 +2,12 @@ package httpsettings
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
 )
 
 const (
@@ -18,8 +16,6 @@ const (
 )
 
 // AppOptions returns the [httpclient.Options] for an app instance's settings.
-//
-// If the Grafana configuration in ctx enables [config.PluginsForceTLS13], the client uses TLS 1.3 only.
 func AppOptions(ctx context.Context, s *backend.AppInstanceSettings) (httpclient.Options, error) {
 	httpSettings, err := parse(s.JSONData, s.DecryptedSecureJSONData)
 	if err != nil {
@@ -28,15 +24,12 @@ func AppOptions(ctx context.Context, s *backend.AppInstanceSettings) (httpclient
 
 	opts := httpSettings.options()
 	setCustomOptions(&opts, httpSettings)
-	forceTLS13(ctx, &opts)
 
 	return opts, nil
 }
 
 // DataSourceOptions returns the [httpclient.Options] for a data source instance's settings,
 // including its secure socks proxy, if the data source enables one.
-//
-// If the Grafana configuration in ctx enables [config.PluginsForceTLS13], the client uses TLS 1.3 only.
 func DataSourceOptions(ctx context.Context, s *backend.DataSourceInstanceSettings) (httpclient.Options, error) {
 	httpSettings, err := parse(s.JSONData, s.DecryptedSecureJSONData)
 	if err != nil {
@@ -59,7 +52,6 @@ func DataSourceOptions(ctx context.Context, s *backend.DataSourceInstanceSetting
 	opts.Labels["datasource_type"] = s.Type
 
 	setCustomOptions(&opts, httpSettings)
-	forceTLS13(ctx, &opts)
 
 	opts.ProxyOptions, err = ProxyOptions(ctx, s)
 	if err != nil {
@@ -67,17 +59,6 @@ func DataSourceOptions(ctx context.Context, s *backend.DataSourceInstanceSetting
 	}
 
 	return opts, nil
-}
-
-func forceTLS13(ctx context.Context, opts *httpclient.Options) {
-	if !config.GrafanaConfigFromContext(ctx).FeatureToggles().IsEnabled(config.PluginsForceTLS13) {
-		return
-	}
-	if opts.TLS == nil {
-		opts.TLS = &httpclient.TLSOptions{}
-	}
-	opts.TLS.MinVersion = tls.VersionTLS13
-	opts.TLS.MaxVersion = tls.VersionTLS13
 }
 
 func setCustomOptions(opts *httpclient.Options, httpSettings *settings) {
@@ -110,7 +91,7 @@ func SecureJSONData(opts httpclient.Options) map[string]string {
 // data source does not enable the proxy. The proxy client configuration comes from the Grafana
 // configuration in ctx.
 func ProxyOptions(ctx context.Context, s *backend.DataSourceInstanceSettings) (*proxy.Options, error) {
-	clientCfg, err := proxy.ClientCfgFromGrafanaConfig(config.GrafanaConfigFromContext(ctx))
+	clientCfg, err := proxy.ClientCfgFromGrafanaConfig(backend.GrafanaConfigFromContext(ctx))
 	if err != nil {
 		return nil, err
 	}

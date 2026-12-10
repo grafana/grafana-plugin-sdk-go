@@ -34,6 +34,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/standalone"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
@@ -61,7 +62,7 @@ type Options struct {
 }
 
 // Manage serves opts.Plugins until the process is stopped: in server mode when
-// EnvVarServerAddress is set, in standalone mode when debugging, or else over go-plugin,
+// env.ServerAddress is set, in standalone mode when debugging, or else over go-plugin,
 // as a process Grafana starts.
 func Manage(opts Options) error {
 	defer shutdownTracer()
@@ -126,7 +127,7 @@ func ServeServer(ctx context.Context, opts Options, s ServerSettings, listener, 
 	}
 	if opts.Authentication.Authenticator == nil && !opts.Authentication.InsecureSkipAuthentication {
 		return fmt.Errorf("server mode needs signing keys to check access tokens: set %s or %s; for local development, set %s=true",
-			auth.EnvVarGrafanaJWKSURL, auth.EnvVarGrafanaJWKS, auth.EnvVarInsecureSkipAuthentication)
+			env.JWKSURL, env.JWKS, env.InsecureSkipAuthentication)
 	}
 	if opts.MaxReceiveMsgSize <= 0 {
 		opts.MaxReceiveMsgSize = ServerMaxMessageSize
@@ -281,7 +282,7 @@ func resolveAuthentication(opts Options) (Options, error) {
 	case settings.InsecureSkipAuthentication:
 		logging.DefaultLogger.Warn("Access tokens are not checked: callers can claim any identity; use this only for local development", "pluginId", opts.PluginID)
 	default:
-		logging.DefaultLogger.Warn("No authenticator configured: plugin protocol v3 requests will be rejected; set "+auth.EnvVarGrafanaJWKSURL+" or "+auth.EnvVarGrafanaJWKS+"; for local development, set "+auth.EnvVarInsecureSkipAuthentication+"=true", "pluginId", opts.PluginID)
+		logging.DefaultLogger.Warn("No authenticator configured: plugin protocol v3 requests will be rejected; set "+env.JWKSURL+" or "+env.JWKS+"; for local development, set "+env.InsecureSkipAuthentication+"=true", "pluginId", opts.PluginID)
 	}
 	return opts, nil
 }

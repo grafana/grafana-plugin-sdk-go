@@ -12,7 +12,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -59,19 +59,19 @@ type APIClientOptions struct {
 //
 // The client sends plain HTTP requests: it does not use k8s.io/client-go, and has no watch.
 func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (apiclient.APIClient, error) {
-	routerURL := getEnv(auth.EnvVarAPIAccessRouterURL)
+	routerURL := env.Get(env.APIAccessRouterURL)
 	if routerURL == "" {
-		return nil, errors.New("no url provided: set " + auth.EnvVarAPIAccessRouterURL)
+		return nil, errors.New("no url provided: set " + env.APIAccessRouterURL)
 	}
 
-	bearerToken := getEnv(auth.EnvVarAPIAccessBearerToken) //nolint:staticcheck // the deprecated name is still read
+	bearerToken := env.Get(env.APIAccessBearerToken) //nolint:staticcheck // the deprecated name is still read
 	if bearerToken != "" {
-		logging.DefaultLogger.Warn(auth.EnvVarAPIAccessBearerToken + " is deprecated: set " + auth.EnvVarAPIAccessTokenExchangeURL + " and " + auth.EnvVarAPIAccessCAPToken + " instead") //nolint:staticcheck // the deprecated name is still read
+		logging.DefaultLogger.Warn(env.APIAccessBearerToken + " is deprecated: set " + env.APIAccessTokenExchangeURL + " and " + env.APIAccessCAPToken + " instead") //nolint:staticcheck // the deprecated name is still read
 	}
 
 	// Check if token exchange is configured.
-	tokenExchangeURL := getEnv(auth.EnvVarAPIAccessTokenExchangeURL)
-	capToken := getEnv(auth.EnvVarAPIAccessCAPToken)
+	tokenExchangeURL := env.Get(env.APIAccessTokenExchangeURL)
+	capToken := env.Get(env.APIAccessCAPToken)
 	if tokenExchangeURL != "" || capToken != "" {
 		client, err := grafanaclient.New(
 			grafanaclient.WithBaseURL(routerURL),
@@ -88,7 +88,7 @@ func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (apic
 
 	// Fall back to auth without token exchange: a bearer token.
 	if bearerToken != "" {
-		transport, err := newBearerTransport(bearerToken, getEnv(auth.EnvVarAPIAccessCAFile), getEnv(auth.EnvVarAPIAccessInsecureTLS) == "true")
+		transport, err := newBearerTransport(bearerToken, env.Get(env.APIAccessCAFile), env.Get(env.APIAccessInsecureTLS) == "true")
 		if err != nil {
 			return nil, err
 		}
@@ -100,7 +100,7 @@ func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (apic
 		})
 	}
 
-	return nil, errors.New("no credentials provided: set " + auth.EnvVarAPIAccessTokenExchangeURL + "+" + auth.EnvVarAPIAccessCAPToken + " or " + auth.EnvVarAPIAccessBearerToken) //nolint:staticcheck // the deprecated name is still read
+	return nil, errors.New("no credentials provided: set " + env.APIAccessTokenExchangeURL + "+" + env.APIAccessCAPToken + " or " + env.APIAccessBearerToken) //nolint:staticcheck // the deprecated name is still read
 }
 
 // BuildClientGenerator returns a ClientGenerator whose clients send their requests with apiClient,

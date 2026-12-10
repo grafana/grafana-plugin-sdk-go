@@ -6,19 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/grafana/authlib/authn"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
-// ErrNoSigningKeys means neither EnvVarGrafanaJWKSURL nor EnvVarGrafanaJWKS is set.
-var ErrNoSigningKeys = errors.New("no signing keys provided: set " + EnvVarGrafanaJWKSURL + " or " + EnvVarGrafanaJWKS)
+// ErrNoSigningKeys means neither env.JWKSURL nor env.JWKS is set.
+var ErrNoSigningKeys = errors.New("no signing keys provided: set " + env.JWKSURL + " or " + env.JWKS)
 
 // Settings configure how a plugin checks access tokens.
 type Settings struct {
 	// Authenticator checks access tokens. If nil, Resolve builds one from
-	// EnvVarGrafanaJWKSURL or EnvVarGrafanaJWKS.
+	// env.JWKSURL or env.JWKS.
 	Authenticator authn.Authenticator
 
 	// Audiences are accepted as token audiences, as well as the plugin ID,
@@ -28,7 +29,7 @@ type Settings struct {
 	// InsecureSkipAuthentication, when there is no Authenticator, accepts
 	// tokens without checking them, so callers can claim any identity.
 	// Requests without a token have no identity. Resolve also sets it from
-	// EnvVarInsecureSkipAuthentication. Use it only for local development.
+	// env.InsecureSkipAuthentication. Use it only for local development.
 	InsecureSkipAuthentication bool
 
 	// RequireAccessToken fails plugin protocol v2 calls that carry no access
@@ -39,13 +40,13 @@ type Settings struct {
 }
 
 // Resolve fills in s from the environment:
-//   - InsecureSkipAuthentication is set if EnvVarInsecureSkipAuthentication is "true".
+//   - InsecureSkipAuthentication is set if env.InsecureSkipAuthentication is "true".
 //   - If Authenticator is nil, it is built with NewAuthenticatorFromEnv, for
 //     pluginID and s.Audiences. It stays nil if no signing keys are set.
 //
 // Invalid signing keys return an error.
 func (s Settings) Resolve(pluginID string) (Settings, error) {
-	if os.Getenv(EnvVarInsecureSkipAuthentication) == "true" {
+	if env.Get(env.InsecureSkipAuthentication) == "true" {
 		s.InsecureSkipAuthentication = true
 	}
 	if s.Authenticator != nil {
@@ -80,13 +81,13 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 // audience. Empty audiences are ignored; at least one non-empty audience is
 // required. If neither variable is set, it returns ErrNoSigningKeys.
 func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
-	keysURL := GetEnv(EnvVarGrafanaJWKSURL)
-	keysJSON := GetEnv(EnvVarGrafanaJWKS)
+	keysURL := env.Get(env.JWKSURL)
+	keysJSON := env.Get(env.JWKS)
 	if keysURL == "" && keysJSON == "" {
 		return nil, ErrNoSigningKeys
 	}
 	if keysURL != "" && keysJSON != "" {
-		return nil, fmt.Errorf("set only one of %s and %s", EnvVarGrafanaJWKSURL, EnvVarGrafanaJWKS)
+		return nil, fmt.Errorf("set only one of %s and %s", env.JWKSURL, env.JWKS)
 	}
 	// Copy the accepted audiences so callers cannot change the verifier's policy
 	// by reusing their slice. Empty entries do not identify a plugin or API group.
@@ -104,13 +105,13 @@ func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
 	var keys authn.KeyRetriever
 	if keysURL != "" {
 		if err := validateSigningKeysURL(keysURL); err != nil {
-			return nil, fmt.Errorf("invalid %s: %w", EnvVarGrafanaJWKSURL, err)
+			return nil, fmt.Errorf("invalid %s: %w", env.JWKSURL, err)
 		}
 		keys = authn.NewKeyRetriever(authn.KeyRetrieverConfig{SigningKeysURL: keysURL})
 	} else {
 		static, err := parseSigningKeys(keysJSON)
 		if err != nil {
-			return nil, fmt.Errorf("invalid %s: %w", EnvVarGrafanaJWKS, err)
+			return nil, fmt.Errorf("invalid %s: %w", env.JWKS, err)
 		}
 		keys = static
 	}

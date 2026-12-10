@@ -11,6 +11,7 @@ import (
 
 	"github.com/grafana/authlib/types"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -85,12 +86,12 @@ func TestTokenExchangeAudiences(t *testing.T) {
 // legacyAPIAccessEnvVars are the names the API access variables replace,
 // which the plugin SDK still reads when the new names are unset.
 var legacyAPIAccessEnvVars = map[string]string{ //nolint:gosec // variable names, not credentials
-	auth.EnvVarAPIAccessRouterURL:        "API_ACCESS_ROUTER_URL",
-	auth.EnvVarAPIAccessCAFile:           "API_ACCESS_CA_FILE",
-	auth.EnvVarAPIAccessInsecureTLS:      "API_ACCESS_INSECURE_TLS",
-	auth.EnvVarAPIAccessCAPToken:         "API_ACCESS_CAP_TOKEN",
-	auth.EnvVarAPIAccessTokenExchangeURL: "API_ACCESS_TOKEN_EXCHANGE_URL",
-	auth.EnvVarAPIAccessBearerToken:      "API_ACCESS_BEARER_TOKEN",
+	env.APIAccessRouterURL:        "API_ACCESS_ROUTER_URL",
+	env.APIAccessCAFile:           "API_ACCESS_CA_FILE",
+	env.APIAccessInsecureTLS:      "API_ACCESS_INSECURE_TLS",
+	env.APIAccessCAPToken:         "API_ACCESS_CAP_TOKEN",
+	env.APIAccessTokenExchangeURL: "API_ACCESS_TOKEN_EXCHANGE_URL",
+	env.APIAccessBearerToken:      "API_ACCESS_BEARER_TOKEN",
 }
 
 func setAPIAccessEnv(t *testing.T) {
@@ -99,7 +100,7 @@ func setAPIAccessEnv(t *testing.T) {
 		t.Setenv(key, "")
 		t.Setenv(legacy, "")
 	}
-	t.Setenv(auth.EnvVarAPIAccessRouterURL, "https://router.test")
+	t.Setenv(env.APIAccessRouterURL, "https://router.test")
 }
 
 func TestNewAPIClient(t *testing.T) {
@@ -114,23 +115,23 @@ func TestNewAPIClient(t *testing.T) {
 	}{
 		{
 			name:      "bearer authentication",
-			env:       map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token"},
+			env:       map[string]string{env.APIAccessBearerToken: "test-token"},
 			wantToken: "test-token",
 		},
 		{
 			name:    "CA file is read",
-			env:     map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", auth.EnvVarAPIAccessCAFile: "/example/ca.pem"},
+			env:     map[string]string{env.APIAccessBearerToken: "test-token", env.APIAccessCAFile: "/example/ca.pem"},
 			wantErr: "read CA file",
 		},
 		{
 			name:      "insecure TLS is applied",
-			env:       map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", auth.EnvVarAPIAccessInsecureTLS: "true"},
+			env:       map[string]string{env.APIAccessBearerToken: "test-token", env.APIAccessInsecureTLS: "true"},
 			tls:       true,
 			wantToken: "test-token",
 		},
 		{
 			name:    "certificates are checked without insecure TLS",
-			env:     map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token"},
+			env:     map[string]string{env.APIAccessBearerToken: "test-token"},
 			tls:     true,
 			wantErr: "certificate",
 		},
@@ -140,7 +141,7 @@ func TestNewAPIClient(t *testing.T) {
 		},
 		{
 			name:    "partial exchange credentials do not fall back to bearer",
-			env:     map[string]string{auth.EnvVarAPIAccessCAPToken: "test-cap", auth.EnvVarAPIAccessBearerToken: "test-token"},
+			env:     map[string]string{env.APIAccessCAPToken: "test-cap", env.APIAccessBearerToken: "test-token"},
 			wantErr: "token exchange: GF_API_ACCESS_CAP_TOKEN is set but GF_API_ACCESS_TOKEN_EXCHANGE_URL is not",
 		},
 		{
@@ -151,12 +152,12 @@ func TestNewAPIClient(t *testing.T) {
 		},
 		{
 			name:      "new names take precedence over legacy names",
-			env:       map[string]string{auth.EnvVarAPIAccessBearerToken: "test-token", "API_ACCESS_BEARER_TOKEN": "legacy-token"},
+			env:       map[string]string{env.APIAccessBearerToken: "test-token", "API_ACCESS_BEARER_TOKEN": "legacy-token"},
 			wantToken: "test-token",
 		},
 		{
 			name:    "missing URL",
-			env:     map[string]string{auth.EnvVarAPIAccessRouterURL: ""},
+			env:     map[string]string{env.APIAccessRouterURL: ""},
 			wantErr: "no url provided: set GF_API_ACCESS_ROUTER_URL",
 		},
 	}
@@ -175,10 +176,10 @@ func TestNewAPIClient(t *testing.T) {
 			}
 			defer backend.Close()
 			if tt.wantLegacy {
-				t.Setenv(auth.EnvVarAPIAccessRouterURL, "")
+				t.Setenv(env.APIAccessRouterURL, "")
 				t.Setenv("API_ACCESS_ROUTER_URL", backend.URL)
 			} else {
-				t.Setenv(auth.EnvVarAPIAccessRouterURL, backend.URL)
+				t.Setenv(env.APIAccessRouterURL, backend.URL)
 			}
 			for key, value := range tt.env {
 				t.Setenv(key, value)
@@ -248,9 +249,9 @@ func TestNewAPIClient_TokenExchange(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 			}))
 			defer backend.Close()
-			t.Setenv(auth.EnvVarAPIAccessRouterURL, backend.URL)
-			t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, signer.URL)
-			t.Setenv(auth.EnvVarAPIAccessCAPToken, "test-cap")
+			t.Setenv(env.APIAccessRouterURL, backend.URL)
+			t.Setenv(env.APIAccessTokenExchangeURL, signer.URL)
+			t.Setenv(env.APIAccessCAPToken, "test-cap")
 
 			client, err := NewAPIClient(app.ManifestData{Group: "example.test"}, APIClientOptions{AdditionalTokenAudiences: tt.additions})
 			require.NoError(t, err)
@@ -394,9 +395,9 @@ func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 			}))
 			defer backend.Close()
-			t.Setenv(auth.EnvVarAPIAccessRouterURL, backend.URL)
-			t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, signer.URL)
-			t.Setenv(auth.EnvVarAPIAccessCAPToken, "test-cap")
+			t.Setenv(env.APIAccessRouterURL, backend.URL)
+			t.Setenv(env.APIAccessTokenExchangeURL, signer.URL)
+			t.Setenv(env.APIAccessCAPToken, "test-cap")
 
 			client, err := NewAPIClient(app.ManifestData{Group: "example.test"}, APIClientOptions{})
 			require.NoError(t, err)

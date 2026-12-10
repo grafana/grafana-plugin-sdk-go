@@ -17,6 +17,7 @@ enable = [
   "rowserrcheck",
   "copyloopvar",
   "depguard",
+  "forbidigo",
   "staticcheck",
   "unconvert",
   "unused",
@@ -32,6 +33,20 @@ enable = [
 
 [linters.settings.modernize]
 disable = ["omitzero"]
+
+# Environment variables: package env lists every variable the SDK reads, and
+# reads them (env.Get, env.Lookup). Tests, tools and magefiles may read the
+# environment directly.
+[linters.settings.forbidigo]
+analyze-types = true
+
+[[linters.settings.forbidigo.forbid]]
+pattern = '^os\.(Getenv|LookupEnv|Environ)$'
+msg = "read environment variables through package env, and add new ones there."
+
+[[linters.exclusions.rules]]
+path = '(^env/|_test\.go$|^tools/|^magefiles/)'
+linters = ["forbidigo"]
 
 # Opt-in packages. A plugin links arrow-go, nats or OpenFeature only if it imports
 # data/arrow, resourcebus/nats or featureflags itself, so no other package in this

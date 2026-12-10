@@ -25,6 +25,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
@@ -220,7 +221,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("reads the target from the environment", func(t *testing.T) {
 		stubManage(t, nil)
-		t.Setenv(EnvVarTarget, "one")
+		t.Setenv(env.AppTarget, "one")
 		p := newFakeProvider("my-app")
 		named := newFakeRunner()
 		p.app.named = map[string]app.Runnable{"one": named}
@@ -237,7 +238,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("runs multiple targets from a comma-separated environment variable", func(t *testing.T) {
 		stubManage(t, nil)
-		t.Setenv(EnvVarTarget, " one, two ,one")
+		t.Setenv(env.AppTarget, " one, two ,one")
 		p := newFakeProvider("my-app")
 		one, two, three := newFakeRunner(), newFakeRunner(), newFakeRunner()
 		p.app.named = map[string]app.Runnable{"one": one, "two": two, "three": three}
@@ -320,8 +321,8 @@ func TestRun(t *testing.T) {
 	t.Run("does not start the app runner without api access", func(t *testing.T) {
 		stubManage(t, nil)
 		// NewAPIClient needs a router URL.
-		t.Setenv(auth.EnvVarAPIAccessRouterURL, "")
-		t.Setenv(legacyAPIAccessEnvVars[auth.EnvVarAPIAccessRouterURL], "")
+		t.Setenv(env.APIAccessRouterURL, "")
+		t.Setenv(legacyAPIAccessEnvVars[env.APIAccessRouterURL], "")
 		p := newFakeProvider("my-app")
 		runner := p.app.runner.(*fakeRunner)
 
@@ -360,7 +361,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("builds the authenticator from the environment", func(t *testing.T) {
 		call := stubManage(t, nil)
-		t.Setenv(auth.EnvVarGrafanaJWKSURL, "https://auth.example.com/jwks")
+		t.Setenv(env.JWKSURL, "https://auth.example.com/jwks")
 
 		if err := Run(newFakeProvider("my-app")); err != nil {
 			t.Fatalf("Run returned error: %v", err)
@@ -376,7 +377,7 @@ func TestRun(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv(auth.EnvVarGrafanaJWKS, testJWKS(t, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Algorithm: string(jose.ES256), Use: "sig"}))
+		t.Setenv(env.JWKS, testJWKS(t, jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Algorithm: string(jose.ES256), Use: "sig"}))
 
 		if err := Run(newFakeProvider("my-app")); err != nil {
 			t.Fatalf("Run returned error: %v", err)
@@ -407,7 +408,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("rejects an invalid signing keys URL even when skipping authentication", func(t *testing.T) {
 		stubManage(t, nil)
-		t.Setenv(auth.EnvVarGrafanaJWKSURL, "ftp://auth.example.com/jwks")
+		t.Setenv(env.JWKSURL, "ftp://auth.example.com/jwks")
 
 		err := Run(newFakeProvider("my-app"), WithInsecureSkipAuthentication())
 		if err == nil || !strings.Contains(err.Error(), "unsupported scheme") {
@@ -417,7 +418,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("skips authentication when the host asks for local development", func(t *testing.T) {
 		call := stubManage(t, nil)
-		t.Setenv(auth.EnvVarInsecureSkipAuthentication, "true")
+		t.Setenv(env.InsecureSkipAuthentication, "true")
 
 		if err := Run(newFakeProvider("my-app")); err != nil {
 			t.Fatalf("Run returned error: %v", err)
@@ -438,7 +439,7 @@ func TestRun(t *testing.T) {
 		} {
 			t.Run(tt.name, func(t *testing.T) {
 				call := stubManage(t, nil)
-				t.Setenv(auth.EnvVarInsecureSkipAuthentication, tt.skipValue)
+				t.Setenv(env.InsecureSkipAuthentication, tt.skipValue)
 
 				if err := Run(newFakeProvider("my-app")); err != nil {
 					t.Fatalf("Run returned error: %v", err)

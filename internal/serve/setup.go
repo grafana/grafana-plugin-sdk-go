@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/pprof"
-	"os"
 	"runtime"
 	"strconv"
 
@@ -14,57 +13,12 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
-	// PluginProfilerEnvDeprecated is a deprecated constant for the GF_PLUGINS_PROFILER environment variable used to enable pprof.
-	PluginProfilerEnvDeprecated = "GF_PLUGINS_PROFILER"
-	// PluginProfilingEnabledEnv is a constant for the GF_PLUGIN_PROFILING_ENABLED environment variable used to enable pprof.
-	PluginProfilingEnabledEnv = "GF_PLUGIN_PROFILING_ENABLED"
-
-	// PluginProfilerPortEnvDeprecated is a constant for the GF_PLUGINS_PROFILER_PORT environment variable used to specify a pprof port (default 6060).
-	PluginProfilerPortEnvDeprecated = "GF_PLUGINS_PROFILER_PORT" // nolint:gosec
-	// PluginProfilingPortEnv is a constant for the GF_PLUGIN_PROFILING_PORT environment variable used to specify a pprof port (default 6060).
-	PluginProfilingPortEnv = "GF_PLUGIN_PROFILING_PORT" // nolint:gosec
-
-	// PluginProfilingBlockRateEnv is a constant for the GF_PLUGIN_PROFILING_BLOCK_RATE environment
-	// variable used to control the fraction of goroutine blocking events that are reported in the
-	// blocking profile, default `0` (i.e. track no events). Using `5` would report 20% of all events.
-	PluginProfilingBlockRateEnv = "GF_PLUGIN_PROFILING_BLOCK_RATE" // nolint:gosec
-
-	// PluginProfilingMutexRateEnv is a constant for the GF_PLUGIN_PROFILING_MUTEX_RATE environment
-	// variable used to Controls the fraction of mutex contention events that are reported in the
-	// mutex profile, default `0` (i.e. track no events). Using `5` would report 20% of all events.
-	PluginProfilingMutexRateEnv = "GF_PLUGIN_PROFILING_MUTEX_RATE" // nolint:gosec
-
-	// PluginTracingOpenTelemetryOTLPAddressEnv is a constant for the GF_INSTANCE_OTLP_ADDRESS
-	// environment variable used to specify the OTLP address.
-	PluginTracingOpenTelemetryOTLPAddressEnv = "GF_INSTANCE_OTLP_ADDRESS" // nolint:gosec
-	// PluginTracingOpenTelemetryOTLPPropagationEnv is a constant for the GF_INSTANCE_OTLP_PROPAGATION
-	// environment variable used to specify the OTLP propagation format.
-	PluginTracingOpenTelemetryOTLPPropagationEnv = "GF_INSTANCE_OTLP_PROPAGATION"
-
-	// PluginTracingSamplerTypeEnv is a constant for the GF_INSTANCE_OTLP_SAMPLER_TYPE
-	// environment variable used to specify the OTLP sampler type.
-	PluginTracingSamplerTypeEnv = "GF_INSTANCE_OTLP_SAMPLER_TYPE"
-
-	// PluginTracingSamplerParamEnv is a constant for the GF_INSTANCE_OTLP_SAMPLER_PARAM
-	// environment variable used to specify an additional float parameter used by the OTLP sampler,
-	// depending on the type.
-	PluginTracingSamplerParamEnv = "GF_INSTANCE_OTLP_SAMPLER_PARAM"
-
-	// PluginTracingSamplerRemoteURL is a constant for the GF_INSTANCE_OTLP_SAMPLER_REMOTE_URL
-	// environment variable used to specify the remote url for the sampler type. This is relevant
-	// only when GF_INSTANCE_OTLP_SAMPLER_TYPE is "remote".
-	PluginTracingSamplerRemoteURL = "GF_INSTANCE_OTLP_SAMPLER_REMOTE_URL"
-
-	// PluginVersionEnv is a constant for the GF_PLUGIN_VERSION environment variable containing the plugin's version.
-	//
-	// Deprecated: Use build.GetBuildInfo().Version instead.
-	PluginVersionEnv = "GF_PLUGIN_VERSION"
-
 	// defaultRemoteSamplerServiceName is the default service name passed to the remote sampler when it cannot be
 	// determined from the build info.
 	defaultRemoteSamplerServiceName = "grafana-plugin"
@@ -83,13 +37,13 @@ func SetupPluginEnvironment(pluginID string) {
 func setupProfiler(pluginID string) {
 	// Enable profiler
 	profilerEnabled := false
-	if value, ok := os.LookupEnv(PluginProfilerEnvDeprecated); ok {
+	if value, ok := env.Lookup(env.ProfilerDeprecated); ok {
 		// compare value to plugin name
 		if value == pluginID {
 			profilerEnabled = true
 			logging.DefaultLogger.Warn("Use of GF_PLUGINS_PROFILER environment variable is deprecated and won't be supported in the future. Please use GF_PLUGIN_PROFILING_ENABLED instead.")
 		}
-	} else if value, ok = os.LookupEnv(PluginProfilingEnabledEnv); ok {
+	} else if value, ok = env.Lookup(env.ProfilingEnabled); ok {
 		if value == "true" {
 			profilerEnabled = true
 		}
@@ -97,11 +51,11 @@ func setupProfiler(pluginID string) {
 
 	if profilerEnabled {
 		profilerPort := "6060"
-		for _, env := range []string{PluginProfilerPortEnvDeprecated, PluginProfilingPortEnv} {
-			if value, ok := os.LookupEnv(env); ok {
+		for _, name := range []string{env.ProfilerPortDeprecated, env.ProfilingPort} {
+			if value, ok := env.Lookup(name); ok {
 				profilerPort = value
 
-				if env == PluginProfilerPortEnvDeprecated {
+				if name == env.ProfilerPortDeprecated {
 					logging.DefaultLogger.Warn("Use of GF_PLUGINS_PROFILER_PORT environment variable is deprecated and won't be supported in the future. Please use GF_PLUGIN_PROFILING_PORT instead.")
 				}
 
@@ -110,23 +64,23 @@ func setupProfiler(pluginID string) {
 		}
 
 		blockProfileRate := 0
-		if value, ok := os.LookupEnv(PluginProfilingBlockRateEnv); ok {
+		if value, ok := env.Lookup(env.ProfilingBlockRate); ok {
 			if value != "" {
 				var innerErr error
 				blockProfileRate, innerErr = strconv.Atoi(value)
 				if innerErr != nil {
-					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", PluginProfilingBlockRateEnv, "error", innerErr)
+					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", env.ProfilingBlockRate, "error", innerErr)
 				}
 			}
 		}
 
 		mutexProfileRate := 0
-		if value, ok := os.LookupEnv(PluginProfilingMutexRateEnv); ok {
+		if value, ok := env.Lookup(env.ProfilingMutexRate); ok {
 			if value != "" {
 				var innerErr error
 				mutexProfileRate, innerErr = strconv.Atoi(value)
 				if innerErr != nil {
-					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", PluginProfilingMutexRateEnv, "error", innerErr)
+					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", env.ProfilingMutexRate, "error", innerErr)
 				}
 			}
 		}
@@ -172,7 +126,7 @@ func getTracerCustomAttributes(pluginID string) []attribute.KeyValue {
 		pluginVersion = buildInfo.Version
 	}
 	if pluginVersion == "" {
-		if pv, ok := os.LookupEnv(PluginVersionEnv); ok {
+		if pv, ok := env.Lookup(env.PluginVersion); ok {
 			pluginVersion = pv
 		}
 	}
@@ -245,15 +199,15 @@ func getTracingConfig(buildInfoGetter buildinfo.Getter) tracingConfig {
 	var otelAddr, otelPropagation, samplerRemoteURL, samplerParamString string
 	var samplerType tracerprovider.SamplerType
 	var samplerParam float64
-	otelAddr, ok := os.LookupEnv(PluginTracingOpenTelemetryOTLPAddressEnv)
+	otelAddr, ok := env.Lookup(env.OTLPAddress)
 	if ok {
 		// Additional OTEL config
-		otelPropagation = os.Getenv(PluginTracingOpenTelemetryOTLPPropagationEnv)
+		otelPropagation = env.Get(env.OTLPPropagation)
 
 		// Sampling config
-		samplerType = tracerprovider.SamplerType(os.Getenv(PluginTracingSamplerTypeEnv))
-		samplerRemoteURL = os.Getenv(PluginTracingSamplerRemoteURL)
-		samplerParamString = os.Getenv(PluginTracingSamplerParamEnv)
+		samplerType = tracerprovider.SamplerType(env.Get(env.OTLPSamplerType))
+		samplerRemoteURL = env.Get(env.OTLPSamplerRemoteURL)
+		samplerParamString = env.Get(env.OTLPSamplerParam)
 		var err error
 		samplerParam, err = strconv.ParseFloat(samplerParamString, 64)
 		if err != nil {

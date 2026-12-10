@@ -5,44 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"time"
-)
 
-// Environment variables read by LoadConfig and New. Grafana sets them in the
-// plugin's process environment.
-const (
-	// ProviderURLEnv is the base URL of the OFREP-compatible endpoint that the
-	// Grafana instance hosting the plugin advertises. The OFREP provider
-	// appends /ofrep/v1/evaluate/flags/{key} to it.
-	ProviderURLEnv = "GF_INSTANCE_OPENFEATURE_PROVIDER_URL"
-	// ProviderTypeEnv is the kind of endpoint ProviderURLEnv points at:
-	// "static" (the host Grafana serving its own feature toggle
-	// configuration), or "features-service" or "ofrep" (a remote OFREP
-	// service). It is required when ProviderURLEnv is set. Unknown values are
-	// accepted, so a newer host can advertise a new provider type without
-	// breaking older plugins: every type is evaluated over OFREP.
-	ProviderTypeEnv = "GF_INSTANCE_OPENFEATURE_PROVIDER_TYPE"
-	// CacheTTLEnv is the host's advisory TTL for caching flag evaluation
-	// results, as an integer number of seconds so that plugins in any
-	// language can parse it. A value of 0, like an absent variable, means the
-	// host offers no caching advice and the plugin applies its own default;
-	// hosts must not use 0 to demand that caching be disabled.
-	CacheTTLEnv = "GF_INSTANCE_OPENFEATURE_CACHE_TTL"
-	// ContextEnv is a JSON object of host-owned evaluation context attributes
-	// with string values (for example namespace, stackId and slug). Callers
-	// must not override them.
-	ContextEnv = "GF_INSTANCE_OPENFEATURE_CONTEXT"
-	// EnabledTogglesEnv lists the feature toggles enabled on the Grafana
-	// instance, comma-separated. Without a provider URL, these are the flags
-	// that evaluate to true. It has the same value as config.EnabledFeatures.
-	EnabledTogglesEnv = "GF_INSTANCE_FEATURE_TOGGLES_ENABLE"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // ErrNotConfigured is returned by LoadConfig when the environment sets none of
-// the variables above: the process was not started by a Grafana that passes
+// the env.OpenFeature* variables or env.FeatureTogglesEnable: the process was not started by a Grafana that passes
 // feature flag configuration, or one that has nothing to pass. A more recent
 // version of Grafana may be required. New does not fail in this case.
 var ErrNotConfigured = errors.New("featureflags: no feature flag configuration in the environment")
@@ -66,18 +37,18 @@ type Config struct {
 	EnabledToggles []string
 }
 
-// LookupFunc looks up an environment variable, like os.LookupEnv.
+// LookupFunc looks up an environment variable, like env.Lookup.
 type LookupFunc func(key string) (string, bool)
 
 // LoadConfig reads the feature flag configuration from the environment
-// variables above, using lookup, or os.LookupEnv if lookup is nil.
+// variables above, using lookup, or env.Lookup if lookup is nil.
 //
 // It returns an error wrapping ErrNotConfigured, and a zero Config, when none
 // of the variables is set. Any other error means the host sent malformed
 // configuration, for example a provider URL without a provider type.
 func LoadConfig(lookup LookupFunc) (Config, error) {
 	if lookup == nil {
-		lookup = os.LookupEnv
+		lookup = env.Lookup
 	}
 
 	var cfg Config
@@ -88,17 +59,17 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 		return v
 	}
 
-	cfg.URL = get(ProviderURLEnv)
-	cfg.ProviderType = get(ProviderTypeEnv)
-	ttl := get(CacheTTLEnv)
-	attrs := get(ContextEnv)
-	toggles := get(EnabledTogglesEnv)
+	cfg.URL = get(env.OpenFeatureProviderURL)
+	cfg.ProviderType = get(env.OpenFeatureProviderType)
+	ttl := get(env.OpenFeatureCacheTTL)
+	attrs := get(env.OpenFeatureContext)
+	toggles := get(env.FeatureTogglesEnable)
 	if !found {
-		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_* nor %s is set", ErrNotConfigured, EnabledTogglesEnv)
+		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_* nor %s is set", ErrNotConfigured, env.FeatureTogglesEnable)
 	}
 
 	if cfg.URL != "" && cfg.ProviderType == "" {
-		return Config{}, fmt.Errorf("featureflags: %s is empty or not set although %s is set", ProviderTypeEnv, ProviderURLEnv)
+		return Config{}, fmt.Errorf("featureflags: %s is empty or not set although %s is set", env.OpenFeatureProviderType, env.OpenFeatureProviderURL)
 	}
 
 	var err error
@@ -108,13 +79,12 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 
 	if attrs != "" {
 		if err := json.Unmarshal([]byte(attrs), &cfg.ContextAttrs); err != nil {
-			return Config{}, fmt.Errorf("featureflags: parsing %s, value must be a JSON object of string attributes: %w", ContextEnv, err)
+			return Config{}, fmt.Errorf("featureflags: parsing %s, value must be a JSON object of string attributes: %w", env.OpenFeatureContext, err)
 		}
 	}
 
 	if toggles != "" {
-		// Kept exactly as config.FeatureToggles reads them: names are not
-		// trimmed, and empty names are kept.
+		// Names are not trimmed, and empty names are kept.
 		cfg.EnabledToggles = strings.Split(toggles, ",")
 	}
 	return cfg, nil
@@ -126,13 +96,13 @@ func parseCacheTTL(v string) (time.Duration, error) {
 	}
 	secs, err := strconv.ParseInt(v, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("featureflags: parsing %s, value must be an integer number of seconds: %w", CacheTTLEnv, err)
+		return 0, fmt.Errorf("featureflags: parsing %s, value must be an integer number of seconds: %w", env.OpenFeatureCacheTTL, err)
 	}
 	if secs < 0 {
-		return 0, fmt.Errorf("featureflags: parsing %s, value must be a non-negative integer number of seconds", CacheTTLEnv)
+		return 0, fmt.Errorf("featureflags: parsing %s, value must be a non-negative integer number of seconds", env.OpenFeatureCacheTTL)
 	}
 	if secs > math.MaxInt64/int64(time.Second) {
-		return 0, fmt.Errorf("featureflags: parsing %s, value %d seconds does not fit in a time.Duration", CacheTTLEnv, secs)
+		return 0, fmt.Errorf("featureflags: parsing %s, value %d seconds does not fit in a time.Duration", env.OpenFeatureCacheTTL, secs)
 	}
 	return time.Duration(secs) * time.Second, nil
 }

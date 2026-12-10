@@ -15,6 +15,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
@@ -105,7 +106,7 @@ func Run(provider app.Provider, opts ...RunOption) error {
 	}
 
 	if len(cfg.targets) == 0 {
-		cfg.targets = parseTargets(os.Getenv(EnvVarTarget))
+		cfg.targets = parseTargets(env.Get(env.AppTarget))
 	}
 	runnerTargets, err := resolveTargets(cfg.targets)
 	if err != nil {
@@ -244,8 +245,8 @@ func startRunner(runner app.Runnable, cfg *runConfig) (stop func()) {
 	}
 }
 
-// ErrNoSigningKeys is returned when neither auth.EnvVarGrafanaJWKSURL nor
-// auth.EnvVarGrafanaJWKS is set; Run then starts without an authenticator.
+// ErrNoSigningKeys is returned when neither env.JWKSURL nor
+// env.JWKS is set; Run then starts without an authenticator.
 var ErrNoSigningKeys = auth.ErrNoSigningKeys
 
 // resolveAuthentication resolves how requests are authenticated: with the

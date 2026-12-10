@@ -5,10 +5,9 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-)
 
-// PluginLogLevelEnv is the GF_PLUGIN_LOG_LEVEL environment variable, which sets the level of the logger that New creates.
-const PluginLogLevelEnv = "GF_PLUGIN_LOG_LEVEL"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+)
 
 // FormatPlugin is the JSON format that Grafana reads from a plugin process's stderr.
 // go-plugin parses each line with hclog's keys (@timestamp, @level and @message), so Grafana keeps the level and fields of each line.
@@ -20,7 +19,7 @@ const LevelTrace Level = slog.LevelDebug - 4
 // pluginTimeFormat is the only @timestamp layout go-plugin parses: it logs a line with any other layout as raw text, at debug.
 const pluginTimeFormat = "2006-01-02T15:04:05.000000Z07:00"
 
-// New returns a logger that writes FormatPlugin to stderr, at the level in PluginLogLevelEnv
+// New returns a logger that writes FormatPlugin to stderr, at the level in env.LogLevel
 // (trace, debug, info, warn or error), or at debug when it is unset or unknown.
 func New() *SLogLogger {
 	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: levelFromEnv()}))
@@ -75,7 +74,7 @@ func levelName(level Level) string {
 }
 
 func levelFromEnv() Level {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(PluginLogLevelEnv))) {
+	switch strings.ToLower(strings.TrimSpace(env.Get(env.LogLevel))) {
 	case "trace":
 		return LevelTrace
 	case "info":

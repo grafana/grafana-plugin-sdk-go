@@ -12,6 +12,7 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/stretchr/testify/require"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
@@ -41,8 +42,8 @@ func TestServerScopesOutgoingRequests(t *testing.T) {
 		}
 	}))
 	t.Cleanup(api.Close)
-	t.Setenv(auth.EnvVarAPIAccessCAPToken, "test-cap")
-	t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, exchangeAPI.URL)
+	t.Setenv(env.APIAccessCAPToken, "test-cap")
+	t.Setenv(env.APIAccessTokenExchangeURL, exchangeAPI.URL)
 	wrap, err := auth.NewTransportWrapper(auth.TransportConfig{Audiences: []string{delegationGroup}})
 	require.NoError(t, err)
 	client := &http.Client{Transport: wrap(nil)}

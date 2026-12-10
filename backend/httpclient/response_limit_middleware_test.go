@@ -10,7 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grafanacfg"
 )
 
 func TestResponseLimitMiddleware(t *testing.T) {
@@ -45,7 +46,7 @@ func TestResponseLimitMiddleware(t *testing.T) {
 	for _, tc := range tcs {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.envLimit != "" {
-				t.Setenv(responseLimitEnvVar, tc.envLimit)
+				t.Setenv(env.DataProxyResponseLimit, tc.envLimit)
 			}
 
 			mw := ResponseLimitMiddleware(tc.limit)
@@ -59,8 +60,8 @@ func TestResponseLimitMiddleware(t *testing.T) {
 
 			ctx := context.Background()
 			if tc.ctxLimit != nil {
-				ctx = config.WithGrafanaConfig(ctx, config.NewGrafanaCfg(map[string]string{
-					config.ResponseLimit: strconv.FormatInt(*tc.ctxLimit, 10),
+				ctx = grafanacfg.WithGrafanaConfig(ctx, grafanacfg.NewGrafanaCfg(map[string]string{
+					grafanacfg.ResponseLimit: strconv.FormatInt(*tc.ctxLimit, 10),
 				}))
 			}
 			if tc.requestLimit != nil {

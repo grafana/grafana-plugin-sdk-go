@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 func TestClientCfgFromEnv(t *testing.T) {
@@ -26,21 +28,21 @@ func TestClientCfgFromEnv(t *testing.T) {
 		{
 			description: "socks proxy not enabled, should return nil",
 			envVars: map[string]string{
-				PluginSecureSocksProxyEnabledEnvVarName:             "false",
-				PluginSecureSocksProxyAddressEnvVarName:             "localhost",
-				PluginSecureSocksProxyClientCertFilePathEnvVarName:  "cert",
-				PluginSecureSocksProxyClientKeyFilePathEnvVarName:   "key",
-				PluginSecureSocksProxyRootCACertFilePathsEnvVarName: "root_ca",
-				PluginSecureSocksProxyServerNameEnvVarName:          "server_name",
+				env.SecureSocksProxyEnabled:    "false",
+				env.SecureSocksProxyAddress:    "localhost",
+				env.SecureSocksProxyClientCert: "cert",
+				env.SecureSocksProxyClientKey:  "key",
+				env.SecureSocksProxyRootCACert: "root_ca",
+				env.SecureSocksProxyServerName: "server_name",
 			},
 			expected: nil,
 		},
 		{
 			description: "allowInsecure=true, should return config without tls fields filled",
 			envVars: map[string]string{
-				PluginSecureSocksProxyEnabledEnvVarName:       "true",
-				PluginSecureSocksProxyAddressEnvVarName:       "localhost",
-				PluginSecureSocksProxyAllowInsecureEnvVarName: "true",
+				env.SecureSocksProxyEnabled:       "true",
+				env.SecureSocksProxyAddress:       "localhost",
+				env.SecureSocksProxyAllowInsecure: "true",
 			},
 			expected: &ClientCfg{
 				ProxyAddress:  "localhost",
@@ -50,55 +52,55 @@ func TestClientCfgFromEnv(t *testing.T) {
 		{
 			description: "allowInsecure=false, client cert is required, should return nil",
 			envVars: map[string]string{
-				PluginSecureSocksProxyEnabledEnvVarName:       "true",
-				PluginSecureSocksProxyAddressEnvVarName:       "localhost",
-				PluginSecureSocksProxyAllowInsecureEnvVarName: "false",
+				env.SecureSocksProxyEnabled:       "true",
+				env.SecureSocksProxyAddress:       "localhost",
+				env.SecureSocksProxyAllowInsecure: "false",
 			},
 			expected: nil,
 		},
 		{
 			description: "allowInsecure=false, client key is required, should return nil",
 			envVars: map[string]string{
-				PluginSecureSocksProxyEnabledEnvVarName:            "true",
-				PluginSecureSocksProxyAddressEnvVarName:            "localhost",
-				PluginSecureSocksProxyAllowInsecureEnvVarName:      "false",
-				PluginSecureSocksProxyClientCertFilePathEnvVarName: "cert",
+				env.SecureSocksProxyEnabled:       "true",
+				env.SecureSocksProxyAddress:       "localhost",
+				env.SecureSocksProxyAllowInsecure: "false",
+				env.SecureSocksProxyClientCert:    "cert",
 			},
 			expected: nil,
 		},
 		{
 			description: "allowInsecure=false, root ca is required, should return nil",
 			envVars: map[string]string{
-				PluginSecureSocksProxyEnabledEnvVarName:            "true",
-				PluginSecureSocksProxyAddressEnvVarName:            "localhost",
-				PluginSecureSocksProxyAllowInsecureEnvVarName:      "false",
-				PluginSecureSocksProxyClientCertFilePathEnvVarName: "cert",
-				PluginSecureSocksProxyClientKeyFilePathEnvVarName:  "key",
+				env.SecureSocksProxyEnabled:       "true",
+				env.SecureSocksProxyAddress:       "localhost",
+				env.SecureSocksProxyAllowInsecure: "false",
+				env.SecureSocksProxyClientCert:    "cert",
+				env.SecureSocksProxyClientKey:     "key",
 			},
 			expected: nil,
 		},
 		{
 			description: "allowInsecure=false, server name is required, should return nil",
 			envVars: map[string]string{
-				PluginSecureSocksProxyEnabledEnvVarName:             "true",
-				PluginSecureSocksProxyAddressEnvVarName:             "localhost",
-				PluginSecureSocksProxyAllowInsecureEnvVarName:       "false",
-				PluginSecureSocksProxyClientCertFilePathEnvVarName:  "cert",
-				PluginSecureSocksProxyClientKeyFilePathEnvVarName:   "key",
-				PluginSecureSocksProxyRootCACertFilePathsEnvVarName: "root",
+				env.SecureSocksProxyEnabled:       "true",
+				env.SecureSocksProxyAddress:       "localhost",
+				env.SecureSocksProxyAllowInsecure: "false",
+				env.SecureSocksProxyClientCert:    "cert",
+				env.SecureSocksProxyClientKey:     "key",
+				env.SecureSocksProxyRootCACert:    "root",
 			},
 			expected: nil,
 		},
 		{
 			description: "allowInsecure=false, should return config with tls fields filled",
 			envVars: map[string]string{
-				PluginSecureSocksProxyEnabledEnvVarName:             "true",
-				PluginSecureSocksProxyAddressEnvVarName:             "localhost",
-				PluginSecureSocksProxyAllowInsecureEnvVarName:       "false",
-				PluginSecureSocksProxyClientCertFilePathEnvVarName:  testFilePath,
-				PluginSecureSocksProxyClientKeyFilePathEnvVarName:   testFilePath,
-				PluginSecureSocksProxyRootCACertFilePathsEnvVarName: fmt.Sprintf("%s %s", testFilePath, testFilePath),
-				PluginSecureSocksProxyServerNameEnvVarName:          "name",
+				env.SecureSocksProxyEnabled:       "true",
+				env.SecureSocksProxyAddress:       "localhost",
+				env.SecureSocksProxyAllowInsecure: "false",
+				env.SecureSocksProxyClientCert:    testFilePath,
+				env.SecureSocksProxyClientKey:     testFilePath,
+				env.SecureSocksProxyRootCACert:    fmt.Sprintf("%s %s", testFilePath, testFilePath),
+				env.SecureSocksProxyServerName:    "name",
 			},
 			expected: &ClientCfg{
 				ProxyAddress:  "localhost",

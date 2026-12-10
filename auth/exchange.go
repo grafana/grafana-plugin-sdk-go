@@ -7,11 +7,13 @@ import (
 
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 var (
 	// ErrNoCredentials means Grafana has not configured outgoing API access.
-	ErrNoCredentials = errors.New("no token exchange credentials: set " + EnvVarAPIAccessCAPToken + " and " + EnvVarAPIAccessTokenExchangeURL)
+	ErrNoCredentials = errors.New("no token exchange credentials: set " + env.APIAccessCAPToken + " and " + env.APIAccessTokenExchangeURL)
 	// ErrNoCaller means a caller is required but no usable identity is available.
 	ErrNoCaller = errors.New("the request has no caller")
 	// ErrNamespace means the request's namespace is missing or not covered by its caller.
@@ -26,15 +28,15 @@ type tokenExchanger struct {
 // newExchangerFromEnv returns ErrNoCredentials if neither the CAP token nor the
 // exchange URL is set, and an error if only one is.
 func newExchangerFromEnv() (*tokenExchanger, error) {
-	token := GetEnv(EnvVarAPIAccessCAPToken)
-	url := GetEnv(EnvVarAPIAccessTokenExchangeURL)
+	token := env.Get(env.APIAccessCAPToken)
+	url := env.Get(env.APIAccessTokenExchangeURL)
 	switch {
 	case token == "" && url == "":
 		return nil, ErrNoCredentials
 	case token == "":
-		return nil, fmt.Errorf("token exchange: %s is set but %s is not", EnvVarAPIAccessTokenExchangeURL, EnvVarAPIAccessCAPToken)
+		return nil, fmt.Errorf("token exchange: %s is set but %s is not", env.APIAccessTokenExchangeURL, env.APIAccessCAPToken)
 	case url == "":
-		return nil, fmt.Errorf("token exchange: %s is set but %s is not", EnvVarAPIAccessCAPToken, EnvVarAPIAccessTokenExchangeURL)
+		return nil, fmt.Errorf("token exchange: %s is set but %s is not", env.APIAccessCAPToken, env.APIAccessTokenExchangeURL)
 	}
 	client, err := authn.NewTokenExchangeClient(authn.TokenExchangeConfig{Token: token, TokenExchangeURL: url})
 	if err != nil {

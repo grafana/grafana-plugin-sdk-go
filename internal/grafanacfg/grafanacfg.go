@@ -1,4 +1,8 @@
-package config
+// Package grafanacfg holds the configuration Grafana passes with each request
+// (the GrafanaConfig of a PluginContext). The backend package exports it as
+// backend.GrafanaCfg; it lives here so that backend/proxy and backend/httpclient
+// can read it without linking backend.
+package grafanacfg
 
 import (
 	"context"
@@ -6,21 +10,12 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/togglelist"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
-	// EnabledFeatures lists the feature toggles enabled on the Grafana instance, comma-separated.
-	EnabledFeatures = "GF_INSTANCE_FEATURE_TOGGLES_ENABLE"
-	// PluginsForceTLS13 is a feature toggle that makes the plugin's HTTP clients use TLS 1.3 as
-	// both the minimum and maximum TLS version.
-	PluginsForceTLS13 = "pluginsForceTls13"
-
-	AppURL                           = "GF_APP_URL"
 	ConcurrentQueryCount             = "GF_CONCURRENT_QUERY_COUNT"
 	UserFacingDefaultError           = "GF_USER_FACING_DEFAULT_ERROR"
 	SQLRowLimit                      = "GF_SQL_ROW_LIMIT"
@@ -28,13 +23,12 @@ const (
 	SQLMaxIdleConnsDefault           = "GF_SQL_MAX_IDLE_CONNS_DEFAULT"
 	SQLMaxConnLifetimeSecondsDefault = "GF_SQL_MAX_CONN_LIFETIME_SECONDS_DEFAULT"
 	ResponseLimit                    = "GF_RESPONSE_LIMIT"
-	AppClientSecret                  = "GF_PLUGIN_APP_CLIENT_SECRET" // nolint:gosec
 	LiveClientQueueMaxSize           = "GF_LIVE_CLIENT_QUEUE_MAX_SIZE"
 )
 
 // proxySecureSocksClientKeyContents is proxy.PluginSecureSocksProxyClientKeyContents. The
 // proxy package reads the rest of the secure socks proxy settings from GrafanaCfg
-// (proxy.ClientCfgFromGrafanaConfig); config does not import it, so that it stays cheap to link.
+// (proxy.ClientCfgFromGrafanaConfig); grafanacfg does not import it, so that it stays cheap to link.
 const proxySecureSocksClientKeyContents = "GF_SECURE_SOCKS_DATASOURCE_PROXY_CLIENT_KEY_VAL"
 
 // GrafanaCfg represents Grafana configuration
@@ -78,11 +72,6 @@ func (c *GrafanaCfg) Config() map[string]string {
 // Get returns a value from the config map
 func (c *GrafanaCfg) Get(key string) string {
 	return c.config[key]
-}
-
-// FeatureToggles returns the feature toggles that Grafana enables for the plugin.
-func (c *GrafanaCfg) FeatureToggles() FeatureToggles {
-	return FeatureToggles{enabled: togglelist.New(c.config[EnabledFeatures])}
 }
 
 func (c *GrafanaCfg) Equal(c2 *GrafanaCfg) bool {
@@ -176,28 +165,6 @@ func (c *GrafanaCfg) ProxyHash() string {
 	return base64.StdEncoding.EncodeToString(block.Bytes[bl-3:])
 }
 
-// FeatureToggles represents Grafana feature toggles.
-type FeatureToggles struct {
-	enabled togglelist.List
-}
-
-// IsEnabled returns true if feature f is one of the enabled feature toggles.
-func (ft FeatureToggles) IsEnabled(f string) bool {
-	return ft.enabled.Contains(f)
-}
-
-func (c *GrafanaCfg) AppURL() (string, error) {
-	url, ok := c.config[AppURL]
-	if !ok {
-		// Fallback to environment variable for backwards compatibility
-		url = os.Getenv(AppURL)
-		if url == "" {
-			return "", errors.New("app URL not set in config. A more recent version of Grafana may be required")
-		}
-	}
-	return url, nil
-}
-
 func (c *GrafanaCfg) ConcurrentQueryCount() (int, error) {
 	count, ok := c.config[ConcurrentQueryCount]
 	if !ok {
@@ -288,17 +255,4 @@ func (c *GrafanaCfg) ResponseLimit() int64 {
 		return 0
 	}
 	return i
-}
-
-func (c *GrafanaCfg) PluginAppClientSecret() (string, error) {
-	value, ok := c.config[AppClientSecret]
-	if !ok {
-		// Fallback to environment variable for backwards compatibility
-		value = os.Getenv(AppClientSecret)
-		if value == "" {
-			return "", errors.New("PluginAppClientSecret not set in config")
-		}
-	}
-
-	return value, nil
 }

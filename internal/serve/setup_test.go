@@ -5,6 +5,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
@@ -29,8 +30,8 @@ func TestGetTracingConfig(t *testing.T) {
 		{
 			name: "otel with default sampler",
 			env: map[string]string{
-				PluginTracingOpenTelemetryOTLPAddressEnv:     "127.0.0.1:10000",
-				PluginTracingOpenTelemetryOTLPPropagationEnv: "jaeger",
+				env.OTLPAddress:     "127.0.0.1:10000",
+				env.OTLPPropagation: "jaeger",
 			},
 			expEnabled: true,
 			expCfg: tracingConfig{
@@ -46,10 +47,10 @@ func TestGetTracingConfig(t *testing.T) {
 		{
 			name: "otel with sampler and sampler param",
 			env: map[string]string{
-				PluginTracingOpenTelemetryOTLPAddressEnv:     "127.0.0.1:10000",
-				PluginTracingOpenTelemetryOTLPPropagationEnv: "jaeger",
-				PluginTracingSamplerTypeEnv:                  "rateLimiting",
-				PluginTracingSamplerParamEnv:                 "0.5",
+				env.OTLPAddress:      "127.0.0.1:10000",
+				env.OTLPPropagation:  "jaeger",
+				env.OTLPSamplerType:  "rateLimiting",
+				env.OTLPSamplerParam: "0.5",
 			},
 			expEnabled: true,
 			expCfg: tracingConfig{
@@ -65,11 +66,11 @@ func TestGetTracingConfig(t *testing.T) {
 		{
 			name: "otel with remote sampler",
 			env: map[string]string{
-				PluginTracingOpenTelemetryOTLPAddressEnv:     "127.0.0.1:10000",
-				PluginTracingOpenTelemetryOTLPPropagationEnv: "jaeger",
-				PluginTracingSamplerTypeEnv:                  "remote",
-				PluginTracingSamplerParamEnv:                 "0.5",
-				PluginTracingSamplerRemoteURL:                "127.0.0.1:10001",
+				env.OTLPAddress:          "127.0.0.1:10000",
+				env.OTLPPropagation:      "jaeger",
+				env.OTLPSamplerType:      "remote",
+				env.OTLPSamplerParam:     "0.5",
+				env.OTLPSamplerRemoteURL: "127.0.0.1:10001",
 			},
 			expEnabled: true,
 			expCfg: tracingConfig{
@@ -88,11 +89,11 @@ func TestGetTracingConfig(t *testing.T) {
 		{
 			name: "otel with remote sampler and buildinfo service name",
 			env: map[string]string{
-				PluginTracingOpenTelemetryOTLPAddressEnv:     "127.0.0.1:10000",
-				PluginTracingOpenTelemetryOTLPPropagationEnv: "jaeger",
-				PluginTracingSamplerTypeEnv:                  "remote",
-				PluginTracingSamplerParamEnv:                 "0.5",
-				PluginTracingSamplerRemoteURL:                "127.0.0.1:10001",
+				env.OTLPAddress:          "127.0.0.1:10000",
+				env.OTLPPropagation:      "jaeger",
+				env.OTLPSamplerType:      "remote",
+				env.OTLPSamplerParam:     "0.5",
+				env.OTLPSamplerRemoteURL: "127.0.0.1:10001",
 			},
 			buildInfoGetter: buildinfo.GetterFunc(func() (buildinfo.Info, error) {
 				return buildinfo.Info{PluginID: "my-example-datasource"}, nil

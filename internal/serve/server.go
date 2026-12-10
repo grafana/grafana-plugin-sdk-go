@@ -4,34 +4,17 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/pprof"
-	"os"
 	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 const (
-	// EnvVarServerAddress, when set, runs the plugin in server mode, serving
-	// its gRPC on this address, such as ":50051". See ServeServer.
-	//
-	// This is EXPERIMENTAL and is subject to change.
-	EnvVarServerAddress = "GF_PLUGIN_SERVER_ADDRESS"
-
-	// EnvVarAdminAddress is the address of server mode's admin HTTP server.
-	// It defaults to ":9090".
-	EnvVarAdminAddress = "GF_PLUGIN_ADMIN_ADDRESS"
-
-	// EnvVarAdminPprof, set to "true", adds /debug/pprof to the admin server.
-	EnvVarAdminPprof = "GF_PLUGIN_ADMIN_PPROF"
-
-	// EnvVarServerShutdownTimeout bounds how long server mode lets calls in
-	// flight finish on shutdown, as a Go duration such as "30s". It defaults
-	// to 10s.
-	EnvVarServerShutdownTimeout = "GF_PLUGIN_SERVER_SHUTDOWN_TIMEOUT"
-
-	// DefaultAdminAddress is the admin address when EnvVarAdminAddress is unset.
+	// DefaultAdminAddress is the admin address when env.AdminAddress is unset.
 	DefaultAdminAddress          = ":9090"
 	defaultServerShutdownTimeout = 10 * time.Second
 
@@ -56,12 +39,12 @@ type ServerSettings struct {
 }
 
 // ServerSettingsFromEnv returns the server mode settings in the environment,
-// and whether server mode is enabled: it is when EnvVarServerAddress is set.
+// and whether server mode is enabled: it is when env.ServerAddress is set.
 func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 	s := ServerSettings{
-		Address:         os.Getenv(EnvVarServerAddress),
-		AdminAddress:    os.Getenv(EnvVarAdminAddress),
-		Pprof:           os.Getenv(EnvVarAdminPprof) == "true",
+		Address:         env.Get(env.ServerAddress),
+		AdminAddress:    env.Get(env.AdminAddress),
+		Pprof:           env.Get(env.AdminPprof) == "true",
 		ShutdownTimeout: defaultServerShutdownTimeout,
 	}
 	if s.Address == "" {
@@ -70,10 +53,10 @@ func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 	if s.AdminAddress == "" {
 		s.AdminAddress = DefaultAdminAddress
 	}
-	if v := os.Getenv(EnvVarServerShutdownTimeout); v != "" {
+	if v := env.Get(env.ServerShutdownTimeout); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			return s, true, fmt.Errorf("%s: %w", EnvVarServerShutdownTimeout, err)
+			return s, true, fmt.Errorf("%s: %w", env.ServerShutdownTimeout, err)
 		}
 		s.ShutdownTimeout = d
 	}

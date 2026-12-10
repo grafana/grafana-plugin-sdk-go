@@ -9,45 +9,39 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grafanacfg"
 )
 
 func TestClientCfgFromGrafanaConfig(t *testing.T) {
 	t.Run("GrafanaConfigFromContext", func(t *testing.T) {
 		tcs := []struct {
-			name                   string
-			cfg                    *config.GrafanaCfg
-			expectedFeatureToggles config.FeatureToggles
-			expectedProxy          *proxy.ClientCfg
+			name          string
+			cfg           *grafanacfg.GrafanaCfg
+			expectedProxy *proxy.ClientCfg
 		}{
 			{
-				name:                   "nil config",
-				cfg:                    nil,
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          nil,
+				name:          "nil config",
+				cfg:           nil,
+				expectedProxy: nil,
 			},
 			{
-				name:                   "empty config",
-				cfg:                    &config.GrafanaCfg{},
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          nil,
+				name:          "empty config",
+				cfg:           &grafanacfg.GrafanaCfg{},
+				expectedProxy: nil,
 			},
 			{
-				name:                   "nil config map",
-				cfg:                    config.NewGrafanaCfg(nil),
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          nil,
+				name:          "nil config map",
+				cfg:           grafanacfg.NewGrafanaCfg(nil),
+				expectedProxy: nil,
 			},
 			{
-				name:                   "empty config map",
-				cfg:                    config.NewGrafanaCfg(make(map[string]string)),
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          nil,
+				name:          "empty config map",
+				cfg:           grafanacfg.NewGrafanaCfg(make(map[string]string)),
+				expectedProxy: nil,
 			},
 			{
-				name: "feature toggles and proxy enabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                   "TestFeature",
+				name: "proxy enabled",
+				cfg: grafanacfg.NewGrafanaCfg(map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:      "true",
 					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:   "localhost",
@@ -55,9 +49,6 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyClientCert:   "clientCert",
 					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
 				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "TestFeature",
-				}).FeatureToggles(),
 				expectedProxy: &proxy.ClientCfg{
 					ClientCert:   "clientCert",           // nolint:staticcheck
 					ClientKey:    "clientKey",            // nolint:staticcheck
@@ -67,9 +58,8 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 				},
 			},
 			{
-				name: "feature toggles enabled and proxy disabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                   "TestFeature",
+				name: "proxy disabled",
+				cfg: grafanacfg.NewGrafanaCfg(map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:      "false",
 					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:   "localhost",
@@ -77,15 +67,11 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyClientCert:   "clientCert",
 					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
 				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "TestFeature",
-				}).FeatureToggles(),
 				expectedProxy: nil,
 			},
 			{
 				name: "feature toggles disabled and proxy enabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                   "",
+				cfg: grafanacfg.NewGrafanaCfg(map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:      "true",
 					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:   "localhost",
@@ -93,9 +79,6 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyClientCert:   "clientCert",
 					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
 				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "",
-				}).FeatureToggles(),
 				expectedProxy: &proxy.ClientCfg{
 					ClientCert:   "clientCert",           // nolint:staticcheck
 					ClientKey:    "clientKey",            // nolint:staticcheck
@@ -106,8 +89,7 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 			},
 			{
 				name: "feature toggles disabled and insecure proxy enabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                    "",
+				cfg: grafanacfg.NewGrafanaCfg(map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:       "true",
 					proxy.PluginSecureSocksProxyProxyAddress:  "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:    "localhost",
@@ -116,9 +98,6 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyRootCAs:       "rootCACert",
 					proxy.PluginSecureSocksProxyAllowInsecure: "true",
 				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "",
-				}).FeatureToggles(),
 				expectedProxy: &proxy.ClientCfg{
 					ClientCert:    "clientCert",           // nolint:staticcheck
 					ClientKey:     "clientKey",            // nolint:staticcheck
@@ -130,8 +109,7 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 			},
 			{
 				name: "feature toggles disabled and secure proxy enabled with file contents",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                         "",
+				cfg: grafanacfg.NewGrafanaCfg(map[string]string{
 					proxy.PluginSecureSocksProxyEnabled:            "true",
 					proxy.PluginSecureSocksProxyProxyAddress:       "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:         "localhost",
@@ -143,9 +121,6 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyRootCAsContents:    "rootCACert,rootCACert2",
 					proxy.PluginSecureSocksProxyAllowInsecure:      "true",
 				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "",
-				}).FeatureToggles(),
 				expectedProxy: &proxy.ClientCfg{
 					ClientCert:    "./clientCert", // nolint:staticcheck
 					ClientCertVal: "clientCert",
@@ -161,10 +136,9 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 		}
 
 		for _, tc := range tcs {
-			ctx := config.WithGrafanaConfig(context.Background(), tc.cfg)
-			cfg := config.GrafanaConfigFromContext(ctx)
+			ctx := grafanacfg.WithGrafanaConfig(context.Background(), tc.cfg)
+			cfg := grafanacfg.GrafanaConfigFromContext(ctx)
 
-			require.Equal(t, tc.expectedFeatureToggles, cfg.FeatureToggles())
 			clientCfg, err := proxy.ClientCfgFromGrafanaConfig(cfg)
 			assert.NoError(t, err)
 
@@ -173,9 +147,9 @@ func TestClientCfgFromGrafanaConfig(t *testing.T) {
 	})
 }
 
-// config.ProxyHash reads the client key contents under its own copy of the key name.
+// grafanacfg.ProxyHash reads the client key contents under its own copy of the key name.
 func TestProxyHashReadsClientKeyContents(t *testing.T) {
 	key := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte{1, 2, 3, 4}})
-	cfg := config.NewGrafanaCfg(map[string]string{proxy.PluginSecureSocksProxyClientKeyContents: string(key)})
+	cfg := grafanacfg.NewGrafanaCfg(map[string]string{proxy.PluginSecureSocksProxyClientKeyContents: string(key)})
 	require.NotEmpty(t, cfg.ProxyHash())
 }

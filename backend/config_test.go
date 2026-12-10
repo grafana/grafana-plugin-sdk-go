@@ -5,45 +5,17 @@ import (
 	"encoding/pem"
 	"fmt"
 	mathrand "math/rand"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
 )
-
-func TestAppURL(t *testing.T) {
-	t.Run("it should return the configured app URL", func(t *testing.T) {
-		cfg := config.NewGrafanaCfg(map[string]string{
-			config.AppURL: "http://localhost:3000",
-		})
-		url, err := cfg.AppURL()
-		require.NoError(t, err)
-		require.Equal(t, "http://localhost:3000", url)
-	})
-
-	t.Run("it should return an error if the app URL is missing", func(t *testing.T) {
-		cfg := config.NewGrafanaCfg(map[string]string{})
-		_, err := cfg.AppURL()
-		require.Error(t, err)
-	})
-
-	t.Run("it should return the configured app URL from env", func(t *testing.T) {
-		_ = os.Setenv(config.AppURL, "http://localhost-env:3000")
-		defer func() { _ = os.Unsetenv(config.AppURL) }()
-		cfg := config.NewGrafanaCfg(map[string]string{})
-		v, err := cfg.AppURL()
-		require.NoError(t, err)
-		require.Equal(t, "http://localhost-env:3000", v)
-	})
-}
 
 func TestUserFacingDefaultError(t *testing.T) {
 	t.Run("it should return the configured default error message", func(t *testing.T) {
-		cfg := config.NewGrafanaCfg(map[string]string{
-			config.UserFacingDefaultError: "something failed",
+		cfg := NewGrafanaCfg(map[string]string{
+			UserFacingDefaultError: "something failed",
 		})
 		v, err := cfg.UserFacingDefaultError()
 		require.NoError(t, err)
@@ -51,7 +23,7 @@ func TestUserFacingDefaultError(t *testing.T) {
 	})
 
 	t.Run("it should return an error if the default error message is missing", func(t *testing.T) {
-		cfg := config.NewGrafanaCfg(map[string]string{})
+		cfg := NewGrafanaCfg(map[string]string{})
 		_, err := cfg.UserFacingDefaultError()
 		require.Error(t, err)
 	})
@@ -59,11 +31,11 @@ func TestUserFacingDefaultError(t *testing.T) {
 
 func TestSql(t *testing.T) {
 	t.Run("it should return the configured sql default values", func(t *testing.T) {
-		cfg := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:                      "5",
-			config.SQLMaxOpenConnsDefault:           "11",
-			config.SQLMaxIdleConnsDefault:           "22",
-			config.SQLMaxConnLifetimeSecondsDefault: "33",
+		cfg := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:                      "5",
+			SQLMaxOpenConnsDefault:           "11",
+			SQLMaxIdleConnsDefault:           "22",
+			SQLMaxConnLifetimeSecondsDefault: "33",
 		})
 		v, err := cfg.SQL()
 		require.NoError(t, err)
@@ -74,28 +46,28 @@ func TestSql(t *testing.T) {
 	})
 
 	t.Run("it should return an error if any of the defaults is missing", func(t *testing.T) {
-		cfg1 := config.NewGrafanaCfg(map[string]string{
-			config.SQLMaxOpenConnsDefault:           "11",
-			config.SQLMaxIdleConnsDefault:           "22",
-			config.SQLMaxConnLifetimeSecondsDefault: "33",
+		cfg1 := NewGrafanaCfg(map[string]string{
+			SQLMaxOpenConnsDefault:           "11",
+			SQLMaxIdleConnsDefault:           "22",
+			SQLMaxConnLifetimeSecondsDefault: "33",
 		})
 
-		cfg2 := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:                      "5",
-			config.SQLMaxIdleConnsDefault:           "22",
-			config.SQLMaxConnLifetimeSecondsDefault: "33",
+		cfg2 := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:                      "5",
+			SQLMaxIdleConnsDefault:           "22",
+			SQLMaxConnLifetimeSecondsDefault: "33",
 		})
 
-		cfg3 := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:                      "5",
-			config.SQLMaxOpenConnsDefault:           "11",
-			config.SQLMaxConnLifetimeSecondsDefault: "33",
+		cfg3 := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:                      "5",
+			SQLMaxOpenConnsDefault:           "11",
+			SQLMaxConnLifetimeSecondsDefault: "33",
 		})
 
-		cfg4 := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:            "5",
-			config.SQLMaxOpenConnsDefault: "11",
-			config.SQLMaxIdleConnsDefault: "22",
+		cfg4 := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:            "5",
+			SQLMaxOpenConnsDefault: "11",
+			SQLMaxIdleConnsDefault: "22",
 		})
 
 		_, err := cfg1.SQL()
@@ -112,32 +84,32 @@ func TestSql(t *testing.T) {
 	})
 
 	t.Run("it should return an error if any of the defaults is not an integer", func(t *testing.T) {
-		cfg1 := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:                      "not-an-integer",
-			config.SQLMaxOpenConnsDefault:           "11",
-			config.SQLMaxIdleConnsDefault:           "22",
-			config.SQLMaxConnLifetimeSecondsDefault: "33",
+		cfg1 := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:                      "not-an-integer",
+			SQLMaxOpenConnsDefault:           "11",
+			SQLMaxIdleConnsDefault:           "22",
+			SQLMaxConnLifetimeSecondsDefault: "33",
 		})
 
-		cfg2 := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:                      "5",
-			config.SQLMaxOpenConnsDefault:           "11",
-			config.SQLMaxIdleConnsDefault:           "not-an-integer",
-			config.SQLMaxConnLifetimeSecondsDefault: "33",
+		cfg2 := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:                      "5",
+			SQLMaxOpenConnsDefault:           "11",
+			SQLMaxIdleConnsDefault:           "not-an-integer",
+			SQLMaxConnLifetimeSecondsDefault: "33",
 		})
 
-		cfg3 := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:                      "5",
-			config.SQLMaxOpenConnsDefault:           "11",
-			config.SQLMaxIdleConnsDefault:           "not-an-integer",
-			config.SQLMaxConnLifetimeSecondsDefault: "33",
+		cfg3 := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:                      "5",
+			SQLMaxOpenConnsDefault:           "11",
+			SQLMaxIdleConnsDefault:           "not-an-integer",
+			SQLMaxConnLifetimeSecondsDefault: "33",
 		})
 
-		cfg4 := config.NewGrafanaCfg(map[string]string{
-			config.SQLRowLimit:                      "5",
-			config.SQLMaxOpenConnsDefault:           "11",
-			config.SQLMaxIdleConnsDefault:           "22",
-			config.SQLMaxConnLifetimeSecondsDefault: "not-an-integer",
+		cfg4 := NewGrafanaCfg(map[string]string{
+			SQLRowLimit:                      "5",
+			SQLMaxOpenConnsDefault:           "11",
+			SQLMaxIdleConnsDefault:           "22",
+			SQLMaxConnLifetimeSecondsDefault: "not-an-integer",
 		})
 
 		_, err := cfg1.SQL()
@@ -151,26 +123,6 @@ func TestSql(t *testing.T) {
 
 		_, err = cfg4.SQL()
 		require.ErrorContains(t, err, "not a valid integer")
-	})
-}
-
-func TestPluginAppClientSecret(t *testing.T) {
-	t.Run("it should return the configured PluginAppClientSecret", func(t *testing.T) {
-		cfg := config.NewGrafanaCfg(map[string]string{
-			config.AppClientSecret: "client-secret",
-		})
-		v, err := cfg.PluginAppClientSecret()
-		require.NoError(t, err)
-		require.Equal(t, "client-secret", v)
-	})
-
-	t.Run("it should return the configured PluginAppClientSecret from env", func(t *testing.T) {
-		_ = os.Setenv(config.AppClientSecret, "client-secret")
-		defer func() { _ = os.Unsetenv(config.AppClientSecret) }()
-		cfg := config.NewGrafanaCfg(map[string]string{})
-		v, err := cfg.PluginAppClientSecret()
-		require.NoError(t, err)
-		require.Equal(t, "client-secret", v)
 	})
 }
 
@@ -322,7 +274,7 @@ func BenchmarkProxyHash(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		kBytes[88] = b64chars[mathrand.Intn(64)] //nolint:gosec
 		cm[proxy.PluginSecureSocksProxyClientKeyContents] = string(kBytes)
-		cfg := config.NewGrafanaCfg(cm)
+		cfg := NewGrafanaCfg(cm)
 		hash := cfg.ProxyHash()
 		if hash[0] == 'a' {
 			count++

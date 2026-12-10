@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
 
@@ -134,7 +133,7 @@ type PluginContext struct {
 	DataSourceInstanceSettings *DataSourceInstanceSettings
 
 	// GrafanaConfig is the configuration settings provided by Grafana.
-	GrafanaConfig *config.GrafanaCfg
+	GrafanaConfig *GrafanaCfg
 
 	// UserAgent is the user agent of the Grafana server that initiated the gRPC request.
 	// Will only be set if request is made from Grafana v10.2.0 or later.

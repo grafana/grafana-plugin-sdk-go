@@ -25,21 +25,22 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // TestClient runs the whole chain with real code and fake servers: a signed
 // token arrives with a request, the SDK checks it, and a handler reads a team
 // with a client made once, when the plugin started.
 func TestClient(t *testing.T) {
-	env := newEnvironment(t, ok)
+	te := newEnvironment(t, ok)
 
 	// When the plugin starts.
 	client, err := New()
 	require.NoError(t, err)
 
 	t.Run("a handler acts for the request's caller", func(t *testing.T) {
-		env.reset()
-		ctx := env.request(t, "Bearer "+env.callerToken)
+		te.reset()
+		ctx := te.request(t, "Bearer "+te.callerToken)
 
 		// What a handler does: pass on the request's context.
 		var team struct{ Name string }
@@ -48,8 +49,8 @@ func TestClient(t *testing.T) {
 		require.Equal(t, http.StatusOK, status)
 		require.Equal(t, "team-a", team.Name)
 
-		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"iam.grafana.app"}, SubjectToken: env.callerToken}}, env.exchanges, "the URL's API group is the audience")
-		r := env.only(t)
+		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"iam.grafana.app"}, SubjectToken: te.callerToken}}, te.exchanges, "the URL's API group is the audience")
+		r := te.only(t)
 		require.Equal(t, "Bearer for-caller", r.Header.Get("Authorization"), "the API server sees the caller")
 		require.Equal(t, "for-caller", r.Header.Get(auth.AccessTokenHeader))
 		require.Equal(t, "/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/team-a", r.URL.Path)
@@ -57,75 +58,75 @@ func TestClient(t *testing.T) {
 	})
 
 	t.Run("the plugin's own work acts as the plugin", func(t *testing.T) {
-		env.reset()
+		te.reset()
 
 		// Such as a background job, with no request.
 		_, err := get(auth.WithAllNamespaces(context.Background()), client, "/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/team-a", new(map[string]any))
 		require.NoError(t, err)
 
-		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "*", Audiences: []string{"iam.grafana.app"}}}, env.exchanges)
-		require.Equal(t, "Bearer for-plugin", env.only(t).Header.Get("Authorization"))
+		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "*", Audiences: []string{"iam.grafana.app"}}}, te.exchanges)
+		require.Equal(t, "Bearer for-plugin", te.only(t).Header.Get("Authorization"))
 	})
 
 	t.Run("an SDK request with no caller acts as the plugin in its namespace", func(t *testing.T) {
-		env.reset()
-		ctx := env.request(t, "")
+		te.reset()
+		ctx := te.request(t, "")
 
 		_, err := get(ctx, client, "/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/team-a", new(map[string]any))
 		require.NoError(t, err)
-		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"iam.grafana.app"}}}, env.exchanges)
-		require.Equal(t, "Bearer for-plugin", env.only(t).Header.Get("Authorization"))
+		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"iam.grafana.app"}}}, te.exchanges)
+		require.Equal(t, "Bearer for-plugin", te.only(t).Header.Get("Authorization"))
 	})
 
 	t.Run("with RequireCaller, nothing acts as the plugin", func(t *testing.T) {
-		env.reset()
+		te.reset()
 		client, err := New(WithRequireCaller())
 		require.NoError(t, err)
 
 		_, err = get(auth.WithAllNamespaces(context.Background()), client, "/apis/g/v1/things", new(map[string]any))
 		require.ErrorIs(t, err, auth.ErrNoCaller)
-		_, err = get(env.request(t, ""), client, "/apis/g/v1/things", new(map[string]any))
+		_, err = get(te.request(t, ""), client, "/apis/g/v1/things", new(map[string]any))
 		require.ErrorIs(t, err, auth.ErrNoCaller)
-		require.Empty(t, env.exchanges)
-		require.Empty(t, env.requests)
+		require.Empty(t, te.exchanges)
+		require.Empty(t, te.requests)
 	})
 
 	t.Run("v3 integration scopes a wildcard caller before calling its handler", func(t *testing.T) {
-		env.reset()
-		incoming := metadata.NewIncomingContext(context.Background(), metadata.Pairs(auth.AccessTokenMetadataKey, env.wildcardCallerToken))
-		ctx, err := auth.NewRequestAuthenticator(env.settings).AuthenticateMetadata(incoming)
+		te.reset()
+		incoming := metadata.NewIncomingContext(context.Background(), metadata.Pairs(auth.AccessTokenMetadataKey, te.wildcardCallerToken))
+		ctx, err := auth.NewRequestAuthenticator(te.settings).AuthenticateMetadata(incoming)
 		require.NoError(t, err)
 		_, err = get(ctx, client, "/api/user", new(map[string]any))
 		require.ErrorIs(t, err, auth.ErrNamespace)
-		require.Empty(t, env.exchanges)
-		require.Empty(t, env.requests)
+		require.Empty(t, te.exchanges)
+		require.Empty(t, te.requests)
 
 		// The v3 integration reads this namespace from the incoming request.
 		ctx, err = auth.WithRequestNamespace(ctx, "stacks-1")
 		require.NoError(t, err)
 		_, err = get(ctx, client, "/api/user", new(map[string]any))
 		require.NoError(t, err)
-		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"grafana"}, SubjectToken: env.wildcardCallerToken}}, env.exchanges)
-		require.Equal(t, "Bearer for-caller", env.only(t).Header.Get("Authorization"))
+		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"grafana"}, SubjectToken: te.wildcardCallerToken}}, te.exchanges)
+		require.Equal(t, "Bearer for-caller", te.only(t).Header.Get("Authorization"))
 	})
 
 	t.Run("cancellation stops background requests", func(t *testing.T) {
-		env.reset()
+		te.reset()
 		ctx, cancel := context.WithCancel(auth.WithAllNamespaces(context.Background()))
 		cancel()
 		_, err := get(ctx, client, "/api/user", new(map[string]any))
 		require.ErrorIs(t, err, context.Canceled)
-		require.Empty(t, env.exchanges)
-		require.Empty(t, env.requests)
+		require.Empty(t, te.exchanges)
+		require.Empty(t, te.requests)
 	})
 }
 
 func TestAudiences(t *testing.T) {
-	env := newEnvironment(t, ok)
+	te := newEnvironment(t, ok)
 	contexts := map[string]context.Context{
-		"caller":         env.request(t, "Bearer "+env.callerToken),
+		"caller":         te.request(t, "Bearer "+te.callerToken),
 		"background":     auth.WithAllNamespaces(context.Background()),
-		"SDK background": env.request(t, ""),
+		"SDK background": te.request(t, ""),
 	}
 	// The URL's audience, for each path, when no audiences are set.
 	fromURL := map[string][]string{
@@ -161,11 +162,11 @@ func TestAudiences(t *testing.T) {
 						// A new client for each path, so no token is cached.
 						client, err := New(tc.opts...)
 						require.NoError(t, err)
-						env.reset()
+						te.reset()
 						_, err = get(ctx, client, path, new(map[string]any))
 						require.NoError(t, err)
-						require.Len(t, env.exchanges, 1, path)
-						require.Equal(t, want, env.exchanges[0].Audiences, path)
+						require.Len(t, te.exchanges, 1, path)
+						require.Equal(t, want, te.exchanges[0].Audiences, path)
 					}
 				})
 			}
@@ -176,26 +177,26 @@ func TestAudiences(t *testing.T) {
 func TestConcurrentIdentities(t *testing.T) {
 	// Valid signed responses exercise the exchange client's cache as well as
 	// identity selection. Each request must retain its own identity on the wire.
-	env := newEnvironment(t, func(w http.ResponseWriter, r *http.Request) {
+	te := newEnvironment(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+r.URL.Query().Get("expected") {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
 		ok(w, r)
 	})
-	env.tokens[""] = env.pluginToken
-	env.tokens[env.callerToken] = env.callerToken
-	env.tokens[env.otherCallerToken] = env.otherCallerToken
+	te.tokens[""] = te.pluginToken
+	te.tokens[te.callerToken] = te.callerToken
+	te.tokens[te.otherCallerToken] = te.otherCallerToken
 	client, err := New()
 	require.NoError(t, err)
 	callers := []struct {
 		ctx   context.Context
 		token string
 	}{
-		{env.request(t, "Bearer "+env.callerToken), env.callerToken},
-		{env.request(t, "Bearer "+env.otherCallerToken), env.otherCallerToken},
-		{env.request(t, ""), env.pluginToken},
-		{auth.WithAllNamespaces(context.Background()), env.pluginToken},
+		{te.request(t, "Bearer "+te.callerToken), te.callerToken},
+		{te.request(t, "Bearer "+te.otherCallerToken), te.otherCallerToken},
+		{te.request(t, ""), te.pluginToken},
+		{auth.WithAllNamespaces(context.Background()), te.pluginToken},
 	}
 	for _, caller := range callers {
 		status, err := get(caller.ctx, client, "/api/user?expected="+caller.token, new(map[string]any))
@@ -221,9 +222,9 @@ func TestConcurrentIdentities(t *testing.T) {
 	}
 	// Both SDK requests and background work cache their credentials. There are
 	// four distinct exchanges: two callers, plus the plugin in two namespaces.
-	env.mu.Lock()
-	defer env.mu.Unlock()
-	require.Len(t, env.exchanges, len(callers))
+	te.mu.Lock()
+	defer te.mu.Unlock()
+	require.Len(t, te.exchanges, len(callers))
 }
 
 func TestNewErrors(t *testing.T) {
@@ -239,16 +240,16 @@ func TestNewErrors(t *testing.T) {
 		require.ErrorContains(t, err, "invalid base URL", bad)
 	}
 
-	t.Setenv(auth.EnvVarAPIAccessRouterURL, "")
+	t.Setenv(env.APIAccessRouterURL, "")
 	t.Setenv("API_ACCESS_ROUTER_URL", "")
 	_, err := New()
 	require.ErrorIs(t, err, ErrNoAPIServerURL)
 
-	t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, "")
+	t.Setenv(env.APIAccessTokenExchangeURL, "")
 	_, err = New(WithBaseURL("https://router.example"))
 	require.ErrorContains(t, err, "is set but", "credentials that are only partly set")
 
-	t.Setenv(auth.EnvVarAPIAccessCAPToken, "")
+	t.Setenv(env.APIAccessCAPToken, "")
 	t.Setenv("API_ACCESS_CAP_TOKEN", "")
 	t.Setenv("API_ACCESS_TOKEN_EXCHANGE_URL", "")
 	_, err = New(WithBaseURL("https://router.example"))
@@ -256,35 +257,35 @@ func TestNewErrors(t *testing.T) {
 }
 
 func TestEnvironmentDefaults(t *testing.T) {
-	t.Setenv(auth.EnvVarAPIAccessRouterURL, "https://router.example/grafana")
-	t.Setenv(auth.EnvVarAPIAccessCAFile, "/example/ca.pem")
-	t.Setenv(auth.EnvVarAPIAccessInsecureTLS, "true")
+	t.Setenv(env.APIAccessRouterURL, "https://router.example/grafana")
+	t.Setenv(env.APIAccessCAFile, "/example/ca.pem")
+	t.Setenv(env.APIAccessInsecureTLS, "true")
 	require.Equal(t, options{baseURL: "https://router.example/grafana", caFile: "/example/ca.pem", insecureSkipVerify: true}, envOptions())
 
-	t.Setenv(auth.EnvVarAPIAccessRouterURL, "")
+	t.Setenv(env.APIAccessRouterURL, "")
 	t.Setenv("API_ACCESS_ROUTER_URL", "https://legacy.example")
-	t.Setenv(auth.EnvVarAPIAccessCAFile, "")
-	t.Setenv(auth.EnvVarAPIAccessInsecureTLS, "")
+	t.Setenv(env.APIAccessCAFile, "")
+	t.Setenv(env.APIAccessInsecureTLS, "")
 	require.Equal(t, options{baseURL: "https://legacy.example"}, envOptions(), "the legacy names are read too")
 }
 
 func TestSubPathRoot(t *testing.T) {
-	env := newEnvironment(t, ok)
-	t.Setenv(auth.EnvVarAPIAccessRouterURL, env.api.URL+"/grafana/")
+	te := newEnvironment(t, ok)
+	t.Setenv(env.APIAccessRouterURL, te.api.URL+"/grafana/")
 	client, err := New()
 	require.NoError(t, err)
 
-	_, err = get(env.request(t, "Bearer "+env.callerToken), client, "/apis/g/v1/things", new(map[string]any))
+	_, err = get(te.request(t, "Bearer "+te.callerToken), client, "/apis/g/v1/things", new(map[string]any))
 	require.NoError(t, err)
-	require.Equal(t, "/grafana/apis/g/v1/things", env.only(t).URL.Path, "the root's path is kept")
+	require.Equal(t, "/grafana/apis/g/v1/things", te.only(t).URL.Path, "the root's path is kept")
 }
 
 func TestPaths(t *testing.T) {
-	env := newEnvironment(t, ok)
+	te := newEnvironment(t, ok)
 	// A base with a path, as for Grafana served under a sub-path.
-	client, err := New(WithBaseURL(env.api.URL + "/grafana"))
+	client, err := New(WithBaseURL(te.api.URL + "/grafana"))
 	require.NoError(t, err)
-	ctx := env.request(t, "Bearer "+env.callerToken)
+	ctx := te.request(t, "Bearer "+te.callerToken)
 
 	for path, want := range map[string]string{
 		"/apis/iam.grafana.app/v0alpha1/teams?limit=5": "/grafana/apis/iam.grafana.app/v0alpha1/teams?limit=5",
@@ -300,7 +301,7 @@ func TestPaths(t *testing.T) {
 	} {
 		req, err := client.NewRequest(ctx, http.MethodGet, path, nil)
 		require.NoError(t, err, path)
-		require.Equal(t, env.api.URL+want, req.URL.String(), path)
+		require.Equal(t, te.api.URL+want, req.URL.String(), path)
 	}
 
 	for _, path := range []string{
@@ -316,25 +317,25 @@ func TestPaths(t *testing.T) {
 	}
 
 	t.Run("anything under the base URL can be called", func(t *testing.T) {
-		env.reset()
+		te.reset()
 		_, err := get(ctx, client, "/api/user", new(map[string]any))
 		require.NoError(t, err)
-		r := env.only(t)
+		r := te.only(t)
 		require.Equal(t, "/grafana/api/user", r.URL.Path)
 		require.Equal(t, "Bearer for-caller", r.Header.Get("Authorization"))
 	})
 
 	t.Run("Do refuses a request for anywhere else", func(t *testing.T) {
-		env.reset()
+		te.reset()
 		for _, target := range []string{
 			"http://evil.example/grafana/api/user",
-			strings.Replace(env.api.URL, "http://", "https://", 1) + "/grafana/api/user",
-			env.api.URL + "/api/user",
-			env.api.URL + "/grafanax/api/user",
-			env.api.URL + "/grafana/../api/user",
-			env.api.URL + "/grafana/%2e%2e/api/user",
-			env.api.URL + "/grafana/..%2fapi/user",
-			env.api.URL + "/other/../grafana/api/user",
+			strings.Replace(te.api.URL, "http://", "https://", 1) + "/grafana/api/user",
+			te.api.URL + "/api/user",
+			te.api.URL + "/grafanax/api/user",
+			te.api.URL + "/grafana/../api/user",
+			te.api.URL + "/grafana/%2e%2e/api/user",
+			te.api.URL + "/grafana/..%2fapi/user",
+			te.api.URL + "/other/../grafana/api/user",
 		} {
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 			require.NoError(t, err)
@@ -346,32 +347,32 @@ func TestPaths(t *testing.T) {
 		req.Host = "another-tenant.example"
 		_, err = client.Do(req) //nolint:bodyclose // refused
 		require.Error(t, err, "a Host override must not route credentials to another virtual host")
-		require.Empty(t, env.exchanges, "no token was asked for")
-		require.Empty(t, env.requests, "and nothing was sent")
+		require.Empty(t, te.exchanges, "no token was asked for")
+		require.Empty(t, te.requests, "and nothing was sent")
 	})
 }
 
 func TestNamespacePlaceholder(t *testing.T) {
-	env := newEnvironment(t, ok)
-	client, err := New(WithBaseURL(env.api.URL + "/grafana"))
+	te := newEnvironment(t, ok)
+	client, err := New(WithBaseURL(te.api.URL + "/grafana"))
 	require.NoError(t, err)
-	ctx := env.request(t, "Bearer "+env.callerToken)
+	ctx := te.request(t, "Bearer "+te.callerToken)
 
 	_, err = get(ctx, client, "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams/a%2Fb?filter={namespace}", new(map[string]any))
 	require.NoError(t, err)
-	require.Equal(t, "/grafana/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/a%2Fb?filter={namespace}", env.only(t).RequestURI)
-	require.Equal(t, "stacks-1", env.exchanges[0].Namespace, "URL and token use the same namespace")
+	require.Equal(t, "/grafana/apis/iam.grafana.app/v0alpha1/namespaces/stacks-1/teams/a%2Fb?filter={namespace}", te.only(t).RequestURI)
+	require.Equal(t, "stacks-1", te.exchanges[0].Namespace, "URL and token use the same namespace")
 
 	for name, ctx := range map[string]context.Context{
 		"missing namespace":                          context.Background(),
 		"all namespaces is not a concrete namespace": auth.WithAllNamespaces(context.Background()),
 	} {
 		t.Run(name, func(t *testing.T) {
-			env.reset()
+			te.reset()
 			_, err := get(ctx, client, "/apis/g/v1/namespaces/{namespace}/things", new(map[string]any))
 			require.ErrorIs(t, err, auth.ErrNamespace)
-			require.Empty(t, env.exchanges)
-			require.Empty(t, env.requests)
+			require.Empty(t, te.exchanges)
+			require.Empty(t, te.requests)
 		})
 	}
 
@@ -391,22 +392,22 @@ func TestNamespacePlaceholder(t *testing.T) {
 }
 
 func TestBackgroundNamespaceRequired(t *testing.T) {
-	env := newEnvironment(t, ok)
+	te := newEnvironment(t, ok)
 	client, err := New()
 	require.NoError(t, err)
 	_, err = get(context.Background(), client, "/apis/g/v1/things", new(map[string]any))
 	require.ErrorIs(t, err, auth.ErrNamespace)
-	require.Empty(t, env.exchanges)
-	require.Empty(t, env.requests)
+	require.Empty(t, te.exchanges)
+	require.Empty(t, te.requests)
 }
 
 func TestEscapedPathsOnWire(t *testing.T) {
-	env := newEnvironment(t, ok)
-	client, err := New(WithBaseURL(env.api.URL + "/grafana%20instance"))
+	te := newEnvironment(t, ok)
+	client, err := New(WithBaseURL(te.api.URL + "/grafana%20instance"))
 	require.NoError(t, err)
 	_, err = get(auth.WithAllNamespaces(context.Background()), client, "/api/things/a%2Fb?filter=a%2Fb", new(map[string]any))
 	require.NoError(t, err)
-	require.Equal(t, "/grafana%20instance/api/things/a%2Fb?filter=a%2Fb", env.only(t).RequestURI)
+	require.Equal(t, "/grafana%20instance/api/things/a%2Fb?filter=a%2Fb", te.only(t).RequestURI)
 }
 
 func TestMalformedRequests(t *testing.T) {
@@ -421,11 +422,11 @@ func TestMalformedRequests(t *testing.T) {
 
 func TestResponses(t *testing.T) {
 	t.Run("the status is the plugin's to read", func(t *testing.T) {
-		env := newEnvironment(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+		te := newEnvironment(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
 		client, err := New()
 		require.NoError(t, err)
 
-		status, err := get(env.request(t, "Bearer "+env.callerToken), client, "/apis/g/v1/things", new(map[string]any))
+		status, err := get(te.request(t, "Bearer "+te.callerToken), client, "/apis/g/v1/things", new(map[string]any))
 		require.NoError(t, err)
 		require.Equal(t, http.StatusForbidden, status)
 	})
@@ -435,13 +436,13 @@ func TestResponses(t *testing.T) {
 			t.Error("the redirect target was called, and would have been sent the token")
 		}))
 		t.Cleanup(elsewhere.Close)
-		env := newEnvironment(t, func(w http.ResponseWriter, r *http.Request) {
+		te := newEnvironment(t, func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, elsewhere.URL+"/apis/x", http.StatusFound)
 		})
 		client, err := New()
 		require.NoError(t, err)
 
-		status, err := get(env.request(t, "Bearer "+env.callerToken), client, "/apis/g/v1/things", new(map[string]any))
+		status, err := get(te.request(t, "Bearer "+te.callerToken), client, "/apis/g/v1/things", new(map[string]any))
 		require.NoError(t, err)
 		require.Equal(t, http.StatusFound, status)
 	})
@@ -449,14 +450,14 @@ func TestResponses(t *testing.T) {
 
 func TestPostWithBody(t *testing.T) {
 	var gotBody string
-	env := newEnvironment(t, func(w http.ResponseWriter, r *http.Request) {
+	te := newEnvironment(t, func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		gotBody = string(b)
 		w.WriteHeader(http.StatusCreated)
 	})
 	client, err := New()
 	require.NoError(t, err)
-	ctx := env.request(t, "Bearer "+env.callerToken)
+	ctx := te.request(t, "Bearer "+te.callerToken)
 
 	req, err := client.NewRequest(ctx, http.MethodPost, "/apis/g/v1/namespaces/stacks-1/things", strings.NewReader(`{"a":1}`))
 	require.NoError(t, err)
@@ -466,7 +467,7 @@ func TestPostWithBody(t *testing.T) {
 
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	require.Equal(t, `{"a":1}`, gotBody)
-	require.Equal(t, http.MethodPost, env.only(t).Method)
+	require.Equal(t, http.MethodPost, te.only(t).Method)
 }
 
 func TestAPIServerTransport(t *testing.T) {
@@ -553,41 +554,41 @@ func newEnvironment(t *testing.T, handler http.HandlerFunc) *environment {
 		require.NoError(t, err)
 		return token
 	}
-	env := &environment{
+	te := &environment{
 		callerToken: sign("user:u1", "stacks-1"), otherCallerToken: sign("user:u2", "stacks-1"),
 		pluginToken: sign("access-policy:plugin", "stacks-1"), wildcardCallerToken: sign("access-policy:grafana", "*"),
 	}
-	env.tokens = map[string]string{"": "for-plugin", env.callerToken: "for-caller", env.otherCallerToken: "for-other-caller", env.wildcardCallerToken: "for-caller"}
+	te.tokens = map[string]string{"": "for-plugin", te.callerToken: "for-caller", te.otherCallerToken: "for-other-caller", te.wildcardCallerToken: "for-caller"}
 
 	exchange := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request authn.TokenExchangeRequest
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
-		env.mu.Lock()
-		env.exchanges = append(env.exchanges, request)
-		env.mu.Unlock()
-		token := env.tokens[request.SubjectToken]
+		te.mu.Lock()
+		te.exchanges = append(te.exchanges, request)
+		te.mu.Unlock()
+		token := te.tokens[request.SubjectToken]
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]string{"token": token}})
 	}))
 	t.Cleanup(exchange.Close)
 
-	env.api = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		env.mu.Lock()
-		env.requests = append(env.requests, r)
-		env.mu.Unlock()
+	te.api = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		te.mu.Lock()
+		te.requests = append(te.requests, r)
+		te.mu.Unlock()
 		handler(w, r)
 	}))
-	t.Cleanup(env.api.Close)
+	t.Cleanup(te.api.Close)
 
-	t.Setenv(auth.EnvVarGrafanaJWKS, string(jwks))
-	t.Setenv(auth.EnvVarGrafanaJWKSURL, "")
-	t.Setenv(auth.EnvVarAPIAccessCAPToken, "cap-token")
-	t.Setenv(auth.EnvVarAPIAccessTokenExchangeURL, exchange.URL)
-	t.Setenv(auth.EnvVarAPIAccessRouterURL, env.api.URL)
+	t.Setenv(env.JWKS, string(jwks))
+	t.Setenv(env.JWKSURL, "")
+	t.Setenv(env.APIAccessCAPToken, "cap-token")
+	t.Setenv(env.APIAccessTokenExchangeURL, exchange.URL)
+	t.Setenv(env.APIAccessRouterURL, te.api.URL)
 
 	// What plugin.Run does when the plugin starts.
-	env.settings, err = auth.Settings{}.Resolve("example-app")
+	te.settings, err = auth.Settings{}.Resolve("example-app")
 	require.NoError(t, err)
-	return env
+	return te
 }
 
 // request returns the context a handler gets for a call with header, once

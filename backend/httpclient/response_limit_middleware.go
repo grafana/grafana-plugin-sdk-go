@@ -5,18 +5,17 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grafanacfg"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // ResponseLimitMiddlewareName is the middleware name used by ResponseLimitMiddleware.
 const (
 	ResponseLimitMiddlewareName = "response-limit"
-	responseLimitEnvVar         = "GF_DATAPROXY_RESPONSE_LIMIT"
 )
 
 type responseLimitOverrideKey struct{}
@@ -87,7 +86,7 @@ func ResponseLimitMiddleware(limit int64) Middleware {
 // Changes to the env var after the client is built will not take effect until the client
 // is recreated.
 func parseEnvResponseLimit() int64 {
-	v, err := strconv.ParseInt(os.Getenv(responseLimitEnvVar), 10, 64)
+	v, err := strconv.ParseInt(env.Get(env.DataProxyResponseLimit), 10, 64)
 	if err == nil && v > 0 {
 		return v
 	}
@@ -102,7 +101,7 @@ func resolveResponseLimit(ctx context.Context, envLimit, limit int64) int64 {
 	if limit, ok := ctx.Value(responseLimitOverrideKey{}).(int64); ok && limit > 0 {
 		return limit
 	}
-	if ctxLimit := config.GrafanaConfigFromContext(ctx).ResponseLimit(); ctxLimit > 0 {
+	if ctxLimit := grafanacfg.GrafanaConfigFromContext(ctx).ResponseLimit(); ctxLimit > 0 {
 		return ctxLimit
 	}
 	if envLimit > 0 {
