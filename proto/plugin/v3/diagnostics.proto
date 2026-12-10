@@ -20,11 +20,12 @@ service DiagnosticsService {
 
 // CheckHealthRequest is the request for DiagnosticsService.CheckHealth.
 message CheckHealthRequest {
-  // The parent resource object
+  // resource is the settings object of the plugin instance. Its namespace
+  // identifies the tenant.
   ResourceObject resource = 1;
 
   // headers are forwarded request headers.
-  map<string, string> headers = 2;
+  map<string, StringList> headers = 2;
 }
 
 // CheckHealthResponse is the response for DiagnosticsService.CheckHealth.
@@ -56,12 +57,6 @@ message CollectMetricsRequest {}
 
 // CollectMetricsResponse is the response for DiagnosticsService.CollectMetrics.
 message CollectMetricsResponse {
-  // Payload holds the collected metrics.
-  message Payload {
-    // prometheus holds the metrics in the Prometheus text format.
-    bytes prometheus = 1;
-  }
-
-  // metrics are the collected metrics.
-  Payload metrics = 1;
+  // prometheus holds the metrics in the Prometheus text format.
+  bytes metrics = 1;
 }

@@ -23,120 +23,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// GroupVersion represents the API group and version of a resource.
-type GroupVersion struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Group       *string                `protobuf:"bytes,1,opt,name=group"`
-	xxx_hidden_Version     *string                `protobuf:"bytes,2,opt,name=version"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *GroupVersion) Reset() {
-	*x = GroupVersion{}
-	mi := &file_plugin_v3_common_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GroupVersion) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GroupVersion) ProtoMessage() {}
-
-func (x *GroupVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_common_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *GroupVersion) GetGroup() string {
-	if x != nil {
-		if x.xxx_hidden_Group != nil {
-			return *x.xxx_hidden_Group
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *GroupVersion) GetVersion() string {
-	if x != nil {
-		if x.xxx_hidden_Version != nil {
-			return *x.xxx_hidden_Version
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *GroupVersion) SetGroup(v string) {
-	x.xxx_hidden_Group = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
-}
-
-func (x *GroupVersion) SetVersion(v string) {
-	x.xxx_hidden_Version = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
-}
-
-func (x *GroupVersion) HasGroup() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
-}
-
-func (x *GroupVersion) HasVersion() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
-func (x *GroupVersion) ClearGroup() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Group = nil
-}
-
-func (x *GroupVersion) ClearVersion() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Version = nil
-}
-
-type GroupVersion_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	// group is the API group.
-	Group *string
-	// version is the API version, such as v1 or v2beta1.
-	Version *string
-}
-
-func (b0 GroupVersion_builder) Build() *GroupVersion {
-	m0 := &GroupVersion{}
-	b, x := &b0, m0
-	_, _ = b, x
-	if b.Group != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
-		x.xxx_hidden_Group = b.Group
-	}
-	if b.Version != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
-		x.xxx_hidden_Version = b.Version
-	}
-	return m0
-}
-
 // GroupVersionKind identifies the properties of an object.
 type GroupVersionKind struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -151,7 +37,7 @@ type GroupVersionKind struct {
 
 func (x *GroupVersionKind) Reset() {
 	*x = GroupVersionKind{}
-	mi := &file_plugin_v3_common_proto_msgTypes[1]
+	mi := &file_plugin_v3_common_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -163,7 +49,7 @@ func (x *GroupVersionKind) String() string {
 func (*GroupVersionKind) ProtoMessage() {}
 
 func (x *GroupVersionKind) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_common_proto_msgTypes[1]
+	mi := &file_plugin_v3_common_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -285,174 +171,32 @@ func (b0 GroupVersionKind_builder) Build() *GroupVersionKind {
 	return m0
 }
 
-// GroupVersionResource identifies a resource endpoint.
-type GroupVersionResource struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Group       *string                `protobuf:"bytes,1,opt,name=group"`
-	xxx_hidden_Version     *string                `protobuf:"bytes,2,opt,name=version"`
-	xxx_hidden_Resource    *string                `protobuf:"bytes,3,opt,name=resource"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *GroupVersionResource) Reset() {
-	*x = GroupVersionResource{}
-	mi := &file_plugin_v3_common_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GroupVersionResource) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GroupVersionResource) ProtoMessage() {}
-
-func (x *GroupVersionResource) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_common_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *GroupVersionResource) GetGroup() string {
-	if x != nil {
-		if x.xxx_hidden_Group != nil {
-			return *x.xxx_hidden_Group
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *GroupVersionResource) GetVersion() string {
-	if x != nil {
-		if x.xxx_hidden_Version != nil {
-			return *x.xxx_hidden_Version
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *GroupVersionResource) GetResource() string {
-	if x != nil {
-		if x.xxx_hidden_Resource != nil {
-			return *x.xxx_hidden_Resource
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *GroupVersionResource) SetGroup(v string) {
-	x.xxx_hidden_Group = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
-}
-
-func (x *GroupVersionResource) SetVersion(v string) {
-	x.xxx_hidden_Version = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
-}
-
-func (x *GroupVersionResource) SetResource(v string) {
-	x.xxx_hidden_Resource = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
-}
-
-func (x *GroupVersionResource) HasGroup() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
-}
-
-func (x *GroupVersionResource) HasVersion() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
-func (x *GroupVersionResource) HasResource() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *GroupVersionResource) ClearGroup() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Group = nil
-}
-
-func (x *GroupVersionResource) ClearVersion() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Version = nil
-}
-
-func (x *GroupVersionResource) ClearResource() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Resource = nil
-}
-
-type GroupVersionResource_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	// group is the API group.
-	Group *string
-	// version is the API version, such as v1 or v2beta1.
-	Version *string
-	// resource is the lowercase, plural resource name.
-	Resource *string
-}
-
-func (b0 GroupVersionResource_builder) Build() *GroupVersionResource {
-	m0 := &GroupVersionResource{}
-	b, x := &b0, m0
-	_, _ = b, x
-	if b.Group != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
-		x.xxx_hidden_Group = b.Group
-	}
-	if b.Version != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
-		x.xxx_hidden_Version = b.Version
-	}
-	if b.Resource != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
-		x.xxx_hidden_Resource = b.Resource
-	}
-	return m0
-}
-
-// ResourceObject contains a serialized resource and the fields needed to
-// identify it.
+// ResourceObject is a serialized resource and the fields that identify it.
+//
+// Fields 1 to 5 have the same numbers and types as RouteResource in
+// grafana-app-sdk, so hosts that send RouteResource in
+// CallRouteRequest.resource stay compatible. Those hosts do not set group,
+// version, kind or namespace.
 type ResourceObject struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Group       *string                `protobuf:"bytes,1,opt,name=group"`
-	xxx_hidden_Version     *string                `protobuf:"bytes,2,opt,name=version"`
-	xxx_hidden_Kind        *string                `protobuf:"bytes,3,opt,name=kind"`
-	xxx_hidden_Namespace   *string                `protobuf:"bytes,4,opt,name=namespace"`
-	xxx_hidden_Name        *string                `protobuf:"bytes,5,opt,name=name"`
-	xxx_hidden_Rv          *string                `protobuf:"bytes,6,opt,name=rv"`
-	xxx_hidden_Raw         []byte                 `protobuf:"bytes,7,opt,name=raw"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                            protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Group                 *string                `protobuf:"bytes,10,opt,name=group"`
+	xxx_hidden_Version               *string                `protobuf:"bytes,20,opt,name=version"`
+	xxx_hidden_Kind                  *string                `protobuf:"bytes,30,opt,name=kind"`
+	xxx_hidden_Resource              *string                `protobuf:"bytes,1,opt,name=resource"`
+	xxx_hidden_Namespace             *string                `protobuf:"bytes,40,opt,name=namespace"`
+	xxx_hidden_Name                  *string                `protobuf:"bytes,2,opt,name=name"`
+	xxx_hidden_Rv                    *string                `protobuf:"bytes,3,opt,name=rv"`
+	xxx_hidden_Raw                   []byte                 `protobuf:"bytes,4,opt,name=raw"`
+	xxx_hidden_DecryptedSecureValues map[string]string      `protobuf:"bytes,5,rep,name=decrypted_secure_values,json=decryptedSecureValues" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	XXX_raceDetectHookData           protoimpl.RaceDetectHookData
+	XXX_presence                     [1]uint32
+	unknownFields                    protoimpl.UnknownFields
+	sizeCache                        protoimpl.SizeCache
 }
 
 func (x *ResourceObject) Reset() {
 	*x = ResourceObject{}
-	mi := &file_plugin_v3_common_proto_msgTypes[3]
+	mi := &file_plugin_v3_common_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +208,7 @@ func (x *ResourceObject) String() string {
 func (*ResourceObject) ProtoMessage() {}
 
 func (x *ResourceObject) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_common_proto_msgTypes[3]
+	mi := &file_plugin_v3_common_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -499,6 +243,16 @@ func (x *ResourceObject) GetKind() string {
 	if x != nil {
 		if x.xxx_hidden_Kind != nil {
 			return *x.xxx_hidden_Kind
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ResourceObject) GetResource() string {
+	if x != nil {
+		if x.xxx_hidden_Resource != nil {
+			return *x.xxx_hidden_Resource
 		}
 		return ""
 	}
@@ -542,34 +296,46 @@ func (x *ResourceObject) GetRaw() []byte {
 	return nil
 }
 
+func (x *ResourceObject) GetDecryptedSecureValues() map[string]string {
+	if x != nil {
+		return x.xxx_hidden_DecryptedSecureValues
+	}
+	return nil
+}
+
 func (x *ResourceObject) SetGroup(v string) {
 	x.xxx_hidden_Group = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *ResourceObject) SetVersion(v string) {
 	x.xxx_hidden_Version = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
 }
 
 func (x *ResourceObject) SetKind(v string) {
 	x.xxx_hidden_Kind = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
+}
+
+func (x *ResourceObject) SetResource(v string) {
+	x.xxx_hidden_Resource = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
 }
 
 func (x *ResourceObject) SetNamespace(v string) {
 	x.xxx_hidden_Namespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
 }
 
 func (x *ResourceObject) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
 }
 
 func (x *ResourceObject) SetRv(v string) {
 	x.xxx_hidden_Rv = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
 }
 
 func (x *ResourceObject) SetRaw(v []byte) {
@@ -577,7 +343,11 @@ func (x *ResourceObject) SetRaw(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Raw = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+}
+
+func (x *ResourceObject) SetDecryptedSecureValues(v map[string]string) {
+	x.xxx_hidden_DecryptedSecureValues = v
 }
 
 func (x *ResourceObject) HasGroup() bool {
@@ -601,32 +371,39 @@ func (x *ResourceObject) HasKind() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *ResourceObject) HasNamespace() bool {
+func (x *ResourceObject) HasResource() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *ResourceObject) HasName() bool {
+func (x *ResourceObject) HasNamespace() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *ResourceObject) HasRv() bool {
+func (x *ResourceObject) HasName() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *ResourceObject) HasRaw() bool {
+func (x *ResourceObject) HasRv() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *ResourceObject) HasRaw() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
 func (x *ResourceObject) ClearGroup() {
@@ -644,23 +421,28 @@ func (x *ResourceObject) ClearKind() {
 	x.xxx_hidden_Kind = nil
 }
 
-func (x *ResourceObject) ClearNamespace() {
+func (x *ResourceObject) ClearResource() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Resource = nil
+}
+
+func (x *ResourceObject) ClearNamespace() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
 	x.xxx_hidden_Namespace = nil
 }
 
 func (x *ResourceObject) ClearName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
 	x.xxx_hidden_Name = nil
 }
 
 func (x *ResourceObject) ClearRv() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_Rv = nil
 }
 
 func (x *ResourceObject) ClearRaw() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
 	x.xxx_hidden_Raw = nil
 }
 
@@ -673,7 +455,9 @@ type ResourceObject_builder struct {
 	Version *string
 	// kind is the capitalized, singular kind name.
 	Kind *string
-	// namespace identifies the tenant or resource namespace.
+	// resource is the lowercase, plural resource name, such as dashboards.
+	Resource *string
+	// namespace is the namespace of the resource.
 	Namespace *string
 	// name is the resource name.
 	Name *string
@@ -681,6 +465,9 @@ type ResourceObject_builder struct {
 	Rv *string
 	// raw is the complete JSON-encoded resource.
 	Raw []byte
+	// decrypted_secure_values are the decrypted secure values of the resource,
+	// keyed by name. It is set only when the host decrypts them for this call.
+	DecryptedSecureValues map[string]string
 }
 
 func (b0 ResourceObject_builder) Build() *ResourceObject {
@@ -688,33 +475,38 @@ func (b0 ResourceObject_builder) Build() *ResourceObject {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Group != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Group = b.Group
 	}
 	if b.Version != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
 		x.xxx_hidden_Version = b.Version
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
 		x.xxx_hidden_Kind = b.Kind
 	}
+	if b.Resource != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		x.xxx_hidden_Resource = b.Resource
+	}
 	if b.Namespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
 		x.xxx_hidden_Namespace = b.Namespace
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Rv != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
 		x.xxx_hidden_Rv = b.Rv
 	}
 	if b.Raw != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
 		x.xxx_hidden_Raw = b.Raw
 	}
+	x.xxx_hidden_DecryptedSecureValues = b.DecryptedSecureValues
 	return m0
 }
 
@@ -729,7 +521,7 @@ type StringList struct {
 
 func (x *StringList) Reset() {
 	*x = StringList{}
-	mi := &file_plugin_v3_common_proto_msgTypes[4]
+	mi := &file_plugin_v3_common_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +533,7 @@ func (x *StringList) String() string {
 func (*StringList) ProtoMessage() {}
 
 func (x *StringList) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_common_proto_msgTypes[4]
+	mi := &file_plugin_v3_common_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -781,45 +573,44 @@ var File_plugin_v3_common_proto protoreflect.FileDescriptor
 
 const file_plugin_v3_common_proto_rawDesc = "" +
 	"\n" +
-	"\x16plugin/v3/common.proto\x12\x11grafana.plugin.v3\">\n" +
-	"\fGroupVersion\x12\x14\n" +
-	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\"V\n" +
+	"\x16plugin/v3/common.proto\x12\x11grafana.plugin.v3\"V\n" +
 	"\x10GroupVersionKind\x12\x14\n" +
 	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\"b\n" +
-	"\x14GroupVersionResource\x12\x14\n" +
-	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1a\n" +
-	"\bresource\x18\x03 \x01(\tR\bresource\"\xa8\x01\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\x84\x03\n" +
 	"\x0eResourceObject\x12\x14\n" +
-	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1c\n" +
-	"\tnamespace\x18\x04 \x01(\tR\tnamespace\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\x12\x0e\n" +
-	"\x02rv\x18\x06 \x01(\tR\x02rv\x12\x10\n" +
-	"\x03raw\x18\a \x01(\fR\x03raw\"$\n" +
+	"\x05group\x18\n" +
+	" \x01(\tR\x05group\x12\x18\n" +
+	"\aversion\x18\x14 \x01(\tR\aversion\x12\x12\n" +
+	"\x04kind\x18\x1e \x01(\tR\x04kind\x12\x1a\n" +
+	"\bresource\x18\x01 \x01(\tR\bresource\x12\x1c\n" +
+	"\tnamespace\x18( \x01(\tR\tnamespace\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02rv\x18\x03 \x01(\tR\x02rv\x12\x10\n" +
+	"\x03raw\x18\x04 \x01(\fR\x03raw\x12t\n" +
+	"\x17decrypted_secure_values\x18\x05 \x03(\v2<.grafana.plugin.v3.ResourceObject.DecryptedSecureValuesEntryR\x15decryptedSecureValues\x1aH\n" +
+	"\x1aDecryptedSecureValuesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"$\n" +
 	"\n" +
 	"StringList\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\tR\x06valuesB\xd0\x01\n" +
 	"\x15com.grafana.plugin.v3B\vCommonProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_plugin_v3_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_plugin_v3_common_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_plugin_v3_common_proto_goTypes = []any{
-	(*GroupVersion)(nil),         // 0: grafana.plugin.v3.GroupVersion
-	(*GroupVersionKind)(nil),     // 1: grafana.plugin.v3.GroupVersionKind
-	(*GroupVersionResource)(nil), // 2: grafana.plugin.v3.GroupVersionResource
-	(*ResourceObject)(nil),       // 3: grafana.plugin.v3.ResourceObject
-	(*StringList)(nil),           // 4: grafana.plugin.v3.StringList
+	(*GroupVersionKind)(nil), // 0: grafana.plugin.v3.GroupVersionKind
+	(*ResourceObject)(nil),   // 1: grafana.plugin.v3.ResourceObject
+	(*StringList)(nil),       // 2: grafana.plugin.v3.StringList
+	nil,                      // 3: grafana.plugin.v3.ResourceObject.DecryptedSecureValuesEntry
 }
 var file_plugin_v3_common_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	3, // 0: grafana.plugin.v3.ResourceObject.decrypted_secure_values:type_name -> grafana.plugin.v3.ResourceObject.DecryptedSecureValuesEntry
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_common_proto_init() }
@@ -833,7 +624,7 @@ func file_plugin_v3_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_common_proto_rawDesc), len(file_plugin_v3_common_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

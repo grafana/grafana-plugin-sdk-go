@@ -76,7 +76,7 @@ keeps its v2 handlers this way.
 | `backend.CallResourceHandler` | `v0adapter.CallResourceHandler`, or routes in the app (`simple.AppConfig` custom routes) |
 | `backend.CheckHealthHandler` | `v0adapter.CheckHealthHandler`, or `health.Check` in `App.HealthChecks` |
 | `backend.QueryDataHandler` | `QueryChunkedData` on `pluginv3` types. Not served yet: report it. |
-| `backend.StreamHandler` | `pluginv3.StreamServiceServer`. Not served yet: report it. |
+| `backend.StreamHandler` | No v3 service yet: report it. |
 | `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
 | `backend.HandlerMiddleware` | Being replaced by gRPC interceptors. Report any middleware the plugin adds. |
 | `backend/log` | `logging` |

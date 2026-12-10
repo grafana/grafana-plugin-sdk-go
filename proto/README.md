@@ -19,7 +19,6 @@ on `main`, and the services marked pluginv2 below were copied from it.
 | `common.proto`, `status.proto` | shared messages | grafana-app-sdk |
 | `diagnostics.proto` | `DiagnosticsService`: `CheckHealth`, `CollectMetrics` | pluginv2 `Diagnostics` |
 | `data.proto` | `DataService`: `QueryChunkedData`, the only query call | pluginv2 `Data` |
-| `stream.proto` | `StreamService`: `SubscribeStream`, `RunStream`, `PublishStream` | pluginv2 `Stream` |
 
 The services copied from pluginv2 have no `PluginContext`. Each request has
 `resource` instead: the object it is for, such as the plugin's settings, as a
@@ -28,7 +27,9 @@ rules, unlike pluginv2:
 
 - Field names are snake_case. Their JSON names, such as `refId`, are unchanged.
 - Each enum's zero value is `*_UNSPECIFIED`, so the other values are numbered from 1.
-- pluginv2's `StreamPacket` is `RunStreamResponse`.
+
+`CallRouteRequest.resource` is a `ResourceObject` too. Its fields 1 to 5 match grafana-app-sdk's
+`RouteResource`, so hosts that use app-sdk's client stay compatible on the wire.
 
 ## Regenerating Go code
 

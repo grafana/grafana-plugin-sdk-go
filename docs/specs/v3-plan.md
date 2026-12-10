@@ -43,7 +43,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status, subresources and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep their `GetSpec`, `SetSpec` and subresource methods, which the accessor uses, and copy with `DeepCopyObject`. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
-| v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
+| v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request carries the settings object as a `ResourceObject`, and `CollectMetrics`, which is process-wide) and Data (`QueryChunkedData` only). One `ResourceObject` message carries a resource in every request; on `CallRoute` its fields 1 to 5 match app-sdk's `RouteResource`, so Grafana's app-sdk client stays compatible. No Stream service until a plugin being ported needs one. |
 | Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
 | pluginv2 | v3 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v3 plugin needs a Grafana that calls the v3 services. |
 | Instance management | v3 has no `instancemgmt`, `datasource.Manage` or `app.Manage`. It may come back, keyed by namespace and settings object, if plugins need it. |
@@ -243,8 +243,9 @@ Done:
 
 To do:
 
-- [ ] Serve datasources over the `grafana.plugin.v3` Stream service, in both subprocess and server
-  mode, with handlers on the generated types (Data and Diagnostics are served). The datasource entry point must not
+- [ ] Serve datasources over `grafana.plugin.v3` in both subprocess and server mode, with handlers
+  on the generated types (Data and Diagnostics are served). Streams need a v3 service first; the
+  copy of pluginv2's Stream service was removed until a plugin needs it. The datasource entry point must not
   link `k8s.io/client-go`: a datasource that calls Grafana's APIs uses `grafanaclient`, and
   the SDK does not expose a Kubernetes watch client to datasources.
 - [ ] Switch the create-plugin `generate-kinds.mjs` script to the v3 CLI. Either add it as a `tool` in
@@ -310,7 +311,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
 ### Phase 3: the v3 contracts
 
 - [ ] Rewrite the v3 `backend` handler interfaces on the generated types
-  (`pluginv3.DataServiceServer`, `StreamServiceServer`, `DiagnosticsServiceServer`). Then delete
+  (`pluginv3.DataServiceServer`, `DiagnosticsServiceServer`). Then delete
   the hand-written request and response types (the conversions are already gone).
   The generated requests have no `PluginContext`, unlike the eight v0 types that carry it:
   `QueryDataRequest`, `QueryChunkedDataRequest`, `CheckHealthRequest`, `CollectMetricsRequest`,

@@ -23,210 +23,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// RouteResource is the resource referenced by the requested subresource path.
-type RouteResource struct {
-	state                            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Resource              *string                `protobuf:"bytes,1,opt,name=resource"`
-	xxx_hidden_Name                  *string                `protobuf:"bytes,2,opt,name=name"`
-	xxx_hidden_Rv                    *string                `protobuf:"bytes,3,opt,name=rv"`
-	xxx_hidden_Raw                   []byte                 `protobuf:"bytes,4,opt,name=raw"`
-	xxx_hidden_DecryptedSecureValues map[string]string      `protobuf:"bytes,5,rep,name=decrypted_secure_values,json=decryptedSecureValues" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	XXX_raceDetectHookData           protoimpl.RaceDetectHookData
-	XXX_presence                     [1]uint32
-	unknownFields                    protoimpl.UnknownFields
-	sizeCache                        protoimpl.SizeCache
-}
-
-func (x *RouteResource) Reset() {
-	*x = RouteResource{}
-	mi := &file_plugin_v3_route_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RouteResource) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RouteResource) ProtoMessage() {}
-
-func (x *RouteResource) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_route_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *RouteResource) GetResource() string {
-	if x != nil {
-		if x.xxx_hidden_Resource != nil {
-			return *x.xxx_hidden_Resource
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *RouteResource) GetName() string {
-	if x != nil {
-		if x.xxx_hidden_Name != nil {
-			return *x.xxx_hidden_Name
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *RouteResource) GetRv() string {
-	if x != nil {
-		if x.xxx_hidden_Rv != nil {
-			return *x.xxx_hidden_Rv
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *RouteResource) GetRaw() []byte {
-	if x != nil {
-		return x.xxx_hidden_Raw
-	}
-	return nil
-}
-
-func (x *RouteResource) GetDecryptedSecureValues() map[string]string {
-	if x != nil {
-		return x.xxx_hidden_DecryptedSecureValues
-	}
-	return nil
-}
-
-func (x *RouteResource) SetResource(v string) {
-	x.xxx_hidden_Resource = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
-}
-
-func (x *RouteResource) SetName(v string) {
-	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
-}
-
-func (x *RouteResource) SetRv(v string) {
-	x.xxx_hidden_Rv = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
-}
-
-func (x *RouteResource) SetRaw(v []byte) {
-	if v == nil {
-		v = []byte{}
-	}
-	x.xxx_hidden_Raw = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
-}
-
-func (x *RouteResource) SetDecryptedSecureValues(v map[string]string) {
-	x.xxx_hidden_DecryptedSecureValues = v
-}
-
-func (x *RouteResource) HasResource() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
-}
-
-func (x *RouteResource) HasName() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
-}
-
-func (x *RouteResource) HasRv() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
-}
-
-func (x *RouteResource) HasRaw() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
-}
-
-func (x *RouteResource) ClearResource() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Resource = nil
-}
-
-func (x *RouteResource) ClearName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_Name = nil
-}
-
-func (x *RouteResource) ClearRv() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Rv = nil
-}
-
-func (x *RouteResource) ClearRaw() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
-	x.xxx_hidden_Raw = nil
-}
-
-type RouteResource_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	// resource is the lowercase, plural parent resource name, such as dashboards.
-	Resource *string
-	// name is the parent resource name.
-	Name *string
-	// rv is the resource version. A change indicates that raw has changed.
-	Rv *string
-	// raw is the complete JSON-encoded parent resource.
-	Raw []byte
-	// The decrypted values referenced in this resource
-	DecryptedSecureValues map[string]string
-}
-
-func (b0 RouteResource_builder) Build() *RouteResource {
-	m0 := &RouteResource{}
-	b, x := &b0, m0
-	_, _ = b, x
-	if b.Resource != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
-		x.xxx_hidden_Resource = b.Resource
-	}
-	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
-		x.xxx_hidden_Name = b.Name
-	}
-	if b.Rv != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
-		x.xxx_hidden_Rv = b.Rv
-	}
-	if b.Raw != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
-		x.xxx_hidden_Raw = b.Raw
-	}
-	x.xxx_hidden_DecryptedSecureValues = b.DecryptedSecureValues
-	return m0
-}
-
 // CallRouteRequest is the request for RouteService.CallRoute.
 type CallRouteRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Group       *string                `protobuf:"bytes,1,opt,name=group"`
 	xxx_hidden_Version     *string                `protobuf:"bytes,2,opt,name=version"`
 	xxx_hidden_Namespace   *string                `protobuf:"bytes,3,opt,name=namespace"`
-	xxx_hidden_Parent      *RouteResource         `protobuf:"bytes,4,opt,name=parent"`
+	xxx_hidden_Resource    *ResourceObject        `protobuf:"bytes,4,opt,name=resource"`
 	xxx_hidden_Path        *string                `protobuf:"bytes,5,opt,name=path"`
 	xxx_hidden_Method      *string                `protobuf:"bytes,6,opt,name=method"`
 	xxx_hidden_Url         *string                `protobuf:"bytes,7,opt,name=url"`
@@ -240,7 +43,7 @@ type CallRouteRequest struct {
 
 func (x *CallRouteRequest) Reset() {
 	*x = CallRouteRequest{}
-	mi := &file_plugin_v3_route_proto_msgTypes[1]
+	mi := &file_plugin_v3_route_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -252,7 +55,7 @@ func (x *CallRouteRequest) String() string {
 func (*CallRouteRequest) ProtoMessage() {}
 
 func (x *CallRouteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_route_proto_msgTypes[1]
+	mi := &file_plugin_v3_route_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -293,9 +96,9 @@ func (x *CallRouteRequest) GetNamespace() string {
 	return ""
 }
 
-func (x *CallRouteRequest) GetParent() *RouteResource {
+func (x *CallRouteRequest) GetResource() *ResourceObject {
 	if x != nil {
-		return x.xxx_hidden_Parent
+		return x.xxx_hidden_Resource
 	}
 	return nil
 }
@@ -359,8 +162,8 @@ func (x *CallRouteRequest) SetNamespace(v string) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
 }
 
-func (x *CallRouteRequest) SetParent(v *RouteResource) {
-	x.xxx_hidden_Parent = v
+func (x *CallRouteRequest) SetResource(v *ResourceObject) {
+	x.xxx_hidden_Resource = v
 }
 
 func (x *CallRouteRequest) SetPath(v string) {
@@ -411,11 +214,11 @@ func (x *CallRouteRequest) HasNamespace() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *CallRouteRequest) HasParent() bool {
+func (x *CallRouteRequest) HasResource() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Parent != nil
+	return x.xxx_hidden_Resource != nil
 }
 
 func (x *CallRouteRequest) HasPath() bool {
@@ -461,8 +264,8 @@ func (x *CallRouteRequest) ClearNamespace() {
 	x.xxx_hidden_Namespace = nil
 }
 
-func (x *CallRouteRequest) ClearParent() {
-	x.xxx_hidden_Parent = nil
+func (x *CallRouteRequest) ClearResource() {
+	x.xxx_hidden_Resource = nil
 }
 
 func (x *CallRouteRequest) ClearPath() {
@@ -492,10 +295,12 @@ type CallRouteRequest_builder struct {
 	Group *string
 	// version is the API version, such as v1 or v2beta1.
 	Version *string
-	// namespace identifies the tenant or resource namespace.
+	// namespace is the namespace of the request. Use it rather than
+	// resource.namespace, which hosts based on grafana-app-sdk do not set.
 	Namespace *string
-	// parent is set when the route targets a resource subresource.
-	Parent *RouteResource
+	// resource is the resource a subresource route belongs to. It is not set
+	// for other routes.
+	Resource *ResourceObject
 	// path is relative to the configured route location.
 	Path *string
 	// method is the HTTP method.
@@ -526,7 +331,7 @@ func (b0 CallRouteRequest_builder) Build() *CallRouteRequest {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
 		x.xxx_hidden_Namespace = b.Namespace
 	}
-	x.xxx_hidden_Parent = b.Parent
+	x.xxx_hidden_Resource = b.Resource
 	if b.Path != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
 		x.xxx_hidden_Path = b.Path
@@ -562,7 +367,7 @@ type CallRouteResponse struct {
 
 func (x *CallRouteResponse) Reset() {
 	*x = CallRouteResponse{}
-	mi := &file_plugin_v3_route_proto_msgTypes[2]
+	mi := &file_plugin_v3_route_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +379,7 @@ func (x *CallRouteResponse) String() string {
 func (*CallRouteResponse) ProtoMessage() {}
 
 func (x *CallRouteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_route_proto_msgTypes[2]
+	mi := &file_plugin_v3_route_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -680,21 +485,12 @@ var File_plugin_v3_route_proto protoreflect.FileDescriptor
 
 const file_plugin_v3_route_proto_rawDesc = "" +
 	"\n" +
-	"\x15plugin/v3/route.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"\xa0\x02\n" +
-	"\rRouteResource\x12\x1a\n" +
-	"\bresource\x18\x01 \x01(\tR\bresource\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
-	"\x02rv\x18\x03 \x01(\tR\x02rv\x12\x10\n" +
-	"\x03raw\x18\x04 \x01(\fR\x03raw\x12s\n" +
-	"\x17decrypted_secure_values\x18\x05 \x03(\v2;.grafana.plugin.v3.RouteResource.DecryptedSecureValuesEntryR\x15decryptedSecureValues\x1aH\n" +
-	"\x1aDecryptedSecureValuesEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x93\x03\n" +
+	"\x15plugin/v3/route.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"\x98\x03\n" +
 	"\x10CallRouteRequest\x12\x14\n" +
 	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1c\n" +
-	"\tnamespace\x18\x03 \x01(\tR\tnamespace\x128\n" +
-	"\x06parent\x18\x04 \x01(\v2 .grafana.plugin.v3.RouteResourceR\x06parent\x12\x12\n" +
+	"\tnamespace\x18\x03 \x01(\tR\tnamespace\x12=\n" +
+	"\bresource\x18\x04 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12\x12\n" +
 	"\x04path\x18\x05 \x01(\tR\x04path\x12\x16\n" +
 	"\x06method\x18\x06 \x01(\tR\x06method\x12\x10\n" +
 	"\x03url\x18\a \x01(\tR\x03url\x12J\n" +
@@ -715,30 +511,28 @@ const file_plugin_v3_route_proto_rawDesc = "" +
 	"\x15com.grafana.plugin.v3B\n" +
 	"RouteProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
-var file_plugin_v3_route_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_plugin_v3_route_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_plugin_v3_route_proto_goTypes = []any{
-	(*RouteResource)(nil),     // 0: grafana.plugin.v3.RouteResource
-	(*CallRouteRequest)(nil),  // 1: grafana.plugin.v3.CallRouteRequest
-	(*CallRouteResponse)(nil), // 2: grafana.plugin.v3.CallRouteResponse
-	nil,                       // 3: grafana.plugin.v3.RouteResource.DecryptedSecureValuesEntry
-	nil,                       // 4: grafana.plugin.v3.CallRouteRequest.HeadersEntry
-	nil,                       // 5: grafana.plugin.v3.CallRouteResponse.HeadersEntry
-	(*StringList)(nil),        // 6: grafana.plugin.v3.StringList
+	(*CallRouteRequest)(nil),  // 0: grafana.plugin.v3.CallRouteRequest
+	(*CallRouteResponse)(nil), // 1: grafana.plugin.v3.CallRouteResponse
+	nil,                       // 2: grafana.plugin.v3.CallRouteRequest.HeadersEntry
+	nil,                       // 3: grafana.plugin.v3.CallRouteResponse.HeadersEntry
+	(*ResourceObject)(nil),    // 4: grafana.plugin.v3.ResourceObject
+	(*StringList)(nil),        // 5: grafana.plugin.v3.StringList
 }
 var file_plugin_v3_route_proto_depIdxs = []int32{
-	3, // 0: grafana.plugin.v3.RouteResource.decrypted_secure_values:type_name -> grafana.plugin.v3.RouteResource.DecryptedSecureValuesEntry
-	0, // 1: grafana.plugin.v3.CallRouteRequest.parent:type_name -> grafana.plugin.v3.RouteResource
-	4, // 2: grafana.plugin.v3.CallRouteRequest.headers:type_name -> grafana.plugin.v3.CallRouteRequest.HeadersEntry
-	5, // 3: grafana.plugin.v3.CallRouteResponse.headers:type_name -> grafana.plugin.v3.CallRouteResponse.HeadersEntry
-	6, // 4: grafana.plugin.v3.CallRouteRequest.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
-	6, // 5: grafana.plugin.v3.CallRouteResponse.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
-	1, // 6: grafana.plugin.v3.RouteService.CallRoute:input_type -> grafana.plugin.v3.CallRouteRequest
-	2, // 7: grafana.plugin.v3.RouteService.CallRoute:output_type -> grafana.plugin.v3.CallRouteResponse
-	7, // [7:8] is the sub-list for method output_type
-	6, // [6:7] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	4, // 0: grafana.plugin.v3.CallRouteRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
+	2, // 1: grafana.plugin.v3.CallRouteRequest.headers:type_name -> grafana.plugin.v3.CallRouteRequest.HeadersEntry
+	3, // 2: grafana.plugin.v3.CallRouteResponse.headers:type_name -> grafana.plugin.v3.CallRouteResponse.HeadersEntry
+	5, // 3: grafana.plugin.v3.CallRouteRequest.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
+	5, // 4: grafana.plugin.v3.CallRouteResponse.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
+	0, // 5: grafana.plugin.v3.RouteService.CallRoute:input_type -> grafana.plugin.v3.CallRouteRequest
+	1, // 6: grafana.plugin.v3.RouteService.CallRoute:output_type -> grafana.plugin.v3.CallRouteResponse
+	6, // [6:7] is the sub-list for method output_type
+	5, // [5:6] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_route_proto_init() }
@@ -753,7 +547,7 @@ func file_plugin_v3_route_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_route_proto_rawDesc), len(file_plugin_v3_route_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

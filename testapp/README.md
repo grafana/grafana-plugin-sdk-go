@@ -61,7 +61,7 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. `plugin.Run` starts runnables only when the app can reach Grafana's API (`GF_API_ACCESS_*`); `GF_APP_TARGET=ticker` runs only it. |
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Provider())`. |
 
-Not in it yet, because v3 does not have them yet: streams (the Stream service), settings objects,
+Not in it yet, because v3 does not have them yet: streams (v3 has no stream service), settings objects,
 and resource events.
 
 In the dev server, load the request files to try each feature: for example `query/slow-and-failing`

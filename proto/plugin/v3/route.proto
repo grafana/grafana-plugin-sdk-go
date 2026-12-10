@@ -12,24 +12,6 @@ service RouteService {
   rpc CallRoute(CallRouteRequest) returns (stream CallRouteResponse);
 }
 
-// RouteResource is the resource referenced by the requested subresource path.
-message RouteResource {
-  // resource is the lowercase, plural parent resource name, such as dashboards.
-  string resource = 1;
-
-  // name is the parent resource name.
-  string name = 2;
-
-  // rv is the resource version. A change indicates that raw has changed.
-  string rv = 3;
-
-  // raw is the complete JSON-encoded parent resource.
-  bytes raw = 4;
-
-  // The decrypted values referenced in this resource
-  map<string, string> decrypted_secure_values = 5;
-}
-
 // CallRouteRequest is the request for RouteService.CallRoute.
 message CallRouteRequest {
   // group is the API group. For plugins, it is usually the plugin identifier.
@@ -38,11 +20,13 @@ message CallRouteRequest {
   // version is the API version, such as v1 or v2beta1.
   string version = 2;
 
-  // namespace identifies the tenant or resource namespace.
+  // namespace is the namespace of the request. Use it rather than
+  // resource.namespace, which hosts based on grafana-app-sdk do not set.
   string namespace = 3;
 
-  // parent is set when the route targets a resource subresource.
-  RouteResource parent = 4;
+  // resource is the resource a subresource route belongs to. It is not set
+  // for other routes.
+  ResourceObject resource = 4;
 
   // path is relative to the configured route location.
   string path = 5;

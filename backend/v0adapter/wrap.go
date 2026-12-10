@@ -144,7 +144,7 @@ func (w *wrapped) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequ
 	if err != nil {
 		return healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error(), nil), nil
 	}
-	res, err := w.health.CheckHealth(ctx, &CheckHealthRequest{PluginContext: pc, Headers: req.GetHeaders()})
+	res, err := w.health.CheckHealth(ctx, &CheckHealthRequest{PluginContext: pc, Headers: flatHeaders(req.GetHeaders())})
 	if err != nil || res == nil {
 		return nil, err
 	}

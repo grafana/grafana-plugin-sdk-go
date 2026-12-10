@@ -247,8 +247,8 @@ type defaultsResponse struct {
 // protobuf JSON, except that the resource is the object itself (see resourceFrom). No resource
 // checks the plugin as a whole.
 type healthRequest struct {
-	Resource jsontext.Value    `json:"resource,omitzero"`
-	Headers  map[string]string `json:"headers,omitempty"`
+	Resource jsontext.Value      `json:"resource,omitzero"`
+	Headers  map[string][]string `json:"headers,omitempty"`
 }
 
 // build fills in req from h.
@@ -258,7 +258,7 @@ func (h healthRequest) build(req *pluginv3.CheckHealthRequest) error {
 		return err
 	}
 	req.SetResource(resource)
-	req.SetHeaders(h.Headers)
+	req.SetHeaders(stringLists(h.Headers))
 	return nil
 }
 

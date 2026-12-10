@@ -189,9 +189,9 @@ func TestRoute(t *testing.T) {
 	require.Equal(t, "describe", req.GetPath())
 	require.Equal(t, "/apis/example.grafana.app/v1/namespaces/default/widgets/w1/describe?verbose=true", req.GetUrl())
 	require.Equal(t, []string{"application/json"}, req.GetHeaders()["Accept"].GetValues())
-	require.Equal(t, "widgets", req.GetParent().GetResource())
-	require.Equal(t, "w1", req.GetParent().GetName())
-	require.JSONEq(t, `{"metadata":{"name":"w1"}}`, string(req.GetParent().GetRaw()))
+	require.Equal(t, "widgets", req.GetResource().GetResource())
+	require.Equal(t, "w1", req.GetResource().GetName())
+	require.JSONEq(t, `{"metadata":{"name":"w1"}}`, string(req.GetResource().GetRaw()))
 	require.Equal(t, `{"x": 1}`, string(req.GetBody()))
 
 	require.Len(t, events, 3)
@@ -215,7 +215,7 @@ func TestRoute(t *testing.T) {
 		require.Empty(t, req.GetNamespace())
 		require.Equal(t, "echo", req.GetPath())
 		require.Equal(t, "/apis/example.grafana.app/v1/echo", req.GetUrl())
-		require.False(t, req.HasParent())
+		require.False(t, req.HasResource())
 		require.Empty(t, events[len(events)-1].Result.AccessToken)
 	})
 
@@ -223,9 +223,9 @@ func TestRoute(t *testing.T) {
 		postStream(t, hs.URL+"/api/route", `{"request": {"path": "/apis/example.grafana.app/v1/things/t1/status", "parent": {}}}`)
 		req := <-route.requests
 		require.Empty(t, req.GetNamespace())
-		require.Equal(t, "things", req.GetParent().GetResource())
-		require.Equal(t, "t1", req.GetParent().GetName())
-		require.Empty(t, req.GetParent().GetRaw())
+		require.Equal(t, "things", req.GetResource().GetResource())
+		require.Equal(t, "t1", req.GetResource().GetName())
+		require.Empty(t, req.GetResource().GetRaw())
 		require.Equal(t, "status", req.GetPath())
 	})
 

@@ -35,8 +35,8 @@ type streamEvent struct {
 // protobuf JSON, except that the resource is the object itself (see resourceFrom), each query's
 // json is the query model, and a query's time range can be relative to now.
 type queryRequest struct {
-	Resource jsontext.Value    `json:"resource,omitzero"`
-	Headers  map[string]string `json:"headers,omitempty"`
+	Resource jsontext.Value      `json:"resource,omitzero"`
+	Headers  map[string][]string `json:"headers,omitempty"`
 	// Format is "JSON", "ARROW", or empty to let the plugin choose. The UI shows only JSON frames.
 	Format  string      `json:"format,omitempty"`
 	Queries []dataQuery `json:"queries,omitempty"`
@@ -129,7 +129,7 @@ func (q queryRequest) build(req *pluginv3.QueryChunkedDataRequest, now time.Time
 		return err
 	}
 	req.SetResource(resource)
-	req.SetHeaders(q.Headers)
+	req.SetHeaders(stringLists(q.Headers))
 	switch strings.ToUpper(q.Format) {
 	case "":
 	case "JSON":
@@ -281,7 +281,7 @@ func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
 		if len(rest) < 2 {
 			return errors.New("path: a route on a resource names it: …/{resource}/{name}/{route}")
 		}
-		parent := pluginv3.RouteResource_builder{Resource: new(rest[0]), Name: new(rest[1])}.Build()
+		parent := pluginv3.ResourceObject_builder{Resource: new(rest[0]), Name: new(rest[1])}.Build()
 		rest = rest[2:]
 		object := q.Parent.Clone()
 		if err := object.Compact(); err != nil {
@@ -290,7 +290,7 @@ func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
 		if string(object) != "{}" {
 			parent.SetRaw(object)
 		}
-		req.SetParent(parent)
+		req.SetResource(parent)
 	}
 
 	u := "/" + strings.Join(segments, "/")
@@ -303,13 +303,7 @@ func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
 	req.SetMethod(method)
 	req.SetPath(strings.Join(rest, "/"))
 	req.SetUrl(u)
-	if len(q.Headers) > 0 {
-		headers := make(map[string]*pluginv3.StringList, len(q.Headers))
-		for name, values := range q.Headers {
-			headers[name] = pluginv3.StringList_builder{Values: values}.Build()
-		}
-		req.SetHeaders(headers)
-	}
+	req.SetHeaders(stringLists(q.Headers))
 	if q.Body != "" {
 		req.SetBody([]byte(q.Body))
 	}
@@ -358,4 +352,16 @@ func streamCall[Res any](
 	}
 	result.DurationMS = since(start)
 	_ = write(streamEvent{ElapsedMS: result.DurationMS, Result: result})
+}
+
+// stringLists converts request file headers to the protobuf form.
+func stringLists(headers map[string][]string) map[string]*pluginv3.StringList {
+	if len(headers) == 0 {
+		return nil
+	}
+	m := make(map[string]*pluginv3.StringList, len(headers))
+	for name, values := range headers {
+		m[name] = pluginv3.StringList_builder{Values: values}.Build()
+	}
+	return m
 }

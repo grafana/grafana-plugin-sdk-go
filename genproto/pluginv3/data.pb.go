@@ -420,7 +420,7 @@ func (b0 DataQuery_builder) Build() *DataQuery {
 type QueryChunkedDataRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Resource    *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
-	xxx_hidden_Headers     map[string]string      `protobuf:"bytes,2,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	xxx_hidden_Headers     map[string]*StringList `protobuf:"bytes,2,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_Queries     *[]*DataQuery          `protobuf:"bytes,3,rep,name=queries"`
 	xxx_hidden_Format      DataFrameFormat        `protobuf:"varint,4,opt,name=format,enum=grafana.plugin.v3.DataFrameFormat"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
@@ -461,7 +461,7 @@ func (x *QueryChunkedDataRequest) GetResource() *ResourceObject {
 	return nil
 }
 
-func (x *QueryChunkedDataRequest) GetHeaders() map[string]string {
+func (x *QueryChunkedDataRequest) GetHeaders() map[string]*StringList {
 	if x != nil {
 		return x.xxx_hidden_Headers
 	}
@@ -490,7 +490,7 @@ func (x *QueryChunkedDataRequest) SetResource(v *ResourceObject) {
 	x.xxx_hidden_Resource = v
 }
 
-func (x *QueryChunkedDataRequest) SetHeaders(v map[string]string) {
+func (x *QueryChunkedDataRequest) SetHeaders(v map[string]*StringList) {
 	x.xxx_hidden_Headers = v
 }
 
@@ -529,10 +529,11 @@ func (x *QueryChunkedDataRequest) ClearFormat() {
 type QueryChunkedDataRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// The parent resource object
+	// resource is the settings object of the plugin instance. Its namespace
+	// identifies the tenant.
 	Resource *ResourceObject
 	// headers are forwarded request headers.
-	Headers map[string]string
+	Headers map[string]*StringList
 	// queries are the data queries to run.
 	Queries []*DataQuery
 	// format is the requested frame format.
@@ -877,15 +878,15 @@ const file_plugin_v3_data_proto_rawDesc = "" +
 	"time_range\x18\x04 \x01(\v2\x1c.grafana.plugin.v3.TimeRangeR\ttimeRange\x12\x12\n" +
 	"\x04json\x18\x05 \x01(\fR\x04json\x12\x1d\n" +
 	"\n" +
-	"query_type\x18\x06 \x01(\tR\tqueryType\"\xdb\x02\n" +
+	"query_type\x18\x06 \x01(\tR\tqueryType\"\xfa\x02\n" +
 	"\x17QueryChunkedDataRequest\x12=\n" +
 	"\bresource\x18\x01 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12Q\n" +
 	"\aheaders\x18\x02 \x03(\v27.grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntryR\aheaders\x126\n" +
 	"\aqueries\x18\x03 \x03(\v2\x1c.grafana.plugin.v3.DataQueryR\aqueries\x12:\n" +
-	"\x06format\x18\x04 \x01(\x0e2\".grafana.plugin.v3.DataFrameFormatR\x06format\x1a:\n" +
+	"\x06format\x18\x04 \x01(\x0e2\".grafana.plugin.v3.DataFrameFormatR\x06format\x1aY\n" +
 	"\fHeadersEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xef\x01\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +
+	"\x05value\x18\x02 \x01(\v2\x1d.grafana.plugin.v3.StringListR\x05value:\x028\x01\"\xef\x01\n" +
 	"\x18QueryChunkedDataResponse\x12\x15\n" +
 	"\x06ref_id\x18\x01 \x01(\tR\x05refId\x12\x19\n" +
 	"\bframe_id\x18\x02 \x01(\tR\aframeId\x12\x14\n" +
@@ -912,6 +913,7 @@ var file_plugin_v3_data_proto_goTypes = []any{
 	(*QueryChunkedDataResponse)(nil), // 4: grafana.plugin.v3.QueryChunkedDataResponse
 	nil,                              // 5: grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry
 	(*ResourceObject)(nil),           // 6: grafana.plugin.v3.ResourceObject
+	(*StringList)(nil),               // 7: grafana.plugin.v3.StringList
 }
 var file_plugin_v3_data_proto_depIdxs = []int32{
 	1, // 0: grafana.plugin.v3.DataQuery.time_range:type_name -> grafana.plugin.v3.TimeRange
@@ -920,13 +922,14 @@ var file_plugin_v3_data_proto_depIdxs = []int32{
 	2, // 3: grafana.plugin.v3.QueryChunkedDataRequest.queries:type_name -> grafana.plugin.v3.DataQuery
 	0, // 4: grafana.plugin.v3.QueryChunkedDataRequest.format:type_name -> grafana.plugin.v3.DataFrameFormat
 	0, // 5: grafana.plugin.v3.QueryChunkedDataResponse.format:type_name -> grafana.plugin.v3.DataFrameFormat
-	3, // 6: grafana.plugin.v3.DataService.QueryChunkedData:input_type -> grafana.plugin.v3.QueryChunkedDataRequest
-	4, // 7: grafana.plugin.v3.DataService.QueryChunkedData:output_type -> grafana.plugin.v3.QueryChunkedDataResponse
-	7, // [7:8] is the sub-list for method output_type
-	6, // [6:7] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	7, // 6: grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
+	3, // 7: grafana.plugin.v3.DataService.QueryChunkedData:input_type -> grafana.plugin.v3.QueryChunkedDataRequest
+	4, // 8: grafana.plugin.v3.DataService.QueryChunkedData:output_type -> grafana.plugin.v3.QueryChunkedDataResponse
+	8, // [8:9] is the sub-list for method output_type
+	7, // [7:8] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_data_proto_init() }

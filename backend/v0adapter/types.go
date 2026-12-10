@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
+
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 )
 
 // PluginContext is the v2-style context of a request, rebuilt from the v3 request.
@@ -127,6 +130,19 @@ func withPluginContext(ctx context.Context, pc PluginContext) context.Context {
 }
 
 // headerMap copies h into the v0 header representation.
+// flatHeaders converts v3 request headers to the single-valued map v2 handlers
+// take. Repeated values are joined with ", ".
+func flatHeaders(h map[string]*pluginv3.StringList) map[string]string {
+	if len(h) == 0 {
+		return nil
+	}
+	m := make(map[string]string, len(h))
+	for k, v := range h {
+		m[k] = strings.Join(v.GetValues(), ", ")
+	}
+	return m
+}
+
 func headerMap(h http.Header) map[string][]string {
 	m := make(map[string][]string, len(h))
 	for k, v := range h {

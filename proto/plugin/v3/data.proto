@@ -53,11 +53,12 @@ message DataQuery {
 
 // QueryChunkedDataRequest is the request for DataService.QueryChunkedData.
 message QueryChunkedDataRequest {
-  // The parent resource object
+  // resource is the settings object of the plugin instance. Its namespace
+  // identifies the tenant.
   ResourceObject resource = 1;
 
   // headers are forwarded request headers.
-  map<string, string> headers = 2;
+  map<string, StringList> headers = 2;
 
   // queries are the data queries to run.
   repeated DataQuery queries = 3;

@@ -183,7 +183,7 @@ func TestWrapCheckHealth(t *testing.T) {
 		return &CheckHealthResult{Status: HealthStatusError, Message: "bad settings"}, nil
 	})})
 	res, err := a.(appadapter.CheckHealthHandler).CheckHealth(context.Background(), pluginv3.CheckHealthRequest_builder{
-		Headers: map[string]string{"X-Test": "yes"},
+		Headers: map[string]*pluginv3.StringList{"X-Test": pluginv3.StringList_builder{Values: []string{"yes", "again"}}.Build()},
 		Resource: pluginv3.ResourceObject_builder{
 			Group: new("my-app"), Version: new("v0alpha1"), Kind: new("Settings"),
 			Namespace: new("stacks-1"), Name: new("instance"), Rv: new("42"), Raw: []byte(settingsJSON),
@@ -192,7 +192,7 @@ func TestWrapCheckHealth(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
 	require.Equal(t, "bad settings", res.GetMessage())
-	require.Equal(t, "yes", got.Headers["X-Test"])
+	require.Equal(t, "yes, again", got.Headers["X-Test"])
 	// The settings object carries no decrypted secure values.
 	pc := got.PluginContext
 	require.Equal(t, "my-app", pc.PluginID)

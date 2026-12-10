@@ -72,7 +72,7 @@ func (x CheckHealthResponse_HealthStatus) Number() protoreflect.EnumNumber {
 type CheckHealthRequest struct {
 	state               protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Resource *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
-	xxx_hidden_Headers  map[string]string      `protobuf:"bytes,2,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	xxx_hidden_Headers  map[string]*StringList `protobuf:"bytes,2,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -109,7 +109,7 @@ func (x *CheckHealthRequest) GetResource() *ResourceObject {
 	return nil
 }
 
-func (x *CheckHealthRequest) GetHeaders() map[string]string {
+func (x *CheckHealthRequest) GetHeaders() map[string]*StringList {
 	if x != nil {
 		return x.xxx_hidden_Headers
 	}
@@ -120,7 +120,7 @@ func (x *CheckHealthRequest) SetResource(v *ResourceObject) {
 	x.xxx_hidden_Resource = v
 }
 
-func (x *CheckHealthRequest) SetHeaders(v map[string]string) {
+func (x *CheckHealthRequest) SetHeaders(v map[string]*StringList) {
 	x.xxx_hidden_Headers = v
 }
 
@@ -138,10 +138,11 @@ func (x *CheckHealthRequest) ClearResource() {
 type CheckHealthRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// The parent resource object
+	// resource is the settings object of the plugin instance. Its namespace
+	// identifies the tenant.
 	Resource *ResourceObject
 	// headers are forwarded request headers.
-	Headers map[string]string
+	Headers map[string]*StringList
 }
 
 func (b0 CheckHealthRequest_builder) Build() *CheckHealthRequest {
@@ -534,13 +535,13 @@ var File_plugin_v3_diagnostics_proto protoreflect.FileDescriptor
 
 const file_plugin_v3_diagnostics_proto_rawDesc = "" +
 	"\n" +
-	"\x1bplugin/v3/diagnostics.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"\xdd\x01\n" +
+	"\x1bplugin/v3/diagnostics.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"\xfc\x01\n" +
 	"\x12CheckHealthRequest\x12=\n" +
 	"\bresource\x18\x01 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12L\n" +
-	"\aheaders\x18\x02 \x03(\v22.grafana.plugin.v3.CheckHealthRequest.HeadersEntryR\aheaders\x1a:\n" +
+	"\aheaders\x18\x02 \x03(\v22.grafana.plugin.v3.CheckHealthRequest.HeadersEntryR\aheaders\x1aY\n" +
 	"\fHeadersEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa0\x02\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +
+	"\x05value\x18\x02 \x01(\v2\x1d.grafana.plugin.v3.StringListR\x05value:\x028\x01\"\xa0\x02\n" +
 	"\x13CheckHealthResponse\x12K\n" +
 	"\x06status\x18\x01 \x01(\x0e23.grafana.plugin.v3.CheckHealthResponse.HealthStatusR\x06status\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12!\n" +
@@ -573,21 +574,23 @@ var file_plugin_v3_diagnostics_proto_goTypes = []any{
 	nil,                                    // 5: grafana.plugin.v3.CheckHealthRequest.HeadersEntry
 	(*CollectMetricsResponse_Payload)(nil), // 6: grafana.plugin.v3.CollectMetricsResponse.Payload
 	(*ResourceObject)(nil),                 // 7: grafana.plugin.v3.ResourceObject
+	(*StringList)(nil),                     // 8: grafana.plugin.v3.StringList
 }
 var file_plugin_v3_diagnostics_proto_depIdxs = []int32{
 	7, // 0: grafana.plugin.v3.CheckHealthRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
 	5, // 1: grafana.plugin.v3.CheckHealthRequest.headers:type_name -> grafana.plugin.v3.CheckHealthRequest.HeadersEntry
 	0, // 2: grafana.plugin.v3.CheckHealthResponse.status:type_name -> grafana.plugin.v3.CheckHealthResponse.HealthStatus
 	6, // 3: grafana.plugin.v3.CollectMetricsResponse.metrics:type_name -> grafana.plugin.v3.CollectMetricsResponse.Payload
-	1, // 4: grafana.plugin.v3.DiagnosticsService.CheckHealth:input_type -> grafana.plugin.v3.CheckHealthRequest
-	3, // 5: grafana.plugin.v3.DiagnosticsService.CollectMetrics:input_type -> grafana.plugin.v3.CollectMetricsRequest
-	2, // 6: grafana.plugin.v3.DiagnosticsService.CheckHealth:output_type -> grafana.plugin.v3.CheckHealthResponse
-	4, // 7: grafana.plugin.v3.DiagnosticsService.CollectMetrics:output_type -> grafana.plugin.v3.CollectMetricsResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	8, // 4: grafana.plugin.v3.CheckHealthRequest.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
+	1, // 5: grafana.plugin.v3.DiagnosticsService.CheckHealth:input_type -> grafana.plugin.v3.CheckHealthRequest
+	3, // 6: grafana.plugin.v3.DiagnosticsService.CollectMetrics:input_type -> grafana.plugin.v3.CollectMetricsRequest
+	2, // 7: grafana.plugin.v3.DiagnosticsService.CheckHealth:output_type -> grafana.plugin.v3.CheckHealthResponse
+	4, // 8: grafana.plugin.v3.DiagnosticsService.CollectMetrics:output_type -> grafana.plugin.v3.CollectMetricsResponse
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_diagnostics_proto_init() }

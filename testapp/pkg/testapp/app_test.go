@@ -298,7 +298,7 @@ func TestRoutes(t *testing.T) {
 	t.Run("route on a widget", func(t *testing.T) {
 		code, body := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
-			Parent: pluginv3.RouteResource_builder{
+			Resource: pluginv3.ResourceObject_builder{
 				Resource: new("widgets"), Name: new("w1"),
 				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge, "blue", "round"),
 			}.Build(),
