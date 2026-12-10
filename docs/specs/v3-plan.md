@@ -290,6 +290,12 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
 - [ ] Make serving multi-tenant first: per-tenant state is keyed by namespace and settings object. Bring
   back instance management only if plugins need it.
 - [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v3 handler interfaces.
+- [ ] Fold `simple` into `app`: `simple.NewApp(simple.AppConfig{...})` becomes `app.New(...)`, and
+  `simple.NewAppProvider` moves with it. `app.Config` is already the runner's config passed to
+  `NewApp`, so `simple.AppConfig` needs another name there, such as `app.Options`. `simple` is the only
+  `app.App` implementation the SDK ships, so its name no longer contrasts with anything. It stays a
+  separate package until then so apps ported from app-sdk change only their import prefix. The
+  rewrite tool moves the calls, in the same pass as the handler signature changes.
 - [x] Make `encoding/json/v2` the only JSON codec and remove json-iterator. `backend`, `data` and the
   `v0alpha1` query types no longer link json-iterator. It is still linked by every package that
   uses `metav1`, through `k8s.io/apimachinery/pkg/runtime` and structured-merge-diff v6, until
