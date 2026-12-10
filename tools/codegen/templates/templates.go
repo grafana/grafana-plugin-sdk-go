@@ -55,16 +55,12 @@ var (
 	templateResourceObject, _         = template.ParseFS(templates, "resourceobject.tmpl")
 	templateSchema, _                 = template.ParseFS(templates, "schema.tmpl")
 	templateCodec, _                  = template.ParseFS(templates, "codec.tmpl")
-	templateLineage, _                = template.ParseFS(templates, "lineage.tmpl")
-	templateThemaCodec, _             = template.ParseFS(templates, "themacodec.tmpl")
 	templateWrappedType, _            = template.ParseFS(templates, "wrappedtype.tmpl")
 	templateTSType, _                 = template.ParseFS(templates, "tstype.tmpl")
 	templateConstants, _              = template.ParseFS(templates, "constants.tmpl")
 	templateGoResourceClient, _       = template.ParseFS(templates, "resourceclient.tmpl")
 	templateGoVersionedRouteClient, _ = template.ParseFS(templates, "client.tmpl")
 	templateRuntimeObject, _          = template.ParseFS(templates, "runtimeobject.tmpl")
-
-
 
 	templateManifestGoFile, _ = template.New("manifest_go.tmpl").Funcs(funcMap).ParseFS(templates, "manifest_go.tmpl")
 )
@@ -222,28 +218,6 @@ func WriteSchema(metadata SchemaMetadata, out io.Writer) error {
 // WriteCodec executes the Generic Resource Codec template, and writes out the generated go code to out
 func WriteCodec(metadata SchemaMetadata, out io.Writer) error {
 	return templateCodec.Execute(out, metadata)
-}
-
-// WriteThemaCodec executes the Thema-specific Codec template, and writes out the generated go code to out
-func WriteThemaCodec(metadata ResourceObjectTemplateMetadata, out io.Writer) error {
-	return templateThemaCodec.Execute(out, metadata)
-}
-
-// LineageMetadata is the metadata required by the lineage go code template
-type LineageMetadata struct {
-	Package           string
-	TypeName          string
-	CUEFile           string
-	CUESelector       string
-	SchemaPackagePath string
-	SchemaPackageName string
-	ObjectTypeName    string
-	Subresources      []SubresourceMetadata
-}
-
-// WriteLineageGo executes the lineage go template, and writes out the generated go code to out
-func WriteLineageGo(metadata LineageMetadata, out io.Writer) error {
-	return templateLineage.Execute(out, metadata)
 }
 
 type ObjectMetadataField struct {
