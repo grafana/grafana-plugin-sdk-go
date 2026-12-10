@@ -11,10 +11,10 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/strfmt"
 	"k8s.io/kube-openapi/pkg/validation/validate"
 
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 	v1alpha2 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
 func TestSecureValuesGeneration(t *testing.T) {

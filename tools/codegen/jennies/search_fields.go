@@ -7,8 +7,8 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/searchfields"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/searchfields"
 )
 
 // validateSearchFields checks every search field declared on a kind version:

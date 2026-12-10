@@ -14,9 +14,9 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 	"sigs.k8s.io/yaml"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/internal/openapiutil"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
