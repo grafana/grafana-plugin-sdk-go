@@ -12,7 +12,7 @@ import (
 	"github.com/grafana/authlib/authn"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
 	internalbuildinfo "github.com/grafana/grafana-plugin-sdk-go/v3/internal/buildinfo"

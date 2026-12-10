@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/grafana/authlib/types"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 

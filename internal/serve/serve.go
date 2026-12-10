@@ -33,7 +33,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/status"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/standalone"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"

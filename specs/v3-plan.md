@@ -312,17 +312,17 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
 - [ ] **Process configuration is read in about a dozen places.** Environment variables are read by:
   - `config` (`GrafanaCfg` with `FeatureToggles`) and `experimental/featuretoggles`;
   - `internal/serve` (modes, admin server, profiling, tracing) and `plugin/env.go`;
-  - `backend/auth/env.go`, `backend/proxy/env.go` and the `httpclient` response limit;
+  - `auth/env.go`, `backend/proxy/env.go` and the `httpclient` response limit;
   - `logging/plugin.go`, `internal/sdkjson`, `experimental/http_logger` and `internal/standalone`.
 
   Apps also get `app.Config.SpecificConfig`. Make one configuration package that lists every
   variable, read once by `plugin.Run` and passed down. This absorbs the phase 3 item that removes
   `GrafanaConfig`.
-- [ ] **Token exchange: two implementations.** `backend/auth` (`exchange.go`, `transport.go`, used by
+- [x] **Token exchange: two implementations.** `backend/auth` (`exchange.go`, `transport.go`, used by
   `experimental/grafanaclient`) and `k8s/token_exchange.go`. Done *(client work)*:
   `k8s/token_exchange.go` is gone, and the resource clients exchange tokens through `grafanaclient`.
-  Also move `backend/auth` out of `backend`, for example to a top-level `auth`: it serves apps and
-  datasources alike, and `backend` is the v0-shaped package.
+  `backend/auth` moved to the top-level `auth` package, since it serves apps and datasources alike
+  and `backend` is the v0-shaped package.
 - [x] **Clients for Grafana's APIs: three.** The client-go-based `k8s` client, `plugin/kubeconfig.go`
   with `clientgenerator.go`, and `experimental/grafanaclient`. Done *(client work)*: one transport,
   `k8s.APIClient`, which `grafanaclient.Client` implements; the `k8s` clients build requests on it,

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/k8s"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"

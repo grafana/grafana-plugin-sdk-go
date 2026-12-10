@@ -40,7 +40,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 )
 
 // ErrNoAPIServerURL means New has no base URL: auth.EnvVarAPIAccessRouterURL

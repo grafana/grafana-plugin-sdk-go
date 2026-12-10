@@ -8,7 +8,7 @@ import (
 
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -40,7 +40,7 @@ func (a serverAuth) authenticated(ctx context.Context) (bool, error) {
 //
 // Deprecated: the plugin SDK authenticates plugin protocol v2 and v3 requests
 // itself; use auth.AuthenticateAccessToken from the grafana-plugin-sdk-go
-// backend/auth package to verify a token some other way.
+// auth package to verify a token some other way.
 func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authenticator, token string) (context.Context, error) {
 	return auth.AuthenticateAccessToken(ctx, authenticator, token)
 }
