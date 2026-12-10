@@ -115,10 +115,6 @@ func LocalManifest() app.Manifest {
 	return app.NewEmbeddedManifest(appManifestData)
 }
 
-func RemoteManifest() app.Manifest {
-	return app.NewAPIServerManifest("custom-app")
-}
-
 var kindVersionToGoType = map[string]resource.Kind{
 	"CustomKind/v0-0": v0_0.CustomKindKind(),
 	"CustomKind/v1-0": v1_0.CustomKindKind(),

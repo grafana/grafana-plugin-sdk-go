@@ -393,10 +393,6 @@ func LocalManifest() app.Manifest {
     return app.NewEmbeddedManifest(appManifestData)
 }
 
-func RemoteManifest() app.Manifest {
-    return app.NewAPIServerManifest("{{ .ManifestData.AppName }}")
-}
-
 var kindVersionToGoType = map[string]resource.Kind { {{ range .GeneratedTypeVersions }}{{$v:=.}}{{ range .Kinds }}
     "{{ .Kind }}/{{ $v.Name }}": {{ if $.KindsAreGrouped }}{{ $.ToPackageName $v.Name}}.{{ $.GoKindName .Kind }}Kind(){{ else }}{{ $.KindToPackageName .Kind }}{{ $.ToPackageName $v.Name }}.Kind(){{ end }},{{ end }}{{ end }}
 }

@@ -74,10 +74,6 @@ func LocalManifest() app.Manifest {
 	return app.NewEmbeddedManifest(appManifestData)
 }
 
-func RemoteManifest() app.Manifest {
-	return app.NewAPIServerManifest("app-manifest")
-}
-
 var kindVersionToGoType = map[string]resource.Kind{
 	"AppManifest/v1alpha2": v1alpha2.AppManifestKind(),
 }

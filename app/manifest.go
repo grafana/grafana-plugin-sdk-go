@@ -64,16 +64,6 @@ func NewOnDiskManifest(path string) Manifest {
 	}
 }
 
-// NewAPIServerManifest returns a Manifest which points to a resource in an API server to load the ManifestData from
-func NewAPIServerManifest(resourceName string) Manifest {
-	return Manifest{
-		Location: ManifestLocation{
-			Type: ManifestLocationAPIServerResource,
-			Path: resourceName,
-		},
-	}
-}
-
 // Manifest is a type which represents the Location and Data in an App Manifest.
 type Manifest struct {
 	// ManifestData must be present if Location.Type == "embedded"
@@ -86,16 +76,15 @@ type Manifest struct {
 type ManifestLocation struct {
 	Type ManifestLocationType
 	// Path is the path to the manifest, based on location.
-	// For "filepath", it is the path on disk. For "apiserver", it is the NamespacedName. For "embedded", it is empty.
+	// For "filepath", it is the path on disk. For "embedded", it is empty.
 	Path string
 }
 
 type ManifestLocationType string
 
 const (
-	ManifestLocationFilePath          = ManifestLocationType("filepath")
-	ManifestLocationAPIServerResource = ManifestLocationType("apiserver")
-	ManifestLocationEmbedded          = ManifestLocationType("embedded")
+	ManifestLocationFilePath = ManifestLocationType("filepath")
+	ManifestLocationEmbedded = ManifestLocationType("embedded")
 )
 
 // ManifestData is the data in a Manifest, representing the Kinds and Capabilities of an App.

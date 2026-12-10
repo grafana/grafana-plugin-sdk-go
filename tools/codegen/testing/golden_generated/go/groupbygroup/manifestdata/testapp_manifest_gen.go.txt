@@ -1213,10 +1213,6 @@ func LocalManifest() app.Manifest {
 	return app.NewEmbeddedManifest(appManifestData)
 }
 
-func RemoteManifest() app.Manifest {
-	return app.NewAPIServerManifest("test-app")
-}
-
 var kindVersionToGoType = map[string]resource.Kind{
 	"TestKind/v1":  v1.TestKindKind(),
 	"TestKind2/v1": v1.TestKind2Kind(),
