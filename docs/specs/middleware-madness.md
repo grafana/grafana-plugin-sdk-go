@@ -58,6 +58,52 @@ adapter, every `*_middleware.go` that wraps handler interfaces (logging, tracing
 source, tenant, chunked, HAR capture, alert forwarding), the test doubles, and then the same set in
 `grafana/grafana`. Missing one file compiles fine and fails at run time.
 
+## How big it is
+
+Counts from `grafana/grafana` `main` and this repository's `main` branch, December 2026.
+
+**Grafana's chain.** `CreateMiddlewares` in `pkg/services/pluginsintegration/pluginsintegration.go`
+builds 18 client middlewares in front of every plugin call. Three are added only when configured
+(`PluginLogBackendRequests`, `SendUserHeader`, `IPRangeACEnabled`). The last one must be the SDK's
+error source middleware, "or any middlewares below it won't see the correct error source". Order is
+a rule kept by a code comment. Grafana Enterprise appends its own middlewares to the list.
+
+**The plugin client is a layer too.** `pkg/plugins/manager/client/client.go`, at the bottom of the
+chain, removes connection, hop-by-hop and disallowed headers, but only on `CallResource`.
+
+**Then the SDK wraps it again.** Inside the plugin, v0's `defaultHandlerMiddlewares` adds nine more:
+tenant ID, contextual logger, tracing, metrics, logger, header forwarding, alert forwarding, HAR
+capture and error source. The SDK's gRPC interceptors also trace and meter each call, so until v3
+removed the middlewares, both instrumented the same call.
+
+**Properties without an owner.** `pkg/services/pluginsintegration/pluginconfig/request.go` writes
+51 `GrafanaConfig` keys onto requests: SQL limits, the app URL, feature toggles, the SOCKS proxy, and
+AWS and Azure settings for plugins on a forward list. Most are written only when the value is not
+empty. A plugin that finds a key missing cannot tell whether the setting is empty, the plugin is not
+on the list, or the request came through a path that does not set it.
+
+**Every handler method, many times.** Implementations of `QueryData` (counting files that declare
+the method, without tests): 36 in this repository's `main` and 33 in `grafana/grafana`. Each new
+method has to be added to each of them.
+
+**A worked example: `QueryChunkedData`.**
+
+- January 2026: Grafana adds the plumbing (grafana/grafana#116967, 30 files).
+- August 2026: "QueryChunkedData: Add the same middleware as QueryData" (grafana/grafana#129155, 34
+  files). For seven months, chunked queries went past the caching, header, cookie, OAuth token,
+  forward ID, logging and metrics middlewares untouched. Nothing failed. A middleware that does not
+  override a method passes it through `backend.BaseHandler` without a word.
+- The same change adds `middleware_parity_test.go`, which parses the package's source to find types
+  that declare one of the two methods but not the other. It has to parse source: at run time, a
+  method promoted from `BaseHandler` looks the same as one the type declares.
+- November 2026: the SDK returns `Unimplemented` when `ServeOpts` has no `QueryChunkedDataHandler`
+  (#1846), and Grafana falls back to `QueryData` when a plugin does not implement it
+  (grafana/grafana#138147).
+
+**Methods that were added and taken back.** In 2024 the SDK added admission and conversion hooks
+(#1044, 18 files), then gave every middleware those methods (#1019). In November 2026 it removed
+them (#1822, 42 files, 3,502 lines deleted).
+
 ## What v0 looks like
 
 ```
