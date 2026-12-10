@@ -87,6 +87,9 @@ v3 removes that layer:
   already has authentication, metrics, panic recovery and tracing), not as wrappers around handler
   interfaces. Each v0 middleware gets an interceptor before GA, or is dropped (phase 3).
 
+Why: [Middleware madness](middleware-madness.md) describes the problems with the v0 layer and the
+rules for adding an interceptor.
+
 Exceptions:
 
 - **`backend/v0adapter`** is the migration path. It keeps v0-shaped types so existing handlers run

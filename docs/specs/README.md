@@ -8,3 +8,4 @@ request as the change that makes it out of date: a ticked task, a decision, a ne
 | Spec | Status |
 | --- | --- |
 | [Moving to v3](v3-plan.md) | In progress (phase 1) |
+| [Middleware madness](middleware-madness.md) | Motivation for the v3 interceptor rules |
