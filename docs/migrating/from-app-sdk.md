@@ -1,0 +1,88 @@
+# From grafana-app-sdk to v3
+
+For apps built on `github.com/grafana/grafana-app-sdk`. Start with
+[the steps every port follows](README.md): plan first, and report what is missing.
+
+## What changes
+
+v3 contains the app-sdk runtime under the same package names, so most of a port is a change of import
+prefix. The app runs only as a plugin, served by `plugin.Run` over the `grafana.plugin.v3` services
+(admission, conversion, routes and diagnostics), and talks to Grafana's APIs over plain HTTP. v3 has no
+Kubernetes client, operator, watch, webhooks or CRDs.
+
+Two ported apps show the result:
+
+- [example-todo-app](https://github.com/grafana/app-examples/pull/153): no v2 handlers.
+- [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): keeps its v2
+  `CallResource` and `CheckHealth` handlers through `backend/v0adapter`.
+
+Both were ported before `k8s` was renamed `apiclient` and before `operator` and CRDs were removed, so
+use the tables below where they differ.
+
+## Imports
+
+Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v3/` for
+these packages, including in generated code:
+
+`app`, `plugin`, `resource`, `simple`, `health`, `metrics`, `resourcebus`, `routes`, `searchfields`
+
+| app-sdk | v3 |
+| --- | --- |
+| `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
+| `k8s` (the resource client) | `apiclient` |
+| `app.Config.KubeConfig` | `app.Config.ClientGenerator` |
+| `plugin.WithKubeConfig` | `plugin.WithClientGenerator`. `plugin.Run` builds the client from the environment (`plugin.NewAPIClient`). |
+| `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
+| `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | `v0adapter.Wrap` (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-keep-the-v2-handlers-with-v0adapter)) |
+| `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
+| `k8s.SetTracer`, `operator.SetTracer` | Removed. Use `otel.Tracer(name)`. |
+| `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
+| `k8s.Converter`, `k8s.RawKind` | `simple.Converter`, `simple.RawKind` |
+| Webhook servers for admission and conversion | Served as v3 services: `simple` `KindValidator`, `KindMutator` and `Converter` on the managed kind. |
+| Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
+
+## Not in v3
+
+Report anything below that the app depends on, with where it is used.
+
+- **Watchers, informers and reconcilers.** The clients have no `Watch`. Resource events will come from
+  a `resourcebus` client, which does not exist yet. Leave the `Watcher` and `Reconciler` unwired with a
+  `TODO(resourcebus)` comment, as the example apps do, and say in the plan what the app loses.
+- **`operator`**, `k8s/cache`, `k8s/apiserver` and `plugin/httpadapter`.
+- **CRD registration** (`resource.Manager`) and CRD output.
+- **AppManifest v1alpha1.** v1alpha2 is the only manifest version.
+- **Modules built on app-sdk types**, such as `github.com/grafana/grafana/apps/folder`. Their clients do
+  not take a v3 client generator. The example apps copy the kind they need into the app.
+
+## Kinds and code generation
+
+The CLI moved to `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`. It is
+app-sdk's `generate` command. With `…/tools/v3` required in the app's `go.mod`:
+
+```sh
+go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk generate --source kinds
+```
+
+Or add it as a `tool` in `go.mod` and run `go tool grafana-plugin-sdk generate --source kinds`. Its
+dependencies join the module graph, not the binary.
+
+Change `kinds/config.cue` before you regenerate:
+
+- Remove `definitions.genCRDs` and `definitions.manifestVersion`. The config schema is closed, so they
+  are errors now.
+- `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
+  the old layout.
+- The `--crdmanifest` flag is gone.
+- The CUE module path of the kind definitions stays `github.com/grafana/grafana-app-sdk/codegen/cuekind`.
+
+create-plugin's `npm run generate:kinds` (`.config/app-sdk/generate-kinds.mjs`) still downloads the
+app-sdk CLI, which writes app-sdk imports. Run the v3 CLI directly until create-plugin switches.
+
+## Things to watch for
+
+- **Two SDKs in one binary.** app-sdk links plugin SDK v0, and both conflict with v3 at init. Every
+  module the app imports that pulls in app-sdk or v0 has to go in the same change.
+- **Tests that use the Kubernetes client**, fake clientsets or envtest need rewriting against
+  `apiclient` or a fake `resource.ClientGenerator`.
+- **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
+  It does not call v3 `CheckHealth` yet, so health checks report "not implemented".

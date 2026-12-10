@@ -319,7 +319,8 @@ serves the v3 services, and passes its tests against them.
   and any others found while listing them.
 - [ ] Publish a migration guide. It covers the rewrite tool, the v0 adapter and the manual changes,
   starting with moving handlers from v0's hand-written types and middleware to the generated types
-  and interceptors.
+  and interceptors. Started in `docs/migrating/`: guides for agents porting from v0 and from app-sdk,
+  which plan first and report missing pieces as issues.
 - [ ] Tag `v3.0.0` and `tools/v3.0.0`.
 - [ ] Rename `main` to `v0` and make `v3` the default branch.
 - [ ] Switch the create-plugin templates to v3.

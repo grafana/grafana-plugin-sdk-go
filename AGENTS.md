@@ -13,6 +13,9 @@ changes there unless asked.
 The plan and its decisions are in `docs/specs/v3-plan.md`. Read it before changing package
 boundaries or public APIs, and record new decisions there.
 
+To port a plugin to v3 (from plugin SDK v0 or from grafana-app-sdk), follow
+`docs/migrating/README.md`.
+
 ## Modules
 
 | Path | Module | Purpose |
