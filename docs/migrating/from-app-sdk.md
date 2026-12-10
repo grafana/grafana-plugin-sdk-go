@@ -40,7 +40,7 @@ these packages, including in generated code:
 | `k8s.Converter`, `k8s.RawKind` | `simple.Converter`, `simple.RawKind` |
 | Webhook servers for admission and conversion | Served as v3 services: `simple` `KindValidator`, `KindMutator` and `Converter` on the managed kind. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest` | Removed. `plugin.Run` needs the embedded manifest: pass `LocalManifest()`. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `plugin.Run` needs the manifest compiled in: pass `LocalManifest()`. `app.Manifest` holds only `ManifestData`. |
 
 ## Objects and metadata
 
