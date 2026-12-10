@@ -16,6 +16,7 @@ enable = [
   "nakedret",
   "rowserrcheck",
   "copyloopvar",
+  "depguard",
   "staticcheck",
   "unconvert",
   "unused",
@@ -31,6 +32,29 @@ enable = [
 
 [linters.settings.modernize]
 disable = ["omitzero"]
+
+# Opt-in packages. A plugin links arrow-go or nats only if it imports data/arrow or
+# resourcebus/nats itself, so no other package in this module may import them, or the
+# modules they wrap. Tests may. internal/optionaldeps checks the transitive case.
+[linters.settings.depguard.rules.opt-in]
+list-mode = "lax"
+files = ["$all", "!$test", "!**/data/arrow/**", "!**/resourcebus/nats/**"]
+
+[[linters.settings.depguard.rules.opt-in.deny]]
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
+desc = "data/arrow is opt-in: only plugins import it. Use internal/arrowcodec from SDK packages."
+
+[[linters.settings.depguard.rules.opt-in.deny]]
+pkg = "github.com/apache/arrow-go"
+desc = "arrow-go is linked only through data/arrow."
+
+[[linters.settings.depguard.rules.opt-in.deny]]
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/resourcebus/nats"
+desc = "resourcebus/nats is opt-in: only plugins import it. Depend on the resourcebus interfaces."
+
+[[linters.settings.depguard.rules.opt-in.deny]]
+pkg = "github.com/nats-io"
+desc = "nats is linked only through resourcebus/nats."
 
 # The codegen tests (copied from grafana-app-sdk) cover deprecated manifest fields on purpose.
 [[linters.exclusions.rules]]
