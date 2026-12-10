@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/status"
 )
 
 type RequestStatus int

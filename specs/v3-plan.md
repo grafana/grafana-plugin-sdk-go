@@ -37,7 +37,7 @@ These are settled. Changing one means updating this list and the design doc.
 | App plugins | `plugin.Run` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
 | App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, …), so an app changes only its import prefix. `k8s`, which holds only the HTTP resource client, is renamed `apiclient`. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
-| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `experimental/grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
+| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
 | Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
@@ -47,8 +47,9 @@ These are settled. Changing one means updating this list and the design doc.
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
 | Settings | Two kinds, `AppSettings` and `DataSourceSettings`, passed explicitly on each request in place of instance settings. |
 | Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON that Grafana reads from a plugin's stderr. Done. |
-| JSON | `encoding/json/v2` is the only codec; json-iterator and `GF_PLUGIN_JSON_V2` are gone ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added the codecs to v0 as an opt-in). `Frame`, `Frames`, `Labels`, `Threshold`, `QueryDataResponse` and `DataResponse` have `MarshalJSONTo` and `UnmarshalJSONFrom` methods, so `encoding/json` and `encoding/json/v2` stream them. The experimental `v0alpha1` query types keep only `MarshalJSON` and `UnmarshalJSON`. Done. |
+| JSON | `encoding/json/v2` is the only codec; json-iterator and `GF_PLUGIN_JSON_V2` are gone ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added the codecs to v0 as an opt-in). `Frame`, `Frames`, `Labels`, `Threshold`, `QueryDataResponse` and `DataResponse` have `MarshalJSONTo` and `UnmarshalJSONFrom` methods, so `encoding/json` and `encoding/json/v2` stream them. Done. |
 | Arrow | Off by default. A plugin opts in by importing `…/v3/data/arrow`. |
+| Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (`backend/status`), and the two feature-toggle constants (`config`). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v3 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
 | Opt-in packages | `data/arrow` and `resourcebus/nats` stay in the main module, and only the plugins that import them link arrow-go or nats. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
 | v0 adapter | `…/v3/backend/v0adapter` serves existing v2-style handlers through v3, so a plugin can move its entry point before its handlers. It cannot import v0 (v0 and v3 conflict at init), so it mirrors v0's request types. App `CallResource` maps onto `CallRoute`: Grafana forwards the settings' `resources` subresource there, with the settings object as parent. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
@@ -171,7 +172,7 @@ Done:
   - The resource and schemaless clients (in `k8s`, now `apiclient`) send plain HTTP requests to `/apis` through
     `apiclient.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
     Discovery is a GET. The package holds only this client.
-  - `plugin.NewAPIClient` returns an `experimental/grafanaclient` client with token exchange (or the
+  - `plugin.NewAPIClient` returns an `grafanaclient` client with token exchange (or the
     deprecated bearer-token fallback). `app.Config.ClientGenerator` replaces `KubeConfig`, and
     `plugin.WithClientGenerator` replaces `WithKubeConfig`.
   - Removed: `operator` (copy it back from app-sdk if needed), `k8s/cache`, `Watch` with
@@ -189,7 +190,7 @@ To do:
 
 - [ ] Serve datasources over the `grafana.plugin.v3` Data, Stream and Diagnostics services, in both
   subprocess and server mode, with handlers on the generated types. The datasource entry point must not
-  link `k8s.io/client-go`: a datasource that calls Grafana's APIs uses `experimental/grafanaclient`, and
+  link `k8s.io/client-go`: a datasource that calls Grafana's APIs uses `grafanaclient`, and
   the SDK does not expose a Kubernetes watch client to datasources.
 - [ ] Switch the create-plugin `generate-kinds.mjs` script to the v3 CLI. Either add it as a `tool` in
   the plugin's `go.mod` (its dependencies join the module graph, not the binary), or drop the `replace`
@@ -342,12 +343,12 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   variable, read once by `plugin.Run` and passed down. This absorbs the phase 3 item that removes
   `GrafanaConfig`.
 - [x] **Token exchange: two implementations.** `backend/auth` (`exchange.go`, `transport.go`, used by
-  `experimental/grafanaclient`) and `k8s/token_exchange.go`. Done *(client work)*:
+  `grafanaclient`) and `k8s/token_exchange.go`. Done *(client work)*:
   `k8s/token_exchange.go` is gone, and the resource clients exchange tokens through `grafanaclient`.
   `backend/auth` moved to the top-level `auth` package, since it serves apps and datasources alike
   and `backend` is the v0-shaped package.
 - [x] **Clients for Grafana's APIs: three.** The client-go-based `k8s` client, `plugin/kubeconfig.go`
-  with `clientgenerator.go`, and `experimental/grafanaclient`. Done *(client work)*: one transport,
+  with `clientgenerator.go`, and `grafanaclient`. Done *(client work)*: one transport,
   `apiclient.APIClient`, which `grafanaclient.Client` implements; the `apiclient` clients build requests on it,
   and `plugin/apiclient.go` builds it. `backend/httpclient`, for a datasource's own upstream, stays
   separate.

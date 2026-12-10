@@ -104,7 +104,7 @@ func (g *groupVersionClient) path(r request) string {
 // do sends r and returns the response body. A response outside 2xx is returned as an error from
 // ParseKubernetesError, as is a failure to send the request.
 func (g *groupVersionClient) do(ctx context.Context, spanName string, r request) ([]byte, error) {
-	ctx, span := GetTracer().Start(ctx, spanName)
+	ctx, span := tracer().Start(ctx, spanName)
 	defer span.End()
 	logger := logging.FromContext(ctx)
 

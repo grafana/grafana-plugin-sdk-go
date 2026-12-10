@@ -9,7 +9,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -79,7 +78,7 @@ func TestAppInstanceSettingsForceTLS13(t *testing.T) {
 	newCtxWithToggle := func(enabled bool) context.Context {
 		cfgMap := map[string]string{}
 		if enabled {
-			cfgMap[featuretoggles.EnabledFeatures] = featuretoggles.PluginsForceTLS13
+			cfgMap[config.EnabledFeatures] = config.PluginsForceTLS13
 		}
 		return config.WithGrafanaConfig(context.Background(), config.NewGrafanaCfg(cfgMap))
 	}
@@ -268,7 +267,7 @@ func TestDataSourceInstanceSettingsForceTLS13(t *testing.T) {
 	newCtxWithToggle := func(enabled bool) context.Context {
 		cfgMap := map[string]string{}
 		if enabled {
-			cfgMap[featuretoggles.EnabledFeatures] = featuretoggles.PluginsForceTLS13
+			cfgMap[config.EnabledFeatures] = config.PluginsForceTLS13
 		}
 		return config.WithGrafanaConfig(context.Background(), config.NewGrafanaCfg(cfgMap))
 	}

@@ -2,7 +2,7 @@
 //
 // The SDK checks every plugin protocol v2 call that has an X-Access-Token
 // header, and every v3 request. A handler gets the caller with types.AuthInfoFrom.
-// To call Grafana, use experimental/grafanaclient. It automatically uses the
+// To call Grafana, use grafanaclient. It automatically uses the
 // caller's identity when present and the plugin's identity for background work.
 // NewTransportWrapper supports integrations that supply their own HTTP clients,
 // such as rest.Config.WrapTransport. WithRequestNamespace lets v3 integrations

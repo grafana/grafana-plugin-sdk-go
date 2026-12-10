@@ -12,7 +12,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	query "github.com/grafana/grafana-plugin-sdk-go/v3/experimental/apis/datasource/v0alpha1"
 )
 
 // The SDK types register their codecs as streaming methods, which encoding/json and
@@ -23,11 +22,6 @@ func TestTypesImplementStreamingJSON(t *testing.T) {
 	}
 	for _, v := range []any{&data.Frame{}, new(data.Frames), &data.Threshold{}, &backend.QueryDataResponse{}} {
 		require.Implements(t, (*jsonv2.UnmarshalerFrom)(nil), v)
-	}
-	// The experimental query types keep MarshalJSON and UnmarshalJSON only.
-	for _, v := range []any{&query.DataQuery{}, &query.DataSourceRef{}} {
-		require.NotImplements(t, (*jsonv2.MarshalerTo)(nil), v)
-		require.NotImplements(t, (*jsonv2.UnmarshalerFrom)(nil), v)
 	}
 }
 
@@ -47,8 +41,6 @@ func TestEmbeddedJSONOverrides(t *testing.T) {
 		{"Threshold", func() overrideProbe { return &thresholdOverride{} }},
 		{"QueryDataResponse", func() overrideProbe { return &queryResponseOverride{} }},
 		{"DataResponse", func() overrideProbe { return &dataResponseOverride{} }},
-		{"DataQuery", func() overrideProbe { return &queryOverride{} }},
-		{"DataSourceRef", func() overrideProbe { return &sourceOverride{} }},
 	}
 	apis := []struct {
 		name      string
@@ -181,22 +173,6 @@ type dataResponseOverride struct {
 func (v dataResponseOverride) MarshalJSON() ([]byte, error)              { return v.marshal() }
 func (v dataResponseOverride) MarshalJSONTo(enc *jsontext.Encoder) error { return v.marshalTo(enc) }
 
-// The query types have no streaming methods, so overriding MarshalJSON and UnmarshalJSON is enough.
-type queryOverride struct {
-	query.DataQuery
-	overrideState
-}
-
-func (v queryOverride) MarshalJSON() ([]byte, error)  { return v.marshal() }
-func (v *queryOverride) UnmarshalJSON(b []byte) error { return v.unmarshal(b) }
-
-type sourceOverride struct {
-	query.DataSourceRef
-	overrideState
-}
-
-func (v *sourceOverride) UnmarshalJSON(b []byte) error { return v.unmarshal(b) }
-
 type queryResponsePointerOverride struct {
 	*backend.QueryDataResponse
 	overrideState
@@ -228,7 +204,7 @@ func TestJSONV2WithV1OptionsNativeValues(t *testing.T) {
 	for _, value := range []any{
 		data.Labels(nil), data.Labels{"a": "<test>"},
 		data.ValueMappings(nil), data.Frames(nil), new(data.Frames),
-		backend.QueryDataResponse{}, backend.DataResponse{}, query.NewDataQuery(map[string]any{"expr": "<test>"}),
+		backend.QueryDataResponse{}, backend.DataResponse{},
 	} {
 		want, err := json.Marshal(value)
 		require.NoError(t, err)

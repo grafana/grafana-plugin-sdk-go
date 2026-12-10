@@ -14,7 +14,7 @@ import (
 // such as Grafana's. The clients in this package build their requests with NewRequest and send them
 // with Do; they use plain HTTP and do not use k8s.io/client-go.
 //
-// In a plugin, use the one plugin.NewAPIClient returns (it is an experimental/grafanaclient.Client),
+// In a plugin, use the one plugin.NewAPIClient returns (it is an grafanaclient.Client),
 // which authenticates each request as the caller in its context, or as the plugin. NewHTTPAPIClient
 // adapts any *http.Client, for tests and for servers that need no Grafana authentication.
 //

@@ -11,12 +11,17 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/togglelist"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (
+	// EnabledFeatures lists the feature toggles enabled on the Grafana instance, comma-separated.
+	EnabledFeatures = "GF_INSTANCE_FEATURE_TOGGLES_ENABLE"
+	// PluginsForceTLS13 is a feature toggle that makes the plugin's HTTP clients use TLS 1.3 as
+	// both the minimum and maximum TLS version.
+	PluginsForceTLS13 = "pluginsForceTls13"
+
 	AppURL                           = "GF_APP_URL"
 	ConcurrentQueryCount             = "GF_CONCURRENT_QUERY_COUNT"
 	UserFacingDefaultError           = "GF_USER_FACING_DEFAULT_ERROR"
@@ -74,7 +79,7 @@ func (c *GrafanaCfg) Get(key string) string {
 
 // FeatureToggles returns the feature toggles that Grafana enables for the plugin.
 func (c *GrafanaCfg) FeatureToggles() FeatureToggles {
-	return FeatureToggles{enabled: togglelist.New(c.config[featuretoggles.EnabledFeatures])}
+	return FeatureToggles{enabled: togglelist.New(c.config[EnabledFeatures])}
 }
 
 func (c *GrafanaCfg) Equal(c2 *GrafanaCfg) bool {

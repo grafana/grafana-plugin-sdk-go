@@ -27,7 +27,7 @@ type TransportConfig struct {
 
 // NewTransportWrapper adds Grafana authentication to an existing HTTP transport.
 // Use it for integrations such as rest.Config.WrapTransport. For ordinary HTTP
-// calls to Grafana, use experimental/grafanaclient.
+// calls to Grafana, use grafanaclient.
 //
 // Create the wrapper once and pass the incoming context to outgoing requests.
 // Requests use the caller's identity when present, otherwise the plugin's.

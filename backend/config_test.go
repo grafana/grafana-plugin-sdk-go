@@ -14,7 +14,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 )
 
 func TestConfig(t *testing.T) {
@@ -52,7 +51,7 @@ func TestConfig(t *testing.T) {
 			{
 				name: "feature toggles and proxy enabled",
 				cfg: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures:           "TestFeature",
+					config.EnabledFeatures:                   "TestFeature",
 					proxy.PluginSecureSocksProxyEnabled:      "true",
 					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:   "localhost",
@@ -61,7 +60,7 @@ func TestConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
 				}),
 				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures: "TestFeature",
+					config.EnabledFeatures: "TestFeature",
 				}).FeatureToggles(),
 				expectedProxy: config.Proxy{
 					ClientCfg: &proxy.ClientCfg{
@@ -76,7 +75,7 @@ func TestConfig(t *testing.T) {
 			{
 				name: "feature toggles enabled and proxy disabled",
 				cfg: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures:           "TestFeature",
+					config.EnabledFeatures:                   "TestFeature",
 					proxy.PluginSecureSocksProxyEnabled:      "false",
 					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:   "localhost",
@@ -85,14 +84,14 @@ func TestConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
 				}),
 				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures: "TestFeature",
+					config.EnabledFeatures: "TestFeature",
 				}).FeatureToggles(),
 				expectedProxy: config.Proxy{},
 			},
 			{
 				name: "feature toggles disabled and proxy enabled",
 				cfg: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures:           "",
+					config.EnabledFeatures:                   "",
 					proxy.PluginSecureSocksProxyEnabled:      "true",
 					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:   "localhost",
@@ -101,7 +100,7 @@ func TestConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
 				}),
 				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures: "",
+					config.EnabledFeatures: "",
 				}).FeatureToggles(),
 				expectedProxy: config.Proxy{
 					ClientCfg: &proxy.ClientCfg{
@@ -116,7 +115,7 @@ func TestConfig(t *testing.T) {
 			{
 				name: "feature toggles disabled and insecure proxy enabled",
 				cfg: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures:            "",
+					config.EnabledFeatures:                    "",
 					proxy.PluginSecureSocksProxyEnabled:       "true",
 					proxy.PluginSecureSocksProxyProxyAddress:  "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:    "localhost",
@@ -126,7 +125,7 @@ func TestConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyAllowInsecure: "true",
 				}),
 				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures: "",
+					config.EnabledFeatures: "",
 				}).FeatureToggles(),
 				expectedProxy: config.Proxy{
 					ClientCfg: &proxy.ClientCfg{
@@ -142,7 +141,7 @@ func TestConfig(t *testing.T) {
 			{
 				name: "feature toggles disabled and secure proxy enabled with file contents",
 				cfg: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures:                 "",
+					config.EnabledFeatures:                         "",
 					proxy.PluginSecureSocksProxyEnabled:            "true",
 					proxy.PluginSecureSocksProxyProxyAddress:       "localhost:1234",
 					proxy.PluginSecureSocksProxyServerName:         "localhost",
@@ -155,7 +154,7 @@ func TestConfig(t *testing.T) {
 					proxy.PluginSecureSocksProxyAllowInsecure:      "true",
 				}),
 				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					featuretoggles.EnabledFeatures: "",
+					config.EnabledFeatures: "",
 				}).FeatureToggles(),
 				expectedProxy: config.Proxy{
 					ClientCfg: &proxy.ClientCfg{

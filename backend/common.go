@@ -10,7 +10,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/featuretoggles"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
 
@@ -58,7 +57,7 @@ func (s *AppInstanceSettings) HTTPClientOptions(ctx context.Context) (httpclient
 	cfg := GrafanaConfigFromContext(ctx)
 	setCustomOptionsFromHTTPSettings(&opts, httpSettings)
 
-	if cfg.FeatureToggles().IsEnabled(featuretoggles.PluginsForceTLS13) {
+	if cfg.FeatureToggles().IsEnabled(config.PluginsForceTLS13) {
 		if opts.TLS == nil {
 			opts.TLS = &httpclient.TLSOptions{}
 		}
@@ -147,7 +146,7 @@ func (s *DataSourceInstanceSettings) HTTPClientOptions(ctx context.Context) (htt
 
 	cfg := GrafanaConfigFromContext(ctx)
 
-	if cfg.FeatureToggles().IsEnabled(featuretoggles.PluginsForceTLS13) {
+	if cfg.FeatureToggles().IsEnabled(config.PluginsForceTLS13) {
 		if opts.TLS == nil {
 			opts.TLS = &httpclient.TLSOptions{}
 		}

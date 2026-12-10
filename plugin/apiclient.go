@@ -12,7 +12,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/experimental/grafanaclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -40,7 +40,7 @@ type APIClientOptions struct {
 // - GF_API_ACCESS_CA_FILE (optional)
 // - GF_API_ACCESS_INSECURE_TLS (optional)
 //
-// It uses token exchange (see experimental/grafanaclient) when these are set:
+// It uses token exchange (see grafanaclient) when these are set:
 // - GF_API_ACCESS_CAP_TOKEN
 // - GF_API_ACCESS_TOKEN_EXCHANGE_URL
 //
