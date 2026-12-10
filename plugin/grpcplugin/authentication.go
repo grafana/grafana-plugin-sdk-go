@@ -128,7 +128,7 @@ func (s *authenticatedRouteServer) CallRoute(req *pluginv3.CallRouteRequest, str
 			return err
 		}
 	}
-	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream{ServerStreamingServer: stream, ctx: ctx})
+	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream[pluginv3.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
 type authenticatedDiagnosticsServer struct {
@@ -137,7 +137,7 @@ type authenticatedDiagnosticsServer struct {
 }
 
 func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-	ctx, err := s.auth.diagnosticsContext(ctx, req.GetNamespace(), false)
+	ctx, err := s.auth.pluginContext(ctx, "diagnostics", req.GetNamespace(), false)
 	if err != nil {
 		return nil, err
 	}
@@ -147,24 +147,38 @@ func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *p
 func (s *authenticatedDiagnosticsServer) CollectMetrics(ctx context.Context, req *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
 	// Metrics are process-wide and may describe every tenant, so they need a
 	// token for all namespaces.
-	ctx, err := s.auth.diagnosticsContext(ctx, "", true)
+	ctx, err := s.auth.pluginContext(ctx, "diagnostics", "", true)
 	if err != nil {
 		return nil, err
 	}
 	return s.DiagnosticsServiceServer.CollectMetrics(ctx, req)
 }
 
-// diagnosticsContext checks a diagnostics request. It names no API group, so a
-// verified token must have the plugin ID as its audience. A health check's
-// namespace is checked as for routes; allNamespaces requires a wildcard token.
-func (a serverAuth) diagnosticsContext(ctx context.Context, namespace string, allNamespaces bool) (context.Context, error) {
+type authenticatedDataServer struct {
+	pluginv3.DataServiceServer
+	auth serverAuth
+}
+
+func (s *authenticatedDataServer) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+	ctx, err := s.auth.pluginContext(stream.Context(), "data queries", req.GetNamespace(), false)
+	if err != nil {
+		return err
+	}
+	return s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginv3.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
+}
+
+// pluginContext checks a diagnostics or data request. These name no API group,
+// so a verified token must have the plugin ID as its audience. The namespace
+// is checked as for routes; allNamespaces requires a wildcard token. service
+// names the requests in errors.
+func (a serverAuth) pluginContext(ctx context.Context, service string, namespace string, allNamespaces bool) (context.Context, error) {
 	verified, err := a.authenticated(ctx)
 	if err != nil || !verified {
 		return ctx, err
 	}
 	info, _ := types.AuthInfoFrom(ctx)
 	if a.pluginID == "" || !slices.Contains(info.GetAudience(), a.pluginID) {
-		return nil, status.Error(codes.PermissionDenied, "access token does not cover this plugin's diagnostics")
+		return nil, status.Errorf(codes.PermissionDenied, "access token does not cover this plugin's %s", service)
 	}
 	if allNamespaces {
 		if err := checkNamespace(ctx, ""); err != nil {
@@ -255,12 +269,13 @@ func withRequestNamespace(ctx context.Context, namespace string) (context.Contex
 	return ctx, nil
 }
 
-type requestNamespaceStream struct {
-	grpc.ServerStreamingServer[pluginv3.CallRouteResponse]
+// requestNamespaceStream is a server stream with the request's checked context.
+type requestNamespaceStream[T any] struct {
+	grpc.ServerStreamingServer[T]
 	ctx context.Context
 }
 
-func (s *requestNamespaceStream) Context() context.Context { return s.ctx }
+func (s *requestNamespaceStream[T]) Context() context.Context { return s.ctx }
 
 // objectNamespaces returns metadata.namespace of each non-empty JSON object.
 func objectNamespaces(raws ...[]byte) ([]string, error) {

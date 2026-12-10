@@ -23,6 +23,8 @@ type ServeOpts struct {
 	RouteServer      pluginv3.RouteServiceServer
 	// DiagnosticsServer answers health checks and metrics collection.
 	DiagnosticsServer pluginv3.DiagnosticsServiceServer
+	// DataServer answers data queries.
+	DataServer pluginv3.DataServiceServer
 
 	// Authenticator is the authenticator the plugin SDK verifies each request's
 	// access token with (backend.ServeOpts.Authentication, which plugin.Run
@@ -55,6 +57,8 @@ const (
 	// pluginKeyDiagnostics is new in plugin-sdk v3: hosts built on app-sdk's
 	// client do not dispense it, and plugins built on app-sdk do not serve it.
 	pluginKeyDiagnostics = "v3-diagnostics"
+	// pluginKeyData is new in plugin-sdk v3, like pluginKeyDiagnostics.
+	pluginKeyData = "v3-data"
 )
 
 // PluginSet returns the go-plugin server registrations configured in opts.
@@ -63,7 +67,7 @@ const (
 // removed without notice.
 func (opts ServeOpts) PluginSet() plugin.PluginSet {
 	pSet := make(plugin.PluginSet)
-	if opts.AdmissionServer == nil && opts.ConversionServer == nil && opts.RouteServer == nil && opts.DiagnosticsServer == nil {
+	if opts.AdmissionServer == nil && opts.ConversionServer == nil && opts.RouteServer == nil && opts.DiagnosticsServer == nil && opts.DataServer == nil {
 		return pSet
 	}
 
@@ -84,6 +88,10 @@ func (opts ServeOpts) PluginSet() plugin.PluginSet {
 	if diagnosticsServer == nil {
 		diagnosticsServer = fallback
 	}
+	dataServer := opts.DataServer
+	if dataServer == nil {
+		dataServer = fallback
+	}
 
 	// A nil Authenticator rejects requests unless authentication is explicitly skipped.
 	auth := serverAuth{
@@ -95,11 +103,13 @@ func (opts ServeOpts) PluginSet() plugin.PluginSet {
 	conversionServer = &authenticatedConversionServer{conversionServer, auth}
 	routeServer = &authenticatedRouteServer{routeServer, auth}
 	diagnosticsServer = &authenticatedDiagnosticsServer{diagnosticsServer, auth}
+	dataServer = &authenticatedDataServer{dataServer, auth}
 
 	pSet[pluginKeyAdmission] = &admissionGRPCPlugin{server: admissionServer}
 	pSet[pluginKeyConversion] = &conversionGRPCPlugin{server: conversionServer}
 	pSet[pluginKeyRouter] = &routeGRPCPlugin{server: routeServer}
 	pSet[pluginKeyDiagnostics] = &diagnosticsGRPCPlugin{server: diagnosticsServer}
+	pSet[pluginKeyData] = &dataGRPCPlugin{server: dataServer}
 
 	return pSet
 }
@@ -115,6 +125,7 @@ func ClientPluginSet() plugin.PluginSet {
 		pluginKeyConversion:  &conversionGRPCPlugin{},
 		pluginKeyRouter:      &routeGRPCPlugin{},
 		pluginKeyDiagnostics: &diagnosticsGRPCPlugin{},
+		pluginKeyData:        &dataGRPCPlugin{},
 	}
 }
 
@@ -134,6 +145,7 @@ type V3Server interface {
 	pluginv3.ConversionServiceServer
 	pluginv3.RouteServiceServer
 	pluginv3.DiagnosticsServiceServer
+	pluginv3.DataServiceServer
 }
 
 // UnimplementedV3Server is the stub that plugin authors embed to implement the
@@ -148,6 +160,7 @@ type UnimplementedV3Server struct {
 	pluginv3.UnimplementedConversionServiceServer
 	pluginv3.UnimplementedRouteServiceServer
 	pluginv3.UnimplementedDiagnosticsServiceServer
+	pluginv3.UnimplementedDataServiceServer
 }
 
 // Compile-time assurance that the stub satisfies the V3 contract.
@@ -216,4 +229,19 @@ func (p *diagnosticsGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server)
 
 func (*diagnosticsGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
 	return pluginv3.NewDiagnosticsServiceClient(c), nil
+}
+
+type dataGRPCPlugin struct {
+	plugin.NetRPCUnsupportedPlugin
+	plugin.GRPCPlugin
+	server pluginv3.DataServiceServer
+}
+
+func (p *dataGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
+	pluginv3.RegisterDataServiceServer(s, p.server)
+	return nil
+}
+
+func (*dataGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
+	return pluginv3.NewDataServiceClient(c), nil
 }

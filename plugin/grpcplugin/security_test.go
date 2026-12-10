@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"io"
 	"testing"
 	"time"
 
@@ -163,6 +164,50 @@ func TestServerDiagnosticsScope(t *testing.T) {
 				}
 			}
 			require.Len(t, received, want)
+		})
+	}
+}
+
+func TestServerDataScope(t *testing.T) {
+	const pluginID = "example-datasource"
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	keys := testSigningKey{key: &jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test"}}
+	authenticator := authn.NewAccessTokenAuthenticator(authn.NewAccessTokenVerifier(authn.VerifierConfig{AllowedAudiences: []string{pluginID, delegationGroup}}, keys))
+	for _, tt := range []struct {
+		name, audience, tokenNamespace, requestNamespace string
+		want                                             codes.Code
+	}{
+		{"plugin audience, same tenant", pluginID, "stacks-1", "stacks-1", codes.OK},
+		{"plugin audience, other tenant", pluginID, "stacks-1", "stacks-2", codes.PermissionDenied},
+		{"plugin audience, wildcard token", pluginID, "*", "stacks-1", codes.OK},
+		{"group audience", delegationGroup, "*", "stacks-1", codes.PermissionDenied},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			received := make(chan string, 1)
+			server := &authenticationTestServer{check: func(ctx context.Context) error {
+				info, _ := types.AuthInfoFrom(ctx)
+				received <- info.GetNamespace()
+				return nil
+			}}
+			protocol := delegationProtocol(t, ServeOpts{DataServer: server, Authenticator: authenticator, PluginID: pluginID})
+			client := protocol.plugins[pluginKeyData].(pluginv3.DataServiceClient)
+			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
+			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
+			defer cancel()
+
+			req := &pluginv3.QueryChunkedDataRequest{}
+			req.SetNamespace(tt.requestNamespace)
+			stream, err := client.QueryChunkedData(ctx, req)
+			require.NoError(t, err)
+			_, err = stream.Recv()
+			if tt.want == codes.OK {
+				require.ErrorIs(t, err, io.EOF)
+				require.Len(t, received, 1)
+				return
+			}
+			require.Equal(t, tt.want, status.Code(err))
+			require.Empty(t, received)
 		})
 	}
 }

@@ -231,11 +231,20 @@ Done:
   (`dev --run ./testapp/pkg`). `mage kinds` regenerates its code. Its query parameter showed that
   codegen wrote a route's `…RequestParamsObject` file without formatting it; it is now gofmt'd like
   the other generated files.
+- [x] Serve `DataService` over v3. An App answers data queries by implementing
+  `pluginv3.DataServiceServer` (`QueryChunkedData` on the generated request and stream), as the
+  "one App contract, with datasource capabilities as optional interfaces" goal in Inconsistencies
+  says. `appadapter.ServeOpts` sets `grpcplugin.ServeOpts.DataServer` from it, served as `v3-data`
+  in subprocess and server mode, and an App without it answers `Unimplemented`. Like diagnostics,
+  a data request names no API group: a verified token needs the plugin ID as its audience, and its
+  namespace is checked as for routes. Frames go to the stream with `backend.NewChunkedDataWriter`.
+  The test app answers queries in chunks, and the dev server streams them to its UI. Grafana's v3
+  client does not dispense `v3-data` yet.
 
 To do:
 
-- [ ] Serve datasources over the `grafana.plugin.v3` Data, Stream and Diagnostics services, in both
-  subprocess and server mode, with handlers on the generated types. The datasource entry point must not
+- [ ] Serve datasources over the `grafana.plugin.v3` Stream service, in both subprocess and server
+  mode, with handlers on the generated types (Data and Diagnostics are served). The datasource entry point must not
   link `k8s.io/client-go`: a datasource that calls Grafana's APIs uses `grafanaclient`, and
   the SDK does not expose a Kubernetes watch client to datasources.
 - [ ] Switch the create-plugin `generate-kinds.mjs` script to the v3 CLI. Either add it as a `tool` in

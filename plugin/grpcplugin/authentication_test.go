@@ -157,6 +157,9 @@ func (s *authenticationTestServer) CallRoute(_ *pluginv3.CallRouteRequest, strea
 	}
 	return s.check(stream.Context())
 }
+func (s *authenticationTestServer) QueryChunkedData(_ *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+	return s.check(stream.Context())
+}
 
 type authenticationTestStream struct {
 	grpc.ServerStreamingServer[pluginv3.CallRouteResponse]
