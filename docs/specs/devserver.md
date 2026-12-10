@@ -79,7 +79,14 @@ GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true
 
 Flags: `--address`, `--plugin-address` and `--plugin-admin-address`.
 
-Or let `dev` start the plugin, when no debugger is needed:
+Or let `dev` start the plugin, when no debugger is needed. In this repository, the
+[test app](../../testapp/README.md) is the plugin to try it with:
+
+```sh
+go -C tools run ./cmd/grafana-plugin-sdk dev --run ./testapp/pkg
+```
+
+In a plugin's own directory:
 
 ```sh
 grafana-plugin-sdk dev --run ./pkg               # arguments after -- go to the plugin
@@ -200,6 +207,7 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [ ] `DiscoveryService.ListManifests`, so the UI can list kinds and routes.
 - [x] `dev --run ./pkg`, which builds and starts the plugin, and stops it with the dev server.
 - [ ] `dev --run ./pkg --dlv`, which starts it under `dlv --headless` for editors that attach.
+- [x] Run the SDK's test app (`testapp/`) with `dev --run ./testapp/pkg`.
 - [ ] Port the todo app's README to the dev server (app-examples).
 - [ ] Remove standalone mode, once Grafana dials server-mode plugins by address.
 - [ ] Record the decisions in the [v3 plan](v3-plan.md) and the migration guides.

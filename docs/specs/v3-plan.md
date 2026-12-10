@@ -224,6 +224,14 @@ Done:
   and prints a warning, and the app must delete it to avoid duplicate declarations. The check for a
   manifest written to the base generated path accepts both names.
 
+- [x] Add a test app, `testapp/`: a backend-only app with one kind in two versions that uses
+  conversion, validation, mutation, a route on the kind, namespaced and cluster routes, named and
+  handler health checks, metrics and a named runnable. Its test calls each over the
+  `grafana.plugin.v3` services, and the [dev server](devserver.md) runs it
+  (`dev --run ./testapp/pkg`). `mage kinds` regenerates its code. Its query parameter showed that
+  codegen wrote a route's `…RequestParamsObject` file without formatting it; it is now gofmt'd like
+  the other generated files.
+
 To do:
 
 - [ ] Serve datasources over the `grafana.plugin.v3` Data, Stream and Diagnostics services, in both

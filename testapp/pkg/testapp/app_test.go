@@ -1,0 +1,329 @@
+package testapp
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/go-jose/go-jose/v4"
+	goplugin "github.com/hashicorp/go-plugin"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
+)
+
+// clients calls the test app over the grafana.plugin.v3 services.
+type clients struct {
+	admission   pluginv3.AdmissionServiceClient
+	conversion  pluginv3.ConversionServiceClient
+	route       pluginv3.RouteServiceClient
+	diagnostics pluginv3.DiagnosticsServiceClient
+	signer      jose.Signer
+}
+
+// serve serves the test app as plugin.Run does in server mode with authentication skipped: the
+// same adapters, behind the same authentication interceptors.
+func serve(t *testing.T) clients {
+	t.Helper()
+	a, err := New(app.Config{ManifestData: *manifestdata.LocalManifest().ManifestData})
+	require.NoError(t, err)
+
+	opts := appadapter.ServeOpts(a)
+	opts.InsecureSkipAuthentication = true
+	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
+	server := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
+		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
+	)
+	for _, p := range opts.PluginSet() {
+		require.NoError(t, p.(goplugin.GRPCPlugin).GRPCServer(nil, server))
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(server.Stop)
+
+	conn, err := grpc.NewClient(listener.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key}, (&jose.SignerOptions{}).WithType("at+jwt"))
+	require.NoError(t, err)
+
+	return clients{
+		admission:   pluginv3.NewAdmissionServiceClient(conn),
+		conversion:  pluginv3.NewConversionServiceClient(conn),
+		route:       pluginv3.NewRouteServiceClient(conn),
+		diagnostics: pluginv3.NewDiagnosticsServiceClient(conn),
+		signer:      signer,
+	}
+}
+
+// as returns ctx with an access token for user in namespace, as the dev server sends.
+func (c clients) as(t *testing.T, ctx context.Context, user, namespace string) context.Context {
+	t.Helper()
+	claims, err := json.Marshal(map[string]any{
+		"sub":       "access-policy:grafana",
+		"namespace": namespace,
+		"act":       map[string]any{"sub": "user:1", "identifier": "1", "type": "user", "username": user},
+	})
+	require.NoError(t, err)
+	signed, err := c.signer.Sign(claims)
+	require.NoError(t, err)
+	token, err := signed.CompactSerialize()
+	require.NoError(t, err)
+	return metadata.AppendToOutgoingContext(ctx, auth.AccessTokenMetadataKey, token)
+}
+
+func widgetV1(t *testing.T, title string, size testappv1.WidgetSpecSize, tags ...string) []byte {
+	t.Helper()
+	w := testappv1.NewWidget()
+	w.APIVersion = testappv1.GroupVersion.String()
+	w.Kind = "Widget"
+	w.Name = "w1"
+	w.Namespace = "default"
+	w.Spec = testappv1.WidgetSpec{Title: title, Size: size, Tags: tags}
+	raw, err := json.Marshal(w)
+	require.NoError(t, err)
+	return raw
+}
+
+func TestCheckHealth(t *testing.T) {
+	c := serve(t)
+	ctx := context.Background()
+
+	res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{Namespace: new("default")}.Build())
+	require.NoError(t, err)
+	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+	require.Contains(t, res.GetMessage(), "nobody")
+
+	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginv3.CheckHealthRequest_builder{Namespace: new("default")}.Build())
+	require.NoError(t, err)
+	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+	require.JSONEq(t, `{"namespace":"default","user":"alice"}`, string(res.GetJsonDetails()))
+}
+
+func TestAdmission(t *testing.T) {
+	c := serve(t)
+	ctx := context.Background()
+	review := func(object []byte) *pluginv3.AdmissionReviewResponse {
+		t.Helper()
+		res, err := c.admission.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{
+			Operation:   pluginv3.AdmissionReviewRequest_OPERATION_CREATE.Enum(),
+			Kind:        pluginv3.GroupVersionKind_builder{Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Kind: new("Widget")}.Build(),
+			ObjectBytes: object,
+		}.Build())
+		require.NoError(t, err)
+		return res
+	}
+
+	t.Run("mutated, then allowed", func(t *testing.T) {
+		res := review(widgetV1(t, "  Gizmo  ", testappv1.WidgetSpecSizeLarge, "b", "a", "b"))
+		require.True(t, res.GetAllowed(), res.GetError().GetMessage())
+		var mutated testappv1.Widget
+		require.NoError(t, json.Unmarshal(res.GetObjectBytes(), &mutated))
+		require.Equal(t, "Gizmo", mutated.Spec.Title)
+		require.Equal(t, []string{"a", "b"}, mutated.Spec.Tags)
+		require.Equal(t, "large", mutated.GetLabels()[sizeLabel])
+	})
+
+	t.Run("no title", func(t *testing.T) {
+		res := review(widgetV1(t, "   ", testappv1.WidgetSpecSizeSmall))
+		require.False(t, res.GetAllowed())
+		require.Contains(t, res.GetError().GetMessage(), "spec.title is required")
+	})
+
+	t.Run("too many tags", func(t *testing.T) {
+		res := review(widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeSmall, "a", "b", "c", "d", "e", "f"))
+		require.False(t, res.GetAllowed())
+		require.Contains(t, res.GetError().GetMessage(), "at most 5 tags")
+	})
+}
+
+func TestConversion(t *testing.T) {
+	c := serve(t)
+	convert := func(object []byte, version string) []byte {
+		t.Helper()
+		res, err := c.conversion.ConvertObjects(context.Background(), pluginv3.ConvertObjectsRequest_builder{
+			Target:  pluginv3.GroupVersionKind_builder{Group: new(testappv1.APIGroup), Version: new(version), Kind: new("Widget")}.Build(),
+			Objects: [][]byte{object},
+		}.Build())
+		require.NoError(t, err)
+		require.Nil(t, res.GetError(), res.GetError().GetMessage())
+		require.Len(t, res.GetConverted(), 1)
+		return res.GetConverted()[0].GetRaw()
+	}
+
+	old := testappv1alpha1.NewWidget()
+	old.APIVersion = testappv1alpha1.GroupVersion.String()
+	old.Kind = "Widget"
+	old.Name = "w1"
+	old.Spec = testappv1alpha1.WidgetSpec{Title: "Gizmo", Size: 42}
+	raw, err := json.Marshal(old)
+	require.NoError(t, err)
+
+	var v1 testappv1.Widget
+	require.NoError(t, json.Unmarshal(convert(raw, "v1"), &v1))
+	require.Equal(t, testappv1.GroupVersion.String(), v1.APIVersion)
+	require.Equal(t, testappv1.WidgetSpecSizeMedium, v1.Spec.Size)
+	require.Equal(t, "Gizmo", v1.Spec.Title)
+
+	var back testappv1alpha1.Widget
+	require.NoError(t, json.Unmarshal(convert(widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeSmall), "v1alpha1"), &back))
+	require.Equal(t, testappv1alpha1.GroupVersion.String(), back.APIVersion)
+	require.Equal(t, int64(smallCentimetres), back.Spec.Size)
+}
+
+// callRoute calls a route and returns its status code and body.
+func (c clients) callRoute(t *testing.T, ctx context.Context, req *pluginv3.CallRouteRequest) (int32, []byte) {
+	t.Helper()
+	stream, err := c.route.CallRoute(ctx, req)
+	require.NoError(t, err)
+	var code int32
+	var body []byte
+	for {
+		msg, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return code, body
+		}
+		require.NoError(t, err)
+		if msg.GetCode() != 0 {
+			code = msg.GetCode()
+		}
+		body = append(body, msg.GetBody()...)
+	}
+}
+
+func TestRoutes(t *testing.T) {
+	c := serve(t)
+	ctx := context.Background()
+	group, version := new(testappv1.APIGroup), new(testappv1.APIVersion)
+
+	t.Run("namespaced route on the version", func(t *testing.T) {
+		code, body := c.callRoute(t, c.as(t, ctx, "alice", "default"), pluginv3.CallRouteRequest_builder{
+			Group: group, Version: version, Namespace: new("default"),
+			Path: new("hello"), Method: new("GET"),
+			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
+		}.Build())
+		require.Equal(t, int32(200), code, string(body))
+		require.JSONEq(t, `{"message":"Hello, alice!","namespace":"default","user":"alice"}`, string(body))
+
+		_, body = c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+			Group: group, Version: version, Namespace: new("default"),
+			Path: new("hello"), Method: new("GET"),
+			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello?name=Bob"),
+		}.Build())
+		require.Contains(t, string(body), `"Hello, Bob!"`)
+	})
+
+	t.Run("cluster-scoped route on the version", func(t *testing.T) {
+		code, body := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+			Group: group, Version: version,
+			Path: new("echo"), Method: new("POST"),
+			Url:  new("/apis/testapp.grafana.app/v1/echo"),
+			Body: []byte(`{"message":"ping"}`),
+		}.Build())
+		require.Equal(t, int32(200), code, string(body))
+		require.JSONEq(t, `{"message":"ping","length":4}`, string(body))
+
+		code, _ = c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+			Group: group, Version: version,
+			Path: new("echo"), Method: new("POST"),
+			Url:  new("/apis/testapp.grafana.app/v1/echo"),
+			Body: []byte(`not json`),
+		}.Build())
+		require.Equal(t, int32(400), code)
+	})
+
+	t.Run("route on a widget", func(t *testing.T) {
+		code, body := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+			Group: group, Version: version, Namespace: new("default"),
+			Parent: pluginv3.RouteResource_builder{
+				Resource: new("widgets"), Name: new("w1"),
+				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge, "blue", "round"),
+			}.Build(),
+			Path: new("describe"), Method: new("GET"),
+			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
+		}.Build())
+		require.Equal(t, int32(200), code, string(body))
+		require.JSONEq(t, `{"description":"w1 is a large widget titled \"Gizmo\", tagged blue, round."}`, string(body))
+	})
+
+	t.Run("unknown route", func(t *testing.T) {
+		code, _ := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+			Group: group, Version: version, Namespace: new("default"),
+			Path: new("nope"), Method: new("GET"),
+			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/nope"),
+		}.Build())
+		require.Equal(t, int32(404), code)
+	})
+}
+
+func TestMetrics(t *testing.T) {
+	c := serve(t)
+	ctx := context.Background()
+	c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
+		Path: new("hello"), Method: new("GET"),
+		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
+	}.Build())
+
+	res, err := c.diagnostics.CollectMetrics(ctx, &pluginv3.CollectMetricsRequest{})
+	require.NoError(t, err)
+	text := string(res.GetMetrics().GetPrometheus())
+	require.Contains(t, text, `testapp_route_calls_total{route="hello"}`)
+	require.Contains(t, text, "# TYPE testapp_widget_admissions_total counter")
+}
+
+func TestTicker(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	before := counterValue(t, "testapp_ticker_ticks_total")
+	go func() { done <- (&ticker{interval: time.Millisecond}).Run(ctx) }()
+	require.Eventually(t, func() bool { return counterValue(t, "testapp_ticker_ticks_total") > before }, 5*time.Second, time.Millisecond)
+	cancel()
+	require.NoError(t, <-done)
+}
+
+func TestNewChecksTheManifest(t *testing.T) {
+	data := *manifestdata.LocalManifest().ManifestData
+	data.Versions = append(data.Versions, app.ManifestVersion{Name: "v2", Kinds: []app.ManifestVersionKind{{Kind: "Widget"}}})
+	_, err := New(app.Config{ManifestData: data})
+	require.ErrorContains(t, err, "Widget/v2 exists in manifest but is not managed by the app")
+}
+
+// counterValue returns the value of the counter name in the default registry, summed over its labels.
+func counterValue(t *testing.T, name string) float64 {
+	t.Helper()
+	families, err := prometheus.DefaultGatherer.Gather()
+	require.NoError(t, err)
+	var total float64
+	for _, f := range families {
+		if f.GetName() != name {
+			continue
+		}
+		for _, m := range f.GetMetric() {
+			total += m.GetCounter().GetValue()
+		}
+	}
+	return total
+}

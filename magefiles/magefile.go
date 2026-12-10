@@ -18,8 +18,9 @@ func Build() error {
 	return sh.RunV("go", "build", "./...")
 }
 
-// Kinds regenerates the code for the kinds the SDK owns: it runs the codegen CLI in tools/ on the
-// CUE in kinds/, writing apis/ (see kinds/config.cue).
+// Kinds regenerates the code for the kinds in this repository: it runs the codegen CLI in tools/
+// on the CUE in kinds/, writing apis/ (see kinds/config.cue), and on the test app's CUE in
+// testapp/kinds/, writing testapp/pkg/apis/ (see testapp/kinds/config.cue).
 func Kinds() error {
 	dir, err := os.MkdirTemp("", "grafana-plugin-sdk-")
 	if err != nil {
@@ -30,7 +31,12 @@ func Kinds() error {
 	if err := sh.RunV("go", "-C", "tools", "build", "-o", cli, "./cmd/grafana-plugin-sdk"); err != nil {
 		return err
 	}
-	return sh.RunV(cli, "generate", "--source", "kinds")
+	for _, source := range []string{"kinds", "testapp/kinds"} {
+		if err := sh.RunV(cli, "generate", "--source", source); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Protobuf protobuf related commands.
