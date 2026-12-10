@@ -1,0 +1,127 @@
+package testapp
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"sync"
+	"time"
+
+	"google.golang.org/grpc"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+)
+
+var _ pluginv3.DataServiceServer = (*App)(nil)
+
+// Query is the model of a data query, in DataQuery.json. Every field is optional.
+type Query struct {
+	// Chunks is the number of chunks the frame is sent in. The default is 5.
+	Chunks int `json:"chunks,omitempty"`
+	// Rows is the number of rows in each chunk. The default is 10.
+	Rows int `json:"rows,omitempty"`
+	// DelayMS is the time to wait before each chunk after the first, in milliseconds.
+	// The default is 500.
+	DelayMS int `json:"delayMs,omitempty"`
+	// Error, if set, is sent as the query's error after its chunks.
+	Error string `json:"error,omitempty"`
+}
+
+const (
+	defaultChunks  = 5
+	defaultRows    = 10
+	defaultDelayMS = 500
+	maxRows        = 10_000
+)
+
+// QueryChunkedData answers each query with a sine wave over its time range, sent as one frame in
+// several chunks with a delay between them, so a client can watch the rows arrive. The queries run
+// at the same time, so their chunks interleave.
+func (a *App) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+	ctx := stream.Context()
+	w := backend.NewChunkedDataWriter(frameFormat(req.GetFormat()), stream.Send)
+
+	var wg sync.WaitGroup
+	errs := make([]error, len(req.GetQueries()))
+	for i, q := range req.GetQueries() {
+		wg.Go(func() {
+			queries.WithLabelValues(q.GetQueryType()).Inc()
+			errs[i] = runQuery(ctx, w, q)
+		})
+	}
+	wg.Wait()
+	return errors.Join(errs...)
+}
+
+// runQuery writes the chunks of one query. A bad query is the query's error, not the request's:
+// only a failed write, or a canceled request, fails the stream.
+func runQuery(ctx context.Context, w backend.ChunkedDataWriter, q *pluginv3.DataQuery) error {
+	refID := q.GetRefId()
+	model := Query{Chunks: defaultChunks, Rows: defaultRows, DelayMS: defaultDelayMS}
+	if len(q.GetJson()) > 0 {
+		if err := json.Unmarshal(q.GetJson(), &model); err != nil {
+			return w.WriteError(ctx, refID, http.StatusBadRequest, fmt.Errorf("query model: %w", err))
+		}
+	}
+	if model.Chunks < 1 || model.Rows < 1 || model.Chunks*model.Rows > maxRows || model.DelayMS < 0 {
+		return w.WriteError(ctx, refID, http.StatusBadRequest,
+			fmt.Errorf("chunks and rows must be at least 1, with at most %d rows in all, and delayMs at least 0", maxRows))
+	}
+
+	from, to := timeRange(q.GetTimeRange())
+	total := model.Chunks * model.Rows
+	step := to.Sub(from) / time.Duration(max(total-1, 1))
+	for c := range model.Chunks {
+		if c > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(model.DelayMS) * time.Millisecond):
+			}
+		}
+		times := make([]time.Time, model.Rows)
+		values := make([]float64, model.Rows)
+		for r := range model.Rows {
+			n := c*model.Rows + r
+			times[r] = from.Add(time.Duration(n) * step)
+			values[r] = math.Sin(2 * math.Pi * float64(n) / float64(total))
+		}
+		frame := data.NewFrame(refID,
+			data.NewField("time", nil, times),
+			data.NewField("value", nil, values),
+		)
+		if c == 0 {
+			frame.Meta = &data.FrameMeta{Type: data.FrameTypeTimeSeriesMulti}
+		}
+		if err := w.WriteFrame(ctx, refID, "wave", frame); err != nil {
+			return err
+		}
+	}
+	if model.Error != "" {
+		return w.WriteError(ctx, refID, http.StatusInternalServerError, errors.New(model.Error))
+	}
+	return nil
+}
+
+// timeRange returns the query's time range, or the last hour if it has none.
+func timeRange(tr *pluginv3.TimeRange) (time.Time, time.Time) {
+	if tr.GetToEpochMs() <= tr.GetFromEpochMs() {
+		to := time.Now()
+		return to.Add(-time.Hour), to
+	}
+	return time.UnixMilli(tr.GetFromEpochMs()), time.UnixMilli(tr.GetToEpochMs())
+}
+
+// frameFormat maps the requested format to the chunked writer's. Arrow, or no preference, means
+// Arrow if the plugin imports data/arrow. The test app does not, so it always answers with JSON.
+func frameFormat(f pluginv3.DataFrameFormat) backend.DataFrameFormat {
+	if f == pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON {
+		return backend.DataFrameFormat_JSON
+	}
+	return backend.DataFrameFormat_ARROW
+}

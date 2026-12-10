@@ -4,6 +4,7 @@
 //   - conversion between v1alpha1 and v1 (conversion.go);
 //   - validation and mutation of v1 widgets (admission.go);
 //   - a route on a widget, and namespaced and cluster-scoped routes on v1 (routes.go);
+//   - data queries, answered in chunks (query.go);
 //   - health checks, named and as a CheckHealth handler (this file);
 //   - metrics on the default Prometheus registry (metrics.go);
 //   - a named runnable for background work (ticker.go).

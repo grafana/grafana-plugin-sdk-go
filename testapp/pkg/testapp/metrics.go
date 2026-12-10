@@ -21,6 +21,12 @@ var (
 		Help:      "Calls to the app's routes, by route.",
 	}, []string{"route"}))
 
+	queries = metrics.Register(prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace: "testapp",
+		Name:      "queries_total",
+		Help:      "Data queries answered, by query type.",
+	}, []string{"query_type"}))
+
 	tickerTicks = metrics.Register(prometheus.NewCounter(prometheus.CounterOpts{
 		Namespace: "testapp",
 		Name:      "ticker_ticks_total",

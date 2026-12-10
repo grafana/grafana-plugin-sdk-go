@@ -35,6 +35,7 @@ type clients struct {
 	conversion  pluginv3.ConversionServiceClient
 	route       pluginv3.RouteServiceClient
 	diagnostics pluginv3.DiagnosticsServiceClient
+	data        pluginv3.DataServiceClient
 	signer      jose.Signer
 }
 
@@ -74,6 +75,7 @@ func serve(t *testing.T) clients {
 		conversion:  pluginv3.NewConversionServiceClient(conn),
 		route:       pluginv3.NewRouteServiceClient(conn),
 		diagnostics: pluginv3.NewDiagnosticsServiceClient(conn),
+		data:        pluginv3.NewDataServiceClient(conn),
 		signer:      signer,
 	}
 }

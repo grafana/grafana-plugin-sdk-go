@@ -36,12 +36,16 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.grafana.app/v1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.grafana.app/v1/echo` returns the message in the body. |
 | Health checks | [app.go](pkg/testapp/app.go) | A named check (`conversion`) and a `CheckHealth` handler that reports the namespace and the caller. |
+| Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
 | Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. `plugin.Run` starts runnables only when the app can reach Grafana's API (`GF_API_ACCESS_*`); `GF_APP_TARGET=ticker` runs only it. |
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Provider())`. |
 
-Not in it yet, because v3 does not have them yet: datasource queries and streams (the Data and
-Stream services), settings objects, and resource events (resourcebus).
+Not in it yet, because v3 does not have them yet: streams (the Stream service), settings objects,
+and resource events (resourcebus).
+
+In the dev server, try a query with `"json": {"chunks": 10, "delayMs": 1000}` to watch the
+chunks arrive, and the route `hello` in namespace `default` with the query string `name=Bob`.
 
 ## Change it
 
@@ -51,5 +55,5 @@ Edit the CUE in [kinds/](kinds/), then regenerate from the root of the repositor
 mage kinds
 ```
 
-[app_test.go](pkg/testapp/app_test.go) calls each feature over the `grafana.plugin.v3` services, as
-Grafana and the dev server do. Keep it passing, and add to it with each new feature.
+[app_test.go](pkg/testapp/app_test.go) and [query_test.go](pkg/testapp/query_test.go) call each feature over the `grafana.plugin.v3` services, as
+Grafana and the dev server do. Keep them passing, and add to them with each new feature.
