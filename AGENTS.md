@@ -1,0 +1,103 @@
+# AGENTS.md
+
+This file guides AI coding agents working in this repository. Humans may find it useful too.
+
+## What this is
+
+The `v3` branch of the Grafana plugin SDK for Go: `github.com/grafana/grafana-plugin-sdk-go/v3`.
+It merges the plugin SDK and grafana-app-sdk into one SDK in which versioned APIs (kinds,
+described in an AppManifest) are the native way to build plugins, and the `grafana.plugin.v3`
+gRPC protocol carries them as generated protobuf types. `main` is the v0 SDK; do not port v3
+changes there unless asked.
+
+The plan and its decisions are in `docs/specs/v3-plan.md`. Read it before changing package
+boundaries or public APIs, and record new decisions there.
+
+## Modules
+
+| Path | Module | Purpose |
+| --- | --- | --- |
+| `/` | `github.com/grafana/grafana-plugin-sdk-go/v3` | Runtime packages that plugins import |
+| `tools/` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3` | `grafana-plugin-sdk` CLI, codegen, mage build targets. Build time only; replaces the root module with `../` |
+| `magefiles/` | separate module | Mage targets for this repository |
+
+Run every Go command in both the root module and `tools/` (`go -C tools ...`).
+
+## Layout
+
+- `app`, `resource`, `routes`, `apiclient`, `grafanaclient`, `plugin`, `simple`: versioned APIs and the app runtime.
+- `backend`, `backend/*`: the plugin protocol handlers, data responses, HTTP client (`backend/httpclient`, `backend/httpsettings`).
+- `data`, `logging`, `metrics`, `auth`, `buildinfo`: core packages.
+- `data/arrow`, `resourcebus/nats`, `featureflags`: opt-in packages (see below).
+- `openapi`: OpenAPI conversion for build tools and the Grafana server.
+- `kinds/`: CUE sources for the kinds the SDK owns. `apis/`: code generated from them.
+- `proto/`: protobuf sources. `genproto/pluginv3`: generated Go code.
+- `internal/`: private packages. `docs/`: documentation and specs.
+
+## Rules for v3 code
+
+- **The generated protobuf types are the API.** Handlers take and return `genproto/pluginv3`
+  messages. Do not add hand-written mirror types or conversions. The protobuf uses the opaque API
+  (edition 2024): use getters and setters; builder fields take pointers (`new("x")`).
+- **No native Kubernetes.** No `k8s.io/client-go`, watch clients, operators, webhooks or CRDs.
+  Calls to Grafana's APIs go through `apiclient` over `grafanaclient` (plain HTTP).
+- **Interceptors, not handler middleware.** Tracing (`otelgrpc`), request metrics
+  (`grpc_prometheus`), panic recovery and auth are gRPC interceptors set up by `plugin.Run`
+  (`internal/serve`). Do not add middleware that instruments calls again.
+- **Tracing:** take tracers from the global provider with `otel.Tracer("<package path>")`. No
+  package-level tracer setters.
+- **Metrics:** register on `prometheus.DefaultRegisterer` through `metrics.Register`.
+- **JSON:** `encoding/json/v2` is the only codec. Do not add json-iterator.
+- **No `experimental` packages.** Add a package back only when a plugin being ported needs it.
+- **Keep binaries small.** Before adding a dependency, check what it links
+  (`go list -deps -f '{{with .Module}}{{.Path}}{{end}}' ./pkg | sort -u`) and measure a stripped
+  `GOOS=linux GOARCH=amd64` binary with a blank import. `backend` must not link the outbound HTTP
+  stack.
+- **Opt-in packages.** `data/arrow`, `resourcebus/nats` and `featureflags` are linked only by
+  plugins that import them. No other package may import them or the modules they wrap.
+- **OpenAPI tooling** (kin-openapi, package `openapi`, the heavier kube-openapi packages) stays out
+  of the plugin runtime. Runtime packages may use only kube-openapi's `spec3`, `validation/spec`
+  and `common` types.
+
+The last two rules are enforced by depguard rules in `.golangci.toml` and by tests in
+`internal/optionaldeps`. If one fails, fix the import; do not widen the exemptions without a
+decision in the plan.
+
+## Commands
+
+```sh
+go build ./... && go -C tools build ./...
+go vet ./... && go -C tools vet ./...
+golangci-lint run ./... && (cd tools && golangci-lint run ./...)   # or: mage lint
+go test ./... && go -C tools test ./...                             # or: mage test
+go mod tidy && go -C tools mod tidy
+gofmt -l $(git ls-files '*.go')                                     # must print nothing
+```
+
+Some `tools` tests take over a minute (codegen runs goimports on every file); use
+`-timeout 300s`.
+
+## Generated code
+
+Do not hand-edit generated files (`*_gen.go`, `*.pb.go`, `apis/**`). Change the source and
+regenerate:
+
+- Protobuf: edit `proto/plugin/v3/*.proto`, then `mage protobuf:generate` (needs `buf`,
+  `protoc-gen-go` and `protoc-gen-go-grpc` at the versions in `proto/README.md`) and
+  `mage protobuf:validate`.
+- Kinds: edit `kinds/*.cue`, then `mage kinds`. It builds the CLI from `tools/` and runs
+  `generate --source kinds` from the repository root, writing `apis/` (see `kinds/config.cue`).
+
+## Writing
+
+- Present v3 as an evolution that makes versioned APIs natural, not as a list of removals.
+- Do not describe routine changes in security terms.
+- Doc comments and docs: short sentences, concrete names, no marketing.
+
+## Commits and pull requests
+
+- Commits on `v3` start with `v3: ` (docs-only changes may use `specs: ` or `docs: `). Commits for
+  `main` use conventional commits (`chore(deps): ...`, `fix(backend): ...`).
+- Commits are signed. Never disable signing or bypass hooks.
+- Keep changes focused, and run build, vet, lint and tests in both modules before committing.
+- Never commit secrets, `.env` files or `.claude/`.
