@@ -52,12 +52,19 @@ func (f *fakeDiagnostics) CollectMetrics(ctx context.Context, _ *pluginv3.Collec
 // GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true, and returns its address.
 func startPlugin(t *testing.T, diagnostics *fakeDiagnostics) string {
 	t.Helper()
+	return startPluginWith(t, grpcplugin.ServeOpts{DiagnosticsServer: diagnostics})
+}
+
+// startPluginWith serves opts as startPlugin does.
+func startPluginWith(t *testing.T, opts grpcplugin.ServeOpts) string {
+	t.Helper()
+	opts.InsecureSkipAuthentication = true
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
-	for _, p := range (grpcplugin.ServeOpts{DiagnosticsServer: diagnostics, InsecureSkipAuthentication: true}).PluginSet() {
+	for _, p := range opts.PluginSet() {
 		gp, ok := p.(goplugin.GRPCPlugin)
 		require.True(t, ok)
 		require.NoError(t, gp.GRPCServer(nil, server))

@@ -9,6 +9,7 @@ export interface Status {
 
 export interface Defaults {
   request: unknown;
+  query: unknown;
   accessToken: unknown;
 }
 
@@ -20,6 +21,8 @@ export interface CallResult {
   details?: unknown;
   // The metrics from CollectMetrics, in the Prometheus text format.
   text?: string;
+  // The number of chunks a streaming call received.
+  chunks?: number;
   durationMs: number;
   accessToken?: string;
 }
@@ -62,4 +65,101 @@ export async function collectMetrics(accessToken: unknown | null): Promise<CallR
       body: JSON.stringify({ accessToken }),
     })
   );
+}
+
+// StreamEvent is one line of a streaming call (POST /api/query and /api/route): a chunk the
+// plugin sent, or the result, which comes last.
+export interface StreamEvent<C> {
+  // The time since the call started, in milliseconds.
+  elapsedMs: number;
+  chunk?: C;
+  result?: CallResult;
+}
+
+// FrameJSON is a data frame in its JSON encoding. A later chunk of a frame has only data.
+export interface FrameJSON {
+  schema?: {
+    name?: string;
+    refId?: string;
+    meta?: { type?: string; continues?: { frameId?: string } } & Record<string, unknown>;
+    fields?: { name?: string; type?: string; labels?: Record<string, string> }[];
+  };
+  data?: { values?: unknown[][] };
+}
+
+// QueryChunk is a QueryChunkedDataResponse.
+export interface QueryChunk {
+  refId: string;
+  frameId?: string;
+  status?: number;
+  error?: string;
+  errorSource?: string;
+  // JSON or ARROW.
+  format?: string;
+  // The frame, for JSON frames.
+  frame?: FrameJSON;
+  frameBytes?: number;
+}
+
+// RouteRequest is what POST /api/route builds a CallRouteRequest from.
+export interface RouteRequest {
+  group: string;
+  version: string;
+  namespace?: string;
+  method?: string;
+  path: string;
+  query?: string;
+  headers?: Record<string, string[]>;
+  parent?: { resource: string; name: string; object?: unknown };
+  body?: string;
+}
+
+// RouteChunk is a CallRouteResponse. Only the first chunk has a code and headers.
+export interface RouteChunk {
+  code?: number;
+  headers?: Record<string, string[]>;
+  // The body, if it is UTF-8 text, and bodyBase64 otherwise.
+  body?: string;
+  bodyBase64?: string;
+}
+
+// streamCall posts request and the access token claims to path, and calls onEvent with each
+// event as it arrives. null sends no token.
+export async function streamCall<C>(
+  path: string,
+  request: unknown,
+  accessToken: unknown | null,
+  onEvent: (e: StreamEvent<C>) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ request, accessToken }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    await readJSON(res);
+    throw new Error(`${res.status} ${res.statusText}`);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffered = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) {
+      break;
+    }
+    buffered += value;
+    let end: number;
+    while ((end = buffered.indexOf('\n')) >= 0) {
+      const line = buffered.slice(0, end);
+      buffered = buffered.slice(end + 1);
+      if (line.trim() !== '') {
+        onEvent(JSON.parse(line));
+      }
+    }
+  }
+  if (buffered.trim() !== '') {
+    onEvent(JSON.parse(buffered));
+  }
 }

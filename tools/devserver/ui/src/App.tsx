@@ -1,24 +1,25 @@
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CallResult, Defaults, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
 import { JSONEditor, parseJSON } from './JSONEditor';
+import { Query } from './Query';
+import { Route } from './Route';
+import { ResultHead, Token, TokenHint, TokenSent, pretty, useStoredFlag, useStoredText } from './shared';
 
 const statusPollInterval = 2000;
 const metricsRefreshInterval = 5000;
 
-// Token is the access token to send with each call: its claims, or null to send
-// none. ok is false while the claims do not parse.
-type Token = { ok: true; claims: unknown | null } | { ok: false };
-
 export function App() {
   const status = useStatus();
-  const [defaults, setDefaults] = useState<{ request: string; accessToken: string }>();
+  const [defaults, setDefaults] = useState<{ request: string; query: string; accessToken: string }>();
   const [defaultsError, setDefaultsError] = useState<string>();
   const [tokenText, setTokenText] = useStoredText('accessToken');
   const [sendToken, setSendToken] = useStoredFlag('accessToken.send', true);
 
   useEffect(() => {
     getDefaults()
-      .then((d: Defaults) => setDefaults({ request: pretty(d.request), accessToken: pretty(d.accessToken) }))
+      .then((d: Defaults) =>
+        setDefaults({ request: pretty(d.request), query: pretty(d.query), accessToken: pretty(d.accessToken) })
+      )
       .catch((e) => setDefaultsError(String(e)));
   }, []);
   useEffect(() => {
@@ -62,6 +63,8 @@ export function App() {
         />
       </section>
       <HealthCheck token={token} defaultRequest={defaults?.request} />
+      <Query token={token} defaultRequest={defaults?.query} />
+      <Route token={token} />
       <Metrics token={token} />
     </div>
   );
@@ -176,7 +179,7 @@ function HealthCheck({ token, defaultRequest }: { token: Token; defaultRequest?:
         <button onClick={send} disabled={!canSend}>
           {busy ? 'Waiting for the plugin…' : 'Check health'}
         </button>
-        {!token.ok && <span className="error">Fix the access token claims first.</span>}
+        <TokenHint token={token} />
       </div>
       {error && <p className="error">{error}</p>}
       {result && <HealthResult result={result} />}
@@ -261,7 +264,7 @@ function Metrics({ token }: { token: Token }) {
           <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
           Refresh every {metricsRefreshInterval / 1000}s
         </label>
-        {!token.ok && <span className="error">Fix the access token claims first.</span>}
+        <TokenHint token={token} />
       </div>
       {error && <p className="error">{error}</p>}
       {result && (
@@ -296,58 +299,4 @@ function Metrics({ token }: { token: Token }) {
       )}
     </section>
   );
-}
-
-function ResultHead({ result, children }: { result: CallResult; children?: ReactNode }) {
-  return (
-    <>
-      <div className="result-head">
-        <span className={`badge ${result.code === 'OK' ? 'ok' : 'error'}`}>gRPC {result.code}</span>
-        {children}
-        <span className="muted">{result.durationMs.toFixed(1)} ms</span>
-      </div>
-      {result.code !== 'OK' && <p className="error">{result.message}</p>}
-    </>
-  );
-}
-
-function TokenSent({ result }: { result: CallResult }) {
-  if (!result.accessToken) {
-    return <p className="muted small">No access token was sent.</p>;
-  }
-  return (
-    <details>
-      <summary>Access token sent</summary>
-      <pre className="wrap">{result.accessToken}</pre>
-    </details>
-  );
-}
-
-function pretty(v: unknown): string {
-  return JSON.stringify(v, null, 2);
-}
-
-const storagePrefix = 'grafana-plugin-sdk-dev.';
-
-// useStoredText keeps a text value in localStorage, so edits survive a reload.
-// It is undefined until set.
-function useStoredText(key: string) {
-  const [value, setValue] = useState<string | undefined>(() => localStorage.getItem(storagePrefix + key) ?? undefined);
-  useEffect(() => {
-    if (value !== undefined) {
-      localStorage.setItem(storagePrefix + key, value);
-    }
-  }, [key, value]);
-  return [value, setValue] as const;
-}
-
-function useStoredFlag(key: string, initial: boolean) {
-  const [value, setValue] = useState<boolean>(() => {
-    const stored = localStorage.getItem(storagePrefix + key);
-    return stored === null ? initial : stored === 'true';
-  });
-  useEffect(() => {
-    localStorage.setItem(storagePrefix + key, String(value));
-  }, [key, value]);
-  return [value, setValue] as const;
 }

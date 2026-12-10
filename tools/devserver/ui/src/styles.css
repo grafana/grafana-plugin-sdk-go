@@ -243,3 +243,132 @@ summary {
   cursor: pointer;
   color: var(--muted);
 }
+
+.badge.live {
+  color: var(--accent);
+  border-color: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* Rows fade in as chunks arrive. */
+tr.fresh {
+  animation: arrive 1.2s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    background: color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+}
+
+.scroll {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+th,
+td {
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--border) 25%, transparent);
+}
+
+table.chunks tbody tr {
+  cursor: pointer;
+}
+
+table.chunks tr.selected {
+  outline: 1px solid var(--accent);
+}
+
+td.preview {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 600px;
+}
+
+pre.chunk-json,
+pre.body {
+  max-height: 360px;
+}
+
+.ref {
+  margin-top: 16px;
+}
+
+.frame {
+  margin-top: 8px;
+}
+
+.frame .result-head {
+  margin-bottom: 6px;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+
+.form label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.form label.grow {
+  flex: 1;
+  min-width: 200px;
+}
+
+.form input,
+.form select {
+  font: inherit;
+  font-weight: normal;
+  font-size: 14px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.editor.tiny textarea {
+  min-height: 48px;
+}
+
+.editor textarea.body {
+  min-height: 120px;
+}

@@ -2,7 +2,7 @@
 
 Run a plugin from your editor, under a debugger, and send it requests without a Grafana.
 
-Status: in progress (health check, metrics) · Last updated: 2026-12-10
+Status: in progress (health check, metrics, queries, routes) · Last updated: 2026-12-10
 
 ## Goal
 
@@ -31,7 +31,9 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Network | Localhost only. The dev server listens only on loopback addresses, and connects only to a plugin on one (`devserver.CheckLoopback`). |
 | Authentication | Insecure. The plugin runs with `GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true`, so it reads a token's claims without checking its signature, audience or namespace. The UI edits the token's claims as JSON, and the dev server signs them as given with an ES256 key it creates at startup (the plugin still checks the JWT type and expiry). Sending no token is an option. |
 | Manifest discovery | Deferred. `DiscoveryService.ListManifests` comes later; until then the dev server needs no manifest. |
-| First features | The health check (`DiagnosticsService.CheckHealth`), then metrics (`CollectMetrics`). Other calls follow one at a time. |
+| First features | The health check (`DiagnosticsService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`DataService.QueryChunkedData`) and routes (`RouteService.CallRoute`). Other calls follow one at a time. |
+| Streaming | Queries and routes stream their responses. The dev server writes each chunk to the browser as newline-delimited JSON as soon as it arrives, so the UI shows chunks as the plugin sends them. Closing the request cancels the call to the plugin. |
+| Friendly request shapes | Queries and routes take JSON shaped for people, not raw protobuf JSON: a query's `json` is the model itself rather than base64, times can be relative (`now-1h`), and a route is its group, version, namespace, path and parent, from which the dev server builds the URL. |
 | UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
 | Default ports | `localhost:7700` for the dev server, `localhost:7701` for the plugin's gRPC address and `localhost:7702` for its admin address. |
 
@@ -111,9 +113,11 @@ The UI uses a JSON API, which also works with `curl`.
 | Method and path | Does |
 | --- | --- |
 | `GET /api/status` | Whether the plugin is reachable, and its gRPC health status |
-| `GET /api/defaults` | A sample `CheckHealthRequest` and access token claims |
+| `GET /api/defaults` | A sample `CheckHealthRequest`, a sample query and access token claims |
 | `POST /api/health` | `DiagnosticsService.CheckHealth` |
 | `POST /api/metrics` | `DiagnosticsService.CollectMetrics` |
+| `POST /api/query` | `DataService.QueryChunkedData`, streamed |
+| `POST /api/route` | `RouteService.CallRoute`, streamed |
 
 The `POST` endpoints take `{"request": <the request message as protobuf JSON>, "accessToken": <claims>}`.
 A missing `request` is the empty message, and a missing or `null` `accessToken` sends no token.
@@ -123,6 +127,34 @@ They answer with the gRPC code and message, the duration and the token sent, plu
 - metrics: the Prometheus text as `text`, rather than base64 bytes in the response.
 
 A gRPC error is a 200 with the error's code. Input that cannot be parsed is a 400.
+
+The streaming endpoints answer with `application/x-ndjson`: one line per message from the plugin,
+`{"elapsedMs": …, "chunk": …}`, and a last line `{"elapsedMs": …, "result": …}` with the gRPC code,
+the number of chunks and the token sent.
+
+A query request has the fields of `QueryChunkedDataRequest` in protobuf JSON, with two changes. A
+query's `json` is the query model as JSON. Its `timeRange` is `{"from", "to"}`, each epoch
+milliseconds, RFC 3339, `now` or `now` plus or minus a Go duration. `format` is `JSON`, `ARROW` or
+empty. Each chunk is reported with its ref ID, frame ID, status, error and size, and its frame
+decoded when it is JSON:
+
+```json
+{"namespace": "default", "format": "JSON",
+ "queries": [{"refId": "A", "timeRange": {"from": "now-1h", "to": "now"}, "json": {"chunks": 5}}]}
+```
+
+A route request names the route, and the dev server builds the URL
+`/apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{path}[?{query}]`:
+
+```json
+{"group": "testapp.grafana.app", "version": "v1", "namespace": "default", "method": "GET",
+ "path": "describe", "parent": {"resource": "widgets", "name": "w1", "object": {…}},
+ "headers": {"Accept": ["application/json"]}, "body": ""}
+```
+
+`parent.object` is the resource the host would pass, as Grafana reads it from storage. Each chunk
+has the HTTP code and headers (first chunk only) and the body, as text or, if it is not UTF-8,
+base64.
 
 Metrics are process-wide. In Grafana, `CollectMetrics` needs a token for all namespaces
 (`"namespace": "*"`); with authentication skipped, any token or none works.
@@ -150,10 +182,19 @@ One page:
   and a reset to the defaults. Editors show parse errors as you type.
 - **Health check:** a JSON editor for the request; ⌘/Ctrl+Enter sends. The result shows the gRPC
   code, the health status, the message, the details, the full response and the token that was sent.
+- **Query:** a JSON editor for the request. While the query runs, a table gets a row for each chunk
+  as it arrives (time, ref ID, frame ID, rows, status, size; click a row for its JSON), and each
+  frame's table grows as its chunks are joined, with the errors of each ref ID. Cancel stops the
+  call.
+- **Route:** a form for the method, group, version, namespace, path and query string, an optional
+  parent resource with its object, headers and a body. It shows the URL it will call. The result
+  has the HTTP code, headers and body (pretty-printed when it is JSON), and the chunks as they
+  arrive.
 - **Metrics:** collects once or every five seconds, with a filter on the lines and counts of
   metrics and lines.
 
-The editors and the metrics filter are kept in `localStorage`, so a reload keeps them.
+The editors, the route form and the metrics filter are kept in `localStorage`, so a reload keeps
+them.
 
 Working on the UI:
 
@@ -201,8 +242,11 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [x] The UI: status and health check.
 - [x] Metrics: `POST /api/metrics` and the Metrics section; the token editor is shared by all calls.
 - [ ] A CI check that `tools/devserver/ui/dist` matches the sources, and a mage target that builds it.
-- [ ] More calls, one at a time: routes (`CallRoute`), admission,
-  conversion, and queries once datasources are served on v3.
+- [x] Queries: `POST /api/query`, streamed, and the Query section, which shows chunks as they arrive.
+  The SDK serves `DataService` for an App that implements `pluginv3.DataServiceServer`.
+- [x] Routes: `POST /api/route`, streamed, and the Route section.
+- [ ] More calls, one at a time: admission and conversion.
+- [ ] Decode Arrow frames in the UI, or have the dev server convert them to JSON.
 - [ ] A call log in the UI.
 - [ ] `DiscoveryService.ListManifests`, so the UI can list kinds and routes.
 - [x] `dev --run ./pkg`, which builds and starts the plugin, and stops it with the dev server.

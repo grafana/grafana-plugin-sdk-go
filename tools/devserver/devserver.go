@@ -64,6 +64,8 @@ type Server struct {
 	conn          *grpc.ClientConn
 	health        healthpb.HealthClient
 	diagnostics   pluginv3.DiagnosticsServiceClient
+	data          pluginv3.DataServiceClient
+	route         pluginv3.RouteServiceClient
 	signer        jose.Signer
 }
 
@@ -93,6 +95,8 @@ func New(pluginAddress string) (*Server, error) {
 		conn:          conn,
 		health:        healthpb.NewHealthClient(conn),
 		diagnostics:   pluginv3.NewDiagnosticsServiceClient(conn),
+		data:          pluginv3.NewDataServiceClient(conn),
+		route:         pluginv3.NewRouteServiceClient(conn),
 		signer:        signer,
 	}, nil
 }
@@ -105,15 +109,22 @@ func (s *Server) Close() error {
 // Handler serves the UI and the JSON API:
 //
 //	GET  /api/status    whether the plugin is reachable and serving
-//	GET  /api/defaults  a sample health check request and access token claims
+//	GET  /api/defaults  sample health check and query requests, and access token claims
 //	POST /api/health    calls DiagnosticsService.CheckHealth
 //	POST /api/metrics   calls DiagnosticsService.CollectMetrics
+//	POST /api/query     calls DataService.QueryChunkedData, and streams the chunks
+//	POST /api/route     calls RouteService.CallRoute, and streams the chunks
+//
+// The streaming endpoints answer with newline-delimited JSON, one line per chunk as it arrives
+// and a last line with the result (see streamEvent).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	mux.HandleFunc("GET /api/defaults", handleDefaults)
 	mux.HandleFunc("POST /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/metrics", s.handleMetrics)
+	mux.HandleFunc("POST /api/query", s.handleQuery)
+	mux.HandleFunc("POST /api/route", s.handleRoute)
 	ui, err := fs.Sub(uiFiles, "ui/dist")
 	if err != nil {
 		panic(err) // the embedded directory always exists
@@ -186,6 +197,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 // defaultsResponse is the body of GET /api/defaults.
 type defaultsResponse struct {
 	Request     jsontext.Value `json:"request"`
+	Query       jsontext.Value `json:"query"`
 	AccessToken jsontext.Value `json:"accessToken"`
 }
 
@@ -214,6 +226,7 @@ const defaultClaims = `{
 func handleDefaults(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, defaultsResponse{
 		Request:     jsontext.Value(defaultRequest),
+		Query:       jsontext.Value(defaultQuery),
 		AccessToken: jsontext.Value(defaultClaims),
 	})
 }
@@ -238,7 +251,9 @@ type callResponse struct {
 	// Details is CheckHealthResponse.json_details, when it is valid JSON.
 	Details jsontext.Value `json:"details,omitempty"`
 	// Text is the metrics from CollectMetrics, in the Prometheus text format.
-	Text       string  `json:"text,omitempty"`
+	Text string `json:"text,omitempty"`
+	// Chunks is the number of messages a streaming call received.
+	Chunks     int     `json:"chunks,omitzero"`
 	DurationMS float64 `json:"durationMs"`
 	// AccessToken is the token that was sent, if any.
 	AccessToken string `json:"accessToken,omitempty"`
@@ -271,35 +286,17 @@ func call[Req, Res proto.Message](
 	send func(context.Context, Req, ...grpc.CallOption) (Res, error),
 	describe func(Res, *callResponse) error,
 ) {
-	var body callRequest
-	if err := json.UnmarshalRead(r.Body, &body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("read body: %w", err))
+	ctx, token, ok := s.readCall(w, r, func(raw jsontext.Value) error { return protojson.Unmarshal(raw, req) })
+	if !ok {
 		return
 	}
-	if len(body.Request) > 0 {
-		if err := protojson.Unmarshal(body.Request, req); err != nil {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("request: %w", err))
-			return
-		}
-	}
-	token, err := s.signAccessToken(body.AccessToken)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf("access token: %w", err))
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), callTimeout)
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	if token != "" {
-		ctx = metadata.AppendToOutgoingContext(ctx, auth.AccessTokenMetadataKey, token)
-	}
 	start := time.Now()
 	res, err := send(ctx, req)
-	out := callResponse{DurationMS: float64(time.Since(start).Microseconds()) / 1000, AccessToken: token}
+	out := callResponse{DurationMS: since(start), AccessToken: token}
 	if err != nil {
-		st := status.Convert(err)
-		out.Code = st.Code().String()
-		out.Message = st.Message()
+		out.setError(err)
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
@@ -309,6 +306,45 @@ func call[Req, Res proto.Message](
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// readCall reads a callRequest from r, passes its request to parse, unless it is empty, and
+// signs its access token. It returns r's context with the token as outgoing metadata. If the
+// body is not valid, it writes a 400 and returns false.
+func (s *Server) readCall(w http.ResponseWriter, r *http.Request, parse func(jsontext.Value) error) (context.Context, string, bool) {
+	var body callRequest
+	if err := json.UnmarshalRead(r.Body, &body); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("read body: %w", err))
+		return nil, "", false
+	}
+	if len(body.Request) > 0 {
+		if err := parse(body.Request); err != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("request: %w", err))
+			return nil, "", false
+		}
+	}
+	token, err := s.signAccessToken(body.AccessToken)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("access token: %w", err))
+		return nil, "", false
+	}
+	ctx := r.Context()
+	if token != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, auth.AccessTokenMetadataKey, token)
+	}
+	return ctx, token, true
+}
+
+// setError sets the gRPC status of err.
+func (out *callResponse) setError(err error) {
+	st := status.Convert(err)
+	out.Code = st.Code().String()
+	out.Message = st.Message()
+}
+
+// since returns the time since start in milliseconds.
+func since(start time.Time) float64 {
+	return float64(time.Since(start).Microseconds()) / 1000
 }
 
 // signAccessToken signs claims, a JSON object, as an access token. It returns "" for no claims
