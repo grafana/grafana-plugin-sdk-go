@@ -93,6 +93,8 @@ func TestServerInterceptors(t *testing.T) {
 		{name: "insecure with a separate ID token", settings: Settings{InsecureSkipAuthentication: true}, method: v3Method, ctx: incoming(idTokenMetadataKey, "id"), want: codes.Unauthenticated},
 		{name: "insecure does not apply with an authenticator", settings: Settings{Authenticator: authenticator, InsecureSkipAuthentication: true}, method: v3Method, ctx: context.Background(), want: codes.Unauthenticated},
 		{name: "v2 methods are left to the handler middleware", settings: Settings{}, method: v2Method, ctx: incoming(AccessTokenMetadataKey, token)},
+		{name: "listing manifests needs no token", settings: Settings{Authenticator: authenticator}, method: "/grafana.plugin.v3.DiscoveryService/ListManifests", ctx: context.Background()},
+		{name: "listing manifests needs no authenticator", settings: Settings{}, method: "/grafana.plugin.v3.DiscoveryService/ListManifests", ctx: context.Background()},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a := NewRequestAuthenticator(tt.settings)
@@ -135,3 +137,24 @@ type testServerStream struct {
 }
 
 func (s *testServerStream) Context() context.Context { return s.ctx }
+
+func TestAuthenticateHeaderRequireAccessToken(t *testing.T) {
+	authenticator, sign := serverTestTokens(t)
+	token := sign("stacks-1", serverTestPluginID)
+	for _, tt := range []struct {
+		name     string
+		settings Settings
+		header   string
+		wantCode codes.Code
+	}{
+		{name: "no token, not required", settings: Settings{Authenticator: authenticator}},
+		{name: "no token, required", settings: Settings{Authenticator: authenticator, RequireAccessToken: true}, wantCode: codes.Unauthenticated},
+		{name: "token, required", settings: Settings{Authenticator: authenticator, RequireAccessToken: true}, header: "Bearer " + token},
+		{name: "no token, required but insecure", settings: Settings{InsecureSkipAuthentication: true, RequireAccessToken: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewRequestAuthenticator(tt.settings).AuthenticateHeader(context.Background(), "stacks-1", tt.header)
+			require.Equal(t, tt.wantCode, status.Code(err), err)
+		})
+	}
+}
