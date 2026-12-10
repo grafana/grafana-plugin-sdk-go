@@ -1,10 +1,15 @@
 package jennies
 
 import (
+	"go/format"
 	"net/http"
 	"testing"
 
+	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
 
 func TestDefaultRouteName(t *testing.T) {
@@ -113,4 +118,29 @@ func TestToExportedFieldName(t *testing.T) {
 			assert.Equal(t, tt.expect, got)
 		})
 	}
+}
+
+func TestCustomRouteGoTypesAreFormatted(t *testing.T) {
+	ctx := cuecontext.New()
+	route := codegen.CustomRoute{
+		Name: "getHello",
+		Request: codegen.CustomRouteRequest{
+			Query: ctx.CompileString(`{name?: string}`),
+			Body:  ctx.CompileString(`{message: string}`),
+		},
+		Response:         ctx.CompileString(`{message: string}`),
+		ResponseMetadata: codegen.CustomRouteResponseMetadata{TypeMeta: true},
+	}
+	jenny := &CustomRouteGoTypesJenny{SkipImportsProcess: true}
+	files, err := jenny.generateCustomRouteKinds("v1", "v1", "", route, func(name string) string { return "com.example.v1." + name })
+	require.NoError(t, err)
+
+	var paths []string
+	for _, f := range files {
+		paths = append(paths, f.RelativePath)
+		formatted, err := format.Source(f.Data)
+		require.NoError(t, err, f.RelativePath)
+		assert.Equal(t, string(formatted), string(f.Data), "%s is not formatted", f.RelativePath)
+	}
+	assert.Contains(t, paths, "v1/gethello_request_params_object_gen.go", "the request params wrapper is generated")
 }

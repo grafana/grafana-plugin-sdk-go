@@ -3,36 +3,35 @@
 package v3
 
 import (
-    "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
-    metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
 type FetchTestKindFileRequestParamsObject struct {
-    metav1.TypeMeta `json:",inline"`
-    FetchTestKindFileRequestParams `json:",inline"`
+	metav1.TypeMeta                `json:",inline"`
+	FetchTestKindFileRequestParams `json:",inline"`
 }
 
 func NewFetchTestKindFileRequestParamsObject() *FetchTestKindFileRequestParamsObject {
-    return &FetchTestKindFileRequestParamsObject{}
+	return &FetchTestKindFileRequestParamsObject{}
 }
 
 func (o *FetchTestKindFileRequestParamsObject) DeepCopyObject() runtime.Object {
-    dst := NewFetchTestKindFileRequestParamsObject()
-    o.DeepCopyInto(dst)
-    return dst
+	dst := NewFetchTestKindFileRequestParamsObject()
+	o.DeepCopyInto(dst)
+	return dst
 }
 
 func (o *FetchTestKindFileRequestParamsObject) DeepCopyInto(dst *FetchTestKindFileRequestParamsObject) {
-    dst.TypeMeta.APIVersion = o.TypeMeta.APIVersion
-    dst.TypeMeta.Kind = o.TypeMeta.Kind
-    dstFetchTestKindFileRequestParams := FetchTestKindFileRequestParams{}
-    _ = resource.CopyObjectInto(&dstFetchTestKindFileRequestParams, &o.FetchTestKindFileRequestParams)
+	dst.TypeMeta.APIVersion = o.TypeMeta.APIVersion
+	dst.TypeMeta.Kind = o.TypeMeta.Kind
+	dstFetchTestKindFileRequestParams := FetchTestKindFileRequestParams{}
+	_ = resource.CopyObjectInto(&dstFetchTestKindFileRequestParams, &o.FetchTestKindFileRequestParams)
 }
 
-
 func (FetchTestKindFileRequestParamsObject) OpenAPIModelName() string {
-    return "codegen-tests.pkg.generated.testapp.v3.FetchTestKindFileRequestParamsObject"
+	return "codegen-tests.pkg.generated.testapp.v3.FetchTestKindFileRequestParamsObject"
 }
 
 var _ runtime.Object = NewFetchTestKindFileRequestParamsObject()

@@ -173,8 +173,12 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 		if err != nil {
 			return nil, err
 		}
+		formattedQueryObjectType, err := c.formatGoBytes(requestQueryObjectType.Bytes())
+		if err != nil {
+			return nil, fmt.Errorf("failed to format custom route request params object: %w", err)
+		}
 		files = append(files, codejen.File{
-			Data:         requestQueryObjectType.Bytes(),
+			Data:         formattedQueryObjectType,
 			RelativePath: fmt.Sprintf(path.Join(basePath, "%s%s_request_params_object_gen.go"), filenamePrefix, strings.ToLower(customRoute.Name)),
 			From:         []codejen.NamedJenny{c},
 		})
