@@ -38,7 +38,7 @@ These are settled. Changing one means updating this list and the design doc.
 | App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, …), so an app changes only its import prefix. `k8s`, which holds only the HTTP resource client, is renamed `apiclient`. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
-| SDK kinds layout | The kinds the SDK owns (AppManifest, RouteBackend) are laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
+| SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
@@ -203,6 +203,8 @@ Done:
     codegen, `definitions.genCRDs`, `definitions.manifestVersion` and the `--crdmanifest` migration
     hint. Manifest output is always v1alpha2. `tools` no longer requires `apiextensions-apiserver`.
   - The codegen default `goGenPath` changed from `pkg/generated/` to `pkg/apis/`.
+  - Removed the RouteBackend kind (its CUE, generated code and manifest entries). Nothing in v3 used it.
+    Grafana's `pkg/router` uses app-sdk's RouteBackend, and needs it from elsewhere when it moves to v3.
   - Nothing in the runtime module imports `openapi` now, so the `openapi-package` depguard rule and
     `TestOpenAPIToolingStaysOutOfRuntime` exempt only `openapi` itself.
   - Grafana's app configs set `genCRDs: false`, which the closed `#DefinitionsConfig` now rejects, and
