@@ -64,6 +64,8 @@ type Server struct {
 	conn          *grpc.ClientConn
 	health        healthpb.HealthClient
 	diagnostics   pluginv3.DiagnosticsServiceClient
+	admission     pluginv3.AdmissionServiceClient
+	conversion    pluginv3.ConversionServiceClient
 	data          pluginv3.DataServiceClient
 	route         pluginv3.RouteServiceClient
 	signer        jose.Signer
@@ -95,6 +97,8 @@ func New(pluginAddress string) (*Server, error) {
 		conn:          conn,
 		health:        healthpb.NewHealthClient(conn),
 		diagnostics:   pluginv3.NewDiagnosticsServiceClient(conn),
+		admission:     pluginv3.NewAdmissionServiceClient(conn),
+		conversion:    pluginv3.NewConversionServiceClient(conn),
 		data:          pluginv3.NewDataServiceClient(conn),
 		route:         pluginv3.NewRouteServiceClient(conn),
 		signer:        signer,
@@ -108,12 +112,14 @@ func (s *Server) Close() error {
 
 // Handler serves the UI and the JSON API:
 //
-//	GET  /api/status    whether the plugin is reachable and serving
-//	GET  /api/defaults  sample health check and query requests, and access token claims
-//	POST /api/health    calls DiagnosticsService.CheckHealth
-//	POST /api/metrics   calls DiagnosticsService.CollectMetrics
-//	POST /api/query     calls DataService.QueryChunkedData, and streams the chunks
-//	POST /api/route     calls RouteService.CallRoute, and streams the chunks
+//	GET  /api/status      whether the plugin is reachable and serving
+//	GET  /api/defaults    sample requests, and access token claims
+//	POST /api/health      calls DiagnosticsService.CheckHealth
+//	POST /api/metrics     calls DiagnosticsService.CollectMetrics
+//	POST /api/admission   calls AdmissionService.AdmissionReview
+//	POST /api/conversion  calls ConversionService.ConvertObjects
+//	POST /api/query       calls DataService.QueryChunkedData, and streams the chunks
+//	POST /api/route       calls RouteService.CallRoute, and streams the chunks
 //
 // The streaming endpoints answer with newline-delimited JSON, one line per chunk as it arrives
 // and a last line with the result (see streamEvent).
@@ -123,6 +129,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/defaults", handleDefaults)
 	mux.HandleFunc("POST /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/metrics", s.handleMetrics)
+	mux.HandleFunc("POST /api/admission", s.handleAdmission)
+	mux.HandleFunc("POST /api/conversion", s.handleConversion)
 	mux.HandleFunc("POST /api/query", s.handleQuery)
 	mux.HandleFunc("POST /api/route", s.handleRoute)
 	ui, err := fs.Sub(uiFiles, "ui/dist")
@@ -198,6 +206,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 type defaultsResponse struct {
 	Request     jsontext.Value `json:"request"`
 	Query       jsontext.Value `json:"query"`
+	Admission   jsontext.Value `json:"admission"`
+	Conversion  jsontext.Value `json:"conversion"`
 	AccessToken jsontext.Value `json:"accessToken"`
 }
 
@@ -227,6 +237,8 @@ func handleDefaults(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, defaultsResponse{
 		Request:     jsontext.Value(defaultRequest),
 		Query:       jsontext.Value(defaultQuery),
+		Admission:   jsontext.Value(defaultAdmission),
+		Conversion:  jsontext.Value(defaultConversion),
 		AccessToken: jsontext.Value(defaultClaims),
 	})
 }
@@ -245,8 +257,9 @@ type callResponse struct {
 	// Code is the gRPC status code, such as OK or Unavailable.
 	Code    string `json:"code"`
 	Message string `json:"message,omitempty"`
-	// Response is the response message in protobuf JSON, when Code is OK. It is left out when
-	// Text holds the response instead.
+	// Response is the response message, when Code is OK: in protobuf JSON, or for admission and
+	// conversion with its objects decoded (admissionResult, conversionResult). It is left out
+	// when Text holds the response instead.
 	Response jsontext.Value `json:"response,omitempty"`
 	// Details is CheckHealthResponse.json_details, when it is valid JSON.
 	Details jsontext.Value `json:"details,omitempty"`
@@ -286,7 +299,18 @@ func call[Req, Res proto.Message](
 	send func(context.Context, Req, ...grpc.CallOption) (Res, error),
 	describe func(Res, *callResponse) error,
 ) {
-	ctx, token, ok := s.readCall(w, r, func(raw jsontext.Value) error { return protojson.Unmarshal(raw, req) })
+	callWith(s, w, r, req, func(raw jsontext.Value) error { return protojson.Unmarshal(raw, req) }, send, describe)
+}
+
+// callWith is call with parse in place of protobuf JSON, for requests in the dev server's own
+// shape. parse fills in req.
+func callWith[Req, Res proto.Message](
+	s *Server, w http.ResponseWriter, r *http.Request, req Req,
+	parse func(jsontext.Value) error,
+	send func(context.Context, Req, ...grpc.CallOption) (Res, error),
+	describe func(Res, *callResponse) error,
+) {
+	ctx, token, ok := s.readCall(w, r, parse)
 	if !ok {
 		return
 	}

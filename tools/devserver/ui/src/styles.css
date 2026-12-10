@@ -372,3 +372,30 @@ pre.body {
 .editor textarea.body {
   min-height: 120px;
 }
+
+pre.diff div {
+  white-space: pre;
+}
+
+pre.diff .add {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+pre.diff .del {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+
+ul.warnings {
+  color: var(--warn);
+  margin: 8px 0;
+}
+
+.status-result ul {
+  margin: 4px 0 8px;
+}
+
+.result-head h3 {
+  margin: 12px 0 4px;
+}

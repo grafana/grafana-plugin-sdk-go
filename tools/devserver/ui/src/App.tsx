@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Admission } from './Admission';
 import { CallResult, Defaults, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
+import { Conversion } from './Conversion';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { Query } from './Query';
 import { Route } from './Route';
-import { ResultHead, Token, TokenHint, TokenSent, pretty, useStoredFlag, useStoredText } from './shared';
+import { ResultHead, Token, TokenHint, TokenSent, pretty, useCall, useStoredFlag, useStoredText } from './shared';
 
 const statusPollInterval = 2000;
 const metricsRefreshInterval = 5000;
 
 export function App() {
   const status = useStatus();
-  const [defaults, setDefaults] = useState<{ request: string; query: string; accessToken: string }>();
+  const [defaults, setDefaults] = useState<{
+    request: string;
+    query: string;
+    admission: string;
+    conversion: string;
+    accessToken: string;
+  }>();
   const [defaultsError, setDefaultsError] = useState<string>();
   const [tokenText, setTokenText] = useStoredText('accessToken');
   const [sendToken, setSendToken] = useStoredFlag('accessToken.send', true);
@@ -18,7 +26,13 @@ export function App() {
   useEffect(() => {
     getDefaults()
       .then((d: Defaults) =>
-        setDefaults({ request: pretty(d.request), query: pretty(d.query), accessToken: pretty(d.accessToken) })
+        setDefaults({
+          request: pretty(d.request),
+          query: pretty(d.query),
+          admission: pretty(d.admission),
+          conversion: pretty(d.conversion),
+          accessToken: pretty(d.accessToken),
+        })
       )
       .catch((e) => setDefaultsError(String(e)));
   }, []);
@@ -65,6 +79,8 @@ export function App() {
       <HealthCheck token={token} defaultRequest={defaults?.request} />
       <Query token={token} defaultRequest={defaults?.query} />
       <Route token={token} />
+      <Admission token={token} defaultRequest={defaults?.admission} />
+      <Conversion token={token} defaultRequest={defaults?.conversion} />
       <Metrics token={token} />
     </div>
   );
@@ -94,26 +110,6 @@ function useStatus(): Status | undefined {
     };
   }, []);
   return status;
-}
-
-// useCall runs calls to the plugin one at a time, and keeps the last result.
-function useCall() {
-  const [result, setResult] = useState<CallResult>();
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const run = useCallback(async (call: () => Promise<CallResult>) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      setResult(await call());
-    } catch (e) {
-      setResult(undefined);
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-  return { result, error, busy, run };
 }
 
 function StatusBadge({ status }: { status?: Status }) {

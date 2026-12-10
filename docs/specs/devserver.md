@@ -2,7 +2,7 @@
 
 Run a plugin from your editor, under a debugger, and send it requests without a Grafana.
 
-Status: in progress (health check, metrics, queries, routes) · Last updated: 2026-12-10
+Status: in progress (health check, metrics, queries, routes, admission, conversion) · Last updated: 2026-12-10
 
 ## Goal
 
@@ -31,9 +31,9 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Network | Localhost only. The dev server listens only on loopback addresses, and connects only to a plugin on one (`devserver.CheckLoopback`). |
 | Authentication | Insecure. The plugin runs with `GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true`, so it reads a token's claims without checking its signature, audience or namespace. The UI edits the token's claims as JSON, and the dev server signs them as given with an ES256 key it creates at startup (the plugin still checks the JWT type and expiry). Sending no token is an option. |
 | Manifest discovery | Deferred. `DiscoveryService.ListManifests` comes later; until then the dev server needs no manifest. |
-| First features | The health check (`DiagnosticsService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`DataService.QueryChunkedData`) and routes (`RouteService.CallRoute`). Other calls follow one at a time. |
+| First features | The health check (`DiagnosticsService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`DataService.QueryChunkedData`) and routes (`RouteService.CallRoute`), then admission (`AdmissionService.AdmissionReview`) and conversion (`ConversionService.ConvertObjects`). |
 | Streaming | Queries and routes stream their responses. The dev server writes each chunk to the browser as newline-delimited JSON as soon as it arrives, so the UI shows chunks as the plugin sends them. Closing the request cancels the call to the plugin. |
-| Friendly request shapes | Queries and routes take JSON shaped for people, not raw protobuf JSON: a query's `json` is the model itself rather than base64, times can be relative (`now-1h`), and a route is its group, version, namespace, path and parent, from which the dev server builds the URL. |
+| Friendly request shapes | Queries, routes, admission and conversion take JSON shaped for people, not raw protobuf JSON: objects and query models are JSON rather than base64, times can be relative (`now-1h`), a route is its group, version, namespace, path and parent, from which the dev server builds the URL, and kinds default to the objects' `apiVersion` and `kind`. |
 | UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
 | Default ports | `localhost:7700` for the dev server, `localhost:7701` for the plugin's gRPC address and `localhost:7702` for its admin address. |
 
@@ -113,9 +113,11 @@ The UI uses a JSON API, which also works with `curl`.
 | Method and path | Does |
 | --- | --- |
 | `GET /api/status` | Whether the plugin is reachable, and its gRPC health status |
-| `GET /api/defaults` | A sample `CheckHealthRequest`, a sample query and access token claims |
+| `GET /api/defaults` | Sample requests for health, queries, admission and conversion, and access token claims |
 | `POST /api/health` | `DiagnosticsService.CheckHealth` |
 | `POST /api/metrics` | `DiagnosticsService.CollectMetrics` |
+| `POST /api/admission` | `AdmissionService.AdmissionReview` |
+| `POST /api/conversion` | `ConversionService.ConvertObjects` |
 | `POST /api/query` | `DataService.QueryChunkedData`, streamed |
 | `POST /api/route` | `RouteService.CallRoute`, streamed |
 
@@ -124,9 +126,34 @@ A missing `request` is the empty message, and a missing or `null` `accessToken` 
 They answer with the gRPC code and message, the duration and the token sent, plus:
 
 - health: the response as protobuf JSON, and `json_details` decoded when it is JSON;
-- metrics: the Prometheus text as `text`, rather than base64 bytes in the response.
+- metrics: the Prometheus text as `text`, rather than base64 bytes in the response;
+- admission and conversion: the response with its objects decoded, and the kind, target and
+  namespace that were sent (see below).
 
 A gRPC error is a 200 with the error's code. Input that cannot be parsed is a 400.
+
+An admission request is an operation (`CREATE`, the default, `UPDATE` or `DELETE`), the object,
+and for updates and deletes the stored object as `oldObject`. The kind defaults to the object's
+`apiVersion` and `kind` (or the old object's), and any of its fields can be set in `kind`. The
+response has `allowed`, the warnings, the error as a `StatusResult`, and the mutated object when the
+plugin changed it:
+
+```json
+{"operation": "CREATE",
+ "object": {"apiVersion": "testapp.grafana.app/v1", "kind": "Widget",
+            "metadata": {"name": "w1", "namespace": "default"}, "spec": {"title": " Gizmo "}}}
+```
+
+A conversion request is a target version and the objects, each converted from its own
+`apiVersion`. The target's group and kind default to the first object's, and the namespace to the
+objects' namespace when they share one. The response has the converted objects, with their
+warnings, or the error:
+
+```json
+{"target": {"version": "v1"},
+ "objects": [{"apiVersion": "testapp.grafana.app/v1alpha1", "kind": "Widget",
+              "metadata": {"name": "w1", "namespace": "default"}, "spec": {"size": 42}}]}
+```
 
 The streaming endpoints answer with `application/x-ndjson`: one line per message from the plugin,
 `{"elapsedMs": …, "chunk": …}`, and a last line `{"elapsedMs": …, "result": …}` with the gRPC code,
@@ -190,6 +217,15 @@ One page:
   parent resource with its object, headers and a body. It shows the URL it will call. The result
   has the HTTP code, headers and body (pretty-printed when it is JSON), and the chunks as they
   arrive.
+- **Admission:** a JSON editor for the request. The result shows whether the object is allowed, the
+  kind sent, the warnings, the error with its causes, and a diff of the mutated object against the
+  one sent. "Put it in the request" replaces the object with the mutated one.
+- **Conversion:** a JSON editor for the request. The result shows the target and namespace sent, the
+  error, and each converted object as a diff against its source, or in full. "Convert these back"
+  makes the converted objects the request, with the first object's version as the target.
+
+  Diffs compare the objects as JSON with sorted keys, so the order a plugin writes keys in does not
+  show as a change.
 - **Metrics:** collects once or every five seconds, with a filter on the lines and counts of
   metrics and lines.
 
@@ -245,7 +281,9 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [x] Queries: `POST /api/query`, streamed, and the Query section, which shows chunks as they arrive.
   The SDK serves `DataService` for an App that implements `pluginv3.DataServiceServer`.
 - [x] Routes: `POST /api/route`, streamed, and the Route section.
-- [ ] More calls, one at a time: admission and conversion.
+- [x] Admission and conversion: `POST /api/admission` and `POST /api/conversion`, and their sections.
+  They showed that `appadapter` dropped the status code and reason of a `resource.AdmissionError`;
+  it now sends them in the `StatusResult`.
 - [ ] Decode Arrow frames in the UI, or have the dev server convert them to JSON.
 - [ ] A call log in the UI.
 - [ ] `DiscoveryService.ListManifests`, so the UI can list kinds and routes.

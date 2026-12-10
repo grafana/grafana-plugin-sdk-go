@@ -5,6 +5,26 @@ import { CallResult, streamCall } from './api';
 // none. ok is false while the claims do not parse.
 export type Token = { ok: true; claims: unknown | null } | { ok: false };
 
+// useCall runs calls to the plugin one at a time, and keeps the last result.
+export function useCall() {
+  const [result, setResult] = useState<CallResult>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const run = useCallback(async (call: () => Promise<CallResult>) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setResult(await call());
+    } catch (e) {
+      setResult(undefined);
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { result, error, busy, run };
+}
+
 // useStream runs one streaming call at a time. It keeps the chunks as they arrive, and the
 // result once the call ends. A new call, or cancel, stops the one before.
 export function useStream<C>(path: string) {

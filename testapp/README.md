@@ -44,8 +44,28 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 Not in it yet, because v3 does not have them yet: streams (the Stream service), settings objects,
 and resource events (resourcebus).
 
-In the dev server, try a query with `"json": {"chunks": 10, "delayMs": 1000}` to watch the
-chunks arrive, and the route `hello` in namespace `default` with the query string `name=Bob`.
+In the dev server, try:
+
+- a query with `"json": {"chunks": 10, "delayMs": 1000}`, to watch the chunks arrive;
+- the route `hello` in namespace `default`, with the query string `name=Bob`;
+- admission of a `v1` widget, to see the mutation as a diff, or with an empty title to see the
+  422:
+
+  ```json
+  {"operation": "CREATE",
+   "object": {"apiVersion": "testapp.grafana.app/v1", "kind": "Widget",
+              "metadata": {"name": "w1", "namespace": "default"},
+              "spec": {"title": "  Gizmo  ", "size": "large", "tags": ["b", "a", "b"]}}}
+  ```
+
+- conversion of a `v1alpha1` widget to `v1`, then "Convert these back":
+
+  ```json
+  {"target": {"version": "v1"},
+   "objects": [{"apiVersion": "testapp.grafana.app/v1alpha1", "kind": "Widget",
+                "metadata": {"name": "w1", "namespace": "default"},
+                "spec": {"title": "Gizmo", "size": 42}}]}
+  ```
 
 ## Change it
 

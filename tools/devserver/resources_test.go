@@ -1,0 +1,189 @@
+package devserver
+
+import (
+	"context"
+	"encoding/json/v2"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
+)
+
+// fakeAdmission allows an object with a title, adding a label, and denies others.
+type fakeAdmission struct {
+	pluginv3.UnimplementedAdmissionServiceServer
+	requests chan *pluginv3.AdmissionReviewRequest
+}
+
+func (f *fakeAdmission) AdmissionReview(_ context.Context, req *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+	f.requests <- req
+	var obj map[string]any
+	if err := json.Unmarshal(req.GetObjectBytes(), &obj); err != nil || obj["title"] == nil {
+		return pluginv3.AdmissionReviewResponse_builder{
+			Error: pluginv3.StatusResult_builder{Status: new("Failure"), Message: new("title is required"), Code: new(int32(422))}.Build(),
+		}.Build(), nil
+	}
+	obj["labels"] = map[string]any{"checked": "true"}
+	mutated, err := json.Marshal(obj)
+	if err != nil {
+		return nil, err
+	}
+	return pluginv3.AdmissionReviewResponse_builder{Allowed: new(true), Warnings: []string{"looks fine"}, ObjectBytes: mutated}.Build(), nil
+}
+
+// fakeConversion sets each object's apiVersion to the target's.
+type fakeConversion struct {
+	pluginv3.UnimplementedConversionServiceServer
+	requests chan *pluginv3.ConvertObjectsRequest
+}
+
+func (f *fakeConversion) ConvertObjects(_ context.Context, req *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+	f.requests <- req
+	converted := make([]*pluginv3.ConvertObjectsResponse_Object, len(req.GetObjects()))
+	for i, raw := range req.GetObjects() {
+		var obj map[string]any
+		if err := json.Unmarshal(raw, &obj); err != nil {
+			return nil, err
+		}
+		obj["apiVersion"] = req.GetTarget().GetGroup() + "/" + req.GetTarget().GetVersion()
+		out, err := json.Marshal(obj)
+		if err != nil {
+			return nil, err
+		}
+		converted[i] = pluginv3.ConvertObjectsResponse_Object_builder{Raw: out}.Build()
+	}
+	return pluginv3.ConvertObjectsResponse_builder{Uid: new(req.GetUid()), Converted: converted}.Build(), nil
+}
+
+func TestAdmission(t *testing.T) {
+	admission := &fakeAdmission{requests: make(chan *pluginv3.AdmissionReviewRequest, 1)}
+	hs := newTestServer(t, startPluginWith(t, grpcplugin.ServeOpts{AdmissionServer: admission}))
+
+	t.Run("mutated and allowed", func(t *testing.T) {
+		code, out := post(t, hs.URL+"/api/admission", `{"request": {
+			"operation": "update",
+			"object": {"apiVersion": "example.grafana.app/v1", "kind": "Thing", "title": "new"},
+			"oldObject": {"apiVersion": "example.grafana.app/v1", "kind": "Thing", "title": "old"}
+		}}`)
+		require.Equal(t, http.StatusOK, code)
+		require.Equal(t, "OK", out.Code, out.Message)
+
+		req := <-admission.requests
+		require.Equal(t, pluginv3.AdmissionReviewRequest_OPERATION_UPDATE, req.GetOperation())
+		require.Equal(t, "example.grafana.app", req.GetKind().GetGroup())
+		require.Equal(t, "v1", req.GetKind().GetVersion())
+		require.Equal(t, "Thing", req.GetKind().GetKind())
+		require.JSONEq(t, `{"apiVersion":"example.grafana.app/v1","kind":"Thing","title":"old"}`, string(req.GetOldObjectBytes()))
+
+		var result admissionResult
+		require.NoError(t, json.Unmarshal(out.Response, &result))
+		require.True(t, result.Allowed)
+		require.Equal(t, []string{"looks fine"}, result.Warnings)
+		require.Equal(t, gvk{Group: "example.grafana.app", Version: "v1", Kind: "Thing"}, result.Kind)
+		require.JSONEq(t, `{"apiVersion":"example.grafana.app/v1","kind":"Thing","title":"new","labels":{"checked":"true"}}`, string(result.Object))
+		require.Empty(t, result.Error)
+	})
+
+	t.Run("denied, with the kind given", func(t *testing.T) {
+		code, out := post(t, hs.URL+"/api/admission", `{"request": {
+			"kind": {"group": "other.grafana.app", "version": "v2", "kind": "Other"},
+			"object": {"metadata": {"name": "x"}}
+		}}`)
+		require.Equal(t, http.StatusOK, code)
+		req := <-admission.requests
+		require.Equal(t, pluginv3.AdmissionReviewRequest_OPERATION_CREATE, req.GetOperation())
+		require.Equal(t, "other.grafana.app", req.GetKind().GetGroup())
+
+		var result admissionResult
+		require.NoError(t, json.Unmarshal(out.Response, &result))
+		require.False(t, result.Allowed)
+		require.Empty(t, result.Object)
+		require.JSONEq(t, `{"status":"Failure","message":"title is required","code":422}`, string(result.Error))
+	})
+
+	t.Run("bad requests", func(t *testing.T) {
+		for _, body := range []string{
+			`{"request": {}}`,
+			`{"request": {"operation": "PATCH", "object": {"apiVersion": "g/v1", "kind": "K"}}}`,
+			`{"request": {"object": {"metadata": {}}}}`,
+			`{"request": {"object": [1]}}`,
+		} {
+			code, _ := post(t, hs.URL+"/api/admission", body)
+			require.Equal(t, http.StatusBadRequest, code, body)
+		}
+	})
+}
+
+func TestConversion(t *testing.T) {
+	conversion := &fakeConversion{requests: make(chan *pluginv3.ConvertObjectsRequest, 1)}
+	hs := newTestServer(t, startPluginWith(t, grpcplugin.ServeOpts{ConversionServer: conversion}))
+
+	code, out := post(t, hs.URL+"/api/conversion", `{"request": {
+		"target": {"version": "v2"},
+		"uid": "abc",
+		"objects": [
+			{"apiVersion": "example.grafana.app/v1", "kind": "Thing", "metadata": {"name": "a", "namespace": "default"}},
+			{"apiVersion": "example.grafana.app/v1", "kind": "Thing", "metadata": {"name": "b", "namespace": "default"}}
+		]
+	}}`)
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "OK", out.Code, out.Message)
+
+	req := <-conversion.requests
+	require.Equal(t, "example.grafana.app", req.GetTarget().GetGroup())
+	require.Equal(t, "v2", req.GetTarget().GetVersion())
+	require.Equal(t, "Thing", req.GetTarget().GetKind())
+	require.Equal(t, "default", req.GetNamespace())
+	require.Equal(t, "abc", req.GetUid())
+	require.Len(t, req.GetObjects(), 2)
+
+	var result conversionResult
+	require.NoError(t, json.Unmarshal(out.Response, &result))
+	require.Equal(t, gvk{Group: "example.grafana.app", Version: "v2", Kind: "Thing"}, result.Target)
+	require.Equal(t, "default", result.Namespace)
+	require.Equal(t, "abc", result.UID)
+	require.Len(t, result.Converted, 2)
+	require.JSONEq(t, `{"apiVersion":"example.grafana.app/v2","kind":"Thing","metadata":{"name":"b","namespace":"default"}}`, string(result.Converted[1].Object))
+
+	t.Run("objects in different namespaces", func(t *testing.T) {
+		code, _ := post(t, hs.URL+"/api/conversion", `{"request": {"target": {"version": "v2"}, "objects": [
+			{"apiVersion": "g/v1", "kind": "K", "metadata": {"namespace": "a"}},
+			{"apiVersion": "g/v1", "kind": "K", "metadata": {"namespace": "b"}}
+		]}}`)
+		require.Equal(t, http.StatusOK, code)
+		require.Empty(t, (<-conversion.requests).GetNamespace())
+	})
+
+	t.Run("bad requests", func(t *testing.T) {
+		for _, body := range []string{
+			`{"request": {"target": {"version": "v2"}, "objects": []}}`,
+			`{"request": {"target": {}, "objects": [{"apiVersion": "g/v1", "kind": "K"}]}}`,
+			`{"request": {"target": {"version": "v2"}, "objects": [{"metadata": {}}]}}`,
+			`{"request": {"target": {"version": "v2"}, "objects": [null]}}`,
+		} {
+			code, _ := post(t, hs.URL+"/api/conversion", body)
+			require.Equal(t, http.StatusBadRequest, code, body)
+		}
+	})
+}
+
+func TestDefaultsParse(t *testing.T) {
+	for name, raw := range map[string]string{"admission": defaultAdmission, "conversion": defaultConversion} {
+		t.Run(name, func(t *testing.T) {
+			var err error
+			if name == "admission" {
+				var in admissionRequest
+				require.NoError(t, json.Unmarshal([]byte(raw), &in, json.RejectUnknownMembers(true)))
+				_, err = in.build(&pluginv3.AdmissionReviewRequest{})
+			} else {
+				var in conversionRequest
+				require.NoError(t, json.Unmarshal([]byte(raw), &in, json.RejectUnknownMembers(true)))
+				_, err = in.build(&pluginv3.ConvertObjectsRequest{})
+			}
+			require.NoError(t, err)
+		})
+	}
+}

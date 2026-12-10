@@ -10,6 +10,8 @@ export interface Status {
 export interface Defaults {
   request: unknown;
   query: unknown;
+  admission: unknown;
+  conversion: unknown;
   accessToken: unknown;
 }
 
@@ -162,4 +164,53 @@ export async function streamCall<C>(
   if (buffered.trim() !== '') {
     onEvent(JSON.parse(buffered));
   }
+}
+
+// GVK is a group, version and kind.
+export interface GVK {
+  group?: string;
+  version?: string;
+  kind?: string;
+}
+
+// StatusResult is a failure the plugin reports, shaped like a Kubernetes Status.
+export interface StatusResult {
+  status?: string;
+  message?: string;
+  reason?: string;
+  code?: number;
+  details?: { name?: string; group?: string; kind?: string; causes?: { reason?: string; message?: string; field?: string }[] };
+}
+
+// AdmissionResult is the response of POST /api/admission.
+export interface AdmissionResult {
+  // The kind that was sent.
+  kind: GVK;
+  allowed: boolean;
+  warnings?: string[];
+  error?: StatusResult;
+  // The mutated object, when the plugin changed it.
+  object?: unknown;
+}
+
+// ConversionResult is the response of POST /api/conversion.
+export interface ConversionResult {
+  // The target and namespace that were sent.
+  target: GVK;
+  namespace?: string;
+  uid?: string;
+  error?: StatusResult;
+  converted?: { object: unknown; warnings?: string[] }[];
+}
+
+// call posts request and the access token claims to path, for the calls that answer once
+// (admission and conversion). null sends no token.
+export async function call(path: string, request: unknown, accessToken: unknown | null): Promise<CallResult> {
+  return readJSON(
+    await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ request, accessToken }),
+    })
+  );
 }
