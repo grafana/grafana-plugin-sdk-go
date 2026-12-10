@@ -2,10 +2,10 @@ package data_test
 
 import (
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"math"
 	"testing"
 
-	jsoniter "github.com/json-iterator/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -96,8 +96,8 @@ func TestFieldCOnfig(t *testing.T) {
 		// Same text after export
 		assert.JSONEq(t, jsonText, str)
 
-		out, err = jsoniter.Marshal(cfg)
-		require.NoError(t, err, "error encoding with jsoniter")
+		out, err = jsonv2.Marshal(cfg, json.DefaultOptionsV1())
+		require.NoError(t, err, "error encoding with encoding/json/v2")
 		assert.JSONEq(t, jsonText, string(out))
 	})
 
@@ -222,12 +222,12 @@ func TestFieldCOnfig(t *testing.T) {
 					require.Equal(t, tc.after, arr[0])
 				})
 
-				t.Run("jsoniter", func(t *testing.T) {
-					out, err := jsoniter.Marshal([]data.Threshold{tc.before})
+				t.Run("json/v2", func(t *testing.T) {
+					out, err := jsonv2.Marshal([]data.Threshold{tc.before})
 					require.NoError(t, err)
 
 					arr := []data.Threshold{}
-					err = jsoniter.Unmarshal(out, &arr)
+					err = jsonv2.Unmarshal(out, &arr)
 					require.NoError(t, err)
 
 					require.Equal(t, tc.after, arr[0])

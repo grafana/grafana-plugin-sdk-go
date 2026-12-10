@@ -11,8 +11,6 @@ import (
 	"strings"
 	"unsafe"
 
-	jsoniter "github.com/json-iterator/go"
-
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
@@ -20,10 +18,6 @@ import (
 //
 //swagger:model FrameLabels
 type Labels map[string]string
-
-func init() { //nolint:gochecknoinits
-	jsoniter.RegisterTypeEncoder("data.Labels", &dataLabelsCodec{})
-}
 
 // Equals returns true if the argument has the same k=v pairs as the receiver.
 func (l Labels) Equals(arg Labels) bool {
@@ -150,15 +144,14 @@ func LabelsFromString(s string) (Labels, error) {
 	return labels, nil
 }
 
-// MarshalJSON marshals Labels to JSON.
+// MarshalJSON marshals Labels to JSON, with the keys sorted.
 func (l Labels) MarshalJSON() ([]byte, error) {
-	if !sdkjson.V2() {
-		return iterMarshalLabels(l)
-	}
-	return sdkjson.Marshal(l.marshalJSONTo, jsonV2Options)
+	return sdkjson.Marshal(l.MarshalJSONTo)
 }
 
-func (l Labels) marshalJSONTo(enc *jsontext.Encoder) error {
+// MarshalJSONTo writes Labels to enc, with the keys sorted. A nil Labels writes {}.
+// It implements [encoding/json/v2.MarshalerTo].
+func (l Labels) MarshalJSONTo(enc *jsontext.Encoder) error {
 	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
 		return err
 	}
@@ -171,57 +164,4 @@ func (l Labels) marshalJSONTo(enc *jsontext.Encoder) error {
 		}
 	}
 	return enc.WriteToken(jsontext.EndObject)
-}
-
-func iterMarshalLabels(l Labels) ([]byte, error) {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
-
-	writeLabelsJSON(l, stream)
-	if stream.Error != nil {
-		return nil, stream.Error
-	}
-
-	return append([]byte(nil), stream.Buffer()...), nil
-}
-
-func writeLabelsJSON(l Labels, stream *jsoniter.Stream) {
-	keys := make([]string, len(l))
-	i := 0
-	for k := range l {
-		keys[i] = k
-		i++
-	}
-	sort.Strings(keys)
-
-	stream.WriteObjectStart()
-	for i, k := range keys {
-		if i > 0 {
-			stream.WriteMore()
-		}
-		stream.WriteObjectField(k)
-		stream.WriteString(l[k])
-	}
-	stream.WriteObjectEnd()
-}
-
-type dataLabelsCodec struct{}
-
-func (codec *dataLabelsCodec) IsEmpty(ptr unsafe.Pointer) bool {
-	f := (*Frame)(ptr)
-	return f.Fields == nil && f.RefID == "" && f.Meta == nil
-}
-
-func (codec *dataLabelsCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream) {
-	v := (*Labels)(ptr)
-	if v == nil {
-		stream.WriteNil()
-		return
-	}
-	if sdkjson.V2() {
-		sdkjson.IterWriteV2(stream, v.marshalJSONTo, jsonV2Options)
-		return
-	}
-	writeLabelsJSON(*v, stream)
 }

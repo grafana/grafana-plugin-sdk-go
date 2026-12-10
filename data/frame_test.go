@@ -2,13 +2,13 @@ package data_test
 
 import (
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"math"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
-	jsoniter "github.com/json-iterator/go"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
@@ -689,7 +689,7 @@ func TestJSON(t *testing.T) {
 		}{
 			{"Frames.MarshalJSON", frames.MarshalJSON},
 			{"json.Marshal of *Frames", func() ([]byte, error) { return json.Marshal(&frames) }},
-			{"jsoniter.Marshal of *Frames", func() ([]byte, error) { return jsoniter.ConfigCompatibleWithStandardLibrary.Marshal(&frames) }},
+			{"jsonv2.Marshal of *Frames", func() ([]byte, error) { return jsonv2.Marshal(&frames) }},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

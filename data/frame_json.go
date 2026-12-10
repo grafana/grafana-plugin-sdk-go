@@ -1,7 +1,6 @@
 package data
 
-// The JSON API for frames. The work is done by the codecs in frame_json_iter.go (json-iterator,
-// the default) or frame_json_v2.go (encoding/json/v2, when GF_PLUGIN_JSON_V2 is set).
+// The JSON API for frames. The work is done by the encoding/json/v2 codecs in frame_json_codec.go.
 
 import (
 	"bytes"
@@ -75,9 +74,6 @@ func (f *FrameJSONCache) SameSchema(dst *FrameJSONCache) bool {
 
 // setData updates the data bytes with new values
 func (f *FrameJSONCache) setData(frame *Frame) error {
-	if !sdkjson.V2() {
-		return f.iterSetData(frame)
-	}
 	data, err := sdkjson.Marshal(func(enc *jsontext.Encoder) error {
 		return writeDataFrameData(enc, frame)
 	})
@@ -90,9 +86,6 @@ func (f *FrameJSONCache) setData(frame *Frame) error {
 
 // setSchema updates the schema bytes with new values
 func (f *FrameJSONCache) setSchema(frame *Frame) error {
-	if !sdkjson.V2() {
-		return f.iterSetSchema(frame)
-	}
 	schema, err := sdkjson.Marshal(func(enc *jsontext.Encoder) error {
 		return writeDataFrameSchema(enc, frame)
 	})
@@ -114,9 +107,6 @@ func (f *FrameJSONCache) MarshalJSON() ([]byte, error) {
 //
 // NOTE: the format should be considered experimental until grafana 8 is released.
 func FrameToJSON(frame *Frame, include FrameInclude) ([]byte, error) {
-	if !sdkjson.V2() {
-		return iterFrameToJSON(frame, include)
-	}
 	includeSchema := include == IncludeAll || include == IncludeSchemaOnly
 	includeData := include == IncludeAll || include == IncludeDataOnly
 	return sdkjson.Marshal(func(enc *jsontext.Encoder) error {
@@ -165,10 +155,7 @@ type schemaField struct {
 
 // AppendJSONData reads a {"data":...} payload and appends its rows to frame.
 func AppendJSONData(frame *Frame, data []byte) error {
-	if sdkjson.V2() {
-		return v2AppendJSONData(frame, data)
-	}
-	return iterAppendJSONData(frame, data)
+	return appendJSONData(frame, data)
 }
 
 func getReplacementValue(key string, ft FieldType) any {

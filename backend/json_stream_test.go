@@ -2,7 +2,6 @@ package backend_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -14,12 +13,10 @@ import (
 	"testing"
 	"time"
 
-	j "github.com/json-iterator/go"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/jsoniter"
 )
 
 func streamTestResponses(t *testing.T) map[string]*backend.QueryDataResponse {
@@ -83,120 +80,6 @@ func randomResponse(rng *rand.Rand) *backend.QueryDataResponse {
 
 var sampleStrings = []string{"plain", "tab\there", `quote"`, "ünïcode", "</script>", "emoji 😀", "line\nbreak"}
 
-func readValFrom(t *testing.T, cfg j.API, body []byte) (*backend.QueryDataResponse, error) {
-	t.Helper()
-	iter, err := jsoniter.Parse(cfg, bytes.NewReader(body), 64)
-	require.NoError(t, err)
-	qdr := &backend.QueryDataResponse{}
-	return qdr, iter.ReadVal(qdr)
-}
-
-func TestQueryDataResponseReadValMatchesUnmarshalJSON(t *testing.T) {
-	jsoniterCodecs(t) // these test the json-iterator stream path
-	for name, qdr := range streamTestResponses(t) {
-		t.Run(name, func(t *testing.T) {
-			body, err := qdr.MarshalJSON()
-			require.NoError(t, err)
-			want := &backend.QueryDataResponse{}
-			require.NoError(t, want.UnmarshalJSON(body))
-			wantJSON, err := want.MarshalJSON()
-			require.NoError(t, err)
-
-			for _, cfg := range []j.API{jsoniter.ConfigCompatibleWithStandardLibrary, jsoniter.ConfigDefault} {
-				got, err := readValFrom(t, cfg, body)
-				require.NoError(t, err)
-				gotJSON, err := got.MarshalJSON()
-				require.NoError(t, err)
-				require.JSONEq(t, string(wantJSON), string(gotJSON))
-			}
-		})
-	}
-}
-
-func TestQueryDataResponseReadValSpecialBodies(t *testing.T) {
-	jsoniterCodecs(t) // these test the json-iterator stream path
-	for _, body := range []string{`{}`, `null`, `{"results":null}`, `{"results":{}}`, `{"results":{"A":{"status":200}}}`} {
-		t.Run(body, func(t *testing.T) {
-			want := &backend.QueryDataResponse{}
-			require.NoError(t, want.UnmarshalJSON([]byte(body)))
-			got, err := readValFrom(t, jsoniter.ConfigCompatibleWithStandardLibrary, []byte(body))
-			require.NoError(t, err)
-			require.Equal(t, want, got)
-		})
-	}
-	for _, body := range []string{`{"kind":"Status","status":"Failure"}`, `{"results":{"A":{"frames":[{"schema":{"name":"x`, `[1,2]`} {
-		t.Run(body, func(t *testing.T) {
-			want := &backend.QueryDataResponse{}
-			require.Error(t, want.UnmarshalJSON([]byte(body)))
-			_, err := readValFrom(t, jsoniter.ConfigCompatibleWithStandardLibrary, []byte(body))
-			require.Error(t, err)
-		})
-	}
-}
-
-func TestQueryDataResponseReadValIntoExistingValue(t *testing.T) {
-	jsoniterCodecs(t) // these test the json-iterator stream path
-	existing := func() *backend.QueryDataResponse {
-		q := backend.NewQueryDataResponse()
-		q.Responses["old"] = backend.DataResponse{Status: backend.StatusOK}
-		return q
-	}
-	for _, body := range []string{`{}`, `{"results":{"new":{"status":200}}}`} {
-		t.Run(body, func(t *testing.T) {
-			want := existing()
-			require.NoError(t, want.UnmarshalJSON([]byte(body)))
-			iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, bytes.NewReader([]byte(body)), 64)
-			require.NoError(t, err)
-			got := existing()
-			require.NoError(t, iter.ReadVal(got))
-			require.Equal(t, want, got)
-		})
-	}
-}
-
-func TestQueryDataResponseReadValDoesNotCopyBody(t *testing.T) {
-	jsoniterCodecs(t) // these test the json-iterator stream path
-	body, err := streamTestResponses(t)["rich"].MarshalJSON()
-	require.NoError(t, err)
-	big := backend.NewQueryDataResponse()
-	frames := make(data.Frames, 0, 200)
-	for range 200 {
-		var f data.Frame
-		require.NoError(t, json.Unmarshal(mustFrameJSON(t, body), &f))
-		frames = append(frames, &f)
-	}
-	big.Responses["A"] = backend.DataResponse{Frames: frames}
-	body, err = big.MarshalJSON()
-	require.NoError(t, err)
-
-	unmarshalBytes := allocatedBytes(func() {
-		q := &backend.QueryDataResponse{}
-		require.NoError(t, q.UnmarshalJSON(body))
-	})
-	readValBytes := allocatedBytes(func() {
-		_, err := readValFrom(t, jsoniter.ConfigCompatibleWithStandardLibrary, body)
-		require.NoError(t, err)
-	})
-	require.LessOrEqual(t, readValBytes, unmarshalBytes*11/10, "ReadVal allocated %d bytes, UnmarshalJSON %d, body %d", readValBytes, unmarshalBytes, len(body))
-}
-
-func TestQueryDataResponseReadValKeepsReadError(t *testing.T) {
-	jsoniterCodecs(t) // these test the json-iterator stream path
-	body, err := streamTestResponses(t)["rich"].MarshalJSON()
-	require.NoError(t, err)
-	for _, cause := range []error{context.Canceled, fmt.Errorf("read tcp: %w", context.DeadlineExceeded)} {
-		t.Run(cause.Error(), func(t *testing.T) {
-			for n := range len(body) {
-				iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, &failAfter{r: bytes.NewReader(body), n: n, err: cause}, 64)
-				require.NoError(t, err)
-				qdr := &backend.QueryDataResponse{}
-				require.NotPanics(t, func() { err = iter.ReadVal(qdr) }, "read fails after %d bytes", n)
-				require.ErrorIs(t, err, cause, "read fails after %d bytes", n)
-			}
-		})
-	}
-}
-
 func BenchmarkQueryDataResponseDecode(b *testing.B) {
 	big := backend.NewQueryDataResponse()
 	frames := make(data.Frames, 0, 2000)
@@ -224,24 +107,20 @@ func BenchmarkQueryDataResponseDecode(b *testing.B) {
 			}
 		}
 	})
-	b.Run("UnmarshalRead with ExperimentalJSONV2Options", func(b *testing.B) {
+	b.Run("UnmarshalRead", func(b *testing.B) {
 		b.ReportAllocs()
 		b.SetBytes(int64(len(body)))
 		for b.Loop() {
-			if err := jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}, backend.ExperimentalJSONV2Options()); err != nil {
+			if err := jsonv2.UnmarshalRead(bytes.NewReader(body), &backend.QueryDataResponse{}); err != nil {
 				b.Fatal(err)
 			}
 		}
 	})
-	b.Run("ReadVal from a reader", func(b *testing.B) {
+	b.Run("json.Decoder", func(b *testing.B) {
 		b.ReportAllocs()
 		b.SetBytes(int64(len(body)))
 		for b.Loop() {
-			iter, err := jsoniter.Parse(jsoniter.ConfigCompatibleWithStandardLibrary, bytes.NewReader(body), 10*1024)
-			if err != nil {
-				b.Fatal(err)
-			}
-			if err := iter.ReadVal(&backend.QueryDataResponse{}); err != nil {
+			if err := json.NewDecoder(bytes.NewReader(body)).Decode(&backend.QueryDataResponse{}); err != nil {
 				b.Fatal(err)
 			}
 		}

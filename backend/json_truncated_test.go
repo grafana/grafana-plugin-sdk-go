@@ -1,6 +1,7 @@
 package backend_test
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/jsoniter"
 )
 
 func TestQueryDataResponseJSONCutAtEveryByte(t *testing.T) {
@@ -30,12 +30,10 @@ func TestQueryDataResponseJSONCutAtEveryByte(t *testing.T) {
 			require.NotPanics(t, func() { err = out.UnmarshalJSON(b[:i]) }, "cut at byte %d", i)
 			require.Error(t, err, "cut at byte %d", i)
 		})
-		t.Run("ReadVal", func(t *testing.T) {
-			jsoniterCodecs(t)
-			iter, err := jsoniter.ParseBytes(jsoniter.ConfigCompatibleWithStandardLibrary, b[:i])
-			require.NoError(t, err)
+		t.Run("json.Unmarshal", func(t *testing.T) {
 			out := &backend.QueryDataResponse{}
-			require.NotPanics(t, func() { err = iter.ReadVal(out) }, "cut at byte %d", i)
+			var err error
+			require.NotPanics(t, func() { err = json.Unmarshal(b[:i], out) }, "cut at byte %d", i)
 			require.Error(t, err, "cut at byte %d", i)
 		})
 	}

@@ -7,11 +7,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
-func TestV2FrameRejectsMissingColumns(t *testing.T) {
-	t.Cleanup(sdkjson.SetV2(true))
+func TestFrameJSONRejectsMissingColumns(t *testing.T) {
 	for _, values := range []string{`[[1]]`, `[]`, `null`} {
 		var frame data.Frame
 		err := frame.UnmarshalJSON([]byte(`{"schema":{"fields":[{"typeInfo":{"frame":"int64"}},{"typeInfo":{"frame":"int64"}}]},"data":{"values":` + values + `}}`))
@@ -19,8 +17,7 @@ func TestV2FrameRejectsMissingColumns(t *testing.T) {
 	}
 }
 
-func TestV2AppendJSONDataIsAtomic(t *testing.T) {
-	t.Cleanup(sdkjson.SetV2(true))
+func TestAppendJSONDataIsAtomic(t *testing.T) {
 	for _, body := range []string{
 		`{"data":{"values":[[2],[3]]}} trailing`,
 		`{"data":{"values":[[2],[3]]},"schema":{}}`,
@@ -42,8 +39,7 @@ func TestV2AppendJSONDataIsAtomic(t *testing.T) {
 	require.Equal(t, int64(3), frame.Fields[0].At(2))
 }
 
-func TestV2RawJSONPreservesDuplicateNames(t *testing.T) {
-	t.Cleanup(sdkjson.SetV2(true))
+func TestFrameJSONRawPreservesDuplicateNames(t *testing.T) {
 	raw := json.RawMessage(`{"a":1,"a":2}`)
 	frame := data.NewFrame("", data.NewField("json", nil, []json.RawMessage{raw}))
 	body, err := frame.MarshalJSON()

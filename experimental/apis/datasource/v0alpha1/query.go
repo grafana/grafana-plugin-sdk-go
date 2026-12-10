@@ -173,22 +173,12 @@ func (g *DataQuery) GetString(key string) string {
 
 // MarshalJSON writes JSON including the common and custom values
 func (g DataQuery) MarshalJSON() ([]byte, error) {
-	if !sdkjson.V2() {
-		return iterMarshalQuery(g)
-	}
-	return sdkjson.Marshal(g.marshalJSONTo, jsonV2Options)
-}
-
-func (g DataQuery) marshalJSONTo(enc *jsontext.Encoder) error {
-	return writeQuery(&g, enc)
+	return sdkjson.Marshal(func(enc *jsontext.Encoder) error { return writeQuery(&g, enc) })
 }
 
 // UnmarshalJSON reads a query from json byte array
 func (g *DataQuery) UnmarshalJSON(b []byte) error {
-	if !sdkjson.V2() {
-		return iterUnmarshalQuery(g, b)
-	}
-	return sdkjson.Unmarshal(b, g.unmarshalJSONFrom, jsonV2Options)
+	return sdkjson.Unmarshal(b, g.unmarshalJSONFrom)
 }
 
 func (g *DataQuery) unmarshalJSONFrom(dec *jsontext.Decoder) error {
@@ -202,10 +192,7 @@ func (g *DataQuery) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // UnmarshalJSON reads a datasource reference from json byte array
 func (g *DataSourceRef) UnmarshalJSON(b []byte) error {
-	if !sdkjson.V2() {
-		return iterUnmarshalDataSourceRef(g, b)
-	}
-	return sdkjson.Unmarshal(b, g.unmarshalJSONFrom, jsonV2Options)
+	return sdkjson.Unmarshal(b, g.unmarshalJSONFrom)
 }
 
 func (g *DataSourceRef) unmarshalJSONFrom(dec *jsontext.Decoder) error {

@@ -33,6 +33,14 @@ import (
 // A Frame is a general data container for Grafana. A Frame can be table data
 // or time series data depending on its content and field types.
 //
+// Frame and Frames write the same JSON whichever JSON API encodes them. encoding/json and
+// encoding/json/v2 call their MarshalJSONTo and UnmarshalJSONFrom methods, which stream instead of
+// building the whole value in memory. Through encoding/json, MarshalJSON and FrameToJSON the output
+// is what encoding/json writes, HTML escaping included. Through encoding/json/v2 the caller's
+// options apply, and [encoding/json.DefaultOptionsV1] gives the same bytes.
+// A type that embeds a Frame and overrides MarshalJSON or UnmarshalJSON must also override
+// MarshalJSONTo or UnmarshalJSONFrom, because the promoted streaming methods take precedence.
+//
 //swagger:model
 type Frame struct {
 	// Name is used in some Grafana visualizations.
@@ -56,13 +64,11 @@ func (Frame) OpenAPIModelName() string {
 
 // UnmarshalJSON allows unmarshalling Frame from JSON.
 func (f *Frame) UnmarshalJSON(b []byte) error {
-	if !sdkjson.V2() {
-		return iterUnmarshalFrame(f, b)
-	}
-	return sdkjson.Unmarshal(b, f.unmarshalJSONFrom, jsonV2Options)
+	return sdkjson.Unmarshal(b, f.UnmarshalJSONFrom)
 }
 
-func (f *Frame) unmarshalJSONFrom(dec *jsontext.Decoder) error {
+// UnmarshalJSONFrom reads a Frame from dec. It implements [encoding/json/v2.UnmarshalerFrom].
+func (f *Frame) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	frame := Frame{}
 	if err := readDataFrameJSON(dec, &frame); err != nil {
 		return err
@@ -73,13 +79,11 @@ func (f *Frame) unmarshalJSONFrom(dec *jsontext.Decoder) error {
 
 // MarshalJSON marshals Frame to JSON.
 func (f *Frame) MarshalJSON() ([]byte, error) {
-	if !sdkjson.V2() {
-		return iterMarshalFrame(f)
-	}
-	return sdkjson.Marshal(f.marshalJSONTo, jsonV2Options)
+	return sdkjson.Marshal(f.MarshalJSONTo)
 }
 
-func (f *Frame) marshalJSONTo(enc *jsontext.Encoder) error {
+// MarshalJSONTo writes the Frame to enc. It implements [encoding/json/v2.MarshalerTo].
+func (f *Frame) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return writeDataFrame(enc, f, true, true)
 }
 
@@ -90,26 +94,23 @@ func (f *Frame) marshalJSONTo(enc *jsontext.Encoder) error {
 //swagger:model
 type Frames []*Frame
 
+// MarshalJSON marshals Frames to JSON.
 func (frames *Frames) MarshalJSON() ([]byte, error) {
-	if !sdkjson.V2() {
-		return iterMarshalFrames(frames)
-	}
-	return sdkjson.Marshal(frames.marshalJSONTo, jsonV2Options)
+	return sdkjson.Marshal(frames.MarshalJSONTo)
 }
 
-func (frames *Frames) marshalJSONTo(enc *jsontext.Encoder) error {
+// MarshalJSONTo writes the Frames to enc. It implements [encoding/json/v2.MarshalerTo].
+func (frames *Frames) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return writeDataFrames(enc, frames)
 }
 
-// UnmarshalJSON allows unmarshalling Frame from JSON.
+// UnmarshalJSON allows unmarshalling Frames from JSON.
 func (frames *Frames) UnmarshalJSON(b []byte) error {
-	if !sdkjson.V2() {
-		return iterUnmarshalFrames(frames, b)
-	}
-	return sdkjson.Unmarshal(b, frames.unmarshalJSONFrom, jsonV2Options)
+	return sdkjson.Unmarshal(b, frames.UnmarshalJSONFrom)
 }
 
-func (frames *Frames) unmarshalJSONFrom(dec *jsontext.Decoder) error {
+// UnmarshalJSONFrom reads Frames from dec. It implements [encoding/json/v2.UnmarshalerFrom].
+func (frames *Frames) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return readDataFramesJSON(dec, frames)
 }
 

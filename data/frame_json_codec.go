@@ -1,7 +1,6 @@
 package data
 
-// The encoding/json/v2 codecs, used when GF_PLUGIN_JSON_V2 is set (see internal/sdkjson).
-// frame_json_iter.go has the json-iterator codecs; both write the same JSON values.
+// The frame codecs, on encoding/json/v2's streaming encoder and decoder (see internal/sdkjson).
 
 import (
 	"bytes"
@@ -18,7 +17,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
-func v2AppendJSONData(frame *Frame, data []byte) error {
+func appendJSONData(frame *Frame, data []byte) error {
 	var buffer *Frame
 	err := sdkjson.Unmarshal(data, func(dec *jsontext.Decoder) error {
 		return sdkjson.ReadObject(dec, func(name string) error {
@@ -464,7 +463,7 @@ func readJSONVector(dec *jsontext.Decoder, nullable bool, size int) (vector, err
 	return &v, nil
 }
 
-// The parse functions are lenient in the same ways the json-iterator reader was: numbers may be
+// The parse functions are lenient in the same ways v0's json-iterator reader was: numbers may be
 // quoted, integers may be written as floats, and strings may be numbers or booleans.
 
 type signed interface {
@@ -665,7 +664,7 @@ func writeDataFrameSchema(enc *jsontext.Encoder, frame *Frame) error {
 
 		if f.Labels != nil {
 			w.Name("labels")
-			w.Do(f.Labels.marshalJSONTo)
+			w.Do(f.Labels.MarshalJSONTo)
 		}
 		if f.Config != nil {
 			w.Name("config")

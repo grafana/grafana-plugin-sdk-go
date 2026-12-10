@@ -47,7 +47,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
 | Settings | Two kinds, `AppSettings` and `DataSourceSettings`, passed explicitly on each request in place of instance settings. |
 | Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON that Grafana reads from a plugin's stderr. Done. |
-| JSON | `encoding/json/v2` replaces json-iterator in v3 ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added it to v0 as an opt-in). |
+| JSON | `encoding/json/v2` is the only codec; json-iterator and `GF_PLUGIN_JSON_V2` are gone ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added the codecs to v0 as an opt-in). `Frame`, `Frames`, `Labels`, `Threshold`, `QueryDataResponse` and `DataResponse` have `MarshalJSONTo` and `UnmarshalJSONFrom` methods, so `encoding/json` and `encoding/json/v2` stream them. The experimental `v0alpha1` query types keep only `MarshalJSON` and `UnmarshalJSON`. Done. |
 | Arrow | Off by default. A plugin opts in by importing `…/v3/data/arrow`. |
 | v0 adapter | `…/v3/backend/v0adapter` serves existing v2-style handlers through v3, so a plugin can move its entry point before its handlers. It cannot import v0 (v0 and v3 conflict at init), so it mirrors v0's request types. App `CallResource` maps onto `CallRoute`: Grafana forwards the settings' `resources` subresource there, with the settings object as parent. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
@@ -247,7 +247,29 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
 - [ ] Make serving multi-tenant first: per-tenant state is keyed by namespace and settings object. Bring
   back instance management only if plugins need it.
 - [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v3 handler interfaces.
-- [ ] Make `encoding/json/v2` the only JSON codec and remove json-iterator.
+- [x] Make `encoding/json/v2` the only JSON codec and remove json-iterator. `backend`, `data` and the
+  `v0alpha1` query types no longer link json-iterator; it stays in `go.mod` as an indirect
+  dependency of `k8s.io/apimachinery`. The output is what `encoding/json` writes. It matches what
+  json-iterator wrote byte for byte (`backend/testdata/jsoniter_*.golden.json`), except:
+  - exponents -7 to -9: json-iterator wrote `1e-07`, v3 writes `1e-7`;
+  - `\b` and `\f` in strings: json-iterator wrote `\u0008` and `\u000c`;
+  - output from calling `MarshalJSON` or `FrameToJSON` directly, as the chunked and stream paths do:
+    json-iterator kept the whitespace inside `json.RawMessage` values and left `<`, `>`, `&`,
+    U+2028 and invalid UTF-8 unescaped in names and labels. v3 writes there what `json.Marshal`
+    writes.
+
+  Measured on an M5 Pro against 141fee3 with json-iterator, `-count=6`:
+  - `json.Marshal` of a 400-frame `QueryDataResponse` takes 46% less time and allocates 81% fewer
+    bytes. `json.NewEncoder(w).Encode` takes 44% less time than json-iterator's encoder and
+    allocates 0.3 MB instead of 39 MB.
+  - Decoding it with `UnmarshalJSON` takes 15% more time, with half the bytes and 97% fewer
+    allocations. `jsonv2.UnmarshalRead` is as fast as `UnmarshalJSON` and streams.
+    `json.NewDecoder(r).Decode` is 85% slower than json-iterator's `ReadVal`, so readers of large
+    responses should use `jsonv2.UnmarshalRead`.
+  - Frame JSON: marshalling takes 41 to 67% less time; unmarshalling 17 to 41% less, except the
+    all-types frame (+10%).
+  - A small binary that imports `backend` and `data` went from 20.7 MB to 19.5 MB (13.6 MB to 12.7 MB
+    stripped).
 - [ ] Ship a rewrite tool in `…/tools/v3` for the mechanical part of migration: import paths, moved
   packages and renamed functions. `//go:fix inline` cannot express removing `PluginContext`, so the tool
   does not rely on it.
@@ -367,8 +389,8 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   Reduce to one generic client and one typed client generated per kind, and drop the stores or keep
   one. The client rewrite *(client work)* removed `Watch` and put every client on `k8s.APIClient`,
   so this can start.
-- [ ] **JSON: two codecs.** `json_iter.go` and `json_v2.go` in `backend`, switched by
-  `GF_PLUGIN_JSON_V2`, plus `internal/sdkjson`. This is the phase 3 item that makes
+- [x] **JSON: two codecs.** `json_iter.go` and `json_v2.go` in `backend`, switched by
+  `GF_PLUGIN_JSON_V2`, plus `internal/sdkjson`. Done with the phase 3 item that makes
   `encoding/json/v2` the only codec.
 - [ ] **Loggers.** `logging` is one package, but `backend.NewLoggerMiddleware` and
   `experimental/http_logger` log on their own paths. Fold the first into a server interceptor. Decide

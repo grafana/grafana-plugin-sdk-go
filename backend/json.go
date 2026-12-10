@@ -1,11 +1,10 @@
 package backend
 
-// The encoding/json/v2 codecs, used when GF_PLUGIN_JSON_V2 is set (see internal/sdkjson).
-// json_iter.go has the json-iterator codecs; both write the same JSON values.
+// The QueryDataResponse and DataResponse codecs, on encoding/json/v2's streaming encoder and
+// decoder (see internal/sdkjson).
 
 import (
 	"encoding/json/jsontext"
-	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -52,7 +51,7 @@ func writeDataResponseJSON(dr *DataResponse, enc *jsontext.Encoder) error {
 				w.Null()
 				continue
 			}
-			w.Do(func(enc *jsontext.Encoder) error { return jsonv2.MarshalEncode(enc, frame) })
+			w.Do(frame.MarshalJSONTo)
 		}
 		w.EndArray()
 	}
@@ -136,7 +135,7 @@ func readDataResponseJSON(rsp *DataResponse, dec *jsontext.Decoder) error {
 		case "frames":
 			return sdkjson.ReadArray(dec, func() error {
 				frame := &data.Frame{}
-				if err := jsonv2.UnmarshalDecode(dec, frame); err != nil {
+				if err := frame.UnmarshalJSONFrom(dec); err != nil {
 					return err
 				}
 				rsp.Frames = append(rsp.Frames, frame)

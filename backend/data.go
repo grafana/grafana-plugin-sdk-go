@@ -213,6 +213,11 @@ func (req *QueryChunkedDataRequest) GetHTTPHeaders() http.Header {
 
 // QueryDataResponse contains the results from a QueryDataRequest.
 // It is the return type of a QueryData call.
+//
+// QueryDataResponse and DataResponse write the same JSON whichever JSON API encodes them (see
+// [data.Frame]). encoding/json and encoding/json/v2 call their MarshalJSONTo and
+// UnmarshalJSONFrom methods, which stream. A type that embeds one of them and overrides
+// MarshalJSON or UnmarshalJSON must also override the streaming method, which takes precedence.
 type QueryDataResponse struct {
 	// Responses is a map of RefIDs (Unique Query ID) to *DataResponse.
 	Responses Responses `json:"results"`
@@ -223,25 +228,22 @@ type QueryDataResponse struct {
 
 // MarshalJSON writes the results as json
 func (r QueryDataResponse) MarshalJSON() ([]byte, error) {
-	if !sdkjson.V2() {
-		return iterMarshalQueryDataResponse(&r)
-	}
-	return sdkjson.Marshal(r.marshalJSONTo, jsonV2Options)
+	return sdkjson.Marshal(r.MarshalJSONTo)
 }
 
-func (r QueryDataResponse) marshalJSONTo(enc *jsontext.Encoder) error {
+// MarshalJSONTo writes the results to enc. It implements [encoding/json/v2.MarshalerTo].
+func (r QueryDataResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return writeQueryDataResponseJSON(&r, enc)
 }
 
 // UnmarshalJSON will read JSON into a QueryDataResponse
 func (r *QueryDataResponse) UnmarshalJSON(b []byte) error {
-	if !sdkjson.V2() {
-		return iterUnmarshalQueryDataResponse(r, b)
-	}
-	return sdkjson.Unmarshal(b, r.unmarshalJSONFrom, jsonV2Options)
+	return sdkjson.Unmarshal(b, r.UnmarshalJSONFrom)
 }
 
-func (r *QueryDataResponse) unmarshalJSONFrom(dec *jsontext.Decoder) error {
+// UnmarshalJSONFrom reads a QueryDataResponse from dec. It implements
+// [encoding/json/v2.UnmarshalerFrom].
+func (r *QueryDataResponse) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return readQueryDataResultsJSON(r, dec)
 }
 
@@ -325,13 +327,11 @@ func ErrDataResponseWithSource(status Status, src ErrorSource, message string) D
 
 // MarshalJSON writes the results as json
 func (r DataResponse) MarshalJSON() ([]byte, error) {
-	if !sdkjson.V2() {
-		return iterMarshalDataResponse(&r)
-	}
-	return sdkjson.Marshal(r.marshalJSONTo, jsonV2Options)
+	return sdkjson.Marshal(r.MarshalJSONTo)
 }
 
-func (r DataResponse) marshalJSONTo(enc *jsontext.Encoder) error {
+// MarshalJSONTo writes the response to enc. It implements [encoding/json/v2.MarshalerTo].
+func (r DataResponse) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return writeDataResponseJSON(&r, enc)
 }
 
@@ -339,15 +339,12 @@ func (r *DataResponse) DeepCopy() *DataResponse {
 	if r == nil {
 		return nil
 	}
-	if !sdkjson.V2() {
-		return iterDeepCopyDataResponse(r)
-	}
 	out := &DataResponse{}
 	body, err := r.MarshalJSON()
 	if err == nil {
 		_ = sdkjson.Unmarshal(body, func(dec *jsontext.Decoder) error {
 			return readDataResponseJSON(out, dec)
-		}, jsonV2Options)
+		})
 	}
 	return out
 }

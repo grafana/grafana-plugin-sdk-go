@@ -1,15 +1,10 @@
-// Package sdkjson holds the shared encoding/json/v2 plumbing for the SDK's hand-written codecs
-// (frames, labels, query data responses), and the switch between those codecs and the
-// json-iterator ones.
+// Package sdkjson holds the shared encoding/json/v2 plumbing for the SDK's hand-written JSON codecs
+// (frames, labels, query data responses and queries).
 //
-// The data and backend packages expose temporary ExperimentalJSONV2Options hooks
-// to register streaming codecs explicitly, without adding methods to existing
-// public types that could shadow overrides on embedding types.
-//
-// The json-iterator codecs are used unless the process starts with GF_PLUGIN_JSON_V2 set to a
-// true value (see strconv.ParseBool). The setting is read once and applies to the whole process.
-// Explicit experimental options override the process default for an individual call.
-// Both write the same JSON values, so processes in either mode can read each other's output.
+// The codecs write what encoding/json (v1) writes for the same values, so the wire format does not
+// depend on which JSON API a caller uses. Types register them as MarshalJSONTo and
+// UnmarshalJSONFrom methods, which encoding/json and encoding/json/v2 both call; their MarshalJSON
+// and UnmarshalJSON methods run the same codecs through Marshal and Unmarshal.
 package sdkjson
 
 import (
@@ -20,36 +15,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"strconv"
 	"sync"
-	"sync/atomic"
-
-	jsoniter "github.com/json-iterator/go"
 )
 
-// EnvV2 is the environment variable that turns on the encoding/json/v2 codecs.
-const EnvV2 = "GF_PLUGIN_JSON_V2"
-
-var v2 atomic.Bool
-
-func init() { //nolint:gochecknoinits
-	on, _ := strconv.ParseBool(os.Getenv(EnvV2))
-	v2.Store(on)
-}
-
-// V2 reports whether the encoding/json/v2 codecs are in use.
-func V2() bool { return v2.Load() }
-
-// SetV2 switches between the codecs and returns a function that restores the previous setting.
-// It is meant for tests; values encoded before and after a switch are compatible.
-func SetV2(on bool) (restore func()) {
-	prev := v2.Swap(on)
-	return func() { v2.Store(prev) }
-}
-
-// encodeOptions make the encoder write what encoding/json (v1) and json-iterator's
-// ConfigCompatibleWithStandardLibrary wrote, so the wire format does not change.
+// encodeOptions make the encoder write what encoding/json (v1) writes.
 var encodeOptions = json.JoinOptions(
 	jsontext.AllowDuplicateNames(true),
 	jsontext.EscapeForHTML(true),
@@ -57,7 +26,7 @@ var encodeOptions = json.JoinOptions(
 	jsontext.AllowInvalidUTF8(true),
 )
 
-// decodeOptions accept what json-iterator accepted: repeated names and invalid UTF-8.
+// decodeOptions accept what encoding/json (v1) accepts: repeated names and invalid UTF-8.
 // Skipping the duplicate-name check is also faster.
 var decodeOptions = json.JoinOptions(
 	jsontext.AllowDuplicateNames(true),
@@ -77,10 +46,10 @@ type encodeState struct {
 var encoders = sync.Pool{New: func() any { return new(encodeState) }}
 
 // Marshal runs write against a pooled encoder and returns a copy of what it wrote.
-func Marshal(write func(*jsontext.Encoder) error, opts ...json.Options) ([]byte, error) {
+func Marshal(write func(*jsontext.Encoder) error) ([]byte, error) {
 	s := encoders.Get().(*encodeState)
 	s.buf.Reset()
-	s.enc.Reset(&s.buf, encodeOptions, json.JoinOptions(opts...))
+	s.enc.Reset(&s.buf, encodeOptions)
 	err := write(&s.enc)
 	var out []byte
 	if err == nil {
@@ -97,9 +66,9 @@ func Marshal(write func(*jsontext.Encoder) error, opts ...json.Options) ([]byte,
 var decoders = sync.Pool{New: func() any { return new(jsontext.Decoder) }}
 
 // Unmarshal runs read against a pooled decoder over b and reports any data after the value.
-func Unmarshal(b []byte, read func(*jsontext.Decoder) error, opts ...json.Options) error {
+func Unmarshal(b []byte, read func(*jsontext.Decoder) error) error {
 	dec := decoders.Get().(*jsontext.Decoder)
-	dec.Reset(bytes.NewBuffer(b), decodeOptions, json.JoinOptions(opts...)) // a *bytes.Buffer is read in place, without a copy
+	dec.Reset(bytes.NewBuffer(b), decodeOptions) // a *bytes.Buffer is read in place, without a copy
 	defer func() {
 		dec.Reset(empty) // drop the reference to b
 		decoders.Put(dec)
@@ -237,39 +206,4 @@ func (w *Writer) Value(v any) {
 	if w.err == nil {
 		w.err = json.MarshalEncode(w.Enc, v, V1)
 	}
-}
-
-// IterWriteV2 writes a value with a v2 codec into a json-iterator stream, so json-iterator
-// callers get the same output as encoding/json while V2 is on.
-func IterWriteV2(stream *jsoniter.Stream, write func(*jsontext.Encoder) error, opts ...json.Options) {
-	b, err := Marshal(write, opts...)
-	if err != nil {
-		stream.Error = err
-		return
-	}
-	stream.WriteRaw(string(b))
-}
-
-// IterReadV2 reads the next value from a json-iterator iterator with a v2 codec and reports
-// whether it succeeded; on failure the iterator's error is set.
-func IterReadV2(iter *jsoniter.Iterator, read func(*jsontext.Decoder) error, opts ...json.Options) bool {
-	b := iter.SkipAndReturnBytes()
-	if iter.Error != nil {
-		return false
-	}
-	if err := Unmarshal(b, read, opts...); err != nil {
-		iter.Error = err
-		return false
-	}
-	return true
-}
-
-// WithCodecs adds streaming codecs without dropping those supplied by another SDK package.
-func WithCodecs(base json.Options, marshalers *json.Marshalers, unmarshalers *json.Unmarshalers) json.Options {
-	baseMarshalers, _ := json.GetOption(base, json.WithMarshalers)
-	baseUnmarshalers, _ := json.GetOption(base, json.WithUnmarshalers)
-	return json.JoinOptions(base,
-		json.WithMarshalers(json.JoinMarshalers(marshalers, baseMarshalers)),
-		json.WithUnmarshalers(json.JoinUnmarshalers(unmarshalers, baseUnmarshalers)),
-	)
 }
