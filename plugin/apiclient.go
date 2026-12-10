@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )

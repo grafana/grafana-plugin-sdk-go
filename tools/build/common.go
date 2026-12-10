@@ -22,7 +22,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/build/utils"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/pluginjson"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 )
 
 var (

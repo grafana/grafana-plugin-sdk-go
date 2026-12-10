@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 

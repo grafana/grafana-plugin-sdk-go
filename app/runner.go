@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-
 	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )

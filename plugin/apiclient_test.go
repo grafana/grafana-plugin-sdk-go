@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // get sends a GET for path with client, in ctx.

@@ -14,8 +14,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
-	internalbuildinfo "github.com/grafana/grafana-plugin-sdk-go/v3/internal/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
@@ -79,8 +78,8 @@ func Run(provider app.Provider, opts ...RunOption) error {
 		o(&cfg)
 	}
 
-	if internalbuildinfo.InfoModeEnabled() {
-		if err := internalbuildinfo.RunInfoMode(); err != nil {
+	if infoModeEnabled() {
+		if err := runInfoMode(); err != nil {
 			return err
 		}
 		os.Exit(0)

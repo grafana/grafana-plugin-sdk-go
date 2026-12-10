@@ -1,4 +1,4 @@
-package buildinfo
+package plugin
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/build/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 )
 
 var (
@@ -14,17 +14,15 @@ var (
 	versionMode   = flag.Bool("version", false, "print version and exit")
 )
 
-// InfoModeEnabled returns true if the plugin should run in build info mode
-// (-buildinfo or -version flags provided).
-func InfoModeEnabled() bool {
+// infoModeEnabled reports whether the plugin was started with -buildinfo or -version.
+func infoModeEnabled() bool {
 	flag.Parse()
 	return *buildInfoMode || *versionMode
 }
 
-// RunInfoMode runs the plugin in build info mode, which prints the build info (or just the version) to stdout and returns.
-// The caller should call os.Exit right after.
-func RunInfoMode() error {
-	if !InfoModeEnabled() {
+// runInfoMode prints the build info as JSON (-buildinfo) or just the version (-version).
+func runInfoMode() error {
+	if !infoModeEnabled() {
 		return errors.New("build info mode not enabled")
 	}
 	bi, err := buildinfo.GetBuildInfo()
