@@ -1,0 +1,25 @@
+// Package featureflags evaluates the feature flags of the Grafana instance
+// hosting a plugin, through OpenFeature.
+//
+// Grafana passes its flag configuration in the plugin's environment. New reads
+// it once, at startup, and returns an OpenFeature client:
+//
+//   - When Grafana advertises an OFREP endpoint (GF_INSTANCE_OPENFEATURE_PROVIDER_URL),
+//     flags are evaluated remotely, and results are cached for the TTL that
+//     Grafana advises (GF_INSTANCE_OPENFEATURE_CACHE_TTL), or DefaultCacheTTL.
+//   - Otherwise the feature toggles enabled on the instance
+//     (GF_INSTANCE_FEATURE_TOGGLES_ENABLE) evaluate to true, and every other
+//     flag to the default value passed by the caller.
+//
+// Every evaluation targets the request's namespace, and carries the context
+// attributes that Grafana asserts (GF_INSTANCE_OPENFEATURE_CONTEXT), which
+// the caller cannot override. Pass the handler's context to the client, so
+// it can find the namespace, and an empty openfeature.EvaluationContext or one
+// with attributes of your own.
+//
+// The provider is registered under its own OpenFeature domain, Domain, so a
+// plugin can still use OpenFeature's default provider for flags of its own.
+//
+// The package is opt-in: no other SDK package imports it, and only plugins
+// that import it link OpenFeature.
+package featureflags

@@ -13,6 +13,7 @@ const module = "github.com/grafana/grafana-plugin-sdk-go/v3"
 var optIn = map[string][]string{
 	module + "/data/arrow":       {"github.com/apache/arrow-go/"},
 	module + "/resourcebus/nats": {"github.com/nats-io/"},
+	module + "/featureflags":     {"github.com/open-feature/"},
 }
 
 // outboundHTTP is what a plugin links to make outbound HTTP requests: the HTTP client, the secure

@@ -33,12 +33,13 @@ enable = [
 [linters.settings.modernize]
 disable = ["omitzero"]
 
-# Opt-in packages. A plugin links arrow-go or nats only if it imports data/arrow or
-# resourcebus/nats itself, so no other package in this module may import them, or the
-# modules they wrap. Tests may. internal/optionaldeps checks the transitive case.
+# Opt-in packages. A plugin links arrow-go, nats or OpenFeature only if it imports
+# data/arrow, resourcebus/nats or featureflags itself, so no other package in this
+# module may import them, or the modules they wrap. Tests may. internal/optionaldeps
+# checks the transitive case.
 [linters.settings.depguard.rules.opt-in]
 list-mode = "lax"
-files = ["$all", "!$test", "!**/data/arrow/**", "!**/resourcebus/nats/**"]
+files = ["$all", "!$test", "!**/data/arrow/**", "!**/resourcebus/nats/**", "!**/featureflags/**"]
 
 [[linters.settings.depguard.rules.opt-in.deny]]
 pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
@@ -55,6 +56,14 @@ desc = "resourcebus/nats is opt-in: only plugins import it. Depend on the resour
 [[linters.settings.depguard.rules.opt-in.deny]]
 pkg = "github.com/nats-io"
 desc = "nats is linked only through resourcebus/nats."
+
+[[linters.settings.depguard.rules.opt-in.deny]]
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/featureflags"
+desc = "featureflags is opt-in: only plugins import it."
+
+[[linters.settings.depguard.rules.opt-in.deny]]
+pkg = "github.com/open-feature"
+desc = "OpenFeature is linked only through featureflags."
 
 # The codegen tests (copied from grafana-app-sdk) cover deprecated manifest fields on purpose.
 [[linters.exclusions.rules]]
