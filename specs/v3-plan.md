@@ -322,8 +322,9 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   package setters; packages call `otel.Tracer(name)` on the global provider.
 
   Done: `simple.SetTraceProvider`, the `apiclient` tracer setters (formerly `k8s`), and
-  `backend/tracing.DefaultTracer` with its contextual tracer are gone. `backend.NewTracingMiddleware`
-  and `httpclient.TracingMiddleware` take their tracer from the global provider.
+  `backend/tracing.DefaultTracer` with its contextual tracer are gone, and so is
+  `backend.NewTracingMiddleware`: the `otelgrpc` stats handler traces each call.
+  `httpclient.TracingMiddleware` (outbound requests) takes its tracer from the global provider.
 - [x] **Metrics: two registration models.**
   - plugin-sdk registers on `prometheus.DefaultRegisterer`: the `backend` metrics middleware, the gRPC
     server metrics in `internal/serve`, and `experimental/slo`.
@@ -334,11 +335,14 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   returns the registered collector when the same one is registered twice. `metrics.Provider`,
   `Exporter` and the `PrometheusCollectors` plumbing are gone, and `CollectMetrics` gathers only the
   default gatherer. `metrics.Config` stays for its namespace option.
-- [ ] **Tracing runs twice per call.** `backend.NewTracingMiddleware` and the `otelgrpc` stats handler
-  in `internal/serve` both trace the same call. This is the phase 3 middleware item: keep the
-  interceptors. The metrics and alert-forwarding middlewares are gone: `grpc_prometheus` covers
-  request metrics. Forwarding the alerting header to outbound requests comes back, if datasources
-  need it, as an interceptor that marks the context and an `httpclient` middleware that reads it.
+- [x] **Tracing and metrics ran twice per call.** Handler middleware and the `internal/serve`
+  interceptors (`otelgrpc`, `grpc_prometheus`) both instrumented the same call. Done: the tracing,
+  metrics and alert-forwarding middlewares are gone, and the interceptors stay. The tracing
+  middleware's span attributes (plugin ID, org, datasource name and UID, user, request status,
+  error source) are not recorded by `otelgrpc`; if they are needed, add an interceptor that reads
+  them from `auth` and the request. Forwarding the alerting header to outbound requests comes back,
+  if datasources need it, as an interceptor that marks the context and an `httpclient` middleware
+  that reads it.
 - [ ] **Process configuration is read in about a dozen places.** Environment variables are read by:
   - `config` (`GrafanaCfg` with `FeatureToggles`) and `experimental/featuretoggles`;
   - `internal/serve` (modes, admin server, profiling, tracing) and `plugin/env.go`;
