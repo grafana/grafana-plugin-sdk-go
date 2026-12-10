@@ -82,15 +82,12 @@ Config: {
 }
 
 Schema: {
-	// metadata contains embedded CommonMetadata and can be extended with custom string fields
-	// TODO: use CommonMetadata instead of redefining here; currently needs to be defined here
-	// without external reference as using the CommonMetadata reference breaks thema codegen.
+	// metadata holds the Kubernetes object metadata, and can be extended with custom string fields.
+	// Grafana keeps who created and updated an object, and when, in annotations
+	// (grafana.app/createdBy, grafana.app/updatedBy, grafana.app/updatedTimestamp), not in fields.
+	// Custom fields may not use the names createdBy, updatedBy or updateTimestamp.
 	metadata: {
 		_kubeObjectMetadata
-
-		updateTimestamp: string & time.Time
-		createdBy:       string
-		updatedBy:       string
 	} & {
 		// All extensions to this metadata need to have string values (for APIServer encoding-to-annotations purposes)
 		// Can't use this as it's not yet enforced CUE:

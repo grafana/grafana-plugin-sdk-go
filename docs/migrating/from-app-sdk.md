@@ -40,6 +40,7 @@ these packages, including in generated code:
 | `k8s.Converter`, `k8s.RawKind` | `simple.Converter`, `simple.RawKind` |
 | Webhook servers for admission and conversion | Served as v3 services: `simple` `KindValidator`, `KindMutator` and `Converter` on the managed kind. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `plugin.Run` needs the manifest compiled in: pass `LocalManifest()`. `app.Manifest` holds only `ManifestData`. |
 
 ## Objects and metadata
 
@@ -60,6 +61,7 @@ annotation keys.
 | `obj.Copy()` | `obj.DeepCopyObject()` |
 | `resource.Store`, `TypedStore`, `SimpleStore` | The generated `<Kind>Client` or `apiclient.Client`. Set status with `UpdateOptions{Subresource: "status"}` (or the generated `UpdateStatus`) after changing it through `resource.Accessor`. |
 | `resource.SubresourceStatus` | The string `"status"` |
+| `createdBy`, `updatedBy` and `updateTimestamp` in a kind's generated metadata type | Not fields. Read them through `resource.Accessor`. Custom metadata fields may not use those names. |
 
 The accessor writes `grafana.app/createdBy`, `grafana.app/updatedBy` and
 `grafana.app/updatedTimestamp`, the keys Grafana's storage writes. It still reads app-sdk's

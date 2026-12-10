@@ -8,6 +8,7 @@ shipping from `main` until v3 reaches GA.
 
 Background and the reasoning behind each decision:
 
+- [Why v3](../why-v3.md): the case for v3, in one page.
 - [v3 on its own branch](https://claude.ai/artifact/U3zQ9ZHDxMqbCdzwEi2zkJ): the branch model this plan follows.
 - [The original merge proposal](https://claude.ai/artifact/AnsRLC7FRYKzCdM5U4mo6s): module layout, logging,
   JSON, arrow and binary size. Where the two disagree, the branch model wins.

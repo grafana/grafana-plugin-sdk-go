@@ -102,7 +102,6 @@ func newFakeProvider(appName string) *fakeProvider {
 	return &fakeProvider{
 		manifest: app.Manifest{
 			ManifestData: &app.ManifestData{AppName: appName, Group: appName + ".grafana.app"},
-			Location:     app.ManifestLocation{Type: app.ManifestLocationEmbedded},
 		},
 		app: &fakeApp{runner: newFakeRunner()},
 	}
@@ -491,9 +490,9 @@ func TestRun(t *testing.T) {
 				wantMsg: "provider cannot be nil",
 			},
 			{
-				name:     "manifest without embedded data",
-				provider: &fakeProvider{manifest: app.Manifest{Location: app.ManifestLocation{Type: app.ManifestLocationFilePath, Path: "manifest.json"}}},
-				wantMsg:  "embedded manifest required",
+				name:     "manifest without data",
+				provider: &fakeProvider{manifest: app.Manifest{}},
+				wantMsg:  "manifest data required",
 			},
 			{
 				name:     "NewApp fails",

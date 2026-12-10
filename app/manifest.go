@@ -43,60 +43,17 @@ const (
 	ManifestRolePermissionSetAdmin  = "admin"
 )
 
-// NewEmbeddedManifest returns a Manifest which has the ManifestData embedded in it
+// NewEmbeddedManifest returns a Manifest that holds manifestData, with each kind's resource
+// name defaulted from its kind name. Generated code calls it from LocalManifest.
 func NewEmbeddedManifest(manifestData ManifestData) Manifest {
 	manifestData.defaultKindResources()
-	return Manifest{
-		Location: ManifestLocation{
-			Type: ManifestLocationEmbedded,
-		},
-		ManifestData: &manifestData,
-	}
+	return Manifest{ManifestData: &manifestData}
 }
 
-// NewOnDiskManifest returns a Manifest which points to a path on-disk to load ManifestData from
-func NewOnDiskManifest(path string) Manifest {
-	return Manifest{
-		Location: ManifestLocation{
-			Type: ManifestLocationFilePath,
-			Path: path,
-		},
-	}
-}
-
-// NewAPIServerManifest returns a Manifest which points to a resource in an API server to load the ManifestData from
-func NewAPIServerManifest(resourceName string) Manifest {
-	return Manifest{
-		Location: ManifestLocation{
-			Type: ManifestLocationAPIServerResource,
-			Path: resourceName,
-		},
-	}
-}
-
-// Manifest is a type which represents the Location and Data in an App Manifest.
+// Manifest is an app's manifest, compiled into the plugin binary. plugin.Run requires ManifestData.
 type Manifest struct {
-	// ManifestData must be present if Location.Type == "embedded"
 	ManifestData *ManifestData
-	// Location indicates the place where the ManifestData should be loaded from
-	Location ManifestLocation
 }
-
-// ManifestLocation contains information of where a Manifest's ManifestData can be found.
-type ManifestLocation struct {
-	Type ManifestLocationType
-	// Path is the path to the manifest, based on location.
-	// For "filepath", it is the path on disk. For "apiserver", it is the NamespacedName. For "embedded", it is empty.
-	Path string
-}
-
-type ManifestLocationType string
-
-const (
-	ManifestLocationFilePath          = ManifestLocationType("filepath")
-	ManifestLocationAPIServerResource = ManifestLocationType("apiserver")
-	ManifestLocationEmbedded          = ManifestLocationType("embedded")
-)
 
 // ManifestData is the data in a Manifest, representing the Kinds and Capabilities of an App.
 // NOTE: ManifestData is still experimental and subject to change

@@ -91,7 +91,7 @@ func Run(provider app.Provider, opts ...RunOption) error {
 	}
 	manifestData := provider.Manifest().ManifestData
 	if manifestData == nil {
-		return errors.New("embedded manifest required")
+		return errors.New("manifest data required")
 	}
 
 	// If the pluginID was not given, use the plugin.json ID that the plugin SDK
