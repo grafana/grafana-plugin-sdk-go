@@ -152,6 +152,8 @@ func TestAdmission(t *testing.T) {
 		res := review(widgetV1(t, "   ", testappv1.WidgetSpecSizeSmall))
 		require.False(t, res.GetAllowed())
 		require.Contains(t, res.GetError().GetMessage(), "spec.title is required")
+		require.EqualValues(t, 422, res.GetError().GetCode())
+		require.Equal(t, "Invalid", res.GetError().GetReason())
 	})
 
 	t.Run("too many tags", func(t *testing.T) {
