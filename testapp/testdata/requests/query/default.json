@@ -1,0 +1,11 @@
+{
+  "namespace": "default",
+  "format": "JSON",
+  "queries": [
+    {
+      "refId": "A",
+      "timeRange": {"from": "now-1h", "to": "now"},
+      "json": {}
+    }
+  ]
+}

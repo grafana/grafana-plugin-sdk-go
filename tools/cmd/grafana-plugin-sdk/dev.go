@@ -20,6 +20,7 @@ const (
 	devPluginAddressFlag      = "plugin-address"
 	devPluginAdminAddressFlag = "plugin-admin-address"
 	devRunFlag                = "run"
+	devRequestsFlag           = "requests"
 )
 
 var devCmd = &cobra.Command{
@@ -33,6 +34,11 @@ after it restarts. Or pass --run with the plugin's main package, and dev builds
 and starts it with that environment, and stops it on exit. Arguments after --
 are passed to the plugin. --run is relative to the directory dev was started
 from, also under go -C.
+
+The page can load requests from files in --requests, one subdirectory for
+each kind: token, health, query, route, admission and conversion. Their JSON
+string values can use the environment, as ${{ .Env.API_KEY }}, which dev fills
+in when it sends the request. --requests is relative to the same directory.
 
 dev listens on localhost only, and the plugin skips authentication: the access
 token is built from claims you edit in the page.`,
@@ -55,6 +61,7 @@ func setupDevCmd() {
 	devCmd.Flags().String(devPluginAddressFlag, devserver.DefaultPluginAddress, "The plugin's gRPC address, its GF_PLUGIN_SERVER_ADDRESS (localhost only)")
 	devCmd.Flags().String(devPluginAdminAddressFlag, devserver.DefaultPluginAdminAddress, "The plugin's admin address, its GF_PLUGIN_ADMIN_ADDRESS")
 	devCmd.Flags().String(devRunFlag, "", "Build and run this main package as the plugin, such as ./pkg")
+	devCmd.Flags().String(devRequestsFlag, devserver.DefaultRequestsDir, "Directory of request files for the page")
 }
 
 func runDev(cmd *cobra.Command, args []string) error {
@@ -74,11 +81,22 @@ func runDev(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	requestsDir, err := cmd.Flags().GetString(devRequestsFlag)
+	if err != nil {
+		return err
+	}
 	if err := devserver.CheckLoopback(address); err != nil {
 		return fmt.Errorf("--%s: %w", devAddressFlag, err)
 	}
+	dir, err := invocationDir()
+	if err != nil {
+		return err
+	}
+	if !filepath.IsAbs(requestsDir) {
+		requestsDir = filepath.Join(dir, requestsDir)
+	}
 
-	server, err := devserver.New(pluginAddress)
+	server, err := devserver.New(pluginAddress, devserver.WithRequestsDir(requestsDir))
 	if err != nil {
 		return err
 	}
@@ -87,19 +105,24 @@ func runDev(cmd *cobra.Command, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	fmt.Printf("Request files: %s\n", describeRequestsDir(requestsDir))
 	if runPackage == "" {
 		fmt.Print(devInstructions(address, pluginAddress, adminAddress))
 		return server.Run(ctx, address)
 	}
 
-	dir, err := invocationDir()
-	if err != nil {
-		return err
-	}
 	env := devserver.PluginEnv(pluginAddress, adminAddress)
 	fmt.Printf("Dev server: http://%s\n\nRunning %s in %s with:\n\n  %s\n\n", address, runPackage, dir, strings.Join(env, "\n  "))
 	plugin := devserver.PluginProcess{Package: runPackage, Dir: dir, Args: args, Env: env, Stdout: os.Stdout, Stderr: os.Stderr}
 	return runTogether(ctx, func(ctx context.Context) error { return server.Run(ctx, address) }, plugin.Run)
+}
+
+// describeRequestsDir names dir, and says if it does not exist.
+func describeRequestsDir(dir string) string {
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return dir + " (none yet)"
+	}
+	return dir
 }
 
 // invocationDir returns the directory dev was started from, which --run is relative to. It is

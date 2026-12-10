@@ -59,7 +59,7 @@ import (
 //	err = plugin.Run(myapp.Provider(), plugin.WithClientGenerator(clients))
 //
 // The clients have no watch: Run starts no informers, and serves no Kubernetes webhooks.
-// Change events are meant to reach apps through a resourcebus client, which does not exist yet.
+// v3 does not deliver change events to apps yet.
 //
 // An App that implements app.NamedRunnerProvider (simple.App does, see
 // simple.App.AddNamedRunnable) can run just some of its named runnables, for

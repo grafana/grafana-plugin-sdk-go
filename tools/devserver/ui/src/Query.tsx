@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QueryChunk } from './api';
+import { QueryChunk, RequestFile } from './api';
+import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { StreamHead, Token, TokenHint, TokenSent, pretty, useStoredText, useStream } from './shared';
 
 // maxRowsShown limits each frame's table. The row count is still the frame's whole length.
 const maxRowsShown = 500;
 
-export function Query({ token, defaultRequest }: { token: Token; defaultRequest?: string }) {
+export function Query({
+  token,
+  defaultRequest,
+  files,
+}: {
+  token: Token;
+  defaultRequest?: string;
+  files?: RequestFile[];
+}) {
   const [request, setRequest] = useStoredText('query.request');
   const { chunks, result, error, busy, startedAt, run, cancel } = useStream<QueryChunk>('/api/query');
   const [selected, setSelected] = useState<number>();
@@ -43,6 +52,7 @@ export function Query({ token, defaultRequest }: { token: Token; defaultRequest?
         onChange={setRequest}
         onSubmit={send}
         onReset={defaultRequest ? () => setRequest(defaultRequest) : undefined}
+        extra={<FilePicker files={files} value={request} onLoad={(f) => setRequest(f.content)} />}
       />
       <div className="actions">
         <button onClick={send} disabled={!canSend}>

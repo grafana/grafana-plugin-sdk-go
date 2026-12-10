@@ -1,0 +1,19 @@
+{
+  "namespace": "default",
+  "format": "JSON",
+  "queries": [
+    {
+      "refId": "slow",
+      "timeRange": {"from": "now-6h", "to": "now"},
+      "json": {"chunks": 8, "rows": 5, "delayMs": 600}
+    },
+    {
+      "refId": "fails",
+      "json": {"chunks": 3, "rows": 2, "delayMs": 700, "error": "the upstream timed out"}
+    },
+    {
+      "refId": "invalid",
+      "json": {"chunks": 0}
+    }
+  ]
+}

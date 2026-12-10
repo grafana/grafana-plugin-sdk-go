@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -69,11 +70,22 @@ type Server struct {
 	data          pluginv3.DataServiceClient
 	route         pluginv3.RouteServiceClient
 	signer        jose.Signer
+	requestsDir   string
+	renderer      renderer
+}
+
+// Option configures a Server.
+type Option func(*Server)
+
+// WithRequestsDir serves the request files in dir, an absolute path, to the UI (see
+// DefaultRequestsDir). The directory need not exist.
+func WithRequestsDir(dir string) Option {
+	return func(s *Server) { s.requestsDir = dir }
 }
 
 // New returns a Server for the plugin at pluginAddress, which must be a loopback address. It
 // does not connect until the first request, so the plugin can start later and restart.
-func New(pluginAddress string) (*Server, error) {
+func New(pluginAddress string, opts ...Option) (*Server, error) {
 	if err := CheckLoopback(pluginAddress); err != nil {
 		return nil, fmt.Errorf("plugin address: %w", err)
 	}
@@ -92,7 +104,7 @@ func New(pluginAddress string) (*Server, error) {
 		_ = conn.Close()
 		return nil, err
 	}
-	return &Server{
+	s := &Server{
 		pluginAddress: pluginAddress,
 		conn:          conn,
 		health:        healthpb.NewHealthClient(conn),
@@ -102,7 +114,12 @@ func New(pluginAddress string) (*Server, error) {
 		data:          pluginv3.NewDataServiceClient(conn),
 		route:         pluginv3.NewRouteServiceClient(conn),
 		signer:        signer,
-	}, nil
+		renderer:      renderer{environ: os.Environ},
+	}
+	for _, o := range opts {
+		o(s)
+	}
+	return s, nil
 }
 
 // Close closes the connection to the plugin.
@@ -114,6 +131,7 @@ func (s *Server) Close() error {
 //
 //	GET  /api/status      whether the plugin is reachable and serving
 //	GET  /api/defaults    sample requests, and access token claims
+//	GET  /api/files       the request files (see WithRequestsDir)
 //	POST /api/health      calls DiagnosticsService.CheckHealth
 //	POST /api/metrics     calls DiagnosticsService.CollectMetrics
 //	POST /api/admission   calls AdmissionService.AdmissionReview
@@ -121,12 +139,16 @@ func (s *Server) Close() error {
 //	POST /api/query       calls DataService.QueryChunkedData, and streams the chunks
 //	POST /api/route       calls RouteService.CallRoute, and streams the chunks
 //
+// The JSON string values of each request and of the access token claims are rendered as
+// templates before the call (see templateStart).
+//
 // The streaming endpoints answer with newline-delimited JSON, one line per chunk as it arrives
 // and a last line with the result (see streamEvent).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	mux.HandleFunc("GET /api/defaults", handleDefaults)
+	mux.HandleFunc("GET /api/files", s.handleFiles)
 	mux.HandleFunc("POST /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/metrics", s.handleMetrics)
 	mux.HandleFunc("POST /api/admission", s.handleAdmission)
@@ -342,12 +364,21 @@ func (s *Server) readCall(w http.ResponseWriter, r *http.Request, parse func(jso
 		return nil, "", false
 	}
 	if len(body.Request) > 0 {
-		if err := parse(body.Request); err != nil {
+		request, err := s.renderer.render(body.Request)
+		if err == nil {
+			err = parse(request)
+		}
+		if err != nil {
 			writeError(w, http.StatusBadRequest, fmt.Errorf("request: %w", err))
 			return nil, "", false
 		}
 	}
-	token, err := s.signAccessToken(body.AccessToken)
+	claims, err := s.renderer.render(body.AccessToken)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("access token: %w", err))
+		return nil, "", false
+	}
+	token, err := s.signAccessToken(claims)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("access token: %w", err))
 		return nil, "", false

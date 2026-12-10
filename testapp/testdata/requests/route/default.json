@@ -1,0 +1,4 @@
+{
+  "method": "GET",
+  "path": "/apis/testapp.grafana.app/v1/namespaces/default/hello?name=${{ env `USER` `Bob` }}"
+}

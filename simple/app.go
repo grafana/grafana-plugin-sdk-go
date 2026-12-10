@@ -94,9 +94,8 @@ func (v *Validator) Validate(ctx context.Context, req *app.AdmissionRequest) err
 //
 // App serves admission (validation and mutation), conversion and custom routes for its kinds, and runs
 // the runnables added with AddRunnable. It does not watch or reconcile kinds: v3 has no Kubernetes
-// watch. Change events are meant to reach apps through a resourcebus client (see the resourcebus
-// package), which does not exist yet; until then, an app that needs to react to changes adds a
-// runnable that does so.
+// watch, and does not deliver change events to apps yet. An app that needs to react to changes adds
+// a runnable that does so.
 type App struct {
 	runner        *app.MultiRunner
 	namedRunners  map[string]app.Runnable
@@ -145,8 +144,8 @@ type AppConfig struct {
 
 // AppManagedKind is a Kind and associated functionality used by an App.
 //
-// It has no Reconciler or Watcher: v3 does not watch kinds. Change events are meant to come back
-// through a resourcebus client (see the resourcebus package).
+// It has no Reconciler or Watcher: v3 does not watch kinds, and does not deliver change events to
+// apps yet.
 type AppManagedKind struct {
 	// Kind is the resource.Kind being managed. This is equivalent to a kubernetes GroupVersionKind
 	Kind resource.Kind

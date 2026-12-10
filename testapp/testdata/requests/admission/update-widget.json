@@ -1,0 +1,15 @@
+{
+  "operation": "UPDATE",
+  "object": {
+    "apiVersion": "testapp.grafana.app/v1",
+    "kind": "Widget",
+    "metadata": {"name": "w1", "namespace": "default"},
+    "spec": {"title": "Gizmo 2", "size": "medium", "tags": ["round"]}
+  },
+  "oldObject": {
+    "apiVersion": "testapp.grafana.app/v1",
+    "kind": "Widget",
+    "metadata": {"name": "w1", "namespace": "default"},
+    "spec": {"title": "Gizmo", "size": "large", "tags": ["a", "b"]}
+  }
+}

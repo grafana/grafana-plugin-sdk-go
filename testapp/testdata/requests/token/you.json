@@ -1,0 +1,13 @@
+{
+  "iss": "grafana-plugin-sdk-dev",
+  "sub": "access-policy:grafana",
+  "namespace": "default",
+  "act": {
+    "sub": "user:2",
+    "identifier": "2",
+    "type": "user",
+    "namespace": "default",
+    "username": "${{ env `USER` `someone` }}",
+    "role": "Viewer"
+  }
+}

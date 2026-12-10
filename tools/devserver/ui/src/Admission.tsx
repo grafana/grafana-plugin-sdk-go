@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AdmissionResult, call } from './api';
+import { AdmissionResult, call, RequestFile } from './api';
 import { Diff } from './Diff';
+import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { ResultHead, Token, TokenHint, TokenSent, pretty, useCall, useStoredText } from './shared';
 import { StatusView } from './Status';
 
-export function Admission({ token, defaultRequest }: { token: Token; defaultRequest?: string }) {
+export function Admission({
+  token,
+  defaultRequest,
+  files,
+}: {
+  token: Token;
+  defaultRequest?: string;
+  files?: RequestFile[];
+}) {
   const [request, setRequest] = useStoredText('admission.request');
   const { result, error, busy, run } = useCall();
   // sent is the object of the request that was sent, to diff the mutated object against.
@@ -49,6 +58,7 @@ export function Admission({ token, defaultRequest }: { token: Token; defaultRequ
         onChange={setRequest}
         onSubmit={send}
         onReset={defaultRequest ? () => setRequest(defaultRequest) : undefined}
+        extra={<FilePicker files={files} value={request} onLoad={(f) => setRequest(f.content)} />}
       />
       <div className="actions">
         <button onClick={send} disabled={!canSend}>

@@ -1,0 +1,9 @@
+{
+  "operation": "CREATE",
+  "object": {
+    "apiVersion": "testapp.grafana.app/v1",
+    "kind": "Widget",
+    "metadata": {"name": "w1", "namespace": "default"},
+    "spec": {"title": "  Gizmo  ", "size": "large", "tags": ["b", "a", "b"]}
+  }
+}

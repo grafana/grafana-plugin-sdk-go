@@ -96,6 +96,11 @@ func postStream(t *testing.T, url, body string) []streamEvent {
 	return events
 }
 
+// unmarshalChunk decodes the chunk of ev, as postStream returns it.
+func unmarshalChunk(ev streamEvent, v any) error {
+	return json.Unmarshal(ev.Chunk.(jsontext.Value), v)
+}
+
 func TestQuery(t *testing.T) {
 	data := &fakeData{requests: make(chan *pluginv3.QueryChunkedDataRequest, 1)}
 	hs := newTestServer(t, startPluginWith(t, grpcplugin.ServeOpts{DataServer: data}))
@@ -168,10 +173,9 @@ func TestRoute(t *testing.T) {
 
 	events := postStream(t, hs.URL+"/api/route", `{
 		"request": {
-			"group": "example.grafana.app", "version": "v1", "namespace": "default",
-			"method": "post", "path": "/describe", "query": "verbose=true",
+			"method": "post", "path": "/apis/example.grafana.app/v1/namespaces/default/widgets/w1/describe?verbose=true",
 			"headers": {"Accept": ["application/json"]},
-			"parent": {"resource": "widgets", "name": "w1", "object": {"metadata": {"name": "w1"}}},
+			"parent": {"metadata": {"name": "w1"}},
 			"body": "{\"x\": 1}"
 		},
 		"accessToken": {"sub": "access-policy:grafana", "namespace": "default", "act": {"sub": "user:1", "identifier": "1", "type": "user", "username": "alice"}}
@@ -204,19 +208,33 @@ func TestRoute(t *testing.T) {
 	require.Equal(t, 2, events[2].Result.Chunks)
 
 	t.Run("cluster-scoped, without a token", func(t *testing.T) {
-		events := postStream(t, hs.URL+"/api/route", `{"request": {"group": "example.grafana.app", "version": "v1", "path": "echo"}}`)
+		events := postStream(t, hs.URL+"/api/route", `{"request": {"path": "apis/example.grafana.app/v1/echo"}}`)
 		req := <-route.requests
 		require.Equal(t, "GET", req.GetMethod())
+		require.Equal(t, "example.grafana.app", req.GetGroup())
+		require.Empty(t, req.GetNamespace())
+		require.Equal(t, "echo", req.GetPath())
 		require.Equal(t, "/apis/example.grafana.app/v1/echo", req.GetUrl())
 		require.False(t, req.HasParent())
 		require.Empty(t, events[len(events)-1].Result.AccessToken)
 	})
 
+	t.Run("on a cluster-scoped resource, without its object", func(t *testing.T) {
+		postStream(t, hs.URL+"/api/route", `{"request": {"path": "/apis/example.grafana.app/v1/things/t1/status", "parent": {}}}`)
+		req := <-route.requests
+		require.Empty(t, req.GetNamespace())
+		require.Equal(t, "things", req.GetParent().GetResource())
+		require.Equal(t, "t1", req.GetParent().GetName())
+		require.Empty(t, req.GetParent().GetRaw())
+		require.Equal(t, "status", req.GetPath())
+	})
+
 	t.Run("bad requests", func(t *testing.T) {
 		for _, body := range []string{
-			`{"request": {"version": "v1", "path": "x"}}`,
-			`{"request": {"group": "g", "version": "v1", "parent": {"resource": "widgets"}}}`,
-			`{"request": {"group": "g", "version": "v1", "parent": {"resource": "widgets", "name": "w1", "object": [1]}}}`,
+			`{"request": {"path": "/hello"}}`,
+			`{"request": {"path": "/apis/g"}}`,
+			`{"request": {"path": "/apis/g/v1/namespaces/default/widgets", "parent": {}}}`,
+			`{"request": {"path": "/apis/g/v1/widgets/w1/describe", "parent": [1]}}`,
 		} {
 			code, _ := post(t, hs.URL+"/api/route", body)
 			require.Equal(t, http.StatusBadRequest, code, body)

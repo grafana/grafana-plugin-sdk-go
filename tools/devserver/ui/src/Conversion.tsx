@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ConversionResult, call } from './api';
+import { ConversionResult, call, RequestFile } from './api';
 import { Diff } from './Diff';
+import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { ResultHead, Token, TokenHint, TokenSent, pretty, useCall, useStoredText } from './shared';
 import { StatusView } from './Status';
 
-export function Conversion({ token, defaultRequest }: { token: Token; defaultRequest?: string }) {
+export function Conversion({
+  token,
+  defaultRequest,
+  files,
+}: {
+  token: Token;
+  defaultRequest?: string;
+  files?: RequestFile[];
+}) {
   const [request, setRequest] = useStoredText('conversion.request');
   const { result, error, busy, run } = useCall();
   // sent are the objects that were sent, to diff the converted ones against.
@@ -61,6 +70,7 @@ export function Conversion({ token, defaultRequest }: { token: Token; defaultReq
         onChange={setRequest}
         onSubmit={send}
         onReset={defaultRequest ? () => setRequest(defaultRequest) : undefined}
+        extra={<FilePicker files={files} value={request} onLoad={(f) => setRequest(f.content)} />}
       />
       <div className="actions">
         <button onClick={send} disabled={!canSend}>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Admission } from './Admission';
-import { CallResult, Defaults, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
+import { CallResult, Defaults, RequestFile, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
 import { Conversion } from './Conversion';
+import { FilePicker, RequestFiles, defaultFile, useFiles } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { Query } from './Query';
 import { Route } from './Route';
@@ -22,6 +23,7 @@ export function App() {
   const [defaultsError, setDefaultsError] = useState<string>();
   const [tokenText, setTokenText] = useStoredText('accessToken');
   const [sendToken, setSendToken] = useStoredFlag('accessToken.send', true);
+  const files = useFiles();
 
   useEffect(() => {
     getDefaults()
@@ -36,11 +38,28 @@ export function App() {
       )
       .catch((e) => setDefaultsError(String(e)));
   }, []);
-  useEffect(() => {
-    if (defaults) {
-      setTokenText((v) => v ?? defaults.accessToken);
+
+  // start is what each editor starts with and resets to: the request file named default, or
+  // else the dev server's own default. It waits for both, so an editor starts only once.
+  const start = useMemo(() => {
+    if (!defaults || (!files.files && !files.error)) {
+      return undefined;
     }
-  }, [defaults, setTokenText]);
+    const f = files.files?.files;
+    return {
+      accessToken: defaultFile(f?.token) ?? defaults.accessToken,
+      request: defaultFile(f?.health) ?? defaults.request,
+      query: defaultFile(f?.query) ?? defaults.query,
+      route: defaultFile(f?.route) ?? null,
+      admission: defaultFile(f?.admission) ?? defaults.admission,
+      conversion: defaultFile(f?.conversion) ?? defaults.conversion,
+    };
+  }, [defaults, files.files, files.error]);
+  useEffect(() => {
+    if (start) {
+      setTokenText((v) => v ?? start.accessToken);
+    }
+  }, [start, setTokenText]);
 
   const parsed = useMemo(() => parseJSON(tokenText ?? ''), [tokenText]);
   const token: Token = useMemo(
@@ -60,28 +79,32 @@ export function App() {
         <h2>Access token</h2>
         <p className="muted">
           Sent with every call. The plugin runs with authentication skipped, so it gets the identity these claims
-          describe.
+          describe. Strings can take values from the environment, as <code>{'${{ .Env.NAME }}'}</code>.
         </p>
         <JSONEditor
           label="Claims"
           value={tokenText ?? ''}
           onChange={setTokenText}
-          onReset={defaults && (() => setTokenText(defaults.accessToken))}
+          onReset={start && (() => setTokenText(start.accessToken))}
           disabled={!sendToken}
           extra={
-            <label className="check">
-              <input type="checkbox" checked={sendToken} onChange={(e) => setSendToken(e.target.checked)} />
-              Send a token
-            </label>
+            <>
+              <FilePicker files={files.files?.files.token} value={tokenText} onLoad={(f) => setTokenText(f.content)} />
+              <label className="check">
+                <input type="checkbox" checked={sendToken} onChange={(e) => setSendToken(e.target.checked)} />
+                Send a token
+              </label>
+            </>
           }
         />
       </section>
-      <HealthCheck token={token} defaultRequest={defaults?.request} />
-      <Query token={token} defaultRequest={defaults?.query} />
-      <Route token={token} />
-      <Admission token={token} defaultRequest={defaults?.admission} />
-      <Conversion token={token} defaultRequest={defaults?.conversion} />
+      <HealthCheck token={token} defaultRequest={start?.request} files={files.files?.files.health} />
+      <Query token={token} defaultRequest={start?.query} files={files.files?.files.query} />
+      <Route token={token} defaultRequest={start?.route} files={files.files?.files.route} />
+      <Admission token={token} defaultRequest={start?.admission} files={files.files?.files.admission} />
+      <Conversion token={token} defaultRequest={start?.conversion} files={files.files?.files.conversion} />
       <Metrics token={token} />
+      <RequestFiles files={files.files} error={files.error} onRefresh={files.refresh} />
     </div>
   );
 }
@@ -138,7 +161,15 @@ function StartHint({ status }: { status: Status }) {
   );
 }
 
-function HealthCheck({ token, defaultRequest }: { token: Token; defaultRequest?: string }) {
+function HealthCheck({
+  token,
+  defaultRequest,
+  files,
+}: {
+  token: Token;
+  defaultRequest?: string;
+  files?: RequestFile[];
+}) {
   const [request, setRequest] = useStoredText('health.request');
   const { result, error, busy, run } = useCall();
 
@@ -170,6 +201,7 @@ function HealthCheck({ token, defaultRequest }: { token: Token; defaultRequest?:
         onChange={setRequest}
         onSubmit={send}
         onReset={defaultRequest ? () => setRequest(defaultRequest) : undefined}
+        extra={<FilePicker files={files} value={request} onLoad={(f) => setRequest(f.content)} />}
       />
       <div className="actions">
         <button onClick={send} disabled={!canSend}>

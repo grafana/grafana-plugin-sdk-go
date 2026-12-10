@@ -23,7 +23,7 @@ Both follow this guide. Each pull request's description names the `v3` commit it
 Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v3/` for
 these packages, including in generated code:
 
-`app`, `plugin`, `resource`, `simple`, `health`, `metrics`, `resourcebus`, `routes`, `searchfields`
+`app`, `plugin`, `resource`, `simple`, `health`, `metrics`, `routes`, `searchfields`
 
 | app-sdk | v3 |
 | --- | --- |
@@ -73,8 +73,8 @@ the removed methods from generated code.
 
 Report anything below that the app depends on, with where it is used.
 
-- **Watchers, informers and reconcilers.** The clients have no `Watch`. Resource events will come from
-  a `resourcebus` client, which does not exist yet. Leave the `Watcher` and `Reconciler` unwired with a
+- **Watchers, informers and reconcilers.** The clients have no `Watch`, and v3 does not deliver
+  resource events yet. Leave the `Watcher` and `Reconciler` unwired with a
   `TODO(resourcebus)` comment, as the example apps do, and say in the plan what the app loses.
 - **`operator`**, `k8s/cache`, `k8s/apiserver` and `plugin/httpadapter`.
 - **CRD registration** (`resource.Manager`) and CRD output.

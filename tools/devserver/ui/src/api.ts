@@ -104,15 +104,13 @@ export interface QueryChunk {
 }
 
 // RouteRequest is what POST /api/route builds a CallRouteRequest from.
+// The path is /apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{route}[?{query}];
+// with a parent, the path names the resource after the namespace.
 export interface RouteRequest {
-  group: string;
-  version: string;
-  namespace?: string;
   method?: string;
   path: string;
-  query?: string;
   headers?: Record<string, string[]>;
-  parent?: { resource: string; name: string; object?: unknown };
+  parent?: unknown;
   body?: string;
 }
 
@@ -213,4 +211,29 @@ export async function call(path: string, request: unknown, accessToken: unknown 
       body: JSON.stringify({ request, accessToken }),
     })
   );
+}
+
+// RequestKind is a subdirectory of the requests directory.
+export type RequestKind = 'token' | 'health' | 'query' | 'route' | 'admission' | 'conversion';
+
+// RequestFile is a request file, with its templates as written.
+export interface RequestFile {
+  name: string;
+  // The path in the requests directory, such as query/slow.json.
+  path: string;
+  content: string;
+  // Why the file is not a request of its kind.
+  error?: string;
+}
+
+// Files is the body of GET /api/files.
+export interface Files {
+  // The requests directory, or "" if there is none.
+  dir: string;
+  exists: boolean;
+  files: Record<RequestKind, RequestFile[]>;
+}
+
+export async function getFiles(): Promise<Files> {
+  return readJSON(await fetch('/api/files'));
 }

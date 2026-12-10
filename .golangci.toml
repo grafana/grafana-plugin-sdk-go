@@ -48,13 +48,13 @@ msg = "read environment variables through package env, and add new ones there."
 path = '(^env/|_test\.go$|^tools/|^magefiles/)'
 linters = ["forbidigo"]
 
-# Opt-in packages. A plugin links arrow-go, nats or OpenFeature only if it imports
-# data/arrow, resourcebus/nats or featureflags itself, so no other package in this
+# Opt-in packages. A plugin links arrow-go or OpenFeature only if it imports
+# data/arrow or featureflags itself, so no other package in this
 # module may import them, or the modules they wrap. Tests may. internal/optionaldeps
 # checks the transitive case.
 [linters.settings.depguard.rules.opt-in]
 list-mode = "lax"
-files = ["$all", "!$test", "!**/data/arrow/**", "!**/resourcebus/nats/**", "!**/featureflags/**"]
+files = ["$all", "!$test", "!**/data/arrow/**", "!**/featureflags/**"]
 
 [[linters.settings.depguard.rules.opt-in.deny]]
 pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
@@ -63,14 +63,6 @@ desc = "data/arrow is opt-in: only plugins import it. Use internal/arrowcodec fr
 [[linters.settings.depguard.rules.opt-in.deny]]
 pkg = "github.com/apache/arrow-go"
 desc = "arrow-go is linked only through data/arrow."
-
-[[linters.settings.depguard.rules.opt-in.deny]]
-pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/resourcebus/nats"
-desc = "resourcebus/nats is opt-in: only plugins import it. Depend on the resourcebus interfaces."
-
-[[linters.settings.depguard.rules.opt-in.deny]]
-pkg = "github.com/nats-io"
-desc = "nats is linked only through resourcebus/nats."
 
 [[linters.settings.depguard.rules.opt-in.deny]]
 pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/featureflags"
@@ -126,5 +118,5 @@ text = "embedlit"
 
 # Tests moved from grafana-app-sdk (v0.65.0) carry its lint debt; clean up incrementally.
 [[linters.exclusions.rules]]
-path = '^(app|resource|routes|searchfields|simple|apiclient|health|metrics|resourcebus|plugin)/.*_test\.go'
+path = '^(app|resource|routes|searchfields|simple|apiclient|health|metrics|plugin)/.*_test\.go'
 linters = ["errcheck", "errorlint", "gosec", "govet", "modernize", "staticcheck", "thelper", "unparam", "unused", "whitespace", "gocritic", "ineffassign", "bodyclose", "gocyclo", "misspell", "unconvert", "copyloopvar", "nakedret", "dogsled"]

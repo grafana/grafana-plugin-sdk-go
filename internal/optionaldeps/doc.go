@@ -1,6 +1,6 @@
 // Package optionaldeps holds tests that keep opt-in dependencies opt-in.
 //
-// Packages data/arrow and resourcebus/nats wrap large modules (arrow-go and nats). A plugin
+// Packages data/arrow and featureflags wrap large modules (arrow-go and OpenFeature). A plugin
 // links those modules only if it imports one of these packages itself. The test fails if any
 // other package in this module links them, directly or through another dependency.
 //

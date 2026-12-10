@@ -82,9 +82,19 @@ func startPluginWith(t *testing.T, opts grpcplugin.ServeOpts) string {
 
 func newTestServer(t *testing.T, pluginAddress string) *httptest.Server {
 	t.Helper()
-	s, err := New(pluginAddress)
+	return newTestServerWith(t, pluginAddress)
+}
+
+func newTestServerWith(t *testing.T, pluginAddress string, opts ...Option) *httptest.Server {
+	t.Helper()
+	s, err := New(pluginAddress, opts...)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
+	return newHTTPServer(t, s)
+}
+
+func newHTTPServer(t *testing.T, s *Server) *httptest.Server {
+	t.Helper()
 	hs := httptest.NewServer(s.Handler())
 	t.Cleanup(hs.Close)
 	return hs

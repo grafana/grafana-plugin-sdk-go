@@ -1,0 +1,17 @@
+{
+  "target": {"version": "v1"},
+  "objects": [
+    {
+      "apiVersion": "testapp.grafana.app/v1alpha1",
+      "kind": "Widget",
+      "metadata": {"name": "w1", "namespace": "default"},
+      "spec": {"title": "Small", "size": 5}
+    },
+    {
+      "apiVersion": "testapp.grafana.app/v1alpha1",
+      "kind": "Widget",
+      "metadata": {"name": "w2", "namespace": "default"},
+      "spec": {"title": "Big", "size": 420}
+    }
+  ]
+}

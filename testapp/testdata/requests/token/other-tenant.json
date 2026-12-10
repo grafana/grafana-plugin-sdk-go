@@ -1,0 +1,12 @@
+{
+  "iss": "grafana-plugin-sdk-dev",
+  "sub": "access-policy:grafana",
+  "namespace": "stacks-2",
+  "act": {
+    "sub": "user:3",
+    "identifier": "3",
+    "type": "user",
+    "namespace": "stacks-2",
+    "username": "guest"
+  }
+}

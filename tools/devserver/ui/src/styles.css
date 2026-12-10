@@ -9,7 +9,11 @@
   --ok: #1a7f37;
   --warn: #9a6700;
   --error: #cf222e;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   font-size: 14px;
   background: var(--bg);
   color: var(--text);
@@ -398,4 +402,45 @@ ul.warnings {
 
 .result-head h3 {
   margin: 12px 0 4px;
+}
+
+.picker {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.picker-select {
+  position: relative;
+  color: var(--accent);
+  padding-right: 14px;
+  /* the caret */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--accent) 50%),
+    linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+  background-position:
+    right 5px center,
+    right 0 center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.picker-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.picker-select:has(select:focus-visible) {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.picker option {
+  color: var(--text);
+  background: var(--panel);
 }

@@ -189,8 +189,9 @@ export function useStoredFlag(key: string, initial: boolean) {
 }
 
 // useStoredObject keeps an object in localStorage as JSON. Stored values are merged over
-// initial, so new fields get their initial values.
+// initial, so new fields get their initial values. The third value is whether there was one.
 export function useStoredObject<T extends object>(key: string, initial: T) {
+  const [stored] = useState(() => localStorage.getItem(storagePrefix + key) !== null);
   const [value, setValue] = useState<T>(() => {
     try {
       const stored = localStorage.getItem(storagePrefix + key);
@@ -202,5 +203,5 @@ export function useStoredObject<T extends object>(key: string, initial: T) {
   useEffect(() => {
     localStorage.setItem(storagePrefix + key, JSON.stringify(value));
   }, [key, value]);
-  return [value, setValue] as const;
+  return [value, setValue, stored] as const;
 }

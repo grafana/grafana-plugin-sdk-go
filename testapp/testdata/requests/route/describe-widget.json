@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "path": "/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe",
+  "parent": {
+    "apiVersion": "testapp.grafana.app/v1",
+    "kind": "Widget",
+    "metadata": {"name": "w1", "namespace": "default"},
+    "spec": {"title": "Gizmo", "size": "large", "tags": ["blue", "round"]}
+  }
+}

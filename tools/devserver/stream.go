@@ -196,29 +196,19 @@ func parseTime(v jsontext.Value, now time.Time) (time.Time, error) {
 	return time.Time{}, errors.New(`use epoch milliseconds, RFC 3339 or "now-1h"`)
 }
 
-// routeRequest is the request of POST /api/route. The dev server builds the CallRouteRequest
-// and its URL, /apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{path}, from it.
+// routeRequest is the request of POST /api/route: the HTTP request Grafana would pass to the
+// plugin. The dev server reads the group, version, namespace and parent resource from its path.
 type routeRequest struct {
-	Group     string `json:"group"`
-	Version   string `json:"version"`
-	Namespace string `json:"namespace,omitempty"`
 	// Method is the HTTP method. The default is GET.
 	Method string `json:"method,omitempty"`
-	// Path is the route's path, such as "hello" or "items/search".
-	Path string `json:"path"`
-	// Query is the URL's query string, without the "?".
-	Query   string              `json:"query,omitempty"`
+	// Path is the request's path and query string:
+	// /apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{route}[?{query}].
+	Path    string              `json:"path"`
 	Headers map[string][]string `json:"headers,omitempty"`
-	// Parent makes the call a route on a resource.
-	Parent *routeParent `json:"parent,omitempty"`
-	Body   string       `json:"body,omitempty"`
-}
-
-type routeParent struct {
-	Resource string `json:"resource"`
-	Name     string `json:"name"`
-	// Object is the resource the route is called on, as Grafana would send it.
-	Object jsontext.Value `json:"object,omitempty"`
+	// Parent makes the call a route on a resource, named in the path after the namespace. It is
+	// the resource, as Grafana would send it; {} sends none.
+	Parent jsontext.Value `json:"parent,omitzero"`
+	Body   string         `json:"body,omitempty"`
 }
 
 // routeChunk describes a CallRouteResponse. Only the first chunk of a response has a code and
@@ -266,48 +256,48 @@ func (s *Server) handleRoute(w http.ResponseWriter, r *http.Request) {
 
 // build fills in req from q.
 func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
-	if q.Group == "" || q.Version == "" {
-		return errors.New("group and version are required")
-	}
 	method := strings.ToUpper(q.Method)
 	if method == "" {
 		method = http.MethodGet
 	}
-	path := strings.Trim(q.Path, "/")
-	u := "/apis/" + q.Group + "/" + q.Version
-	if q.Namespace != "" {
-		u += "/namespaces/" + q.Namespace
+	path, query, hasQuery := strings.Cut(strings.TrimSpace(q.Path), "?")
+	segments := strings.Split(strings.Trim(path, "/"), "/")
+	if len(segments) < 3 || segments[0] != "apis" || segments[1] == "" || segments[2] == "" {
+		return errors.New("path: use /apis/{group}/{version}/…")
 	}
-	if p := q.Parent; p != nil {
-		if p.Resource == "" || p.Name == "" {
-			return errors.New("parent: resource and name are required")
+	group, version, rest := segments[1], segments[2], segments[3:]
+	namespace := ""
+	if len(rest) >= 2 && rest[0] == "namespaces" {
+		namespace, rest = rest[1], rest[2:]
+	}
+	if len(q.Parent) > 0 && q.Parent.Kind() != 'n' {
+		if q.Parent.Kind() != '{' {
+			return errors.New("parent must be a JSON object")
 		}
-		u += "/" + p.Resource + "/" + p.Name
-		parent := pluginv3.RouteResource_builder{Resource: new(p.Resource), Name: new(p.Name)}.Build()
-		if len(p.Object) > 0 && p.Object.Kind() != 'n' {
-			if p.Object.Kind() != '{' {
-				return errors.New("parent.object must be a JSON object")
-			}
-			object := p.Object.Clone()
-			if err := object.Compact(); err != nil {
-				return fmt.Errorf("parent.object: %w", err)
-			}
+		if len(rest) < 2 {
+			return errors.New("path: a route on a resource names it: …/{resource}/{name}/{route}")
+		}
+		parent := pluginv3.RouteResource_builder{Resource: new(rest[0]), Name: new(rest[1])}.Build()
+		rest = rest[2:]
+		object := q.Parent.Clone()
+		if err := object.Compact(); err != nil {
+			return fmt.Errorf("parent: %w", err)
+		}
+		if string(object) != "{}" {
 			parent.SetRaw(object)
 		}
 		req.SetParent(parent)
 	}
-	if path != "" {
-		u += "/" + path
-	}
-	if q.Query != "" {
-		u += "?" + strings.TrimPrefix(q.Query, "?")
-	}
 
-	req.SetGroup(q.Group)
-	req.SetVersion(q.Version)
-	req.SetNamespace(q.Namespace)
+	u := "/" + strings.Join(segments, "/")
+	if hasQuery {
+		u += "?" + query
+	}
+	req.SetGroup(group)
+	req.SetVersion(version)
+	req.SetNamespace(namespace)
 	req.SetMethod(method)
-	req.SetPath(path)
+	req.SetPath(strings.Join(rest, "/"))
 	req.SetUrl(u)
 	if len(q.Headers) > 0 {
 		headers := make(map[string]*pluginv3.StringList, len(q.Headers))

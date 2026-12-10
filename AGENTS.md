@@ -31,12 +31,13 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 - `app`, `resource`, `routes`, `apiclient`, `grafanaclient`, `plugin`, `simple`: versioned APIs and the app runtime.
 - `backend`, `backend/*`: the plugin protocol handlers, data responses, HTTP client (`backend/httpclient`, `backend/httpsettings`).
 - `data`, `logging`, `metrics`, `auth`, `buildinfo`, `env`: core packages.
-- `data/arrow`, `resourcebus/nats`, `featureflags`: opt-in packages (see below).
+- `data/arrow`, `featureflags`: opt-in packages (see below).
 - `openapi`: OpenAPI conversion for build tools and the Grafana server.
 - `kinds/`: CUE sources for the kinds the SDK owns. `apis/`: code generated from them.
 - `proto/`: protobuf sources. `genproto/pluginv3`: generated Go code.
 - `testapp/`: a backend-only app that uses each feature once, with its own kinds and generated
-  code (`testapp/pkg/apis`). Run it with `go -C tools run ./cmd/grafana-plugin-sdk dev --run ./testapp/pkg`.
+  code (`testapp/pkg/apis`). Run it from `testapp/` with `go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg`, which
+  also loads its request files (`testapp/testdata/requests`).
   When you add a feature apps use, add it to the test app and its test.
 - `internal/`: private packages. `docs/`: documentation and specs.
 
@@ -65,8 +66,8 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
   (`go list -deps -f '{{with .Module}}{{.Path}}{{end}}' ./pkg | sort -u`) and measure a stripped
   `GOOS=linux GOARCH=amd64` binary with a blank import. `backend` must not link the outbound HTTP
   stack.
-- **Opt-in packages.** `data/arrow`, `resourcebus/nats` and `featureflags` are linked only by
-  plugins that import them. No other package may import them or the modules they wrap.
+- **Opt-in packages.** `data/arrow` and `featureflags` are linked only by plugins that import
+  them. No other package may import them or the modules they wrap.
 - **OpenAPI tooling** (kin-openapi, package `openapi`, the heavier kube-openapi packages) stays out
   of the plugin runtime. Runtime packages may use only kube-openapi's `spec3`, `validation/spec`
   and `common` types.

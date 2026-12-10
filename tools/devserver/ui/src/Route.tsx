@@ -1,5 +1,6 @@
-import { KeyboardEvent, useCallback, useMemo, useState } from 'react';
-import { CallResult, RouteChunk, RouteRequest } from './api';
+import { KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CallResult, RequestFile, RouteChunk, RouteRequest } from './api';
+import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { StreamHead, Token, TokenHint, TokenSent, pretty, useStoredObject, useStream } from './shared';
 
@@ -8,16 +9,11 @@ const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 // RouteForm is the form's state. The dev server builds the CallRouteRequest from it.
 interface RouteForm {
   method: string;
-  group: string;
-  version: string;
-  namespace: string;
+  // path is the URL's path and query string.
   path: string;
-  query: string;
   onResource: boolean;
-  resource: string;
-  name: string;
-  // object is the parent resource, as JSON text.
-  object: string;
+  // parent is the resource the route is on, as JSON text.
+  parent: string;
   // headers is a JSON object of header names to lists of values.
   headers: string;
   body: string;
@@ -25,21 +21,38 @@ interface RouteForm {
 
 const initialForm: RouteForm = {
   method: 'GET',
-  group: '',
-  version: 'v1',
-  namespace: 'default',
-  path: '',
-  query: '',
+  path: '/apis/',
   onResource: false,
-  resource: '',
-  name: '',
-  object: '{}',
+  parent: '{}',
   headers: '{}',
   body: '',
 };
 
-export function Route({ token }: { token: Token }) {
-  const [form, setForm] = useStoredObject<RouteForm>('route.form', initialForm);
+// pathPattern is what the dev server reads a route's path as.
+const pathPattern = /^\/?apis\/[^/?]+\/[^/?]+/;
+
+export function Route({
+  token,
+  defaultRequest,
+  files,
+}: {
+  token: Token;
+  // defaultRequest is the route file named default: null if there is none, undefined until known.
+  defaultRequest?: string | null;
+  files?: RequestFile[];
+}) {
+  const [form, setForm, stored] = useStoredObject<RouteForm>('route.request', initialForm);
+  // formText compares the form with the route files, which FilePicker shows.
+  const formText = useMemo(() => JSON.stringify(form), [form]);
+  const started = useRef(stored);
+  useEffect(() => {
+    if (!started.current && defaultRequest !== undefined) {
+      started.current = true;
+      if (defaultRequest) {
+        setForm(formFromFile(defaultRequest));
+      }
+    }
+  }, [defaultRequest, setForm]);
   const { chunks, result, error, busy, startedAt, run, cancel } = useStream<RouteChunk>('/api/route');
   const set = useCallback(
     <K extends keyof RouteForm>(key: K, value: RouteForm[K]) => setForm((f) => ({ ...f, [key]: value })),
@@ -47,39 +60,45 @@ export function Route({ token }: { token: Token }) {
   );
 
   const headers = useMemo(() => parseJSON(form.headers.trim() || '{}'), [form.headers]);
-  const object = useMemo(() => parseJSON(form.object.trim() || 'null'), [form.object]);
+  const parent = useMemo(() => parseJSON(form.parent.trim() || '{}'), [form.parent]);
   const hasBody = form.method !== 'GET' && form.method !== 'DELETE';
-  const problem = !form.group.trim()
-    ? 'Enter the API group.'
-    : !form.version.trim()
-      ? 'Enter the API version.'
-      : !headers.ok
-        ? 'Fix the headers.'
-        : form.onResource && (!form.resource.trim() || !form.name.trim())
-          ? 'Enter the resource and its name.'
-          : form.onResource && !object.ok
-            ? 'Fix the resource object.'
-            : undefined;
+  const problem = !pathPattern.test(form.path.trim())
+    ? 'Start the path with /apis/{group}/{version}.'
+    : !headers.ok
+      ? 'Fix the headers.'
+      : form.onResource && !(parent.ok && isObject(parent.value))
+        ? 'Make the parent a JSON object.'
+        : undefined;
 
-  const send = useCallback(() => {
-    if (problem || !token.ok || !headers.ok || !object.ok) {
-      return;
+  // request is the request the form describes, as a route file holds it.
+  const request = useMemo((): RouteRequest | undefined => {
+    if (!headers.ok || !parent.ok) {
+      return undefined;
     }
-    const request: RouteRequest = {
-      group: form.group.trim(),
-      version: form.version.trim(),
-      namespace: form.namespace.trim() || undefined,
+    return {
       method: form.method,
       path: form.path.trim(),
-      query: form.query.trim() || undefined,
-      headers: headers.value as Record<string, string[]>,
+      headers: isEmpty(headers.value) ? undefined : (headers.value as Record<string, string[]>),
+      parent: form.onResource ? parent.value : undefined,
       body: hasBody && form.body ? form.body : undefined,
     };
-    if (form.onResource) {
-      request.parent = { resource: form.resource.trim(), name: form.name.trim(), object: object.value ?? undefined };
+  }, [form, headers, parent, hasBody]);
+
+  const send = useCallback(() => {
+    if (!problem && token.ok && request) {
+      run(request, token.claims);
     }
-    run(request, token.claims);
-  }, [form, headers, object, hasBody, problem, token, run]);
+  }, [request, problem, token, run]);
+
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    if (request) {
+      navigator.clipboard.writeText(pretty(request)).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      });
+    }
+  };
 
   const submitOnEnter = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -92,8 +111,8 @@ export function Route({ token }: { token: Token }) {
     <section>
       <h2>Route</h2>
       <p className="muted">
-        Calls <code>RouteService.CallRoute</code>, and shows the response as the plugin streams it. Leave the namespace
-        empty for a cluster-scoped route.
+        Calls <code>RouteService.CallRoute</code>, and shows the response as the plugin streams it. The path is the URL
+        Grafana would pass, <code>{'/apis/{group}/{version}[/namespaces/{namespace}]/{route}'}</code>.
       </p>
       <div className="form">
         <label>
@@ -105,44 +124,12 @@ export function Route({ token }: { token: Token }) {
           </select>
         </label>
         <label className="grow">
-          Group
-          <input
-            value={form.group}
-            placeholder="testapp.grafana.app"
-            onChange={(e) => set('group', e.target.value)}
-            onKeyDown={submitOnEnter}
-          />
-        </label>
-        <label>
-          Version
-          <input value={form.version} onChange={(e) => set('version', e.target.value)} onKeyDown={submitOnEnter} />
-        </label>
-        <label>
-          Namespace
-          <input
-            value={form.namespace}
-            placeholder="cluster-scoped"
-            onChange={(e) => set('namespace', e.target.value)}
-            onKeyDown={submitOnEnter}
-          />
-        </label>
-      </div>
-      <div className="form">
-        <label className="grow">
           Path
           <input
             value={form.path}
-            placeholder="hello"
+            placeholder="/apis/testapp.grafana.app/v1/namespaces/default/hello?name=Bob"
+            spellCheck={false}
             onChange={(e) => set('path', e.target.value)}
-            onKeyDown={submitOnEnter}
-          />
-        </label>
-        <label className="grow">
-          Query string
-          <input
-            value={form.query}
-            placeholder="name=Bob"
-            onChange={(e) => set('query', e.target.value)}
             onKeyDown={submitOnEnter}
           />
         </label>
@@ -150,42 +137,18 @@ export function Route({ token }: { token: Token }) {
       <div className="form">
         <label className="check">
           <input type="checkbox" checked={form.onResource} onChange={(e) => set('onResource', e.target.checked)} />
-          On a resource
+          Parent
         </label>
-        {form.onResource && (
-          <>
-            <label>
-              Resource
-              <input
-                value={form.resource}
-                placeholder="widgets"
-                onChange={(e) => set('resource', e.target.value)}
-                onKeyDown={submitOnEnter}
-              />
-            </label>
-            <label>
-              Name
-              <input
-                value={form.name}
-                placeholder="w1"
-                onChange={(e) => set('name', e.target.value)}
-                onKeyDown={submitOnEnter}
-              />
-            </label>
-          </>
-        )}
+        <span className="muted small">
+          A route on a resource. The path names it after the namespace, as <code>{'…/{resource}/{name}/{route}'}</code>.
+        </span>
       </div>
-      <p className="muted small">
-        <code>
-          {form.method} {routeURL(form)}
-        </code>
-      </p>
       {form.onResource && (
         <JSONEditor
-          label="Resource object (sent as the parent, as Grafana would send it)"
+          label="Parent resource (as Grafana would send it)"
           className="short"
-          value={form.object}
-          onChange={(v) => set('object', v)}
+          value={form.parent}
+          onChange={(v) => set('parent', v)}
           onSubmit={send}
         />
       )}
@@ -219,9 +182,19 @@ export function Route({ token }: { token: Token }) {
         <button onClick={send} disabled={!!problem || !token.ok}>
           {busy ? 'Call again' : 'Call route'}
         </button>
-        <button className="link" onClick={() => setForm(initialForm)}>
+        <button className="link" onClick={() => setForm(defaultRequest ? formFromFile(defaultRequest) : initialForm)}>
           Reset
         </button>
+        <button className="link" onClick={copy} disabled={!request} title="Copy the request, as a route file holds it">
+          {copied ? 'Copied' : 'Copy as JSON'}
+        </button>
+        <span className="spacer" />
+        <FilePicker
+          files={files}
+          value={formText}
+          holds={(f, v) => JSON.stringify(formFromFile(f.content)) === v}
+          onLoad={(f) => setForm(formFromFile(f.content))}
+        />
         {problem && <span className="muted">{problem}</span>}
         <TokenHint token={token} />
       </div>
@@ -276,7 +249,7 @@ function RouteResult({
         {chunks.length > 0 && <span className="muted">{size} bytes</span>}
       </StreamHead>
       {headers && Object.keys(headers).length > 0 && (
-        <details>
+        <details open>
           <summary>Headers</summary>
           <pre>
             {Object.entries(headers)
@@ -322,29 +295,30 @@ function RouteResult({
   );
 }
 
-// routeURL is the URL the dev server sends, as it builds it.
-function routeURL(f: RouteForm): string {
-  let u = `/apis/${f.group.trim() || '{group}'}/${f.version.trim() || '{version}'}`;
-  if (f.namespace.trim()) {
-    u += `/namespaces/${f.namespace.trim()}`;
-  }
-  if (f.onResource) {
-    u += `/${f.resource.trim() || '{resource}'}/${f.name.trim() || '{name}'}`;
-  }
-  const path = f.path.trim().replace(/^\/+|\/+$/g, '');
-  if (path) {
-    u += `/${path}`;
-  }
-  const query = f.query.trim().replace(/^\?/, '');
-  if (query) {
-    u += `?${query}`;
-  }
-  return u;
-}
-
 function chunkSize(c: RouteChunk): number {
   if (c.bodyBase64) {
     return Math.floor((c.bodyBase64.length * 3) / 4) - (c.bodyBase64.match(/=+$/)?.[0].length ?? 0);
   }
   return new TextEncoder().encode(c.body ?? '').length;
+}
+
+// formFromFile fills the form from a route file. The file was checked by the dev server.
+function formFromFile(content: string): RouteForm {
+  const r = JSON.parse(content) as Partial<RouteRequest>;
+  return {
+    method: (r.method ?? 'GET').toUpperCase(),
+    path: r.path ?? '',
+    onResource: r.parent !== undefined && r.parent !== null,
+    parent: r.parent !== undefined && r.parent !== null ? pretty(r.parent) : '{}',
+    headers: r.headers ? pretty(r.headers) : '{}',
+    body: r.body ?? '',
+  };
+}
+
+function isObject(v: unknown): boolean {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isEmpty(v: unknown): boolean {
+  return !v || (typeof v === 'object' && Object.keys(v).length === 0);
 }

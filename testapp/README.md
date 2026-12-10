@@ -5,14 +5,33 @@ works. Use it to try the SDK, to try changes to it, and as a reference when port
 
 ## Run it
 
-With the dev server, from the root of the repository:
+With the dev server, from this directory, as a plugin runs it from its own:
 
 ```sh
-go -C tools run ./cmd/grafana-plugin-sdk dev --run ./testapp/pkg
+cd testapp
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg
 ```
 
 Then open http://localhost:7700. To debug the app instead, run `dev` without `--run`, and start
-`./testapp/pkg` from your editor with the environment `dev` prints.
+`./pkg` from your editor with the environment `dev` prints. From the root of the repository, add
+`--run ./testapp/pkg --requests ./testapp/testdata/requests`.
+
+Each section of the page can load a request from [testdata/requests](testdata/requests/), one
+folder for each kind of request. Each section starts with its folder's `default`:
+
+| Folder | Files |
+| --- | --- |
+| `token/` | `default`, an admin; `you`, with your `$USER` as the username; `other-tenant`, in namespace `stacks-2` |
+| `health/` | `default` |
+| `query/` | `default`, one wave; `slow-and-failing`, three queries whose chunks interleave, one failing and one invalid |
+| `route/` | `default`, hello to `$USER`; `describe-widget`, a route on a widget; `echo-secret`, which sends `$TESTAPP_API_KEY` |
+| `admission/` | `default`, a create that mutation changes; `invalid-widget`, which validation rejects; `update-widget` |
+| `conversion/` | `default`, from v1alpha1 to v1, and `v1-to-v1alpha1` |
+
+`echo-secret` shows how a request takes a secret from the environment, so it is never written in a
+file: run `TESTAPP_API_KEY=… go -C ../tools run …`, and the body has
+``${{ env `TESTAPP_API_KEY` `not set` }}``, which the dev server fills in when it sends the request.
+A test in `tools/devserver` sends each file to the app, so keep them working.
 
 The app has no Grafana to talk to under the dev server, so its runnable does not start (see below).
 Everything else answers.
@@ -42,30 +61,11 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Provider())`. |
 
 Not in it yet, because v3 does not have them yet: streams (the Stream service), settings objects,
-and resource events (resourcebus).
+and resource events.
 
-In the dev server, try:
-
-- a query with `"json": {"chunks": 10, "delayMs": 1000}`, to watch the chunks arrive;
-- the route `hello` in namespace `default`, with the query string `name=Bob`;
-- admission of a `v1` widget, to see the mutation as a diff, or with an empty title to see the
-  422:
-
-  ```json
-  {"operation": "CREATE",
-   "object": {"apiVersion": "testapp.grafana.app/v1", "kind": "Widget",
-              "metadata": {"name": "w1", "namespace": "default"},
-              "spec": {"title": "  Gizmo  ", "size": "large", "tags": ["b", "a", "b"]}}}
-  ```
-
-- conversion of a `v1alpha1` widget to `v1`, then "Convert these back":
-
-  ```json
-  {"target": {"version": "v1"},
-   "objects": [{"apiVersion": "testapp.grafana.app/v1alpha1", "kind": "Widget",
-                "metadata": {"name": "w1", "namespace": "default"},
-                "spec": {"title": "Gizmo", "size": 42}}]}
-  ```
+In the dev server, load the request files to try each feature: for example `query/slow-and-failing`
+to watch chunks arrive, `admission/default` to see the mutation as a diff, and
+`conversion/default`, then "Convert these back".
 
 ## Change it
 

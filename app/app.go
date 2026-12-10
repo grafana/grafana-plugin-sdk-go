@@ -84,8 +84,7 @@ type Config struct {
 	// plugin.Run sets it from the environment Grafana starts the plugin with. It is nil when the
 	// plugin has no API access configured.
 	//
-	// The clients have no Watch. Change events are meant to reach apps through a resourcebus client
-	// (see the resourcebus package), which does not exist yet.
+	// The clients have no Watch. v3 does not deliver change events to apps yet.
 	ClientGenerator resource.ClientGenerator
 	// ManifestData is the fetched ManifestData the runner is using for determining app kinds and capabilities.
 	ManifestData ManifestData

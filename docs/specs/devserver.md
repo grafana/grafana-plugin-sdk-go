@@ -2,7 +2,7 @@
 
 Run a plugin from your editor, under a debugger, and send it requests without a Grafana.
 
-Status: in progress (health check, metrics, queries, routes, admission, conversion) · Last updated: 2026-12-10
+Status: in progress (health check, metrics, queries, routes, admission, conversion, request files) · Last updated: 2026-12-10
 
 ## Goal
 
@@ -33,8 +33,10 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Manifest discovery | Deferred. `DiscoveryService.ListManifests` comes later; until then the dev server needs no manifest. |
 | First features | The health check (`DiagnosticsService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`DataService.QueryChunkedData`) and routes (`RouteService.CallRoute`), then admission (`AdmissionService.AdmissionReview`) and conversion (`ConversionService.ConvertObjects`). |
 | Streaming | Queries and routes stream their responses. The dev server writes each chunk to the browser as newline-delimited JSON as soon as it arrives, so the UI shows chunks as the plugin sends them. Closing the request cancels the call to the plugin. |
-| Friendly request shapes | Queries, routes, admission and conversion take JSON shaped for people, not raw protobuf JSON: objects and query models are JSON rather than base64, times can be relative (`now-1h`), a route is its group, version, namespace, path and parent, from which the dev server builds the URL, and kinds default to the objects' `apiVersion` and `kind`. |
+| Friendly request shapes | Queries, routes, admission and conversion take JSON shaped for people, not raw protobuf JSON: objects and query models are JSON rather than base64, times can be relative (`now-1h`), a route is the method and URL path Grafana would pass, with the parent resource as JSON, and the dev server reads the group, version, namespace and resource from the path, and kinds default to the objects' `apiVersion` and `kind`. |
 | UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
+| Request files | A plugin keeps requests in files, in `testdata/requests` (`--requests`), one folder per kind: `token`, `health`, `query`, `route`, `admission`, `conversion`. A file holds what that section's editor holds, so it can be copied from the page, and each section can load one. A section starts with the file named `default`. `testdata` because the go tool ignores it and tests can read it, which a later harness needs. |
+| Templates | JSON string values in a request or in the token claims are Go templates with `${{ }}` delimiters, filled from the dev server's environment: `${{ .Env.API_KEY }}`, or ``${{ env `NAME` `default` }}``. The delimiters leave Prometheus legend formats (`{{instance}}`) and Grafana variables (`${var}`) alone. The dev server renders them when it sends a request, whether it came from a file or was typed in the page, so secrets stay in the environment: not in the files, the browser or its `localStorage`. Only strings are templates, so a value is never JSON-escaped by hand, and numbers stay numbers. |
 | Default ports | `localhost:7700` for the dev server, `localhost:7701` for the plugin's gRPC address and `localhost:7702` for its admin address. |
 
 ## Non-goals
@@ -85,7 +87,8 @@ Or let `dev` start the plugin, when no debugger is needed. In this repository, t
 [test app](../../testapp/README.md) is the plugin to try it with:
 
 ```sh
-go -C tools run ./cmd/grafana-plugin-sdk dev --run ./testapp/pkg
+cd testapp
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg
 ```
 
 In a plugin's own directory:
@@ -94,7 +97,7 @@ In a plugin's own directory:
 grafana-plugin-sdk dev --run ./pkg               # arguments after -- go to the plugin
 ```
 
-`--run` is relative to the directory `dev` was started from. That is the shell's `PWD`, because
+`--run` and `--requests` are relative to the directory `dev` was started from. That is the shell's `PWD`, because
 `go -C tools run …` changes the working directory before `dev` starts but leaves `PWD` as it was.
 
 `--run` builds the main package with `go build` into a temporary directory, and runs it with those
@@ -113,6 +116,7 @@ The UI uses a JSON API, which also works with `curl`.
 | Method and path | Does |
 | --- | --- |
 | `GET /api/status` | Whether the plugin is reachable, and its gRPC health status |
+| `GET /api/files` | The request files, by kind, each with its text and, if it is not a valid request of its kind, why |
 | `GET /api/defaults` | Sample requests for health, queries, admission and conversion, and access token claims |
 | `POST /api/health` | `DiagnosticsService.CheckHealth` |
 | `POST /api/metrics` | `DiagnosticsService.CollectMetrics` |
@@ -155,6 +159,37 @@ warnings, or the error:
               "metadata": {"name": "w1", "namespace": "default"}, "spec": {"size": 42}}]}
 ```
 
+### Request files
+
+```
+testdata/requests/
+  token/viewer.json         access token claims
+  health/default.json       the request of POST /api/health
+  query/slow.json           … of POST /api/query
+  route/default.json        … of POST /api/route
+  admission/create.json     … of POST /api/admission
+  conversion/to-v1.json     … of POST /api/conversion
+```
+
+`GET /api/files` reads them on each call, so edits show without a restart; the page reads them
+again when it gets focus. Each file is checked as its endpoint reads it (unknown fields are
+errors), without rendering its templates, and a file that fails is listed with the reason. The
+templates are served as written.
+
+A template has `.Env.NAME`, which fails if `NAME` is not set, `env "NAME"` and `env "NAME"
+"default"`, and `base64`, for basic authentication:
+
+```json
+{"path": "/apis/example.grafana.app/v1/search",
+ "headers": {"Authorization": ["Bearer ${{ .Env.EXAMPLE_TOKEN }}"],
+             "X-Basic": ["Basic ${{ base64 (printf `%s:%s` .Env.USER `pw`) }}"]}}
+```
+
+A missing variable fails the call with a 400 that names it and the JSON path of the string,
+before anything is sent. Inside a JSON string, quote template strings with backquotes, or escape
+the double quotes. A route's `body` is one string, so a value rendered into a JSON body is not
+escaped for it.
+
 The streaming endpoints answer with `application/x-ndjson`: one line per message from the plugin,
 `{"elapsedMs": …, "chunk": …}`, and a last line `{"elapsedMs": …, "result": …}` with the gRPC code,
 the number of chunks and the token sent.
@@ -170,16 +205,19 @@ decoded when it is JSON:
  "queries": [{"refId": "A", "timeRange": {"from": "now-1h", "to": "now"}, "json": {"chunks": 5}}]}
 ```
 
-A route request names the route, and the dev server builds the URL
-`/apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{path}[?{query}]`:
+A route request is the HTTP request Grafana would pass: the method, the path
+`/apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{route}[?{query}]`, headers
+and a body. The dev server reads the group, version and namespace from the path:
 
 ```json
-{"group": "testapp.grafana.app", "version": "v1", "namespace": "default", "method": "GET",
- "path": "describe", "parent": {"resource": "widgets", "name": "w1", "object": {…}},
+{"method": "GET", "path": "/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe",
+ "parent": {"apiVersion": "testapp.grafana.app/v1", "kind": "Widget", …},
  "headers": {"Accept": ["application/json"]}, "body": ""}
 ```
 
-`parent.object` is the resource the host would pass, as Grafana reads it from storage. Each chunk
+`parent` makes the call a route on a resource, which the path names after the namespace. It is the
+resource the host would pass, as Grafana reads it from storage; `{}` sends the resource's name
+without its object. Each chunk
 has the HTTP code and headers (first chunk only) and the body, as text or, if it is not UTF-8,
 base64.
 
@@ -213,10 +251,9 @@ One page:
   as it arrives (time, ref ID, frame ID, rows, status, size; click a row for its JSON), and each
   frame's table grows as its chunks are joined, with the errors of each ref ID. Cancel stops the
   call.
-- **Route:** a form for the method, group, version, namespace, path and query string, an optional
-  parent resource with its object, headers and a body. It shows the URL it will call. The result
-  has the HTTP code, headers and body (pretty-printed when it is JSON), and the chunks as they
-  arrive.
+- **Route:** a form for the method and the path with its query string, a "Parent" toggle with the
+  parent resource as JSON, headers and a body. The result has the HTTP code, headers and body
+  (pretty-printed when it is JSON), and the chunks as they arrive.
 - **Admission:** a JSON editor for the request. The result shows whether the object is allowed, the
   kind sent, the warnings, the error with its causes, and a diff of the mutated object against the
   one sent. "Put it in the request" replaces the object with the mutated one.
@@ -229,8 +266,15 @@ One page:
 - **Metrics:** collects once or every five seconds, with a filter on the lines and counts of
   metrics and lines.
 
+Each section has a menu of its kind's request files, and the access token has one for the token
+files. The menu shows the file the editor holds, such as `query/default.json`, and marks it
+"(edited)" once the editor changes. A section starts with the file named `default` in its folder, if there is one,
+and "Reset" goes back to it; without one it starts with the dev server's default. Files that are not valid requests are listed but cannot be loaded. The route form
+fills in from a route file, and "Copy as JSON" copies the form as one. A "Request files" section
+shows the directory, how many files each folder has, and the files that fail.
+
 The editors, the route form and the metrics filter are kept in `localStorage`, so a reload keeps
-them.
+them, and a kept value wins over the `default` file. They keep templates as written, never their values.
 
 Working on the UI:
 
@@ -246,7 +290,7 @@ npm run build     # type-checks and writes dist/, which is committed
 | Path | What |
 | --- | --- |
 | `tools/cmd/grafana-plugin-sdk/dev.go` | The `dev` command |
-| `tools/devserver` | HTTP API, token signer, plugin connection, embedded UI, and `PluginProcess` for `--run` |
+| `tools/devserver` | HTTP API, token signer, plugin connection, request files and templates, embedded UI, and `PluginProcess` for `--run` |
 | `tools/devserver/ui` | The React app and its committed `dist` |
 
 ## Replacing standalone mode
@@ -290,6 +334,12 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [x] `dev --run ./pkg`, which builds and starts the plugin, and stops it with the dev server.
 - [ ] `dev --run ./pkg --dlv`, which starts it under `dlv --headless` for editors that attach.
 - [x] Run the SDK's test app (`testapp/`) with `dev --run ./testapp/pkg`.
+- [x] Request files in `testdata/requests`, with templates from the environment, loaded into the
+  page. The test app has one for each kind, and a test sends each to it through the dev server.
+- [ ] Run request files as tests: a `.expected.json` file next to a request, and a command or
+  `go test` helper that sends each request and compares the response, ignoring fields that change
+  (times, durations, tokens).
+- [ ] Save the request in a section to a file from the page.
 - [ ] Port the todo app's README to the dev server (app-examples).
 - [ ] Remove standalone mode, once Grafana dials server-mode plugins by address.
 - [ ] Record the decisions in the [v3 plan](v3-plan.md) and the migration guides.
