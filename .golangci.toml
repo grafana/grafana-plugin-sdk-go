@@ -66,6 +66,38 @@ pkg = "github.com/open-feature"
 desc = "OpenFeature is linked only through featureflags."
 
 # The codegen tests (copied from grafana-app-sdk) cover deprecated manifest fields on purpose.
+# OpenAPI tooling belongs to build tools and the Grafana server, not a plugin's runtime.
+# kin-openapi and the heavier kube-openapi packages (builders, handlers, validation, schema
+# conversion) are imported only by package openapi. Runtime packages may use the kube-openapi
+# types their manifest and route models are made of: spec3, validation/spec and common.
+# internal/optionaldeps checks the transitive case.
+[linters.settings.depguard.rules.openapi-tooling]
+list-mode = "lax"
+files = ["$all", "!$test", "!**/openapi/**", "!**/tools/**"]
+allow = [
+  "k8s.io/kube-openapi/pkg/spec3",
+  "k8s.io/kube-openapi/pkg/validation/spec",
+  "k8s.io/kube-openapi/pkg/common",
+]
+
+[[linters.settings.depguard.rules.openapi-tooling.deny]]
+pkg = "github.com/getkin/kin-openapi"
+desc = "kin-openapi is build and server tooling: use it only in package openapi."
+
+[[linters.settings.depguard.rules.openapi-tooling.deny]]
+pkg = "k8s.io/kube-openapi"
+desc = "only spec3, validation/spec and common are runtime types; put other kube-openapi use in package openapi."
+
+# Package openapi itself is for build tools and the Grafana server. The only runtime-module
+# importer is the v1alpha1 manifest conversion, which Grafana uses to serve manifests.
+[linters.settings.depguard.rules.openapi-package]
+list-mode = "lax"
+files = ["$all", "!$test", "!**/openapi/**", "!**/tools/**", "!**/app/appmanifest/v1alpha1/**"]
+
+[[linters.settings.depguard.rules.openapi-package.deny]]
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
+desc = "package openapi is build and server tooling, not plugin runtime."
+
 [[linters.exclusions.rules]]
 path = 'tools/codegen/.*_test\.go'
 linters = ["staticcheck"]
