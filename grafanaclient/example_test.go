@@ -7,37 +7,36 @@ import (
 	"net/url"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// teamsDataSource reads teams using the incoming request's identity.
-// Passing ctx preserves the caller and cancellation.
-type teamsDataSource struct {
+// teamsRoute reads a team using the incoming request's identity. An app serves
+// it as a custom route (app.RouteHandlerProvider). Passing the request's
+// context preserves the caller and cancellation.
+type teamsRoute struct {
 	client *grafanaclient.Client
 }
 
-func (d *teamsDataSource) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
-	path := "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams/" + url.PathEscape(req.Path)
-	request, err := d.client.NewRequest(ctx, http.MethodGet, path, nil)
+func (h *teamsRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := "/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams/" + url.PathEscape(r.PathValue("name"))
+	request, err := h.client.NewRequest(r.Context(), http.MethodGet, path, nil)
 	if err != nil {
-		return err
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 	// The request's caller is who the API server sees.
-	resp, err := d.client.Do(request)
+	resp, err := h.client.Do(request)
 	if err != nil {
-		return sender.Send(&backend.CallResourceResponse{Status: http.StatusBadGateway, Body: []byte(err.Error())})
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	return sender.Send(&backend.CallResourceResponse{Status: resp.StatusCode, Body: body})
+	w.WriteHeader(resp.StatusCode)
+	_, _ = io.Copy(w, resp.Body)
 }
 
-// Create one client when the plugin starts and share it across instances.
+// Create one client when the plugin starts and share it across requests.
 // Each request's audience is the API group in its URL, here iam.grafana.app.
 func ExampleNew() {
 	client, err := grafanaclient.New()
@@ -46,7 +45,7 @@ func ExampleNew() {
 		return
 	}
 
-	var handler backend.CallResourceHandler = &teamsDataSource{client: client}
+	var handler http.Handler = &teamsRoute{client: client}
 	_ = handler
 }
 

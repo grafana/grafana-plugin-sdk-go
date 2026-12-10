@@ -76,14 +76,9 @@ func ErrorSourceFromContext(ctx context.Context) ErrorSource {
 	return status.SourceFromContext(ctx)
 }
 
-// initErrorSource initialize the error source for the context.
-func initErrorSource(ctx context.Context) context.Context {
-	return status.InitSource(ctx)
-}
-
 // WithErrorSource mutates the provided context by setting the error source to
 // s. If the provided context does not have a error source, the context
-// will not be mutated and an error returned. This means that [initErrorSource]
+// will not be mutated and an error returned. This means that [status.InitSource]
 // has to be called before this function.
 func WithErrorSource(ctx context.Context, s ErrorSource) error {
 	return status.WithSource(ctx, s)
@@ -91,7 +86,7 @@ func WithErrorSource(ctx context.Context, s ErrorSource) error {
 
 // WithDownstreamErrorSource mutates the provided context by setting the error source to
 // [ErrorSourceDownstream]. If the provided context does not have a error source, the context
-// will not be mutated and an error returned. This means that [initErrorSource] has to be
+// will not be mutated and an error returned. This means that [status.InitSource] has to be
 // called before this function.
 func WithDownstreamErrorSource(ctx context.Context) error {
 	return status.WithDownstreamSource(ctx)

@@ -13,8 +13,9 @@ Kubernetes client, operator, watch, webhooks or CRDs.
 Two ported apps show the result:
 
 - [example-todo-app](https://github.com/grafana/app-examples/pull/153): no v2 handlers.
-- [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): keeps its v2
-  `CallResource` and `CheckHealth` handlers through `backend/v0adapter`.
+- [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): has v2
+  `CallResource` and `CheckHealth` handlers. Its pull request still uses `backend/v0adapter`,
+  which v3 has since removed; see [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers).
 
 Both follow this guide. Each pull request's description names the `v3` commit it builds on.
 
@@ -32,7 +33,7 @@ these packages, including in generated code:
 | `app.Config.KubeConfig` | `app.Config.ClientGenerator` |
 | `plugin.WithKubeConfig` | `plugin.WithClientGenerator`. `plugin.Run` builds the client from the environment (`plugin.NewAPIClient`). |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
-| `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | `v0adapter.Wrap` (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-keep-the-v2-handlers-with-v0adapter)) |
+| `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
 | `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
 | `k8s.SetTracer`, `operator.SetTracer` | Removed. Use `otel.Tracer(name)`. |
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |

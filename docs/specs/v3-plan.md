@@ -58,7 +58,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (`backend/status`), and the feature-toggle constants (since removed: see Feature flags). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v3 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
 | Opt-in packages | `data/arrow` and `featureflags` stay in the main module, and only the plugins that import them link arrow-go or OpenFeature. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
 | OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi` itself links it: nothing else in the runtime module imports `openapi`. |
-| v0 adapter | `…/v3/backend/v0adapter` serves existing v2-style handlers through v3, so a plugin can move its entry point before its handlers. It cannot import v0 (v0 and v3 conflict at init), so it mirrors v0's request types. App `CallResource` maps onto `CallRoute`: Grafana forwards the settings' `resources` subresource there, with the settings object as parent. |
+| v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `appadapter.CheckHealthHandler`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
 
@@ -90,8 +90,6 @@ v3 removes that layer:
 
 Exceptions:
 
-- **`backend/v0adapter`** is the migration path. It keeps v0-shaped types so existing handlers run
-  unchanged, and it is the one place that converts.
 - **The app runtime** (`app`, `resource`, `simple`) keeps its own types, for now. `plugin/appadapter`
   maps the messages onto them, as it did in app-sdk. Apps run only as plugins, so the runtime no
   longer needs to be protocol-independent (see [Combine and reduce](#combine-and-reduce)).
@@ -163,7 +161,8 @@ Done:
   (`73b05f2`). It regenerates the todo app's code byte for byte.
 - [x] Write the v0 adapter for apps: `v0adapter.Wrap` serves v2-style `CallResource` and `CheckHealth`
   handlers over v3 (`42f5a89`). [app-examples#154](https://github.com/grafana/app-examples/pull/154)
-  ports example-appsdktest-app with its v2 handlers unchanged, 20% smaller.
+  ports example-appsdktest-app with its v2 handlers unchanged, 20% smaller. Removed again
+  with `PluginContext` (see the decisions).
 - [x] Remove pluginv2 and instance management. Deleted:
   - `genproto/pluginv2` and `backend/grpcplugin`;
   - the pluginv2 adapters and `convert_*_protobuf.go`;
@@ -284,8 +283,6 @@ To do:
   is about 170 lines shorter. Downstream: apps regenerate their kinds, and Grafana's 17 non-test uses of
   `GetStaticMetadata()` (16 `.Identifier()`, 1 `.Name`) become `resource.IdentifierOf(obj)` or
   `GetName()` when they move to v3.
-- [ ] Extend the v0 adapter to datasources: `CollectMetricsHandler`, `QueryChunkedDataHandler` (or
-  `QueryDataHandler`, one chunk per frame) and `StreamHandler`.
 - [ ] Run CI on pushes to `v3`: `ci.yml` already runs on every pull request, but on pushes to `main` only.
 - [ ] Move to `k8s.io/apimachinery` v0.38.0 when it is released, and drop json-iterator. v0.37 links
   it into every package that uses `metav1` (`runtime` imports structured-merge-diff v6, whose `value`
@@ -304,25 +301,27 @@ both as a subprocess and in server mode.
 - [ ] Define `AppSettings` and `DataSourceSettings` as resource kinds. They hold what instance settings
   hold today, including decrypted secure values.
 - [ ] Decide which properties every `DataSourceSettings` shares, with each plugin's own properties on top.
-- [ ] Pass the settings object on requests, as `CallRouteRequest.parent` already does.
+- [ ] Pass the settings object on requests as a `ResourceObject`, as `CheckHealthRequest`,
+  `QueryChunkedDataRequest` and `CallRouteRequest` do.
 
 Done when a v3 request can carry its settings object without a `PluginContext`.
 
 ### Phase 3: the v3 contracts
 
-- [ ] Rewrite the v3 `backend` handler interfaces on the generated types
-  (`pluginv3.DataServiceServer`, `DiagnosticsServiceServer`). Then delete
-  the hand-written request and response types (the conversions are already gone).
-  The generated requests have no `PluginContext`, unlike the eight v0 types that carry it:
-  `QueryDataRequest`, `QueryChunkedDataRequest`, `CheckHealthRequest`, `CollectMetricsRequest`,
-  `CallResourceRequest`, `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`.
+- [x] Delete `PluginContext` and the eight v0 request types that carried it (`QueryDataRequest`,
+  `QueryChunkedDataRequest`, `CheckHealthRequest`, `CollectMetricsRequest`, `CallResourceRequest`,
+  `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`), with their handler
+  interfaces, `backend.User`, `backend/datasource` (`QueryTypeMux`), `backend/resource`
+  (`httpadapter`) and `backend/v0adapter`. Handlers take the generated types
+  (`pluginv3.DataServiceServer`, `DiagnosticsServiceServer`) through the app runtime.
   - Namespace becomes an explicit request field; `OrgID` goes.
   - Plugin ID and version become process-level, known at startup.
   - The user comes from the identity in `context.Context` (`types.AuthInfoFrom`), never from request
     headers. The SDK has no names for identity headers such as `X-Grafana-Id`.
   - Settings, and their API version, come from the phase 2 objects.
-- [ ] Replace the handler middleware chain (`handler_middleware.go` and the `*_middleware.go` files)
-  with gRPC interceptors, or drop what v3 does not need. Decide this for each middleware: logging,
+- [x] Remove the handler middleware chain (`backend.Handler`, `BaseHandler`, `HandlerMiddleware`
+  and the logger and error source middlewares). Nothing in v3 built it. Give logging or error source
+  a gRPC interceptor only if v3 needs it. Decide this for each middleware: logging,
   tracing, metrics, error source, chunked and alert forwarding. Tenant ID, contextual logger, header
   forwarding and HAR capture were removed with pluginv2; give each an interceptor if v3 needs it.
 - [ ] Remove `GrafanaConfig` and `UserAgent`. List every value plugins read from `GrafanaConfig` today
@@ -459,14 +458,9 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   `apiclient.APIClient`, which `grafanaclient.Client` implements; the `apiclient` clients build requests on it,
   and `plugin/apiclient.go` builds it. `backend/httpclient`, for a datasource's own upstream, stays
   separate.
-- [ ] **Health: four type sets.**
-  - `backend.CheckHealthHandler` and `CheckHealthResult` (hand-written);
-  - `health.Check` and `Checker` (app-sdk; `App.HealthChecks`);
-  - `appadapter.CheckHealthHandler` (generated types);
-  - the `v0adapter` mirrors.
-
-  Keep `health.Check` for named checks and the generated-type handler. Delete `backend`'s types in
-  phase 3. `v0adapter` keeps its mirrors.
+- [x] **Health: two type sets.** `health.Check` and `Checker` (app-sdk; `App.HealthChecks`) for named
+  checks, and `appadapter.CheckHealthHandler` on the generated types. `backend`'s hand-written types
+  and the `v0adapter` mirrors were deleted.
 - [ ] **Errors: two vocabularies.**
   - plugin-sdk: `backend.ErrorSource` (plugin or downstream) with `backend.Status`.
   - app-sdk: apimachinery `APIStatus` (`k8s.ServerResponseError`, `resource.AdmissionError`;
@@ -476,18 +470,16 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   wire, a gRPC status with the error source as a detail, and one set of constructors. Grafana's
   `pkg/apimachinery/errutil` is a candidate. It is AGPL in Grafana, and copying it into v3 under
   Apache-2.0 was approved. It was added in `ac22c9e` and removed again until a ported plugin needs it.
-- [ ] **Handler contracts: two.** `backend`'s handler interfaces (`QueryDataHandler`,
-  `CallResourceHandler`, `StreamHandler`, …) and `app.App` (`CallCustomRoute`, admission,
-  conversion, `ManagedKinds`, runners). The goal is that a datasource is an app that also serves Data
-  and Stream: one `App` contract, with the datasource capabilities as optional interfaces on the
-  generated types. This is phase 3, and replaces the hand-written handler interfaces.
-- [ ] **Settings: three shapes.**
-  - `backend.PluginContext`, with `AppInstanceSettings` and `DataSourceInstanceSettings`;
-  - the `v0adapter` mirrors;
-  - the raw settings object in `CallRouteRequest.parent`.
+- [ ] **Handler contracts: one.** `backend`'s handler interfaces were deleted, so `app.App`
+  (`CallCustomRoute`, admission, conversion, `ManagedKinds`, runners) is the contract. The goal is
+  that a datasource is an app that also serves Data, with the datasource capabilities as optional
+  interfaces on the generated types.
+- [ ] **Settings: two shapes.**
+  - `backend.AppInstanceSettings` and `DataSourceInstanceSettings`, which `httpsettings` builds
+    clients from;
+  - the raw settings object, a `ResourceObject` on each request.
 
-  Phase 2 settles this with `AppSettings` and `DataSourceSettings`. Only `v0adapter` keeps the old
-  shape.
+  Phase 2 settles this with `AppSettings` and `DataSourceSettings`.
 - [ ] **Runners: three plus the server.** `app.MultiRunner`, `SingletonRunner` and
   `DynamicMultiRunner`, plus the lifecycle in `internal/serve`. Keep one runner group that `plugin.Run`
   starts and stops with the server. `SingletonRunner` existed for operator leader election, and

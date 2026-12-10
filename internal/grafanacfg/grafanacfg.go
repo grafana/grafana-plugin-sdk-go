@@ -1,7 +1,6 @@
-// Package grafanacfg holds the configuration Grafana passes with each request
-// (the GrafanaConfig of a PluginContext). The backend package exports it as
-// backend.GrafanaCfg; it lives here so that backend/proxy and backend/httpclient
-// can read it without linking backend.
+// Package grafanacfg holds the configuration Grafana passed with each v0 request.
+// The backend package exports it as backend.GrafanaCfg; it lives here so that
+// backend/proxy and backend/httpclient can read it without linking backend.
 package grafanacfg
 
 import (

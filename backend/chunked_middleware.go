@@ -35,30 +35,6 @@ func ObserveChunkedErrors(w ChunkedDataWriter, onError func(refID string, status
 	})
 }
 
-type chunkedQueryErrors struct {
-	result QueryDataResponse
-}
-
-func recordChunkedErrors(w ChunkedDataWriter) (*chunkedQueryErrors, ChunkedDataWriter) {
-	errs := &chunkedQueryErrors{}
-	return errs, ObserveChunkedErrors(w, errs.record)
-}
-
-func (r *chunkedQueryErrors) record(refID string, status Status, err error, source ErrorSource) {
-	if r.result.Responses == nil {
-		r.result.Responses = make(Responses)
-	}
-	if !status.IsValid() {
-		status = statusFromError(err)
-	}
-	r.result.Responses[refID] = DataResponse{Error: err, Status: status, ErrorSource: source}
-}
-
-// Read the result only after the handler returns and all writes finish.
-func (r *chunkedQueryErrors) requestStatus(err error) RequestStatus {
-	return RequestStatusFromQueryDataResponse(&r.result, err)
-}
-
 func (w *observedChunkWriter) WriteFrame(ctx context.Context, refID, frameID string, f *data.Frame) error {
 	w.observe(refID, 0, nil, "")
 	return w.ChunkedDataWriter.WriteFrame(ctx, refID, frameID, f)

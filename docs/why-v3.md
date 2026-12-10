@@ -4,9 +4,8 @@ v3 is the plugin SDK built around how Grafana runs plugins now: one process serv
 a plugin's API is a set of versioned kinds. It keeps what works in v0, and replaces what seven years
 of compatible changes left side by side.
 
-v0 keeps shipping from `main`. Plugins move when they are ready, and `backend/v0adapter` serves v0
-handlers through v3 until GA. The work is tracked in [the plan](specs/v3-plan.md); porting is in
-[docs/migrating](migrating/README.md).
+v0 keeps shipping from `main`. Plugins move when they are ready. The work is tracked in
+[the plan](specs/v3-plan.md); porting is in [docs/migrating](migrating/README.md).
 
 ## Written for multi-tenant deployments
 

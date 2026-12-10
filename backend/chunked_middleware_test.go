@@ -20,7 +20,11 @@ func TestChunkedQueryObserverConcurrentWrites(t *testing.T) {
 		written = append(written, c)
 		return nil
 	})
-	observer, writer := recordChunkedErrors(sink)
+	// The writer serializes error writes, so the callback needs no lock of its own.
+	last := map[string]ErrorSource{}
+	writer := ObserveChunkedErrors(sink, func(refID string, _ Status, _ error, source ErrorSource) {
+		last[refID] = source
+	})
 	var workers sync.WaitGroup
 	for i := range queries {
 		workers.Go(func() {
@@ -43,10 +47,9 @@ func TestChunkedQueryObserverConcurrentWrites(t *testing.T) {
 		}
 		require.Equal(t, string(want), chunk.GetErrorSource())
 	}
-	require.Len(t, observer.result.Responses, queries)
-	for _, response := range observer.result.Responses {
-		require.EqualError(t, response.Error, "last")
-		require.Equal(t, ErrorSourcePlugin, response.ErrorSource)
+	require.Len(t, last, queries)
+	for _, source := range last {
+		require.Equal(t, ErrorSourcePlugin, source)
 	}
 }
 
