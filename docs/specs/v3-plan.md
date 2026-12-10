@@ -102,6 +102,9 @@ Why:
 - No copies on every call.
 - One source of truth: a field added to the `.proto` reaches handlers without SDK changes.
 - The same types on both sides of the wire, since Grafana uses them too.
+- No hidden layers: a handler sees the message Grafana sent, behind one auth check. See
+  [Middleware madness](middleware-madness.md) for what the v0 chains do and the rules for adding an
+  interceptor.
 
 The cost is a breaking change for every v0 plugin and for every shared library built on v0's types
 (`sqlds`, `grafana-aws-sdk`, …). It touches:
