@@ -1,9 +1,10 @@
 // Code generated - EDITING IS FUTILE. DO NOT EDIT.
 
 /**
- * metadata contains embedded CommonMetadata and can be extended with custom string fields
- * TODO: use CommonMetadata instead of redefining here; currently needs to be defined here
- * without external reference as using the CommonMetadata reference breaks thema codegen.
+ * metadata holds the Kubernetes object metadata, and can be extended with custom string fields.
+ * Grafana keeps who created and updated an object, and when, in annotations
+ * (grafana.app/createdBy, grafana.app/updatedBy, grafana.app/updatedTimestamp), not in fields.
+ * Custom fields may not use the names createdBy, updatedBy or updateTimestamp.
  */
 export interface Metadata {
 	// All extensions to this metadata need to have string values (for APIServer encoding-to-annotations purposes)
@@ -11,8 +12,6 @@ export interface Metadata {
 	// ...string
 	// Have to do this gnarly regex instead
 	customMetadataField: string;
-	updateTimestamp: string;
-	createdBy: string;
 	uid: string;
 	creationTimestamp: string;
 	deletionTimestamp?: string;
@@ -24,21 +23,17 @@ export interface Metadata {
 	// ...string
 	// Have to do this gnarly regex instead
 	otherMetadataField: string;
-	updatedBy: string;
 	labels: Record<string, string>;
 }
 
 export const defaultMetadata = (): Metadata => ({
 	customMetadataField: "",
-	updateTimestamp: "",
-	createdBy: "",
 	uid: "",
 	creationTimestamp: "",
 	finalizers: [],
 	resourceVersion: "",
 	generation: 0,
 	otherMetadataField: "",
-	updatedBy: "",
 	labels: {},
 });
 

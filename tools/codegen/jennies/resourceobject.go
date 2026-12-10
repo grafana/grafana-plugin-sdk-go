@@ -42,10 +42,6 @@ var (
 	})
 	commonMetadataFieldMap = map[string]any{
 		"extraFields": struct{}{}, // This needs to be ignored but is currently joined in in kindsys
-		// Read and written with resource.Meta, under Grafana's annotation keys.
-		"createdBy":       struct{}{},
-		"updatedBy":       struct{}{},
-		"updateTimestamp": struct{}{},
 	}
 	_ = json.Unmarshal(commonMetadataBytes, &commonMetadataFieldMap)
 )
