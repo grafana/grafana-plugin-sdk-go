@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	jose "github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/require"
-	jose "gopkg.in/go-jose/go-jose.v2"
 )
 
 // testKey is an RSA key generated at test time. Only tests that call trustEmbeddedKey trust it.
