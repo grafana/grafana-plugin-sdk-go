@@ -22,8 +22,8 @@ folder for each kind of request. Each section starts with its folder's `default`
 | Folder | Files |
 | --- | --- |
 | `token/` | `default`, an admin; `you`, with your `$USER` as the username; `other-tenant`, in namespace `stacks-2` |
-| `health/` | `default` |
-| `query/` | `default`, one wave; `slow-and-failing`, three queries whose chunks interleave, one failing and one invalid |
+| `health/` | `default`, with the app's settings object as the resource; `invalid-settings`, whose amplitude fails the check |
+| `query/` | `default`, one wave, scaled by the settings; `slow-and-failing`, three queries whose chunks interleave, one failing and one invalid |
 | `route/` | `default`, hello to `$USER`; `describe-widget`, a route on a widget; `echo-secret`, which sends `$TESTAPP_API_KEY` |
 | `admission/` | `default`, a create that mutation changes; `invalid-widget`, which validation rejects; `update-widget` |
 | `conversion/` | `default`, from v1alpha1 to v1, and `v1-to-v1alpha1` |
@@ -54,8 +54,9 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Route on a kind | [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` describes the widget the host passes as the parent. |
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.grafana.app/v1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.grafana.app/v1/echo` returns the message in the body. |
-| Health checks | [app.go](pkg/testapp/app.go) | A named check (`conversion`) and a `CheckHealth` handler that reports the namespace and the caller. |
-| Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. |
+| Settings | [settings.go](pkg/testapp/settings.go) | The app's settings, `spec.jsonData` of the settings object a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
+| Health checks | [app.go](pkg/testapp/app.go) | A named check (`conversion`) and a `CheckHealth` handler that checks the settings, and reports the namespace, the caller and the settings object it checked. |
+| Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. The settings' `amplitude` scales the wave and `unit` is the value field's unit; invalid settings are each query's error. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
 | Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. `plugin.Run` starts runnables only when the app can reach Grafana's API (`GF_API_ACCESS_*`); `GF_APP_TARGET=ticker` runs only it. |
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Provider())`. |

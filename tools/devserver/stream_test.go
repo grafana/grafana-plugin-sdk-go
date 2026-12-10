@@ -108,7 +108,7 @@ func TestQuery(t *testing.T) {
 	before := time.Now()
 	events := postStream(t, hs.URL+"/api/query", `{
 		"request": {
-			"namespace": "default",
+			"resource": {"metadata": {"namespace": "default"}},
 			"format": "json",
 			"queries": [
 				{"refId": "A", "queryType": "wave", "maxDataPoints": 100, "intervalMs": 1000,
@@ -120,7 +120,7 @@ func TestQuery(t *testing.T) {
 	}`)
 
 	req := <-data.requests
-	require.Equal(t, "default", req.GetNamespace())
+	require.Equal(t, "default", req.GetResource().GetNamespace())
 	require.Equal(t, pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON, req.GetFormat())
 	require.Len(t, req.GetQueries(), 2)
 	a := req.GetQueries()[0]

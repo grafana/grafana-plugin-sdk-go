@@ -41,17 +41,28 @@ const (
 
 // QueryChunkedData answers each query with a sine wave over its time range, sent as one frame in
 // several chunks with a delay between them, so a client can watch the rows arrive. The queries run
-// at the same time, so their chunks interleave.
+// at the same time, so their chunks interleave. The settings scale the wave and give its unit;
+// invalid settings are each query's error.
 func (a *App) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
 	ctx := stream.Context()
 	w := backend.NewChunkedDataWriter(frameFormat(req.GetFormat()), stream.Send)
+
+	settings, err := readSettings(req.GetResource())
+	if err != nil {
+		for _, q := range req.GetQueries() {
+			if err := w.WriteError(ctx, q.GetRefId(), http.StatusBadRequest, err); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 
 	var wg sync.WaitGroup
 	errs := make([]error, len(req.GetQueries()))
 	for i, q := range req.GetQueries() {
 		wg.Go(func() {
 			queries.WithLabelValues(q.GetQueryType()).Inc()
-			errs[i] = runQuery(ctx, w, q)
+			errs[i] = runQuery(ctx, w, settings, q)
 		})
 	}
 	wg.Wait()
@@ -60,7 +71,7 @@ func (a *App) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grp
 
 // runQuery writes the chunks of one query. A bad query is the query's error, not the request's:
 // only a failed write, or a canceled request, fails the stream.
-func runQuery(ctx context.Context, w backend.ChunkedDataWriter, q *pluginv3.DataQuery) error {
+func runQuery(ctx context.Context, w backend.ChunkedDataWriter, settings Settings, q *pluginv3.DataQuery) error {
 	refID := q.GetRefId()
 	model := Query{Chunks: defaultChunks, Rows: defaultRows, DelayMS: defaultDelayMS}
 	if len(q.GetJson()) > 0 {
@@ -89,12 +100,13 @@ func runQuery(ctx context.Context, w backend.ChunkedDataWriter, q *pluginv3.Data
 		for r := range model.Rows {
 			n := c*model.Rows + r
 			times[r] = from.Add(time.Duration(n) * step)
-			values[r] = math.Sin(2 * math.Pi * float64(n) / float64(total))
+			values[r] = settings.Amplitude * math.Sin(2*math.Pi*float64(n)/float64(total))
 		}
-		frame := data.NewFrame(refID,
-			data.NewField("time", nil, times),
-			data.NewField("value", nil, values),
-		)
+		value := data.NewField("value", nil, values)
+		if settings.Unit != "" {
+			value.SetConfig(&data.FieldConfig{Unit: settings.Unit})
+		}
+		frame := data.NewFrame(refID, data.NewField("time", nil, times), value)
 		if c == 0 {
 			frame.Meta = &data.FrameMeta{Type: data.FrameTypeTimeSeriesMulti}
 		}

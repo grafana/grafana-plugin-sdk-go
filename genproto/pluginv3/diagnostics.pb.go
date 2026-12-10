@@ -70,14 +70,11 @@ func (x CheckHealthResponse_HealthStatus) Number() protoreflect.EnumNumber {
 
 // CheckHealthRequest is the request for DiagnosticsService.CheckHealth.
 type CheckHealthRequest struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Namespace   *string                `protobuf:"bytes,1,opt,name=namespace"`
-	xxx_hidden_Headers     map[string]string      `protobuf:"bytes,2,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	xxx_hidden_Parent      *RouteResource         `protobuf:"bytes,3,opt,name=parent"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Resource *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
+	xxx_hidden_Headers  map[string]string      `protobuf:"bytes,2,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CheckHealthRequest) Reset() {
@@ -105,14 +102,11 @@ func (x *CheckHealthRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *CheckHealthRequest) GetNamespace() string {
+func (x *CheckHealthRequest) GetResource() *ResourceObject {
 	if x != nil {
-		if x.xxx_hidden_Namespace != nil {
-			return *x.xxx_hidden_Namespace
-		}
-		return ""
+		return x.xxx_hidden_Resource
 	}
-	return ""
+	return nil
 }
 
 func (x *CheckHealthRequest) GetHeaders() map[string]string {
@@ -122,72 +116,40 @@ func (x *CheckHealthRequest) GetHeaders() map[string]string {
 	return nil
 }
 
-func (x *CheckHealthRequest) GetParent() *RouteResource {
-	if x != nil {
-		return x.xxx_hidden_Parent
-	}
-	return nil
-}
-
-func (x *CheckHealthRequest) SetNamespace(v string) {
-	x.xxx_hidden_Namespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+func (x *CheckHealthRequest) SetResource(v *ResourceObject) {
+	x.xxx_hidden_Resource = v
 }
 
 func (x *CheckHealthRequest) SetHeaders(v map[string]string) {
 	x.xxx_hidden_Headers = v
 }
 
-func (x *CheckHealthRequest) SetParent(v *RouteResource) {
-	x.xxx_hidden_Parent = v
-}
-
-func (x *CheckHealthRequest) HasNamespace() bool {
+func (x *CheckHealthRequest) HasResource() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+	return x.xxx_hidden_Resource != nil
 }
 
-func (x *CheckHealthRequest) HasParent() bool {
-	if x == nil {
-		return false
-	}
-	return x.xxx_hidden_Parent != nil
-}
-
-func (x *CheckHealthRequest) ClearNamespace() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Namespace = nil
-}
-
-func (x *CheckHealthRequest) ClearParent() {
-	x.xxx_hidden_Parent = nil
+func (x *CheckHealthRequest) ClearResource() {
+	x.xxx_hidden_Resource = nil
 }
 
 type CheckHealthRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// namespace identifies the tenant.
-	Namespace *string
+	// The parent resource object
+	Resource *ResourceObject
 	// headers are forwarded request headers.
 	Headers map[string]string
-	// parent is the object the check runs against, such as the app's or the data
-	// source's settings, with its decrypted secure values. It is unset when the
-	// check is for the plugin as a whole.
-	Parent *RouteResource
 }
 
 func (b0 CheckHealthRequest_builder) Build() *CheckHealthRequest {
 	m0 := &CheckHealthRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	if b.Namespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
-		x.xxx_hidden_Namespace = b.Namespace
-	}
+	x.xxx_hidden_Resource = b.Resource
 	x.xxx_hidden_Headers = b.Headers
-	x.xxx_hidden_Parent = b.Parent
 	return m0
 }
 
@@ -572,11 +534,10 @@ var File_plugin_v3_diagnostics_proto protoreflect.FileDescriptor
 
 const file_plugin_v3_diagnostics_proto_rawDesc = "" +
 	"\n" +
-	"\x1bplugin/v3/diagnostics.proto\x12\x11grafana.plugin.v3\x1a\x15plugin/v3/route.proto\"\xf6\x01\n" +
-	"\x12CheckHealthRequest\x12\x1c\n" +
-	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12L\n" +
-	"\aheaders\x18\x02 \x03(\v22.grafana.plugin.v3.CheckHealthRequest.HeadersEntryR\aheaders\x128\n" +
-	"\x06parent\x18\x03 \x01(\v2 .grafana.plugin.v3.RouteResourceR\x06parent\x1a:\n" +
+	"\x1bplugin/v3/diagnostics.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"\xdd\x01\n" +
+	"\x12CheckHealthRequest\x12=\n" +
+	"\bresource\x18\x01 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12L\n" +
+	"\aheaders\x18\x02 \x03(\v22.grafana.plugin.v3.CheckHealthRequest.HeadersEntryR\aheaders\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa0\x02\n" +
@@ -611,11 +572,11 @@ var file_plugin_v3_diagnostics_proto_goTypes = []any{
 	(*CollectMetricsResponse)(nil),         // 4: grafana.plugin.v3.CollectMetricsResponse
 	nil,                                    // 5: grafana.plugin.v3.CheckHealthRequest.HeadersEntry
 	(*CollectMetricsResponse_Payload)(nil), // 6: grafana.plugin.v3.CollectMetricsResponse.Payload
-	(*RouteResource)(nil),                  // 7: grafana.plugin.v3.RouteResource
+	(*ResourceObject)(nil),                 // 7: grafana.plugin.v3.ResourceObject
 }
 var file_plugin_v3_diagnostics_proto_depIdxs = []int32{
-	5, // 0: grafana.plugin.v3.CheckHealthRequest.headers:type_name -> grafana.plugin.v3.CheckHealthRequest.HeadersEntry
-	7, // 1: grafana.plugin.v3.CheckHealthRequest.parent:type_name -> grafana.plugin.v3.RouteResource
+	7, // 0: grafana.plugin.v3.CheckHealthRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
+	5, // 1: grafana.plugin.v3.CheckHealthRequest.headers:type_name -> grafana.plugin.v3.CheckHealthRequest.HeadersEntry
 	0, // 2: grafana.plugin.v3.CheckHealthResponse.status:type_name -> grafana.plugin.v3.CheckHealthResponse.HealthStatus
 	6, // 3: grafana.plugin.v3.CollectMetricsResponse.metrics:type_name -> grafana.plugin.v3.CollectMetricsResponse.Payload
 	1, // 4: grafana.plugin.v3.DiagnosticsService.CheckHealth:input_type -> grafana.plugin.v3.CheckHealthRequest
@@ -634,7 +595,7 @@ func file_plugin_v3_diagnostics_proto_init() {
 	if File_plugin_v3_diagnostics_proto != nil {
 		return
 	}
-	file_plugin_v3_route_proto_init()
+	file_plugin_v3_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

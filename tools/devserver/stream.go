@@ -32,11 +32,11 @@ type streamEvent struct {
 }
 
 // queryRequest is the request of POST /api/query: a QueryChunkedDataRequest in the shape of its
-// protobuf JSON, except that each query's json is the query model itself and its time range can
-// be relative to now.
+// protobuf JSON, except that the resource is the object itself (see resourceFrom), each query's
+// json is the query model, and a query's time range can be relative to now.
 type queryRequest struct {
-	Namespace string            `json:"namespace,omitempty"`
-	Headers   map[string]string `json:"headers,omitempty"`
+	Resource jsontext.Value    `json:"resource,omitzero"`
+	Headers  map[string]string `json:"headers,omitempty"`
 	// Format is "JSON", "ARROW", or empty to let the plugin choose. The UI shows only JSON frames.
 	Format  string      `json:"format,omitempty"`
 	Queries []dataQuery `json:"queries,omitempty"`
@@ -76,7 +76,7 @@ type queryChunk struct {
 
 // defaultQuery is a query for the last hour, in the default namespace.
 const defaultQuery = `{
-  "namespace": "default",
+  "resource": {"metadata": {"namespace": "default"}},
   "format": "JSON",
   "queries": [
     {
@@ -124,7 +124,11 @@ func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request) {
 
 // build fills in req from q.
 func (q queryRequest) build(req *pluginv3.QueryChunkedDataRequest, now time.Time) error {
-	req.SetNamespace(q.Namespace)
+	resource, err := resourceFrom(q.Resource)
+	if err != nil {
+		return err
+	}
+	req.SetResource(resource)
 	req.SetHeaders(q.Headers)
 	switch strings.ToUpper(q.Format) {
 	case "":
@@ -323,7 +327,6 @@ func streamCall[Res any](
 	defer cancel()
 
 	w.Header().Set("Content-Type", "application/x-ndjson")
-	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	flusher := http.NewResponseController(w)
 	write := func(ev streamEvent) error {

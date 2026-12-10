@@ -71,8 +71,13 @@ func TestDiagnosticsCheckHealth(t *testing.T) {
 		want := healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, "bad key", []byte(`{"x":1}`))
 		a := &healthHandlerApp{res: want}
 		req := pluginv3.CheckHealthRequest_builder{
-			Namespace: new("stacks-1"),
-			Parent:    pluginv3.RouteResource_builder{Resource: new("app"), Name: new("instance")}.Build(),
+			Resource: pluginv3.ResourceObject_builder{
+				Group:     new("my-app"),
+				Version:   new("v0alpha1"),
+				Kind:      new("Settings"),
+				Namespace: new("stacks-1"),
+				Name:      new("instance"),
+			}.Build(),
 		}.Build()
 		res, err := NewDiagnosticsAdapter(a).CheckHealth(context.Background(), req)
 		require.NoError(t, err)

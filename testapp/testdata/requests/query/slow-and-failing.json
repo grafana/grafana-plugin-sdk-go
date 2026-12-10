@@ -1,5 +1,5 @@
 {
-  "namespace": "default",
+  "resource": {"metadata": {"namespace": "default"}},
   "format": "JSON",
   "queries": [
     {

@@ -1,0 +1,8 @@
+{
+  "resource": {
+    "apiVersion": "testapp.grafana.app/v0alpha1",
+    "kind": "Settings",
+    "metadata": {"name": "instance", "namespace": "default", "resourceVersion": "2"},
+    "spec": {"enabled": true, "jsonData": {"amplitude": 0}}
+  }
+}

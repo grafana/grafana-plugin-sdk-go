@@ -26,7 +26,7 @@ func TestFiles(t *testing.T) {
 	writeFiles(t, dir, map[string]string{ //nolint:gosec // request file names and synthetic requests, not credentials
 		"token/viewer.json":     `{"sub": "access-policy:grafana", "act": {"username": "${{ .Env.USER }}"}}`,
 		"token/admin.json":      `{"sub": "access-policy:grafana"}`,
-		"health/default.json":   `{"namespace": "default"}`,
+		"health/default.json":   `{"resource": {"metadata": {"namespace": "default"}}}`,
 		"health/bad-field.json": `{"namespaces": "default"}`,
 		"query/slow.json":       `{"queries": [{"refId": "A", "json": {"delayMs": 1000}}]}`,
 		"route/hello.json":      `{"path": "/apis/g/v1/hello", "headers": {"X-Key": ["${{ .Env.KEY }}"]}}`,

@@ -144,6 +144,8 @@ func (s *Server) Close() error {
 //
 // The streaming endpoints answer with newline-delimited JSON, one line per chunk as it arrives
 // and a last line with the result (see streamEvent).
+//
+// No response is cached, so the browser loads a rebuilt UI and edited request files on reload.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", s.handleStatus)
@@ -160,7 +162,15 @@ func (s *Server) Handler() http.Handler {
 		panic(err) // the embedded directory always exists
 	}
 	mux.Handle("GET /", http.FileServerFS(ui))
-	return mux
+	return noCache(mux)
+}
+
+// noCache tells the browser not to store any response.
+func noCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Run serves s on address, which must be a loopback address, until ctx is done.
@@ -233,8 +243,27 @@ type defaultsResponse struct {
 	AccessToken jsontext.Value `json:"accessToken"`
 }
 
-// defaultRequest is a health check for the plugin as a whole, in the default namespace.
-const defaultRequest = `{"namespace": "default"}`
+// healthRequest is the request of POST /api/health: a CheckHealthRequest in the shape of its
+// protobuf JSON, except that the resource is the object itself (see resourceFrom). No resource
+// checks the plugin as a whole.
+type healthRequest struct {
+	Resource jsontext.Value    `json:"resource,omitzero"`
+	Headers  map[string]string `json:"headers,omitempty"`
+}
+
+// build fills in req from h.
+func (h healthRequest) build(req *pluginv3.CheckHealthRequest) error {
+	resource, err := resourceFrom(h.Resource)
+	if err != nil {
+		return err
+	}
+	req.SetResource(resource)
+	req.SetHeaders(h.Headers)
+	return nil
+}
+
+// defaultRequest is a health check in the default namespace.
+const defaultRequest = `{"resource": {"metadata": {"namespace": "default"}}}`
 
 // defaultClaims are access token claims shaped like the ones Grafana's token exchange mints for
 // a user's call: Grafana's access policy as the subject, acting for the user in "act".
@@ -295,7 +324,15 @@ type callResponse struct {
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	call(s, w, r, &pluginv3.CheckHealthRequest{}, s.diagnostics.CheckHealth,
+	req := &pluginv3.CheckHealthRequest{}
+	parse := func(raw jsontext.Value) error {
+		var in healthRequest
+		if err := json.Unmarshal(raw, &in, json.RejectUnknownMembers(true)); err != nil {
+			return err
+		}
+		return in.build(req)
+	}
+	callWith(s, w, r, req, parse, s.diagnostics.CheckHealth,
 		func(res *pluginv3.CheckHealthResponse, out *callResponse) error {
 			var err error
 			out.Response, err = protojson.Marshal(res)

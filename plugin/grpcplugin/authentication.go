@@ -137,7 +137,7 @@ type authenticatedDiagnosticsServer struct {
 }
 
 func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-	ctx, err := s.auth.pluginContext(ctx, "diagnostics", req.GetNamespace(), false)
+	ctx, err := s.auth.pluginContext(ctx, "diagnostics", req.GetResource().GetNamespace(), false)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ type authenticatedDataServer struct {
 }
 
 func (s *authenticatedDataServer) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
-	ctx, err := s.auth.pluginContext(stream.Context(), "data queries", req.GetNamespace(), false)
+	ctx, err := s.auth.pluginContext(stream.Context(), "data queries", req.GetResource().GetNamespace(), false)
 	if err != nil {
 		return err
 	}

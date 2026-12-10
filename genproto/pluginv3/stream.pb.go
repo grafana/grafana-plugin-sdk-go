@@ -122,7 +122,7 @@ func (x PublishStreamResponse_Status) Number() protoreflect.EnumNumber {
 // SubscribeStreamRequest is the request for StreamService.SubscribeStream.
 type SubscribeStreamRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Namespace   *string                `protobuf:"bytes,1,opt,name=namespace"`
+	xxx_hidden_Resource    *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
 	xxx_hidden_Path        *string                `protobuf:"bytes,2,opt,name=path"`
 	xxx_hidden_Data        []byte                 `protobuf:"bytes,3,opt,name=data"`
 	xxx_hidden_Headers     map[string]string      `protobuf:"bytes,4,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -157,14 +157,11 @@ func (x *SubscribeStreamRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *SubscribeStreamRequest) GetNamespace() string {
+func (x *SubscribeStreamRequest) GetResource() *ResourceObject {
 	if x != nil {
-		if x.xxx_hidden_Namespace != nil {
-			return *x.xxx_hidden_Namespace
-		}
-		return ""
+		return x.xxx_hidden_Resource
 	}
-	return ""
+	return nil
 }
 
 func (x *SubscribeStreamRequest) GetPath() string {
@@ -191,9 +188,8 @@ func (x *SubscribeStreamRequest) GetHeaders() map[string]string {
 	return nil
 }
 
-func (x *SubscribeStreamRequest) SetNamespace(v string) {
-	x.xxx_hidden_Namespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+func (x *SubscribeStreamRequest) SetResource(v *ResourceObject) {
+	x.xxx_hidden_Resource = v
 }
 
 func (x *SubscribeStreamRequest) SetPath(v string) {
@@ -213,11 +209,11 @@ func (x *SubscribeStreamRequest) SetHeaders(v map[string]string) {
 	x.xxx_hidden_Headers = v
 }
 
-func (x *SubscribeStreamRequest) HasNamespace() bool {
+func (x *SubscribeStreamRequest) HasResource() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+	return x.xxx_hidden_Resource != nil
 }
 
 func (x *SubscribeStreamRequest) HasPath() bool {
@@ -234,9 +230,8 @@ func (x *SubscribeStreamRequest) HasData() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *SubscribeStreamRequest) ClearNamespace() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Namespace = nil
+func (x *SubscribeStreamRequest) ClearResource() {
+	x.xxx_hidden_Resource = nil
 }
 
 func (x *SubscribeStreamRequest) ClearPath() {
@@ -252,8 +247,8 @@ func (x *SubscribeStreamRequest) ClearData() {
 type SubscribeStreamRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// namespace identifies the tenant.
-	Namespace *string
+	// The parent resource object
+	Resource *ResourceObject
 	// path is the path part of the channel.
 	Path *string
 	// data is an optional payload sent with the subscription, such as a JSON query.
@@ -266,10 +261,7 @@ func (b0 SubscribeStreamRequest_builder) Build() *SubscribeStreamRequest {
 	m0 := &SubscribeStreamRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	if b.Namespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
-		x.xxx_hidden_Namespace = b.Namespace
-	}
+	x.xxx_hidden_Resource = b.Resource
 	if b.Path != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_Path = b.Path
@@ -399,7 +391,7 @@ func (b0 SubscribeStreamResponse_builder) Build() *SubscribeStreamResponse {
 // PublishStreamRequest is the request for StreamService.PublishStream.
 type PublishStreamRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Namespace   *string                `protobuf:"bytes,1,opt,name=namespace"`
+	xxx_hidden_Resource    *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
 	xxx_hidden_Path        *string                `protobuf:"bytes,2,opt,name=path"`
 	xxx_hidden_Data        []byte                 `protobuf:"bytes,3,opt,name=data"`
 	xxx_hidden_Headers     map[string]string      `protobuf:"bytes,4,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -434,14 +426,11 @@ func (x *PublishStreamRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *PublishStreamRequest) GetNamespace() string {
+func (x *PublishStreamRequest) GetResource() *ResourceObject {
 	if x != nil {
-		if x.xxx_hidden_Namespace != nil {
-			return *x.xxx_hidden_Namespace
-		}
-		return ""
+		return x.xxx_hidden_Resource
 	}
-	return ""
+	return nil
 }
 
 func (x *PublishStreamRequest) GetPath() string {
@@ -468,9 +457,8 @@ func (x *PublishStreamRequest) GetHeaders() map[string]string {
 	return nil
 }
 
-func (x *PublishStreamRequest) SetNamespace(v string) {
-	x.xxx_hidden_Namespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+func (x *PublishStreamRequest) SetResource(v *ResourceObject) {
+	x.xxx_hidden_Resource = v
 }
 
 func (x *PublishStreamRequest) SetPath(v string) {
@@ -490,11 +478,11 @@ func (x *PublishStreamRequest) SetHeaders(v map[string]string) {
 	x.xxx_hidden_Headers = v
 }
 
-func (x *PublishStreamRequest) HasNamespace() bool {
+func (x *PublishStreamRequest) HasResource() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+	return x.xxx_hidden_Resource != nil
 }
 
 func (x *PublishStreamRequest) HasPath() bool {
@@ -511,9 +499,8 @@ func (x *PublishStreamRequest) HasData() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *PublishStreamRequest) ClearNamespace() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Namespace = nil
+func (x *PublishStreamRequest) ClearResource() {
+	x.xxx_hidden_Resource = nil
 }
 
 func (x *PublishStreamRequest) ClearPath() {
@@ -529,8 +516,8 @@ func (x *PublishStreamRequest) ClearData() {
 type PublishStreamRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// namespace identifies the tenant.
-	Namespace *string
+	// The parent resource object
+	Resource *ResourceObject
 	// path is the path part of the channel.
 	Path *string
 	// data is the JSON the user wants to publish.
@@ -543,10 +530,7 @@ func (b0 PublishStreamRequest_builder) Build() *PublishStreamRequest {
 	m0 := &PublishStreamRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	if b.Namespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
-		x.xxx_hidden_Namespace = b.Namespace
-	}
+	x.xxx_hidden_Resource = b.Resource
 	if b.Path != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_Path = b.Path
@@ -677,7 +661,7 @@ func (b0 PublishStreamResponse_builder) Build() *PublishStreamResponse {
 // RunStreamRequest is the request for StreamService.RunStream.
 type RunStreamRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Namespace   *string                `protobuf:"bytes,1,opt,name=namespace"`
+	xxx_hidden_Resource    *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
 	xxx_hidden_Path        *string                `protobuf:"bytes,2,opt,name=path"`
 	xxx_hidden_Data        []byte                 `protobuf:"bytes,3,opt,name=data"`
 	xxx_hidden_Headers     map[string]string      `protobuf:"bytes,4,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -712,14 +696,11 @@ func (x *RunStreamRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *RunStreamRequest) GetNamespace() string {
+func (x *RunStreamRequest) GetResource() *ResourceObject {
 	if x != nil {
-		if x.xxx_hidden_Namespace != nil {
-			return *x.xxx_hidden_Namespace
-		}
-		return ""
+		return x.xxx_hidden_Resource
 	}
-	return ""
+	return nil
 }
 
 func (x *RunStreamRequest) GetPath() string {
@@ -746,9 +727,8 @@ func (x *RunStreamRequest) GetHeaders() map[string]string {
 	return nil
 }
 
-func (x *RunStreamRequest) SetNamespace(v string) {
-	x.xxx_hidden_Namespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+func (x *RunStreamRequest) SetResource(v *ResourceObject) {
+	x.xxx_hidden_Resource = v
 }
 
 func (x *RunStreamRequest) SetPath(v string) {
@@ -768,11 +748,11 @@ func (x *RunStreamRequest) SetHeaders(v map[string]string) {
 	x.xxx_hidden_Headers = v
 }
 
-func (x *RunStreamRequest) HasNamespace() bool {
+func (x *RunStreamRequest) HasResource() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+	return x.xxx_hidden_Resource != nil
 }
 
 func (x *RunStreamRequest) HasPath() bool {
@@ -789,9 +769,8 @@ func (x *RunStreamRequest) HasData() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *RunStreamRequest) ClearNamespace() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Namespace = nil
+func (x *RunStreamRequest) ClearResource() {
+	x.xxx_hidden_Resource = nil
 }
 
 func (x *RunStreamRequest) ClearPath() {
@@ -807,8 +786,8 @@ func (x *RunStreamRequest) ClearData() {
 type RunStreamRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// namespace identifies the tenant.
-	Namespace *string
+	// The parent resource object
+	Resource *ResourceObject
 	// path is the path part of the channel.
 	Path *string
 	// data is an optional payload sent with the subscription, such as a JSON query.
@@ -821,10 +800,7 @@ func (b0 RunStreamRequest_builder) Build() *RunStreamRequest {
 	m0 := &RunStreamRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	if b.Namespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
-		x.xxx_hidden_Namespace = b.Namespace
-	}
+	x.xxx_hidden_Resource = b.Resource
 	if b.Path != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_Path = b.Path
@@ -921,9 +897,9 @@ var File_plugin_v3_stream_proto protoreflect.FileDescriptor
 
 const file_plugin_v3_stream_proto_rawDesc = "" +
 	"\n" +
-	"\x16plugin/v3/stream.proto\x12\x11grafana.plugin.v3\"\xec\x01\n" +
-	"\x16SubscribeStreamRequest\x12\x1c\n" +
-	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
+	"\x16plugin/v3/stream.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"\x8d\x02\n" +
+	"\x16SubscribeStreamRequest\x12=\n" +
+	"\bresource\x18\x01 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\x12P\n" +
 	"\aheaders\x18\x04 \x03(\v26.grafana.plugin.v3.SubscribeStreamRequest.HeadersEntryR\aheaders\x1a:\n" +
@@ -937,9 +913,9 @@ const file_plugin_v3_stream_proto_rawDesc = "" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSTATUS_OK\x10\x01\x12\x14\n" +
 	"\x10STATUS_NOT_FOUND\x10\x02\x12\x1c\n" +
-	"\x18STATUS_PERMISSION_DENIED\x10\x03\"\xe8\x01\n" +
-	"\x14PublishStreamRequest\x12\x1c\n" +
-	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
+	"\x18STATUS_PERMISSION_DENIED\x10\x03\"\x89\x02\n" +
+	"\x14PublishStreamRequest\x12=\n" +
+	"\bresource\x18\x01 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\x12N\n" +
 	"\aheaders\x18\x04 \x03(\v24.grafana.plugin.v3.PublishStreamRequest.HeadersEntryR\aheaders\x1a:\n" +
@@ -953,9 +929,9 @@ const file_plugin_v3_stream_proto_rawDesc = "" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSTATUS_OK\x10\x01\x12\x14\n" +
 	"\x10STATUS_NOT_FOUND\x10\x02\x12\x1c\n" +
-	"\x18STATUS_PERMISSION_DENIED\x10\x03\"\xe0\x01\n" +
-	"\x10RunStreamRequest\x12\x1c\n" +
-	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
+	"\x18STATUS_PERMISSION_DENIED\x10\x03\"\x81\x02\n" +
+	"\x10RunStreamRequest\x12=\n" +
+	"\bresource\x18\x01 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\x12J\n" +
 	"\aheaders\x18\x04 \x03(\v20.grafana.plugin.v3.RunStreamRequest.HeadersEntryR\aheaders\x1a:\n" +
@@ -984,24 +960,28 @@ var file_plugin_v3_stream_proto_goTypes = []any{
 	nil,                                 // 8: grafana.plugin.v3.SubscribeStreamRequest.HeadersEntry
 	nil,                                 // 9: grafana.plugin.v3.PublishStreamRequest.HeadersEntry
 	nil,                                 // 10: grafana.plugin.v3.RunStreamRequest.HeadersEntry
+	(*ResourceObject)(nil),              // 11: grafana.plugin.v3.ResourceObject
 }
 var file_plugin_v3_stream_proto_depIdxs = []int32{
-	8,  // 0: grafana.plugin.v3.SubscribeStreamRequest.headers:type_name -> grafana.plugin.v3.SubscribeStreamRequest.HeadersEntry
-	0,  // 1: grafana.plugin.v3.SubscribeStreamResponse.status:type_name -> grafana.plugin.v3.SubscribeStreamResponse.Status
-	9,  // 2: grafana.plugin.v3.PublishStreamRequest.headers:type_name -> grafana.plugin.v3.PublishStreamRequest.HeadersEntry
-	1,  // 3: grafana.plugin.v3.PublishStreamResponse.status:type_name -> grafana.plugin.v3.PublishStreamResponse.Status
-	10, // 4: grafana.plugin.v3.RunStreamRequest.headers:type_name -> grafana.plugin.v3.RunStreamRequest.HeadersEntry
-	2,  // 5: grafana.plugin.v3.StreamService.SubscribeStream:input_type -> grafana.plugin.v3.SubscribeStreamRequest
-	6,  // 6: grafana.plugin.v3.StreamService.RunStream:input_type -> grafana.plugin.v3.RunStreamRequest
-	4,  // 7: grafana.plugin.v3.StreamService.PublishStream:input_type -> grafana.plugin.v3.PublishStreamRequest
-	3,  // 8: grafana.plugin.v3.StreamService.SubscribeStream:output_type -> grafana.plugin.v3.SubscribeStreamResponse
-	7,  // 9: grafana.plugin.v3.StreamService.RunStream:output_type -> grafana.plugin.v3.RunStreamResponse
-	5,  // 10: grafana.plugin.v3.StreamService.PublishStream:output_type -> grafana.plugin.v3.PublishStreamResponse
-	8,  // [8:11] is the sub-list for method output_type
-	5,  // [5:8] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	11, // 0: grafana.plugin.v3.SubscribeStreamRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
+	8,  // 1: grafana.plugin.v3.SubscribeStreamRequest.headers:type_name -> grafana.plugin.v3.SubscribeStreamRequest.HeadersEntry
+	0,  // 2: grafana.plugin.v3.SubscribeStreamResponse.status:type_name -> grafana.plugin.v3.SubscribeStreamResponse.Status
+	11, // 3: grafana.plugin.v3.PublishStreamRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
+	9,  // 4: grafana.plugin.v3.PublishStreamRequest.headers:type_name -> grafana.plugin.v3.PublishStreamRequest.HeadersEntry
+	1,  // 5: grafana.plugin.v3.PublishStreamResponse.status:type_name -> grafana.plugin.v3.PublishStreamResponse.Status
+	11, // 6: grafana.plugin.v3.RunStreamRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
+	10, // 7: grafana.plugin.v3.RunStreamRequest.headers:type_name -> grafana.plugin.v3.RunStreamRequest.HeadersEntry
+	2,  // 8: grafana.plugin.v3.StreamService.SubscribeStream:input_type -> grafana.plugin.v3.SubscribeStreamRequest
+	6,  // 9: grafana.plugin.v3.StreamService.RunStream:input_type -> grafana.plugin.v3.RunStreamRequest
+	4,  // 10: grafana.plugin.v3.StreamService.PublishStream:input_type -> grafana.plugin.v3.PublishStreamRequest
+	3,  // 11: grafana.plugin.v3.StreamService.SubscribeStream:output_type -> grafana.plugin.v3.SubscribeStreamResponse
+	7,  // 12: grafana.plugin.v3.StreamService.RunStream:output_type -> grafana.plugin.v3.RunStreamResponse
+	5,  // 13: grafana.plugin.v3.StreamService.PublishStream:output_type -> grafana.plugin.v3.PublishStreamResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_stream_proto_init() }
@@ -1009,6 +989,7 @@ func file_plugin_v3_stream_proto_init() {
 	if File_plugin_v3_stream_proto != nil {
 		return
 	}
+	file_plugin_v3_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

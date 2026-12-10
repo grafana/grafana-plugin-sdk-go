@@ -113,15 +113,52 @@ func TestCheckHealth(t *testing.T) {
 	c := serve(t)
 	ctx := context.Background()
 
-	res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{Namespace: new("default")}.Build())
+	res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.Contains(t, res.GetMessage(), "nobody")
 
-	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginv3.CheckHealthRequest_builder{Namespace: new("default")}.Build())
+	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
-	require.JSONEq(t, `{"namespace":"default","user":"alice"}`, string(res.GetJsonDetails()))
+	require.JSONEq(t, `{"namespace":"default","user":"alice","amplitude":1}`, string(res.GetJsonDetails()))
+
+	t.Run("with a settings object", func(t *testing.T) {
+		res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{
+			Resource: settingsObject(`{"amplitude": 2.5}`),
+		}.Build())
+		require.NoError(t, err)
+		require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+		require.JSONEq(t, `{"namespace":"default","user":"nobody (no access token)",
+			"resource":{"name":"instance","resourceVersion":"7"},"amplitude":2.5}`, string(res.GetJsonDetails()))
+	})
+
+	t.Run("invalid settings fail the check", func(t *testing.T) {
+		for _, jsonData := range []string{`{"amplitude": 0}`, `{"amplitude": "loud"}`} {
+			res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{
+				Resource: settingsObject(jsonData),
+			}.Build())
+			require.NoError(t, err)
+			require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus(), jsonData)
+			require.Contains(t, res.GetMessage(), "settings:", jsonData)
+		}
+	})
+}
+
+// settingsObject is the app's settings object in the default namespace, with jsonData.
+func settingsObject(jsonData string) *pluginv3.ResourceObject {
+	raw := `{"apiVersion": "testapp.grafana.app/v0alpha1", "kind": "Settings",
+		"metadata": {"name": "instance", "namespace": "default", "resourceVersion": "7"},
+		"spec": {"enabled": true, "jsonData": ` + jsonData + `}}`
+	return pluginv3.ResourceObject_builder{
+		Group:     new("testapp.grafana.app"),
+		Version:   new("v0alpha1"),
+		Kind:      new("Settings"),
+		Namespace: new("default"),
+		Name:      new("instance"),
+		Rv:        new("7"),
+		Raw:       []byte(raw),
+	}.Build()
 }
 
 func TestAdmission(t *testing.T) {

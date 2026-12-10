@@ -12,8 +12,8 @@ authentication runs as gRPC interceptors in `plugin.Run`.
 
 The other changes follow from that and from multi-tenant serving:
 
-- **No `PluginContext`.** A request carries its namespace, and its settings object as the parent. The
-  caller's identity is in the `context.Context`. There is no `OrgID`.
+- **No `PluginContext`.** A request carries its settings object as its `resource`, whose namespace
+  names the tenant. The caller's identity is in the `context.Context`. There is no `OrgID`.
 - **No instance management.** One handler serves every tenant, and gets the settings on each request.
 - **No `GrafanaConfig` or `UserAgent`.** Process configuration comes from environment variables.
 - **`CallResource` becomes `CallRoute`**, and **`QueryData` becomes `QueryChunkedData`**.
@@ -58,9 +58,9 @@ return v0adapter.Wrap(a, v0adapter.Options{
 - `CallResource` handlers keep their paths. Grafana sends the settings' `resources` subresource to
   `CallRoute`, and the adapter serves it with the handler.
 - The adapter rebuilds a `PluginContext` from the request: the namespace, and `AppInstanceSettings`
-  from the settings object (`JSONData` from `spec.jsonData`, `DecryptedSecureJSONData` from the
-  decrypted secure values). It has no `OrgID` and no `GrafanaConfig`; code that reads them has to
-  change.
+  from the settings object (`JSONData` from `spec.jsonData`, and for routes `DecryptedSecureJSONData`
+  from the decrypted secure values; a health check's resource carries none). It has no `OrgID` and
+  no `GrafanaConfig`; code that reads them has to change.
 - `instancemgmt` is gone. If the plugin keeps per-instance state, key it by namespace.
 
 [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154) is a ported app that

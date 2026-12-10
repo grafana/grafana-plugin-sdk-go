@@ -419,7 +419,7 @@ func (b0 DataQuery_builder) Build() *DataQuery {
 // QueryChunkedDataRequest is the request for DataService.QueryChunkedData.
 type QueryChunkedDataRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Namespace   *string                `protobuf:"bytes,1,opt,name=namespace"`
+	xxx_hidden_Resource    *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
 	xxx_hidden_Headers     map[string]string      `protobuf:"bytes,2,rep,name=headers" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_Queries     *[]*DataQuery          `protobuf:"bytes,3,rep,name=queries"`
 	xxx_hidden_Format      DataFrameFormat        `protobuf:"varint,4,opt,name=format,enum=grafana.plugin.v3.DataFrameFormat"`
@@ -454,14 +454,11 @@ func (x *QueryChunkedDataRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *QueryChunkedDataRequest) GetNamespace() string {
+func (x *QueryChunkedDataRequest) GetResource() *ResourceObject {
 	if x != nil {
-		if x.xxx_hidden_Namespace != nil {
-			return *x.xxx_hidden_Namespace
-		}
-		return ""
+		return x.xxx_hidden_Resource
 	}
-	return ""
+	return nil
 }
 
 func (x *QueryChunkedDataRequest) GetHeaders() map[string]string {
@@ -489,9 +486,8 @@ func (x *QueryChunkedDataRequest) GetFormat() DataFrameFormat {
 	return DataFrameFormat_DATA_FRAME_FORMAT_UNSPECIFIED
 }
 
-func (x *QueryChunkedDataRequest) SetNamespace(v string) {
-	x.xxx_hidden_Namespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+func (x *QueryChunkedDataRequest) SetResource(v *ResourceObject) {
+	x.xxx_hidden_Resource = v
 }
 
 func (x *QueryChunkedDataRequest) SetHeaders(v map[string]string) {
@@ -507,11 +503,11 @@ func (x *QueryChunkedDataRequest) SetFormat(v DataFrameFormat) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
-func (x *QueryChunkedDataRequest) HasNamespace() bool {
+func (x *QueryChunkedDataRequest) HasResource() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+	return x.xxx_hidden_Resource != nil
 }
 
 func (x *QueryChunkedDataRequest) HasFormat() bool {
@@ -521,9 +517,8 @@ func (x *QueryChunkedDataRequest) HasFormat() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *QueryChunkedDataRequest) ClearNamespace() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Namespace = nil
+func (x *QueryChunkedDataRequest) ClearResource() {
+	x.xxx_hidden_Resource = nil
 }
 
 func (x *QueryChunkedDataRequest) ClearFormat() {
@@ -534,8 +529,8 @@ func (x *QueryChunkedDataRequest) ClearFormat() {
 type QueryChunkedDataRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// namespace identifies the tenant.
-	Namespace *string
+	// The parent resource object
+	Resource *ResourceObject
 	// headers are forwarded request headers.
 	Headers map[string]string
 	// queries are the data queries to run.
@@ -548,10 +543,7 @@ func (b0 QueryChunkedDataRequest_builder) Build() *QueryChunkedDataRequest {
 	m0 := &QueryChunkedDataRequest{}
 	b, x := &b0, m0
 	_, _ = b, x
-	if b.Namespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
-		x.xxx_hidden_Namespace = b.Namespace
-	}
+	x.xxx_hidden_Resource = b.Resource
 	x.xxx_hidden_Headers = b.Headers
 	x.xxx_hidden_Queries = &b.Queries
 	if b.Format != nil {
@@ -872,7 +864,7 @@ var File_plugin_v3_data_proto protoreflect.FileDescriptor
 
 const file_plugin_v3_data_proto_rawDesc = "" +
 	"\n" +
-	"\x14plugin/v3/data.proto\x12\x11grafana.plugin.v3\"O\n" +
+	"\x14plugin/v3/data.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\"O\n" +
 	"\tTimeRange\x12\"\n" +
 	"\rfrom_epoch_ms\x18\x01 \x01(\x03R\vfromEpochMs\x12\x1e\n" +
 	"\vto_epoch_ms\x18\x02 \x01(\x03R\ttoEpochMs\"\xdb\x01\n" +
@@ -885,9 +877,9 @@ const file_plugin_v3_data_proto_rawDesc = "" +
 	"time_range\x18\x04 \x01(\v2\x1c.grafana.plugin.v3.TimeRangeR\ttimeRange\x12\x12\n" +
 	"\x04json\x18\x05 \x01(\fR\x04json\x12\x1d\n" +
 	"\n" +
-	"query_type\x18\x06 \x01(\tR\tqueryType\"\xba\x02\n" +
-	"\x17QueryChunkedDataRequest\x12\x1c\n" +
-	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12Q\n" +
+	"query_type\x18\x06 \x01(\tR\tqueryType\"\xdb\x02\n" +
+	"\x17QueryChunkedDataRequest\x12=\n" +
+	"\bresource\x18\x01 \x01(\v2!.grafana.plugin.v3.ResourceObjectR\bresource\x12Q\n" +
 	"\aheaders\x18\x02 \x03(\v27.grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntryR\aheaders\x126\n" +
 	"\aqueries\x18\x03 \x03(\v2\x1c.grafana.plugin.v3.DataQueryR\aqueries\x12:\n" +
 	"\x06format\x18\x04 \x01(\x0e2\".grafana.plugin.v3.DataFrameFormatR\x06format\x1a:\n" +
@@ -919,20 +911,22 @@ var file_plugin_v3_data_proto_goTypes = []any{
 	(*QueryChunkedDataRequest)(nil),  // 3: grafana.plugin.v3.QueryChunkedDataRequest
 	(*QueryChunkedDataResponse)(nil), // 4: grafana.plugin.v3.QueryChunkedDataResponse
 	nil,                              // 5: grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry
+	(*ResourceObject)(nil),           // 6: grafana.plugin.v3.ResourceObject
 }
 var file_plugin_v3_data_proto_depIdxs = []int32{
 	1, // 0: grafana.plugin.v3.DataQuery.time_range:type_name -> grafana.plugin.v3.TimeRange
-	5, // 1: grafana.plugin.v3.QueryChunkedDataRequest.headers:type_name -> grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry
-	2, // 2: grafana.plugin.v3.QueryChunkedDataRequest.queries:type_name -> grafana.plugin.v3.DataQuery
-	0, // 3: grafana.plugin.v3.QueryChunkedDataRequest.format:type_name -> grafana.plugin.v3.DataFrameFormat
-	0, // 4: grafana.plugin.v3.QueryChunkedDataResponse.format:type_name -> grafana.plugin.v3.DataFrameFormat
-	3, // 5: grafana.plugin.v3.DataService.QueryChunkedData:input_type -> grafana.plugin.v3.QueryChunkedDataRequest
-	4, // 6: grafana.plugin.v3.DataService.QueryChunkedData:output_type -> grafana.plugin.v3.QueryChunkedDataResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	6, // 1: grafana.plugin.v3.QueryChunkedDataRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
+	5, // 2: grafana.plugin.v3.QueryChunkedDataRequest.headers:type_name -> grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry
+	2, // 3: grafana.plugin.v3.QueryChunkedDataRequest.queries:type_name -> grafana.plugin.v3.DataQuery
+	0, // 4: grafana.plugin.v3.QueryChunkedDataRequest.format:type_name -> grafana.plugin.v3.DataFrameFormat
+	0, // 5: grafana.plugin.v3.QueryChunkedDataResponse.format:type_name -> grafana.plugin.v3.DataFrameFormat
+	3, // 6: grafana.plugin.v3.DataService.QueryChunkedData:input_type -> grafana.plugin.v3.QueryChunkedDataRequest
+	4, // 7: grafana.plugin.v3.DataService.QueryChunkedData:output_type -> grafana.plugin.v3.QueryChunkedDataResponse
+	7, // [7:8] is the sub-list for method output_type
+	6, // [6:7] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_data_proto_init() }
@@ -940,6 +934,7 @@ func file_plugin_v3_data_proto_init() {
 	if File_plugin_v3_data_proto != nil {
 		return
 	}
+	file_plugin_v3_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

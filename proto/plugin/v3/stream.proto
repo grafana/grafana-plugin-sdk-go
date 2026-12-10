@@ -4,6 +4,8 @@ edition = "2024";
 
 package grafana.plugin.v3;
 
+import "plugin/v3/common.proto";
+
 // StreamService runs plugin-managed live channels.
 //
 // Copied from the pluginv2 Stream service (proto/backend.proto), without the
@@ -26,8 +28,8 @@ service StreamService {
 
 // SubscribeStreamRequest is the request for StreamService.SubscribeStream.
 message SubscribeStreamRequest {
-  // namespace identifies the tenant.
-  string namespace = 1;
+  // The parent resource object
+  ResourceObject resource = 1;
 
   // path is the path part of the channel.
   string path = 2;
@@ -59,8 +61,8 @@ message SubscribeStreamResponse {
 
 // PublishStreamRequest is the request for StreamService.PublishStream.
 message PublishStreamRequest {
-  // namespace identifies the tenant.
-  string namespace = 1;
+  // The parent resource object
+  ResourceObject resource = 1;
 
   // path is the path part of the channel.
   string path = 2;
@@ -93,8 +95,8 @@ message PublishStreamResponse {
 
 // RunStreamRequest is the request for StreamService.RunStream.
 message RunStreamRequest {
-  // namespace identifies the tenant.
-  string namespace = 1;
+  // The parent resource object
+  ResourceObject resource = 1;
 
   // path is the path part of the channel.
   string path = 2;

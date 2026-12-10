@@ -150,7 +150,7 @@ func TestServerDiagnosticsScope(t *testing.T) {
 			defer cancel()
 
 			req := &pluginv3.CheckHealthRequest{}
-			req.SetNamespace(tt.requestNamespace)
+			req.SetResource(pluginv3.ResourceObject_builder{Namespace: new(tt.requestNamespace)}.Build())
 			_, err := client.CheckHealth(ctx, req)
 			require.Equal(t, tt.health, status.Code(err), "CheckHealth")
 
@@ -197,7 +197,7 @@ func TestServerDataScope(t *testing.T) {
 			defer cancel()
 
 			req := &pluginv3.QueryChunkedDataRequest{}
-			req.SetNamespace(tt.requestNamespace)
+			req.SetResource(pluginv3.ResourceObject_builder{Namespace: new(tt.requestNamespace)}.Build())
 			stream, err := client.QueryChunkedData(ctx, req)
 			require.NoError(t, err)
 			_, err = stream.Recv()

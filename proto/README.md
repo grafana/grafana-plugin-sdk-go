@@ -21,8 +21,9 @@ on `main`, and the services marked pluginv2 below were copied from it.
 | `data.proto` | `DataService`: `QueryChunkedData`, the only query call | pluginv2 `Data` |
 | `stream.proto` | `StreamService`: `SubscribeStream`, `RunStream`, `PublishStream` | pluginv2 `Stream` |
 
-The services copied from pluginv2 have no `PluginContext`. Each request names
-its tenant with `namespace` instead. They also follow buf's STANDARD lint
+The services copied from pluginv2 have no `PluginContext`. Each request has
+`resource` instead: the object it is for, such as the plugin's settings, as a
+`ResourceObject`, whose `namespace` names the tenant. They also follow buf's STANDARD lint
 rules, unlike pluginv2:
 
 - Field names are snake_case. Their JSON names, such as `refId`, are unchanged.

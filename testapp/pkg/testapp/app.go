@@ -91,8 +91,24 @@ func (a *App) HealthChecks() []health.Check {
 	return append(a.App.HealthChecks(), conversionCheck{})
 }
 
-// CheckHealth answers the host's health checks once the named checks pass. It reports the
-// namespace and the caller, so a request's identity is visible from the dev server.
+// healthDetails is the json_details of a health check.
+type healthDetails struct {
+	Namespace string `json:"namespace"`
+	User      string `json:"user"`
+	// Resource names the settings object that was checked, if the request had one.
+	Resource *resourceRef `json:"resource,omitempty"`
+	// Amplitude is the settings' amplitude, when they are valid.
+	Amplitude float64 `json:"amplitude,omitzero"`
+}
+
+type resourceRef struct {
+	Name            string `json:"name"`
+	ResourceVersion string `json:"resourceVersion,omitempty"`
+}
+
+// CheckHealth answers the host's health checks once the named checks pass. It checks the
+// settings, and reports them with the namespace and the caller, so a request's identity and
+// settings are visible from the dev server.
 func (a *App) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 	user := "nobody (no access token)"
 	if info, ok := types.AuthInfoFrom(ctx); ok {
@@ -101,14 +117,26 @@ func (a *App) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest)
 			user = info.GetSubject()
 		}
 	}
-	details, err := json.Marshal(map[string]string{"namespace": req.GetNamespace(), "user": user})
+	obj := req.GetResource()
+	details := healthDetails{Namespace: obj.GetNamespace(), User: user}
+	if obj.GetName() != "" {
+		details.Resource = &resourceRef{Name: obj.GetName(), ResourceVersion: obj.GetRv()}
+	}
+	status := pluginv3.CheckHealthResponse_HEALTH_STATUS_OK
+	message := fmt.Sprintf("testapp is working, called by %s", user)
+	if settings, err := readSettings(obj); err != nil {
+		status, message = pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
+	} else {
+		details.Amplitude = settings.Amplitude
+	}
+	raw, err := json.Marshal(details)
 	if err != nil {
 		return nil, err
 	}
 	return pluginv3.CheckHealthResponse_builder{
-		Status:      pluginv3.CheckHealthResponse_HEALTH_STATUS_OK.Enum(),
-		Message:     new(fmt.Sprintf("testapp is working, called by %s", user)),
-		JsonDetails: details,
+		Status:      &status,
+		Message:     &message,
+		JsonDetails: raw,
 	}.Build(), nil
 }
 

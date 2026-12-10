@@ -329,7 +329,7 @@ func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3
 // CheckHealth implements [clientv3.Client]. Diagnostics name no API group, so
 // they need ClientV3Options.PluginID as the token audience.
 func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-	ctx, err := c.addDiagnosticsMetadata(ctx, in.GetNamespace())
+	ctx, err := c.addDiagnosticsMetadata(ctx, in.GetResource().GetNamespace())
 	if err != nil {
 		return nil, err
 	}

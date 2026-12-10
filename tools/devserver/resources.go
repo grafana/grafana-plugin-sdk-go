@@ -21,12 +21,14 @@ type gvk struct {
 	Kind    string `json:"kind,omitempty"`
 }
 
-// objectMeta is what the dev server reads from an object: its type and namespace.
+// objectMeta is what the dev server reads from an object: its type and identity.
 type objectMeta struct {
 	APIVersion string `json:"apiVersion"`
 	Kind       string `json:"kind"`
 	Metadata   struct {
-		Namespace string `json:"namespace"`
+		Namespace       string `json:"namespace"`
+		Name            string `json:"name"`
+		ResourceVersion string `json:"resourceVersion"`
 	} `json:"metadata"`
 }
 
@@ -70,6 +72,30 @@ func (g gvk) fill(meta objectMeta) gvk {
 
 func (g gvk) proto() *pluginv3.GroupVersionKind {
 	return pluginv3.GroupVersionKind_builder{Group: new(g.Group), Version: new(g.Version), Kind: new(g.Kind)}.Build()
+}
+
+// resourceFrom returns the resource of a health check or a query, a Kubernetes object such as an
+// app's or a data source's settings, as the ResourceObject Grafana would send: its group, version
+// and kind from apiVersion and kind, and its namespace, name and resource version from metadata.
+// No object, or null, is no resource.
+func resourceFrom(object jsontext.Value) (*pluginv3.ResourceObject, error) {
+	raw, meta, err := readObject(object)
+	if err != nil {
+		return nil, fmt.Errorf("resource: %w", err)
+	}
+	if raw == nil {
+		return nil, nil
+	}
+	kind := gvk{}.fill(meta)
+	return pluginv3.ResourceObject_builder{
+		Group:     new(kind.Group),
+		Version:   new(kind.Version),
+		Kind:      new(kind.Kind),
+		Namespace: new(meta.Metadata.Namespace),
+		Name:      new(meta.Metadata.Name),
+		Rv:        new(meta.Metadata.ResourceVersion),
+		Raw:       raw,
+	}.Build(), nil
 }
 
 // rawJSON returns b as JSON: b itself if it is valid JSON, or else a JSON string of it.

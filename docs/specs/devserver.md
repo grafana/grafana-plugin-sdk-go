@@ -33,7 +33,7 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Manifest discovery | Deferred. `DiscoveryService.ListManifests` comes later; until then the dev server needs no manifest. |
 | First features | The health check (`DiagnosticsService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`DataService.QueryChunkedData`) and routes (`RouteService.CallRoute`), then admission (`AdmissionService.AdmissionReview`) and conversion (`ConversionService.ConvertObjects`). |
 | Streaming | Queries and routes stream their responses. The dev server writes each chunk to the browser as newline-delimited JSON as soon as it arrives, so the UI shows chunks as the plugin sends them. Closing the request cancels the call to the plugin. |
-| Friendly request shapes | Queries, routes, admission and conversion take JSON shaped for people, not raw protobuf JSON: objects and query models are JSON rather than base64, times can be relative (`now-1h`), a route is the method and URL path Grafana would pass, with the parent resource as JSON, and the dev server reads the group, version, namespace and resource from the path, and kinds default to the objects' `apiVersion` and `kind`. |
+| Friendly request shapes | Health checks, queries, routes, admission and conversion take JSON shaped for people, not raw protobuf JSON: objects and query models are JSON rather than base64, times can be relative (`now-1h`), a route is the method and URL path Grafana would pass, with the parent resource as JSON, and the dev server reads the group, version, namespace and resource from the path, kinds default to the objects' `apiVersion` and `kind`, and a health check's or query's resource is the object, whose identity the dev server reads from its metadata. |
 | UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
 | Request files | A plugin keeps requests in files, in `testdata/requests` (`--requests`), one folder per kind: `token`, `health`, `query`, `route`, `admission`, `conversion`. A file holds what that section's editor holds, so it can be copied from the page, and each section can load one. A section starts with the file named `default`. `testdata` because the go tool ignores it and tests can read it, which a later harness needs. |
 | Templates | JSON string values in a request or in the token claims are Go templates with `${{ }}` delimiters, filled from the dev server's environment: `${{ .Env.API_KEY }}`, or ``${{ env `NAME` `default` }}``. The delimiters leave Prometheus legend formats (`{{instance}}`) and Grafana variables (`${var}`) alone. The dev server renders them when it sends a request, whether it came from a file or was typed in the page, so secrets stay in the environment: not in the files, the browser or its `localStorage`. Only strings are templates, so a value is never JSON-escaped by hand, and numbers stay numbers. |
@@ -111,7 +111,8 @@ comes from the plugin's gRPC health service (service `plugin`), which server mod
 
 ### HTTP API
 
-The UI uses a JSON API, which also works with `curl`.
+The UI uses a JSON API, which also works with `curl`. Every response, the UI's files included, has
+`Cache-Control: no-store`, so a reload picks up a rebuilt UI and edited request files.
 
 | Method and path | Does |
 | --- | --- |
@@ -194,15 +195,30 @@ The streaming endpoints answer with `application/x-ndjson`: one line per message
 `{"elapsedMs": …, "chunk": …}`, and a last line `{"elapsedMs": …, "result": …}` with the gRPC code,
 the number of chunks and the token sent.
 
-A query request has the fields of `QueryChunkedDataRequest` in protobuf JSON, with two changes. A
-query's `json` is the query model as JSON. Its `timeRange` is `{"from", "to"}`, each epoch
+A query request has the fields of `QueryChunkedDataRequest` in protobuf JSON, with three changes.
+`resource` is the object itself (below). A query's `json` is the query model as JSON. Its `timeRange` is `{"from", "to"}`, each epoch
 milliseconds, RFC 3339, `now` or `now` plus or minus a Go duration. `format` is `JSON`, `ARROW` or
 empty. Each chunk is reported with its ref ID, frame ID, status, error and size, and its frame
 decoded when it is JSON:
 
 ```json
-{"namespace": "default", "format": "JSON",
+{"resource": {"metadata": {"namespace": "default"}}, "format": "JSON",
  "queries": [{"refId": "A", "timeRange": {"from": "now-1h", "to": "now"}, "json": {"chunks": 5}}]}
+```
+
+A health check request is `{"resource", "headers"}`. Without `resource` it checks the plugin as a
+whole.
+
+The `resource` of a health check or a query is a Kubernetes object, such as an app's or a data
+source's settings as Grafana reads them from storage. The dev server fills in the whole
+`ResourceObject` from it: the group, version and kind from `apiVersion` and `kind`, the namespace,
+name and resource version from `metadata`, and `raw` from the object itself. So
+`{"metadata": {"namespace": "default"}}` is the shortest:
+
+```json
+{"resource": {"apiVersion": "example.grafana.app/v1", "kind": "DataSource",
+              "metadata": {"name": "ds1", "namespace": "default", "resourceVersion": "7"},
+              "spec": {"jsonData": {"url": "http://localhost:9090"}}}}
 ```
 
 A route request is the HTTP request Grafana would pass: the method, the path

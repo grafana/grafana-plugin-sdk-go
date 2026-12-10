@@ -10,10 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"google.golang.org/protobuf/encoding/protojson"
-
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 )
 
 // DefaultRequestsDir is where a plugin keeps its request files, relative to the plugin's
@@ -145,7 +141,7 @@ func checkRequest(kind string, content []byte) error {
 	strict := json.RejectUnknownMembers(true)
 	switch kind {
 	case "health":
-		return protojson.Unmarshal(content, &pluginv3.CheckHealthRequest{})
+		return json.Unmarshal(content, &healthRequest{}, strict)
 	case "query":
 		return json.Unmarshal(content, &queryRequest{}, strict)
 	case "route":

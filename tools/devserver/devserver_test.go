@@ -3,6 +3,7 @@ package devserver
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -28,12 +29,18 @@ type fakeDiagnostics struct {
 	calls chan types.AuthInfo
 }
 
+// describeResource describes the resource a health check got: "ok in {namespace}", then the rest.
+func describeResource(s *pluginv3.ResourceObject) string {
+	return fmt.Sprintf("ok in %s: %s/%s %s %s rv %q, %s", s.GetNamespace(),
+		s.GetGroup(), s.GetVersion(), s.GetKind(), s.GetName(), s.GetRv(), s.GetRaw())
+}
+
 func (f *fakeDiagnostics) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 	info, _ := types.AuthInfoFrom(ctx)
 	f.calls <- info
 	return pluginv3.CheckHealthResponse_builder{
 		Status:      pluginv3.CheckHealthResponse_HEALTH_STATUS_OK.Enum(),
-		Message:     new("ok in " + req.GetNamespace()),
+		Message:     new(describeResource(req.GetResource())),
 		JsonDetails: []byte(`{"checked":true}`),
 	}.Build(), nil
 }
@@ -160,7 +167,7 @@ func TestCheckHealth(t *testing.T) {
 		require.NotEmpty(t, out.AccessToken)
 		require.JSONEq(t, `{"checked":true}`, string(out.Details))
 		require.Contains(t, string(out.Response), `"HEALTH_STATUS_OK"`)
-		require.Contains(t, string(out.Response), `"ok in default"`)
+		require.Contains(t, string(out.Response), `"ok in default: `)
 		require.NotContains(t, string(out.Response), "null", "unset fields are left out")
 
 		info := <-diagnostics.calls
@@ -171,11 +178,24 @@ func TestCheckHealth(t *testing.T) {
 
 	t.Run("edited claims", func(t *testing.T) {
 		claims := `{"sub":"access-policy:grafana","namespace":"stacks-9","act":{"sub":"user:42","identifier":"42","type":"user","username":"alice"}}`
-		_, out := postHealth(t, hs.URL, `{"request":{"namespace":"stacks-9"},"accessToken":`+claims+`}`)
+		_, out := postHealth(t, hs.URL, `{"request":{"resource":{"metadata":{"namespace":"stacks-9"}}},"accessToken":`+claims+`}`)
 		require.Equal(t, "OK", out.Code, out.Message)
 		info := <-diagnostics.calls
 		require.Equal(t, "alice", info.GetUsername())
 		require.Equal(t, "stacks-9", info.GetNamespace())
+	})
+
+	t.Run("resource from the object", func(t *testing.T) {
+		_, out := postHealth(t, hs.URL, `{"request":{"resource":
+			{"apiVersion":"example.grafana.app/v1","kind":"Widget","metadata":{"name":"w1","namespace":"default","resourceVersion":"7"}}}}`)
+		require.Equal(t, "OK", out.Code, out.Message)
+		<-diagnostics.calls
+		var res struct {
+			Message string `json:"message"`
+		}
+		require.NoError(t, json.Unmarshal(out.Response, &res))
+		require.Equal(t, `ok in default: example.grafana.app/v1 Widget w1 rv "7", `+
+			`{"apiVersion":"example.grafana.app/v1","kind":"Widget","metadata":{"name":"w1","namespace":"default","resourceVersion":"7"}}`, res.Message)
 	})
 
 	t.Run("no token", func(t *testing.T) {
@@ -196,6 +216,7 @@ func TestCheckHealth(t *testing.T) {
 			`{"accessToken":[1]}`,
 			`{"accessToken":"a string"}`,
 			`{"request":{"unknownField":1}}`,
+			`{"request":{"resource":[1]}}`,
 			`not json`,
 		} {
 			code, _ := postHealth(t, hs.URL, body)
@@ -265,4 +286,15 @@ func TestCheckLoopback(t *testing.T) {
 	}
 	_, err := New("0.0.0.0:7701")
 	require.Error(t, err)
+}
+
+func TestNoCache(t *testing.T) {
+	hs := newTestServer(t, startPlugin(t, &fakeDiagnostics{calls: make(chan types.AuthInfo, 1)}))
+	for _, path := range []string{"/", "/assets/index.js", "/api/files", "/api/defaults"} {
+		res, err := http.Get(hs.URL + path) //nolint:noctx
+		require.NoError(t, err)
+		_ = res.Body.Close()
+		require.Equal(t, http.StatusOK, res.StatusCode, path)
+		require.Equal(t, "no-store", res.Header.Get("Cache-Control"), path)
+	}
 }

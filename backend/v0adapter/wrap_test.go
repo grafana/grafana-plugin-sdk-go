@@ -183,18 +183,24 @@ func TestWrapCheckHealth(t *testing.T) {
 		return &CheckHealthResult{Status: HealthStatusError, Message: "bad settings"}, nil
 	})})
 	res, err := a.(appadapter.CheckHealthHandler).CheckHealth(context.Background(), pluginv3.CheckHealthRequest_builder{
-		Namespace: new("stacks-1"),
-		Headers:   map[string]string{"X-Test": "yes"},
-		Parent: pluginv3.RouteResource_builder{
-			Resource: new("app"), Name: new("instance"), Rv: new("42"), Raw: []byte(settingsJSON),
-			DecryptedSecureValues: map[string]string{"apiKey": "test-value"},
+		Headers: map[string]string{"X-Test": "yes"},
+		Resource: pluginv3.ResourceObject_builder{
+			Group: new("my-app"), Version: new("v0alpha1"), Kind: new("Settings"),
+			Namespace: new("stacks-1"), Name: new("instance"), Rv: new("42"), Raw: []byte(settingsJSON),
 		}.Build(),
 	}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
 	require.Equal(t, "bad settings", res.GetMessage())
 	require.Equal(t, "yes", got.Headers["X-Test"])
-	requireSettingsContext(t, got.PluginContext)
+	// The settings object carries no decrypted secure values.
+	pc := got.PluginContext
+	require.Equal(t, "my-app", pc.PluginID)
+	require.Equal(t, "stacks-1", pc.Namespace)
+	require.NotNil(t, pc.AppInstanceSettings)
+	require.JSONEq(t, `{"message":"hi"}`, string(pc.AppInstanceSettings.JSONData))
+	require.Empty(t, pc.AppInstanceSettings.DecryptedSecureJSONData)
+	require.Equal(t, "42", pc.AppInstanceSettings.ResourceVersion)
 
 	// Without a handler, a health check passes.
 	res, err = Wrap(&baseApp{}, Options{}).(appadapter.CheckHealthHandler).CheckHealth(context.Background(), &pluginv3.CheckHealthRequest{})

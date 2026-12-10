@@ -122,7 +122,7 @@ func (w *wrapped) NamedRunners() map[string]app.Runnable {
 }
 
 // CheckHealth implements appadapter.CheckHealthHandler, converting the v3 request to the
-// v2-style one, with the settings from the request's parent.
+// v2-style one, with the settings from the request's settings object.
 func (w *wrapped) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 	if w.health == nil {
 		if h, ok := w.App.(appadapter.CheckHealthHandler); ok {
@@ -131,18 +131,14 @@ func (w *wrapped) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequ
 		return healthResponse(pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, "OK", nil), nil
 	}
 	info := &resource.RouteRequestInfo{}
-	info.Namespace = req.GetNamespace()
-	if p := req.GetParent(); p != nil {
-		info.Plural = p.GetResource()
-		info.Name = p.GetName()
-		info.ResourceVersion = p.GetRv()
-		info.Parent = p.GetRaw()
-		if values := p.GetDecryptedSecureValues(); len(values) > 0 {
-			info.DecryptedSecureValues = make(resource.DecryptedSecureValues, len(values))
-			for k, v := range values {
-				info.DecryptedSecureValues[k] = resource.RawSecureValue(v)
-			}
-		}
+	if s := req.GetResource(); s != nil {
+		info.Group = s.GetGroup()
+		info.Version = s.GetVersion()
+		info.Kind = s.GetKind()
+		info.Namespace = s.GetNamespace()
+		info.Name = s.GetName()
+		info.ResourceVersion = s.GetRv()
+		info.Parent = s.GetRaw()
 	}
 	pc, err := pluginContext(info)
 	if err != nil {

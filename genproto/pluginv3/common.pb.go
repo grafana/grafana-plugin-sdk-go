@@ -437,11 +437,13 @@ func (b0 GroupVersionResource_builder) Build() *GroupVersionResource {
 // identify it.
 type ResourceObject struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Type        *GroupVersionResource  `protobuf:"bytes,1,opt,name=type"`
-	xxx_hidden_Namespace   *string                `protobuf:"bytes,3,opt,name=namespace"`
-	xxx_hidden_Name        *string                `protobuf:"bytes,4,opt,name=name"`
-	xxx_hidden_Rv          *string                `protobuf:"bytes,5,opt,name=rv"`
-	xxx_hidden_Raw         []byte                 `protobuf:"bytes,6,opt,name=raw"`
+	xxx_hidden_Group       *string                `protobuf:"bytes,1,opt,name=group"`
+	xxx_hidden_Version     *string                `protobuf:"bytes,2,opt,name=version"`
+	xxx_hidden_Kind        *string                `protobuf:"bytes,3,opt,name=kind"`
+	xxx_hidden_Namespace   *string                `protobuf:"bytes,4,opt,name=namespace"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,5,opt,name=name"`
+	xxx_hidden_Rv          *string                `protobuf:"bytes,6,opt,name=rv"`
+	xxx_hidden_Raw         []byte                 `protobuf:"bytes,7,opt,name=raw"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -473,11 +475,34 @@ func (x *ResourceObject) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *ResourceObject) GetType() *GroupVersionResource {
+func (x *ResourceObject) GetGroup() string {
 	if x != nil {
-		return x.xxx_hidden_Type
+		if x.xxx_hidden_Group != nil {
+			return *x.xxx_hidden_Group
+		}
+		return ""
 	}
-	return nil
+	return ""
+}
+
+func (x *ResourceObject) GetVersion() string {
+	if x != nil {
+		if x.xxx_hidden_Version != nil {
+			return *x.xxx_hidden_Version
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ResourceObject) GetKind() string {
+	if x != nil {
+		if x.xxx_hidden_Kind != nil {
+			return *x.xxx_hidden_Kind
+		}
+		return ""
+	}
+	return ""
 }
 
 func (x *ResourceObject) GetNamespace() string {
@@ -517,23 +542,34 @@ func (x *ResourceObject) GetRaw() []byte {
 	return nil
 }
 
-func (x *ResourceObject) SetType(v *GroupVersionResource) {
-	x.xxx_hidden_Type = v
+func (x *ResourceObject) SetGroup(v string) {
+	x.xxx_hidden_Group = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+}
+
+func (x *ResourceObject) SetVersion(v string) {
+	x.xxx_hidden_Version = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+}
+
+func (x *ResourceObject) SetKind(v string) {
+	x.xxx_hidden_Kind = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *ResourceObject) SetNamespace(v string) {
 	x.xxx_hidden_Namespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
 }
 
 func (x *ResourceObject) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *ResourceObject) SetRv(v string) {
 	x.xxx_hidden_Rv = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
 }
 
 func (x *ResourceObject) SetRaw(v []byte) {
@@ -541,74 +577,102 @@ func (x *ResourceObject) SetRaw(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_Raw = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
-func (x *ResourceObject) HasType() bool {
+func (x *ResourceObject) HasGroup() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Type != nil
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
 }
 
-func (x *ResourceObject) HasNamespace() bool {
+func (x *ResourceObject) HasVersion() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
-func (x *ResourceObject) HasName() bool {
+func (x *ResourceObject) HasKind() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *ResourceObject) HasRv() bool {
+func (x *ResourceObject) HasNamespace() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *ResourceObject) HasRaw() bool {
+func (x *ResourceObject) HasName() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *ResourceObject) ClearType() {
-	x.xxx_hidden_Type = nil
+func (x *ResourceObject) HasRv() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *ResourceObject) HasRaw() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *ResourceObject) ClearGroup() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Group = nil
+}
+
+func (x *ResourceObject) ClearVersion() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Version = nil
+}
+
+func (x *ResourceObject) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Kind = nil
 }
 
 func (x *ResourceObject) ClearNamespace() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
 	x.xxx_hidden_Namespace = nil
 }
 
 func (x *ResourceObject) ClearName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
 	x.xxx_hidden_Name = nil
 }
 
 func (x *ResourceObject) ClearRv() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
 	x.xxx_hidden_Rv = nil
 }
 
 func (x *ResourceObject) ClearRaw() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_Raw = nil
 }
 
 type ResourceObject_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// type identifies the resource endpoint. For plugins, its group is usually
-	// the plugin identifier.
-	Type *GroupVersionResource
+	// group is the API group.
+	Group *string
+	// version is the API version, such as v1 or v2beta1.
+	Version *string
+	// kind is the capitalized, singular kind name.
+	Kind *string
 	// namespace identifies the tenant or resource namespace.
 	Namespace *string
 	// name is the resource name.
@@ -623,21 +687,32 @@ func (b0 ResourceObject_builder) Build() *ResourceObject {
 	m0 := &ResourceObject{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Type = b.Type
+	if b.Group != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		x.xxx_hidden_Group = b.Group
+	}
+	if b.Version != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		x.xxx_hidden_Version = b.Version
+	}
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		x.xxx_hidden_Kind = b.Kind
+	}
 	if b.Namespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
 		x.xxx_hidden_Namespace = b.Namespace
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Rv != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_Rv = b.Rv
 	}
 	if b.Raw != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
 		x.xxx_hidden_Raw = b.Raw
 	}
 	return m0
@@ -717,13 +792,15 @@ const file_plugin_v3_common_proto_rawDesc = "" +
 	"\x14GroupVersionResource\x12\x14\n" +
 	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1a\n" +
-	"\bresource\x18\x03 \x01(\tR\bresource\"\xa1\x01\n" +
-	"\x0eResourceObject\x12;\n" +
-	"\x04type\x18\x01 \x01(\v2'.grafana.plugin.v3.GroupVersionResourceR\x04type\x12\x1c\n" +
-	"\tnamespace\x18\x03 \x01(\tR\tnamespace\x12\x12\n" +
-	"\x04name\x18\x04 \x01(\tR\x04name\x12\x0e\n" +
-	"\x02rv\x18\x05 \x01(\tR\x02rv\x12\x10\n" +
-	"\x03raw\x18\x06 \x01(\fR\x03raw\"$\n" +
+	"\bresource\x18\x03 \x01(\tR\bresource\"\xa8\x01\n" +
+	"\x0eResourceObject\x12\x14\n" +
+	"\x05group\x18\x01 \x01(\tR\x05group\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1c\n" +
+	"\tnamespace\x18\x04 \x01(\tR\tnamespace\x12\x12\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02rv\x18\x06 \x01(\tR\x02rv\x12\x10\n" +
+	"\x03raw\x18\a \x01(\fR\x03raw\"$\n" +
 	"\n" +
 	"StringList\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\tR\x06valuesB\xd0\x01\n" +
@@ -738,12 +815,11 @@ var file_plugin_v3_common_proto_goTypes = []any{
 	(*StringList)(nil),           // 4: grafana.plugin.v3.StringList
 }
 var file_plugin_v3_common_proto_depIdxs = []int32{
-	2, // 0: grafana.plugin.v3.ResourceObject.type:type_name -> grafana.plugin.v3.GroupVersionResource
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0, // [0:0] is the sub-list for method output_type
+	0, // [0:0] is the sub-list for method input_type
+	0, // [0:0] is the sub-list for extension type_name
+	0, // [0:0] is the sub-list for extension extendee
+	0, // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_common_proto_init() }

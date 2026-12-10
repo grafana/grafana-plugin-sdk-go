@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -29,7 +30,7 @@ func TestQueryChunkedData(t *testing.T) {
 		}.Build()
 	}
 	stream, err := c.data.QueryChunkedData(c.as(t, ctx, "alice", "default"), pluginv3.QueryChunkedDataRequest_builder{
-		Namespace: new("default"),
+		Resource: pluginv3.ResourceObject_builder{Namespace: new("default")}.Build(),
 		Queries: []*pluginv3.DataQuery{
 			query("A", `{"chunks": 3, "rows": 2, "delayMs": 1}`),
 			query("B", `{"chunks": 1, "rows": 1, "delayMs": 0, "error": "boom"}`),
@@ -74,4 +75,54 @@ func TestQueryChunkedData(t *testing.T) {
 	require.Contains(t, cc[0].GetError(), "chunks and rows")
 
 	require.Equal(t, before+3, counterValue(t, "testapp_queries_total"))
+}
+
+func TestQuerySettings(t *testing.T) {
+	c := serve(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	query := func(settings *pluginv3.ResourceObject) []*pluginv3.QueryChunkedDataResponse {
+		t.Helper()
+		stream, err := c.data.QueryChunkedData(ctx, pluginv3.QueryChunkedDataRequest_builder{
+			Resource: settings,
+			Format:   pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON.Enum(),
+			Queries: []*pluginv3.DataQuery{
+				pluginv3.DataQuery_builder{RefId: new("A"), Json: []byte(`{"chunks": 1, "rows": 5, "delayMs": 0}`)}.Build(),
+				pluginv3.DataQuery_builder{RefId: new("B"), Json: []byte(`{"chunks": 1, "rows": 5, "delayMs": 0}`)}.Build(),
+			},
+		}.Build())
+		require.NoError(t, err)
+		var chunks []*pluginv3.QueryChunkedDataResponse
+		for {
+			chunk, err := stream.Recv()
+			if errors.Is(err, io.EOF) {
+				return chunks
+			}
+			require.NoError(t, err)
+			chunks = append(chunks, chunk)
+		}
+	}
+
+	t.Run("scale and unit", func(t *testing.T) {
+		chunks := query(settingsObject(`{"amplitude": 10, "unit": "celsius"}`))
+		require.Len(t, chunks, 2)
+		var frame data.Frame
+		require.NoError(t, json.Unmarshal(chunks[0].GetFrame(), &frame))
+		value := frame.Fields[1]
+		require.Equal(t, "celsius", value.Config.Unit)
+		peak := 0.0
+		for i := range value.Len() {
+			peak = max(peak, value.At(i).(float64))
+		}
+		require.InDelta(t, 10*math.Sin(2*math.Pi/5), peak, 1e-9, "the wave is scaled by the amplitude")
+	})
+
+	t.Run("invalid settings are each query's error", func(t *testing.T) {
+		chunks := query(settingsObject(`{"amplitude": -1}`))
+		require.Len(t, chunks, 2)
+		for _, chunk := range chunks {
+			require.EqualValues(t, http.StatusBadRequest, chunk.GetStatus())
+			require.Equal(t, "settings: amplitude must be above 0", chunk.GetError())
+		}
+	})
 }
