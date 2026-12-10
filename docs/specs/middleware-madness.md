@@ -2,7 +2,8 @@
 
 Why v3 has one auth filter and almost nothing else between the wire and a plugin handler.
 
-Status: motivation for the [v3 plan](v3-plan.md). The decision is in its "API types" row.
+Status: motivation for the [v3 plan](v3-plan.md). The decision is in its "API types" row. For
+the short version, see [Why v3](../why-v3.md#no-middleware-madness).
 
 ## The problem
 

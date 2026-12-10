@@ -38,7 +38,7 @@ generated types. Data source settings become kinds too (phase 2).
 ## No middleware madness
 
 v0 wraps each handler in a chain: tenant ID, logger, tracing, metrics, error source, chunked
-responses, HAR capture and alert forwarding, after the wrappers Grafana adds. A plugin cannot tell
+responses, header forwarding, HAR capture and alert forwarding, after the wrappers Grafana adds. A plugin cannot tell
 which layers ran or where a value came from, and adding one method touches a dozen files.
 
 In v3, handlers take and return the generated protobuf messages, with no conversion layer and no
