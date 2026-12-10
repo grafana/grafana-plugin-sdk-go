@@ -11,9 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
 func TestManifestGenerator_Proxy(t *testing.T) {
@@ -67,35 +66,27 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						require.Contains(t, cueerrors.Details(err, nil), tc.wantErr)
 						return
 					}
-					versions := []string{jennies.VersionV1Alpha1, jennies.VersionV1Alpha2}
-					if source.name == "openapi" || source.name == "imported" {
-						versions = []string{jennies.VersionV1Alpha2}
-					}
-					for _, version := range versions {
-						files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", Version: version}).Generate(manifest)
-						if tc.wantErr != "" {
-							require.ErrorContains(t, err, tc.wantErr)
-							require.ErrorContains(t, err, "v1 GET "+source.path+": invalid "+routes.ExtensionProxy)
-							continue
-						}
+					files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json"}).Generate(manifest)
+					if tc.wantErr != "" {
+						require.ErrorContains(t, err, tc.wantErr)
+						require.ErrorContains(t, err, "v1 GET "+source.path+": invalid "+routes.ExtensionProxy)
+					} else {
 						require.NoError(t, err)
 						require.Len(t, files, 1)
-						if version == jennies.VersionV1Alpha2 {
-							var output struct {
-								Spec v1alpha2.AppManifestSpec `json:"spec"`
-							}
-							require.NoError(t, json.Unmarshal(files[0].Data, &output))
-							data, err := output.Spec.ToManifestData()
-							require.NoError(t, err)
-							op := data.Versions[0].OpenAPI.Paths[source.path].Get
-							require.NotNil(t, op)
-							target, declared, err := routes.ProxyTargetFromOperation(op)
-							require.NoError(t, err)
-							require.True(t, declared)
-							require.Equal(t, types.RoleEditor, target.ReqRole)
-							require.Equal(t, "{{.URL}}/api", target.URL)
-							require.Equal(t, "Bearer {{.SecureJsonData.token | orEmpty}}", target.Headers[0].Content)
+						var output struct {
+							Spec v1alpha2.AppManifestSpec `json:"spec"`
 						}
+						require.NoError(t, json.Unmarshal(files[0].Data, &output))
+						data, err := output.Spec.ToManifestData()
+						require.NoError(t, err)
+						op := data.Versions[0].OpenAPI.Paths[source.path].Get
+						require.NotNil(t, op)
+						target, declared, err := routes.ProxyTargetFromOperation(op)
+						require.NoError(t, err)
+						require.True(t, declared)
+						require.Equal(t, types.RoleEditor, target.ReqRole)
+						require.Equal(t, "{{.URL}}/api", target.URL)
+						require.Equal(t, "Bearer {{.SecureJsonData.token | orEmpty}}", target.Headers[0].Content)
 					}
 					_, err = ManifestGoGenerator(ManifestGoGeneratorConfig{Package: "manifestdata", SkipImportsProcess: true}).Generate(manifest)
 					if tc.wantErr != "" {

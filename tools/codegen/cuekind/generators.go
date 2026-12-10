@@ -80,16 +80,14 @@ type ManifestGeneratorConfig struct {
 	// The encoder is still selected by Extension.
 	FileName       string
 	IncludeSchemas bool
-	Version        string
 }
 
 func ManifestGenerator(cfg ManifestGeneratorConfig) *codejen.JennyList[codegen.AppManifest] {
 	generator := &jennies.ManifestGenerator{
-		Encoder:         jsonEncoder,
-		FileExtension:   cfg.Extension,
-		FileName:        cfg.FileName,
-		IncludeSchemas:  cfg.IncludeSchemas,
-		ManifestVersion: cfg.Version,
+		Encoder:        jsonEncoder,
+		FileExtension:  cfg.Extension,
+		FileName:       cfg.FileName,
+		IncludeSchemas: cfg.IncludeSchemas,
 	}
 
 	switch cfg.Extension {

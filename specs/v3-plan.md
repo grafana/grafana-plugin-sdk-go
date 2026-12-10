@@ -37,6 +37,8 @@ These are settled. Changing one means updating this list and the design doc.
 | App plugins | `plugin.Run` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
 | App-sdk packages | Move into `…/v3` under their app-sdk names and paths (`app`, `resource`, `simple`, …), so an app changes only its import prefix. `k8s`, which holds only the HTTP resource client, is renamed `apiclient`. `operator` was not kept (see the next row); it can be copied back from app-sdk if needed. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
+| App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
+| SDK kinds layout | The kinds the SDK owns (AppManifest, RouteBackend) are laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events will come from a resourcebus client. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request has a `parent` like `CallRoute`, and `CollectMetrics`, which is process-wide), Data (`QueryChunkedData` only) and Stream. |
@@ -52,7 +54,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Feature flags | `featureflags.New` returns an OpenFeature client configured from the process environment: OFREP when `GF_INSTANCE_OPENFEATURE_PROVIDER_URL` is set (results cached for `GF_INSTANCE_OPENFEATURE_CACHE_TTL`, or a minute), else the toggles in `GF_INSTANCE_FEATURE_TOGGLES_ENABLE`. The provider is registered under its own OpenFeature domain, not the default. Every evaluation targets the request namespace (`auth.RequestNamespace`) and carries the host's `GF_INSTANCE_OPENFEATURE_CONTEXT` attributes. It replaces v0's per-request `GrafanaCfg.OpenFeature()`. Grafana sends the `GF_INSTANCE_OPENFEATURE_*` variables only per request today, so it must also set them in the plugin's environment. |
 | Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (`backend/status`), and the two feature-toggle constants (`config`). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v3 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
 | Opt-in packages | `data/arrow`, `resourcebus/nats` and `featureflags` stay in the main module, and only the plugins that import them link arrow-go, nats or OpenFeature. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
-| OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi`, `app/appmanifest/v1alpha1` and `app/manifestdata` (Grafana's manifest serving) links it. |
+| OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi` itself links it: nothing else in the runtime module imports `openapi`. |
 | v0 adapter | `…/v3/backend/v0adapter` serves existing v2-style handlers through v3, so a plugin can move its entry point before its handlers. It cannot import v0 (v0 and v3 conflict at init), so it mirrors v0's request types. App `CallResource` maps onto `CallRoute`: Grafana forwards the settings' `resources` subresource there, with the settings object as parent. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
@@ -169,8 +171,8 @@ Done:
   `ChunkedDataWriter` now writes `pluginv3.QueryChunkedDataResponse`. Until the next item lands, a
   datasource cannot be served on v3.
 - [x] Drop client-go, watch and native Kubernetes (`6092d0f`, `6be08fb`). The root module no longer
-  requires `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`; `tools` uses
-  apiextensions only in tests.
+  requires `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`; `tools` used
+  apiextensions only in tests, until the CRD removal below.
   - The resource and schemaless clients (in `k8s`, now `apiclient`) send plain HTTP requests to `/apis` through
     `apiclient.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
     Discovery is a GET. The package holds only this client.
@@ -184,9 +186,28 @@ Done:
   - `simple` serves admission, conversion and routes; its informers, watchers, reconcilers and
     unmanaged kinds are gone. `Converter` and `RawKind` moved from `k8s` to `simple`.
   - `tools/codegen` no longer generates CRDs or operator and app scaffolding. The `genCRDs` CUE field
-    is kept, deprecated and ignored.
+    was kept, deprecated and ignored, until the CRD removal below.
   - The todo app builds without client-go, with its watchers left unwired (`TODO(resourcebus)`). A
     stripped linux/amd64 build (`-ldflags '-w -s'`) went from 31.2 MB to 26.9 MB (-13.8%).
+- [x] Lay out the SDK's own kinds as Grafana's apps are, and remove CRDs and AppManifest v1alpha1.
+  - The CUE moved from `app/` to `kinds/` (CUE module `github.com/grafana/grafana-plugin-sdk-go/v3/kinds`,
+    with the codegen settings in `config.cue`), and the generated code from `app/appmanifest`,
+    `app/manifestdata` and `app/definitions` to `apis/`. `mage kinds` runs the `tools` CLI on `kinds/`. Its
+    output matches the moved files except for import paths and the generated `OpenAPIModelName`s, which
+    follow the Go package path (the committed files had kept app-sdk's).
+  - Removed: AppManifest v1alpha1 (its CUE, package, conversion and tests, and its entries in
+    `manifestdata` and the manifest JSON); the CRD JSON files in `app/definitions`; the AppManifest
+    app's permission on `apiextensions.k8s.io/customresourcedefinitions`; `openapi.CRDMap`, `CRDSchema`
+    and `ResolveCRDSchema`; `app.ParsedCRDSchemaKindName` and the CRD-shaped input that
+    `VersionSchema` accepted (a CRD `openAPIV3Schema`, or a kind's fields without the kind); and from
+    codegen, `definitions.genCRDs`, `definitions.manifestVersion` and the `--crdmanifest` migration
+    hint. Manifest output is always v1alpha2. `tools` no longer requires `apiextensions-apiserver`.
+  - The codegen default `goGenPath` changed from `pkg/generated/` to `pkg/apis/`.
+  - Nothing in the runtime module imports `openapi` now, so the `openapi-package` depguard rule and
+    `TestOpenAPIToolingStaysOutOfRuntime` exempt only `openapi` itself.
+  - Grafana's app configs set `genCRDs: false`, which the closed `#DefinitionsConfig` now rejects, and
+    Grafana calls `AsCRDOpenAPI3` (app-sdk's `CRDSchema`) to validate dashboard preferences, alert rules
+    and custom manifests. Both need changing when Grafana moves to the v3 CLI and module.
 
 To do:
 

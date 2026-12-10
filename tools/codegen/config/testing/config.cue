@@ -8,7 +8,6 @@ configA: {
 		manifestSchemas:  false
 		encoding:         "yaml"
 		path:             "custom/defs"
-		manifestVersion:  "v1alpha1"
 		manifestFileName: "custom-manifest.yaml"
 	}
 	codegen: {

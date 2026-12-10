@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
@@ -30,7 +30,7 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 		t.Run(encoding, func(t *testing.T) {
 			generator := &jennies.ManifestGenerator{
 				Encoder: jsonEncoder, FileExtension: encoding,
-				IncludeSchemas: true, ManifestVersion: jennies.VersionV1Alpha2,
+				IncludeSchemas: true,
 			}
 			if encoding == "yaml" {
 				generator.Encoder = yaml.Marshal
@@ -247,7 +247,6 @@ func TestManifestGenerator(t *testing.T) {
 		files, err := ManifestGenerator(ManifestGeneratorConfig{
 			Extension:      "json",
 			IncludeSchemas: true,
-			Version:        jennies.VersionV1Alpha2,
 		}).Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
@@ -264,7 +263,6 @@ func TestManifestGenerator(t *testing.T) {
 			Extension:      "json",
 			FileName:       "my-manifest.json",
 			IncludeSchemas: true,
-			Version:        jennies.VersionV1Alpha1,
 		}).Generate(kinds...)
 		require.NoError(t, err)
 		require.Len(t, files, 1)
@@ -277,7 +275,6 @@ func TestManifestGenerator(t *testing.T) {
 		files, err := ManifestGenerator(ManifestGeneratorConfig{
 			Extension:      "yaml",
 			IncludeSchemas: true,
-			Version:        jennies.VersionV1Alpha1,
 		}).Generate(kinds...)
 		require.NoError(t, err)
 		require.Len(t, files, 1)
@@ -296,7 +293,6 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 			files, err := ManifestGenerator(ManifestGeneratorConfig{
 				Extension:      extension,
 				IncludeSchemas: true,
-				Version:        jennies.VersionV1Alpha2,
 			}).Generate(manifests...)
 			require.NoError(t, err)
 			require.Len(t, files, 1)
@@ -383,7 +379,7 @@ func TestManifestGenerator_RoleKinds(t *testing.T) {
 			require.NoError(t, err)
 			manifests, err := parser.ManifestParser().Parse("manifest")
 			if err == nil {
-				_, err = ManifestGenerator(ManifestGeneratorConfig{Extension: "json", Version: jennies.VersionV1Alpha2}).Generate(manifests...)
+				_, err = ManifestGenerator(ManifestGeneratorConfig{Extension: "json"}).Generate(manifests...)
 			}
 			if tc.errContains == "" {
 				require.NoError(t, err)

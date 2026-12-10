@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -44,28 +43,7 @@ func TestKubeDefinitions(t *testing.T) {
 		ref:    ref,
 		err:    errors.New("unable to locate openAPI definition for kind Foo"),
 	}, {
-		name:   "spec (CRD-shape)",
-		schema: []byte(`{"spec":{"type":"object","properties":{"foo":{"type":"string"}}}}`),
-		gvk:    gvk,
-		ref:    ref,
-		want: map[string]common.OpenAPIDefinition{
-			"test.grafana.app/v1.Foo": kubeOpenAPIKindWithProps(ref, map[string]spec.SchemaProps{
-				"spec": {
-					Type: spec.StringOrArray{"object"},
-					Properties: map[string]spec.Schema{
-						"foo": {
-							SchemaProps: spec.SchemaProps{
-								Type: []string{"string"},
-							},
-						},
-					},
-				},
-			}),
-			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
-		},
-		err: nil,
-	}, {
-		name:   "spec (OpenAPI-shape)",
+		name:   "spec",
 		schema: []byte(`{"components":{"schemas":{"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"foo":{"type":"string"}}}}}}}}`),
 		gvk:    gvk,
 		ref:    ref,
@@ -86,46 +64,7 @@ func TestKubeDefinitions(t *testing.T) {
 		},
 		err: nil,
 	}, {
-		name:   "dependencies (CRD-shape)",
-		schema: []byte(`{"#foo":{"type":"object","properties":{"foobar":{"type":"string"}}},"spec":{"type":"object","properties":{"foo":{"type":"string"},"bar":{"$ref":"#/components/schemas/#foo"}}}}`),
-		gvk:    gvk,
-		ref:    ref,
-		want: map[string]common.OpenAPIDefinition{
-			"test.grafana.app/v1.Foo": kubeOpenAPIKindWithProps(ref, map[string]spec.SchemaProps{
-				"spec": {
-					Type: spec.StringOrArray{"object"},
-					Properties: map[string]spec.Schema{
-						"foo": {
-							SchemaProps: spec.SchemaProps{
-								Type: []string{"string"},
-							},
-						},
-						"bar": {
-							SchemaProps: spec.SchemaProps{
-								Ref: ref("test.grafana.app/v1.Foo#foo"),
-							},
-						},
-					},
-				},
-			}, "test.grafana.app/v1.Foo#foo"),
-			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
-			"test.grafana.app/v1.Foo#foo": common.OpenAPIDefinition{
-				Schema: spec.Schema{
-					SchemaProps: spec.SchemaProps{
-						Type: spec.StringOrArray{"object"},
-						Properties: map[string]spec.Schema{
-							"foobar": {
-								SchemaProps: spec.SchemaProps{
-									Type: []string{"string"},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-	}, {
-		name:   "dependencies (OpenAPI-shape)",
+		name:   "dependencies",
 		schema: []byte(`{"components":{"schemas":{"#foo":{"type":"object","properties":{"foobar":{"type":"string"}}},"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"foo":{"type":"string"},"bar":{"$ref":"#/components/schemas/#foo"}}}}}}}}`),
 		gvk:    gvk,
 		ref:    ref,
@@ -164,37 +103,7 @@ func TestKubeDefinitions(t *testing.T) {
 			},
 		},
 	}, {
-		name:   "additional subresources (CRD-shape)",
-		schema: []byte(`{"status":{"type":"object","properties":{"foobar":{"type":"string"}}},"spec":{"type":"object","properties":{"foo":{"type":"string"}}}}`),
-		gvk:    gvk,
-		ref:    ref,
-		want: map[string]common.OpenAPIDefinition{
-			"test.grafana.app/v1.Foo": kubeOpenAPIKindWithProps(ref, map[string]spec.SchemaProps{
-				"spec": {
-					Type: spec.StringOrArray{"object"},
-					Properties: map[string]spec.Schema{
-						"foo": {
-							SchemaProps: spec.SchemaProps{
-								Type: []string{"string"},
-							},
-						},
-					},
-				},
-				"status": {
-					Type: spec.StringOrArray{"object"},
-					Properties: map[string]spec.Schema{
-						"foobar": {
-							SchemaProps: spec.SchemaProps{
-								Type: []string{"string"},
-							},
-						},
-					},
-				},
-			}),
-			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
-		},
-	}, {
-		name:   "additional subresources (OpenAPI-shape)",
+		name:   "additional subresources",
 		schema: []byte(`{"components":{"schemas":{"Foo":{"type":"object","properties":{"status":{"type":"object","properties":{"foobar":{"type":"string"}}},"spec":{"type":"object","properties":{"foo":{"type":"string"}}}}}}}}`),
 		gvk:    gvk,
 		ref:    ref,
@@ -224,21 +133,7 @@ func TestKubeDefinitions(t *testing.T) {
 			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
 		},
 	}, {
-		name:   "freeform additionalProperties (CRD-shape)",
-		schema: []byte(`{"spec":{"type":"object","additionalProperties":true}}`),
-		gvk:    gvk,
-		ref:    ref,
-		want: map[string]common.OpenAPIDefinition{
-			"test.grafana.app/v1.Foo": withPreserveUnknownFields(kubeOpenAPIKindWithProps(ref, map[string]spec.SchemaProps{
-				"spec": {
-					Type:                 spec.StringOrArray{"object"},
-					AdditionalProperties: &spec.SchemaOrBool{Allows: true},
-				},
-			}), "spec"),
-			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
-		},
-	}, {
-		name:   "freeform additionalProperties (OpenAPI-shape)",
+		name:   "freeform additionalProperties",
 		schema: []byte(`{"components":{"schemas":{"Foo":{"type":"object","properties":{"spec":{"type":"object","additionalProperties":true}}}}}}`),
 		gvk:    gvk,
 		ref:    ref,
@@ -252,59 +147,33 @@ func TestKubeDefinitions(t *testing.T) {
 			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
 		},
 	}, {
-		name:   "defined additionalProperties (CRD-shape)",
-		schema: []byte(`{"spec":{"type":"object","additionalProperties":{"type":"object","properties":{"foo":{"type":"string"}}}}}`),
-		gvk:    gvk,
-		ref:    ref,
-		want: map[string]common.OpenAPIDefinition{
-			"test.grafana.app/v1.Foo": kubeOpenAPIKindWithProps(ref, map[string]spec.SchemaProps{
-				"spec": {
-					Type: spec.StringOrArray{"object"},
-					AdditionalProperties: &spec.SchemaOrBool{
-						Allows: true,
-						Schema: &spec.Schema{
-							Type: spec.StringOrArray{"object"},
-							Properties: map[string]spec.Schema{
-								"foo": {
-									SchemaProps: spec.SchemaProps{
-										Type: []string{"string"},
-									},
-								},
-							},
-						},
-					},
-				},
-			}),
-			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
-		},
-	}, {
-		name:   "defined additionalProperties (OpenAPI-shape)",
-		schema: []byte(`{"spec":{"type":"object","additionalProperties":{"type":"object","properties":{"foo":{"type":"string"}}}}}`),
-		gvk:    gvk,
-		ref:    ref,
-		want: map[string]common.OpenAPIDefinition{
-			"test.grafana.app/v1.Foo": kubeOpenAPIKindWithProps(ref, map[string]spec.SchemaProps{
-				"spec": {
-					Type: spec.StringOrArray{"object"},
-					AdditionalProperties: &spec.SchemaOrBool{
-						Allows: true,
-						Schema: &spec.Schema{
-							Type: spec.StringOrArray{"object"},
-							Properties: map[string]spec.Schema{
-								"foo": {
-									SchemaProps: spec.SchemaProps{
-										Type: []string{"string"},
-									},
-								},
-							},
-						},
-					},
-				},
-			}),
-			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
-		},
-	}, {
 		name:   "defined additionalProperties",
+		schema: []byte(`{"components":{"schemas":{"Foo":{"type":"object","properties":{"spec":{"type":"object","additionalProperties":{"type":"object","properties":{"foo":{"type":"string"}}}}}}}}}`),
+		gvk:    gvk,
+		ref:    ref,
+		want: map[string]common.OpenAPIDefinition{
+			"test.grafana.app/v1.Foo": kubeOpenAPIKindWithProps(ref, map[string]spec.SchemaProps{
+				"spec": {
+					Type: spec.StringOrArray{"object"},
+					AdditionalProperties: &spec.SchemaOrBool{
+						Allows: true,
+						Schema: &spec.Schema{
+							Type: spec.StringOrArray{"object"},
+							Properties: map[string]spec.Schema{
+								"foo": {
+									SchemaProps: spec.SchemaProps{
+										Type: []string{"string"},
+									},
+								},
+							},
+						},
+					},
+				},
+			}),
+			"test.grafana.app/v1.FooList": kubeOpenAPIList(gvk, ref),
+		},
+	}, {
+		name:   "x-kubernetes-preserve-unknown-fields",
 		schema: []byte(`{"components":{"schemas":{"Foo":{"properties":{"spec":{"type":"object","x-kubernetes-preserve-unknown-fields":true}}}}}}`),
 		gvk:    gvk,
 		ref:    ref,
@@ -532,7 +401,9 @@ func TestKubeDefinitions_SecureValues(t *testing.T) {
 	gvk := schema.GroupVersionKind{Group: "test.grafana.app", Version: "v1", Kind: "Foo"}
 	ref := spec.MustCreateRef
 	vs, err := app.VersionSchemaFromMap(map[string]any{
-		"spec": map[string]any{"type": "object"},
+		"Foo": map[string]any{"type": "object", "properties": map[string]any{
+			"spec": map[string]any{"type": "object"},
+		}},
 	}, gvk.Kind)
 	require.NoError(t, err)
 	for _, test := range []struct {
@@ -591,102 +462,6 @@ func TestKubeDefinitions_ExactKindBeforeQualifiedDefinition(t *testing.T) {
 		definitions, err := KubeDefinitions(vs, gvk, spec.MustCreateRef, "example")
 		require.NoError(t, err)
 		require.Contains(t, definitions["example.InlineSecureValue"].Schema.Properties, "spec")
-	}
-}
-
-func TestResolveCRDSchema(t *testing.T) {
-	tests := []struct {
-		name          string
-		schemaName    string
-		jsonData      []byte
-		outputJSON    []byte
-		expectedError error
-	}{{
-		name:          "empty document",
-		schemaName:    "foo",
-		jsonData:      []byte(`{}`),
-		expectedError: fmt.Errorf("invalid components or schemas"),
-	}, {
-		name:          "missing schema",
-		schemaName:    "foo",
-		jsonData:      []byte(`{"components":{"schemas":{}}}`),
-		expectedError: fmt.Errorf("schema foo not found"),
-	}, {
-		name:       "recursive schema",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"item":{"type":"object","properties":{"val":{"type":"string"},"next":{"type":"object","$ref":"#/components/schemas/item"}}},"foo":{"type":"object","properties":{"linked":{"type":"object","$ref":"#/components/schemas/item"}}}}}}`),
-		outputJSON: []byte(`{"type":"object","properties":{"linked":{"type":"object","properties":{"val":{"type":"string"},"next":{"type":"object","x-kubernetes-preserve-unknown-fields":true}}}}}`),
-	}, {
-		name:       "additionalProperties replaced",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"foo":{"type":"object","additionalProperties":{"type":"object"}}}}}`),
-		outputJSON: []byte(`{"type":"object","x-kubernetes-preserve-unknown-fields":true}`),
-	}, {
-		name:       "additionalProperties resolved",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"bar":{"type":"object","properties":{"baz":{"type":"string"}}},"foo":{"type":"object","additionalProperties":{"type":"object","$ref":"#/components/schemas/bar"}}}}}`),
-		outputJSON: []byte(`{"type":"object","additionalProperties":{"type":"object","properties":{"baz":{"type":"string"}}}}`),
-	}, {
-		name:       "simple additionalProperties",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"foo":{"type":"object","properties":{"bar":{"type":"string"}},"additionalProperties":{}}}}}`),
-		outputJSON: []byte(`{"type":"object","properties":{"bar":{"type":"string"}},"x-kubernetes-preserve-unknown-fields":true}`),
-	}, {
-		name:       "convert to structural schema: oneOf",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"foo":{"oneOf":[{"type":"object","properties":{"foo":{"type":"string"}},"required":["foo"]},{}]}}}}`),
-		outputJSON: []byte(`{"type":"object","properties":{"foo":{"type":"string"}},"oneOf":[{"required":["foo"]},{"not":{"anyOf":[{"required":["foo"]}]}}]}`),
-	}, {
-		name:       "preserve oneOf primitive union",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"foo":{"oneOf":[{"type":"integer"},{"type":"number"},{"type":"string"},{"type":"boolean"}]}}}}`),
-		outputJSON: []byte(`{"x-kubernetes-preserve-unknown-fields":true}`),
-	}, {
-		name:       "convert to structural schema: anyOf",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"foo":{"anyOf":[{"type":"object","properties":{"foo":{"type":"string"}},"required":["foo"]},{"properties":{"bar":{"type":"string"}},"required":["bar"]}]}}}}`),
-		outputJSON: []byte(`{"type":"object","properties":{"foo":{"type":"string"},"bar":{"type":"string"}},"anyOf":[{"required":["foo"]},{"required":["bar"]}]}`),
-	}, {
-		name:       "convert to structural schema: allOf",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"foo":{"allOf":[{"type":"object","properties":{"foo":{"type":"string"}},"required":["foo"]},{"properties":{"bar":{"type":"string"}},"required":["bar"]}]}}}}`),
-		outputJSON: []byte(`{"type":"object","properties":{"foo":{"type":"string"},"bar":{"type":"string"}},"allOf":[{"required":["foo"]},{"required":["bar"]}]}`),
-	}, {
-		// A field which references another type and also has a default is expressed as an allOf with a
-		// single $ref, because in OpenAPI 3.0 a $ref cannot have any siblings.
-		name:       "allOf with single ref keeps enum",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"routingType":{"type":"string","enum":["a","b"]},"foo":{"type":"object","properties":{"routing":{"allOf":[{"$ref":"#/components/schemas/routingType"}],"default":"a"}}}}}}`),
-		outputJSON: []byte(`{"type":"object","properties":{"routing":{"type":"string","enum":["a","b"],"default":"a"}}}`),
-	}, {
-		name:       "allOf with single ref keeps other constraints",
-		schemaName: "foo",
-		jsonData:   []byte(`{"components":{"schemas":{"duration":{"type":"string","pattern":"^[0-9]+s$","minLength":2,"description":"a duration"},"foo":{"type":"object","properties":{"interval":{"allOf":[{"$ref":"#/components/schemas/duration"}],"default":"30s"}}}}}}`),
-		outputJSON: []byte(`{"type":"object","properties":{"interval":{"type":"string","pattern":"^[0-9]+s$","minLength":2,"description":"a duration","default":"30s"}}}`),
-	}, {
-		name:       "allOf with shared ref keeps nested validation",
-		schemaName: "foo",
-		jsonData: []byte(`{"components":{"schemas":{
-			"choice":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}},"anyOf":[{"required":["a"]},{"required":["b"]}],"not":{"required":["a","b"]}},
-			"foo":{"allOf":[{"$ref":"#/components/schemas/choice"}],"description":"Choose one"}
-		}}}`),
-		outputJSON: []byte(`{"type":"object","description":"Choose one","properties":{"a":{"type":"string"},"b":{"type":"string"}},"allOf":[{"anyOf":[{"required":["a"]},{"required":["b"]}],"not":{"required":["a","b"]}}]}`),
-	}}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			doc, err := openapi3.NewLoader().LoadFromData(test.jsonData)
-			assert.NoError(t, err)
-			output, err := ResolveCRDSchema(doc.Components, test.schemaName)
-			if test.expectedError != nil {
-				assert.Equal(t, test.expectedError, err)
-			} else {
-				require.NoError(t, err)
-				m, err := json.MarshalIndent(output, "", "  ")
-				require.NoError(t, err)
-				assert.JSONEq(t, string(test.outputJSON), string(m))
-			}
-		})
 	}
 }
 
@@ -804,13 +579,13 @@ func withPreserveUnknownFields(def common.OpenAPIDefinition, props ...string) co
 func TestKubeDefinitions_OpenObjects(t *testing.T) {
 	gvk := schema.GroupVersionKind{Group: "test.grafana.app", Version: "v1", Kind: "Foo"}
 	m := map[string]any{}
-	require.NoError(t, json.Unmarshal([]byte(`{"spec":{"type":"object","properties":{
+	require.NoError(t, json.Unmarshal([]byte(`{"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{
 		"bool":{"type":"object","additionalProperties":true},
 		"emptyObject":{"type":"object","additionalProperties":{"type":"object"}},
 		"untyped":{"type":"object","additionalProperties":{}},
 		"typed":{"type":"object","additionalProperties":{"type":"string"}},
 		"closed":{"type":"object","additionalProperties":false}
-	}}}`), &m))
+	}}}}}`), &m))
 	vs, err := app.VersionSchemaFromMap(m, "Foo")
 	require.NoError(t, err)
 	defs, err := KubeDefinitions(vs, gvk, spec.MustCreateRef, "test.grafana.app/v1")
@@ -890,7 +665,9 @@ func TestKubeDefinitions_PreservesMapSchemas(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var field map[string]any
 			require.NoError(t, json.Unmarshal([]byte(tc.schema), &field))
-			vs, err := app.VersionSchemaFromMap(map[string]any{"spec": field}, "Foo")
+			vs, err := app.VersionSchemaFromMap(map[string]any{
+				"Foo": map[string]any{"type": "object", "properties": map[string]any{"spec": field}},
+			}, "Foo")
 			require.NoError(t, err)
 			defs, err := KubeDefinitions(vs, gvk, spec.MustCreateRef, "test.grafana.app/v1")
 			require.NoError(t, err)

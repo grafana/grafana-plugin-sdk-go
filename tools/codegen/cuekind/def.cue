@@ -31,11 +31,8 @@ _kubeObjectMetadata: {
 }
 
 #DefinitionsConfig: {
-	// Whether to generate app manifest files.
+	// Whether to generate app manifest files: AppManifest v1alpha2 objects, with OpenAPI kind schemas.
 	genManifest: bool | *true
-	// Deprecated: ignored. v3 does not generate CRDs: apps run only through the plugin gRPC model.
-	// The field is still accepted so existing configs load.
-	genCRDs: bool | *false
 	// Path where the app manifest will be created.
 	// Only applicable if genManifest is true.
 	path: string | *"definitions"
@@ -47,9 +44,6 @@ _kubeObjectMetadata: {
 	// Cannot be used when more than one manifest is generated (see manifestSelectors),
 	// as all manifests would be written to the same file.
 	manifestFileName: string | *""
-	// Whether the generated manifest JSON/YAML has CRD-compatible schemas or the default OpenAPI documents.
-	// Use "v1alpha1" for legacy CRD-compatible schemas and "v1alpha2" for the default format.
-	manifestVersion: "v1alpha1" | *"v1alpha2"
 	// Whether to include kind schemas in the generated app manifest.
 	// Set this to false to exclude schemas (for example, when working around recursive type limitations).
 	manifestSchemas: bool | *true
@@ -59,7 +53,7 @@ _kubeObjectMetadata: {
 	// Whether to generate go code.
 	// Set this to false for frontend-only apps which have no go module: when false, no go files
 	// are generated, and neither a go.mod nor the `go` binary is required to run codegen.
-	// TypeScript, CRD, and app manifest JSON/YAML generation are unaffected.
+	// TypeScript and app manifest JSON/YAML generation are unaffected.
 	goEnabled: bool | *true
 	// Module name found in go.mod.
 	// If absent it will be inferred from ./go.mod.
@@ -68,7 +62,7 @@ _kubeObjectMetadata: {
 	// It only needs to be present if goGenPath is an absolute path, or is not a relative path from the module root.
 	goModGenPath: string | *""
 	// Path to directory where generated Go code will reside.
-	goGenPath: string | *"pkg/generated/"
+	goGenPath: string | *"pkg/apis/"
 	// Path to directory where generated TypeScript code will reside.
 	tsGenPath: string | *"plugin/src/generated/"
 	// Whether to run post-processing on generated files after they are written to disk.
@@ -662,9 +656,9 @@ Manifest: S={
 		strings.ToLower(strings.Replace(S.group, "_", "-", -1)) + ".ext.grafana.app",
 	]
 
-	// fullGroup is used as the CRD group name in the GVK.
+	// fullGroup is used as the API group name in the GVK.
 	// It is computed from information in the plugin trait, using plugin.id unless groupName is specified.
-	// The length of the computed group + the length of the name (plus 1) cannot exceed 63 characters for a valid CRD.
+	// The length of the computed group + the length of the name (plus 1) cannot exceed 63 characters.
 	// This length restriction is checked via _computedGroupKind
 	fullGroup: _computedGroups[0] & =~"^([a-z][a-z0-9-.]{0,61}[a-z0-9])$"
 

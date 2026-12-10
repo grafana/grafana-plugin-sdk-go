@@ -97,7 +97,6 @@ func errorOnDeprecatedFlags(_ *cobra.Command, err error) error {
 		"--gomodule":            "codegen.goModule",
 		"--gomodgenpath":        "codegen.goModGenPath",
 		"--useoldmanifestkinds": "REMOVED",
-		"--crdmanifest":         "definitions.manifestVersion",
 	}
 
 	for _, arg := range os.Args[1:] {

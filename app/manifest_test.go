@@ -724,8 +724,8 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 }
 
 func TestManifestVersionKind_Subresources(t *testing.T) {
-	sch1, _ := VersionSchemaFromMap(jsonToMap([]byte(`{"spec":{"properties":{"foo":{"type":"string"}}},"metadata":{}}`)), "Foo")
-	sch2, _ := VersionSchemaFromMap(jsonToMap([]byte(`{"spec":{"properties":{"foo":{"type":"string"}}},"metadata":{},"status":{}}`)), "Foo")
+	sch1, _ := VersionSchemaFromMap(jsonToMap([]byte(`{"Foo":{"type":"object","properties":{"spec":{"properties":{"foo":{"type":"string"}}},"metadata":{}}}}`)), "Foo")
+	sch2, _ := VersionSchemaFromMap(jsonToMap([]byte(`{"Foo":{"type":"object","properties":{"spec":{"properties":{"foo":{"type":"string"}}},"metadata":{},"status":{}}}}`)), "Foo")
 
 	tests := []struct {
 		name     string
@@ -792,15 +792,11 @@ func TestVersionSchemaFromMap(t *testing.T) {
 		expectedMap: map[string]any{},
 		expectedErr: nil,
 	}, {
-		name:        "CRD shape",
+		// A kind's fields are not a kind schema: the schemas must contain the kind itself.
+		name:        "fields without kind",
 		schema:      jsonToMap([]byte(`{"spec":{"properties":{"foo":"string"},"type":"object"}}`)),
 		kind:        "Bar",
-		expectedMap: jsonToMap([]byte(`{"Bar":{"type":"object","properties":{"spec":{"properties":{"foo":"string"},"type":"object"}}}}`)),
-	}, {
-		name:        "Full CRD",
-		schema:      jsonToMap([]byte(`{"openAPIV3Schema":{"properties":{"spec":{"properties":{"foo":"string"},"type":"object"}}}}`)),
-		kind:        "Foo",
-		expectedMap: jsonToMap([]byte(`{"Foo":{"type":"object","properties":{"spec":{"properties":{"foo":"string"},"type":"object"}}}}`)),
+		expectedErr: errors.New("kind \"Bar\" not found in map openAPI components"),
 	}, {
 		name:        "OpenAPI without kind",
 		schema:      jsonToMap([]byte(`{"components":{"schemas":{"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"bar":{"type":"string"}}}}}}}}`)),

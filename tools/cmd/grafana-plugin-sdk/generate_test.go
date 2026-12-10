@@ -11,7 +11,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
 // testConfig returns a config equivalent to the `configJson` selector in
@@ -24,7 +23,6 @@ func testConfig(goEnabled bool) *config.Config {
 			ManifestSchemas: true,
 			Encoding:        "json",
 			Path:            "definitions",
-			ManifestVersion: jennies.VersionV1Alpha2,
 		},
 		Codegen: &config.CodegenConfig{
 			GoEnabled:    goEnabled,
@@ -65,11 +63,11 @@ func TestGenerateKindsCueGoEnabled(t *testing.T) {
 	}
 	assert.Positive(t, goCount, "go files should be generated when goEnabled is true")
 	assert.Positive(t, tsCount, "TypeScript files should be generated")
-	assert.Positive(t, defCount, "CRD/manifest files should be generated")
+	assert.Positive(t, defCount, "manifest files should be generated")
 }
 
 // TestGenerateKindsCueGoDisabled verifies that `codegen: goEnabled: false` suppresses all go
-// output, while leaving TypeScript and CRD/manifest generation untouched.
+// output, while leaving TypeScript and manifest generation untouched.
 func TestGenerateKindsCueGoDisabled(t *testing.T) {
 	files, err := generateKindsCue(testParser(t), testConfig(false))
 	require.NoError(t, err)
@@ -88,7 +86,7 @@ func TestGenerateKindsCueGoDisabled(t *testing.T) {
 		}
 	}
 	assert.Positive(t, tsCount, "TypeScript files should still be generated when goEnabled is false")
-	assert.Positive(t, defCount, "CRD/manifest files should still be generated when goEnabled is false")
+	assert.Positive(t, defCount, "manifest files should still be generated when goEnabled is false")
 }
 
 // TestGenerateKindsCueManifestFileNameMultipleSelectors verifies that a fixed manifest filename

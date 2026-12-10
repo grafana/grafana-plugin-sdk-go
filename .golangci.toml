@@ -88,11 +88,11 @@ desc = "kin-openapi is build and server tooling: use it only in package openapi.
 pkg = "k8s.io/kube-openapi"
 desc = "only spec3, validation/spec and common are runtime types; put other kube-openapi use in package openapi."
 
-# Package openapi itself is for build tools and the Grafana server. The only runtime-module
-# importer is the v1alpha1 manifest conversion, which Grafana uses to serve manifests.
+# Package openapi itself is for build tools and the Grafana server: no other package in the
+# runtime module imports it.
 [linters.settings.depguard.rules.openapi-package]
 list-mode = "lax"
-files = ["$all", "!$test", "!**/openapi/**", "!**/tools/**", "!**/app/appmanifest/v1alpha1/**"]
+files = ["$all", "!$test", "!**/openapi/**", "!**/tools/**"]
 
 [[linters.settings.depguard.rules.openapi-package.deny]]
 pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"

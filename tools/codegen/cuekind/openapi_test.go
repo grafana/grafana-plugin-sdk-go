@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
@@ -138,7 +138,7 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			require.NoError(t, err)
 			assert.ElementsMatch(t, baselineTypes, importedTypes)
 			for _, includeSchemas := range []bool{true, false} {
-				generator := &jennies.ManifestGenerator{Encoder: json.Marshal, FileExtension: "json", IncludeSchemas: includeSchemas, ManifestVersion: "v1alpha2"}
+				generator := &jennies.ManifestGenerator{Encoder: json.Marshal, FileExtension: "json", IncludeSchemas: includeSchemas}
 				if encoding == "yaml" {
 					generator.Encoder = yaml.Marshal
 					generator.FileExtension = "yaml"
@@ -154,9 +154,6 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 				assertExternalRoutes(t, data.Versions[0].Routes)
 				assert.Empty(t, data.Versions[1].Routes)
 			}
-			legacy := &jennies.ManifestGenerator{Encoder: json.Marshal, ManifestVersion: "v1alpha1"}
-			_, err = legacy.Generate(manifest)
-			require.ErrorContains(t, err, "require manifestVersion v1alpha2")
 			goGenerator := &jennies.ManifestGoGenerator{Package: "manifestdata", ProjectRepo: "example.com/test", CodegenPath: "generated", IncludeSchemas: true, SkipImportsProcess: true}
 			generated, err := goGenerator.Generate(manifest)
 			require.NoError(t, err)
@@ -186,7 +183,7 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
-	generator := &jennies.ManifestGenerator{Encoder: json.Marshal, ManifestVersion: "v1alpha2"}
+	generator := &jennies.ManifestGenerator{Encoder: json.Marshal}
 	generated, err := generator.Generate(manifest)
 	require.NoError(t, err)
 	var output struct {
@@ -410,7 +407,7 @@ manifest: {
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			for _, includeSchemas := range []bool{false, true} {
-				generator := &jennies.ManifestGenerator{Encoder: json.Marshal, IncludeSchemas: includeSchemas, ManifestVersion: "v1alpha2"}
+				generator := &jennies.ManifestGenerator{Encoder: json.Marshal, IncludeSchemas: includeSchemas}
 				generated, err := generator.Generate(manifest)
 				require.NoError(t, err)
 				var output struct {
@@ -470,7 +467,7 @@ manifest: {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
-	generator := &jennies.ManifestGenerator{Encoder: json.Marshal, ManifestVersion: "v1alpha2"}
+	generator := &jennies.ManifestGenerator{Encoder: json.Marshal}
 	generated, err := generator.Generate(manifest)
 	require.NoError(t, err)
 	var output struct {

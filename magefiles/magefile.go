@@ -4,6 +4,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -14,6 +16,21 @@ import (
 // Build builds the binaries.
 func Build() error {
 	return sh.RunV("go", "build", "./...")
+}
+
+// Kinds regenerates the code for the kinds the SDK owns: it runs the codegen CLI in tools/ on the
+// CUE in kinds/, writing apis/ (see kinds/config.cue).
+func Kinds() error {
+	dir, err := os.MkdirTemp("", "grafana-plugin-sdk-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	cli := filepath.Join(dir, "grafana-plugin-sdk")
+	if err := sh.RunV("go", "-C", "tools", "build", "-o", cli, "./cmd/grafana-plugin-sdk"); err != nil {
+		return err
+	}
+	return sh.RunV(cli, "generate", "--source", "kinds")
 }
 
 // Protobuf protobuf related commands.

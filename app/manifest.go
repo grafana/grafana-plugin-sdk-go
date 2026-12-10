@@ -115,7 +115,6 @@ type ManifestData struct {
 	// Versions is a list of versions supported by this App
 	Versions []ManifestVersion `json:"versions" yaml:"versions"`
 	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
-	// For CRDs, this also dictates which version is used for storage.
 	PreferredVersion string `json:"preferredVersion" yaml:"preferredVersion"`
 	// ExtraPermissions is the extra permissions for non-owned kinds this app needs to operate its backend.
 	// It may be nil if no extra permissions are required.
@@ -647,8 +646,7 @@ type ManifestVersionKind struct {
 	// Routes is a map of path patterns to custom routes for this kind to be used as custom subresource routes.
 	Routes map[string]spec3.PathProps `json:"routes,omitempty" yaml:"routes,omitempty"`
 	// Conversion indicates whether this kind supports custom conversion behavior exposed by the Convert method in the App.
-	// It may not prevent automatic conversion behavior between versions of the kind when set to false
-	// (for example, CRDs will always support simple conversion, and this flag enables webhook conversion).
+	// It may not prevent automatic conversion behavior between versions of the kind when set to false.
 	// This field should be the same for all versions of the kind. Different values will result in an error or undefined behavior.
 	Conversion bool `json:"conversion" yaml:"conversion"`
 
@@ -904,10 +902,6 @@ type ManifestVersionKindSearchField struct {
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 }
 
-// ParsedCRDSchemaKindName is the placeholder schema name a VersionSchema uses for a kind parsed from
-// CRD-shaped data, whose kind name is not known yet. Converters treat it as the kind schema.
-const ParsedCRDSchemaKindName = "__KIND__"
-
 // AdmissionCapabilities is the collection of admission capabilities of a kind
 type AdmissionCapabilities struct {
 	// Validation contains the validation capability details. If nil, the kind does not have a validation capability.
@@ -1034,11 +1028,6 @@ func VersionSchemaFromMap(openAPISchema map[string]any, kindName string) (*Versi
 		raw: openAPISchema,
 	}
 	err := vs.fixRaw()
-	// replace ParsedCRDSchemaKindName with the kindName
-	if _, ok := vs.raw[ParsedCRDSchemaKindName]; ok {
-		vs.raw[kindName] = vs.raw[ParsedCRDSchemaKindName]
-		delete(vs.raw, ParsedCRDSchemaKindName)
-	}
 	if _, ok := vs.raw[kindName]; !ok && len(vs.raw) > 0 {
 		return nil, fmt.Errorf("kind %q not found in map openAPI components", kindName)
 	}
@@ -1046,11 +1035,9 @@ func VersionSchemaFromMap(openAPISchema map[string]any, kindName string) (*Versi
 }
 
 // VersionSchema represents the schema of a KindVersion in a Manifest.
-// It allows retrieval of the schema in a variety of ways, and can be unmarshaled from a CRD's version schema,
-// an OpenAPI document for a kind, or from just the schemas component of an openAPI document.
-// It marshals to the schemas component of an openAPI document.
+// It can be unmarshaled from an OpenAPI document for a kind, or from just the schemas component of an
+// OpenAPI document, and it marshals to the schemas component of an OpenAPI document.
 // A Manifest VersionSchema does not contain a metadata object, as that is consistent between every app platform kind.
-// This is modeled after kubernetes' behavior for describing a CRD schema.
 type VersionSchema struct {
 	// raw is the openAPI components.schemas section of an openAPI document, represented as a map[string]any
 	raw map[string]any
@@ -1084,7 +1071,6 @@ func (v *VersionSchema) MarshalYAML() (any, error) {
 }
 
 // fixRaw turns a full OpenAPI document map[string]any in raw into a set of schemas (if required)
-// nolint:gocognit,funlen
 func (v *VersionSchema) fixRaw() error {
 	if components, ok := v.raw["components"]; ok {
 		cast, ok := components.(map[string]any)
@@ -1102,90 +1088,6 @@ func (v *VersionSchema) fixRaw() error {
 		}
 		v.raw = schemas
 		return nil
-	}
-
-	// TODO: should we even accept CRD-shaped data when unmarshaling?
-	// The process for working with the manifest should go through one of the versioned types first, which
-	// will always use OpenAPI, and not call unmarshal directly.
-	if _, ok := v.raw["openAPIV3Schema"]; ok {
-		// CRD-like schema, we have to convert this into a set of "components",
-		// but we don't know the object name. In this case, we use "KIND" as the name,
-		// which can be corrected later if necessary.
-		oapi, ok := v.raw["openAPIV3Schema"].(map[string]any)
-		if !ok {
-			return errors.New("'openAPIV3Schema' must be an object")
-		}
-		props, ok := oapi["properties"]
-		if !ok {
-			return errors.New("'openAPIV3Schema' must contain properties")
-		}
-		castProps, ok := props.(map[string]any)
-		if !ok {
-			return errors.New("'openAPIV3Schema' properties must be an object")
-		}
-		m := make(map[string]any)
-		maps.Copy(m, castProps)
-		v.raw = map[string]any{
-			ParsedCRDSchemaKindName: map[string]any{
-				"properties": m,
-				"type":       "object",
-			},
-		}
-		return nil
-	}
-
-	// There's another way something might be CRD-shaped, and that's the contents of openAPIV3Schema.properties
-	// If the map contains `spec`, and none of the root objects have a `spec` property that references it,
-	// we can make the assumption that this is actually a CRD-shaped-object
-	if _, ok := v.raw["spec"]; ok {
-		for k, v := range v.raw {
-			if k == "spec" {
-				continue
-			}
-			cast, ok := v.(map[string]any)
-			if !ok {
-				continue
-			}
-			props, ok := cast["properties"]
-			if !ok {
-				continue
-			}
-			cast, ok = props.(map[string]any)
-			if !ok {
-				continue
-			}
-			spc, ok := cast["spec"]
-			if !ok {
-				continue
-			}
-			cast, ok = spc.(map[string]any)
-			if !ok {
-				continue
-			}
-			if ref, ok := cast["$ref"]; ok {
-				if cr, ok := ref.(string); ok && len(cr) > 5 && cr[len(cr)-5:] == "/spec" {
-					return nil // spec is referenced by another object's `spec`, this isn't a CRD
-				}
-			}
-		}
-		// This seems to be CRD-shaped, handle it like a CRD
-		kind := make(map[string]any)
-		props := make(map[string]any)
-		root := make(map[string]any)
-		kind["properties"] = props
-		kind["type"] = "object"
-		for k, v := range v.raw {
-			// If the field starts with #, it's a definition, lift it out of the object
-			if len(k) > 1 && k[0] == '#' {
-				root[k] = v
-				continue
-			}
-			props[k] = v
-		}
-		v.raw = map[string]any{
-			ParsedCRDSchemaKindName: kind,
-		}
-		maps.Copy(v.raw, root)
 	}
 	return nil
 }

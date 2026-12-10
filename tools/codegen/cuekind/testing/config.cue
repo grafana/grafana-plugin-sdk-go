@@ -3,8 +3,7 @@ package testing
 configJson: {
 	definitions: {
 		manifestSchemas: true
-		manifestVersion: "v1alpha2"
-		path:            "codegen/testing/golden_generated/crd"
+		path:            "codegen/testing/golden_generated/manifest"
 		encoding:        "json"
 	}
 	codegen: {
@@ -22,8 +21,7 @@ configJson: {
 configYaml: {
 	definitions: {
 		manifestSchemas: true
-		manifestVersion: "v1alpha2"
-		path:            "codegen/testing/golden_generated/crd"
+		path:            "codegen/testing/golden_generated/manifest"
 		encoding:        "yaml"
 	}
 	codegen: {
@@ -41,10 +39,8 @@ configYaml: {
 configKind: {
 	definitions: {
 		manifestSchemas: true
-		manifestVersion: "v1alpha1"
-		path:            "codegen/testing/golden_generated/crd"
+		path:            "codegen/testing/golden_generated/manifest"
 		genManifest:     false
-		genCRDs:         false
 	}
 	codegen: {
 		goGenPath:    "codegen/testing/golden_generated/go/groupbykind"
@@ -61,7 +57,6 @@ configKind: {
 configIntegrationGen1: {
 	definitions: {
 		manifestSchemas: true
-		manifestVersion: configJson.definitions.manifestVersion
 		encoding:        "json"
 	}
 	codegen: {
@@ -78,7 +73,6 @@ configIntegrationGen1: {
 configIntegrationGen2: {
 	definitions: {
 		manifestSchemas: true
-		manifestVersion: configYaml.definitions.manifestVersion
 		encoding:        "yaml"
 	}
 	codegen: {

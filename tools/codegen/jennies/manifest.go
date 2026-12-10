@@ -20,18 +20,12 @@ import (
 
 	"github.com/grafana/codejen"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app/appmanifest/v1alpha1"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
-)
-
-const (
-	VersionV1Alpha1 = "v1alpha1"
-	VersionV1Alpha2 = "v1alpha2"
 )
 
 const (
@@ -43,15 +37,15 @@ const (
 
 type ManifestOutputEncoder func(any) ([]byte, error)
 
-// ManifestGenerator generates a JSON/YAML App Manifest.
+// ManifestGenerator generates a JSON/YAML App Manifest: an AppManifest v1alpha2 object, whose kind
+// schemas are OpenAPI documents.
 type ManifestGenerator struct {
 	Encoder       ManifestOutputEncoder
 	FileExtension string
 	// FileName overrides the generated manifest's filename. When empty, the filename
 	// defaults to "<appName>-manifest.<FileExtension>".
-	FileName        string
-	IncludeSchemas  bool
-	ManifestVersion string
+	FileName       string
+	IncludeSchemas bool
 }
 
 func (*ManifestGenerator) JennyName() string {
@@ -75,33 +69,14 @@ func (m *ManifestGenerator) Generate(appManifest codegen.AppManifest) (codejen.F
 		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", manifestData.AppName)
 	}
 
-	// Whether or not the schema is CRD-compatible determines which version of AppManifest to use.
-	// v1alpha1 has a `schema` section which is a CRD schema document.
-	// v1alpha2 has a `schemas` section which is an OpenAPI schemas document.
-	var manifestSpec any
-	apiVersion := v1alpha2.GroupVersion
-	switch m.ManifestVersion {
-	case VersionV1Alpha1:
-		for _, version := range appManifest.Versions() {
-			routes := externalRoutes(version)
-			if len(routes.Cluster)+len(routes.Namespaced)+len(routes.Schemas) > 0 {
-				return nil, errors.New("imported OpenAPI routes and schemas require manifestVersion v1alpha2")
-			}
-		}
-		manifestSpec, err = v1alpha1.SpecFromManifestData(*manifestData)
-		apiVersion = v1alpha1.GroupVersion
-	case VersionV1Alpha2:
-		manifestSpec, err = v1alpha2.SpecFromManifestData(*manifestData)
-	default:
-		return nil, fmt.Errorf("unknown manifest version %q", m.ManifestVersion)
-	}
+	manifestSpec, err := v1alpha2.SpecFromManifestData(*manifestData)
 	if err != nil {
 		return nil, err
 	}
 
 	// Make into kubernetes format
 	output := make(map[string]any)
-	output[keyAPIVersion] = apiVersion.String()
+	output[keyAPIVersion] = v1alpha2.GroupVersion.String()
 	output[keyKind] = "AppManifest"
 	output[keyMetadata] = map[string]string{
 		"name": manifestData.AppName,
@@ -720,7 +695,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 			}
 		}
 	}
-	// Only include CRD schemas if told to (there is a bug with recursive schemas and CRDs)
+	// Only include schemas if told to (manifestSchemas: false works around recursive types)
 	if includeSchema {
 		schemas := make(map[string]any)
 		// Additional Schemas from custom routes

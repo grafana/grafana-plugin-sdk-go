@@ -191,7 +191,6 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 			Extension:      cfg.Definitions.Encoding,
 			FileName:       cfg.Definitions.ManifestFileName,
 			IncludeSchemas: cfg.Definitions.ManifestSchemas,
-			Version:        cfg.Definitions.ManifestVersion,
 		}), cfg.ManifestSelectors...)
 		if err != nil {
 			return nil, err

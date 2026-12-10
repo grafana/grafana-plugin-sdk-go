@@ -78,42 +78,24 @@ func TestOptInDependencies(t *testing.T) {
 	}
 }
 
-// openapiTooling is what only build tools and the Grafana server should link: package openapi
-// and kin-openapi.
-var openapiTooling = []string{module + "/openapi", "github.com/getkin/kin-openapi/"}
-
-// openapiServerSide are the runtime-module packages that Grafana uses to serve manifests, and
-// that may therefore link openapiTooling.
-var openapiServerSide = []string{
-	module + "/openapi",
-	module + "/app/appmanifest/v1alpha1",
-	module + "/app/manifestdata",
-}
+// openapiPackage holds the kin-openapi converters, for build tools and the Grafana server. It is
+// the only package in the module that may link kin-openapi, and no other package may link it.
+const openapiPackage = module + "/openapi"
 
 // TestOpenAPIToolingStaysOutOfRuntime keeps kin-openapi and package openapi out of every package
 // a plugin links at run time.
 func TestOpenAPIToolingStaysOutOfRuntime(t *testing.T) {
 	for pkg, deps := range listDeps(t, module+"/...") {
-		if hasAnyPrefix(pkg+"/", prefixesOf(openapiServerSide)) {
+		if pkg == openapiPackage || strings.HasPrefix(pkg, openapiPackage+"/") {
 			continue
 		}
 		for _, dep := range deps {
-			if dep == module+"/openapi" || hasAnyPrefix(dep, openapiTooling[1:]) {
+			if dep == openapiPackage || strings.HasPrefix(dep, openapiPackage+"/") || strings.HasPrefix(dep, "github.com/getkin/kin-openapi/") {
 				t.Errorf("%s links %s; OpenAPI tooling is for build tools and the Grafana server", pkg, dep)
 				break
 			}
 		}
 	}
-}
-
-// prefixesOf returns each package path with a trailing slash, so that a package and its
-// subpackages match.
-func prefixesOf(pkgs []string) []string {
-	out := make([]string, len(pkgs))
-	for i, p := range pkgs {
-		out[i] = p + "/"
-	}
-	return out
 }
 
 func hasAnyPrefix(s string, prefixes []string) bool {
