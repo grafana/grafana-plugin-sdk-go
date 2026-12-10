@@ -19,8 +19,8 @@ import (
 const Domain = "grafana-instance"
 
 // DefaultCacheTTL is how long OFREP evaluation results are cached when the
-// host gives no caching advice. It matches Grafana's own default.
-const DefaultCacheTTL = time.Minute
+// host gives no caching advice.
+const DefaultCacheTTL = 5 * time.Minute
 
 // defaultTimeout bounds each OFREP request, as the OFREP provider does by
 // default.
@@ -59,9 +59,9 @@ func WithDomain(domain string) Option {
 // plugin's own OpenFeature setup alone. Calling New again replaces the
 // domain's provider.
 //
-// The provider is the OFREP provider when the host advertises a provider URL
-// or an API server URL, and otherwise the static provider of the enabled
-// feature toggles. When the
+// The provider is chosen as LoadConfig describes: the OFREP provider for the
+// host's provider URL, the static provider of an explicit toggle list, or the
+// OFREP provider for the API server URL. When the
 // environment has no feature flag configuration at all, New still succeeds:
 // every flag evaluates to the caller's default.
 //
@@ -69,8 +69,10 @@ func WithDomain(domain string) Option {
 // evaluation as EvaluationContext does, so callers can pass an empty
 // openfeature.EvaluationContext.
 //
-// New returns an error only if the configuration is malformed or the
-// provider cannot be registered.
+// New returns an error if the configuration is malformed or does not name one
+// source of flags (see LoadConfig), or if the provider cannot be registered.
+// Call it at startup, so that such settings stop the plugin before it serves
+// requests.
 func New(opts ...Option) (*openfeature.Client, error) {
 	o := options{domain: Domain}
 	for _, opt := range opts {

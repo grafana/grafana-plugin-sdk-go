@@ -123,14 +123,16 @@ const (
 const (
 	// OpenFeatureProviderURL is the base URL of the OFREP-compatible endpoint
 	// that the Grafana instance hosting the plugin advertises. The OFREP
-	// provider appends /ofrep/v1/evaluate/flags/{key} to it. When it is not
-	// set, featureflags uses APIAccessRouterURL, where Grafana serves
-	// /ofrep/v1 without authentication.
+	// provider appends /ofrep/v1/evaluate/flags/{key} to it. It must not be
+	// set together with FeatureTogglesEnable. When neither is set,
+	// featureflags uses APIAccessRouterURL, where Grafana serves /ofrep/v1
+	// without authentication.
 	OpenFeatureProviderURL = "GF_INSTANCE_OPENFEATURE_PROVIDER_URL"
 	// OpenFeatureProviderType is the kind of endpoint OpenFeatureProviderURL
 	// points at: "static" (the host Grafana serving its own feature toggle
 	// configuration), or "features-service" or "ofrep" (a remote OFREP
-	// service). It is required when OpenFeatureProviderURL is set. Unknown
+	// service). It is required when OpenFeatureProviderURL is set, and must
+	// not be set without it. Unknown
 	// values are accepted, so a newer host can advertise a new provider type
 	// without breaking older plugins: every type is evaluated over OFREP.
 	OpenFeatureProviderType = "GF_INSTANCE_OPENFEATURE_PROVIDER_TYPE"
@@ -145,8 +147,9 @@ const (
 	// slug). Callers must not override them.
 	OpenFeatureContext = "GF_INSTANCE_OPENFEATURE_CONTEXT"
 	// FeatureTogglesEnable lists the feature toggles enabled on the Grafana
-	// instance, comma-separated. Without a provider URL, these are the flags
-	// that evaluate to true.
+	// instance, comma-separated. When it is set, even to an empty list, these
+	// are the flags that evaluate to true, and APIAccessRouterURL is not used
+	// for flags. It must not be set together with OpenFeatureProviderURL.
 	FeatureTogglesEnable = "GF_INSTANCE_FEATURE_TOGGLES_ENABLE"
 )
 

@@ -26,15 +26,13 @@ func TestLoadConfig(t *testing.T) {
 			env.OpenFeatureProviderURL:  "http://localhost:3000",
 			env.OpenFeatureCacheTTL:     "30",
 			env.OpenFeatureContext:      `{"grafana_version":"12.3.0","namespace":"stacks-123"}`,
-			env.FeatureTogglesEnable:    "a,b",
 		}))
 		require.NoError(t, err)
 		require.Equal(t, Config{
-			ProviderType:   "ofrep",
-			URL:            "http://localhost:3000",
-			CacheTTL:       30 * time.Second,
-			ContextAttrs:   map[string]string{"grafana_version": "12.3.0", "namespace": "stacks-123"},
-			EnabledToggles: []string{"a", "b"},
+			ProviderType: "ofrep",
+			URL:          "http://localhost:3000",
+			CacheTTL:     30 * time.Second,
+			ContextAttrs: map[string]string{"grafana_version": "12.3.0", "namespace": "stacks-123"},
 		}, cfg)
 	})
 
@@ -116,17 +114,15 @@ func TestLoadConfig(t *testing.T) {
 }
 
 func TestLoadConfigAPIServer(t *testing.T) {
-	t.Run("without a provider URL, it should use the API server URL", func(t *testing.T) {
+	t.Run("without a provider URL or toggle list, it should use the API server URL", func(t *testing.T) {
 		cfg, err := LoadConfig(lookupFrom(map[string]string{
-			env.APIAccessRouterURL:   "https://grafana.example/sub",
-			env.OpenFeatureCacheTTL:  "30",
-			env.FeatureTogglesEnable: "a",
+			env.APIAccessRouterURL:  "https://grafana.example/sub",
+			env.OpenFeatureCacheTTL: "30",
 		}))
 		require.NoError(t, err)
 		require.Equal(t, "https://grafana.example/sub", cfg.URL)
 		require.Empty(t, cfg.ProviderType)
 		require.Equal(t, 30*time.Second, cfg.CacheTTL)
-		require.Equal(t, []string{"a"}, cfg.EnabledToggles)
 		require.NotNil(t, cfg.TLS)
 		require.Nil(t, cfg.TLS.RootCAs)
 		require.False(t, cfg.TLS.InsecureSkipVerify)
@@ -136,6 +132,18 @@ func TestLoadConfigAPIServer(t *testing.T) {
 		cfg, err := LoadConfig(lookupFrom(map[string]string{env.APIAccessRouterURL: "http://localhost:3000"}))
 		require.NoError(t, err)
 		require.Equal(t, "http://localhost:3000", cfg.URL)
+	})
+
+	t.Run("an explicit toggle list takes precedence", func(t *testing.T) {
+		for _, toggles := range []string{"a,b", ""} {
+			cfg, err := LoadConfig(lookupFrom(map[string]string{
+				env.APIAccessRouterURL:   "https://grafana.example",
+				env.FeatureTogglesEnable: toggles,
+			}))
+			require.NoError(t, err)
+			require.Empty(t, cfg.URL, toggles)
+			require.Nil(t, cfg.TLS, toggles)
+		}
 	})
 
 	t.Run("a provider URL takes precedence", func(t *testing.T) {
@@ -178,4 +186,46 @@ func TestLoadConfigAPIServer(t *testing.T) {
 			require.False(t, errors.Is(err, ErrNotConfigured))
 		}
 	})
+}
+
+func TestLoadConfigAmbiguous(t *testing.T) {
+	for name, tc := range map[string]struct {
+		vars map[string]string
+		msg  string
+	}{
+		"a provider URL without a type": {
+			vars: map[string]string{env.OpenFeatureProviderURL: "http://localhost:3000"},
+			msg:  env.OpenFeatureProviderType,
+		},
+		"a provider type without a URL": {
+			vars: map[string]string{env.OpenFeatureProviderType: "ofrep", env.APIAccessRouterURL: "http://localhost:3000"},
+			msg:  env.OpenFeatureProviderURL,
+		},
+		"a provider URL and a toggle list": {
+			vars: map[string]string{
+				env.OpenFeatureProviderType: "ofrep",
+				env.OpenFeatureProviderURL:  "http://localhost:3000",
+				env.FeatureTogglesEnable:    "a",
+			},
+			msg: env.FeatureTogglesEnable,
+		},
+		"a provider URL and an empty toggle list": {
+			vars: map[string]string{
+				env.OpenFeatureProviderType: "ofrep",
+				env.OpenFeatureProviderURL:  "http://localhost:3000",
+				env.FeatureTogglesEnable:    "",
+			},
+			msg: env.FeatureTogglesEnable,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := LoadConfig(lookupFrom(tc.vars))
+			require.ErrorContains(t, err, tc.msg)
+			require.False(t, errors.Is(err, ErrNotConfigured), "ambiguous configuration is not absent configuration")
+			require.Zero(t, cfg)
+
+			_, err = New(WithLookup(lookupFrom(tc.vars)), WithDomain(t.Name()))
+			require.ErrorContains(t, err, tc.msg, "New must fail at startup")
+		})
+	}
 }

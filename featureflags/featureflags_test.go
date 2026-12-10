@@ -149,7 +149,6 @@ func TestOFREPProvider(t *testing.T) {
 		env.OpenFeatureProviderURL:  server.URL,
 		env.OpenFeatureCacheTTL:     "60",
 		env.OpenFeatureContext:      `{"namespace":"stacks-1","slug":"host-slug"}`,
-		env.FeatureTogglesEnable:    "ignoredWhenRemote",
 	})
 	ctx, err := auth.WithRequestNamespace(context.Background(), "stacks-7")
 	require.NoError(t, err)
@@ -191,8 +190,8 @@ func TestOFREPProvider(t *testing.T) {
 		require.Len(t, server.Requests(), n+1, "another namespace is another evaluation")
 	})
 
-	t.Run("toggles are not consulted", func(t *testing.T) {
-		v, err := client.BooleanValue(ctx, "ignoredWhenRemote", false, noContext)
+	t.Run("an unknown flag is not found", func(t *testing.T) {
+		v, err := client.BooleanValue(ctx, "unknownFlag", false, noContext)
 		require.Error(t, err)
 		require.False(t, v)
 		require.Contains(t, err.Error(), string(openfeature.FlagNotFoundCode))
@@ -303,6 +302,18 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestOFREPProviderAPIServer(t *testing.T) {
 	flags := map[string]any{"boolFlag": true}
+
+	t.Run("an explicit toggle list is used instead", func(t *testing.T) {
+		server := newOFREPServer(t, flags)
+		client := newClient(t, map[string]string{
+			env.APIAccessRouterURL:   server.URL,
+			env.FeatureTogglesEnable: "enabledToggle",
+		})
+		v, err := client.BooleanValue(context.Background(), "enabledToggle", false, noContext)
+		require.NoError(t, err)
+		require.True(t, v)
+		require.Empty(t, server.Requests())
+	})
 
 	t.Run("it evaluates at the API server URL, without credentials", func(t *testing.T) {
 		server := newOFREPServer(t, flags)

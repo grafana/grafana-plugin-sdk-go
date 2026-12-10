@@ -28,10 +28,11 @@ type Config struct {
 	// "features-service" or "ofrep". Unknown values are kept as they are. It
 	// is empty when URL is the API server's.
 	ProviderType string
-	// URL is the OFREP base URL: env.OpenFeatureProviderURL or, when that is
-	// not set, the API server's root URL (env.APIAccessRouterURL), where
-	// Grafana serves /ofrep/v1 without authentication. When it is empty,
-	// flags are evaluated from EnabledToggles.
+	// URL is the OFREP base URL: env.OpenFeatureProviderURL or, when neither
+	// that nor env.FeatureTogglesEnable is set, the API server's root URL
+	// (env.APIAccessRouterURL), where Grafana serves /ofrep/v1 without
+	// authentication. When it is empty, flags are evaluated from
+	// EnabledToggles.
 	URL string
 	// TLS is the TLS configuration for URL when it is the API server's, built
 	// from env.APIAccessCAFile and env.APIAccessInsecureTLS as the API client
@@ -51,14 +52,20 @@ type Config struct {
 type LookupFunc func(key string) (string, bool)
 
 // LoadConfig reads the feature flag configuration from the environment
-// variables above, using lookup, or env.Lookup if lookup is nil.
+// variables above, using lookup, or env.Lookup if lookup is nil. It picks one
+// source of flags:
 //
-// When env.OpenFeatureProviderURL is not set, flags are evaluated over OFREP
-// at the API server's root URL, env.APIAccessRouterURL, if it is set.
+//   - the OFREP endpoint in env.OpenFeatureProviderURL, which needs
+//     env.OpenFeatureProviderType;
+//   - otherwise the toggle list in env.FeatureTogglesEnable, when it is set,
+//     even to an empty list;
+//   - otherwise Grafana's own OFREP endpoint at env.APIAccessRouterURL.
 //
 // It returns an error wrapping ErrNotConfigured, and a zero Config, when none
-// of the variables is set. Any other error means the host sent malformed
-// configuration, for example a provider URL without a provider type.
+// of them is set. It returns another error when the variables do not name one
+// source: a provider URL without a provider type, a provider type without a
+// provider URL, or both a provider URL and a toggle list. It also returns an
+// error for malformed values, such as a cache TTL that is not a number.
 func LoadConfig(lookup LookupFunc) (Config, error) {
 	if lookup == nil {
 		lookup = env.Lookup
@@ -72,24 +79,34 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 		return v
 	}
 
-	cfg.URL = get(env.OpenFeatureProviderURL)
+	providerURL := get(env.OpenFeatureProviderURL)
 	cfg.ProviderType = get(env.OpenFeatureProviderType)
 	ttl := get(env.OpenFeatureCacheTTL)
 	attrs := get(env.OpenFeatureContext)
-	toggles := get(env.FeatureTogglesEnable)
+	toggles, hasToggles := lookup(env.FeatureTogglesEnable)
+	found = found || hasToggles
+
+	switch {
+	case providerURL != "" && cfg.ProviderType == "":
+		return Config{}, fmt.Errorf("featureflags: %s is empty or not set although %s is set", env.OpenFeatureProviderType, env.OpenFeatureProviderURL)
+	case providerURL == "" && cfg.ProviderType != "":
+		return Config{}, fmt.Errorf("featureflags: %s is set to %q, but %s is empty or not set", env.OpenFeatureProviderType, cfg.ProviderType, env.OpenFeatureProviderURL)
+	case providerURL != "" && hasToggles:
+		return Config{}, fmt.Errorf("featureflags: both %s and %s are set: set one, to evaluate flags over OFREP or from the toggle list", env.OpenFeatureProviderURL, env.FeatureTogglesEnable)
+	}
+
 	fromAPIServer := false
-	if cfg.URL == "" {
+	switch {
+	case providerURL != "":
+		cfg.URL = providerURL
+	case !hasToggles:
 		if apiURL, _ := lookup(env.APIAccessRouterURL); apiURL != "" {
 			cfg.URL, fromAPIServer = apiURL, true
 			found = true
 		}
 	}
 	if !found {
-		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_* nor %s is set", ErrNotConfigured, env.FeatureTogglesEnable)
-	}
-
-	if cfg.URL != "" && cfg.ProviderType == "" && !fromAPIServer {
-		return Config{}, fmt.Errorf("featureflags: %s is empty or not set although %s is set", env.OpenFeatureProviderType, env.OpenFeatureProviderURL)
+		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_*, %s nor %s is set", ErrNotConfigured, env.FeatureTogglesEnable, env.APIAccessRouterURL)
 	}
 
 	var err error
