@@ -29,4 +29,4 @@ If you have an idea of how to improve Grafana Plugin SDK for Go, submit an [enha
 
 ## Where do I go from here?
 
-- Set up your [development environment](contribute/developer-guide.md).
+- Set up your [development environment](docs/contribute/developer-guide.md).

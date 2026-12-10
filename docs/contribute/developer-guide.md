@@ -7,7 +7,7 @@ This guide helps you get started developing Grafana Plugin SDK for Go.
 Make sure you have the following tools installed before setting up your developer environment:
 
 - [Git](https://git-scm.com/)
-- [Go](https://golang.org/dl/) (see [go.mod](../go.mod#L3) for minimum required version)
+- [Go](https://golang.org/dl/) (see [go.mod](../../go.mod#L3) for minimum required version)
 - [Mage](https://magefile.org/)
 
 ## Building
