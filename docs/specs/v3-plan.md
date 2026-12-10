@@ -298,7 +298,8 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   `CallResourceRequest`, `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`.
   - Namespace becomes an explicit request field; `OrgID` goes.
   - Plugin ID and version become process-level, known at startup.
-  - The user comes from the identity in `context.Context`.
+  - The user comes from the identity in `context.Context` (`types.AuthInfoFrom`), never from request
+    headers. The SDK has no names for identity headers such as `X-Grafana-Id`.
   - Settings, and their API version, come from the phase 2 objects.
 - [ ] Replace the handler middleware chain (`handler_middleware.go` and the `*_middleware.go` files)
   with gRPC interceptors, or drop what v3 does not need. Decide this for each middleware: logging,

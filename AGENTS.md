@@ -52,6 +52,8 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 - **Metrics:** register on `prometheus.DefaultRegisterer` through `metrics.Register`.
 - **Environment variables:** read them with `env.Get` or `env.Lookup`, and add new names to
   package `env`, which lists every variable the SDK reads. `env` imports only the standard library.
+- **The user is in the context.** Handlers get the caller with `types.AuthInfoFrom(ctx)`, set by
+  the auth interceptor. Never read a user or identity token from request headers.
 - **Feature toggles:** read them only through the OpenFeature client from `featureflags.New`.
   Do not add other ways to read toggles (from `GrafanaCfg`, the environment or a list).
 - **JSON:** `encoding/json/v2` is the only codec. Do not add json-iterator.
