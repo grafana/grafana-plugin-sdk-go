@@ -64,24 +64,3 @@ func kindResource(kind codegen.VersionedKind) string {
 	}
 	return strings.ToLower(kind.PluralName)
 }
-
-func versionedKindToKindProperties(kind codegen.VersionedKind, appManifest codegen.AppManifest) codegen.KindProperties {
-	return codegen.KindProperties{
-		Kind:                   kind.Kind,
-		Group:                  appManifest.Properties().FullGroup,
-		ManifestGroup:          appManifest.Properties().Group,
-		MachineName:            kind.MachineName,
-		PluralMachineName:      kind.PluralMachineName,
-		PluralName:             kind.PluralName,
-		Resource:               kind.Resource,
-		Current:                appManifest.Properties().PreferredVersion,
-		Scope:                  kind.Scope,
-		UserReadable:           kind.UserReadable,
-		FolderScoped:           kind.FolderScoped,
-		Validation:             kind.Validation,
-		Mutation:               kind.Mutation,
-		Conversion:             kind.Conversion,
-		ConversionWebhookProps: kind.ConversionWebhookProps,
-		Codegen:                kind.Codegen,
-	}
-}

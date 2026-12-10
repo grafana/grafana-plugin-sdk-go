@@ -22,10 +22,10 @@ func (c testCheck) HealthCheckName() string           { return c.name }
 
 type diagnosticsFakeApp struct {
 	fakeApp
-	checks     []health.Check
+	checks []health.Check
 }
 
-func (a *diagnosticsFakeApp) HealthChecks() []health.Check                 { return a.checks }
+func (a *diagnosticsFakeApp) HealthChecks() []health.Check { return a.checks }
 
 type healthHandlerApp struct {
 	diagnosticsFakeApp
