@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/chromedp/cdproto/har"
-	"github.com/google/uuid"
 	"github.com/grafana/grafana-plugin-sdk-go/experimental/e2e/utils"
 )
 
