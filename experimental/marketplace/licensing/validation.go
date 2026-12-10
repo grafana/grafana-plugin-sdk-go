@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 
-	jose "gopkg.in/go-jose/go-jose.v2"
+	jose "github.com/go-jose/go-jose/v4"
 )
 
 var (
@@ -157,11 +158,30 @@ func loadKeySet(bundle string) (map[string]string, error) {
 	return keys, nil
 }
 
+// signatureAlgorithms are the algorithms a license token or key bundle may be signed with.
+// Grafana signs them with RS512.
+var signatureAlgorithms = []jose.SignatureAlgorithm{
+	jose.RS256, jose.RS384, jose.RS512,
+	jose.PS256, jose.PS384, jose.PS512,
+	jose.ES256, jose.ES384, jose.ES512,
+	jose.EdDSA,
+}
+
+// parseSigned parses a JWS in either the compact or the JSON serialization. Like go-jose's
+// ParseSigned, it ignores whitespace anywhere in a compact JWS, so a token or key bundle may be
+// wrapped across lines.
+func parseSigned(s string) (*jose.JSONWebSignature, error) {
+	if strings.HasPrefix(strings.TrimSpace(s), "{") {
+		return jose.ParseSignedJSON(s, signatureAlgorithms)
+	}
+	return jose.ParseSignedCompact(strings.Join(strings.Fields(s), ""), signatureAlgorithms)
+}
+
 // verifyBundle verifies a validation key bundle with the embedded keys and returns its keys.
 func verifyBundle(bundle string) ([]jose.JSONWebKey, error) {
-	signed, err := jose.ParseSigned(bundle)
+	signed, err := parseSigned(bundle)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", errLicenseVerificationKey, err)
+		return nil, fmt.Errorf("%w: %w: %w", errLicenseVerificationKey, errParsing, err)
 	}
 	jwks, err := unwrapSignedJWT(embeddedKeys, signed)
 	if err != nil {
