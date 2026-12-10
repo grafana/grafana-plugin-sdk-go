@@ -36,7 +36,7 @@ func (c *Constants) Generate(appManifest codegen.AppManifest) (codejen.Files, er
 			m[path] = constantsFileParams{
 				group:   appManifest.Properties().FullGroup,
 				version: v.Name(),
-				path:    filepath.Join(path, "constants.go"),
+				path:    filepath.Join(path, "constants_gen.go"),
 			}
 		}
 	}

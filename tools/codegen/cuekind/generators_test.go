@@ -157,7 +157,7 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 	}).Generate(manifest)
 	require.NoError(t, err)
 	for _, file := range files {
-		if strings.HasSuffix(file.RelativePath, "_manifest.go") {
+		if strings.HasSuffix(file.RelativePath, "_manifest_gen.go") {
 			source := string(file.Data)
 			assert.Contains(t, source, "getFooFromCue")
 			assert.Contains(t, source, "getFooFromOpenAPI")

@@ -83,6 +83,9 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 				return err
 			}
 		}
+		if err = removeLegacyGeneratedFiles(files); err != nil {
+			return err
+		}
 
 		// Jennies that need to be run post-file-write.
 		// Post-processing is go-only (it reads the generated go types off disk), so it is skipped
@@ -151,7 +154,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	if cfg.Codegen.GoEnabled {
 		// Backwards-compatibility for manifests written to the base generated path
 		manifestPath := "manifestdata"
-		if m, _ := filepath.Glob(filepath.Join(goModGenPath, "*_manifest.go")); len(m) > 0 {
+		if hasManifestGoFile(goModGenPath) {
 			manifestPath = ""
 		}
 

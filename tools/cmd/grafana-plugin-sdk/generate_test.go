@@ -76,7 +76,7 @@ func TestGenerateKindsCueGoDisabled(t *testing.T) {
 	for _, f := range files {
 		assert.NotEqual(t, ".go", filepath.Ext(f.RelativePath),
 			"no go files should be generated when goEnabled is false, got %s", f.RelativePath)
-		assert.False(t, strings.HasSuffix(f.RelativePath, "_manifest.go"),
+		assert.False(t, strings.HasSuffix(f.RelativePath, "_manifest_gen.go"),
 			"the go app manifest should not be generated when goEnabled is false")
 		switch filepath.Ext(f.RelativePath) {
 		case ".ts":

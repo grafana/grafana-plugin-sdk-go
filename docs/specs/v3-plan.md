@@ -211,6 +211,13 @@ Done:
   - Grafana's app configs set `genCRDs: false`, which the closed `#DefinitionsConfig` now rejects, and
     Grafana calls `AsCRDOpenAPI3` (app-sdk's `CRDSchema`) to validate dashboard preferences, alert rules
     and custom manifests. Both need changing when Grafana moves to the v3 CLI and module.
+- [x] Name every generated Go file `*_gen.go`: `constants.go` is now `constants_gen.go`, and
+  `<group>_manifest.go` is now `<group>_manifest_gen.go`. Other generated Go files already had the
+  suffix, and non-Go output (manifest JSON or YAML, TypeScript) keeps its names. When an app
+  regenerates, `grafana-plugin-sdk generate` deletes the old file next to the new one if the old file's
+  leading comment says DO NOT EDIT or its content matches the new file. Otherwise it keeps the old file
+  and prints a warning, and the app must delete it to avoid duplicate declarations. The check for a
+  manifest written to the base generated path accepts both names.
 
 To do:
 
