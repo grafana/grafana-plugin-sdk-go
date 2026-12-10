@@ -1,7 +1,7 @@
-// Command grafana-plugin-sdk generates code from CUE kinds and app manifests.
+// Command grafana-plugin-sdk generates code from CUE kinds and app manifests,
+// and runs a local dev server that sends requests to a plugin (dev).
 //
-// It is a port of the grafana-app-sdk CLI, limited to the generate and
-// version commands.
+// Its generate and version commands are a port of the grafana-app-sdk CLI.
 package main
 
 import (
@@ -37,9 +37,11 @@ func main() {
 
 	setupVersionCmd()
 	setupGenerateCmd()
+	setupDevCmd()
 
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(generateCmd)
+	rootCmd.AddCommand(devCmd)
 
 	err := rootCmd.Execute()
 	if err != nil {

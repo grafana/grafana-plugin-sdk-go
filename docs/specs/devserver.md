@@ -1,0 +1,212 @@
+# Dev server
+
+Run a plugin from your editor, under a debugger, and send it requests without a Grafana.
+
+Status: in progress (health check, metrics) · Last updated: 2026-12-10
+
+## Goal
+
+A plugin developer opens their plugin in an editor, presses "debug", and gets:
+
+- a breakpoint hit on the first request, in their own process, with no attach step;
+- a page in the browser that lists what the plugin serves (kinds, routes, health, metrics, queries)
+  and sends requests to it;
+- an access token they write themselves, as JSON, to call the plugin as any identity in any
+  namespace;
+- later, a log of every call, with the request, the response, the status and the time it took.
+
+The dev server is a command in the tools module:
+
+```sh
+go tool grafana-plugin-sdk dev          # with the CLI as a tool in the plugin's go.mod
+```
+
+It replaces the standalone mode (see [Replacing standalone mode](#replacing-standalone-mode)).
+
+## Decisions
+
+| Area | Decision |
+| --- | --- |
+| Shape | A separate process, `grafana-plugin-sdk dev`, in the tools module. The plugin runs on its own, in server mode. Nothing dev-only is linked into the plugin. |
+| Network | Localhost only. The dev server listens only on loopback addresses, and connects only to a plugin on one (`devserver.CheckLoopback`). |
+| Authentication | Insecure. The plugin runs with `GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true`, so it reads a token's claims without checking its signature, audience or namespace. The UI edits the token's claims as JSON, and the dev server signs them as given with an ES256 key it creates at startup (the plugin still checks the JWT type and expiry). Sending no token is an option. |
+| Manifest discovery | Deferred. `DiscoveryService.ListManifests` comes later; until then the dev server needs no manifest. |
+| First features | The health check (`DiagnosticsService.CheckHealth`), then metrics (`CollectMetrics`). Other calls follow one at a time. |
+| UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
+| Default ports | `localhost:7700` for the dev server, `localhost:7701` for the plugin's gRPC address and `localhost:7702` for its admin address. |
+
+## Non-goals
+
+- **Not an API server.** The dev server does not serve `/apis` or store resources. A plugin whose
+  runnables call Grafana's APIs points at a real Grafana with the `GF_API_ACCESS_*` variables, as it
+  does in server mode today.
+- **Not a frontend host.** It does not load the plugin's frontend.
+- **No hot reload of the plugin.** Restarting the plugin is the editor's job. The dev server
+  reconnects when the plugin comes back.
+- **No real authentication.** It is a local tool. Testing how the plugin checks signed tokens is
+  for the `auth` and `grpcplugin` tests, and for Grafana.
+
+## Design
+
+### Two processes
+
+```
+ editor / debugger                     grafana-plugin-sdk dev
+┌──────────────────────┐   gRPC   ┌───────────────────────────┐   HTTP   ┌──────────┐
+│ your plugin          │◀─────────│ gRPC client, token signer │◀─────────│ browser  │
+│ plugin.Run in server │          │ JSON API, embedded UI     │          │ React UI │
+│ mode, on localhost   │          │ on localhost              │          └──────────┘
+└──────────────────────┘          └───────────────────────────┘
+```
+
+The plugin runs in **server mode**, which already exists: a fixed address, no go-plugin handshake,
+no parent process. It needs no new mode and no dev-only code path. What runs under the debugger is
+what runs in production, apart from skipping authentication.
+
+The dev server calls the plugin with the generated `pluginv3` clients, and puts the token in the
+`x-access-token` metadata (`auth.AccessTokenMetadataKey`), as Grafana does. Calls time out after
+ten minutes, so a call can wait at a breakpoint.
+
+### Starting the plugin
+
+`dev` prints the environment the plugin needs, and a VS Code launch configuration:
+
+```sh
+GF_PLUGIN_SERVER_ADDRESS=localhost:7701
+GF_PLUGIN_ADMIN_ADDRESS=localhost:7702
+GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true
+```
+
+Flags: `--address`, `--plugin-address` and `--plugin-admin-address`.
+
+Or let `dev` start the plugin, when no debugger is needed:
+
+```sh
+grafana-plugin-sdk dev --run ./pkg               # arguments after -- go to the plugin
+```
+
+`--run` is relative to the directory `dev` was started from. That is the shell's `PWD`, because
+`go -C tools run …` changes the working directory before `dev` starts but leaves `PWD` as it was.
+
+`--run` builds the main package with `go build` into a temporary directory, and runs it with those
+variables added to the dev server's environment. The plugin's output goes to the terminal. The
+dev server and the plugin stop together: when you stop `dev`, the plugin gets an interrupt (and is
+killed if it has not stopped after ten seconds), and when the plugin exits or fails to build, `dev`
+exits with its error. There is no rebuild on change; run `dev` again.
+
+Until the plugin is up, the UI shows the plugin as unreachable, with the variables to set. The state
+comes from the plugin's gRPC health service (service `plugin`), which server mode serves.
+
+### HTTP API
+
+The UI uses a JSON API, which also works with `curl`.
+
+| Method and path | Does |
+| --- | --- |
+| `GET /api/status` | Whether the plugin is reachable, and its gRPC health status |
+| `GET /api/defaults` | A sample `CheckHealthRequest` and access token claims |
+| `POST /api/health` | `DiagnosticsService.CheckHealth` |
+| `POST /api/metrics` | `DiagnosticsService.CollectMetrics` |
+
+The `POST` endpoints take `{"request": <the request message as protobuf JSON>, "accessToken": <claims>}`.
+A missing `request` is the empty message, and a missing or `null` `accessToken` sends no token.
+They answer with the gRPC code and message, the duration and the token sent, plus:
+
+- health: the response as protobuf JSON, and `json_details` decoded when it is JSON;
+- metrics: the Prometheus text as `text`, rather than base64 bytes in the response.
+
+A gRPC error is a 200 with the error's code. Input that cannot be parsed is a 400.
+
+Metrics are process-wide. In Grafana, `CollectMetrics` needs a token for all namespaces
+(`"namespace": "*"`); with authentication skipped, any token or none works.
+
+The default claims are shaped like a token from Grafana's token exchange for a user's call:
+
+```json
+{
+  "iss": "grafana-plugin-sdk-dev",
+  "sub": "access-policy:grafana",
+  "namespace": "default",
+  "permissions": [],
+  "delegatedPermissions": [],
+  "act": {"sub": "user:1", "identifier": "1", "type": "user", "namespace": "default",
+          "username": "admin", "name": "Admin", "role": "Admin"}
+}
+```
+
+### UI
+
+One page:
+
+- **Status:** the plugin's address and health status, polled every two seconds.
+- **Access token:** a JSON editor for the claims, used by every call, with a "Send a token" switch
+  and a reset to the defaults. Editors show parse errors as you type.
+- **Health check:** a JSON editor for the request; ⌘/Ctrl+Enter sends. The result shows the gRPC
+  code, the health status, the message, the details, the full response and the token that was sent.
+- **Metrics:** collects once or every five seconds, with a filter on the lines and counts of
+  metrics and lines.
+
+The editors and the metrics filter are kept in `localStorage`, so a reload keeps them.
+
+Working on the UI:
+
+```sh
+cd tools/devserver/ui
+npm ci
+npm run dev       # hot reload, proxies /api to a running `grafana-plugin-sdk dev`
+npm run build     # type-checks and writes dist/, which is committed
+```
+
+### Where the code goes
+
+| Path | What |
+| --- | --- |
+| `tools/cmd/grafana-plugin-sdk/dev.go` | The `dev` command |
+| `tools/devserver` | HTTP API, token signer, plugin connection, embedded UI, and `PluginProcess` for `--run` |
+| `tools/devserver/ui` | The React app and its committed `dist` |
+
+## Replacing standalone mode
+
+Standalone mode lets a debugged plugin talk to a local Grafana. The plugin, started with
+`-standalone`, finds its `dist` directory, writes `standalone.txt` and `pid.txt` there, and kills the
+plugin process Grafana started. Grafana restarts that process, which finds the files and prints a
+fake go-plugin handshake pointing at the debugged process (`RunDummyPluginLocator`). It depends on
+the working directory, `pgrep` and `kill -9`, and on Grafana restarting the plugin.
+
+The dev server covers debugging without Grafana. Debugging with Grafana becomes: run the plugin
+in server mode, and have Grafana dial it by address. The plugin needs no special mode for either.
+
+To remove:
+
+- `internal/standalone`, and `serveStandalone` and the client-mode branch in `internal/serve`;
+- the `-standalone` flag, `standalone.txt` and `pid.txt`;
+- `env.StandaloneAddressPrefix` and `env.StandaloneAddress` (`GF_PLUGIN_GRPC_ADDRESS_<ID>`);
+- the "standalone" wording in `plugin.Run`, `plugin/doc.go` and `internal/serve`.
+
+Remove them only once Grafana can reach a v3 plugin in server mode by an address in its
+configuration. Until then, standalone mode is the only way to debug a plugin inside Grafana.
+
+## Tasks
+
+- [x] `tools/devserver`: plugin connection with status, token signing from edited claims, and
+  `POST /api/health`.
+- [x] `grafana-plugin-sdk dev`, printing the plugin's environment and a VS Code launch configuration.
+- [x] The UI: status and health check.
+- [x] Metrics: `POST /api/metrics` and the Metrics section; the token editor is shared by all calls.
+- [ ] A CI check that `tools/devserver/ui/dist` matches the sources, and a mage target that builds it.
+- [ ] More calls, one at a time: routes (`CallRoute`), admission,
+  conversion, and queries once datasources are served on v3.
+- [ ] A call log in the UI.
+- [ ] `DiscoveryService.ListManifests`, so the UI can list kinds and routes.
+- [x] `dev --run ./pkg`, which builds and starts the plugin, and stops it with the dev server.
+- [ ] `dev --run ./pkg --dlv`, which starts it under `dlv --headless` for editors that attach.
+- [ ] Port the todo app's README to the dev server (app-examples).
+- [ ] Remove standalone mode, once Grafana dials server-mode plugins by address.
+- [ ] Record the decisions in the [v3 plan](v3-plan.md) and the migration guides.
+
+## Open questions
+
+- Does Grafana already have a setting to dial a plugin in server mode by address, or does that
+  need adding before standalone mode can go?
+- Should the dev server also be able to point the plugin at a fake API server for runnables, or is a
+  real Grafana with `GF_API_ACCESS_*` enough?
