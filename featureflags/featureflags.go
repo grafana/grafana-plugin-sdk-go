@@ -59,8 +59,9 @@ func WithDomain(domain string) Option {
 // plugin's own OpenFeature setup alone. Calling New again replaces the
 // domain's provider.
 //
-// The provider is the OFREP provider when the host advertises a provider URL,
-// and otherwise the static provider of the enabled feature toggles. When the
+// The provider is the OFREP provider when the host advertises a provider URL
+// or an API server URL, and otherwise the static provider of the enabled
+// feature toggles. When the
 // environment has no feature flag configuration at all, New still succeeds:
 // every flag evaluates to the caller's default.
 //
@@ -91,9 +92,9 @@ func New(opts ...Option) (*openfeature.Client, error) {
 
 // NewProvider returns the provider for cfg, for plugins that manage
 // OpenFeature themselves: the OFREP provider for cfg.URL, sending requests
-// with client (a client with a 10 second timeout if nil) and caching results
-// for cfg.CacheTTL (DefaultCacheTTL if zero); or, when cfg.URL is empty, the
-// static provider of cfg.EnabledToggles.
+// with client (if nil, a client with a 10 second timeout and cfg.TLS) and
+// caching results for cfg.CacheTTL (DefaultCacheTTL if zero); or, when
+// cfg.URL is empty, the static provider of cfg.EnabledToggles.
 //
 // Pair it with EvaluationContext: the provider does not add the host's
 // context attributes itself.
@@ -107,6 +108,11 @@ func NewProvider(cfg Config, client *http.Client) openfeature.FeatureProvider {
 		c = *client
 	} else {
 		c.Timeout = defaultTimeout
+		if cfg.TLS != nil {
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.TLSClientConfig = cfg.TLS.Clone()
+			c.Transport = transport
+		}
 	}
 	ttl := cfg.CacheTTL
 	if ttl == 0 {

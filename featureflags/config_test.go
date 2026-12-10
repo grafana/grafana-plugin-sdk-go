@@ -2,6 +2,8 @@ package featureflags
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -109,6 +111,71 @@ func TestLoadConfig(t *testing.T) {
 		for _, v := range []string{"not-json", `{"stackId":123}`, `["a","b"]`} {
 			_, err := LoadConfig(lookupFrom(map[string]string{env.OpenFeatureContext: v}))
 			require.ErrorContains(t, err, "JSON object", v)
+		}
+	})
+}
+
+func TestLoadConfigAPIServer(t *testing.T) {
+	t.Run("without a provider URL, it should use the API server URL", func(t *testing.T) {
+		cfg, err := LoadConfig(lookupFrom(map[string]string{
+			env.APIAccessRouterURL:   "https://grafana.example/sub",
+			env.OpenFeatureCacheTTL:  "30",
+			env.FeatureTogglesEnable: "a",
+		}))
+		require.NoError(t, err)
+		require.Equal(t, "https://grafana.example/sub", cfg.URL)
+		require.Empty(t, cfg.ProviderType)
+		require.Equal(t, 30*time.Second, cfg.CacheTTL)
+		require.Equal(t, []string{"a"}, cfg.EnabledToggles)
+		require.NotNil(t, cfg.TLS)
+		require.Nil(t, cfg.TLS.RootCAs)
+		require.False(t, cfg.TLS.InsecureSkipVerify)
+	})
+
+	t.Run("the API server URL alone is configuration", func(t *testing.T) {
+		cfg, err := LoadConfig(lookupFrom(map[string]string{env.APIAccessRouterURL: "http://localhost:3000"}))
+		require.NoError(t, err)
+		require.Equal(t, "http://localhost:3000", cfg.URL)
+	})
+
+	t.Run("a provider URL takes precedence", func(t *testing.T) {
+		cfg, err := LoadConfig(lookupFrom(map[string]string{
+			env.OpenFeatureProviderType: "ofrep",
+			env.OpenFeatureProviderURL:  "https://flags.example",
+			env.APIAccessRouterURL:      "https://grafana.example",
+		}))
+		require.NoError(t, err)
+		require.Equal(t, "https://flags.example", cfg.URL)
+		require.Equal(t, "ofrep", cfg.ProviderType)
+		require.Nil(t, cfg.TLS, "the API server's TLS settings are only for the API server")
+	})
+
+	t.Run("an empty API server URL is ignored", func(t *testing.T) {
+		cfg, err := LoadConfig(lookupFrom(map[string]string{env.APIAccessRouterURL: "", env.FeatureTogglesEnable: "a"}))
+		require.NoError(t, err)
+		require.Empty(t, cfg.URL)
+		require.Nil(t, cfg.TLS)
+	})
+
+	t.Run("it should use the API client's TLS settings", func(t *testing.T) {
+		cfg, err := LoadConfig(lookupFrom(map[string]string{
+			env.APIAccessRouterURL:   "https://localhost:3000",
+			env.APIAccessInsecureTLS: "true",
+		}))
+		require.NoError(t, err)
+		require.True(t, cfg.TLS.InsecureSkipVerify)
+	})
+
+	t.Run("it should reject a CA file it cannot use", func(t *testing.T) {
+		empty := filepath.Join(t.TempDir(), "empty.pem")
+		require.NoError(t, os.WriteFile(empty, []byte("no certificates"), 0o600))
+		for _, caFile := range []string{filepath.Join(t.TempDir(), "missing.pem"), empty} {
+			_, err := LoadConfig(lookupFrom(map[string]string{
+				env.APIAccessRouterURL: "https://localhost:3000",
+				env.APIAccessCAFile:    caFile,
+			}))
+			require.ErrorContains(t, err, env.APIAccessCAFile, caFile)
+			require.False(t, errors.Is(err, ErrNotConfigured))
 		}
 	})
 }

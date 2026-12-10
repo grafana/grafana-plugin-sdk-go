@@ -3,9 +3,12 @@ package featureflags
 import (
 	"context"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -297,3 +300,52 @@ func TestCacheTransport(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestOFREPProviderAPIServer(t *testing.T) {
+	flags := map[string]any{"boolFlag": true}
+
+	t.Run("it evaluates at the API server URL, without credentials", func(t *testing.T) {
+		server := newOFREPServer(t, flags)
+		client := newClient(t, map[string]string{env.APIAccessRouterURL: server.URL})
+		v, err := client.BooleanValue(context.Background(), "boolFlag", false, noContext)
+		require.NoError(t, err)
+		require.True(t, v)
+		reqs := server.Requests()
+		require.Len(t, reqs, 1)
+		require.Empty(t, reqs[0].Authorization)
+	})
+
+	t.Run("it keeps the API server URL's path", func(t *testing.T) {
+		server := newOFREPServer(t, flags)
+		mux := http.NewServeMux()
+		mux.Handle("/grafana/", http.StripPrefix("/grafana", server.Config.Handler))
+		sub := httptest.NewServer(mux)
+		t.Cleanup(sub.Close)
+
+		client := newClient(t, map[string]string{env.APIAccessRouterURL: sub.URL + "/grafana/"})
+		v, err := client.BooleanValue(context.Background(), "boolFlag", false, noContext)
+		require.NoError(t, err)
+		require.True(t, v)
+	})
+
+	t.Run("it trusts the API server's CA file", func(t *testing.T) {
+		server := newOFREPServer(t, flags)
+		tlsServer := httptest.NewTLSServer(server.Config.Handler)
+		t.Cleanup(tlsServer.Close)
+		caFile := filepath.Join(t.TempDir(), "ca.pem")
+		cert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tlsServer.Certificate().Raw})
+		require.NoError(t, os.WriteFile(caFile, cert, 0o600))
+
+		client := newClient(t, map[string]string{
+			env.APIAccessRouterURL: tlsServer.URL,
+			env.APIAccessCAFile:    caFile,
+		})
+		v, err := client.BooleanValue(context.Background(), "boolFlag", false, noContext)
+		require.NoError(t, err)
+		require.True(t, v)
+
+		untrusted := newClient(t, map[string]string{env.APIAccessRouterURL: tlsServer.URL}, WithDomain(t.Name()+"-untrusted"))
+		_, err = untrusted.BooleanValue(context.Background(), "boolFlag", false, noContext)
+		require.Error(t, err, "without the CA file, the server's certificate is not trusted")
+	})
+}

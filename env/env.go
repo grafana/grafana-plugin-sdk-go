@@ -123,7 +123,9 @@ const (
 const (
 	// OpenFeatureProviderURL is the base URL of the OFREP-compatible endpoint
 	// that the Grafana instance hosting the plugin advertises. The OFREP
-	// provider appends /ofrep/v1/evaluate/flags/{key} to it.
+	// provider appends /ofrep/v1/evaluate/flags/{key} to it. When it is not
+	// set, featureflags uses APIAccessRouterURL, where Grafana serves
+	// /ofrep/v1 without authentication.
 	OpenFeatureProviderURL = "GF_INSTANCE_OPENFEATURE_PROVIDER_URL"
 	// OpenFeatureProviderType is the kind of endpoint OpenFeatureProviderURL
 	// points at: "static" (the host Grafana serving its own feature toggle

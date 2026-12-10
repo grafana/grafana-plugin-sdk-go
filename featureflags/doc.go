@@ -7,6 +7,10 @@
 //   - When Grafana advertises an OFREP endpoint (GF_INSTANCE_OPENFEATURE_PROVIDER_URL),
 //     flags are evaluated remotely, and results are cached for the TTL that
 //     Grafana advises (GF_INSTANCE_OPENFEATURE_CACHE_TTL), or DefaultCacheTTL.
+//   - Without one, flags are evaluated the same way at Grafana's own
+//     /ofrep/v1 endpoint, under the API server URL the API client uses
+//     (GF_API_ACCESS_ROUTER_URL), with its CA and TLS settings. The endpoint
+//     needs no authentication, so requests carry no token.
 //   - Otherwise the feature toggles enabled on the instance
 //     (GF_INSTANCE_FEATURE_TOGGLES_ENABLE) evaluate to true, and every other
 //     flag to the default value passed by the caller.
