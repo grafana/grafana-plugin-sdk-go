@@ -1,4 +1,4 @@
-package backend_test
+package middleware_test
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/handlertest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/middleware"
 )
 
 func TestAlertForwarderMiddleware(t *testing.T) {
@@ -24,7 +25,7 @@ func TestAlertForwarderMiddleware(t *testing.T) {
 	newTest := func(t *testing.T) *handlertest.HandlerMiddlewareTest {
 		t.Helper()
 		return handlertest.NewHandlerMiddlewareTest(t,
-			handlertest.WithMiddlewares(backend.NewAlertForwarderMiddleware()),
+			handlertest.WithMiddlewares(middleware.NewAlertForwarder()),
 		)
 	}
 
@@ -35,7 +36,7 @@ func TestAlertForwarderMiddleware(t *testing.T) {
 		// Only FromAlertHeaderName must be forwarded; other headers (OAuth, cookies,
 		// http_-prefixed, etc.) are the responsibility of headerMiddleware.
 		headers := map[string]string{
-			backend.FromAlertHeaderName:          "true",
+			middleware.FromAlertHeaderName:       "true",
 			backend.OAuthIdentityTokenHeaderName: "bearer token",
 			otherHeader:                          "val",
 		}
@@ -55,7 +56,7 @@ func TestAlertForwarderMiddleware(t *testing.T) {
 
 			reqClone := applyContextualMiddleware(t, cdt.QueryDataCtx, req)
 			require.Len(t, reqClone.Header, 1)
-			require.Equal(t, "true", reqClone.Header.Get(backend.FromAlertHeaderName))
+			require.Equal(t, "true", reqClone.Header.Get(middleware.FromAlertHeaderName))
 		})
 
 		t.Run("Should forward only FromAlert header when calling CheckHealth", func(t *testing.T) {
@@ -68,7 +69,7 @@ func TestAlertForwarderMiddleware(t *testing.T) {
 
 			reqClone := applyContextualMiddleware(t, cdt.CheckHealthCtx, req)
 			require.Len(t, reqClone.Header, 1)
-			require.Equal(t, "true", reqClone.Header.Get(backend.FromAlertHeaderName))
+			require.Equal(t, "true", reqClone.Header.Get(middleware.FromAlertHeaderName))
 		})
 
 		t.Run("Should forward only FromAlert header when calling CallResource", func(t *testing.T) {
@@ -81,13 +82,13 @@ func TestAlertForwarderMiddleware(t *testing.T) {
 
 			reqClone := applyContextualMiddleware(t, cdt.CallResourceCtx, req)
 			require.Len(t, reqClone.Header, 1)
-			require.Equal(t, "true", reqClone.Header.Get(backend.FromAlertHeaderName))
+			require.Equal(t, "true", reqClone.Header.Get(middleware.FromAlertHeaderName))
 		})
 	})
 }
 
 // applyContextualMiddleware runs the single contextual middleware installed by
-// NewAlertForwarderMiddleware against a fresh clone of req and returns the clone, so
+// NewAlertForwarder against a fresh clone of req and returns the clone, so
 // the resulting outgoing headers can be inspected.
 func applyContextualMiddleware(t *testing.T, ctx context.Context, req *http.Request) *http.Request {
 	t.Helper()

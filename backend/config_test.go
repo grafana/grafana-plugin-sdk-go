@@ -1,7 +1,6 @@
 package backend
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/pem"
 	"fmt"
@@ -9,181 +8,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
 )
-
-func TestConfig(t *testing.T) {
-	t.Run("GrafanaConfigFromContext", func(t *testing.T) {
-		tcs := []struct {
-			name                   string
-			cfg                    *config.GrafanaCfg
-			expectedFeatureToggles config.FeatureToggles
-			expectedProxy          config.Proxy
-		}{
-			{
-				name:                   "nil config",
-				cfg:                    nil,
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          config.Proxy{},
-			},
-			{
-				name:                   "empty config",
-				cfg:                    &config.GrafanaCfg{},
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          config.Proxy{},
-			},
-			{
-				name:                   "nil config map",
-				cfg:                    config.NewGrafanaCfg(nil),
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          config.Proxy{},
-			},
-			{
-				name:                   "empty config map",
-				cfg:                    config.NewGrafanaCfg(make(map[string]string)),
-				expectedFeatureToggles: config.NewGrafanaCfg(nil).FeatureToggles(),
-				expectedProxy:          config.Proxy{},
-			},
-			{
-				name: "feature toggles and proxy enabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                   "TestFeature",
-					proxy.PluginSecureSocksProxyEnabled:      "true",
-					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
-					proxy.PluginSecureSocksProxyServerName:   "localhost",
-					proxy.PluginSecureSocksProxyClientKey:    "clientKey",
-					proxy.PluginSecureSocksProxyClientCert:   "clientCert",
-					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
-				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "TestFeature",
-				}).FeatureToggles(),
-				expectedProxy: config.Proxy{
-					ClientCfg: &proxy.ClientCfg{
-						ClientCert:   "clientCert",           // nolint:staticcheck
-						ClientKey:    "clientKey",            // nolint:staticcheck
-						RootCAs:      []string{"rootCACert"}, // nolint:staticcheck
-						ProxyAddress: "localhost:1234",
-						ServerName:   "localhost",
-					},
-				},
-			},
-			{
-				name: "feature toggles enabled and proxy disabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                   "TestFeature",
-					proxy.PluginSecureSocksProxyEnabled:      "false",
-					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
-					proxy.PluginSecureSocksProxyServerName:   "localhost",
-					proxy.PluginSecureSocksProxyClientKey:    "clientKey",
-					proxy.PluginSecureSocksProxyClientCert:   "clientCert",
-					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
-				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "TestFeature",
-				}).FeatureToggles(),
-				expectedProxy: config.Proxy{},
-			},
-			{
-				name: "feature toggles disabled and proxy enabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                   "",
-					proxy.PluginSecureSocksProxyEnabled:      "true",
-					proxy.PluginSecureSocksProxyProxyAddress: "localhost:1234",
-					proxy.PluginSecureSocksProxyServerName:   "localhost",
-					proxy.PluginSecureSocksProxyClientKey:    "clientKey",
-					proxy.PluginSecureSocksProxyClientCert:   "clientCert",
-					proxy.PluginSecureSocksProxyRootCAs:      "rootCACert",
-				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "",
-				}).FeatureToggles(),
-				expectedProxy: config.Proxy{
-					ClientCfg: &proxy.ClientCfg{
-						ClientCert:   "clientCert",           // nolint:staticcheck
-						ClientKey:    "clientKey",            // nolint:staticcheck
-						RootCAs:      []string{"rootCACert"}, // nolint:staticcheck
-						ProxyAddress: "localhost:1234",
-						ServerName:   "localhost",
-					},
-				},
-			},
-			{
-				name: "feature toggles disabled and insecure proxy enabled",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                    "",
-					proxy.PluginSecureSocksProxyEnabled:       "true",
-					proxy.PluginSecureSocksProxyProxyAddress:  "localhost:1234",
-					proxy.PluginSecureSocksProxyServerName:    "localhost",
-					proxy.PluginSecureSocksProxyClientKey:     "clientKey",
-					proxy.PluginSecureSocksProxyClientCert:    "clientCert",
-					proxy.PluginSecureSocksProxyRootCAs:       "rootCACert",
-					proxy.PluginSecureSocksProxyAllowInsecure: "true",
-				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "",
-				}).FeatureToggles(),
-				expectedProxy: config.Proxy{
-					ClientCfg: &proxy.ClientCfg{
-						ClientCert:    "clientCert",           // nolint:staticcheck
-						ClientKey:     "clientKey",            // nolint:staticcheck
-						RootCAs:       []string{"rootCACert"}, // nolint:staticcheck
-						ProxyAddress:  "localhost:1234",
-						ServerName:    "localhost",
-						AllowInsecure: true,
-					},
-				},
-			},
-			{
-				name: "feature toggles disabled and secure proxy enabled with file contents",
-				cfg: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures:                         "",
-					proxy.PluginSecureSocksProxyEnabled:            "true",
-					proxy.PluginSecureSocksProxyProxyAddress:       "localhost:1234",
-					proxy.PluginSecureSocksProxyServerName:         "localhost",
-					proxy.PluginSecureSocksProxyClientKey:          "./clientKey",
-					proxy.PluginSecureSocksProxyClientCert:         "./clientCert",
-					proxy.PluginSecureSocksProxyRootCAs:            "./rootCACert ./rootCACert2",
-					proxy.PluginSecureSocksProxyClientKeyContents:  "clientKey",
-					proxy.PluginSecureSocksProxyClientCertContents: "clientCert",
-					proxy.PluginSecureSocksProxyRootCAsContents:    "rootCACert,rootCACert2",
-					proxy.PluginSecureSocksProxyAllowInsecure:      "true",
-				}),
-				expectedFeatureToggles: config.NewGrafanaCfg(map[string]string{
-					config.EnabledFeatures: "",
-				}).FeatureToggles(),
-				expectedProxy: config.Proxy{
-					ClientCfg: &proxy.ClientCfg{
-						ClientCert:    "./clientCert", // nolint:staticcheck
-						ClientCertVal: "clientCert",
-						ClientKey:     "./clientKey", // nolint:staticcheck
-						ClientKeyVal:  "clientKey",
-						RootCAs:       []string{"./rootCACert", "./rootCACert2"}, // nolint:staticcheck
-						RootCAsVals:   []string{"rootCACert", "rootCACert2"},
-						ProxyAddress:  "localhost:1234",
-						ServerName:    "localhost",
-						AllowInsecure: true,
-					},
-				},
-			},
-		}
-
-		for _, tc := range tcs {
-			ctx := config.WithGrafanaConfig(context.Background(), tc.cfg)
-			cfg := config.GrafanaConfigFromContext(ctx)
-
-			require.Equal(t, tc.expectedFeatureToggles, cfg.FeatureToggles())
-			proxy, err := cfg.Proxy()
-			assert.NoError(t, err)
-
-			require.Equal(t, tc.expectedProxy, proxy)
-		}
-	})
-}
 
 func TestAppURL(t *testing.T) {
 	t.Run("it should return the configured app URL", func(t *testing.T) {

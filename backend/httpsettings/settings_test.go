@@ -1,4 +1,4 @@
-package backend
+package httpsettings
 
 import (
 	"encoding/json"
@@ -10,16 +10,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestParseHTTPSettings(t *testing.T) {
-	t.Run("When parseHTTPSettings of empty jsonData and secureJSONData", func(t *testing.T) {
+func TestParse(t *testing.T) {
+	t.Run("When parse of empty jsonData and secureJSONData", func(t *testing.T) {
 		jsonStr := `{}`
 		secureData := map[string]string{}
-		s, err := parseHTTPSettings([]byte(jsonStr), secureData)
+		s, err := parse([]byte(jsonStr), secureData)
 		require.NoError(t, err)
 		require.NotNil(t, s)
 	})
 
-	t.Run("When parseHTTPSettings of full jsonData and secureJSONData", func(t *testing.T) {
+	t.Run("When parse of full jsonData and secureJSONData", func(t *testing.T) {
 		jsonStr := `{
 			"access": "browser",
 			"url": "http://domain.com",
@@ -63,10 +63,10 @@ func TestParseHTTPSettings(t *testing.T) {
 		var jsonMap map[string]any
 		err := json.Unmarshal([]byte(jsonStr), &jsonMap)
 		require.NoError(t, err)
-		s, err := parseHTTPSettings([]byte(jsonStr), secureData)
+		s, err := parse([]byte(jsonStr), secureData)
 		require.NoError(t, err)
 		require.NotNil(t, s)
-		require.Equal(t, &HTTPSettings{
+		require.Equal(t, &settings{
 			Access:            "browser",
 			URL:               "http://domain.com",
 			BasicAuthEnabled:  true,
@@ -105,8 +105,8 @@ func TestParseHTTPSettings(t *testing.T) {
 			SecureJSONData:        secureData,
 		}, s)
 
-		t.Run("HTTPClientOptions() should convert to expected httpclient.Options", func(t *testing.T) {
-			opts := s.HTTPClientOptions()
+		t.Run("options() should convert to expected httpclient.Options", func(t *testing.T) {
+			opts := s.options()
 			require.NotNil(t, opts)
 			expectedOpts := httpclient.Options{
 				BasicAuth: &httpclient.BasicAuthOptions{
@@ -152,7 +152,7 @@ func TestParseHTTPSettings(t *testing.T) {
 		})
 	})
 }
-func TestParseHTTTPSettingsWithInvalidOptions(t *testing.T) {
+func TestParseWithInvalidOptions(t *testing.T) {
 	t.Run("ignore fields of type bool if they are not boolean", func(t *testing.T) {
 		jsonData := `{
 							"tlsAuth": "true",
@@ -162,7 +162,7 @@ func TestParseHTTTPSettingsWithInvalidOptions(t *testing.T) {
 							"basicAuthEnabled": "true"
 							}`
 		secureData := map[string]string{}
-		res, err := parseHTTPSettings([]byte(jsonData), secureData)
+		res, err := parse([]byte(jsonData), secureData)
 		require.NoError(t, err)
 		require.False(t, res.TLSClientAuth)
 		require.False(t, res.TLSAuthWithCACert)

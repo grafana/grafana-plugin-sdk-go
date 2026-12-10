@@ -13,22 +13,22 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	semconv "go.opentelemetry.io/otel/semconv/v1.25.0"
 	"go.opentelemetry.io/otel/trace"
-
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 )
 
 const (
 	TracingMiddlewareName   = "Tracing"
+	tracerName              = "github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	httpContentLengthTagKey = "http.content_length"
 )
 
 // TracingMiddleware is a middleware that creates spans for each outgoing request, tracking the url, method and response
-// code as span attributes. If tracer is nil, it will use tracing.DefaultTracer().
+// code as span attributes. If tracer is nil, it uses a tracer from the global OpenTelemetry
+// tracer provider (otel.Tracer).
 func TracingMiddleware(tracer trace.Tracer) Middleware {
 	return NamedMiddlewareFunc(TracingMiddlewareName, func(opts Options, next http.RoundTripper) http.RoundTripper {
 		t := tracer
 		if t == nil {
-			t = tracing.DefaultTracer()
+			t = otel.Tracer(tracerName)
 		}
 		return RoundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			ctx, span := t.Start(req.Context(), "HTTP Outgoing Request", trace.WithSpanKind(trace.SpanKindClient))

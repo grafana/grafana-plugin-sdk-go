@@ -15,13 +15,36 @@ var optIn = map[string][]string{
 	module + "/resourcebus/nats": {"github.com/nats-io/"},
 }
 
-func TestOptInDependencies(t *testing.T) {
+// outboundHTTP is what a plugin links to make outbound HTTP requests: the HTTP client, the secure
+// socks proxy and the Prometheus client they register metrics with.
+var outboundHTTP = []string{
+	module + "/backend/httpclient",
+	module + "/backend/proxy",
+	"golang.org/x/net/proxy",
+	"github.com/prometheus/",
+}
+
+// TestBackendLinksNoHTTPClient keeps the outbound HTTP stack out of a plugin whose handlers make
+// no outbound requests. Plugins get it from backend/httpsettings or backend/middleware.
+func TestBackendLinksNoHTTPClient(t *testing.T) {
+	for pkg, deps := range listDeps(t, module+"/backend", module+"/backend/datasource") {
+		for _, dep := range deps {
+			if hasAnyPrefix(dep, outboundHTTP) {
+				t.Errorf("%s links %s", pkg, dep)
+			}
+		}
+	}
+}
+
+// listDeps returns the transitive imports of the non-test build of each package that patterns match.
+func listDeps(t *testing.T, patterns ...string) map[string][]string {
+	t.Helper()
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go command not found")
 	}
 
-	// Deps lists the transitive imports of the non-test build of each package.
-	out, err := exec.Command("go", "list", "-f", `{{.ImportPath}}{{range .Deps}} {{.}}{{end}}`, module+"/...").Output()
+	args := append([]string{"list", "-f", `{{.ImportPath}}{{range .Deps}} {{.}}{{end}}`}, patterns...)
+	out, err := exec.Command("go", args...).Output() // #nosec G204 -- the patterns are this test's constants
 	if err != nil {
 		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 			t.Fatalf("go list: %v\n%s", err, ee.Stderr)
@@ -29,12 +52,17 @@ func TestOptInDependencies(t *testing.T) {
 		t.Fatalf("go list: %v", err)
 	}
 
+	deps := map[string][]string{}
 	for line := range strings.Lines(string(out)) {
-		fields := strings.Fields(line)
-		if len(fields) == 0 {
-			continue
+		if fields := strings.Fields(line); len(fields) > 0 {
+			deps[fields[0]] = fields[1:]
 		}
-		pkg, deps := fields[0], fields[1:]
+	}
+	return deps
+}
+
+func TestOptInDependencies(t *testing.T) {
+	for pkg, deps := range listDeps(t, module+"/...") {
 		for owner, prefixes := range optIn {
 			if pkg == owner || strings.HasPrefix(pkg, owner+"/") {
 				continue

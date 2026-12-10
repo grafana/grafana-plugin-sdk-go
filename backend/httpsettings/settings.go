@@ -1,4 +1,4 @@
-package backend
+package httpsettings
 
 import (
 	"encoding/json"
@@ -9,9 +9,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 )
 
-// HTTPSettings is a convenient struct for holding decoded HTTP settings from
-// jsonData and secureJSONData.
-type HTTPSettings struct {
+// settings holds the HTTP settings decoded from an instance's jsonData and secureJSONData.
+type settings struct {
 	Access            string
 	URL               string
 	BasicAuthEnabled  bool
@@ -51,8 +50,8 @@ type HTTPSettings struct {
 	SecureJSONData map[string]string
 }
 
-// HTTPClientOptions creates and returns httpclient.Options.
-func (s *HTTPSettings) HTTPClientOptions() httpclient.Options {
+// options returns the httpclient.Options for s.
+func (s *settings) options() httpclient.Options {
 	opts := httpclient.Options{
 		Header:        s.Header,
 		Labels:        map[string]string{},
@@ -105,8 +104,8 @@ func (s *HTTPSettings) HTTPClientOptions() httpclient.Options {
 }
 
 //gocyclo:ignore
-func parseHTTPSettings(jsonData json.RawMessage, secureJSONData map[string]string) (*HTTPSettings, error) {
-	s := &HTTPSettings{
+func parse(jsonData json.RawMessage, secureJSONData map[string]string) (*settings, error) {
+	s := &settings{
 		Header: http.Header{},
 	}
 

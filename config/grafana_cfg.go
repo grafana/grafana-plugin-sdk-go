@@ -8,9 +8,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
-	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/togglelist"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
@@ -33,6 +31,11 @@ const (
 	AppClientSecret                  = "GF_PLUGIN_APP_CLIENT_SECRET" // nolint:gosec
 	LiveClientQueueMaxSize           = "GF_LIVE_CLIENT_QUEUE_MAX_SIZE"
 )
+
+// proxySecureSocksClientKeyContents is proxy.PluginSecureSocksProxyClientKeyContents. The
+// proxy package reads the rest of the secure socks proxy settings from GrafanaCfg
+// (proxy.ClientCfgFromGrafanaConfig); config does not import it, so that it stays cheap to link.
+const proxySecureSocksClientKeyContents = "GF_SECURE_SOCKS_DATASOURCE_PROXY_CLIENT_KEY_VAL"
 
 // GrafanaCfg represents Grafana configuration
 type GrafanaCfg struct {
@@ -152,7 +155,7 @@ func (c *GrafanaCfg) ProxyHash() string {
 	if c == nil {
 		return ""
 	}
-	contents := c.config[proxy.PluginSecureSocksProxyClientKeyContents]
+	contents := c.config[proxySecureSocksClientKeyContents]
 	if contents == "" {
 		return ""
 	}
@@ -181,48 +184,6 @@ type FeatureToggles struct {
 // IsEnabled returns true if feature f is one of the enabled feature toggles.
 func (ft FeatureToggles) IsEnabled(f string) bool {
 	return ft.enabled.Contains(f)
-}
-
-// Proxy represents Grafana PDC proxy configuration.
-type Proxy struct {
-	ClientCfg *proxy.ClientCfg
-}
-
-func (c *GrafanaCfg) Proxy() (Proxy, error) {
-	if v, exists := c.config[proxy.PluginSecureSocksProxyEnabled]; exists && v == strconv.FormatBool(true) {
-		var (
-			allowInsecure = false
-			err           error
-		)
-
-		if v := c.Get(proxy.PluginSecureSocksProxyAllowInsecure); v != "" {
-			allowInsecure, err = strconv.ParseBool(c.Get(proxy.PluginSecureSocksProxyAllowInsecure))
-			if err != nil {
-				return Proxy{}, fmt.Errorf("parsing %s, value must be a boolean: %w", proxy.PluginSecureSocksProxyAllowInsecure, err)
-			}
-		}
-
-		var rootCaVals []string
-		if v = c.Get(proxy.PluginSecureSocksProxyRootCAsContents); v != "" {
-			rootCaVals = strings.Split(c.Get(proxy.PluginSecureSocksProxyRootCAsContents), ",")
-		}
-
-		return Proxy{
-			ClientCfg: &proxy.ClientCfg{
-				ClientCert:    c.Get(proxy.PluginSecureSocksProxyClientCert), // nolint:staticcheck
-				ClientCertVal: c.Get(proxy.PluginSecureSocksProxyClientCertContents),
-				ClientKey:     c.Get(proxy.PluginSecureSocksProxyClientKey), // nolint:staticcheck
-				ClientKeyVal:  c.Get(proxy.PluginSecureSocksProxyClientKeyContents),
-				RootCAs:       strings.Split(c.Get(proxy.PluginSecureSocksProxyRootCAs), " "), // nolint:staticcheck
-				RootCAsVals:   rootCaVals,
-				ProxyAddress:  c.Get(proxy.PluginSecureSocksProxyProxyAddress),
-				ServerName:    c.Get(proxy.PluginSecureSocksProxyServerName),
-				AllowInsecure: allowInsecure,
-			},
-		}, nil
-	}
-
-	return Proxy{}, nil
 }
 
 func (c *GrafanaCfg) AppURL() (string, error) {

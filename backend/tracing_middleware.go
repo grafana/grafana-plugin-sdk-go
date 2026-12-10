@@ -4,19 +4,23 @@ import (
 	"context"
 	"fmt"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 )
 
+const tracerName = "github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+
 // NewTracingMiddleware creates a new HandlerMiddleware that will
-// create traces/spans for requests.
-func NewTracingMiddleware(tracer trace.Tracer) HandlerMiddleware {
+// create traces/spans for requests. It starts them with a tracer from the global
+// OpenTelemetry tracer provider (otel.Tracer), which plugin.Run sets up.
+func NewTracingMiddleware() HandlerMiddleware {
 	return HandlerMiddlewareFunc(func(next Handler) Handler {
 		return &tracingMiddleware{
 			BaseHandler: NewBaseHandler(next),
-			tracer:      tracer,
+			tracer:      otel.Tracer(tracerName),
 		}
 	})
 }

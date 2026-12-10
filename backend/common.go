@@ -2,19 +2,13 @@ package backend
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tenant"
 )
-
-const dataCustomOptionsKey = "grafanaData"
-const secureDataCustomOptionsKey = "grafanaSecureData"
 
 // User represents a Grafana user.
 type User struct {
@@ -28,6 +22,8 @@ type User struct {
 //
 // In Grafana an app instance is an app plugin of certain
 // type that have been configured and enabled in a Grafana organization.
+//
+// Build an HTTP client from them with httpsettings.AppOptions.
 type AppInstanceSettings struct {
 	// JSONData repeats the properties at this level of the object (excluding DataSourceConfig), and also includes any
 	// custom properties associated with the plugin config instance.
@@ -45,33 +41,13 @@ type AppInstanceSettings struct {
 	APIVersion string
 }
 
-// HTTPClientOptions creates httpclient.Options based on settings.
-func (s *AppInstanceSettings) HTTPClientOptions(ctx context.Context) (httpclient.Options, error) {
-	httpSettings, err := parseHTTPSettings(s.JSONData, s.DecryptedSecureJSONData)
-	if err != nil {
-		return httpclient.Options{}, err
-	}
-
-	opts := httpSettings.HTTPClientOptions()
-
-	cfg := GrafanaConfigFromContext(ctx)
-	setCustomOptionsFromHTTPSettings(&opts, httpSettings)
-
-	if cfg.FeatureToggles().IsEnabled(config.PluginsForceTLS13) {
-		if opts.TLS == nil {
-			opts.TLS = &httpclient.TLSOptions{}
-		}
-		opts.TLS.MinVersion = tls.VersionTLS13
-		opts.TLS.MaxVersion = tls.VersionTLS13
-	}
-
-	return opts, nil
-}
-
 // DataSourceInstanceSettings represents settings for a data source instance.
 //
 // In Grafana a data source instance is a data source plugin of certain
 // type that have been configured and created in a Grafana organization.
+//
+// Build an HTTP client from them with httpsettings.DataSourceOptions, and a secure socks
+// proxy client with httpsettings.ProxyClient.
 type DataSourceInstanceSettings struct {
 	// Deprecated ID is the Grafana assigned numeric identifier of the the data source instance.
 	ID int64
@@ -118,52 +94,6 @@ type DataSourceInstanceSettings struct {
 	// The API Version when settings were saved
 	// NOTE: this may be older than the current version
 	APIVersion string
-}
-
-// HTTPClientOptions creates httpclient.Options based on settings.
-func (s *DataSourceInstanceSettings) HTTPClientOptions(ctx context.Context) (httpclient.Options, error) {
-	httpSettings, err := parseHTTPSettings(s.JSONData, s.DecryptedSecureJSONData)
-	if err != nil {
-		return httpclient.Options{}, err
-	}
-
-	if s.BasicAuthEnabled {
-		httpSettings.BasicAuthEnabled = s.BasicAuthEnabled
-		httpSettings.BasicAuthUser = s.BasicAuthUser
-		httpSettings.BasicAuthPassword = s.DecryptedSecureJSONData["basicAuthPassword"]
-	} else if s.User != "" {
-		httpSettings.BasicAuthEnabled = true
-		httpSettings.BasicAuthUser = s.User
-		httpSettings.BasicAuthPassword = s.DecryptedSecureJSONData["password"]
-	}
-
-	opts := httpSettings.HTTPClientOptions()
-	opts.Labels["datasource_name"] = s.Name
-	opts.Labels["datasource_uid"] = s.UID
-	opts.Labels["datasource_type"] = s.Type
-
-	setCustomOptionsFromHTTPSettings(&opts, httpSettings)
-
-	cfg := GrafanaConfigFromContext(ctx)
-
-	if cfg.FeatureToggles().IsEnabled(config.PluginsForceTLS13) {
-		if opts.TLS == nil {
-			opts.TLS = &httpclient.TLSOptions{}
-		}
-		opts.TLS.MinVersion = tls.VersionTLS13
-		opts.TLS.MaxVersion = tls.VersionTLS13
-	}
-
-	proxy, err := cfg.Proxy()
-	if err != nil {
-		return opts, err
-	}
-	opts.ProxyOptions, err = s.ProxyOptions(proxy.ClientCfg)
-	if err != nil {
-		return opts, err
-	}
-
-	return opts, nil
 }
 
 // PluginContext holds contextual information about a plugin request, such as
@@ -217,18 +147,6 @@ type PluginContext struct {
 	Namespace string
 }
 
-func setCustomOptionsFromHTTPSettings(opts *httpclient.Options, httpSettings *HTTPSettings) {
-	opts.CustomOptions = map[string]any{}
-
-	if httpSettings.JSONData != nil {
-		opts.CustomOptions[dataCustomOptionsKey] = httpSettings.JSONData
-	}
-
-	if httpSettings.SecureJSONData != nil {
-		opts.CustomOptions[secureDataCustomOptionsKey] = httpSettings.SecureJSONData
-	}
-}
-
 type pluginConfigKey struct{}
 
 // WithPluginContext adds pluginCtx to ctx.
@@ -267,119 +185,6 @@ func UserFromContext(ctx context.Context) *User {
 	}
 
 	return v.(*User)
-}
-
-// JSONDataFromHTTPClientOptions extracts JSON data from CustomOptions of httpclient.Options.
-func JSONDataFromHTTPClientOptions(opts httpclient.Options) (res map[string]any) {
-	if opts.CustomOptions == nil {
-		return
-	}
-
-	val, exists := opts.CustomOptions[dataCustomOptionsKey]
-	if !exists {
-		return
-	}
-
-	jsonData, ok := val.(map[string]any)
-	if !ok {
-		return
-	}
-
-	return jsonData
-}
-
-// SecureJSONDataFromHTTPClientOptions extracts secure JSON data from CustomOptions of httpclient.Options.
-func SecureJSONDataFromHTTPClientOptions(opts httpclient.Options) (res map[string]string) {
-	if opts.CustomOptions == nil {
-		return
-	}
-
-	val, exists := opts.CustomOptions[secureDataCustomOptionsKey]
-	if !exists {
-		return
-	}
-
-	secureJSONData, ok := val.(map[string]string)
-	if !ok {
-		return
-	}
-
-	return secureJSONData
-}
-
-func (s *DataSourceInstanceSettings) ProxyOptionsFromContext(ctx context.Context) (*proxy.Options, error) {
-	cfg := GrafanaConfigFromContext(ctx)
-	p, err := cfg.Proxy()
-	if err != nil {
-		return nil, err
-	}
-	return s.ProxyOptions(p.ClientCfg)
-}
-
-func (s *DataSourceInstanceSettings) ProxyOptions(clientCfg *proxy.ClientCfg) (*proxy.Options, error) {
-	opts := &proxy.Options{}
-
-	var dat map[string]any
-	if s.JSONData != nil {
-		if err := json.Unmarshal(s.JSONData, &dat); err != nil {
-			return nil, err
-		}
-	}
-
-	opts.Enabled = proxy.SecureSocksProxyEnabledOnDS(dat)
-	if !opts.Enabled {
-		return nil, nil
-	}
-
-	opts.DatasourceName = s.Name
-	opts.DatasourceType = s.Type
-
-	opts.Auth = &proxy.AuthOptions{}
-	opts.Timeouts = &proxy.TimeoutOptions{}
-	if v, exists := dat["secureSocksProxyUsername"]; exists {
-		opts.Auth.Username = v.(string)
-	} else {
-		// default username is the datasource uid
-		opts.Auth.Username = s.UID
-	}
-
-	if v, exists := s.DecryptedSecureJSONData["secureSocksProxyPassword"]; exists {
-		opts.Auth.Password = v
-	}
-
-	if v, exists := dat["timeout"]; exists {
-		if iv, ok := v.(float64); ok {
-			opts.Timeouts.Timeout = time.Duration(iv) * time.Second
-		}
-	} else {
-		opts.Timeouts.Timeout = proxy.DefaultTimeoutOptions.Timeout
-	}
-
-	if v, exists := dat["keepAlive"]; exists {
-		if iv, ok := v.(float64); ok {
-			opts.Timeouts.KeepAlive = time.Duration(iv) * time.Second
-		}
-	} else {
-		opts.Timeouts.KeepAlive = proxy.DefaultTimeoutOptions.KeepAlive
-	}
-
-	opts.ClientCfg = clientCfg
-
-	return opts, nil
-}
-
-func (s *DataSourceInstanceSettings) ProxyClient(ctx context.Context) (proxy.Client, error) {
-	cfg := GrafanaConfigFromContext(ctx)
-	p, err := cfg.Proxy()
-	if err != nil {
-		return nil, err
-	}
-	proxyOpts, err := s.ProxyOptions(p.ClientCfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return proxy.New(proxyOpts), nil
 }
 
 // WithTenant injects supplied tenant ID into context.

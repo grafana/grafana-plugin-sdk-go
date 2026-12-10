@@ -1,9 +1,10 @@
-package backend
+package middleware
 
 import (
 	"context"
 	"net/http"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 )
 
@@ -12,42 +13,40 @@ import (
 // Grafana.
 const FromAlertHeaderName = "FromAlert"
 
-// NewAlertForwarderMiddleware returns a HandlerMiddleware that propagates the
+// NewAlertForwarder returns a [backend.HandlerMiddleware] that propagates the
 // "FromAlert" HTTP header from inbound plugin requests (QueryData, QueryChunkedData, CallResource,
-// CheckHealth) to any outbound HTTP requests made by the plugin. This lets
-// downstream data sources detect that a query originates from the alerting engine.
-func NewAlertForwarderMiddleware() HandlerMiddleware {
-	return HandlerMiddlewareFunc(func(next Handler) Handler {
-		return &AlertForwarderMiddleware{
-			BaseHandler: NewBaseHandler(next),
+// CheckHealth) to any outbound HTTP requests the plugin makes with an [httpclient] client.
+// This lets downstream data sources detect that a query originates from the alerting engine.
+func NewAlertForwarder() backend.HandlerMiddleware {
+	return backend.HandlerMiddlewareFunc(func(next backend.Handler) backend.Handler {
+		return &alertForwarder{
+			BaseHandler: backend.NewBaseHandler(next),
 		}
 	})
 }
 
-type AlertForwarderMiddleware struct {
-	BaseHandler
+type alertForwarder struct {
+	backend.BaseHandler
 }
 
-var _ QueryChunkedDataHandler = AlertForwarderMiddleware{}
-
-func (m *AlertForwarderMiddleware) applyHeaders(ctx context.Context, pReq any) context.Context {
+func (m *alertForwarder) applyHeaders(ctx context.Context, pReq any) context.Context {
 	if pReq == nil {
 		return ctx
 	}
 
 	var alertVal string
 	switch t := pReq.(type) {
-	case *QueryDataRequest:
+	case *backend.QueryDataRequest:
 		if val, exists := t.Headers[FromAlertHeaderName]; exists {
 			alertVal = val
 		}
-	case *QueryChunkedDataRequest:
+	case *backend.QueryChunkedDataRequest:
 		alertVal = t.Headers[FromAlertHeaderName]
-	case *CallResourceRequest:
+	case *backend.CallResourceRequest:
 		if vals, exists := t.Headers[FromAlertHeaderName]; exists && len(vals) > 0 {
 			alertVal = vals[0]
 		}
-	case *CheckHealthRequest:
+	case *backend.CheckHealthRequest:
 		if val, exists := t.Headers[FromAlertHeaderName]; exists {
 			alertVal = val
 		}
@@ -69,7 +68,7 @@ func (m *AlertForwarderMiddleware) applyHeaders(ctx context.Context, pReq any) c
 	return ctx
 }
 
-func (m *AlertForwarderMiddleware) QueryData(ctx context.Context, req *QueryDataRequest) (*QueryDataResponse, error) {
+func (m *alertForwarder) QueryData(ctx context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
 	if req == nil {
 		return m.BaseHandler.QueryData(ctx, req)
 	}
@@ -79,14 +78,14 @@ func (m *AlertForwarderMiddleware) QueryData(ctx context.Context, req *QueryData
 	return m.BaseHandler.QueryData(ctx, req)
 }
 
-func (m AlertForwarderMiddleware) QueryChunkedData(ctx context.Context, req *QueryChunkedDataRequest, w ChunkedDataWriter) error {
+func (m *alertForwarder) QueryChunkedData(ctx context.Context, req *backend.QueryChunkedDataRequest, w backend.ChunkedDataWriter) error {
 	if req != nil {
 		ctx = m.applyHeaders(ctx, req)
 	}
 	return m.BaseHandler.QueryChunkedData(ctx, req, w)
 }
 
-func (m *AlertForwarderMiddleware) CallResource(ctx context.Context, req *CallResourceRequest, sender CallResourceResponseSender) error {
+func (m *alertForwarder) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
 	if req == nil {
 		return m.BaseHandler.CallResource(ctx, req, sender)
 	}
@@ -96,7 +95,7 @@ func (m *AlertForwarderMiddleware) CallResource(ctx context.Context, req *CallRe
 	return m.BaseHandler.CallResource(ctx, req, sender)
 }
 
-func (m *AlertForwarderMiddleware) CheckHealth(ctx context.Context, req *CheckHealthRequest) (*CheckHealthResult, error) {
+func (m *alertForwarder) CheckHealth(ctx context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
 	if req == nil {
 		return m.BaseHandler.CheckHealth(ctx, req)
 	}

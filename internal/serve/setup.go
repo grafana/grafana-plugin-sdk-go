@@ -9,7 +9,6 @@ import (
 	"strconv"
 
 	pyroscopepprof "github.com/grafana/pyroscope-go/godeltaprof/http/pprof"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.25.0"
 
@@ -203,9 +202,6 @@ func SetupTracer(pluginID string, tracingOpts tracing.Opts) error {
 			return fmt.Errorf("new propagator format: %w", err)
 		}
 		tracerprovider.InitGlobalTracerProvider(tp, pf)
-
-		// Initialize global tracer for plugin developer usage
-		tracing.InitDefaultTracer(otel.Tracer(pluginID))
 	} else {
 		pf, err := tracerprovider.NewTextMapPropagator(string(tracerprovider.PropagatorFormatW3C))
 		if err != nil {

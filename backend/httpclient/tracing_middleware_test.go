@@ -18,7 +18,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 )
 
-func TestTracingMiddlewareWithDefaultTracerDataRace(t *testing.T) {
+func TestTracingMiddlewareWithNilTracerDataRace(t *testing.T) {
 	var tracer trace.Tracer
 
 	mw := httpclient.TracingMiddleware(tracer)

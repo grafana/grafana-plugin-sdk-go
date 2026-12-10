@@ -1,4 +1,4 @@
-package backend
+package httpsettings
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/config"
@@ -13,18 +14,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAppInstanceSettings(t *testing.T) {
-	t.Run("HTTPClientOptions() should translate settings as expected", func(t *testing.T) {
+func TestAppOptions(t *testing.T) {
+	t.Run("options should translate settings as expected", func(t *testing.T) {
 		tcs := []struct {
-			instanceSettings      *AppInstanceSettings
+			instanceSettings      *backend.AppInstanceSettings
 			expectedClientOptions httpclient.Options
 		}{
 			{
-				instanceSettings:      &AppInstanceSettings{},
+				instanceSettings:      &backend.AppInstanceSettings{},
 				expectedClientOptions: httpclient.Options{},
 			},
 			{
-				instanceSettings: &AppInstanceSettings{
+				instanceSettings: &backend.AppInstanceSettings{
 					JSONData: []byte("{ \"key\": \"value\" }"),
 					DecryptedSecureJSONData: map[string]string{
 						"sKey": "sValue",
@@ -44,7 +45,7 @@ func TestAppInstanceSettings(t *testing.T) {
 		}
 
 		for _, tc := range tcs {
-			opts, err := tc.instanceSettings.HTTPClientOptions(context.Background())
+			opts, err := AppOptions(context.Background(), tc.instanceSettings)
 			assert.NoError(t, err)
 			if tc.expectedClientOptions.BasicAuth != nil {
 				assert.Equal(t, tc.expectedClientOptions.BasicAuth, opts.BasicAuth)
@@ -56,10 +57,10 @@ func TestAppInstanceSettings(t *testing.T) {
 				assert.Equal(t, tc.expectedClientOptions.Labels, opts.Labels)
 			}
 
-			jsonData := JSONDataFromHTTPClientOptions(opts)
-			expectedJSONData := JSONDataFromHTTPClientOptions(tc.expectedClientOptions)
-			secureJSONData := SecureJSONDataFromHTTPClientOptions(opts)
-			expectedSecureJSONData := SecureJSONDataFromHTTPClientOptions(tc.expectedClientOptions)
+			jsonData := JSONData(opts)
+			expectedJSONData := JSONData(tc.expectedClientOptions)
+			secureJSONData := SecureJSONData(opts)
+			expectedSecureJSONData := SecureJSONData(tc.expectedClientOptions)
 
 			if len(tc.expectedClientOptions.CustomOptions) > 0 {
 				assert.Equal(t, tc.expectedClientOptions.CustomOptions, opts.CustomOptions)
@@ -74,7 +75,7 @@ func TestAppInstanceSettings(t *testing.T) {
 	})
 }
 
-func TestAppInstanceSettingsForceTLS13(t *testing.T) {
+func TestAppOptionsForceTLS13(t *testing.T) {
 	newCtxWithToggle := func(enabled bool) context.Context {
 		cfgMap := map[string]string{}
 		if enabled {
@@ -84,15 +85,15 @@ func TestAppInstanceSettingsForceTLS13(t *testing.T) {
 	}
 
 	t.Run("does not touch TLS options when toggle is disabled", func(t *testing.T) {
-		settings := &AppInstanceSettings{JSONData: []byte("{}")}
-		opts, err := settings.HTTPClientOptions(newCtxWithToggle(false))
+		instance := &backend.AppInstanceSettings{JSONData: []byte("{}")}
+		opts, err := AppOptions(newCtxWithToggle(false), instance)
 		require.NoError(t, err)
 		require.Nil(t, opts.TLS)
 	})
 
 	t.Run("forces TLS 1.3 when toggle is enabled and no TLS options were set", func(t *testing.T) {
-		settings := &AppInstanceSettings{JSONData: []byte("{}")}
-		opts, err := settings.HTTPClientOptions(newCtxWithToggle(true))
+		instance := &backend.AppInstanceSettings{JSONData: []byte("{}")}
+		opts, err := AppOptions(newCtxWithToggle(true), instance)
 		require.NoError(t, err)
 		require.NotNil(t, opts.TLS)
 		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MinVersion)
@@ -100,11 +101,11 @@ func TestAppInstanceSettingsForceTLS13(t *testing.T) {
 	})
 
 	t.Run("forces TLS 1.3 while preserving existing TLS options", func(t *testing.T) {
-		settings := &AppInstanceSettings{
+		instance := &backend.AppInstanceSettings{
 			JSONData:                []byte(`{ "tlsSkipVerify": true, "tlsAuthWithCACert": true, "serverName": "example.com" }`),
 			DecryptedSecureJSONData: map[string]string{"tlsCACert": "cacert"},
 		}
-		opts, err := settings.HTTPClientOptions(newCtxWithToggle(true))
+		opts, err := AppOptions(newCtxWithToggle(true), instance)
 		require.NoError(t, err)
 		require.NotNil(t, opts.TLS)
 		require.True(t, opts.TLS.InsecureSkipVerify)
@@ -115,18 +116,18 @@ func TestAppInstanceSettingsForceTLS13(t *testing.T) {
 	})
 }
 
-func TestDataSourceInstanceSettings(t *testing.T) {
-	t.Run("HTTPClientOptions() should translate settings as expected", func(t *testing.T) {
+func TestDataSourceOptions(t *testing.T) {
+	t.Run("options should translate settings as expected", func(t *testing.T) {
 		tcs := []struct {
-			instanceSettings      *DataSourceInstanceSettings
+			instanceSettings      *backend.DataSourceInstanceSettings
 			expectedClientOptions httpclient.Options
 		}{
 			{
-				instanceSettings:      &DataSourceInstanceSettings{},
+				instanceSettings:      &backend.DataSourceInstanceSettings{},
 				expectedClientOptions: httpclient.Options{},
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					Name:             "ds1",
 					UID:              "uid1",
 					User:             "user",
@@ -159,7 +160,7 @@ func TestDataSourceInstanceSettings(t *testing.T) {
 				},
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					Name:             "ds2",
 					UID:              "uid2",
 					Type:             "example-datasource-2",
@@ -192,7 +193,7 @@ func TestDataSourceInstanceSettings(t *testing.T) {
 				},
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					JSONData: []byte("{ \"key\": \"value\" }"),
 					DecryptedSecureJSONData: map[string]string{
 						"sKey": "sValue",
@@ -210,7 +211,7 @@ func TestDataSourceInstanceSettings(t *testing.T) {
 				},
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					UID:                     "uid1",
 					JSONData:                []byte("{ \"enableSecureSocksProxy\": true }"),
 					DecryptedSecureJSONData: map[string]string{},
@@ -233,7 +234,7 @@ func TestDataSourceInstanceSettings(t *testing.T) {
 		}
 
 		for _, tc := range tcs {
-			opts, err := tc.instanceSettings.HTTPClientOptions(context.Background())
+			opts, err := DataSourceOptions(context.Background(), tc.instanceSettings)
 			assert.NoError(t, err)
 			if tc.expectedClientOptions.BasicAuth != nil {
 				assert.Equal(t, tc.expectedClientOptions.BasicAuth, opts.BasicAuth)
@@ -245,10 +246,10 @@ func TestDataSourceInstanceSettings(t *testing.T) {
 				assert.Equal(t, tc.expectedClientOptions.Labels, opts.Labels)
 			}
 
-			jsonData := JSONDataFromHTTPClientOptions(opts)
-			expectedJSONData := JSONDataFromHTTPClientOptions(tc.expectedClientOptions)
-			secureJSONData := SecureJSONDataFromHTTPClientOptions(opts)
-			expectedSecureJSONData := SecureJSONDataFromHTTPClientOptions(tc.expectedClientOptions)
+			jsonData := JSONData(opts)
+			expectedJSONData := JSONData(tc.expectedClientOptions)
+			secureJSONData := SecureJSONData(opts)
+			expectedSecureJSONData := SecureJSONData(tc.expectedClientOptions)
 
 			if len(tc.expectedClientOptions.CustomOptions) > 0 {
 				assert.Equal(t, tc.expectedClientOptions.CustomOptions, opts.CustomOptions)
@@ -263,7 +264,7 @@ func TestDataSourceInstanceSettings(t *testing.T) {
 	})
 }
 
-func TestDataSourceInstanceSettingsForceTLS13(t *testing.T) {
+func TestDataSourceOptionsForceTLS13(t *testing.T) {
 	newCtxWithToggle := func(enabled bool) context.Context {
 		cfgMap := map[string]string{}
 		if enabled {
@@ -273,15 +274,15 @@ func TestDataSourceInstanceSettingsForceTLS13(t *testing.T) {
 	}
 
 	t.Run("does not touch TLS options when toggle is disabled", func(t *testing.T) {
-		settings := &DataSourceInstanceSettings{JSONData: []byte("{}")}
-		opts, err := settings.HTTPClientOptions(newCtxWithToggle(false))
+		instance := &backend.DataSourceInstanceSettings{JSONData: []byte("{}")}
+		opts, err := DataSourceOptions(newCtxWithToggle(false), instance)
 		require.NoError(t, err)
 		require.Nil(t, opts.TLS)
 	})
 
 	t.Run("forces TLS 1.3 when toggle is enabled and no TLS options were set", func(t *testing.T) {
-		settings := &DataSourceInstanceSettings{JSONData: []byte("{}")}
-		opts, err := settings.HTTPClientOptions(newCtxWithToggle(true))
+		instance := &backend.DataSourceInstanceSettings{JSONData: []byte("{}")}
+		opts, err := DataSourceOptions(newCtxWithToggle(true), instance)
 		require.NoError(t, err)
 		require.NotNil(t, opts.TLS)
 		require.Equal(t, uint16(tls.VersionTLS13), opts.TLS.MinVersion)
@@ -289,11 +290,11 @@ func TestDataSourceInstanceSettingsForceTLS13(t *testing.T) {
 	})
 
 	t.Run("forces TLS 1.3 while preserving existing TLS options", func(t *testing.T) {
-		settings := &DataSourceInstanceSettings{
+		instance := &backend.DataSourceInstanceSettings{
 			JSONData:                []byte(`{ "tlsSkipVerify": true, "tlsAuthWithCACert": true, "serverName": "example.com" }`),
 			DecryptedSecureJSONData: map[string]string{"tlsCACert": "cacert"},
 		}
-		opts, err := settings.HTTPClientOptions(newCtxWithToggle(true))
+		opts, err := DataSourceOptions(newCtxWithToggle(true), instance)
 		require.NoError(t, err)
 		require.NotNil(t, opts.TLS)
 		require.True(t, opts.TLS.InsecureSkipVerify)
@@ -313,13 +314,13 @@ func TestCustomOptions(t *testing.T) {
 		expectedSecureJSONData := map[string]string{
 			"sKey": "sValue",
 		}
-		setCustomOptionsFromHTTPSettings(opts, &HTTPSettings{
+		setCustomOptions(opts, &settings{
 			JSONData:       expectedJSONData,
 			SecureJSONData: expectedSecureJSONData,
 		})
 
-		jsonData := JSONDataFromHTTPClientOptions(*opts)
-		secureJSONData := SecureJSONDataFromHTTPClientOptions(*opts)
+		jsonData := JSONData(*opts)
+		secureJSONData := SecureJSONData(*opts)
 
 		require.Equal(t, expectedJSONData, jsonData)
 		require.Equal(t, expectedSecureJSONData, secureJSONData)
@@ -338,27 +339,27 @@ func TestCustomOptions(t *testing.T) {
 		opts.CustomOptions[dataCustomOptionsKey] = incorrectJSONData
 		opts.CustomOptions[secureDataCustomOptionsKey] = incorrectSecureJSONData
 
-		jsonData := JSONDataFromHTTPClientOptions(*opts)
-		secureJSONData := SecureJSONDataFromHTTPClientOptions(*opts)
+		jsonData := JSONData(*opts)
+		secureJSONData := SecureJSONData(*opts)
 
 		require.Empty(t, jsonData)
 		require.Empty(t, secureJSONData)
 	})
 }
 
-func TestProxyOptions(t *testing.T) {
-	t.Run("ProxyOptions() should translate settings as expected", func(t *testing.T) {
+func TestProxyOptionsWithClientCfg(t *testing.T) {
+	t.Run("proxyOptions should translate settings as expected", func(t *testing.T) {
 		tcs := []struct {
-			instanceSettings      *DataSourceInstanceSettings
+			instanceSettings      *backend.DataSourceInstanceSettings
 			proxyClientCfg        *proxy.ClientCfg
 			expectedClientOptions *proxy.Options
 		}{
 			{
-				instanceSettings:      &DataSourceInstanceSettings{},
+				instanceSettings:      &backend.DataSourceInstanceSettings{},
 				expectedClientOptions: nil,
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					Name:             "ds1",
 					UID:              "uid1",
 					User:             "user",
@@ -370,7 +371,7 @@ func TestProxyOptions(t *testing.T) {
 				expectedClientOptions: nil,
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					Name:             "ds1",
 					UID:              "uid1",
 					User:             "user",
@@ -390,7 +391,7 @@ func TestProxyOptions(t *testing.T) {
 				},
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					Name:             "ds1",
 					UID:              "uid1",
 					User:             "user",
@@ -414,7 +415,7 @@ func TestProxyOptions(t *testing.T) {
 				},
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					Name:             "ds1",
 					UID:              "uid1",
 					User:             "user",
@@ -437,7 +438,7 @@ func TestProxyOptions(t *testing.T) {
 				},
 			},
 			{
-				instanceSettings: &DataSourceInstanceSettings{
+				instanceSettings: &backend.DataSourceInstanceSettings{
 					Name:             "ds1",
 					UID:              "uid1",
 					User:             "user",
@@ -476,24 +477,24 @@ func TestProxyOptions(t *testing.T) {
 		}
 
 		for _, tc := range tcs {
-			opts, err := tc.instanceSettings.ProxyOptions(tc.proxyClientCfg)
+			opts, err := proxyOptions(tc.instanceSettings, tc.proxyClientCfg)
 			assert.NoError(t, err)
 			assert.Equal(t, tc.expectedClientOptions, opts)
 		}
 	})
 }
 
-func TestProxyOptionsFromContext(t *testing.T) {
+func TestProxyOptions(t *testing.T) {
 	tcs := []struct {
 		name                  string
-		instanceSettings      *DataSourceInstanceSettings
+		instanceSettings      *backend.DataSourceInstanceSettings
 		grafanaCfg            *config.GrafanaCfg
 		expectedClientOptions *proxy.Options
 		err                   error
 	}{
 		{
 			name: "Proxy options are configured when enableSecureSocksProxy is true",
-			instanceSettings: &DataSourceInstanceSettings{
+			instanceSettings: &backend.DataSourceInstanceSettings{
 				Name:                    "ds-name",
 				Type:                    "example-datasource",
 				JSONData:                []byte("{ \"enableSecureSocksProxy\": true, \"timeout\": 10, \"keepAlive\": 15, \"secureSocksProxyUsername\": \"user\" }"),
@@ -540,7 +541,7 @@ func TestProxyOptionsFromContext(t *testing.T) {
 		},
 		{
 			name: "Datasource UID becomes user name when secureSocksProxyUsername is not set",
-			instanceSettings: &DataSourceInstanceSettings{
+			instanceSettings: &backend.DataSourceInstanceSettings{
 				Name:                    "ds-name",
 				UID:                     "ds-uid",
 				Type:                    "example-datasource",
@@ -588,7 +589,7 @@ func TestProxyOptionsFromContext(t *testing.T) {
 		},
 		{
 			name: "Datasource UID becomes user name when secureSocksProxyUsername is not set",
-			instanceSettings: &DataSourceInstanceSettings{
+			instanceSettings: &backend.DataSourceInstanceSettings{
 				Name:     "ds-name",
 				UID:      "ds-uid",
 				Type:     "example-datasource",
@@ -612,7 +613,7 @@ func TestProxyOptionsFromContext(t *testing.T) {
 		},
 		{
 			name: "Proxy options client configuration is not set when proxy.PluginSecureSocksProxyEnabled is false",
-			instanceSettings: &DataSourceInstanceSettings{
+			instanceSettings: &backend.DataSourceInstanceSettings{
 				Name:     "ds-name",
 				UID:      "ds-uid",
 				Type:     "example-datasource",
@@ -641,7 +642,7 @@ func TestProxyOptionsFromContext(t *testing.T) {
 
 	for _, tc := range tcs {
 		ctx := config.WithGrafanaConfig(context.Background(), tc.grafanaCfg)
-		opts, err := tc.instanceSettings.ProxyOptionsFromContext(ctx)
+		opts, err := ProxyOptions(ctx, tc.instanceSettings)
 		if tc.err != nil {
 			require.ErrorIs(t, err, tc.err)
 			continue
