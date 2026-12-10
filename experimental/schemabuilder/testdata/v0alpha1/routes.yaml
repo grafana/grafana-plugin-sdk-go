@@ -1,5 +1,0 @@
-paths:
-  /hello:
-    description: world
-  /routes:
-    description: more
