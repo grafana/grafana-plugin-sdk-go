@@ -290,12 +290,17 @@ func (c *authenticatedClientV3) withAudience(ctx context.Context, audience, name
 }
 
 // AdmissionReview implements [clientv3.Client].
+// The token is scoped to the request's namespace, or, when the request names
+// none, to the namespace its objects share.
 func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
-	namespace, err := singleNamespace(in.GetObjectBytes(), in.GetOldObjectBytes())
-	if err != nil {
-		return nil, err
+	namespace := in.GetNamespace()
+	if namespace == "" {
+		var err error
+		if namespace, err = singleNamespace(in.GetObjectBytes(), in.GetOldObjectBytes()); err != nil {
+			return nil, err
+		}
 	}
-	ctx, err = c.addMetadataToContext(ctx, in.GetKind().GetGroup(), namespace)
+	ctx, err := c.addMetadataToContext(ctx, in.GetKind().GetGroup(), namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -326,10 +331,17 @@ func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3
 	return c.next.ConvertObjects(ctx, in)
 }
 
-// CheckHealth implements [clientv3.Client]. Diagnostics name no API group, so
-// they need ClientV3Options.PluginID as the token audience.
+// CheckHealth implements [clientv3.Client]. The token audience is the API group
+// of the settings object, as for the other calls, or ClientV3Options.PluginID
+// when the request has no settings group.
 func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-	ctx, err := c.addDiagnosticsMetadata(ctx, in.GetResource().GetNamespace())
+	settings := in.GetResource()
+	var err error
+	if group := settings.GetGroup(); group != "" {
+		ctx, err = c.addMetadataToContext(ctx, group, settings.GetNamespace())
+	} else {
+		ctx, err = c.addDiagnosticsMetadata(ctx, settings.GetNamespace())
+	}
 	if err != nil {
 		return nil, err
 	}

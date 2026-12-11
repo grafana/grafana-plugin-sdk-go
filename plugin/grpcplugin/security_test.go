@@ -132,13 +132,16 @@ func TestServerDiagnosticsScope(t *testing.T) {
 	keys := testSigningKey{key: &jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test"}}
 	authenticator := authn.NewAccessTokenAuthenticator(authn.NewAccessTokenVerifier(authn.VerifierConfig{AllowedAudiences: []string{pluginID, delegationGroup}}, keys))
 	for _, tt := range []struct {
-		name, audience, tokenNamespace, requestNamespace string
-		health, metrics                                  codes.Code
+		name, audience, tokenNamespace, requestNamespace, group string
+		health, metrics                                         codes.Code
 	}{
-		{"plugin audience, same tenant", pluginID, "stacks-1", "stacks-1", codes.OK, codes.PermissionDenied},
-		{"plugin audience, other tenant", pluginID, "stacks-1", "stacks-2", codes.PermissionDenied, codes.PermissionDenied},
-		{"plugin audience, wildcard token", pluginID, "*", "stacks-1", codes.OK, codes.OK},
-		{"group audience", delegationGroup, "*", "stacks-1", codes.PermissionDenied, codes.PermissionDenied},
+		{"plugin audience, same tenant", pluginID, "stacks-1", "stacks-1", "", codes.OK, codes.PermissionDenied},
+		{"plugin audience, other tenant", pluginID, "stacks-1", "stacks-2", "", codes.PermissionDenied, codes.PermissionDenied},
+		{"plugin audience, wildcard token", pluginID, "*", "stacks-1", "", codes.OK, codes.OK},
+		{"plugin audience, settings group", pluginID, "stacks-1", "stacks-1", delegationGroup, codes.OK, codes.PermissionDenied},
+		{"group audience, no settings group", delegationGroup, "*", "stacks-1", "", codes.PermissionDenied, codes.PermissionDenied},
+		{"group audience, settings group", delegationGroup, "stacks-1", "stacks-1", delegationGroup, codes.OK, codes.PermissionDenied},
+		{"group audience, other settings group", delegationGroup, "stacks-1", "stacks-1", "other.app", codes.PermissionDenied, codes.PermissionDenied},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 2)
@@ -150,7 +153,7 @@ func TestServerDiagnosticsScope(t *testing.T) {
 			defer cancel()
 
 			req := &pluginv3.CheckHealthRequest{}
-			req.SetResource(pluginv3.ResourceObject_builder{Namespace: new(tt.requestNamespace)}.Build())
+			req.SetResource(pluginv3.ResourceObject_builder{Group: new(tt.group), Namespace: new(tt.requestNamespace)}.Build())
 			_, err := client.CheckHealth(ctx, req)
 			require.Equal(t, tt.health, status.Code(err), "CheckHealth")
 
@@ -175,13 +178,16 @@ func TestServerDataScope(t *testing.T) {
 	keys := testSigningKey{key: &jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test"}}
 	authenticator := authn.NewAccessTokenAuthenticator(authn.NewAccessTokenVerifier(authn.VerifierConfig{AllowedAudiences: []string{pluginID, delegationGroup}}, keys))
 	for _, tt := range []struct {
-		name, audience, tokenNamespace, requestNamespace string
-		want                                             codes.Code
+		name, audience, tokenNamespace, requestNamespace, group string
+		want                                                    codes.Code
 	}{
-		{"plugin audience, same tenant", pluginID, "stacks-1", "stacks-1", codes.OK},
-		{"plugin audience, other tenant", pluginID, "stacks-1", "stacks-2", codes.PermissionDenied},
-		{"plugin audience, wildcard token", pluginID, "*", "stacks-1", codes.OK},
-		{"group audience", delegationGroup, "*", "stacks-1", codes.PermissionDenied},
+		{"plugin audience, same tenant", pluginID, "stacks-1", "stacks-1", "", codes.OK},
+		{"plugin audience, other tenant", pluginID, "stacks-1", "stacks-2", "", codes.PermissionDenied},
+		{"plugin audience, wildcard token", pluginID, "*", "stacks-1", "", codes.OK},
+		{"group audience, no settings group", delegationGroup, "*", "stacks-1", "", codes.PermissionDenied},
+		{"group audience, settings group", delegationGroup, "stacks-1", "stacks-1", delegationGroup, codes.OK},
+		{"group audience, other settings group", delegationGroup, "stacks-1", "stacks-1", "other.app", codes.PermissionDenied},
+		{"group audience, settings group, other tenant", delegationGroup, "stacks-1", "stacks-2", delegationGroup, codes.PermissionDenied},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan string, 1)
@@ -197,7 +203,7 @@ func TestServerDataScope(t *testing.T) {
 			defer cancel()
 
 			req := &pluginv3.QueryChunkedDataRequest{}
-			req.SetResource(pluginv3.ResourceObject_builder{Namespace: new(tt.requestNamespace)}.Build())
+			req.SetResource(pluginv3.ResourceObject_builder{Group: new(tt.group), Namespace: new(tt.requestNamespace)}.Build())
 			stream, err := client.QueryChunkedData(ctx, req)
 			require.NoError(t, err)
 			_, err = stream.Recv()

@@ -65,8 +65,8 @@ func TestAdmission(t *testing.T) {
 	t.Run("mutated and allowed", func(t *testing.T) {
 		code, out := post(t, hs.URL+"/api/admission", `{"request": {
 			"operation": "update",
-			"object": {"apiVersion": "example.grafana.app/v1", "kind": "Thing", "title": "new"},
-			"oldObject": {"apiVersion": "example.grafana.app/v1", "kind": "Thing", "title": "old"}
+			"object": {"apiVersion": "example.grafana.app/v1", "kind": "Thing", "metadata": {"namespace": "stacks-1"}, "title": "new"},
+			"oldObject": {"apiVersion": "example.grafana.app/v1", "kind": "Thing", "metadata": {"namespace": "stacks-1"}, "title": "old"}
 		}}`)
 		require.Equal(t, http.StatusOK, code)
 		require.Equal(t, "OK", out.Code, out.Message)
@@ -76,14 +76,15 @@ func TestAdmission(t *testing.T) {
 		require.Equal(t, "example.grafana.app", req.GetKind().GetGroup())
 		require.Equal(t, "v1", req.GetKind().GetVersion())
 		require.Equal(t, "Thing", req.GetKind().GetKind())
-		require.JSONEq(t, `{"apiVersion":"example.grafana.app/v1","kind":"Thing","title":"old"}`, string(req.GetOldObjectBytes()))
+		require.Equal(t, "stacks-1", req.GetNamespace())
+		require.JSONEq(t, `{"apiVersion":"example.grafana.app/v1","kind":"Thing","metadata":{"namespace":"stacks-1"},"title":"old"}`, string(req.GetOldObjectBytes()))
 
 		var result admissionResult
 		require.NoError(t, json.Unmarshal(out.Response, &result))
 		require.True(t, result.Allowed)
 		require.Equal(t, []string{"looks fine"}, result.Warnings)
 		require.Equal(t, gvk{Group: "example.grafana.app", Version: "v1", Kind: "Thing"}, result.Kind)
-		require.JSONEq(t, `{"apiVersion":"example.grafana.app/v1","kind":"Thing","title":"new","labels":{"checked":"true"}}`, string(result.Object))
+		require.JSONEq(t, `{"apiVersion":"example.grafana.app/v1","kind":"Thing","metadata":{"namespace":"stacks-1"},"title":"new","labels":{"checked":"true"}}`, string(result.Object))
 		require.Empty(t, result.Error)
 	})
 
@@ -96,6 +97,7 @@ func TestAdmission(t *testing.T) {
 		req := <-admission.requests
 		require.Equal(t, pluginv3.AdmissionReviewRequest_OPERATION_CREATE, req.GetOperation())
 		require.Equal(t, "other.grafana.app", req.GetKind().GetGroup())
+		require.Empty(t, req.GetNamespace())
 
 		var result admissionResult
 		require.NoError(t, json.Unmarshal(out.Response, &result))

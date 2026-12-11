@@ -140,8 +140,8 @@ A gRPC error is a 200 with the error's code. Input that cannot be parsed is a 40
 An admission request is an operation (`CREATE`, the default, `UPDATE` or `DELETE`), the object,
 and for updates and deletes the stored object as `oldObject`. The kind defaults to the object's
 `apiVersion` and `kind` (or the old object's), and any of its fields can be set in `kind`. The
-response has `allowed`, the warnings, the error as a `StatusResult`, and the mutated object when the
-plugin changed it:
+namespace is the object's (or the old object's). The response has `allowed`, the warnings, the error
+as a `StatusResult`, and the mutated object when the plugin changed it:
 
 ```json
 {"operation": "CREATE",

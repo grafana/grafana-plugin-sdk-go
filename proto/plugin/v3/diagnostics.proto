@@ -57,6 +57,6 @@ message CollectMetricsRequest {}
 
 // CollectMetricsResponse is the response for DiagnosticsService.CollectMetrics.
 message CollectMetricsResponse {
-  // prometheus holds the metrics in the Prometheus text format.
+  // metrics holds the metrics in the Prometheus text format.
   bytes metrics = 1;
 }

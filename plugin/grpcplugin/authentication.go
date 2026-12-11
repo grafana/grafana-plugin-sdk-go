@@ -70,7 +70,7 @@ func (s *authenticatedAdmissionServer) AdmissionReview(ctx context.Context, req 
 		if err := s.auth.checkAudience(ctx, req.GetKind().GetGroup()); err != nil {
 			return nil, err
 		}
-		ctx, err = withObjectNamespaces(ctx, req.GetObjectBytes(), req.GetOldObjectBytes())
+		ctx, err = withObjectNamespaces(ctx, req.GetNamespace(), req.GetObjectBytes(), req.GetOldObjectBytes())
 		if err != nil {
 			return nil, err
 		}
@@ -137,7 +137,7 @@ type authenticatedDiagnosticsServer struct {
 }
 
 func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-	ctx, err := s.auth.pluginContext(ctx, "diagnostics", req.GetResource().GetNamespace(), false)
+	ctx, err := s.auth.pluginContext(ctx, "diagnostics", req.GetResource().GetGroup(), req.GetResource().GetNamespace(), false)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *p
 func (s *authenticatedDiagnosticsServer) CollectMetrics(ctx context.Context, req *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
 	// Metrics are process-wide and may describe every tenant, so they need a
 	// token for all namespaces.
-	ctx, err := s.auth.pluginContext(ctx, "diagnostics", "", true)
+	ctx, err := s.auth.pluginContext(ctx, "diagnostics", "", "", true)
 	if err != nil {
 		return nil, err
 	}
@@ -160,24 +160,28 @@ type authenticatedDataServer struct {
 }
 
 func (s *authenticatedDataServer) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
-	ctx, err := s.auth.pluginContext(stream.Context(), "data queries", req.GetResource().GetNamespace(), false)
+	ctx, err := s.auth.pluginContext(stream.Context(), "data queries", req.GetResource().GetGroup(), req.GetResource().GetNamespace(), false)
 	if err != nil {
 		return err
 	}
 	return s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginv3.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
-// pluginContext checks a diagnostics or data request. These name no API group,
-// so a verified token must have the plugin ID as its audience. The namespace
-// is checked as for routes; allNamespaces requires a wildcard token. service
-// names the requests in errors.
-func (a serverAuth) pluginContext(ctx context.Context, service string, namespace string, allNamespaces bool) (context.Context, error) {
+// pluginContext checks a diagnostics or data request. group is the API group of
+// the settings object the request carries: a verified token must name it or the
+// plugin ID, as for the other services. Without a group, such as for metrics, the
+// token must name the plugin ID. The namespace is checked as for routes;
+// allNamespaces requires a wildcard token. service names the requests in errors.
+func (a serverAuth) pluginContext(ctx context.Context, service, group, namespace string, allNamespaces bool) (context.Context, error) {
 	verified, err := a.authenticated(ctx)
 	if err != nil || !verified {
 		return ctx, err
 	}
-	info, _ := types.AuthInfoFrom(ctx)
-	if a.pluginID == "" || !slices.Contains(info.GetAudience(), a.pluginID) {
+	if group != "" {
+		if err := a.checkAudience(ctx, group); err != nil {
+			return nil, err
+		}
+	} else if info, _ := types.AuthInfoFrom(ctx); a.pluginID == "" || !slices.Contains(info.GetAudience(), a.pluginID) {
 		return nil, status.Errorf(codes.PermissionDenied, "access token does not cover this plugin's %s", service)
 	}
 	if allNamespaces {
@@ -234,15 +238,23 @@ func checkRouteNamespace(ctx context.Context, namespace string) error {
 }
 
 // withObjectNamespaces checks every object's namespace before scoping the
-// handler's outgoing calls. Mixed-namespace requests have no single scope;
-// their handlers must scope individual calls explicitly.
-func withObjectNamespaces(ctx context.Context, raws ...[]byte) (context.Context, error) {
+// handler's outgoing calls. When the request names a namespace, every object
+// must be in it. Mixed-namespace requests have no single scope; their handlers
+// must scope individual calls explicitly.
+func withObjectNamespaces(ctx context.Context, namespace string, raws ...[]byte) (context.Context, error) {
 	namespaces, err := objectNamespaces(raws...)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	if len(namespaces) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "request carries no objects")
+	}
+	if namespace != "" {
+		for _, ns := range namespaces {
+			if ns != namespace {
+				return nil, status.Errorf(codes.InvalidArgument, "object namespace %q does not match the request namespace %q", ns, namespace)
+			}
+		}
 	}
 	common := namespaces[0]
 	for _, ns := range namespaces {

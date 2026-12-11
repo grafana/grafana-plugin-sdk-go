@@ -33,6 +33,11 @@ message AdmissionReviewRequest {
   // kind is the object kind.
   GroupVersionKind kind = 2;
 
+  // namespace is the namespace of the object, or empty for a cluster-scoped
+  // object. Hosts based on grafana-app-sdk do not set it, so the plugin also
+  // reads the namespace from the objects, which must all be in this one.
+  string namespace = 5;
+
   // object_bytes is the object in the request, including the full metadata envelope.
   bytes object_bytes = 3;
 

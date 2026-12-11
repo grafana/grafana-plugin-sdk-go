@@ -51,7 +51,7 @@ func (f *fakeDiagnostics) CollectMetrics(ctx context.Context, _ *pluginv3.Collec
 	info, _ := types.AuthInfoFrom(ctx)
 	f.calls <- info
 	return pluginv3.CollectMetricsResponse_builder{
-		Metrics: pluginv3.CollectMetricsResponse_Payload_builder{Prometheus: []byte(testMetrics)}.Build(),
+		Metrics: []byte(testMetrics),
 	}.Build(), nil
 }
 

@@ -17,11 +17,6 @@ message GroupVersionKind {
 }
 
 // ResourceObject is a serialized resource and the fields that identify it.
-//
-// Fields 1 to 5 have the same numbers and types as RouteResource in
-// grafana-app-sdk, so hosts that send RouteResource in
-// CallRouteRequest.resource stay compatible. Those hosts do not set group,
-// version, kind or namespace.
 message ResourceObject {
   // group is the API group.
   string group = 10;

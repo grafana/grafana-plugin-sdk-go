@@ -211,6 +211,11 @@ func (a admissionRequest) build(req *pluginv3.AdmissionReviewRequest) (gvk, erro
 		return gvk{}, errors.New(`the kind needs a group, a version and a kind: set "kind", or the object's apiVersion and kind`)
 	}
 	req.SetKind(kind.proto())
+	if object != nil {
+		req.SetNamespace(meta.Metadata.Namespace)
+	} else {
+		req.SetNamespace(oldMeta.Metadata.Namespace)
+	}
 	req.SetObjectBytes(object)
 	req.SetOldObjectBytes(old)
 	return kind, nil

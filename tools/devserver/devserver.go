@@ -346,7 +346,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	call(s, w, r, &pluginv3.CollectMetricsRequest{}, s.diagnostics.CollectMetrics,
 		func(res *pluginv3.CollectMetricsResponse, out *callResponse) error {
-			out.Text = string(res.GetMetrics().GetPrometheus())
+			out.Text = string(res.GetMetrics())
 			return nil
 		})
 }

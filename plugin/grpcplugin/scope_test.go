@@ -46,6 +46,13 @@ func TestClientV3ExchangeScope(t *testing.T) {
 			return err
 		}
 	}
+	admissionIn := func(namespace string, objects ...[]byte) func(context.Context, clientv3.Client) error {
+		return func(ctx context.Context, c clientv3.Client) error {
+			req := pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), Namespace: new(namespace), ObjectBytes: objects[0]}.Build()
+			_, err := c.AdmissionReview(ctx, req)
+			return err
+		}
+	}
 	conversion := func(objects ...[]byte) func(context.Context, clientv3.Client) error {
 		return func(ctx context.Context, c clientv3.Client) error {
 			req := &pluginv3.ConvertObjectsRequest{}
@@ -79,6 +86,8 @@ func TestClientV3ExchangeScope(t *testing.T) {
 		{name: "malformed admission object", info: user, call: admission([]byte("not json")), wantErr: "decode object metadata"},
 		{name: "service route narrowed to request", info: service, isService: func(context.Context) bool { return true }, call: route(delegationGroup, "stacks-1"), wantNamespace: "stacks-1"},
 		{name: "service admission narrowed to object", info: service, isService: func(context.Context) bool { return true }, call: admission(object("stacks-3")), wantNamespace: "stacks-3"},
+		{name: "service admission narrowed to request namespace", info: service, isService: func(context.Context) bool { return true }, call: admissionIn("stacks-4", []byte("not parsed by the client")), wantNamespace: "stacks-4"},
+		{name: "user admission in other request namespace", info: user, call: admissionIn("stacks-2", object("stacks-2")), wantErr: "does not cover the requested namespace"},
 		{name: "service conversion across namespaces", info: service, isService: func(context.Context) bool { return true }, call: conversion(object("stacks-1"), object("stacks-2")), wantNamespace: "*"},
 		{name: "service conversion in one namespace", info: service, isService: func(context.Context) bool { return true }, call: conversion(object("stacks-1"), object("stacks-1")), wantNamespace: "stacks-1"},
 		{name: "unrecognized tokenless service", info: service, isService: func(context.Context) bool { return false }, call: route(delegationGroup, "stacks-1"), wantErr: "caller access or ID token is required"},
@@ -142,6 +151,40 @@ func TestClientV3PluginIDAudience(t *testing.T) {
 	}
 }
 
+func TestClientV3CheckHealthAudience(t *testing.T) {
+	caller := &testCallerInfo{AuthInfo: authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Rest: authn.AccessTokenClaims{Namespace: "stacks-1"}}), access: "access"}
+	for _, tt := range []struct {
+		name, pluginID, group, want, wantErr string
+		groups                               []string
+	}{
+		{name: "settings group without a plugin ID", groups: []string{delegationGroup}, group: delegationGroup, want: delegationGroup},
+		{name: "settings group outside the allowlist", groups: []string{delegationGroup}, group: "second.grafana.app", wantErr: "is not served by this plugin"},
+		{name: "settings group with a plugin ID", pluginID: "example-app", group: delegationGroup, want: "example-app"},
+		{name: "no settings group", pluginID: "example-app", want: "example-app"},
+		{name: "no settings group or plugin ID", groups: []string{delegationGroup}, wantErr: "diagnostics need the plugin ID"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			exchanged := false
+			client, err := WithAuthentication(&clientV3{}, ClientV3Options{PluginID: tt.pluginID, Groups: tt.groups, TokenExchanger: tokenExchangerFunc(func(_ context.Context, req authn.TokenExchangeRequest) (*authn.TokenExchangeResponse, error) {
+				exchanged = true
+				require.Equal(t, []string{tt.want}, req.Audiences)
+				require.Equal(t, "stacks-1", req.Namespace)
+				return nil, errStopAfterExchange
+			})})
+			require.NoError(t, err)
+			settings := pluginv3.ResourceObject_builder{Group: new(tt.group), Namespace: new("stacks-1")}.Build()
+			_, err = client.CheckHealth(types.WithAuthInfo(context.Background(), caller), pluginv3.CheckHealthRequest_builder{Resource: settings}.Build())
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				require.False(t, exchanged)
+				return
+			}
+			require.ErrorIs(t, err, errStopAfterExchange)
+			require.True(t, exchanged)
+		})
+	}
+}
+
 func TestServerAdmissionObjectNamespaces(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
@@ -149,19 +192,25 @@ func TestServerAdmissionObjectNamespaces(t *testing.T) {
 	authenticator := authn.NewAccessTokenAuthenticator(authn.NewAccessTokenVerifier(authn.VerifierConfig{AllowedAudiences: []string{delegationGroup}}, keys))
 	object := func(ns string) []byte { return fmt.Appendf(nil, `{"metadata":{"namespace":%q}}`, ns) }
 	for _, tt := range []struct {
-		name           string
-		tokenNamespace string
-		objects        [][]byte // admission: new, old
-		want           codes.Code
+		name             string
+		tokenNamespace   string
+		requestNamespace string
+		objects          [][]byte // admission: new, old
+		want             codes.Code
 	}{
-		{"same tenant", "stacks-1", [][]byte{object("stacks-1")}, codes.OK},
-		{"delete carries only the old object", "stacks-1", [][]byte{nil, object("stacks-1")}, codes.OK},
-		{"other tenant", "stacks-1", [][]byte{object("stacks-2")}, codes.PermissionDenied},
-		{"old object in other tenant", "stacks-1", [][]byte{object("stacks-1"), object("stacks-2")}, codes.PermissionDenied},
-		{"cluster-scoped object from tenant", "stacks-1", [][]byte{object("")}, codes.PermissionDenied},
-		{"cluster-scoped object with wildcard", "*", [][]byte{object("")}, codes.OK},
-		{"no objects", "stacks-1", [][]byte{nil}, codes.InvalidArgument},
-		{"malformed object", "stacks-1", [][]byte{[]byte("not json")}, codes.InvalidArgument},
+		{"same tenant", "stacks-1", "", [][]byte{object("stacks-1")}, codes.OK},
+		{"delete carries only the old object", "stacks-1", "", [][]byte{nil, object("stacks-1")}, codes.OK},
+		{"other tenant", "stacks-1", "", [][]byte{object("stacks-2")}, codes.PermissionDenied},
+		{"old object in other tenant", "stacks-1", "", [][]byte{object("stacks-1"), object("stacks-2")}, codes.PermissionDenied},
+		{"cluster-scoped object from tenant", "stacks-1", "", [][]byte{object("")}, codes.PermissionDenied},
+		{"cluster-scoped object with wildcard", "*", "", [][]byte{object("")}, codes.OK},
+		{"no objects", "stacks-1", "", [][]byte{nil}, codes.InvalidArgument},
+		{"malformed object", "stacks-1", "", [][]byte{[]byte("not json")}, codes.InvalidArgument},
+		{"request namespace", "stacks-1", "stacks-1", [][]byte{object("stacks-1"), object("stacks-1")}, codes.OK},
+		{"request namespace in other tenant", "stacks-1", "stacks-2", [][]byte{object("stacks-2")}, codes.PermissionDenied},
+		{"object outside the request namespace", "*", "stacks-1", [][]byte{object("stacks-2")}, codes.InvalidArgument},
+		{"old object outside the request namespace", "*", "stacks-1", [][]byte{object("stacks-1"), object("stacks-2")}, codes.InvalidArgument},
+		{"cluster-scoped object in a request namespace", "*", "stacks-1", [][]byte{object("")}, codes.InvalidArgument},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 1)
@@ -171,7 +220,7 @@ func TestServerAdmissionObjectNamespaces(t *testing.T) {
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
 			kind := pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build()
-			req := pluginv3.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: tt.objects[0]}.Build()
+			req := pluginv3.AdmissionReviewRequest_builder{Kind: kind, Namespace: new(tt.requestNamespace), ObjectBytes: tt.objects[0]}.Build()
 			if len(tt.objects) > 1 {
 				req.SetOldObjectBytes(tt.objects[1])
 			}

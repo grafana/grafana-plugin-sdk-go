@@ -330,7 +330,7 @@ func TestMetrics(t *testing.T) {
 
 	res, err := c.diagnostics.CollectMetrics(ctx, &pluginv3.CollectMetricsRequest{})
 	require.NoError(t, err)
-	text := string(res.GetMetrics().GetPrometheus())
+	text := string(res.GetMetrics())
 	require.Contains(t, text, `testapp_route_calls_total{route="hello"}`)
 	require.Contains(t, text, "# TYPE testapp_widget_admissions_total counter")
 }

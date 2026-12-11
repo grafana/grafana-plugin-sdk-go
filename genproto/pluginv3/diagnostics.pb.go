@@ -383,10 +383,12 @@ func (b0 CollectMetricsRequest_builder) Build() *CollectMetricsRequest {
 
 // CollectMetricsResponse is the response for DiagnosticsService.CollectMetrics.
 type CollectMetricsResponse struct {
-	state              protoimpl.MessageState          `protogen:"opaque.v1"`
-	xxx_hidden_Metrics *CollectMetricsResponse_Payload `protobuf:"bytes,1,opt,name=metrics"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Metrics     []byte                 `protobuf:"bytes,1,opt,name=metrics"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *CollectMetricsResponse) Reset() {
@@ -414,119 +416,47 @@ func (x *CollectMetricsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *CollectMetricsResponse) GetMetrics() *CollectMetricsResponse_Payload {
+func (x *CollectMetricsResponse) GetMetrics() []byte {
 	if x != nil {
 		return x.xxx_hidden_Metrics
 	}
 	return nil
 }
 
-func (x *CollectMetricsResponse) SetMetrics(v *CollectMetricsResponse_Payload) {
+func (x *CollectMetricsResponse) SetMetrics(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
 	x.xxx_hidden_Metrics = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
 }
 
 func (x *CollectMetricsResponse) HasMetrics() bool {
 	if x == nil {
 		return false
 	}
-	return x.xxx_hidden_Metrics != nil
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
 }
 
 func (x *CollectMetricsResponse) ClearMetrics() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Metrics = nil
 }
 
 type CollectMetricsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// metrics are the collected metrics.
-	Metrics *CollectMetricsResponse_Payload
+	// metrics holds the metrics in the Prometheus text format.
+	Metrics []byte
 }
 
 func (b0 CollectMetricsResponse_builder) Build() *CollectMetricsResponse {
 	m0 := &CollectMetricsResponse{}
 	b, x := &b0, m0
 	_, _ = b, x
-	x.xxx_hidden_Metrics = b.Metrics
-	return m0
-}
-
-// Payload holds the collected metrics.
-type CollectMetricsResponse_Payload struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Prometheus  []byte                 `protobuf:"bytes,1,opt,name=prometheus"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *CollectMetricsResponse_Payload) Reset() {
-	*x = CollectMetricsResponse_Payload{}
-	mi := &file_plugin_v3_diagnostics_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CollectMetricsResponse_Payload) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CollectMetricsResponse_Payload) ProtoMessage() {}
-
-func (x *CollectMetricsResponse_Payload) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_v3_diagnostics_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-func (x *CollectMetricsResponse_Payload) GetPrometheus() []byte {
-	if x != nil {
-		return x.xxx_hidden_Prometheus
-	}
-	return nil
-}
-
-func (x *CollectMetricsResponse_Payload) SetPrometheus(v []byte) {
-	if v == nil {
-		v = []byte{}
-	}
-	x.xxx_hidden_Prometheus = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
-}
-
-func (x *CollectMetricsResponse_Payload) HasPrometheus() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
-}
-
-func (x *CollectMetricsResponse_Payload) ClearPrometheus() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
-	x.xxx_hidden_Prometheus = nil
-}
-
-type CollectMetricsResponse_Payload_builder struct {
-	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
-
-	// prometheus holds the metrics in the Prometheus text format.
-	Prometheus []byte
-}
-
-func (b0 CollectMetricsResponse_Payload_builder) Build() *CollectMetricsResponse_Payload {
-	m0 := &CollectMetricsResponse_Payload{}
-	b, x := &b0, m0
-	_, _ = b, x
-	if b.Prometheus != nil {
+	if b.Metrics != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
-		x.xxx_hidden_Prometheus = b.Prometheus
+		x.xxx_hidden_Metrics = b.Metrics
 	}
 	return m0
 }
@@ -551,46 +481,40 @@ const file_plugin_v3_diagnostics_proto_rawDesc = "" +
 	"\x19HEALTH_STATUS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10HEALTH_STATUS_OK\x10\x01\x12\x17\n" +
 	"\x13HEALTH_STATUS_ERROR\x10\x02\"\x17\n" +
-	"\x15CollectMetricsRequest\"\x90\x01\n" +
-	"\x16CollectMetricsResponse\x12K\n" +
-	"\ametrics\x18\x01 \x01(\v21.grafana.plugin.v3.CollectMetricsResponse.PayloadR\ametrics\x1a)\n" +
-	"\aPayload\x12\x1e\n" +
-	"\n" +
-	"prometheus\x18\x01 \x01(\fR\n" +
-	"prometheus2\xd9\x01\n" +
+	"\x15CollectMetricsRequest\"2\n" +
+	"\x16CollectMetricsResponse\x12\x18\n" +
+	"\ametrics\x18\x01 \x01(\fR\ametrics2\xd9\x01\n" +
 	"\x12DiagnosticsService\x12\\\n" +
 	"\vCheckHealth\x12%.grafana.plugin.v3.CheckHealthRequest\x1a&.grafana.plugin.v3.CheckHealthResponse\x12e\n" +
 	"\x0eCollectMetrics\x12(.grafana.plugin.v3.CollectMetricsRequest\x1a).grafana.plugin.v3.CollectMetricsResponseB\xd5\x01\n" +
 	"\x15com.grafana.plugin.v3B\x10DiagnosticsProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_diagnostics_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_plugin_v3_diagnostics_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_plugin_v3_diagnostics_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_plugin_v3_diagnostics_proto_goTypes = []any{
-	(CheckHealthResponse_HealthStatus)(0),  // 0: grafana.plugin.v3.CheckHealthResponse.HealthStatus
-	(*CheckHealthRequest)(nil),             // 1: grafana.plugin.v3.CheckHealthRequest
-	(*CheckHealthResponse)(nil),            // 2: grafana.plugin.v3.CheckHealthResponse
-	(*CollectMetricsRequest)(nil),          // 3: grafana.plugin.v3.CollectMetricsRequest
-	(*CollectMetricsResponse)(nil),         // 4: grafana.plugin.v3.CollectMetricsResponse
-	nil,                                    // 5: grafana.plugin.v3.CheckHealthRequest.HeadersEntry
-	(*CollectMetricsResponse_Payload)(nil), // 6: grafana.plugin.v3.CollectMetricsResponse.Payload
-	(*ResourceObject)(nil),                 // 7: grafana.plugin.v3.ResourceObject
-	(*StringList)(nil),                     // 8: grafana.plugin.v3.StringList
+	(CheckHealthResponse_HealthStatus)(0), // 0: grafana.plugin.v3.CheckHealthResponse.HealthStatus
+	(*CheckHealthRequest)(nil),            // 1: grafana.plugin.v3.CheckHealthRequest
+	(*CheckHealthResponse)(nil),           // 2: grafana.plugin.v3.CheckHealthResponse
+	(*CollectMetricsRequest)(nil),         // 3: grafana.plugin.v3.CollectMetricsRequest
+	(*CollectMetricsResponse)(nil),        // 4: grafana.plugin.v3.CollectMetricsResponse
+	nil,                                   // 5: grafana.plugin.v3.CheckHealthRequest.HeadersEntry
+	(*ResourceObject)(nil),                // 6: grafana.plugin.v3.ResourceObject
+	(*StringList)(nil),                    // 7: grafana.plugin.v3.StringList
 }
 var file_plugin_v3_diagnostics_proto_depIdxs = []int32{
-	7, // 0: grafana.plugin.v3.CheckHealthRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
+	6, // 0: grafana.plugin.v3.CheckHealthRequest.resource:type_name -> grafana.plugin.v3.ResourceObject
 	5, // 1: grafana.plugin.v3.CheckHealthRequest.headers:type_name -> grafana.plugin.v3.CheckHealthRequest.HeadersEntry
 	0, // 2: grafana.plugin.v3.CheckHealthResponse.status:type_name -> grafana.plugin.v3.CheckHealthResponse.HealthStatus
-	6, // 3: grafana.plugin.v3.CollectMetricsResponse.metrics:type_name -> grafana.plugin.v3.CollectMetricsResponse.Payload
-	8, // 4: grafana.plugin.v3.CheckHealthRequest.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
-	1, // 5: grafana.plugin.v3.DiagnosticsService.CheckHealth:input_type -> grafana.plugin.v3.CheckHealthRequest
-	3, // 6: grafana.plugin.v3.DiagnosticsService.CollectMetrics:input_type -> grafana.plugin.v3.CollectMetricsRequest
-	2, // 7: grafana.plugin.v3.DiagnosticsService.CheckHealth:output_type -> grafana.plugin.v3.CheckHealthResponse
-	4, // 8: grafana.plugin.v3.DiagnosticsService.CollectMetrics:output_type -> grafana.plugin.v3.CollectMetricsResponse
-	7, // [7:9] is the sub-list for method output_type
-	5, // [5:7] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	7, // 3: grafana.plugin.v3.CheckHealthRequest.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
+	1, // 4: grafana.plugin.v3.DiagnosticsService.CheckHealth:input_type -> grafana.plugin.v3.CheckHealthRequest
+	3, // 5: grafana.plugin.v3.DiagnosticsService.CollectMetrics:input_type -> grafana.plugin.v3.CollectMetricsRequest
+	2, // 6: grafana.plugin.v3.DiagnosticsService.CheckHealth:output_type -> grafana.plugin.v3.CheckHealthResponse
+	4, // 7: grafana.plugin.v3.DiagnosticsService.CollectMetrics:output_type -> grafana.plugin.v3.CollectMetricsResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_plugin_v3_diagnostics_proto_init() }
@@ -605,7 +529,7 @@ func file_plugin_v3_diagnostics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_v3_diagnostics_proto_rawDesc), len(file_plugin_v3_diagnostics_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   6,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

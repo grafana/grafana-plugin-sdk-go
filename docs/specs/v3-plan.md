@@ -234,9 +234,10 @@ Done:
   `pluginv3.DataServiceServer` (`QueryChunkedData` on the generated request and stream), as the
   "one App contract, with datasource capabilities as optional interfaces" goal in Inconsistencies
   says. `appadapter.ServeOpts` sets `grpcplugin.ServeOpts.DataServer` from it, served as `v3-data`
-  in subprocess and server mode, and an App without it answers `Unimplemented`. Like diagnostics,
-  a data request names no API group: a verified token needs the plugin ID as its audience, and its
-  namespace is checked as for routes. Frames go to the stream with `backend.NewChunkedDataWriter`.
+  in subprocess and server mode, and an App without it answers `Unimplemented`. Like a health check,
+  a data request carries the settings object: a verified token needs its API group or the plugin ID
+  as its audience, and its namespace is checked as for routes. Metrics carry no settings, so they need
+  the plugin ID. Frames go to the stream with `backend.NewChunkedDataWriter`.
   The test app answers queries in chunks, and the dev server streams them to its UI. Grafana's v3
   client does not dispense `v3-data` yet.
 

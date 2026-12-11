@@ -78,6 +78,7 @@ type AdmissionReviewRequest struct {
 	state                     protoimpl.MessageState           `protogen:"opaque.v1"`
 	xxx_hidden_Operation      AdmissionReviewRequest_Operation `protobuf:"varint,1,opt,name=operation,enum=grafana.plugin.v3.AdmissionReviewRequest_Operation"`
 	xxx_hidden_Kind           *GroupVersionKind                `protobuf:"bytes,2,opt,name=kind"`
+	xxx_hidden_Namespace      *string                          `protobuf:"bytes,5,opt,name=namespace"`
 	xxx_hidden_ObjectBytes    []byte                           `protobuf:"bytes,3,opt,name=object_bytes,json=objectBytes"`
 	xxx_hidden_OldObjectBytes []byte                           `protobuf:"bytes,4,opt,name=old_object_bytes,json=oldObjectBytes"`
 	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
@@ -127,6 +128,16 @@ func (x *AdmissionReviewRequest) GetKind() *GroupVersionKind {
 	return nil
 }
 
+func (x *AdmissionReviewRequest) GetNamespace() string {
+	if x != nil {
+		if x.xxx_hidden_Namespace != nil {
+			return *x.xxx_hidden_Namespace
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *AdmissionReviewRequest) GetObjectBytes() []byte {
 	if x != nil {
 		return x.xxx_hidden_ObjectBytes
@@ -143,11 +154,16 @@ func (x *AdmissionReviewRequest) GetOldObjectBytes() []byte {
 
 func (x *AdmissionReviewRequest) SetOperation(v AdmissionReviewRequest_Operation) {
 	x.xxx_hidden_Operation = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *AdmissionReviewRequest) SetKind(v *GroupVersionKind) {
 	x.xxx_hidden_Kind = v
+}
+
+func (x *AdmissionReviewRequest) SetNamespace(v string) {
+	x.xxx_hidden_Namespace = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *AdmissionReviewRequest) SetObjectBytes(v []byte) {
@@ -155,7 +171,7 @@ func (x *AdmissionReviewRequest) SetObjectBytes(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_ObjectBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
 }
 
 func (x *AdmissionReviewRequest) SetOldObjectBytes(v []byte) {
@@ -163,7 +179,7 @@ func (x *AdmissionReviewRequest) SetOldObjectBytes(v []byte) {
 		v = []byte{}
 	}
 	x.xxx_hidden_OldObjectBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *AdmissionReviewRequest) HasOperation() bool {
@@ -180,18 +196,25 @@ func (x *AdmissionReviewRequest) HasKind() bool {
 	return x.xxx_hidden_Kind != nil
 }
 
-func (x *AdmissionReviewRequest) HasObjectBytes() bool {
+func (x *AdmissionReviewRequest) HasNamespace() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *AdmissionReviewRequest) HasOldObjectBytes() bool {
+func (x *AdmissionReviewRequest) HasObjectBytes() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *AdmissionReviewRequest) HasOldObjectBytes() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
 func (x *AdmissionReviewRequest) ClearOperation() {
@@ -203,13 +226,18 @@ func (x *AdmissionReviewRequest) ClearKind() {
 	x.xxx_hidden_Kind = nil
 }
 
-func (x *AdmissionReviewRequest) ClearObjectBytes() {
+func (x *AdmissionReviewRequest) ClearNamespace() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Namespace = nil
+}
+
+func (x *AdmissionReviewRequest) ClearObjectBytes() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
 	x.xxx_hidden_ObjectBytes = nil
 }
 
 func (x *AdmissionReviewRequest) ClearOldObjectBytes() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
 	x.xxx_hidden_OldObjectBytes = nil
 }
 
@@ -220,6 +248,10 @@ type AdmissionReviewRequest_builder struct {
 	Operation *AdmissionReviewRequest_Operation
 	// kind is the object kind.
 	Kind *GroupVersionKind
+	// namespace is the namespace of the object, or empty for a cluster-scoped
+	// object. Hosts based on grafana-app-sdk do not set it, so the plugin also
+	// reads the namespace from the objects, which must all be in this one.
+	Namespace *string
 	// object_bytes is the object in the request, including the full metadata envelope.
 	ObjectBytes []byte
 	// old_object_bytes is the object as it currently exists in storage,
@@ -232,16 +264,20 @@ func (b0 AdmissionReviewRequest_builder) Build() *AdmissionReviewRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Operation != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Operation = *b.Operation
 	}
 	x.xxx_hidden_Kind = b.Kind
+	if b.Namespace != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		x.xxx_hidden_Namespace = b.Namespace
+	}
 	if b.ObjectBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_ObjectBytes = b.ObjectBytes
 	}
 	if b.OldObjectBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
 		x.xxx_hidden_OldObjectBytes = b.OldObjectBytes
 	}
 	return m0
@@ -407,10 +443,11 @@ var File_plugin_v3_admission_proto protoreflect.FileDescriptor
 
 const file_plugin_v3_admission_proto_rawDesc = "" +
 	"\n" +
-	"\x19plugin/v3/admission.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\x1a\x16plugin/v3/status.proto\"\xdb\x02\n" +
+	"\x19plugin/v3/admission.proto\x12\x11grafana.plugin.v3\x1a\x16plugin/v3/common.proto\x1a\x16plugin/v3/status.proto\"\xf9\x02\n" +
 	"\x16AdmissionReviewRequest\x12Q\n" +
 	"\toperation\x18\x01 \x01(\x0e23.grafana.plugin.v3.AdmissionReviewRequest.OperationR\toperation\x127\n" +
-	"\x04kind\x18\x02 \x01(\v2#.grafana.plugin.v3.GroupVersionKindR\x04kind\x12!\n" +
+	"\x04kind\x18\x02 \x01(\v2#.grafana.plugin.v3.GroupVersionKindR\x04kind\x12\x1c\n" +
+	"\tnamespace\x18\x05 \x01(\tR\tnamespace\x12!\n" +
 	"\fobject_bytes\x18\x03 \x01(\fR\vobjectBytes\x12(\n" +
 	"\x10old_object_bytes\x18\x04 \x01(\fR\x0eoldObjectBytes\"h\n" +
 	"\tOperation\x12\x19\n" +

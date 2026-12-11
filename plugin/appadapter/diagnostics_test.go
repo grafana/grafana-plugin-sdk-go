@@ -101,7 +101,7 @@ func TestDiagnosticsCollectMetrics(t *testing.T) {
 	res, err := NewDiagnosticsAdapter(&diagnosticsFakeApp{}).
 		CollectMetrics(context.Background(), &pluginv3.CollectMetricsRequest{})
 	require.NoError(t, err)
-	text := string(res.GetMetrics().GetPrometheus())
+	text := string(res.GetMetrics())
 	require.Contains(t, text, "diagnostics_test_app_total 3")
 	// The default registry's Go runtime metrics are included, as on a /metrics endpoint.
 	require.Contains(t, text, "go_goroutines")

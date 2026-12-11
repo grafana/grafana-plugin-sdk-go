@@ -111,7 +111,7 @@ func (d *diagnosticsAdapter) CollectMetrics(_ context.Context, _ *pluginv3.Colle
 		}
 	}
 	return pluginv3.CollectMetricsResponse_builder{
-		Metrics: pluginv3.CollectMetricsResponse_Payload_builder{Prometheus: buf.Bytes()}.Build(),
+		Metrics: buf.Bytes(),
 	}.Build(), nil
 }
 
