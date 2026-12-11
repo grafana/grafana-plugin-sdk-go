@@ -57,6 +57,47 @@ func (f *Frame) marshalArrow(w *bytes.Buffer) error {
 	return fw.Close()
 }
 
+// ArrowEncoder encodes frames using a bounded scratch buffer.
+//
+// An ArrowEncoder is intended to be scoped to one sequential encoding stream and is not safe
+// for concurrent use. The returned bytes are always independently owned and remain valid after
+// the next call to MarshalArrow. The zero value is ready to use.
+type ArrowEncoder struct {
+	buf bytes.Buffer
+}
+
+// NewArrowEncoder creates an encoder that can reuse bounded scratch storage across frames.
+func NewArrowEncoder() *ArrowEncoder {
+	return &ArrowEncoder{}
+}
+
+// MarshalArrow encodes f as an Arrow IPC file. The returned slice has at most 12.5 percent
+// spare capacity and is independent of the encoder's scratch buffer.
+func (e *ArrowEncoder) MarshalArrow(f *Frame) ([]byte, error) {
+	e.buf.Reset()
+	if err := f.marshalArrow(&e.buf); err != nil {
+		// Encoding may have grown the buffer substantially before failing. Drop it so a failed
+		// attempt cannot leave oversized storage retained and the next call starts cleanly.
+		e.buf = bytes.Buffer{}
+		return nil, err
+	}
+
+	encoded := e.buf.Bytes()
+	if len(encoded) < arrowEncoderScratchLimit && cap(encoded) < arrowEncoderScratchLimit {
+		out := exactSizeCopy(encoded)
+		e.buf.Reset()
+		return out, nil
+	}
+
+	// Large output can take ownership of the backing array. Replacing the buffer before
+	// returning ensures it cannot be reused while a callback still holds the bytes.
+	out := trimSlack(&e.buf)
+	e.buf = bytes.Buffer{}
+	return out, nil
+}
+
+const arrowEncoderScratchLimit = 32 << 10
+
 // recordBodySize is the size of the buffers the record batch holds, a lower bound of its encoded size.
 func recordBodySize(rec arrow.RecordBatch) int {
 	size := 0
