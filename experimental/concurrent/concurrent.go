@@ -2,9 +2,9 @@ package concurrent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
+	"runtime/debug"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
@@ -48,17 +48,21 @@ func QueryData(ctx context.Context, req *backend.QueryDataRequest, fn QueryDataF
 
 	recoveryFn := func(q backend.DataQuery) {
 		if r := recover(); r != nil {
-			var err error
-			ctxLogger.Error("query datasource panic", "error", r)
-			if theErr, ok := r.(error); ok {
-				err = theErr
-			} else if theErrString, ok := r.(string); ok {
-				err = errors.New(theErrString)
-			} else {
-				err = fmt.Errorf("unexpected error - %w", err)
-			}
-			// Due to the panic, there is no valid response for any query for this datasource. Append an error for each one.
-			rchan <- splitResponse{backend.DataResponse{Status: backend.StatusInternal, Error: err}, q.RefID}
+			// Log the panic as a single line with the details needed to find the cause. The
+			// stack goes in a field so it stays in one log line: per-line log sampling can
+			// drop most lines of a multi-line stack trace printed to stderr.
+			ctxLogger.Error("query datasource panic",
+				"error", fmt.Sprint(r),
+				"refID", q.RefID,
+				"queryType", q.QueryType,
+				"stack", string(debug.Stack()),
+			)
+			// The panic text can contain internal details, so it is logged and not returned.
+			rchan <- splitResponse{backend.DataResponse{
+				Status:      backend.StatusInternal,
+				ErrorSource: backend.ErrorSourcePlugin,
+				Error:       fmt.Errorf("internal error while running query %s", q.RefID),
+			}, q.RefID}
 		}
 	}
 

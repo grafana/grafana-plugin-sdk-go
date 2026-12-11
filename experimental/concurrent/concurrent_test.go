@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/stretchr/testify/require"
 )
 
@@ -76,7 +77,61 @@ func Test_QueryData(t *testing.T) {
 		res, err := QueryData(context.Background(), req, fn, 2)
 		require.NoError(t, err)
 		require.Len(t, res.Responses, 2)
-		require.Equal(t, "panic", res.Responses["A"].Error.Error())
+		require.EqualError(t, res.Responses["A"].Error, "internal error while running query A")
+		require.NotContains(t, res.Responses["A"].Error.Error(), "panic")
+		require.Equal(t, backend.StatusInternal, res.Responses["A"].Status)
+		require.Equal(t, backend.ErrorSourcePlugin, res.Responses["A"].ErrorSource)
 		require.Equal(t, nil, res.Responses["B"].Error)
 	})
+
+	t.Run("handles panics of any type", func(t *testing.T) {
+		for name, value := range map[string]any{"error": errors.New("boom"), "int": 42, "struct": struct{ A int }{1}} {
+			t.Run(name, func(t *testing.T) {
+				fn := func(_ context.Context, query Query) (res backend.DataResponse) {
+					panic(value)
+				}
+				req := &backend.QueryDataRequest{Queries: []backend.DataQuery{{RefID: "A"}}}
+				res, err := QueryData(context.Background(), req, fn, 1)
+				require.NoError(t, err)
+				require.EqualError(t, res.Responses["A"].Error, "internal error while running query A")
+			})
+		}
+	})
+
+	t.Run("logs the panic with the details needed to find it", func(t *testing.T) {
+		var logged []any
+		fn := func(_ context.Context, query Query) (res backend.DataResponse) { return panicsInNamedFunc() }
+		old := log.DefaultLogger
+		log.DefaultLogger = &captureLogger{Logger: old, onError: func(kv []any) { logged = kv }}
+		defer func() { log.DefaultLogger = old }()
+
+		req := &backend.QueryDataRequest{Queries: []backend.DataQuery{{RefID: "A", QueryType: "table"}}}
+		_, err := QueryData(context.Background(), req, fn, 1)
+		require.NoError(t, err)
+
+		fields := map[string]any{}
+		for i := 0; i+1 < len(logged); i += 2 {
+			fields[logged[i].(string)] = logged[i+1]
+		}
+		require.Equal(t, "boom", fields["error"])
+		require.Equal(t, "A", fields["refID"])
+		require.Equal(t, "table", fields["queryType"])
+		require.Contains(t, fields["stack"], "panicsInNamedFunc")
+	})
 }
+
+// captureLogger records the arguments of the last Error call.
+type captureLogger struct {
+	log.Logger
+	onError func(args []any)
+}
+
+func (l *captureLogger) Error(_ string, args ...any) { l.onError(args) }
+
+func (l *captureLogger) FromContext(context.Context) log.Logger { return l }
+
+// panicsInNamedFunc panics from a named function, so that the test can check that the logged
+// stack contains the frame where the panic started.
+//
+//go:noinline
+func panicsInNamedFunc() backend.DataResponse { panic("boom") }
