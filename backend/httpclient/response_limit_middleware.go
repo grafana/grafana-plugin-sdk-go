@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grafanacfg"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -41,9 +40,8 @@ func WithResponseLimit(parent context.Context, limit int64) context.Context {
 //
 // The limit is resolved per-request in the following priority order:
 //  1. WithResponseLimit override from the request context
-//  2. GrafanaCfg.ResponseLimit() from the request context, set by WithGrafanaConfig
-//  3. GF_DATAPROXY_RESPONSE_LIMIT env var — read once at client construction
-//  4. The limit argument, if > 0
+//  2. GF_DATAPROXY_RESPONSE_LIMIT env var — read once at client construction
+//  3. The limit argument, if > 0
 //
 // If none are set, limiting is disabled.
 func ResponseLimitMiddleware(limit int64) Middleware {
@@ -94,15 +92,12 @@ func parseEnvResponseLimit() int64 {
 }
 
 // resolveResponseLimit determines the effective limit for a request.
-// The explicit request override wins if present, followed by the per-request
-// Grafana configuration value, the env var, and the static limit argument.
+// The explicit request override wins if present, followed by the env var and the
+// static limit argument.
 // Returns 0 if none are set, which disables limiting.
 func resolveResponseLimit(ctx context.Context, envLimit, limit int64) int64 {
 	if limit, ok := ctx.Value(responseLimitOverrideKey{}).(int64); ok && limit > 0 {
 		return limit
-	}
-	if ctxLimit := grafanacfg.GrafanaConfigFromContext(ctx).ResponseLimit(); ctxLimit > 0 {
-		return ctxLimit
 	}
 	if envLimit > 0 {
 		return envLimit

@@ -1,7 +1,6 @@
 package httpsettings
 
 import (
-	"context"
 	"encoding/json"
 	"time"
 
@@ -16,7 +15,7 @@ const (
 )
 
 // AppOptions returns the [httpclient.Options] for an app instance's settings.
-func AppOptions(ctx context.Context, s *backend.AppInstanceSettings) (httpclient.Options, error) {
+func AppOptions(s *backend.AppInstanceSettings) (httpclient.Options, error) {
 	httpSettings, err := parse(s.JSONData, s.DecryptedSecureJSONData)
 	if err != nil {
 		return httpclient.Options{}, err
@@ -30,7 +29,7 @@ func AppOptions(ctx context.Context, s *backend.AppInstanceSettings) (httpclient
 
 // DataSourceOptions returns the [httpclient.Options] for a data source instance's settings,
 // including its secure socks proxy, if the data source enables one.
-func DataSourceOptions(ctx context.Context, s *backend.DataSourceInstanceSettings) (httpclient.Options, error) {
+func DataSourceOptions(s *backend.DataSourceInstanceSettings) (httpclient.Options, error) {
 	httpSettings, err := parse(s.JSONData, s.DecryptedSecureJSONData)
 	if err != nil {
 		return httpclient.Options{}, err
@@ -53,7 +52,7 @@ func DataSourceOptions(ctx context.Context, s *backend.DataSourceInstanceSetting
 
 	setCustomOptions(&opts, httpSettings)
 
-	opts.ProxyOptions, err = ProxyOptions(ctx, s)
+	opts.ProxyOptions, err = ProxyOptions(s)
 	if err != nil {
 		return opts, err
 	}
@@ -88,20 +87,16 @@ func SecureJSONData(opts httpclient.Options) map[string]string {
 }
 
 // ProxyOptions returns the secure socks proxy options for a data source instance, or nil if the
-// data source does not enable the proxy. The proxy client configuration comes from the Grafana
-// configuration in ctx.
-func ProxyOptions(ctx context.Context, s *backend.DataSourceInstanceSettings) (*proxy.Options, error) {
-	clientCfg, err := proxy.ClientCfgFromGrafanaConfig(backend.GrafanaConfigFromContext(ctx))
-	if err != nil {
-		return nil, err
-	}
-	return proxyOptions(s, clientCfg)
+// data source does not enable the proxy. The proxy client configuration comes from the
+// GF_SECURE_SOCKS_DATASOURCE_PROXY_* environment variables (see package env).
+func ProxyOptions(s *backend.DataSourceInstanceSettings) (*proxy.Options, error) {
+	return proxyOptions(s)
 }
 
 // ProxyClient returns a secure socks proxy client for a data source instance, for connections
 // that do not go through an HTTP client built from [DataSourceOptions].
-func ProxyClient(ctx context.Context, s *backend.DataSourceInstanceSettings) (proxy.Client, error) {
-	proxyOpts, err := ProxyOptions(ctx, s)
+func ProxyClient(s *backend.DataSourceInstanceSettings) (proxy.Client, error) {
+	proxyOpts, err := ProxyOptions(s)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +104,7 @@ func ProxyClient(ctx context.Context, s *backend.DataSourceInstanceSettings) (pr
 	return proxy.New(proxyOpts), nil
 }
 
-func proxyOptions(s *backend.DataSourceInstanceSettings, clientCfg *proxy.ClientCfg) (*proxy.Options, error) {
+func proxyOptions(s *backend.DataSourceInstanceSettings) (*proxy.Options, error) {
 	opts := &proxy.Options{}
 
 	var dat map[string]any
@@ -155,8 +150,6 @@ func proxyOptions(s *backend.DataSourceInstanceSettings, clientCfg *proxy.Client
 	} else {
 		opts.Timeouts.KeepAlive = proxy.DefaultTimeoutOptions.KeepAlive
 	}
-
-	opts.ClientCfg = clientCfg
 
 	return opts, nil
 }

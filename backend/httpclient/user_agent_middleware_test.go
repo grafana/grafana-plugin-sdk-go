@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
 )
 
 func TestUserAgentMiddleware(t *testing.T) {
@@ -23,10 +21,7 @@ func TestUserAgentMiddleware(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, UserAgentMiddlewareName, middlewareName.MiddlewareName())
 
-		ua, err := useragent.New("4.5.6", "SomeOS", "x64")
-		require.NoError(t, err)
-		ctx := useragent.WithUserAgent(context.Background(), ua)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://", nil)
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://", nil)
 		require.NoError(t, err)
 		req.Header = requestHeaders
 
@@ -46,7 +41,7 @@ func TestUserAgentMiddleware(t *testing.T) {
 		headers := http.Header{}
 		finalHeaders := runTestCase(t, headers)
 		expectedHeaders := http.Header{
-			"User-Agent": []string{"Grafana/4.5.6 (SomeOS; x64) test-plugin/1.2.3"},
+			"User-Agent": []string{"Grafana test-plugin/1.2.3"},
 		}
 
 		require.Equal(t, expectedHeaders, finalHeaders)
@@ -58,7 +53,7 @@ func TestUserAgentMiddleware(t *testing.T) {
 		}
 		finalHeaders := runTestCase(t, headers)
 		expectedHeaders := http.Header{
-			"User-Agent": []string{"Grafana/4.5.6 (SomeOS; x64) test-plugin/1.2.3"},
+			"User-Agent": []string{"Grafana test-plugin/1.2.3"},
 			"X-Foo":      []string{"bar"},
 		}
 
@@ -77,27 +72,5 @@ func TestUserAgentMiddleware(t *testing.T) {
 		}
 
 		require.Equal(t, expectedHeaders, finalHeaders)
-	})
-
-	t.Run("when no user agent is set on the request context", func(t *testing.T) {
-		testCtx := &testContext{}
-		finalRoundTripper := testCtx.createRoundTripper("final")
-		userAgent := newUserAgentMiddleware("test-plugin", "1.2.3", true)
-		rt := userAgent.CreateMiddleware(Options{}, finalRoundTripper)
-
-		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://", nil)
-		require.NoError(t, err)
-
-		res, err := rt.RoundTrip(req)
-		require.NoError(t, err)
-		require.NotNil(t, res)
-		if res.Body != nil {
-			require.NoError(t, res.Body.Close())
-		}
-
-		expectedHeaders := http.Header{
-			"User-Agent": []string{"Grafana test-plugin/1.2.3"},
-		}
-		require.Equal(t, expectedHeaders, req.Header)
 	})
 }

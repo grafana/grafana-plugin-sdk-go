@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/useragent"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
@@ -34,14 +33,8 @@ func newUserAgentMiddleware(pluginID string, version string, haveVersionInfo boo
 				return next.RoundTrip(req)
 			}
 
-			baseUserAgent := useragent.FromContext(req.Context())
-
 			if len(req.Header.Values("User-Agent")) == 0 {
-				if baseUserAgent.IsUnknown() {
-					req.Header.Set("User-Agent", "Grafana"+userAgentSuffix)
-				} else {
-					req.Header.Set("User-Agent", baseUserAgent.String()+userAgentSuffix)
-				}
+				req.Header.Set("User-Agent", "Grafana"+userAgentSuffix)
 			}
 
 			return next.RoundTrip(req)

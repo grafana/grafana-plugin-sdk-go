@@ -50,7 +50,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Process modes | v3 keeps the go-plugin subprocess mode, alongside server mode. |
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
 | Settings | Two kinds, `AppSettings` and `DataSourceSettings`, passed explicitly on each request in place of instance settings. |
-| Environment | Package `env` names every environment variable the SDK reads, and reads them (`env.Get`, `env.Lookup`, with fallback to legacy names). It imports only the standard library. A forbidigo rule in `.golangci.toml` stops other packages calling `os.Getenv` or `os.LookupEnv`, and `internal/optionaldeps` checks that `env` links only the standard library. `GrafanaCfg`, the configuration Grafana passes with each request, is not part of it: it is `backend.GrafanaCfg` (implemented in `internal/grafanacfg`, so `backend/proxy` and `backend/httpclient` read it without linking `backend`) until phase 3 removes it. |
+| Environment | Package `env` names every environment variable the SDK reads, and reads them (`env.Get`, `env.Lookup`, with fallback to legacy names). It imports only the standard library. A forbidigo rule in `.golangci.toml` stops other packages calling `os.Getenv` or `os.LookupEnv`, and `internal/optionaldeps` checks that `env` links only the standard library. v3 has no `GrafanaCfg`: nothing sets per-request Grafana configuration, so the proxy settings and the response limit come from `env` alone. |
 | Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON that Grafana reads from a plugin's stderr. Done. |
 | JSON | `encoding/json/v2` is the only codec; json-iterator and `GF_PLUGIN_JSON_V2` are gone ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added the codecs to v0 as an opt-in). `Frame`, `Frames`, `Labels`, `Threshold`, `QueryDataResponse` and `DataResponse` have `MarshalJSONTo` and `UnmarshalJSONFrom` methods, so `encoding/json` and `encoding/json/v2` stream them. Done. |
 | Arrow | Off by default. A plugin opts in by importing `…/v3/data/arrow`. |
@@ -324,8 +324,12 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   a gRPC interceptor only if v3 needs it. Decide this for each middleware: logging,
   tracing, metrics, error source, chunked and alert forwarding. Tenant ID, contextual logger, header
   forwarding and HAR capture were removed with pluginv2; give each an interceptor if v3 needs it.
-- [ ] Remove `GrafanaConfig` and `UserAgent`. List every value plugins read from `GrafanaConfig` today
-  (such as the SQL row limit and the response limit), and give each an environment variable.
+- [x] Remove `GrafanaConfig` and `UserAgent`: `backend.GrafanaCfg`, `internal/grafanacfg`,
+  `backend/useragent` and the context functions for them. The secure socks proxy reads its client
+  configuration from `env`, including the `_VAL` certificate contents; the response limit is
+  `GF_DATAPROXY_RESPONSE_LIMIT`; the outbound user agent is `Grafana <plugin>/<version>`. The other
+  `GrafanaCfg` values (SQL row limit and connection defaults, concurrent query count, user-facing
+  default error, live client queue size) get an environment variable when a ported plugin needs one.
 - [ ] Make serving multi-tenant first: per-tenant state is keyed by namespace and settings object. Bring
   back instance management only if plugins need it.
 - [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v3 handler interfaces.
@@ -443,7 +447,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   Step one is done: package `env` names every variable and is the only package that reads the
   environment. The per-package constants (`auth.EnvVar*`, `auth.GetEnv`, `plugin.EnvVarTarget`,
   `logging.PluginLogLevelEnv`, the `featureflags` and `backend/proxy` names) are gone, and package
-  `config` with them: `GrafanaCfg` is `backend.GrafanaCfg`. `GrafanaCfg.AppURL` and
+  `config` with them. `GrafanaCfg` was removed in phase 3. `GrafanaCfg.AppURL` and
   `PluginAppClientSecret`, with their `GF_APP_URL` and `GF_PLUGIN_APP_CLIENT_SECRET` fallbacks, are
   removed: Grafana's public URL and a per-instance client secret are not multi-tenant values, so v3
   plugins should not depend on them. Left: read the variables once in `plugin.Run` and pass the

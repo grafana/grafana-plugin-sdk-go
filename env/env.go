@@ -153,15 +153,12 @@ const (
 	FeatureTogglesEnable = "GF_INSTANCE_FEATURE_TOGGLES_ENABLE"
 )
 
-// Outbound HTTP (see backend/httpclient and backend/proxy).
-//
-// Grafana now passes the secure socks proxy settings in its request
-// configuration (proxy.ClientCfgFromGrafanaConfig). The SecureSocksProxy
-// variables are read only when the options have no proxy configuration.
+// Outbound HTTP (see backend/httpclient and backend/proxy). The secure socks
+// proxy client configuration comes only from these variables.
 const (
 	// DataProxyResponseLimit is the largest response body, in bytes, that
-	// httpclient reads, when neither the request nor Grafana's request
-	// configuration sets one. It is read when a client is built.
+	// httpclient reads, when the request does not set one. It is read when a
+	// client is built.
 	DataProxyResponseLimit = "GF_DATAPROXY_RESPONSE_LIMIT"
 	// SecureSocksProxyEnabled, if "true", sends datasource connections through
 	// the secure socks proxy.
@@ -179,6 +176,16 @@ const (
 	// SecureSocksProxyRootCACert is the space-separated paths of the root CA
 	// certificates for the proxy.
 	SecureSocksProxyRootCACert = "GF_SECURE_SOCKS_DATASOURCE_PROXY_ROOT_CA_CERT"
+	// SecureSocksProxyClientCertContents is the client certificate for the
+	// proxy, in PEM. When it is set, SecureSocksProxyClientCert is not read.
+	SecureSocksProxyClientCertContents = "GF_SECURE_SOCKS_DATASOURCE_PROXY_CLIENT_CERT_VAL"
+	// SecureSocksProxyClientKeyContents is the client key for the proxy, in
+	// PEM. When it is set, SecureSocksProxyClientKey is not read.
+	SecureSocksProxyClientKeyContents = "GF_SECURE_SOCKS_DATASOURCE_PROXY_CLIENT_KEY_VAL" //nolint:gosec // a variable name, not a credential
+	// SecureSocksProxyRootCACertContents is the comma-separated root CA
+	// certificates for the proxy, in PEM. When it is set,
+	// SecureSocksProxyRootCACert is not read.
+	SecureSocksProxyRootCACertContents = "GF_SECURE_SOCKS_DATASOURCE_PROXY_ROOT_CA_CERT_VALS"
 )
 
 // legacy maps each variable to the older name it replaces, which is still read

@@ -8,7 +8,11 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
-// Deprecated: clientCfgFromEnv gets the needed proxy information from the env variables that Grafana set with the values from the config ini
+// clientCfgFromEnv returns the secure socks proxy client configuration in the
+// GF_SECURE_SOCKS_DATASOURCE_PROXY_* variables (see package env), or nil if the
+// proxy is not enabled or a required value is missing. A certificate or key is
+// read from its *_VAL variable when that is set, and from the file it names
+// otherwise.
 func clientCfgFromEnv() *ClientCfg {
 	if value, ok := env.Lookup(env.SecureSocksProxyEnabled); ok {
 		enabled, err := strconv.ParseBool(value)
@@ -37,38 +41,16 @@ func clientCfgFromEnv() *ClientCfg {
 		}
 	}
 
-	clientCert := ""
-	if value, ok := env.Lookup(env.SecureSocksProxyClientCert); ok {
-		certPEMBlock, err := os.ReadFile(value) // #nosec G304
-		if err != nil {
-			return nil
-		}
-		clientCert = string(certPEMBlock)
-	} else {
+	clientCert, ok := pemFromEnv(env.SecureSocksProxyClientCertContents, env.SecureSocksProxyClientCert)
+	if !ok {
 		return nil
 	}
-
-	clientKey := ""
-	if value, ok := env.Lookup(env.SecureSocksProxyClientKey); ok {
-		keyPEMBlock, err := os.ReadFile(value) // #nosec G304
-		if err != nil {
-			return nil
-		}
-		clientKey = string(keyPEMBlock)
-	} else {
+	clientKey, ok := pemFromEnv(env.SecureSocksProxyClientKeyContents, env.SecureSocksProxyClientKey)
+	if !ok {
 		return nil
 	}
-
-	var rootCAs []string
-	if value, ok := env.Lookup(env.SecureSocksProxyRootCACert); ok {
-		for rootCA := range strings.SplitSeq(value, " ") {
-			certPEMBlock, err := os.ReadFile(rootCA) // #nosec G304
-			if err != nil {
-				return nil
-			}
-			rootCAs = append(rootCAs, string(certPEMBlock))
-		}
-	} else {
+	rootCAs, ok := rootCAsFromEnv()
+	if !ok {
 		return nil
 	}
 
@@ -87,4 +69,42 @@ func clientCfgFromEnv() *ClientCfg {
 		ServerName:    serverName,
 		AllowInsecure: false,
 	}
+}
+
+// pemFromEnv returns the PEM in the variable contents, or else the contents of the file named by
+// the variable path. It reports false if neither is set or the file cannot be read.
+func pemFromEnv(contents, path string) (string, bool) {
+	if value := env.Get(contents); value != "" {
+		return value, true
+	}
+	name, ok := env.Lookup(path)
+	if !ok {
+		return "", false
+	}
+	b, err := os.ReadFile(name) // #nosec G304
+	if err != nil {
+		return "", false
+	}
+	return string(b), true
+}
+
+// rootCAsFromEnv returns the root CA certificates in SecureSocksProxyRootCACertContents
+// (comma-separated), or else in the files SecureSocksProxyRootCACert names (space-separated).
+func rootCAsFromEnv() ([]string, bool) {
+	if value := env.Get(env.SecureSocksProxyRootCACertContents); value != "" {
+		return strings.Split(value, ","), true
+	}
+	value, ok := env.Lookup(env.SecureSocksProxyRootCACert)
+	if !ok {
+		return nil, false
+	}
+	var rootCAs []string
+	for rootCA := range strings.SplitSeq(value, " ") {
+		b, err := os.ReadFile(rootCA) // #nosec G304
+		if err != nil {
+			return nil, false
+		}
+		rootCAs = append(rootCAs, string(b))
+	}
+	return rootCAs, true
 }

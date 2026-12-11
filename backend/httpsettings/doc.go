@@ -4,7 +4,7 @@
 //
 // Build an HTTP client from a data source's settings with [DataSourceOptions] and [httpclient.New]:
 //
-//	opts, err := httpsettings.DataSourceOptions(ctx, settings)
+//	opts, err := httpsettings.DataSourceOptions(settings)
 //	if err != nil {
 //		return nil, err
 //	}

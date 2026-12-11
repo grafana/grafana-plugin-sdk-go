@@ -13,9 +13,9 @@ Kubernetes client, operator, watch, webhooks or CRDs.
 Two ported apps show the result:
 
 - [example-todo-app](https://github.com/grafana/app-examples/pull/153): no v2 handlers.
-- [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): has v2
-  `CallResource` and `CheckHealth` handlers. Its pull request still uses `backend/v0adapter`,
-  which v3 has since removed; see [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers).
+- [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): had v2
+  `CallResource` and `CheckHealth` handlers, and moves them to a route and a v3 health check (see
+  [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)).
 
 Both follow this guide. Each pull request's description names the `v3` commit it builds on.
 

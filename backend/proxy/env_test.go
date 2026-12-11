@@ -111,6 +111,25 @@ func TestClientCfgFromEnv(t *testing.T) {
 				AllowInsecure: false,
 			},
 		},
+		{
+			description: "allowInsecure=false, the *_VAL variables are used in place of the files",
+			envVars: map[string]string{
+				env.SecureSocksProxyEnabled:            "true",
+				env.SecureSocksProxyAddress:            "localhost",
+				env.SecureSocksProxyClientCert:         "missing",
+				env.SecureSocksProxyClientCertContents: "cert-pem",
+				env.SecureSocksProxyClientKeyContents:  "key-pem",
+				env.SecureSocksProxyRootCACertContents: "ca1-pem,ca2-pem",
+				env.SecureSocksProxyServerName:         "name",
+			},
+			expected: &ClientCfg{
+				ProxyAddress:  "localhost",
+				ClientCertVal: "cert-pem",
+				ClientKeyVal:  "key-pem",
+				RootCAsVals:   []string{"ca1-pem", "ca2-pem"},
+				ServerName:    "name",
+			},
+		},
 	}
 
 	for _, tt := range cases {

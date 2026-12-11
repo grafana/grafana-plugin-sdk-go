@@ -4,21 +4,18 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grafanacfg"
 )
 
 func TestResponseLimitMiddleware(t *testing.T) {
 	tcs := []struct {
 		name               string
 		limit              int64
-		ctxLimit           *int64
 		requestLimit       *int64
 		envLimit           string
 		expectedBodyLength int
@@ -34,11 +31,8 @@ func TestResponseLimitMiddleware(t *testing.T) {
 		{name: "env var not exceeded", limit: 0, envLimit: "1000000", expectedBodyLength: 5, expectedBody: "dummy"},
 		{name: "invalid env var ignored", limit: 0, envLimit: "-1", expectedBodyLength: 5, expectedBody: "dummy"},
 		{name: "zero env var ignored", limit: 0, envLimit: "0", expectedBodyLength: 5, expectedBody: "dummy"},
-		// grafana config (context) priority
-		{name: "grafana config wins over env var", limit: 0, ctxLimit: new(int64(3)), envLimit: "1000000", expectedBodyLength: 3, expectedBody: "dum", expectErr: true},
-		{name: "grafana config 0 falls back to env var", limit: 0, ctxLimit: new(int64(0)), envLimit: "3", expectedBodyLength: 3, expectedBody: "dum", expectErr: true},
 		// explicit request override priority
-		{name: "request override wins over grafana config and env var", limit: 1, ctxLimit: new(int64(2)), requestLimit: new(int64(3)), envLimit: "4", expectedBodyLength: 3, expectedBody: "dum", expectErr: true},
+		{name: "request override wins over env var", limit: 1, requestLimit: new(int64(3)), envLimit: "4", expectedBodyLength: 3, expectedBody: "dum", expectErr: true},
 		{name: "zero request override leaves existing limit unchanged", limit: 1, requestLimit: new(int64(0)), expectedBodyLength: 1, expectedBody: "d", expectErr: true},
 		{name: "negative request override leaves existing limit unchanged", limit: 1, requestLimit: new(int64(-1)), expectedBodyLength: 1, expectedBody: "d", expectErr: true},
 		{name: "no limit when nothing is set", limit: 0, expectedBodyLength: 5, expectedBody: "dummy"},
@@ -59,11 +53,6 @@ func TestResponseLimitMiddleware(t *testing.T) {
 			require.Equal(t, ResponseLimitMiddlewareName, middlewareName.MiddlewareName())
 
 			ctx := context.Background()
-			if tc.ctxLimit != nil {
-				ctx = grafanacfg.WithGrafanaConfig(ctx, grafanacfg.NewGrafanaCfg(map[string]string{
-					grafanacfg.ResponseLimit: strconv.FormatInt(*tc.ctxLimit, 10),
-				}))
-			}
 			if tc.requestLimit != nil {
 				ctx = WithResponseLimit(ctx, *tc.requestLimit)
 			}

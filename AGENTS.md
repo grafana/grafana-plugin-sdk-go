@@ -59,7 +59,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 - **The user is in the context.** Handlers get the caller with `types.AuthInfoFrom(ctx)`, set by
   the auth interceptor. Never read a user or identity token from request headers.
 - **Feature toggles:** read them only through the OpenFeature client from `featureflags.New`.
-  Do not add other ways to read toggles (from `GrafanaCfg`, the environment or a list).
+  Do not add other ways to read toggles (from request configuration, the environment or a list).
 - **JSON:** `encoding/json/v2` is the only codec. Do not add json-iterator.
 - **No `experimental` packages.** Add a package back only when a plugin being ported needs it.
 - **Keep binaries small.** Before adding a dependency, check what it links

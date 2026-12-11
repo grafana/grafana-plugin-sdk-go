@@ -64,12 +64,11 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 | `backend/tracing.DefaultTracer()` | `otel.Tracer("<your package path>")` |
 | Prometheus collectors on a custom registry | `metrics.Register` on `prometheus.DefaultRegisterer` |
 | `backend/httpclient` | `backend/httpclient` |
-| `settings.HTTPClientOptions(ctx)`, `ProxyOptions` | `backend/httpsettings`: `DataSourceOptions(ctx, s)`, `AppOptions(ctx, s)`, `ProxyOptions(ctx, s)`, `ProxyClient(ctx, s)` |
+| `settings.HTTPClientOptions(ctx)`, `ProxyOptions` | `backend/httpsettings`: `DataSourceOptions(s)`, `AppOptions(s)`, `ProxyOptions(s)`, `ProxyClient(s)`. The secure socks proxy client configuration comes from the `GF_SECURE_SOCKS_DATASOURCE_PROXY_*` variables, including the `_VAL` ones that hold the certificates themselves. |
 | `backend/auth` | `auth` |
-| `backend.GrafanaConfig`, `backend.UserAgent` | Being removed. Report each value the plugin reads, so it gets an environment variable. |
+| `backend.GrafanaConfig`, `backend.UserAgent`, `backend/useragent` | Removed. The response limit is `GF_DATAPROXY_RESPONSE_LIMIT`, the proxy settings are `GF_SECURE_SOCKS_DATASOURCE_PROXY_*`, and outbound requests send `Grafana <plugin>/<version>` as their user agent. Report any other value the plugin reads (such as the SQL row limit), so it gets an environment variable. |
 | `GrafanaCfg.OpenFeature()`, `GrafanaCfg.FeatureToggles()`, `experimental/featuretoggles` | `featureflags.New()`, an OpenFeature client configured from the environment. It evaluates over OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL`, else from an explicit `GF_INSTANCE_FEATURE_TOGGLES_ENABLE` list, else over OFREP at Grafana's `/ofrep/v1` under the API server URL. Call it at startup: it fails when the variables name more than one source, or an incomplete one. It is the only way to read feature toggles. The variable names are in `env` (`env.OpenFeatureProviderURL`, …, `env.FeatureTogglesEnable`). |
 | Environment variable names (`backend/proxy`, `logging.PluginLogLevelEnv`, …) | `env`, which lists every variable the SDK reads. Read them with `env.Get` and `env.Lookup`. |
-| `backend.GrafanaCfg`, `config.GrafanaCfg` | `backend.GrafanaCfg`, until it is removed. Nothing sets it on a v3 request. It has no `AppURL`, `PluginAppClientSecret` or `FeatureToggles`. |
 | `httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13` | Removed. Report it if the plugin needs TLS 1.3 only; it would come back as an environment variable. |
 | `data` | `data`. Arrow is opt-in: import `data/arrow` only if the plugin needs it. |
 | `build/buildinfo` | `buildinfo` |
