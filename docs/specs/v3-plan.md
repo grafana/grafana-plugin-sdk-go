@@ -475,6 +475,9 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   wire, a gRPC status with the error source as a detail, and one set of constructors. Grafana's
   `pkg/apimachinery/errutil` is a candidate. It is AGPL in Grafana, and copying it into v3 under
   Apache-2.0 was approved. It was added in `ac22c9e` and removed again until a ported plugin needs it.
+
+  `error_source` stays a string in `QueryChunkedDataResponse` and `CheckHealthResponse`, not an
+  enum. Several layers set it, and the values they use are not known when the protobuf is compiled.
 - [ ] **Handler contracts: one.** `backend`'s handler interfaces were deleted, so `app.App`
   (`CallCustomRoute`, admission, conversion, `ManagedKinds`, runners) is the contract. The goal is
   that a datasource is an app that also serves Data, with the datasource capabilities as optional
