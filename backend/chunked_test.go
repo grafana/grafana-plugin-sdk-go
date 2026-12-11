@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"runtime"
+	"strconv"
+	"sync"
 	"syscall"
 	"testing"
 
@@ -118,6 +121,129 @@ func TestChunkedDataWriterKeepsStateWhenWriteFails(t *testing.T) {
 				require.Contains(t, keys, "schema", "the retried first chunk of frame 2 must have the schema")
 			}
 		})
+	}
+}
+
+func TestChunkedArrowWriterRetainsOutputsAcrossMixedFramesAndRetry(t *testing.T) {
+	ctx := context.Background()
+	var retained []*pluginv2.QueryChunkedDataResponse
+	rejectNext := false
+	w := NewChunkedDataWriter(DataFrameFormat_ARROW, func(chunk *pluginv2.QueryChunkedDataResponse) error {
+		retained = append(retained, chunk)
+		if rejectNext {
+			rejectNext = false
+			return errors.New("callback rejected frame")
+		}
+		return nil
+	})
+
+	small := data.NewFrame("small", data.NewField("value", nil, []int64{1}))
+	largeValues := make([]int64, 11_000)
+	large := data.NewFrame("large", data.NewField("value", nil, largeValues))
+	mediumValues := make([]int64, 250)
+	medium := data.NewFrame("medium", data.NewField("value", nil, mediumValues))
+
+	require.NoError(t, w.WriteFrame(ctx, "A", "small-1", small))
+	rejectNext = true
+	require.Error(t, w.WriteFrame(ctx, "A", "large", large))
+	// The callback retained the failed chunk. Retrying must not mutate it.
+	failedLarge := append([]byte(nil), retained[1].Frame...)
+	require.NoError(t, w.WriteFrame(ctx, "A", "large", large))
+	require.NoError(t, w.WriteFrame(ctx, "A", "small-2", small))
+	require.NoError(t, w.WriteFrame(ctx, "A", "medium", medium))
+	require.NoError(t, w.WriteFrame(ctx, "A", "small-3", small))
+
+	require.Equal(t, failedLarge, retained[1].Frame)
+	for _, chunk := range retained {
+		decoded, err := data.UnmarshalArrowFrame(chunk.Frame)
+		require.NoError(t, err)
+		require.Equal(t, chunk.RefId, decoded.RefID)
+	}
+	require.Equal(t, "small-1", retained[0].FrameId)
+	require.Equal(t, "large", retained[2].FrameId)
+}
+
+func TestChunkedArrowWriterConcurrentWrites(t *testing.T) {
+	var mu sync.Mutex
+	var retained []*pluginv2.QueryChunkedDataResponse
+	w := NewChunkedDataWriter(DataFrameFormat_ARROW, func(chunk *pluginv2.QueryChunkedDataResponse) error {
+		mu.Lock()
+		defer mu.Unlock()
+		retained = append(retained, chunk)
+		return nil
+	})
+
+	const count = 32
+	var wg sync.WaitGroup
+	errs := make(chan error, count)
+	for i := range count {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			frame := data.NewFrame("concurrent", data.NewField("value", nil, []int64{int64(i)}))
+			errs <- w.WriteFrame(context.Background(), "A", strconv.Itoa(i), frame)
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+
+	require.Len(t, retained, count)
+	seen := make(map[string]bool, count)
+	for _, chunk := range retained {
+		decoded, err := data.UnmarshalArrowFrame(chunk.Frame)
+		require.NoError(t, err)
+		require.Equal(t, "concurrent", decoded.Name)
+		id, err := strconv.ParseInt(chunk.FrameId, 10, 64)
+		require.NoError(t, err)
+		require.Equal(t, id, decoded.Fields[0].At(0))
+		seen[chunk.FrameId] = true
+	}
+	require.Len(t, seen, count)
+}
+
+func BenchmarkChunkedDataWriterArrow(b *testing.B) {
+	const frameCount = 1_000
+	frames := make([]*data.Frame, frameCount)
+	frameIDs := make([]string, frameCount)
+	for i := range frames {
+		frames[i] = data.NewFrame("small", data.NewField("value", nil, []int64{int64(i)}))
+		frameIDs[i] = strconv.Itoa(i)
+	}
+	mediumFrames := make([]*data.Frame, 100)
+	for i := range mediumFrames {
+		mediumFrames[i] = data.NewFrame("medium", data.NewField("value", nil, make([]int64, 250)))
+	}
+	largeFrame := data.NewFrame("large", data.NewField("value", nil, make([]int64, 11_000)))
+	mixedFrames := append(append(append([]*data.Frame(nil), frames[:10]...), mediumFrames...), largeFrame)
+
+	benchmark := func(b *testing.B, workload []*data.Frame) {
+		b.Helper()
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			chunks := make([]*pluginv2.QueryChunkedDataResponse, 0, len(workload))
+			write := func(chunk *pluginv2.QueryChunkedDataResponse) error {
+				chunks = append(chunks, chunk)
+				return nil
+			}
+			writer := NewChunkedDataWriter(DataFrameFormat_ARROW, write)
+			for j, frame := range workload {
+				if err := writer.WriteFrame(context.Background(), "A", frameIDs[j], frame); err != nil {
+					b.Fatal(err)
+				}
+			}
+			runtime.KeepAlive(chunks)
+		}
+	}
+
+	for name, workload := range map[string][]*data.Frame{
+		"small-1000":               frames,
+		"mixed-small-medium-large": mixedFrames,
+		"single-large":             {largeFrame},
+	} {
+		b.Run(name, func(b *testing.B) { benchmark(b, workload) })
 	}
 }
 
