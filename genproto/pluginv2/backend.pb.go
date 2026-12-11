@@ -1250,9 +1250,9 @@ func (x *QueryChunkedDataRequest) GetFormat() DataFrameFormat {
 //
 // A chunk with a frame belongs to the frame with the key (refId, frameId). The first chunk
 // of a key starts a new frame and carries its schema, name, and metadata. Each later chunk
-// of the same key appends its rows to that frame. Chunks of different keys can alternate,
-// so the chunks A, B, A of one refId make two frames. The frames of a refId are in the
-// order of their first chunks.
+// of the same key appends its rows and any notices to that frame. Chunks of different keys
+// can alternate, so the chunks A, B, A of one refId make two frames. The frames of a refId
+// are in the order of their first chunks.
 //
 // The first chunk of a key can continue an earlier frame of the same refId, when the frame
 // needs more fields than the earlier frame has, for example for a new series in a wide time
@@ -1260,9 +1260,10 @@ func (x *QueryChunkedDataRequest) GetFormat() DataFrameFormat {
 // the earlier frame, and the index of each field in the earlier frame, or -1 for a new field.
 // A receiver that builds the full response joins the two frames with data.JoinContinuation.
 // The result is one frame at the position of the earlier frame, with the fields of the new
-// frame. Only a chunk with a frame ID can continue a frame. A frame can be continued only
-// once, and its key takes no more chunks after that. A receiver that only forwards chunks
-// does not join them.
+// frame. It keeps the name and the metadata of the earlier frame, and it appends the notices
+// of the new frame. Only a chunk with a frame ID can continue a frame. A frame can be
+// continued only once, and its key takes no more chunks after that. A receiver that only
+// forwards chunks does not join them.
 //
 // A chunk without a frame carries only the error, the status, and the error source of its
 // refId. It does not make a frame, and the frames before it stay in the response.
@@ -1274,9 +1275,11 @@ type QueryChunkedDataResponse struct {
 	// that no later chunk can extend.
 	FrameId string `protobuf:"bytes,2,opt,name=frameId,proto3" json:"frameId,omitempty"`
 	// Encoded frame -- the format is determined by the format parameter.
-	// In JSON, a later chunk of a frame has only the data, without the schema.
+	// In JSON, a later chunk of a frame has only the data, plus an optional notices-only
+	// schema ({"meta":{"notices":[...]}}) when adding notices.
 	// In Arrow, each chunk is a complete Arrow file. Its fields must match the fields
-	// of the first chunk, and receivers ignore its name and metadata.
+	// of the first chunk, and receivers ignore its name and all FrameMeta fields except
+	// Notices, which are appended.
 	Frame []byte `protobuf:"bytes,3,opt,name=frame,proto3" json:"frame,omitempty"`
 	// Error message. A later error replaces the earlier error of the refId,
 	// together with its own status and error source.

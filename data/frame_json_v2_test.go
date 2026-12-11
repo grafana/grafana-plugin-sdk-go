@@ -133,3 +133,152 @@ func TestV2ArrowJSONRejectsTimestampOverflow(t *testing.T) {
 		require.ErrorContains(t, err, "overflows milliseconds")
 	}
 }
+
+func TestIncludeDataAndNoticesAndAppendJSONData(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		v2   bool
+	}{
+		{name: "iter", v2: false},
+		{name: "v2", v2: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Cleanup(sdkjson.SetV2(tc.v2))
+
+			rowLimitNotice := data.Notice{
+				Severity: data.NoticeSeverityWarning,
+				Text:     "Results have been limited to 100 because the SQL row limit was reached",
+				Link:     "https://example.com/docs",
+				Inspect:  data.InspectTypeMeta,
+			}
+
+			t.Run("no notices omits schema", func(t *testing.T) {
+				f := data.NewFrame("later", data.NewField("v", nil, []int64{3, 4})).
+					SetRefID("A").
+					SetMeta(&data.FrameMeta{ExecutedQueryString: "SELECT 1"})
+
+				b, err := data.FrameToJSON(f, data.IncludeDataAndNotices)
+				require.NoError(t, err)
+				require.JSONEq(t, `{"data":{"values":[[3,4]]}}`, string(b))
+
+				arrowBytes, err := f.MarshalArrow()
+				require.NoError(t, err)
+				ab, err := data.ArrowBufferToJSON(arrowBytes, data.IncludeDataAndNotices)
+				require.NoError(t, err)
+				require.JSONEq(t, `{"data":{"values":[[3,4]]}}`, string(ab))
+			})
+
+			t.Run("with notices includes only schema.meta.notices", func(t *testing.T) {
+				f := data.NewFrame("later", data.NewField("v", nil, []int64{3, 4})).
+					SetRefID("A").
+					SetMeta(&data.FrameMeta{
+						ExecutedQueryString: "SELECT 1",
+						Continues:           &data.FrameContinuation{FrameID: "0", Fields: []int{0}},
+						Notices:             []data.Notice{rowLimitNotice},
+					})
+
+				want := `{"schema":{"meta":{"notices":[{"severity":"warning","text":"Results have been limited to 100 because the SQL row limit was reached","link":"https://example.com/docs","inspect":1}]}},"data":{"values":[[3,4]]}}`
+
+				b, err := data.FrameToJSON(f, data.IncludeDataAndNotices)
+				require.NoError(t, err)
+				require.JSONEq(t, want, string(b))
+
+				arrowBytes, err := f.MarshalArrow()
+				require.NoError(t, err)
+				ab, err := data.ArrowBufferToJSON(arrowBytes, data.IncludeDataAndNotices)
+				require.NoError(t, err)
+				require.JSONEq(t, want, string(ab))
+			})
+
+			t.Run("FrameJSONCache gives only the data", func(t *testing.T) {
+				f := data.NewFrame("later", data.NewField("v", nil, []int64{3})).
+					SetMeta(&data.FrameMeta{Notices: []data.Notice{rowLimitNotice}})
+
+				cache, err := data.FrameToJSONCache(f)
+				require.NoError(t, err)
+				require.JSONEq(t, `{"data":{"values":[[3]]}}`, string(cache.Bytes(data.IncludeDataAndNotices)))
+			})
+
+			t.Run("IncludeDataOnly still omits notices", func(t *testing.T) {
+				f := data.NewFrame("later", data.NewField("v", nil, []int64{3})).
+					SetMeta(&data.FrameMeta{Notices: []data.Notice{rowLimitNotice}})
+
+				b, err := data.FrameToJSON(f, data.IncludeDataOnly)
+				require.NoError(t, err)
+				require.JSONEq(t, `{"data":{"values":[[3]]}}`, string(b))
+			})
+
+			t.Run("AppendJSONData appends notices in either key order and preserves existing meta", func(t *testing.T) {
+				firstNotice := data.Notice{Severity: data.NoticeSeverityInfo, Text: "initial"}
+				finalNotice := data.Notice{Severity: data.NoticeSeverityWarning, Text: "after last row"}
+
+				frame := data.NewFrame("first", data.NewField("v", nil, []int64{1})).
+					SetRefID("A").
+					SetMeta(&data.FrameMeta{
+						ExecutedQueryString: "SELECT 1",
+						Notices:             []data.Notice{firstNotice},
+					})
+
+				// schema before data (produced by IncludeDataAndNotices)
+				chunk1, err := data.FrameToJSON(
+					data.NewFrame("ignored", data.NewField("v", nil, []int64{2})).SetMeta(&data.FrameMeta{
+						ExecutedQueryString: "IGNORED",
+						Notices:             []data.Notice{rowLimitNotice},
+					}),
+					data.IncludeDataAndNotices,
+				)
+				require.NoError(t, err)
+				require.NoError(t, data.AppendJSONData(frame, chunk1))
+
+				// data before schema, zero rows
+				chunk2 := []byte(`{"data":{"values":[[]]},"schema":{"meta":{"notices":[{"severity":"warning","text":"after last row"}]}}}`)
+				require.NoError(t, data.AppendJSONData(frame, chunk2))
+
+				require.Equal(t, "first", frame.Name)
+				require.Equal(t, "SELECT 1", frame.Meta.ExecutedQueryString)
+				require.Equal(t, []data.Notice{firstNotice, rowLimitNotice, finalNotice}, frame.Meta.Notices)
+				require.Equal(t, 2, frame.Fields[0].Len())
+				require.Equal(t, int64(2), frame.Fields[0].At(1))
+			})
+
+			t.Run("AppendJSONData initializes nil Meta when notices arrive", func(t *testing.T) {
+				frame := data.NewFrame("first", data.NewField("v", nil, []int64{1}))
+				chunk := []byte(`{"schema":{"meta":{"notices":[{"severity":"warning","text":"late"}]}},"data":{"values":[[2]]}}`)
+				require.NoError(t, data.AppendJSONData(frame, chunk))
+				require.NotNil(t, frame.Meta)
+				require.Equal(t, []data.Notice{{Severity: data.NoticeSeverityWarning, Text: "late"}}, frame.Meta.Notices)
+			})
+
+			t.Run("AppendJSONData rejects disallowed schema or meta fields atomically", func(t *testing.T) {
+				badPayloads := []string{
+					`{"schema":{},"data":{"values":[[2]]}}`,
+					`{"schema":null,"data":{"values":[[2]]}}`,
+					`{"schema":{"name":"x"},"data":{"values":[[2]]}}`,
+					`{"schema":{"refId":"A"},"data":{"values":[[2]]}}`,
+					`{"schema":{"fields":[{"name":"v","type":"number","typeInfo":{"frame":"int64"}}]},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":{}},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":null},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":{"notices":null}},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":{"executedQueryString":"SELECT 2"}},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":{"notices":[{"severity":"info","text":"ok"}],"executedQueryString":"SELECT 2"}},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":{"notices":[{"severity":"info","text":"ok"}]},"name":"x"},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":{"notices":[{"severity":"info","text":"ok"}]}},"schema":{"meta":{"notices":[{"severity":"info","text":"dup"}]}},"data":{"values":[[2]]}}`,
+					`{"schema":{"meta":{"notices":[{"severity":"info","text":"ok"}]}},"data":{"values":[[1,2],[3,4]]}}`,
+					`{"data":{"values":[[2]]},"data":{"values":[[3]]}}`,
+				}
+				for _, payload := range badPayloads {
+					frame := data.NewFrame("first", data.NewField("v", nil, []int64{1})).
+						SetMeta(&data.FrameMeta{ExecutedQueryString: "SELECT 1"})
+					before, err := frame.MarshalJSON()
+					require.NoError(t, err)
+
+					require.Error(t, data.AppendJSONData(frame, []byte(payload)), payload)
+
+					after, err := frame.MarshalJSON()
+					require.NoError(t, err)
+					require.Equal(t, string(before), string(after), payload)
+				}
+			})
+		})
+	}
+}

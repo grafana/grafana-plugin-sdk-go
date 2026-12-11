@@ -115,8 +115,9 @@ func accumulate(
 	return &backend.QueryDataResponse{Responses: responses}, nil
 }
 
-// appendArrowRows appends the rows of an Arrow chunk to frame. Each Arrow chunk has its own schema, so the
-// fields must match those of the first chunk. The name and the meta of the chunk are ignored.
+// appendArrowRows appends the rows and any notices of an Arrow chunk to frame. Each Arrow chunk has its
+// own schema, so the fields must match those of the first chunk. The frame name and all other FrameMeta
+// fields of the chunk are ignored.
 func appendArrowRows(frame *data.Frame, b []byte) error {
 	chunk, err := data.UnmarshalArrowFrame(b)
 	if err != nil {
@@ -133,6 +134,9 @@ func appendArrowRows(frame *data.Frame, b []byte) error {
 	for i, field := range chunk.Fields {
 		frame.Fields[i].AppendAll(field)
 	}
+	if chunk.Meta != nil && len(chunk.Meta.Notices) > 0 {
+		frame.AppendNotices(chunk.Meta.Notices...)
+	}
 	return nil
 }
 
@@ -144,8 +148,8 @@ func unmarshalJSONFrame(b []byte) (*data.Frame, error) {
 	return frame, nil
 }
 
-// appendJSONRows appends the rows of a JSON chunk to frame. The chunk has only data, so a chunk with too few
-// columns shows up only as fields of different lengths.
+// appendJSONRows appends the rows and any notices of a JSON chunk to frame. The chunk has no fields in its
+// schema, so a chunk with too few columns shows up only as fields of different lengths.
 func appendJSONRows(frame *data.Frame, b []byte) error {
 	if err := data.AppendJSONData(frame, b); err != nil {
 		return err
