@@ -61,7 +61,8 @@ func (f *Frame) marshalArrow(w *bytes.Buffer) error {
 //
 // An ArrowEncoder is intended to be scoped to one sequential encoding stream and is not safe
 // for concurrent use. The returned bytes are always independently owned and remain valid after
-// the next call to MarshalArrow. The zero value is ready to use.
+// the next call to MarshalArrow. The zero value is ready to use. An ArrowEncoder must not be
+// copied after first use.
 type ArrowEncoder struct {
 	buf bytes.Buffer
 }

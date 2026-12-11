@@ -175,16 +175,20 @@ func TestChunkedArrowWriterConcurrentWrites(t *testing.T) {
 
 	const count = 32
 	var wg sync.WaitGroup
+	errs := make(chan error, count)
 	for i := range count {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
 			frame := data.NewFrame("concurrent", data.NewField("value", nil, []int64{int64(i)}))
-			err := w.WriteFrame(context.Background(), "A", strconv.Itoa(i), frame)
-			require.NoError(t, err)
+			errs <- w.WriteFrame(context.Background(), "A", strconv.Itoa(i), frame)
 		}(i)
 	}
 	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
 
 	require.Len(t, retained, count)
 	seen := make(map[string]bool, count)
@@ -192,6 +196,9 @@ func TestChunkedArrowWriterConcurrentWrites(t *testing.T) {
 		decoded, err := data.UnmarshalArrowFrame(chunk.Frame)
 		require.NoError(t, err)
 		require.Equal(t, "concurrent", decoded.Name)
+		id, err := strconv.ParseInt(chunk.FrameId, 10, 64)
+		require.NoError(t, err)
+		require.Equal(t, id, decoded.Fields[0].At(0))
 		seen[chunk.FrameId] = true
 	}
 	require.Len(t, seen, count)
@@ -212,7 +219,7 @@ func BenchmarkChunkedDataWriterArrow(b *testing.B) {
 	largeFrame := data.NewFrame("large", data.NewField("value", nil, make([]int64, 11_000)))
 	mixedFrames := append(append(append([]*data.Frame(nil), frames[:10]...), mediumFrames...), largeFrame)
 
-	benchmark := func(b *testing.B, workload []*data.Frame, writerScoped bool) {
+	benchmark := func(b *testing.B, workload []*data.Frame) {
 		b.Helper()
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
@@ -221,22 +228,9 @@ func BenchmarkChunkedDataWriterArrow(b *testing.B) {
 				chunks = append(chunks, chunk)
 				return nil
 			}
-			var writer ChunkedDataWriter
-			if writerScoped {
-				writer = NewChunkedDataWriter(DataFrameFormat_ARROW, write)
-			}
+			writer := NewChunkedDataWriter(DataFrameFormat_ARROW, write)
 			for j, frame := range workload {
-				if writerScoped {
-					if err := writer.WriteFrame(context.Background(), "A", frameIDs[j], frame); err != nil {
-						b.Fatal(err)
-					}
-					continue
-				}
-				encoded, err := frame.MarshalArrow()
-				if err != nil {
-					b.Fatal(err)
-				}
-				if err := write(&pluginv2.QueryChunkedDataResponse{RefId: "A", FrameId: frameIDs[j], Frame: encoded}); err != nil {
+				if err := writer.WriteFrame(context.Background(), "A", frameIDs[j], frame); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -249,8 +243,7 @@ func BenchmarkChunkedDataWriterArrow(b *testing.B) {
 		"mixed-small-medium-large": mixedFrames,
 		"single-large":             {largeFrame},
 	} {
-		b.Run(name+"/per-frame-MarshalArrow", func(b *testing.B) { benchmark(b, workload, false) })
-		b.Run(name+"/writer-scoped-encoder", func(b *testing.B) { benchmark(b, workload, true) })
+		b.Run(name, func(b *testing.B) { benchmark(b, workload) })
 	}
 }
 
