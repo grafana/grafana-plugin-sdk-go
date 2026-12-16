@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -21,7 +22,14 @@ import (
 )
 
 var (
-	standaloneEnabled = flag.Bool("standalone", false, "should this run standalone")
+	standaloneEnabled *bool
+
+	// registerFlags adds -standalone to the command line when the plugin is
+	// served, not when the package is imported, so hosts that import the SDK
+	// for its types keep their own flags.
+	registerFlags = sync.OnceFunc(func() {
+		standaloneEnabled = flag.Bool("standalone", false, "should this run standalone")
+	})
 
 	errStandaloneFileNotFound = errors.New("standalone.txt file not found")
 )
@@ -45,6 +53,7 @@ type ClientSettings struct {
 
 // ServerModeEnabled returns true if the plugin should run in standalone server mode.
 func ServerModeEnabled(pluginID string) (ServerSettings, bool) {
+	registerFlags()
 	flag.Parse() // Parse the flags so that we can check values for -standalone
 
 	if *standaloneEnabled {
