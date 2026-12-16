@@ -50,6 +50,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Not in v4 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
 | pluginv2 | v4 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v4 plugin needs a Grafana that calls the `grafana.plugin.v3` services. |
 | Instance management | `plugin.NewInstanceManager` supplies data, route and resource-health adapters through `Config.Handlers`. A bounded LRU keys instances by namespace, group, API version, resource, name and RV. Factories run once per concurrent miss; cleanup waits for active requests. `Config.Close` lets `plugin.Run` own cleanup, including startup failures. See [Managed instances](../managed-instances.md). |
+| CAP readiness | In server mode, manifests requesting extra permissions require a configured CAP token and exchange URL. Readiness checks the exchanged token's grants and delegation with authlib's permission matcher, including exact `plugins.app:access` delegation for app-plugin groups. Checks compose with `Config.Ready`; neither an insecure incoming transport nor a custom callback bypasses them. HTTP `/readyz` and gRPC health Check/Watch share a polled result, initially not ready. Liveness, subprocess mode and named runners are unchanged. |
 | Process modes | v4 keeps the go-plugin subprocess mode, alongside server mode. |
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
 | Settings | Settings are passed explicitly as a `ResourceObject` on each request. `httpsettings.Options`, `ProxyOptions` and `ProxyClient` read `spec.jsonData` and the message's decrypted secure values; no instance-settings types or numeric IDs. Basic-auth fields live in `jsonData`. HTTP metric labels retain their names, using the resource name for identity and API group for type; the default SOCKS username is the resource name. The namespaced `app`/`Settings` declaration describes app configuration in generated OpenAPI; Grafana adoption and the `DataSourceSettings` contract remain phase 2 work. |
@@ -202,7 +203,8 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   SIGTERM cancel and join runners. With gRPC, runner errors are logged without stopping the server.
   A runner must honor context cancellation.
 - `Healthy` and `Ready` are process checks for server mode's `/healthz` and `/readyz`. Readiness
-  also follows server shutdown. Each selected `Runnable.HealthCheck` contributes to `/healthz`,
+  also follows server shutdown. In server mode it additionally checks manifest CAP permissions
+  and feeds gRPC health. The first check must complete before readiness succeeds. Each selected `Runnable.HealthCheck` contributes to `/healthz`,
   alongside `Healthy`; failures include the runner target.
   A `CheckHealth` request without a resource runs the same combined liveness check.
   With a resource, it calls the author's `Handlers.Health` implementation.
@@ -771,3 +773,11 @@ and app-sdk from the imported v0.65.0 (`56969c74`) through
   `plugin/httpadapter` are left behind.
 - Does the build CLI ship at GA, or only the mage targets? (The codegen CLI is `grafana-plugin-sdk`.)
 - Which properties does every `DataSourceSettings` share?
+
+### CAP readiness dependency
+
+The permission check uses `authlib/authz.CheckServicePermissions` so wildcard,
+list/get and subresource matching follow Grafana. This adds `go-querystring` as an
+indirect dependency. A stripped Linux amd64 blank-import comparison measured
+11,833,504 bytes for authn and 12,681,376 bytes for authz; no Kubernetes clients or
+OpenAPI tooling are added to the runtime.

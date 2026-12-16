@@ -103,9 +103,13 @@ func RunConfig(config Config) (err error) {
 		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.RouteHandler, config.Handlers.DataQuery,
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.PluginID,
 	)
+	ready := config.Ready
+	if env.Get(env.ServerAddress) != "" {
+		ready = serverReadiness(config.Manifest, ready)
+	}
 	return manage(serve.Options{
 		PluginID: config.PluginID, Plugins: services, Authentication: authentication,
-		Healthy: healthy, Ready: config.Ready,
+		Healthy: healthy, Ready: ready,
 		Start: func(ctx context.Context) func() { return startRunners(ctx, runners) },
 	})
 }

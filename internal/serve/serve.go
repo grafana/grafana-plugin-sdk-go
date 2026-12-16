@@ -155,13 +155,14 @@ func ServeServer(ctx context.Context, opts Options, s ServerSettings, listener, 
 		return err
 	}
 	healthServer := health.NewServer()
-	healthServer.SetServingStatus(plugin.GRPCServiceName, healthpb.HealthCheckResponse_SERVING)
+	healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+	healthServer.SetServingStatus(plugin.GRPCServiceName, healthpb.HealthCheckResponse_NOT_SERVING)
 	healthpb.RegisterHealthServer(server, healthServer)
 
 	var ready atomic.Bool
-	ready.Store(true)
+	readiness := newServerReadiness()
 	admin := &http.Server{
-		Handler:           AdminHandler(&ready, s.Pprof, opts.Healthy, opts.Ready),
+		Handler:           AdminHandler(&ready, s.Pprof, opts.Healthy, readiness.check),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -177,6 +178,8 @@ func ServeServer(ctx context.Context, opts Options, s ServerSettings, listener, 
 		defer opts.Start(ctx)()
 	}
 
+	stopReadiness := readiness.run(ctx, healthServer, opts.Ready)
+	ready.Store(true)
 	var runErr error
 	select {
 	case <-ctx.Done():
@@ -186,6 +189,7 @@ func ServeServer(ctx context.Context, opts Options, s ServerSettings, listener, 
 	}
 
 	ready.Store(false)
+	stopReadiness()
 	healthServer.Shutdown()
 
 	stopped := make(chan struct{})

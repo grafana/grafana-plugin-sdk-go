@@ -13,7 +13,8 @@ type Config struct {
 	// PluginID defaults to the ID compiled into the binary's build info.
 	PluginID string
 
-	// Manifest optionally adds API-group audiences to the plugin ID for authentication.
+	// Manifest adds API-group audiences to the plugin ID for authentication.
+	// In server mode, its extra permissions must be covered by the CAP policy before readiness.
 	// Signing keys and local-development authentication settings come from the environment.
 	Manifest []app.Manifest
 
@@ -31,7 +32,9 @@ type Config struct {
 	// Selected runners are also checked, even when Healthy is nil.
 	Healthy func(context.Context) error
 
-	// Ready checks readiness at /readyz in server mode. Nil means ready while serving.
+	// Ready adds a readiness check in server mode, alongside manifest CAP permissions.
+	// The result is reported by /readyz and grpc.health.v1. Nil adds no extra check.
+	// Checks are polled and must honor their context's cancellation and deadline.
 	Ready func(context.Context) error
 
 	// Close releases shared dependencies after handlers and runners stop.
