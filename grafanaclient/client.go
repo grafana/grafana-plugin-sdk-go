@@ -40,6 +40,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/grafana/authlib/authn"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
@@ -58,6 +60,7 @@ type options struct {
 	audiences          []string
 	requireCaller      bool
 	allNamespaces      bool
+	exchanger          authn.TokenExchanger
 }
 
 // envOptions are the options Grafana sets in the plugin's environment: the base
@@ -100,6 +103,17 @@ func WithRequireCaller() Option {
 // precedence, and calls with a caller are unchanged.
 func WithAllNamespaces() Option {
 	return func(o *options) { o.allNamespaces = true }
+}
+
+// WithTokenExchanger exchanges each request's token with exchanger, instead
+// of the credentials in the environment, which are then not read. It is for a
+// host that runs the app in its own process, such as Grafana with its core
+// apps, and signs the app's tokens itself. Callers and namespaces are handled
+// as with the environment's exchange. exchanger is called for every request,
+// so it should cache tokens. Use WithBaseURL for the host's API server: the
+// CA and TLS settings still come from the environment.
+func WithTokenExchanger(exchanger authn.TokenExchanger) Option {
+	return func(o *options) { o.exchanger = exchanger }
 }
 
 // Client makes authenticated requests to Grafana. It is safe for concurrent use.

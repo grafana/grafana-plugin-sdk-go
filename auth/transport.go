@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 )
 
@@ -23,6 +24,13 @@ type TransportConfig struct {
 	// plugin's identity. Pass the incoming request's context to preserve its
 	// caller and namespace.
 	RequireCaller bool
+
+	// Exchanger exchanges tokens in place of the token exchange configured in
+	// the environment, for a host that runs the app in its own process and
+	// signs its tokens itself. Its requests carry no credentials: the host
+	// knows which app it exchanges for. It is called for every request, so it
+	// should cache tokens, as authn.TokenExchangeClient does.
+	Exchanger authn.TokenExchanger
 }
 
 // NewTransportWrapper adds Grafana authentication to an existing HTTP transport.
@@ -47,9 +55,12 @@ func NewTransportWrapper(cfg TransportConfig) (func(base http.RoundTripper) http
 		}
 	}
 	cfg.Audiences = audiences
-	exchanger, err := newExchangerFromEnv()
-	if err != nil {
-		return nil, err
+	exchanger := &tokenExchanger{client: cfg.Exchanger}
+	if cfg.Exchanger == nil {
+		var err error
+		if exchanger, err = newExchangerFromEnv(); err != nil {
+			return nil, err
+		}
 	}
 	return func(base http.RoundTripper) http.RoundTripper {
 		return newTokenTransport(base, exchanger, cfg)

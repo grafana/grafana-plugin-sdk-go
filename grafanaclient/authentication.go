@@ -12,6 +12,9 @@ import (
 
 // authenticationTransport selects credentials without falling back from a configured exchange.
 func authenticationTransport(o options) (func(http.RoundTripper) http.RoundTripper, error) {
+	if o.exchanger != nil {
+		return auth.NewTransportWrapper(auth.TransportConfig{Audiences: o.audiences, RequireCaller: o.requireCaller, Exchanger: o.exchanger})
+	}
 	bearer := env.Get(env.APIAccessBearerToken) //nolint:staticcheck // Legacy credentials remain supported.
 	if bearer != "" {
 		logging.DefaultLogger.Warn(env.APIAccessBearerToken + " is deprecated: set " + env.APIAccessTokenExchangeURL + " and " + env.APIAccessCAPToken + " instead") //nolint:staticcheck // Legacy credentials remain supported.
