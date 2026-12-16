@@ -83,6 +83,9 @@ func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind app
 	if len(kind.SecureValues) > 0 {
 		contract.Schemas[model].Properties["secure"] = app.SecureValuesOpenAPISchema(kind.SecureValues)
 	}
+	if isDataSource(kind) && (kind.Query == nil || (kind.Query.Endpoint != nil && !*kind.Query.Endpoint)) {
+		delete(contract.Paths, root+resourcePath(kind)+"/{name}/query")
+	}
 	maps.Copy(doc.Paths.Paths, contract.Paths)
 	maps.Copy(doc.Components.Schemas, contract.Schemas)
 	return nil

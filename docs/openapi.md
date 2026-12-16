@@ -106,12 +106,14 @@ health: details: {
 
 Use `health: {endpoint: false}` to omit `/health` for ordinary kinds. App
 Settings (`app`/`Settings`) and datasource settings (`datasources`/`DataSource`)
-must explicitly declare `health`; omitting it or setting `endpoint: false` is a codegen error.
+must explicitly declare `health`; omitting it or setting `endpoint: false` is rejected
+by both CUE codegen and manifest validation.
 `health: {}` enables an untyped endpoint. Without `health`, ordinary kinds have no
 health endpoint.
 
 Codegen emits `<Kind>HealthCheckDetails` Go types and a `HealthCheckDetails`
-component in that kind's manifest schema. `write-openapi` publishes a GET `/health`
+component in `health.details`, together with any referenced schemas. This is
+separate from the resource's `schemas` map. `write-openapi` publishes a GET `/health`
 subresource with a kind-specific response component. It has the standard
 `HealthCheckResult` envelope: `kind`, `apiVersion`, `status`, `code`, `message` and
 `details`. The `details` property references the declared schema, including nested
@@ -204,3 +206,11 @@ The companion Grafana change should:
    key escaping in the server output.
 
 No Grafana repository changes are included here.
+
+## Datasource queries
+
+A `datasources`/`DataSource` CUE kind must explicitly declare `query: {}` to
+publish `/datasources/{name}/query` in generated OpenAPI. The `endpoint` field
+defaults to true; `query: {endpoint: false}` omits that endpoint. Other kinds
+cannot declare `query`. Query execution
+uses `Handlers.DataQuery` and the generated DataService protocol.

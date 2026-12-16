@@ -412,12 +412,12 @@ func (ManifestGoFileMetadata) StripLeadingSlash(path string) string {
 	return path
 }
 
-// HasVersionSchemas returns true if any kind in any version has a non-nil schema.
+// HasVersionSchemas reports whether any kind has a resource or health details schema.
 // Used by the manifest Go template to avoid emitting an empty var () block.
 func (m ManifestGoFileMetadata) HasVersionSchemas() bool {
 	for _, v := range m.ManifestData.Versions {
 		for _, k := range v.Kinds {
-			if k.Schema != nil {
+			if k.Schema != nil || (k.Health != nil && k.Health.Details != nil) {
 				return true
 			}
 		}

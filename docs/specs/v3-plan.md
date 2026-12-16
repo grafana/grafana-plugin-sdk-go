@@ -477,14 +477,19 @@ both as a subprocess and in server mode.
 - A namespaced `datasources`/`DataSource` declaration selects Grafana's named
   datasource settings contract, with typed spec and secure values. It keeps
   datasource-specific endpoints rather than generic storage subresources.
+- Datasource CUE kinds (`datasources`/`DataSource`) must explicitly declare `query`.
+  `query: {}` defaults to `endpoint: true`; false omits the query subresource from
+  served OpenAPI. Other kinds cannot declare `query`. The flag survives JSON and embedded Go manifests as `Query.Endpoint`.
 - `health` is optional for ordinary CUE kinds, but must be explicitly declared for
   `app`/`Settings` and `datasources`/`DataSource`. `health: {}` is sufficient.
   `endpoint` defaults to true and is
   preserved in JSON and embedded manifests; explicit false suppresses `/health`
   for ordinary kinds. App and datasource settings always have health endpoints;
-  declaring `health.endpoint: false` for either is an error. `details` is its schema.
+  missing health or declaring `health.endpoint: false` for either is an error in
+  manifest validation as well as CUE codegen. Other kinds may declare health. `details` is its schema.
   It generates a named Go details type
-  and a `HealthCheckDetails` component in that kind's manifest schema. The OpenAPI
+  and a `HealthCheckDetails` component in `Health.Details`, a `*VersionSchema`
+  containing the details schema and its references independently of the resource schema. The OpenAPI
   builder adds `/health` with the standard HealthCheckResult envelope
   and a kind-specific details reference. This applies to any kind; app settings
   retain the singleton path. The protobuf API remains CheckHealthResponse, with

@@ -340,6 +340,12 @@ SchemaWithOperatorState: Schema & {
 	details: _
 }
 
+// #QueryData enables the query endpoint (only supported for datasources)
+#QueryData: {
+	// Enable the /query route.
+	endpoint: bool | *true
+}
+
 // #KindExtensions declares how other Grafana features treat a kind.
 // TODO: allow untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app", next to the typed ones.
 #KindExtensions: {
@@ -498,6 +504,14 @@ Kind: S={
 	health?: #HealthCheck
 	if (S.kind == "Settings" && S.resource == "app") || (S.kind == "DataSource" && S.resource == "datasources") {
 		health!: #HealthCheck & {endpoint: true}
+	}
+	// enable the query endpoint
+	query?: #QueryData
+	if S.kind == "DataSource" && S.resource == "datasources" {
+		query!: #QueryData
+	}
+	if S.kind != "DataSource" || S.resource != "datasources" {
+		query?: null // Conflicts with #QueryData when present on other kinds.
 	}
 	// search controls which search endpoints are served for this kind.
 	// /search and /trash are served unless the kind opts out here; /search/hybrid

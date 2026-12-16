@@ -50,8 +50,13 @@ appManifestv1alpha2: appManifestKind & {
 			// description is a human readable description of the field.
 			description?: string
 		}
+		#ManifestVersionKindQuery: {
+ endpoint?: bool | *true
+ }
 		#ManifestVersionKindHealth: {
 			endpoint?: bool | *true
+			// Details contains HealthCheckDetails and its referenced OpenAPI schemas.
+			details?: #ManifestVersionKindSchema
 		}
 		#SecureValue: {
 			// Key used in the secure value map
@@ -104,9 +109,10 @@ appManifestv1alpha2: appManifestKind & {
 				// The schema must contain an object for the kind. All other top-level fields can be referenced by the kind schema
 				[S.kind]: _
 			}
-            // Health controls diagnostics. The details schema is the kind's
-            // HealthCheckDetails component in schemas.
+            // Health controls the health endpoint and its details schema.
             health?: #ManifestVersionKindHealth
+			// Query enables the datasource query subresource.
+			query?: #ManifestVersionKindQuery
 			secure?: [...#SecureValue]
 			selectableFields?: [...string]
 			additionalPrinterColumns?: [...#AdditionalPrinterColumns]

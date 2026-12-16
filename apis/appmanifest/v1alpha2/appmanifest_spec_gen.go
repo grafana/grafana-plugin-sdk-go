@@ -78,9 +78,10 @@ type AppManifestManifestVersionKind struct {
 	// If route responses in the `routes` section reference a definition in '#/components/schemas',
 	// that schema definition must exist in this section.
 	Schemas map[string]interface{} `json:"schemas"`
-	// Health controls diagnostics. The details schema is the kind's
-	// HealthCheckDetails component in schemas.
-	Health                   *AppManifestManifestVersionKindHealth `json:"health,omitempty"`
+	// Health controls the health endpoint and its details schema.
+	Health *AppManifestManifestVersionKindHealth `json:"health,omitempty"`
+	// Query enables the datasource query subresource.
+	Query                    *AppManifestManifestVersionKindQuery  `json:"query,omitempty"`
 	Secure                   []AppManifestSecureValue              `json:"secure,omitempty"`
 	SelectableFields         []string                              `json:"selectableFields,omitempty"`
 	AdditionalPrinterColumns []AppManifestAdditionalPrinterColumns `json:"additionalPrinterColumns,omitempty"`
@@ -197,6 +198,8 @@ func (AppManifestMutationCapability) OpenAPIModelName() string {
 // +k8s:openapi-gen=true
 type AppManifestManifestVersionKindHealth struct {
 	Endpoint *bool `json:"endpoint,omitempty"`
+	// Details contains HealthCheckDetails and its referenced OpenAPI schemas.
+	Details *AppManifestManifestVersionKindSchema `json:"details,omitempty"`
 }
 
 // NewAppManifestManifestVersionKindHealth creates a new AppManifestManifestVersionKindHealth object.
@@ -209,6 +212,31 @@ func NewAppManifestManifestVersionKindHealth() *AppManifestManifestVersionKindHe
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindHealth.
 func (AppManifestManifestVersionKindHealth) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindHealth"
+}
+
+// +k8s:openapi-gen=true
+type AppManifestManifestVersionKindSchema map[string]interface{}
+
+// OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindSchema.
+func (AppManifestManifestVersionKindSchema) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindSchema"
+}
+
+// +k8s:openapi-gen=true
+type AppManifestManifestVersionKindQuery struct {
+	Endpoint *bool `json:"endpoint,omitempty"`
+}
+
+// NewAppManifestManifestVersionKindQuery creates a new AppManifestManifestVersionKindQuery object.
+func NewAppManifestManifestVersionKindQuery() *AppManifestManifestVersionKindQuery {
+	return &AppManifestManifestVersionKindQuery{
+		Endpoint: (func(input bool) *bool { return &input })(true),
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindQuery.
+func (AppManifestManifestVersionKindQuery) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindQuery"
 }
 
 // +k8s:openapi-gen=true

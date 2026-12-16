@@ -701,3 +701,34 @@ func TestExtraPermissionsConversion(t *testing.T) {
 		})
 	}
 }
+
+func TestHealthDetailsConversion(t *testing.T) {
+	details, err := app.VersionSchemaFromMap(map[string]any{
+		"HealthCheckDetails": map[string]any{"type": "object", "properties": map[string]any{"features": map[string]any{"$ref": "#/components/schemas/Features"}}},
+		"Features":           map[string]any{"type": "object", "properties": map[string]any{"enabled": map[string]any{"type": "boolean"}}},
+	}, "HealthCheckDetails")
+	require.NoError(t, err)
+	data := app.ManifestData{Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "Widget", Health: &app.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}}
+	converted, err := SpecFromManifestData(data)
+	require.NoError(t, err)
+	encoded, err := json.Marshal(converted)
+	require.NoError(t, err)
+	var decoded AppManifestSpec
+	require.NoError(t, json.Unmarshal(encoded, &decoded))
+	restored, err := decoded.ToManifestData()
+	require.NoError(t, err)
+	require.Equal(t, data.Versions[0].Kinds[0].Health, restored.Versions[0].Kinds[0].Health)
+	require.Nil(t, restored.Versions[0].Kinds[0].Schema)
+}
+
+func TestQueryEndpointConversion(t *testing.T) {
+	for _, endpoint := range []*bool{nil, new(true), new(false)} {
+		data := app.ManifestData{Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "DataSource", Resource: "datasources", Health: &app.ManifestVersionKindHealth{}, Query: &app.ManifestVersionKindQuery{Endpoint: endpoint}}}}}}
+		converted, err := SpecFromManifestData(data)
+		require.NoError(t, err)
+		restored, err := converted.ToManifestData()
+		require.NoError(t, err)
+		require.NotNil(t, restored.Versions[0].Kinds[0].Query)
+		require.Equal(t, endpoint == nil || *endpoint, *restored.Versions[0].Kinds[0].Query.Endpoint)
+	}
+}

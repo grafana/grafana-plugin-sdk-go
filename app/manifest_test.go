@@ -979,3 +979,28 @@ func TestNewEmbeddedManifest_DefaultsResource(t *testing.T) {
 	assert.Equal(t, "barz", m.ManifestData.Versions[0].Kinds[1].Resource)
 	assert.Empty(t, in.Versions[0].Kinds[0].Resource, "caller's data must not be mutated")
 }
+
+func TestSettingsRequireHealth(t *testing.T) {
+	for _, kind := range []struct {
+		name, resource string
+		required       bool
+	}{
+		{"Settings", "app", true}, {"DataSource", "datasources", true}, {"Widget", "widgets", false},
+	} {
+		for _, health := range []*ManifestVersionKindHealth{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
+			t.Run(fmt.Sprintf("%s/%v", kind.name, health), func(t *testing.T) {
+				m := ManifestData{AppName: "test", Group: "test.grafana.app", Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: []ManifestVersionKind{{Kind: kind.name, Resource: kind.resource, Plural: kind.resource, Scope: "Namespaced", Health: health}}}}}
+				err := m.Validate()
+				if kind.required && health == nil {
+					require.ErrorContains(t, err, "requires health")
+					return
+				}
+				if kind.required && health.Endpoint != nil && !*health.Endpoint {
+					require.ErrorContains(t, err, "requires health.endpoint to be true")
+					return
+				}
+				require.NoError(t, err)
+			})
+		}
+	}
+}

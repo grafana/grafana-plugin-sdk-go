@@ -14,7 +14,7 @@ import (
 func settingsManifest(t *testing.T) app.ManifestData {
 	t.Helper()
 	var object v1alpha2.AppManifestSpec
-	require.NoError(t, json.Unmarshal([]byte(`{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","plural":"Settings","resource":"app","scope":"Namespaced","schemas":{"Settings":{"type":"object","properties":{"spec":{"type":"object","required":["url"],"properties":{"url":{"type":"string","format":"uri"},"retries":{"type":"integer"}}}}}}}]}]}`), &object))
+	require.NoError(t, json.Unmarshal([]byte(`{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","health":{"endpoint":true},"plural":"Settings","resource":"app","scope":"Namespaced","schemas":{"Settings":{"type":"object","properties":{"spec":{"type":"object","required":["url"],"properties":{"url":{"type":"string","format":"uri"},"retries":{"type":"integer"}}}}}}}]}]}`), &object))
 	m, err := object.ToManifestData()
 	require.NoError(t, err)
 	return m

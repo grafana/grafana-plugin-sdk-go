@@ -642,6 +642,9 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		UserReadable: vk.UserReadable,
 		Conversion:   vk.Conversion,
 	}
+	if vk.Query != nil {
+		mver.Query = &app.ManifestVersionKindQuery{Endpoint: new(vk.Query.Endpoint)}
+	}
 	if vk.Health != nil {
 		mver.Health = &app.ManifestVersionKindHealth{Endpoint: new(vk.Health.Endpoint)}
 	}
@@ -711,9 +714,13 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 			if err != nil {
 				return app.ManifestVersionKind{}, fmt.Errorf("health.details for %s: %w", vk.Kind, err)
 			}
-			schemas["HealthCheckDetails"] = spec.Schema{SchemaProps: health}
+			healthSchemas := map[string]any{"HealthCheckDetails": spec.Schema{SchemaProps: health}}
 			for name, props := range additional {
-				schemas[name] = spec.Schema{SchemaProps: props}
+				healthSchemas[name] = spec.Schema{SchemaProps: props}
+			}
+			mver.Health.Details, err = app.VersionSchemaFromMap(healthSchemas, "HealthCheckDetails")
+			if err != nil {
+				return app.ManifestVersionKind{}, err
 			}
 		}
 		if err := kindOpenAPISchemas(vk, schemas); err != nil {

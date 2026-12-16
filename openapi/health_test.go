@@ -12,15 +12,18 @@ import (
 
 func healthKind(t *testing.T, kind, resource, scope string) app.ManifestVersionKind {
 	t.Helper()
-	s, err := app.VersionSchemaFromMap(map[string]any{"components": map[string]any{"schemas": map[string]any{
+	s, err := app.VersionSchemaFromMap(map[string]any{
 		kind: map[string]any{"type": "object", "properties": map[string]any{"spec": map[string]any{"type": "object", "properties": map[string]any{"endpoint": map[string]any{"type": "string"}}}}},
+	}, kind)
+	require.NoError(t, err)
+	details, err := app.VersionSchemaFromMap(map[string]any{
 		"HealthCheckDetails": map[string]any{"type": "object", "required": []string{"application"}, "properties": map[string]any{
 			"application": map[string]any{"type": "string"}, "features": map[string]any{"$ref": "#/components/schemas/Features"},
 		}},
 		"Features": map[string]any{"type": "object", "properties": map[string]any{"rulerApiEnabled": map[string]any{"type": "boolean"}}},
-	}}}, kind)
+	}, "HealthCheckDetails")
 	require.NoError(t, err)
-	return app.ManifestVersionKind{Kind: kind, Plural: kind + "s", Resource: resource, Scope: scope, Schema: s}
+	return app.ManifestVersionKind{Kind: kind, Plural: kind + "s", Resource: resource, Scope: scope, Schema: s, Health: &app.ManifestVersionKindHealth{Details: details}}
 }
 
 func TestTypedKindHealth(t *testing.T) {
@@ -61,7 +64,9 @@ func TestTypedKindHealth(t *testing.T) {
 
 func TestDataSourceSettingsContract(t *testing.T) {
 	m := settingsManifest(t)
-	m.Versions[0].Kinds = append(m.Versions[0].Kinds, healthKind(t, "DataSource", "datasources", "Namespaced"))
+	datasource := healthKind(t, "DataSource", "datasources", "Namespaced")
+	datasource.Query = &app.ManifestVersionKindQuery{}
+	m.Versions[0].Kinds = append(m.Versions[0].Kinds, datasource)
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	root := "/apis/example-app/v1/namespaces/{namespace}/datasources"
@@ -106,9 +111,60 @@ func TestKindHealthConfiguration(t *testing.T) {
 					return
 				}
 				require.Contains(t, doc.Paths.Paths, path)
-				result := doc.Components.Schemas["example-app.v1."+tc.kind+"HealthCheckResult"]
-				require.True(t, result.Properties["details"].AdditionalProperties.Allows)
+				content := doc.Paths.Paths[path].Get.Responses.StatusCodeResponses[200].Content
+				media := content["application/json"]
+				if media == nil {
+					media = content["*/*"]
+				}
+				require.NotNil(t, media)
+				responseRef := media.Schema.Ref.String()
+				result := doc.Components.Schemas[strings.TrimPrefix(responseRef, "#/components/schemas/")]
+				require.Contains(t, result.Properties, "details")
 			})
 		}
+	}
+}
+
+func TestHealthDetailsWithoutResourceSchema(t *testing.T) {
+	m := settingsManifest(t)
+	kind := healthKind(t, "Settings", "app", "Namespaced")
+	kind.Schema = nil
+	m.Versions[0].Kinds = []app.ManifestVersionKind{kind}
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	require.Contains(t, doc.Components.Schemas["example-app.v1.SettingsHealthCheckDetails"].Properties, "features")
+	require.Contains(t, doc.Components.Schemas, "example-app.v1.SettingsHealthFeatures")
+}
+
+func TestHealthDetailsRequireRootSchema(t *testing.T) {
+	m := settingsManifest(t)
+	kind := healthKind(t, "Settings", "app", "Namespaced")
+	delete(kind.Health.Details.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
+	m.Versions[0].Kinds = []app.ManifestVersionKind{kind}
+	_, err := Build(&m, "", BuildOptions{})
+	require.ErrorContains(t, err, "must contain HealthCheckDetails")
+}
+
+func TestDatasourceWithoutQueryDeclaration(t *testing.T) {
+	m := settingsManifest(t)
+	m.Versions[0].Kinds = []app.ManifestVersionKind{healthKind(t, "DataSource", "datasources", "Namespaced")}
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	root := "/apis/example-app/v1/namespaces/{namespace}/datasources/{name}"
+	require.NotContains(t, doc.Paths.Paths, root+"/query")
+	require.Contains(t, doc.Paths.Paths, root+"/health")
+	require.Contains(t, doc.Paths.Paths, root+"/resources")
+}
+
+func TestQueryRejectsOtherKinds(t *testing.T) {
+	for _, kind := range []struct{ name, resource string }{{"Widget", "widgets"}, {"Settings", "app"}, {"DataSource", "sources"}, {"Widget", "datasources"}} {
+		t.Run(kind.name+"/"+kind.resource, func(t *testing.T) {
+			m := settingsManifest(t)
+			k := healthKind(t, kind.name, kind.resource, "Namespaced")
+			k.Query = &app.ManifestVersionKindQuery{}
+			m.Versions[0].Kinds = []app.ManifestVersionKind{k}
+			_, err := Build(&m, "", BuildOptions{})
+			require.ErrorContains(t, err, "query is only supported for datasources/DataSource")
+		})
 	}
 }

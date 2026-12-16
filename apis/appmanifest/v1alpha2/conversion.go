@@ -57,8 +57,18 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 				k.UserReadable = *kind.UserReadable
 			}
 			k.FolderScoped = kind.FolderScoped
+			if kind.Query != nil {
+				k.Query = &app.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
+			}
 			if kind.Health != nil {
 				k.Health = &app.ManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
+				if kind.Health.Details != nil {
+					var err error
+					k.Health.Details, err = app.VersionSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
+					if err != nil {
+						return app.ManifestData{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
+					}
+				}
 			}
 			if kind.Storage != nil {
 				k.Storage = &app.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
@@ -421,8 +431,23 @@ func SpecFromManifestData(data app.ManifestData) (*AppManifestSpec, error) {
 				UserReadable:     &kind.UserReadable,
 				FolderScoped:     kind.FolderScoped,
 			}
+			if kind.Query != nil {
+				endpoint := kind.Query.Endpoint
+				if endpoint == nil {
+					endpoint = new(true)
+				}
+				k.Query = &AppManifestManifestVersionKindQuery{Endpoint: endpoint}
+			}
 			if kind.Health != nil {
-				k.Health = &AppManifestManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
+				endpoint := kind.Health.Endpoint
+				if endpoint == nil {
+					endpoint = new(true)
+				}
+				k.Health = &AppManifestManifestVersionKindHealth{Endpoint: endpoint}
+				if kind.Health.Details != nil {
+					details := AppManifestManifestVersionKindSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
+					k.Health.Details = &details
+				}
 			}
 			if kind.Storage != nil {
 				k.Storage = &AppManifestManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}

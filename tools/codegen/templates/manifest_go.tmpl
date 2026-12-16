@@ -151,7 +151,10 @@ VendorExtensible: spec.VendorExtensible{
 var ({{ range .ManifestData.Versions }}{{$v:=.}}{{ range .Kinds }}{{ if .Schema }}
     rawSchema{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Schema}})
     versionSchema{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
-    _ = json.Unmarshal(rawSchema{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}
+    _ = json.Unmarshal(rawSchema{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
+    rawHealthDetails{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Health.Details}})
+    healthDetails{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
+    _ = json.Unmarshal(rawHealthDetails{{.Kind}}{{$.ToPackageName $v.Name}}, &healthDetails{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
 )
 {{- end }}
 
@@ -174,8 +177,9 @@ var appManifestData = app.ManifestData{
                 Resource: "{{.Resource}}",
                 Scope: "{{.Scope}}",
                 Conversion: {{.Conversion}}, {{ if .FolderScoped }}
-                FolderScoped: {{ goBoolPtr .FolderScoped }}, {{ end }}{{ if .Health }}
- Health: &app.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }}},{{ end }}{{ if .Storage }}
+                FolderScoped: {{ goBoolPtr .FolderScoped }}, {{ end }}{{ if .Query }}
+ Query: &app.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
+ Health: &app.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{.Kind}}{{$.ToPackageName $v.Name}},{{ end }}},{{ end }}{{ if .Storage }}
                 Storage: &app.ManifestVersionKindStorage{
                     ListKeys: {{ goBoolPtr .Storage.ListKeys }},
                 }, {{ end }}{{ if .Search }}

@@ -127,7 +127,13 @@ func (m *ManifestData) Validate() error {
 			hasPreferredVersion = true
 		}
 		for _, kind := range version.Kinds {
+			if kind.Query != nil && (kind.Kind != "DataSource" || kind.Resource != "datasources") {
+				errs = multierror.Append(errs, fmt.Errorf("query is only supported for datasources/DataSource, got %s/%s in version %s", kind.Resource, kind.Kind, version.Name))
+			}
 			settings := (kind.Kind == "Settings" && kind.Resource == "app") || (kind.Kind == "DataSource" && kind.Resource == "datasources")
+			if settings && kind.Health == nil {
+				errs = multierror.Append(errs, fmt.Errorf("kind %s in version %s requires health", kind.Kind, version.Name))
+			}
 			if settings && kind.Health != nil && kind.Health.Endpoint != nil && !*kind.Health.Endpoint {
 				errs = multierror.Append(errs, fmt.Errorf("kind %s in version %s requires health.endpoint to be true", kind.Kind, version.Name))
 			}
@@ -584,9 +590,10 @@ type ManifestVersionKind struct {
 	// Schema is the schema of this version, as an OpenAPI document.
 	// This is currently an `any` type as implementation is incomplete.
 	Schema *VersionSchema `json:"schema,omitempty" yaml:"schema,omitempty"`
-	// Health configures the diagnostics health subresource. Details are in the
-	// kind schema's HealthCheckDetails component.
-	Health *ManifestVersionKindHealth `json:"health,omitempty" yaml:"health,omitempty"`
+	// Health configures the health subresource and its details schema.
+	Health *ManifestVersionKindHealth `json:"health,omitzero" yaml:"health,omitempty"`
+	// Query configures the datasource query subresource. Nil omits the endpoint.
+	Query *ManifestVersionKindQuery `json:"query,omitzero" yaml:"query,omitempty"`
 	// SecureValues describes the secure values used by this kind.
 	SecureValues []ManifestVersionKindSecureValue `json:"secure,omitempty" yaml:"secure,omitempty"`
 	// SelectableFields are the set of JSON paths in the schema which can be used as field selectors
@@ -620,10 +627,18 @@ type ManifestVersionKind struct {
 	Extensions *ManifestVersionKindExtensions `json:"extensions,omitempty" yaml:"extensions,omitempty"`
 }
 
-// ManifestVersionKindHealth configures the diagnostics endpoint.
+// ManifestVersionKindQuery configures the datasource query endpoint.
+type ManifestVersionKindQuery struct {
+	// Endpoint defaults to true when Query is present.
+	Endpoint *bool `json:"endpoint,omitempty" yaml:"endpoint,omitempty"`
+}
+
+// ManifestVersionKindHealth configures the health endpoint.
 type ManifestVersionKindHealth struct {
 	// Endpoint defaults to true when Health is present. Plugin settings require true.
 	Endpoint *bool `json:"endpoint,omitempty" yaml:"endpoint,omitempty"`
+	// Details contains HealthCheckDetails and any schemas it references.
+	Details *VersionSchema `json:"details,omitempty" yaml:"details,omitempty"`
 }
 
 // ManifestVersionKindSecureValue describes a secure value used by a kind.
@@ -988,7 +1003,7 @@ func VersionSchemaFromMap(openAPISchema map[string]any, kindName string) (*Versi
 	return vs, err
 }
 
-// VersionSchema represents the schema of a KindVersion in a Manifest.
+// VersionSchema holds named OpenAPI schemas for a resource or health details in a manifest.
 // It can be unmarshaled from an OpenAPI document for a kind, or from just the schemas component of an
 // OpenAPI document, and it marshals to the schemas component of an OpenAPI document.
 // A Manifest VersionSchema does not contain a metadata object, as that is consistent between every app platform kind.

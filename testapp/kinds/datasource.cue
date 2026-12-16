@@ -11,6 +11,7 @@ datasourcev1: {
 		url:   string
 		jsonData: {region?: string}
 	}
+	query: {}
 	health: details: {
 		application: string
 		features: {rulerApiEnabled: bool}

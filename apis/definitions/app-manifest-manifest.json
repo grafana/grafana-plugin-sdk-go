@@ -237,7 +237,7 @@
                                     },
                                     "health": {
                                         "$ref": "#/components/schemas/ManifestVersionKindHealth",
-                                        "description": "Health controls diagnostics. The details schema is the kind's\nHealthCheckDetails component in schemas."
+                                        "description": "Health controls the health endpoint and its details schema."
                                     },
                                     "kind": {
                                         "description": "Kind is the name of the kind. This should begin with a capital letter and be CamelCased",
@@ -250,6 +250,10 @@
                                     "plural": {
                                         "description": "Plural is the human readable plural version of `kind`. This is optional and defaults to the kind + \"s\" if not present.",
                                         "type": "string"
+                                    },
+                                    "query": {
+                                        "$ref": "#/components/schemas/ManifestVersionKindQuery",
+                                        "description": "Query enables the datasource query subresource."
                                     },
                                     "resource": {
                                         "description": "Resource is the lowercase plural used as the resource in the k8s GroupVersionResource URL.\nThis is optional and defaults to the lowercase of plural if not present.",
@@ -367,6 +371,10 @@
                             "ManifestVersionKindHealth": {
                                 "additionalProperties": false,
                                 "properties": {
+                                    "details": {
+                                        "$ref": "#/components/schemas/ManifestVersionKindSchema",
+                                        "description": "Details contains HealthCheckDetails and its referenced OpenAPI schemas."
+                                    },
                                     "endpoint": {
                                         "default": true,
                                         "type": "boolean"
@@ -427,6 +435,20 @@
                                         "type": "boolean"
                                     }
                                 },
+                                "type": "object"
+                            },
+                            "ManifestVersionKindQuery": {
+                                "additionalProperties": false,
+                                "properties": {
+                                    "endpoint": {
+                                        "default": true,
+                                        "type": "boolean"
+                                    }
+                                },
+                                "type": "object"
+                            },
+                            "ManifestVersionKindSchema": {
+                                "additionalProperties": true,
                                 "type": "object"
                             },
                             "ManifestVersionKindSearch": {

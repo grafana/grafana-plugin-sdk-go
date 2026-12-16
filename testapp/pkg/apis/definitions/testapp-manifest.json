@@ -177,32 +177,6 @@
                         "scope": "Namespaced",
                         "userReadable": false,
                         "schemas": {
-                            "HealthCheckDetails": {
-                                "description": "The details schema",
-                                "type": "object",
-                                "required": [
-                                    "application",
-                                    "features"
-                                ],
-                                "properties": {
-                                    "application": {
-                                        "type": "string"
-                                    },
-                                    "features": {
-                                        "type": "object",
-                                        "required": [
-                                            "rulerApiEnabled"
-                                        ],
-                                        "properties": {
-                                            "rulerApiEnabled": {
-                                                "type": "boolean"
-                                            }
-                                        },
-                                        "additionalProperties": false
-                                    }
-                                },
-                                "additionalProperties": false
-                            },
                             "OperatorState": {
                                 "additionalProperties": false,
                                 "properties": {
@@ -352,7 +326,35 @@
                             }
                         },
                         "health": {
-                            "endpoint": true
+                            "endpoint": true,
+                            "details": {
+                                "HealthCheckDetails": {
+                                    "description": "The details schema",
+                                    "type": "object",
+                                    "required": [
+                                        "application",
+                                        "features"
+                                    ],
+                                    "properties": {
+                                        "application": {
+                                            "type": "string"
+                                        },
+                                        "features": {
+                                            "type": "object",
+                                            "required": [
+                                                "rulerApiEnabled"
+                                            ],
+                                            "properties": {
+                                                "rulerApiEnabled": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
                         },
                         "secure": [
                             {
@@ -490,32 +492,6 @@
                                     "spec"
                                 ]
                             },
-                            "HealthCheckDetails": {
-                                "description": "The details schema",
-                                "type": "object",
-                                "required": [
-                                    "application",
-                                    "features"
-                                ],
-                                "properties": {
-                                    "application": {
-                                        "type": "string"
-                                    },
-                                    "features": {
-                                        "type": "object",
-                                        "required": [
-                                            "rulerApiEnabled"
-                                        ],
-                                        "properties": {
-                                            "rulerApiEnabled": {
-                                                "type": "boolean"
-                                            }
-                                        },
-                                        "additionalProperties": false
-                                    }
-                                },
-                                "additionalProperties": false
-                            },
                             "OperatorState": {
                                 "additionalProperties": false,
                                 "properties": {
@@ -594,6 +570,37 @@
                             }
                         },
                         "health": {
+                            "endpoint": true,
+                            "details": {
+                                "HealthCheckDetails": {
+                                    "description": "The details schema",
+                                    "type": "object",
+                                    "required": [
+                                        "application",
+                                        "features"
+                                    ],
+                                    "properties": {
+                                        "application": {
+                                            "type": "string"
+                                        },
+                                        "features": {
+                                            "type": "object",
+                                            "required": [
+                                                "rulerApiEnabled"
+                                            ],
+                                            "properties": {
+                                                "rulerApiEnabled": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "query": {
                             "endpoint": true
                         },
                         "conversion": false

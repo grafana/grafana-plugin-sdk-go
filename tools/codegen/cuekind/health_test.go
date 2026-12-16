@@ -14,7 +14,7 @@ import (
 func TestHealthCheckDetailsGeneration(t *testing.T) {
 	c := testingCue(t)
 	c.Root = c.Root.Context().CompileString(`manifest: {appName:"health",versions:v1:kinds:[{
-  kind:"DataSource",resource:"datasources",schema:spec:{title:string},
+  kind:"DataSource",resource:"datasources",query:{},schema:spec:{title:string},
   health:details:{application:string, features:{rulerApiEnabled:bool}}
  }]}`)
 	parser, err := NewParser(c, false)
@@ -28,6 +28,10 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
 	require.NoError(t, json.Unmarshal(files[0].Data, &output))
 	data, err := output.Spec.ToManifestData()
 	require.NoError(t, err)
+	kind := data.Versions[0].Kinds[0]
+	require.NotNil(t, kind.Health.Details)
+	require.Contains(t, kind.Health.Details.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
+	require.NotContains(t, kind.Schema.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
 	doc, err := openapi.Build(&data, "v1", openapi.BuildOptions{})
 	require.NoError(t, err)
 	require.Contains(t, doc.Paths.Paths, "/apis/"+data.Group+"/v1/namespaces/{namespace}/datasources/{name}/health")
@@ -38,6 +42,10 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
 	require.NoError(t, err)
 	found := false
 	for _, f := range generated {
+		if strings.HasSuffix(f.RelativePath, "_manifest_gen.go") {
+			require.Contains(t, string(f.Data), "Details:")
+			require.Contains(t, string(f.Data), "healthDetailsDataSource")
+		}
 		if strings.HasSuffix(f.RelativePath, "datasource_healthcheck_details_gen.go") {
 			found = true
 			require.Contains(t, string(f.Data), "type DataSourceHealthCheckDetails struct")
@@ -92,7 +100,11 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 		for _, config := range []string{"", ",health:{endpoint:false}", ",health:{}", ",health:{endpoint:true}", ",health:{details:{message:string}}"} {
 			t.Run(kind.name+config, func(t *testing.T) {
 				c := testingCue(t)
-				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{title:string}%s}]}`, kind.name, kind.resource, config))
+				query := ""
+				if kind.name == "DataSource" {
+					query = ",query:{}"
+				}
+				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{title:string}%s}]}`, kind.name, kind.resource, config+query))
 				parser, err := NewParser(c, false)
 				require.NoError(t, err)
 				manifest, err := parser.ParseManifest("manifest")

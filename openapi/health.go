@@ -25,24 +25,35 @@ func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind app.Man
 	prefix := group + "." + version
 	gvk := schema.GroupVersionKind{Group: group, Version: version, Kind: kind.Kind}
 	detailsName := app.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)("HealthCheckDetails")
-	declared := false
-	if kind.Schema != nil {
-		defs, err := KubeDefinitions(kind.Schema, gvk, func(name string) spec.Ref { return spec.MustCreateRef("#/components/schemas/" + name) }, prefix)
+	declared := kind.Health != nil && kind.Health.Details != nil
+	if !declared && isPluginSettings(kind) {
+		// Keep Grafana's untyped health contract when no details schema is declared.
+		return nil
+	}
+	if declared {
+		components, err := Components(kind.Health.Details)
 		if err != nil {
-			return err
+			return fmt.Errorf("health.details for %s: %w", kind.Kind, err)
 		}
-		details, found := defs[detailsName]
-		declared = found
-		if declared {
-			source := map[string]*spec.Schema{}
-			for name, def := range defs {
-				s := def.Schema
-				source[name] = &s
+		if _, ok := components.Schemas["HealthCheckDetails"]; !ok {
+			return fmt.Errorf("health.details for %s must contain HealthCheckDetails", kind.Kind)
+		}
+		refKey := app.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)
+		healthRefKey := func(name string) string {
+			if name == "HealthCheckDetails" {
+				return detailsName
 			}
-			doc.Components.Schemas[detailsName] = &details.Schema
-			if err := addReferencedSchemas(details.Schema, source, doc.Components.Schemas); err != nil {
-				return err
-			}
+			return refKey("Health" + name)
+		}
+		source := map[string]*spec.Schema{}
+		for name, definition := range components.Schemas {
+			s, _ := oapi3SchemaToKubeSchema(definition, func(name string) spec.Ref { return spec.MustCreateRef("#/components/schemas/" + name) }, gvk, healthRefKey)
+			source[healthRefKey(name)] = &s
+		}
+		details := source[detailsName]
+		doc.Components.Schemas[detailsName] = details
+		if err := addReferencedSchemas(*details, source, doc.Components.Schemas); err != nil {
+			return err
 		}
 	}
 	if !declared && kind.Health == nil {
