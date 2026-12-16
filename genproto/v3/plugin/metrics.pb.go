@@ -159,7 +159,7 @@ const file_plugin_v3_metrics_proto_rawDesc = "" +
 	"\ametrics\x18\x01 \x01(\fR\ametrics2w\n" +
 	"\x0eMetricsService\x12e\n" +
 	"\x0eCollectMetrics\x12(.grafana.plugin.v3.CollectMetricsRequest\x1a).grafana.plugin.v3.CollectMetricsResponseB\xd5\x01\n" +
-	"\x15com.grafana.plugin.v3B\fMetricsProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"\x15com.grafana.plugin.v3B\fMetricsProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_plugin_v3_metrics_proto_goTypes = []any{

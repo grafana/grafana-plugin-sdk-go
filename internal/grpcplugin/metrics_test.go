@@ -1,7 +1,7 @@
 package grpcplugin
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 	"testing"

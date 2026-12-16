@@ -5,7 +5,7 @@ for an API server that serves Kubernetes-style APIs under /apis, such as Grafana
 The clients send plain HTTP requests through an APIClient. In a plugin, that is the client from
 grafanaclient.New, which handles token exchange and the
 audience of each request. The package does not use k8s.io/client-go, and does not expose the Kubernetes
-watch API, and v4 does not deliver change events to apps yet.
+watch API, and v3 does not deliver change events to apps yet.
 
 # Instrumentation
 

@@ -24,9 +24,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 const delegationGroup = "example.grafana.app"

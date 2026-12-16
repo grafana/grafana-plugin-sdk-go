@@ -12,8 +12,8 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/authz"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 const (

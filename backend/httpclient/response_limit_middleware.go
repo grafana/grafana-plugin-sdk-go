@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // ResponseLimitMiddlewareName is the middleware name used by ResponseLimitMiddleware.

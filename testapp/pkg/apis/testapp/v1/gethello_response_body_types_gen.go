@@ -17,5 +17,5 @@ func NewGetHelloBody() *GetHelloBody {
 
 // OpenAPIModelName returns the OpenAPI model name for GetHelloBody.
 func (GetHelloBody) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.GetHelloBody"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.GetHelloBody"
 }

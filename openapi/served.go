@@ -16,8 +16,8 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/routes"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 //go:embed contracts/contracts.json contracts/app-settings.json contracts/datasource-settings.json

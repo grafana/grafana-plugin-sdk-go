@@ -3,7 +3,7 @@ package grpcplugin
 import (
 	"context"
 	"errors"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

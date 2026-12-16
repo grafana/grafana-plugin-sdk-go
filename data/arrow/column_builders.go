@@ -8,7 +8,7 @@ import (
 	"github.com/apache/arrow-go/v18/arrow/array"
 	"github.com/apache/arrow-go/v18/arrow/memory"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 func buildStringArray(pool memory.Allocator, vec *[]string) arrow.Array {

@@ -509,7 +509,7 @@ const file_plugin_v3_route_proto_rawDesc = "" +
 	"\fRouteService\x12X\n" +
 	"\tCallRoute\x12#.grafana.plugin.v3.CallRouteRequest\x1a$.grafana.plugin.v3.CallRouteResponse0\x01B\xd3\x01\n" +
 	"\x15com.grafana.plugin.v3B\n" +
-	"RouteProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"RouteProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_route_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_plugin_v3_route_proto_goTypes = []any{

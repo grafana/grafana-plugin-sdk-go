@@ -22,7 +22,7 @@ func NewSettingsstatusOperatorState() *SettingsstatusOperatorState {
 
 // OpenAPIModelName returns the OpenAPI model name for SettingsstatusOperatorState.
 func (SettingsstatusOperatorState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.SettingsstatusOperatorState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.SettingsstatusOperatorState"
 }
 
 // +k8s:openapi-gen=true
@@ -41,7 +41,7 @@ func NewSettingsStatus() *SettingsStatus {
 
 // OpenAPIModelName returns the OpenAPI model name for SettingsStatus.
 func (SettingsStatus) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.SettingsStatus"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.SettingsStatus"
 }
 
 // +k8s:openapi-gen=true
@@ -55,5 +55,5 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for SettingsStatusOperatorStateState.
 func (SettingsStatusOperatorStateState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.SettingsStatusOperatorStateState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.SettingsStatusOperatorStateState"
 }

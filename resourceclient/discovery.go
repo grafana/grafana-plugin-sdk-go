@@ -16,8 +16,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // discoveryTimeout matches client-go's discovery client, which applies a 32 second timeout.

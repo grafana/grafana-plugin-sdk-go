@@ -746,7 +746,7 @@
                             },
                             "SearchField": {
                                 "additionalProperties": false,
-                                "description": "#SearchField describes a field exposed for search indexing and querying.\nThe type and capabilities values, and which capabilities are valid on which\ntype, are defined by the searchfields package\n(github.com/grafana/grafana-plugin-sdk-go/v4/searchfields), the shared source of\ntruth for both the SDK codegen validator and the runtime search backend.",
+                                "description": "#SearchField describes a field exposed for search indexing and querying.\nThe type and capabilities values, and which capabilities are valid on which\ntype, are defined by the searchfields package\n(github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of\ntruth for both the SDK codegen validator and the runtime search backend.",
                                 "properties": {
                                     "array": {
                                         "default": false,
@@ -851,7 +851,7 @@
                                     },
                                     "dryRunKinds": {
                                         "default": false,
-                                        "description": "DryRunKinds is ignored. grafana-app-sdk's manifest operator read it to validate kinds without\ninstalling them as CustomResourceDefinitions; v4 does not install kinds, and keeps the field\nso that manifests written for grafana-app-sdk still decode.",
+                                        "description": "DryRunKinds is ignored. grafana-app-sdk's manifest operator read it to validate kinds without\ninstalling them as CustomResourceDefinitions; v3 does not install kinds, and keeps the field\nso that manifests written for grafana-app-sdk still decode.",
                                         "type": "boolean"
                                     },
                                     "embed": {

@@ -21,12 +21,12 @@ import (
 
 	"github.com/grafana/codejen"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/templates"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/apis/appmanifest/v1alpha2"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
-	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v4/routes"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 const (

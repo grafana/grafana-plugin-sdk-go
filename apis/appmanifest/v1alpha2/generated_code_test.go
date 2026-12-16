@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 func TestAppManifestKind_Read(t *testing.T) {

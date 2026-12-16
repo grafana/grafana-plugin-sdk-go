@@ -13,10 +13,10 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.25.0"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/buildinfo"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/tracerprovider"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 const (

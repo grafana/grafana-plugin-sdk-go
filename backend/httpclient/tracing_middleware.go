@@ -17,7 +17,7 @@ import (
 
 const (
 	TracingMiddlewareName   = "Tracing"
-	tracerName              = "github.com/grafana/grafana-plugin-sdk-go/v4/backend/httpclient"
+	tracerName              = "github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	httpContentLengthTagKey = "http.content_length"
 )
 

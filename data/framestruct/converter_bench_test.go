@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data/framestruct"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data/framestruct"
 )
 
 // This is here to avoid compiler optimizations that

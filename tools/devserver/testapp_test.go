@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/testapp"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/testapp"
 )
 
 // testAppRequests is the test app's requests directory.

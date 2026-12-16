@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 func TestParseOwnerFromName(t *testing.T) {

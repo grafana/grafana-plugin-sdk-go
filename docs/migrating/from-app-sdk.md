@@ -1,11 +1,11 @@
-# From grafana-app-sdk to v4
+# From grafana-app-sdk to v3
 
 For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 [the steps every port follows](README.md): plan first, and report what is missing.
 
 ## What changes
 
-v4 serves explicitly registered handlers through `plugin.RunConfig(plugin.Config{...})`.
+v3 serves explicitly registered handlers through `plugin.RunConfig(plugin.Config{...})`.
 Admission, conversion and data handlers implement the generated `genproto/v3/plugin` services.
 Routes can use `routes.NewRouteHandler(http.Handler)`. A health check goes in
 `Config.Handlers.Health`; `plugin.HealthCheckFunc` adapts a function.
@@ -25,25 +25,25 @@ the result:
   registers admission and conversion handlers, and builds its clients with `grafanaclient.New` and
   `resourceclient.NewClientRegistry`.
 - example-appsdktest-app: had v2
-  `CallResource` and `CheckHealth` handlers, and moves them to a route and a v4 health check (see
+  `CallResource` and `CheckHealth` handlers, and moves them to a route and a v3 health check (see
   [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)). It also registers
   admission, a go-restful route container through `routes.NewRouteHandler`, and two background
   tasks as `Config.Runners`.
 
-Each app's `PLUGIN_SDK_V4.md` lists every change and names the `v4` commit it builds on.
+Each app's `PLUGIN_SDK_V3.md` lists every change and names the `v3` commit it builds on.
 The SDK's [test app](../../testapp) uses each feature of `plugin.Run` once, and always matches
 the current API.
 
 ## Imports
 
-Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v4/` for
+Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v3/` for
 these packages, including in generated code:
 
 `app`, `plugin`, `resource`, `metrics`, `routes`, `searchfields`
 
-| app-sdk | v4 |
+| app-sdk | v3 |
 | --- | --- |
-| `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v4/logging` |
+| `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `resourceclient` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Run`. |
 | `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
@@ -56,7 +56,7 @@ these packages, including in generated code:
 | Webhook servers for admission and conversion | Set `Config.Handlers.Admission` and `Config.Handlers.Conversion` to generated service implementations. |
 | `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `Config.Runners`; `plugin.Run` owns their lifecycle. |
-| Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v4/build` |
+| Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
 | Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |
 
 ## Background work and health
@@ -85,7 +85,7 @@ Typed objects, generated or hand-written, are passed as `runtime.Object`. Their 
 written through `resource.Accessor`, which is based on Grafana's `utils.MetaAccessor` and uses the same
 annotation keys.
 
-| app-sdk | v4 |
+| app-sdk | v3 |
 | --- | --- |
 | `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status, subresources and the Grafana annotation helpers. |
 | `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` |
@@ -107,26 +107,26 @@ missing, and removes the old key when it writes the new one. A JSON patch on `/m
 `/metadata/updatedBy` or `/metadata/updateTimestamp` goes to the new keys. Regenerate the kinds to drop
 the removed methods from generated code.
 
-## Not in v4
+## Not in v3
 
 Report anything below that the app depends on, with where it is used.
 
-- **Watchers, informers and reconcilers.** The clients have no `Watch`, and v4 does not deliver
+- **Watchers, informers and reconcilers.** The clients have no `Watch`, and v3 does not deliver
   resource events yet. Leave the `Watcher` and `Reconciler` unwired with a
   `TODO(resourcebus)` comment, as the example apps do, and say in the plan what the app loses.
 - **`operator`**, `k8s/cache`, `k8s/apiserver` and `plugin/httpadapter`.
 - **CRD registration** (`resource.Manager`) and CRD output.
 - **AppManifest v1alpha1.** v1alpha2 is the only manifest version.
 - **Modules built on app-sdk types**, such as `github.com/grafana/grafana/apps/folder`. Their clients do
-  not take a v4 client generator. The example apps copy the kind they need into the app.
+  not take a v3 client generator. The example apps copy the kind they need into the app.
 
 ## Kinds and code generation
 
-The CLI moved to `github.com/grafana/grafana-plugin-sdk-go/tools/v4/cmd/grafana-plugin-sdk`. It is
-app-sdk's `generate` command. With `…/tools/v4` required in the app's `go.mod`:
+The CLI moved to `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`. It is
+app-sdk's `generate` command. With `…/tools/v3` required in the app's `go.mod`:
 
 ```sh
-go run github.com/grafana/grafana-plugin-sdk-go/tools/v4/cmd/grafana-plugin-sdk generate --source kinds
+go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk generate --source kinds
 ```
 
 Or add it as a `tool` in `go.mod` and run `go tool grafana-plugin-sdk generate --source kinds`. Its
@@ -142,7 +142,7 @@ Change `kinds/config.cue` before you regenerate:
 - The CUE module path of the kind definitions stays `github.com/grafana/grafana-app-sdk/codegen/cuekind`.
 
 create-plugin's `npm run generate:kinds` (`.config/app-sdk/generate-kinds.mjs`) still downloads the
-app-sdk CLI, which writes app-sdk imports. Until create-plugin switches, point the script at the v4
+app-sdk CLI, which writes app-sdk imports. Until create-plugin switches, point the script at the v3
 CLI in `package.json`, as the example apps do:
 `"generate:kinds": "go tool grafana-plugin-sdk generate --source kinds"`.
 
@@ -175,10 +175,10 @@ Client options and identifiers remain in `resource`; it no longer implements cli
 
 ## Things to watch for
 
-- **Two SDKs in one binary.** app-sdk links plugin SDK v0, and both conflict with v4 at init. Every
+- **Two SDKs in one binary.** app-sdk links plugin SDK v0, and both conflict with v3 at init. Every
   module the app imports that pulls in app-sdk or v0 has to go in the same change.
 - **Tests that use the Kubernetes client**, fake clientsets or envtest need rewriting against
   `resourceclient.APIClient` or a fake `resource.Client`. Call handlers with `plugin/plugintest`:
   `Admit`, `Convert`, and `CallRoute` with a request from `NewRouteRequest`.
-- **Grafana support.** Grafana loads a v4 app with its existing client, since the service names match.
-  It does not call `CheckHealth` on v4 plugins yet, so health checks report "not implemented".
+- **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
+  It does not call v3 `CheckHealth` yet, so health checks report "not implemented".

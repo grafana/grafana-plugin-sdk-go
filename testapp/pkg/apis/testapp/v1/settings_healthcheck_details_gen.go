@@ -17,7 +17,7 @@ func NewSettingsHealthCheckDetails() *SettingsHealthCheckDetails {
 
 // OpenAPIModelName returns the OpenAPI model name for SettingsHealthCheckDetails.
 func (SettingsHealthCheckDetails) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.SettingsHealthCheckDetails"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.SettingsHealthCheckDetails"
 }
 
 type SettingsV1HealthCheckDetailsFeatures struct {
@@ -31,5 +31,5 @@ func NewSettingsV1HealthCheckDetailsFeatures() *SettingsV1HealthCheckDetailsFeat
 
 // OpenAPIModelName returns the OpenAPI model name for SettingsV1HealthCheckDetailsFeatures.
 func (SettingsV1HealthCheckDetailsFeatures) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.SettingsV1HealthCheckDetailsFeatures"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.SettingsV1HealthCheckDetailsFeatures"
 }

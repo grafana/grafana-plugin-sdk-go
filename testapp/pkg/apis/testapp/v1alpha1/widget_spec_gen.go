@@ -16,5 +16,5 @@ func NewWidgetSpec() *WidgetSpec {
 
 // OpenAPIModelName returns the OpenAPI model name for WidgetSpec.
 func (WidgetSpec) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1alpha1.WidgetSpec"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1alpha1.WidgetSpec"
 }

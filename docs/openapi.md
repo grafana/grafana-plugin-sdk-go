@@ -200,7 +200,7 @@ The companion Grafana change should:
 4. Recognize the namespaced `app`/`Settings` declaration in the settings builder,
    using the manifest version and its `spec` schema instead of a separate plugin
    settings schema. Keep the singleton lifecycle and health handling; dispatch resource paths
-   through the existing v4 `RouteHandler`, passing settings as the parent. Proxy
+   through the existing v3 `RouteHandler`, passing settings as the parent. Proxy
    paths remain handled by Grafana Router and must not reach the plugin backend.
 5. Remove the duplicated manifest post-processing and fix schema-less component
    key escaping in the server output.

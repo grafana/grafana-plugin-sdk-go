@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/config"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 )
 
 // testConfig returns a config equivalent to the `configJson` selector in

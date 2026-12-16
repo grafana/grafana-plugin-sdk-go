@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 )
 
 var (

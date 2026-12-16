@@ -8,8 +8,8 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/requestcontext"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 )
 
 var (

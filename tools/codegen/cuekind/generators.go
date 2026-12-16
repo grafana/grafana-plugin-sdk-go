@@ -10,8 +10,8 @@ import (
 	"github.com/grafana/codejen"
 	"sigs.k8s.io/yaml"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/jennies"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
 // ResourceGenerator returns a collection of jennies which generate backend resource code from kinds.

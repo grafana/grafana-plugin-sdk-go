@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 func TestResponseLimitMiddleware(t *testing.T) {

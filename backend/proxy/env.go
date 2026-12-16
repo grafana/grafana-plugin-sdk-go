@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // clientCfgFromEnv returns the secure socks proxy client configuration in the

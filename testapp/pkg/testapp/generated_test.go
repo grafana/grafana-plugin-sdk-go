@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resourceclient"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/testapp/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
 // The generated route parameter objects copy their parameters.

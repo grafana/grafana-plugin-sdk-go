@@ -7,7 +7,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // UnimplementedClient answers every call with codes.Unimplemented. Embed it in

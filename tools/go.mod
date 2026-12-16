@@ -1,4 +1,4 @@
-module github.com/grafana/grafana-plugin-sdk-go/tools/v4
+module github.com/grafana/grafana-plugin-sdk-go/tools/v3
 
 go 1.27.5
 
@@ -8,7 +8,7 @@ require (
 	github.com/grafana/authlib/types v0.0.0-20261211011153-4b874a68d322
 	github.com/grafana/codejen v0.0.4
 	github.com/grafana/cog v0.2.4
-	github.com/grafana/grafana-plugin-sdk-go/v4 v4.0.0-00010101000000-000000000000
+	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-20261209160040-109f9f0d87ff
 	github.com/magefile/mage v1.17.2
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
@@ -138,5 +138,5 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
 )
 
-// Until v4 is tagged, the tools build against the runtime module in this repository.
-replace github.com/grafana/grafana-plugin-sdk-go/v4 => ../
+// Until v3 is tagged, the tools build against the runtime module in this repository.
+replace github.com/grafana/grafana-plugin-sdk-go/v3 => ../

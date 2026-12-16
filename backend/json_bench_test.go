@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 // BenchmarkQueryDataResponseJSON measures the JSON APIs for a QueryDataResponse. The Encoder and

@@ -3,7 +3,7 @@
 package openapi
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"maps"
 	"strings"

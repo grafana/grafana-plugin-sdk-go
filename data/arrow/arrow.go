@@ -17,8 +17,8 @@ import (
 	"github.com/apache/arrow-go/v18/arrow/ipc"
 	"github.com/apache/arrow-go/v18/arrow/memory"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data/internal/fieldvalues"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data/internal/fieldvalues"
 )
 
 // keys added to arrow field metadata

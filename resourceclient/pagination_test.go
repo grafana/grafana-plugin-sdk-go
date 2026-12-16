@@ -3,7 +3,7 @@ package resourceclient
 import (
 	"context"
 	"errors"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
 	"testing"

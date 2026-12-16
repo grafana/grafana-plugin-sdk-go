@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
 
 // ToPackageName sanitizes an input into a deterministic allowed go package name.

@@ -3,7 +3,7 @@ package testapp
 import (
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/metrics"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 )
 
 // The app's metrics. metrics.Register adds them to the default Prometheus registry, which

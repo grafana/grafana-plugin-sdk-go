@@ -6,12 +6,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	// The tests of this package run with Arrow, so that the Arrow cases of the other tests use it.
 	// withoutArrow turns it off for a test.
-	_ "github.com/grafana/grafana-plugin-sdk-go/v4/data/arrow"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/arrowcodec"
+	_ "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 )
 
 // withoutArrow makes the test run as if the program did not import data/arrow.

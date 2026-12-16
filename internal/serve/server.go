@@ -11,7 +11,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 const (

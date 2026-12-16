@@ -420,7 +420,7 @@ const file_plugin_v3_conversion_proto_rawDesc = "" +
 	"\bwarnings\x18\x02 \x03(\tR\bwarnings2z\n" +
 	"\x11ConversionService\x12e\n" +
 	"\x0eConvertObjects\x12(.grafana.plugin.v3.ConvertObjectsRequest\x1a).grafana.plugin.v3.ConvertObjectsResponseB\xd8\x01\n" +
-	"\x15com.grafana.plugin.v3B\x0fConversionProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"\x15com.grafana.plugin.v3B\x0fConversionProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_conversion_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_plugin_v3_conversion_proto_goTypes = []any{

@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/grafana/authlib/types"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resourceclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 )
 
 // getAPI sends a GET for path with client, in ctx.

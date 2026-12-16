@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 // Labels are used to add metadata to an object.  The JSON will always be sorted keys

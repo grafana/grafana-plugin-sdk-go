@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/status"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"golang.org/x/net/proxy"

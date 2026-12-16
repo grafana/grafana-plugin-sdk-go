@@ -8,7 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"math"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
 )
 
 const simpleTypeString = "string"

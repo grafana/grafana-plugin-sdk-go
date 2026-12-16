@@ -14,11 +14,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/buildinfo"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
-	internalserve "github.com/grafana/grafana-plugin-sdk-go/v4/internal/serve"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 )
 
 type testRunner struct {

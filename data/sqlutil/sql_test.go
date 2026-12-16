@@ -13,8 +13,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data/sqlutil"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil"
 )
 
 type fakeDB struct {

@@ -15,7 +15,7 @@ import (
 	"k8s.io/kube-openapi/pkg/common"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // Components returns the schemas of v as kin-openapi components.

@@ -8,12 +8,12 @@ import (
 
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/routes"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/manifestdata"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/testapp/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
 const Name = "testapp"

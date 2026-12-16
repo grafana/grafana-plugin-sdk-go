@@ -3,8 +3,8 @@ package v1alpha1
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resourceclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 

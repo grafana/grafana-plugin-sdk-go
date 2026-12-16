@@ -7,7 +7,7 @@ import (
 
 	"github.com/open-feature/go-sdk/openfeature"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/featureflags"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/featureflags"
 )
 
 func Example() {

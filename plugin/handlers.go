@@ -3,7 +3,7 @@ package plugin
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // Handlers groups the services registered by a plugin.

@@ -8,7 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/serve"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -18,11 +18,11 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/grafana/authlib/authn"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // signAccessToken returns an access token, as a token exchange signs one, with

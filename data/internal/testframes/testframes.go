@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 const maxEcma6Int = 1<<53 - 1

@@ -16,8 +16,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/templates"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 )
 
 // slightly janky dynamic way of getting the JSON keys of all CommonMetadata fields,

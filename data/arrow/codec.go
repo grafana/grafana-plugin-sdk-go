@@ -1,8 +1,8 @@
 package arrow
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/arrowcodec"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 )
 
 func init() { //nolint:gochecknoinits // importing this package is what turns Arrow on, see the package documentation

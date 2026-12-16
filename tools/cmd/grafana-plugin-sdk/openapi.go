@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/apis/appmanifest/v1alpha2"
-	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v4/openapi"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/spf13/cobra"
 )
 

@@ -13,9 +13,9 @@ import (
 	"google.golang.org/grpc/status"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/routes"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 func TestNewRouteRequest(t *testing.T) {

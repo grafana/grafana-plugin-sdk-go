@@ -3,7 +3,7 @@ package plugin
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // Config declares the handlers and background work started by RunConfig.

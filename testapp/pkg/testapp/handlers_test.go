@@ -8,9 +8,9 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 
-	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/plugin/plugintest"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/testapp/v1"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/plugintest"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
 // TestHandlers calls the app's handlers with plugintest, without a gRPC server.

@@ -16,7 +16,7 @@ func NewAppManifestResourceEmbed() *AppManifestResourceEmbed {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestResourceEmbed.
 func (AppManifestResourceEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestResourceEmbed"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestResourceEmbed"
 }
 
 // +k8s:openapi-gen=true
@@ -48,7 +48,7 @@ func NewAppManifestManifestVersion() *AppManifestManifestVersion {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersion.
 func (AppManifestManifestVersion) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersion"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersion"
 }
 
 // +k8s:openapi-gen=true
@@ -126,7 +126,7 @@ func NewAppManifestManifestVersionKind() *AppManifestManifestVersionKind {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKind.
 func (AppManifestManifestVersionKind) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKind"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKind"
 }
 
 // +k8s:openapi-gen=true
@@ -142,7 +142,7 @@ func NewAppManifestAdmissionCapabilities() *AppManifestAdmissionCapabilities {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestAdmissionCapabilities.
 func (AppManifestAdmissionCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestAdmissionCapabilities"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestAdmissionCapabilities"
 }
 
 // +k8s:openapi-gen=true
@@ -159,7 +159,7 @@ func NewAppManifestValidationCapability() *AppManifestValidationCapability {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestValidationCapability.
 func (AppManifestValidationCapability) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestValidationCapability"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestValidationCapability"
 }
 
 // +k8s:openapi-gen=true
@@ -175,7 +175,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestAdmissionOperation.
 func (AppManifestAdmissionOperation) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestAdmissionOperation"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestAdmissionOperation"
 }
 
 // +k8s:openapi-gen=true
@@ -192,7 +192,7 @@ func NewAppManifestMutationCapability() *AppManifestMutationCapability {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestMutationCapability.
 func (AppManifestMutationCapability) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestMutationCapability"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestMutationCapability"
 }
 
 // +k8s:openapi-gen=true
@@ -211,7 +211,7 @@ func NewAppManifestManifestVersionKindHealth() *AppManifestManifestVersionKindHe
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindHealth.
 func (AppManifestManifestVersionKindHealth) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindHealth"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindHealth"
 }
 
 // +k8s:openapi-gen=true
@@ -219,7 +219,7 @@ type AppManifestManifestVersionKindSchema map[string]interface{}
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindSchema.
 func (AppManifestManifestVersionKindSchema) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindSchema"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindSchema"
 }
 
 // +k8s:openapi-gen=true
@@ -236,7 +236,7 @@ func NewAppManifestManifestVersionKindQuery() *AppManifestManifestVersionKindQue
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindQuery.
 func (AppManifestManifestVersionKindQuery) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindQuery"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindQuery"
 }
 
 // +k8s:openapi-gen=true
@@ -256,7 +256,7 @@ func NewAppManifestSecureValue() *AppManifestSecureValue {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestSecureValue.
 func (AppManifestSecureValue) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestSecureValue"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestSecureValue"
 }
 
 // +k8s:openapi-gen=true
@@ -288,13 +288,13 @@ func NewAppManifestAdditionalPrinterColumns() *AppManifestAdditionalPrinterColum
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestAdditionalPrinterColumns.
 func (AppManifestAdditionalPrinterColumns) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestAdditionalPrinterColumns"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestAdditionalPrinterColumns"
 }
 
 // #SearchField describes a field exposed for search indexing and querying.
 // The type and capabilities values, and which capabilities are valid on which
 // type, are defined by the searchfields package
-// (github.com/grafana/grafana-plugin-sdk-go/v4/searchfields), the shared source of
+// (github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of
 // truth for both the SDK codegen validator and the runtime search backend.
 // +k8s:openapi-gen=true
 type AppManifestSearchField struct {
@@ -330,7 +330,7 @@ func NewAppManifestSearchField() *AppManifestSearchField {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestSearchField.
 func (AppManifestSearchField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestSearchField"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestSearchField"
 }
 
 // +k8s:openapi-gen=true
@@ -346,7 +346,7 @@ func NewAppManifestManifestVersionKindStorage() *AppManifestManifestVersionKindS
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindStorage.
 func (AppManifestManifestVersionKindStorage) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindStorage"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindStorage"
 }
 
 // #ManifestVersionKindNamingStrategy declares what the name of an object of a kind means.
@@ -367,7 +367,7 @@ func NewAppManifestManifestVersionKindNamingStrategy() *AppManifestManifestVersi
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindNamingStrategy.
 func (AppManifestManifestVersionKindNamingStrategy) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindNamingStrategy"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindNamingStrategy"
 }
 
 // +k8s:openapi-gen=true
@@ -387,7 +387,7 @@ func NewAppManifestManifestVersionKindNamingStrategyOwner() *AppManifestManifest
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindNamingStrategyOwner.
 func (AppManifestManifestVersionKindNamingStrategyOwner) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindNamingStrategyOwner"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindNamingStrategyOwner"
 }
 
 // #ManifestVersionKindSearch declares which search endpoints are served for a kind.
@@ -416,7 +416,7 @@ func NewAppManifestManifestVersionKindSearch() *AppManifestManifestVersionKindSe
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindSearch.
 func (AppManifestManifestVersionKindSearch) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindSearch"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindSearch"
 }
 
 // Kinds with a custom embedding builder omit this section.
@@ -436,7 +436,7 @@ func NewAppManifestManifestVersionKindEmbed() *AppManifestManifestVersionKindEmb
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindEmbed.
 func (AppManifestManifestVersionKindEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindEmbed"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindEmbed"
 }
 
 // +k8s:openapi-gen=true
@@ -455,7 +455,7 @@ func NewAppManifestManifestVersionKindEmbedField() *AppManifestManifestVersionKi
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindEmbedField.
 func (AppManifestManifestVersionKindEmbedField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindEmbedField"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindEmbedField"
 }
 
 // TODO: allow untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app", next to the typed ones.
@@ -474,7 +474,7 @@ func NewAppManifestManifestVersionKindExtensions() *AppManifestManifestVersionKi
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindExtensions.
 func (AppManifestManifestVersionKindExtensions) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindExtensions"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindExtensions"
 }
 
 // +k8s:openapi-gen=true
@@ -492,7 +492,7 @@ func NewAppManifestManifestVersionKindProvisioning() *AppManifestManifestVersion
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindProvisioning.
 func (AppManifestManifestVersionKindProvisioning) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindProvisioning"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindProvisioning"
 }
 
 // +k8s:openapi-gen=true
@@ -518,7 +518,7 @@ func NewAppManifestManifestVersionKindUI() *AppManifestManifestVersionKindUI {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindUI.
 func (AppManifestManifestVersionKindUI) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindUI"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindUI"
 }
 
 // Deprecated: custom routes are moved to the openapi section
@@ -545,7 +545,7 @@ func NewAppManifestManifestVersionRoutes() *AppManifestManifestVersionRoutes {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionRoutes.
 func (AppManifestManifestVersionRoutes) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionRoutes"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionRoutes"
 }
 
 // +k8s:openapi-gen=true
@@ -564,7 +564,7 @@ func NewAppManifestManifestVersionOpenAPI() *AppManifestManifestVersionOpenAPI {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionOpenAPI.
 func (AppManifestManifestVersionOpenAPI) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionOpenAPI"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionOpenAPI"
 }
 
 // +k8s:openapi-gen=true
@@ -583,7 +583,7 @@ func NewAppManifestKindPermission() *AppManifestKindPermission {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestKindPermission.
 func (AppManifestKindPermission) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestKindPermission"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestKindPermission"
 }
 
 // +k8s:openapi-gen=true
@@ -602,7 +602,7 @@ func NewAppManifestOperatorInfo() *AppManifestOperatorInfo {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestOperatorInfo.
 func (AppManifestOperatorInfo) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestOperatorInfo"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestOperatorInfo"
 }
 
 // +k8s:openapi-gen=true
@@ -623,7 +623,7 @@ func NewAppManifestOperatorWebhookProperties() *AppManifestOperatorWebhookProper
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestOperatorWebhookProperties.
 func (AppManifestOperatorWebhookProperties) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestOperatorWebhookProperties"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestOperatorWebhookProperties"
 }
 
 // +k8s:openapi-gen=true
@@ -645,7 +645,7 @@ func NewAppManifestRole() *AppManifestRole {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestRole.
 func (AppManifestRole) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestRole"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestRole"
 }
 
 // +k8s:openapi-gen=true
@@ -666,7 +666,7 @@ func NewAppManifestRoleKindWithPermissionSet() *AppManifestRoleKindWithPermissio
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestRoleKindWithPermissionSet.
 func (AppManifestRoleKindWithPermissionSet) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestRoleKindWithPermissionSet"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestRoleKindWithPermissionSet"
 }
 
 // +k8s:openapi-gen=true
@@ -684,7 +684,7 @@ func NewAppManifestRoleKindWithVerbs() *AppManifestRoleKindWithVerbs {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestRoleKindWithVerbs.
 func (AppManifestRoleKindWithVerbs) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestRoleKindWithVerbs"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestRoleKindWithVerbs"
 }
 
 // +k8s:openapi-gen=true
@@ -705,7 +705,7 @@ type AppManifestSpec struct {
 	// Apps implicitly have all permissions for kinds they managed (defined in `kinds`).
 	ExtraPermissions *AppManifestV1alpha2SpecExtraPermissions `json:"extraPermissions,omitempty"`
 	// DryRunKinds is ignored. grafana-app-sdk's manifest operator read it to validate kinds without
-	// installing them as CustomResourceDefinitions; v4 does not install kinds, and keeps the field
+	// installing them as CustomResourceDefinitions; v3 does not install kinds, and keeps the field
 	// so that manifests written for grafana-app-sdk still decode.
 	DryRunKinds *bool `json:"dryRunKinds,omitempty"`
 	// Operator has information about the operator being run for the app, if there is one.
@@ -732,7 +732,7 @@ func NewAppManifestSpec() *AppManifestSpec {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestSpec.
 func (AppManifestSpec) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestSpec"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestSpec"
 }
 
 // +k8s:openapi-gen=true
@@ -749,7 +749,7 @@ func NewAppManifestV1alpha2ManifestVersionOpenAPIComponents() *AppManifestV1alph
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestV1alpha2ManifestVersionOpenAPIComponents.
 func (AppManifestV1alpha2ManifestVersionOpenAPIComponents) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestV1alpha2ManifestVersionOpenAPIComponents"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestV1alpha2ManifestVersionOpenAPIComponents"
 }
 
 // +k8s:openapi-gen=true
@@ -771,7 +771,7 @@ func NewAppManifestV1alpha2SpecExtraPermissions() *AppManifestV1alpha2SpecExtraP
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestV1alpha2SpecExtraPermissions.
 func (AppManifestV1alpha2SpecExtraPermissions) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestV1alpha2SpecExtraPermissions"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestV1alpha2SpecExtraPermissions"
 }
 
 // +k8s:openapi-gen=true
@@ -789,7 +789,7 @@ func NewAppManifestV1alpha2SpecRoleBindings() *AppManifestV1alpha2SpecRoleBindin
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestV1alpha2SpecRoleBindings.
 func (AppManifestV1alpha2SpecRoleBindings) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestV1alpha2SpecRoleBindings"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestV1alpha2SpecRoleBindings"
 }
 
 // +k8s:openapi-gen=true
@@ -802,7 +802,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindScope.
 func (AppManifestManifestVersionKindScope) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindScope"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindScope"
 }
 
 // +k8s:openapi-gen=true
@@ -818,7 +818,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestSearchFieldType.
 func (AppManifestSearchFieldType) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestSearchFieldType"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestSearchFieldType"
 }
 
 // +k8s:openapi-gen=true
@@ -836,7 +836,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestSearchFieldCapabilities.
 func (AppManifestSearchFieldCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestSearchFieldCapabilities"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestSearchFieldCapabilities"
 }
 
 // +k8s:openapi-gen=true
@@ -850,7 +850,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindNamingStrategyOwnerOwners.
 func (AppManifestManifestVersionKindNamingStrategyOwnerOwners) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindNamingStrategyOwnerOwners"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindNamingStrategyOwnerOwners"
 }
 
 // +k8s:openapi-gen=true
@@ -864,5 +864,5 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestRoleKindWithPermissionSetPermissionSet.
 func (AppManifestRoleKindWithPermissionSetPermissionSet) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestRoleKindWithPermissionSetPermissionSet"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestRoleKindWithPermissionSetPermissionSet"
 }

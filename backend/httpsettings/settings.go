@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 )
 
 // settings holds the HTTP settings decoded from a resource's spec.jsonData and decrypted secure values.

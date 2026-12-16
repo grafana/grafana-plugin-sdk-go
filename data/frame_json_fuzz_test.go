@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 // FuzzFrameUnmarshalJSON checks that decoding never panics, and that anything that decodes and

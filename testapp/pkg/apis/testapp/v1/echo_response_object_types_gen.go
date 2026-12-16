@@ -3,7 +3,7 @@
 package v1
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -35,7 +35,7 @@ func (o *EchoResponse) DeepCopyInto(dst *EchoResponse) {
 }
 
 func (EchoResponse) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.EchoResponse"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.EchoResponse"
 }
 
 var _ runtime.Object = NewEchoResponse()

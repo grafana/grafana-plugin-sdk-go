@@ -83,7 +83,7 @@ If you want to create a new version of the SDK for release, follow these steps:
 
 ```
 gorelease -base v0.122.0 -version v0.123.0
-github.com/grafana/grafana-plugin-sdk-go/v4/backend/gtime
+github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime
 ------------------------------------------------------
 Compatible changes:
 - package added
@@ -111,7 +111,7 @@ v0.123.0 is a valid semantic version for this release.
 ## Compatibility
 ```
 gorelease -base v0.122.0 -version v0.123.0
-github.com/grafana/grafana-plugin-sdk-go/v4/backend/gtime
+github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime
 ------------------------------------------------------
 Compatible changes:
 - package added

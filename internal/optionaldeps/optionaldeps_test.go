@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const module = "github.com/grafana/grafana-plugin-sdk-go/v4"
+const module = "github.com/grafana/grafana-plugin-sdk-go/v3"
 
 // optIn maps each opt-in package to the module path prefixes that only it may link.
 var optIn = map[string][]string{

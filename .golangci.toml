@@ -69,7 +69,7 @@ list-mode = "lax"
 files = ["$all", "!$test", "!**/data/arrow/**", "!**/featureflags/**"]
 
 [[linters.settings.depguard.rules.opt-in.deny]]
-pkg = "github.com/grafana/grafana-plugin-sdk-go/v4/data/arrow"
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
 desc = "data/arrow is opt-in: only plugins import it. Use internal/arrowcodec from SDK packages."
 
 [[linters.settings.depguard.rules.opt-in.deny]]
@@ -77,7 +77,7 @@ pkg = "github.com/apache/arrow-go"
 desc = "arrow-go is linked only through data/arrow."
 
 [[linters.settings.depguard.rules.opt-in.deny]]
-pkg = "github.com/grafana/grafana-plugin-sdk-go/v4/featureflags"
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/featureflags"
 desc = "featureflags is opt-in: only plugins import it."
 
 [[linters.settings.depguard.rules.opt-in.deny]]
@@ -114,7 +114,7 @@ list-mode = "lax"
 files = ["$all", "!$test", "!**/openapi/**", "!**/tools/**"]
 
 [[linters.settings.depguard.rules.openapi-package.deny]]
-pkg = "github.com/grafana/grafana-plugin-sdk-go/v4/openapi"
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 desc = "package openapi is build and server tooling, not plugin runtime."
 
 [[linters.exclusions.rules]]

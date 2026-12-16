@@ -1,6 +1,6 @@
-# Changes between v4 commits
+# Changes between v3 commits
 
-v4 has no releases yet, so a plugin pins a pseudo-version of the `v4` branch. This page lists the
+v3 has no releases yet, so a plugin pins a pseudo-version of the `v3` branch. This page lists the
 changes that break a plugin built on an earlier commit: what to change in the plugin's code, and
 the commit that made the change. The newest changes are first.
 
@@ -12,8 +12,8 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    the CLI from the tools module, so generated code matches the library only when both match:
 
    ```sh
-   go get github.com/grafana/grafana-plugin-sdk-go/v4@<commit> \
-     github.com/grafana/grafana-plugin-sdk-go/tools/v4@<commit>
+   go get github.com/grafana/grafana-plugin-sdk-go/v3@<commit> \
+     github.com/grafana/grafana-plugin-sdk-go/tools/v3@<commit>
    go mod tidy
    ```
 
@@ -27,6 +27,7 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Module paths `github.com/grafana/grafana-plugin-sdk-go/v4` and `…/tools/v4` | `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3`, the version of the protocol. Rewrite the imports and the `go.mod` requirements. | this commit |
 | `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. | `b299ac1` |
 | `apiclient.ValidateNamespace` | Removed. The clients check names and namespaces themselves (see below). | `3e18191` |
 | `live`: `Channel`, `ParseChannel`, the scope constants | Removed, with no replacement. | `b299ac1` |
@@ -36,7 +37,7 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
 | `plugin.Handlers.IsZero` | Removed. | `3e18191` |
 | `plugin.Serve(plugin.ServeOpts{...})` | `plugin.Run(New)`, where `New` is a `func() (plugin.Config, error)`; or `plugin.RunConfig(plugin.Config{...})`. `Config` has the fields `ServeOpts` had, and `Close`, which `Run` calls on every exit. | `b29b774` |
 | `plugin.HealthCheckHandler` | `pluginproto.HealthServiceServer`, from `genproto/v3/plugin`. `plugin.HealthCheckFunc` still adapts a function. | `aca4cdf` |
-| `genproto/pluginv3` | `genproto/v3/plugin`, Go package name `pluginproto`. The types and the wire package, `grafana.plugin.v3`, are unchanged. A plugin can keep its old alias: `pluginv3 "…/v4/genproto/v3/plugin"`. | `a21910f` |
+| `genproto/pluginv3` | `genproto/v3/plugin`, Go package name `pluginproto`. The types and the wire package, `grafana.plugin.v3`, are unchanged. A plugin can keep its old alias: `pluginv3 "…/v3/genproto/v3/plugin"`. | `a21910f` |
 
 ## Behavior changes
 

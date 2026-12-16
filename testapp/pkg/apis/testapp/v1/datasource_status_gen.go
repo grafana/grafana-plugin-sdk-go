@@ -22,7 +22,7 @@ func NewDataSourcestatusOperatorState() *DataSourcestatusOperatorState {
 
 // OpenAPIModelName returns the OpenAPI model name for DataSourcestatusOperatorState.
 func (DataSourcestatusOperatorState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.DataSourcestatusOperatorState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.DataSourcestatusOperatorState"
 }
 
 // +k8s:openapi-gen=true
@@ -41,7 +41,7 @@ func NewDataSourceStatus() *DataSourceStatus {
 
 // OpenAPIModelName returns the OpenAPI model name for DataSourceStatus.
 func (DataSourceStatus) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.DataSourceStatus"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.DataSourceStatus"
 }
 
 // +k8s:openapi-gen=true
@@ -55,5 +55,5 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for DataSourceStatusOperatorStateState.
 func (DataSourceStatusOperatorStateState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.DataSourceStatusOperatorStateState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.DataSourceStatusOperatorStateState"
 }

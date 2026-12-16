@@ -8,7 +8,7 @@ package arrowcodec
 import (
 	"errors"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 // Codec encodes and decodes frames as Arrow IPC files.
@@ -22,4 +22,4 @@ type Codec interface {
 var Arrow Codec
 
 // ErrNotLinked is returned when frames are Arrow encoded but data/arrow is not imported.
-var ErrNotLinked = errors.New("the frames are encoded as Arrow: import github.com/grafana/grafana-plugin-sdk-go/v4/data/arrow to decode them")
+var ErrNotLinked = errors.New("the frames are encoded as Arrow: import github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow to decode them")

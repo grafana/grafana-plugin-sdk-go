@@ -17,7 +17,7 @@ func NewAppManifeststatusApplyStatusManagedResource() *AppManifeststatusApplySta
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifeststatusApplyStatusManagedResource.
 func (AppManifeststatusApplyStatusManagedResource) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifeststatusApplyStatusManagedResource"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifeststatusApplyStatusManagedResource"
 }
 
 // +k8s:openapi-gen=true
@@ -36,7 +36,7 @@ func NewAppManifeststatusApplyStatus() *AppManifeststatusApplyStatus {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifeststatusApplyStatus.
 func (AppManifeststatusApplyStatus) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifeststatusApplyStatus"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifeststatusApplyStatus"
 }
 
 // +k8s:openapi-gen=true
@@ -59,7 +59,7 @@ func NewAppManifeststatusOperatorState() *AppManifeststatusOperatorState {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifeststatusOperatorState.
 func (AppManifeststatusOperatorState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifeststatusOperatorState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifeststatusOperatorState"
 }
 
 // +k8s:openapi-gen=true
@@ -85,7 +85,7 @@ func NewAppManifestStatus() *AppManifestStatus {
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestStatus.
 func (AppManifestStatus) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestStatus"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestStatus"
 }
 
 // +k8s:openapi-gen=true
@@ -98,7 +98,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestStatusApplyStatusStatus.
 func (AppManifestStatusApplyStatusStatus) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestStatusApplyStatusStatus"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestStatusApplyStatusStatus"
 }
 
 // +k8s:openapi-gen=true
@@ -112,5 +112,5 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for AppManifestStatusOperatorStateState.
 func (AppManifestStatusOperatorStateState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.apis.appmanifest.v1alpha2.AppManifestStatusOperatorStateState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestStatusOperatorStateState"
 }

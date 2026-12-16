@@ -10,8 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // fakeAdmission allows an object with a title, adding a label, and denies others.

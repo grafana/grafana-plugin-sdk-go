@@ -13,5 +13,5 @@ func NewGetHelloRequestParams() *GetHelloRequestParams {
 
 // OpenAPIModelName returns the OpenAPI model name for GetHelloRequestParams.
 func (GetHelloRequestParams) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.GetHelloRequestParams"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.GetHelloRequestParams"
 }

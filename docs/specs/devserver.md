@@ -327,7 +327,7 @@ To remove:
 - `env.StandaloneAddressPrefix` and `env.StandaloneAddress` (`GF_PLUGIN_GRPC_ADDRESS_<ID>`);
 - the "standalone" wording in `plugin.Run`, `plugin/doc.go` and `internal/serve`.
 
-Remove them only once Grafana can reach a v4 plugin in server mode by an address in its
+Remove them only once Grafana can reach a v3 plugin in server mode by an address in its
 configuration. Until then, standalone mode is the only way to debug a plugin inside Grafana.
 
 ## Tasks
@@ -358,7 +358,7 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [ ] Save the request in a section to a file from the page.
 - [ ] Port the todo app's README to the dev server (app-examples).
 - [ ] Remove standalone mode, once Grafana dials server-mode plugins by address.
-- [ ] Record the decisions in the [v4 plan](v4-plan.md) and the migration guides.
+- [ ] Record the decisions in the [v3 plan](v3-plan.md) and the migration guides.
 
 ## Open questions
 

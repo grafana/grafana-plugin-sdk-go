@@ -5,7 +5,7 @@
 package v1alpha2
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // schema is unexported to prevent accidental overwrites

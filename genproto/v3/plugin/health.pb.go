@@ -357,7 +357,7 @@ const file_plugin_v3_health_proto_rawDesc = "" +
 	"\x13HEALTH_STATUS_ERROR\x10\x022m\n" +
 	"\rHealthService\x12\\\n" +
 	"\vCheckHealth\x12%.grafana.plugin.v3.CheckHealthRequest\x1a&.grafana.plugin.v3.CheckHealthResponseB\xd4\x01\n" +
-	"\x15com.grafana.plugin.v3B\vHealthProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"\x15com.grafana.plugin.v3B\vHealthProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_health_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_plugin_v3_health_proto_msgTypes = make([]protoimpl.MessageInfo, 3)

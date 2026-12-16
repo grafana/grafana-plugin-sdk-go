@@ -15,5 +15,5 @@ func NewEchoBody() *EchoBody {
 
 // OpenAPIModelName returns the OpenAPI model name for EchoBody.
 func (EchoBody) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.EchoBody"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.EchoBody"
 }

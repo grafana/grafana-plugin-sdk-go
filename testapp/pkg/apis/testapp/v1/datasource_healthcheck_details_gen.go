@@ -17,7 +17,7 @@ func NewDataSourceHealthCheckDetails() *DataSourceHealthCheckDetails {
 
 // OpenAPIModelName returns the OpenAPI model name for DataSourceHealthCheckDetails.
 func (DataSourceHealthCheckDetails) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.DataSourceHealthCheckDetails"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.DataSourceHealthCheckDetails"
 }
 
 type DataSourceV1HealthCheckDetailsFeatures struct {
@@ -31,5 +31,5 @@ func NewDataSourceV1HealthCheckDetailsFeatures() *DataSourceV1HealthCheckDetails
 
 // OpenAPIModelName returns the OpenAPI model name for DataSourceV1HealthCheckDetailsFeatures.
 func (DataSourceV1HealthCheckDetailsFeatures) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.DataSourceV1HealthCheckDetailsFeatures"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.DataSourceV1HealthCheckDetailsFeatures"
 }

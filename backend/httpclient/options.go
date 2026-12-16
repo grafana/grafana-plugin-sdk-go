@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/backend/proxy"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
 )
 
 // ConfigureClientFunc function signature for configuring http.Client.

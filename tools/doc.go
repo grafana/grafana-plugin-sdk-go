@@ -1,5 +1,5 @@
-// Package tools is the root of the v4 build tooling module,
-// github.com/grafana/grafana-plugin-sdk-go/tools/v4.
+// Package tools is the root of the v3 build tooling module,
+// github.com/grafana/grafana-plugin-sdk-go/tools/v3.
 //
 // Plugins use this module from their magefiles (or a CLI), never from plugin code, so build
 // tooling stays out of a plugin binary's module graph. It holds:

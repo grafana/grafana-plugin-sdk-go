@@ -9,7 +9,7 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // A host that signs an app's tokens itself passes its exchanger, and the

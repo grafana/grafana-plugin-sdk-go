@@ -1,9 +1,9 @@
 # Middleware madness
 
-Why v4 has one auth filter and almost nothing else between the wire and a plugin handler.
+Why v3 has one auth filter and almost nothing else between the wire and a plugin handler.
 
-Status: motivation for the [v4 plan](v4-plan.md). The decision is in its "API types" row. For
-the short version, see [Why v4](../why-v4.md#no-middleware-madness).
+Status: motivation for the [v3 plan](v3-plan.md). The decision is in its "API types" row. For
+the short version, see [Why v3](../why-v3.md#no-middleware-madness).
 
 ## The problem
 
@@ -47,7 +47,7 @@ cases: the layer added nothing because nothing applies, or the layer did not run
 tell them apart. Code that treats "empty" as "no restriction" or "no setting" then does the wrong
 thing quietly.
 
-The rule for v4: a value that matters is either present, or absent with a reason the type states.
+The rule for v3: a value that matters is either present, or absent with a reason the type states.
 Never an empty value that could mean either.
 
 ### 6. Adding a function touches many files
@@ -73,7 +73,7 @@ chain, removes connection, hop-by-hop and disallowed headers, but only on `CallR
 
 **Then the SDK wraps it again.** Inside the plugin, v0's `defaultHandlerMiddlewares` adds nine more:
 tenant ID, contextual logger, tracing, metrics, logger, header forwarding, alert forwarding, HAR
-capture and error source. The SDK's gRPC interceptors also trace and meter each call, so until v4
+capture and error source. The SDK's gRPC interceptors also trace and meter each call, so until v3
 removed the middlewares, both instrumented the same call.
 
 **Properties without an owner.** `pkg/services/pluginsintegration/pluginconfig/request.go` writes
@@ -124,7 +124,7 @@ Grafana ──► plugin client wrappers ──► gRPC ──► adapter
 Nine `*_middleware.go` files in `backend/`, plus the outbound set in `backend/httpclient/`, plus
 whatever Grafana adds before the call.
 
-## What v4 does
+## What v3 does
 
 - **The protobuf types are the API.** Handlers take and return the generated messages. There are no
   hand-written mirrors and no conversion layer, so a new method is a proto change and a handler.
@@ -140,24 +140,24 @@ whatever Grafana adds before the call.
 
 ## Rules for adding a layer
 
-Before adding an interceptor or wrapper to v4:
+Before adding an interceptor or wrapper to v3:
 
 1. Say what it does in one sentence and name the file that sets it up.
 2. Show how a handler can tell it ran. If it cannot, it does not belong.
 3. Do not add a property to the request or context unless a handler in this repository reads it.
 4. Show what a handler sees when the layer has nothing to add, and make that distinct from the layer
    not running.
-5. Record the decision in [the plan](v4-plan.md).
+5. Record the decision in [the plan](v3-plan.md).
 
 ## Where each v0 middleware goes
 
-The plan decides each one in [phase 3](v4-plan.md#phase-3-the-v4-contracts). Status today:
+The plan decides each one in [phase 3](v3-plan.md#phase-3-the-v3-contracts). Status today:
 
-| v0 middleware | v4 |
+| v0 middleware | v3 |
 | --- | --- |
 | tracing, metrics | gRPC interceptors in `internal/serve` (done) |
 | alert forwarding | removed (done) |
-| authentication | gRPC interceptor on every `grafana.plugin.v3` method (done) |
-| tenant ID, contextual logger, header forwarding, HAR capture | `backend/v0adapter` only; v4 gets one only if a ported plugin needs it |
+| authentication | gRPC interceptor on every v3 method (done) |
+| tenant ID, contextual logger, header forwarding, HAR capture | `backend/v0adapter` only; v3 gets one only if a ported plugin needs it |
 | logger | to fold into a server interceptor (open) |
 | error source, chunked | to decide (open) |

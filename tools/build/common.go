@@ -20,9 +20,9 @@ import (
 	bra "github.com/unknwon/bra/cmd" // nolint:misspell
 	"github.com/urfave/cli"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/build/utils"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/internal/pluginjson"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/build/utils"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/pluginjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 )
 
 var (

@@ -12,7 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/devserver"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/devserver"
 )
 
 const (

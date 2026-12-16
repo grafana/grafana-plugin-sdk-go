@@ -11,7 +11,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 func get() spec3.PathProps { return spec3.PathProps{Get: &spec3.Operation{}} }

@@ -3,7 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/requestcontext"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 
 	"github.com/grafana/authlib/types"
 )

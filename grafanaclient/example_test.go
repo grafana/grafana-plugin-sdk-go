@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/grafanaclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 // teamsRoute reads a team using the incoming request's identity. An app serves

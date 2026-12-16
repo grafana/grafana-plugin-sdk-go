@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	grpccodes "google.golang.org/grpc/codes"

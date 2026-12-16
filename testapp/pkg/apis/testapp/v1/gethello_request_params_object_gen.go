@@ -3,7 +3,7 @@
 package v1
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -30,7 +30,7 @@ func (o *GetHelloRequestParamsObject) DeepCopyInto(dst *GetHelloRequestParamsObj
 }
 
 func (GetHelloRequestParamsObject) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.GetHelloRequestParamsObject"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.GetHelloRequestParamsObject"
 }
 
 var _ runtime.Object = NewGetHelloRequestParamsObject()

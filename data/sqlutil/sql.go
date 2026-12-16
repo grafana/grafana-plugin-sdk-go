@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v4/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 )
 
 // FrameFromRows returns a new Frame populated with the data from rows. The field types
