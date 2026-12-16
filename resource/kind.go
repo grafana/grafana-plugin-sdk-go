@@ -1,7 +1,9 @@
 package resource
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"maps"
@@ -123,7 +125,7 @@ type JSONCodec struct{}
 // TODO: expect kubernetes-formatted bytes on input?
 func (*JSONCodec) Read(in io.Reader, out runtime.Object) error {
 	// TODO: make this work similar to Write, where the shape of the golang object shouldn't have to match the kubernetes JSON
-	return json.NewDecoder(in).Decode(&out)
+	return json.UnmarshalDecode(jsontext.NewDecoder(in), &out, jsonv1.DefaultOptionsV1())
 }
 
 // Write marshals the provided Object into kubernetes-formatted JSON bytes.
@@ -172,7 +174,7 @@ func (*JSONCodec) Write(out io.Writer, obj runtime.Object) error {
 		}
 		m["secure"] = encoded
 	}
-	return json.NewEncoder(out).Encode(m)
+	return json.MarshalWrite(out, m, jsonv1.DefaultOptionsV1())
 }
 
 type TypedList[T runtime.Object] struct {

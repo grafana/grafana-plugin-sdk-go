@@ -1,8 +1,10 @@
 package v1alpha2
 
 import (
-	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -207,11 +209,11 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 			// Routes
 			if len(kind.Routes) > 0 {
 				k.Routes = make(map[string]spec3.PathProps)
-				marshaled, err := json.Marshal(kind.Routes)
+				marshaled, err := json.Marshal(kind.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
-				err = json.Unmarshal(marshaled, &k.Routes)
+				err = json.Unmarshal(marshaled, &k.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
@@ -224,33 +226,33 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 			routes := &v.Routes //nolint:staticcheck // Routes is deprecated but still populated for existing consumers
 			if len(version.Routes.Namespaced) > 0 {
 				routes.Namespaced = make(map[string]spec3.PathProps)
-				marshaled, err := json.Marshal(version.Routes.Namespaced)
+				marshaled, err := json.Marshal(version.Routes.Namespaced, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
-				err = json.Unmarshal(marshaled, &routes.Namespaced)
+				err = json.Unmarshal(marshaled, &routes.Namespaced, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
 			}
 			if len(version.Routes.Cluster) > 0 {
 				routes.Cluster = make(map[string]spec3.PathProps)
-				marshaled, err := json.Marshal(version.Routes.Cluster)
+				marshaled, err := json.Marshal(version.Routes.Cluster, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
-				err = json.Unmarshal(marshaled, &routes.Cluster)
+				err = json.Unmarshal(marshaled, &routes.Cluster, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
 			}
 			if len(version.Routes.Schemas) > 0 {
 				routes.Schemas = make(map[string]spec.Schema)
-				marshaled, err := json.Marshal(version.Routes.Schemas)
+				marshaled, err := json.Marshal(version.Routes.Schemas, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
-				err = json.Unmarshal(marshaled, &routes.Schemas)
+				err = json.Unmarshal(marshaled, &routes.Schemas, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return app.ManifestData{}, err
 				}
@@ -258,11 +260,11 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 		}
 
 		if version.Openapi != nil {
-			raw, err := json.Marshal(version.Openapi)
+			raw, err := json.Marshal(version.Openapi, jsonv1.DefaultOptionsV1())
 			if err != nil {
 				return app.ManifestData{}, err
 			}
-			if err := json.Unmarshal(raw, &v.OpenAPI); err != nil {
+			if err := json.Unmarshal(raw, &v.OpenAPI, jsonv1.DefaultOptionsV1()); err != nil {
 				return app.ManifestData{}, err
 			}
 			// paths is always serialized (it is required), so normalize an empty map back to nil
@@ -548,14 +550,23 @@ func SpecFromManifestData(data app.ManifestData) (*AppManifestSpec, error) {
 			ver.Kinds = append(ver.Kinds, k)
 		}
 		if !version.OpenAPI.IsZero() {
-			raw, err := json.Marshal(version.OpenAPI)
+			raw, err := json.Marshal(version.OpenAPI, jsonv1.DefaultOptionsV1())
 			if err != nil {
 				return nil, err
 			}
 			// Preserve large integers instead of rounding them through float64.
-			decoder := json.NewDecoder(bytes.NewReader(raw))
-			decoder.UseNumber()
-			if err := decoder.Decode(&ver.Openapi); err != nil {
+			if err := json.Unmarshal(raw, &ver.Openapi, jsonv1.DefaultOptionsV1(),
+
+				json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec *jsontext.Decoder, value *any) error {
+					if dec.PeekKind() != '0' {
+						return errors.ErrUnsupported
+					}
+					raw, err := dec.ReadValue()
+					if err == nil {
+						*value = jsonv1.Number(raw)
+					}
+					return err
+				}))); err != nil {
 				return nil, err
 			}
 			// paths is required by the schema, so never serialize it as null

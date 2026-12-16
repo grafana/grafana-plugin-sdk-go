@@ -1,7 +1,8 @@
 package sqlutil
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"strings"
@@ -31,7 +32,7 @@ const (
 
 func (f *FormatQueryOption) UnmarshalJSON(data []byte) error {
 	var num uint32
-	if err := json.Unmarshal(data, &num); err == nil {
+	if err := json.Unmarshal(data, &num, jsonv1.DefaultOptionsV1()); err == nil {
 		if num > uint32(FormatOptionMulti) {
 			return fmt.Errorf("invalid format value: %d (max: %d)", num, FormatOptionMulti)
 		}
@@ -39,7 +40,7 @@ func (f *FormatQueryOption) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	var str string
-	if err := json.Unmarshal(data, &str); err != nil {
+	if err := json.Unmarshal(data, &str, jsonv1.DefaultOptionsV1()); err != nil {
 		return err
 	}
 	str = strings.TrimSpace(strings.ToLower(str))
@@ -63,7 +64,7 @@ func (f *FormatQueryOption) UnmarshalJSON(data []byte) error {
 }
 
 func (f FormatQueryOption) MarshalJSON() ([]byte, error) {
-	return json.Marshal(uint32(f))
+	return json.Marshal(uint32(f), jsonv1.DefaultOptionsV1())
 }
 
 // Query is the model that represents the query that users submit from the panel/queryeditor.
@@ -72,7 +73,7 @@ func (f FormatQueryOption) MarshalJSON() ([]byte, error) {
 type Query struct {
 	RawSQL         string            `json:"rawSql"`
 	Format         FormatQueryOption `json:"format"`
-	ConnectionArgs json.RawMessage   `json:"connectionArgs"`
+	ConnectionArgs jsonv1.RawMessage `json:"connectionArgs"`
 
 	RefID         string            `json:"-"`
 	Interval      time.Duration     `json:"-"`
@@ -108,7 +109,7 @@ func (q *Query) WithSQL(query string) *Query {
 func GetQuery(query backend.DataQuery) (*Query, error) {
 	model := &Query{}
 
-	if err := json.Unmarshal(query.JSON, &model); err != nil {
+	if err := json.Unmarshal(query.JSON, &model, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, backend.DownstreamError(fmt.Errorf("%w: %w", ErrorJSON, err))
 	}
 

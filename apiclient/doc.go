@@ -18,7 +18,7 @@ are registered with prometheus.DefaultRegisterer, which the plugin's CollectMetr
 
 Spans are generated for all requests, regardless of the client used, and the trace context is propagated
 in the request headers with the global OpenTelemetry propagator.
-Tracing uses OpenTelemetry: spans come from the global TracerProvider, which plugin.Serve configures.
+Tracing uses OpenTelemetry: spans come from the global TracerProvider, which plugin.Run configures.
 Spans attributes follow the semantic conventions for HTTP spans set by the
 OpenTelemetry Semantic Conventions for HTTP Spans: https://github.com/open-telemetry/semantic-conventions/blob/098db1ca510da01fe941f6c6308aad5000def910/docs/http/http-spans.md.
 */

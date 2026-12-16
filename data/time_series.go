@@ -1,7 +1,8 @@
 package data
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"sort"
@@ -588,7 +589,7 @@ func tupleLablesToLabels(tuples tupleLabels) (Labels, error) {
 // MapKey gets a string key that can be used as a map key.
 func (t *tupleLabels) MapKey() (string, error) {
 	t.SortBtKey()
-	b, err := json.Marshal(t)
+	b, err := json.Marshal(t, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return "", err
 	}

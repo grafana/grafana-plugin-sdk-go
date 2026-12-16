@@ -1,7 +1,9 @@
 package cuekind
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"path/filepath"
 	"strings"
 
@@ -175,5 +177,5 @@ func namerFuncManifest(m codegen.AppManifest) string {
 }
 
 var jsonEncoder = func(v any) ([]byte, error) {
-	return json.MarshalIndent(v, "", "    ")
+	return json.Marshal(v, jsonv1.DefaultOptionsV1(), jsontext.WithIndent("    "), json.Deterministic(true))
 }

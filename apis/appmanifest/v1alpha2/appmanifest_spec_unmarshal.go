@@ -1,6 +1,9 @@
 package v1alpha2
 
-import "encoding/json"
+import (
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
+)
 
 type appManifestRole struct {
 	Title       string                `json:"title"`
@@ -18,7 +21,7 @@ type appManifestRoleKind struct {
 // UnmarshalJSON to unmarshal Kinds into the correct type
 func (r *AppManifestRole) UnmarshalJSON(data []byte) error {
 	m := appManifestRole{}
-	err := json.Unmarshal(data, &m)
+	err := json.Unmarshal(data, &m, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}

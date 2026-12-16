@@ -1,8 +1,9 @@
 package data
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"hash/fnv"
 	"maps"
@@ -119,7 +120,7 @@ func LabelsFromString(s string) (Labels, error) {
 	}
 	labels := make(map[string]string)
 	if strings.HasPrefix(s, `{"`) {
-		err := json.Unmarshal([]byte(s), &labels)
+		err := json.Unmarshal([]byte(s), &labels, jsonv1.DefaultOptionsV1())
 		if err == nil {
 			return labels, nil
 		}

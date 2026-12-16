@@ -2,7 +2,8 @@ package jennies
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
@@ -31,11 +32,11 @@ func newRouteSchemaSet() *routeSchemaSet {
 // add returns an error if name is already defined by another owner with a different schema.
 func (s *routeSchemaSet) add(owner, name string, schema spec.Schema) error {
 	if existing, ok := s.schemas[name]; ok && s.owners[name] != owner {
-		existingJSON, err := json.Marshal(existing)
+		existingJSON, err := json.Marshal(existing, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return err
 		}
-		schemaJSON, err := json.Marshal(schema)
+		schemaJSON, err := json.Marshal(schema, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return err
 		}
@@ -105,12 +106,12 @@ func kindResourceSchemas(vk codegen.VersionedKind) (map[string]spec.Schema, erro
 	}
 	schemas := make(map[string]spec.Schema, len(raw))
 	for name, value := range raw {
-		b, err := json.Marshal(value)
+		b, err := json.Marshal(value, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return nil, err
 		}
 		var schema spec.Schema
-		if err := json.Unmarshal(b, &schema); err != nil {
+		if err := json.Unmarshal(b, &schema, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, fmt.Errorf("schema %s of kind %s: %w", name, vk.Kind, err)
 		}
 		schema.SchemaProps = prefixReferences(schema.SchemaProps, vk.Kind+".", map[string]spec.SchemaProps{})

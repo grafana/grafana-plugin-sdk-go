@@ -1,7 +1,8 @@
 package buildinfo
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 )
 
@@ -25,7 +26,7 @@ func (v Info) AppendFlags(flags map[string]string) {
 		flags["main.version"] = v.Version
 	}
 
-	out, err := json.Marshal(v)
+	out, err := json.Marshal(v, jsonv1.DefaultOptionsV1())
 	if err == nil {
 		flags["github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo.buildInfoJSON"] = string(out)
 	}
@@ -51,6 +52,6 @@ var GetBuildInfo = GetterFunc(func() (Info, error) {
 	if buildInfoJSON == "" {
 		return v, fmt.Errorf("build info was not set when this was compiled")
 	}
-	err := json.Unmarshal([]byte(buildInfoJSON), &v)
+	err := json.Unmarshal([]byte(buildInfoJSON), &v, jsonv1.DefaultOptionsV1())
 	return v, err
 })

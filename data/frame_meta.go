@@ -1,7 +1,8 @@
 package data
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 )
 
@@ -103,7 +104,7 @@ type DataTopic string
 // FrameMetaFromJSON creates a QueryResultMeta from a json string
 func FrameMetaFromJSON(jsonStr string) (*FrameMeta, error) {
 	var m FrameMeta
-	err := json.Unmarshal([]byte(jsonStr), &m)
+	err := json.Unmarshal([]byte(jsonStr), &m, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, err
 	}
@@ -178,15 +179,15 @@ func (n NoticeSeverity) String() string {
 	}
 }
 
-// MarshalJSON implements the json.Marshaler interface.
+// MarshalJSON implements the jsonv1.Marshaler interface.
 func (n NoticeSeverity) MarshalJSON() ([]byte, error) {
-	return json.Marshal(n.String())
+	return json.Marshal(n.String(), jsonv1.DefaultOptionsV1())
 }
 
-// UnmarshalJSON implements the json.Unmarshaler interface.
+// UnmarshalJSON implements the jsonv1.Unmarshaler interface.
 func (n *NoticeSeverity) UnmarshalJSON(b []byte) error {
 	var s string
-	err := json.Unmarshal(b, &s)
+	err := json.Unmarshal(b, &s, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}

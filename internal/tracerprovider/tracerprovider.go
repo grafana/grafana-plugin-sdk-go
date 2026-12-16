@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	jaegerpropagator "go.opentelemetry.io/contrib/propagators/jaeger"
 	"go.opentelemetry.io/otel"
@@ -78,6 +79,14 @@ func NewTracerProvider(address string, samplerOpts SamplerOptions, attributes ..
 	if err != nil {
 		return nil, fmt.Errorf("new otel exporter: %w", err)
 	}
+	ready := false
+	defer func() {
+		if !ready {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = exp.Shutdown(ctx)
+		}
+	}()
 	sampler, err := newOtelSampler(samplerOpts)
 	if err != nil {
 		return nil, fmt.Errorf("new otel SamplerType: %w", err)
@@ -87,6 +96,7 @@ func NewTracerProvider(address string, samplerOpts SamplerOptions, attributes ..
 		return nil, err
 	}
 
+	ready = true
 	return newProfilingTracerProvider(tp), nil
 }
 

@@ -123,8 +123,9 @@ func TestGetTracingConfig(t *testing.T) {
 			require.Equal(t, tc.expEnabled, cfg.isEnabled())
 			require.Equal(t, tc.expCfg, cfg)
 
-			err := SetupTracer("test")
+			shutdown, err := SetupTracer("test")
 			require.NoError(t, err)
+			t.Cleanup(shutdown)
 
 			tp := otel.GetTracerProvider()
 			require.NotNil(t, tp)

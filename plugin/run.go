@@ -18,65 +18,68 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// Serve serves the registered handlers until the process is stopped. It uses
+// Run starts the configured handlers and runners. It uses
 // go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
 // is set, and standalone mode for debugging. No manifest or application container is required.
 // It configures tracing, profiling, authentication and request metrics from the environment.
 // The default target, all, starts handlers and runners. Named targets run only those
 // runners, without a gRPC server. The none target serves handlers without runners.
-func Serve(opts ServeOpts) error {
+func Run(config Config) error {
 	if infoModeEnabled() {
 		return runInfoMode()
 	}
-	if opts.PluginID == "" {
+	if config.PluginID == "" {
 		if info, err := buildinfo.GetBuildInfo(); err == nil {
-			opts.PluginID = info.PluginID
+			config.PluginID = info.PluginID
 		}
 	}
-	targets := opts.Targets
+	targets := config.Targets
 	if len(targets) == 0 {
 		targets = parseTargets(env.Get(env.AppTarget))
 	}
-	runners, err := selectRunners(opts.Runners, targets)
+	runners, err := selectRunners(config.Runners, targets)
 	if err != nil {
 		return err
 	}
-	serve.SetupPluginEnvironment(opts.PluginID)
-	if err := serve.SetupTracer(opts.PluginID); err != nil {
+	serve.SetupPluginEnvironment(config.PluginID)
+	shutdown, err := setupTracer(config.PluginID)
+	if err != nil {
 		return fmt.Errorf("setup tracer: %w", err)
 	}
+	defer shutdown()
 	if len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone {
 		return run(func(ctx context.Context) error { return runRunners(ctx, runners) })
 	}
-	settings := auth.Settings{Audiences: manifestGroups(opts.Manifest)}
-	authentication, err := settings.Resolve(opts.PluginID)
+	settings := auth.Settings{Audiences: manifestGroups(config.Manifest)}
+	authentication, err := settings.Resolve(config.PluginID)
 	if err != nil {
 		return err
 	}
 	healthy := func(ctx context.Context) error {
 		var err error
-		if opts.Healthy != nil {
-			err = opts.Healthy(ctx)
+		if config.Healthy != nil {
+			err = config.Healthy(ctx)
 		}
 		return errors.Join(err, checkRunners(ctx, runners))
 	}
 	var checkHealth func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error)
-	if opts.Handlers.Health != nil {
-		checkHealth = opts.Handlers.Health.CheckHealth
+	if config.Handlers.Health != nil {
+		checkHealth = config.Handlers.Health.CheckHealth
 	}
 	services := grpcplugin.NewPluginSet(
-		opts.Handlers.Admission, opts.Handlers.Conversion, opts.Handlers.RouteHandler, opts.Handlers.DataQuery,
-		grpcplugin.NewDiagnosticsHandler(checkHealth, healthy), authentication, opts.PluginID,
+		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.RouteHandler, config.Handlers.DataQuery,
+		grpcplugin.NewDiagnosticsHandler(checkHealth, healthy), authentication, config.PluginID,
 	)
 	return manage(serve.Options{
-		PluginID: opts.PluginID, Plugins: services, Authentication: authentication,
-		Healthy: healthy, Ready: opts.Ready,
+		PluginID: config.PluginID, Plugins: services, Authentication: authentication,
+		Healthy: healthy, Ready: config.Ready,
 		Start: func(ctx context.Context) func() { return startRunners(ctx, runners) },
 	})
 }
 
 var manage = serve.Manage
 var run = serve.Run
+var setupTracer = serve.SetupTracer
 
 const (
 	// TargetAll starts the gRPC server and every registered runner.

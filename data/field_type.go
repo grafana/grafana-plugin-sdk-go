@@ -2,7 +2,8 @@ package data
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"time"
 )
@@ -79,10 +80,10 @@ const (
 	// FieldTypeNullableTime indicates the underlying primitive is a []*time.Time.
 	FieldTypeNullableTime
 
-	// FieldTypeJSON indicates the underlying primitive is a []json.RawMessage.
+	// FieldTypeJSON indicates the underlying primitive is a []jsonv1.RawMessage.
 	FieldTypeJSON
 
-	// FieldTypeNullableJSON indicates the underlying primitive is a []*json.RawMessage.
+	// FieldTypeNullableJSON indicates the underlying primitive is a []*jsonv1.RawMessage.
 	//
 	// Deprecated: Use FieldTypeJSON, an array can be null anyway
 	FieldTypeNullableJSON
@@ -104,7 +105,7 @@ func (p FieldType) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON unmarshals a quoted json string to the enum value
 func (p *FieldType) UnmarshalJSON(b []byte) error {
 	var j string
-	err := json.Unmarshal(b, &j)
+	err := json.Unmarshal(b, &j, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
@@ -191,9 +192,9 @@ func FieldTypeFor(item any) FieldType {
 	case *time.Time:
 		return FieldTypeNullableTime
 
-	case json.RawMessage:
+	case jsonv1.RawMessage:
 		return FieldTypeJSON
-	case *json.RawMessage:
+	case *jsonv1.RawMessage:
 		return FieldTypeNullableJSON
 
 	case EnumItemIndex:
@@ -548,9 +549,9 @@ func ValidFieldType(t any) bool {
 		return true
 	case []*time.Time:
 		return true
-	case []json.RawMessage:
+	case []jsonv1.RawMessage:
 		return true
-	case []*json.RawMessage:
+	case []*jsonv1.RawMessage:
 		return true
 	default:
 		return false

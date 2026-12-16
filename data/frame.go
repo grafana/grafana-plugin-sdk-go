@@ -11,8 +11,9 @@ package data
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"math"
 	"reflect"
@@ -447,20 +448,20 @@ func FrameTestCompareOptions() []cmp.Option {
 		// the meta where a custom struct{} cannot be directly
 		// compared for equality to a map[string]interface{}{}
 		// but a JSON byte representation of those is equivalent
-		xJSON, _ := json.Marshal(x)
-		yJSON, _ := json.Marshal(y)
+		xJSON, _ := json.Marshal(x, jsonv1.DefaultOptionsV1())
+		yJSON, _ := json.Marshal(y, jsonv1.DefaultOptionsV1())
 
 		return bytes.Equal(xJSON, yJSON)
 	})
 
-	rawjs := cmp.Comparer(func(x, y json.RawMessage) bool {
+	rawjs := cmp.Comparer(func(x, y jsonv1.RawMessage) bool {
 		var a any
 		var b any
-		_ = json.Unmarshal([]byte(x), &a)
-		_ = json.Unmarshal([]byte(y), &b)
+		_ = json.Unmarshal([]byte(x), &a, jsonv1.DefaultOptionsV1())
+		_ = json.Unmarshal([]byte(y), &b, jsonv1.DefaultOptionsV1())
 
-		xJSON, _ := json.Marshal(a)
-		yJSON, _ := json.Marshal(b)
+		xJSON, _ := json.Marshal(a, jsonv1.DefaultOptionsV1())
+		yJSON, _ := json.Marshal(b, jsonv1.DefaultOptionsV1())
 
 		return bytes.Equal(xJSON, yJSON)
 	})
@@ -544,9 +545,9 @@ func (f *Frame) StringTable(maxFields, maxRows int) (string, error) {
 
 			switch {
 			case f.Fields[colIdx].Type() == FieldTypeJSON:
-				sRow[colIdx] = string(v.(json.RawMessage))
+				sRow[colIdx] = string(v.(jsonv1.RawMessage))
 			case f.Fields[colIdx].Type() == FieldTypeNullableJSON:
-				sRow[colIdx] = string(*v.(*json.RawMessage))
+				sRow[colIdx] = string(*v.(*jsonv1.RawMessage))
 			default:
 				sRow[colIdx] = fmt.Sprintf("%v", val)
 			}

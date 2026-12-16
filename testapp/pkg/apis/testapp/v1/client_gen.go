@@ -3,7 +3,8 @@ package v1
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -50,7 +51,7 @@ func (c *CustomRouteClient) GetHello(ctx context.Context, namespace string, requ
 		return nil, err
 	}
 	cast := GetHelloResponse{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into GetHelloResponse: %w", err)
 	}
@@ -63,7 +64,7 @@ type EchoRequest struct {
 }
 
 func (c *CustomRouteClient) Echo(ctx context.Context, request EchoRequest) (*EchoResponse, error) {
-	body, err := json.Marshal(request.Body)
+	body, err := json.Marshal(request.Body, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to marshal body to JSON: %w", err)
 	}
@@ -77,7 +78,7 @@ func (c *CustomRouteClient) Echo(ctx context.Context, request EchoRequest) (*Ech
 		return nil, err
 	}
 	cast := EchoResponse{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into EchoResponse: %w", err)
 	}

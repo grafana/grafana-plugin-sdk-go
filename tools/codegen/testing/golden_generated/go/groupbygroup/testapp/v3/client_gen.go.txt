@@ -3,7 +3,8 @@ package v3
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -38,7 +39,7 @@ type CreateFoobarRequest struct {
 }
 
 func (c *CustomRouteClient) CreateFoobar(ctx context.Context, namespace string, request CreateFoobarRequest) (*CreateFoobarResponse, error) {
-	body, err := json.Marshal(request.Body)
+	body, err := json.Marshal(request.Body, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to marshal body to JSON: %w", err)
 	}
@@ -52,7 +53,7 @@ func (c *CustomRouteClient) CreateFoobar(ctx context.Context, namespace string, 
 		return nil, err
 	}
 	cast := CreateFoobarResponse{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into CreateFoobarResponse: %w", err)
 	}
@@ -73,7 +74,7 @@ func (c *CustomRouteClient) GetLatestTestKind(ctx context.Context, namespace str
 		return nil, err
 	}
 	cast := TestKind{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into TestKind: %w", err)
 	}

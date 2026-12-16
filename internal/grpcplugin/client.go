@@ -31,7 +31,7 @@ type ClientV3Options struct {
 	TokenExchanger authn.TokenExchanger
 
 	// PluginID, if set, is the audience of every token, which the plugin accepts
-	// for every API group it serves (see plugin.ServeOpts.PluginID). Otherwise each
+	// for every API group it serves (see plugin.Config.PluginID). Otherwise each
 	// token's audience is the request's API group.
 	PluginID string
 
@@ -102,14 +102,14 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (Client,
 	// Diagnostics are newer than the other services: a host whose plugin set
 	// lacks them gets a client that answers codes.Unimplemented, as a plugin
 	// that does not serve them does.
-	diagnostics, err := dispense[pluginv3.DiagnosticsServiceClient](rpcClient, pluginKeyDiagnostics)
-	if err != nil || diagnostics == nil {
-		diagnostics = unimplementedDiagnosticsClient{}
+	diagnostics, err := dispenseOptional(rpcClient, pluginKeyDiagnostics, pluginv3.DiagnosticsServiceClient(unimplementedDiagnosticsClient{}))
+	if err != nil {
+		return nil, err
 	}
 
-	data, err := dispense[pluginv3.DataServiceClient](rpcClient, pluginKeyData)
-	if err != nil || data == nil {
-		data = unimplementedDataClient{}
+	data, err := dispenseOptional(rpcClient, pluginKeyData, pluginv3.DataServiceClient(unimplementedDataClient{}))
+	if err != nil {
+		return nil, err
 	}
 
 	client := &clientV3{admission: admission, conversion: conversion, route: router, diagnostics: diagnostics, data: data}
@@ -141,6 +141,16 @@ func NewClientV3FromConn(conn grpc.ClientConnInterface, opts ClientV3Options) (C
 		return client, nil
 	}
 	return WithAuthentication(client, opts)
+}
+
+// go-plugin reports missing local registrations with this exact error and has no
+// sentinel for it. Other errors (including wrong client types) must remain visible.
+func dispenseOptional[T any](rpcClient plugin.ClientProtocol, key string, fallback T) (T, error) {
+	client, err := dispense[T](rpcClient, key)
+	if err != nil && errors.Unwrap(err) != nil && errors.Unwrap(err).Error() == "unknown plugin type: "+key {
+		return fallback, nil
+	}
+	return client, err
 }
 
 func dispense[T any](rpcClient plugin.ClientProtocol, key string) (T, error) {

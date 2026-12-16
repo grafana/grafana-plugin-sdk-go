@@ -54,7 +54,7 @@ func (f *fakeDiagnostics) CollectMetrics(ctx context.Context, _ *pluginv3.Collec
 	}.Build(), nil
 }
 
-// startPlugin serves diagnostics the way plugin.Serve does in server mode with
+// startPlugin serves diagnostics the way plugin.Run does in server mode with
 // GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true, and returns its address.
 func startPlugin(t *testing.T, diagnostics *fakeDiagnostics) string {
 	t.Helper()

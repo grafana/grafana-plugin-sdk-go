@@ -2,7 +2,8 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/url"
@@ -148,7 +149,7 @@ func (k staticKeys) Get(_ context.Context, keyID string) (*jose.JSONWebKey, erro
 
 func parseSigningKeys(raw string) (staticKeys, error) {
 	var set jose.JSONWebKeySet
-	if err := json.Unmarshal([]byte(raw), &set); err != nil {
+	if err := json.Unmarshal([]byte(raw), &set, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, fmt.Errorf("decode JWKS: %w", err)
 	}
 	if len(set.Keys) == 0 {

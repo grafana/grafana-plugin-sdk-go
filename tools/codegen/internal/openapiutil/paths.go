@@ -2,7 +2,8 @@
 package openapiutil
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -18,27 +19,27 @@ func MergePaths(target, source map[string]spec3.PathProps) (map[string]spec3.Pat
 		target = make(map[string]spec3.PathProps, len(source))
 	}
 	for path, props := range source {
-		base, err := json.Marshal(target[path])
+		base, err := json.Marshal(target[path], jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return nil, err
 		}
-		override, err := json.Marshal(props)
+		override, err := json.Marshal(props, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return nil, err
 		}
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(base, &fields); err != nil {
+		var fields map[string]jsonv1.RawMessage
+		if err := json.Unmarshal(base, &fields, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal(override, &fields); err != nil {
+		if err := json.Unmarshal(override, &fields, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, err
 		}
-		merged, err := json.Marshal(fields)
+		merged, err := json.Marshal(fields, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return nil, err
 		}
 		var result spec3.PathProps
-		if err := json.Unmarshal(merged, &result); err != nil {
+		if err := json.Unmarshal(merged, &result, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, err
 		}
 		target[path] = result

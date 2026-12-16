@@ -6,7 +6,8 @@ package {{.Package}}
 
 import (
 	"embed"
-	"encoding/json"
+	"encoding/json/v2"
+jsonv1 "encoding/json"
 	"fmt"
 
 	"cuelang.org/go/cue"
@@ -45,7 +46,7 @@ func Marshal(obj *{{.TypeName}}, encoder vmux.Encoder, version string) ([]byte, 
     }
 
     // TODO: this is messy, should be a better way
-    j, err := json.Marshal(obj)
+    j, err := json.Marshal(obj, jsonv1.DefaultOptionsV1())
     if err != nil {
         return nil, err
     }

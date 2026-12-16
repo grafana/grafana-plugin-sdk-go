@@ -1,7 +1,8 @@
 package resource
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -30,7 +31,7 @@ func WriteGrafanaAnnotation(annotations map[string]string, field string, value a
 	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
-	marshaled, err := json.Marshal(value)
+	marshaled, err := json.Marshal(value, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
@@ -57,7 +58,7 @@ func ReadGrafanaAnnotation[T any](annotations map[string]string, field string) (
 		// We have to put extra quotes around the string types before unmarshaling
 		val = fmt.Sprintf(`"%s"`, val)
 	}
-	err := json.Unmarshal([]byte(val), into)
+	err := json.Unmarshal([]byte(val), into, jsonv1.DefaultOptionsV1())
 	return *into, err
 }
 

@@ -103,202 +103,107 @@ func (s *settings) options() httpclient.Options {
 	return opts
 }
 
-//gocyclo:ignore
-func parse(jsonData []byte, secureJSONData map[string]string) (*settings, error) {
-	s := &settings{
-		Header: http.Header{},
-	}
+// jsonSettings contains the HTTP fields in spec.jsonData. Unknown plugin fields are preserved separately.
+type jsonSettings struct {
+	Access                string  `json:"access"`
+	URL                   string  `json:"url"`
+	BasicAuthEnabled      bool    `json:"basicAuth"`
+	BasicAuthUser         string  `json:"basicAuthUser"`
+	TLSClientAuth         bool    `json:"tlsAuth"`
+	TLSAuthWithCACert     bool    `json:"tlsAuthWithCACert"`
+	TLSSkipVerify         bool    `json:"tlsSkipVerify"`
+	TLSServerName         string  `json:"serverName"`
+	SigV4Auth             bool    `json:"sigV4Auth"`
+	SigV4Region           string  `json:"sigV4Region"`
+	SigV4AssumeRoleARN    string  `json:"sigV4AssumeRoleArn"`
+	SigV4AuthType         string  `json:"sigV4AuthType"`
+	SigV4ExternalID       string  `json:"sigV4ExternalId"`
+	SigV4Profile          string  `json:"sigV4Profile"`
+	Timeout               float64 `json:"timeout"`
+	DialTimeout           float64 `json:"dialTimeout"`
+	KeepAlive             float64 `json:"httpKeepAlive"`
+	TLSHandshakeTimeout   float64 `json:"httpTLSHandshakeTimeout"`
+	ExpectContinueTimeout float64 `json:"httpExpectContinueTimeout"`
+	IdleConnTimeout       float64 `json:"httpIdleConnTimeout"`
+	MaxConnsPerHost       int     `json:"httpMaxConnsPerHost"`
+	MaxIdleConns          int     `json:"httpMaxIdleConns"`
+	MaxIdleConnsPerHost   int     `json:"httpMaxIdleConnsPerHost"`
+}
 
+func parse(jsonData []byte, secureJSONData map[string]string) (*settings, error) {
+	defaults := httpclient.DefaultTimeoutOptions
+	decoded := jsonSettings{Access: "proxy",
+		Timeout:               defaults.Timeout.Seconds(),
+		DialTimeout:           defaults.DialTimeout.Seconds(),
+		KeepAlive:             defaults.KeepAlive.Seconds(),
+		TLSHandshakeTimeout:   defaults.TLSHandshakeTimeout.Seconds(),
+		ExpectContinueTimeout: defaults.ExpectContinueTimeout.Seconds(),
+		IdleConnTimeout:       defaults.IdleConnTimeout.Seconds(),
+		MaxConnsPerHost:       defaults.MaxConnsPerHost,
+		MaxIdleConns:          defaults.MaxIdleConns,
+		MaxIdleConnsPerHost:   defaults.MaxIdleConnsPerHost,
+	}
 	var dat map[string]any
 	if jsonData != nil {
+		if err := json.Unmarshal(jsonData, &decoded); err != nil {
+			return nil, fmt.Errorf("HTTP settings: %w", err)
+		}
 		if err := json.Unmarshal(jsonData, &dat); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("HTTP settings: %w", err)
 		}
 	}
-
-	if v, exists := dat["access"]; exists {
-		s.Access = v.(string)
-	} else {
-		s.Access = "proxy"
-	}
-
-	if v, exists := dat["url"]; exists {
-		s.URL = v.(string)
-	}
-
-	// Basic auth
-	if v, exists := dat["basicAuth"]; exists {
-		if basicAuth, ok := v.(bool); ok {
-			s.BasicAuthEnabled = basicAuth
-		}
+	s := &settings{
+		Header: http.Header{}, JSONData: dat, SecureJSONData: secureJSONData,
+		Access:                decoded.Access,
+		URL:                   decoded.URL,
+		BasicAuthEnabled:      decoded.BasicAuthEnabled,
+		BasicAuthUser:         decoded.BasicAuthUser,
+		TLSClientAuth:         decoded.TLSClientAuth,
+		TLSAuthWithCACert:     decoded.TLSAuthWithCACert,
+		TLSSkipVerify:         decoded.TLSSkipVerify,
+		TLSServerName:         decoded.TLSServerName,
+		SigV4Auth:             decoded.SigV4Auth,
+		SigV4Region:           decoded.SigV4Region,
+		SigV4AssumeRoleARN:    decoded.SigV4AssumeRoleARN,
+		SigV4AuthType:         decoded.SigV4AuthType,
+		SigV4ExternalID:       decoded.SigV4ExternalID,
+		SigV4Profile:          decoded.SigV4Profile,
+		Timeout:               time.Duration(decoded.Timeout) * time.Second,
+		DialTimeout:           time.Duration(decoded.DialTimeout) * time.Second,
+		KeepAlive:             time.Duration(decoded.KeepAlive) * time.Second,
+		TLSHandshakeTimeout:   time.Duration(decoded.TLSHandshakeTimeout) * time.Second,
+		ExpectContinueTimeout: time.Duration(decoded.ExpectContinueTimeout) * time.Second,
+		IdleConnTimeout:       time.Duration(decoded.IdleConnTimeout) * time.Second,
+		MaxConnsPerHost:       decoded.MaxConnsPerHost,
+		MaxIdleConns:          decoded.MaxIdleConns,
+		MaxIdleConnsPerHost:   decoded.MaxIdleConnsPerHost,
 	}
 	if s.BasicAuthEnabled {
-		if v, exists := dat["basicAuthUser"]; exists {
-			s.BasicAuthUser = v.(string)
-		}
-		if v, exists := secureJSONData["basicAuthPassword"]; exists {
-			s.BasicAuthPassword = v
-		}
+		s.BasicAuthPassword = secureJSONData["basicAuthPassword"]
 	}
-
-	// Timeouts
-	if v, exists := dat["timeout"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.Timeout = time.Duration(iv) * time.Second
-		}
-	} else {
-		s.Timeout = httpclient.DefaultTimeoutOptions.Timeout
-	}
-
-	if v, exists := dat["dialTimeout"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.DialTimeout = time.Duration(iv) * time.Second
-		}
-	} else {
-		s.DialTimeout = httpclient.DefaultTimeoutOptions.DialTimeout
-	}
-
-	if v, exists := dat["httpKeepAlive"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.KeepAlive = time.Duration(iv) * time.Second
-		}
-	} else {
-		s.KeepAlive = httpclient.DefaultTimeoutOptions.KeepAlive
-	}
-
-	if v, exists := dat["httpTLSHandshakeTimeout"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.TLSHandshakeTimeout = time.Duration(iv) * time.Second
-		}
-	} else {
-		s.TLSHandshakeTimeout = httpclient.DefaultTimeoutOptions.TLSHandshakeTimeout
-	}
-
-	if v, exists := dat["httpExpectContinueTimeout"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.ExpectContinueTimeout = time.Duration(iv) * time.Second
-		}
-	} else {
-		s.ExpectContinueTimeout = httpclient.DefaultTimeoutOptions.ExpectContinueTimeout
-	}
-
-	if v, exists := dat["httpMaxConnsPerHost"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.MaxConnsPerHost = int(iv)
-		}
-	} else {
-		s.MaxConnsPerHost = httpclient.DefaultTimeoutOptions.MaxConnsPerHost
-	}
-
-	if v, exists := dat["httpMaxIdleConns"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.MaxIdleConns = int(iv)
-		}
-	} else {
-		s.MaxIdleConns = httpclient.DefaultTimeoutOptions.MaxIdleConns
-	}
-
-	if v, exists := dat["httpMaxIdleConnsPerHost"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.MaxIdleConnsPerHost = int(iv)
-		}
-	} else {
-		s.MaxIdleConnsPerHost = httpclient.DefaultTimeoutOptions.MaxIdleConnsPerHost
-	}
-
-	if v, exists := dat["httpIdleConnTimeout"]; exists {
-		if iv, ok := v.(float64); ok {
-			s.IdleConnTimeout = time.Duration(iv) * time.Second
-		}
-	} else {
-		s.IdleConnTimeout = httpclient.DefaultTimeoutOptions.IdleConnTimeout
-	}
-
-	// TLS
-	if v, exists := dat["tlsAuth"]; exists {
-		if tlsClientAuth, ok := v.(bool); ok {
-			s.TLSClientAuth = tlsClientAuth
-		}
-	}
-	if v, exists := dat["tlsAuthWithCACert"]; exists {
-		if tslAuthCert, ok := v.(bool); ok {
-			s.TLSAuthWithCACert = tslAuthCert
-		}
-	}
-	if v, exists := dat["tlsSkipVerify"]; exists {
-		if tlsSkipVerify, ok := v.(bool); ok {
-			s.TLSSkipVerify = tlsSkipVerify
-		}
-	}
-
 	if s.TLSClientAuth || s.TLSAuthWithCACert {
-		if v, exists := dat["serverName"]; exists {
-			s.TLSServerName = v.(string)
-		}
-		if v, exists := secureJSONData["tlsCACert"]; exists {
-			s.TLSCACert = v
-		}
-		if v, exists := secureJSONData["tlsClientCert"]; exists {
-			s.TLSClientCert = v
-		}
-		if v, exists := secureJSONData["tlsClientKey"]; exists {
-			s.TLSClientKey = v
-		}
+		s.TLSCACert = secureJSONData["tlsCACert"]
+		s.TLSClientCert = secureJSONData["tlsClientCert"]
+		s.TLSClientKey = secureJSONData["tlsClientKey"]
 	}
-
-	// SigV4
-	if v, exists := dat["sigV4Auth"]; exists {
-		if sigV4Auth, ok := v.(bool); ok {
-			s.SigV4Auth = sigV4Auth
-		}
-	}
-
 	if s.SigV4Auth {
-		if v, exists := dat["sigV4Region"]; exists {
-			s.SigV4Region = v.(string)
-		}
-		if v, exists := dat["sigV4AssumeRoleArn"]; exists {
-			s.SigV4AssumeRoleARN = v.(string)
-		}
-		if v, exists := dat["sigV4AuthType"]; exists {
-			s.SigV4AuthType = v.(string)
-		}
-		if v, exists := dat["sigV4ExternalId"]; exists {
-			s.SigV4ExternalID = v.(string)
-		}
-		if v, exists := dat["sigV4Profile"]; exists {
-			s.SigV4Profile = v.(string)
-		}
-		if v, exists := secureJSONData["sigV4AccessKey"]; exists {
-			s.SigV4AccessKey = v
-		}
-		if v, exists := secureJSONData["sigV4SecretKey"]; exists {
-			s.SigV4SecretKey = v
-		}
-		if v, exists := secureJSONData["sigV4SessionToken"]; exists {
-			s.SigV4SessionToken = v
-		}
+		s.SigV4AccessKey = secureJSONData["sigV4AccessKey"]
+		s.SigV4SecretKey = secureJSONData["sigV4SecretKey"]
+		s.SigV4SessionToken = secureJSONData["sigV4SessionToken"]
 	}
-
-	// headers
-	index := 1
-	for {
-		headerNameSuffix := fmt.Sprintf("httpHeaderName%d", index)
-		headerValueSuffix := fmt.Sprintf("httpHeaderValue%d", index)
-
-		if key, exists := dat[headerNameSuffix]; exists {
-			if value, exists := secureJSONData[headerValueSuffix]; exists {
-				s.Header.Add(key.(string), value)
-			}
-		} else {
-			// No (more) header values are available
+	for index := 1; ; index++ {
+		field := fmt.Sprintf("httpHeaderName%d", index)
+		value, exists := dat[field]
+		if !exists {
 			break
 		}
-		index++
+		name, ok := value.(string)
+		if !ok {
+			return nil, fmt.Errorf("HTTP settings: %s must be a string", field)
+		}
+		if value, exists := secureJSONData[fmt.Sprintf("httpHeaderValue%d", index)]; exists {
+			s.Header.Add(name, value)
+		}
 	}
-
-	s.JSONData = dat
-	s.SecureJSONData = secureJSONData
-
 	return s, nil
 }

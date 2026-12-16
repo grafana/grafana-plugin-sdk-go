@@ -1,7 +1,8 @@
 package apiclient
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 
@@ -70,7 +71,7 @@ func ParseKubernetesError(responseBytes []byte, statusCode int, err error) error
 	if len(responseBytes) > 0 {
 		var parsed metav1.Status
 		// If we can parse the response body, use the error contained there instead, because it's clearer
-		if e := json.Unmarshal(responseBytes, &parsed);
+		if e := json.Unmarshal(responseBytes, &parsed, jsonv1.DefaultOptionsV1());
 		// Make sure the response is a valid Kubernetes status object
 		e == nil &&
 			parsed.APIVersion == StatusAPIVersion &&

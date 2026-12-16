@@ -3,7 +3,8 @@ package featureflags
 import (
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -123,7 +124,7 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 	}
 
 	if attrs != "" {
-		if err := json.Unmarshal([]byte(attrs), &cfg.ContextAttrs); err != nil {
+		if err := json.Unmarshal([]byte(attrs), &cfg.ContextAttrs, jsonv1.DefaultOptionsV1()); err != nil {
 			return Config{}, fmt.Errorf("featureflags: parsing %s, value must be a JSON object of string attributes: %w", env.OpenFeatureContext, err)
 		}
 	}

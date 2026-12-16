@@ -35,8 +35,8 @@ These are settled. Changing one means updating this list and the design doc.
 | Modules | One runtime module (`…/v3`) holds everything plugins link. Build tooling is a separate module, `…/tools/v3` in `tools/`, so it never enters a plugin's graph. `magefiles/` is a module of its own. No `go.work`. |
 | API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. |
-| App plugins | `plugin.Serve(plugin.ServeOpts{...})` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
-| App-sdk packages | Keep manifest, resource, routing and client models. Remove `app.Provider`, `app.Config`, `app.App`, `simple.App` and `plugin/appadapter`. A plugin constructs dependencies and registers generated service handlers directly with `plugin.Serve`. `routes.NewRouteHandler` adapts a standard HTTP handler to the route service. |
+| App plugins | `plugin.Run(plugin.Config{...})` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
+| App-sdk packages | Keep manifest, resource, routing and client models. Remove `app.Provider`, `app.Config`, `app.App`, `simple.App` and `plugin/appadapter`. A plugin constructs dependencies and registers generated service handlers directly with `plugin.Run`. `routes.NewRouteHandler` adapts a standard HTTP handler to the route service. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
 | SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
@@ -51,7 +51,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
 | Settings | Settings are passed explicitly as a `ResourceObject` on each request. `httpsettings.Options`, `ProxyOptions` and `ProxyClient` read `spec.jsonData` and the message's decrypted secure values; no instance-settings types or numeric IDs. Basic-auth fields live in `jsonData`. HTTP metric labels retain their names, using the resource name for identity and API group for type; the default SOCKS username is the resource name. The full `AppSettings` and `DataSourceSettings` kind schemas remain phase 2 work. |
 | Environment | Package `env` names every environment variable the SDK reads, and reads them (`env.Get`, `env.Lookup`, with fallback to legacy names). It imports only the standard library. A forbidigo rule in `.golangci.toml` stops other packages calling `os.Getenv` or `os.LookupEnv`, and `internal/optionaldeps` checks that `env` links only the standard library. v3 has no `GrafanaCfg`: nothing sets per-request Grafana configuration, so the proxy settings and the response limit come from `env` alone. |
-| Tracing | `plugin.Serve` sets up the global provider automatically from environment settings, with service attributes from the plugin ID and build info. There is no `ServeOpts.Tracing` or public provider-options type. Plugins use `otel.Tracer` and add attributes to individual spans. |
+| Tracing | `plugin.Run` sets up the global provider automatically from environment settings, with service attributes from the plugin ID and build info. There is no `Config.Tracing` or public provider-options type. Plugins use `otel.Tracer` and add attributes to individual spans. |
 | Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON that Grafana reads from a plugin's stderr. Done. |
 | JSON | `encoding/json/v2` is the only codec; json-iterator and `GF_PLUGIN_JSON_V2` are gone ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added the codecs to v0 as an opt-in). `Frame`, `Frames`, `Labels`, `Threshold`, `QueryDataResponse` and `DataResponse` have `MarshalJSONTo` and `UnmarshalJSONFrom` methods, so `encoding/json` and `encoding/json/v2` stream them. Done. |
 | Arrow | Off by default. A plugin opts in by importing `…/v3/data/arrow`. |
@@ -60,9 +60,30 @@ These are settled. Changing one means updating this list and the design doc.
 | Opt-in packages | `data/arrow` and `featureflags` stay in the main module, and only the plugins that import them link arrow-go or OpenFeature. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
 | OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi` itself links it: nothing else in the runtime module imports `openapi`. |
 | Served OpenAPI | Build tooling calls `openapi.Build` or `grafana-plugin-sdk write-openapi` to render a full group/version document, including CRUD, status, discovery and eligible generic routes. Generated built-in contracts come from Grafana's offline exporter; parity fixtures compare complete documents. Example processing is moved from Grafana under Apache-2.0, as authorized by the repository owner. No Grafana or Kubernetes API-server dependencies are added. Grafana adoption of the shared renderer is a follow-up; see [OpenAPI generation](../openapi.md). |
-| v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `ServeOpts.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
+| v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `Config.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
+
+### Review follow-up (2026-12-16)
+
+- `plugin.Run` owns the tracing provider it creates and defers its cleanup before
+  authentication setup. Serving functions do not shut down a global provider.
+  Tracing validates propagation before creating exporters and closes exporters
+  when provider construction fails.
+- Host clients expose narrow admission, conversion and diagnostics client interfaces,
+  alongside route and data clients. They use generated messages without embedding
+  generated server interfaces. Only absent optional go-plugin registrations fall
+  back to Unimplemented; initialization and type errors are returned.
+- HTTP settings decode known fields into typed values and return errors for wrong
+  types. Plugin-specific JSON fields and decrypted values remain available unchanged.
+- JSON codecs, including generated resource clients and codecs, use `encoding/json/v2`.
+  Explicit compatibility options preserve existing wire semantics. `encoding/json`
+  remains available for RawMessage, Number and compatibility options, and in tests
+  that exercise legacy callers; lint rejects its encoding and decoding functions
+  in production code. Proxy declarations retain strict case, duplicate-name and
+  unknown-member validation, and preserve large numbers.
+- OpenAPI generation rewrites built-in operation versions before inserting kind
+  names, so a kind's `V1` suffix is preserved.
 
 ## The protobuf types are the API
 
@@ -81,7 +102,7 @@ v0's `backend` package sits between the wire and the plugin:
 v3 removes that layer:
 
 - **Generated types:** handlers implement the generated service interfaces, or the
-  `ServeOpts.Handlers.Health` handler with the generated request and response.
+  `Config.Handlers.Health` handler with the generated request and response.
 - **Generated accessors:** requests are read with the generated getters, and responses are built with
   the generated builders (protobuf edition 2024, opaque API).
 - **No conversion:** the message that came off the wire reaches the handler, and the handler's response
@@ -92,16 +113,20 @@ v3 removes that layer:
 
 Direct setup (2026-12-16):
 
-- `plugin.Serve(ServeOpts)` groups route, admission, conversion and data service implementations
-  and a health-check handler under `ServeOpts.Handlers`. Process configuration, runners and probes
-  remain on `ServeOpts`. Only configured services are registered; omitted services are absent
+The entry point is `plugin.Run(plugin.Config{...})`. `Run` covers both serving gRPC
+and executing named runners. Its implementation is in `plugin/run.go`, configuration
+is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
+
+- `plugin.Run(Config)` groups route, admission, conversion and data service implementations
+  and a health-check handler under `Config.Handlers`. Process configuration, runners and probes
+  remain on `Config`. Only configured services are registered; omitted services are absent
   from gRPC discovery and return Unimplemented. Diagnostics remain configured by the SDK for
   metrics from the default Prometheus gatherer, even without a resource health handler.
-- There is no provider or application container. `app` retains manifest models; runner lifecycle is owned by `plugin.Serve`;
+- There is no provider or application container. `app` retains manifest models; runner lifecycle is owned by `plugin.Run`;
   the `simple` package and app adapters are removed. Admission and conversion handlers decode their
   own generated resource types and return the protobuf responses directly.
 - `routes.NewRouteHandler` owns the HTTP-to-CallRoute adapter and its tests. Plugins register
-  its result as `ServeOpts.Handlers.RouteHandler`; the adapter does not depend on `plugin`.
+  its result as `Config.Handlers.RouteHandler`; the adapter does not depend on `plugin`.
 - `plugin.Handlers`, `HealthCheckHandler` and `HealthCheckFunc` are author-facing types.
   Handler fields use generated protobuf service interfaces directly. The `service` package is
   removed. `internal/grpcplugin.NewPluginSet` accepts generated server interfaces and resolved
@@ -111,11 +136,11 @@ Direct setup (2026-12-16):
   authentication delegation and client registrations. Both host-client constructors support streaming
   `QueryChunkedData`, with token exchange scoped to the settings resource's group and namespace
   (or the plugin ID when no group is supplied). An absent Data service returns Unimplemented.
-  Plugins use `plugin.Serve`.
+  Plugins use `plugin.Run`.
 - `PluginID` defaults to build info. Authentication resolves from the environment using the
-  plugin ID plus each optional `ServeOpts.Manifest`'s served API group. Outgoing token audiences
+  plugin ID plus each optional `Config.Manifest`'s served API group. Outgoing token audiences
   from `app.TokenExchangeAudiences` include dependencies and are not used for incoming verification.
-  `plugin.Serve` resolves authentication once; internal serving consumes those resolved settings.
+  `plugin.Run` resolves authentication once; internal serving consumes those resolved settings.
   Duplicate and empty served groups are ignored. There is no author-facing authentication-settings field.
   A manifest is not needed to start a plugin. API clients are constructed explicitly with
   `grafanaclient.New(grafanaclient.WithAudiences(audiences...))` when needed. `app.TokenExchangeAudiences` derives
@@ -203,7 +228,7 @@ Done:
   (`0224a12`).
 - [x] Port an app: [app-examples#153](https://github.com/grafana/app-examples/pull/153) builds the todo
   app on v3 with no app-sdk and no v0, and ran in Grafana nightly unchanged (13% smaller then).
-  At `c657b98` it registers admission and conversion handlers with `plugin.Serve`, builds its
+  At `c657b98` it registers admission and conversion handlers with `plugin.Run`, builds its
   clients with `grafanaclient.New` and `apiclient.NewClientRegistry`, and is 38% smaller than on
   `main` (26.0 MB against 41.8 MB). Its watchers wait for resource events (`TODO(resourcebus)`).
 - [x] Serve health checks and metrics to apps: `DiagnosticsService` under the go-plugin key
@@ -216,7 +241,7 @@ Done:
   ported example-appsdktest-app with its v2 handlers unchanged, 20% smaller. Removed again
   with `PluginContext` (see the decisions). #154 now moves those handlers to a route and
   `Handlers.Health`. At `c657b98` it also registers admission, its go-restful routes through
-  `routes.NewRouteHandler` and two runners with `plugin.Serve`, and is 36% smaller than on `main`
+  `routes.NewRouteHandler` and two runners with `plugin.Run`, and is 36% smaller than on `main`
   (27.7 MB against 43.0 MB). Its health check and `resources` calls need Grafana changes
   (grafana#140081).
 - [x] Remove pluginv2 and instance management. Deleted:
@@ -288,7 +313,7 @@ Done:
   the other generated files.
 - [x] Serve `DataService` over v3. A plugin answers data queries by implementing
   `pluginv3.DataServiceServer` (`QueryChunkedData` on the generated request and stream).
-  `ServeOpts.Handlers.DataQuery` registers it as `v3-data` in subprocess and server mode;
+  `Config.Handlers.DataQuery` registers it as `v3-data` in subprocess and server mode;
   an omitted handler answers `Unimplemented`. Like a health check,
   a data request carries the settings object: a verified token needs its API group or the plugin ID
   as its audience, and its namespace is checked as for routes. Metrics carry no settings, so they need
@@ -390,7 +415,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   back instance management only if plugins need it.
 - [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v3 handler interfaces.
 - [x] Replace the app container with direct setup. Removed `app.Provider`, `app.Config`, `app.App`,
-  `simple.App` and `plugin/appadapter`; `plugin.Serve(ServeOpts)` registers generated handlers directly.
+  `simple.App` and `plugin/appadapter`; `plugin.Run(Config)` registers generated handlers directly.
 - [x] Make `encoding/json/v2` the only JSON codec and remove json-iterator. `backend`, `data` and the
   `v0alpha1` query types no longer link json-iterator. It is still linked by every package that
   uses `metav1`, through `k8s.io/apimachinery/pkg/runtime` and structured-merge-diff v6, until
@@ -452,7 +477,7 @@ removed, found these. Each one needs one mechanism before GA. Items marked *(cli
 removal of client-go, `operator` and webhooks (`6be08fb`).
 
 - [x] **Tracing: three setups.**
-  - `plugin.ServeOpts.Tracing` runs `internal/serve.SetupTracer`. It is configured by
+  - `plugin.Run` runs `internal/serve.SetupTracer` automatically. It is configured by
     Grafana's `GF_INSTANCE_OTLP_*` variables, with the Jaeger remote sampler and Pyroscope span
     linking (`internal/tracerprovider`).
   - `simple.SetTraceProvider(OpenTelemetryConfig)` is app-sdk's explicit host, port and connection
@@ -461,7 +486,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
     starts its spans from them), `backend/tracing.DefaultTracer` with its contextual tracer, and the
     `backend.NewTracingMiddleware(tracer)` argument. `operator.SetTracer` went with `operator`.
 
-  Keep the environment-driven setup that `plugin.Serve` runs. Delete `simple.SetTraceProvider` and the
+  Keep the environment-driven setup that `plugin.Run` runs. Delete `simple.SetTraceProvider` and the
   package setters; packages call `otel.Tracer(name)` on the global provider.
 
   Done: `simple.SetTraceProvider`, the `apiclient` tracer setters (formerly `k8s`), and
@@ -493,7 +518,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   - `logging/plugin.go`, `internal/sdkjson`, `experimental/http_logger` and `internal/standalone`.
 
   Plugins construct their own dependencies. Make one configuration package that lists every
-  variable, read once by `plugin.Serve` and passed down. This absorbs the phase 3 item that removes
+  variable, read once by `plugin.Run` and passed down. This absorbs the phase 3 item that removes
   `GrafanaConfig`.
 
   Step one is done: package `env` names every variable and is the only package that reads the
@@ -502,7 +527,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   `config` with them. `GrafanaCfg` was removed in phase 3. `GrafanaCfg.AppURL` and
   `PluginAppClientSecret`, with their `GF_APP_URL` and `GF_PLUGIN_APP_CLIENT_SECRET` fallbacks, are
   removed: Grafana's public URL and a per-instance client secret are not multi-tenant values, so v3
-  plugins should not depend on them. Left: read the variables once in `plugin.Serve` and pass the
+  plugins should not depend on them. Left: read the variables once in `plugin.Run` and pass the
   values down.
 - [x] **Token exchange: two implementations.** `backend/auth` (`exchange.go`, `transport.go`, used by
   `grafanaclient`) and `k8s/token_exchange.go`. Done *(client work)*:
@@ -515,7 +540,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   and `grafanaclient.New` builds it. `backend/httpclient`, for a datasource's own upstream, stays
   separate.
 - [x] **Health: process and resource checks.** `Runnable.HealthCheck` and the optional `Healthy`
-  callback contribute to `/healthz`; `Ready` controls `/readyz`. `ServeOpts.Handlers.Health` uses
+  callback contribute to `/healthz`; `Ready` controls `/readyz`. `Config.Handlers.Health` uses
   the generated types for resource checks. The `health.Check` and `Checker` interfaces are removed,
   along with `backend`'s hand-written types and the `v0adapter` mirrors.
 - [ ] **Errors: two vocabularies.**
@@ -531,13 +556,13 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
 
   `error_source` stays a string in `QueryChunkedDataResponse` and `CheckHealthResponse`, not an
   enum. Several layers set it, and the values they use are not known when the protobuf is compiled.
-- [x] **Handler contracts: one.** `plugin.ServeOpts` registers generated service handlers and a
+- [x] **Handler contracts: one.** `plugin.Config` registers generated service handlers and a
   health-check function. There is no `app.App` contract or app adapter layer.
 - [x] **Settings: one request shape.** `httpsettings` consumes `ResourceObject` directly,
   reading `spec.jsonData` and decrypted secure values. `backend.AppInstanceSettings` and
   `DataSourceInstanceSettings` are removed. Phase 2 still defines the complete kind schemas.
-- [x] **Runners: one lifecycle.** `ServeOpts.Runners` is the single runner list.
-  `plugin.Serve` selects, starts, cancels and joins it. `MultiRunner`, `SingletonRunner` and
+- [x] **Runners: one lifecycle.** `Config.Runners` is the single runner list.
+  `plugin.Run` selects, starts, cancels and joins it. `MultiRunner`, `SingletonRunner` and
   `DynamicMultiRunner` were removed; no production callers needed their separate lifecycle rules.
 - [ ] **Resource clients and stores: seven client types and three stores.**
   - Clients in `resource`: `Client`, `SchemalessClient`, `TypedClient`, `NamespacedClient`,

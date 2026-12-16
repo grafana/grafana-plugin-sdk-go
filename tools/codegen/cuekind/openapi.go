@@ -1,8 +1,9 @@
 package cuekind
 
 import (
-	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -95,9 +96,16 @@ func parseOpenAPIRoutes(data []byte, group, version string) (app.ManifestVersion
 		return routes, fmt.Errorf("error converting YAML to JSON: %w", err)
 	}
 	var raw map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(jsonData))
-	decoder.UseNumber()
-	if err := decoder.Decode(&raw); err != nil {
+	if err := json.Unmarshal(jsonData, &raw, json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec *jsontext.Decoder, value *any) error {
+		if dec.PeekKind() != '0' {
+			return errors.ErrUnsupported
+		}
+		raw, err := dec.ReadValue()
+		if err == nil {
+			*value = jsonv1.Number(raw)
+		}
+		return err
+	}))); err != nil {
 		return routes, err
 	}
 	apiVersion, ok := raw["openapi"].(string)
@@ -383,16 +391,14 @@ func restoreProxyExtensions(doc *spec3.OpenAPI, source any) error {
 			if !ok {
 				continue
 			}
-			var buf bytes.Buffer
-			encoder := json.NewEncoder(&buf)
-			encoder.SetEscapeHTML(false)
-			if err := encoder.Encode(value); err != nil {
+			raw, err := json.Marshal(value)
+			if err != nil {
 				return err
 			}
 			if op.Extensions == nil {
 				op.Extensions = spec.Extensions{}
 			}
-			op.Extensions[app.OpenAPIExtensionProxy] = json.RawMessage(bytes.TrimSpace(buf.Bytes()))
+			op.Extensions[app.OpenAPIExtensionProxy] = jsonv1.RawMessage(raw)
 		}
 	}
 	return nil

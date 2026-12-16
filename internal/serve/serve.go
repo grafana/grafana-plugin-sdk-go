@@ -25,7 +25,6 @@ import (
 	"github.com/hashicorp/go-plugin"
 	"github.com/prometheus/client_golang/prometheus"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
-	"go.opentelemetry.io/otel"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
@@ -36,7 +35,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/standalone"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -51,7 +49,7 @@ type Options struct {
 	// Plugins are served on the plugin's gRPC server. Each must implement plugin.GRPCPlugin.
 	Plugins plugin.PluginSet
 
-	// Authentication is resolved by plugin.Serve before registration and serving.
+	// Authentication is resolved by plugin.Run before registration and serving.
 	Authentication auth.Settings
 
 	// Start begins background work when the gRPC server is initialized. Its returned function
@@ -68,7 +66,6 @@ type Options struct {
 
 // Run runs background work without a server, canceling it on SIGINT or SIGTERM.
 func Run(work func(context.Context) error) error {
-	defer shutdownTracer()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	return work(ctx)
@@ -78,8 +75,6 @@ func Run(work func(context.Context) error) error {
 // env.ServerAddress is set, in standalone mode when debugging, or else over go-plugin,
 // as a process Grafana starts.
 func Manage(opts Options) error {
-	defer shutdownTracer()
-
 	if s, enabled, err := ServerSettingsFromEnv(); err != nil {
 		return err
 	} else if enabled {
@@ -347,20 +342,6 @@ func serverMetrics() *grpc_prometheus.ServerMetrics {
 func handlePanic(p any) error {
 	logging.DefaultLogger.Error("panic triggered", "error", p, "stack", string(debug.Stack()))
 	return status.Errorf(codes.Unknown, "panic triggered: %v", p)
-}
-
-// shutdownTracer flushes the tracer provider that SetupTracer installed, if any.
-func shutdownTracer() {
-	tp, ok := otel.GetTracerProvider().(tracerprovider.TracerProvider)
-	if !ok {
-		return
-	}
-	logging.DefaultLogger.Debug("Closing tracing")
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := tp.Shutdown(ctx); err != nil {
-		logging.DefaultLogger.Error("error while shutting down tracer", "error", err)
-	}
 }
 
 func pluginNames(plugins plugin.PluginSet) []string {

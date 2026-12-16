@@ -18,9 +18,9 @@ import (
 const Name = "testapp"
 
 // New registers the test app's handlers, process probes and background work.
-func New() plugin.ServeOpts {
+func New() plugin.Config {
 	h := &handlers{}
-	return plugin.ServeOpts{
+	return plugin.Config{
 		PluginID: Name,
 		Manifest: []app.Manifest{manifestdata.LocalManifest()},
 

@@ -1,7 +1,8 @@
 package resource
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 
@@ -21,7 +22,7 @@ type UntypedObject struct {
 	// Spec is an untyped map representing the spec data
 	Spec map[string]any `json:"spec"`
 	// Subresources contains all subresources in raw JSON bytes
-	Subresources map[string]json.RawMessage
+	Subresources map[string]jsonv1.RawMessage
 	// Optional secure values
 	Secure InlineSecureValues `json:"secure,omitempty" yaml:"secure,omitempty"`
 }
@@ -55,44 +56,44 @@ func (u *UntypedObject) GetSubresource(key string) (any, bool) {
 }
 
 func (u *UntypedObject) SetSubresource(key string, val any) error {
-	cast, ok := val.(json.RawMessage)
+	cast, ok := val.(jsonv1.RawMessage)
 	if !ok {
 		if check, ok := val.([]byte); ok {
 			cast = check
 		} else {
 			var err error
-			cast, err = json.Marshal(val)
+			cast, err = json.Marshal(val, jsonv1.DefaultOptionsV1())
 			if err != nil {
 				return err
 			}
 		}
 	}
 	if u.Subresources == nil {
-		u.Subresources = make(map[string]json.RawMessage)
+		u.Subresources = make(map[string]jsonv1.RawMessage)
 	}
 	u.Subresources[key] = cast
 	return nil
 }
 
 func (u *UntypedObject) UnmarshalJSON(data []byte) error {
-	m := make(map[string]json.RawMessage)
-	err := json.Unmarshal(data, &m)
+	m := make(map[string]jsonv1.RawMessage)
+	err := json.Unmarshal(data, &m, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
-	if err = json.Unmarshal(m["apiVersion"], &u.APIVersion); err != nil {
+	if err = json.Unmarshal(m["apiVersion"], &u.APIVersion, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error reading apiVersion: %w", err)
 	}
-	if err = json.Unmarshal(m["kind"], &u.Kind); err != nil {
+	if err = json.Unmarshal(m["kind"], &u.Kind, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error reading kind: %w", err)
 	}
-	if err = json.Unmarshal(m["metadata"], &u.ObjectMeta); err != nil {
+	if err = json.Unmarshal(m["metadata"], &u.ObjectMeta, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error reading metadata: %w", err)
 	}
 	u.Secure = nil
 	for k, v := range m {
 		if k == "secure" {
-			if err := json.Unmarshal(v, &u.Secure); err != nil {
+			if err := json.Unmarshal(v, &u.Secure, jsonv1.DefaultOptionsV1()); err != nil {
 				return err
 			}
 			continue
@@ -102,13 +103,13 @@ func (u *UntypedObject) UnmarshalJSON(data []byte) error {
 		}
 		if k == "spec" {
 			u.Spec = make(map[string]any)
-			if err = json.Unmarshal(v, &u.Spec); err != nil {
+			if err = json.Unmarshal(v, &u.Spec, jsonv1.DefaultOptionsV1()); err != nil {
 				return err
 			}
 			continue
 		}
 		if u.Subresources == nil {
-			u.Subresources = make(map[string]json.RawMessage)
+			u.Subresources = make(map[string]jsonv1.RawMessage)
 		}
 		u.Subresources[k] = v
 	}
@@ -127,7 +128,7 @@ func (u *UntypedObject) MarshalJSON() ([]byte, error) {
 	if len(u.Secure) > 0 {
 		m["secure"] = u.Secure
 	}
-	return json.Marshal(m)
+	return json.Marshal(m, jsonv1.DefaultOptionsV1())
 }
 
 // DeepCopyObject creates a copy of the object, using JSON marshaling to copy the spec,
@@ -143,14 +144,14 @@ func (u *UntypedObject) DeepCopyObject() runtime.Object {
 	// Copying spec is just json marshal/unmarshal--it's a bit slower, but less complicated for now
 	// Efficient implementations of Copy()/DeepCopyObject() should be bespoke in implementations of Object2
 	if len(u.Spec) > 0 {
-		specBytes, err := json.Marshal(u.Spec)
+		specBytes, err := json.Marshal(u.Spec, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			// We really shouldn't end up here, but we don't want to panic. So we actually do nothing
-		} else if err := json.Unmarshal(specBytes, &cpy.Spec); err != nil {
+		} else if err := json.Unmarshal(specBytes, &cpy.Spec, jsonv1.DefaultOptionsV1()); err != nil {
 			// Again, we shouldn't be hitting here with normal data, but we don't want to panic
 		}
 	}
-	cpy.Subresources = make(map[string]json.RawMessage)
+	cpy.Subresources = make(map[string]jsonv1.RawMessage)
 	for k, v := range u.Subresources {
 		srCopy := make([]byte, len(v))
 		copy(srCopy, v)

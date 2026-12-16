@@ -5,7 +5,9 @@
 package v1alpha2
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -17,12 +19,12 @@ type AppManifestJSONCodec struct{}
 
 // Read reads JSON-encoded bytes from `reader` and unmarshals them into `into`
 func (*AppManifestJSONCodec) Read(reader io.Reader, into runtime.Object) error {
-	return json.NewDecoder(reader).Decode(into)
+	return json.UnmarshalDecode(jsontext.NewDecoder(reader), into, jsonv1.DefaultOptionsV1())
 }
 
 // Write writes JSON-encoded bytes into `writer` marshaled from `from`
 func (*AppManifestJSONCodec) Write(writer io.Writer, from runtime.Object) error {
-	return json.NewEncoder(writer).Encode(from)
+	return json.MarshalWrite(writer, from, jsonv1.DefaultOptionsV1())
 }
 
 // Interface compliance checks

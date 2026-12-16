@@ -1,7 +1,8 @@
 package apiclient
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"reflect"
 	"strings"
@@ -14,14 +15,14 @@ import (
 
 type k8sListWithItems struct {
 	metav1.TypeMeta `json:",inline"`
-	Metadata        metav1.ListMeta   `json:"metadata"`
-	Items           []json.RawMessage `json:"items"`
+	Metadata        metav1.ListMeta     `json:"metadata"`
+	Items           []jsonv1.RawMessage `json:"items"`
 }
 
 //nolint:staticcheck
 func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([]byte) (runtime.Object, error)) error {
 	um := k8sListWithItems{}
-	err := json.Unmarshal(raw, &um)
+	err := json.Unmarshal(raw, &um, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
@@ -100,7 +101,7 @@ func marshalJSONPatch(patch resource.PatchRequest) ([]byte, error) {
 		}
 		patch.Operations[idx] = op
 	}
-	return json.Marshal(patch.Operations)
+	return json.Marshal(patch.Operations, jsonv1.DefaultOptionsV1())
 }
 
 func getV1ObjectMetaFields() map[string]struct{} {

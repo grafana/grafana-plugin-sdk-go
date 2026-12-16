@@ -1,7 +1,8 @@
 package data
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 )
@@ -41,27 +42,27 @@ type ValueMapping interface {
 type ValueMappings []ValueMapping
 
 type valueMappingJSON struct {
-	Type    mappingType     `json:"type"`
-	Options json.RawMessage `json:"options"`
+	Type    mappingType       `json:"type"`
+	Options jsonv1.RawMessage `json:"options"`
 }
 
 // MarshalJSON writes the results as json
 func (m ValueMappings) MarshalJSON() ([]byte, error) {
 	out := make([]valueMappingJSON, len(m))
 	for i, v := range m {
-		options, err := json.Marshal(v)
+		options, err := json.Marshal(v, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return nil, err
 		}
 		out[i] = valueMappingJSON{Type: v.getType(), Options: options}
 	}
-	return json.Marshal(out)
+	return json.Marshal(out, jsonv1.DefaultOptionsV1())
 }
 
 // UnmarshalJSON will read JSON into the appropriate go types
 func (m *ValueMappings) UnmarshalJSON(b []byte) error {
 	var items []valueMappingJSON
-	if err := json.Unmarshal(b, &items); err != nil {
+	if err := json.Unmarshal(b, &items, jsonv1.DefaultOptionsV1()); err != nil {
 		return err
 	}
 	var mappings ValueMappings
@@ -77,7 +78,7 @@ func (m *ValueMappings) UnmarshalJSON(b []byte) error {
 		default:
 			return fmt.Errorf("unknown mapping type: %s", item.Type)
 		}
-		if err := json.Unmarshal(item.Options, mapper); err != nil {
+		if err := json.Unmarshal(item.Options, mapper, jsonv1.DefaultOptionsV1()); err != nil {
 			return err
 		}
 		switch v := mapper.(type) { // the mappings are stored as values

@@ -44,8 +44,20 @@ analyze-types = true
 pattern = '^os\.(Getenv|LookupEnv|Environ)$'
 msg = "read environment variables through package env, and add new ones there."
 
+# RawMessage, Number and compatibility options may still come from encoding/json.
+# All actual encoding and decoding must use v2, including generated code.
+[[linters.settings.forbidigo.forbid]]
+pattern = '^json\.(Marshal|MarshalIndent|Unmarshal|NewEncoder|NewDecoder)$'
+pkg = '^encoding/json$'
+msg = "use encoding/json/v2 for JSON encoding and decoding."
+
 [[linters.exclusions.rules]]
-path = '(^env/|_test\.go$|^tools/|^magefiles/)'
+path = '(^env/|^tools/|^magefiles/)'
+text = 'read environment variables through package env'
+linters = ["forbidigo"]
+
+[[linters.exclusions.rules]]
+path = '_test\.go$'
 linters = ["forbidigo"]
 
 # Opt-in packages. A plugin links arrow-go or OpenFeature only if it imports

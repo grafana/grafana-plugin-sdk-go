@@ -63,7 +63,7 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
 | Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. The default target, `all`, starts it with gRPC. `GF_APP_TARGET=ticker` runs only the ticker; `GF_APP_TARGET=none` runs only gRPC. |
 | Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
-| Entry point | [main.go](pkg/main.go) | `plugin.Serve(testapp.New())`. |
+| Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.New())`. |
 
 Not in it yet, because v3 does not have them yet: streams (v3 has no stream service), settings objects,
 and resource events.

@@ -2,7 +2,8 @@ package apiclient
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -184,7 +185,7 @@ func (c *groupDiscoveryClient) get(ctx context.Context, out any, elem ...string)
 	if resp.StatusCode < http.StatusOK || resp.StatusCode > http.StatusPartialContent {
 		return statusError(resp.StatusCode, body)
 	}
-	if err := json.Unmarshal(body, out); err != nil {
+	if err := json.Unmarshal(body, out, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error decoding discovery response from %s: %w", req.URL.Redacted(), err)
 	}
 	return nil
@@ -194,7 +195,7 @@ func (c *groupDiscoveryClient) get(ctx context.Context, out any, elem ...string)
 // metav1.Status the API server sent when there is one.
 func statusError(code int, body []byte) error {
 	var status metav1.Status
-	if err := json.Unmarshal(body, &status); err == nil && status.Kind == "Status" && status.Status == metav1.StatusFailure {
+	if err := json.Unmarshal(body, &status, jsonv1.DefaultOptionsV1()); err == nil && status.Kind == "Status" && status.Status == metav1.StatusFailure {
 		if status.Code == 0 {
 			status.Code = int32(code) //nolint:gosec // HTTP status codes fit in int32
 		}

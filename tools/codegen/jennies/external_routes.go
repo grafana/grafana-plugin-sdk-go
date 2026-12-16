@@ -1,7 +1,8 @@
 package jennies
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"reflect"
@@ -67,21 +68,21 @@ func mergeExternalVersionRoutes(version *app.ManifestVersion, source app.Manifes
 			schemas := maps.Clone(kind.Schema.AsOpenAPI3SchemasMap())
 			for name, schema := range source.Schemas {
 				if existing, ok := schemas[name]; ok {
-					existingJSON, err := json.Marshal(existing)
+					existingJSON, err := json.Marshal(existing, jsonv1.DefaultOptionsV1())
 					if err != nil {
 						return err
 					}
-					schemaJSON, err := json.Marshal(schema)
+					schemaJSON, err := json.Marshal(schema, jsonv1.DefaultOptionsV1())
 					if err != nil {
 						return err
 					}
 					// Compare JSON values, since kind schemas may use maps while
 					// imported schemas use structs with a different field order.
 					var existingValue, importedValue any
-					if err := json.Unmarshal(existingJSON, &existingValue); err != nil {
+					if err := json.Unmarshal(existingJSON, &existingValue, jsonv1.DefaultOptionsV1()); err != nil {
 						return err
 					}
-					if err := json.Unmarshal(schemaJSON, &importedValue); err != nil {
+					if err := json.Unmarshal(schemaJSON, &importedValue, jsonv1.DefaultOptionsV1()); err != nil {
 						return err
 					}
 					if !reflect.DeepEqual(existingValue, importedValue) {

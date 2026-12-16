@@ -2,7 +2,8 @@ package grpcplugin
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 
@@ -290,7 +291,7 @@ func objectNamespaces(raws ...[]byte) ([]string, error) {
 				Namespace string `json:"namespace"`
 			} `json:"metadata"`
 		}
-		if err := json.Unmarshal(raw, &obj); err != nil {
+		if err := json.Unmarshal(raw, &obj, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, fmt.Errorf("decode object metadata: %w", err)
 		}
 		namespaces = append(namespaces, obj.Metadata.Namespace)

@@ -2,7 +2,8 @@ package templates
 
 import (
 	"embed"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"maps"
@@ -292,12 +293,12 @@ func (ManifestGoFileMetadata) ToAdmissionOperationName(input app.AdmissionOperat
 }
 
 func (ManifestGoFileMetadata) ToJSONString(input any) string {
-	j, _ := json.Marshal(input)
+	j, _ := json.Marshal(input, jsonv1.DefaultOptionsV1())
 	return string(j)
 }
 
 func (ManifestGoFileMetadata) ToJSONBacktickString(input any) string {
-	j, _ := json.Marshal(input)
+	j, _ := json.Marshal(input, jsonv1.DefaultOptionsV1())
 	return "`" + strings.ReplaceAll(string(j), "`", "` + \"`\" + `") + "`"
 }
 

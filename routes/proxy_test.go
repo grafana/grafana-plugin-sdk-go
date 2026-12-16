@@ -33,12 +33,12 @@ func TestProxyTargetFromOperation(t *testing.T) {
 		{name: "null", value: `null`, wantErr: "must be an object"},
 		{name: "scalar", value: `true`, wantErr: "cannot unmarshal"},
 		{name: "array", value: `[]`, wantErr: "cannot unmarshal"},
-		{name: "unknown option", value: `{"reqRol":"Admin"}`, wantErr: `unknown field "reqRol"`},
-		{name: "incorrect field case", value: `{"ReqRole":"Admin"}`, wantErr: `unknown field "ReqRole"`},
-		{name: "incorrect headers case", value: `{"Headers":[{"name":"X-Test"}]}`, wantErr: `unknown field "Headers"`},
-		{name: "incorrect nested case", value: `{"tokenAuth":{"URL":"https://example.com"}}`, wantErr: "tokenAuth.URL"},
-		{name: "path", value: `{"path":"/x"}`, wantErr: `unknown field "path"`},
-		{name: "method", value: `{"method":"GET"}`, wantErr: `unknown field "method"`},
+		{name: "unknown option", value: `{"reqRol":"Admin"}`, wantErr: `unknown object member name "reqRol"`},
+		{name: "incorrect field case", value: `{"ReqRole":"Admin"}`, wantErr: `unknown object member name "ReqRole"`},
+		{name: "incorrect headers case", value: `{"Headers":[{"name":"X-Test"}]}`, wantErr: `unknown object member name "Headers"`},
+		{name: "incorrect nested case", value: `{"tokenAuth":{"URL":"https://example.com"}}`, wantErr: `unknown object member name "URL"`},
+		{name: "path", value: `{"path":"/x"}`, wantErr: `unknown object member name "path"`},
+		{name: "method", value: `{"method":"GET"}`, wantErr: `unknown object member name "method"`},
 		{name: "URL type", value: `{"url":42}`, wantErr: "cannot unmarshal"},
 		{name: "role", value: `{"reqRole":"SuperAdmin"}`, wantErr: "invalid role value"},
 		{name: "null role", value: `{"reqRole":null}`, wantErr: "reqRole must not be null"},
@@ -52,13 +52,13 @@ func TestProxyTargetFromOperation(t *testing.T) {
 		{name: "missing header name", value: `{"headers":[{"content":"x"}]}`, wantErr: "headers[0].name"},
 		{name: "missing header content", value: `{"headers":[{"name":"X-Test"}]}`, wantErr: "headers[0].content is required"},
 		{name: "null header", value: `{"headers":[null]}`, wantErr: "headers[0] must not be null"},
-		{name: "header typo", value: `{"headers":[{"name":"X-Test","contents":"x"}]}`, wantErr: `unknown field "headers[0].contents"`},
+		{name: "header typo", value: `{"headers":[{"name":"X-Test","contents":"x"}]}`, wantErr: `unknown object member name "contents"`},
 		{name: "missing param name", value: `{"urlParams":[{"content":"x"}]}`, wantErr: "urlParams[0].name"},
 		{name: "missing param content", value: `{"urlParams":[{"name":"x"}]}`, wantErr: "urlParams[0].content is required"},
 		{name: "token type", value: `{"tokenAuth":true}`, wantErr: "cannot unmarshal"},
 		{name: "scope type", value: `{"jwtTokenAuth":{"scopes":[1]}}`, wantErr: "cannot unmarshal"},
 		{name: "param type", value: `{"tokenAuth":{"params":{"key":1}}}`, wantErr: "cannot unmarshal"},
-		{name: "token typo", value: `{"tokenAuth":{"uri":"https://example.com"}}`, wantErr: `unknown field "tokenAuth.uri"`},
+		{name: "token typo", value: `{"tokenAuth":{"uri":"https://example.com"}}`, wantErr: `unknown object member name "uri"`},
 		{name: "URL template", value: `{"url":"{{"}`, wantErr: "url:"},
 		{name: "header template", value: `{"headers":[{"name":"X-Test","content":"{{unknown}}"}]}`, wantErr: "headers[0].content:"},
 		{name: "param name template", value: `{"urlParams":[{"name":"{{","content":"x"}]}`, wantErr: "urlParams[0].name:"},
@@ -203,7 +203,7 @@ func TestProxyTargetRawJSON(t *testing.T) {
 		name, value, wantErr string
 	}{
 		{name: "large body number", value: `{"body":1e1000}`},
-		{name: "duplicate field", value: `{"reqRole":"Admin","reqRole":"Viewer"}`, wantErr: "duplicate field"},
+		{name: "duplicate field", value: `{"reqRole":"Admin","reqRole":"Viewer"}`, wantErr: "duplicate object member name"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			op := &spec3.Operation{}

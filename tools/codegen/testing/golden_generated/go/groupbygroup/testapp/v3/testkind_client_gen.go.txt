@@ -3,7 +3,8 @@ package v3
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -119,7 +120,7 @@ func (c *TestKindClient) CreateEmptyResp(ctx context.Context, identifier resourc
 		return nil, err
 	}
 	cast := CreateEmptyRespResponse{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into CreateEmptyRespResponse: %w", err)
 	}
@@ -143,7 +144,7 @@ func (c *TestKindClient) FetchTestKindFile(ctx context.Context, identifier resou
 		return nil, err
 	}
 	cast := FetchTestKindFileResponse{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into FetchTestKindFileResponse: %w", err)
 	}
@@ -156,7 +157,7 @@ type CreateReconcileRequestRequest struct {
 }
 
 func (c *TestKindClient) CreateReconcileRequest(ctx context.Context, identifier resource.Identifier, request CreateReconcileRequestRequest) (*CreateReconcileRequestResponse, error) {
-	body, err := json.Marshal(request.Body)
+	body, err := json.Marshal(request.Body, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to marshal body to JSON: %w", err)
 	}
@@ -170,7 +171,7 @@ func (c *TestKindClient) CreateReconcileRequest(ctx context.Context, identifier 
 		return nil, err
 	}
 	cast := CreateReconcileRequestResponse{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into CreateReconcileRequestResponse: %w", err)
 	}
@@ -195,7 +196,7 @@ func (c *TestKindClient) GetTestKindSearchResult(ctx context.Context, identifier
 		return nil, err
 	}
 	cast := GetTestKindSearchResultResponse{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into GetTestKindSearchResultResponse: %w", err)
 	}

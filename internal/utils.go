@@ -1,7 +1,8 @@
 package internal
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -16,7 +17,7 @@ func GetStringValueFromJSON(fpath string, key string) (string, error) {
 	}
 
 	var result map[string]any
-	err = json.Unmarshal(byteValue, &result)
+	err = json.Unmarshal(byteValue, &result, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return "", err
 	}

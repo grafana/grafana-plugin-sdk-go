@@ -1,7 +1,9 @@
 package resource
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 
@@ -23,11 +25,11 @@ func NewPassthroughJSONCodec() *PassthroughJSONCodec {
 }
 
 func (PassthroughJSONCodec) Read(in io.Reader, into runtime.Object) error {
-	return json.NewDecoder(in).Decode(into)
+	return json.UnmarshalDecode(jsontext.NewDecoder(in), into, jsonv1.DefaultOptionsV1())
 }
 
 func (PassthroughJSONCodec) Write(out io.Writer, obj runtime.Object) error {
-	return json.NewEncoder(out).Encode(obj)
+	return json.MarshalWrite(out, obj, jsonv1.DefaultOptionsV1())
 }
 
 type WrappedObjectType interface {
@@ -60,11 +62,11 @@ func NewWrappedObject[T WrappedObjectType](underlying T) *WrappedObject[T] {
 func (o *WrappedObject[T]) UnwrapObject() runtime.Object { return o.Object }
 
 func (o *WrappedObject[T]) MarshalJSON() ([]byte, error) {
-	return json.Marshal(o.Object)
+	return json.Marshal(o.Object, jsonv1.DefaultOptionsV1())
 }
 
 func (o *WrappedObject[T]) UnmarshalJSON(data []byte) error {
-	return json.Unmarshal(data, &o.Object)
+	return json.Unmarshal(data, &o.Object, jsonv1.DefaultOptionsV1())
 }
 
 func (o *WrappedObject[T]) GetObjectKind() schema.ObjectKind {

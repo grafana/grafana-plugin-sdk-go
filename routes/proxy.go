@@ -2,7 +2,9 @@ package routes
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -13,7 +15,6 @@ import (
 	"github.com/grafana/authlib/types"
 	"golang.org/x/net/http/httpguts"
 	"k8s.io/kube-openapi/pkg/spec3"
-	strictjson "sigs.k8s.io/json"
 )
 
 // ProxyTarget contains the plugin proxy options of an OpenAPI operation. Its
@@ -27,10 +28,10 @@ type ProxyTarget struct {
 	Headers   []ProxyHeader   `json:"headers,omitempty"`
 	// AuthType selects the upstream token provider. When empty, TokenAuth takes
 	// precedence over JwtTokenAuth; neither means no token is added.
-	AuthType     string          `json:"authType,omitempty"`
-	TokenAuth    *ProxyTokenAuth `json:"tokenAuth,omitempty"`
-	JwtTokenAuth *ProxyTokenAuth `json:"jwtTokenAuth,omitempty"`
-	Body         json.RawMessage `json:"body,omitempty"`
+	AuthType     string            `json:"authType,omitempty"`
+	TokenAuth    *ProxyTokenAuth   `json:"tokenAuth,omitempty"`
+	JwtTokenAuth *ProxyTokenAuth   `json:"jwtTokenAuth,omitempty"`
+	Body         jsonv1.RawMessage `json:"body,omitempty"`
 }
 
 type ProxyURLParam struct {
@@ -95,24 +96,19 @@ func decodeProxyTarget(raw any) (*ProxyTarget, error) {
 		}
 		target := *value
 		return &target, nil
-	case json.RawMessage:
+	case jsonv1.RawMessage:
 		data = value
 	default:
-		var buf bytes.Buffer
-		encoder := json.NewEncoder(&buf)
-		encoder.SetEscapeHTML(false)
-		if err := encoder.Encode(raw); err != nil {
+		var err error
+		data, err = json.Marshal(raw)
+		if err != nil {
 			return nil, err
 		}
-		data = buf.Bytes()
 	}
 	var target *ProxyTarget
-	strictErrors, err := strictjson.UnmarshalStrict(data, &target)
+	err := json.Unmarshal(data, &target, json.RejectUnknownMembers(true))
 	if err != nil {
 		return nil, err
-	}
-	if len(strictErrors) > 0 {
-		return nil, errors.Join(strictErrors...)
 	}
 	if target == nil {
 		return nil, errors.New("must be an object")
@@ -120,9 +116,16 @@ func decodeProxyTarget(raw any) (*ProxyTarget, error) {
 	// JSON decoding accepts null for strings and list entries as zero values.
 	// Reject those declarations instead of silently dropping an access check.
 	var fields map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if err := decoder.Decode(&fields); err != nil {
+	if err := json.Unmarshal(data, &fields, json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec *jsontext.Decoder, value *any) error {
+		if dec.PeekKind() != '0' {
+			return errors.ErrUnsupported
+		}
+		raw, err := dec.ReadValue()
+		if err == nil {
+			*value = jsonv1.Number(raw)
+		}
+		return err
+	}))); err != nil {
 		return nil, err
 	}
 	delete(fields, "body") // A body can be any JSON value, including null.
@@ -165,7 +168,7 @@ func (p *ProxyTarget) normalize() error {
 
 var htmlEscapes = map[string]byte{`\u003c`: '<', `\u003e`: '>', `\u0026`: '&'}
 
-func unescapeHTMLJSON(data json.RawMessage) json.RawMessage {
+func unescapeHTMLJSON(data jsonv1.RawMessage) jsonv1.RawMessage {
 	if len(data) == 0 || !bytes.Contains(data, []byte(`\u00`)) {
 		return data
 	}
@@ -216,7 +219,7 @@ func rejectProxyNulls(value any, path string) error {
 }
 
 func (p ProxyTarget) validate() error {
-	if len(p.Body) > 0 && !json.Valid(p.Body) {
+	if len(p.Body) > 0 && !p.Body.IsValid() {
 		return errors.New("body must be valid JSON")
 	}
 	if p.ReqRole != "" && !p.ReqRole.IsValid() {

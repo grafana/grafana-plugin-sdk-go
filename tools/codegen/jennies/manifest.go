@@ -4,7 +4,8 @@ package jennies
 import (
 	"bytes"
 	"cmp"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"go/format"
@@ -743,7 +744,7 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		return err
 	}
 	schemaProps := simpleOpenAPIDoc[map[string]any]{}
-	err = json.Unmarshal(oapiBytes, &schemaProps)
+	err = json.Unmarshal(oapiBytes, &schemaProps, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
@@ -775,7 +776,7 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 			return err
 		}
 		oapiProps := simpleOpenAPIDoc[map[string]any]{}
-		err = json.Unmarshal(oapiBytes, &oapiProps)
+		err = json.Unmarshal(oapiBytes, &oapiProps, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return err
 		}
@@ -1167,7 +1168,7 @@ func cueSchemaToSpecSchemaProps(v cue.Value, refPrefix string) (spec.SchemaProps
 		return spec.SchemaProps{}, nil, err
 	}
 	schemaProps := simpleOpenAPIDoc[spec.SchemaProps]{}
-	err = json.Unmarshal(oapiBytes, &schemaProps)
+	err = json.Unmarshal(oapiBytes, &schemaProps, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return spec.SchemaProps{}, nil, err
 	}

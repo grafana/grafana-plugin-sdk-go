@@ -153,21 +153,15 @@ func TestParse(t *testing.T) {
 	})
 }
 func TestParseWithInvalidOptions(t *testing.T) {
-	t.Run("ignore fields of type bool if they are not boolean", func(t *testing.T) {
-		jsonData := `{
-							"tlsAuth": "true",
-							"tlsAuthWithCACert": "true",
-							"tlsSkipVerify": "true",
-							"sigV4Auth": "true",
-							"basicAuthEnabled": "true"
-							}`
-		secureData := map[string]string{}
-		res, err := parse([]byte(jsonData), secureData)
-		require.NoError(t, err)
-		require.False(t, res.TLSClientAuth)
-		require.False(t, res.TLSAuthWithCACert)
-		require.False(t, res.TLSSkipVerify)
-		require.False(t, res.SigV4Auth)
-		require.False(t, res.BasicAuthEnabled)
-	})
+	for _, input := range []string{
+		`{"url":42}`, `{"access":false}`, `{"basicAuth":true,"basicAuthUser":1}`,
+		`{"tlsAuth":"true"}`, `{"serverName":[]}`, `{"sigV4Region":{}}`,
+		`{"timeout":"10"}`, `{"httpMaxConnsPerHost":1.5}`, `{"httpHeaderName1":42}`,
+	} {
+		t.Run(input, func(t *testing.T) {
+			res, err := parse([]byte(input), nil)
+			require.Nil(t, res)
+			require.ErrorContains(t, err, "HTTP settings")
+		})
+	}
 }

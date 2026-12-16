@@ -3,7 +3,8 @@ package apiclient
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -203,7 +204,7 @@ func (g *groupVersionClient) getMetadata(ctx context.Context, identifier resourc
 		return nil, err
 	}
 	md := metadataObject{}
-	if err := json.Unmarshal(raw, &md); err != nil {
+	if err := json.Unmarshal(raw, &md, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response body: %w", err)
 	}
 	return &md, nil
@@ -349,7 +350,7 @@ func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Ide
 		deleteOptions.PropagationPolicy = &policy
 	}
 	if deleteOptions.Preconditions != nil || deleteOptions.PropagationPolicy != nil {
-		opts, err := json.Marshal(deleteOptions)
+		opts, err := json.Marshal(deleteOptions, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return fmt.Errorf("unable to marshal delete options: %w", err)
 		}

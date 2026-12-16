@@ -2,7 +2,8 @@ package jennies
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"go/format"
 	"path/filepath"
@@ -39,11 +40,11 @@ var (
 		OwnerReferences:            []metav1.OwnerReference{{}},
 		Finalizers:                 []string{"foo"},
 		ManagedFields:              []metav1.ManagedFieldsEntry{{}},
-	})
+	}, jsonv1.DefaultOptionsV1())
 	commonMetadataFieldMap = map[string]any{
 		"extraFields": struct{}{}, // This needs to be ignored but is currently joined in in kindsys
 	}
-	_ = json.Unmarshal(commonMetadataBytes, &commonMetadataFieldMap)
+	_ = json.Unmarshal(commonMetadataBytes, &commonMetadataFieldMap, jsonv1.DefaultOptionsV1())
 )
 
 type ResourceObjectGenerator struct {

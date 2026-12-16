@@ -49,7 +49,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 - **No native Kubernetes.** No `k8s.io/client-go`, watch clients, operators, webhooks or CRDs.
   Calls to Grafana's APIs go through `apiclient` over `grafanaclient` (plain HTTP).
 - **Interceptors, not handler middleware.** Tracing (`otelgrpc`), request metrics
-  (`grpc_prometheus`), panic recovery and auth are gRPC interceptors set up by `plugin.Serve`
+  (`grpc_prometheus`), panic recovery and auth are gRPC interceptors set up by `plugin.Run`
   (`internal/serve`). Do not add middleware that instruments calls again.
 - **Tracing:** take tracers from the global provider with `otel.Tracer("<package path>")`. No
   package-level tracer setters.

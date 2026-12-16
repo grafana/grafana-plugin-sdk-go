@@ -1,11 +1,13 @@
 package serve
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/pprof"
 	"runtime"
 	"strconv"
+	"time"
 
 	pyroscopepprof "github.com/grafana/pyroscope-go/godeltaprof/http/pprof"
 	"go.opentelemetry.io/otel/attribute"
@@ -136,31 +138,29 @@ func getTracerCustomAttributes(pluginID string) []attribute.KeyValue {
 	return customAttributes
 }
 
-// SetupTracer sets up the global OTEL trace provider and tracer.
-func SetupTracer(pluginID string) error {
+// SetupTracer installs the global trace provider and returns its cleanup function.
+// The caller must defer cleanup immediately after successful setup.
+func SetupTracer(pluginID string) (func(), error) {
+	var tp tracerprovider.TracerProvider
 	// Set up tracing
 	tracingCfg := getTracingConfig(buildinfo.GetBuildInfo)
+	format := string(tracerprovider.PropagatorFormatW3C)
 	if tracingCfg.isEnabled() {
-		// Initialize global tracer provider
-		tp, err := tracerprovider.NewTracerProvider(tracingCfg.address, tracingCfg.sampler, getTracerCustomAttributes(pluginID)...)
-		if err != nil {
-			return fmt.Errorf("new trace provider: %w", err)
-		}
-
-		pf, err := tracerprovider.NewTextMapPropagator(tracingCfg.propagation)
-		if err != nil {
-			return fmt.Errorf("new propagator format: %w", err)
-		}
-		tracerprovider.InitGlobalTracerProvider(tp, pf)
-	} else {
-		pf, err := tracerprovider.NewTextMapPropagator(string(tracerprovider.PropagatorFormatW3C))
-		if err != nil {
-			return fmt.Errorf("new propagator format: %w", err)
-		}
-
-		tp := tracerprovider.NewNoOpTracerProvider()
-		tracerprovider.InitGlobalTracerProvider(tp, pf)
+		format = tracingCfg.propagation
 	}
+	pf, err := tracerprovider.NewTextMapPropagator(format)
+	if err != nil {
+		return nil, fmt.Errorf("new propagator format: %w", err)
+	}
+	if tracingCfg.isEnabled() {
+		tp, err = tracerprovider.NewTracerProvider(tracingCfg.address, tracingCfg.sampler, getTracerCustomAttributes(pluginID)...)
+		if err != nil {
+			return nil, fmt.Errorf("new trace provider: %w", err)
+		}
+	} else {
+		tp = tracerprovider.NewNoOpTracerProvider()
+	}
+	tracerprovider.InitGlobalTracerProvider(tp, pf)
 
 	enabled := tracingCfg.isEnabled()
 	if enabled {
@@ -174,7 +174,7 @@ func SetupTracer(pluginID string) error {
 			"samplerRemoteServiceName", tracingCfg.sampler.Remote.ServiceName,
 		)
 	}
-	return nil
+	return func() { shutdownTracer(tp) }, nil
 }
 
 // tracingConfig contains the configuration for OTEL tracing.
@@ -247,4 +247,14 @@ func remoteSamplerServiceName(buildInfoGetter buildinfo.Getter) string {
 		return defaultRemoteSamplerServiceName
 	}
 	return bi.PluginID
+}
+
+// shutdownTracer flushes the tracer provider that SetupTracer installed, if any.
+func shutdownTracer(tp tracerprovider.TracerProvider) {
+	logging.DefaultLogger.Debug("Closing tracing")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := tp.Shutdown(ctx); err != nil {
+		logging.DefaultLogger.Error("error while shutting down tracer", "error", err)
+	}
 }

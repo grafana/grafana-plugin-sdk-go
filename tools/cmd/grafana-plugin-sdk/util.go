@@ -1,7 +1,8 @@
 package main
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -70,7 +71,7 @@ func getGoModule(goModPath string) (string, error) {
 	}
 
 	var mod gomod
-	if err := json.Unmarshal(out, &mod); err == nil {
+	if err := json.Unmarshal(out, &mod, jsonv1.DefaultOptionsV1()); err == nil {
 		return mod.Module.Path, nil
 	}
 

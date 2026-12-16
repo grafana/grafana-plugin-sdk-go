@@ -2,7 +2,8 @@ package arrow
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -334,9 +335,9 @@ func buildArrowArrays(f *data.Frame, pool memory.Allocator) ([]arrow.Array, erro
 		case *[]*time.Time:
 			arrays[fieldIdx] = buildNullableTimeArray(pool, v)
 
-		case *[]json.RawMessage:
+		case *[]jsonv1.RawMessage:
 			arrays[fieldIdx] = buildJSONArray(pool, v)
-		case *[]*json.RawMessage:
+		case *[]*jsonv1.RawMessage:
 			arrays[fieldIdx] = buildNullableJSONArray(pool, v)
 
 		case *[]data.EnumItemIndex:
@@ -432,7 +433,7 @@ func initializeFrameFields(schema *arrow.Schema, frame *data.Frame) error {
 		sdkField := data.NewFieldFromFieldType(ft, 0)
 		sdkField.Name = field.Name
 		if labelsAsString, ok := getMDKey(metadataKeyLabels, field.Metadata); ok {
-			if err := json.Unmarshal([]byte(labelsAsString), &sdkField.Labels); err != nil {
+			if err := json.Unmarshal([]byte(labelsAsString), &sdkField.Labels, jsonv1.DefaultOptionsV1()); err != nil {
 				return err
 			}
 		}
@@ -441,7 +442,7 @@ func initializeFrameFields(schema *arrow.Schema, frame *data.Frame) error {
 			if sdkField.Config == nil {
 				sdkField.Config = &data.FieldConfig{}
 			}
-			if err := json.Unmarshal([]byte(configAsString), sdkField.Config); err != nil {
+			if err := json.Unmarshal([]byte(configAsString), sdkField.Config, jsonv1.DefaultOptionsV1()); err != nil {
 				return err
 			}
 		}
@@ -755,12 +756,12 @@ func parseColumn(col arrow.Array, field *data.Field) error {
 		offsets := v.ValueOffsets()
 		for sIdx := 0; sIdx < v.Len(); sIdx++ {
 			if nullable && v.IsNull(sIdx) {
-				var nb *json.RawMessage
+				var nb *jsonv1.RawMessage
 				field.Append(nb)
 				continue
 			}
 			start, end := offsets[sIdx]-offsets[0], offsets[sIdx+1]-offsets[0]
-			r := json.RawMessage(values[start:end:end])
+			r := jsonv1.RawMessage(values[start:end:end])
 			if nullable {
 				field.Append(&r)
 				continue
@@ -869,7 +870,7 @@ func populateFrameFromSchema(schema *arrow.Schema, frame *data.Frame) error {
 // toJSONString calls json.Marshal on val and returns it as a string. An
 // error is returned if json.Marshal errors.
 func toJSONString(val any) (string, error) {
-	b, err := json.Marshal(val)
+	b, err := json.Marshal(val, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return "", err
 	}

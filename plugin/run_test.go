@@ -30,7 +30,7 @@ func (r testRunner) HealthCheck(context.Context) error { return nil }
 func (r testRunner) Target() string                { return r.name }
 func (r testRunner) Run(ctx context.Context) error { return r.run(ctx) }
 
-func TestServeDirectHandlers(t *testing.T) {
+func TestRunDirectHandlers(t *testing.T) {
 	t.Setenv(string(env.InsecureSkipAuthentication), "true")
 	t.Setenv(string(env.JWKS), "")
 	t.Setenv(string(env.JWKSURL), "")
@@ -62,7 +62,7 @@ func TestServeDirectHandlers(t *testing.T) {
 		}
 		return want
 	}
-	err := Serve(ServeOpts{
+	err := Run(Config{
 		PluginID: "example", Manifest: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
 		Runners: []Runnable{runner},
 	})
@@ -102,7 +102,7 @@ func TestSelectRunners(t *testing.T) {
 	require.Equal(t, []string{"one", "two"}, parseTargets(" one, two,one,, "))
 }
 
-func TestServeServerLifecycle(t *testing.T) {
+func TestRunServerLifecycle(t *testing.T) {
 	t.Setenv(string(env.JWKS), "")
 	t.Setenv(string(env.JWKSURL), "")
 	t.Setenv(string(env.InsecureSkipAuthentication), "true")
@@ -122,7 +122,7 @@ func TestServeServerLifecycle(t *testing.T) {
 		return internalserve.ServeServer(ctx, opts, internalserve.ServerSettings{ShutdownTimeout: time.Second}, listener, admin)
 	}
 	go func() {
-		serverDone <- Serve(ServeOpts{
+		serverDone <- Run(Config{
 			PluginID: "test",
 			Handlers: Handlers{
 				Health: HealthCheckFunc(func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
@@ -196,7 +196,7 @@ type healthTestRunner struct {
 
 func (r healthTestRunner) HealthCheck(ctx context.Context) error { return r.check(ctx) }
 
-func TestServeRunnerHealth(t *testing.T) {
+func TestRunRunnerHealth(t *testing.T) {
 	t.Setenv(string(env.JWKS), "")
 	t.Setenv(string(env.JWKSURL), "")
 	previous := manage
@@ -242,14 +242,14 @@ func TestServeRunnerHealth(t *testing.T) {
 					}
 					return nil
 				}
-				opts := ServeOpts{PluginID: "test", Targets: targets, Runners: runners}
+				opts := Config{PluginID: "test", Targets: targets, Runners: runners}
 				if !processHealthy {
 					opts.Healthy = func(ctx context.Context) error {
 						require.Same(t, t.Context(), ctx)
 						return processErr
 					}
 				}
-				require.NoError(t, Serve(opts))
+				require.NoError(t, Run(opts))
 			})
 		}
 	}
@@ -293,7 +293,7 @@ func TestManifestGroups(t *testing.T) {
 	require.Equal(t, []string{"first.app", "second.app"}, manifestGroups(manifests))
 }
 
-func TestServeNamedTargets(t *testing.T) {
+func TestRunNamedTargets(t *testing.T) {
 	for _, source := range []string{"options", "environment"} {
 		t.Run(source, func(t *testing.T) {
 			// Runner-only processes do not need valid incoming authentication or server addresses.
@@ -309,7 +309,7 @@ func TestServeNamedTargets(t *testing.T) {
 				t.Setenv(string(env.AppTarget), TargetAll)
 			}
 			var called atomic.Int32
-			err := Serve(ServeOpts{PluginID: "test", Targets: targets, Runners: []Runnable{
+			err := Run(Config{PluginID: "test", Targets: targets, Runners: []Runnable{
 				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
 				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
 			}})
@@ -366,4 +366,19 @@ func TestRunRunners(t *testing.T) {
 			t.Fatal("runner was not joined")
 		}
 	})
+}
+
+func TestRunCleansUpTracingOnAuthenticationFailure(t *testing.T) {
+	t.Setenv(string(env.InsecureSkipAuthentication), "false")
+	t.Setenv(string(env.JWKS), "invalid-json")
+	t.Setenv(string(env.JWKSURL), "")
+	t.Setenv(string(env.AppTarget), "all")
+	old := setupTracer
+	t.Cleanup(func() { setupTracer = old })
+	cleaned := false
+	setupTracer = func(string) (func(), error) {
+		return func() { cleaned = true }, nil
+	}
+	require.Error(t, Run(Config{PluginID: "test"}))
+	require.True(t, cleaned)
 }

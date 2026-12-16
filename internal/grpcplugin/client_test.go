@@ -2,6 +2,7 @@ package grpcplugin
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/grafana/authlib/authn"
@@ -63,7 +64,14 @@ func (c *testClientProtocol) Dispense(key string) (any, error) {
 	if c.dispenseErr != nil {
 		return nil, c.dispenseErr
 	}
-	return c.plugins[key], nil
+	value, ok := c.plugins[key]
+	if !ok {
+		return nil, fmt.Errorf("unknown plugin type: %s", key)
+	}
+	if err, ok := value.(error); ok {
+		return nil, err
+	}
+	return value, nil
 }
 
 func (*testClientProtocol) Ping() error { return nil }
@@ -88,4 +96,25 @@ func TestNewClientV3FromConn(t *testing.T) {
 
 	_, err = NewClientV3FromConn(conn, ClientV3Options{TokenExchanger: authn.NewStaticTokenExchanger("token")})
 	require.ErrorContains(t, err, "the plugin ID or the plugin's API groups are required")
+}
+
+func TestOptionalClientErrors(t *testing.T) {
+	for _, key := range []string{pluginKeyData, pluginKeyDiagnostics} {
+		for _, value := range []any{errors.New("connection closed"), "wrong client", nil} {
+			t.Run(fmt.Sprintf("%s/%T", key, value), func(t *testing.T) {
+				protocol := &testClientProtocol{plugins: map[string]any{
+					pluginKeyAdmission:  pluginv3.NewAdmissionServiceClient(nil),
+					pluginKeyConversion: pluginv3.NewConversionServiceClient(nil),
+					pluginKeyRouter:     pluginv3.NewRouteServiceClient(nil),
+					key:                 value,
+				}}
+				client, err := NewClientV3(protocol, ClientV3Options{})
+				require.Nil(t, client)
+				require.ErrorContains(t, err, key)
+				if cause, ok := value.(error); ok {
+					require.ErrorIs(t, err, cause)
+				}
+			})
+		}
+	}
 }

@@ -6,9 +6,10 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
-// ServeOpts registers the capabilities of a plugin process. Only configured services are registered.
+// Config declares the handlers and background work started by Run.
+// Only configured services are registered.
 // Metrics are always collected from prometheus.DefaultGatherer.
-type ServeOpts struct {
+type Config struct {
 	// PluginID defaults to the ID compiled into the binary's build info.
 	PluginID string
 
@@ -36,7 +37,7 @@ type ServeOpts struct {
 
 // Runnable is a named background task. Run must return when its context is canceled.
 // With gRPC, a returned error is logged without stopping the server. With named
-// targets, an error cancels the other runners and is returned by Serve.
+// targets, an error cancels the other runners and is returned by Run.
 type Runnable interface {
 	// Allows selectively starting background tasks
 	Target() string

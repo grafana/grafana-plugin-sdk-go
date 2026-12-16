@@ -41,14 +41,14 @@ type clients struct {
 	signer      jose.Signer
 }
 
-// serve serves the test app as plugin.Serve does in server mode with authentication skipped: the
+// serve serves the test app as plugin.Run does in server mode with authentication skipped: the
 // same adapters, behind the same authentication interceptors.
 func serve(t *testing.T) clients {
 	t.Helper()
 	return serveWithOptions(t, New())
 }
 
-func serveWithOptions(t *testing.T, setup plugin.ServeOpts) clients {
+func serveWithOptions(t *testing.T, setup plugin.Config) clients {
 	t.Helper()
 
 	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.RouteHandler, setup.Handlers.DataQuery, grpcplugin.NewDiagnosticsHandler(setup.Handlers.Health.CheckHealth, setup.Healthy), auth.Settings{InsecureSkipAuthentication: true}, "")

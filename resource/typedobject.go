@@ -2,7 +2,8 @@
 package resource
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -64,10 +65,10 @@ func (t *TypedSpecObject[T]) DeepCopyObject() runtime.Object {
 	cpy.Secure = CopySecureValues(t.Secure)
 	// Copying spec is just json marshal/unmarshal--it's a bit slower, but less complicated for now
 	// Efficient implementations of Copy()/DeepCopyObject() should be bespoke in implementations of Object
-	specBytes, err := json.Marshal(t.Spec)
+	specBytes, err := json.Marshal(t.Spec, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		// We really shouldn't end up here, but we don't want to panic. So we actually do nothing
-	} else if err := json.Unmarshal(specBytes, &cpy.Spec); err != nil {
+	} else if err := json.Unmarshal(specBytes, &cpy.Spec, jsonv1.DefaultOptionsV1()); err != nil {
 		// Again, we shouldn't be hitting here with normal data, but we don't want to panic
 	}
 	return cpy
@@ -129,16 +130,16 @@ func (t *TypedSpecStatusObject[T, S]) DeepCopyObject() runtime.Object {
 	cpy.Secure = CopySecureValues(t.Secure)
 	// Copying spec is just json marshal/unmarshal--it's a bit slower, but less complicated for now
 	// Efficient implementations of Copy()/DeepCopyObject() should be bespoke in implementations of Object
-	specBytes, err := json.Marshal(t.Spec)
+	specBytes, err := json.Marshal(t.Spec, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		// We really shouldn't end up here, but we don't want to panic. So we actually do nothing
-	} else if err := json.Unmarshal(specBytes, &cpy.Spec); err != nil {
+	} else if err := json.Unmarshal(specBytes, &cpy.Spec, jsonv1.DefaultOptionsV1()); err != nil {
 		// Again, we shouldn't be hitting here with normal data, but we don't want to panic
 	}
-	statusBytes, err := json.Marshal(t.Status)
+	statusBytes, err := json.Marshal(t.Status, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		// We really shouldn't end up here, but we don't want to panic. So we actually do nothing
-	} else if err := json.Unmarshal(statusBytes, &cpy.Status); err != nil {
+	} else if err := json.Unmarshal(statusBytes, &cpy.Status, jsonv1.DefaultOptionsV1()); err != nil {
 		// Again, we shouldn't be hitting here with normal data, but we don't want to panic
 	}
 	return cpy
@@ -274,16 +275,16 @@ func (t *TypedObject[Spec, Sub]) DeepCopyObject() runtime.Object {
 	cpy.Secure = CopySecureValues(t.Secure)
 	// Copying spec is just json marshal/unmarshal--it's a bit slower, but less complicated for now
 	// Efficient implementations of Copy()/DeepCopyObject() should be bespoke in implementations of Object
-	specBytes, err := json.Marshal(t.Spec)
+	specBytes, err := json.Marshal(t.Spec, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		// We really shouldn't end up here, but we don't want to panic. So we actually do nothing
-	} else if err := json.Unmarshal(specBytes, &cpy.Spec); err != nil {
+	} else if err := json.Unmarshal(specBytes, &cpy.Spec, jsonv1.DefaultOptionsV1()); err != nil {
 		// Again, we shouldn't be hitting here with normal data, but we don't want to panic
 	}
-	srBytes, err := json.Marshal(t.Spec)
+	srBytes, err := json.Marshal(t.Spec, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		// We really shouldn't end up here, but we don't want to panic. So we actually do nothing
-	} else if err := json.Unmarshal(srBytes, &cpy.Subresources); err != nil {
+	} else if err := json.Unmarshal(srBytes, &cpy.Subresources, jsonv1.DefaultOptionsV1()); err != nil {
 		// Again, we shouldn't be hitting here with normal data, but we don't want to panic
 	}
 	return cpy
@@ -310,8 +311,8 @@ func (t *TypedObject[Spec, Sub]) MarshalJSON() ([]byte, error) {
 				continue
 			}
 		}
-		marshaled, err := json.Marshal(v.Field(i).Interface())
-		m[fn] = json.RawMessage(marshaled)
+		marshaled, err := json.Marshal(v.Field(i).Interface(), jsonv1.DefaultOptionsV1())
+		m[fn] = jsonv1.RawMessage(marshaled)
 		if err != nil {
 			return nil, err
 		}
@@ -319,34 +320,34 @@ func (t *TypedObject[Spec, Sub]) MarshalJSON() ([]byte, error) {
 	if len(t.Secure) > 0 {
 		m["secure"] = t.Secure
 	}
-	return json.Marshal(m)
+	return json.Marshal(m, jsonv1.DefaultOptionsV1())
 }
 
 func (t *TypedObject[Spec, Sub]) UnmarshalJSON(data []byte) error {
-	m := make(map[string]json.RawMessage)
-	err := json.Unmarshal(data, &m)
+	m := make(map[string]jsonv1.RawMessage)
+	err := json.Unmarshal(data, &m, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
-	if err = json.Unmarshal(m["apiVersion"], &t.APIVersion); err != nil {
+	if err = json.Unmarshal(m["apiVersion"], &t.APIVersion, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error reading apiVersion: %w", err)
 	}
-	if err = json.Unmarshal(m["kind"], &t.Kind); err != nil {
+	if err = json.Unmarshal(m["kind"], &t.Kind, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error reading kind: %w", err)
 	}
-	if err = json.Unmarshal(m["metadata"], &t.ObjectMeta); err != nil {
+	if err = json.Unmarshal(m["metadata"], &t.ObjectMeta, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error reading metadata: %w", err)
 	}
-	if err = json.Unmarshal(m["spec"], &t.Spec); err != nil {
+	if err = json.Unmarshal(m["spec"], &t.Spec, jsonv1.DefaultOptionsV1()); err != nil {
 		return fmt.Errorf("error reading spec: %w", err)
 	}
 	t.Secure = nil
 	if raw, ok := m["secure"]; ok {
-		if err := json.Unmarshal(raw, &t.Secure); err != nil {
+		if err := json.Unmarshal(raw, &t.Secure, jsonv1.DefaultOptionsV1()); err != nil {
 			return err
 		}
 	}
-	return json.Unmarshal(data, &t.Subresources)
+	return json.Unmarshal(data, &t.Subresources, jsonv1.DefaultOptionsV1())
 }
 
 func getFieldName(field reflect.StructField) string {

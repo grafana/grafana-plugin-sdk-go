@@ -219,6 +219,14 @@ func addKind(doc *spec3.OpenAPI, root, group, version string, kind app.ManifestV
 		variant = "dashboard"
 	}
 	contract := contracts[variant]
+	// Rewrite versioned built-in operation IDs before inserting the kind name.
+	for _, path := range contract.Paths {
+		for _, op := range routes.Operations(&path.PathProps) {
+			if prefix, ok := strings.CutSuffix(op.OperationId, "V1"); ok {
+				op.OperationId = prefix + strings.ToUpper(version[:1]) + version[1:]
+			}
+		}
+	}
 	raw, err := json.Marshal(contract)
 	if err != nil {
 		return err
@@ -271,9 +279,6 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 			}
 			if strings.ContainsAny(kind.Kind[:1], "AEIOUaeiou") {
 				op.Description = strings.ReplaceAll(op.Description, " a "+kind.Kind, " an "+kind.Kind)
-			}
-			if prefix, ok := strings.CutSuffix(op.OperationId, "V1"); ok {
-				op.OperationId = prefix + strings.ToUpper(version[:1]) + version[1:]
 			}
 		}
 		if p.Post != nil && path == resourcePath(kind) && kind.Schema != nil {

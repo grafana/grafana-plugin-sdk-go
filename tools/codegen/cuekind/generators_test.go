@@ -541,6 +541,9 @@ func compareToGolden(t *testing.T, files codejen.Files, pathPrefix string) {
 	t.Helper()
 	for _, f := range files {
 		goldenPath := filepath.Join(ReferenceOutputDirectory, pathPrefix, f.RelativePath+".txt")
+		if os.Getenv("UPDATE_INTEGRATION_GOLDEN") == "1" {
+			require.NoError(t, os.WriteFile(goldenPath, f.Data, 0600))
+		}
 		// Check if there's a golden generated file to compare against
 		file, err := os.ReadFile(goldenPath) // #nosec G304 -- test golden file path
 		require.NoError(t, err)

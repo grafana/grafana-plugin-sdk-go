@@ -1,7 +1,8 @@
 package app
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -559,7 +560,7 @@ func (m *ManifestData) defaultKindResources() {
 func (m *ManifestVersionKind) UnmarshalJSON(data []byte) error {
 	type plain ManifestVersionKind
 	var p plain
-	if err := json.Unmarshal(data, &p); err != nil {
+	if err := json.Unmarshal(data, &p, jsonv1.DefaultOptionsV1()); err != nil {
 		return err
 	}
 	if p.Resource == "" {
@@ -1002,7 +1003,7 @@ type VersionSchema struct {
 
 func (v *VersionSchema) UnmarshalJSON(data []byte) error {
 	v.raw = make(map[string]any)
-	err := json.Unmarshal(data, &v.raw)
+	err := json.Unmarshal(data, &v.raw, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
@@ -1010,7 +1011,7 @@ func (v *VersionSchema) UnmarshalJSON(data []byte) error {
 }
 
 func (v *VersionSchema) MarshalJSON() ([]byte, error) {
-	return json.Marshal(v.raw)
+	return json.Marshal(v.raw, jsonv1.DefaultOptionsV1())
 }
 
 func (v *VersionSchema) UnmarshalYAML(unmarshal func(any) error) error {

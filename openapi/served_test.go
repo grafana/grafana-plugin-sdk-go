@@ -2,6 +2,7 @@ package openapi
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"os"
 	"testing"
 
@@ -203,4 +204,31 @@ func TestBuildSchemaless(t *testing.T) {
 	require.Equal(t, ref, doc.Paths.Paths[root+"/{name}"].Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
 	require.NotContains(t, doc.Paths.Paths, root+"/{name}/status")
 	require.NotContains(t, doc.Components.Schemas, "example.grafana.app.v1.Widget")
+}
+
+func TestBuildPreservesKindVersionSuffix(t *testing.T) {
+	for _, schemaless := range []bool{false, true} {
+		t.Run(fmt.Sprintf("schemaless=%t", schemaless), func(t *testing.T) {
+			manifest := smallServedManifest(t)
+			manifest.Versions[0].Name = "v2alpha1"
+			manifest.PreferredVersion = "v2alpha1"
+			kind := &manifest.Versions[0].Kinds[0]
+			schemas := kind.Schema.AsOpenAPI3SchemasMap()
+			schemas["ThingV1"] = schemas["Widget"]
+			delete(schemas, "Widget")
+			var err error
+			kind.Schema, err = app.VersionSchemaFromMap(schemas, "ThingV1")
+			require.NoError(t, err)
+			if schemaless {
+				kind.Schema = nil
+			}
+			kind.Kind = "ThingV1"
+			kind.Resource = "things"
+			doc, err := Build(&manifest, "v2alpha1", BuildOptions{})
+			require.NoError(t, err)
+			path := doc.Paths.Paths["/apis/example.grafana.app/v2alpha1/namespaces/{namespace}/things/{name}"]
+			require.NotNil(t, path)
+			require.Equal(t, "getThingV1", path.Get.OperationId)
+		})
+	}
 }

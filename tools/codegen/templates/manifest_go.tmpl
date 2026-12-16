@@ -6,7 +6,8 @@
 package {{$.ToPackageName .Package}}
 
 import (
-    "encoding/json"
+    "encoding/json/v2"
+jsonv1 "encoding/json"
     "strings"
 
     "github.com/grafana/grafana-plugin-sdk-go/v3/app"
@@ -150,7 +151,7 @@ VendorExtensible: spec.VendorExtensible{
 var ({{ range .ManifestData.Versions }}{{$v:=.}}{{ range .Kinds }}{{ if .Schema }}
     rawSchema{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Schema}})
     versionSchema{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
-    _ = json.Unmarshal(rawSchema{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{.Kind}}{{$.ToPackageName $v.Name}}){{end}}{{end}}{{end}}
+    _ = json.Unmarshal(rawSchema{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}
 )
 {{- end }}
 
@@ -245,7 +246,7 @@ var appManifestData = app.ManifestData{
                 },{{end}}{{ if .Routes }}
                 Routes: {{ if index $.OpenAPIVersions $v.Name }}func() map[string]spec3.PathProps {
                     var routes map[string]spec3.PathProps
-                    if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .Routes) }}), &routes); err != nil {
+                    if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .Routes) }}), &routes, jsonv1.DefaultOptionsV1()); err != nil {
                         panic(err)
                     }
                     return routes
@@ -273,7 +274,7 @@ var appManifestData = app.ManifestData{
             // nolint:staticcheck
             Routes: {{ if index $.OpenAPIVersions .Name }}func() app.ManifestVersionRoutes {
                 var routes app.ManifestVersionRoutes
-                if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .Routes) }}), &routes); err != nil {
+                if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .Routes) }}), &routes, jsonv1.DefaultOptionsV1()); err != nil {
                     panic(err)
                 }
                 return routes
@@ -323,7 +324,7 @@ var appManifestData = app.ManifestData{
             },{{ end }}{{ end }}{{ if not .OpenAPI.IsZero }}
             OpenAPI: func() app.ManifestVersionOpenAPI {
                 var openAPI app.ManifestVersionOpenAPI
-                if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .OpenAPI) }}), &openAPI); err != nil {
+                if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .OpenAPI) }}), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
                     panic(err)
                 }
                 return openAPI

@@ -3,7 +3,8 @@ package {{.PackageName}}
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
+jsonv1 "encoding/json"
 	"fmt"
     "io"
 	"net/http"
@@ -116,7 +117,7 @@ type {{.TypeName}}Request struct { {{ if .HasParams }}
 func (c *{{$.KindName}}Client) {{.TypeName}}(ctx context.Context, identifier resource.Identifier, request {{.TypeName}}Request) (*{{.ResponseType}}, error) { {{ if .HasParams }}
 	params := url.Values{}{{ range .ParamValues }}
 	params.Set("{{.Key}}", fmt.Sprintf("%v", request.Params.{{.FieldName}})){{ end }}{{ end }}{{ if .HasBody }}
-    body, err := json.Marshal(request.Body)
+    body, err := json.Marshal(request.Body, jsonv1.DefaultOptionsV1())
     if err != nil {
         return nil, fmt.Errorf("unable to marshal body to JSON: %w", err)
     }{{ end }}
@@ -131,7 +132,7 @@ func (c *{{$.KindName}}Client) {{.TypeName}}(ctx context.Context, identifier res
 		return nil, err
 	}
 	cast := {{.ResponseType}}{}
-	err = json.Unmarshal(resp, &cast)
+	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response bytes into {{.ResponseType}}: %w", err)
 	}
