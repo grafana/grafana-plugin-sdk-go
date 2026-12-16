@@ -59,6 +59,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (`backend/status`), and the feature-toggle constants (since removed: see Feature flags). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v3 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
 | Opt-in packages | `data/arrow` and `featureflags` stay in the main module, and only the plugins that import them link arrow-go or OpenFeature. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
 | OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi` itself links it: nothing else in the runtime module imports `openapi`. |
+| Served OpenAPI | Build tooling calls `openapi.Build` or `grafana-plugin-sdk write-openapi` to render a full group/version document, including CRUD, status, discovery and eligible generic routes. Generated built-in contracts come from Grafana's offline exporter; parity fixtures compare complete documents. Example processing is moved from Grafana under Apache-2.0, as authorized by the repository owner. No Grafana or Kubernetes API-server dependencies are added. Grafana adoption of the shared renderer is a follow-up; see [OpenAPI generation](../openapi.md). |
 | v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `ServeOpts.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
@@ -201,7 +202,10 @@ Done:
 - [x] Pin `tools/go.mod` to a published v3 pseudo-version, so other modules can require `tools/v3`
   (`0224a12`).
 - [x] Port an app: [app-examples#153](https://github.com/grafana/app-examples/pull/153) builds the todo
-  app on v3 with no app-sdk and no v0, 13% smaller, and runs in Grafana nightly unchanged.
+  app on v3 with no app-sdk and no v0, and ran in Grafana nightly unchanged (13% smaller then).
+  At `c657b98` it registers admission and conversion handlers with `plugin.Serve`, builds its
+  clients with `grafanaclient.New` and `apiclient.NewClientRegistry`, and is 38% smaller than on
+  `main` (26.0 MB against 41.8 MB). Its watchers wait for resource events (`TODO(resourcebus)`).
 - [x] Serve health checks and metrics to apps: `DiagnosticsService` under the go-plugin key
   `v3-diagnostics` (`33e012e`). `CheckHealth` runs the App's `HealthChecks`, then
   `app.HealthCheckHandler`.
@@ -209,8 +213,12 @@ Done:
   (`73b05f2`). It regenerates the todo app's code byte for byte.
 - [x] Write the v0 adapter for apps: `v0adapter.Wrap` serves v2-style `CallResource` and `CheckHealth`
   handlers over v3 (`42f5a89`). [app-examples#154](https://github.com/grafana/app-examples/pull/154)
-  ports example-appsdktest-app with its v2 handlers unchanged, 20% smaller. Removed again
-  with `PluginContext` (see the decisions).
+  ported example-appsdktest-app with its v2 handlers unchanged, 20% smaller. Removed again
+  with `PluginContext` (see the decisions). #154 now moves those handlers to a route and
+  `Handlers.Health`. At `c657b98` it also registers admission, its go-restful routes through
+  `routes.NewRouteHandler` and two runners with `plugin.Serve`, and is 36% smaller than on `main`
+  (27.7 MB against 43.0 MB). Its health check and `resources` calls need Grafana changes
+  (grafana#140081).
 - [x] Remove pluginv2 and instance management. Deleted:
   - `genproto/pluginv2` and `backend/grpcplugin`;
   - the pluginv2 adapters and `convert_*_protobuf.go`;

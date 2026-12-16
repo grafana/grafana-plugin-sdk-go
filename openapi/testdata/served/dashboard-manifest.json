@@ -1,0 +1,42 @@
+{
+  "apiVersion": "apps.grafana.app/v1alpha2",
+  "kind": "AppManifest",
+  "metadata": {
+    "name": "contract"
+  },
+  "spec": {
+    "appName": "contract",
+    "group": "dashboard.grafana.app",
+    "preferredVersion": "v1",
+    "versions": [
+      {
+        "name": "v1",
+        "served": true,
+        "kinds": [
+          {
+            "kind": "Dashboard",
+            "plural": "Contracts",
+            "resource": "dashboards",
+            "scope": "Namespaced",
+            "search": {
+              "hybrid": true
+            },
+            "schemas": {
+              "Dashboard": {
+                "type": "object",
+                "properties": {
+                  "spec": {
+                    "type": "object"
+                  },
+                  "status": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

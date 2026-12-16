@@ -1,0 +1,206 @@
+package openapi
+
+import (
+	"encoding/json/v2"
+	"os"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/stretchr/testify/require"
+	"k8s.io/kube-openapi/pkg/spec3"
+)
+
+func TestBuildMatchesGrafana(t *testing.T) {
+	for _, name := range []string{"testapp", "cluster", "dashboard"} {
+		t.Run(name, func(t *testing.T) {
+			raw, err := os.ReadFile("testdata/served/" + name + "-manifest.json") // #nosec G304 -- fixed fixture names above
+			require.NoError(t, err)
+			var manifest v1alpha2.AppManifest
+			require.NoError(t, json.Unmarshal(raw, &manifest))
+			data, err := manifest.Spec.ToManifestData()
+			require.NoError(t, err)
+			before, err := json.Marshal(data, json.Deterministic(true))
+			require.NoError(t, err)
+			version := ""
+			if name == "testapp" {
+				version = "v1"
+			}
+			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local"})
+			require.NoError(t, err)
+			got, err := json.Marshal(doc, json.Deterministic(true))
+			require.NoError(t, err)
+			_, err = openapi3.NewLoader().LoadFromData(got)
+			require.NoError(t, err)
+			expected := name
+			if name == "testapp" {
+				expected = "testapp-v1"
+			}
+			want, err := os.ReadFile("testdata/served/" + expected + ".json") // #nosec G304 -- fixed fixture names above
+			require.NoError(t, err)
+			require.JSONEq(t, string(want), string(got))
+			after, err := json.Marshal(data, json.Deterministic(true))
+			require.NoError(t, err)
+			require.Equal(t, string(before), string(after), "Build must not mutate the manifest")
+		})
+	}
+}
+
+func TestBuildValidation(t *testing.T) {
+	_, err := Build(nil, "", BuildOptions{})
+	require.ErrorContains(t, err, "manifest is required")
+	manifest := smallServedManifest(t)
+	_, err = Build(&manifest, "v9", BuildOptions{})
+	require.ErrorContains(t, err, "does not serve")
+	manifest.Versions[0].Served = false
+	_, err = Build(&manifest, "", BuildOptions{})
+	require.ErrorContains(t, err, "no served versions")
+}
+
+func TestBuildRejectsUnresolvedReferences(t *testing.T) {
+	manifest := routesOnlyManifest(t)
+	delete(manifest.Versions[0].OpenAPI.Components.Schemas, "Hello")
+	_, err := Build(&manifest, "v1", BuildOptions{})
+	require.ErrorContains(t, err, "resolve served OpenAPI references")
+}
+
+// Small in-memory inputs cover variations that do not need a full Grafana snapshot.
+func smallServedManifest(t *testing.T) app.ManifestData {
+	t.Helper()
+	var spec v1alpha2.AppManifestSpec
+	require.NoError(t, json.Unmarshal([]byte(`{
+  "appName":"example","group":"example.grafana.app",
+  "versions":[{"name":"v1","served":true,"kinds":[{
+   "kind":"Widget","plural":"Widgets","resource":"widgets","scope":"Namespaced",
+   "schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}
+  }]}]
+ }`), &spec))
+	manifest, err := spec.ToManifestData()
+	require.NoError(t, err)
+	return manifest
+}
+
+func routesOnlyManifest(t *testing.T) app.ManifestData {
+	t.Helper()
+	manifest := smallServedManifest(t)
+	version := &manifest.Versions[0]
+	version.Kinds = nil
+	require.NoError(t, json.Unmarshal([]byte(`{
+  "paths":{"/namespaces/{namespace}/hello":{"get":{
+   "operationId":"hello","responses":{"200":{"description":"OK","content":{
+    "application/json":{"schema":{"$ref":"#/components/schemas/Hello"}}
+   }}}
+  }}},
+  "components":{"schemas":{"Hello":{"type":"object","properties":{"message":{"type":"string"}}}}}
+ }`), &version.OpenAPI))
+	return manifest
+}
+
+func buildFocusedDocument(t *testing.T, manifest app.ManifestData) *spec3.OpenAPI {
+	t.Helper()
+	before, err := json.Marshal(manifest, json.Deterministic(true))
+	require.NoError(t, err)
+	doc, err := Build(&manifest, "v1", BuildOptions{})
+	require.NoError(t, err)
+	raw, err := json.Marshal(doc)
+	require.NoError(t, err)
+	_, err = openapi3.NewLoader().LoadFromData(raw)
+	require.NoError(t, err, "all schema references must resolve")
+	after, err := json.Marshal(manifest, json.Deterministic(true))
+	require.NoError(t, err)
+	require.Equal(t, string(before), string(after), "Build must not mutate its input")
+	return doc
+}
+
+func TestBuildEndpointOptOuts(t *testing.T) {
+	raw, err := os.ReadFile("testdata/served/dashboard-manifest.json")
+	require.NoError(t, err)
+	var object v1alpha2.AppManifest
+	require.NoError(t, json.Unmarshal(raw, &object))
+	for _, endpoint := range []string{"search", "trash", "hybrid", "keys"} {
+		t.Run(endpoint, func(t *testing.T) {
+			manifest, err := object.Spec.ToManifestData()
+			require.NoError(t, err)
+			kind := &manifest.Versions[0].Kinds[0]
+			switch endpoint {
+			case "search":
+				kind.Search.Endpoint = new(false)
+			case "trash":
+				kind.Search.Trash = new(false)
+			case "hybrid":
+				kind.Search.Hybrid = new(false)
+			case "keys":
+				kind.Storage = &app.ManifestVersionKindStorage{ListKeys: new(false)}
+			}
+			doc := buildFocusedDocument(t, manifest)
+			root := "/apis/dashboard.grafana.app/v1/"
+			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid", "keys": "list-keys"} {
+				_, exists := doc.Paths.Paths[root+"namespaces/{namespace}/dashboards/"+path]
+				require.Equal(t, name != endpoint, exists, path)
+			}
+			_, exists := doc.Paths.Paths[root+"dashboards/list-keys"]
+			require.Equal(t, endpoint != "keys", exists, "cluster list-keys")
+			require.Contains(t, doc.Paths.Paths, root+"namespaces/{namespace}/dashboards/{name}")
+		})
+	}
+}
+
+func TestBuildWithoutStatus(t *testing.T) {
+	doc := buildFocusedDocument(t, smallServedManifest(t))
+	root := "/apis/example.grafana.app/v1/namespaces/{namespace}/widgets/{name}"
+	require.Contains(t, doc.Paths.Paths, root)
+	require.NotContains(t, doc.Paths.Paths, root+"/status")
+}
+
+func TestBuildRoutesOnly(t *testing.T) {
+	doc := buildFocusedDocument(t, routesOnlyManifest(t))
+	require.Len(t, doc.Paths.Paths, 1, "no discovery or resource routes")
+	route := doc.Paths.Paths["/apis/example.grafana.app/v1/namespaces/{namespace}/hello"]
+	require.NotNil(t, route)
+	require.Equal(t, "hello", route.Get.OperationId)
+	require.Len(t, route.Get.Parameters, 1)
+	require.Equal(t, "namespace", route.Get.Parameters[0].Name)
+	require.True(t, route.Get.Parameters[0].Required)
+	require.Equal(t, "#/components/schemas/Hello", route.Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
+	require.Len(t, doc.Components.Schemas, 1)
+	require.Equal(t, []string{"string"}, []string(doc.Components.Schemas["Hello"].Properties["message"].Type))
+}
+
+func TestBuildLegacyRoutes(t *testing.T) {
+	manifest := smallServedManifest(t)
+	version := &manifest.Versions[0]
+	modern := routesOnlyManifest(t).Versions[0].OpenAPI
+	version.Routes = app.ManifestVersionRoutes{ //nolint:staticcheck // Exercise migration of deprecated routes.
+		Cluster: map[string]spec3.PathProps{"hello": modern.Paths["/namespaces/{namespace}/hello"]},
+		Schemas: modern.Components.Schemas,
+	}
+	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &version.Kinds[0].Routes))
+	doc := buildFocusedDocument(t, manifest)
+	root := "/apis/example.grafana.app/v1/"
+	require.Equal(t, "hello", doc.Paths.Paths[root+"hello"].Get.OperationId)
+	require.Contains(t, doc.Components.Schemas, "Hello")
+	reload := doc.Paths.Paths[root+"namespaces/{namespace}/widgets/{name}/reload"]
+	require.NotNil(t, reload)
+	require.Equal(t, "reload", reload.Post.OperationId)
+	require.Equal(t, []string{"Widget"}, reload.Post.Tags)
+	require.Len(t, reload.Post.Parameters, 2)
+	require.Equal(t, "namespace", reload.Post.Parameters[0].Name)
+	require.Equal(t, "name", reload.Post.Parameters[1].Name)
+}
+
+func TestBuildSchemaless(t *testing.T) {
+	manifest := smallServedManifest(t)
+	manifest.Versions[0].Kinds[0].Schema = nil
+	doc := buildFocusedDocument(t, manifest)
+	const name = "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"
+	const ref = "#/components/schemas/k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
+	root := "/apis/example.grafana.app/v1/namespaces/{namespace}/widgets"
+	for _, suffix := range []string{"", "List"} {
+		require.Contains(t, doc.Components.Schemas, name+suffix, "schema keys must not be JSON-pointer escaped")
+	}
+	require.Equal(t, ref+"List", doc.Paths.Paths[root].Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
+	require.Equal(t, ref, doc.Paths.Paths[root+"/{name}"].Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
+	require.NotContains(t, doc.Paths.Paths, root+"/{name}/status")
+	require.NotContains(t, doc.Components.Schemas, "example.grafana.app.v1.Widget")
+}

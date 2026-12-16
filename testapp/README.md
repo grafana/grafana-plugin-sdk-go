@@ -72,6 +72,20 @@ In the dev server, load the request files to try each feature: for example `quer
 to watch chunks arrive, `admission/default` to see the mutation as a diff, and
 `conversion/default`, then "Convert these back".
 
+## Generate OpenAPI and RTK clients
+
+From the repository root, after generating the kinds:
+
+```sh
+go -C tools run ./cmd/grafana-plugin-sdk write-openapi \
+  ../testapp/pkg/apis/definitions/testapp-manifest.json -o ../testapp/openapi/generated
+npx @rtk-query/codegen-openapi testapp/openapi/rtk-config.json
+```
+
+The first command writes the full served document for each API version without
+starting Grafana. The second uses RTK dependencies from your frontend project.
+See [OpenAPI generation](../docs/openapi.md) for the contract and Grafana follow-up.
+
 ## Change it
 
 Edit the CUE in [kinds/](kinds/), then regenerate from the root of the repository:

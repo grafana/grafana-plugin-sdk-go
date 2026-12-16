@@ -1,0 +1,398 @@
+package openapi
+
+import (
+	"embed"
+	"encoding/json/v2"
+	"fmt"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/kube-openapi/pkg/common"
+	"k8s.io/kube-openapi/pkg/spec3"
+	"k8s.io/kube-openapi/pkg/validation/spec"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+)
+
+//go:embed contracts/contracts.json
+var servedContracts embed.FS
+
+type routeContract struct {
+	Paths   map[string]*spec3.Path  `json:"paths"`
+	Schemas map[string]*spec.Schema `json:"schemas"`
+	List    *spec.Schema            `json:"list"`
+}
+
+// BuildOptions describes the host and plugin metadata published in a served document.
+// BuildVersion is Grafana's version, not the plugin's API version.
+type BuildOptions struct {
+	PluginID        string
+	PluginVersion   string
+	PluginBuildTime int64
+	Description     string
+	BuildVersion    string
+}
+
+// ServedVersions lists served versions, with the preferred version first.
+func ServedVersions(manifest *app.ManifestData) []string {
+	if manifest == nil {
+		return nil
+	}
+	var versions []string
+	for _, v := range manifest.Versions {
+		if v.Served {
+			versions = append(versions, v.Name)
+		}
+	}
+	if i := slices.Index(versions, manifest.PreferredVersion); i > 0 {
+		versions = append([]string{versions[i]}, append(versions[:i], versions[i+1:]...)...)
+	}
+	return versions
+}
+
+// Build renders a self-contained OpenAPI v3 document for one served manifest version.
+// An empty version selects the preferred served version. Built-in endpoints follow
+// Grafana's offline exporter: eligible search, trash, hybrid and list-keys routes
+// are included regardless of deployment feature flags. No server is started.
+// The input manifest is not modified.
+func Build(manifest *app.ManifestData, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
+	if err := validateServedManifest(manifest); err != nil {
+		return nil, err
+	}
+	versions := ServedVersions(manifest)
+	if len(versions) == 0 {
+		return nil, fmt.Errorf("manifest has no served versions")
+	}
+	if version == "" {
+		version = versions[0]
+	}
+	if !slices.Contains(versions, version) {
+		return nil, fmt.Errorf("manifest does not serve version %q", version)
+	}
+	var v app.ManifestVersion
+	for _, candidate := range manifest.Versions {
+		if candidate.Name == version {
+			v = candidate
+			break
+		}
+	}
+	// Copy the version before changing paths, operation parameters or schema extensions.
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	v = app.ManifestVersion{}
+	if err = json.Unmarshal(raw, &v); err != nil {
+		return nil, err
+	}
+	migrateVersionRoutes(&v)
+	raw, err = servedContracts.ReadFile("contracts/contracts.json")
+	if err != nil {
+		return nil, err
+	}
+	var contracts map[string]routeContract
+	if err = json.Unmarshal(raw, &contracts); err != nil {
+		return nil, err
+	}
+	pluginID := opts.PluginID
+	if pluginID == "" {
+		pluginID = manifest.AppName
+	}
+	info := map[string]any{"id": pluginID}
+	if opts.PluginVersion != "" {
+		info["version"] = opts.PluginVersion
+	}
+	if opts.PluginBuildTime > 0 {
+		info["build"] = opts.PluginBuildTime
+	}
+	doc := &spec3.OpenAPI{Version: "3.0.0", Info: &spec.Info{
+		Title: manifest.Group + "/" + version, Version: opts.BuildVersion, Description: opts.Description,
+	}, Paths: &spec3.Paths{Paths: map[string]*spec3.Path{}}, Components: &spec3.Components{Schemas: map[string]*spec.Schema{}}}
+	doc.Info.AddExtension("x-grafana-plugin", info)
+	root := "/apis/" + manifest.Group + "/" + version
+	if len(v.Kinds) > 0 {
+		maps.Copy(doc.Components.Schemas, contracts["cluster"].Schemas)
+		doc.Paths.Paths[root+"/"] = contracts["cluster"].Paths["/"]
+	}
+	for _, kind := range v.Kinds {
+		if err := addKind(doc, root, manifest.Group, version, kind, contracts); err != nil {
+			return nil, err
+		}
+	}
+	if err := addCustomRoutes(doc, root, v); err != nil {
+		return nil, err
+	}
+	for name, s := range v.OpenAPI.Components.Schemas {
+		doc.Components.Schemas[name] = &s
+	}
+	doc.Components.Responses = v.OpenAPI.Components.Responses
+	doc.Components.Examples = v.OpenAPI.Components.Examples
+	// Generic models carry the GVKs of every served version, as in Grafana's scheme.
+	for _, suffix := range []string{"", "List"} {
+		if generic := doc.Components.Schemas["k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"+suffix]; generic != nil {
+			gvks := []any{}
+			for _, v := range manifest.Versions {
+				if !v.Served {
+					continue
+				}
+				for _, kind := range v.Kinds {
+					gvks = append(gvks, map[string]any{"group": manifest.Group, "version": v.Name, "kind": kind.Kind + suffix})
+				}
+			}
+			generic.AddExtension("x-kubernetes-group-version-kind", gvks)
+		}
+	}
+	raw, err = json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = openapi3.NewLoader().LoadFromData(raw); err != nil {
+		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
+	}
+	return doc, nil
+}
+
+func validateServedManifest(manifest *app.ManifestData) error {
+	if manifest == nil {
+		return fmt.Errorf("manifest is required")
+	}
+	if err := manifest.Validate(); err != nil {
+		return err
+	}
+	if problems := validation.IsDNS1123Subdomain(manifest.Group); len(problems) > 0 {
+		return fmt.Errorf("invalid manifest group %q: %s", manifest.Group, strings.Join(problems, "; "))
+	}
+	seen := map[string]bool{}
+	for _, v := range manifest.Versions {
+		if problems := validation.IsDNS1035Label(v.Name); len(problems) > 0 {
+			return fmt.Errorf("invalid version %q: %s", v.Name, strings.Join(problems, "; "))
+		}
+		if seen[v.Name] {
+			return fmt.Errorf("version %q is declared more than once", v.Name)
+		}
+		seen[v.Name] = true
+		for _, kind := range v.Kinds {
+			if kind.Kind == "" {
+				return fmt.Errorf("version %q has an unnamed kind", v.Name)
+			}
+			if kind.Scope != "Namespaced" && kind.Scope != "Cluster" {
+				return fmt.Errorf("kind %q has invalid scope %q", kind.Kind, kind.Scope)
+			}
+		}
+	}
+	return nil
+}
+
+func addKind(doc *spec3.OpenAPI, root, group, version string, kind app.ManifestVersionKind, contracts map[string]routeContract) error {
+	gvk := schema.GroupVersionKind{Group: group, Version: version, Kind: kind.Kind}
+	defs := map[string]common.OpenAPIDefinition{}
+	var err error
+	if kind.Schema != nil {
+		defs, err = KubeDefinitions(kind.Schema, gvk, func(name string) spec.Ref {
+			return spec.MustCreateRef("#/components/schemas/" + name)
+		}, group+"."+version, kind.SecureValues...)
+		if err != nil {
+			return fmt.Errorf("kind %s: %w", kind.Kind, err)
+		}
+	}
+	for name, def := range defs {
+		s := def.Schema
+		doc.Components.Schemas[name] = &s
+	}
+	name := group + "." + version + "." + kind.Kind
+	s := defs[name].Schema
+	if kind.Schema != nil {
+		s.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": kind.Kind}})
+		doc.Components.Schemas[name] = &s
+	}
+	variant := "namespaced"
+	if kind.Scope == "Cluster" {
+		variant = "cluster"
+	}
+	if group == "dashboard.grafana.app" && kind.Resource == "dashboards" && kind.Scope != "Cluster" {
+		variant = "dashboard"
+	}
+	contract := contracts[variant]
+	raw, err := json.Marshal(contract)
+	if err != nil {
+		return err
+	}
+	templateGroup, templateKind, templateResource := "contract.grafana.app", "Contract", "contracts"
+	if variant == "dashboard" {
+		templateGroup, templateKind, templateResource = "dashboard.grafana.app", "Dashboard", "dashboards"
+	}
+	// Only the generated contract is substituted; user schemas and custom routes never are.
+	raw = []byte(strings.NewReplacer(templateGroup+".v1.", group+"."+version+".", templateGroup+"/v1", group+"/"+version, templateGroup, group, templateResource, kind.Resource, templateKind, kind.Kind).Replace(string(raw)))
+	contract = routeContract{}
+	if err = json.Unmarshal(raw, &contract); err != nil {
+		return err
+	}
+	if kind.Schema != nil {
+		contract.List.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": kind.Kind + "List"}})
+		doc.Components.Schemas[name+"List"] = contract.List
+	} else {
+		const generic = "k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
+		raw, err = json.Marshal(contract)
+		if err != nil {
+			return err
+		}
+		raw = []byte(strings.NewReplacer(name+"List", generic+"List", name, generic).Replace(string(raw)))
+		contract = routeContract{}
+		if err = json.Unmarshal(raw, &contract); err != nil {
+			return err
+		}
+		for _, suffix := range []string{"", "List"} {
+			schema := &spec.Schema{Type: []string{"object"}}
+			schema.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": kind.Kind + suffix}})
+			doc.Components.Schemas[strings.ReplaceAll(generic, "~1", "/")+suffix] = schema
+		}
+	}
+	return addKindPaths(doc, root, gvk, kind, contract, defs)
+}
+
+func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind app.ManifestVersionKind, contract routeContract, defs map[string]common.OpenAPIDefinition) error {
+	group, version := gvk.Group, gvk.Version
+	name := group + "." + version + "." + kind.Kind
+	s := defs[name].Schema
+	_, hasStatus := s.Properties["status"]
+	for path, p := range contract.Paths {
+		if !servesKindPath(path, kind, hasStatus) {
+			continue
+		}
+		for _, op := range routes.Operations(&p.PathProps) {
+			if gvk, ok := op.Extensions["x-kubernetes-group-version-kind"].(map[string]any); ok {
+				gvk["group"], gvk["version"] = group, version
+			}
+			if strings.ContainsAny(kind.Kind[:1], "AEIOUaeiou") {
+				op.Description = strings.ReplaceAll(op.Description, " a "+kind.Kind, " an "+kind.Kind)
+			}
+			if prefix, ok := strings.CutSuffix(op.OperationId, "V1"); ok {
+				op.OperationId = prefix + strings.ToUpper(version[:1]) + version[1:]
+			}
+		}
+		if p.Post != nil && path == resourcePath(kind) && kind.Schema != nil {
+			example := map[string]any{"apiVersion": group + "/" + version, "kind": kind.Kind, "metadata": map[string]any{"generateName": "x"}}
+			if kind.Scope != "Cluster" && (kind.FolderScoped == nil || *kind.FolderScoped) {
+				example["metadata"].(map[string]any)["annotations"] = map[string]any{"grafana.app/folder": "{folder-name}"}
+			}
+			operation := operationInfo{defs: defs, name: name}
+			if prop := operation.specProperty(); prop != nil {
+				example["spec"] = operation.exampleValue(prop, map[string]bool{}, "spec")
+			}
+			for _, media := range p.Post.RequestBody.Content {
+				media.Example = example
+			}
+		}
+		if kind.Schema == nil && path == resourcePath(kind) && p.Post != nil && p.Post.RequestBody != nil {
+			for _, media := range p.Post.RequestBody.Content {
+				media.Example = nil
+			}
+		}
+		doc.Paths.Paths[root+path] = p
+		if err := addReferencedSchemas(p, contract.Schemas, doc.Components.Schemas); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func servesKindPath(path string, kind app.ManifestVersionKind, hasStatus bool) bool {
+	switch {
+	case path == "/":
+		return false
+	case strings.HasSuffix(path, "/{name}/status"):
+		return hasStatus
+	case strings.HasSuffix(path, "/search"):
+		return kind.HasSearchEndpoint()
+	case strings.HasSuffix(path, "/search/hybrid"):
+		return kind.HasHybridEndpoint()
+	case strings.HasSuffix(path, "/trash"):
+		return kind.HasTrashEndpoint()
+	case strings.HasSuffix(path, "/list-keys"):
+		return kind.HasListKeysEndpoint()
+	default:
+		return true
+	}
+}
+
+func resourcePath(kind app.ManifestVersionKind) string {
+	if kind.Scope == "Cluster" {
+		return "/" + kind.Resource
+	}
+	return "/namespaces/{namespace}/" + kind.Resource
+}
+
+func addReferencedSchemas(value any, source, target map[string]*spec.Schema) error {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	var tree any
+	if err = json.Unmarshal(raw, &tree); err != nil {
+		return err
+	}
+	var visit func(any) error
+	visit = func(value any) error {
+		switch node := value.(type) {
+		case map[string]any:
+			if ref, ok := node["$ref"].(string); ok && strings.HasPrefix(ref, "#/components/schemas/") {
+				name := strings.TrimPrefix(ref, "#/components/schemas/")
+				if _, exists := target[name]; !exists && source[name] != nil {
+					target[name] = source[name]
+					if err := addReferencedSchemas(source[name], source, target); err != nil {
+						return err
+					}
+				}
+			}
+			for _, child := range node {
+				if err := visit(child); err != nil {
+					return err
+				}
+			}
+		case []any:
+			for _, child := range node {
+				if err := visit(child); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	return visit(tree)
+}
+
+func addCustomRoutes(doc *spec3.OpenAPI, root string, v app.ManifestVersion) error {
+	parsed, problems := routes.Parse(v, routes.Options{ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace, http.MethodOptions}})
+	if len(problems) > 0 {
+		return fmt.Errorf("invalid custom route: %w", problems[0])
+	}
+	for _, route := range parsed {
+		props := route.Operations
+		for _, op := range routes.Operations(&props) {
+			if _, proxy := op.Extensions[routes.ExtensionProxy]; proxy {
+				return fmt.Errorf("proxy routes are only served by the app settings API")
+			}
+			var params []*spec3.Parameter
+			if route.Namespaced {
+				params = append(params, &spec3.Parameter{Name: "namespace", In: "path", Required: true, Example: "default", Description: "workspace", Schema: spec.StringProperty()})
+			}
+			if route.Kind != nil {
+				op.Tags = []string{route.Kind.Kind}
+				params = append(params, &spec3.Parameter{Name: "name", In: "path", Required: true, Description: "name of the parent resource", Schema: spec.StringProperty()})
+			}
+			for _, p := range params {
+				if !slices.ContainsFunc(op.Parameters, func(x *spec3.Parameter) bool { return x != nil && x.Name == p.Name && x.In == "path" }) {
+					op.Parameters = append(op.Parameters, p)
+				}
+			}
+		}
+		doc.Paths.Paths[root+"/"+route.SpecPath] = &spec3.Path{PathProps: props}
+	}
+	return nil
+}

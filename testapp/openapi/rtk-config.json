@@ -1,0 +1,8 @@
+{
+  "schemaFile": "./generated/testapp.grafana.app-v1.json",
+  "apiFile": "./emptyApi.ts",
+  "apiImport": "emptySplitApi",
+  "outputFile": "./generated/testappApi.ts",
+  "exportName": "testappApi",
+  "hooks": true
+}

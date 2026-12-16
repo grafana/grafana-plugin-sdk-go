@@ -18,3 +18,10 @@ If you create a new generator function, you will want to add usage of that funct
 
 To add a new available source type, create a package for that type and have it provide a `Parser` for `Kind` and `AppManifest`, as well as functions to return `JennyList` items for usage with the `Generator` type.
 You can reference the `cuekind` package as an example.
+
+## Full served OpenAPI
+
+After generating the AppManifest, use `grafana-plugin-sdk write-openapi <manifest.json>
+--api-version v1 -o openapi.json` to generate the complete served API for client generation.
+This includes Grafana's built-in resource and generic routes, not just kind schemas.
+See [OpenAPI generation](../../docs/openapi.md).

@@ -1,4 +1,5 @@
-// Package openapi converts app manifest schemas between OpenAPI representations: it loads an
+// Package openapi builds complete served OpenAPI documents with Build and converts
+// app manifest schemas between OpenAPI representations: it loads an
 // app.VersionSchema into kin-openapi (github.com/getkin/kin-openapi) and converts it into
 // kube-openapi definitions for the Kubernetes API server.
 //

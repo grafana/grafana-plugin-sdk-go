@@ -42,6 +42,7 @@ func main() {
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(generateCmd)
 	rootCmd.AddCommand(devCmd)
+	rootCmd.AddCommand(newOpenAPICmd())
 
 	err := rootCmd.Execute()
 	if err != nil {
