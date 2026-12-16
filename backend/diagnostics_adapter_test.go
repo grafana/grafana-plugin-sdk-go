@@ -168,7 +168,7 @@ func TestCheckHealth(t *testing.T) {
 		handlers := Handlers{
 			CheckHealthHandler: &testCheckHealthHandlerWithHeaders{},
 		}
-		handlerWithMw, err := HandlerFromMiddlewares(handlers, newHeaderMiddleware())
+		handlerWithMw, err := HandlerFromMiddlewares(handlers, NewHeaderMiddleware())
 		require.NoError(t, err)
 		adapter := newDiagnosticsSDKAdapter(nil, handlerWithMw)
 		res, err := adapter.CheckHealth(context.Background(), &pluginv2.CheckHealthRequest{

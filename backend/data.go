@@ -3,13 +3,13 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"net/http"
 	"time"
 
-	jsoniter "github.com/json-iterator/go"
-
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 // EndpointQueryData friendly name for the query data endpoint/handler.
@@ -207,19 +207,26 @@ type QueryDataResponse struct {
 
 // MarshalJSON writes the results as json
 func (r QueryDataResponse) MarshalJSON() ([]byte, error) {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
+	if !sdkjson.V2() {
+		return iterMarshalQueryDataResponse(&r)
+	}
+	return sdkjson.Marshal(r.marshalJSONTo, jsonV2Options)
+}
 
-	writeQueryDataResponseJSON(&r, stream)
-	return append([]byte(nil), stream.Buffer()...), stream.Error
+func (r QueryDataResponse) marshalJSONTo(enc *jsontext.Encoder) error {
+	return writeQueryDataResponseJSON(&r, enc)
 }
 
 // UnmarshalJSON will read JSON into a QueryDataResponse
 func (r *QueryDataResponse) UnmarshalJSON(b []byte) error {
-	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, b)
-	readQueryDataResultsJSON(r, iter)
-	return iter.Error
+	if !sdkjson.V2() {
+		return iterUnmarshalQueryDataResponse(r, b)
+	}
+	return sdkjson.Unmarshal(b, r.unmarshalJSONFrom, jsonV2Options)
+}
+
+func (r *QueryDataResponse) unmarshalJSONFrom(dec *jsontext.Decoder) error {
+	return readQueryDataResultsJSON(r, dec)
 }
 
 func (r *QueryDataResponse) DeepCopy() *QueryDataResponse {
@@ -302,23 +309,29 @@ func ErrDataResponseWithSource(status Status, src ErrorSource, message string) D
 
 // MarshalJSON writes the results as json
 func (r DataResponse) MarshalJSON() ([]byte, error) {
-	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
-	stream := cfg.BorrowStream(nil)
-	defer cfg.ReturnStream(stream)
+	if !sdkjson.V2() {
+		return iterMarshalDataResponse(&r)
+	}
+	return sdkjson.Marshal(r.marshalJSONTo, jsonV2Options)
+}
 
-	writeDataResponseJSON(&r, stream)
-	return append([]byte(nil), stream.Buffer()...), stream.Error
+func (r DataResponse) marshalJSONTo(enc *jsontext.Encoder) error {
+	return writeDataResponseJSON(&r, enc)
 }
 
 func (r *DataResponse) DeepCopy() *DataResponse {
 	if r == nil {
 		return nil
 	}
+	if !sdkjson.V2() {
+		return iterDeepCopyDataResponse(r)
+	}
 	out := &DataResponse{}
 	body, err := r.MarshalJSON()
 	if err == nil {
-		iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, body)
-		readDataResponseJSON(out, iter)
+		_ = sdkjson.Unmarshal(body, func(dec *jsontext.Decoder) error {
+			return readDataResponseJSON(out, dec)
+		}, jsonV2Options)
 	}
 	return out
 }

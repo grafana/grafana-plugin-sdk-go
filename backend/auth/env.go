@@ -4,7 +4,9 @@ import "os"
 
 // Environment variables that Grafana sets when it starts a plugin.
 const (
-	// EnvVarAPIAccessRouterURL is the URL of the API server the plugin's clients call.
+	// EnvVarAPIAccessRouterURL is the root URL of the API server the plugin's
+	// clients call, without /apis: clients add /apis/... to it. It may have a
+	// path, such as Grafana's sub-path.
 	EnvVarAPIAccessRouterURL = "GF_API_ACCESS_ROUTER_URL"
 	// EnvVarAPIAccessCAFile is the path of a CA file for the API server's certificate.
 	EnvVarAPIAccessCAFile = "GF_API_ACCESS_CA_FILE"

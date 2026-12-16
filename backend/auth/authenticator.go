@@ -30,6 +30,12 @@ type Settings struct {
 	// Requests without a token have no identity. Resolve also sets it from
 	// EnvVarInsecureSkipAuthentication. Use it only for local development.
 	InsecureSkipAuthentication bool
+
+	// RequireAccessToken fails plugin protocol v2 calls that carry no access
+	// token, rather than serving them with no identity. Server mode sets it,
+	// as a plugin served that way is reached over the network rather than
+	// started by Grafana. It has no effect with InsecureSkipAuthentication.
+	RequireAccessToken bool
 }
 
 // Resolve fills in s from the environment:
