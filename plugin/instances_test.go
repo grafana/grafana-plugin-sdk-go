@@ -479,7 +479,7 @@ func TestManagedHealthLeavesProcessHealthDirect(t *testing.T) {
 		return ResourceHandlers{}, nil
 	})
 	unhealthy := errors.New("runner stopped")
-	diagnostics := grpcplugin.NewDiagnosticsHandler(m.Health().CheckHealth, func(context.Context) error { return unhealthy })
+	diagnostics := grpcplugin.NewHealthHandler(m.Health().CheckHealth, func(context.Context) error { return unhealthy })
 	result, err := diagnostics.CheckHealth(t.Context(), &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, result.GetStatus())

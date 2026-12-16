@@ -192,7 +192,7 @@ function HealthCheck({
     <section>
       <h2>Health check</h2>
       <p className="muted">
-        Calls <code>DiagnosticsService.CheckHealth</code>. Press ⌘/Ctrl+Enter in the editor to send.
+        Calls <code>HealthService.CheckHealth</code>. Press ⌘/Ctrl+Enter in the editor to send.
       </p>
       <JSONEditor
         label="CheckHealthRequest"
@@ -282,7 +282,7 @@ function Metrics({ token }: { token: Token }) {
     <section>
       <h2>Metrics</h2>
       <p className="muted">
-        Calls <code>DiagnosticsService.CollectMetrics</code>: the plugin process's Prometheus metrics.
+        Calls <code>MetricsService.CollectMetrics</code>: the plugin process's Prometheus metrics.
       </p>
       <div className="actions">
         <button onClick={send} disabled={busy || !token.ok}>

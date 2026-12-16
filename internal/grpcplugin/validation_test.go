@@ -38,7 +38,7 @@ func TestServicesRequireGroupVersion(t *testing.T) {
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
 			err = route.CallRoute(pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Resource: parent}.Build(), &authenticationTestStream{ctx: t.Context()})
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
-			health := authenticatedDiagnosticsServer{server, a}
+			health := authenticatedHealthServer{server, a}
 			_, err = health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
 			data := authenticatedDataServer{server, a}
@@ -60,10 +60,11 @@ func (s validationDataStream) Context() context.Context { return s.ctx }
 func TestProcessDiagnosticsNeedNoGroupVersion(t *testing.T) {
 	calls := 0
 	server := &authenticationTestServer{check: func(context.Context) error { calls++; return nil }}
-	diagnostics := authenticatedDiagnosticsServer{server, serverAuth{insecure: true}}
+	diagnostics := authenticatedHealthServer{server, serverAuth{insecure: true}}
 	_, err := diagnostics.CheckHealth(t.Context(), &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
-	_, err = diagnostics.CollectMetrics(t.Context(), &pluginproto.CollectMetricsRequest{})
+	metrics := authenticatedMetricsServer{server, serverAuth{insecure: true}}
+	_, err = metrics.CollectMetrics(t.Context(), &pluginproto.CollectMetricsRequest{})
 	require.NoError(t, err)
 	require.Equal(t, 2, calls)
 }

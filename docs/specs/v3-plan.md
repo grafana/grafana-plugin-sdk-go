@@ -44,7 +44,8 @@ These are settled. Changing one means updating this list and the design doc.
 | Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status, subresources and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep their `GetSpec`, `SetSpec` and subresource methods, which the accessor uses, and copy with `DeepCopyObject`. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
-| v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Diagnostics (`CheckHealth`, whose request carries the settings object as a `ResourceObject`, and `CollectMetrics`, which is process-wide) and Data (`QueryChunkedData` only). One `ResourceObject` message carries a resource in every request; on `CallRoute` its fields 1 to 5 match app-sdk's `RouteResource`, so Grafana's app-sdk client stays compatible. No Stream service until a plugin being ported needs one. |
+| Health and metrics | `HealthService` (`v3-health`) is a normal generated handler in `Handlers.Health` and managed resource handlers. `MetricsService` (`v3-metrics`) is registered by the SDK with its internal default-registry collector; plugin authors cannot replace it. Resource-less health uses the same process check as `/healthz`. Hosts must adopt both services and keys; `v3-diagnostics` is no longer registered. |
+| v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Health (`CheckHealth`, whose request carries the settings object as a `ResourceObject`), Metrics (`CollectMetrics`, which is process-wide) and Data (`QueryChunkedData` only). One `ResourceObject` message carries a resource in every request; on `CallRoute` its fields 1 to 5 match app-sdk's `RouteResource`, so Grafana's app-sdk client stays compatible. No Stream service until a plugin being ported needs one. |
 | Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
 | pluginv2 | v3 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v3 plugin needs a Grafana that calls the v3 services. |
 | Instance management | `plugin.NewInstanceManager` supplies data, route and resource-health adapters through `Config.Handlers`. A bounded LRU keys instances by namespace, group, API version, resource, name and RV. Factories run once per concurrent miss; cleanup waits for active requests. `Config.Close` lets `plugin.Run` own cleanup, including startup failures. See [Managed instances](../managed-instances.md). |
@@ -72,7 +73,7 @@ These are settled. Changing one means updating this list and the design doc.
   authentication setup. Serving functions do not shut down a global provider.
   Tracing validates propagation before creating exporters and closes exporters
   when provider construction fails.
-- Host clients expose narrow admission, conversion and diagnostics client interfaces,
+- Host clients expose narrow admission, conversion, health and metrics client interfaces,
   alongside route and data clients. They use generated messages without embedding
   generated server interfaces. Only absent optional go-plugin registrations fall
   back to Unimplemented; initialization and type errors are returned.
@@ -139,18 +140,18 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
 - `plugin.RunConfig(Config)` groups route, admission, conversion and data service implementations
   and a health-check handler under `Config.Handlers`. Process configuration, runners and probes
   remain on `Config`. Only configured services are registered; omitted services are absent
-  from gRPC discovery and return Unimplemented. Diagnostics remain configured by the SDK for
-  metrics from the default Prometheus gatherer, even without a resource health handler.
+  from gRPC discovery and return Unimplemented. Health and metrics remain configured by the SDK for process probes and the default
+  Prometheus gatherer, even without a resource health handler.
 - There is no provider or application container. `app` retains manifest models; runner lifecycle is owned by `plugin.Run`;
   the `simple` package and app adapters are removed. Admission and conversion handlers decode their
   own generated resource types and return the protobuf responses directly.
 - `routes.NewRouteHandler` owns the HTTP-to-CallRoute adapter and its tests. Plugins register
   its result as `Config.Handlers.RouteHandler`; the adapter does not depend on `plugin`.
-- `plugin.Handlers`, `HealthCheckHandler` and `HealthCheckFunc` are author-facing types.
-  Handler fields use generated protobuf service interfaces directly. The `service` package is
+- `plugin.Handlers` and `HealthCheckFunc` are author-facing types.
+  Handler fields, including Health, use generated protobuf service interfaces directly. The `service` package is
   removed. `internal/grpcplugin.NewPluginSet` accepts generated server interfaces and resolved
   authentication; it does not import `plugin`.
-  Server registration, authentication wrappers and diagnostics live in `internal/grpcplugin`.
+  Server registration, authentication wrappers, process health and metrics live in `internal/grpcplugin`.
   Public `plugin/grpcplugin` exposes host-client interfaces, options, constructors,
   authentication delegation and client registrations. Both host-client constructors support streaming
   `QueryChunkedData`, with token exchange scoped to the settings resource's group and namespace
@@ -227,7 +228,7 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   retain their concrete namespace; unverified identity is preserved without adding
   incoming authorization checks. Outgoing calls still validate the caller's scope.
 - Authenticated host clients validate group/version before token exchange, sharing
-  the server's validator. Only resource-less health and metrics use diagnostics fallback.
+  the server's validator. Only resource-less health and metrics use the process token audience.
 - `grafanaclient.WithTimeout` defaults to 30 seconds; zero disables it and negative
   values are rejected. `Client.CloseIdleConnections` closes its owned API transport's
   idle connections without interrupting active requests.
@@ -304,7 +305,7 @@ Done:
   At `c657b98` it registers admission and conversion handlers with `plugin.Run`, builds its
   clients with `grafanaclient.New` and `apiclient.NewClientRegistry`, and is 38% smaller than on
   `main` (26.0 MB against 41.8 MB). Its watchers wait for resource events (`TODO(resourcebus)`).
-- [x] Serve health checks and metrics to apps: `DiagnosticsService` under the go-plugin key
+- [x] Serve health checks and metrics to apps: `HealthService` under the go-plugin key
   `v3-diagnostics` (`33e012e`). `CheckHealth` runs the App's `HealthChecks`, then
   `app.HealthCheckHandler`.
 - [x] Move app-sdk's CLI into `tools/cmd/grafana-plugin-sdk`, with `generate` and `version` only
@@ -477,7 +478,7 @@ both as a subprocess and in server mode.
   declaring `health.endpoint: false` for either is an error. `details` is its schema.
   It generates a named Go details type
   and a `HealthCheckDetails` component in that kind's manifest schema. The OpenAPI
-  builder adds diagnostics `/health` with the standard HealthCheckResult envelope
+  builder adds `/health` with the standard HealthCheckResult envelope
   and a kind-specific details reference. This applies to any kind; app settings
   retain the singleton path. The protobuf API remains CheckHealthResponse, with
   the generated details serialized into JsonDetails. No parallel response API.
@@ -495,7 +496,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`), with their handler
   interfaces, `backend.User`, `backend/datasource` (`QueryTypeMux`), `backend/resource`
   (`httpadapter`) and `backend/v0adapter`. Handlers take the generated types
-  (`pluginproto.DataServiceServer`, `DiagnosticsServiceServer`) through the app runtime.
+  (`pluginproto.DataServiceServer`, `HealthServiceServer`) through the app runtime.
   - Namespace becomes an explicit request field; `OrgID` goes.
   - Plugin ID and version become process-level, known at startup.
   - The user comes from the identity in `context.Context` (`types.AuthInfoFrom`), never from request

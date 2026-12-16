@@ -62,11 +62,12 @@ func (opts ClientV3Options) validate() error {
 
 // clientV3 sends requests to the grafana.plugin.v3 services as given.
 type clientV3 struct {
-	admission   pluginproto.AdmissionServiceClient
-	conversion  pluginproto.ConversionServiceClient
-	route       pluginproto.RouteServiceClient
-	diagnostics pluginproto.DiagnosticsServiceClient
-	data        pluginproto.DataServiceClient
+	admission  pluginproto.AdmissionServiceClient
+	conversion pluginproto.ConversionServiceClient
+	route      pluginproto.RouteServiceClient
+	health     pluginproto.HealthServiceClient
+	metrics    pluginproto.MetricsServiceClient
+	data       pluginproto.DataServiceClient
 }
 
 var _ Client = (*clientV3)(nil)
@@ -99,10 +100,13 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (Client,
 		return nil, err
 	}
 
-	// Diagnostics are newer than the other services: a host whose plugin set
-	// lacks them gets a client that answers codes.Unimplemented, as a plugin
-	// that does not serve them does.
-	diagnostics, err := dispenseOptional(rpcClient, pluginKeyDiagnostics, pluginproto.DiagnosticsServiceClient(unimplementedDiagnosticsClient{}))
+	// Missing optional registrations return codes.Unimplemented.
+	health, err := dispenseOptional(rpcClient, pluginKeyHealth, pluginproto.HealthServiceClient(unimplementedHealthClient{}))
+	if err != nil {
+		return nil, err
+	}
+
+	metrics, err := dispenseOptional(rpcClient, pluginKeyMetrics, pluginproto.MetricsServiceClient(unimplementedMetricsClient{}))
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +116,7 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (Client,
 		return nil, err
 	}
 
-	client := &clientV3{admission: admission, conversion: conversion, route: router, diagnostics: diagnostics, data: data}
+	client := &clientV3{admission: admission, conversion: conversion, route: router, health: health, metrics: metrics, data: data}
 	if opts.TokenExchanger == nil {
 		return client, nil
 	}
@@ -131,11 +135,12 @@ func NewClientV3FromConn(conn grpc.ClientConnInterface, opts ClientV3Options) (C
 		return nil, errors.New("a gRPC connection is required")
 	}
 	client := &clientV3{
-		admission:   pluginproto.NewAdmissionServiceClient(conn),
-		conversion:  pluginproto.NewConversionServiceClient(conn),
-		route:       pluginproto.NewRouteServiceClient(conn),
-		diagnostics: pluginproto.NewDiagnosticsServiceClient(conn),
-		data:        pluginproto.NewDataServiceClient(conn),
+		admission:  pluginproto.NewAdmissionServiceClient(conn),
+		conversion: pluginproto.NewConversionServiceClient(conn),
+		route:      pluginproto.NewRouteServiceClient(conn),
+		health:     pluginproto.NewHealthServiceClient(conn),
+		metrics:    pluginproto.NewMetricsServiceClient(conn),
+		data:       pluginproto.NewDataServiceClient(conn),
 	}
 	if opts.TokenExchanger == nil {
 		return client, nil
@@ -193,24 +198,26 @@ func (unimplementedDataClient) QueryChunkedData(context.Context, *pluginproto.Qu
 	return nil, status.Error(codes.Unimplemented, "plugin does not serve data queries")
 }
 
-type unimplementedDiagnosticsClient struct{}
+type unimplementedHealthClient struct{}
 
-func (unimplementedDiagnosticsClient) CheckHealth(context.Context, *pluginproto.CheckHealthRequest, ...grpc.CallOption) (*pluginproto.CheckHealthResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "plugin does not serve diagnostics")
+func (unimplementedHealthClient) CheckHealth(context.Context, *pluginproto.CheckHealthRequest, ...grpc.CallOption) (*pluginproto.CheckHealthResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "plugin does not serve health")
 }
 
-func (unimplementedDiagnosticsClient) CollectMetrics(context.Context, *pluginproto.CollectMetricsRequest, ...grpc.CallOption) (*pluginproto.CollectMetricsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "plugin does not serve diagnostics")
+type unimplementedMetricsClient struct{}
+
+func (unimplementedMetricsClient) CollectMetrics(context.Context, *pluginproto.CollectMetricsRequest, ...grpc.CallOption) (*pluginproto.CollectMetricsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "plugin does not serve metrics")
 }
 
 // CheckHealth implements [Client].
 func (c *clientV3) CheckHealth(ctx context.Context, in *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
-	return c.diagnostics.CheckHealth(ctx, in)
+	return c.health.CheckHealth(ctx, in)
 }
 
 // CollectMetrics implements [Client].
 func (c *clientV3) CollectMetrics(ctx context.Context, in *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
-	return c.diagnostics.CollectMetrics(ctx, in)
+	return c.metrics.CollectMetrics(ctx, in)
 }
 
 // WithAuthentication returns a client that sends each request through next with
@@ -379,7 +386,7 @@ func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginproto
 	if group := settings.GetGroup(); group != "" {
 		ctx, err = c.addMetadataToContext(ctx, group, settings.GetNamespace())
 	} else {
-		ctx, err = c.addDiagnosticsMetadata(ctx, settings.GetNamespace())
+		ctx, err = c.addProcessMetadata(ctx, settings.GetNamespace())
 	}
 	if err != nil {
 		return nil, err
@@ -405,16 +412,16 @@ func (c *authenticatedClientV3) QueryChunkedData(ctx context.Context, in *plugin
 // plugin requires a token for all namespaces, which only a caller with a
 // wildcard namespace (such as the host's service identity) can get.
 func (c *authenticatedClientV3) CollectMetrics(ctx context.Context, in *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
-	ctx, err := c.addDiagnosticsMetadata(ctx, "*")
+	ctx, err := c.addProcessMetadata(ctx, "*")
 	if err != nil {
 		return nil, err
 	}
 	return c.next.CollectMetrics(ctx, in)
 }
 
-func (c *authenticatedClientV3) addDiagnosticsMetadata(ctx context.Context, namespace string) (context.Context, error) {
+func (c *authenticatedClientV3) addProcessMetadata(ctx context.Context, namespace string) (context.Context, error) {
 	if c.pluginID == "" {
-		return nil, errors.New("plugin token exchange: diagnostics need the plugin ID as the token audience")
+		return nil, errors.New("plugin token exchange: process requests need the plugin ID as the token audience")
 	}
 	return c.withAudience(ctx, c.pluginID, namespace)
 }

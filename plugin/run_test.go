@@ -53,7 +53,7 @@ func TestRunDirectHandlers(t *testing.T) {
 		defer server.Stop()
 		names, err := internalserve.RegisterPlugins(server, opts.Plugins)
 		require.NoError(t, err)
-		require.Equal(t, []string{"v3-diagnostics"}, names)
+		require.Equal(t, []string{"v3-health", "v3-metrics"}, names)
 		stop := opts.Start(t.Context())
 		defer stop()
 		select {
@@ -169,7 +169,7 @@ func TestRunServerLifecycle(t *testing.T) {
 	defer conn.Close() //nolint:errcheck
 	callCtx, callCancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer callCancel()
-	res, err := pluginproto.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginproto.CheckHealthRequest{})
+	res, err := pluginproto.NewHealthServiceClient(conn).CheckHealth(callCtx, &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus())
 	unhealthy.Store(true)
@@ -177,7 +177,7 @@ func TestRunServerLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusServiceUnavailable, httpRes.StatusCode)
 	require.NoError(t, httpRes.Body.Close())
-	res, err = pluginproto.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginproto.CheckHealthRequest{})
+	res, err = pluginproto.NewHealthServiceClient(conn).CheckHealth(callCtx, &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
 	require.Contains(t, res.GetMessage(), "worker")

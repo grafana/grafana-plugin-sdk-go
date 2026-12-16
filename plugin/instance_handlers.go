@@ -58,7 +58,9 @@ func (m *InstanceManager) RouteHandler() pluginproto.RouteServiceServer {
 
 // Health returns the resource health handler. Run keeps resource-less health
 // checks on the process's Healthy callback without consulting this manager.
-func (m *InstanceManager) Health() HealthCheckHandler { return HealthCheckFunc(m.checkHealth) }
+func (m *InstanceManager) Health() pluginproto.HealthServiceServer {
+	return HealthCheckFunc(m.checkHealth)
+}
 
 type instanceDataHandler struct {
 	pluginproto.UnimplementedDataServiceServer

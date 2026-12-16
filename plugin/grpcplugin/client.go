@@ -6,7 +6,7 @@ import (
 	"google.golang.org/grpc"
 )
 
-// Client calls admission, conversion, routes, diagnostics and data queries without gRPC call options.
+// Client calls admission, conversion, routes, health, metrics and data queries without gRPC call options.
 type Client = internal.Client
 
 // AdmissionClient reviews resource admission requests.
@@ -15,8 +15,11 @@ type AdmissionClient = internal.AdmissionClient
 // ConversionClient converts resources between API versions.
 type ConversionClient = internal.ConversionClient
 
-// DiagnosticsClient checks health and collects process metrics.
-type DiagnosticsClient = internal.DiagnosticsClient
+// HealthClient checks resource and process health.
+type HealthClient = internal.HealthClient
+
+// MetricsClient collects process metrics for the host.
+type MetricsClient = internal.MetricsClient
 
 // RouteClient calls routes and receives their response stream.
 type RouteClient = internal.RouteClient

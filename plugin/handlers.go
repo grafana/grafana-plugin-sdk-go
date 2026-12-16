@@ -23,7 +23,7 @@ type Handlers struct {
 	DataQuery pluginproto.DataServiceServer
 
 	// Health checks the settings resource supplied on a request.
-	Health HealthCheckHandler
+	Health pluginproto.HealthServiceServer
 }
 
 // ResourceHandlers are used by the instance manager when the request includes a parent resource
@@ -37,19 +37,14 @@ type ResourceHandlers struct {
 	DataQuery pluginproto.DataServiceServer
 
 	// Health checks the settings resource supplied on a request.
-	Health HealthCheckHandler
+	Health pluginproto.HealthServiceServer
 
 	// Close releases shared dependencies once, after all requests using this
 	// instance finish. It is also called on a partially returned instance on error.
 	Close func() error
 }
 
-// HealthCheckHandler checks the settings resource supplied on a request.
-type HealthCheckHandler interface {
-	CheckHealth(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
-}
-
-// HealthCheckFunc adapts a function to HealthCheckHandler.
+// HealthCheckFunc adapts a function to pluginproto.HealthServiceServer.
 type HealthCheckFunc func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
 
 func (f HealthCheckFunc) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {

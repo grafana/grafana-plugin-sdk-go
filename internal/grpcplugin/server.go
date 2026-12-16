@@ -14,11 +14,9 @@ const (
 	pluginKeyAdmission  = "v3-admit"
 	pluginKeyConversion = "v3-convert"
 	pluginKeyRouter     = "v3-route"
-	// pluginKeyDiagnostics is new in plugin-sdk v3: hosts built on app-sdk's
-	// client do not dispense it, and plugins built on app-sdk do not serve it.
-	pluginKeyDiagnostics = "v3-diagnostics"
-	// pluginKeyData is new in plugin-sdk v3, like pluginKeyDiagnostics.
-	pluginKeyData = "v3-data"
+	pluginKeyHealth     = "v3-health"
+	pluginKeyMetrics    = "v3-metrics"
+	pluginKeyData       = "v3-data"
 )
 
 // NewPluginSet returns the go-plugin registrations for the supplied handlers.
@@ -31,7 +29,8 @@ func NewPluginSet(
 	conversion pluginproto.ConversionServiceServer,
 	route pluginproto.RouteServiceServer,
 	data pluginproto.DataServiceServer,
-	diagnostics pluginproto.DiagnosticsServiceServer,
+	health pluginproto.HealthServiceServer,
+	metrics pluginproto.MetricsServiceServer,
 	authentication auth.Settings,
 	pluginID string,
 ) plugin.PluginSet {
@@ -52,8 +51,11 @@ func NewPluginSet(
 	if route != nil {
 		pSet[pluginKeyRouter] = &routeGRPCPlugin{server: &authenticatedRouteServer{route, auth}}
 	}
-	if diagnostics != nil {
-		pSet[pluginKeyDiagnostics] = &diagnosticsGRPCPlugin{server: &authenticatedDiagnosticsServer{diagnostics, auth}}
+	if health != nil {
+		pSet[pluginKeyHealth] = &healthGRPCPlugin{server: &authenticatedHealthServer{health, auth}}
+	}
+	if metrics != nil {
+		pSet[pluginKeyMetrics] = &metricsGRPCPlugin{server: &authenticatedMetricsServer{metrics, auth}}
 	}
 	if data != nil {
 		pSet[pluginKeyData] = &dataGRPCPlugin{server: &authenticatedDataServer{data, auth}}
@@ -69,11 +71,12 @@ func NewPluginSet(
 // removed without notice.
 func ClientPluginSet() plugin.PluginSet {
 	return plugin.PluginSet{
-		pluginKeyAdmission:   &admissionGRPCPlugin{},
-		pluginKeyConversion:  &conversionGRPCPlugin{},
-		pluginKeyRouter:      &routeGRPCPlugin{},
-		pluginKeyDiagnostics: &diagnosticsGRPCPlugin{},
-		pluginKeyData:        &dataGRPCPlugin{},
+		pluginKeyAdmission:  &admissionGRPCPlugin{},
+		pluginKeyConversion: &conversionGRPCPlugin{},
+		pluginKeyRouter:     &routeGRPCPlugin{},
+		pluginKeyHealth:     &healthGRPCPlugin{},
+		pluginKeyMetrics:    &metricsGRPCPlugin{},
+		pluginKeyData:       &dataGRPCPlugin{},
 	}
 }
 
@@ -92,7 +95,8 @@ type V3Server interface {
 	pluginproto.AdmissionServiceServer
 	pluginproto.ConversionServiceServer
 	pluginproto.RouteServiceServer
-	pluginproto.DiagnosticsServiceServer
+	pluginproto.HealthServiceServer
+	pluginproto.MetricsServiceServer
 	pluginproto.DataServiceServer
 }
 
@@ -107,7 +111,8 @@ type UnimplementedV3Server struct {
 	pluginproto.UnimplementedAdmissionServiceServer
 	pluginproto.UnimplementedConversionServiceServer
 	pluginproto.UnimplementedRouteServiceServer
-	pluginproto.UnimplementedDiagnosticsServiceServer
+	pluginproto.UnimplementedHealthServiceServer
+	pluginproto.UnimplementedMetricsServiceServer
 	pluginproto.UnimplementedDataServiceServer
 }
 
@@ -164,19 +169,34 @@ func (*routeGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *g
 	return pluginproto.NewRouteServiceClient(c), nil
 }
 
-type diagnosticsGRPCPlugin struct {
+type healthGRPCPlugin struct {
 	plugin.NetRPCUnsupportedPlugin
 	plugin.GRPCPlugin
-	server pluginproto.DiagnosticsServiceServer
+	server pluginproto.HealthServiceServer
 }
 
-func (p *diagnosticsGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
-	pluginproto.RegisterDiagnosticsServiceServer(s, p.server)
+func (p *healthGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
+	pluginproto.RegisterHealthServiceServer(s, p.server)
 	return nil
 }
 
-func (*diagnosticsGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
-	return pluginproto.NewDiagnosticsServiceClient(c), nil
+func (*healthGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
+	return pluginproto.NewHealthServiceClient(c), nil
+}
+
+type metricsGRPCPlugin struct {
+	plugin.NetRPCUnsupportedPlugin
+	plugin.GRPCPlugin
+	server pluginproto.MetricsServiceServer
+}
+
+func (p *metricsGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
+	pluginproto.RegisterMetricsServiceServer(s, p.server)
+	return nil
+}
+
+func (*metricsGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
+	return pluginproto.NewMetricsServiceClient(c), nil
 }
 
 type dataGRPCPlugin struct {

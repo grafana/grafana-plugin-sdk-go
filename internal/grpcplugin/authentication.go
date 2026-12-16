@@ -135,30 +135,35 @@ func (s *authenticatedRouteServer) CallRoute(req *pluginproto.CallRouteRequest, 
 	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream[pluginproto.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
-type authenticatedDiagnosticsServer struct {
-	pluginproto.DiagnosticsServiceServer
+type authenticatedHealthServer struct {
+	pluginproto.HealthServiceServer
 	auth serverAuth
 }
 
-func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+func (s *authenticatedHealthServer) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	if err := validateRequestGroupVersion(req); err != nil {
 		return nil, err
 	}
-	ctx, err := s.auth.pluginContext(ctx, "diagnostics", req.GetResource().GetGroup(), req.GetResource().GetNamespace(), false)
+	ctx, err := s.auth.pluginContext(ctx, "health", req.GetResource().GetGroup(), req.GetResource().GetNamespace(), false)
 	if err != nil {
 		return nil, err
 	}
-	return s.DiagnosticsServiceServer.CheckHealth(ctx, req)
+	return s.HealthServiceServer.CheckHealth(ctx, req)
 }
 
-func (s *authenticatedDiagnosticsServer) CollectMetrics(ctx context.Context, req *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
+type authenticatedMetricsServer struct {
+	pluginproto.MetricsServiceServer
+	auth serverAuth
+}
+
+func (s *authenticatedMetricsServer) CollectMetrics(ctx context.Context, req *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
 	// Metrics are process-wide and may describe every tenant, so they need a
 	// token for all namespaces.
-	ctx, err := s.auth.pluginContext(ctx, "diagnostics", "", "", true)
+	ctx, err := s.auth.pluginContext(ctx, "metrics", "", "", true)
 	if err != nil {
 		return nil, err
 	}
-	return s.DiagnosticsServiceServer.CollectMetrics(ctx, req)
+	return s.MetricsServiceServer.CollectMetrics(ctx, req)
 }
 
 type authenticatedDataServer struct {
@@ -177,7 +182,7 @@ func (s *authenticatedDataServer) QueryChunkedData(req *pluginproto.QueryChunked
 	return s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginproto.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
-// pluginContext checks a diagnostics or data request. group is the API group of
+// pluginContext checks a health, metrics or data request. group is the API group of
 // the settings object the request carries: a verified token must name it or the
 // plugin ID, as for the other services. Without a group, such as for metrics, the
 // token must name the plugin ID. The namespace is checked as for routes;

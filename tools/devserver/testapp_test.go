@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -100,8 +99,9 @@ func TestTestAppRequestFiles(t *testing.T) {
 }
 
 type testAppDiagnostics struct {
-	pluginproto.UnimplementedDiagnosticsServiceServer
-	health plugin.HealthCheckHandler
+	pluginproto.UnimplementedHealthServiceServer
+	pluginproto.UnimplementedMetricsServiceServer
+	health pluginproto.HealthServiceServer
 }
 
 func (d testAppDiagnostics) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {

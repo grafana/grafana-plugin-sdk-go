@@ -26,18 +26,23 @@ type ConversionClient interface {
 	ConvertObjects(context.Context, *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error)
 }
 
-// DiagnosticsClient checks health and collects process metrics.
-type DiagnosticsClient interface {
+// HealthClient checks resource and process health.
+type HealthClient interface {
 	CheckHealth(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
+}
+
+// MetricsClient collects process metrics for the host.
+type MetricsClient interface {
 	CollectMetrics(context.Context, *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error)
 }
 
-// Client calls admission, conversion, routes, diagnostics and data queries without gRPC call options.
+// Client calls admission, conversion, routes, health, metrics and data queries without gRPC call options.
 // grpcplugin.NewClientV3 and grpcplugin.WithAuthentication provide implementations.
 type Client interface {
 	AdmissionClient
 	ConversionClient
 	RouteClient
 	DataClient
-	DiagnosticsClient
+	HealthClient
+	MetricsClient
 }

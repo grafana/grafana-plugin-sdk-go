@@ -101,7 +101,7 @@ func RunConfig(config Config) (err error) {
 	}
 	services := grpcplugin.NewPluginSet(
 		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.RouteHandler, config.Handlers.DataQuery,
-		grpcplugin.NewDiagnosticsHandler(checkHealth, healthy), authentication, config.PluginID,
+		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.PluginID,
 	)
 	return manage(serve.Options{
 		PluginID: config.PluginID, Plugins: services, Authentication: authentication,

@@ -127,7 +127,7 @@ generated details into `JsonDetails`. Grafana maps it to the HTTP `details` fiel
 No custom route handler or handwritten protobuf response wrapper is needed.
 The test app demonstrates both app and datasource details. Grafana's shared
 renderer follow-up must recognize the `HealthCheckDetails` schema and dispatch
-these endpoints through diagnostics, including health on ordinary kinds.
+these endpoints through HealthService, including health on ordinary kinds.
 
 ## Generate RTK Query clients
 

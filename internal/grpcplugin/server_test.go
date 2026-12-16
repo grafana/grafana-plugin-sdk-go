@@ -22,7 +22,8 @@ func TestNewPluginSet(t *testing.T) {
 		{name: "admission", opts: testServerOptions{AdmissionServer: server}, key: pluginKeyAdmission},
 		{name: "conversion", opts: testServerOptions{ConversionServer: server}, key: pluginKeyConversion},
 		{name: "route", opts: testServerOptions{RouteServer: server}, key: pluginKeyRouter},
-		{name: "diagnostics", opts: testServerOptions{DiagnosticsServer: server}, key: pluginKeyDiagnostics},
+		{name: "health", opts: testServerOptions{HealthServer: server}, key: "v3-health"},
+		{name: "metrics", opts: testServerOptions{MetricsServer: server}, key: "v3-metrics"},
 		{name: "data", opts: testServerOptions{DataServer: server}, key: pluginKeyData},
 	}
 
@@ -35,6 +36,12 @@ func TestNewPluginSet(t *testing.T) {
 			defer grpcServer.Stop()
 			require.NoError(t, plugins[tt.key].(plugin.GRPCPlugin).GRPCServer(nil, grpcServer))
 			require.Len(t, grpcServer.GetServiceInfo(), 1)
+			if tt.name == "health" {
+				require.Contains(t, grpcServer.GetServiceInfo(), "grafana.plugin.v3.HealthService")
+			}
+			if tt.name == "metrics" {
+				require.Contains(t, grpcServer.GetServiceInfo(), "grafana.plugin.v3.MetricsService")
+			}
 		})
 	}
 }
@@ -46,20 +53,22 @@ func TestNewPluginSetIsEmptyWhenV3IsNotConfigured(t *testing.T) {
 func TestClientPluginSet(t *testing.T) {
 	plugins := ClientPluginSet()
 
-	require.Len(t, plugins, 5)
+	require.Len(t, plugins, 6)
 	require.Contains(t, plugins, pluginKeyAdmission)
 	require.Contains(t, plugins, pluginKeyConversion)
 	require.Contains(t, plugins, pluginKeyRouter)
-	require.Contains(t, plugins, pluginKeyDiagnostics)
+	require.Contains(t, plugins, pluginKeyHealth)
+	require.Contains(t, plugins, pluginKeyMetrics)
 	require.Contains(t, plugins, pluginKeyData)
 }
 
 type testServerOptions struct {
-	AdmissionServer   pluginproto.AdmissionServiceServer
-	ConversionServer  pluginproto.ConversionServiceServer
-	RouteServer       pluginproto.RouteServiceServer
-	DiagnosticsServer pluginproto.DiagnosticsServiceServer
-	DataServer        pluginproto.DataServiceServer
+	AdmissionServer  pluginproto.AdmissionServiceServer
+	ConversionServer pluginproto.ConversionServiceServer
+	RouteServer      pluginproto.RouteServiceServer
+	HealthServer     pluginproto.HealthServiceServer
+	MetricsServer    pluginproto.MetricsServiceServer
+	DataServer       pluginproto.DataServiceServer
 
 	Authenticator authn.Authenticator
 
@@ -71,7 +80,7 @@ type testServerOptions struct {
 func (opts testServerOptions) PluginSet() plugin.PluginSet {
 	return NewPluginSet(
 		opts.AdmissionServer, opts.ConversionServer, opts.RouteServer, opts.DataServer,
-		opts.DiagnosticsServer, auth.Settings{
+		opts.HealthServer, opts.MetricsServer, auth.Settings{
 			Authenticator: opts.Authenticator, InsecureSkipAuthentication: opts.InsecureSkipAuthentication,
 		}, opts.PluginID)
 }

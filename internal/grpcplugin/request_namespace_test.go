@@ -137,7 +137,7 @@ func TestLocalRequestsCarryNamespaceWithoutCaller(t *testing.T) {
 	require.NoError(t, err)
 	route := authenticatedRouteServer{server, a}
 	require.NoError(t, route.CallRoute(pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant")}.Build(), &authenticationTestStream{ctx: t.Context()}))
-	health := authenticatedDiagnosticsServer{server, a}
+	health := authenticatedHealthServer{server, a}
 	_, err = health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 	require.NoError(t, err)
 	data := authenticatedDataServer{server, a}

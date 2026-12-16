@@ -24,7 +24,8 @@ import (
 
 // fakeDiagnostics records the identity each health check is called with.
 type fakeDiagnostics struct {
-	pluginproto.UnimplementedDiagnosticsServiceServer
+	pluginproto.UnimplementedHealthServiceServer
+	pluginproto.UnimplementedMetricsServiceServer
 	calls chan types.AuthInfo
 }
 
@@ -62,7 +63,7 @@ func startPlugin(t *testing.T, diagnostics *fakeDiagnostics) string {
 }
 
 // startPluginWith serves handlers as startPlugin does.
-func startPluginWith(t *testing.T, handlers plugin.Handlers, diagnostics pluginproto.DiagnosticsServiceServer) string {
+func startPluginWith(t *testing.T, handlers plugin.Handlers, diagnostics testDiagnosticsServer) string {
 	t.Helper()
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
@@ -294,7 +295,7 @@ func TestNoCache(t *testing.T) {
 }
 
 // registerTestServices registers fixtures directly against the generated protocol.
-func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnostics pluginproto.DiagnosticsServiceServer) {
+func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnostics testDiagnosticsServer) {
 	if handlers.Admission != nil {
 		pluginproto.RegisterAdmissionServiceServer(server, handlers.Admission)
 	}
@@ -308,6 +309,12 @@ func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnos
 		pluginproto.RegisterDataServiceServer(server, handlers.DataQuery)
 	}
 	if diagnostics != nil {
-		pluginproto.RegisterDiagnosticsServiceServer(server, diagnostics)
+		pluginproto.RegisterHealthServiceServer(server, diagnostics)
+		pluginproto.RegisterMetricsServiceServer(server, diagnostics)
 	}
+}
+
+type testDiagnosticsServer interface {
+	pluginproto.HealthServiceServer
+	pluginproto.MetricsServiceServer
 }

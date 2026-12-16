@@ -8,7 +8,7 @@ import (
 )
 
 // validateRequestGroupVersion applies independently of authentication and handler type.
-// Process-wide diagnostics have no API identity to validate.
+// Process health and metrics requests have no API identity to validate.
 func validateRequestGroupVersion(request any) error {
 	require := func(field, group, version string) error {
 		if group == "" || version == "" {

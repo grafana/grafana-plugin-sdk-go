@@ -6,19 +6,16 @@ package grafana.plugin.v3;
 
 import "plugin/v3/common.proto";
 
-// DiagnosticsService reports a plugin's health and metrics.
+// HealthService reports a plugin's health.
 //
 // Copied from the pluginv2 Diagnostics service (proto/backend.proto), without
 // the PluginContext.
-service DiagnosticsService {
+service HealthService {
   // CheckHealth checks that the plugin, and the settings it was called with, work.
   rpc CheckHealth(CheckHealthRequest) returns (CheckHealthResponse);
-
-  // CollectMetrics returns the plugin's metrics in the Prometheus text format.
-  rpc CollectMetrics(CollectMetricsRequest) returns (CollectMetricsResponse);
 }
 
-// CheckHealthRequest is the request for DiagnosticsService.CheckHealth.
+// CheckHealthRequest is the request for HealthService.CheckHealth.
 message CheckHealthRequest {
   // resource is the settings object of the plugin instance. Its namespace
   // identifies the tenant.
@@ -28,7 +25,7 @@ message CheckHealthRequest {
   map<string, StringList> headers = 2;
 }
 
-// CheckHealthResponse is the response for DiagnosticsService.CheckHealth.
+// CheckHealthResponse is the response for HealthService.CheckHealth.
 message CheckHealthResponse {
   // HealthStatus is the result of a health check.
   enum HealthStatus {
@@ -48,15 +45,4 @@ message CheckHealthResponse {
 
   // error_source says whether an error came from the plugin or from a downstream service.
   string error_source = 4;
-}
-
-// CollectMetricsRequest is the request for DiagnosticsService.CollectMetrics.
-// Metrics are process-wide, the same as a /metrics endpoint, so the request
-// names no tenant.
-message CollectMetricsRequest {}
-
-// CollectMetricsResponse is the response for DiagnosticsService.CollectMetrics.
-message CollectMetricsResponse {
-  // metrics holds the metrics in the Prometheus text format.
-  bytes metrics = 1;
 }

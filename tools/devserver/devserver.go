@@ -61,17 +61,18 @@ var uiFiles embed.FS
 
 // Server sends requests to one plugin.
 type Server struct {
-	pluginAddress string
-	conn          *grpc.ClientConn
-	health        healthpb.HealthClient
-	diagnostics   pluginproto.DiagnosticsServiceClient
-	admission     pluginproto.AdmissionServiceClient
-	conversion    pluginproto.ConversionServiceClient
-	data          pluginproto.DataServiceClient
-	route         pluginproto.RouteServiceClient
-	signer        jose.Signer
-	requestsDir   string
-	renderer      renderer
+	pluginAddress  string
+	conn           *grpc.ClientConn
+	health         healthpb.HealthClient
+	resourceHealth pluginproto.HealthServiceClient
+	metrics        pluginproto.MetricsServiceClient
+	admission      pluginproto.AdmissionServiceClient
+	conversion     pluginproto.ConversionServiceClient
+	data           pluginproto.DataServiceClient
+	route          pluginproto.RouteServiceClient
+	signer         jose.Signer
+	requestsDir    string
+	renderer       renderer
 }
 
 // Option configures a Server.
@@ -105,16 +106,17 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		pluginAddress: pluginAddress,
-		conn:          conn,
-		health:        healthpb.NewHealthClient(conn),
-		diagnostics:   pluginproto.NewDiagnosticsServiceClient(conn),
-		admission:     pluginproto.NewAdmissionServiceClient(conn),
-		conversion:    pluginproto.NewConversionServiceClient(conn),
-		data:          pluginproto.NewDataServiceClient(conn),
-		route:         pluginproto.NewRouteServiceClient(conn),
-		signer:        signer,
-		renderer:      renderer{environ: os.Environ},
+		pluginAddress:  pluginAddress,
+		conn:           conn,
+		health:         healthpb.NewHealthClient(conn),
+		resourceHealth: pluginproto.NewHealthServiceClient(conn),
+		metrics:        pluginproto.NewMetricsServiceClient(conn),
+		admission:      pluginproto.NewAdmissionServiceClient(conn),
+		conversion:     pluginproto.NewConversionServiceClient(conn),
+		data:           pluginproto.NewDataServiceClient(conn),
+		route:          pluginproto.NewRouteServiceClient(conn),
+		signer:         signer,
+		renderer:       renderer{environ: os.Environ},
 	}
 	for _, o := range opts {
 		o(s)
@@ -132,8 +134,8 @@ func (s *Server) Close() error {
 //	GET  /api/status      whether the plugin is reachable and serving
 //	GET  /api/defaults    sample requests, and access token claims
 //	GET  /api/files       the request files (see WithRequestsDir)
-//	POST /api/health      calls DiagnosticsService.CheckHealth
-//	POST /api/metrics     calls DiagnosticsService.CollectMetrics
+//	POST /api/health      calls HealthService.CheckHealth
+//	POST /api/metrics     calls MetricsService.CollectMetrics
 //	POST /api/admission   calls AdmissionService.AdmissionReview
 //	POST /api/conversion  calls ConversionService.ConvertObjects
 //	POST /api/query       calls DataService.QueryChunkedData, and streams the chunks
@@ -334,7 +336,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		}
 		return in.build(req)
 	}
-	callWith(s, w, r, req, parse, s.diagnostics.CheckHealth,
+	callWith(s, w, r, req, parse, s.resourceHealth.CheckHealth,
 		func(res *pluginproto.CheckHealthResponse, out *callResponse) error {
 			var err error
 			out.Response, err = protojson.Marshal(res)
@@ -346,7 +348,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
-	call(s, w, r, &pluginproto.CollectMetricsRequest{}, s.diagnostics.CollectMetrics,
+	call(s, w, r, &pluginproto.CollectMetricsRequest{}, s.metrics.CollectMetrics,
 		func(res *pluginproto.CollectMetricsResponse, out *callResponse) error {
 			out.Text = string(res.GetMetrics())
 			return nil

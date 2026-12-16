@@ -33,12 +33,13 @@ import (
 
 // clients calls the test app over the grafana.plugin.v3 services.
 type clients struct {
-	admission   pluginproto.AdmissionServiceClient
-	conversion  pluginproto.ConversionServiceClient
-	route       pluginproto.RouteServiceClient
-	diagnostics pluginproto.DiagnosticsServiceClient
-	data        pluginproto.DataServiceClient
-	signer      jose.Signer
+	admission  pluginproto.AdmissionServiceClient
+	conversion pluginproto.ConversionServiceClient
+	route      pluginproto.RouteServiceClient
+	health     pluginproto.HealthServiceClient
+	metrics    pluginproto.MetricsServiceClient
+	data       pluginproto.DataServiceClient
+	signer     jose.Signer
 }
 
 // serve serves the test app as plugin.Run does in server mode with authentication skipped: the
@@ -59,7 +60,7 @@ func newConfig(t *testing.T) plugin.Config {
 func serveWithOptions(t *testing.T, setup plugin.Config) clients {
 	t.Helper()
 
-	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.RouteHandler, setup.Handlers.DataQuery, grpcplugin.NewDiagnosticsHandler(setup.Handlers.Health.CheckHealth, setup.Healthy), auth.Settings{InsecureSkipAuthentication: true}, "")
+	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.RouteHandler, setup.Handlers.DataQuery, grpcplugin.NewHealthHandler(setup.Handlers.Health.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
@@ -83,12 +84,13 @@ func serveWithOptions(t *testing.T, setup plugin.Config) clients {
 	require.NoError(t, err)
 
 	return clients{
-		admission:   pluginproto.NewAdmissionServiceClient(conn),
-		conversion:  pluginproto.NewConversionServiceClient(conn),
-		route:       pluginproto.NewRouteServiceClient(conn),
-		diagnostics: pluginproto.NewDiagnosticsServiceClient(conn),
-		data:        pluginproto.NewDataServiceClient(conn),
-		signer:      signer,
+		admission:  pluginproto.NewAdmissionServiceClient(conn),
+		conversion: pluginproto.NewConversionServiceClient(conn),
+		route:      pluginproto.NewRouteServiceClient(conn),
+		health:     pluginproto.NewHealthServiceClient(conn),
+		metrics:    pluginproto.NewMetricsServiceClient(conn),
+		data:       pluginproto.NewDataServiceClient(conn),
+		signer:     signer,
 	}
 }
 
@@ -125,18 +127,18 @@ func TestCheckHealth(t *testing.T) {
 	c := serve(t)
 	ctx := context.Background()
 
-	res, err := c.diagnostics.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
+	res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.Contains(t, res.GetMessage(), "nobody")
 
-	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
+	res, err = c.health.CheckHealth(c.as(t, ctx, "alice", "default"), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.JSONEq(t, `{"namespace":"default","user":"alice","amplitude":1}`, string(res.GetJsonDetails()))
 
 	t.Run("with a settings object", func(t *testing.T) {
-		res, err := c.diagnostics.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
+		res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
 			Resource: settingsObject(`{"amplitude": 2.5}`),
 		}.Build())
 		require.NoError(t, err)
@@ -147,7 +149,7 @@ func TestCheckHealth(t *testing.T) {
 
 	t.Run("invalid settings fail the check", func(t *testing.T) {
 		for _, jsonData := range []string{`{"amplitude": 0}`, `{"amplitude": "loud"}`} {
-			res, err := c.diagnostics.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
+			res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
 				Resource: settingsObject(jsonData),
 			}.Build())
 			require.NoError(t, err)
@@ -177,7 +179,7 @@ func TestCheckHealthUpstream(t *testing.T) {
 			require.NoError(t, err)
 			obj := settingsObject(string(data))
 			obj.SetDecryptedSecureValues(map[string]string{"basicAuthPassword": "upstream-password", "httpHeaderValue1": "upstream-key"})
-			res, err := c.diagnostics.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: obj}.Build())
+			res, err := c.health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: obj}.Build())
 			require.NoError(t, err)
 			if code == http.StatusOK {
 				require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
@@ -373,7 +375,7 @@ func TestMetrics(t *testing.T) {
 		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
 	}.Build())
 
-	res, err := c.diagnostics.CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
+	res, err := c.metrics.CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
 	require.NoError(t, err)
 	text := string(res.GetMetrics())
 	require.Contains(t, text, `testapp_route_calls_total{route="hello"}`)
@@ -475,7 +477,7 @@ func TestDeclaredHealthDetails(t *testing.T) {
 	c := serve(t)
 	for _, resource := range []string{"app", "datasources"} {
 		t.Run(resource, func(t *testing.T) {
-			response, err := c.diagnostics.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{
+			response, err := c.health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{
 				Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"), Resource: new(resource), Name: new("instance"),
 			}.Build()}.Build())
 			require.NoError(t, err)

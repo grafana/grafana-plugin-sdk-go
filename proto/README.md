@@ -17,7 +17,8 @@ on `main`, and the services marked pluginv2 below were copied from it.
 | `conversion.proto` | `ConversionService` | grafana-app-sdk |
 | `route.proto` | `RouteService` (replaces `CallResource`) | grafana-app-sdk |
 | `common.proto`, `status.proto` | shared messages | grafana-app-sdk |
-| `diagnostics.proto` | `DiagnosticsService`: `CheckHealth`, `CollectMetrics` | pluginv2 `Diagnostics` |
+| `health.proto` | `HealthService`: `CheckHealth` | pluginv2 `Diagnostics` |
+| `metrics.proto` | `MetricsService`: `CollectMetrics` (SDK-owned) | pluginv2 `Diagnostics` |
 | `data.proto` | `DataService`: `QueryChunkedData`, the only query call | pluginv2 `Data` |
 
 The services copied from pluginv2 have no `PluginContext`. Each request has
@@ -51,3 +52,7 @@ buf generate proto --template ./proto/buf.gen.yaml
 
 `mage protobuf:generate` runs the generation, and `mage protobuf:validate`
 runs the lint. Do not edit the generated `*.pb.go` files by hand.
+
+The go-plugin keys are `v3-admit`, `v3-convert`, `v3-route`, `v3-data`,
+`v3-health` and `v3-metrics`. Health and metrics have separate registrations;
+hosts must use the split services instead of `v3-diagnostics`.

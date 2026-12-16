@@ -148,8 +148,8 @@ func TestServerDiagnosticsScope(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 2)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
-			protocol := delegationProtocol(t, testServerOptions{DiagnosticsServer: server, Authenticator: authenticator, PluginID: pluginID})
-			client := protocol.plugins[pluginKeyDiagnostics].(pluginproto.DiagnosticsServiceClient)
+			protocol := delegationProtocol(t, testServerOptions{HealthServer: server, MetricsServer: server, Authenticator: authenticator, PluginID: pluginID})
+			client := protocol.plugins[pluginKeyHealth].(pluginproto.HealthServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
@@ -159,7 +159,7 @@ func TestServerDiagnosticsScope(t *testing.T) {
 			_, err := client.CheckHealth(ctx, req)
 			require.Equal(t, tt.health, status.Code(err), "CheckHealth")
 
-			_, err = client.CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
+			_, err = protocol.plugins[pluginKeyMetrics].(pluginproto.MetricsServiceClient).CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
 			require.Equal(t, tt.metrics, status.Code(err), "CollectMetrics")
 
 			want := 0

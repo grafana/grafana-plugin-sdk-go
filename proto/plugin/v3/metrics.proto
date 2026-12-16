@@ -1,0 +1,25 @@
+// EXPERIMENTAL: Plugin protocol v3 is a work in progress.
+// The APIs and wire format may change or be removed without notice.
+edition = "2024";
+
+package grafana.plugin.v3;
+
+// MetricsService reports a plugin's metrics.
+//
+// Copied from the pluginv2 Diagnostics service (proto/backend.proto), without
+// the PluginContext.
+service MetricsService {
+  // CollectMetrics returns the plugin's metrics in the Prometheus text format.
+  rpc CollectMetrics(CollectMetricsRequest) returns (CollectMetricsResponse);
+}
+
+// CollectMetricsRequest is the request for MetricsService.CollectMetrics.
+// Metrics are process-wide, the same as a /metrics endpoint, so the request
+// names no tenant.
+message CollectMetricsRequest {}
+
+// CollectMetricsResponse is the response for MetricsService.CollectMetrics.
+message CollectMetricsResponse {
+  // metrics holds the metrics in the Prometheus text format.
+  bytes metrics = 1;
+}

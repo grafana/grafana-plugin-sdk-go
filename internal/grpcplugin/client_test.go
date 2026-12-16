@@ -1,6 +1,7 @@
 package grpcplugin
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -8,7 +9,9 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
@@ -99,7 +102,7 @@ func TestNewClientV3FromConn(t *testing.T) {
 }
 
 func TestOptionalClientErrors(t *testing.T) {
-	for _, key := range []string{pluginKeyData, pluginKeyDiagnostics} {
+	for _, key := range []string{pluginKeyData, pluginKeyHealth, pluginKeyMetrics} {
 		for _, value := range []any{errors.New("connection closed"), "wrong client", nil} {
 			t.Run(fmt.Sprintf("%s/%T", key, value), func(t *testing.T) {
 				protocol := &testClientProtocol{plugins: map[string]any{
@@ -116,5 +119,33 @@ func TestOptionalClientErrors(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestHealthAndMetricsClientsAreIndependent(t *testing.T) {
+	for _, tt := range []struct {
+		name            string
+		health, metrics bool
+	}{
+		{"health only", true, false},
+		{"metrics only", false, true},
+		{"both", true, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := &authenticationTestServer{check: func(context.Context) error { return nil }}
+			opts := testServerOptions{InsecureSkipAuthentication: true}
+			if tt.health {
+				opts.HealthServer = server
+			}
+			if tt.metrics {
+				opts.MetricsServer = server
+			}
+			client, err := NewClientV3(delegationProtocol(t, opts), ClientV3Options{})
+			require.NoError(t, err)
+			_, err = client.CheckHealth(t.Context(), &pluginproto.CheckHealthRequest{})
+			require.Equal(t, map[bool]codes.Code{true: codes.OK, false: codes.Unimplemented}[tt.health], status.Code(err))
+			_, err = client.CollectMetrics(t.Context(), &pluginproto.CollectMetricsRequest{})
+			require.Equal(t, map[bool]codes.Code{true: codes.OK, false: codes.Unimplemented}[tt.metrics], status.Code(err))
+		})
 	}
 }
