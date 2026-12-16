@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -40,7 +39,10 @@ type GetHelloRequest struct {
 }
 
 func (c *CustomRouteClient) GetHello(ctx context.Context, namespace string, request GetHelloRequest) (*GetHelloResponse, error) {
-	params := url.Values{}
+	params, err := apiclient.QueryValues(request.Params)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := c.NamespacedRequest(ctx, namespace, resource.CustomRouteRequestOptions{
 		Path:    "/hello",
 		Verb:    "GET",

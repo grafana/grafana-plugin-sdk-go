@@ -235,20 +235,26 @@ func getCustomRouteInfo(customRoute codegen.CustomRoute, responseType responseTy
 		HasParams:      customRoute.Request.QuerySchema().Exists(),
 		HasBody:        customRoute.Request.Body.Exists(),
 	}
-	if md.HasParams {
-		md.ParamValues = make([]templates.GoCustomRouteParamValues, 0)
-		it, err := customRoute.Request.QuerySchema().Fields()
-		if err != nil {
-			return md, err
-		}
-		for it.Next() {
-			md.ParamValues = append(md.ParamValues, templates.GoCustomRouteParamValues{
-				Key:       it.Selector().String(),
-				FieldName: exportField(it.Selector().String()),
-			})
-		}
-	}
 	return md, nil
+}
+
+// pathParams are the parameters in a route path, each with the field of <Route>RequestPath that
+// holds it.
+func pathParams(routePath string) ([]templates.GoCustomRouteParamValues, error) {
+	var params []templates.GoCustomRouteParamValues
+	fields := map[string]string{}
+	for _, name := range codegen.PathParameterNames(routePath) {
+		field := toExportedFieldName(name)
+		if field == "" {
+			return nil, fmt.Errorf("path parameter %q of %s has no characters a Go field name can use", name, routePath)
+		}
+		if other, ok := fields[field]; ok {
+			return nil, fmt.Errorf("path parameters %q and %q of %s are both held by the Go field %s", other, name, routePath, field)
+		}
+		fields[field] = name
+		params = append(params, templates.GoCustomRouteParamValues{Key: name, FieldName: field})
+	}
+	return params, nil
 }
 
 func getCustomRoutes(routeMap map[string]map[string]codegen.CustomRoute, responseType responseTypeOf) ([]templates.GoClientCustomRoute, error) {
@@ -266,6 +272,10 @@ func getCustomRoutes(routeMap map[string]map[string]codegen.CustomRoute, respons
 			}
 			crmd.Path = cpath
 			crmd.Method = method
+			if crmd.PathParams, err = pathParams(cpath); err != nil {
+				errs = errors.Join(errs, err)
+				continue
+			}
 			routes = append(routes, crmd)
 		}
 	}

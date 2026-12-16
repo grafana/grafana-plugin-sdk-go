@@ -467,7 +467,8 @@ type GoClientCustomRoute struct {
 	Method         string
 	HasParams      bool
 	HasBody        bool
-	ParamValues    []GoCustomRouteParamValues
+	// PathParams are the parameters in Path, in the order they appear.
+	PathParams []GoCustomRouteParamValues
 }
 
 // GoImport is a package a generated file imports, with the name it is imported as.
@@ -476,6 +477,7 @@ type GoImport struct {
 	Path  string
 }
 
+// GoCustomRouteParamValues is a route parameter: its name in the route, and the Go field that holds it.
 type GoCustomRouteParamValues struct {
 	Key       string
 	FieldName string
@@ -494,11 +496,6 @@ func WriteGoResourceClient(metadata GoResourceClientMetadata, out io.Writer) err
 	slices.SortFunc(metadata.CustomRoutes, func(a, b GoClientCustomRoute) int {
 		return strings.Compare(fmt.Sprintf("%s|%s", a.Path, a.Method), fmt.Sprintf("%s|%s", b.Path, b.Method))
 	})
-	for i := 0; i < len(metadata.CustomRoutes); i++ {
-		slices.SortFunc(metadata.CustomRoutes[i].ParamValues, func(a GoCustomRouteParamValues, b GoCustomRouteParamValues) int {
-			return strings.Compare(a.FieldName, b.FieldName)
-		})
-	}
 	return templateGoResourceClient.Execute(out, metadata)
 }
 
@@ -518,16 +515,6 @@ func WriteGoCustomRouteClient(metadata GoCustomRouteClientMetadata, out io.Write
 	slices.SortFunc(metadata.ClusterRoutes, func(a, b GoClientCustomRoute) int {
 		return strings.Compare(fmt.Sprintf("%s|%s", a.Path, a.Method), fmt.Sprintf("%s|%s", b.Path, b.Method))
 	})
-	for i := 0; i < len(metadata.NamespacedRoutes); i++ {
-		slices.SortFunc(metadata.NamespacedRoutes[i].ParamValues, func(a GoCustomRouteParamValues, b GoCustomRouteParamValues) int {
-			return strings.Compare(a.FieldName, b.FieldName)
-		})
-	}
-	for i := 0; i < len(metadata.ClusterRoutes); i++ {
-		slices.SortFunc(metadata.ClusterRoutes[i].ParamValues, func(a GoCustomRouteParamValues, b GoCustomRouteParamValues) int {
-			return strings.Compare(a.FieldName, b.FieldName)
-		})
-	}
 	return templateGoVersionedRouteClient.Execute(out, metadata)
 }
 

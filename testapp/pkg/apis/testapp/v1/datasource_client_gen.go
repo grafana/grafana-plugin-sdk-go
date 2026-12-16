@@ -65,6 +65,7 @@ func (c *DataSourceClient) UpdateStatus(ctx context.Context, identifier resource
 	}, resource.UpdateOptions{
 		Subresource:     "status",
 		ResourceVersion: opts.ResourceVersion,
+		DryRun:          opts.DryRun,
 	})
 }
 

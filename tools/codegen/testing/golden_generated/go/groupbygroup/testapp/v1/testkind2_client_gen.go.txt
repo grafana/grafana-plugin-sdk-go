@@ -65,6 +65,7 @@ func (c *TestKind2Client) UpdateStatus(ctx context.Context, identifier resource.
 	}, resource.UpdateOptions{
 		Subresource:     "status",
 		ResourceVersion: opts.ResourceVersion,
+		DryRun:          opts.DryRun,
 	})
 }
 

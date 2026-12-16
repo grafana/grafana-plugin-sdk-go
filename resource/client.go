@@ -164,8 +164,12 @@ type DeleteOptionsPreconditions struct {
 
 // CustomRouteRequestOptions contains the options for a custom route request
 type CustomRouteRequestOptions struct {
-	// Path is the path of the custom route, from the base of the resource or namespace/api version
+	// Path is the path of the custom route, from the base of the resource or namespace/api version.
+	// It may hold parameters, such as {file}, which PathParams fills.
 	Path string
+	// PathParams are the values of the parameters in Path, by name. When it is set, every parameter
+	// needs a value. Path, not the filled-in path, labels the request metrics.
+	PathParams map[string]string
 	// Verb is the HTTP verb to use for the request
 	Verb string
 	// Body is the request body to supply. If nil, no body will be supplied in the request

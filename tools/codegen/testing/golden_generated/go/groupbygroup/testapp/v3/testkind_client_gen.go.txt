@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -72,6 +71,7 @@ func (c *TestKindClient) UpdateStatus(ctx context.Context, identifier resource.I
 	}, resource.UpdateOptions{
 		Subresource:     "status",
 		ResourceVersion: opts.ResourceVersion,
+		DryRun:          opts.DryRun,
 	})
 }
 
@@ -100,15 +100,27 @@ func (c *TestKindClient) CreateEmptyResp(ctx context.Context, identifier resourc
 	return &cast, nil
 }
 
+// FetchTestKindFileRequestPath holds the parameters in the path /files/{file}.
+type FetchTestKindFileRequestPath struct {
+	File string
+}
+
 type FetchTestKindFileRequest struct {
+	Path    FetchTestKindFileRequestPath
 	Params  FetchTestKindFileRequestParams
 	Headers http.Header
 }
 
 func (c *TestKindClient) FetchTestKindFile(ctx context.Context, identifier resource.Identifier, request FetchTestKindFileRequest) (*FetchTestKindFileResponse, error) {
-	params := url.Values{}
+	params, err := apiclient.QueryValues(request.Params)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := c.client.SubresourceRequest(ctx, identifier, resource.CustomRouteRequestOptions{
-		Path:    "/files/{file}",
+		Path: "/files/{file}",
+		PathParams: map[string]string{
+			"file": request.Path.File,
+		},
 		Verb:    "GET",
 		Query:   params,
 		Headers: request.Headers,
@@ -157,8 +169,10 @@ type GetTestKindSearchResultRequest struct {
 }
 
 func (c *TestKindClient) GetTestKindSearchResult(ctx context.Context, identifier resource.Identifier, request GetTestKindSearchResultRequest) (*GetTestKindSearchResultResponse, error) {
-	params := url.Values{}
-	params.Set("q", fmt.Sprintf("%v", request.Params.Q))
+	params, err := apiclient.QueryValues(request.Params)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := c.client.SubresourceRequest(ctx, identifier, resource.CustomRouteRequestOptions{
 		Path:    "/search",
 		Verb:    "GET",

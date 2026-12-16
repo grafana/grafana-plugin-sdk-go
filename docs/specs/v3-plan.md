@@ -92,6 +92,11 @@ These are settled. Changing one means updating this list and the design doc.
   resourceVersion, and returns a conflict when the stored object has changed. Only an
   object with neither is written over the stored one. app-sdk always replaced the
   object's version with the stored one.
+- Generated route clients encode query parameters with `apiclient.QueryValues`, which
+  uses the parameters' JSON names and leaves out unset optional ones. A route with
+  path parameters takes them in `<Route>RequestPath`, and the client fills them through
+  `CustomRouteRequestOptions.PathParams`. The route's pattern, not the filled-in path,
+  labels the request metrics. Header parameters are set in the request's `Headers`.
 
 ## The protobuf types are the API
 

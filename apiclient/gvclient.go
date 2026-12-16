@@ -423,8 +423,16 @@ func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, 
 			return nil, err
 		}
 	}
+	p := opts.Path
+	if opts.PathParams != nil {
+		expanded, err := expandRoutePath(p, opts.PathParams)
+		if err != nil {
+			return nil, err
+		}
+		p = expanded
+	}
 	var subresource []string
-	if p := strings.Trim(opts.Path, "/"); p != "" {
+	if p = strings.Trim(p, "/"); p != "" {
 		subresource = strings.Split(p, "/")
 	}
 	r := request{

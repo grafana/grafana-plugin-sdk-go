@@ -69,6 +69,7 @@ func (c *SettingsClient) UpdateStatus(ctx context.Context, identifier resource.I
 	}, resource.UpdateOptions{
 		Subresource:     "status",
 		ResourceVersion: opts.ResourceVersion,
+		DryRun:          opts.DryRun,
 	})
 }
 
@@ -97,13 +98,22 @@ func (c *SettingsClient) GetUpstreamStatus(ctx context.Context, identifier resou
 	return &cast, nil
 }
 
+// GetSettingsResourcePathRequestPath holds the parameters in the path /resources/test/{path:*}.
+type GetSettingsResourcePathRequestPath struct {
+	Path string
+}
+
 type GetSettingsResourcePathRequest struct {
+	Path    GetSettingsResourcePathRequestPath
 	Headers http.Header
 }
 
 func (c *SettingsClient) GetSettingsResourcePath(ctx context.Context, identifier resource.Identifier, request GetSettingsResourcePathRequest) (*GetSettingsResourcePathResponse, error) {
 	resp, err := c.client.SubresourceRequest(ctx, identifier, resource.CustomRouteRequestOptions{
-		Path:    "/resources/test/{path:*}",
+		Path: "/resources/test/{path:*}",
+		PathParams: map[string]string{
+			"path": request.Path.Path,
+		},
 		Verb:    "GET",
 		Headers: request.Headers,
 	})

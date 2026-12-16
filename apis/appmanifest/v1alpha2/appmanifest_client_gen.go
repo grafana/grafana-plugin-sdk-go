@@ -65,6 +65,7 @@ func (c *AppManifestClient) UpdateStatus(ctx context.Context, identifier resourc
 	}, resource.UpdateOptions{
 		Subresource:     "status",
 		ResourceVersion: opts.ResourceVersion,
+		DryRun:          opts.DryRun,
 	})
 }
 

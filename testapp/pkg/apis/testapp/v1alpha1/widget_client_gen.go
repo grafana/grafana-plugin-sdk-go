@@ -65,6 +65,7 @@ func (c *WidgetClient) UpdateStatus(ctx context.Context, identifier resource.Ide
 	}, resource.UpdateOptions{
 		Subresource:     "status",
 		ResourceVersion: opts.ResourceVersion,
+		DryRun:          opts.DryRun,
 	})
 }
 

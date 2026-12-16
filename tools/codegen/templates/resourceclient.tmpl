@@ -73,6 +73,7 @@ func (c *{{$.KindName}}Client) Update{{ .FieldName }}(ctx context.Context, ident
 	}, resource.UpdateOptions{
 		Subresource:     "{{ .Subresource }}",
 		ResourceVersion: opts.ResourceVersion,
+		DryRun:          opts.DryRun,
 	})
 }{{ end }}
 
@@ -81,21 +82,33 @@ func (c *{{.KindName}}Client) Delete(ctx context.Context, identifier resource.Id
 }
 
 {{ range .CustomRoutes }}
-type {{.TypeName}}Request struct { {{ if .HasParams }}
-    Params {{.TypeName}}RequestParams{{ end }}{{ if .HasBody }}
+{{ if .PathParams }}
+// {{.TypeName}}RequestPath holds the parameters in the path {{.Path}}.
+type {{.TypeName}}RequestPath struct { {{ range .PathParams }}
+	{{.FieldName}} string{{ end }}
+}
+{{ end }}
+type {{.TypeName}}Request struct { {{ if .PathParams }}
+	Path {{.TypeName}}RequestPath{{ end }}{{ if .HasParams }}
+	Params {{.TypeName}}RequestParams{{ end }}{{ if .HasBody }}
 	Body {{.TypeName}}RequestBody{{ end }}
 	Headers http.Header
 }
 
 func (c *{{$.KindName}}Client) {{.TypeName}}(ctx context.Context, identifier resource.Identifier, request {{.TypeName}}Request) (*{{.ResponseType}}, error) { {{ if .HasParams }}
-	params := url.Values{}{{ range .ParamValues }}
-	params.Set("{{.Key}}", fmt.Sprintf("%v", request.Params.{{.FieldName}})){{ end }}{{ end }}{{ if .HasBody }}
+	params, err := apiclient.QueryValues(request.Params)
+	if err != nil {
+		return nil, err
+	}{{ end }}{{ if .HasBody }}
     body, err := json.Marshal(request.Body, jsonv1.DefaultOptionsV1())
     if err != nil {
         return nil, fmt.Errorf("unable to marshal body to JSON: %w", err)
     }{{ end }}
 	resp, err := c.client.SubresourceRequest(ctx, identifier, resource.CustomRouteRequestOptions{
-		Path:    "{{.Path}}",
+		Path:    "{{.Path}}",{{ if .PathParams }}
+		PathParams: map[string]string{ {{ range .PathParams }}
+			"{{.Key}}": request.Path.{{.FieldName}},{{ end }}
+		},{{ end }}
 		Verb:    "{{.Method}}",{{ if .HasParams }}
         Query:   params,{{ end }}{{ if .HasBody }}
         Body:    io.NopCloser(bytes.NewReader(body)),{{ end }}
