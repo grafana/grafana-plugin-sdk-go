@@ -17,7 +17,8 @@
 // A nil client exchanger sends no credentials.
 //
 // NewInProcessClient serves plugin.Handlers in the host's own process, with the
-// access token checks a plugin process makes.
+// access token checks a plugin process makes. RegisterServices serves them on a
+// host's own gRPC server.
 //
 // Experimental: Plugin protocol v3 is a work in progress. Its APIs and wire
 // format may change or be removed without notice. Use it only for

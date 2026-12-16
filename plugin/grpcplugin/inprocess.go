@@ -20,8 +20,8 @@ import (
 
 const inProcessBufferSize = 1 << 20
 
-// InProcessOptions configures NewInProcessClient.
-type InProcessOptions struct {
+// ServiceOptions configures how a host serves plugin handlers.
+type ServiceOptions struct {
 	// PluginID is the audience that covers every API group the handlers serve, as a plugin
 	// process's ID is.
 	PluginID string
@@ -31,21 +31,15 @@ type InProcessOptions struct {
 	Authentication auth.Settings
 }
 
-// NewInProcessClient serves handlers in the host's own process, and returns a client for them
-// with the function that stops serving. A host that serves them for the life of the process
-// need not call it.
-//
-// Requests go through an in-memory gRPC connection, so the handlers get what they get in a
-// plugin process: the same access token checks, request validation, tracing and panic
-// recovery. Request metrics are left to the host. A request without a resource is answered
-// healthy, and the host's own metrics are not served.
-//
-// The client sends no credentials: wrap it with WithAuthentication to exchange tokens for
-// the caller.
+// RegisterServices registers the services of handlers on a host's gRPC server, with the
+// request checks a plugin process makes: group and version validation, and the token's
+// audience and namespace. The server must verify access tokens before them, with the
+// interceptors of auth.NewRequestAuthenticator(opts.Authentication) or its own that put
+// the verified caller in the context. A request without a resource is answered healthy.
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be removed
 // without notice.
-func NewInProcessClient(handlers plugin.Handlers, opts InProcessOptions) (Client, func(), error) {
+func RegisterServices(server *grpc.Server, handlers plugin.Handlers, opts ServiceOptions) error {
 	var check func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
 	if handlers.Health != nil {
 		check = handlers.Health.CheckHealth
@@ -54,8 +48,26 @@ func NewInProcessClient(handlers plugin.Handlers, opts InProcessOptions) (Client
 		handlers.Admission, handlers.Conversion, handlers.RouteHandler, handlers.DataQuery,
 		internal.NewHealthHandler(check, nil), nil, opts.Authentication, opts.PluginID,
 	)
+	_, err := serve.RegisterPlugins(server, services)
+	return err
+}
+
+// NewInProcessClient serves handlers in the host's own process, and returns a client for them
+// with the function that stops serving. A host that serves them for the life of the process
+// need not call it.
+//
+// Requests go through an in-memory gRPC connection, so the handlers get what they get in a
+// plugin process: the same access token checks, request validation, tracing and panic
+// recovery. Request metrics are left to the host, and the host's own metrics are not served.
+//
+// The client sends no credentials: wrap it with WithAuthentication to exchange tokens for
+// the caller.
+//
+// Experimental: Plugin protocol v3 is a work in progress and may change or be removed
+// without notice.
+func NewInProcessClient(handlers plugin.Handlers, opts ServiceOptions) (Client, func(), error) {
 	server := grpc.NewServer(serve.InProcessServerOptions(opts.Authentication)...)
-	if _, err := serve.RegisterPlugins(server, services); err != nil {
+	if err := RegisterServices(server, handlers, opts); err != nil {
 		return nil, nil, err
 	}
 

@@ -156,7 +156,9 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   authentication delegation and client registrations. A host that runs an app in its own
   process, as Grafana does for core apps, serves its `plugin.Handlers` with
   `grpcplugin.NewInProcessClient`: an in-memory gRPC server with the same service wrappers,
-  access token checks, tracing and panic recovery as a plugin process, without request metrics. Both host-client constructors support streaming
+  access token checks, tracing and panic recovery as a plugin process, without request metrics.
+  A host that serves them on its own gRPC server registers them with `grpcplugin.RegisterServices`,
+  and verifies tokens with `auth.NewRequestAuthenticator` interceptors or its own. Both host-client constructors support streaming
   `QueryChunkedData`, with token exchange scoped to the settings resource's group and namespace
   (or the plugin ID when no group is supplied). An absent Data service returns Unimplemented.
   Plugins use `plugin.Run`.
