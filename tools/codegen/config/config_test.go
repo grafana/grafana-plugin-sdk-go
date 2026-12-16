@@ -53,3 +53,19 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	assert.Equal(t, "github.com/example/module", cfg.Codegen.GoModule)
 	assert.Equal(t, "", cfg.Codegen.GoModGenPath)
 }
+
+func TestParseConfigMissingSelector(t *testing.T) {
+	val, err := cuekind.LoadCue(os.DirFS("testing"))
+	require.NoError(t, err)
+	cfg, err := Load(val, "missing")
+	require.NoError(t, err)
+
+	require.NotNil(t, cfg.Kinds)
+	require.NotNil(t, cfg.Definitions)
+	require.NotNil(t, cfg.Codegen)
+	assert.Equal(t, "kind", cfg.Kinds.Grouping)
+	assert.Equal(t, "definitions", cfg.Definitions.Path)
+	assert.True(t, cfg.Codegen.GoEnabled)
+	assert.Equal(t, "pkg/apis/", cfg.Codegen.GoGenPath)
+	assert.Equal(t, []string{"manifest"}, cfg.ManifestSelectors)
+}

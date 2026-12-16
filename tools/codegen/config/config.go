@@ -82,7 +82,8 @@ func (cfg *Config) loadFromCue(c *cuekind.Cue, selector string) error {
 	configVal := c.Root.LookupPath(cue.MakePath(cue.Str(selector)))
 	if err := configVal.Err(); err != nil {
 		_, _ = fmt.Printf("[WARN] Config selector '%s' not found in cue, using defaults\n", selector)
-		return nil
+		// An empty config unified with the definition holds every default.
+		configVal = c.Root.Context().CompileString("{}")
 	}
 
 	configVal = configVal.Unify(configDef)
