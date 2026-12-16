@@ -17,6 +17,8 @@
 //
 // Pass the incoming context to NewRequest in a handler, or the background
 // task's context for work the plugin starts itself. The SDK handles authentication.
+// A handler's calls act as its caller; wrap the context with auth.AsApp for
+// work the app does on its own behalf, in the request's namespace.
 // Background tasks must set auth.WithRequestNamespace, or explicitly opt into
 // all namespaces permitted by the plugin's credentials with auth.WithAllNamespaces.
 // Use /namespaces/{namespace}/ in API paths to insert the context's namespace.
@@ -94,7 +96,8 @@ func WithAudiences(audiences ...string) Option {
 
 // WithRequireCaller makes calls with no caller fail with auth.ErrNoCaller,
 // instead of using the plugin's own identity. A call with a caller always acts
-// for that caller; authentication failures return an error.
+// for that caller; authentication failures return an error. Calls made with
+// auth.AsApp fail too.
 func WithRequireCaller() Option {
 	return func(o *options) { o.requireCaller = true }
 }

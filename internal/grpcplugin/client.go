@@ -172,9 +172,14 @@ func dispense[T any](rpcClient plugin.ClientProtocol, key string) (T, error) {
 	return client, nil
 }
 
-// AdmissionReview implements [Client].
+// AdmissionReview implements [Client]. A plugin without an admission handler
+// does not register the admission service; its requests are allowed.
 func (c *clientV3) AdmissionReview(ctx context.Context, in *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
-	return c.admission.AdmissionReview(ctx, in)
+	rsp, err := c.admission.AdmissionReview(ctx, in)
+	if status.Code(err) == codes.Unimplemented {
+		return pluginproto.AdmissionReviewResponse_builder{Allowed: new(true)}.Build(), nil
+	}
+	return rsp, err
 }
 
 // CallRoute implements [Client].

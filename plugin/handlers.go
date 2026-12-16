@@ -13,7 +13,8 @@ type Handlers struct {
 	// Proxy paths are handled by Grafana Router and do not reach this handler.
 	RouteHandler pluginproto.RouteServiceServer
 
-	// Admission validates and mutates resources before storage.
+	// Admission validates and mutates resources before storage. Without it,
+	// the admission service is not registered, and hosts allow every request.
 	Admission pluginproto.AdmissionServiceServer
 
 	// Conversion converts resources between versions.

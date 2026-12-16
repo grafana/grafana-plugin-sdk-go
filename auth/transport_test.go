@@ -189,6 +189,55 @@ func TestTransportWrapper(t *testing.T) {
 		require.Equal(t, []authn.TokenExchangeRequest{{Namespace: "stacks-1", Audiences: []string{"grafana"}}}, exchanges)
 	})
 
+	t.Run("AsApp acts as the plugin in the request's namespace", func(t *testing.T) {
+		setCredentials(t)
+		exchanges, hits = nil, 0
+		wrap, err := NewTransportWrapper(TransportConfig{Audiences: []string{"grafana"}})
+		require.NoError(t, err)
+
+		// The namespace the SDK read from the request.
+		_, err = do(t, wrap, AsApp(requestContext(&caller, "stacks-1")))
+		require.NoError(t, err)
+		// Else the caller's.
+		_, err = do(t, wrap, AsApp(types.WithAuthInfo(context.Background(), caller)))
+		require.NoError(t, err)
+		require.Equal(t, []authn.TokenExchangeRequest{
+			{Namespace: "stacks-1", Audiences: []string{"grafana"}},
+			{Namespace: "stacks-1", Audiences: []string{"grafana"}},
+		}, exchanges, "the CAP alone, with no subject")
+
+		ctx := AsApp(requestContext(&caller, "stacks-1"))
+		got, ok := types.AuthInfoFrom(ctx)
+		require.True(t, ok)
+		require.Equal(t, caller, got, "the handler still sees its caller")
+	})
+
+	t.Run("AsApp needs a namespace", func(t *testing.T) {
+		setCredentials(t)
+		exchanges, hits = nil, 0
+		wrap, err := NewTransportWrapper(TransportConfig{Audiences: []string{"grafana"}})
+		require.NoError(t, err)
+
+		everywhere := callerInfo{accessToken: "access", namespace: "*"}
+		body, err := do(t, wrap, AsApp(types.WithAuthInfo(context.Background(), everywhere)))
+		require.ErrorIs(t, err, ErrNamespace)
+		require.True(t, body.closed)
+		require.Empty(t, exchanges)
+		require.Zero(t, hits)
+	})
+
+	t.Run("AsApp is rejected when a caller is required", func(t *testing.T) {
+		setCredentials(t)
+		exchanges, hits = nil, 0
+		wrap, err := NewTransportWrapper(TransportConfig{Audiences: []string{"grafana"}, RequireCaller: true})
+		require.NoError(t, err)
+
+		_, err = do(t, wrap, AsApp(requestContext(&caller, "stacks-1")))
+		require.ErrorIs(t, err, ErrNoCaller)
+		require.Empty(t, exchanges)
+		require.Zero(t, hits)
+	})
+
 	t.Run("an unusable caller never falls back to the plugin", func(t *testing.T) {
 		setCredentials(t)
 		exchanges, hits = nil, 0

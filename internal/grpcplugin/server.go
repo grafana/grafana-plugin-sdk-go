@@ -213,3 +213,25 @@ func (p *dataGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error 
 func (*dataGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
 	return pluginproto.NewDataServiceClient(c), nil
 }
+
+// UnverifiedServices wraps the handlers as the plugin set does when tokens are
+// not verified: requests are checked and carry their namespace, and a caller
+// already in the context reaches the handler. Nil handlers stay nil. Package
+// plugintest uses it to call handlers as a host does, without a gRPC server.
+func UnverifiedServices(
+	admission pluginproto.AdmissionServiceServer,
+	conversion pluginproto.ConversionServiceServer,
+	route pluginproto.RouteServiceServer,
+) (pluginproto.AdmissionServiceServer, pluginproto.ConversionServiceServer, pluginproto.RouteServiceServer) {
+	auth := serverAuth{insecure: true}
+	if admission != nil {
+		admission = &authenticatedAdmissionServer{admission, auth}
+	}
+	if conversion != nil {
+		conversion = &authenticatedConversionServer{conversion, auth}
+	}
+	if route != nil {
+		route = &authenticatedRouteServer{route, auth}
+	}
+	return admission, conversion, route
+}

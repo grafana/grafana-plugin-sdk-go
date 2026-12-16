@@ -149,3 +149,24 @@ func TestHealthAndMetricsClientsAreIndependent(t *testing.T) {
 		})
 	}
 }
+
+type admissionClientFunc func() (*pluginproto.AdmissionReviewResponse, error)
+
+func (f admissionClientFunc) AdmissionReview(context.Context, *pluginproto.AdmissionReviewRequest, ...grpc.CallOption) (*pluginproto.AdmissionReviewResponse, error) {
+	return f()
+}
+
+func TestAdmissionWithoutHandlerIsAllowed(t *testing.T) {
+	unregistered := &clientV3{admission: admissionClientFunc(func() (*pluginproto.AdmissionReviewResponse, error) {
+		return nil, status.Error(codes.Unimplemented, "unknown service grafana.plugin.v3.AdmissionService")
+	})}
+	rsp, err := unregistered.AdmissionReview(t.Context(), pluginproto.AdmissionReviewRequest_builder{}.Build())
+	require.NoError(t, err)
+	require.True(t, rsp.GetAllowed())
+
+	failing := &clientV3{admission: admissionClientFunc(func() (*pluginproto.AdmissionReviewResponse, error) {
+		return nil, status.Error(codes.Unavailable, "plugin exited")
+	})}
+	_, err = failing.AdmissionReview(t.Context(), pluginproto.AdmissionReviewRequest_builder{}.Build())
+	require.Equal(t, codes.Unavailable, status.Code(err), "other errors are returned")
+}

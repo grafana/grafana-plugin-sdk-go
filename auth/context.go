@@ -42,9 +42,37 @@ func WithAllNamespaces(ctx context.Context) context.Context {
 	return context.WithValue(ctx, allNamespacesContextKey{}, true)
 }
 
+// AsApp returns ctx for outgoing API calls that act as the plugin itself, not
+// as the request's caller. Use it in a handler for work the app does on its own
+// behalf, such as recording when an object was last used, which the caller may
+// not be allowed to do.
+//
+// The calls stay in the request's namespace: the one the SDK read from the
+// request, or else the caller's when it names one tenant. With neither, they
+// need WithRequestNamespace, as background work does. ctx keeps its deadline,
+// cancellation, trace and caller; types.AuthInfoFrom still returns the caller.
+// A client that requires a caller rejects these calls.
+//
+// AsApp does not authorize the incoming request. Check that the caller may
+// cause the work before doing it as the app.
+func AsApp(ctx context.Context) context.Context {
+	if requestcontext.Namespace(ctx) == "" {
+		if caller, ok := types.AuthInfoFrom(ctx); ok && caller != nil {
+			ctx = withNamespace(ctx, caller.GetNamespace())
+		}
+	}
+	return context.WithValue(ctx, asAppContextKey{}, true)
+}
+
+func asApp(ctx context.Context) bool {
+	marked, _ := ctx.Value(asAppContextKey{}).(bool)
+	return marked
+}
+
 type (
 	callerTokenContextKey   struct{}
 	allNamespacesContextKey struct{}
+	asAppContextKey         struct{}
 )
 
 // withCallerToken records that a request supplied a caller token, even if the

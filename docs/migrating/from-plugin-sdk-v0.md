@@ -83,6 +83,6 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
   v0 (`sqlds`, `grafana-aws-sdk`, `grafana-azure-sdk-go`, …) need v3 versions first. List them in the
   plan.
 - **Tests.** Tests that build v0 request types, `PluginContext` or use `backend/handlertest` need
-  rewriting on the generated types.
+  rewriting on the generated types. `plugin/plugintest` calls v3 handlers as a host does.
 - **Do not port the middleware.** If the plugin wraps handlers with its own middleware, write down what
   it does and report it. v3 does that work in interceptors, or not at all.

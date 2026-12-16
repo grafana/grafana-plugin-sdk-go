@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,7 +19,7 @@ type TransportConfig struct {
 	Audiences []string
 
 	// RequireCaller makes calls with no caller fail, instead of using the
-	// plugin's own identity. By default, calls without a caller act as the
+	// plugin's own identity. Calls made with AsApp fail too. By default, calls without a caller act as the
 	// plugin, including SDK requests for background work. A supplied caller
 	// token that cannot be used, or a failed exchange, never falls back to the
 	// plugin's identity. Pass the incoming request's context to preserve its
@@ -39,6 +40,7 @@ type TransportConfig struct {
 //
 // Create the wrapper once and pass the incoming context to outgoing requests.
 // Requests use the caller's identity when present, otherwise the plugin's.
+// AsApp makes a request use the plugin's identity even with a caller.
 // Plugin calls require WithRequestNamespace unless WithAllNamespaces explicitly
 // allows requesting every namespace permitted by the plugin's credentials.
 // Grafana supplies the credentials through the environment; missing or incomplete
@@ -91,6 +93,12 @@ func (t *tokenTransport) token(req *http.Request) (string, error) {
 	audiences := t.audiences
 	if len(audiences) == 0 {
 		audiences = []string{audienceFor(req.URL)}
+	}
+	if asApp(ctx) {
+		if t.requireCaller {
+			return "", fmt.Errorf("%w: the client requires a caller, and the call is made with AsApp", ErrNoCaller)
+		}
+		return t.exchanger.pluginToken(ctx, audiences...)
 	}
 	if !t.requireCaller && !hasCallerToken(ctx) {
 		if caller, ok := types.AuthInfoFrom(ctx); !ok || caller == nil {

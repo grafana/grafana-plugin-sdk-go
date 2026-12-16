@@ -114,6 +114,16 @@ func TestNewInProcessClient(t *testing.T) {
 	})
 }
 
+func TestNewInProcessClientAllowsWithoutAdmission(t *testing.T) {
+	client, stop, err := NewInProcessClient(plugin.Handlers{}, ServiceOptions{Authentication: auth.Settings{InsecureSkipAuthentication: true}})
+	require.NoError(t, err)
+	t.Cleanup(stop)
+
+	rsp, err := client.AdmissionReview(t.Context(), admissionRequest())
+	require.NoError(t, err)
+	require.True(t, rsp.GetAllowed())
+}
+
 func TestNewInProcessClientRecoversPanics(t *testing.T) {
 	handlers := plugin.Handlers{Admission: admissionFunc(func(context.Context, *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
 		panic("boom")

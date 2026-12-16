@@ -62,6 +62,8 @@ these packages, including in generated code:
 
 Construct Grafana clients with `grafanaclient.New`. For background calls, set a request namespace
 with `auth.WithRequestNamespace`, or explicitly opt into `grafanaclient.WithAllNamespaces()`.
+A handler's calls act as its caller. For work the app does on its own behalf, such as updating a
+status the caller may not write, pass `auth.AsApp(ctx)`; the calls stay in the request's namespace.
 Token exchange takes precedence over deprecated bearer credentials; partial exchange configuration
 returns an error. `WithRequireCaller()` requires token exchange.
 
@@ -175,6 +177,7 @@ Client options and identifiers remain in `resource`; it no longer implements cli
 - **Two SDKs in one binary.** app-sdk links plugin SDK v0, and both conflict with v3 at init. Every
   module the app imports that pulls in app-sdk or v0 has to go in the same change.
 - **Tests that use the Kubernetes client**, fake clientsets or envtest need rewriting against
-  `apiclient.APIClient` or a fake `resource.Client`.
+  `apiclient.APIClient` or a fake `resource.Client`. Call handlers with `plugin/plugintest`:
+  `Admit`, `Convert`, and `CallRoute` with a request from `NewRouteRequest`.
 - **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
   It does not call v3 `CheckHealth` yet, so health checks report "not implemented".

@@ -77,6 +77,9 @@ These are settled. Changing one means updating this list and the design doc.
   alongside route and data clients. They use generated messages without embedding
   generated server interfaces. Only absent optional go-plugin registrations fall
   back to Unimplemented; initialization and type errors are returned.
+- A plugin without an admission handler does not register the admission service.
+  Host clients allow its admission requests, so an app whose manifest declares
+  admission needs no handler that only allows.
 - HTTP settings decode known fields into typed values and return errors for wrong
   types. Plugin-specific JSON fields and decrypted values remain available unchanged.
 - JSON codecs, including generated resource clients and codecs, use `encoding/json/v2`.
@@ -175,6 +178,12 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   require a namespace or an explicit `WithAllNamespaces()`; no constructor enables it implicitly.
 - Admission handlers implement the generated service directly. The unused `resource.AdmissionRequest`,
   admission controller interfaces, user-info mirrors and mutation response types are removed.
+- `plugin/plugintest` calls admission, conversion and route handlers in tests as a host does,
+  without a gRPC server. It reuses the server's request checks and namespace handling, with tokens
+  unverified; `User` gives a caller for `types.WithAuthInfo`. It replaces each app's fake route stream.
+- `auth.AsApp` makes a handler's outgoing calls act as the plugin, in the request's namespace, for
+  work the app does on its own behalf. The caller stays in the context. Clients that require a
+  caller reject these calls.
 - Resource models and lightweight client contracts stay in `resource`. Typed/namespaced clients
   and update helpers live in `apiclient`. A `ClientRegistry` constructs clients sharing one
   `APIClient`, configuration, metrics and discovery cache. Generated `New…ClientFromRegistry`
