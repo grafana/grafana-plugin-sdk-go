@@ -34,10 +34,10 @@ func (c *NamespacedClient[T, L]) ListAll(ctx context.Context, opts resource.List
 }
 
 // Get gets a resource by name in the namespace.
-func (c *NamespacedClient[T, L]) Get(ctx context.Context, uid string) (T, error) {
+func (c *NamespacedClient[T, L]) Get(ctx context.Context, name string) (T, error) {
 	return c.cli.Get(ctx, resource.Identifier{
 		Namespace: c.namespace,
-		Name:      uid,
+		Name:      name,
 	})
 }
 
@@ -70,27 +70,27 @@ func (c *NamespacedClient[T, L]) Update(ctx context.Context, obj T, opts resourc
 
 // Patch patches a resource in the namespace.
 func (c *NamespacedClient[T, L]) Patch(
-	ctx context.Context, uid string, req resource.PatchRequest, opts resource.PatchOptions,
+	ctx context.Context, name string, req resource.PatchRequest, opts resource.PatchOptions,
 ) (T, error) {
 	return c.cli.Patch(ctx, resource.Identifier{
 		Namespace: c.namespace,
-		Name:      uid,
+		Name:      name,
 	}, req, opts)
 }
 
 // Delete deletes a resource in the namespace.
-func (c *NamespacedClient[T, L]) Delete(ctx context.Context, uid string, opts resource.DeleteOptions) error {
+func (c *NamespacedClient[T, L]) Delete(ctx context.Context, name string, opts resource.DeleteOptions) error {
 	return c.cli.Delete(ctx, resource.Identifier{
 		Namespace: c.namespace,
-		Name:      uid,
+		Name:      name,
 	}, opts)
 }
 
 // SubresourceRequest makes a request to a resource's subresource path using the provided verb.
 // It returns the raw bytes of the response, or an error if the request returns an error.
-func (c *NamespacedClient[T, L]) SubresourceRequest(ctx context.Context, uid string, opts resource.CustomRouteRequestOptions) ([]byte, error) {
+func (c *NamespacedClient[T, L]) SubresourceRequest(ctx context.Context, name string, opts resource.CustomRouteRequestOptions) ([]byte, error) {
 	return c.cli.SubresourceRequest(ctx, resource.Identifier{
 		Namespace: c.namespace,
-		Name:      uid,
+		Name:      name,
 	}, opts)
 }

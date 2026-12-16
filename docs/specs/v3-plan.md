@@ -472,7 +472,9 @@ both as a subprocess and in server mode.
 - A namespaced `datasources`/`DataSource` declaration selects Grafana's named
   datasource settings contract, with typed spec and secure values. It keeps
   datasource-specific endpoints rather than generic storage subresources.
-- `health` is an optional CUE kind object. `endpoint` defaults to true and is
+- `health` is optional for ordinary CUE kinds, but must be explicitly declared for
+  `app`/`Settings` and `datasources`/`DataSource`. `health: {}` is sufficient.
+  `endpoint` defaults to true and is
   preserved in JSON and embedded manifests; explicit false suppresses `/health`
   for ordinary kinds. App and datasource settings always have health endpoints;
   declaring `health.endpoint: false` for either is an error. `details` is its schema.

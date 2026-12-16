@@ -23,20 +23,21 @@ settingsv1: {
 
 	routes: {
 		"/resources/test": {"GET": {
-			operationId: "getSettingsResourceConfig"
+			operationId: "getSettingsResourceTest"
 			request: {}
 			response: {url: string}
 		}}
 
 		"/resources/test/{path:*}": {"GET": {
-			operationId: "getSettingsResourcePath"
+			operationId: "getSettingsResourceTestWithPath"
 			responseMetadata: typeMeta: false
 			request: {}
 			response: {[string]: _}
 		}}
 
 		"/proxy/something": {"GET": {
-			operationId: "getUpstreamStatus"
+			operationId: "proxySettingsGetSomething"
+
 			// x-grafana-proxy requests are handled the grafana host.  they are not passed to the backend
 			extensions: "x-grafana-proxy": {
 				url: "{{.JsonData.endpoint}}/status"

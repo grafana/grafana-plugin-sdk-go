@@ -89,15 +89,15 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 
 func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 	for _, kind := range []struct{ name, resource string }{{"Settings", "app"}, {"DataSource", "datasources"}} {
-		for _, config := range []string{"", ",health:{endpoint:false}"} {
+		for _, config := range []string{"", ",health:{endpoint:false}", ",health:{}", ",health:{endpoint:true}", ",health:{details:{message:string}}"} {
 			t.Run(kind.name+config, func(t *testing.T) {
 				c := testingCue(t)
 				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{title:string}%s}]}`, kind.name, kind.resource, config))
 				parser, err := NewParser(c, false)
 				require.NoError(t, err)
 				manifest, err := parser.ParseManifest("manifest")
-				if config != "" {
-					require.Error(t, err)
+				if config == "" || config == ",health:{endpoint:false}" {
+					require.ErrorContains(t, err, "health")
 					return
 				}
 				require.NoError(t, err)
@@ -107,4 +107,14 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestOrdinaryKindMayOmitHealth(t *testing.T) {
+	c := testingCue(t)
+	c.Root = c.Root.Context().CompileString(`manifest:{appName:"health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string}}]}`)
+	parser, err := NewParser(c, false)
+	require.NoError(t, err)
+	manifest, err := parser.ParseManifest("manifest")
+	require.NoError(t, err)
+	require.Nil(t, manifest.Versions()[0].Kinds()[0].Health)
 }

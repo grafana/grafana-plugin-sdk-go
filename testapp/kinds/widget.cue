@@ -4,6 +4,7 @@ widgetKind: {
 	kind:       "Widget"
 	scope:      "Namespaced"
 	pluralName: "Widgets"
+	
 	// Widgets are stored as v1 and converted to and from v1alpha1.
 	conversion: true
 }
@@ -12,7 +13,7 @@ widgetv1alpha1: widgetKind & {
 	schema: {
 		spec: {
 			title: string
-			// size is in centimetres.
+			// size is in centimeters.
 			size: int
 		}
 	}

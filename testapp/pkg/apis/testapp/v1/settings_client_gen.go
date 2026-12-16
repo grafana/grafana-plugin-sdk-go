@@ -77,11 +77,11 @@ func (c *SettingsClient) Delete(ctx context.Context, identifier resource.Identif
 	return c.client.Delete(ctx, identifier, opts)
 }
 
-type GetUpstreamStatusRequest struct {
+type ProxySettingsGetSomethingRequest struct {
 	Headers http.Header
 }
 
-func (c *SettingsClient) GetUpstreamStatus(ctx context.Context, identifier resource.Identifier, request GetUpstreamStatusRequest) (*GetUpstreamStatusResponse, error) {
+func (c *SettingsClient) ProxySettingsGetSomething(ctx context.Context, identifier resource.Identifier, request ProxySettingsGetSomethingRequest) (*ProxySettingsGetSomethingResponse, error) {
 	resp, err := c.client.SubresourceRequest(ctx, identifier, resource.CustomRouteRequestOptions{
 		Path:    "/proxy/something",
 		Verb:    "GET",
@@ -90,25 +90,25 @@ func (c *SettingsClient) GetUpstreamStatus(ctx context.Context, identifier resou
 	if err != nil {
 		return nil, err
 	}
-	cast := GetUpstreamStatusResponse{}
+	cast := ProxySettingsGetSomethingResponse{}
 	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
-		return nil, fmt.Errorf("unable to unmarshal response bytes into GetUpstreamStatusResponse: %w", err)
+		return nil, fmt.Errorf("unable to unmarshal response bytes into ProxySettingsGetSomethingResponse: %w", err)
 	}
 	return &cast, nil
 }
 
-// GetSettingsResourcePathRequestPath holds the parameters in the path /resources/test/{path:*}.
-type GetSettingsResourcePathRequestPath struct {
+// GetSettingsResourceTestWithPathRequestPath holds the parameters in the path /resources/test/{path:*}.
+type GetSettingsResourceTestWithPathRequestPath struct {
 	Path string
 }
 
-type GetSettingsResourcePathRequest struct {
-	Path    GetSettingsResourcePathRequestPath
+type GetSettingsResourceTestWithPathRequest struct {
+	Path    GetSettingsResourceTestWithPathRequestPath
 	Headers http.Header
 }
 
-func (c *SettingsClient) GetSettingsResourcePath(ctx context.Context, identifier resource.Identifier, request GetSettingsResourcePathRequest) (*GetSettingsResourcePathResponse, error) {
+func (c *SettingsClient) GetSettingsResourceTestWithPath(ctx context.Context, identifier resource.Identifier, request GetSettingsResourceTestWithPathRequest) (*GetSettingsResourceTestWithPathResponse, error) {
 	resp, err := c.client.SubresourceRequest(ctx, identifier, resource.CustomRouteRequestOptions{
 		Path: "/resources/test/{path:*}",
 		PathParams: map[string]string{
@@ -120,19 +120,19 @@ func (c *SettingsClient) GetSettingsResourcePath(ctx context.Context, identifier
 	if err != nil {
 		return nil, err
 	}
-	cast := GetSettingsResourcePathResponse{}
+	cast := GetSettingsResourceTestWithPathResponse{}
 	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
-		return nil, fmt.Errorf("unable to unmarshal response bytes into GetSettingsResourcePathResponse: %w", err)
+		return nil, fmt.Errorf("unable to unmarshal response bytes into GetSettingsResourceTestWithPathResponse: %w", err)
 	}
 	return &cast, nil
 }
 
-type GetSettingsResourceConfigRequest struct {
+type GetSettingsResourceTestRequest struct {
 	Headers http.Header
 }
 
-func (c *SettingsClient) GetSettingsResourceConfig(ctx context.Context, identifier resource.Identifier, request GetSettingsResourceConfigRequest) (*GetSettingsResourceConfigResponse, error) {
+func (c *SettingsClient) GetSettingsResourceTest(ctx context.Context, identifier resource.Identifier, request GetSettingsResourceTestRequest) (*GetSettingsResourceTestResponse, error) {
 	resp, err := c.client.SubresourceRequest(ctx, identifier, resource.CustomRouteRequestOptions{
 		Path:    "/resources/test",
 		Verb:    "GET",
@@ -141,10 +141,10 @@ func (c *SettingsClient) GetSettingsResourceConfig(ctx context.Context, identifi
 	if err != nil {
 		return nil, err
 	}
-	cast := GetSettingsResourceConfigResponse{}
+	cast := GetSettingsResourceTestResponse{}
 	err = json.Unmarshal(resp, &cast, jsonv1.DefaultOptionsV1())
 	if err != nil {
-		return nil, fmt.Errorf("unable to unmarshal response bytes into GetSettingsResourceConfigResponse: %w", err)
+		return nil, fmt.Errorf("unable to unmarshal response bytes into GetSettingsResourceTestResponse: %w", err)
 	}
 	return &cast, nil
 }

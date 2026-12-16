@@ -106,9 +106,9 @@ health: details: {
 
 Use `health: {endpoint: false}` to omit `/health` for ordinary kinds. App
 Settings (`app`/`Settings`) and datasource settings (`datasources`/`DataSource`)
-always require the endpoint; explicitly setting it to false is an error.
+must explicitly declare `health`; omitting it or setting `endpoint: false` is a codegen error.
 `health: {}` enables an untyped endpoint. Without `health`, ordinary kinds have no
-health endpoint and plugin settings retain their default endpoint.
+health endpoint.
 
 Codegen emits `<Kind>HealthCheckDetails` Go types and a `HealthCheckDetails`
 component in that kind's manifest schema. `write-openapi` publishes a GET `/health`

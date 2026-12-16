@@ -364,7 +364,7 @@
                         "routes": {
                             "/proxy/something": {
                                 "get": {
-                                    "operationId": "getUpstreamStatus",
+                                    "operationId": "proxySettingsGetSomething",
                                     "responses": {
                                         "default": {
                                             "description": "Default OK response",
@@ -416,7 +416,7 @@
                             },
                             "/resources/test": {
                                 "get": {
-                                    "operationId": "getSettingsResourceConfig",
+                                    "operationId": "getSettingsResourceTest",
                                     "responses": {
                                         "default": {
                                             "description": "Default OK response",
@@ -452,7 +452,7 @@
                             },
                             "/resources/test/{path:*}": {
                                 "get": {
-                                    "operationId": "getSettingsResourcePath",
+                                    "operationId": "getSettingsResourceTestWithPath",
                                     "responses": {
                                         "default": {
                                             "description": "Default OK response",
@@ -785,7 +785,7 @@
                         },
                         "/namespaces/{namespace}/app/{name}/proxy/something": {
                             "get": {
-                                "operationId": "getUpstreamStatus",
+                                "operationId": "proxySettingsGetSomething",
                                 "responses": {
                                     "default": {
                                         "content": {
@@ -855,7 +855,7 @@
                         },
                         "/namespaces/{namespace}/app/{name}/resources/test": {
                             "get": {
-                                "operationId": "getSettingsResourceConfig",
+                                "operationId": "getSettingsResourceTest",
                                 "responses": {
                                     "default": {
                                         "content": {
@@ -909,7 +909,7 @@
                         },
                         "/namespaces/{namespace}/app/{name}/resources/test/{path:*}": {
                             "get": {
-                                "operationId": "getSettingsResourcePath",
+                                "operationId": "getSettingsResourceTestWithPath",
                                 "responses": {
                                     "default": {
                                         "content": {
@@ -1127,7 +1127,7 @@
                                 "additionalProperties": false,
                                 "properties": {
                                     "size": {
-                                        "description": "size is in centimetres.",
+                                        "description": "size is in centimeters.",
                                         "type": "integer"
                                     },
                                     "title": {
