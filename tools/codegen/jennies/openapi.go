@@ -15,7 +15,7 @@ import (
 	"k8s.io/kube-openapi/cmd/openapi-gen/args"
 	"k8s.io/kube-openapi/pkg/generators"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
 )
 
 // OpenAPI jenny uses kube-openapi to build OpenAPI spec.

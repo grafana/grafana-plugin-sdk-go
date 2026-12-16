@@ -17,8 +17,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
 )
 
 // jsoniterExponent matches the exponents json-iterator wrote with a leading zero (1e-07, where
@@ -27,7 +27,7 @@ import (
 var jsoniterExponent = regexp.MustCompile(`([0-9])e-0([7-9])`)
 
 // TestQueryDataResponseJSONMatchesJSONIterOutput checks the JSON that the json-iterator codecs
-// wrote before v3 removed them (testdata/jsoniter_*.golden.json, written by json.Marshal and by
+// wrote before v4 removed them (testdata/jsoniter_*.golden.json, written by json.Marshal and by
 // MarshalJSON) against the encoding/json/v2 codecs: they read it, and write it back byte for byte
 // apart from jsoniterExponent.
 func TestQueryDataResponseJSONMatchesJSONIterOutput(t *testing.T) {

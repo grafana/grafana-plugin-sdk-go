@@ -1,7 +1,7 @@
 # Lint the grafana.plugin.v3 protobuf files.
 #
 # There is no breaking-change check yet: plugin protocol v3 is experimental, and its wire
-# format may still change. Add one against the v3 branch once the protocol is stable.
+# format may still change. Add one against the v4 branch once the protocol is stable.
 
 name: Validate protobuf files
 
@@ -11,6 +11,7 @@ on:
       - 'proto/**'
     branches:
       - 'v3'
+      - 'v4'
 
 jobs:
   main:

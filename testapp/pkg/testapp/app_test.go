@@ -22,13 +22,13 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/plugin"
 
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
-	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/testapp/v1"
+	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/testapp/v1alpha1"
 )
 
 // clients calls the test app over the grafana.plugin.v3 services.

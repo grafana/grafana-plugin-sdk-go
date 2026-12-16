@@ -4,24 +4,26 @@ This file guides AI coding agents working in this repository. Humans may find it
 
 ## What this is
 
-The `v3` branch of the Grafana plugin SDK for Go: `github.com/grafana/grafana-plugin-sdk-go/v3`.
+The `v4` branch of the Grafana plugin SDK for Go: `github.com/grafana/grafana-plugin-sdk-go/v4`.
 It merges the plugin SDK and grafana-app-sdk into one SDK in which versioned APIs (kinds,
 described in an AppManifest) are the native way to build plugins, and the `grafana.plugin.v3`
-gRPC protocol carries them as generated protobuf types. `main` is the v0 SDK; do not port v3
+gRPC protocol carries them as generated protobuf types. `main` is the v0 SDK; do not port v4
 changes there unless asked.
+The protocol has its own version: keep `grafana.plugin.v3` and `genproto/v3/plugin` when the SDK
+version changes, because Grafana and grafana-app-sdk plugins use the same protocol.
 
-The plan and its decisions are in `docs/specs/v3-plan.md`. Read it before changing package
+The plan and its decisions are in `docs/specs/v4-plan.md`. Read it before changing package
 boundaries or public APIs, and record new decisions there.
 
-To port a plugin to v3 (from plugin SDK v0 or from grafana-app-sdk), follow
+To port a plugin to v4 (from plugin SDK v0 or from grafana-app-sdk), follow
 `docs/migrating/README.md`.
 
 ## Modules
 
 | Path | Module | Purpose |
 | --- | --- | --- |
-| `/` | `github.com/grafana/grafana-plugin-sdk-go/v3` | Runtime packages that plugins import |
-| `tools/` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3` | `grafana-plugin-sdk` CLI, codegen, mage build targets. Build time only; replaces the root module with `../` |
+| `/` | `github.com/grafana/grafana-plugin-sdk-go/v4` | Runtime packages that plugins import |
+| `tools/` | `github.com/grafana/grafana-plugin-sdk-go/tools/v4` | `grafana-plugin-sdk` CLI, codegen, mage build targets. Build time only; replaces the root module with `../` |
 | `magefiles/` | separate module | Mage targets for this repository |
 
 Run every Go command in both the root module and `tools/` (`go -C tools ...`).
@@ -41,7 +43,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
   When you add a feature apps use, add it to the test app and its test.
 - `internal/`: private packages. `docs/`: documentation and specs.
 
-## Rules for v3 code
+## Rules for v4 code
 
 - **The generated protobuf types are the API.** Handlers take and return `genproto/v3/plugin`
   messages. Do not add hand-written mirror types or conversions. The protobuf uses the opaque API
@@ -104,13 +106,13 @@ regenerate:
 
 ## Writing
 
-- Present v3 as an evolution that makes versioned APIs natural, not as a list of removals.
+- Present v4 as an evolution that makes versioned APIs natural, not as a list of removals.
 - Do not describe routine changes in security terms.
 - Doc comments and docs: short sentences, concrete names, no marketing.
 
 ## Commits and pull requests
 
-- Commits on `v3` start with `v3: ` (docs-only changes may use `specs: ` or `docs: `). Commits for
+- Commits on `v4` start with `v4: ` (docs-only changes may use `specs: ` or `docs: `). Commits for
   `main` use conventional commits (`chore(deps): ...`, `fix(backend): ...`).
 - Commits are signed. Never disable signing or bypass hooks.
 - Keep changes focused, and run build, vet, lint and tests in both modules before committing.

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
 )
 
 // ErrNotConfigured is returned by LoadConfig when the environment sets none of

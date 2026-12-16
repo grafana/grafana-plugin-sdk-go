@@ -44,8 +44,8 @@ import (
 
 	"github.com/grafana/authlib/authn"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/env"
 )
 
 // ErrNoAPIServerURL means New has no base URL: env.APIAccessRouterURL

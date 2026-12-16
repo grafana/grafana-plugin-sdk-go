@@ -5,7 +5,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
 )
 
 // NewClientRegistry returns a new ClientRegistry which makes clients that send their requests with api.

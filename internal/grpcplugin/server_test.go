@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/grafana/authlib/authn"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
 	plugin "github.com/hashicorp/go-plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"

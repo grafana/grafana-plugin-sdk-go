@@ -5,9 +5,9 @@ package main
 import (
 	"os"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/testapp"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/testapp"
 )
 
 func main() {

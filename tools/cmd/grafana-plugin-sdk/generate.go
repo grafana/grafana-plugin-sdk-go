@@ -8,9 +8,9 @@ import (
 	"github.com/grafana/codejen"
 	"github.com/spf13/cobra"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/config"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/cuekind"
 )
 
 const (

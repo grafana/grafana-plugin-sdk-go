@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
 )
 
 func TestValidateSearchFieldPath(t *testing.T) {

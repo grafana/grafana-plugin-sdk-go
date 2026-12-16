@@ -12,8 +12,8 @@ import (
 	"github.com/grafana/codejen"
 	"github.com/grafana/cog"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/templates"
 )
 
 type TypeScriptResourceTypes struct {

@@ -12,8 +12,8 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
 )
 
 // InstanceFactory constructs dependencies for one revision of a parent resource.

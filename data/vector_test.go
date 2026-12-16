@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
 )
 
 func TestCopyAtDoesNotMutatePointerVector(t *testing.T) {

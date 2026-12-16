@@ -1,7 +1,7 @@
 package grpcplugin
 
 import (
-	internal "github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
+	internal "github.com/grafana/grafana-plugin-sdk-go/v4/internal/grpcplugin"
 	plugin "github.com/hashicorp/go-plugin"
 	"google.golang.org/grpc"
 )

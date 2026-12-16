@@ -22,7 +22,7 @@ func NewWidgetstatusOperatorState() *WidgetstatusOperatorState {
 
 // OpenAPIModelName returns the OpenAPI model name for WidgetstatusOperatorState.
 func (WidgetstatusOperatorState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.WidgetstatusOperatorState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.WidgetstatusOperatorState"
 }
 
 // +k8s:openapi-gen=true
@@ -43,7 +43,7 @@ func NewWidgetStatus() *WidgetStatus {
 
 // OpenAPIModelName returns the OpenAPI model name for WidgetStatus.
 func (WidgetStatus) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.WidgetStatus"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.WidgetStatus"
 }
 
 // +k8s:openapi-gen=true
@@ -57,5 +57,5 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for WidgetStatusOperatorStateState.
 func (WidgetStatusOperatorStateState) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.WidgetStatusOperatorStateState"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.WidgetStatusOperatorStateState"
 }

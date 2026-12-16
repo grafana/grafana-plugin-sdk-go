@@ -1,6 +1,6 @@
 # Test app
 
-A backend-only app plugin that uses each feature of the v3 SDK once, in the simplest way that
+A backend-only app plugin that uses each feature of the v4 SDK once, in the simplest way that
 works. Use it to try the SDK, to try changes to it, and as a reference when porting an app.
 
 ## Run it
@@ -66,7 +66,7 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.New)`. |
 | Handler tests | [handlers_test.go](pkg/testapp/handlers_test.go) | `plugin/plugintest` calls the admission, conversion and route handlers without a gRPC server, with a caller from `plugintest.User`. |
 
-Not in it yet, because v3 does not have them yet: streams (v3 has no stream service), settings objects,
+Not in it yet, because v4 does not have them yet: streams (v4 has no stream service), settings objects,
 and resource events.
 
 In the dev server, load the request files to try each feature: for example `query/slow-and-failing`

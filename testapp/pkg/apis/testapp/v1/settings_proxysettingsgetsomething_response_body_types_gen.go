@@ -8,5 +8,5 @@ func NewProxySettingsGetSomethingBody() *ProxySettingsGetSomethingBody {
 	return &v
 }
 func (ProxySettingsGetSomethingBody) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.ProxySettingsGetSomethingBody"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.ProxySettingsGetSomethingBody"
 }

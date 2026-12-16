@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
 )
 
 func TestManifestVersionOpenAPIConversion(t *testing.T) {

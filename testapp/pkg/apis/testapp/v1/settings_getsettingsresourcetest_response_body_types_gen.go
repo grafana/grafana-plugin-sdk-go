@@ -14,5 +14,5 @@ func NewGetSettingsResourceTestBody() *GetSettingsResourceTestBody {
 
 // OpenAPIModelName returns the OpenAPI model name for GetSettingsResourceTestBody.
 func (GetSettingsResourceTestBody) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.GetSettingsResourceTestBody"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.GetSettingsResourceTestBody"
 }

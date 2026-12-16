@@ -27,9 +27,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/metrics"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
 )
 
 const (
@@ -39,7 +39,7 @@ const (
 	AnnotationPrefix = "grafana.com/"
 
 	// userAgent is sent with every request.
-	userAgent = "grafana-plugin-sdk-go/v3"
+	userAgent = "grafana-plugin-sdk-go/v4"
 
 	// maxResponseBytes limits how much of a response body is read.
 	maxResponseBytes = 64 << 20

@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/sdkjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/arrowcodec"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/sdkjson"
 )
 
 // DataQuery represents a single query as sent from the frontend.
@@ -36,7 +36,7 @@ type DataQuery struct {
 
 // DataFrameFormat is the encoding of the frames in a response.
 //
-// Frames are JSON unless the plugin imports github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow.
+// Frames are JSON unless the plugin imports github.com/grafana/grafana-plugin-sdk-go/v4/data/arrow.
 // In a request, DataFrameFormat_ARROW is the zero value, so it means that the caller accepts Arrow,
 // not that it requires it. A plugin that does not import data/arrow answers it with JSON, and the
 // response says which format its frames have. JSON frames need Grafana 13.0.0 or later.

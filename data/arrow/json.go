@@ -3,7 +3,7 @@ package arrow
 import (
 	"github.com/apache/arrow-go/v18/arrow"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
 )
 
 // RecordToJSON writes an Arrow record batch as the JSON of a frame, like data.FrameToJSON.

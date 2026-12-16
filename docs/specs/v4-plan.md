@@ -1,25 +1,25 @@
-# Moving to v3
+# Moving to v4
 
 Status: in progress, phase 1 · Last updated: 2026-12-16
 
-v3 merges grafana-plugin-sdk-go and grafana-app-sdk into one SDK,
-`github.com/grafana/grafana-plugin-sdk-go/v3`. It is built on its own `v3` branch, and v0 keeps
-shipping from `main` until v3 reaches GA.
+v4 merges grafana-plugin-sdk-go and grafana-app-sdk into one SDK,
+`github.com/grafana/grafana-plugin-sdk-go/v4`. It is built on its own `v4` branch, and v0 keeps
+shipping from `main` until v4 reaches GA.
 
 Background and the reasoning behind each decision:
 
-- [Why v3](../why-v3.md): the case for v3, in one page.
-- [v3 on its own branch](https://claude.ai/artifact/U3zQ9ZHDxMqbCdzwEi2zkJ): the branch model this plan follows.
+- [Why v4](../why-v4.md): the case for v4, in one page.
+- [v4 on its own branch](https://claude.ai/artifact/U3zQ9ZHDxMqbCdzwEi2zkJ): the branch model this plan follows.
 - [The original merge proposal](https://claude.ai/artifact/AnsRLC7FRYKzCdM5U4mo6s): module layout, logging,
   JSON, arrow and binary size. Where the two disagree, the branch model wins.
 
 ## Goals
 
 - **One SDK** for apps and datasources. Most of grafana-app-sdk moves here, and its repository is archived.
-- **Multi-tenant first.** A v3 plugin knows its tenant only by namespace, and its request objects never
+- **Multi-tenant first.** A v4 plugin knows its tenant only by namespace, and its request objects never
   carry a `PluginContext`.
-- **One behaviour per import path.** `…/backend` (v0) behaves exactly as it does today; `…/v3/backend`
-  has the v3 contract. No facades or aliases join the two lines.
+- **One behaviour per import path.** `…/backend` (v0) behaves exactly as it does today; `…/v4/backend`
+  has the v4 contract. No facades or aliases join the two lines.
 - **Smaller plugins:** arrow is optional, and build tooling stays out of a plugin's module graph.
 - **The protobuf types are the API.** Handlers take and return the generated messages, with no
   hand-written types, conversions or middleware in front of them. This is the largest change from v0;
@@ -31,42 +31,42 @@ These are settled. Changing one means updating this list and the design doc.
 
 | Area | Decision |
 | --- | --- |
-| Module path | `github.com/grafana/grafana-plugin-sdk-go/v3`, at the root of the `v3` branch |
-| Modules | One runtime module (`…/v3`) holds everything plugins link. Build tooling is a separate module, `…/tools/v3` in `tools/`, so it never enters a plugin's graph. `magefiles/` is a module of its own. No `go.work`. |
-| API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
+| Module path | `github.com/grafana/grafana-plugin-sdk-go/v4`, at the root of the `v4` branch |
+| Modules | One runtime module (`…/v4`) holds everything plugins link. Build tooling is a separate module, `…/tools/v4` in `tools/`, so it never enters a plugin's graph. `magefiles/` is a module of its own. No `go.work`. |
+| API types | Handlers use the generated `grafana.plugin.v3` types directly. v4 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Generated Go package | Protocol messages live in `genproto/v3/plugin`, with Go package name `pluginproto`, so imports need no alias alongside the runtime `plugin` package. The wire package remains `grafana.plugin.v3`. |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. |
 | App plugins | `plugin.RunConfig(plugin.Config{...})` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
 | App-sdk packages | Keep manifest, resource, routing and client models. Remove `app.Provider`, `app.Config`, `app.App`, `simple.App` and `plugin/appadapter`. A plugin constructs dependencies and registers generated service handlers directly with `plugin.Run`. `routes.NewRouteHandler` adapts a standard HTTP handler to the route service. |
-| Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
-| App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
+| Native Kubernetes | v4 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
+| App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v4 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
 | SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
-| Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status, subresources and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep their `GetSpec`, `SetSpec` and subresource methods, which the accessor uses, and copy with `DeepCopyObject`. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
+| Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status, subresources and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep their `GetSpec`, `SetSpec` and subresource methods, which the accessor uses, and copy with `DeepCopyObject`. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v4 one. |
 | Client packages | `resourceclient` owns resource operations, typed clients, discovery and custom routes. It accepts an `APIClient` transport; `grafanaclient` provides Grafana authentication and HTTP connectivity. The former `apiclient` package is renamed to `resourceclient`. |
-| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `resourceclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
+| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `resourceclient.APIClient`, which `grafanaclient` implements with token exchange. v4 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | Health and metrics | `HealthService` (`v3-health`) is a normal generated handler in `Handlers.Health` and managed resource handlers. `MetricsService` (`v3-metrics`) is registered by the SDK with its internal default-registry collector; plugin authors cannot replace it. Resource-less health uses the same process check as `/healthz`. Hosts must adopt both services and keys; `v3-diagnostics` is no longer registered. |
-| v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Health (`CheckHealth`, whose request carries the settings object as a `ResourceObject`), Metrics (`CollectMetrics`, which is process-wide) and Data (`QueryChunkedData` only). One `ResourceObject` message carries a resource in every request; on `CallRoute` its fields 1 to 5 match app-sdk's `RouteResource`, so Grafana's app-sdk client stays compatible. No Stream service until a plugin being ported needs one. |
-| Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
-| pluginv2 | v3 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v3 plugin needs a Grafana that calls the v3 services. |
+| `grafana.plugin.v3` services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Health (`CheckHealth`, whose request carries the settings object as a `ResourceObject`), Metrics (`CollectMetrics`, which is process-wide) and Data (`QueryChunkedData` only). One `ResourceObject` message carries a resource in every request; on `CallRoute` its fields 1 to 5 match app-sdk's `RouteResource`, so Grafana's app-sdk client stays compatible. No Stream service until a plugin being ported needs one. |
+| Not in v4 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
+| pluginv2 | v4 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v4 plugin needs a Grafana that calls the `grafana.plugin.v3` services. |
 | Instance management | `plugin.NewInstanceManager` supplies data, route and resource-health adapters through `Config.Handlers`. A bounded LRU keys instances by namespace, group, API version, resource, name and RV. Factories run once per concurrent miss; cleanup waits for active requests. `Config.Close` lets `plugin.Run` own cleanup, including startup failures. See [Managed instances](../managed-instances.md). |
-| Process modes | v3 keeps the go-plugin subprocess mode, alongside server mode. |
+| Process modes | v4 keeps the go-plugin subprocess mode, alongside server mode. |
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
 | Settings | Settings are passed explicitly as a `ResourceObject` on each request. `httpsettings.Options`, `ProxyOptions` and `ProxyClient` read `spec.jsonData` and the message's decrypted secure values; no instance-settings types or numeric IDs. Basic-auth fields live in `jsonData`. HTTP metric labels retain their names, using the resource name for identity and API group for type; the default SOCKS username is the resource name. The namespaced `app`/`Settings` declaration describes app configuration in generated OpenAPI; Grafana adoption and the `DataSourceSettings` contract remain phase 2 work. |
-| Environment | Package `env` names every environment variable the SDK reads, and reads them (`env.Get`, `env.Lookup`, with fallback to legacy names). It imports only the standard library. A forbidigo rule in `.golangci.toml` stops other packages calling `os.Getenv` or `os.LookupEnv`, and `internal/optionaldeps` checks that `env` links only the standard library. v3 has no `GrafanaCfg`: nothing sets per-request Grafana configuration, so the proxy settings and the response limit come from `env` alone. |
+| Environment | Package `env` names every environment variable the SDK reads, and reads them (`env.Get`, `env.Lookup`, with fallback to legacy names). It imports only the standard library. A forbidigo rule in `.golangci.toml` stops other packages calling `os.Getenv` or `os.LookupEnv`, and `internal/optionaldeps` checks that `env` links only the standard library. v4 has no `GrafanaCfg`: nothing sets per-request Grafana configuration, so the proxy settings and the response limit come from `env` alone. |
 | Tracing | `plugin.Run` sets up the global provider automatically from environment settings, with service attributes from the plugin ID and build info. There is no `Config.Tracing` or public provider-options type. Plugins use `otel.Tracer` and add attributes to individual spans. |
-| Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON that Grafana reads from a plugin's stderr. Done. |
+| Logging | One package, `…/v4/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON that Grafana reads from a plugin's stderr. Done. |
 | JSON | `encoding/json/v2` is the only codec; json-iterator and `GF_PLUGIN_JSON_V2` are gone ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added the codecs to v0 as an opt-in). `Frame`, `Frames`, `Labels`, `Threshold`, `QueryDataResponse` and `DataResponse` have `MarshalJSONTo` and `UnmarshalJSONFrom` methods, so `encoding/json` and `encoding/json/v2` stream them. Done. |
-| Arrow | Off by default. A plugin opts in by importing `…/v3/data/arrow`. |
-| Feature flags | `featureflags.New` returns an OpenFeature client configured from the process environment: OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL` when it is set; else the explicit toggle list in `GF_INSTANCE_FEATURE_TOGGLES_ENABLE` when it is set, even empty; else OFREP at Grafana's own `/ofrep/v1` under `GF_API_ACCESS_ROUTER_URL`, the URL the API client uses (with its CA and TLS settings, and no token: the endpoint needs no authentication). `featureflags.New` fails at startup when the variables do not name one source: a provider URL without a type, a type without a URL, or a provider URL and a toggle list together. OFREP results are cached for `GF_INSTANCE_OPENFEATURE_CACHE_TTL`, or five minutes. The provider is registered under its own OpenFeature domain, not the default. Every evaluation targets the request namespace (`auth.RequestNamespace`) and carries the host's `GF_INSTANCE_OPENFEATURE_CONTEXT` attributes. It replaces v0's per-request `GrafanaCfg.OpenFeature()`. It is the only way to read feature toggles: `GrafanaCfg.FeatureToggles`, `backend.FeatureToggles` and `backend.EnabledFeatures` are gone, and so is `backend/httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13`. That toggle is experimental, off by default and not enabled in Grafana Cloud; if v3 needs it, it comes back as a minimum TLS version in `env`, not as a toggle. Grafana sends the `GF_INSTANCE_OPENFEATURE_*` variables only per request today. Plugins do not wait for that: without a toggle list, the API server URL is enough to evaluate flags at Grafana's `/ofrep/v1`. |
-| Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (now public through `backend`, with implementation in `internal/status`), and the feature-toggle constants (since removed: see Feature flags). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v3 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
+| Arrow | Off by default. A plugin opts in by importing `…/v4/data/arrow`. |
+| Feature flags | `featureflags.New` returns an OpenFeature client configured from the process environment: OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL` when it is set; else the explicit toggle list in `GF_INSTANCE_FEATURE_TOGGLES_ENABLE` when it is set, even empty; else OFREP at Grafana's own `/ofrep/v1` under `GF_API_ACCESS_ROUTER_URL`, the URL the API client uses (with its CA and TLS settings, and no token: the endpoint needs no authentication). `featureflags.New` fails at startup when the variables do not name one source: a provider URL without a type, a type without a URL, or a provider URL and a toggle list together. OFREP results are cached for `GF_INSTANCE_OPENFEATURE_CACHE_TTL`, or five minutes. The provider is registered under its own OpenFeature domain, not the default. Every evaluation targets the request namespace (`auth.RequestNamespace`) and carries the host's `GF_INSTANCE_OPENFEATURE_CONTEXT` attributes. It replaces v0's per-request `GrafanaCfg.OpenFeature()`. It is the only way to read feature toggles: `GrafanaCfg.FeatureToggles`, `backend.FeatureToggles` and `backend.EnabledFeatures` are gone, and so is `backend/httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13`. That toggle is experimental, off by default and not enabled in Grafana Cloud; if v4 needs it, it comes back as a minimum TLS version in `env`, not as a toggle. Grafana sends the `GF_INSTANCE_OPENFEATURE_*` variables only per request today. Plugins do not wait for that: without a toggle list, the API server URL is enough to evaluate flags at Grafana's `/ofrep/v1`. |
+| Experimental packages | v4 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (now public through `backend`, with implementation in `internal/status`), and the feature-toggle constants (since removed: see Feature flags). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v4 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
 | Opt-in packages | `data/arrow` and `featureflags` stay in the main module, and only the plugins that import them link arrow-go or OpenFeature. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
 | OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi` itself links it: nothing else in the runtime module imports `openapi`. |
 | Served OpenAPI | Build tooling calls `openapi.Build` or `grafana-plugin-sdk write-openapi` to render a full group/version document, including CRUD, status, discovery and eligible generic routes. Generated built-in contracts come from Grafana's offline exporter; parity fixtures compare complete documents. Example processing is moved from Grafana under Apache-2.0, as authorized by the repository owner. No Grafana or Kubernetes API-server dependencies are added. Grafana adoption of the shared renderer is a follow-up; see [OpenAPI generation](../openapi.md). |
 | Open-map route responses | `{[string]: _}` generates a named `map[string]any` Go type. Set `responseMetadata.typeMeta: false` for a plain JSON object without a Kubernetes metadata wrapper. |
 | v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `Config.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
-| Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
-| Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
+| Grafana | Grafana supports both lines: a separate client for the `grafana.plugin.v3` services next to the v0 one, with adapters between them. |
+| Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v4 tags (`v4.0.0-alpha.N`). |
 
 ### Review follow-up (2026-12-16)
 
@@ -106,7 +106,7 @@ These are settled. Changing one means updating this list and the design doc.
 
 ## The protobuf types are the API
 
-This is the largest difference between v0 and v3, and every v0 plugin feels it.
+This is the largest difference between v0 and v4, and every v0 plugin feels it.
 
 v0's `backend` package sits between the wire and the plugin:
 
@@ -118,7 +118,7 @@ v0's `backend` package sits between the wire and the plugin:
   interfaces with logging, tracing, metrics, error source, tenant, chunked, HAR capture and alert
   forwarding.
 
-v3 removes that layer:
+v4 removes that layer:
 
 - **Generated types:** handlers implement the generated service interfaces, or the
   `Config.Handlers.Health` handler with the generated request and response.
@@ -228,7 +228,7 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   but defers cleanup until all requests, including streams, release them. `Close`
   drains outstanding work and cleanup. The standard-library implementation adds no
   dependencies. Details and composition examples are in [Managed instances](../managed-instances.md).
-- All v3 API service boundaries require a nonempty group and version, independently
+- All v4 API service boundaries require a nonempty group and version, independently
   of authentication: admission kind, conversion target, route identity and every supplied
   resource parent. Queries require a resource parent. Invalid requests return gRPC
   `InvalidArgument` before invoking handlers. Process-wide metrics and resource-less
@@ -287,8 +287,8 @@ The v0 adapter, the rewrite tool and the migration guide have to cover it.
 | | Before GA | At GA |
 | --- | --- | --- |
 | `main` | v0, default branch, tags `v0.N.x` | renamed `v0`; keeps v0 fixes |
-| `v3` | v3 prereleases, tags `v3.0.0-alpha.N` | becomes the default branch, tags `v3.x.y` |
-| Tools module | tags `tools/v3.0.0-alpha.N` | tags `tools/v3.x.y`, the same numbers as the runtime |
+| `v4` | v4 prereleases, tags `v4.0.0-alpha.N` | becomes the default branch, tags `v4.x.y` |
+| Tools module | tags `tools/v4.0.0-alpha.N` | tags `tools/v4.x.y`, the same numbers as the runtime |
 
 Go resolves versions by tag, so branch names never appear in a plugin's `go.mod`.
 
@@ -296,19 +296,19 @@ Go resolves versions by tag, so branch names never appear in a plugin's `go.mod`
 
 ### Phase 0: size fixes on v0
 
-Ongoing on `main`, released in v0. Not blocked by and not blocking v3.
+Ongoing on `main`, released in v0. Not blocked by and not blocking v4.
 
-### Phase 1: the v3 branch, with app plugins running
+### Phase 1: the v4 branch, with app plugins running
 
 Done:
 
-- [x] Create `v3` from `main`, set the module path to `…/v3` and rewrite imports (`fc9e158`).
+- [x] Create `v4` from `main`, set the module path to `…/v4` and rewrite imports (`fc9e158`).
 - [x] Add the `grafana.plugin.v3` protobuf: app-sdk's services plus copies of Diagnostics, Data and Stream
   (`8bb7399`, moved to `proto/plugin/v3` in `3db0bf7`).
 - [x] Lay out the modules: `tools/` (with `build` and `e2e/mage`), `magefiles/`, and placeholder
   packages `app`, `plugin`, `resource`, `openapi`, `data/arrow` and `backend/v0adapter` (`3abb8e7`).
 - [x] Copy app-sdk's code generation into `tools/codegen` (`40c3083`).
-- [x] Merge logging into `…/v3/logging` (`ee1d3c1`).
+- [x] Merge logging into `…/v4/logging` (`ee1d3c1`).
 - [x] Mark the branch as under development in the README.
 - [x] Extract pluginv2-free serving (subprocess, server and standalone modes) into `internal/serve`;
   `backend` keeps its names as aliases (`9187673`).
@@ -319,10 +319,10 @@ Done:
 - [x] Point `tools/codegen` at the moved packages; the tools module no longer requires grafana-app-sdk
   (`109f9f0`). The CUE module path of the kind definitions and the `InlineSecureValue` OpenAPI model
   name keep their app-sdk names, because apps and Grafana read them.
-- [x] Pin `tools/go.mod` to a published v3 pseudo-version, so other modules can require `tools/v3`
+- [x] Pin `tools/go.mod` to a published v4 pseudo-version, so other modules can require `tools/v4`
   (`0224a12`).
 - [x] Port an app: [app-examples#153](https://github.com/grafana/app-examples/pull/153) builds the todo
-  app on v3 with no app-sdk and no v0, and ran in Grafana nightly unchanged (13% smaller then).
+  app on v4 with no app-sdk and no v0, and ran in Grafana nightly unchanged (13% smaller then).
   At `c657b98` it registers admission and conversion handlers with `plugin.Run`, builds its
   clients with `grafanaclient.New` and `resourceclient.NewClientRegistry`, and is 38% smaller than on
   `main` (26.0 MB against 41.8 MB). Its watchers wait for resource events (`TODO(resourcebus)`).
@@ -332,7 +332,7 @@ Done:
 - [x] Move app-sdk's CLI into `tools/cmd/grafana-plugin-sdk`, with `generate` and `version` only
   (`73b05f2`). It regenerates the todo app's code byte for byte.
 - [x] Write the v0 adapter for apps: `v0adapter.Wrap` serves v2-style `CallResource` and `CheckHealth`
-  handlers over v3 (`42f5a89`). [app-examples#154](https://github.com/grafana/app-examples/pull/154)
+  handlers over v4 (`42f5a89`). [app-examples#154](https://github.com/grafana/app-examples/pull/154)
   ported example-appsdktest-app with its v2 handlers unchanged, 20% smaller. Removed again
   with `PluginContext` (see the decisions). #154 now moves those handlers to a route and
   `Handlers.Health`. At `c657b98` it also registers admission, its go-restful routes through
@@ -350,7 +350,7 @@ Done:
     forwarding and HAR capture (with `backend/harcapture` and `backend/querycapture`).
 
   `ChunkedDataWriter` now writes `pluginproto.QueryChunkedDataResponse`. Until the next item lands, a
-  datasource cannot be served on v3.
+  datasource cannot be served on v4.
 - [x] Drop client-go, watch and native Kubernetes (`6092d0f`, `6be08fb`). The root module no longer
   requires `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`; `tools` used
   apiextensions only in tests, until the CRD removal below.
@@ -371,7 +371,7 @@ Done:
   - The todo app builds without client-go, with its watchers left unwired (`TODO(resourcebus)`). A
     stripped linux/amd64 build (`-ldflags '-w -s'`) went from 31.2 MB to 26.9 MB (-13.8%).
 - [x] Lay out the SDK's own kinds as Grafana's apps are, and remove CRDs and AppManifest v1alpha1.
-  - The CUE moved from `app/` to `kinds/` (CUE module `github.com/grafana/grafana-plugin-sdk-go/v3/kinds`,
+  - The CUE moved from `app/` to `kinds/` (CUE module `github.com/grafana/grafana-plugin-sdk-go/v4/kinds`,
     with the codegen settings in `config.cue`), and the generated code from `app/appmanifest`,
     `app/manifestdata` and `app/definitions` to `apis/`. `mage kinds` runs the `tools` CLI on `kinds/`. Its
     output matches the moved files except for import paths and the generated `OpenAPIModelName`s, which
@@ -384,13 +384,13 @@ Done:
     codegen, `definitions.genCRDs`, `definitions.manifestVersion` and the `--crdmanifest` migration
     hint. Manifest output is always v1alpha2. `tools` no longer requires `apiextensions-apiserver`.
   - The codegen default `goGenPath` changed from `pkg/generated/` to `pkg/apis/`.
-  - Removed the RouteBackend kind (its CUE, generated code and manifest entries). Nothing in v3 used it.
-    Grafana's `pkg/router` uses app-sdk's RouteBackend, and needs it from elsewhere when it moves to v3.
+  - Removed the RouteBackend kind (its CUE, generated code and manifest entries). Nothing in v4 used it.
+    Grafana's `pkg/router` uses app-sdk's RouteBackend, and needs it from elsewhere when it moves to v4.
   - Nothing in the runtime module imports `openapi` now, so the `openapi-package` depguard rule and
     `TestOpenAPIToolingStaysOutOfRuntime` exempt only `openapi` itself.
   - Grafana's app configs set `genCRDs: false`, which the closed `#DefinitionsConfig` now rejects, and
     Grafana calls `AsCRDOpenAPI3` (app-sdk's `CRDSchema`) to validate dashboard preferences, alert rules
-    and custom manifests. Both need changing when Grafana moves to the v3 CLI and module.
+    and custom manifests. Both need changing when Grafana moves to the v4 CLI and module.
 - [x] Name every generated Go file `*_gen.go`: `constants.go` is now `constants_gen.go`, and
   `<group>_manifest.go` is now `<group>_manifest_gen.go`. Other generated Go files already had the
   suffix, and non-Go output (manifest JSON or YAML, TypeScript) keeps its names. When an app
@@ -406,33 +406,33 @@ Done:
   (`dev --run ./testapp/pkg`). `mage kinds` regenerates its code. Its query parameter showed that
   codegen wrote a route's `…RequestParamsObject` file without formatting it; it is now gofmt'd like
   the other generated files.
-- [x] Serve `DataService` over v3. A plugin answers data queries by implementing
+- [x] Serve `DataService` over v4. A plugin answers data queries by implementing
   `pluginproto.DataServiceServer` (`QueryChunkedData` on the generated request and stream).
   `Config.Handlers.DataQuery` registers it as `v3-data` in subprocess and server mode;
   an omitted handler answers `Unimplemented`. Like a health check,
   a data request carries the settings object: a verified token needs its API group or the plugin ID
   as its audience, and its namespace is checked as for routes. Metrics carry no settings, so they need
   the plugin ID. Frames go to the stream with `backend.NewChunkedDataWriter`.
-  The test app answers queries in chunks, and the dev server streams them to its UI. Grafana's v3
+  The test app answers queries in chunks, and the dev server streams them to its UI. Grafana's v4
   client does not dispense `v3-data` yet.
 
 To do:
 
 - [ ] Serve datasources over `grafana.plugin.v3` in both subprocess and server mode, with handlers
-  on the generated types (Data and Diagnostics are served). Streams need a v3 service first; the
+  on the generated types (Data and Diagnostics are served). Streams need a `grafana.plugin.v3` service first; the
   copy of pluginv2's Stream service was removed until a plugin needs it. The datasource entry point must not
   link `k8s.io/client-go`: a datasource that calls Grafana's APIs uses `grafanaclient`, and
   the SDK does not expose a Kubernetes watch client to datasources.
-- [ ] Switch the create-plugin `generate-kinds.mjs` script to the v3 CLI. Either add it as a `tool` in
+- [ ] Switch the create-plugin `generate-kinds.mjs` script to the v4 CLI. Either add it as a `tool` in
   the plugin's `go.mod` (its dependencies join the module graph, not the binary), or drop the `replace`
   in `tools/go.mod` so `go run …@version` works.
-- [ ] Grafana calls v3 `CheckHealth` (with the settings as parent) and `CollectMetrics` for plugins that
+- [ ] Grafana calls `CheckHealth` (with the settings as parent) and `CollectMetrics` for plugins that
   serve `v3-diagnostics`. Deferred: Grafana's client is app-sdk's, whose generated code has no
-  Diagnostics, and Grafana cannot link both. It follows Grafana's move to the v3 module.
-- [ ] Grafana forwards app `resources` calls to `CallRoute` for v3-only plugins:
+  Diagnostics, and Grafana cannot link both. It follows Grafana's move to the v4 module.
+- [ ] Grafana forwards app `resources` calls to `CallRoute` for v4-only plugins:
   [grafana#140081](https://github.com/grafana/grafana/pull/140081) (draft). Its responses get the
-  same header handling as v2 resource responses. Manifest v3 routes get it from app-sdk's
-  `plugin/httpadapter`: [grafana-app-sdk#1766](https://github.com/grafana/grafana-app-sdk/pull/1766).
+  same header handling as v2 resource responses. Manifest routes get it from
+  `grpcplugin.NewRouteHTTPHandler`, which has the same handling.
 - [ ] Clean up the app-sdk lint debt in the moved tests (excluded in `.golangci.toml` for now).
 - [ ] Fix the timing-sensitive `app` tests, which sometimes fail when the whole suite runs under load,
   and pass on their own (also seen upstream in app-sdk).
@@ -458,18 +458,18 @@ To do:
   update timestamp they wrote on Update went to a key Grafana's storage overwrites. A generated kind
   is about 170 lines shorter. Downstream: apps regenerate their kinds, and Grafana's 17 non-test uses of
   `GetStaticMetadata()` (16 `.Identifier()`, 1 `.Name`) become `resource.IdentifierOf(obj)` or
-  `GetName()` when they move to v3.
-- [ ] Run CI on pushes to `v3`: `ci.yml` already runs on every pull request, but on pushes to `main` only.
+  `GetName()` when they move to v4.
+- [ ] Run CI on pushes to `v4`: `ci.yml` already runs on every pull request, but on pushes to `main` only.
 - [ ] Move to `k8s.io/apimachinery` v0.38.0 when it is released, and drop json-iterator. v0.37 links
   it into every package that uses `metav1` (`runtime` imports structured-merge-diff v6, whose `value`
   package builds json-iterator pools at init). structured-merge-diff v7 uses `encoding/json/v2`, and
   apimachinery `v0.38.0-rc.1` requires it: with it, json-iterator, `modern-go` and eight
   `go-openapi/swag` modules leave both `go.mod` files, and no package or test links json-iterator.
   Then add a test in `internal/optionaldeps` that keeps it out. Grafana is on v0.37.3 and requires
-  structured-merge-diff v6 directly, so it moves to v0.38 when it imports v3.
-- [ ] Tag `v3.0.0-alpha.1` and `tools/v3.0.0-alpha.1`.
+  structured-merge-diff v6 directly, so it moves to v0.38 when it imports v4.
+- [ ] Tag `v4.0.0-alpha.1` and `tools/v4.0.0-alpha.1`.
 
-Done when an app plugin built only against `…/v3`, with code generated by `tools/codegen`, runs in Grafana,
+Done when an app plugin built only against `…/v4`, with code generated by `tools/codegen`, runs in Grafana,
 both as a subprocess and in server mode.
 
 ### Phase 2: settings kinds
@@ -515,9 +515,9 @@ both as a subprocess and in server mode.
 - [ ] Pass the settings object on requests as a `ResourceObject`, as `CheckHealthRequest`,
   `QueryChunkedDataRequest` and `CallRouteRequest` do.
 
-Done when a v3 request can carry its settings object without a `PluginContext`.
+Done when a v4 request can carry its settings object without a `PluginContext`.
 
-### Phase 3: the v3 contracts
+### Phase 3: the v4 contracts
 
 - [x] Delete `PluginContext` and the eight v0 request types that carried it (`QueryDataRequest`,
   `QueryChunkedDataRequest`, `CheckHealthRequest`, `CollectMetricsRequest`, `CallResourceRequest`,
@@ -531,10 +531,10 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
     headers. The SDK has no names for identity headers such as `X-Grafana-Id`.
   - Settings, and their API version, come from the phase 2 objects.
 - [x] Remove the handler middleware chain (`backend.Handler`, `BaseHandler`, `HandlerMiddleware`
-  and the logger and error source middlewares). Nothing in v3 built it. Give logging or error source
-  a gRPC interceptor only if v3 needs it. Decide this for each middleware: logging,
+  and the logger and error source middlewares). Nothing in v4 built it. Give logging or error source
+  a gRPC interceptor only if v4 needs it. Decide this for each middleware: logging,
   tracing, metrics, error source, chunked and alert forwarding. Tenant ID, contextual logger, header
-  forwarding and HAR capture were removed with pluginv2; give each an interceptor if v3 needs it.
+  forwarding and HAR capture were removed with pluginv2; give each an interceptor if v4 needs it.
 - [x] Remove `GrafanaConfig` and `UserAgent`: `backend.GrafanaCfg`, `internal/grafanacfg`,
   `backend/useragent` and the context functions for them. The secure socks proxy reads its client
   configuration from `env`, including the `_VAL` certificate contents; the response limit is
@@ -543,18 +543,18 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   default error, live client queue size) get an environment variable when a ported plugin needs one.
 - [x] Make serving multi-tenant first: `plugin.NewInstanceManager` keys resource-backed state
   by namespace and parent identity, API version and revision.
-- [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v3 handler interfaces.
+- [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v4 handler interfaces.
 - [x] Replace the app container with direct setup. Removed `app.Provider`, `app.Config`, `app.App`,
   `simple.App` and `plugin/appadapter`; `plugin.RunConfig(Config)` registers generated handlers directly.
 - [x] Make `encoding/json/v2` the only JSON codec and remove json-iterator. `backend`, `data` and the
   `v0alpha1` query types no longer link json-iterator. It is still linked by every package that
   uses `metav1`, through `k8s.io/apimachinery/pkg/runtime` and structured-merge-diff v6, until
   apimachinery v0.38 (see the phase 1 to-do). The output is what `encoding/json` writes. It matches what json-iterator wrote byte for byte (`backend/testdata/jsoniter_*.golden.json`), except:
-  - exponents -7 to -9: json-iterator wrote `1e-07`, v3 writes `1e-7`;
+  - exponents -7 to -9: json-iterator wrote `1e-07`, v4 writes `1e-7`;
   - `\b` and `\f` in strings: json-iterator wrote `\u0008` and `\u000c`;
   - output from calling `MarshalJSON` or `FrameToJSON` directly, as the chunked and stream paths do:
     json-iterator kept the whitespace inside `json.RawMessage` values and left `<`, `>`, `&`,
-    U+2028 and invalid UTF-8 unescaped in names and labels. v3 writes there what `json.Marshal`
+    U+2028 and invalid UTF-8 unescaped in names and labels. v4 writes there what `json.Marshal`
     writes.
 
   Measured on an M5 Pro against 141fee3 with json-iterator, `-count=6`:
@@ -569,20 +569,20 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
     all-types frame (+10%).
   - A small binary that imports `backend` and `data` went from 20.7 MB to 19.5 MB (13.6 MB to 12.7 MB
     stripped).
-- [ ] Ship a rewrite tool in `…/tools/v3` for the mechanical part of migration: import paths, moved
+- [ ] Ship a rewrite tool in `…/tools/v4` for the mechanical part of migration: import paths, moved
   packages and renamed functions. `//go:fix inline` cannot express removing `PluginContext`, so the tool
   does not rely on it.
 
-Done when a datasource written against `…/v3/backend` uses only generated request and response types,
-serves the v3 services, and passes its tests against them.
+Done when a datasource written against `…/v4/backend` uses only generated request and response types,
+serves the `grafana.plugin.v3` services, and passes its tests against them.
 
 ### Phase 4: arrow package
 
-- [x] Move arrow encoding into `…/v3/data/arrow`. Without that import, v3 plugins send JSON frames
+- [x] Move arrow encoding into `…/v4/data/arrow`. Without that import, v4 plugins send JSON frames
   (`fc8ef2f`).
 - [x] Measure binary size with and without it: a test binary was 20.4 MB without arrow and 26.7 MB
   with it. Repeat on a real datasource.
-- [x] Move the kin-openapi converters from `app/manifest.go` into `…/v3/openapi`. The manifest data
+- [x] Move the kin-openapi converters from `app/manifest.go` into `…/v4/openapi`. The manifest data
   model keeps its kube-openapi types (`ManifestVersionOpenAPI`, `ManifestVersionRoutes`) in `app`.
   `app`, `plugin`, `simple` and `resource` no longer link kin-openapi: a test binary importing
   `app` and `plugin` went from 24.4 MB to 22.7 MB.
@@ -595,14 +595,14 @@ serves the v3 services, and passes its tests against them.
   starting with moving handlers from v0's hand-written types and middleware to the generated types
   and interceptors. Started in `docs/migrating/`: guides for agents porting from v0 and from app-sdk,
   which plan first and report missing pieces as issues.
-- [ ] Tag `v3.0.0` and `tools/v3.0.0`.
-- [ ] Rename `main` to `v0` and make `v3` the default branch.
-- [ ] Switch the create-plugin templates to v3.
+- [ ] Tag `v4.0.0` and `tools/v4.0.0`.
+- [ ] Rename `main` to `v0` and make `v4` the default branch.
+- [ ] Switch the create-plugin templates to v4.
 - [ ] Archive grafana-app-sdk, once nothing that is still needed lives only there.
 
 ## Combine and reduce
 
-v3 holds two SDKs' worth of mechanisms for the same jobs. An audit on 2026-12-10, after pluginv2 was
+v4 holds two SDKs' worth of mechanisms for the same jobs. An audit on 2026-12-10, after pluginv2 was
 removed, found these. Each one needs one mechanism before GA. Items marked *(client work)* went with the
 removal of client-go, `operator` and webhooks (`6be08fb`).
 
@@ -656,7 +656,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   `logging.PluginLogLevelEnv`, the `featureflags` and `backend/proxy` names) are gone, and package
   `config` with them. `GrafanaCfg` was removed in phase 3. `GrafanaCfg.AppURL` and
   `PluginAppClientSecret`, with their `GF_APP_URL` and `GF_PLUGIN_APP_CLIENT_SECRET` fallbacks, are
-  removed: Grafana's public URL and a per-instance client secret are not multi-tenant values, so v3
+  removed: Grafana's public URL and a per-instance client secret are not multi-tenant values, so v4
   plugins should not depend on them. Left: read the variables once in `plugin.Run` and pass the
   values down.
 - [x] **Token exchange: two implementations.** `backend/auth` (`exchange.go`, `transport.go`, used by
@@ -681,7 +681,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   The app adapter status mapping was removed with `app.App`. Direct handlers return protobuf status
   results or gRPC errors. Pick one error model on the
   wire, a gRPC status with the error source as a detail, and one set of constructors. Grafana's
-  `pkg/apimachinery/errutil` is a candidate. It is AGPL in Grafana, and copying it into v3 under
+  `pkg/apimachinery/errutil` is a candidate. It is AGPL in Grafana, and copying it into v4 under
   Apache-2.0 was approved. It was added in `ac22c9e` and removed again until a ported plugin needs it.
 
   `error_source` stays a string in `QueryChunkedDataResponse` and `CheckHealthResponse`, not an
@@ -719,11 +719,11 @@ converters, so that apps do not link kin-openapi.
 
 This runs alongside phases 1 to 3, in grafana/grafana.
 
-- [ ] Add a v3 client for the `grafana.plugin.v3` services, as its own type rather than the v0 client with
+- [ ] Add a client for the `grafana.plugin.v3` services, as its own type rather than the v0 client with
   options.
-- [ ] Add adapters in both directions, so Grafana code can call a v0 plugin through the v3 client and a
-  v3 plugin through the v0 client. Grafana features can then move to v3 without waiting for every plugin.
-- [ ] Decide the first Grafana version that serves the v3 services, and record it here.
+- [ ] Add adapters in both directions, so Grafana code can call a v0 plugin through the `grafana.plugin.v3` client and a
+  v4 plugin through the v0 client. Grafana features can then move to v4 without waiting for every plugin.
+- [ ] Decide the first Grafana version that calls the `grafana.plugin.v3` services, and record it here.
 
 ## Maintaining two branches
 
@@ -742,12 +742,12 @@ and app-sdk from the imported v0.65.0 (`56969c74`) through
   properties and referenced schemas. Vendor metadata does not close an otherwise open map.
 - Ported the remaining route metadata fix from app-sdk #1771: both route adapters preserve the
   resource kind. The data and diagnostics services, shared resource metadata and admission namespace
-  checks already exist in v3, with its own request-scoping rules.
-- Updated dependencies present in v3 from app-sdk #1764, #1775 and #1777 in both modules, including
+  checks already exist in v4, with its own request-scoping rules.
+- Updated dependencies present in v4 from app-sdk #1764, #1775 and #1777 in both modules, including
   Go 1.27.5, authlib, gRPC, apimachinery and kin-openapi. The x/net v0.65.0 update includes
   plugin-sdk #1915's v0.64.0 update. Dependencies of removed packages stay absent.
-- Already covered: plugin-sdk #1912 uses go-jose v4, which v3 already requires; app-sdk #1768's
-  admission error status is preserved. App-sdk #1772 fixes client-go status reporting; v3's HTTP
+- Already covered: plugin-sdk #1912 uses go-jose v4, which v4 already requires; app-sdk #1768's
+  admission error status is preserved. App-sdk #1772 fixes client-go status reporting; v4's HTTP
   client records the response status before reading or decoding its body.
 - Not applicable: plugin-sdk #1897 exports v0 handler middleware; app-sdk #1766 changes the server's
   HTTP adapter, which was not imported; #1767 and #1769 change the removed operator package.
@@ -755,16 +755,16 @@ and app-sdk from the imported v0.65.0 (`56969c74`) through
 ### Ongoing maintenance
 
 - **Fixes** land on the branch where they were found and are cherry-picked to the other. Add a
-  `backport v3` label and a bot, so this does not depend on memory. Cherry-picks get harder as v3 diverges,
+  `backport v4` label and a bot, so this does not depend on memory. Cherry-picks get harder as v4 diverges,
   so land them soon after merging.
-- **Pull requests** target `main` by default. v3 work targets `v3` by hand until GA.
+- **Pull requests** target `main` by default. v4 work targets `v4` by hand until GA.
 - **CI** runs on both branches. `check-incompatibility` compares each line against its own previous tag.
 - **Renovate** covers both base branches; today it only updates the default branch.
 
 ## Open questions
 
 - How long is v0 supported after GA, and for which kinds of fixes?
-- Which parts of app-sdk do not move into v3, and where do they go instead? So far `k8s/apiserver` and
+- Which parts of app-sdk do not move into v4, and where do they go instead? So far `k8s/apiserver` and
   `plugin/httpadapter` are left behind.
 - Does the build CLI ship at GA, or only the mage targets? (The codegen CLI is `grafana-plugin-sdk`.)
 - Which properties does every `DataSourceSettings` share?

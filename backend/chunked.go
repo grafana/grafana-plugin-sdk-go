@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/arrowcodec"
 )
 
 // Experimental: ChunkedDataCallback is called with each response

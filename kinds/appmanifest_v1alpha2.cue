@@ -27,7 +27,7 @@ appManifestv1alpha2: appManifestKind & {
 		// #SearchField describes a field exposed for search indexing and querying.
 		// The type and capabilities values, and which capabilities are valid on which
 		// type, are defined by the searchfields package
-		// (github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of
+		// (github.com/grafana/grafana-plugin-sdk-go/v4/searchfields), the shared source of
 		// truth for both the SDK codegen validator and the runtime search backend.
 		#SearchField: {
 			// name is the field name as it appears in search documents and queries.
@@ -334,7 +334,7 @@ appManifestv1alpha2: appManifestKind & {
 				delegatedAccessKinds?: [...#KindPermission]
 			}
 			// DryRunKinds is ignored. grafana-app-sdk's manifest operator read it to validate kinds without
-			// installing them as CustomResourceDefinitions; v3 does not install kinds, and keeps the field
+			// installing them as CustomResourceDefinitions; v4 does not install kinds, and keeps the field
 			// so that manifests written for grafana-app-sdk still decode.
 			dryRunKinds?: bool | *false
 			// Operator has information about the operator being run for the app, if there is one.

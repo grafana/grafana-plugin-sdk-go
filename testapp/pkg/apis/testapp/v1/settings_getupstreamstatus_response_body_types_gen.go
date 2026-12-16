@@ -5,5 +5,5 @@ type GetUpstreamStatusBody map[string]any
 
 func NewGetUpstreamStatusBody() *GetUpstreamStatusBody { v := make(GetUpstreamStatusBody); return &v }
 func (GetUpstreamStatusBody) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.GetUpstreamStatusBody"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.GetUpstreamStatusBody"
 }

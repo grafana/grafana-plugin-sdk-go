@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"encoding/json/v2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/testapp/v1"
 )
 
 const (

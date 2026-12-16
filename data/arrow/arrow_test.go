@@ -17,8 +17,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	sdkarrow "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	sdkarrow "github.com/grafana/grafana-plugin-sdk-go/v4/data/arrow"
 )
 
 var update = flag.Bool("update", false, "update .golden.arrow files")

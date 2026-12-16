@@ -4,7 +4,7 @@ import (
 	"encoding/json/v2"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

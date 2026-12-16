@@ -14,7 +14,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
 )
 
 // The streaming endpoints, POST /api/query and POST /api/route, answer with newline-delimited

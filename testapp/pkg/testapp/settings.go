@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpsettings"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/backend/httpsettings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
 )
 
 // Settings is the app's settings: the jsonData of the settings object that Grafana sends as the

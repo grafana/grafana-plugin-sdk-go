@@ -9,7 +9,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
 )
 
 // admissionOnly serves admission and nothing else.

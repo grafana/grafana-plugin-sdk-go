@@ -10,9 +10,9 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/routes"
 )
 
 func TestManifestGenerator_Proxy(t *testing.T) {

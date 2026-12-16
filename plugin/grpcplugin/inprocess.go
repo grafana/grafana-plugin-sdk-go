@@ -10,12 +10,12 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	internal "github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/auth"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	internal "github.com/grafana/grafana-plugin-sdk-go/v4/internal/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/serve"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/plugin"
 )
 
 const inProcessBufferSize = 1 << 20

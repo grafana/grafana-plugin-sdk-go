@@ -1,4 +1,4 @@
-# Grafana Plugin SDK for Go (v3)
+# Grafana Plugin SDK for Go (v4)
 
 > [!CAUTION]
 > ## 🚧🚧🚧 THIS BRANCH IS UNDER DEVELOPMENT 🚧🚧🚧🚧

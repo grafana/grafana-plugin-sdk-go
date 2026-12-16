@@ -8,5 +8,5 @@ func NewGetSettingsResourceTestWithPathResponse() *GetSettingsResourceTestWithPa
 	return &v
 }
 func (GetSettingsResourceTestWithPathResponse) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.GetSettingsResourceTestWithPathResponse"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.GetSettingsResourceTestWithPathResponse"
 }

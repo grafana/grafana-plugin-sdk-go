@@ -44,7 +44,7 @@ const (
 
 // Older keys, still read when the current key is absent.
 const (
-	// Written by grafana-app-sdk and earlier v3 code.
+	// Written by grafana-app-sdk and earlier versions of this SDK.
 	oldAnnoKeyCreatedBy       = "grafana.com/createdBy"
 	oldAnnoKeyUpdatedBy       = "grafana.com/updatedBy"
 	oldAnnoKeyUpdateTimestamp = "grafana.com/updateTimestamp"

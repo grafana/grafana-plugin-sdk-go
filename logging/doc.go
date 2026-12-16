@@ -1,4 +1,4 @@
-// Package logging is the one logging package for v3 plugins.
+// Package logging is the one logging package for v4 plugins.
 //
 // It is grafana-app-sdk's logging package: a Logger interface, an slog-backed SLogLogger, and FromContext
 // and Context to carry a logger in a context.Context. From v0's backend/log it keeps:

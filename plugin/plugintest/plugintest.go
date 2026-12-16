@@ -26,8 +26,8 @@ import (
 	"google.golang.org/grpc/status"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	internal "github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
+	internal "github.com/grafana/grafana-plugin-sdk-go/v4/internal/grpcplugin"
 )
 
 // User returns the caller a host's token names for a signed-in user, login, in

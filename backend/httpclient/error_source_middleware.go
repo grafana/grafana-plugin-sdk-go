@@ -3,7 +3,7 @@ package httpclient
 import (
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/status"
 )
 
 // ErrorSourceMiddlewareName is the middleware name used by ErrorSourceMiddleware.

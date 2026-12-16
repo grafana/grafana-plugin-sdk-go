@@ -12,9 +12,9 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/internal/openapiutil"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/internal/openapiutil"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
 )
 
 // Keep external documents optional without extending the Version interface for

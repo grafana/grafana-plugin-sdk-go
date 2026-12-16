@@ -11,9 +11,9 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	sdkarrow "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data/internal/testframes"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
+	sdkarrow "github.com/grafana/grafana-plugin-sdk-go/v4/data/arrow"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data/internal/testframes"
 )
 
 func goldenDF() *data.Frame { return testframes.Golden() }

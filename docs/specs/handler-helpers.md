@@ -6,7 +6,7 @@ Status: proposed · Last updated: 2026-12-17
 
 ## Why
 
-Porting Grafana's core apps to v3 (grafana/grafana#140636) showed every app repeating the same code
+Porting Grafana's core apps to v4 (grafana/grafana#140636) showed every app repeating the same code
 around its handlers:
 
 - Admission: check the group and kind, decode `ObjectBytes` into the kind's type, re-encode a mutated

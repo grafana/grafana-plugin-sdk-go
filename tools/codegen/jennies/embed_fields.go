@@ -5,7 +5,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen"
 )
 
 func validateEmbedFields(vk codegen.VersionedKind, version string) error {

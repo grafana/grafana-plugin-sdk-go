@@ -4,11 +4,14 @@
 > Plugin protocol v3 is a work in progress. Its APIs and wire format may change
 > or be removed without notice.
 
-This is the wire protocol for v3 plugins, in the `grafana.plugin.v3` package under
+This is the wire protocol for v4 plugins, in the `grafana.plugin.v3` package under
 [`plugin/v3`](plugin/v3). Generated Go code is checked in under
 [`genproto/v3/plugin`](../genproto/v3/plugin).
 
-v3 does not include the pluginv2 contract. Its source is `proto/backend.proto`
+The protocol has its own version: SDK v4 speaks plugin protocol v3, as plugins built with
+grafana-app-sdk do, so Grafana calls both the same way.
+
+v4 does not include the pluginv2 contract. Its source is `proto/backend.proto`
 on `main`, and the services marked pluginv2 below were copied from it.
 
 | File | Service | Source |

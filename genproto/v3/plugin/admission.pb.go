@@ -462,7 +462,7 @@ const file_plugin_v3_admission_proto_rawDesc = "" +
 	"\fobject_bytes\x18\x04 \x01(\fR\vobjectBytes2|\n" +
 	"\x10AdmissionService\x12h\n" +
 	"\x0fAdmissionReview\x12).grafana.plugin.v3.AdmissionReviewRequest\x1a*.grafana.plugin.v3.AdmissionReviewResponseB\xd7\x01\n" +
-	"\x15com.grafana.plugin.v3B\x0eAdmissionProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"\x15com.grafana.plugin.v3B\x0eAdmissionProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_admission_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_plugin_v3_admission_proto_msgTypes = make([]protoimpl.MessageInfo, 2)

@@ -15,8 +15,8 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
-	sdkresource "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/routepolicy"
+	sdkresource "github.com/grafana/grafana-plugin-sdk-go/v4/resource"
 )
 
 const (

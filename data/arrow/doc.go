@@ -2,10 +2,10 @@
 //
 // # Arrow is off by default
 //
-// In v3, plugins send data frames to Grafana as JSON. They use Arrow only when they import this
+// In v4, plugins send data frames to Grafana as JSON. They use Arrow only when they import this
 // package, usually with a blank import in the main package of the plugin:
 //
-//	import _ "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
+//	import _ "github.com/grafana/grafana-plugin-sdk-go/v4/data/arrow"
 //
 // A plugin that does not import it does not link github.com/apache/arrow-go, which makes its
 // binary smaller. Packages data and backend never import arrow-go.

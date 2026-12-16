@@ -1,7 +1,7 @@
 package data
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data/internal/fieldvalues"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data/internal/fieldvalues"
 )
 
 func init() { //nolint:gochecknoinits // gives data/arrow the field slices without exporting the vector types

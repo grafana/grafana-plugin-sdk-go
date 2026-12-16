@@ -3,7 +3,7 @@
 package v1
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -35,7 +35,7 @@ func (o *GetSettingsResourceTestResponse) DeepCopyInto(dst *GetSettingsResourceT
 }
 
 func (GetSettingsResourceTestResponse) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.GetSettingsResourceTestResponse"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.GetSettingsResourceTestResponse"
 }
 
 var _ runtime.Object = NewGetSettingsResourceTestResponse()

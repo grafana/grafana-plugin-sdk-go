@@ -19,7 +19,7 @@ const (
 
 // These can be set at build time with ldflags, for example:
 //
-//	go build -ldflags="-X 'main.version=v3.0.0' -X 'main.source=$(hostname)' -X 'main.commit=$(git rev-parse HEAD)' -X 'main.date=$(date -u +%FT%TZ)'" ./cmd/grafana-plugin-sdk
+//	go build -ldflags="-X 'main.version=v4.0.0' -X 'main.source=$(hostname)' -X 'main.commit=$(git rev-parse HEAD)' -X 'main.date=$(date -u +%FT%TZ)'" ./cmd/grafana-plugin-sdk
 //
 // When version is left empty, the version is read from the binary's build info (as set by `go install`).
 var (

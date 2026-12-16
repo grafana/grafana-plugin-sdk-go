@@ -3,7 +3,7 @@ package routes
 import (
 	"context"
 	"github.com/emicklei/go-restful/v3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/genproto/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
 	"io"

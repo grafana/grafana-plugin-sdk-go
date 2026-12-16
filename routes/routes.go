@@ -17,8 +17,8 @@ import (
 	authlib "github.com/grafana/authlib/types"
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/routepolicy"
 )
 
 const (

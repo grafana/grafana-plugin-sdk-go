@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/internal/status"
 )
 
 // ErrorSource type defines the source of the error

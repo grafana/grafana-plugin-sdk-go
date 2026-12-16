@@ -21,7 +21,7 @@ func run(direct plugin.Handlers, factory plugin.InstanceFactory) error {
 }
 ```
 
-Import `errors`, `time` and `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` for this example.
+Import `errors`, `time` and `github.com/grafana/grafana-plugin-sdk-go/v4/plugin` for this example.
 Select `ManagedRoutes`, `ManagedData` and/or `ManagedHealth` explicitly; a lazy
 factory cannot declare services before its first request. Unselected services keep
 their direct handlers, including nil for disabled services. `Config()` without

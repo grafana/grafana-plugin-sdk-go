@@ -9,8 +9,8 @@ import (
 
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/routes"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v4/testapp/pkg/apis/testapp/v1"
 )
 
 // hello serves GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/hello, a namespaced route

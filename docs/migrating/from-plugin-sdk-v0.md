@@ -1,4 +1,4 @@
-# From plugin SDK v0 to v3
+# From plugin SDK v0 to v4
 
 For plugins built on `github.com/grafana/grafana-plugin-sdk-go` v0, which serves plugin protocol v2.
 Start with [the steps every port follows](README.md): plan first, and report what is missing.
@@ -6,7 +6,7 @@ Start with [the steps every port follows](README.md): plan first, and report wha
 ## What changes
 
 In v0, the `backend` package puts hand-written types and a middleware chain between the wire and the
-plugin. In v3, handlers take and return the generated `grafana.plugin.v3` protobuf messages
+plugin. In v4, handlers take and return the generated `grafana.plugin.v3` protobuf messages
 (`genproto/v3/plugin`), and cross-cutting behaviour such as tracing, metrics, panic recovery and
 authentication runs as gRPC interceptors in `plugin.Run`.
 
@@ -22,17 +22,17 @@ The other changes follow from that and from multi-tenant serving:
 
 | Plugin | State |
 | --- | --- |
-| App with `CallResource` and `CheckHealth` handlers | Ready. Move the handlers to v3 routes and health checks (below). |
+| App with `CallResource` and `CheckHealth` handlers | Ready. Move the handlers to v4 routes and health checks (below). |
 | App that also uses grafana-app-sdk | Ready. Follow [From grafana-app-sdk](from-app-sdk.md), and move the v2 handlers as below. |
-| Datasource | Register DataQuery and CheckHealth handlers on the generated types. Stream has no v3 service yet; report any dependency on it. |
+| Datasource | Register DataQuery and CheckHealth handlers on the generated types. Stream has no `grafana.plugin.v3` service yet; report any dependency on it. |
 
-Grafana must also call the v3 services. Today it forwards app `resources` calls to `CallRoute` only
-with [grafana#140081](https://github.com/grafana/grafana/pull/140081), and does not call v3
+Grafana must also call the `grafana.plugin.v3` services. Today it forwards app `resources` calls to `CallRoute` only
+with [grafana#140081](https://github.com/grafana/grafana/pull/140081), and does not call v4
 `CheckHealth` yet, so a ported app's health check reports "not implemented".
 
 ## Apps: move the v2 handlers
 
-v3 has no adapter for v2-style handlers. Each one moves to the v3 call that replaces it.
+v4 has no adapter for v2-style handlers. Each one moves to the v4 call that replaces it.
 
 - **`CallResource` becomes a route.** Grafana sends the settings' `resources` subresource to
   `CallRoute`. An app that already has an `http.Handler` (for example the mux it passed to
@@ -47,7 +47,7 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 
 ## Where things moved
 
-| v0 | v3 |
+| v0 | v4 |
 | --- | --- |
 | `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.RunConfig(plugin.Config{...})` with explicit handlers. |
 | `backend/instancemgmt` | `plugin.NewInstanceManager`, keyed by parent identity and revision. |
@@ -55,7 +55,7 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 | `backend.CallResourceHandler` | `Config.Handlers.RouteHandler`, optionally using `routes.NewRouteHandler(http.Handler)` |
 | `backend.CheckHealthHandler` | `Config.Handlers.Health` |
 | `backend.QueryDataHandler` | `Config.Handlers.DataQuery`, implementing `pluginproto.DataServiceServer`. |
-| `backend.StreamHandler` | No v3 service yet: report it. |
+| `backend.StreamHandler` | No `grafana.plugin.v3` service yet: report it. |
 | `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
 | `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Run`. Report any middleware the plugin adds. |
 | `backend/log` | `logging` |
@@ -70,19 +70,19 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 | `httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13` | Removed. Report it if the plugin needs TLS 1.3 only; it would come back as an environment variable. |
 | `data` | `data`. Arrow is opt-in: import `data/arrow` only if the plugin needs it. |
 | `build/buildinfo` | `buildinfo` |
-| `github.com/grafana/grafana-plugin-sdk-go/build` (mage) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
+| `github.com/grafana/grafana-plugin-sdk-go/build` (mage) | `github.com/grafana/grafana-plugin-sdk-go/tools/v4/build` |
 | `experimental/status`, `backend/status` | `backend` error-source helpers (`InitErrorSource`, `ErrorSourceFromContext`, `WithErrorSource`) |
 | `experimental/grafanaclient` | `grafanaclient` |
-| `experimental/pluginschema`, `schemabuilder` | Removed. Describe the plugin's APIs in an AppManifest, written in CUE and generated with the v3 CLI. |
+| `experimental/pluginschema`, `schemabuilder` | Removed. Describe the plugin's APIs in an AppManifest, written in CUE and generated with the v4 CLI. |
 | Any other `experimental/...` package | Removed. Report it if the plugin needs it. |
 | json-iterator, `GF_PLUGIN_JSON_V2` | `encoding/json/v2`. Output matches json-iterator except exponents -7 to -9 (`1e-7`) and the `\b`/`\f` escapes. |
 
 ## Things to watch for
 
-- **Two SDKs in one binary.** v0 and v3 conflict at init, through any dependency. Shared libraries on
-  v0 (`sqlds`, `grafana-aws-sdk`, `grafana-azure-sdk-go`, …) need v3 versions first. List them in the
+- **Two SDKs in one binary.** v0 and v4 conflict at init, through any dependency. Shared libraries on
+  v0 (`sqlds`, `grafana-aws-sdk`, `grafana-azure-sdk-go`, …) need v4 versions first. List them in the
   plan.
 - **Tests.** Tests that build v0 request types, `PluginContext` or use `backend/handlertest` need
-  rewriting on the generated types. `plugin/plugintest` calls v3 handlers as a host does.
+  rewriting on the generated types. `plugin/plugintest` calls v4 handlers as a host does.
 - **Do not port the middleware.** If the plugin wraps handlers with its own middleware, write down what
-  it does and report it. v3 does that work in interceptors, or not at all.
+  it does and report it. v4 does that work in interceptors, or not at all.

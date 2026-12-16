@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/data"
 )
 
 // getRowFillValues populates a slice of values corresponding to the provided data.Frame fields.

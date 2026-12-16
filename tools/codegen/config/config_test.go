@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v4/codegen/cuekind"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

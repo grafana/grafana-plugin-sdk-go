@@ -7,7 +7,7 @@ request as the change that makes it out of date: a ticked task, a decision, a ne
 
 | Spec | Status |
 | --- | --- |
-| [Moving to v3](v3-plan.md) | In progress (phase 1) |
-| [Middleware madness](middleware-madness.md) | Motivation for the v3 interceptor rules |
+| [Moving to v4](v4-plan.md) | In progress (phase 1) |
+| [Middleware madness](middleware-madness.md) | Motivation for the v4 interceptor rules |
 | [Dev server](devserver.md) | In progress (health check, metrics, queries, routes, admission, conversion, request files) |
 | [Handler helpers](handler-helpers.md) | Proposed: typed admission, conversion and route helpers |

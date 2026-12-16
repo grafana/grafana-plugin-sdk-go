@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/backend/gtime"
 
 	"maps"
 )

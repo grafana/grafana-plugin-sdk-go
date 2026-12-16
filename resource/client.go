@@ -182,7 +182,7 @@ type CustomRouteRequestOptions struct {
 
 // Client is any object which interfaces with schema Objects.
 //
-// Client has no Watch: v3 does not expose the Kubernetes watch API, and does not deliver change
+// Client has no Watch: v4 does not expose the Kubernetes watch API, and does not deliver change
 // events to apps yet. An app that needs to react to changes lists or gets objects itself.
 // A single client should work on a per-Schema basis,
 // where each instance of a client operates on a specific (group, version, kind).

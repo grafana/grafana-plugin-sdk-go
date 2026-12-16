@@ -18,7 +18,7 @@ func NewDataSourceSpec() *DataSourceSpec {
 
 // OpenAPIModelName returns the OpenAPI model name for DataSourceSpec.
 func (DataSourceSpec) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.DataSourceSpec"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.DataSourceSpec"
 }
 
 // +k8s:openapi-gen=true
@@ -33,5 +33,5 @@ func NewDataSourceV1SpecJsonData() *DataSourceV1SpecJsonData {
 
 // OpenAPIModelName returns the OpenAPI model name for DataSourceV1SpecJsonData.
 func (DataSourceV1SpecJsonData) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.DataSourceV1SpecJsonData"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.DataSourceV1SpecJsonData"
 }

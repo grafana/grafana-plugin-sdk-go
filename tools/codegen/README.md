@@ -4,7 +4,7 @@ The `codegen` package (and its child packages) is responsible for all app-sdk co
 
 > Copied from [grafana-app-sdk](https://github.com/grafana/grafana-app-sdk) v0.65.0 (`codegen/`, without `codegen/config`).
 > It still imports the app-sdk runtime packages (`app`, `resource`, `k8s`, ...), and the templates still emit
-> app-sdk import paths, until those packages move into the v3 module. The CUE module path in `cuekind`
+> app-sdk import paths, until those packages move into the v4 module. The CUE module path in `cuekind`
 > (`github.com/grafana/grafana-app-sdk/codegen/cuekind`) is kept as is, so existing manifests keep loading.
 
 <picture>

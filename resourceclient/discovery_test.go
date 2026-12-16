@@ -198,7 +198,7 @@ func TestDiscoveryClient_PreferredVersion_RequestDefaults(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, accept, 1)
 	assert.Equal(t, "application/json", accept[0])
-	assert.Equal(t, userAgent, []string{"grafana-plugin-sdk-go/v3"})
+	assert.Equal(t, userAgent, []string{"grafana-plugin-sdk-go/v4"})
 	assert.Equal(t, []string{""}, auth, "the APIClient adds credentials, not the discovery client")
 }
 

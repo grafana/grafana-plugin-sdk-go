@@ -6,7 +6,7 @@ package v1
 
 import (
 	"fmt"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v4/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -99,7 +99,7 @@ func (o *Settings) DeepCopyInto(dst *Settings) {
 }
 
 func (Settings) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.Settings"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.Settings"
 }
 
 // Interface compliance compile-time check
@@ -142,7 +142,7 @@ func (o *SettingsList) DeepCopyInto(dst *SettingsList) {
 }
 
 func (SettingsList) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1.SettingsList"
+	return "com.github.grafana.grafana-plugin-sdk-go.v4.testapp.pkg.apis.testapp.v1.SettingsList"
 }
 
 // Interface compliance compile-time check
