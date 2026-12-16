@@ -18,13 +18,47 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// Run starts the configured handlers and runners. It uses
+// Run constructs the plugin configuration and starts it with RunConfig.
+// Version and build-info requests return without calling configure. Otherwise,
+// configure is called once, before tracing and serving are initialized.
+// Run owns the returned Config.Close, including when configure returns an error.
+// On failure, configure may return Close to release partial resources, or clean
+// them up itself and return an empty Config.
+func Run(configure func() (Config, error)) error {
+	if infoModeEnabled() {
+		return runInfoMode()
+	}
+	if configure == nil {
+		return errors.New("plugin configuration function is required")
+	}
+	config, err := configure()
+	if err != nil {
+		if config.Close != nil {
+			err = errors.Join(err, config.Close())
+		}
+		return err
+	}
+	return RunConfig(config)
+}
+
+// RunConfig starts the configured handlers and runners. It uses
 // go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
 // is set, and standalone mode for debugging. No manifest or application container is required.
 // It configures tracing, profiling, authentication and request metrics from the environment.
 // The default target, all, starts handlers and runners. Named targets run only those
 // runners, without a gRPC server. The none target serves handlers without runners.
-func Run(config Config) error {
+// RunConfig owns Config.Close and calls it on every return, including info mode
+// and startup failures, after serving and runners stop and before tracing shuts down.
+func RunConfig(config Config) (err error) {
+	var shutdown func()
+	defer func() {
+		if shutdown != nil {
+			defer shutdown()
+		}
+		if config.Close != nil {
+			err = errors.Join(err, config.Close())
+		}
+	}()
 	if infoModeEnabled() {
 		return runInfoMode()
 	}
@@ -42,11 +76,10 @@ func Run(config Config) error {
 		return err
 	}
 	serve.SetupPluginEnvironment(config.PluginID)
-	shutdown, err := setupTracer(config.PluginID)
+	shutdown, err = setupTracer(config.PluginID)
 	if err != nil {
 		return fmt.Errorf("setup tracer: %w", err)
 	}
-	defer shutdown()
 	if len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone {
 		return run(func(ctx context.Context) error { return runRunners(ctx, runners) })
 	}

@@ -16,7 +16,9 @@ var (
 
 // infoModeEnabled reports whether the plugin was started with -buildinfo or -version.
 func infoModeEnabled() bool {
-	flag.Parse()
+	if !flag.Parsed() {
+		flag.Parse()
+	}
 	return *buildInfoMode || *versionMode
 }
 

@@ -1,4 +1,5 @@
 {
+  "resourceType": "settings",
   "resource": {
     "apiVersion": "testapp.grafana.app/v0alpha1",
     "kind": "Settings",

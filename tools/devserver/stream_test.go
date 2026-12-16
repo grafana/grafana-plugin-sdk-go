@@ -241,3 +241,16 @@ func TestRoute(t *testing.T) {
 		}
 	})
 }
+
+func TestRouteParentRevision(t *testing.T) {
+	var input routeRequest
+	require.NoError(t, json.Unmarshal([]byte(`{
+        "path":"/apis/example.grafana.app/v1/namespaces/tenant-a/widgets/w1/describe",
+        "parent":{"metadata":{"name":"w1","namespace":"tenant-a","resourceVersion":"42"}}
+    }`), &input))
+	req := new(pluginv3.CallRouteRequest)
+	require.NoError(t, input.build(req))
+	require.Equal(t, "42", req.GetResource().GetRv())
+	require.Equal(t, "tenant-a", req.GetResource().GetNamespace())
+	require.Equal(t, "widgets", req.GetResource().GetResource())
+}

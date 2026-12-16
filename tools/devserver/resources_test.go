@@ -2,9 +2,11 @@ package devserver
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -187,5 +189,21 @@ func TestDefaultsParse(t *testing.T) {
 			}
 			require.NoError(t, err)
 		})
+	}
+}
+
+func TestManagedResourceIdentity(t *testing.T) {
+	object := jsontext.Value(`{"apiVersion":"example.grafana.app/v1","kind":"Settings","metadata":{"namespace":"tenant-a","name":"settings-a","resourceVersion":"9"}}`)
+	health := new(pluginv3.CheckHealthRequest)
+	require.NoError(t, (healthRequest{Resource: object, ResourceType: "settings"}).build(health))
+	query := new(pluginv3.QueryChunkedDataRequest)
+	require.NoError(t, (queryRequest{Resource: object, ResourceType: "settings"}).build(query, time.Now()))
+	for _, parent := range []*pluginv3.ResourceObject{health.GetResource(), query.GetResource()} {
+		require.Equal(t, "settings", parent.GetResource())
+		require.Equal(t, "example.grafana.app", parent.GetGroup())
+		require.Equal(t, "v1", parent.GetVersion())
+		require.Equal(t, "tenant-a", parent.GetNamespace())
+		require.Equal(t, "settings-a", parent.GetName())
+		require.Equal(t, "9", parent.GetRv())
 	}
 }

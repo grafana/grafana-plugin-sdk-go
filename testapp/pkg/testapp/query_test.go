@@ -19,7 +19,7 @@ import (
 )
 
 func TestQueryChunkedData(t *testing.T) {
-	setup := New()
+	setup := newConfig(t)
 	setup.Handlers.DataQuery = &handlers{}
 	c := serveWithOptions(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -82,7 +82,7 @@ func TestQueryChunkedData(t *testing.T) {
 }
 
 func TestQuerySettings(t *testing.T) {
-	setup := New()
+	setup := newConfig(t)
 	setup.Handlers.DataQuery = &handlers{}
 	c := serveWithOptions(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -135,7 +135,7 @@ func TestQuerySettings(t *testing.T) {
 
 // The default test app does not advertise a data service.
 func TestDataServiceNotConfigured(t *testing.T) {
-	require.Nil(t, New().Handlers.DataQuery)
+	require.Nil(t, newConfig(t).Handlers.DataQuery)
 	c := serve(t)
 	stream, err := c.data.QueryChunkedData(t.Context(), &pluginv3.QueryChunkedDataRequest{})
 	require.NoError(t, err)

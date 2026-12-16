@@ -5,7 +5,7 @@ For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 
 ## What changes
 
-v3 serves explicitly registered handlers through `plugin.Run(plugin.Config{...})`.
+v3 serves explicitly registered handlers through `plugin.RunConfig(plugin.Config{...})`.
 Admission, conversion and data handlers implement the generated `genproto/pluginv3` services.
 Routes can use `routes.NewRouteHandler(http.Handler)`. A health check goes in
 `Config.Handlers.Health`; `plugin.HealthCheckFunc` adapts a function.

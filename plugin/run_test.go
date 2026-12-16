@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
@@ -62,7 +63,7 @@ func TestRunDirectHandlers(t *testing.T) {
 		}
 		return want
 	}
-	err := Run(Config{
+	err := RunConfig(Config{
 		PluginID: "example", Manifest: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
 		Runners: []Runnable{runner},
 	})
@@ -122,7 +123,7 @@ func TestRunServerLifecycle(t *testing.T) {
 		return internalserve.ServeServer(ctx, opts, internalserve.ServerSettings{ShutdownTimeout: time.Second}, listener, admin)
 	}
 	go func() {
-		serverDone <- Run(Config{
+		serverDone <- RunConfig(Config{
 			PluginID: "test",
 			Handlers: Handlers{
 				Health: HealthCheckFunc(func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
@@ -249,7 +250,7 @@ func TestRunRunnerHealth(t *testing.T) {
 						return processErr
 					}
 				}
-				require.NoError(t, Run(opts))
+				require.NoError(t, RunConfig(opts))
 			})
 		}
 	}
@@ -309,7 +310,7 @@ func TestRunNamedTargets(t *testing.T) {
 				t.Setenv(string(env.AppTarget), TargetAll)
 			}
 			var called atomic.Int32
-			err := Run(Config{PluginID: "test", Targets: targets, Runners: []Runnable{
+			err := RunConfig(Config{PluginID: "test", Targets: targets, Runners: []Runnable{
 				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
 				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
 			}})
@@ -379,6 +380,150 @@ func TestRunCleansUpTracingOnAuthenticationFailure(t *testing.T) {
 	setupTracer = func(string) (func(), error) {
 		return func() { cleaned = true }, nil
 	}
-	require.Error(t, Run(Config{PluginID: "test"}))
+	require.Error(t, RunConfig(Config{PluginID: "test"}))
 	require.True(t, cleaned)
+}
+
+func TestRunOwnsCleanup(t *testing.T) {
+	for _, mode := range []string{"server", "runner", "targets", "tracing", "authentication"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv(string(env.AppTarget), "all")
+			t.Setenv(string(env.JWKS), "")
+			t.Setenv(string(env.JWKSURL), "")
+			t.Setenv(string(env.InsecureSkipAuthentication), "true")
+			oldManage, oldRun, oldTracer := manage, run, setupTracer
+			t.Cleanup(func() { manage, run, setupTracer = oldManage, oldRun, oldTracer })
+			var events []string
+			runErr, closeErr := errors.New("run failed"), errors.New("close failed")
+			setupTracer = func(string) (func(), error) {
+				if mode == "tracing" {
+					return nil, runErr
+				}
+				return func() { events = append(events, "tracing") }, nil
+			}
+			manage = func(opts internalserve.Options) error {
+				stop := opts.Start(t.Context())
+				defer stop()
+				return runErr
+			}
+			run = func(f func(context.Context) error) error { return f(t.Context()) }
+			config := Config{PluginID: "test", Close: func() error { events = append(events, "close"); return closeErr }}
+			switch mode {
+			case "server":
+				config.Runners = []Runnable{testRunner{"worker", func(ctx context.Context) error { <-ctx.Done(); events = append(events, "runner"); return ctx.Err() }}}
+			case "runner":
+				config.Targets = []string{"worker"}
+				config.Runners = []Runnable{testRunner{"worker", func(context.Context) error { events = append(events, "runner"); return runErr }}}
+			case "targets":
+				config.Targets = []string{"missing"}
+			case "authentication":
+				t.Setenv(string(env.InsecureSkipAuthentication), "false")
+				t.Setenv(string(env.JWKS), "invalid JSON")
+			}
+			err := RunConfig(config)
+			require.ErrorIs(t, err, closeErr)
+			switch mode {
+			case "server", "runner":
+				require.ErrorIs(t, err, runErr)
+				require.Equal(t, []string{"runner", "close", "tracing"}, events)
+			case "targets", "tracing":
+				require.Equal(t, []string{"close"}, events)
+			case "authentication":
+				require.Equal(t, []string{"close", "tracing"}, events)
+			}
+		})
+	}
+}
+
+func TestRunConfiguration(t *testing.T) {
+	t.Run("nil constructor", func(t *testing.T) {
+		require.ErrorContains(t, Run(nil), "configuration function")
+	})
+	t.Run("construction failure cleans partial config", func(t *testing.T) {
+		initErr, closeErr := errors.New("construction failed"), errors.New("cleanup failed")
+		for _, partial := range []bool{false, true} {
+			calls, closes := 0, 0
+			err := Run(func() (Config, error) {
+				calls++
+				config := Config{}
+				if partial {
+					config.Close = func() error { closes++; return closeErr }
+				}
+				return config, initErr
+			})
+			require.ErrorIs(t, err, initErr)
+			require.Equal(t, 1, calls)
+			if partial {
+				require.ErrorIs(t, err, closeErr)
+				require.Equal(t, 1, closes)
+			} else {
+				require.Zero(t, closes)
+			}
+		}
+	})
+	t.Run("construct once and transfer cleanup", func(t *testing.T) {
+		oldRun, oldTracer := run, setupTracer
+		t.Cleanup(func() { run, setupTracer = oldRun, oldTracer })
+		run = func(f func(context.Context) error) error { return f(t.Context()) }
+		setupTracer = func(string) (func(), error) { return func() {}, nil }
+		for _, target := range []string{"worker", "missing"} {
+			calls, closes, runs := 0, 0, 0
+			err := Run(func() (Config, error) {
+				calls++
+				return Config{
+					Targets: []string{target},
+					Runners: []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
+					Close:   func() error { closes++; return nil },
+				}, nil
+			})
+			require.Equal(t, 1, calls)
+			require.Equal(t, 1, closes)
+			if target == "worker" {
+				require.NoError(t, err)
+				require.Equal(t, 1, runs)
+			} else {
+				require.ErrorContains(t, err, "unknown runner target")
+				require.Zero(t, runs)
+			}
+		}
+	})
+}
+
+func TestRunInfoSkipsConstruction(t *testing.T) {
+	oldInfo, oldVersion := *buildInfoMode, *versionMode
+	oldGetter := buildinfo.GetBuildInfo
+	t.Cleanup(func() {
+		*buildInfoMode, *versionMode = oldInfo, oldVersion
+		buildinfo.GetBuildInfo = oldGetter
+	})
+	for _, mode := range []string{"version", "buildinfo"} {
+		for _, fail := range []bool{false, true} {
+			*versionMode, *buildInfoMode = mode == "version", mode == "buildinfo"
+			infoErr := errors.New("build info unavailable")
+			buildinfo.GetBuildInfo = func() (buildinfo.Info, error) {
+				if fail {
+					return buildinfo.Info{}, infoErr
+				}
+				return buildinfo.Info{Version: "test"}, nil
+			}
+			err := Run(func() (Config, error) {
+				t.Fatal("info mode called the constructor")
+				return Config{}, nil
+			})
+			if fail {
+				require.ErrorIs(t, err, infoErr)
+			} else {
+				require.NoError(t, err)
+			}
+			// An already-constructed config still needs cleanup in info mode.
+			closed := 0
+			closeErr := errors.New("cleanup failed")
+			err = RunConfig(Config{Close: func() error { closed++; return closeErr }})
+			require.Equal(t, 1, closed)
+			require.ErrorIs(t, err, closeErr)
+			if fail {
+				require.ErrorIs(t, err, infoErr)
+			}
+		}
+	}
 }

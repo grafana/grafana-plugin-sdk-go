@@ -35,8 +35,10 @@ type streamEvent struct {
 // protobuf JSON, except that the resource is the object itself (see resourceFrom), each query's
 // json is the query model, and a query's time range can be relative to now.
 type queryRequest struct {
-	Resource jsontext.Value      `json:"resource,omitzero"`
-	Headers  map[string][]string `json:"headers,omitempty"`
+	// ResourceType is the plural API resource name, required by managed handlers.
+	ResourceType string              `json:"resourceType,omitempty"`
+	Resource     jsontext.Value      `json:"resource,omitzero"`
+	Headers      map[string][]string `json:"headers,omitempty"`
 	// Format is "JSON", "ARROW", or empty to let the plugin choose. The UI shows only JSON frames.
 	Format  string      `json:"format,omitempty"`
 	Queries []dataQuery `json:"queries,omitempty"`
@@ -124,7 +126,7 @@ func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request) {
 
 // build fills in req from q.
 func (q queryRequest) build(req *pluginv3.QueryChunkedDataRequest, now time.Time) error {
-	resource, err := resourceFrom(q.Resource)
+	resource, err := resourceFrom(q.Resource, q.ResourceType)
 	if err != nil {
 		return err
 	}
@@ -283,10 +285,12 @@ func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
 		}
 		parent := pluginv3.ResourceObject_builder{Resource: new(rest[0]), Name: new(rest[1])}.Build()
 		rest = rest[2:]
-		object := q.Parent.Clone()
-		if err := object.Compact(); err != nil {
+		object, meta, err := readObject(q.Parent)
+		if err != nil {
 			return fmt.Errorf("parent: %w", err)
 		}
+		parent.SetRv(meta.Metadata.ResourceVersion)
+		parent.SetNamespace(meta.Metadata.Namespace)
 		if string(object) != "{}" {
 			parent.SetRaw(object)
 		}

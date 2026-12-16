@@ -6,7 +6,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
-// Config declares the handlers and background work started by Run.
+// Config declares the handlers and background work started by RunConfig.
 // Only configured services are registered.
 // Metrics are always collected from prometheus.DefaultGatherer.
 type Config struct {
@@ -33,6 +33,11 @@ type Config struct {
 
 	// Ready checks readiness at /readyz in server mode. Nil means ready while serving.
 	Ready func(context.Context) error
+
+	// Close releases shared dependencies after handlers and runners stop.
+	// RunConfig calls it once on every exit, including startup failures, and joins its
+	// error with the run error. Nil means no cleanup is needed.
+	Close func() error
 }
 
 // Runnable is a named background task. Run must return when its context is canceled.

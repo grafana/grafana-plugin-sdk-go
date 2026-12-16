@@ -1,5 +1,11 @@
 {
-  "resource": {"metadata": {"namespace": "default"}},
+  "resourceType": "settings",
+  "resource": {
+    "apiVersion": "testapp.grafana.app/v0alpha1",
+    "kind": "Settings",
+    "metadata": {"name": "slow-instance", "namespace": "default", "resourceVersion": "1"},
+    "spec": {"enabled": true, "jsonData": {}}
+  },
   "format": "JSON",
   "queries": [
     {

@@ -12,7 +12,7 @@ import (
 
 func main() {
 	// Run starts the app's handlers and runners, or only the explicitly selected runners.
-	if err := plugin.Run(testapp.New()); err != nil {
+	if err := plugin.Run(testapp.New); err != nil {
 		logging.DefaultLogger.Error(err.Error())
 		os.Exit(1)
 	}

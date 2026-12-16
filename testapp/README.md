@@ -53,7 +53,7 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Conversion | [conversion.go](pkg/testapp/conversion.go) | Converts widgets between `v1alpha1` and `v1`. |
 | Mutation | [admission.go](pkg/testapp/admission.go) | Trims a `v1` widget's title, sorts and deduplicates its tags, and labels it with its size. |
 | Validation | [admission.go](pkg/testapp/admission.go) | Rejects a `v1` widget without a title or with more than five tags. |
-| Route on a kind | [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` describes the widget the host passes as the parent. |
+| Managed route on a kind | [app.go](pkg/testapp/app.go), [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` uses a cached, decoded widget revision. |
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.grafana.app/v1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.grafana.app/v1/echo` returns the message in the body. |
 | Settings | [settings.go](pkg/testapp/settings.go) | The app's settings, `spec.jsonData` of the settings object a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
@@ -63,7 +63,7 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
 | Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. The default target, `all`, starts it with gRPC. `GF_APP_TARGET=ticker` runs only the ticker; `GF_APP_TARGET=none` runs only gRPC. |
 | Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
-| Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.New())`. |
+| Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.New)`. |
 
 Not in it yet, because v3 does not have them yet: streams (v3 has no stream service), settings objects,
 and resource events.
@@ -96,3 +96,16 @@ mage kinds
 
 [app_test.go](pkg/testapp/app_test.go) and [query_test.go](pkg/testapp/query_test.go) call each feature over the `grafana.plugin.v3` services, as
 Grafana and the dev server do. Keep them passing, and add to them with each new feature.
+
+## Managed parent routes
+
+`New` returns the configuration and an error. `plugin.Run(testapp.New)` skips
+construction for version and build-info requests. Otherwise, it owns `Config.Close`
+and calls it after serving and runners stop. Only `ManagedRoutes` is selected;
+settings health remains direct and data queries remain disabled. The instance manager caches each widget by namespace, group, API version,
+resource, name and RV; the factory decodes the parent once. The describe-widget request
+includes `metadata.resourceVersion`, which the dev server passes through to the plugin.
+App-level hello and echo routes use the direct handler. See [Managed instances](../docs/managed-instances.md).
+
+Health and query request files also supply `resourceType: "settings"`, so their
+parent identity is complete when using managed resource handlers.

@@ -45,7 +45,15 @@ type clients struct {
 // same adapters, behind the same authentication interceptors.
 func serve(t *testing.T) clients {
 	t.Helper()
-	return serveWithOptions(t, New())
+	return serveWithOptions(t, newConfig(t))
+}
+
+func newConfig(t *testing.T) plugin.Config {
+	t.Helper()
+	config, err := New()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, config.Close()) })
+	return config
 }
 
 func serveWithOptions(t *testing.T, setup plugin.Config) clients {
@@ -335,7 +343,7 @@ func TestRoutes(t *testing.T) {
 		code, body := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Resource: pluginv3.ResourceObject_builder{
-				Resource: new("widgets"), Name: new("w1"),
+				Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
 				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge, "blue", "round"),
 			}.Build(),
 			Path: new("describe"), Method: new("GET"),
@@ -408,4 +416,26 @@ func counterValue(t *testing.T, name string) float64 {
 		}
 	}
 	return total
+}
+
+func TestManagedWidgetRevisions(t *testing.T) {
+	c := serve(t)
+	original := widgetV1(t, "Original", testappv1.WidgetSpecSizeSmall)
+	updated := widgetV1(t, "Updated", testappv1.WidgetSpecSizeLarge)
+	for _, tc := range []struct {
+		rv    string
+		raw   []byte
+		title string
+	}{
+		{"1", original, "Original"}, {"1", original, "Original"},
+		{"2", updated, "Updated"}, {"1", original, "Original"},
+	} {
+		code, body := c.callRoute(t, t.Context(), pluginv3.CallRouteRequest_builder{
+			Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"),
+			Resource: pluginv3.ResourceObject_builder{Resource: new("widgets"), Name: new("w1"), Rv: new(tc.rv), Raw: tc.raw}.Build(),
+			Path:     new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
+		}.Build())
+		require.Equal(t, int32(200), code, string(body))
+		require.Contains(t, string(body), tc.title)
+	}
 }

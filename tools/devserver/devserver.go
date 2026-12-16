@@ -247,13 +247,15 @@ type defaultsResponse struct {
 // protobuf JSON, except that the resource is the object itself (see resourceFrom). No resource
 // checks the plugin as a whole.
 type healthRequest struct {
-	Resource jsontext.Value      `json:"resource,omitzero"`
-	Headers  map[string][]string `json:"headers,omitempty"`
+	// ResourceType is the plural API resource name, required by managed handlers.
+	ResourceType string              `json:"resourceType,omitempty"`
+	Resource     jsontext.Value      `json:"resource,omitzero"`
+	Headers      map[string][]string `json:"headers,omitempty"`
 }
 
 // build fills in req from h.
 func (h healthRequest) build(req *pluginv3.CheckHealthRequest) error {
-	resource, err := resourceFrom(h.Resource)
+	resource, err := resourceFrom(h.Resource, h.ResourceType)
 	if err != nil {
 		return err
 	}

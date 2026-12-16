@@ -13,28 +13,47 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
 const Name = "testapp"
 
-// New registers the test app's handlers, process probes and background work.
-func New() plugin.Config {
+// New registers handlers, probes and background work.
+// Pass New to plugin.Run, which owns the configuration and its cleanup.
+func New() (plugin.Config, error) {
 	h := &handlers{}
+	managed, err := plugin.NewInstanceManager(
+		plugin.Handlers{
+			Admission:    h,
+			Conversion:   h,
+			RouteHandler: routes.NewRouteHandler(newRoutes(nil)),
+			Health:       h,
+		},
+		newWidgetInstance,
+		128, // Capacity
+	)
+	if err != nil {
+		return plugin.Config{}, err
+	}
 	return plugin.Config{
 		PluginID: Name,
 		Manifest: []app.Manifest{manifestdata.LocalManifest()},
 
-		Handlers: plugin.Handlers{
-			Admission:    h,
-			Conversion:   h,
-			DataQuery:    nil, // NOTE we only fill the ones we need
-			RouteHandler: routes.NewRouteHandler(newRoutes()),
-			Health:       h,
-		},
-		Runners: []plugin.Runnable{newTicker()},
-		Healthy: func(context.Context) error { return nil },
-		Ready:   func(context.Context) error { return nil },
+		Handlers: managed.Handlers(plugin.ManagedRoutes),
+		Runners:  []plugin.Runnable{newTicker()},
+		Healthy:  func(context.Context) error { return nil },
+		Ready:    func(context.Context) error { return nil },
+		Close:    managed.Close,
+	}, nil
+}
+
+// newWidgetInstance decodes each parent revision once. Its routes share that snapshot.
+func newWidgetInstance(_ context.Context, parent *pluginv3.ResourceObject) (plugin.ResourceHandlers, error) {
+	var widget testappv1.Widget
+	if err := json.Unmarshal(parent.GetRaw(), &widget); err != nil {
+		return plugin.ResourceHandlers{}, fmt.Errorf("read widget: %w", err)
 	}
+	return plugin.ResourceHandlers{RouteHandler: routes.NewRouteHandler(newRoutes(&widget))}, nil
 }
 
 type handlers struct{}

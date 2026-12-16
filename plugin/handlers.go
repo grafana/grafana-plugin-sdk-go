@@ -24,6 +24,22 @@ type Handlers struct {
 	Health HealthCheckHandler
 }
 
+// ResourceHandlers are used by the instance manager when the request includes a parent resource
+type ResourceHandlers struct {
+	// RouteHandler serves custom routes.
+	RouteHandler pluginv3.RouteServiceServer
+
+	// DataQuery answers data queries.
+	DataQuery pluginv3.DataServiceServer
+
+	// Health checks the settings resource supplied on a request.
+	Health HealthCheckHandler
+
+	// Close releases shared dependencies once, after all requests using this
+	// instance finish. It is also called on a partially returned instance on error.
+	Close func() error
+}
+
 func (f Handlers) IsZero() bool {
 	return f.Admission == nil && f.Conversion == nil && f.RouteHandler == nil && f.DataQuery == nil && f.Health == nil
 }

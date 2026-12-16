@@ -9,7 +9,6 @@ import (
 
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
@@ -55,15 +54,7 @@ func echo(w http.ResponseWriter, req *http.Request) error {
 
 // describeWidget serves GET .../namespaces/{namespace}/widgets/{name}/describe, a route on a v1
 // widget. The host reads the widget and passes it as the request's parent.
-func describeWidget(w http.ResponseWriter, req *http.Request) error {
-	info := resource.RouteRequestInfoFrom(req.Context())
-	if info == nil || len(info.Parent) == 0 {
-		return writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the request has no widget"})
-	}
-	var widget testappv1.Widget
-	if err := json.Unmarshal(info.Parent, &widget); err != nil {
-		return writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the widget cannot be read: " + err.Error()})
-	}
+func describeWidget(w http.ResponseWriter, _ *http.Request, widget *testappv1.Widget) error {
 	routeCalls.WithLabelValues("describe").Inc()
 
 	description := fmt.Sprintf("%s is a %s widget titled %q", widget.GetName(), widget.Spec.Size, widget.Spec.Title)
@@ -81,7 +72,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) error {
 	return json.MarshalWrite(w, v)
 }
 
-func newRoutes() http.Handler {
+func newRoutes(widget *testappv1.Widget) http.Handler {
 	mux := http.NewServeMux()
 	handle := func(f func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -92,6 +83,8 @@ func newRoutes() http.Handler {
 	}
 	mux.HandleFunc("GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/hello", handle(hello))
 	mux.HandleFunc("POST /apis/testapp.grafana.app/v1/echo", handle(echo))
-	mux.HandleFunc("GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/widgets/{name}/describe", handle(describeWidget))
+	if widget != nil {
+		mux.HandleFunc("GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/widgets/{name}/describe", handle(func(w http.ResponseWriter, r *http.Request) error { return describeWidget(w, r, widget) }))
+	}
 	return mux
 }

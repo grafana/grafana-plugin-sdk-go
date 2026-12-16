@@ -36,7 +36,9 @@ func TestTestAppRequestFiles(t *testing.T) {
 		}
 	}
 
-	setup := testapp.New()
+	setup, err := testapp.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, setup.Close()) })
 
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
