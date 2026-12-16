@@ -112,7 +112,7 @@ func (h RouteHandlers) Register(mux *http.ServeMux) error
 - A version is one `RouteHandlers`. An app that serves a route in two versions registers the same
   function in both, instead of a `{version}` wildcard.
 - Request parsing comes next: `ParseGetHelloRequest(r *http.Request) (GetHelloRequest, error)` reads
-  the query into the generated `Params` (the inverse of `apiclient.QueryValues`) and decodes the
+  the query into the generated `Params` (the inverse of `resourceclient.QueryValues`) and decodes the
   body, so server and client share the request types. Typed handlers,
   `func(ctx, GetHelloRequest) (*GetHelloResponse, error)`, could follow once parsing is in use.
 

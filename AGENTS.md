@@ -28,7 +28,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 
 ## Layout
 
-- `app`, `resource`, `routes`, `apiclient`, `grafanaclient`, `plugin`: versioned APIs and plugin serving.
+- `app`, `resource`, `routes`, `resourceclient`, `grafanaclient`, `plugin`: versioned APIs and plugin serving.
 - `backend`, `backend/*`: the plugin protocol handlers, data responses, HTTP client (`backend/httpclient`, `backend/httpsettings`).
 - `data`, `logging`, `metrics`, `auth`, `buildinfo`, `env`: core packages.
 - `data/arrow`, `featureflags`: opt-in packages (see below).
@@ -47,7 +47,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
   messages. Do not add hand-written mirror types or conversions. The protobuf uses the opaque API
   (edition 2024): use getters and setters; builder fields take pointers (`new("x")`).
 - **No native Kubernetes.** No `k8s.io/client-go`, watch clients, operators, webhooks or CRDs.
-  Calls to Grafana's APIs go through `apiclient` over `grafanaclient` (plain HTTP).
+  Calls to Grafana's APIs go through `resourceclient` over `grafanaclient` (plain HTTP).
 - **Interceptors, not handler middleware.** Tracing (`otelgrpc`), request metrics
   (`grpc_prometheus`), panic recovery and auth are gRPC interceptors set up by `plugin.Run`
   (`internal/serve`). Do not add middleware that instruments calls again.

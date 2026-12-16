@@ -42,7 +42,8 @@ These are settled. Changing one means updating this list and the design doc.
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
 | SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
 | Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status, subresources and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep their `GetSpec`, `SetSpec` and subresource methods, which the accessor uses, and copy with `DeepCopyObject`. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
-| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `apiclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
+| Client packages | `resourceclient` owns resource operations, typed clients, discovery and custom routes. It accepts an `APIClient` transport; `grafanaclient` provides Grafana authentication and HTTP connectivity. The former `apiclient` package is renamed to `resourceclient`. |
+| Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `resourceclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
 | Health and metrics | `HealthService` (`v3-health`) is a normal generated handler in `Handlers.Health` and managed resource handlers. `MetricsService` (`v3-metrics`) is registered by the SDK with its internal default-registry collector; plugin authors cannot replace it. Resource-less health uses the same process check as `/healthz`. Hosts must adopt both services and keys; `v3-diagnostics` is no longer registered. |
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Health (`CheckHealth`, whose request carries the settings object as a `ResourceObject`), Metrics (`CollectMetrics`, which is process-wide) and Data (`QueryChunkedData` only). One `ResourceObject` message carries a resource in every request; on `CallRoute` its fields 1 to 5 match app-sdk's `RouteResource`, so Grafana's app-sdk client stays compatible. No Stream service until a plugin being ported needs one. |
@@ -97,7 +98,7 @@ These are settled. Changing one means updating this list and the design doc.
   resourceVersion, and returns a conflict when the stored object has changed. Only an
   object with neither is written over the stored one. app-sdk always replaced the
   object's version with the stored one.
-- Generated route clients encode query parameters with `apiclient.QueryValues`, which
+- Generated route clients encode query parameters with `resourceclient.QueryValues`, which
   uses the parameters' JSON names and leaves out unset optional ones. A route with
   path parameters takes them in `<Route>RequestPath`, and the client fills them through
   `CustomRouteRequestOptions.PathParams`. The route's pattern, not the filled-in path,
@@ -172,7 +173,7 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   Duplicate and empty served groups are ignored. There is no author-facing authentication-settings field.
   A manifest is not needed to start a plugin. API clients are constructed explicitly with
   `grafanaclient.New(grafanaclient.WithAudiences(audiences...))` when needed. `app.TokenExchangeAudiences` derives
-  audiences from a manifest; `apiclient.NewClientRegistry` constructs resource clients.
+  audiences from a manifest; `resourceclient.NewClientRegistry` constructs resource clients.
   Outbound API setup lives outside `plugin`. `grafanaclient.New` is the sole constructor,
   with shared TLS setup for token exchange and legacy bearer credentials. Background requests
   require a namespace or an explicit `WithAllNamespaces()`; no constructor enables it implicitly.
@@ -185,7 +186,7 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   work the app does on its own behalf. The caller stays in the context. Clients that require a
   caller reject these calls.
 - Resource models and lightweight client contracts stay in `resource`. Typed/namespaced clients
-  and update helpers live in `apiclient`. A `ClientRegistry` constructs clients sharing one
+  and update helpers live in `resourceclient`. A `ClientRegistry` constructs clients sharing one
   `APIClient`, configuration, metrics and discovery cache. Generated `New…ClientFromRegistry`
   constructors replace `FromGenerator`; the redundant `resource.ClientGenerator` is removed.
 - `Targets` or `GF_APP_TARGET` selects what runs. The default, `all`, starts the gRPC
@@ -235,7 +236,7 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   Both reserve `status` and `scale` for kinds.
 - Resource client construction uses one internal path for direct and registry clients,
   preserving the registry's shared metrics. `List` delegates to `ListInto` for scope validation.
-- Remove unused `Handlers.IsZero`, `apiclient.ValidateNamespace`, and the deprecated
+- Remove unused `Handlers.IsZero`, `resourceclient.ValidateNamespace`, and the deprecated
   `resource.SchemaGroup`/`SimpleSchemaGroup` APIs. `resource.Schema` and `SimpleSchema`
   remain the schema definitions used by kinds and generated code.
 - Request namespace propagation is independent of token verification. Local requests
@@ -317,7 +318,7 @@ Done:
 - [x] Port an app: [app-examples#153](https://github.com/grafana/app-examples/pull/153) builds the todo
   app on v3 with no app-sdk and no v0, and ran in Grafana nightly unchanged (13% smaller then).
   At `c657b98` it registers admission and conversion handlers with `plugin.Run`, builds its
-  clients with `grafanaclient.New` and `apiclient.NewClientRegistry`, and is 38% smaller than on
+  clients with `grafanaclient.New` and `resourceclient.NewClientRegistry`, and is 38% smaller than on
   `main` (26.0 MB against 41.8 MB). Its watchers wait for resource events (`TODO(resourcebus)`).
 - [x] Serve health checks and metrics to apps: `HealthService` under the go-plugin key
   `v3-diagnostics` (`33e012e`). `CheckHealth` runs the App's `HealthChecks`, then
@@ -347,8 +348,8 @@ Done:
 - [x] Drop client-go, watch and native Kubernetes (`6092d0f`, `6be08fb`). The root module no longer
   requires `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`; `tools` used
   apiextensions only in tests, until the CRD removal below.
-  - The resource and schemaless clients (in `k8s`, now `apiclient`) send plain HTTP requests to `/apis` through
-    `apiclient.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
+  - The resource and schemaless clients (in `k8s`, now `resourceclient`) send plain HTTP requests to `/apis` through
+    `resourceclient.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
     Discovery is a GET. The package holds only this client.
   - `grafanaclient.New` returns a `grafanaclient` client with token exchange (or the
     deprecated bearer-token fallback). `app.Config.ClientGenerator` replaces `KubeConfig`, and
@@ -436,11 +437,11 @@ To do:
   design the events again when an app needs them.
 - [ ] Remove the deprecated `GF_API_ACCESS_BEARER_TOKEN` fallback from `grafanaclient.New` once
   Grafana always sets the token exchange variables.
-- [x] Rename `k8s`, which holds only the HTTP resource client, to `apiclient`.
+- [x] Rename `k8s`, which holds only the HTTP resource client, to `resourceclient`.
 - [x] One metadata accessor. `resource.Accessor(obj)` returns a `resource.Object`, based on Grafana's
   `GrafanaMetaAccessor`, with `ManagerProperties` and `SourceProperties` from `manager.go`; Grafana's
   `GetSourceProperties` bug (found only when the timestamp failed to parse) is fixed. Typed objects are
-  `runtime.Object` in every signature (`apiclient`, `Codec`, `Schema.ZeroValue`, `ListObject` items,
+  `runtime.Object` in every signature (`resourceclient`, `Codec`, `Schema.ZeroValue`, `ListObject` items,
   `AdmissionRequest`, `TypedClient`, `UpdateObject`). Removed: `StaticMetadata`, `CommonMetadata`,
   `Get`/`SetStaticMetadata`, `Get`/`SetCommonMetadata`, `Copy()`, the generated `GetCreatedBy`,
   `GetUpdatedBy`, `GetUpdateTimestamp` and setters, the `grafana.com/` annotation constants,
@@ -612,7 +613,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   Keep the environment-driven setup that `plugin.Run` runs. Delete `simple.SetTraceProvider` and the
   package setters; packages call `otel.Tracer(name)` on the global provider.
 
-  Done: `simple.SetTraceProvider`, the `apiclient` tracer setters (formerly `k8s`), and
+  Done: `simple.SetTraceProvider`, the `resourceclient` tracer setters (formerly `k8s`), and
   `backend/tracing.DefaultTracer` with its contextual tracer are gone, and so is
   `backend.NewTracingMiddleware`: the `otelgrpc` stats handler traces each call.
   `httpclient.TracingMiddleware` (outbound requests) takes its tracer from the global provider.
@@ -659,7 +660,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   and `backend` is the v0-shaped package.
 - [x] **Clients for Grafana's APIs: three.** The client-go-based `k8s` client, `plugin/kubeconfig.go`
   with `clientgenerator.go`, and `grafanaclient`. Done *(client work)*: one transport,
-  `apiclient.APIClient`, which `grafanaclient.Client` implements; the `apiclient` clients build requests on it,
+  `resourceclient.APIClient`, which `grafanaclient.Client` implements; the `resourceclient` clients build requests on it,
   and `grafanaclient.New` builds it. `backend/httpclient`, for a datasource's own upstream, stays
   separate.
 - [x] **Health: process and resource checks.** `Runnable.HealthCheck` and the optional `Healthy`
@@ -668,7 +669,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   along with `backend`'s hand-written types and the `v0adapter` mirrors.
 - [ ] **Errors: two vocabularies.**
   - plugin-sdk: `backend.ErrorSource` (plugin or downstream) with `backend.Status`.
-  - app-sdk: apimachinery `APIStatus`, implemented by `apiclient.ServerResponseError`.
+  - app-sdk: apimachinery `APIStatus`, implemented by `resourceclient.ServerResponseError`.
     The unused `resource.AdmissionError` and admission-controller contracts are removed.
 
   The app adapter status mapping was removed with `app.App`. Direct handlers return protobuf status
@@ -693,8 +694,8 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
   - Stores: `Store`, `SimpleStore` and `TypedStore`.
 
   Reduce to one generic client and one typed client generated per kind, and drop the stores or keep
-  one. The client rewrite *(client work)* removed `Watch` and put every client on `apiclient.APIClient`.
-  Typed and namespaced implementations and `UpdateObject` now live in `apiclient`.
+  one. The client rewrite *(client work)* removed `Watch` and put every client on `resourceclient.APIClient`.
+  Typed and namespaced implementations and `UpdateObject` now live in `resourceclient`.
   `ClientGenerator` is removed. The concrete `ClientRegistry` remains to share transport,
   request metrics and discovery state. Generated clients expose `New…ClientFromRegistry`;
   their lower-level constructors still accept `resource.Client` for substitution in tests.

@@ -3,22 +3,22 @@ package v0_0
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type CustomKindClient struct {
-	client *apiclient.TypedClient[*CustomKind, *CustomKindList]
+	client *resourceclient.TypedClient[*CustomKind, *CustomKindList]
 }
 
 func NewCustomKindClient(client resource.Client) *CustomKindClient {
 	return &CustomKindClient{
-		client: apiclient.NewTypedClient[*CustomKind, *CustomKindList](client, CustomKindKind()),
+		client: resourceclient.NewTypedClient[*CustomKind, *CustomKindList](client, CustomKindKind()),
 	}
 }
 
-func NewCustomKindClientFromRegistry(registry *apiclient.ClientRegistry) (*CustomKindClient, error) {
+func NewCustomKindClientFromRegistry(registry *resourceclient.ClientRegistry) (*CustomKindClient, error) {
 	c, err := registry.ClientFor(CustomKindKind())
 	if err != nil {
 		return nil, err

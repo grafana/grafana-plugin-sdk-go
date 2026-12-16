@@ -3,22 +3,22 @@ package v4
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type TestKindClient struct {
-	client *apiclient.TypedClient[*TestKind, *TestKindList]
+	client *resourceclient.TypedClient[*TestKind, *TestKindList]
 }
 
 func NewTestKindClient(client resource.Client) *TestKindClient {
 	return &TestKindClient{
-		client: apiclient.NewTypedClient[*TestKind, *TestKindList](client, TestKindKind()),
+		client: resourceclient.NewTypedClient[*TestKind, *TestKindList](client, TestKindKind()),
 	}
 }
 
-func NewTestKindClientFromRegistry(registry *apiclient.ClientRegistry) (*TestKindClient, error) {
+func NewTestKindClientFromRegistry(registry *resourceclient.ClientRegistry) (*TestKindClient, error) {
 	c, err := registry.ClientFor(TestKindKind())
 	if err != nil {
 		return nil, err

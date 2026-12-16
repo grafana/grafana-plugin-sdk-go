@@ -9,8 +9,8 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
@@ -22,7 +22,7 @@ func NewCustomRouteClient(client resource.CustomRouteClient) *CustomRouteClient 
 	return &CustomRouteClient{client}
 }
 
-func NewCustomRouteClientFromRegistry(registry *apiclient.ClientRegistry, defaultNamespace string) (*CustomRouteClient, error) {
+func NewCustomRouteClientFromRegistry(registry *resourceclient.ClientRegistry, defaultNamespace string) (*CustomRouteClient, error) {
 	client, err := registry.GetCustomRouteClient(schema.GroupVersion{
 		Group:   "testapp.grafana.app",
 		Version: "v1",
@@ -39,7 +39,7 @@ type GetHelloRequest struct {
 }
 
 func (c *CustomRouteClient) GetHello(ctx context.Context, namespace string, request GetHelloRequest) (*GetHelloResponse, error) {
-	params, err := apiclient.QueryValues(request.Params)
+	params, err := resourceclient.QueryValues(request.Params)
 	if err != nil {
 		return nil, err
 	}

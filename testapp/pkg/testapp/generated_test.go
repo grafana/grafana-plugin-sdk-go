@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
@@ -36,9 +36,9 @@ func TestRouteClientSendsQuery(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"hi"}`))
 	}))
 	defer srv.Close()
-	api, err := apiclient.NewHTTPAPIClient(srv.URL, srv.Client())
+	api, err := resourceclient.NewHTTPAPIClient(srv.URL, srv.Client())
 	require.NoError(t, err)
-	routes, err := testappv1.NewCustomRouteClientFromRegistry(apiclient.NewClientRegistry(api, apiclient.DefaultClientConfig()), "default")
+	routes, err := testappv1.NewCustomRouteClientFromRegistry(resourceclient.NewClientRegistry(api, resourceclient.DefaultClientConfig()), "default")
 	require.NoError(t, err)
 
 	name := "grafana"

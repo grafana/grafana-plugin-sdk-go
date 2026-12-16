@@ -7,22 +7,22 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type SettingsClient struct {
-	client *apiclient.TypedClient[*Settings, *SettingsList]
+	client *resourceclient.TypedClient[*Settings, *SettingsList]
 }
 
 func NewSettingsClient(client resource.Client) *SettingsClient {
 	return &SettingsClient{
-		client: apiclient.NewTypedClient[*Settings, *SettingsList](client, SettingsKind()),
+		client: resourceclient.NewTypedClient[*Settings, *SettingsList](client, SettingsKind()),
 	}
 }
 
-func NewSettingsClientFromRegistry(registry *apiclient.ClientRegistry) (*SettingsClient, error) {
+func NewSettingsClientFromRegistry(registry *resourceclient.ClientRegistry) (*SettingsClient, error) {
 	c, err := registry.ClientFor(SettingsKind())
 	if err != nil {
 		return nil, err

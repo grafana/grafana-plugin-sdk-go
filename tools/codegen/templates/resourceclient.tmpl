@@ -10,23 +10,23 @@ jsonv1 "encoding/json"
 	"net/http"
 	"net/url"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 "github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{ range .Imports }}
 	{{.Alias}} "{{.Path}}"{{ end }}
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type {{.KindName}}Client struct {
-	client *apiclient.TypedClient[*{{.KindName}}, *{{.KindName}}List]
+	client *resourceclient.TypedClient[*{{.KindName}}, *{{.KindName}}List]
 }
 
 func New{{.KindName}}Client(client resource.Client) *{{.KindName}}Client {
 	return &{{.KindName}}Client{
-		client: apiclient.NewTypedClient[*{{.KindName}}, *{{.KindName}}List](client, {{.KindPrefix}}Kind()),
+		client: resourceclient.NewTypedClient[*{{.KindName}}, *{{.KindName}}List](client, {{.KindPrefix}}Kind()),
 	}
 }
 
-func New{{.KindName}}ClientFromRegistry(registry *apiclient.ClientRegistry) (*{{.KindName}}Client, error) {
+func New{{.KindName}}ClientFromRegistry(registry *resourceclient.ClientRegistry) (*{{.KindName}}Client, error) {
 	c, err := registry.ClientFor({{.KindPrefix}}Kind())
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ type {{.TypeName}}Request struct { {{ if .PathParams }}
 }
 
 func (c *{{$.KindName}}Client) {{.TypeName}}(ctx context.Context, identifier resource.Identifier, request {{.TypeName}}Request) (*{{.ResponseType}}, error) { {{ if .HasParams }}
-	params, err := apiclient.QueryValues(request.Params)
+	params, err := resourceclient.QueryValues(request.Params)
 	if err != nil {
 		return nil, err
 	}{{ end }}{{ if .HasBody }}

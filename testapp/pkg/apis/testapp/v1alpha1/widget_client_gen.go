@@ -3,22 +3,22 @@ package v1alpha1
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type WidgetClient struct {
-	client *apiclient.TypedClient[*Widget, *WidgetList]
+	client *resourceclient.TypedClient[*Widget, *WidgetList]
 }
 
 func NewWidgetClient(client resource.Client) *WidgetClient {
 	return &WidgetClient{
-		client: apiclient.NewTypedClient[*Widget, *WidgetList](client, WidgetKind()),
+		client: resourceclient.NewTypedClient[*Widget, *WidgetList](client, WidgetKind()),
 	}
 }
 
-func NewWidgetClientFromRegistry(registry *apiclient.ClientRegistry) (*WidgetClient, error) {
+func NewWidgetClientFromRegistry(registry *resourceclient.ClientRegistry) (*WidgetClient, error) {
 	c, err := registry.ClientFor(WidgetKind())
 	if err != nil {
 		return nil, err

@@ -3,22 +3,22 @@ package v1
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type DataSourceClient struct {
-	client *apiclient.TypedClient[*DataSource, *DataSourceList]
+	client *resourceclient.TypedClient[*DataSource, *DataSourceList]
 }
 
 func NewDataSourceClient(client resource.Client) *DataSourceClient {
 	return &DataSourceClient{
-		client: apiclient.NewTypedClient[*DataSource, *DataSourceList](client, DataSourceKind()),
+		client: resourceclient.NewTypedClient[*DataSource, *DataSourceList](client, DataSourceKind()),
 	}
 }
 
-func NewDataSourceClientFromRegistry(registry *apiclient.ClientRegistry) (*DataSourceClient, error) {
+func NewDataSourceClientFromRegistry(registry *resourceclient.ClientRegistry) (*DataSourceClient, error) {
 	c, err := registry.ClientFor(DataSourceKind())
 	if err != nil {
 		return nil, err

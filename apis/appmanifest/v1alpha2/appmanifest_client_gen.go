@@ -3,22 +3,22 @@ package v1alpha2
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type AppManifestClient struct {
-	client *apiclient.TypedClient[*AppManifest, *AppManifestList]
+	client *resourceclient.TypedClient[*AppManifest, *AppManifestList]
 }
 
 func NewAppManifestClient(client resource.Client) *AppManifestClient {
 	return &AppManifestClient{
-		client: apiclient.NewTypedClient[*AppManifest, *AppManifestList](client, AppManifestKind()),
+		client: resourceclient.NewTypedClient[*AppManifest, *AppManifestList](client, AppManifestKind()),
 	}
 }
 
-func NewAppManifestClientFromRegistry(registry *apiclient.ClientRegistry) (*AppManifestClient, error) {
+func NewAppManifestClientFromRegistry(registry *resourceclient.ClientRegistry) (*AppManifestClient, error) {
 	c, err := registry.ClientFor(AppManifestKind())
 	if err != nil {
 		return nil, err

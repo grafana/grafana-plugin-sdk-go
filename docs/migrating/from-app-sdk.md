@@ -22,7 +22,7 @@ Two ported apps show the result:
 
 - [example-todo-app](https://github.com/grafana/app-examples/pull/153): no v2 handlers. It
   registers admission and conversion handlers, and builds its clients with `grafanaclient.New` and
-  `apiclient.NewClientRegistry`.
+  `resourceclient.NewClientRegistry`.
 - [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): had v2
   `CallResource` and `CheckHealth` handlers, and moves them to a route and a v3 health check (see
   [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)). It also registers
@@ -43,9 +43,9 @@ these packages, including in generated code:
 | app-sdk | v3 |
 | --- | --- |
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
-| `k8s` (the resource client) | `apiclient` |
+| `k8s` (the resource client) | `resourceclient` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Run`. |
-| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `apiclient.NewClientRegistry(client, apiclient.DefaultClientConfig())` if handlers need resource clients. |
+| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
 | `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
@@ -95,7 +95,7 @@ annotation keys.
 | `obj.GetCreatedBy()`, `GetUpdatedBy()`, `GetUpdateTimestamp()` and their setters | `m, err := resource.Accessor(obj)`, then `m.GetCreatedBy()`, `m.GetUpdatedBy()`, `m.GetUpdatedTimestamp()` |
 | `obj.GetSpec()`, `GetSubresource("status")` on any object | `m.GetSpec()`, `m.GetStatus()`, `m.GetSubresource(name)`. Generated kinds keep their own `GetSpec` and subresource methods. |
 | `obj.Copy()` | `obj.DeepCopyObject()` |
-| `resource.Store`, `TypedStore`, `SimpleStore` | The generated `<Kind>Client` or `apiclient.Client`. Set status with `UpdateOptions{Subresource: "status"}` (or the generated `UpdateStatus`) after changing it through `resource.Accessor`. |
+| `resource.Store`, `TypedStore`, `SimpleStore` | The generated `<Kind>Client` or `resourceclient.Client`. Set status with `UpdateOptions{Subresource: "status"}` (or the generated `UpdateStatus`) after changing it through `resource.Accessor`. |
 | `resource.SubresourceStatus` | The string `"status"` |
 | `createdBy`, `updatedBy` and `updateTimestamp` in a kind's generated metadata type | Not fields. Read them through `resource.Accessor`. Custom metadata fields may not use those names. |
 
@@ -148,12 +148,12 @@ CLI in `package.json`, as the example apps do:
 ## Resource clients
 
 `TypedClient`, `NewTypedClient`, `NamespacedClient`, `NewNamespaced`, `UpdateObject`,
-and `ErrMissingResourceVersion` move from `resource` to `apiclient`.
+and `ErrMissingResourceVersion` move from `resource` to `resourceclient`.
 
 `Update` now checks the object's own `metadata.resourceVersion` when
 `UpdateOptions.ResourceVersion` is empty, so an update made from a stale copy returns a
 conflict. To write over the stored object, clear the object's resourceVersion first, or
-use `apiclient.UpdateObject`, which reads, changes and retries on conflict.
+use `resourceclient.UpdateObject`, which reads, changes and retries on conflict.
 `resource.ClientGenerator` is removed. Regenerate clients to use `FromRegistry` constructors:
 
 ```go
@@ -161,7 +161,7 @@ api, err := grafanaclient.New()
 if err != nil {
     return err
 }
-registry := apiclient.NewClientRegistry(api, apiclient.DefaultClientConfig())
+registry := resourceclient.NewClientRegistry(api, resourceclient.DefaultClientConfig())
 widgets, err := widgetv1.NewWidgetClientFromRegistry(registry)
 if err != nil {
     return err
@@ -177,7 +177,7 @@ Client options and identifiers remain in `resource`; it no longer implements cli
 - **Two SDKs in one binary.** app-sdk links plugin SDK v0, and both conflict with v3 at init. Every
   module the app imports that pulls in app-sdk or v0 has to go in the same change.
 - **Tests that use the Kubernetes client**, fake clientsets or envtest need rewriting against
-  `apiclient.APIClient` or a fake `resource.Client`. Call handlers with `plugin/plugintest`:
+  `resourceclient.APIClient` or a fake `resource.Client`. Call handlers with `plugin/plugintest`:
   `Admit`, `Convert`, and `CallRoute` with a request from `NewRouteRequest`.
 - **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
   It does not call v3 `CheckHealth` yet, so health checks report "not implemented".
