@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 )
 
 // ServeOpts registers the capabilities of a plugin process. Only configured services are registered.
@@ -16,9 +15,6 @@ type ServeOpts struct {
 	// Manifest optionally adds API-group audiences to the plugin ID for authentication.
 	// Signing keys and local-development authentication settings come from the environment.
 	Manifest []app.Manifest
-
-	// Tracing configuration
-	Tracing tracing.Opts
 
 	// The backend hooks
 	Handlers Handlers

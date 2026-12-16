@@ -54,8 +54,7 @@ type resourceRef struct {
 	ResourceVersion string `json:"resourceVersion,omitempty"`
 }
 
-// CheckHealth checks the
-// settings, and reports them with the namespace and the caller, so a request's identity and
+// CheckHealth checks the settings and optional upstream endpoint, and reports them with the namespace and the caller, so a request's identity and
 // settings are visible from the dev server.
 func (a *handlers) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 	user := "nobody (no access token)"
@@ -76,6 +75,9 @@ func (a *handlers) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthReq
 		status, message = pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
 	} else {
 		details.Amplitude = settings.Amplitude
+		if err := checkUpstream(ctx, obj, settings.URL); err != nil {
+			status, message = pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
+		}
 	}
 	raw, err := json.Marshal(details)
 	if err != nil {

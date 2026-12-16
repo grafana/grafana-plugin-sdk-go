@@ -51,8 +51,7 @@ type Options struct {
 	// Plugins are served on the plugin's gRPC server. Each must implement plugin.GRPCPlugin.
 	Plugins plugin.PluginSet
 
-	// Authentication configures how access tokens are checked. Manage resolves it from
-	// the environment (see auth.Settings.Resolve).
+	// Authentication is resolved by plugin.Serve before registration and serving.
 	Authentication auth.Settings
 
 	// Start begins background work when the gRPC server is initialized. Its returned function
@@ -90,10 +89,7 @@ func Manage(opts Options) error {
 		return ServeServer(ctx, opts, s, listener, adminListener)
 	}
 
-	opts, err := resolveAuthentication(opts)
-	if err != nil {
-		return err
-	}
+	logAuthentication(opts)
 
 	if s, enabled := standalone.ServerModeEnabled(opts.PluginID); enabled {
 		return serveStandalone(opts, s)
@@ -135,10 +131,7 @@ func ServeServer(ctx context.Context, opts Options, s ServerSettings, listener, 
 	defer adminListener.Close() //nolint:errcheck
 
 	opts.Authentication.RequireAccessToken = true
-	opts, err := resolveAuthentication(opts)
-	if err != nil {
-		return err
-	}
+	logAuthentication(opts)
 	if opts.Authentication.Authenticator == nil && !opts.Authentication.InsecureSkipAuthentication {
 		return fmt.Errorf("server mode needs signing keys to check access tokens: set %s or %s; for local development, set %s=true",
 			env.JWKSURL, env.JWKS, env.InsecureSkipAuthentication)
@@ -290,22 +283,15 @@ func serveStandalone(opts Options, info standalone.ServerSettings) error {
 	}
 }
 
-// resolveAuthentication resolves opts.Authentication from the environment, and logs how
-// requests are checked.
-func resolveAuthentication(opts Options) (Options, error) {
-	settings, err := opts.Authentication.Resolve(opts.PluginID)
-	if err != nil {
-		return opts, fmt.Errorf("authentication: %w", err)
-	}
-	opts.Authentication = settings
+// logAuthentication describes the resolved authentication settings.
+func logAuthentication(opts Options) {
 	switch {
-	case settings.Authenticator != nil:
-	case settings.InsecureSkipAuthentication:
+	case opts.Authentication.Authenticator != nil:
+	case opts.Authentication.InsecureSkipAuthentication:
 		logging.DefaultLogger.Warn("Access tokens are not checked: callers can claim any identity; use this only for local development", "pluginId", opts.PluginID)
 	default:
 		logging.DefaultLogger.Warn("No authenticator configured: plugin protocol v3 requests will be rejected; set "+env.JWKSURL+" or "+env.JWKS+"; for local development, set "+env.InsecureSkipAuthentication+"=true", "pluginId", opts.PluginID)
 	}
-	return opts, nil
 }
 
 // serverOptions returns the gRPC server options every mode uses, followed by custom: request

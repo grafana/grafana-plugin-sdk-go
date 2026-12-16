@@ -47,7 +47,7 @@ func setAPIAccessEnv(t *testing.T) {
 	t.Setenv(env.APIAccessRouterURL, "https://router.test")
 }
 
-func TestNewAPIClient(t *testing.T) {
+func TestClientAuthentication(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
@@ -81,7 +81,7 @@ func TestNewAPIClient(t *testing.T) {
 		},
 		{
 			name:    "missing credentials",
-			wantErr: "no credentials provided: set GF_API_ACCESS_TOKEN_EXCHANGE_URL+GF_API_ACCESS_CAP_TOKEN or GF_API_ACCESS_BEARER_TOKEN",
+			wantErr: "no token exchange credentials:",
 		},
 		{
 			name:    "partial exchange credentials do not fall back to bearer",
@@ -102,7 +102,7 @@ func TestNewAPIClient(t *testing.T) {
 		{
 			name:    "missing URL",
 			env:     map[string]string{env.APIAccessRouterURL: ""},
-			wantErr: "no url provided: set GF_API_ACCESS_ROUTER_URL",
+			wantErr: "no API server URL: set GF_API_ACCESS_ROUTER_URL",
 		},
 	}
 	for _, tt := range tests {
@@ -128,7 +128,7 @@ func TestNewAPIClient(t *testing.T) {
 			for key, value := range tt.env {
 				t.Setenv(key, value)
 			}
-			client, err := NewAPIClient("example.test", "grafana", "router.test")
+			client, err := New(WithAudiences("example.test", "grafana", "router.test"))
 			if err == nil {
 				var resp *http.Response
 				resp, err = getAPI(context.Background(), client, "/apis/example.test/v1/examples")
@@ -146,7 +146,7 @@ func TestNewAPIClient(t *testing.T) {
 	}
 }
 
-func TestNewAPIClient_TokenExchange(t *testing.T) {
+func TestClientAuthentication_TokenExchange(t *testing.T) {
 	tests := []struct {
 		name          string
 		additions     []string
@@ -160,6 +160,7 @@ func TestNewAPIClient_TokenExchange(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setAPIAccessEnv(t)
+			t.Setenv(env.APIAccessBearerToken, "unused-legacy-token")
 			var signerCalls atomic.Int32
 			signer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				signerCalls.Add(1)
@@ -196,7 +197,7 @@ func TestNewAPIClient_TokenExchange(t *testing.T) {
 			t.Setenv(env.APIAccessTokenExchangeURL, signer.URL)
 			t.Setenv(env.APIAccessCAPToken, "test-cap")
 
-			client, err := NewAPIClient(append([]string{"example.test", "grafana"}, tt.additions...)...)
+			client, err := New(WithAudiences(append([]string{"example.test", "grafana"}, tt.additions...)...), WithAllNamespaces())
 			require.NoError(t, err)
 			response, err := getAPI(context.Background(), client, "/apis/example.test/v1/examples")
 			assert.Equal(t, int32(1), signerCalls.Load())
@@ -223,7 +224,7 @@ func (c kubeConfigCaller) GetAccessToken() string { return c.accessToken }
 func (c kubeConfigCaller) GetIDToken() string     { return c.idToken }
 func (c kubeConfigCaller) GetNamespace() string   { return c.namespace }
 
-func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
+func TestClientAuthentication_ExchangesOnBehalfOfCaller(t *testing.T) {
 	scopedWildcard, err := auth.WithRequestNamespace(types.WithAuthInfo(context.Background(), kubeConfigCaller{accessToken: "caller-access-token", namespace: "*"}), "stacks-2")
 	require.NoError(t, err)
 	scopedBackground, err := auth.WithRequestNamespace(context.Background(), "stacks-2")
@@ -342,7 +343,7 @@ func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 			t.Setenv(env.APIAccessTokenExchangeURL, signer.URL)
 			t.Setenv(env.APIAccessCAPToken, "test-cap")
 
-			client, err := NewAPIClient("example.test", "grafana")
+			client, err := New(WithAudiences("example.test", "grafana"), WithAllNamespaces())
 			require.NoError(t, err)
 			request, err := client.NewRequest(tt.ctx, http.MethodGet, "/apis/example.test/v1/examples", nil)
 			require.NoError(t, err)
@@ -368,4 +369,11 @@ func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 			assert.Equal(t, int32(1), resourceCalls.Load())
 		})
 	}
+}
+
+func TestLegacyBearerCannotRequireCaller(t *testing.T) {
+	setAPIAccessEnv(t)
+	t.Setenv(env.APIAccessBearerToken, "test-token")
+	_, err := New(WithRequireCaller())
+	require.ErrorContains(t, err, "WithRequireCaller requires token exchange")
 }

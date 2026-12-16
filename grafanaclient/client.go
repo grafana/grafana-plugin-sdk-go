@@ -114,6 +114,9 @@ type Client struct {
 // opts applied in order. Each call acts on behalf of the caller of the request
 // its context belongs to, or as the plugin when there is no caller. New validates
 // the connection settings and requires outgoing API credentials.
+// Token exchange takes precedence. When no exchange is configured, the deprecated
+// GF_API_ACCESS_BEARER_TOKEN is supported as a static plugin credential; it does
+// not delegate callers and cannot be combined with WithRequireCaller.
 func New(opts ...Option) (*Client, error) {
 	o := envOptions()
 	for _, opt := range opts {
@@ -139,10 +142,7 @@ func New(opts ...Option) (*Client, error) {
 	if strings.HasSuffix(strings.TrimRight(base.Path, "/"), "/apis") {
 		return nil, errors.New("invalid base URL: the API server's root URL is required, without /apis")
 	}
-	wrap, err := auth.NewTransportWrapper(auth.TransportConfig{
-		Audiences:     o.audiences,
-		RequireCaller: o.requireCaller,
-	})
+	wrap, err := authenticationTransport(o)
 	if err != nil {
 		return nil, err
 	}

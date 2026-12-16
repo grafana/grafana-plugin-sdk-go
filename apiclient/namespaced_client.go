@@ -1,7 +1,8 @@
-package resource
+package apiclient
 
 import (
 	"context"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -9,13 +10,13 @@ import (
 
 // NamespacedClient is a typed client that is scoped to a single namespace.
 // It prevents the user from having to specify the namespace in every request.
-type NamespacedClient[T runtime.Object, L ListObject] struct {
+type NamespacedClient[T runtime.Object, L resource.ListObject] struct {
 	cli       *TypedClient[T, L]
 	namespace string
 }
 
 // NewNamespacedClient creates a new NamespacedClient.
-func NewNamespaced[T runtime.Object, L ListObject](cli *TypedClient[T, L], namespace string) *NamespacedClient[T, L] {
+func NewNamespaced[T runtime.Object, L resource.ListObject](cli *TypedClient[T, L], namespace string) *NamespacedClient[T, L] {
 	return &NamespacedClient[T, L]{
 		cli:       cli,
 		namespace: namespace,
@@ -23,20 +24,20 @@ func NewNamespaced[T runtime.Object, L ListObject](cli *TypedClient[T, L], names
 }
 
 // List lists all resources in the namespace.
-func (c *NamespacedClient[T, L]) List(ctx context.Context, opts ListOptions) (L, error) {
+func (c *NamespacedClient[T, L]) List(ctx context.Context, opts resource.ListOptions) (L, error) {
 	return c.cli.List(ctx, c.namespace, opts)
 }
 
 // Get gets a resource by name in the namespace.
 func (c *NamespacedClient[T, L]) Get(ctx context.Context, uid string) (T, error) {
-	return c.cli.Get(ctx, Identifier{
+	return c.cli.Get(ctx, resource.Identifier{
 		Namespace: c.namespace,
 		Name:      uid,
 	})
 }
 
 // Create creates a resource in the namespace.
-func (c *NamespacedClient[T, L]) Create(ctx context.Context, obj T, opts CreateOptions) (T, error) {
+func (c *NamespacedClient[T, L]) Create(ctx context.Context, obj T, opts resource.CreateOptions) (T, error) {
 	if err := c.setNamespace(obj); err != nil {
 		var res T
 		return res, err
@@ -54,7 +55,7 @@ func (c *NamespacedClient[T, L]) setNamespace(obj T) error {
 }
 
 // Update updates a resource in the namespace.
-func (c *NamespacedClient[T, L]) Update(ctx context.Context, obj T, opts UpdateOptions) (T, error) {
+func (c *NamespacedClient[T, L]) Update(ctx context.Context, obj T, opts resource.UpdateOptions) (T, error) {
 	if err := c.setNamespace(obj); err != nil {
 		var res T
 		return res, err
@@ -64,17 +65,17 @@ func (c *NamespacedClient[T, L]) Update(ctx context.Context, obj T, opts UpdateO
 
 // Patch patches a resource in the namespace.
 func (c *NamespacedClient[T, L]) Patch(
-	ctx context.Context, uid string, req PatchRequest, opts PatchOptions,
+	ctx context.Context, uid string, req resource.PatchRequest, opts resource.PatchOptions,
 ) (T, error) {
-	return c.cli.Patch(ctx, Identifier{
+	return c.cli.Patch(ctx, resource.Identifier{
 		Namespace: c.namespace,
 		Name:      uid,
 	}, req, opts)
 }
 
 // Delete deletes a resource in the namespace.
-func (c *NamespacedClient[T, L]) Delete(ctx context.Context, uid string, opts DeleteOptions) error {
-	return c.cli.Delete(ctx, Identifier{
+func (c *NamespacedClient[T, L]) Delete(ctx context.Context, uid string, opts resource.DeleteOptions) error {
+	return c.cli.Delete(ctx, resource.Identifier{
 		Namespace: c.namespace,
 		Name:      uid,
 	}, opts)
@@ -82,8 +83,8 @@ func (c *NamespacedClient[T, L]) Delete(ctx context.Context, uid string, opts De
 
 // SubresourceRequest makes a request to a resource's subresource path using the provided verb.
 // It returns the raw bytes of the response, or an error if the request returns an error.
-func (c *NamespacedClient[T, L]) SubresourceRequest(ctx context.Context, uid string, opts CustomRouteRequestOptions) ([]byte, error) {
-	return c.cli.SubresourceRequest(ctx, Identifier{
+func (c *NamespacedClient[T, L]) SubresourceRequest(ctx context.Context, uid string, opts resource.CustomRouteRequestOptions) ([]byte, error) {
+	return c.cli.SubresourceRequest(ctx, resource.Identifier{
 		Namespace: c.namespace,
 		Name:      uid,
 	}, opts)

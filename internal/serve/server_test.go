@@ -3,6 +3,9 @@ package serve
 import (
 	"context"
 	"errors"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -39,4 +42,21 @@ func TestAdminProbes(t *testing.T) {
 	ready.Store(false)
 	readyErr = nil
 	check("/readyz", 503)
+}
+
+// Serving consumes the resolved snapshot even if the environment has changed.
+func TestServeServerUsesResolvedAuthentication(t *testing.T) {
+	t.Setenv(env.JWKS, "not valid JSON")
+	t.Setenv(env.InsecureSkipAuthentication, "false")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+	admin, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = admin.Close() })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.NoError(t, ServeServer(ctx, Options{
+		Authentication: auth.Settings{InsecureSkipAuthentication: true},
+	}, ServerSettings{}, listener, admin))
 }

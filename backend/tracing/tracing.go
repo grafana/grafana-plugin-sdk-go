@@ -4,16 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
-
-// Opts contains settings for the trace provider and tracer setup that can be configured by the plugin developer.
-type Opts struct {
-	// CustomAttributes contains custom key value attributes used for the default OpenTelemetry trace provider.
-	CustomAttributes []attribute.KeyValue
-}
 
 // TraceIDFromContext returns the trace ID of the span in ctx, or "" if there is none, or if
 // requireSampled is true and the span is not sampled.

@@ -3,7 +3,6 @@ package serve
 import (
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
@@ -124,7 +123,7 @@ func TestGetTracingConfig(t *testing.T) {
 			require.Equal(t, tc.expEnabled, cfg.isEnabled())
 			require.Equal(t, tc.expCfg, cfg)
 
-			err := SetupTracer("test", tracing.Opts{})
+			err := SetupTracer("test")
 			require.NoError(t, err)
 
 			tp := otel.GetTracerProvider()

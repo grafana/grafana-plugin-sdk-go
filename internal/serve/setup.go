@@ -11,7 +11,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.25.0"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
@@ -138,15 +137,12 @@ func getTracerCustomAttributes(pluginID string) []attribute.KeyValue {
 }
 
 // SetupTracer sets up the global OTEL trace provider and tracer.
-func SetupTracer(pluginID string, tracingOpts tracing.Opts) error {
+func SetupTracer(pluginID string) error {
 	// Set up tracing
 	tracingCfg := getTracingConfig(buildinfo.GetBuildInfo)
 	if tracingCfg.isEnabled() {
-		// Append custom attributes to the default ones
-		tracingOpts.CustomAttributes = append(getTracerCustomAttributes(pluginID), tracingOpts.CustomAttributes...)
-
 		// Initialize global tracer provider
-		tp, err := tracerprovider.NewTracerProvider(tracingCfg.address, tracingCfg.sampler, tracingOpts)
+		tp, err := tracerprovider.NewTracerProvider(tracingCfg.address, tracingCfg.sampler, getTracerCustomAttributes(pluginID)...)
 		if err != nil {
 			return fmt.Errorf("new trace provider: %w", err)
 		}

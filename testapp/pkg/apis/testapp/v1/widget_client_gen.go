@@ -6,22 +6,23 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type WidgetClient struct {
-	client *resource.TypedClient[*Widget, *WidgetList]
+	client *apiclient.TypedClient[*Widget, *WidgetList]
 }
 
 func NewWidgetClient(client resource.Client) *WidgetClient {
 	return &WidgetClient{
-		client: resource.NewTypedClient[*Widget, *WidgetList](client, WidgetKind()),
+		client: apiclient.NewTypedClient[*Widget, *WidgetList](client, WidgetKind()),
 	}
 }
 
-func NewWidgetClientFromGenerator(generator resource.ClientGenerator) (*WidgetClient, error) {
-	c, err := generator.ClientFor(WidgetKind())
+func NewWidgetClientFromRegistry(registry *apiclient.ClientRegistry) (*WidgetClient, error) {
+	c, err := registry.ClientFor(WidgetKind())
 	if err != nil {
 		return nil, err
 	}

@@ -1,12 +1,14 @@
 package httpsettings
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 )
 
 const (
@@ -14,50 +16,38 @@ const (
 	secureDataCustomOptionsKey = "grafanaSecureData"
 )
 
-// AppOptions returns the [httpclient.Options] for an app instance's settings.
-func AppOptions(s *backend.AppInstanceSettings) (httpclient.Options, error) {
-	httpSettings, err := parse(s.JSONData, s.DecryptedSecureJSONData)
+// Options builds outbound HTTP options from a settings resource's spec.jsonData and
+// decrypted secure values. A nil resource uses the default HTTP options.
+// Basic authentication is configured by jsonData.basicAuth and jsonData.basicAuthUser,
+// with basicAuthPassword in the decrypted secure values.
+func Options(obj *pluginv3.ResourceObject) (httpclient.Options, error) {
+	httpSettings, err := readSettings(obj)
 	if err != nil {
 		return httpclient.Options{}, err
 	}
-
 	opts := httpSettings.options()
+	// Keep the HTTP middleware's metric and logging labels. Resource names replace UIDs,
+	// and the API group identifies the plugin's settings type.
+	opts.Labels["datasource_name"] = obj.GetName()
+	opts.Labels["datasource_uid"] = obj.GetName()
+	opts.Labels["datasource_type"] = obj.GetGroup()
 	setCustomOptions(&opts, httpSettings)
-
-	return opts, nil
+	opts.ProxyOptions, err = proxyOptions(obj, httpSettings.JSONData)
+	return opts, err
 }
 
-// DataSourceOptions returns the [httpclient.Options] for a data source instance's settings,
-// including its secure socks proxy, if the data source enables one.
-func DataSourceOptions(s *backend.DataSourceInstanceSettings) (httpclient.Options, error) {
-	httpSettings, err := parse(s.JSONData, s.DecryptedSecureJSONData)
-	if err != nil {
-		return httpclient.Options{}, err
+func readSettings(obj *pluginv3.ResourceObject) (*settings, error) {
+	var object struct {
+		Spec struct {
+			JSONData jsontext.Value `json:"jsonData"`
+		} `json:"spec"`
 	}
-
-	if s.BasicAuthEnabled {
-		httpSettings.BasicAuthEnabled = s.BasicAuthEnabled
-		httpSettings.BasicAuthUser = s.BasicAuthUser
-		httpSettings.BasicAuthPassword = s.DecryptedSecureJSONData["basicAuthPassword"]
-	} else if s.User != "" {
-		httpSettings.BasicAuthEnabled = true
-		httpSettings.BasicAuthUser = s.User
-		httpSettings.BasicAuthPassword = s.DecryptedSecureJSONData["password"]
+	if len(obj.GetRaw()) > 0 {
+		if err := json.Unmarshal(obj.GetRaw(), &object); err != nil {
+			return nil, fmt.Errorf("HTTP settings: %w", err)
+		}
 	}
-
-	opts := httpSettings.options()
-	opts.Labels["datasource_name"] = s.Name
-	opts.Labels["datasource_uid"] = s.UID
-	opts.Labels["datasource_type"] = s.Type
-
-	setCustomOptions(&opts, httpSettings)
-
-	opts.ProxyOptions, err = ProxyOptions(s)
-	if err != nil {
-		return opts, err
-	}
-
-	return opts, nil
+	return parse(object.Spec.JSONData, obj.GetDecryptedSecureValues())
 }
 
 func setCustomOptions(opts *httpclient.Options, httpSettings *settings) {
@@ -72,66 +62,64 @@ func setCustomOptions(opts *httpclient.Options, httpSettings *settings) {
 	}
 }
 
-// JSONData returns the instance's decoded jsonData from options built by [AppOptions] or
-// [DataSourceOptions], or nil.
+// JSONData returns spec.jsonData from options built by [Options], or nil.
 func JSONData(opts httpclient.Options) map[string]any {
 	jsonData, _ := opts.CustomOptions[dataCustomOptionsKey].(map[string]any)
 	return jsonData
 }
 
-// SecureJSONData returns the instance's decrypted secureJSONData from options built by
-// [AppOptions] or [DataSourceOptions], or nil.
+// SecureJSONData returns the resource's decrypted secure values from options built by [Options], or nil.
 func SecureJSONData(opts httpclient.Options) map[string]string {
 	secureJSONData, _ := opts.CustomOptions[secureDataCustomOptionsKey].(map[string]string)
 	return secureJSONData
 }
 
-// ProxyOptions returns the secure socks proxy options for a data source instance, or nil if the
-// data source does not enable the proxy. The proxy client configuration comes from the
-// GF_SECURE_SOCKS_DATASOURCE_PROXY_* environment variables (see package env).
-func ProxyOptions(s *backend.DataSourceInstanceSettings) (*proxy.Options, error) {
-	return proxyOptions(s)
-}
-
-// ProxyClient returns a secure socks proxy client for a data source instance, for connections
-// that do not go through an HTTP client built from [DataSourceOptions].
-func ProxyClient(s *backend.DataSourceInstanceSettings) (proxy.Client, error) {
-	proxyOpts, err := ProxyOptions(s)
+// ProxyOptions returns the secure socks proxy options for a settings resource, or nil
+// when spec.jsonData.enableSecureSocksProxy is false. The proxy client configuration comes
+// from the GF_SECURE_SOCKS_DATASOURCE_PROXY_* environment variables (see package env).
+func ProxyOptions(obj *pluginv3.ResourceObject) (*proxy.Options, error) {
+	s, err := readSettings(obj)
 	if err != nil {
 		return nil, err
 	}
+	return proxyOptions(obj, s.JSONData)
+}
 
+// ProxyClient returns a secure socks proxy client for connections that do not go through
+// an HTTP client built from [Options].
+func ProxyClient(obj *pluginv3.ResourceObject) (proxy.Client, error) {
+	proxyOpts, err := ProxyOptions(obj)
+	if err != nil {
+		return nil, err
+	}
 	return proxy.New(proxyOpts), nil
 }
 
-func proxyOptions(s *backend.DataSourceInstanceSettings) (*proxy.Options, error) {
+func proxyOptions(obj *pluginv3.ResourceObject, dat map[string]any) (*proxy.Options, error) {
 	opts := &proxy.Options{}
-
-	var dat map[string]any
-	if s.JSONData != nil {
-		if err := json.Unmarshal(s.JSONData, &dat); err != nil {
-			return nil, err
-		}
-	}
 
 	opts.Enabled = proxy.SecureSocksProxyEnabledOnDS(dat)
 	if !opts.Enabled {
 		return nil, nil
 	}
 
-	opts.DatasourceName = s.Name
-	opts.DatasourceType = s.Type
+	opts.DatasourceName = obj.GetName()
+	opts.DatasourceType = obj.GetGroup()
 
 	opts.Auth = &proxy.AuthOptions{}
 	opts.Timeouts = &proxy.TimeoutOptions{}
 	if v, exists := dat["secureSocksProxyUsername"]; exists {
-		opts.Auth.Username = v.(string)
+		username, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("secureSocksProxyUsername must be a string")
+		}
+		opts.Auth.Username = username
 	} else {
-		// default username is the datasource uid
-		opts.Auth.Username = s.UID
+		// The resource name is the stable settings identifier.
+		opts.Auth.Username = obj.GetName()
 	}
 
-	if v, exists := s.DecryptedSecureJSONData["secureSocksProxyPassword"]; exists {
+	if v, exists := obj.GetDecryptedSecureValues()["secureSocksProxyPassword"]; exists {
 		opts.Auth.Password = v
 	}
 

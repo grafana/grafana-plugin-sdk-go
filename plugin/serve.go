@@ -40,13 +40,13 @@ func Serve(opts ServeOpts) error {
 	if err != nil {
 		return err
 	}
-	settings := auth.Settings{Audiences: manifestAudiences(opts.Manifest)}
+	settings := auth.Settings{Audiences: manifestGroups(opts.Manifest)}
 	authentication, err := settings.Resolve(opts.PluginID)
 	if err != nil {
 		return err
 	}
 	serve.SetupPluginEnvironment(opts.PluginID)
-	if err := serve.SetupTracer(opts.PluginID, opts.Tracing); err != nil {
+	if err := serve.SetupTracer(opts.PluginID); err != nil {
 		return fmt.Errorf("setup tracer: %w", err)
 	}
 	healthy := func(ctx context.Context) error {
@@ -158,18 +158,18 @@ func checkRunners(ctx context.Context, runners []Runnable) error {
 	return errors.Join(errs...)
 }
 
-// manifestAudiences combines the audiences of all supplied manifests.
-func manifestAudiences(manifests []app.Manifest) []string {
-	var audiences []string
+// manifestGroups returns the API groups served by the supplied manifests.
+// Dependencies and outgoing token audiences do not describe services this plugin serves.
+func manifestGroups(manifests []app.Manifest) []string {
+	var groups []string
 	for _, manifest := range manifests {
 		if manifest.ManifestData == nil {
 			continue
 		}
-		for _, audience := range app.TokenExchangeAudiences(*manifest.ManifestData) {
-			if audience != "" && !slices.Contains(audiences, audience) {
-				audiences = append(audiences, audience)
-			}
+		group := manifest.ManifestData.Group
+		if group != "" && !slices.Contains(groups, group) {
+			groups = append(groups, group)
 		}
 	}
-	return audiences
+	return groups
 }

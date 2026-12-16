@@ -261,20 +261,6 @@ type CustomRouteClient interface {
 	ClusteredRequest(ctx context.Context, opts CustomRouteRequestOptions) ([]byte, error)
 }
 
-// ClientGenerator is used for creating clients to interface with given schemas
-type ClientGenerator interface {
-	// ClientFor returns a Client for the provided Schema. This returned Client is not guaranteed to be unique,
-	// and can be shared by other ClientFor calls.
-	ClientFor(Kind) (Client, error)
-	// GetCustomRouteClient returns a Client for the provided GroupVersion. This returned Client is not guaranteed to be unique,
-	// and can be shared by other ClientForGV calls.
-	GetCustomRouteClient(schema.GroupVersion, string) (CustomRouteClient, error)
-	// DiscoveryClient returns a DiscoveryClient that can be used to inspect API groups exposed by the
-	// underlying API server. Implementations may keep per-group clients internally to handle
-	// setups where different groups are routed to different hosts.
-	DiscoveryClient() (DiscoveryClient, error)
-}
-
 // DiscoveryClient inspects the API groups and resources exposed by the underlying API server.
 type DiscoveryClient interface {
 	// PreferredVersion returns the APIResourceList for the preferred version of the given API group.

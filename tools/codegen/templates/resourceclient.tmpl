@@ -9,23 +9,24 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{ range .Imports }}
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
+"github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{ range .Imports }}
 	{{.Alias}} "{{.Path}}"{{ end }}
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type {{.KindName}}Client struct {
-	client *resource.TypedClient[*{{.KindName}}, *{{.KindName}}List]
+	client *apiclient.TypedClient[*{{.KindName}}, *{{.KindName}}List]
 }
 
 func New{{.KindName}}Client(client resource.Client) *{{.KindName}}Client {
 	return &{{.KindName}}Client{
-		client: resource.NewTypedClient[*{{.KindName}}, *{{.KindName}}List](client, {{.KindPrefix}}Kind()),
+		client: apiclient.NewTypedClient[*{{.KindName}}, *{{.KindName}}List](client, {{.KindPrefix}}Kind()),
 	}
 }
 
-func New{{.KindName}}ClientFromGenerator(generator resource.ClientGenerator) (*{{.KindName}}Client, error) {
-	c, err := generator.ClientFor({{.KindPrefix}}Kind())
+func New{{.KindName}}ClientFromRegistry(registry *apiclient.ClientRegistry) (*{{.KindName}}Client, error) {
+	c, err := registry.ClientFor({{.KindPrefix}}Kind())
 	if err != nil {
 		return nil, err
 	}

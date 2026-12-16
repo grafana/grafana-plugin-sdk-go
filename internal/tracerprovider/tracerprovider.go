@@ -16,8 +16,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
-
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
 )
 
 // TracerProvider provides a tracer that can be used to instrument a plugin with tracing.
@@ -72,7 +70,7 @@ func newOtelExporter(address string) (tracesdk.SpanExporter, error) {
 
 // NewTracerProvider returns a new TracerProvider depending on the specified address.
 // It returns a noopTracerProvider if the address is empty, otherwise it returns a new OpenTelemetry TracerProvider.
-func NewTracerProvider(address string, samplerOpts SamplerOptions, opts tracing.Opts) (TracerProvider, error) {
+func NewTracerProvider(address string, samplerOpts SamplerOptions, attributes ...attribute.KeyValue) (TracerProvider, error) {
 	if address == "" {
 		return NewNoOpTracerProvider(), nil
 	}
@@ -84,7 +82,7 @@ func NewTracerProvider(address string, samplerOpts SamplerOptions, opts tracing.
 	if err != nil {
 		return nil, fmt.Errorf("new otel SamplerType: %w", err)
 	}
-	tp, err := newOtelTracerProvider(exp, sampler, opts.CustomAttributes...)
+	tp, err := newOtelTracerProvider(exp, sampler, attributes...)
 	if err != nil {
 		return nil, err
 	}

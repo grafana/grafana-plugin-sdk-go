@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// API access: the plugin's clients for Grafana's /apis (see grafanaclient and grafanaclient.NewAPIClient).
+// API access: the plugin's clients for Grafana's /apis (see grafanaclient and grafanaclient.New).
 const (
 	// APIAccessRouterURL is the root URL of the API server the plugin's
 	// clients call, without /apis: clients add /apis/... to it. It may have a

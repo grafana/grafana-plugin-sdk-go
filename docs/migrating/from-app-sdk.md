@@ -26,14 +26,14 @@ These examples predate direct handler registration. Each pull request names the 
 Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v3/` for
 these packages, including in generated code:
 
-`app`, `plugin`, `resource`, `health`, `metrics`, `routes`, `searchfields`
+`app`, `plugin`, `resource`, `metrics`, `routes`, `searchfields`
 
 | app-sdk | v3 |
 | --- | --- |
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `apiclient` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Serve`. |
-| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.NewAPIClient(app.TokenExchangeAudiences(manifest)...)`, then `apiclient.NewClientRegistry(client, apiclient.DefaultClientConfig())` if handlers need resource clients. |
+| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `apiclient.NewClientRegistry(client, apiclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
 | `simple.SetTraceProvider` | Removed. `plugin.Serve` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
@@ -41,10 +41,17 @@ these packages, including in generated code:
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
 | `k8s.Converter`, `k8s.RawKind` | Implement `pluginv3.ConversionServiceServer` directly. |
 | Webhook servers for admission and conversion | Set `ServeOpts.Handlers.Admission` and `ServeOpts.Handlers.Conversion` to generated service implementations. |
+| `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginv3.AdmissionServiceServer` using generated requests and responses. |
+| `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `ServeOpts.Runners`; `plugin.Serve` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
 | Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |
 
 ## Background work and health
+
+Construct Grafana clients with `grafanaclient.New`. For background calls, set a request namespace
+with `auth.WithRequestNamespace`, or explicitly opt into `grafanaclient.WithAllNamespaces()`.
+Token exchange takes precedence over deprecated bearer credentials; partial exchange configuration
+returns an error. `WithRequireCaller()` requires token exchange.
 
 Register `plugin.Runnable` values in `ServeOpts.Runners`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
 They start with the server without an API-client prerequisite, and must return when canceled.
@@ -52,8 +59,8 @@ They start with the server without an API-client prerequisite, and must return w
 Selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
 Authentication uses the environment and the plugin ID from `ServeOpts.PluginID` or build info.
-Supply manifests in `ServeOpts.Manifest` to add audiences from their API groups and permissions
-through `app.TokenExchangeAudiences`.
+Supply manifests in `ServeOpts.Manifest` to accept their served API groups.
+`app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ## Objects and metadata
 
@@ -122,11 +129,33 @@ app-sdk CLI, which writes app-sdk imports. Until create-plugin switches, point t
 CLI in `package.json`, as the example apps do:
 `"generate:kinds": "go tool grafana-plugin-sdk generate --source kinds"`.
 
+## Resource clients
+
+`TypedClient`, `NewTypedClient`, `NamespacedClient`, `NewNamespaced`, `UpdateObject`,
+and `ErrMissingResourceVersion` move from `resource` to `apiclient`.
+`resource.ClientGenerator` is removed. Regenerate clients to use `FromRegistry` constructors:
+
+```go
+api, err := grafanaclient.New()
+if err != nil {
+    return err
+}
+registry := apiclient.NewClientRegistry(api, apiclient.DefaultClientConfig())
+widgets, err := widgetv1.NewWidgetClientFromRegistry(registry)
+if err != nil {
+    return err
+}
+widget, err := widgets.Get(ctx, resource.Identifier{Namespace: "stacks-1", Name: "example"})
+```
+
+Generated clients also accept a `resource.Client` directly for tests and custom implementations.
+Client options and identifiers remain in `resource`; it no longer implements client behavior.
+
 ## Things to watch for
 
 - **Two SDKs in one binary.** app-sdk links plugin SDK v0, and both conflict with v3 at init. Every
   module the app imports that pulls in app-sdk or v0 has to go in the same change.
 - **Tests that use the Kubernetes client**, fake clientsets or envtest need rewriting against
-  `apiclient` or a fake `resource.ClientGenerator`.
+  `apiclient.APIClient` or a fake `resource.Client`.
 - **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
   It does not call v3 `CheckHealth` yet, so health checks report "not implemented".

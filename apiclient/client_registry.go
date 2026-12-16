@@ -9,10 +9,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
-var _ resource.ClientGenerator = &ClientRegistry{}
-
 // NewClientRegistry returns a new ClientRegistry which makes clients that send their requests with api.
-// In a plugin, api is the client from grafanaclient.NewAPIClient.
+// In a plugin, api is the client from grafanaclient.New.
 func NewClientRegistry(api APIClient, clientConfig ClientConfig) *ClientRegistry {
 	return &ClientRegistry{
 		api:          api,
@@ -21,7 +19,7 @@ func NewClientRegistry(api APIClient, clientConfig ClientConfig) *ClientRegistry
 	}
 }
 
-// ClientRegistry implements resource.ClientGenerator. Its clients share one APIClient. Their request
+// ClientRegistry constructs resource and route clients sharing one APIClient. Their request
 // metrics are registered with prometheus.DefaultRegisterer.
 type ClientRegistry struct {
 	api             APIClient

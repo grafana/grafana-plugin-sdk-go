@@ -9,6 +9,8 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -145,6 +147,38 @@ func TestCheckHealth(t *testing.T) {
 			require.Contains(t, res.GetMessage(), "settings:", jsonData)
 		}
 	})
+}
+
+func TestCheckHealthUpstream(t *testing.T) {
+	c := serve(t)
+	for _, code := range []int{http.StatusOK, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				user, password, ok := r.BasicAuth()
+				if !ok || user != "testapp" || password != "upstream-password" || r.Header.Get("X-Api-Key") != "upstream-key" {
+					t.Error("upstream did not receive the configured credentials")
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				w.WriteHeader(code)
+			}))
+			defer upstream.Close()
+			data, err := json.Marshal(map[string]any{
+				"url": upstream.URL, "basicAuth": true, "basicAuthUser": "testapp", "httpHeaderName1": "X-Api-Key",
+			})
+			require.NoError(t, err)
+			obj := settingsObject(string(data))
+			obj.SetDecryptedSecureValues(map[string]string{"basicAuthPassword": "upstream-password", "httpHeaderValue1": "upstream-key"})
+			res, err := c.diagnostics.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: obj}.Build())
+			require.NoError(t, err)
+			if code == http.StatusOK {
+				require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+			} else {
+				require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
+				require.Contains(t, res.GetMessage(), "HTTP 503")
+			}
+		})
+	}
 }
 
 // settingsObject is the app's settings object in the default namespace, with jsonData.

@@ -46,7 +46,7 @@ func TestServeDirectHandlers(t *testing.T) {
 	want := errors.New("server stopped")
 	manage = func(opts internalserve.Options) error {
 		require.Equal(t, "example", opts.PluginID)
-		require.Equal(t, []string{"example.grafana.app", "grafana"}, opts.Authentication.Audiences)
+		require.Equal(t, []string{"example.grafana.app"}, opts.Authentication.Audiences)
 		require.True(t, opts.Authentication.InsecureSkipAuthentication)
 		server := grpc.NewServer()
 		defer server.Stop()
@@ -255,38 +255,25 @@ func TestServeRunnerHealth(t *testing.T) {
 	}
 }
 
-func TestRunnerGroupHealth(t *testing.T) {
+func TestRunnerHealthErrors(t *testing.T) {
 	firstErr, secondErr := errors.New("first stalled"), errors.New("second stalled")
-	first := healthTestRunner{testRunner: testRunner{name: "first"}, check: func(ctx context.Context) error {
-		require.Same(t, t.Context(), ctx)
-		return firstErr
-	}}
-	second := healthTestRunner{testRunner: testRunner{name: "second"}, check: func(context.Context) error { return secondErr }}
-	multi := NewMultiRunner()
-	multi.AddRunnable(first)
-	multi.AddRunnable(NewSingletonRunner(second, false))
-	err := multi.HealthCheck(t.Context())
+	runners := []Runnable{
+		healthTestRunner{testRunner: testRunner{name: "first"}, check: func(ctx context.Context) error {
+			require.Same(t, t.Context(), ctx)
+			return firstErr
+		}},
+		healthTestRunner{testRunner: testRunner{name: "second"}, check: func(context.Context) error { return secondErr }},
+	}
+	err := checkRunners(t.Context(), runners)
 	require.ErrorIs(t, err, firstErr)
 	require.ErrorIs(t, err, secondErr)
 	require.ErrorContains(t, err, "first")
 	require.ErrorContains(t, err, "second")
-
-	dynamic := NewDynamicMultiRunner()
-	// Removing a runner from its check must not deadlock.
-	child := &healthTestRunner{testRunner: testRunner{name: "dynamic-child"}}
-	child.check = func(context.Context) error {
-		dynamic.RemoveRunnable(child)
-		return firstErr
-	}
-	dynamic.AddRunnable(child)
-	var runner Runnable = dynamic
-	require.ErrorIs(t, runner.HealthCheck(t.Context()), firstErr)
-	require.NoError(t, runner.HealthCheck(t.Context()))
 }
 
-func TestManifestAudiences(t *testing.T) {
-	require.Empty(t, manifestAudiences(nil))
-	require.Empty(t, manifestAudiences([]app.Manifest{{}}))
+func TestManifestGroups(t *testing.T) {
+	require.Empty(t, manifestGroups(nil))
+	require.Empty(t, manifestGroups([]app.Manifest{{}}))
 	manifests := []app.Manifest{
 		app.NewEmbeddedManifest(app.ManifestData{
 			Group: "first.app",
@@ -296,10 +283,12 @@ func TestManifestAudiences(t *testing.T) {
 			},
 		}),
 		{},
+		app.NewEmbeddedManifest(app.ManifestData{Group: "first.app"}),
+		app.NewEmbeddedManifest(app.ManifestData{}),
 		app.NewEmbeddedManifest(app.ManifestData{
 			Group:            "second.app",
 			ExtraPermissions: &app.Permissions{AccessKinds: []app.KindPermission{{Group: "shared.app"}, {Group: "first.app"}}},
 		}),
 	}
-	require.Equal(t, []string{"first.app", "grafana", "shared.app", "delegated.app", "second.app"}, manifestAudiences(manifests))
+	require.Equal(t, []string{"first.app", "second.app"}, manifestGroups(manifests))
 }

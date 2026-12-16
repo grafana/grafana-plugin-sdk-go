@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -21,8 +22,8 @@ func NewCustomRouteClient(client resource.CustomRouteClient) *CustomRouteClient 
 	return &CustomRouteClient{client}
 }
 
-func NewCustomRouteClientFromGenerator(generator resource.ClientGenerator, defaultNamespace string) (*CustomRouteClient, error) {
-	client, err := generator.GetCustomRouteClient(schema.GroupVersion{
+func NewCustomRouteClientFromRegistry(registry *apiclient.ClientRegistry, defaultNamespace string) (*CustomRouteClient, error) {
+	client, err := registry.GetCustomRouteClient(schema.GroupVersion{
 		Group:   "testapp.grafana.app",
 		Version: "v1",
 	}, defaultNamespace)

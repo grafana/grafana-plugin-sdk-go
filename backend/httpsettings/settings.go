@@ -1,7 +1,7 @@
 package httpsettings
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"time"
@@ -9,7 +9,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 )
 
-// settings holds the HTTP settings decoded from an instance's jsonData and secureJSONData.
+// settings holds the HTTP settings decoded from a resource's spec.jsonData and decrypted secure values.
 type settings struct {
 	Access            string
 	URL               string
@@ -104,7 +104,7 @@ func (s *settings) options() httpclient.Options {
 }
 
 //gocyclo:ignore
-func parse(jsonData json.RawMessage, secureJSONData map[string]string) (*settings, error) {
+func parse(jsonData []byte, secureJSONData map[string]string) (*settings, error) {
 	s := &settings{
 		Header: http.Header{},
 	}
