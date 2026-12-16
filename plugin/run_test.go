@@ -211,7 +211,7 @@ func TestRunRunnerHealth(t *testing.T) {
 				runners := []Runnable{}
 				for _, name := range []string{"worker", "other"} {
 					runners = append(runners, healthTestRunner{
-						testRunner: testRunner{name: name},
+						name: name,
 						check: func(ctx context.Context) error {
 							require.Same(t, t.Context(), ctx)
 							checked = append(checked, name)
@@ -259,11 +259,11 @@ func TestRunRunnerHealth(t *testing.T) {
 func TestRunnerHealthErrors(t *testing.T) {
 	firstErr, secondErr := errors.New("first stalled"), errors.New("second stalled")
 	runners := []Runnable{
-		healthTestRunner{testRunner: testRunner{name: "first"}, check: func(ctx context.Context) error {
+		healthTestRunner{name: "first", check: func(ctx context.Context) error {
 			require.Same(t, t.Context(), ctx)
 			return firstErr
 		}},
-		healthTestRunner{testRunner: testRunner{name: "second"}, check: func(context.Context) error { return secondErr }},
+		healthTestRunner{name: "second", check: func(context.Context) error { return secondErr }},
 	}
 	err := checkRunners(t.Context(), runners)
 	require.ErrorIs(t, err, firstErr)

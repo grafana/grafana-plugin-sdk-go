@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -146,16 +145,12 @@ func TestCopyObjectInto(t *testing.T) {
 
 func TestCopyObject(t *testing.T) {
 	full := &TypedSpecStatusObject[ComplexTestObject, ComplexTestObjectChild]{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "ComplexTestObject",
-			APIVersion: "foo/v1",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "foo",
-			Namespace: "bar",
-			Labels: map[string]string{
-				"foo": "bar",
-			},
+		Kind:       "ComplexTestObject",
+		APIVersion: "foo/v1",
+		Name:       "foo",
+		Namespace:  "bar",
+		Labels: map[string]string{
+			"foo": "bar",
 		},
 		Spec: ComplexTestObject{
 			Slice: []ComplexTestObject{{

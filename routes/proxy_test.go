@@ -72,7 +72,7 @@ func TestProxyTargetFromOperation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var raw any
 			require.NoError(t, json.Unmarshal([]byte(tt.value), &raw))
-			op := &spec3.Operation{VendorExtensible: spec.VendorExtensible{Extensions: spec.Extensions{ExtensionProxy: raw}}}
+			op := &spec3.Operation{Extensions: spec.Extensions{ExtensionProxy: raw}}
 			target, declared, err := ProxyTargetFromOperation(op)
 			require.True(t, declared)
 			if tt.wantErr != "" {

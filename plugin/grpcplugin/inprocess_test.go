@@ -55,7 +55,7 @@ func testTokens(t *testing.T) (sign func(audience string) string, authenticator 
 		signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key}, (&jose.SignerOptions{}).WithType(jose.ContentType(authn.TokenTypeAccess)).WithHeader("kid", "test"))
 		require.NoError(t, err)
 		claims := authn.AccessTokenClaims{Namespace: "stacks-1", Actor: &authn.ActorClaims{
-			Subject: "user:alice", IDTokenClaims: authn.IDTokenClaims{Type: types.TypeUser, Identifier: "alice"},
+			Subject: "user:alice", Type: types.TypeUser, Identifier: "alice",
 		}}
 		token, err := jwt.Signed(signer).Claims(jwt.Claims{Subject: "access-policy:app", Audience: jwt.Audience{audience}, Expiry: jwt.NewNumericDate(time.Now().Add(time.Hour))}).Claims(claims).Serialize()
 		require.NoError(t, err)

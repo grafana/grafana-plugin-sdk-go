@@ -296,11 +296,9 @@ func TestValidate(t *testing.T) {
 // A path parameter declared on the operation is left alone; only the path is
 // rewritten for matching.
 func TestParseKeepsDeclaredOperations(t *testing.T) {
-	op := &spec3.Operation{OperationProps: spec3.OperationProps{
-		Parameters: []*spec3.Parameter{{ParameterProps: spec3.ParameterProps{
-			Name: "flag-key", In: "path", Required: true, Schema: spec.StringProperty(),
-		}}},
-	}}
+	op := &spec3.Operation{
+		Parameters: []*spec3.Parameter{{
+			Name: "flag-key", In: "path", Required: true, Schema: spec.StringProperty()}}}
 	routes, _ := Parse(testVersion(map[string]spec3.PathProps{"/flags/{flag-key}": {Get: op}}), Options{})
 	require.Same(t, op, routes[0].Operations.Get)
 }

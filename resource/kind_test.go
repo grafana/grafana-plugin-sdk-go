@@ -8,7 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
@@ -135,27 +134,19 @@ func TestJSONCodec_Read(t *testing.T) {
 		name:  "mostly empty",
 		input: []byte(`{"kind":"Foo","apiVersion":"foo.bar/v1","metadata":{"namespace":"ns","name":"bar"}}`),
 		obj: &UntypedObject{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Foo",
-				APIVersion: "foo.bar/v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "ns",
-				Name:      "bar",
-			},
+			Kind:       "Foo",
+			APIVersion: "foo.bar/v1",
+			Namespace:  "ns",
+			Name:       "bar",
 		},
 	}, {
 		name:  "simple",
 		input: []byte(`{"kind":"Foo","apiVersion":"foo.bar/v1","metadata":{"namespace":"ns","name":"bar"},"spec":{"foo":{"inner":"bar"}},"status":{"bar":"foo"}}`),
 		obj: &UntypedObject{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Foo",
-				APIVersion: "foo.bar/v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "ns",
-				Name:      "bar",
-			},
+			Kind:         "Foo",
+			APIVersion:   "foo.bar/v1",
+			Namespace:    "ns",
+			Name:         "bar",
 			Spec:         map[string]any{"foo": map[string]any{"inner": "bar"}},
 			Subresources: map[string]json.RawMessage{"status": []byte(`{"bar":"foo"}`)},
 		},
