@@ -27,7 +27,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 const delegationGroup = "example.grafana.app"
@@ -217,7 +216,7 @@ func TestWithAuthenticationValidatesOptions(t *testing.T) {
 	exchanger := authn.NewStaticTokenExchanger("token")
 	for _, tt := range []struct {
 		name string
-		next service.Client
+		next Client
 		opts ClientV3Options
 		want string
 	}{
@@ -234,7 +233,7 @@ func TestWithAuthenticationValidatesOptions(t *testing.T) {
 	}
 }
 
-func callDelegationMethod(ctx context.Context, client service.Client, method string) error {
+func callDelegationMethod(ctx context.Context, client Client, method string) error {
 	switch method {
 	case pluginKeyAdmission:
 		_, err := client.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), ObjectBytes: delegationObject}.Build())
@@ -253,7 +252,7 @@ func callDelegationMethod(ctx context.Context, client service.Client, method str
 		}
 		for {
 			_, err = stream.Recv()
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			if err != nil {

@@ -3,23 +3,21 @@ package plugin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/status"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 type testRunner struct {
@@ -27,10 +25,13 @@ type testRunner struct {
 	run  func(context.Context) error
 }
 
+func (r testRunner) HealthCheck(context.Context) error { return nil }
+
 func (r testRunner) Target() string                { return r.name }
 func (r testRunner) Run(ctx context.Context) error { return r.run(ctx) }
 
 func TestServeDirectHandlers(t *testing.T) {
+	t.Setenv(string(env.InsecureSkipAuthentication), "true")
 	t.Setenv(string(env.JWKS), "")
 	t.Setenv(string(env.JWKSURL), "")
 	old := manage
@@ -45,13 +46,13 @@ func TestServeDirectHandlers(t *testing.T) {
 	want := errors.New("server stopped")
 	manage = func(opts internalserve.Options) error {
 		require.Equal(t, "example", opts.PluginID)
-		require.Equal(t, []string{"example.grafana.app"}, opts.Authentication.Audiences)
+		require.Equal(t, []string{"example.grafana.app", "grafana"}, opts.Authentication.Audiences)
 		require.True(t, opts.Authentication.InsecureSkipAuthentication)
 		server := grpc.NewServer()
 		defer server.Stop()
 		names, err := internalserve.RegisterPlugins(server, opts.Plugins)
 		require.NoError(t, err)
-		require.Len(t, names, 5)
+		require.Equal(t, []string{"v3-diagnostics"}, names)
 		stop := opts.Start(t.Context())
 		defer stop()
 		select {
@@ -62,7 +63,7 @@ func TestServeDirectHandlers(t *testing.T) {
 		return want
 	}
 	err := Serve(ServeOpts{
-		PluginID: "example", Authentication: &auth.Settings{Audiences: []string{"example.grafana.app"}, InsecureSkipAuthentication: true},
+		PluginID: "example", Manifest: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
 		Runners: []Runnable{runner},
 	})
 	require.ErrorIs(t, err, want)
@@ -101,32 +102,6 @@ func TestSelectRunners(t *testing.T) {
 	require.Equal(t, []string{"one", "two"}, parseTargets(" one, two,one,, "))
 }
 
-func TestDiagnostics(t *testing.T) {
-	handler := NewDiagnosticsHandler(nil)
-	_, err := handler.CheckHealth(t.Context(), &pluginv3.CheckHealthRequest{})
-	require.Equal(t, codes.Unimplemented, status.Code(err))
-	registry := prometheus.NewRegistry()
-	counter := prometheus.NewCounter(prometheus.CounterOpts{Name: "serve_test_total", Help: "test"})
-	registry.MustRegister(counter)
-	counter.Inc()
-	previous := prometheus.DefaultGatherer
-	prometheus.DefaultGatherer = registry
-	t.Cleanup(func() { prometheus.DefaultGatherer = previous })
-	res, err := handler.CollectMetrics(t.Context(), &pluginv3.CollectMetricsRequest{})
-	require.NoError(t, err)
-	require.Contains(t, string(res.GetMetrics()), "serve_test_total 1")
-	request := pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Name: new("settings")}.Build()}.Build()
-	expected := pluginv3.CheckHealthResponse_builder{Message: new("checked")}.Build()
-	handler = NewDiagnosticsHandler(service.HealthCheckFunc(func(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-		require.Same(t, request, req)
-		require.Same(t, t.Context(), ctx)
-		return expected, nil
-	}))
-	got, err := handler.CheckHealth(t.Context(), request)
-	require.NoError(t, err)
-	require.Same(t, expected, got)
-}
-
 func TestServeServerLifecycle(t *testing.T) {
 	t.Setenv(string(env.JWKS), "")
 	t.Setenv(string(env.JWKSURL), "")
@@ -137,6 +112,7 @@ func TestServeServerLifecycle(t *testing.T) {
 	defer cancel()
 	started, stopped := make(chan struct{}), make(chan struct{})
 	serverDone := make(chan error, 1)
+	var unhealthy atomic.Bool
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	admin, err := net.Listen("tcp", "127.0.0.1:0")
@@ -149,13 +125,21 @@ func TestServeServerLifecycle(t *testing.T) {
 		serverDone <- Serve(ServeOpts{
 			PluginID: "test",
 			Handlers: Handlers{
-				Health: service.HealthCheckFunc(func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+				Health: HealthCheckFunc(func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 					return pluginv3.CheckHealthResponse_builder{Status: pluginv3.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
 				}),
 			},
 			Healthy: func(context.Context) error { return nil },
 			Ready:   func(context.Context) error { return errors.New("warming up") },
-			Runners: []Runnable{testRunner{"worker", func(ctx context.Context) error { close(started); <-ctx.Done(); close(stopped); return nil }}},
+			Runners: []Runnable{healthTestRunner{
+				testRunner: testRunner{"worker", func(ctx context.Context) error { close(started); <-ctx.Done(); close(stopped); return nil }},
+				check: func(context.Context) error {
+					if unhealthy.Load() {
+						return errors.New("stuck")
+					}
+					return nil
+				},
+			}},
 		})
 	}()
 	t.Cleanup(func() {
@@ -187,10 +171,135 @@ func TestServeServerLifecycle(t *testing.T) {
 	res, err := pluginv3.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginv3.CheckHealthRequest{})
 	require.NoError(t, err)
 	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus())
+	unhealthy.Store(true)
+	httpRes, err := httpClient.Get("http://" + admin.Addr().String() + "/healthz")
+	require.NoError(t, err)
+	require.Equal(t, http.StatusServiceUnavailable, httpRes.StatusCode)
+	require.NoError(t, httpRes.Body.Close())
+	res, err = pluginv3.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginv3.CheckHealthRequest{})
+	require.NoError(t, err)
+	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
+	require.Contains(t, res.GetMessage(), "worker")
+	require.Contains(t, res.GetMessage(), "stuck")
 	cancel()
 	select {
 	case <-stopped:
 	case <-time.After(5 * time.Second):
 		t.Fatal("runner was not canceled")
 	}
+}
+
+type healthTestRunner struct {
+	testRunner
+	check func(context.Context) error
+}
+
+func (r healthTestRunner) HealthCheck(ctx context.Context) error { return r.check(ctx) }
+
+func TestServeRunnerHealth(t *testing.T) {
+	t.Setenv(string(env.JWKS), "")
+	t.Setenv(string(env.JWKSURL), "")
+	previous := manage
+	t.Cleanup(func() { manage = previous })
+	runnerErr := errors.New("worker stuck")
+	processErr := errors.New("process unhealthy")
+	for _, targets := range [][]string{nil, {"worker"}, {TargetNone}} {
+		for _, processHealthy := range []bool{true, false} {
+			t.Run(fmt.Sprintf("targets=%v/processHealthy=%v", targets, processHealthy), func(t *testing.T) {
+				var checked []string
+				runners := []Runnable{}
+				for _, name := range []string{"worker", "other"} {
+					runners = append(runners, healthTestRunner{
+						testRunner: testRunner{name: name},
+						check: func(ctx context.Context) error {
+							require.Same(t, t.Context(), ctx)
+							checked = append(checked, name)
+							return runnerErr
+						},
+					})
+				}
+				manage = func(opts internalserve.Options) error {
+					err := opts.Healthy(t.Context())
+					if len(targets) == 1 && targets[0] == TargetNone {
+						require.Empty(t, checked)
+						require.NotErrorIs(t, err, runnerErr)
+					} else {
+						require.ErrorIs(t, err, runnerErr)
+						require.ErrorContains(t, err, "worker")
+						want := []string{"worker"}
+						if len(targets) == 0 {
+							want = append(want, "other")
+						}
+						require.Equal(t, want, checked)
+					}
+					if processHealthy {
+						require.NotErrorIs(t, err, processErr)
+						if len(checked) == 0 {
+							require.NoError(t, err)
+						}
+					} else {
+						require.ErrorIs(t, err, processErr)
+					}
+					return nil
+				}
+				opts := ServeOpts{PluginID: "test", Targets: targets, Runners: runners}
+				if !processHealthy {
+					opts.Healthy = func(ctx context.Context) error {
+						require.Same(t, t.Context(), ctx)
+						return processErr
+					}
+				}
+				require.NoError(t, Serve(opts))
+			})
+		}
+	}
+}
+
+func TestRunnerGroupHealth(t *testing.T) {
+	firstErr, secondErr := errors.New("first stalled"), errors.New("second stalled")
+	first := healthTestRunner{testRunner: testRunner{name: "first"}, check: func(ctx context.Context) error {
+		require.Same(t, t.Context(), ctx)
+		return firstErr
+	}}
+	second := healthTestRunner{testRunner: testRunner{name: "second"}, check: func(context.Context) error { return secondErr }}
+	multi := NewMultiRunner()
+	multi.AddRunnable(first)
+	multi.AddRunnable(NewSingletonRunner(second, false))
+	err := multi.HealthCheck(t.Context())
+	require.ErrorIs(t, err, firstErr)
+	require.ErrorIs(t, err, secondErr)
+	require.ErrorContains(t, err, "first")
+	require.ErrorContains(t, err, "second")
+
+	dynamic := NewDynamicMultiRunner()
+	// Removing a runner from its check must not deadlock.
+	child := &healthTestRunner{testRunner: testRunner{name: "dynamic-child"}}
+	child.check = func(context.Context) error {
+		dynamic.RemoveRunnable(child)
+		return firstErr
+	}
+	dynamic.AddRunnable(child)
+	var runner Runnable = dynamic
+	require.ErrorIs(t, runner.HealthCheck(t.Context()), firstErr)
+	require.NoError(t, runner.HealthCheck(t.Context()))
+}
+
+func TestManifestAudiences(t *testing.T) {
+	require.Empty(t, manifestAudiences(nil))
+	require.Empty(t, manifestAudiences([]app.Manifest{{}}))
+	manifests := []app.Manifest{
+		app.NewEmbeddedManifest(app.ManifestData{
+			Group: "first.app",
+			ExtraPermissions: &app.Permissions{
+				AccessKinds:          []app.KindPermission{{Group: "shared.app"}, {Group: ""}},
+				DelegatedAccessKinds: []app.KindPermission{{Group: "delegated.app"}},
+			},
+		}),
+		{},
+		app.NewEmbeddedManifest(app.ManifestData{
+			Group:            "second.app",
+			ExtraPermissions: &app.Permissions{AccessKinds: []app.KindPermission{{Group: "shared.app"}, {Group: "first.app"}}},
+		}),
+	}
+	require.Equal(t, []string{"first.app", "grafana", "shared.app", "delegated.app", "second.app"}, manifestAudiences(manifests))
 }

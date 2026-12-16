@@ -11,13 +11,17 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 )
 
 func TestQueryChunkedData(t *testing.T) {
-	c := serve(t)
+	setup := New()
+	setup.Handlers.DataQuery = &handlers{}
+	c := serveWithOptions(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	before := counterValue(t, "testapp_queries_total")
@@ -78,7 +82,9 @@ func TestQueryChunkedData(t *testing.T) {
 }
 
 func TestQuerySettings(t *testing.T) {
-	c := serve(t)
+	setup := New()
+	setup.Handlers.DataQuery = &handlers{}
+	c := serveWithOptions(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	query := func(settings *pluginv3.ResourceObject) []*pluginv3.QueryChunkedDataResponse {
@@ -125,4 +131,14 @@ func TestQuerySettings(t *testing.T) {
 			require.Equal(t, "settings: amplitude must be above 0", chunk.GetError())
 		}
 	})
+}
+
+// The default test app does not advertise a data service.
+func TestDataServiceNotConfigured(t *testing.T) {
+	require.Nil(t, New().Handlers.DataQuery)
+	c := serve(t)
+	stream, err := c.data.QueryChunkedData(t.Context(), &pluginv3.QueryChunkedDataRequest{})
+	require.NoError(t, err)
+	_, err = stream.Recv()
+	require.Equal(t, codes.Unimplemented, status.Code(err))
 }

@@ -8,12 +8,14 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
 )
 
 // Serve serves the registered handlers until the process is stopped. It uses
@@ -38,10 +40,7 @@ func Serve(opts ServeOpts) error {
 	if err != nil {
 		return err
 	}
-	settings := auth.Settings{}
-	if opts.Authentication != nil {
-		settings = *opts.Authentication
-	}
+	settings := auth.Settings{Audiences: manifestAudiences(opts.Manifest)}
 	authentication, err := settings.Resolve(opts.PluginID)
 	if err != nil {
 		return err
@@ -50,10 +49,24 @@ func Serve(opts ServeOpts) error {
 	if err := serve.SetupTracer(opts.PluginID, opts.Tracing); err != nil {
 		return fmt.Errorf("setup tracer: %w", err)
 	}
-	services := grpcplugin.NewPluginSet(opts.Handlers, NewDiagnosticsHandler(opts.Handlers.Health), authentication, opts.PluginID)
+	healthy := func(ctx context.Context) error {
+		var err error
+		if opts.Healthy != nil {
+			err = opts.Healthy(ctx)
+		}
+		return errors.Join(err, checkRunners(ctx, runners))
+	}
+	var checkHealth func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error)
+	if opts.Handlers.Health != nil {
+		checkHealth = opts.Handlers.Health.CheckHealth
+	}
+	services := grpcplugin.NewPluginSet(
+		opts.Handlers.Admission, opts.Handlers.Conversion, opts.Handlers.RouteHandler, opts.Handlers.DataQuery,
+		grpcplugin.NewDiagnosticsHandler(checkHealth, healthy), authentication, opts.PluginID,
+	)
 	return manage(serve.Options{
 		PluginID: opts.PluginID, Plugins: services, Authentication: authentication,
-		Healthy: opts.Healthy, Ready: opts.Ready,
+		Healthy: healthy, Ready: opts.Ready,
 		Start: func(ctx context.Context) func() { return startRunners(ctx, runners) },
 	})
 }
@@ -132,4 +145,31 @@ func startRunners(parent context.Context, runners []Runnable) func() {
 		})
 	}
 	return func() { cancel(); wait.Wait() }
+}
+
+// checkRunners checks every selected runner and preserves each failure's target.
+func checkRunners(ctx context.Context, runners []Runnable) error {
+	var errs []error
+	for _, runner := range runners {
+		if err := runner.HealthCheck(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("runner %q: %w", runner.Target(), err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// manifestAudiences combines the audiences of all supplied manifests.
+func manifestAudiences(manifests []app.Manifest) []string {
+	var audiences []string
+	for _, manifest := range manifests {
+		if manifest.ManifestData == nil {
+			continue
+		}
+		for _, audience := range app.TokenExchangeAudiences(*manifest.ManifestData) {
+			if audience != "" && !slices.Contains(audiences, audience) {
+				audiences = append(audiences, audience)
+			}
+		}
+	}
+	return audiences
 }

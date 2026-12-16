@@ -1,4 +1,4 @@
-package plugin
+package grpcplugin
 
 import (
 	"bytes"
@@ -11,25 +11,36 @@ import (
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 // NewDiagnosticsHandler serves the supplied health check and the process's default metrics registry.
-// A nil check returns Unimplemented for CheckHealth.
-func NewDiagnosticsHandler(check service.HealthCheckHandler) pluginv3.DiagnosticsServiceServer {
-	return &diagnosticsServer{check: check}
+// Requests without a resource use healthy, the same check as /healthz.
+// A nil resource handler returns Unimplemented for requests with a resource.
+func NewDiagnosticsHandler(check func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error), healthy func(context.Context) error) pluginv3.DiagnosticsServiceServer {
+	return &diagnosticsServer{check: check, healthy: healthy}
 }
 
 type diagnosticsServer struct {
 	pluginv3.UnimplementedDiagnosticsServiceServer
-	check service.HealthCheckHandler
+	check   func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error)
+	healthy func(context.Context) error
 }
 
 func (d *diagnosticsServer) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+	if req.GetResource() == nil {
+		result := pluginv3.CheckHealthResponse_builder{Status: pluginv3.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build()
+		if d.healthy != nil {
+			if err := d.healthy(ctx); err != nil {
+				result.SetStatus(pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR)
+				result.SetMessage(err.Error())
+			}
+		}
+		return result, nil
+	}
 	if d.check == nil {
 		return nil, status.Error(codes.Unimplemented, "CheckHealth is not configured")
 	}
-	return d.check.CheckHealth(ctx, req)
+	return d.check(ctx, req)
 }
 
 func (*diagnosticsServer) CollectMetrics(context.Context, *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {

@@ -3,7 +3,7 @@ Package apiclient contains an implementation of the resource.Client, resource.Sc
 interfaces for an API server that serves Kubernetes-style APIs under /apis, such as Grafana's.
 
 The clients send plain HTTP requests through an APIClient. In a plugin, that is the client from
-plugin.NewAPIClient (an grafanaclient.Client), which handles token exchange and the
+grafanaclient.NewAPIClient, which handles token exchange and the
 audience of each request. The package does not use k8s.io/client-go, and does not expose the Kubernetes
 watch API, and v3 does not deliver change events to apps yet.
 

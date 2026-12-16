@@ -1,20 +1,20 @@
 package devserver
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"net"
 	"net/http"
 	"path/filepath"
 	"testing"
 
-	goplugin "github.com/hashicorp/go-plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/testapp"
 )
@@ -37,15 +37,13 @@ func TestTestAppRequestFiles(t *testing.T) {
 	}
 
 	setup := testapp.New()
-	plugins := grpcplugin.NewPluginSet(setup.Handlers, plugin.NewDiagnosticsHandler(setup.Handlers.Health), auth.Settings{InsecureSkipAuthentication: true}, "")
+
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
-	for _, p := range plugins {
-		require.NoError(t, p.(goplugin.GRPCPlugin).GRPCServer(nil, server))
-	}
+	registerTestServices(server, setup.Handlers, testAppDiagnostics{health: setup.Handlers.Health})
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	go func() { _ = server.Serve(listener) }()
@@ -69,7 +67,11 @@ func TestTestAppRequestFiles(t *testing.T) {
 		if streaming[kind] {
 			events := postStream(t, hs.URL+"/api/"+kind, string(body))
 			result := events[len(events)-1].Result
-			require.Equal(t, "OK", result.Code, result.Message)
+			if kind == "query" {
+				require.Equal(t, "Unimplemented", result.Code, result.Message)
+			} else {
+				require.Equal(t, "OK", result.Code, result.Message)
+			}
 			return
 		}
 		code, out := post(t, hs.URL+"/api/"+kind, string(body))
@@ -93,4 +95,13 @@ func TestTestAppRequestFiles(t *testing.T) {
 			send(t, "health", files.Files["health"][0], token)
 		})
 	}
+}
+
+type testAppDiagnostics struct {
+	pluginv3.UnimplementedDiagnosticsServiceServer
+	health plugin.HealthCheckHandler
+}
+
+func (d testAppDiagnostics) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+	return d.health.CheckHealth(ctx, req)
 }

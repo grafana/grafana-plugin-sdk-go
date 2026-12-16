@@ -16,6 +16,9 @@ Then open http://localhost:7700. To debug the app instead, run `dev` without `--
 `./pkg` from your editor with the environment `dev` prints. From the root of the repository, add
 `--run ./testapp/pkg --requests ./testapp/testdata/requests`.
 
+Data queries are disabled by default (`DataQuery: nil` in [app.go](pkg/testapp/app.go)).
+Set `DataQuery: h` to try the query examples below. Query tests enable the handler explicitly.
+
 Each section of the page can load a request from [testdata/requests](testdata/requests/), one
 folder for each kind of request. Each section starts with its folder's `default`:
 

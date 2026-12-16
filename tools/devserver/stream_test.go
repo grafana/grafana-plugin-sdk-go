@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // fakeData answers each query with two chunks of one frame, then an error for refID "B".
@@ -103,7 +103,7 @@ func unmarshalChunk(ev streamEvent, v any) error {
 
 func TestQuery(t *testing.T) {
 	data := &fakeData{requests: make(chan *pluginv3.QueryChunkedDataRequest, 1)}
-	hs := newTestServer(t, startPluginWith(t, service.Handlers{DataQuery: data}, nil))
+	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{DataQuery: data}, nil))
 
 	before := time.Now()
 	events := postStream(t, hs.URL+"/api/query", `{
@@ -169,7 +169,7 @@ func TestQuery(t *testing.T) {
 
 func TestRoute(t *testing.T) {
 	route := &fakeRoute{requests: make(chan *pluginv3.CallRouteRequest, 1)}
-	hs := newTestServer(t, startPluginWith(t, service.Handlers{RouteHandler: route}, nil))
+	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{RouteHandler: route}, nil))
 
 	events := postStream(t, hs.URL+"/api/route", `{
 		"request": {

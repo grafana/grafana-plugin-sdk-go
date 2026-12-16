@@ -47,9 +47,10 @@ func TestServerScopesOutgoingRequests(t *testing.T) {
 	wrap, err := auth.NewTransportWrapper(auth.TransportConfig{Audiences: []string{delegationGroup}})
 	require.NoError(t, err)
 	client := &http.Client{Transport: wrap(nil)}
+	claims := jwt.Claims{Audience: jwt.Audience{delegationGroup}}
 	caller := &testCallerInfo{
 		AuthInfo: authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{
-			Claims: jwt.Claims{Audience: jwt.Audience{delegationGroup}},
+			Claims: claims,
 			Rest:   authn.AccessTokenClaims{Namespace: "*"},
 		}),
 		access: "caller-access-token",

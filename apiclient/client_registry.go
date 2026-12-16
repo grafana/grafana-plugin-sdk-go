@@ -12,7 +12,7 @@ import (
 var _ resource.ClientGenerator = &ClientRegistry{}
 
 // NewClientRegistry returns a new ClientRegistry which makes clients that send their requests with api.
-// In a plugin, api is the client from plugin.NewAPIClient.
+// In a plugin, api is the client from grafanaclient.NewAPIClient.
 func NewClientRegistry(api APIClient, clientConfig ClientConfig) *ClientRegistry {
 	return &ClientRegistry{
 		api:          api,

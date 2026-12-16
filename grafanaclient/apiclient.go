@@ -1,4 +1,4 @@
-package plugin
+package grafanaclient
 
 import (
 	"crypto/tls"
@@ -11,29 +11,13 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
-
-const (
-	grafanaAudience = "grafana"
-)
-
-// APIClientOptions configures token exchange for a plugin's API client.
-// The zero value uses the audiences derived from the manifest.
-type APIClientOptions struct {
-	// AdditionalTokenAudiences are added to the audiences derived from the manifest.
-	// Empty additions and duplicates are ignored. The Cloud Access Policy (CAP) must allow all
-	// requested audiences. These values are unused with bearer authentication.
-	AdditionalTokenAudiences []string
-}
 
 // NewAPIClient returns the client a plugin uses to call Grafana's API server (its /apis), built
 // from the environment Grafana starts the plugin with. Build resource clients on it with
-// BuildClientGenerator. Construct it explicitly and pass it to handlers that need API access.
+// apiclient.NewClientRegistry. Pass the client to handlers that need API access.
 //
 // It reads:
 // - GF_API_ACCESS_ROUTER_URL
@@ -44,7 +28,8 @@ type APIClientOptions struct {
 // - GF_API_ACCESS_CAP_TOKEN
 // - GF_API_ACCESS_TOKEN_EXCHANGE_URL
 //
-// Every token has the manifest's audiences (see TokenExchangeAudiences). API calls use the
+// Audiences override the audience inferred from each request path. Use
+// app.TokenExchangeAudiences to derive them from a manifest. API calls use the
 // incoming context's caller when present, or the plugin's identity for work without a caller.
 // Pass the handler's context to preserve its identity and namespace; the SDK manages
 // authentication internally. Verified v3 handlers receive the concrete request namespace when
@@ -58,7 +43,7 @@ type APIClientOptions struct {
 // The legacy names without the GF_ prefix are read when the new names are unset.
 //
 // The client sends plain HTTP requests: it does not use k8s.io/client-go, and has no watch.
-func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (apiclient.APIClient, error) {
+func NewAPIClient(audiences ...string) (apiclient.APIClient, error) {
 	routerURL := env.Get(env.APIAccessRouterURL)
 	if routerURL == "" {
 		return nil, errors.New("no url provided: set " + env.APIAccessRouterURL)
@@ -73,12 +58,12 @@ func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (apic
 	tokenExchangeURL := env.Get(env.APIAccessTokenExchangeURL)
 	capToken := env.Get(env.APIAccessCAPToken)
 	if tokenExchangeURL != "" || capToken != "" {
-		client, err := grafanaclient.New(
-			grafanaclient.WithBaseURL(routerURL),
-			grafanaclient.WithAudiences(TokenExchangeAudiences(manifestData, options.AdditionalTokenAudiences...)...),
+		client, err := New(
+			WithBaseURL(routerURL),
+			WithAudiences(audiences...),
 			// Keep the historical scope of background calls. Concrete namespaces still take
 			// precedence, and the identity of any caller is checked.
-			grafanaclient.WithAllNamespaces(),
+			WithAllNamespaces(),
 		)
 		if err != nil {
 			return nil, err
@@ -101,46 +86,6 @@ func NewAPIClient(manifestData app.ManifestData, options APIClientOptions) (apic
 	}
 
 	return nil, errors.New("no credentials provided: set " + env.APIAccessTokenExchangeURL + "+" + env.APIAccessCAPToken + " or " + env.APIAccessBearerToken) //nolint:staticcheck // the deprecated name is still read
-}
-
-// BuildClientGenerator returns a ClientGenerator whose clients send their requests with apiClient,
-// such as the one from NewAPIClient.
-func BuildClientGenerator(apiClient apiclient.APIClient) resource.ClientGenerator {
-	return apiclient.NewClientRegistry(apiClient, apiclient.DefaultClientConfig())
-}
-
-// TokenExchangeAudiences returns the manifest's API-group audiences followed by
-// additional audiences, with duplicates removed. Empty additions are ignored;
-// manifest groups retain their existing behavior, including empty values.
-// The returned slice is independent of the inputs. Custom transports can use this
-// helper to share NewAPIClient's audience selection.
-func TokenExchangeAudiences(manifestData app.ManifestData, additionalAudiences ...string) []string {
-	seen := map[string]bool{manifestData.Group: true}
-	audiences := []string{manifestData.Group}
-
-	// Always include grafana as an audience.
-	seen[grafanaAudience] = true
-	audiences = append(audiences, grafanaAudience)
-
-	if manifestData.ExtraPermissions != nil {
-		// Delegated access kinds need their groups as audiences too, for tokens on behalf of a caller.
-		for _, kinds := range [][]app.KindPermission{manifestData.ExtraPermissions.AccessKinds, manifestData.ExtraPermissions.DelegatedAccessKinds} {
-			for _, accessKind := range kinds {
-				if !seen[accessKind.Group] {
-					seen[accessKind.Group] = true
-					audiences = append(audiences, accessKind.Group)
-				}
-			}
-		}
-	}
-	for _, audience := range additionalAudiences {
-		if audience == "" || seen[audience] {
-			continue
-		}
-		seen[audience] = true
-		audiences = append(audiences, audience)
-	}
-	return audiences
 }
 
 // newBearerTransport returns a transport that sends token as a bearer token, with the TLS settings

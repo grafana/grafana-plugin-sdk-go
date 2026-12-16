@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 	plugin "github.com/hashicorp/go-plugin"
 	"google.golang.org/grpc"
 
@@ -23,55 +22,42 @@ const (
 )
 
 // NewPluginSet returns the go-plugin registrations for the supplied handlers.
-// When any service is configured, omitted services use unimplemented stubs.
+// Only configured services are registered.
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
-func NewPluginSet(handlers service.Handlers, diagnostics service.DiagnosticsService, authentication auth.Settings, pluginID string) plugin.PluginSet {
+func NewPluginSet(
+	admission pluginv3.AdmissionServiceServer,
+	conversion pluginv3.ConversionServiceServer,
+	route pluginv3.RouteServiceServer,
+	data pluginv3.DataServiceServer,
+	diagnostics pluginv3.DiagnosticsServiceServer,
+	authentication auth.Settings,
+	pluginID string,
+) plugin.PluginSet {
 	pSet := make(plugin.PluginSet)
-	if handlers.Admission == nil && handlers.Conversion == nil && handlers.RouteHandler == nil && diagnostics == nil && handlers.DataQuery == nil {
-		return pSet
-	}
-
-	fallback := &UnimplementedV3Server{}
-	admissionServer := handlers.Admission
-	if admissionServer == nil {
-		admissionServer = fallback
-	}
-	conversionServer := handlers.Conversion
-	if conversionServer == nil {
-		conversionServer = fallback
-	}
-	routeServer := handlers.RouteHandler
-	if routeServer == nil {
-		routeServer = fallback
-	}
-	diagnosticsServer := diagnostics
-	if diagnosticsServer == nil {
-		diagnosticsServer = fallback
-	}
-	dataServer := handlers.DataQuery
-	if dataServer == nil {
-		dataServer = fallback
-	}
-
 	// A nil Authenticator rejects requests unless authentication is explicitly skipped.
 	auth := serverAuth{
 		verifies: authentication.Authenticator != nil,
 		pluginID: pluginID,
 		insecure: authentication.Authenticator == nil && authentication.InsecureSkipAuthentication,
 	}
-	admissionServer = &authenticatedAdmissionServer{admissionServer, auth}
-	conversionServer = &authenticatedConversionServer{conversionServer, auth}
-	routeServer = &authenticatedRouteServer{routeServer, auth}
-	diagnosticsServer = &authenticatedDiagnosticsServer{diagnosticsServer, auth}
-	dataServer = &authenticatedDataServer{dataServer, auth}
 
-	pSet[pluginKeyAdmission] = &admissionGRPCPlugin{server: admissionServer}
-	pSet[pluginKeyConversion] = &conversionGRPCPlugin{server: conversionServer}
-	pSet[pluginKeyRouter] = &routeGRPCPlugin{server: routeServer}
-	pSet[pluginKeyDiagnostics] = &diagnosticsGRPCPlugin{server: diagnosticsServer}
-	pSet[pluginKeyData] = &dataGRPCPlugin{server: dataServer}
+	if admission != nil {
+		pSet[pluginKeyAdmission] = &admissionGRPCPlugin{server: &authenticatedAdmissionServer{admission, auth}}
+	}
+	if conversion != nil {
+		pSet[pluginKeyConversion] = &conversionGRPCPlugin{server: &authenticatedConversionServer{conversion, auth}}
+	}
+	if route != nil {
+		pSet[pluginKeyRouter] = &routeGRPCPlugin{server: &authenticatedRouteServer{route, auth}}
+	}
+	if diagnostics != nil {
+		pSet[pluginKeyDiagnostics] = &diagnosticsGRPCPlugin{server: &authenticatedDiagnosticsServer{diagnostics, auth}}
+	}
+	if data != nil {
+		pSet[pluginKeyData] = &dataGRPCPlugin{server: &authenticatedDataServer{data, auth}}
+	}
 
 	return pSet
 }

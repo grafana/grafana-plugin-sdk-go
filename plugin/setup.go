@@ -3,20 +3,19 @@ package plugin
 import (
 	"context"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/tracing"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
-// ServeOpts registers the capabilities of a plugin process. Omitted services return Unimplemented.
+// ServeOpts registers the capabilities of a plugin process. Only configured services are registered.
 // Metrics are always collected from prometheus.DefaultGatherer.
 type ServeOpts struct {
 	// PluginID defaults to the ID compiled into the binary's build info.
 	PluginID string
 
-	// Authentication optionally overrides authentication settings.
-	// Nil uses the environment and plugin ID. Set Audiences for additional API groups.
-	Authentication *auth.Settings
+	// Manifest optionally adds API-group audiences to the plugin ID for authentication.
+	// Signing keys and local-development authentication settings come from the environment.
+	Manifest []app.Manifest
 
 	// Tracing configuration
 	Tracing tracing.Opts
@@ -30,15 +29,13 @@ type ServeOpts struct {
 	// Runners start with the server and are canceled and joined on shutdown.
 	Runners []Runnable
 
-	// Healthy checks process liveness at /healthz in server mode. Nil means healthy.
+	// Healthy adds a process liveness check for /healthz and resource-less CheckHealth calls.
+	// Selected runners are also checked, even when Healthy is nil.
 	Healthy func(context.Context) error
 
 	// Ready checks readiness at /readyz in server mode. Nil means ready while serving.
 	Ready func(context.Context) error
 }
-
-// Handlers groups the services registered by a plugin.
-type Handlers = service.Handlers
 
 // Runnable is a named background task. Run must return when its context is canceled.
 // A returned error is logged; it does not stop the plugin server.
@@ -48,4 +45,8 @@ type Runnable interface {
 
 	// Run the background task until its context is canceled. A returned error is logged.
 	Run(context.Context) error
+
+	// HealthCheck reports whether the runner is healthy. Called by /healthz
+	// concurrently with Run; implementations must honor context cancellation.
+	HealthCheck(context.Context) error
 }

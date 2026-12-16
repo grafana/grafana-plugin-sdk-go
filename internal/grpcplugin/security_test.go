@@ -27,8 +27,9 @@ func TestServerRejectsCredentialConfusion(t *testing.T) {
 		authn.NewAccessTokenVerifier(authn.VerifierConfig{AllowedAudiences: []string{delegationGroup, "other.app"}}, keys),
 		authn.NewIDTokenVerifier(authn.VerifierConfig{}, keys),
 	)
+	identity := authn.IDTokenClaims{Type: types.TypeUser, Identifier: "alice"}
 	claims := authn.AccessTokenClaims{Namespace: "stacks-1", Actor: &authn.ActorClaims{
-		Subject: "user:alice", IDTokenClaims: authn.IDTokenClaims{Type: types.TypeUser, Identifier: "alice"},
+		Subject: "user:alice", IDTokenClaims: identity,
 	}}
 	token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", delegationGroup, claims)
 	wrongAudience := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", "other.app", claims)

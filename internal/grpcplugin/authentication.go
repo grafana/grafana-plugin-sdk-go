@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"google.golang.org/grpc"
@@ -33,16 +32,6 @@ func (a serverAuth) authenticated(ctx context.Context) (bool, error) {
 		return false, status.Error(codes.FailedPrecondition, "plugin has no authenticator configured")
 	}
 	return false, nil
-}
-
-// AuthenticateAccessToken verifies an access token, and returns ctx carrying
-// the caller's AuthInfo, which keeps the token.
-//
-// Deprecated: the plugin SDK authenticates plugin protocol v2 and v3 requests
-// itself; use auth.AuthenticateAccessToken from the grafana-plugin-sdk-go
-// auth package to verify a token some other way.
-func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authenticator, token string) (context.Context, error) {
-	return auth.AuthenticateAccessToken(ctx, authenticator, token)
 }
 
 // serverAuth configures how the service wrappers check authenticated requests.

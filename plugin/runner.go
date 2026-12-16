@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/health"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -117,23 +116,6 @@ func (m *MultiRunner) Run(ctx context.Context) error {
 	}
 }
 
-// HealthChecks implements health.Checker
-func (m *MultiRunner) HealthChecks() []health.Check {
-	checks := make([]health.Check, 0, len(m.Runners)*2)
-
-	for _, runner := range m.Runners {
-		if cast, ok := runner.(health.Checker); ok {
-			checks = append(checks, cast.HealthChecks()...)
-		}
-
-		if cast, ok := runner.(health.Check); ok {
-			checks = append(checks, cast)
-		}
-	}
-
-	return checks
-}
-
 // AddRunnable adds the provided Runnable to the Runners slice. If the slice is nil, it will create it.
 func (m *MultiRunner) AddRunnable(runnable Runnable) {
 	if m.Runners == nil {
@@ -224,19 +206,6 @@ func (s *SingletonRunner) Run(ctx context.Context) error {
 	case <-ctx.Done():
 	}
 	return nil
-}
-
-// HealthChecks
-func (s *SingletonRunner) HealthChecks() []health.Check {
-	checks := make([]health.Check, 0, 2)
-	if cast, ok := s.Wrapped.(health.Check); ok {
-		checks = append(checks, cast)
-	}
-
-	if cast, ok := s.Wrapped.(health.Checker); ok {
-		checks = append(checks, cast.HealthChecks()...)
-	}
-	return checks
 }
 
 type dynamicMultiRunnerTuple struct {
@@ -352,21 +321,6 @@ func (d *DynamicMultiRunner) RemoveRunnable(runnable Runnable) {
 	}
 }
 
-// HealthChecks implements health.Checker
-func (d *DynamicMultiRunner) HealthChecks() []health.Check {
-	checks := make([]health.Check, 0, len(d.runners)*2)
-	for _, tpl := range d.runners {
-		if cast, ok := tpl.runner.(health.Checker); ok {
-			checks = append(checks, cast.HealthChecks()...)
-		}
-
-		if cast, ok := tpl.runner.(health.Check); ok {
-			checks = append(checks, cast)
-		}
-	}
-	return checks
-}
-
 func (d *DynamicMultiRunner) runTuple(tpl *dynamicMultiRunnerTuple) {
 	wg, errs, runCtx := d.wg, d.errs, d.runCtx
 	ctx, cancel := context.WithCancel(runCtx) //nolint:gosec
@@ -379,4 +333,29 @@ func (d *DynamicMultiRunner) runTuple(tpl *dynamicMultiRunnerTuple) {
 			}
 		}
 	})
+}
+
+// HealthCheck checks all child runners.
+func (m *MultiRunner) HealthCheck(ctx context.Context) error {
+	return checkRunners(ctx, m.Runners)
+}
+
+// HealthCheck checks the wrapped runner.
+func (s *SingletonRunner) HealthCheck(ctx context.Context) error {
+	return s.Wrapped.HealthCheck(ctx)
+}
+
+// Target identifies the dynamic runner group.
+func (*DynamicMultiRunner) Target() string { return "DynamicMultiRunner" }
+
+// HealthCheck checks a snapshot of the current runners. Checks run without
+// holding the lock so runners can be added or removed while a check is pending.
+func (d *DynamicMultiRunner) HealthCheck(ctx context.Context) error {
+	d.runMux.Lock()
+	runners := make([]Runnable, 0, len(d.runners))
+	for _, tpl := range d.runners {
+		runners = append(runners, tpl.runner)
+	}
+	d.runMux.Unlock()
+	return checkRunners(ctx, runners)
 }

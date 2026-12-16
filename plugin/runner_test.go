@@ -448,6 +448,8 @@ type testRunnable struct {
 }
 
 // Target implements [Runnable].
+func (t *testRunnable) HealthCheck(context.Context) error { return nil }
+
 func (t *testRunnable) Target() string {
 	return "test"
 }

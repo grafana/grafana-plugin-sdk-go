@@ -92,27 +92,36 @@ Direct setup (2026-12-16):
 
 - `plugin.Serve(ServeOpts)` groups route, admission, conversion and data service implementations
   and a health-check handler under `ServeOpts.Handlers`. Process configuration, runners and probes
-  remain on `ServeOpts`. Omitted services return Unimplemented; metrics always use the
-  default Prometheus gatherer.
+  remain on `ServeOpts`. Only configured services are registered; omitted services are absent
+  from gRPC discovery and return Unimplemented. Diagnostics remain configured by the SDK for
+  metrics from the default Prometheus gatherer, even without a resource health handler.
 - There is no provider or application container. `app` retains manifest models; runner utilities live in `plugin`;
   the `simple` package and app adapters are removed. Admission and conversion handlers decode their
   own generated resource types and return the protobuf responses directly.
 - `routes.NewRouteHandler` owns the HTTP-to-CallRoute adapter and its tests. Plugins register
   its result as `ServeOpts.Handlers.RouteHandler`; the adapter does not depend on `plugin`.
-- `service` names the generated server interfaces used by `Handlers`. Its host client
-  uses a separate `RouteClient` interface because client and server streaming signatures differ.
-  `plugin.Handlers` aliases `service.Handlers`; `grpcplugin.NewPluginSet` accepts those handlers
-  and resolved authentication directly, with no second serving-options struct.
-  `Handlers.Health` accepts `service.HealthCheckHandler`; `service.HealthCheckFunc` adapts functions.
-- `PluginID` defaults to build info. `Authentication` is an optional `*auth.Settings`; nil
-  resolves settings from the environment using the plugin ID. `Authentication.Audiences` lists additional API
-  groups. A manifest is not needed to start a plugin. API clients are constructed explicitly with
-  `plugin.NewAPIClient` when needed.
+- `plugin.Handlers`, `HealthCheckHandler` and `HealthCheckFunc` are author-facing types.
+  Handler fields use generated protobuf service interfaces directly. The `service` package is
+  removed. `internal/grpcplugin.NewPluginSet` accepts generated server interfaces and resolved
+  authentication; it does not import `plugin`.
+  Server registration, authentication wrappers and diagnostics live in `internal/grpcplugin`.
+  Public `plugin/grpcplugin` exposes host-client interfaces, options, constructors,
+  authentication delegation and client registrations. Plugins use `plugin.Serve`.
+- `PluginID` defaults to build info. Authentication resolves from the environment using the
+  plugin ID plus audiences from each optional `ServeOpts.Manifest`, via `app.TokenExchangeAudiences`.
+  Duplicate and empty audiences are ignored. There is no author-facing authentication-settings field.
+  A manifest is not needed to start a plugin. API clients are constructed explicitly with
+  `grafanaclient.NewAPIClient(audiences...)` when needed. `app.TokenExchangeAudiences` derives
+  audiences from a manifest; `apiclient.NewClientRegistry` constructs resource clients.
+  Outbound API setup lives outside `plugin`.
 - Named `plugin.Runnable` values start with the server, regardless of API-client configuration.
   `Targets` or `GF_APP_TARGET` selects them. Shutdown cancels and joins them; returned errors are
   logged. A runner must honor context cancellation.
 - `Healthy` and `Ready` are process checks for server mode's `/healthz` and `/readyz`. Readiness
-  also follows server shutdown. They are separate from the per-resource `CheckHealth` call.
+  also follows server shutdown. Each selected `Runnable.HealthCheck` contributes to `/healthz`,
+  alongside `Healthy`; failures include the runner target. Runner groups check their children.
+  A `CheckHealth` request without a resource runs the same combined liveness check.
+  With a resource, it calls the author's `Handlers.Health` implementation.
 - The test app uses these options directly, with protobuf admission, conversion and query handlers,
   an HTTP route mux, a settings health check and a ticker runner.
 
@@ -203,7 +212,7 @@ Done:
   - The resource and schemaless clients (in `k8s`, now `apiclient`) send plain HTTP requests to `/apis` through
     `apiclient.APIClient`: Get, List, Create, Update (with subresources), Patch, Delete and custom routes.
     Discovery is a GET. The package holds only this client.
-  - `plugin.NewAPIClient` returns an `grafanaclient` client with token exchange (or the
+  - `grafanaclient.NewAPIClient` returns a `grafanaclient` client with token exchange (or the
     deprecated bearer-token fallback). `app.Config.ClientGenerator` replaces `KubeConfig`, and
     `plugin.WithClientGenerator` replaces `WithKubeConfig`.
   - Removed: `operator` (copy it back from app-sdk if needed), `k8s/cache`, `Watch` with
@@ -287,7 +296,7 @@ To do:
   apps leave theirs commented out with `TODO(resourcebus)`. The `resourcebus` package moved from
   app-sdk was removed because nothing could use it yet (no client delivered its events to an app);
   design the events again when an app needs them.
-- [ ] Remove the deprecated `GF_API_ACCESS_BEARER_TOKEN` fallback from `plugin.NewAPIClient` once
+- [ ] Remove the deprecated `GF_API_ACCESS_BEARER_TOKEN` fallback from `grafanaclient.NewAPIClient` once
   Grafana always sets the token exchange variables.
 - [x] Rename `k8s`, which holds only the HTTP resource client, to `apiclient`.
 - [x] One metadata accessor. `resource.Accessor(obj)` returns a `resource.Object`, based on Grafana's
@@ -478,11 +487,12 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
 - [x] **Clients for Grafana's APIs: three.** The client-go-based `k8s` client, `plugin/kubeconfig.go`
   with `clientgenerator.go`, and `grafanaclient`. Done *(client work)*: one transport,
   `apiclient.APIClient`, which `grafanaclient.Client` implements; the `apiclient` clients build requests on it,
-  and `plugin/apiclient.go` builds it. `backend/httpclient`, for a datasource's own upstream, stays
+  and `grafanaclient.NewAPIClient` builds it. `backend/httpclient`, for a datasource's own upstream, stays
   separate.
-- [x] **Health: two type sets.** `health.Check` and `Checker` (app-sdk; `App.HealthChecks`) for named
-  checks, and `ServeOpts.Handlers.Health` on the generated types. Process checks are separate `Healthy`
-  and `Ready` callbacks. `backend`'s hand-written types and the `v0adapter` mirrors were deleted.
+- [x] **Health: process and resource checks.** `Runnable.HealthCheck` and the optional `Healthy`
+  callback contribute to `/healthz`; `Ready` controls `/readyz`. `ServeOpts.Handlers.Health` uses
+  the generated types for resource checks. The `health.Check` and `Checker` interfaces are removed,
+  along with `backend`'s hand-written types and the `v0adapter` mirrors.
 - [ ] **Errors: two vocabularies.**
   - plugin-sdk: `backend.ErrorSource` (plugin or downstream) with `backend.Status`.
   - app-sdk: apimachinery `APIStatus` (`k8s.ServerResponseError`, `resource.AdmissionError`;

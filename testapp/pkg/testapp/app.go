@@ -8,11 +8,11 @@ import (
 
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 )
 
 const Name = "testapp"
@@ -21,12 +21,13 @@ const Name = "testapp"
 func New() plugin.ServeOpts {
 	h := &handlers{}
 	return plugin.ServeOpts{
-		PluginID:       Name,
-		Authentication: &auth.Settings{Audiences: []string{testappv1.APIGroup}},
+		PluginID: Name,
+		Manifest: []app.Manifest{manifestdata.LocalManifest()},
+
 		Handlers: plugin.Handlers{
 			Admission:    h,
 			Conversion:   h,
-			DataQuery:    h,
+			DataQuery:    nil, // NOTE we only fill the ones we need
 			RouteHandler: routes.NewRouteHandler(newRoutes()),
 			Health:       h,
 		},
@@ -36,11 +37,7 @@ func New() plugin.ServeOpts {
 	}
 }
 
-type handlers struct {
-	pluginv3.UnimplementedAdmissionServiceServer
-	pluginv3.UnimplementedConversionServiceServer
-	pluginv3.UnimplementedDataServiceServer
-}
+type handlers struct{}
 
 // healthDetails is the json_details of a health check.
 type healthDetails struct {

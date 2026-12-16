@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/grafana/authlib/types"
-	goplugin "github.com/hashicorp/go-plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
@@ -20,8 +19,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // fakeDiagnostics records the identity each health check is called with.
@@ -60,23 +58,18 @@ func (f *fakeDiagnostics) CollectMetrics(ctx context.Context, _ *pluginv3.Collec
 // GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true, and returns its address.
 func startPlugin(t *testing.T, diagnostics *fakeDiagnostics) string {
 	t.Helper()
-	return startPluginWith(t, service.Handlers{}, diagnostics)
+	return startPluginWith(t, plugin.Handlers{}, diagnostics)
 }
 
 // startPluginWith serves handlers as startPlugin does.
-func startPluginWith(t *testing.T, handlers service.Handlers, diagnostics service.DiagnosticsService) string {
+func startPluginWith(t *testing.T, handlers plugin.Handlers, diagnostics pluginv3.DiagnosticsServiceServer) string {
 	t.Helper()
-	plugins := grpcplugin.NewPluginSet(handlers, diagnostics, auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
-	for _, p := range plugins {
-		gp, ok := p.(goplugin.GRPCPlugin)
-		require.True(t, ok)
-		require.NoError(t, gp.GRPCServer(nil, server))
-	}
+	registerTestServices(server, handlers, diagnostics)
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus(healthService, healthpb.HealthCheckResponse_SERVING)
 	healthpb.RegisterHealthServer(server, healthServer)
@@ -297,5 +290,24 @@ func TestNoCache(t *testing.T) {
 		_ = res.Body.Close()
 		require.Equal(t, http.StatusOK, res.StatusCode, path)
 		require.Equal(t, "no-store", res.Header.Get("Cache-Control"), path)
+	}
+}
+
+// registerTestServices registers fixtures directly against the generated protocol.
+func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnostics pluginv3.DiagnosticsServiceServer) {
+	if handlers.Admission != nil {
+		pluginv3.RegisterAdmissionServiceServer(server, handlers.Admission)
+	}
+	if handlers.Conversion != nil {
+		pluginv3.RegisterConversionServiceServer(server, handlers.Conversion)
+	}
+	if handlers.RouteHandler != nil {
+		pluginv3.RegisterRouteServiceServer(server, handlers.RouteHandler)
+	}
+	if handlers.DataQuery != nil {
+		pluginv3.RegisterDataServiceServer(server, handlers.DataQuery)
+	}
+	if diagnostics != nil {
+		pluginv3.RegisterDiagnosticsServiceServer(server, diagnostics)
 	}
 }

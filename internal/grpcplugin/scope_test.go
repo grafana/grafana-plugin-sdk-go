@@ -20,7 +20,6 @@ import (
 	"google.golang.org/grpc/status"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 func TestNewClientV3RequiresGroupsWithTokenExchange(t *testing.T) {
@@ -36,8 +35,8 @@ func TestClientV3ExchangeScope(t *testing.T) {
 	user := &testCallerInfo{AuthInfo: authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Rest: authn.AccessTokenClaims{Namespace: "stacks-1"}}), id: "user-id"}
 	serviceIdentity := &testCallerInfo{AuthInfo: authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Rest: authn.AccessTokenClaims{Namespace: "*"}})}
 	object := func(ns string) []byte { return fmt.Appendf(nil, `{"metadata":{"namespace":%q}}`, ns) }
-	admission := func(objects ...[]byte) func(context.Context, service.Client) error {
-		return func(ctx context.Context, c service.Client) error {
+	admission := func(objects ...[]byte) func(context.Context, Client) error {
+		return func(ctx context.Context, c Client) error {
 			req := pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), ObjectBytes: objects[0]}.Build()
 			if len(objects) > 1 {
 				req.SetOldObjectBytes(objects[1])
@@ -46,15 +45,15 @@ func TestClientV3ExchangeScope(t *testing.T) {
 			return err
 		}
 	}
-	admissionIn := func(namespace string, objects ...[]byte) func(context.Context, service.Client) error {
-		return func(ctx context.Context, c service.Client) error {
+	admissionIn := func(namespace string, objects ...[]byte) func(context.Context, Client) error {
+		return func(ctx context.Context, c Client) error {
 			req := pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), Namespace: new(namespace), ObjectBytes: objects[0]}.Build()
 			_, err := c.AdmissionReview(ctx, req)
 			return err
 		}
 	}
-	conversion := func(objects ...[]byte) func(context.Context, service.Client) error {
-		return func(ctx context.Context, c service.Client) error {
+	conversion := func(objects ...[]byte) func(context.Context, Client) error {
+		return func(ctx context.Context, c Client) error {
 			req := &pluginv3.ConvertObjectsRequest{}
 			req.SetTarget(pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build())
 			req.SetObjects(objects)
@@ -62,8 +61,8 @@ func TestClientV3ExchangeScope(t *testing.T) {
 			return err
 		}
 	}
-	route := func(group, namespace string) func(context.Context, service.Client) error {
-		return func(ctx context.Context, c service.Client) error {
+	route := func(group, namespace string) func(context.Context, Client) error {
+		return func(ctx context.Context, c Client) error {
 			_, err := c.CallRoute(ctx, pluginv3.CallRouteRequest_builder{Group: new(group), Namespace: new(namespace)}.Build())
 			return err
 		}
@@ -73,7 +72,7 @@ func TestClientV3ExchangeScope(t *testing.T) {
 		name          string
 		info          types.AuthInfo
 		isService     func(context.Context) bool
-		call          func(context.Context, service.Client) error
+		call          func(context.Context, Client) error
 		wantNamespace string
 		wantSubject   string
 		wantErr       string
@@ -263,8 +262,9 @@ func TestServerConversionNamespaces(t *testing.T) {
 				Objects:   tt.objects,
 			}.Build()
 			// The plugin SDK's server has authenticated the caller.
+			claims := jwt.Claims{Audience: jwt.Audience{delegationGroup}}
 			ctx := types.WithAuthInfo(context.Background(), authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{
-				Claims: jwt.Claims{Audience: jwt.Audience{delegationGroup}},
+				Claims: claims,
 				Rest:   authn.AccessTokenClaims{Namespace: tt.tokenNamespace},
 			}))
 			_, err := server.ConvertObjects(ctx, req)
@@ -330,7 +330,8 @@ func TestInsecureSkipAuthenticationParsesUnverifiedTokens(t *testing.T) {
 	// Signed by a key the plugin has never seen, as a local host would.
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	actor := &authn.ActorClaims{Subject: "user:42", IDTokenClaims: authn.IDTokenClaims{Identifier: "42", Type: types.TypeUser, Username: "alice"}}
+	identity := authn.IDTokenClaims{Identifier: "42", Type: types.TypeUser, Username: "alice"}
+	actor := &authn.ActorClaims{Subject: "user:42", IDTokenClaims: identity}
 	// Neither the audience nor the namespace match the request; they are not checked.
 	token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:grafana", "other.app", authn.AccessTokenClaims{Namespace: "stacks-9", Actor: actor})
 	idToken := signDelegationToken(t, key, authn.TokenTypeID, "user:42", delegationGroup, authn.IDTokenClaims{Identifier: "42", Type: types.TypeUser})

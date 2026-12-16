@@ -33,7 +33,7 @@ these packages, including in generated code:
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `apiclient` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Serve`. |
-| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `plugin.NewAPIClient` and `plugin.BuildClientGenerator` explicitly if handlers need them. |
+| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.NewAPIClient(app.TokenExchangeAudiences(manifest)...)`, then `apiclient.NewClientRegistry(client, apiclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
 | `simple.SetTraceProvider` | Removed. `plugin.Serve` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
@@ -46,13 +46,14 @@ these packages, including in generated code:
 
 ## Background work and health
 
-Register `plugin.Runnable` values in `ServeOpts.Runners`. Each has `Target()` and `Run(ctx)`.
+Register `plugin.Runnable` values in `ServeOpts.Runners`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
 They start with the server without an API-client prerequisite, and must return when canceled.
 `ServeOpts.Targets` or `GF_APP_TARGET` selects names, `all` or `none`.
-Set `Healthy` and `Ready` for the process probes; `CheckHealth` checks the settings on a request.
-Leave `ServeOpts.Authentication` nil to use the environment and plugin ID. To accept additional
-API groups, set it to `&auth.Settings{Audiences: []string{"example.grafana.app"}}`.
-The plugin ID is also accepted; it comes from `ServeOpts.PluginID` or build info.
+Selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
+Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
+Authentication uses the environment and the plugin ID from `ServeOpts.PluginID` or build info.
+Supply manifests in `ServeOpts.Manifest` to add audiences from their API groups and permissions
+through `app.TokenExchangeAudiences`.
 
 ## Objects and metadata
 

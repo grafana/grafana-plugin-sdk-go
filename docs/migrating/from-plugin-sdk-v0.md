@@ -39,7 +39,7 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
   `httpadapter.New`) registers `routes.NewRouteHandler(handler)` as `ServeOpts.Handlers.RouteHandler`. The handler sees the full URL, including
   `/apis/{group}/{version}`. `resource.RouteRequestInfoFrom(ctx)` has the namespace, the settings
   object (`Parent`) and its decrypted secure values; `types.AuthInfoFrom(ctx)` has the caller.
-- **`CheckHealth` takes the generated types.** Set `ServeOpts.Handlers.Health` to your handler, or wrap a function with `service.HealthCheckFunc`. The request's `resource` is the settings object; it carries
+- **`CheckHealth` takes the generated types.** Set `ServeOpts.Handlers.Health` to your handler, or wrap a function with `plugin.HealthCheckFunc`. The request's `resource` is the settings object; it carries
   no decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no
   `OrgID` and no `GrafanaConfig`; code that reads them has to change.

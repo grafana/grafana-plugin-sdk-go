@@ -22,8 +22,8 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
 
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
@@ -43,9 +43,13 @@ type clients struct {
 // same adapters, behind the same authentication interceptors.
 func serve(t *testing.T) clients {
 	t.Helper()
-	setup := New()
+	return serveWithOptions(t, New())
+}
 
-	plugins := grpcplugin.NewPluginSet(setup.Handlers, plugin.NewDiagnosticsHandler(setup.Handlers.Health), auth.Settings{InsecureSkipAuthentication: true}, "")
+func serveWithOptions(t *testing.T, setup plugin.ServeOpts) clients {
+	t.Helper()
+
+	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.RouteHandler, setup.Handlers.DataQuery, grpcplugin.NewDiagnosticsHandler(setup.Handlers.Health.CheckHealth, setup.Healthy), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
@@ -335,12 +339,24 @@ func TestMetrics(t *testing.T) {
 
 func TestTicker(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	done := make(chan error, 1)
 	before := counterValue(t, "testapp_ticker_ticks_total")
-	go func() { done <- (&ticker{interval: time.Millisecond}).Run(ctx) }()
+	runner := &ticker{interval: time.Millisecond}
+	go func() { done <- runner.Run(ctx) }()
 	require.Eventually(t, func() bool { return counterValue(t, "testapp_ticker_ticks_total") > before }, 5*time.Second, time.Millisecond)
 	cancel()
 	require.NoError(t, <-done)
+	require.ErrorContains(t, runner.HealthCheck(t.Context()), "not running")
+}
+
+func TestTickerHealth(t *testing.T) {
+	runner := newTicker()
+	require.ErrorContains(t, runner.HealthCheck(t.Context()), "not running")
+	runner.lastTick.Store(time.Now().UnixNano())
+	require.NoError(t, runner.HealthCheck(t.Context()))
+	runner.lastTick.Store(time.Now().Add(-3 * tickInterval).UnixNano())
+	require.ErrorContains(t, runner.HealthCheck(t.Context()), "stopped ticking")
 }
 
 // counterValue returns the value of the counter name in the default registry, summed over its labels.

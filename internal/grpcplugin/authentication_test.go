@@ -22,7 +22,8 @@ import (
 )
 
 func TestServerAuthentication(t *testing.T) {
-	info := authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Claims: jwt.Claims{Audience: jwt.Audience{delegationGroup}}, Rest: authn.AccessTokenClaims{Namespace: "stacks-1"}})
+	claims := jwt.Claims{Audience: jwt.Audience{delegationGroup}}
+	info := authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Claims: claims, Rest: authn.AccessTokenClaims{Namespace: "stacks-1"}})
 	handlerErr := status.Error(codes.FailedPrecondition, "handler error")
 	for _, service := range []string{pluginKeyAdmission, pluginKeyConversion, pluginKeyRouter} {
 		t.Run(service, func(t *testing.T) {
@@ -32,7 +33,6 @@ func TestServerAuthentication(t *testing.T) {
 				authErr    error
 				handlerErr error
 				disabled   bool
-				fallback   bool
 				// noAuthenticator configures neither an authenticator nor InsecureSkipAuthentication.
 				noAuthenticator bool
 				want            codes.Code
@@ -48,8 +48,6 @@ func TestServerAuthentication(t *testing.T) {
 				{name: "handler error", token: "valid", handlerErr: handlerErr, want: codes.FailedPrecondition},
 				{name: "disabled", disabled: true},
 				{name: "no authenticator rejects requests", token: "valid", noAuthenticator: true, want: codes.FailedPrecondition},
-				{name: "fallback rejects unauthenticated", fallback: true, want: codes.Unauthenticated},
-				{name: "authenticated fallback", token: "valid", fallback: true, want: codes.Unimplemented},
 			} {
 				t.Run(tt.name, func(t *testing.T) {
 					ctx := context.Background()
@@ -81,16 +79,6 @@ func TestServerAuthentication(t *testing.T) {
 							return &testCallerInfo{AuthInfo: info, access: token}, tt.authErr
 						})
 					}
-					if tt.fallback {
-						switch service {
-						case pluginKeyAdmission:
-							opts.AdmissionServer = nil
-						case pluginKeyConversion:
-							opts.ConversionServer = nil
-						case pluginKeyRouter:
-							opts.RouteServer = nil
-						}
-					}
 					plugins := opts.PluginSet()
 					var err error
 					kind := &pluginv3.GroupVersionKind{}
@@ -121,7 +109,7 @@ func TestServerAuthentication(t *testing.T) {
 						}
 					}
 					require.Equal(t, tt.want, status.Code(err))
-					require.Equal(t, !tt.fallback && !tt.noAuthenticator && (tt.disabled || (tt.token != "" && tt.authErr == nil)), called)
+					require.Equal(t, !tt.noAuthenticator && (tt.disabled || (tt.token != "" && tt.authErr == nil)), called)
 				})
 			}
 		})

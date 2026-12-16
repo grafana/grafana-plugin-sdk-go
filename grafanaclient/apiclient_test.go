@@ -1,8 +1,8 @@
-package plugin
+package grafanaclient
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,71 +16,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apiclient"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
-// get sends a GET for path with client, in ctx.
-func get(ctx context.Context, client apiclient.APIClient, path string) (*http.Response, error) {
+// getAPI sends a GET for path with client, in ctx.
+func getAPI(ctx context.Context, client apiclient.APIClient, path string) (*http.Response, error) {
 	req, err := client.NewRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
 	}
 	return client.Do(req)
-}
-
-func TestTokenExchangeAudiences(t *testing.T) {
-	manifest := app.ManifestData{
-		Group: "example.test",
-		ExtraPermissions: &app.Permissions{
-			AccessKinds: []app.KindPermission{
-				{Group: "other.test"},
-				{Group: "example.test"},
-			},
-			DelegatedAccessKinds: []app.KindPermission{
-				{Group: "delegated.test"},
-				{Group: "other.test"},
-			},
-		},
-	}
-	tests := []struct {
-		name      string
-		manifest  app.ManifestData
-		additions []string
-		want      []string
-	}{
-		{
-			name:     "manifest audiences are preserved",
-			manifest: manifest,
-			want:     []string{"example.test", "grafana", "other.test", "delegated.test"},
-		},
-		{
-			name:      "additional audience is appended",
-			manifest:  manifest,
-			additions: []string{"router.test"},
-			want:      []string{"example.test", "grafana", "other.test", "delegated.test", "router.test"},
-		},
-		{
-			name:      "duplicate and empty additions are ignored",
-			manifest:  manifest,
-			additions: []string{"other.test", "delegated.test", "router.test", "", "router.test"},
-			want:      []string{"example.test", "grafana", "other.test", "delegated.test", "router.test"},
-		},
-		{
-			name: "empty manifest group retains existing behavior",
-			want: []string{"", "grafana"},
-		},
-		{
-			name:      "empty additions do not remove an empty manifest group",
-			additions: []string{"", "router.test"},
-			want:      []string{"", "grafana", "router.test"},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := TokenExchangeAudiences(tt.manifest, tt.additions...)
-			assert.Equal(t, tt.want, got)
-		})
-	}
 }
 
 // legacyAPIAccessEnvVars are the names the API access variables replace,
@@ -184,11 +128,10 @@ func TestNewAPIClient(t *testing.T) {
 			for key, value := range tt.env {
 				t.Setenv(key, value)
 			}
-			manifest := app.ManifestData{Group: "example.test"}
-			client, err := NewAPIClient(manifest, APIClientOptions{AdditionalTokenAudiences: []string{"router.test"}})
+			client, err := NewAPIClient("example.test", "grafana", "router.test")
 			if err == nil {
 				var resp *http.Response
-				resp, err = get(context.Background(), client, "/apis/example.test/v1/examples")
+				resp, err = getAPI(context.Background(), client, "/apis/example.test/v1/examples")
 				if err == nil {
 					_ = resp.Body.Close()
 				}
@@ -210,7 +153,7 @@ func TestNewAPIClient_TokenExchange(t *testing.T) {
 		wantAudiences []string
 		deny          bool
 	}{
-		{name: "manifest audiences", wantAudiences: []string{"example.test", "grafana"}},
+		{name: "explicit audiences", wantAudiences: []string{"example.test", "grafana"}},
 		{name: "additional audience", additions: []string{"router.test"}, wantAudiences: []string{"example.test", "grafana", "router.test"}},
 		{name: "unauthorized audience", additions: []string{"router.test"}, wantAudiences: []string{"example.test", "grafana", "router.test"}, deny: true},
 	}
@@ -225,7 +168,7 @@ func TestNewAPIClient_TokenExchange(t *testing.T) {
 					Audiences []string `json:"audiences"`
 					Namespace string   `json:"namespace"`
 				}
-				if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&request)) {
+				if !assert.NoError(t, json.UnmarshalRead(r.Body, &request)) {
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
@@ -253,9 +196,9 @@ func TestNewAPIClient_TokenExchange(t *testing.T) {
 			t.Setenv(env.APIAccessTokenExchangeURL, signer.URL)
 			t.Setenv(env.APIAccessCAPToken, "test-cap")
 
-			client, err := NewAPIClient(app.ManifestData{Group: "example.test"}, APIClientOptions{AdditionalTokenAudiences: tt.additions})
+			client, err := NewAPIClient(append([]string{"example.test", "grafana"}, tt.additions...)...)
 			require.NoError(t, err)
-			response, err := get(context.Background(), client, "/apis/example.test/v1/examples")
+			response, err := getAPI(context.Background(), client, "/apis/example.test/v1/examples")
 			assert.Equal(t, int32(1), signerCalls.Load())
 			if tt.deny {
 				require.ErrorContains(t, err, "audience not allowed")
@@ -307,7 +250,7 @@ func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 		},
 		{
 			name:             "caller access token takes precedence over ID tokens",
-			ctx:              types.WithAuthInfo(context.Background(), kubeConfigCaller{accessToken: "caller-access-token", idToken: "auth-info-id-token", namespace: "stacks-1"}),
+			ctx:              types.WithAuthInfo(context.Background(), kubeConfigCaller{accessToken: "caller-access-token", idToken: "auth-info-id-token", namespace: "stacks-1"}), //nolint:gosec // Test identity tokens.
 			wantSubjectToken: "caller-access-token",
 			wantNamespace:    "stacks-1",
 		},
@@ -378,7 +321,7 @@ func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 					SubjectToken string `json:"subjectToken"`
 					Namespace    string `json:"namespace"`
 				}
-				assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+				assert.NoError(t, json.UnmarshalRead(r.Body, &body))
 				gotSubjectToken, gotNamespace = body.SubjectToken, body.Namespace
 				if tt.denyExchange {
 					w.WriteHeader(http.StatusForbidden)
@@ -399,7 +342,7 @@ func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 			t.Setenv(env.APIAccessTokenExchangeURL, signer.URL)
 			t.Setenv(env.APIAccessCAPToken, "test-cap")
 
-			client, err := NewAPIClient(app.ManifestData{Group: "example.test"}, APIClientOptions{})
+			client, err := NewAPIClient("example.test", "grafana")
 			require.NoError(t, err)
 			request, err := client.NewRequest(tt.ctx, http.MethodGet, "/apis/example.test/v1/examples", nil)
 			require.NoError(t, err)
@@ -425,11 +368,4 @@ func TestNewAPIClient_ExchangesOnBehalfOfCaller(t *testing.T) {
 			assert.Equal(t, int32(1), resourceCalls.Load())
 		})
 	}
-}
-
-func TestTokenExchangeAudiences_CopiesAdditions(t *testing.T) {
-	additions := []string{"router.test"}
-	got := TokenExchangeAudiences(app.ManifestData{Group: "example.test"}, additions...)
-	additions[0] = "changed.test"
-	assert.Equal(t, []string{"example.test", "grafana", "router.test"}, got)
 }
