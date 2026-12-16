@@ -184,7 +184,7 @@ func TestConversionAudienceValidation(t *testing.T) {
 	}{
 		{name: "missing target"},
 		{name: "missing target group", target: &pluginv3.GroupVersionKind{}},
-		{name: "target group not served", target: pluginv3.GroupVersionKind_builder{Group: new("other.app")}.Build()},
+		{name: "target group not served", target: pluginv3.GroupVersionKind_builder{Group: new("other.app"), Version: new("v1")}.Build()},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			client := &authenticatedClientV3{next: &clientV3{}, groups: []string{delegationGroup}, tokenExchange: tokenExchangerFunc(func(context.Context, authn.TokenExchangeRequest) (*authn.TokenExchangeResponse, error) {
@@ -236,7 +236,7 @@ func TestWithAuthenticationValidatesOptions(t *testing.T) {
 func callDelegationMethod(ctx context.Context, client Client, method string) error {
 	switch method {
 	case pluginKeyAdmission:
-		_, err := client.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), ObjectBytes: delegationObject}.Build())
+		_, err := client.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(), ObjectBytes: delegationObject}.Build())
 		return err
 	case pluginKeyConversion:
 		_, err := client.ConvertObjects(ctx, pluginv3.ConvertObjectsRequest_builder{
@@ -247,7 +247,7 @@ func callDelegationMethod(ctx context.Context, client Client, method string) err
 		return err
 	case pluginKeyData:
 		stream, err := client.QueryChunkedData(ctx, pluginv3.QueryChunkedDataRequest_builder{
-			Resource: pluginv3.ResourceObject_builder{Group: new(delegationGroup), Namespace: new("stacks-1")}.Build(),
+			Resource: pluginv3.ResourceObject_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build(),
 		}.Build())
 		if err != nil {
 			return err
@@ -258,7 +258,7 @@ func callDelegationMethod(ctx context.Context, client Client, method string) err
 		}
 		return err
 	default:
-		stream, err := client.CallRoute(ctx, pluginv3.CallRouteRequest_builder{Group: new(delegationGroup), Namespace: new("stacks-1")}.Build())
+		stream, err := client.CallRoute(ctx, pluginv3.CallRouteRequest_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build())
 		if err != nil {
 			return err
 		}

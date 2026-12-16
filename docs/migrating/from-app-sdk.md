@@ -10,6 +10,11 @@ Admission, conversion and data handlers implement the generated `genproto/plugin
 Routes can use `routes.NewRouteHandler(http.Handler)`. A health check goes in
 `Config.Handlers.Health`; `plugin.HealthCheckFunc` adapts a function.
 Construct dependencies in your entry point and pass them to the handlers that need them.
+HTTP route handlers use `routes.RequestFromContext(ctx)` to read the original
+`pluginv3.CallRouteRequest`; its `GetResource()` supplies the parent and secure values.
+Treat that request as read-only. `resource.RouteRequestInfo` and its context helpers
+are removed. Use slices of `resource.Kind` instead of the deprecated
+`resource.SchemaGroup` and `SimpleSchemaGroup` helpers.
 `app.Provider`, `app.Config`, `app.App`, `simple.App` and their adapters are gone.
 The manifest remains useful for code generation and API clients; serving does not require one.
 

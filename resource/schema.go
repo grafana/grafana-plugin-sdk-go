@@ -54,14 +54,6 @@ type SelectableField struct {
 	FieldValueFunc func(runtime.Object) (string, error)
 }
 
-// SchemaGroup represents a group of Schemas. The interface does not require commonality between Schemas,
-// but an implementation may require a relationship.
-//
-// Deprecated: Kinds are now favored over Schemas for usage.
-type SchemaGroup interface {
-	Schemas() []Schema
-}
-
 // SimpleSchema is a simple implementation of Schema. It can be used for constructing simple Schemas,
 // though the easiest way to define a schema is via codegen.
 // TODO: codegen info
@@ -133,28 +125,6 @@ func (s *SimpleSchema) SelectableFields() []SelectableField {
 	return s.selectableFields
 }
 
-// SimpleSchemaGroup collects schemas with the same group and version
-//
-// Deprecated: Kinds are now favored over Schemas for usage. Use KindGroup instead.
-type SimpleSchemaGroup struct {
-	group   string
-	version string
-	schemas []Schema
-}
-
-// Schemas returns the SimpleSchemaGroup's list of Schemas
-func (g *SimpleSchemaGroup) Schemas() []Schema {
-	return g.schemas
-}
-
-// AddSchema creates a new SimpleSchema with the SimpleSchemaGroup's group and version,
-// adds it to the SimpleSchemaGroup, and returns the created SimpleSchema
-func (g *SimpleSchemaGroup) AddSchema(zeroVal runtime.Object, zeroList ListObject, opts ...SimpleSchemaOption) *SimpleSchema {
-	s := NewSimpleSchema(g.group, g.version, zeroVal, zeroList, opts...)
-	g.schemas = append(g.schemas, s)
-	return s
-}
-
 // SimpleSchemaOption is an options function that can be passed to NewSimpleSchema to modify the resulting output
 type SimpleSchemaOption func(*SimpleSchema)
 
@@ -221,15 +191,4 @@ func NewSimpleSchema(group, version string, zeroVal runtime.Object, zeroList Lis
 		s.plural = fmt.Sprintf("%ss", strings.ToLower(s.kind))
 	}
 	return &s
-}
-
-// NewSimpleSchemaGroup returns a new SimpleSchemaGroup
-//
-// Deprecated: Kinds are now favored over Schemas for usage. Use KindGroup instead.
-func NewSimpleSchemaGroup(group, version string) *SimpleSchemaGroup {
-	return &SimpleSchemaGroup{
-		group:   group,
-		version: version,
-		schemas: make([]Schema, 0),
-	}
 }

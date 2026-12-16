@@ -54,6 +54,10 @@ func DefaultClientConfig() ClientConfig {
 
 // NewClient returns a Client for kind, which sends its requests with api.
 func NewClient(api APIClient, kind resource.Kind, config ClientConfig) (*Client, error) {
+	return newClient(api, kind, config, nil)
+}
+
+func newClient(api APIClient, kind resource.Kind, config ClientConfig, metrics *clientMetrics) (*Client, error) {
 	if api == nil {
 		return nil, errNoAPIClient
 	}
@@ -61,8 +65,12 @@ func NewClient(api APIClient, kind resource.Kind, config ClientConfig) (*Client,
 	if codec == nil {
 		return nil, errors.New("no codec for KindEncodingJSON")
 	}
+	if metrics == nil {
+		shared := newClientMetrics(config)
+		metrics = &shared
+	}
 	return &Client{
-		client: newClientMetrics(config).client(api, kind.Group(), kind.Version(), config),
+		client: metrics.client(api, kind.Group(), kind.Version(), config),
 		schema: kind,
 		codec:  codec,
 		config: config,
@@ -75,11 +83,7 @@ func (c *Client) List(ctx context.Context, namespace string, options resource.Li
 	resource.ListObject, error,
 ) {
 	into := c.schema.ZeroListValue()
-	err := c.client.list(ctx, namespace, c.schema.Resource(), into, options, func(raw []byte) (runtime.Object, error) {
-		into := c.schema.ZeroValue()
-		err := c.codec.Read(bytes.NewReader(raw), into)
-		return into, err
-	})
+	err := c.ListInto(ctx, namespace, options, into)
 	if err != nil {
 		return nil, err
 	}

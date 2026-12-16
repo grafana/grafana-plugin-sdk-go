@@ -83,6 +83,7 @@ func TestServerAuthentication(t *testing.T) {
 					var err error
 					kind := &pluginv3.GroupVersionKind{}
 					kind.SetGroup(delegationGroup)
+					kind.SetVersion("v1")
 					admissionReq := &pluginv3.AdmissionReviewRequest{}
 					admissionReq.SetKind(kind)
 					admissionReq.SetObjectBytes(delegationObject)
@@ -92,6 +93,7 @@ func TestServerAuthentication(t *testing.T) {
 					conversionReq.SetObjects([][]byte{delegationObject})
 					routeReq := &pluginv3.CallRouteRequest{}
 					routeReq.SetGroup(delegationGroup)
+					routeReq.SetVersion("v1")
 					routeReq.SetNamespace("stacks-1")
 					// The plugin SDK's server authenticates the request before
 					// it reaches the service.
@@ -165,6 +167,7 @@ func TestServicesRejectUnauthenticatedRequests(t *testing.T) {
 	}}
 	kind := &pluginv3.GroupVersionKind{}
 	kind.SetGroup(delegationGroup)
+	kind.SetVersion("v1")
 	req := &pluginv3.AdmissionReviewRequest{}
 	req.SetKind(kind)
 	req.SetObjectBytes(delegationObject)

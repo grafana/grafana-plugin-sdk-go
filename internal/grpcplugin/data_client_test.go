@@ -51,7 +51,7 @@ func TestDataClient(t *testing.T) {
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {
 			req := pluginv3.QueryChunkedDataRequest_builder{
-				Resource: pluginv3.ResourceObject_builder{Group: new(delegationGroup), Namespace: new("stacks-1")}.Build(),
+				Resource: pluginv3.ResourceObject_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build(),
 				Queries:  []*pluginv3.DataQuery{pluginv3.DataQuery_builder{RefId: new("A"), Json: []byte(`{"query":"test"}`)}.Build()},
 			}.Build()
 			t.Run("streams chunks", func(t *testing.T) {
@@ -146,7 +146,7 @@ func TestDataClientExchangeScope(t *testing.T) {
 			})
 			require.NoError(t, err)
 			_, err = client.QueryChunkedData(types.WithAuthInfo(t.Context(), caller), pluginv3.QueryChunkedDataRequest_builder{
-				Resource: pluginv3.ResourceObject_builder{Group: new(tc.group), Namespace: new(tc.namespace)}.Build(),
+				Resource: pluginv3.ResourceObject_builder{Group: new(tc.group), Version: new("v1"), Namespace: new(tc.namespace)}.Build(),
 			}.Build())
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)

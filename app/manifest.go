@@ -15,6 +15,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
 	sdkresource "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -181,7 +182,7 @@ func (m *ManifestData) Validate() error {
 			if _, ok := namespacedRoutes[key]; ok {
 				errs = multierror.Append(errs, fmt.Errorf("namespaced custom route '%s' conflicts with already-registered kind '%s'", rpath, key))
 			}
-			if resource, endpoint, ok := reservedKindRoute(key); ok {
+			if resource, endpoint, ok := routepolicy.ReservedKindRoute(key); ok {
 				if _, exists := namespacedRoutes[resource]; exists {
 					errs = multierror.Append(errs, fmt.Errorf("namespaced custom route '%s' conflicts with reserved '%s' route for kind '%s'", rpath, endpoint, resource))
 				}
@@ -192,7 +193,7 @@ func (m *ManifestData) Validate() error {
 			if _, ok := clusterRoutes[key]; ok {
 				errs = multierror.Append(errs, fmt.Errorf("cluster-scoped custom route '%s' conflicts with already-registered kind '%s'", rpath, key))
 			}
-			if resource, endpoint, ok := reservedKindRoute(key); ok {
+			if resource, endpoint, ok := routepolicy.ReservedKindRoute(key); ok {
 				if _, exists := clusterRoutes[resource]; exists {
 					errs = multierror.Append(errs, fmt.Errorf("cluster-scoped custom route '%s' conflicts with reserved '%s' route for kind '%s'", rpath, endpoint, resource))
 				}
@@ -244,7 +245,7 @@ func (m *ManifestData) validateKindRoutes() error {
 	for _, version := range m.Versions {
 		for _, kind := range version.Kinds {
 			for _, rpath := range slices.Sorted(maps.Keys(kind.Routes)) {
-				if sub := firstSegment(rpath); isBuiltinSubresource(sub) {
+				if sub := firstSegment(rpath); routepolicy.IsBuiltinSubresource(sub) {
 					errs = multierror.Append(errs, fmt.Errorf("kind %q version %q: custom route %q conflicts with the built-in %q subresource", kind.Kind, version.Name, rpath, strings.ToLower(sub)))
 				}
 			}
@@ -268,7 +269,7 @@ func (m *ManifestData) validateRoles() error {
 			resource, ok := resources[strings.ToLower(kind)]
 			var err error
 			switch {
-			case isSub && isBuiltinSubresource(sub):
+			case isSub && routepolicy.IsBuiltinSubresource(sub):
 				err = fmt.Errorf("invalid role %s: kind %q names the built-in %q subresource, which is not grantable", name, k.Kind, strings.ToLower(sub))
 			case !ok:
 				err = fmt.Errorf("invalid role %s: kind %q does not exist in manifest", name, kind)
@@ -356,11 +357,6 @@ func firstSegment(path string) string {
 	return segment
 }
 
-// isBuiltinSubresource reports whether sub is served for every kind, so it is neither a custom route nor grantable.
-func isBuiltinSubresource(sub string) bool {
-	return strings.EqualFold(sub, "status") || strings.EqualFold(sub, "scale")
-}
-
 func (m *ManifestData) validateEmbed() error {
 	resources := make(map[string]struct{})
 	var errs error
@@ -389,20 +385,6 @@ func (m *ManifestData) validateEmbed() error {
 		}
 	}
 	return errs
-}
-
-func reservedKindRoute(route string) (resource, endpoint string, ok bool) {
-	// These paths remain reserved for kinds that opt out of the built-in endpoints.
-	// Opting out controls which endpoints are served; it does not make their paths
-	// available for custom routes. status and scale are built-in subresources.
-	for _, endpoint = range []string{"search", "trash", "search/hybrid", "status", "scale"} {
-		suffix := "/" + endpoint
-		if before, ok0 := strings.CutSuffix(route, suffix); ok0 {
-			resource = before
-			return resource, endpoint, resource != ""
-		}
-	}
-	return "", "", false
 }
 
 // Kinds returns a list of ManifestKinds parsed from Versions, for compatibility with kind-centric usage

@@ -283,7 +283,7 @@ func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
 		if len(rest) < 2 {
 			return errors.New("path: a route on a resource names it: …/{resource}/{name}/{route}")
 		}
-		parent := pluginv3.ResourceObject_builder{Resource: new(rest[0]), Name: new(rest[1])}.Build()
+		parent := pluginv3.ResourceObject_builder{Group: new(group), Version: new(version), Resource: new(rest[0]), Name: new(rest[1])}.Build()
 		rest = rest[2:]
 		object, meta, err := readObject(q.Parent)
 		if err != nil {

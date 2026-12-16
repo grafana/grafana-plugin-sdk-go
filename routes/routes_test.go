@@ -665,3 +665,22 @@ func TestIsLongRunning(t *testing.T) {
 	require.False(t, IsLongRunning(&spec3.Operation{}))
 	require.False(t, IsLongRunning(nil))
 }
+
+func TestBuiltinReservationsMatchManifest(t *testing.T) {
+	for _, subresource := range []string{"status", "scale", "status/details", "scale/details", "STATUS", "SCALE", "describe"} {
+		t.Run(subresource, func(t *testing.T) {
+			version := testVersion(map[string]spec3.PathProps{"namespaces/{namespace}/things/{name}/" + subresource: get()})
+			version.Kinds[0].Routes = map[string]spec3.PathProps{subresource: get()}
+			manifest := app.ManifestData{Group: "example.grafana.app", Versions: []app.ManifestVersion{version}}
+			manifestErr := manifest.Validate()
+			_, problems := Parse(version, Options{})
+			if subresource == "describe" {
+				require.NoError(t, manifestErr)
+				require.Empty(t, problems)
+			} else {
+				require.Error(t, manifestErr)
+				require.NotEmpty(t, problems)
+			}
+		})
+	}
+}

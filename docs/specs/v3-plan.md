@@ -170,8 +170,12 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   alongside `Healthy`; failures include the runner target.
   A `CheckHealth` request without a resource runs the same combined liveness check.
   With a resource, it calls the author's `Handlers.Health` implementation.
-- `plugin.NewInstanceManager(direct, factory, capacity)` provides opt-in adapters
-  for `Config.Handlers.DataQuery`, `RouteHandler` and `Health`. It adds no services
+- `plugin.NewInstanceManager(direct, factory, options...)` provides opt-in adapters
+  for `Config.Handlers.DataQuery`, `RouteHandler` and `Health`.
+  `WithInstanceCapacity` defaults to 128; `WithInstanceTTL` defaults to zero (disabled).
+  TTL is measured from successful construction and is not renewed on access. Timers
+  retire expired entries even without requests; cleanup still waits for active leases.
+  Both options reject negative values; later options override earlier ones. It adds no services
   unless their adapters are registered. `Handlers(ManagedRoutes, ManagedData, ManagedHealth)`
   replaces only selected direct services with managed adapters; no selections keeps
   all services direct. Parent-less requests and missing instance services fall back
@@ -187,6 +191,23 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   but defers cleanup until all requests, including streams, release them. `Close`
   drains outstanding work and cleanup. The standard-library implementation adds no
   dependencies. Details and composition examples are in [Managed instances](../managed-instances.md).
+- All v3 API service boundaries require a nonempty group and version, independently
+  of authentication: admission kind, conversion target, route identity and every supplied
+  resource parent. Queries require a resource parent. Invalid requests return gRPC
+  `InvalidArgument` before invoking handlers. Process-wide metrics and resource-less
+  health checks have no API identity and remain exempt.
+- Parent identity validation is shared by all managed services, including a required API
+  version. Route adapters additionally validate request scope without rewriting parent fields.
+- HTTP routes access the original protobuf with `routes.RequestFromContext`; the
+  handwritten `resource.RouteRequestInfo` and its context helpers are removed.
+  The request is read-only. This keeps parent metadata identical across HTTP and gRPC handlers.
+- Manifest and route validation share built-in reservations through `internal/routepolicy`.
+  Both reserve `status` and `scale` for kinds.
+- Resource client construction uses one internal path for direct and registry clients,
+  preserving the registry's shared metrics. `List` delegates to `ListInto` for scope validation.
+- Remove unused `Handlers.IsZero`, `apiclient.ValidateNamespace`, and the deprecated
+  `resource.SchemaGroup`/`SimpleSchemaGroup` APIs. `resource.Schema` and `SimpleSchema`
+  remain the schema definitions used by kinds and generated code.
 - The test app uses these options directly, with protobuf admission, conversion and query handlers,
   an HTTP route mux, a settings health check and a ticker runner.
 

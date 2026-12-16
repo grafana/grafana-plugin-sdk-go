@@ -18,6 +18,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
 )
 
 const (
@@ -55,9 +56,6 @@ const (
 	// The root cluster scope
 	clusterScope = "Cluster"
 )
-
-// reservedSubresources are reserved for every kind, so a kind route may not claim them.
-var reservedSubresources = map[string]bool{"status": true}
 
 // Options adapt the rules to the server hosting the routes.
 type Options struct {
@@ -421,9 +419,9 @@ func (r *Route) resolve(kinds map[string]*app.ManifestVersionKind, reserved map[
 		case first == "":
 			return errors.New("a kind route needs a subresource below " + root + "/{" + NameParameter + "}/")
 		case isParameter(first):
-			// A parameter would also match status, which every kind serves.
+			// A parameter would also match built-in subresources.
 			return errors.New("a kind route's subresource must start with a literal segment, not " + first)
-		case reservedSubresources[literalFirst]:
+		case routepolicy.IsBuiltinSubresource(literalFirst):
 			return errors.New("shadows the " + literalFirst + " subresource every kind has")
 		}
 		r.Kind = kind

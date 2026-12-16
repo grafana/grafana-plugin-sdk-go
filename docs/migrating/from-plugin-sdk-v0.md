@@ -37,8 +37,8 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 - **`CallResource` becomes a route.** Grafana sends the settings' `resources` subresource to
   `CallRoute`. An app that already has an `http.Handler` (for example the mux it passed to
   `httpadapter.New`) registers `routes.NewRouteHandler(handler)` as `Config.Handlers.RouteHandler`. The handler sees the full URL, including
-  `/apis/{group}/{version}`. `resource.RouteRequestInfoFrom(ctx)` has the namespace, the settings
-  object (`Parent`) and its decrypted secure values; `types.AuthInfoFrom(ctx)` has the caller.
+  `/apis/{group}/{version}`. `routes.RequestFromContext(ctx)` returns the original `CallRouteRequest`, including the namespace and parent settings
+  object (`GetResource()`) and its decrypted secure values; `types.AuthInfoFrom(ctx)` has the caller.
 - **`CheckHealth` takes the generated types.** Set `Config.Handlers.Health` to your handler, or wrap a function with `plugin.HealthCheckFunc`. The request's `resource` is the settings object; it carries
   no decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no

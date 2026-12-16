@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/emicklei/go-restful/v3"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
 	"io"
@@ -64,14 +63,14 @@ func TestRestfulRouteAdapter_FullURL(t *testing.T) {
 				body, err := io.ReadAll(r.Request.Body)
 				require.NoError(t, err)
 				require.Equal(t, "payload", string(body))
-				info := resource.RouteRequestInfoFrom(r.Request.Context())
+				info := RequestFromContext(r.Request.Context())
 				require.NotNil(t, info)
-				require.Equal(t, "test.grafana.app", info.Group)
-				require.Equal(t, "v1alpha1", info.Version)
-				require.Equal(t, tt.namespace, info.Namespace)
+				require.Equal(t, "test.grafana.app", info.GetGroup())
+				require.Equal(t, "v1alpha1", info.GetVersion())
+				require.Equal(t, tt.namespace, info.GetNamespace())
 				if tt.parent != nil {
-					require.Equal(t, tt.parent.GetName(), info.Name)
-					require.Equal(t, tt.parent.GetResource(), info.Plural)
+					require.Equal(t, tt.parent.GetName(), info.GetResource().GetName())
+					require.Equal(t, tt.parent.GetResource(), info.GetResource().GetResource())
 				}
 				w.WriteHeader(http.StatusCreated)
 				_, err = w.Write([]byte("ok"))
@@ -136,12 +135,17 @@ func TestHTTPRouteAdapter_ResponseCommit(t *testing.T) {
 func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 	values := map[string]string{"token": "secret"}
 	handler := NewRouteHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		info := resource.RouteRequestInfoFrom(r.Context())
-		require.Equal(t, resource.FullIdentifier{Group: "example.app", Version: "v1", Namespace: "tenant", Kind: "Settings", Plural: "settings", Name: "instance"}, info.FullIdentifier)
-		require.Equal(t, "7", info.ResourceVersion)
-		require.JSONEq(t, `{"spec":{}}`, string(info.Parent))
-		require.Equal(t, resource.RawSecureValue("secret"), info.DecryptedSecureValues["token"])
-		info.DecryptedSecureValues["token"] = "changed"
+		info := RequestFromContext(r.Context())
+		require.Equal(t, "example.app", info.GetGroup())
+		require.Equal(t, "v1", info.GetVersion())
+		require.Equal(t, "tenant", info.GetNamespace())
+		parent := info.GetResource()
+		require.Equal(t, "Settings", parent.GetKind())
+		require.Equal(t, "settings", parent.GetResource())
+		require.Equal(t, "instance", parent.GetName())
+		require.Equal(t, "7", parent.GetRv())
+		require.JSONEq(t, `{"spec":{}}`, string(parent.GetRaw()))
+		require.Equal(t, "secret", parent.GetDecryptedSecureValues()["token"])
 		require.Equal(t, "/apis/example.app/v1/stream?q=a%2Bb", r.RequestURI)
 		w.Header().Set("X-Test", "value")
 		w.WriteHeader(http.StatusAccepted)
@@ -165,4 +169,18 @@ func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 	require.Zero(t, stream.sent[1].GetCode())
 	require.Empty(t, stream.sent[1].GetHeaders())
 	require.Equal(t, "second", string(stream.sent[1].GetBody()))
+}
+
+func TestRequestFromContext(t *testing.T) {
+	require.Nil(t, RequestFromContext(t.Context()))
+	parent := pluginv3.ResourceObject_builder{Group: new("example.app"), Version: new("v2"), Name: new("a")}.Build()
+	req := pluginv3.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Method: new("GET"), Url: new("/route"), Resource: parent}.Build()
+	h := NewRouteHandler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got := RequestFromContext(r.Context())
+		require.Same(t, req, got)
+		require.Same(t, parent, got.GetResource())
+		require.Equal(t, "v1", got.GetVersion())
+		require.Equal(t, "v2", got.GetResource().GetVersion())
+	}))
+	require.NoError(t, h.CallRoute(req, newStream()))
 }

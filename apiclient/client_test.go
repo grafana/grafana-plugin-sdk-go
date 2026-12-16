@@ -783,3 +783,29 @@ func subresourcesOf(obj any) map[string]any {
 	}
 	return o.GetSubresources()
 }
+
+func TestListScopeValidation(t *testing.T) {
+	api, err := NewHTTPAPIClient("http://example.invalid", &http.Client{Transport: noRequestTransport{t}})
+	require.NoError(t, err)
+	kind := testKind
+	kind.Schema = resource.NewSimpleSchema("group", "version", &resource.TypedSpecObject[testSpec]{}, &resource.TypedList[*resource.TypedSpecObject[testSpec]]{}, resource.WithScope(resource.ClusterScope))
+	registry := NewClientRegistry(api, DefaultClientConfig())
+	for _, build := range []func() (resource.Client, error){
+		func() (resource.Client, error) { return NewClient(api, kind, DefaultClientConfig()) },
+		func() (resource.Client, error) { return registry.ClientFor(kind) },
+	} {
+		client, err := build()
+		require.NoError(t, err)
+		_, listErr := client.List(t.Context(), "tenant", resource.ListOptions{})
+		require.ErrorContains(t, listErr, "cannot list resources")
+		intoErr := client.ListInto(t.Context(), "tenant", resource.ListOptions{}, kind.ZeroListValue())
+		require.EqualError(t, intoErr, listErr.Error())
+	}
+}
+
+type noRequestTransport struct{ t *testing.T }
+
+func (r noRequestTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	r.t.Fatal("invalid scope reached the API server")
+	return nil, fmt.Errorf("unexpected request")
+}

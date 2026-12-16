@@ -52,6 +52,9 @@ type authenticatedAdmissionServer struct {
 }
 
 func (s *authenticatedAdmissionServer) AdmissionReview(ctx context.Context, req *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+	if err := validateRequestGroupVersion(req); err != nil {
+		return nil, err
+	}
 	verified, err := s.auth.authenticated(ctx)
 	if err != nil {
 		return nil, err
@@ -74,6 +77,9 @@ type authenticatedConversionServer struct {
 }
 
 func (s *authenticatedConversionServer) ConvertObjects(ctx context.Context, req *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+	if err := validateRequestGroupVersion(req); err != nil {
+		return nil, err
+	}
 	verified, err := s.auth.authenticated(ctx)
 	if err != nil {
 		return nil, err
@@ -101,6 +107,9 @@ type authenticatedRouteServer struct {
 }
 
 func (s *authenticatedRouteServer) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+	if err := validateRequestGroupVersion(req); err != nil {
+		return err
+	}
 	ctx := stream.Context()
 	verified, err := s.auth.authenticated(ctx)
 	if err != nil {
@@ -127,6 +136,9 @@ type authenticatedDiagnosticsServer struct {
 }
 
 func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+	if err := validateRequestGroupVersion(req); err != nil {
+		return nil, err
+	}
 	ctx, err := s.auth.pluginContext(ctx, "diagnostics", req.GetResource().GetGroup(), req.GetResource().GetNamespace(), false)
 	if err != nil {
 		return nil, err
@@ -150,6 +162,9 @@ type authenticatedDataServer struct {
 }
 
 func (s *authenticatedDataServer) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+	if err := validateRequestGroupVersion(req); err != nil {
+		return err
+	}
 	ctx, err := s.auth.pluginContext(stream.Context(), "data queries", req.GetResource().GetGroup(), req.GetResource().GetNamespace(), false)
 	if err != nil {
 		return err

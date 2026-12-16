@@ -6,7 +6,10 @@ through `Config.Handlers`:
 
 ```go
 func run(direct plugin.Handlers, factory plugin.InstanceFactory) error {
-    instances, err := plugin.NewInstanceManager(direct, factory, 128)
+    instances, err := plugin.NewInstanceManager(direct, factory,
+        plugin.WithInstanceCapacity(128),
+        plugin.WithInstanceTTL(10*time.Minute),
+    )
     if err != nil {
         return err
     }
@@ -17,7 +20,7 @@ func run(direct plugin.Handlers, factory plugin.InstanceFactory) error {
 }
 ```
 
-Import `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` for this example.
+Import `time` and `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` for this example.
 Select `ManagedRoutes`, `ManagedData` and/or `ManagedHealth` explicitly; a lazy
 factory cannot declare services before its first request. Unselected services keep
 their direct handlers, including nil for disabled services. `Handlers()` without
@@ -51,10 +54,10 @@ when construction returns; manage longer-lived work through the cleanup callback
 ## Identity and lifetime
 
 The key is **namespace + group + API version + resource + name + RV**. Namespace
-may be empty for a cluster-scoped parent. Group, resource, name and RV are required.
-The resource is the plural API resource name, not the kind. Route adapters use the
-route request's namespace and fill absent parent group/version fields from the
-request. Conflicting parent namespace or group fields are rejected.
+may be empty for a cluster-scoped parent. Group, API version, resource, name and RV are required for every managed service.
+The resource is the plural API resource name, not the kind. A route parent’s namespace must equal the route request namespace, even
+when either is empty. Missing group/version or conflicting namespace/group fields
+are rejected; the adapter does not fill or rewrite parent fields.
 
 A key must describe the same factory inputs on every request, including decrypted
 secure values. Hosts must provide those values consistently and change RV when the
@@ -69,7 +72,16 @@ constructions are not cached. A returned instance's cleanup runs even when the
 factory also returns an error; alternatively, release partial resources yourself
 and return an empty instance.
 
-Capacity defaults to 128. The LRU bounds cached entries; construction and evicted
+Options are optional: capacity defaults to 128 and TTL defaults to zero (disabled).
+`WithInstanceCapacity(0)` selects the default capacity; `WithInstanceTTL(0)` disables
+expiration. Negative values are rejected. Repeated options use the last value.
+
+TTL starts when construction succeeds and does not reset on access. Expired entries
+are removed automatically, even without new requests. A subsequent request builds a
+new instance for the same key. Active requests continue using the expired instance;
+its cleanup waits for them to finish. Eviction and shutdown cancel its expiration timer.
+
+The LRU bounds cached entries; construction and evicted
 instances still serving requests may temporarily exceed it. Eviction removes an
 entry from lookup immediately. Cleanup runs once, outside the cache lock, after
 all requests using that entry finish. Streaming requests keep their instance

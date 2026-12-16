@@ -24,10 +24,6 @@ type Handlers struct {
 	Health HealthCheckHandler
 }
 
-func (f Handlers) IsZero() bool {
-	return f.Admission == nil && f.Conversion == nil && f.RouteHandler == nil && f.DataQuery == nil && f.Health == nil
-}
-
 // ResourceHandlers are used by the instance manager when the request includes a parent resource
 type ResourceHandlers struct {
 	// RouteHandler serves custom routes.

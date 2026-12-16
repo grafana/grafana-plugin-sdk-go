@@ -250,6 +250,8 @@ func TestRouteParentRevision(t *testing.T) {
     }`), &input))
 	req := new(pluginv3.CallRouteRequest)
 	require.NoError(t, input.build(req))
+	require.Equal(t, "example.grafana.app", req.GetResource().GetGroup())
+	require.Equal(t, "v1", req.GetResource().GetVersion())
 	require.Equal(t, "42", req.GetResource().GetRv())
 	require.Equal(t, "tenant-a", req.GetResource().GetNamespace())
 	require.Equal(t, "widgets", req.GetResource().GetResource())

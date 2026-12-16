@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -28,18 +29,18 @@ func instanceParent(name string) *pluginv3.ResourceObject {
 
 func instanceManager(t *testing.T, capacity int, factory InstanceFactory) *InstanceManager {
 	t.Helper()
-	m, err := NewInstanceManager(Handlers{}, factory, capacity)
+	m, err := NewInstanceManager(Handlers{}, factory, WithInstanceCapacity(capacity))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.Close()) })
 	return m
 }
 
 func TestInstanceConfig(t *testing.T) {
-	_, err := NewInstanceManager(Handlers{}, nil, 0)
+	_, err := NewInstanceManager(Handlers{}, nil)
 	require.ErrorContains(t, err, "factory")
 	_, err = NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{}, nil
-	}, -1)
+	}, WithInstanceCapacity(-1))
 	require.ErrorContains(t, err, "capacity")
 	m := instanceManager(t, 0, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{}, nil
@@ -82,7 +83,7 @@ func TestInstanceKeyAndParentCopy(t *testing.T) {
 		use(obj)
 	}
 	require.EqualValues(t, 7, made.Load())
-	for _, field := range []string{"parent", "group", "resource", "name", "rv"} {
+	for _, field := range []string{"parent", "group", "version", "resource", "name", "rv"} {
 		t.Run(field, func(t *testing.T) {
 			obj := instanceParent("a")
 			switch field {
@@ -90,6 +91,8 @@ func TestInstanceKeyAndParentCopy(t *testing.T) {
 				obj = nil
 			case "group":
 				obj.SetGroup("")
+			case "version":
+				obj.SetVersion("")
 			case "resource":
 				obj.SetResource("")
 			case "name":
@@ -278,7 +281,7 @@ func TestInstanceCloseCancelsFactoryAndWaitsForLeases(t *testing.T) {
 			close(canceled)
 		}
 		return ResourceHandlers{Close: func() error { closed <- parent.GetName(); return nil }}, nil
-	}, 0)
+	})
 	require.NoError(t, err)
 	active, err := m.acquire(t.Context(), instanceParent("active"))
 	require.NoError(t, err)
@@ -306,7 +309,7 @@ func TestInstanceCloseErrors(t *testing.T) {
 	want := errors.New("cleanup failed")
 	m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{Close: func() error { return want }}, nil
-	}, 0)
+	})
 	require.NoError(t, err)
 	entry, err := m.acquire(t.Context(), instanceParent("a"))
 	require.NoError(t, err)
@@ -372,17 +375,15 @@ func TestInstanceHandlerDispatchAndRouteScope(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "A", ref)
 	routeParent := proto.Clone(parent).(*pluginv3.ResourceObject)
-	routeParent.ClearNamespace()
-	routeParent.ClearGroup()
-	routeParent.ClearVersion()
 	req := pluginv3.CallRouteRequest_builder{Resource: routeParent, Group: new(parent.GetGroup()), Version: new(parent.GetVersion()), Namespace: new(parent.GetNamespace())}.Build()
 	var body string
 	stream := instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context(), send: func(res *pluginv3.CallRouteResponse) error { body = string(res.GetBody()); return nil }}
 	require.NoError(t, m.RouteHandler().CallRoute(req, stream))
 	require.Equal(t, "tenant-a", body)
 	require.EqualValues(t, 1, made.Load())
-	require.Empty(t, routeParent.GetNamespace())
+	require.Equal(t, "tenant-a", routeParent.GetNamespace())
 	req.SetNamespace("tenant-b")
+	routeParent.SetNamespace("tenant-b")
 	require.NoError(t, m.RouteHandler().CallRoute(req, stream))
 	require.Equal(t, "tenant-b", body)
 	require.EqualValues(t, 2, made.Load())
@@ -489,7 +490,7 @@ func TestManagedHealthLeavesProcessHealthDirect(t *testing.T) {
 func TestInstanceCleanupPanic(t *testing.T) {
 	m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{Close: func() error { panic("cleanup failure") }}, nil
-	}, 0)
+	})
 	require.NoError(t, err)
 	entry, err := m.acquire(t.Context(), instanceParent("a"))
 	require.NoError(t, err)
@@ -523,7 +524,7 @@ func TestInstanceDirectComposition(t *testing.T) {
 			return ResourceHandlers{}, factoryErr
 		}
 		return ResourceHandlers{}, nil
-	}, 1)
+	}, WithInstanceCapacity(1))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.Close()) })
 	h := m.Handlers(ManagedRoutes)
@@ -551,5 +552,136 @@ func TestInstanceDirectComposition(t *testing.T) {
 		require.ErrorIs(t, err, directErr)
 		_, err = h.Health.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: resource}.Build())
 		require.ErrorIs(t, err, directErr)
+	}
+}
+
+func TestInstanceOptions(t *testing.T) {
+	factory := func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+		return ResourceHandlers{}, nil
+	}
+	for _, options := range [][]InstanceOption{{nil}, {WithInstanceCapacity(-1)}, {WithInstanceTTL(-time.Second)}} {
+		_, err := NewInstanceManager(Handlers{}, factory, options...)
+		require.Error(t, err)
+	}
+	for _, tc := range []struct {
+		options  []InstanceOption
+		capacity int
+		ttl      time.Duration
+	}{
+		{nil, 128, 0},
+		{[]InstanceOption{WithInstanceCapacity(5), WithInstanceTTL(time.Minute)}, 5, time.Minute},
+		{[]InstanceOption{WithInstanceCapacity(5), WithInstanceCapacity(0), WithInstanceTTL(time.Minute), WithInstanceTTL(0)}, 128, 0},
+	} {
+		m, err := NewInstanceManager(Handlers{}, factory, tc.options...)
+		require.NoError(t, err)
+		require.Equal(t, tc.capacity, m.capacity)
+		require.Equal(t, tc.ttl, m.ttl)
+		require.NoError(t, m.Close())
+	}
+}
+
+func TestInstanceTTL(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var made, closed atomic.Int32
+		m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+			made.Add(1)
+			time.Sleep(time.Minute) // Construction time does not count toward TTL.
+			return ResourceHandlers{Close: func() error { closed.Add(1); return nil }}, nil
+		}, WithInstanceTTL(time.Minute))
+		require.NoError(t, err)
+		first, err := m.acquire(t.Context(), instanceParent("a"))
+		require.NoError(t, err)
+		time.Sleep(30 * time.Second)
+		again, err := m.acquire(t.Context(), instanceParent("a"))
+		require.NoError(t, err)
+		require.Same(t, first, again)
+		m.release(again)
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		// Access did not extend the TTL, and expiration preserves the active lease.
+		m.mu.Lock()
+		require.Empty(t, m.entries)
+		m.mu.Unlock()
+		require.Zero(t, closed.Load())
+		second, err := m.acquire(t.Context(), instanceParent("a"))
+		require.NoError(t, err)
+		require.NotSame(t, first, second)
+		require.EqualValues(t, 2, made.Load())
+		m.release(first)
+		synctest.Wait()
+		require.EqualValues(t, 1, closed.Load())
+		m.release(second)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		require.EqualValues(t, 2, closed.Load()) // Idle instances expire without requests.
+		require.NoError(t, m.Close())
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		require.EqualValues(t, 2, closed.Load())
+	})
+}
+
+func TestInstanceTTLTimerCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var closed atomic.Int32
+		m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+			return ResourceHandlers{Close: func() error { closed.Add(1); return nil }}, nil
+		}, WithInstanceCapacity(1), WithInstanceTTL(time.Minute))
+		require.NoError(t, err)
+		first, err := m.acquire(t.Context(), instanceParent("a"))
+		require.NoError(t, err)
+		m.release(first)
+		second, err := m.acquire(t.Context(), instanceParent("b"))
+		require.NoError(t, err)
+		m.release(second)
+		synctest.Wait()
+		require.EqualValues(t, 1, closed.Load())
+		require.Nil(t, first.timer)
+		require.NoError(t, m.Close())
+		require.Nil(t, second.timer)
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		require.EqualValues(t, 2, closed.Load())
+	})
+}
+
+func TestInstanceRouteParentValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name                                      string
+		group, version, namespace, routeNamespace string
+		valid                                     bool
+	}{
+		{"missing group", "", "v1", "tenant-a", "tenant-a", false},
+		{"missing version", "example.grafana.app", "", "tenant-a", "tenant-a", false},
+		{"missing namespace", "example.grafana.app", "v1", "", "tenant-a", false},
+		{"different namespace", "example.grafana.app", "v1", "tenant-b", "tenant-a", false},
+		{"namespaced parent on cluster route", "example.grafana.app", "v1", "tenant-a", "", false},
+		{"different group", "other.grafana.app", "v1", "tenant-a", "tenant-a", false},
+		{"cluster parent", "example.grafana.app", "v1", "", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var made atomic.Int32
+			m := instanceManager(t, 1, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+				made.Add(1)
+				return ResourceHandlers{}, nil
+			})
+			parent := instanceParent("a")
+			parent.SetGroup(tc.group)
+			parent.SetVersion(tc.version)
+			parent.SetNamespace(tc.namespace)
+			original := proto.Clone(parent)
+			req := pluginv3.CallRouteRequest_builder{
+				Resource: parent, Group: new("example.grafana.app"), Version: new("v1"), Namespace: new(tc.routeNamespace),
+			}.Build()
+			err := m.RouteHandler().CallRoute(req, instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context()})
+			if tc.valid {
+				require.Equal(t, codes.Unimplemented, status.Code(err))
+				require.EqualValues(t, 1, made.Load())
+			} else {
+				require.Equal(t, codes.InvalidArgument, status.Code(err))
+				require.Zero(t, made.Load())
+			}
+			require.True(t, proto.Equal(original, parent))
+		})
 	}
 }

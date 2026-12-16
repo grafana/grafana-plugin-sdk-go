@@ -30,7 +30,7 @@ func New() (plugin.Config, error) {
 			Health:       h,
 		},
 		newWidgetInstance,
-		128, // Capacity
+		plugin.WithInstanceCapacity(128),
 	)
 	if err != nil {
 		return plugin.Config{}, err

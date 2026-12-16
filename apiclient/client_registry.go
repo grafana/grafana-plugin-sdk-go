@@ -1,7 +1,6 @@
 package apiclient
 
 import (
-	"errors"
 	"sync"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -31,19 +30,7 @@ type ClientRegistry struct {
 
 // ClientFor returns a Client for the kind.
 func (c *ClientRegistry) ClientFor(sch resource.Kind) (resource.Client, error) {
-	if c.api == nil {
-		return nil, errNoAPIClient
-	}
-	codec := sch.Codec(resource.KindEncodingJSON)
-	if codec == nil {
-		return nil, errors.New("no codec for KindEncodingJSON")
-	}
-	return &Client{
-		client: c.metrics.client(c.api, sch.Group(), sch.Version(), c.clientConfig),
-		schema: sch,
-		codec:  codec,
-		config: c.clientConfig,
-	}, nil
+	return newClient(c.api, sch, c.clientConfig, &c.metrics)
 }
 
 // GetCustomRouteClient returns a client for the custom routes of the provided GroupVersion, which are

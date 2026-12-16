@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -25,6 +26,44 @@ import (
 // needing cleanup, or release them before returning empty ResourceHandlers.
 type InstanceFactory func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error)
 
+// InstanceOption configures a managed-instance cache.
+type InstanceOption func(*instanceOptions) error
+
+type instanceOptions struct {
+	capacity int
+	ttl      time.Duration
+}
+
+// WithInstanceCapacity sets the maximum number of cached instances. Zero uses
+// the default of 128. Construction and evicted instances still serving requests
+// can temporarily exceed this limit. Negative values are invalid.
+func WithInstanceCapacity(capacity int) InstanceOption {
+	return func(opts *instanceOptions) error {
+		if capacity < 0 {
+			return errors.New("instance capacity must not be negative")
+		}
+		opts.capacity = capacity
+		if opts.capacity == 0 {
+			opts.capacity = 128
+		}
+		return nil
+	}
+}
+
+// WithInstanceTTL expires instances after ttl, measured from successful
+// construction. Access does not extend the TTL. Zero disables expiration (the
+// default); negative values are invalid. Expiration removes an instance from
+// the cache automatically, but cleanup waits for active requests to finish.
+func WithInstanceTTL(ttl time.Duration) InstanceOption {
+	return func(opts *instanceOptions) error {
+		if ttl < 0 {
+			return errors.New("instance TTL must not be negative")
+		}
+		opts.ttl = ttl
+		return nil
+	}
+}
+
 // InstanceManager supplies handlers that share an LRU cache. Keys contain the
 // parent's namespace, group, API version, resource, name and resource version.
 // A new revision creates a separate instance; revisions are not ordered.
@@ -33,6 +72,7 @@ type InstanceManager struct {
 	direct   Handlers
 	factory  InstanceFactory
 	capacity int
+	ttl      time.Duration
 	mu       sync.Mutex
 	entries  map[instanceKey]*instanceEntry
 	lru      list.List
@@ -55,24 +95,29 @@ type instanceEntry struct {
 	refs                                int // Waiting callers and requests holding a lease.
 	built, abandoned, retired, disposed bool
 	element                             *list.Element
+	expiresAt                           time.Time
+	timer                               *time.Timer
 }
 
 // NewInstanceManager constructs an empty cache. Factories run lazily, once per
 // concurrent miss for a key. Failed constructions are not cached.
-// Capacity zero defaults to 128; negative capacity is invalid. Construction and
-// evicted instances still serving requests can temporarily exceed this limit.
-func NewInstanceManager(direct Handlers, factory InstanceFactory, capacity int) (*InstanceManager, error) {
+// Defaults are 128 cached instances and no expiration. Options apply in order;
+// the last value for each setting wins.
+func NewInstanceManager(direct Handlers, factory InstanceFactory, options ...InstanceOption) (*InstanceManager, error) {
 	if factory == nil {
 		return nil, errors.New("instance factory is required")
 	}
-	if capacity < 0 {
-		return nil, errors.New("instance capacity must not be negative")
-	}
-	if capacity == 0 {
-		capacity = 128
+	opts := instanceOptions{capacity: 128}
+	for _, option := range options {
+		if option == nil {
+			return nil, errors.New("instance option must not be nil")
+		}
+		if err := option(&opts); err != nil {
+			return nil, err
+		}
 	}
 	return &InstanceManager{
-		direct: direct, factory: factory, capacity: capacity,
+		direct: direct, factory: factory, capacity: opts.capacity, ttl: opts.ttl,
 		entries: make(map[instanceKey]*instanceEntry), done: make(chan struct{}),
 	}, nil
 }
@@ -81,8 +126,8 @@ func parentKey(parent *pluginv3.ResourceObject) (instanceKey, error) {
 	if parent == nil {
 		return instanceKey{}, status.Error(codes.InvalidArgument, "managed handler requires a parent resource")
 	}
-	if parent.GetGroup() == "" || parent.GetResource() == "" || parent.GetName() == "" || parent.GetRv() == "" {
-		return instanceKey{}, status.Error(codes.InvalidArgument, "managed parent requires group, resource, name and resource version")
+	if parent.GetGroup() == "" || parent.GetVersion() == "" || parent.GetResource() == "" || parent.GetName() == "" || parent.GetRv() == "" {
+		return instanceKey{}, status.Error(codes.InvalidArgument, "managed parent requires group, version, resource, name and resource version")
 	}
 	return instanceKey{parent.GetNamespace(), parent.GetGroup(), parent.GetVersion(), parent.GetResource(), parent.GetName(), parent.GetRv()}, nil
 }
@@ -102,6 +147,11 @@ func (m *InstanceManager) acquire(ctx context.Context, parent *pluginv3.Resource
 			return nil, instanceManagerClosed()
 		}
 		entry := m.entries[key]
+		// Enforce the deadline even when the expiration callback is delayed.
+		if entry != nil && !entry.expiresAt.IsZero() && !time.Now().Before(entry.expiresAt) {
+			m.retireLocked(entry)
+			entry = nil
+		}
 		if entry != nil && entry.abandoned {
 			// The last waiter canceled this factory. Let it exit before retrying the key.
 			m.mu.Unlock()
@@ -167,6 +217,14 @@ func (m *InstanceManager) construct(ctx context.Context, parent *pluginv3.Resour
 	if err != nil || entry.abandoned || m.closed {
 		m.retireLocked(entry)
 	} else {
+		if m.ttl > 0 {
+			entry.expiresAt = time.Now().Add(m.ttl)
+			entry.timer = time.AfterFunc(m.ttl, func() {
+				m.mu.Lock()
+				defer m.mu.Unlock()
+				m.retireLocked(entry)
+			})
+		}
 		entry.element = m.lru.PushFront(entry)
 		for m.lru.Len() > m.capacity {
 			m.retireLocked(m.lru.Back().Value.(*instanceEntry))
@@ -198,6 +256,10 @@ func (m *InstanceManager) release(entry *instanceEntry) {
 }
 
 func (m *InstanceManager) retireLocked(entry *instanceEntry) {
+	if entry.timer != nil {
+		entry.timer.Stop()
+		entry.timer = nil
+	}
 	entry.retired = true
 	if m.entries[entry.key] == entry {
 		delete(m.entries, entry.key)

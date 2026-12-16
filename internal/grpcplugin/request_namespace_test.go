@@ -88,7 +88,7 @@ func TestServerScopesOutgoingRequests(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := calls.Load()
-			kind := pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build()
+			kind := pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build()
 			var err error
 			switch tc.method {
 			case pluginKeyAdmission:
@@ -99,7 +99,7 @@ func TestServerScopesOutgoingRequests(t *testing.T) {
 				_, err = adapter.ConvertObjects(ctx, pluginv3.ConvertObjectsRequest_builder{Target: kind, Namespace: new(tc.namespace)}.Build())
 			case pluginKeyRouter:
 				adapter := authenticatedRouteServer{RouteServiceServer: server, auth: serverAuth{verifies: true}}
-				err = adapter.CallRoute(pluginv3.CallRouteRequest_builder{Group: new(delegationGroup), Namespace: new(tc.namespace)}.Build(), &authenticationTestStream{ctx: ctx})
+				err = adapter.CallRoute(pluginv3.CallRouteRequest_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new(tc.namespace)}.Build(), &authenticationTestStream{ctx: ctx})
 			}
 			if tc.wantErr {
 				require.ErrorIs(t, err, auth.ErrNamespace)

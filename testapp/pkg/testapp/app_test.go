@@ -125,12 +125,12 @@ func TestCheckHealth(t *testing.T) {
 	c := serve(t)
 	ctx := context.Background()
 
-	res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Namespace: new("default")}.Build()}.Build())
+	res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.Contains(t, res.GetMessage(), "nobody")
 
-	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Namespace: new("default")}.Build()}.Build())
+	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.JSONEq(t, `{"namespace":"default","user":"alice","amplitude":1}`, string(res.GetJsonDetails()))
@@ -343,6 +343,7 @@ func TestRoutes(t *testing.T) {
 		code, body := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Resource: pluginv3.ResourceObject_builder{
+				Group: group, Version: version, Namespace: new("default"),
 				Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
 				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge, "blue", "round"),
 			}.Build(),
@@ -432,7 +433,7 @@ func TestManagedWidgetRevisions(t *testing.T) {
 	} {
 		code, body := c.callRoute(t, t.Context(), pluginv3.CallRouteRequest_builder{
 			Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"),
-			Resource: pluginv3.ResourceObject_builder{Resource: new("widgets"), Name: new("w1"), Rv: new(tc.rv), Raw: tc.raw}.Build(),
+			Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"), Resource: new("widgets"), Name: new("w1"), Rv: new(tc.rv), Raw: tc.raw}.Build(),
 			Path:     new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
 		}.Build())
 		require.Equal(t, int32(200), code, string(body))

@@ -34,7 +34,7 @@ func TestQueryChunkedData(t *testing.T) {
 		}.Build()
 	}
 	stream, err := c.data.QueryChunkedData(c.as(t, ctx, "alice", "default"), pluginv3.QueryChunkedDataRequest_builder{
-		Resource: pluginv3.ResourceObject_builder{Namespace: new("default")}.Build(),
+		Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build(),
 		Queries: []*pluginv3.DataQuery{
 			query("A", `{"chunks": 3, "rows": 2, "delayMs": 1}`),
 			query("B", `{"chunks": 1, "rows": 1, "delayMs": 0, "error": "boom"}`),

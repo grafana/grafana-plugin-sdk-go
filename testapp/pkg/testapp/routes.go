@@ -9,6 +9,7 @@ import (
 
 	"github.com/grafana/authlib/types"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
@@ -31,7 +32,7 @@ func hello(w http.ResponseWriter, req *http.Request) error {
 
 	res := testappv1.NewGetHelloResponse()
 	res.Message = "Hello, " + name + "!"
-	res.Namespace = req.PathValue("namespace")
+	res.Namespace = routes.RequestFromContext(ctx).GetNamespace()
 	res.User = user
 	return writeJSON(w, http.StatusOK, res)
 }

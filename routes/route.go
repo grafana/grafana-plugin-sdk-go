@@ -2,6 +2,7 @@ package routes
 
 import (
 	"bytes"
+	"context"
 	"math"
 	"net/http"
 	"net/url"
@@ -9,11 +10,10 @@ import (
 	"google.golang.org/grpc"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // NewRouteHandler adapts an HTTP handler to the v3 route service. Requests retain their
-// full /apis/group/version URL. Resource metadata is available through resource.RouteRequestInfoFrom.
+// full /apis/group/version URL. The original protobuf request is available through RequestFromContext.
 func NewRouteHandler(handler http.Handler) pluginv3.RouteServiceServer {
 	return &routeAdapter{handler: handler}
 }
@@ -29,18 +29,7 @@ func (a *routeAdapter) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.Ser
 	if err != nil {
 		return sendError(stream, int32(http.StatusBadRequest), err.Error())
 	}
-	info := &resource.RouteRequestInfo{FullIdentifier: routeResourceIdentifier(req)}
-	if parent := req.GetResource(); parent != nil {
-		info.ResourceVersion = parent.GetRv()
-		info.Parent = parent.GetRaw()
-		if values := parent.GetDecryptedSecureValues(); len(values) > 0 {
-			info.DecryptedSecureValues = make(resource.DecryptedSecureValues, len(values))
-			for key, value := range values {
-				info.DecryptedSecureValues[key] = resource.RawSecureValue(value)
-			}
-		}
-	}
-	ctx := resource.WithRouteRequestInfo(stream.Context(), info)
+	ctx := context.WithValue(stream.Context(), requestContextKey{}, req)
 	httpReq, err := http.NewRequestWithContext(ctx, req.GetMethod(), u.String(), bytes.NewReader(req.GetBody()))
 	if err != nil {
 		return sendError(stream, int32(http.StatusBadRequest), err.Error())
@@ -54,20 +43,14 @@ func (a *routeAdapter) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.Ser
 	return rec.sendErr
 }
 
-// routeResourceIdentifier builds a resource.FullIdentifier from the parts of
-// a CallRouteRequest the v3 protocol provides.
-func routeResourceIdentifier(req *pluginv3.CallRouteRequest) resource.FullIdentifier {
-	id := resource.FullIdentifier{
-		Group:     req.GetGroup(),
-		Version:   req.GetVersion(),
-		Namespace: req.GetNamespace(),
-	}
-	if parent := req.GetResource(); parent != nil {
-		id.Kind = parent.GetKind()
-		id.Plural = parent.GetResource()
-		id.Name = parent.GetName()
-	}
-	return id
+type requestContextKey struct{}
+
+// RequestFromContext returns the original CallRouteRequest supplied to the HTTP
+// adapter, or nil outside a route call. Treat the request and its parent as
+// read-only; use the generated getters to access metadata and secure values.
+func RequestFromContext(ctx context.Context) *pluginv3.CallRouteRequest {
+	req, _ := ctx.Value(requestContextKey{}).(*pluginv3.CallRouteRequest)
+	return req
 }
 
 // routeHeaders flattens the v3 StringList header representation into an http.Header.

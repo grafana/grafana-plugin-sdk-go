@@ -6,7 +6,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 )
@@ -46,8 +45,8 @@ func (m *InstanceManager) DataQuery() pluginv3.DataServiceServer {
 }
 
 // RouteHandler returns a service for routes carrying a parent. Routes without a
-// parent use the direct handler, when configured. The route's namespace is authoritative;
-// absent group and version fields on the parent are filled from the request.
+// parent use the direct handler, when configured. Parents must include group and
+// version, and their namespace must match the request, including an empty namespace.
 func (m *InstanceManager) RouteHandler() pluginv3.RouteServiceServer {
 	return &instanceRouteHandler{manager: m}
 }
@@ -90,19 +89,11 @@ func (h *instanceRouteHandler) CallRoute(req *pluginv3.CallRouteRequest, stream 
 	}
 	parent := req.GetResource()
 	if parent != nil {
-		if parent.GetNamespace() != "" && parent.GetNamespace() != req.GetNamespace() {
+		if parent.GetNamespace() != req.GetNamespace() {
 			return status.Error(codes.InvalidArgument, "parent namespace does not match route namespace")
 		}
 		if parent.GetGroup() != "" && req.GetGroup() != "" && parent.GetGroup() != req.GetGroup() {
 			return status.Error(codes.InvalidArgument, "parent group does not match route group")
-		}
-		parent = proto.Clone(parent).(*pluginv3.ResourceObject)
-		parent.SetNamespace(req.GetNamespace())
-		if parent.GetGroup() == "" {
-			parent.SetGroup(req.GetGroup())
-		}
-		if parent.GetVersion() == "" {
-			parent.SetVersion(req.GetVersion())
 		}
 	}
 	entry, err := h.manager.acquire(stream.Context(), parent)
