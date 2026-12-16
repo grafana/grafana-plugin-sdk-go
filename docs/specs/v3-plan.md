@@ -165,6 +165,12 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   and verifies tokens with `auth.NewRequestAuthenticator` interceptors or its own. Both host-client constructors support streaming
   `QueryChunkedData`, with token exchange scoped to the settings resource's group and namespace
   (or the plugin ID when no group is supplied). An absent Data service returns Unimplemented.
+  The host side of routes is `grpcplugin.NewRouteHTTPHandler`: it forwards an HTTP request to
+  a `RouteClient` with the `RouteInfo` the host adds (`WithRouteInfo`), drops credential headers,
+  filters the plugin's response headers as Grafana does for plugin resources, and writes errors as
+  a Kubernetes Status. Hosts that wrap or stand in for a client embed
+  `grpcplugin.UnimplementedClient` or use `grpcplugin.ClientFunc`, which resolves the client, or
+  an error, on each call.
   Plugins use `plugin.Run`.
 - `PluginID` defaults to build info. Authentication resolves from the environment using the
   plugin ID plus each optional `Config.Manifest`'s served API group. Outgoing token audiences
