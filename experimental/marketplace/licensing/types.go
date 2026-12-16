@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/gobwas/glob"
-	jose "gopkg.in/go-jose/go-jose.v2"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 )
@@ -90,7 +89,7 @@ var (
 func (token *LicenseToken) Parse(tokenStr, appUrl, validationKeys, pluginId string) bool {
 	token.Raw = tokenStr
 
-	parsed, err := jose.ParseSigned(token.Raw)
+	parsed, err := parseSigned(token.Raw)
 	if err != nil {
 		token.Status = Invalid
 		token.Error = fmt.Errorf("%w: %w", errParsing, err)

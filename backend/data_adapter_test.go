@@ -77,7 +77,7 @@ func TestQueryData(t *testing.T) {
 		handlers := Handlers{
 			QueryDataHandler: handler,
 		}
-		handlerWithMw, err := HandlerFromMiddlewares(handlers, newHeaderMiddleware())
+		handlerWithMw, err := HandlerFromMiddlewares(handlers, NewHeaderMiddleware())
 		require.NoError(t, err)
 		adapter := newDataSDKAdapter(handlerWithMw, handlerWithMw)
 		_, err = adapter.QueryData(ctx, &pluginv2.QueryDataRequest{
@@ -108,7 +108,7 @@ func TestQueryData(t *testing.T) {
 		handlers := Handlers{
 			QueryDataHandler: handler,
 		}
-		handlerWithMw, err := HandlerFromMiddlewares(handlers, newHeaderMiddleware())
+		handlerWithMw, err := HandlerFromMiddlewares(handlers, NewHeaderMiddleware())
 		require.NoError(t, err)
 		adapter := newDataSDKAdapter(handlerWithMw, handlerWithMw)
 		_, err = adapter.QueryData(ctx, &pluginv2.QueryDataRequest{

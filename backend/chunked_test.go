@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -115,6 +117,70 @@ func TestChunkedDataWriterKeepsStateWhenWriteFails(t *testing.T) {
 				require.NoError(t, json.Unmarshal(chunks[2].Frame, &keys))
 				require.Contains(t, keys, "schema", "the retried first chunk of frame 2 must have the schema")
 			}
+		})
+	}
+}
+
+// TestChunkedDataWriterWriteErrorStatus verifies that WriteError derives missing statuses
+// from the error using the same statusFromError rule as unary protobuf serialization.
+func TestChunkedDataWriterWriteErrorStatus(t *testing.T) {
+	cases := []struct {
+		name       string
+		status     Status
+		err        error
+		wantStatus Status
+		wantSource string
+		wantError  string
+	}{
+		{
+			name:       "plain error without status defaults to 500",
+			err:        errors.New("boom"),
+			wantStatus: StatusUnknown,
+			wantError:  "boom",
+		},
+		{
+			name:       "wrapped ECONNREFUSED without status maps to 502",
+			err:        DownstreamError(fmt.Errorf("connect: %w", syscall.ECONNREFUSED)),
+			wantStatus: StatusBadGateway,
+			wantSource: string(ErrorSourceDownstream),
+			wantError:  fmt.Errorf("connect: %w", syscall.ECONNREFUSED).Error(),
+		},
+		{
+			name:       "deadline exceeded without status maps to 504",
+			err:        DownstreamError(context.DeadlineExceeded),
+			wantStatus: StatusTimeout,
+			wantSource: string(ErrorSourceDownstream),
+			wantError:  context.DeadlineExceeded.Error(),
+		},
+		{
+			name:       "explicit valid status is preserved",
+			status:     StatusBadRequest,
+			err:        DownstreamError(fmt.Errorf("connect: %w", syscall.ECONNREFUSED)),
+			wantStatus: StatusBadRequest,
+			wantSource: string(ErrorSourceDownstream),
+			wantError:  fmt.Errorf("connect: %w", syscall.ECONNREFUSED).Error(),
+		},
+		{
+			name:       "status without error is preserved",
+			status:     StatusUnauthorized,
+			wantStatus: StatusUnauthorized,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var chunks []*pluginv2.QueryChunkedDataResponse
+			w := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginv2.QueryChunkedDataResponse) error {
+				chunks = append(chunks, chunk)
+				return nil
+			})
+
+			require.NoError(t, w.WriteError(context.Background(), "A", tc.status, tc.err))
+			require.Len(t, chunks, 1)
+			require.Equal(t, "A", chunks[0].RefId)
+			require.Equal(t, tc.wantStatus, Status(chunks[0].Status))
+			require.Equal(t, tc.wantSource, chunks[0].ErrorSource)
+			require.Equal(t, tc.wantError, chunks[0].Error)
 		})
 	}
 }
