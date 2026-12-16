@@ -56,6 +56,18 @@ type groupVersionClient struct {
 	totalRequests    *prometheus.CounterVec
 }
 
+// errNoName is returned for a call on one object that names none. Without a name the request
+// would go to the collection: a get would list, and a delete would delete every object in it.
+var errNoName = errors.New("an object name is required")
+
+// requireName returns errNoName for an empty name.
+func requireName(name string) error {
+	if strings.TrimSpace(name) == "" {
+		return errNoName
+	}
+	return nil
+}
+
 // request describes one call to the API server.
 type request struct {
 	verb        string // the metrics verb, such as GET, LIST or CREATE
@@ -181,6 +193,9 @@ func (g *groupVersionClient) send(req *http.Request, statusCode *int) ([]byte, e
 
 func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identifier, plural string,
 	into runtime.Object, codec resource.Codec) error {
+	if err := requireName(identifier.Name); err != nil {
+		return err
+	}
 	raw, err := g.do(ctx, "kubernetes-get", request{
 		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
 	})
@@ -197,6 +212,9 @@ type metadataObject struct {
 
 func (g *groupVersionClient) getMetadata(ctx context.Context, identifier resource.Identifier, plural string) (
 	*metadataObject, error) {
+	if err := requireName(identifier.Name); err != nil {
+		return nil, err
+	}
 	raw, err := g.do(ctx, "kubernetes-getmetadata", request{
 		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
 	})
@@ -275,6 +293,11 @@ func (g *groupVersionClient) put(
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
+	if m, err := meta.Accessor(obj); err != nil {
+		return err
+	} else if err := requireName(m.GetName()); err != nil {
+		return err
+	}
 	m, err := addLabels(obj, map[string]string{
 		versionLabel: g.version,
 	})
@@ -308,6 +331,9 @@ func (g *groupVersionClient) patch(
 	opts resource.PatchOptions,
 	codec resource.Codec,
 ) error {
+	if err := requireName(identifier.Name); err != nil {
+		return err
+	}
 	patchBytes, err := marshalJSONPatch(patch)
 	if err != nil {
 		return err
@@ -328,6 +354,9 @@ func (g *groupVersionClient) patch(
 }
 
 func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Identifier, plural string, options resource.DeleteOptions) error {
+	if err := requireName(identifier.Name); err != nil {
+		return err
+	}
 	r := request{
 		verb: "DELETE", method: http.MethodDelete, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
 	}
@@ -388,6 +417,12 @@ func (g *groupVersionClient) list(ctx context.Context, namespace, plural string,
 }
 
 func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, plural, name string, opts resource.CustomRouteRequestOptions) ([]byte, error) {
+	if plural != "" {
+		// A subresource route belongs to one object.
+		if err := requireName(name); err != nil {
+			return nil, err
+		}
+	}
 	var subresource []string
 	if p := strings.Trim(opts.Path, "/"); p != "" {
 		subresource = strings.Split(p, "/")

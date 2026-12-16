@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -122,6 +123,9 @@ func (c *Client) GetInto(ctx context.Context, identifier resource.Identifier, in
 	if into == nil {
 		return errors.New("into cannot be nil")
 	}
+	if err := c.checkScope(identifier.Namespace); err != nil {
+		return err
+	}
 	return c.client.get(ctx, identifier, c.schema.Resource(), into, c.codec)
 }
 
@@ -146,16 +150,8 @@ func (c *Client) CreateInto(
 	if into == nil {
 		return errors.New("into cannot be nil")
 	}
-	if c.schema.Scope() == resource.NamespacedScope && id.Namespace == resource.NamespaceAll {
-		return fmt.Errorf(
-			"cannot create a resource with schema scope \"%s\" in NamespaceAll (\"%s\")",
-			resource.NamespacedScope, resource.NamespaceAll,
-		)
-	} else if c.schema.Scope() == resource.ClusterScope && id.Namespace != resource.NamespaceAll {
-		return fmt.Errorf(
-			"cannot create a resource with schema scope \"%s\" in namespace \"%s\", must be NamespaceAll (\"%s\")",
-			resource.ClusterScope, id.Namespace, resource.NamespaceAll,
-		)
+	if err := c.checkScope(id.Namespace); err != nil {
+		return err
 	}
 	if _, err := setIdentity(obj, c.fullIdentifier(id)); err != nil {
 		return err
@@ -188,6 +184,9 @@ func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier,
 	}
 	if into == nil {
 		return errors.New("into cannot be nil")
+	}
+	if err := c.checkScope(identifier.Namespace); err != nil {
+		return err
 	}
 	m, err := setIdentity(obj, c.fullIdentifier(identifier))
 	if err != nil {
@@ -227,20 +226,25 @@ func (c *Client) Patch(ctx context.Context, identifier resource.Identifier, patc
 func (c *Client) PatchInto(ctx context.Context, identifier resource.Identifier, patch resource.PatchRequest,
 	options resource.PatchOptions, into runtime.Object,
 ) error {
+	if err := c.checkScope(identifier.Namespace); err != nil {
+		return err
+	}
 	return c.client.patch(ctx, identifier, c.schema.Resource(), patch, into, options, c.codec)
 }
 
 // Delete deletes the specified resource
 func (c *Client) Delete(ctx context.Context, identifier resource.Identifier, options resource.DeleteOptions) error {
+	if err := c.checkScope(identifier.Namespace); err != nil {
+		return err
+	}
 	return c.client.delete(ctx, identifier, c.schema.Resource(), options)
 }
 
 // SubresourceRequest makes a request to an arbitrary subresource of the object identified by identifier.
 // Verb and Path should be included in the options.
 func (c *Client) SubresourceRequest(ctx context.Context, identifier resource.Identifier, opts resource.CustomRouteRequestOptions) ([]byte, error) {
-	if c.schema.Scope() == resource.ClusterScope && identifier.Namespace != resource.NamespaceAll {
-		return nil, fmt.Errorf("cannot request a subresource of a resource with schema scope \"%s\" in namespace \"%s\", must be NamespaceAll (\"%s\")",
-			resource.ClusterScope, identifier.Namespace, resource.NamespaceAll)
+	if err := c.checkScope(identifier.Namespace); err != nil {
+		return nil, err
 	}
 	if opts.Path == "" {
 		return nil, errors.New("subresource Path is required")
@@ -249,6 +253,19 @@ func (c *Client) SubresourceRequest(ctx context.Context, identifier resource.Ide
 		return nil, errors.New("request Verb is required")
 	}
 	return c.client.customRouteRequest(ctx, identifier.Namespace, c.schema.Resource(), identifier.Name, opts)
+}
+
+// checkScope returns an error unless namespace fits the scope of the client's schema: a namespaced
+// kind needs a namespace, and a cluster-scoped kind takes none. Without the check, a namespaced
+// kind's request with no namespace would go to the cluster-wide path, across every namespace.
+func (c *Client) checkScope(namespace string) error {
+	switch {
+	case c.schema.Scope() == resource.NamespacedScope && strings.TrimSpace(namespace) == "":
+		return fmt.Errorf("a namespace is required for %s, which has schema scope %q", c.schema.Kind(), resource.NamespacedScope)
+	case c.schema.Scope() == resource.ClusterScope && namespace != resource.NamespaceAll:
+		return fmt.Errorf("cannot use namespace %q for %s, which has schema scope %q", namespace, c.schema.Kind(), resource.ClusterScope)
+	}
+	return nil
 }
 
 // fullIdentifier returns id with the group, version and kind of the client's schema.
