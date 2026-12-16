@@ -19,10 +19,11 @@ type ServeOpts struct {
 	// The backend hooks
 	Handlers Handlers
 
-	// Targets selects runner names, "all", or "none". Defaults to GF_APP_TARGET, then all.
+	// Targets defaults to GF_APP_TARGET, then "all" (gRPC and all runners).
+	// Named targets run only those runners. "none" runs only gRPC.
 	Targets []string
 
-	// Runners start with the server and are canceled and joined on shutdown.
+	// Runners are selected by Targets and are canceled and joined on shutdown.
 	Runners []Runnable
 
 	// Healthy adds a process liveness check for /healthz and resource-less CheckHealth calls.
@@ -34,7 +35,8 @@ type ServeOpts struct {
 }
 
 // Runnable is a named background task. Run must return when its context is canceled.
-// A returned error is logged; it does not stop the plugin server.
+// With gRPC, a returned error is logged without stopping the server. With named
+// targets, an error cancels the other runners and is returned by Serve.
 type Runnable interface {
 	// Allows selectively starting background tasks
 	Target() string

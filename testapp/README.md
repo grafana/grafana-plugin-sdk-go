@@ -61,7 +61,7 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Health checks | [app.go](pkg/testapp/app.go) | A `CheckHealth` function that checks the settings, and reports the namespace, the caller and the settings object it checked. |
 | Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. The settings' `amplitude` scales the wave and `unit` is the value field's unit; invalid settings are each query's error. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
-| Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. It starts with the server; `GF_APP_TARGET=ticker` selects it and `GF_APP_TARGET=none` disables it. |
+| Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. The default target, `all`, starts it with gRPC. `GF_APP_TARGET=ticker` runs only the ticker; `GF_APP_TARGET=none` runs only gRPC. |
 | Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
 | Entry point | [main.go](pkg/main.go) | `plugin.Serve(testapp.New())`. |
 

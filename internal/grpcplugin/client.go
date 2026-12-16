@@ -66,6 +66,7 @@ type clientV3 struct {
 	conversion  pluginv3.ConversionServiceClient
 	route       pluginv3.RouteServiceClient
 	diagnostics pluginv3.DiagnosticsServiceClient
+	data        pluginv3.DataServiceClient
 }
 
 var _ Client = (*clientV3)(nil)
@@ -106,7 +107,12 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (Client,
 		diagnostics = unimplementedDiagnosticsClient{}
 	}
 
-	client := &clientV3{admission: admission, conversion: conversion, route: router, diagnostics: diagnostics}
+	data, err := dispense[pluginv3.DataServiceClient](rpcClient, pluginKeyData)
+	if err != nil || data == nil {
+		data = unimplementedDataClient{}
+	}
+
+	client := &clientV3{admission: admission, conversion: conversion, route: router, diagnostics: diagnostics, data: data}
 	if opts.TokenExchanger == nil {
 		return client, nil
 	}
@@ -129,6 +135,7 @@ func NewClientV3FromConn(conn grpc.ClientConnInterface, opts ClientV3Options) (C
 		conversion:  pluginv3.NewConversionServiceClient(conn),
 		route:       pluginv3.NewRouteServiceClient(conn),
 		diagnostics: pluginv3.NewDiagnosticsServiceClient(conn),
+		data:        pluginv3.NewDataServiceClient(conn),
 	}
 	if opts.TokenExchanger == nil {
 		return client, nil
@@ -163,6 +170,17 @@ func (c *clientV3) CallRoute(ctx context.Context, in *pluginv3.CallRouteRequest)
 // ConvertObjects implements [Client].
 func (c *clientV3) ConvertObjects(ctx context.Context, in *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
 	return c.conversion.ConvertObjects(ctx, in)
+}
+
+// QueryChunkedData implements [Client].
+func (c *clientV3) QueryChunkedData(ctx context.Context, in *pluginv3.QueryChunkedDataRequest) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
+	return c.data.QueryChunkedData(ctx, in)
+}
+
+type unimplementedDataClient struct{}
+
+func (unimplementedDataClient) QueryChunkedData(context.Context, *pluginv3.QueryChunkedDataRequest, ...grpc.CallOption) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
+	return nil, status.Error(codes.Unimplemented, "plugin does not serve data queries")
 }
 
 type unimplementedDiagnosticsClient struct{}
@@ -345,6 +363,25 @@ func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.Ch
 		return nil, err
 	}
 	return c.next.CheckHealth(ctx, in)
+}
+
+// QueryChunkedData implements [Client]. The token is scoped to the settings
+// resource's group and namespace, or the plugin ID when no group is supplied.
+func (c *authenticatedClientV3) QueryChunkedData(ctx context.Context, in *pluginv3.QueryChunkedDataRequest) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
+	settings := in.GetResource()
+	var err error
+	if group := settings.GetGroup(); group != "" {
+		ctx, err = c.addMetadataToContext(ctx, group, settings.GetNamespace())
+	} else {
+		if c.pluginID == "" {
+			return nil, errors.New("plugin token exchange: data queries without a settings group need the plugin ID as the token audience")
+		}
+		ctx, err = c.withAudience(ctx, c.pluginID, settings.GetNamespace())
+	}
+	if err != nil {
+		return nil, err
+	}
+	return c.next.QueryChunkedData(ctx, in)
 }
 
 // CollectMetrics implements [Client]. Metrics are process-wide, so the

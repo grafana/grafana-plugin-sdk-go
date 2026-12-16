@@ -107,7 +107,10 @@ Direct setup (2026-12-16):
   authentication; it does not import `plugin`.
   Server registration, authentication wrappers and diagnostics live in `internal/grpcplugin`.
   Public `plugin/grpcplugin` exposes host-client interfaces, options, constructors,
-  authentication delegation and client registrations. Plugins use `plugin.Serve`.
+  authentication delegation and client registrations. Both host-client constructors support streaming
+  `QueryChunkedData`, with token exchange scoped to the settings resource's group and namespace
+  (or the plugin ID when no group is supplied). An absent Data service returns Unimplemented.
+  Plugins use `plugin.Serve`.
 - `PluginID` defaults to build info. Authentication resolves from the environment using the
   plugin ID plus each optional `ServeOpts.Manifest`'s served API group. Outgoing token audiences
   from `app.TokenExchangeAudiences` include dependencies and are not used for incoming verification.
@@ -125,9 +128,12 @@ Direct setup (2026-12-16):
   and update helpers live in `apiclient`. A `ClientRegistry` constructs clients sharing one
   `APIClient`, configuration, metrics and discovery cache. Generated `New…ClientFromRegistry`
   constructors replace `FromGenerator`; the redundant `resource.ClientGenerator` is removed.
-- Named `plugin.Runnable` values start with the server, regardless of API-client configuration.
-  `Targets` or `GF_APP_TARGET` selects them. Shutdown cancels and joins them; returned errors are
-  logged. A runner must honor context cancellation.
+- `Targets` or `GF_APP_TARGET` selects what runs. The default, `all`, starts the gRPC
+  handlers and every `plugin.Runnable`; `none` starts only gRPC. Explicit runner names
+  run only those runners, without gRPC or incoming authentication setup. This mode exits when
+  all selected runners finish; a runner error cancels the others and is returned. SIGINT and
+  SIGTERM cancel and join runners. With gRPC, runner errors are logged without stopping the server.
+  A runner must honor context cancellation.
 - `Healthy` and `Ready` are process checks for server mode's `/healthz` and `/readyz`. Readiness
   also follows server shutdown. Each selected `Runnable.HealthCheck` contributes to `/healthz`,
   alongside `Healthy`; failures include the runner target.

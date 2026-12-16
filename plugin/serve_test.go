@@ -203,7 +203,7 @@ func TestServeRunnerHealth(t *testing.T) {
 	t.Cleanup(func() { manage = previous })
 	runnerErr := errors.New("worker stuck")
 	processErr := errors.New("process unhealthy")
-	for _, targets := range [][]string{nil, {"worker"}, {TargetNone}} {
+	for _, targets := range [][]string{nil, {TargetAll}, {TargetNone}} {
 		for _, processHealthy := range []bool{true, false} {
 			t.Run(fmt.Sprintf("targets=%v/processHealthy=%v", targets, processHealthy), func(t *testing.T) {
 				var checked []string
@@ -227,7 +227,7 @@ func TestServeRunnerHealth(t *testing.T) {
 						require.ErrorIs(t, err, runnerErr)
 						require.ErrorContains(t, err, "worker")
 						want := []string{"worker"}
-						if len(targets) == 0 {
+						if len(targets) == 0 || targets[0] == TargetAll {
 							want = append(want, "other")
 						}
 						require.Equal(t, want, checked)
@@ -291,4 +291,79 @@ func TestManifestGroups(t *testing.T) {
 		}),
 	}
 	require.Equal(t, []string{"first.app", "second.app"}, manifestGroups(manifests))
+}
+
+func TestServeNamedTargets(t *testing.T) {
+	for _, source := range []string{"options", "environment"} {
+		t.Run(source, func(t *testing.T) {
+			// Runner-only processes do not need valid incoming authentication or server addresses.
+			t.Setenv(string(env.JWKS), "invalid JSON")
+			t.Setenv(string(env.ServerAddress), "invalid address")
+			t.Setenv(string(env.AppTarget), "worker")
+			previous := manage
+			t.Cleanup(func() { manage = previous })
+			manage = func(internalserve.Options) error { t.Fatal("runner target started gRPC"); return nil }
+			var targets []string
+			if source == "options" {
+				targets = []string{"worker"}
+				t.Setenv(string(env.AppTarget), TargetAll)
+			}
+			var called atomic.Int32
+			err := Serve(ServeOpts{PluginID: "test", Targets: targets, Runners: []Runnable{
+				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
+				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
+			}})
+			require.NoError(t, err)
+			require.Equal(t, int32(1), called.Load())
+		})
+	}
+}
+
+func TestRunRunners(t *testing.T) {
+	t.Run("failure cancels and joins other runners", func(t *testing.T) {
+		started, stopped := make(chan struct{}), make(chan struct{})
+		failure := errors.New("failed")
+		err := runRunners(t.Context(), []Runnable{
+			testRunner{"worker", func(ctx context.Context) error { close(started); <-ctx.Done(); close(stopped); return ctx.Err() }},
+			testRunner{"failing", func(context.Context) error { <-started; return failure }},
+		})
+		require.ErrorIs(t, err, failure)
+		require.ErrorContains(t, err, "failing")
+		select {
+		case <-stopped:
+		default:
+			t.Fatal("runner was not joined")
+		}
+	})
+	t.Run("shutdown cancels and joins", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		started, stopped := make(chan struct{}), make(chan struct{})
+		done := make(chan error, 1)
+		go func() {
+			done <- runRunners(ctx, []Runnable{testRunner{"worker", func(ctx context.Context) error {
+				close(started)
+				<-ctx.Done()
+				close(stopped)
+				return ctx.Err()
+			}}})
+		}()
+		select {
+		case <-started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("runner did not start")
+		}
+		cancel()
+		select {
+		case err := <-done:
+			require.NoError(t, err)
+		case <-time.After(5 * time.Second):
+			t.Fatal("runners did not stop")
+		}
+		select {
+		case <-stopped:
+		default:
+			t.Fatal("runner was not joined")
+		}
+	})
 }

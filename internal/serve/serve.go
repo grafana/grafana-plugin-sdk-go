@@ -66,6 +66,14 @@ type Options struct {
 	MaxSendMsgSize    int
 }
 
+// Run runs background work without a server, canceling it on SIGINT or SIGTERM.
+func Run(work func(context.Context) error) error {
+	defer shutdownTracer()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	return work(ctx)
+}
+
 // Manage serves opts.Plugins until the process is stopped: in server mode when
 // env.ServerAddress is set, in standalone mode when debugging, or else over go-plugin,
 // as a process Grafana starts.

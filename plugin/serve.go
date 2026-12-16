@@ -22,7 +22,8 @@ import (
 // go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
 // is set, and standalone mode for debugging. No manifest or application container is required.
 // It configures tracing, profiling, authentication and request metrics from the environment.
-// Runners start with the server and are canceled and joined when it stops.
+// The default target, all, starts handlers and runners. Named targets run only those
+// runners, without a gRPC server. The none target serves handlers without runners.
 func Serve(opts ServeOpts) error {
 	if infoModeEnabled() {
 		return runInfoMode()
@@ -40,14 +41,17 @@ func Serve(opts ServeOpts) error {
 	if err != nil {
 		return err
 	}
+	serve.SetupPluginEnvironment(opts.PluginID)
+	if err := serve.SetupTracer(opts.PluginID); err != nil {
+		return fmt.Errorf("setup tracer: %w", err)
+	}
+	if len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone {
+		return run(func(ctx context.Context) error { return runRunners(ctx, runners) })
+	}
 	settings := auth.Settings{Audiences: manifestGroups(opts.Manifest)}
 	authentication, err := settings.Resolve(opts.PluginID)
 	if err != nil {
 		return err
-	}
-	serve.SetupPluginEnvironment(opts.PluginID)
-	if err := serve.SetupTracer(opts.PluginID); err != nil {
-		return fmt.Errorf("setup tracer: %w", err)
 	}
 	healthy := func(ctx context.Context) error {
 		var err error
@@ -72,11 +76,12 @@ func Serve(opts ServeOpts) error {
 }
 
 var manage = serve.Manage
+var run = serve.Run
 
 const (
-	// TargetAll starts every registered runner.
+	// TargetAll starts the gRPC server and every registered runner.
 	TargetAll = "all"
-	// TargetNone starts no runners.
+	// TargetNone starts the gRPC server without runners.
 	TargetNone = "none"
 )
 
@@ -145,6 +150,27 @@ func startRunners(parent context.Context, runners []Runnable) func() {
 		})
 	}
 	return func() { cancel(); wait.Wait() }
+}
+
+// runRunners waits for completion, canceling the remaining runners on failure.
+func runRunners(parent context.Context, runners []Runnable) error {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	var wait sync.WaitGroup
+	var mu sync.Mutex
+	var errs []error
+	for _, runner := range runners {
+		wait.Go(func() {
+			if err := runner.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				mu.Lock()
+				errs = append(errs, fmt.Errorf("runner %q: %w", runner.Target(), err))
+				mu.Unlock()
+				cancel()
+			}
+		})
+	}
+	wait.Wait()
+	return errors.Join(errs...)
 }
 
 // checkRunners checks every selected runner and preserves each failure's target.

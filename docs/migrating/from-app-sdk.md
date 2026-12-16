@@ -54,9 +54,11 @@ Token exchange takes precedence over deprecated bearer credentials; partial exch
 returns an error. `WithRequireCaller()` requires token exchange.
 
 Register `plugin.Runnable` values in `ServeOpts.Runners`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
-They start with the server without an API-client prerequisite, and must return when canceled.
-`ServeOpts.Targets` or `GF_APP_TARGET` selects names, `all` or `none`.
-Selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
+`ServeOpts.Targets` or `GF_APP_TARGET` defaults to `all`, starting gRPC and every runner.
+Explicit names run only those runners, without gRPC or incoming authentication setup; `none`
+starts only gRPC. Runners must return when canceled. With named targets, `Serve` returns when
+all runners finish; a runner error cancels the others and is returned.
+When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
 Authentication uses the environment and the plugin ID from `ServeOpts.PluginID` or build info.
 Supply manifests in `ServeOpts.Manifest` to accept their served API groups.

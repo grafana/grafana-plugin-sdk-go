@@ -66,7 +66,7 @@ const (
 	StandaloneAddressPrefix = "GF_PLUGIN_GRPC_ADDRESS_"
 	// AppTarget selects which named runners plugin.Serve starts: a
 	// comma-separated list of names, "all", or "none". Unset, empty, or "all"
-	// runs everything.
+	// runs gRPC and every runner. Named targets run without gRPC; "none" runs only gRPC.
 	AppTarget = "GF_APP_TARGET"
 	// PluginVersion is the plugin's version, used for tracing when the build
 	// info (buildinfo.GetBuildInfo) has none. Set the version in the build info

@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 )
 
@@ -21,6 +22,10 @@ type Handlers struct {
 
 	// Health checks the settings resource supplied on a request.
 	Health HealthCheckHandler
+}
+
+func (f Handlers) IsZero() bool {
+	return f.Admission == nil && f.Conversion == nil && f.RouteHandler == nil && f.DataQuery == nil && f.Health == nil
 }
 
 // HealthCheckHandler checks the settings resource supplied on a request.

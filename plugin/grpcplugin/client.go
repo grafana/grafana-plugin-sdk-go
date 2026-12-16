@@ -6,11 +6,14 @@ import (
 	"google.golang.org/grpc"
 )
 
-// Client calls admission, conversion, routes and diagnostics without gRPC call options.
+// Client calls admission, conversion, routes, diagnostics and data queries without gRPC call options.
 type Client = internal.Client
 
 // RouteClient calls routes and receives their response stream.
 type RouteClient = internal.RouteClient
+
+// DataClient calls data queries and receives their response stream.
+type DataClient = internal.DataClient
 
 // ClientV3Options configures how host requests to a plugin are authenticated.
 type ClientV3Options = internal.ClientV3Options
