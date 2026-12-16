@@ -26,8 +26,7 @@ func (o *FetchTestKindFileRequestParamsObject) DeepCopyObject() runtime.Object {
 func (o *FetchTestKindFileRequestParamsObject) DeepCopyInto(dst *FetchTestKindFileRequestParamsObject) {
 	dst.TypeMeta.APIVersion = o.TypeMeta.APIVersion
 	dst.TypeMeta.Kind = o.TypeMeta.Kind
-	dstFetchTestKindFileRequestParams := FetchTestKindFileRequestParams{}
-	_ = resource.CopyObjectInto(&dstFetchTestKindFileRequestParams, &o.FetchTestKindFileRequestParams)
+	_ = resource.CopyObjectInto(&dst.FetchTestKindFileRequestParams, &o.FetchTestKindFileRequestParams)
 }
 
 func (FetchTestKindFileRequestParamsObject) OpenAPIModelName() string {

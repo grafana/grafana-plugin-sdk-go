@@ -26,8 +26,7 @@ func (o *GetTestKindSearchResultRequestParamsObject) DeepCopyObject() runtime.Ob
 func (o *GetTestKindSearchResultRequestParamsObject) DeepCopyInto(dst *GetTestKindSearchResultRequestParamsObject) {
 	dst.TypeMeta.APIVersion = o.TypeMeta.APIVersion
 	dst.TypeMeta.Kind = o.TypeMeta.Kind
-	dstGetTestKindSearchResultRequestParams := GetTestKindSearchResultRequestParams{}
-	_ = resource.CopyObjectInto(&dstGetTestKindSearchResultRequestParams, &o.GetTestKindSearchResultRequestParams)
+	_ = resource.CopyObjectInto(&dst.GetTestKindSearchResultRequestParams, &o.GetTestKindSearchResultRequestParams)
 }
 
 func (GetTestKindSearchResultRequestParamsObject) OpenAPIModelName() string {

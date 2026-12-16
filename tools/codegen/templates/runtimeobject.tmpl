@@ -37,8 +37,7 @@ func (o *{{ .WrapperTypeName }}) DeepCopyInto(dst *{{ .WrapperTypeName }}) {
     o.ObjectMeta.DeepCopyInto(&dst.ObjectMeta){{ else if .HasListMeta }}
     o.ListMeta.DeepCopyInto(&dst.ListMeta){{ end }}{{ if .AddDeepCopyForTypeName }}
     o.{{ .TypeName }}.DeepCopyInto(&dst.{{ .TypeName }}){{ else }}
-    dst{{ .TypeName }} := {{ .TypeName }}{}
-    _ = resource.CopyObjectInto(&dst{{ .TypeName }}, &o.{{ .TypeName }}){{ end }}
+    _ = resource.CopyObjectInto(&dst.{{ .TypeName }}, &o.{{ .TypeName }}){{ end }}
 }
 
 {{ if .OpenAPIModelName }}

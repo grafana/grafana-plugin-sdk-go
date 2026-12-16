@@ -26,8 +26,7 @@ func (o *GetHelloRequestParamsObject) DeepCopyObject() runtime.Object {
 func (o *GetHelloRequestParamsObject) DeepCopyInto(dst *GetHelloRequestParamsObject) {
 	dst.TypeMeta.APIVersion = o.TypeMeta.APIVersion
 	dst.TypeMeta.Kind = o.TypeMeta.Kind
-	dstGetHelloRequestParams := GetHelloRequestParams{}
-	_ = resource.CopyObjectInto(&dstGetHelloRequestParams, &o.GetHelloRequestParams)
+	_ = resource.CopyObjectInto(&dst.GetHelloRequestParams, &o.GetHelloRequestParams)
 }
 
 func (GetHelloRequestParamsObject) OpenAPIModelName() string {
