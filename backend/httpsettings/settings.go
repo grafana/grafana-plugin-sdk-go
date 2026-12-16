@@ -1,6 +1,7 @@
 package httpsettings
 
 import (
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
@@ -145,7 +146,8 @@ func parse(jsonData []byte, secureJSONData map[string]string) (*settings, error)
 	}
 	var dat map[string]any
 	if jsonData != nil {
-		if err := json.Unmarshal(jsonData, &decoded); err != nil {
+		// A JSON null, for the whole document or one field, keeps the default.
+		if err := json.Unmarshal(jsonData, &decoded, jsonv1.MergeWithLegacySemantics(true)); err != nil {
 			return nil, fmt.Errorf("HTTP settings: %w", err)
 		}
 		if err := json.Unmarshal(jsonData, &dat); err != nil {

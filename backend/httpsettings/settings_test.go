@@ -19,6 +19,22 @@ func TestParse(t *testing.T) {
 		require.NotNil(t, s)
 	})
 
+	t.Run("null jsonData and null fields keep the defaults", func(t *testing.T) {
+		defaults := httpclient.DefaultTimeoutOptions
+		for _, jsonStr := range []string{``, `null`, ` null `, `{"timeout": null, "access": null, "httpMaxIdleConns": null}`} {
+			var data []byte
+			if jsonStr != "" {
+				data = []byte(jsonStr)
+			}
+			s, err := parse(data, nil)
+			require.NoError(t, err, jsonStr)
+			require.Equal(t, "proxy", s.Access, jsonStr)
+			require.Equal(t, defaults.Timeout, s.Timeout, jsonStr)
+			require.Equal(t, defaults.DialTimeout, s.DialTimeout, jsonStr)
+			require.Equal(t, defaults.MaxIdleConns, s.MaxIdleConns, jsonStr)
+		}
+	})
+
 	t.Run("When parse of full jsonData and secureJSONData", func(t *testing.T) {
 		jsonStr := `{
 			"access": "browser",
