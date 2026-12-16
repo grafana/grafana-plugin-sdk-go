@@ -304,25 +304,36 @@ func serverOptions(opts Options, custom ...grpc.ServerOption) []grpc.ServerOptio
 		opts.MaxReceiveMsgSize = defaultMaxReceiveMsgSize
 	}
 	metrics := serverMetrics()
-	reqAuth := auth.NewRequestAuthenticator(opts.Authentication)
 	options := []grpc.ServerOption{
 		grpc.MaxRecvMsgSize(opts.MaxReceiveMsgSize),
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
-		grpc.ChainUnaryInterceptor(
-			metrics.UnaryServerInterceptor(),
-			recovery.UnaryServerInterceptor(recovery.WithRecoveryHandler(handlePanic)),
-			reqAuth.UnaryServerInterceptor(),
-		),
-		grpc.ChainStreamInterceptor(
-			metrics.StreamServerInterceptor(),
-			recovery.StreamServerInterceptor(recovery.WithRecoveryHandler(handlePanic)),
-			reqAuth.StreamServerInterceptor(),
-		),
 	}
+	options = append(options, interceptors(opts.Authentication, metrics)...)
 	if opts.MaxSendMsgSize > 0 {
 		options = append(options, grpc.MaxSendMsgSize(opts.MaxSendMsgSize))
 	}
 	return append(options, custom...)
+}
+
+// InProcessServerOptions returns the gRPC server options for handlers a host serves in its own
+// process: tracing, panic recovery and access token checks, as a plugin process has. Request
+// metrics are left to the host, which measures its own calls.
+func InProcessServerOptions(authentication auth.Settings) []grpc.ServerOption {
+	return append([]grpc.ServerOption{grpc.StatsHandler(otelgrpc.NewServerHandler())}, interceptors(authentication, nil)...)
+}
+
+// interceptors chains request metrics, when metrics is set, panic recovery and access token checks.
+func interceptors(authentication auth.Settings, metrics *grpc_prometheus.ServerMetrics) []grpc.ServerOption {
+	reqAuth := auth.NewRequestAuthenticator(authentication)
+	var unary []grpc.UnaryServerInterceptor
+	var stream []grpc.StreamServerInterceptor
+	if metrics != nil {
+		unary = append(unary, metrics.UnaryServerInterceptor())
+		stream = append(stream, metrics.StreamServerInterceptor())
+	}
+	unary = append(unary, recovery.UnaryServerInterceptor(recovery.WithRecoveryHandler(handlePanic)), reqAuth.UnaryServerInterceptor())
+	stream = append(stream, recovery.StreamServerInterceptor(recovery.WithRecoveryHandler(handlePanic)), reqAuth.StreamServerInterceptor())
+	return []grpc.ServerOption{grpc.ChainUnaryInterceptor(unary...), grpc.ChainStreamInterceptor(stream...)}
 }
 
 // serverMetrics registers the gRPC server metrics once per process.
