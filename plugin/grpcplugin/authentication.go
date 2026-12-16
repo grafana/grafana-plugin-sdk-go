@@ -28,7 +28,7 @@ func (a serverAuth) authenticated(ctx context.Context) (bool, error) {
 		}
 		return true, nil
 	}
-	// Serving without authentication requires ServeOpts.InsecureSkipAuthentication.
+	// Serving without authentication requires auth.Settings.InsecureSkipAuthentication.
 	if !a.insecure {
 		return false, status.Error(codes.FailedPrecondition, "plugin has no authenticator configured")
 	}
@@ -47,12 +47,12 @@ func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authentica
 
 // serverAuth configures how the service wrappers check authenticated requests.
 type serverAuth struct {
-	// verifies is set when the plugin SDK verifies tokens (ServeOpts.Authenticator).
+	// verifies is set when the plugin SDK verifies tokens (auth.Settings.Authenticator).
 	verifies bool
 	// pluginID, if set, is an audience covering every API group the plugin serves.
 	pluginID string
 	// insecure serves requests the plugin SDK did not verify (see
-	// ServeOpts.InsecureSkipAuthentication).
+	// auth.Settings.InsecureSkipAuthentication).
 	insecure bool
 }
 

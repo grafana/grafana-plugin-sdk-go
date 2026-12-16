@@ -1,0 +1,135 @@
+package plugin
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
+)
+
+// Serve serves the registered handlers until the process is stopped. It uses
+// go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
+// is set, and standalone mode for debugging. No manifest or application container is required.
+// It configures tracing, profiling, authentication and request metrics from the environment.
+// Runners start with the server and are canceled and joined when it stops.
+func Serve(opts ServeOpts) error {
+	if infoModeEnabled() {
+		return runInfoMode()
+	}
+	if opts.PluginID == "" {
+		if info, err := buildinfo.GetBuildInfo(); err == nil {
+			opts.PluginID = info.PluginID
+		}
+	}
+	targets := opts.Targets
+	if len(targets) == 0 {
+		targets = parseTargets(env.Get(env.AppTarget))
+	}
+	runners, err := selectRunners(opts.Runners, targets)
+	if err != nil {
+		return err
+	}
+	settings := auth.Settings{}
+	if opts.Authentication != nil {
+		settings = *opts.Authentication
+	}
+	authentication, err := settings.Resolve(opts.PluginID)
+	if err != nil {
+		return err
+	}
+	serve.SetupPluginEnvironment(opts.PluginID)
+	if err := serve.SetupTracer(opts.PluginID, opts.Tracing); err != nil {
+		return fmt.Errorf("setup tracer: %w", err)
+	}
+	services := grpcplugin.NewPluginSet(opts.Handlers, NewDiagnosticsHandler(opts.Handlers.Health), authentication, opts.PluginID)
+	return manage(serve.Options{
+		PluginID: opts.PluginID, Plugins: services, Authentication: authentication,
+		Healthy: opts.Healthy, Ready: opts.Ready,
+		Start: func(ctx context.Context) func() { return startRunners(ctx, runners) },
+	})
+}
+
+var manage = serve.Manage
+
+const (
+	// TargetAll starts every registered runner.
+	TargetAll = "all"
+	// TargetNone starts no runners.
+	TargetNone = "none"
+)
+
+func selectRunners(runners []Runnable, targets []string) ([]Runnable, error) {
+	named := make(map[string]Runnable, len(runners))
+	for _, runner := range runners {
+		if runner == nil {
+			return nil, errors.New("runner cannot be nil")
+		}
+		name := runner.Target()
+		if name == "" || strings.ContainsAny(name, ", \t\r\n") || name == TargetAll || name == TargetNone {
+			return nil, fmt.Errorf("invalid runner name %q", name)
+		}
+		if _, exists := named[name]; exists {
+			return nil, fmt.Errorf("duplicate runner name %q", name)
+		}
+		named[name] = runner
+	}
+	if len(targets) == 0 {
+		return runners, nil
+	}
+	for _, target := range targets {
+		if (target == TargetAll || target == TargetNone) && len(targets) != 1 {
+			return nil, fmt.Errorf("target %q cannot be combined with other targets", target)
+		}
+	}
+	if targets[0] == TargetAll {
+		return runners, nil
+	}
+	if targets[0] == TargetNone {
+		return nil, nil
+	}
+	var selected []Runnable
+	var seen []string
+	for _, target := range targets {
+		runner, ok := named[target]
+		if !ok {
+			return nil, fmt.Errorf("unknown runner target %q", target)
+		}
+		if !slices.Contains(seen, target) {
+			selected = append(selected, runner)
+			seen = append(seen, target)
+		}
+	}
+	return selected, nil
+}
+
+func parseTargets(value string) []string {
+	var targets []string
+	for name := range strings.SplitSeq(value, ",") {
+		if name = strings.TrimSpace(name); name != "" && !slices.Contains(targets, name) {
+			targets = append(targets, name)
+		}
+	}
+	return targets
+}
+
+func startRunners(parent context.Context, runners []Runnable) func() {
+	ctx, cancel := context.WithCancel(parent)
+	var wait sync.WaitGroup
+	for _, runner := range runners {
+		wait.Go(func() {
+			if err := runner.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				logging.DefaultLogger.Error("Runner stopped", "runner", runner.Target(), "error", err)
+			}
+		})
+	}
+	return func() { cancel(); wait.Wait() }
+}

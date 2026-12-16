@@ -11,9 +11,9 @@
 // the plugin serves (ClientV3Options.Groups), and are scoped to the request's
 // namespace when it has a single one.
 //
-// ServeOpts.Authenticator must verify access-token signatures and the plugin's
+// auth.Settings.Authenticator must verify access-token signatures and the plugin's
 // allowed API-group audiences (for example, with authn.NewAccessTokenAuthenticator).
-// Without one, servers reject every request unless ServeOpts.InsecureSkipAuthentication
+// Without one, servers reject every request unless auth.Settings.InsecureSkipAuthentication
 // is set, for local development only: tokens are then parsed without verifying
 // them, so handlers get whatever identity a token claims, and the audience and
 // namespace checks below are skipped. Servers require exactly one access token and reject a separate ID token

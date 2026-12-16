@@ -47,7 +47,7 @@ func TestServerRejectsCredentialConfusion(t *testing.T) {
 			t.Run(method+"/"+tt.name, func(t *testing.T) {
 				called := make(chan struct{}, 1)
 				server := &authenticationTestServer{check: func(context.Context) error { called <- struct{}{}; return nil }}
-				protocol := delegationProtocol(t, ServeOpts{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator})
+				protocol := delegationProtocol(t, testServerOptions{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator})
 				client, err := NewClientV3(protocol, ClientV3Options{})
 				require.NoError(t, err)
 				ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), tt.md), 5*time.Second)
@@ -79,7 +79,7 @@ func TestServerRequestScope(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 1)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
-			protocol := delegationProtocol(t, ServeOpts{RouteServer: server, Authenticator: authenticator})
+			protocol := delegationProtocol(t, testServerOptions{RouteServer: server, Authenticator: authenticator})
 			client := protocol.plugins[pluginKeyRouter].(pluginv3.RouteServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", delegationGroup, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
@@ -109,7 +109,7 @@ func TestServerRequestScope(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 1)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
-			protocol := delegationProtocol(t, ServeOpts{ConversionServer: server, Authenticator: authenticator})
+			protocol := delegationProtocol(t, testServerOptions{ConversionServer: server, Authenticator: authenticator})
 			client := protocol.plugins[pluginKeyConversion].(pluginv3.ConversionServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", delegationGroup, authn.AccessTokenClaims{Namespace: "stacks-1"})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
@@ -146,7 +146,7 @@ func TestServerDiagnosticsScope(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 2)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
-			protocol := delegationProtocol(t, ServeOpts{DiagnosticsServer: server, Authenticator: authenticator, PluginID: pluginID})
+			protocol := delegationProtocol(t, testServerOptions{DiagnosticsServer: server, Authenticator: authenticator, PluginID: pluginID})
 			client := protocol.plugins[pluginKeyDiagnostics].(pluginv3.DiagnosticsServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
@@ -196,7 +196,7 @@ func TestServerDataScope(t *testing.T) {
 				received <- info.GetNamespace()
 				return nil
 			}}
-			protocol := delegationProtocol(t, ServeOpts{DataServer: server, Authenticator: authenticator, PluginID: pluginID})
+			protocol := delegationProtocol(t, testServerOptions{DataServer: server, Authenticator: authenticator, PluginID: pluginID})
 			client := protocol.plugins[pluginKeyData].(pluginv3.DataServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)

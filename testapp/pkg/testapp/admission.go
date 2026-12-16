@@ -7,7 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"encoding/json/v2"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
@@ -18,14 +19,21 @@ const (
 	sizeLabel = "testapp.grafana.app/size"
 )
 
-// widgetMutator tidies v1 widgets before they are validated and stored: it trims the title,
-// sorts the tags and drops duplicates, and labels the widget with its size.
-type widgetMutator struct{}
-
-func (widgetMutator) Mutate(_ context.Context, req *app.AdmissionRequest) (*app.MutatingResponse, error) {
-	widget, ok := req.Object.(*testappv1.Widget)
-	if !ok {
-		return nil, fmt.Errorf("unexpected object type %T", req.Object)
+// AdmissionReview mutates v1 widgets before validating them.
+func (*handlers) AdmissionReview(_ context.Context, req *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+	kind := req.GetKind()
+	if kind.GetGroup() != testappv1.APIGroup || kind.GetVersion() != testappv1.APIVersion || kind.GetKind() != "Widget" {
+		return deny("unsupported widget kind", http.StatusBadRequest), nil
+	}
+	if req.GetOperation() == pluginv3.AdmissionReviewRequest_OPERATION_DELETE {
+		return pluginv3.AdmissionReviewResponse_builder{Allowed: new(true)}.Build(), nil
+	}
+	if req.GetOperation() != pluginv3.AdmissionReviewRequest_OPERATION_CREATE && req.GetOperation() != pluginv3.AdmissionReviewRequest_OPERATION_UPDATE {
+		return deny("unsupported admission operation", http.StatusBadRequest), nil
+	}
+	var widget testappv1.Widget
+	if err := json.Unmarshal(req.GetObjectBytes(), &widget); err != nil {
+		return deny(err.Error(), http.StatusBadRequest), nil
 	}
 	widget.Spec.Title = strings.TrimSpace(widget.Spec.Title)
 	slices.Sort(widget.Spec.Tags)
@@ -37,37 +45,24 @@ func (widgetMutator) Mutate(_ context.Context, req *app.AdmissionRequest) (*app.
 	labels[sizeLabel] = string(widget.Spec.Size)
 	widget.SetLabels(labels)
 
-	widgetsAdmitted.WithLabelValues("mutate", string(req.Action)).Inc()
-	return &app.MutatingResponse{UpdatedObject: widget}, nil
-}
-
-// widgetValidator rejects v1 widgets without a title or with too many tags. It runs after
-// widgetMutator, so it sees the trimmed title and the deduplicated tags.
-type widgetValidator struct{}
-
-func (widgetValidator) Validate(_ context.Context, req *app.AdmissionRequest) error {
-	widget, ok := req.Object.(*testappv1.Widget)
-	if !ok {
-		return fmt.Errorf("unexpected object type %T", req.Object)
-	}
-	widgetsAdmitted.WithLabelValues("validate", string(req.Action)).Inc()
+	action := strings.TrimPrefix(req.GetOperation().String(), "OPERATION_")
+	widgetsAdmitted.WithLabelValues("mutate", action).Inc()
+	widgetsAdmitted.WithLabelValues("validate", action).Inc()
 	if widget.Spec.Title == "" {
-		return invalid("spec.title is required")
+		return deny("spec.title is required", http.StatusUnprocessableEntity), nil
 	}
 	if len(widget.Spec.Tags) > maxTags {
-		return invalid(fmt.Sprintf("a widget has at most %d tags, not %d", maxTags, len(widget.Spec.Tags)))
+		return deny(fmt.Sprintf("a widget has at most %d tags, not %d", maxTags, len(widget.Spec.Tags)), http.StatusUnprocessableEntity), nil
 	}
-	return nil
+	raw, err := json.Marshal(&widget)
+	if err != nil {
+		return nil, err
+	}
+	return pluginv3.AdmissionReviewResponse_builder{Allowed: new(true), ObjectBytes: raw}.Build(), nil
 }
 
-// admissionError rejects an admission request with a status code and a reason
-// (resource.AdmissionError), which the host returns to the caller.
-type admissionError struct {
-	message string
+func deny(message string, code int32) *pluginv3.AdmissionReviewResponse {
+	return pluginv3.AdmissionReviewResponse_builder{Allowed: new(false), Error: pluginv3.StatusResult_builder{
+		Status: new("Failure"), Reason: new("Invalid"), Message: &message, Code: &code,
+	}.Build()}.Build()
 }
-
-func invalid(message string) error { return admissionError{message: message} }
-
-func (e admissionError) Error() string { return e.message }
-func (admissionError) StatusCode() int { return http.StatusUnprocessableEntity }
-func (admissionError) Reason() string  { return "Invalid" }

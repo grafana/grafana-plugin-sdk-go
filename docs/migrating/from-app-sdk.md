@@ -5,10 +5,12 @@ For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 
 ## What changes
 
-v3 contains the app-sdk runtime under the same package names, so most of a port is a change of import
-prefix, plus the [object and metadata changes](#objects-and-metadata). The app runs only as a plugin, served by `plugin.Run` over the `grafana.plugin.v3` services
-(admission, conversion, routes and diagnostics), and talks to Grafana's APIs over plain HTTP. v3 has no
-Kubernetes client, operator, watch, webhooks or CRDs.
+v3 serves explicitly registered handlers through `plugin.Serve(plugin.ServeOpts{...})`.
+Admission, conversion and data handlers implement the generated `genproto/pluginv3` services.
+Routes can use `routes.NewRouteHandler(http.Handler)`. `CheckHealth` is a function on the options.
+Construct dependencies in your entry point and pass them to the handlers that need them.
+`app.Provider`, `app.Config`, `app.App`, `simple.App` and their adapters are gone.
+The manifest remains useful for code generation and API clients; serving does not require one.
 
 Two ported apps show the result:
 
@@ -17,30 +19,40 @@ Two ported apps show the result:
   `CallResource` and `CheckHealth` handlers, and moves them to a route and a v3 health check (see
   [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)).
 
-Both follow this guide. Each pull request's description names the `v3` commit it builds on.
+These examples predate direct handler registration. Each pull request names the `v3` commit it builds on; use the SDK test app for the current setup.
 
 ## Imports
 
 Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v3/` for
 these packages, including in generated code:
 
-`app`, `plugin`, `resource`, `simple`, `health`, `metrics`, `routes`, `searchfields`
+`app`, `plugin`, `resource`, `health`, `metrics`, `routes`, `searchfields`
 
 | app-sdk | v3 |
 | --- | --- |
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `apiclient` |
-| `app.Config.KubeConfig` | `app.Config.ClientGenerator` |
-| `plugin.WithKubeConfig` | `plugin.WithClientGenerator`. `plugin.Run` builds the client from the environment (`plugin.NewAPIClient`). |
+| `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Serve`. |
+| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `plugin.NewAPIClient` and `plugin.BuildClientGenerator` explicitly if handlers need them. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
-| `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
+| `simple.SetTraceProvider` | Removed. `plugin.Serve` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
 | `k8s.SetTracer`, `operator.SetTracer` | Removed. Use `otel.Tracer(name)`. |
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
-| `k8s.Converter`, `k8s.RawKind` | `simple.Converter`, `simple.RawKind` |
-| Webhook servers for admission and conversion | Served as v3 services: `simple` `KindValidator`, `KindMutator` and `Converter` on the managed kind. |
+| `k8s.Converter`, `k8s.RawKind` | Implement `pluginv3.ConversionServiceServer` directly. |
+| Webhook servers for admission and conversion | Set `ServeOpts.Handlers.Admission` and `ServeOpts.Handlers.Conversion` to generated service implementations. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `plugin.Run` needs the manifest compiled in: pass `LocalManifest()`. `app.Manifest` holds only `ManifestData`. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |
+
+## Background work and health
+
+Register `plugin.Runnable` values in `ServeOpts.Runners`. Each has `Target()` and `Run(ctx)`.
+They start with the server without an API-client prerequisite, and must return when canceled.
+`ServeOpts.Targets` or `GF_APP_TARGET` selects names, `all` or `none`.
+Set `Healthy` and `Ready` for the process probes; `CheckHealth` checks the settings on a request.
+Leave `ServeOpts.Authentication` nil to use the environment and plugin ID. To accept additional
+API groups, set it to `&auth.Settings{Audiences: []string{"example.grafana.app"}}`.
+The plugin ID is also accepted; it comes from `ServeOpts.PluginID` or build info.
 
 ## Objects and metadata
 

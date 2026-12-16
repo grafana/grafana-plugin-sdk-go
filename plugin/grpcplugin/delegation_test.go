@@ -27,7 +27,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	clientv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin/client/v3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 const delegationGroup = "example.grafana.app"
@@ -55,7 +55,7 @@ func TestDelegationOverGRPC(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			received := make(chan context.Context, 2)
 			server := &authenticationTestServer{check: func(ctx context.Context) error { received <- ctx; return nil }}
-			protocol := delegationProtocol(t, ServeOpts{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator})
+			protocol := delegationProtocol(t, testServerOptions{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator})
 			actor := &authn.ActorClaims{Subject: "user:42", IDTokenClaims: idClaims}
 			delegated := []string{"dashboards:read"}
 			claims := authn.AccessTokenClaims{Namespace: "stacks-1", Actor: actor, Permissions: []string{"service:write"}, DelegatedPermissions: delegated}
@@ -123,7 +123,7 @@ func TestDelegationOverGRPC(t *testing.T) {
 				t.Run(method+"/"+tt.name, func(t *testing.T) {
 					received := make(chan struct{}, 1)
 					server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
-					protocol := delegationProtocol(t, ServeOpts{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator})
+					protocol := delegationProtocol(t, testServerOptions{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator})
 					client, err := NewClientV3(protocol, ClientV3Options{Groups: []string{delegationGroup}, TokenExchanger: authn.NewStaticTokenExchanger(tt.token)})
 					require.NoError(t, err)
 					ctx, cancel := context.WithTimeout(types.WithAuthInfo(context.Background(), caller), 5*time.Second)
@@ -217,7 +217,7 @@ func TestWithAuthenticationValidatesOptions(t *testing.T) {
 	exchanger := authn.NewStaticTokenExchanger("token")
 	for _, tt := range []struct {
 		name string
-		next clientv3.Client
+		next service.Client
 		opts ClientV3Options
 		want string
 	}{
@@ -234,7 +234,7 @@ func TestWithAuthenticationValidatesOptions(t *testing.T) {
 	}
 }
 
-func callDelegationMethod(ctx context.Context, client clientv3.Client, method string) error {
+func callDelegationMethod(ctx context.Context, client service.Client, method string) error {
 	switch method {
 	case pluginKeyAdmission:
 		_, err := client.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), ObjectBytes: delegationObject}.Build())
@@ -264,8 +264,8 @@ func callDelegationMethod(ctx context.Context, client clientv3.Client, method st
 }
 
 // delegationProtocol serves opts over an in-memory gRPC connection, with the
-// plugin SDK's authentication, as plugin.Run serves them.
-func delegationProtocol(t *testing.T, opts ServeOpts) *testClientProtocol {
+// plugin SDK's authentication, as plugin.Serve serves them.
+func delegationProtocol(t *testing.T, opts testServerOptions) *testClientProtocol {
 	t.Helper()
 	listener := bufconn.Listen(1024 * 1024)
 	authenticator := auth.NewRequestAuthenticator(auth.Settings{Authenticator: opts.Authenticator, InsecureSkipAuthentication: opts.InsecureSkipAuthentication})

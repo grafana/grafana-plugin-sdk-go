@@ -1,4 +1,5 @@
-// Package routes validates manifest routes and resolves their mounting metadata,
+// Package routes adapts HTTP handlers to the v3 route service with NewRouteHandler.
+// It validates manifest routes and resolves their mounting metadata,
 // ServeMux patterns, and declared authorization checks. A final parameter named
 // path matches the remaining path, with or without a trailing slash. Other
 // ordinary parameters match a single segment.

@@ -55,6 +55,12 @@ type Options struct {
 	// the environment (see auth.Settings.Resolve).
 	Authentication auth.Settings
 
+	// Start begins background work when the gRPC server is initialized. Its returned function
+	// stops the work and waits for it to finish.
+	Start   func(context.Context) func()
+	Healthy func(context.Context) error
+	Ready   func(context.Context) error
+
 	// MaxReceiveMsgSize and MaxSendMsgSize limit gRPC message sizes. Zero means the default:
 	// 16 MiB received and gRPC's default sent, or ServerMaxMessageSize both ways in server mode.
 	MaxReceiveMsgSize int
@@ -100,12 +106,20 @@ func Manage(opts Options) error {
 		return nil
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stop := func() {}
+	defer func() { stop() }()
 	logging.DefaultLogger.Debug("Serving plugin", "plugins", pluginNames(opts.Plugins))
 	plugin.Serve(&plugin.ServeConfig{
 		HandshakeConfig:  Handshake,
 		VersionedPlugins: map[int]plugin.PluginSet{ProtocolVersion: opts.Plugins},
 		GRPCServer: func(custom []grpc.ServerOption) *grpc.Server {
-			return grpc.NewServer(serverOptions(opts, custom...)...)
+			server := grpc.NewServer(serverOptions(opts, custom...)...)
+			if opts.Start != nil {
+				stop = opts.Start(ctx)
+			}
+			return server
 		},
 	})
 	logging.DefaultLogger.Debug("Plugin server exited")
@@ -151,7 +165,7 @@ func ServeServer(ctx context.Context, opts Options, s ServerSettings, listener, 
 	var ready atomic.Bool
 	ready.Store(true)
 	admin := &http.Server{
-		Handler:           AdminHandler(&ready, s.Pprof),
+		Handler:           AdminHandler(&ready, s.Pprof, opts.Healthy, opts.Ready),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -162,6 +176,10 @@ func ServeServer(ctx context.Context, opts Options, s ServerSettings, listener, 
 
 	logging.DefaultLogger.Info("Serving the plugin", "pluginId", opts.PluginID, "address", listener.Addr().String(),
 		"adminAddress", adminListener.Addr().String(), "services", services)
+
+	if opts.Start != nil {
+		defer opts.Start(ctx)()
+	}
 
 	var runErr error
 	select {
@@ -260,6 +278,9 @@ func serveStandalone(opts Options, info standalone.ServerSettings) error {
 	defer stop()
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- server.Serve(listener) }()
+	if opts.Start != nil {
+		defer opts.Start(ctx)()
+	}
 	select {
 	case <-ctx.Done():
 		server.Stop()

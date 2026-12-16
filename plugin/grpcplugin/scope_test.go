@@ -20,7 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	clientv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin/client/v3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 func TestNewClientV3RequiresGroupsWithTokenExchange(t *testing.T) {
@@ -34,10 +34,10 @@ func TestNewClientV3RequiresGroupsWithTokenExchange(t *testing.T) {
 
 func TestClientV3ExchangeScope(t *testing.T) {
 	user := &testCallerInfo{AuthInfo: authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Rest: authn.AccessTokenClaims{Namespace: "stacks-1"}}), id: "user-id"}
-	service := &testCallerInfo{AuthInfo: authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Rest: authn.AccessTokenClaims{Namespace: "*"}})}
+	serviceIdentity := &testCallerInfo{AuthInfo: authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Rest: authn.AccessTokenClaims{Namespace: "*"}})}
 	object := func(ns string) []byte { return fmt.Appendf(nil, `{"metadata":{"namespace":%q}}`, ns) }
-	admission := func(objects ...[]byte) func(context.Context, clientv3.Client) error {
-		return func(ctx context.Context, c clientv3.Client) error {
+	admission := func(objects ...[]byte) func(context.Context, service.Client) error {
+		return func(ctx context.Context, c service.Client) error {
 			req := pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), ObjectBytes: objects[0]}.Build()
 			if len(objects) > 1 {
 				req.SetOldObjectBytes(objects[1])
@@ -46,15 +46,15 @@ func TestClientV3ExchangeScope(t *testing.T) {
 			return err
 		}
 	}
-	admissionIn := func(namespace string, objects ...[]byte) func(context.Context, clientv3.Client) error {
-		return func(ctx context.Context, c clientv3.Client) error {
+	admissionIn := func(namespace string, objects ...[]byte) func(context.Context, service.Client) error {
+		return func(ctx context.Context, c service.Client) error {
 			req := pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build(), Namespace: new(namespace), ObjectBytes: objects[0]}.Build()
 			_, err := c.AdmissionReview(ctx, req)
 			return err
 		}
 	}
-	conversion := func(objects ...[]byte) func(context.Context, clientv3.Client) error {
-		return func(ctx context.Context, c clientv3.Client) error {
+	conversion := func(objects ...[]byte) func(context.Context, service.Client) error {
+		return func(ctx context.Context, c service.Client) error {
 			req := &pluginv3.ConvertObjectsRequest{}
 			req.SetTarget(pluginv3.GroupVersionKind_builder{Group: new(delegationGroup)}.Build())
 			req.SetObjects(objects)
@@ -62,8 +62,8 @@ func TestClientV3ExchangeScope(t *testing.T) {
 			return err
 		}
 	}
-	route := func(group, namespace string) func(context.Context, clientv3.Client) error {
-		return func(ctx context.Context, c clientv3.Client) error {
+	route := func(group, namespace string) func(context.Context, service.Client) error {
+		return func(ctx context.Context, c service.Client) error {
 			_, err := c.CallRoute(ctx, pluginv3.CallRouteRequest_builder{Group: new(group), Namespace: new(namespace)}.Build())
 			return err
 		}
@@ -73,7 +73,7 @@ func TestClientV3ExchangeScope(t *testing.T) {
 		name          string
 		info          types.AuthInfo
 		isService     func(context.Context) bool
-		call          func(context.Context, clientv3.Client) error
+		call          func(context.Context, service.Client) error
 		wantNamespace string
 		wantSubject   string
 		wantErr       string
@@ -84,14 +84,14 @@ func TestClientV3ExchangeScope(t *testing.T) {
 		{name: "group not served by plugin", info: user, call: route("other.app", "stacks-1"), wantErr: `API group "other.app" is not served`},
 		{name: "user admission in other tenant", info: user, call: admission(object("stacks-2")), wantErr: "does not cover the requested namespace"},
 		{name: "malformed admission object", info: user, call: admission([]byte("not json")), wantErr: "decode object metadata"},
-		{name: "service route narrowed to request", info: service, isService: func(context.Context) bool { return true }, call: route(delegationGroup, "stacks-1"), wantNamespace: "stacks-1"},
-		{name: "service admission narrowed to object", info: service, isService: func(context.Context) bool { return true }, call: admission(object("stacks-3")), wantNamespace: "stacks-3"},
-		{name: "service admission narrowed to request namespace", info: service, isService: func(context.Context) bool { return true }, call: admissionIn("stacks-4", []byte("not parsed by the client")), wantNamespace: "stacks-4"},
+		{name: "service route narrowed to request", info: serviceIdentity, isService: func(context.Context) bool { return true }, call: route(delegationGroup, "stacks-1"), wantNamespace: "stacks-1"},
+		{name: "service admission narrowed to object", info: serviceIdentity, isService: func(context.Context) bool { return true }, call: admission(object("stacks-3")), wantNamespace: "stacks-3"},
+		{name: "service admission narrowed to request namespace", info: serviceIdentity, isService: func(context.Context) bool { return true }, call: admissionIn("stacks-4", []byte("not parsed by the client")), wantNamespace: "stacks-4"},
 		{name: "user admission in other request namespace", info: user, call: admissionIn("stacks-2", object("stacks-2")), wantErr: "does not cover the requested namespace"},
-		{name: "service conversion across namespaces", info: service, isService: func(context.Context) bool { return true }, call: conversion(object("stacks-1"), object("stacks-2")), wantNamespace: "*"},
-		{name: "service conversion in one namespace", info: service, isService: func(context.Context) bool { return true }, call: conversion(object("stacks-1"), object("stacks-1")), wantNamespace: "stacks-1"},
-		{name: "unrecognized tokenless service", info: service, isService: func(context.Context) bool { return false }, call: route(delegationGroup, "stacks-1"), wantErr: "caller access or ID token is required"},
-		{name: "tokenless service without hook", info: service, call: route(delegationGroup, "stacks-1"), wantErr: "caller access or ID token is required"},
+		{name: "service conversion across namespaces", info: serviceIdentity, isService: func(context.Context) bool { return true }, call: conversion(object("stacks-1"), object("stacks-2")), wantNamespace: "*"},
+		{name: "service conversion in one namespace", info: serviceIdentity, isService: func(context.Context) bool { return true }, call: conversion(object("stacks-1"), object("stacks-1")), wantNamespace: "stacks-1"},
+		{name: "unrecognized tokenless service", info: serviceIdentity, isService: func(context.Context) bool { return false }, call: route(delegationGroup, "stacks-1"), wantErr: "caller access or ID token is required"},
+		{name: "tokenless service without hook", info: serviceIdentity, call: route(delegationGroup, "stacks-1"), wantErr: "caller access or ID token is required"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			exchanged := false
@@ -215,7 +215,7 @@ func TestServerAdmissionObjectNamespaces(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 1)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
-			protocol := delegationProtocol(t, ServeOpts{AdmissionServer: server, Authenticator: authenticator})
+			protocol := delegationProtocol(t, testServerOptions{AdmissionServer: server, Authenticator: authenticator})
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", delegationGroup, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
@@ -296,7 +296,7 @@ func TestServerPluginIDAudience(t *testing.T) {
 			t.Run(method+"/"+tt.name, func(t *testing.T) {
 				received := make(chan struct{}, 1)
 				server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
-				protocol := delegationProtocol(t, ServeOpts{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator, PluginID: tt.pluginID})
+				protocol := delegationProtocol(t, testServerOptions{AdmissionServer: server, ConversionServer: server, RouteServer: server, Authenticator: authenticator, PluginID: tt.pluginID})
 				token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:grafana", tt.audience, authn.AccessTokenClaims{Namespace: "stacks-1"})
 				ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 				defer cancel()
@@ -351,7 +351,7 @@ func TestInsecureSkipAuthenticationParsesUnverifiedTokens(t *testing.T) {
 			t.Run(method+"/"+tt.name, func(t *testing.T) {
 				received := make(chan context.Context, 1)
 				server := &authenticationTestServer{check: func(ctx context.Context) error { received <- ctx; return nil }}
-				protocol := delegationProtocol(t, ServeOpts{AdmissionServer: server, ConversionServer: server, RouteServer: server, InsecureSkipAuthentication: true})
+				protocol := delegationProtocol(t, testServerOptions{AdmissionServer: server, ConversionServer: server, RouteServer: server, InsecureSkipAuthentication: true})
 				client, err := NewClientV3(protocol, ClientV3Options{})
 				require.NoError(t, err)
 				ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), tt.md), 5*time.Second)

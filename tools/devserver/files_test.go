@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -97,7 +97,7 @@ func keys[V any](m map[string]V) []string {
 // access token claims, and that a missing variable fails the call before it is sent.
 func TestRenderedOnSend(t *testing.T) {
 	route := &fakeRoute{requests: make(chan *pluginv3.CallRouteRequest, 1)}
-	addr := startPluginWith(t, grpcplugin.ServeOpts{RouteServer: route})
+	addr := startPluginWith(t, service.Handlers{RouteHandler: route}, nil)
 	s, err := New(addr)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })

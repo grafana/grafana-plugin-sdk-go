@@ -33,8 +33,7 @@ file: run `TESTAPP_API_KEY=… go -C ../tools run …`, and the body has
 ``${{ env `TESTAPP_API_KEY` `not set` }}``, which the dev server fills in when it sends the request.
 A test in `tools/devserver` sends each file to the app, so keep them working.
 
-The app has no Grafana to talk to under the dev server, so its runnable does not start (see below).
-Everything else answers.
+The ticker runs under the dev server too. Set `GF_APP_TARGET=none` to disable background work.
 
 ## What it has
 
@@ -55,11 +54,12 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.grafana.app/v1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.grafana.app/v1/echo` returns the message in the body. |
 | Settings | [settings.go](pkg/testapp/settings.go) | The app's settings, `spec.jsonData` of the settings object a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
-| Health checks | [app.go](pkg/testapp/app.go) | A named check (`conversion`) and a `CheckHealth` handler that checks the settings, and reports the namespace, the caller and the settings object it checked. |
+| Health checks | [app.go](pkg/testapp/app.go) | A `CheckHealth` function that checks the settings, and reports the namespace, the caller and the settings object it checked. |
 | Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. The settings' `amplitude` scales the wave and `unit` is the value field's unit; invalid settings are each query's error. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
-| Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. `plugin.Run` starts runnables only when the app can reach Grafana's API (`GF_API_ACCESS_*`); `GF_APP_TARGET=ticker` runs only it. |
-| Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Provider())`. |
+| Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. It starts with the server; `GF_APP_TARGET=ticker` selects it and `GF_APP_TARGET=none` disables it. |
+| Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
+| Entry point | [main.go](pkg/main.go) | `plugin.Serve(testapp.New())`. |
 
 Not in it yet, because v3 does not have them yet: streams (v3 has no stream service), settings objects,
 and resource events.

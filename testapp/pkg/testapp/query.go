@@ -17,7 +17,7 @@ import (
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 )
 
-var _ pluginv3.DataServiceServer = (*App)(nil)
+var _ pluginv3.DataServiceServer = (*handlers)(nil)
 
 // Query is the model of a data query, in DataQuery.json. Every field is optional.
 type Query struct {
@@ -43,7 +43,7 @@ const (
 // several chunks with a delay between them, so a client can watch the rows arrive. The queries run
 // at the same time, so their chunks interleave. The settings scale the wave and give its unit;
 // invalid settings are each query's error.
-func (a *App) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (a *handlers) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
 	ctx := stream.Context()
 	w := backend.NewChunkedDataWriter(frameFormat(req.GetFormat()), stream.Send)
 

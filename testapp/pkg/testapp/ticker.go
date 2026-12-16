@@ -15,15 +15,13 @@ const (
 )
 
 // ticker is the app's background work: it logs and counts a tick every 30 seconds.
-//
-// plugin.Run starts an app's runnables only when the app can reach Grafana's API server
-// (GF_API_ACCESS_*), since background work usually calls it. Without it, as under the dev
-// server, the ticker does not run.
 type ticker struct {
 	interval time.Duration
 }
 
 func newTicker() *ticker { return &ticker{interval: tickInterval} }
+
+func (*ticker) Target() string { return tickerName }
 
 // Run ticks until ctx is done.
 func (t *ticker) Run(ctx context.Context) error {

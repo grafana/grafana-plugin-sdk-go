@@ -20,11 +20,11 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
+
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
 )
@@ -39,21 +39,19 @@ type clients struct {
 	signer      jose.Signer
 }
 
-// serve serves the test app as plugin.Run does in server mode with authentication skipped: the
+// serve serves the test app as plugin.Serve does in server mode with authentication skipped: the
 // same adapters, behind the same authentication interceptors.
 func serve(t *testing.T) clients {
 	t.Helper()
-	a, err := New(app.Config{ManifestData: *manifestdata.LocalManifest().ManifestData})
-	require.NoError(t, err)
+	setup := New()
 
-	opts := appadapter.ServeOpts(a)
-	opts.InsecureSkipAuthentication = true
+	plugins := grpcplugin.NewPluginSet(setup.Handlers, plugin.NewDiagnosticsHandler(setup.Handlers.Health), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
-	for _, p := range opts.PluginSet() {
+	for _, p := range plugins {
 		require.NoError(t, p.(goplugin.GRPCPlugin).GRPCServer(nil, server))
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -343,13 +341,6 @@ func TestTicker(t *testing.T) {
 	require.Eventually(t, func() bool { return counterValue(t, "testapp_ticker_ticks_total") > before }, 5*time.Second, time.Millisecond)
 	cancel()
 	require.NoError(t, <-done)
-}
-
-func TestNewChecksTheManifest(t *testing.T) {
-	data := *manifestdata.LocalManifest().ManifestData
-	data.Versions = append(data.Versions, app.ManifestVersion{Name: "v2", Kinds: []app.ManifestVersionKind{{Kind: "Widget"}}})
-	_, err := New(app.Config{ManifestData: data})
-	require.ErrorContains(t, err, "Widget/v2 exists in manifest but is not managed by the app")
 }
 
 // counterValue returns the value of the counter name in the default registry, summed over its labels.

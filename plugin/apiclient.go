@@ -33,7 +33,7 @@ type APIClientOptions struct {
 
 // NewAPIClient returns the client a plugin uses to call Grafana's API server (its /apis), built
 // from the environment Grafana starts the plugin with. Build resource clients on it with
-// BuildClientGenerator. Run builds one for the App and passes it as app.Config.ClientGenerator.
+// BuildClientGenerator. Construct it explicitly and pass it to handlers that need API access.
 //
 // It reads:
 // - GF_API_ACCESS_ROUTER_URL

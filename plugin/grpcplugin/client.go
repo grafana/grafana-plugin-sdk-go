@@ -15,7 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	clientv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin/client/v3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 // ClientV3Options configures how requests to a plugin are authenticated.
@@ -32,7 +32,7 @@ type ClientV3Options struct {
 	TokenExchanger authn.TokenExchanger
 
 	// PluginID, if set, is the audience of every token, which the plugin accepts
-	// for every API group it serves (see ServeOpts.PluginID). Otherwise each
+	// for every API group it serves (see plugin.ServeOpts.PluginID). Otherwise each
 	// token's audience is the request's API group.
 	PluginID string
 
@@ -69,7 +69,7 @@ type clientV3 struct {
 	diagnostics pluginv3.DiagnosticsServiceClient
 }
 
-var _ clientv3.Client = (*clientV3)(nil)
+var _ service.Client = (*clientV3)(nil)
 
 // NewClientV3 dispenses clients for all grafana.plugin.v3 services from a
 // negotiated go-plugin client connection. With a TokenExchanger, requests are
@@ -77,7 +77,7 @@ var _ clientv3.Client = (*clientV3)(nil)
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
-func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (clientv3.Client, error) {
+func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (service.Client, error) {
 	if opts.TokenExchanger != nil {
 		if err := opts.validate(); err != nil {
 			return nil, err
@@ -121,7 +121,7 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (clientv
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
-func NewClientV3FromConn(conn grpc.ClientConnInterface, opts ClientV3Options) (clientv3.Client, error) {
+func NewClientV3FromConn(conn grpc.ClientConnInterface, opts ClientV3Options) (service.Client, error) {
 	if conn == nil {
 		return nil, errors.New("a gRPC connection is required")
 	}
@@ -151,17 +151,17 @@ func dispense[T any](rpcClient plugin.ClientProtocol, key string) (T, error) {
 	return client, nil
 }
 
-// AdmissionReview implements [clientv3.Client].
+// AdmissionReview implements [service.Client].
 func (c *clientV3) AdmissionReview(ctx context.Context, in *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
 	return c.admission.AdmissionReview(ctx, in)
 }
 
-// CallRoute implements [clientv3.Client].
+// CallRoute implements [service.Client].
 func (c *clientV3) CallRoute(ctx context.Context, in *pluginv3.CallRouteRequest) (grpc.ServerStreamingClient[pluginv3.CallRouteResponse], error) {
 	return c.route.CallRoute(ctx, in)
 }
 
-// ConvertObjects implements [clientv3.Client].
+// ConvertObjects implements [service.Client].
 func (c *clientV3) ConvertObjects(ctx context.Context, in *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
 	return c.conversion.ConvertObjects(ctx, in)
 }
@@ -176,12 +176,12 @@ func (unimplementedDiagnosticsClient) CollectMetrics(context.Context, *pluginv3.
 	return nil, status.Error(codes.Unimplemented, "plugin does not serve diagnostics")
 }
 
-// CheckHealth implements [clientv3.Client].
+// CheckHealth implements [service.Client].
 func (c *clientV3) CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
 	return c.diagnostics.CheckHealth(ctx, in)
 }
 
-// CollectMetrics implements [clientv3.Client].
+// CollectMetrics implements [service.Client].
 func (c *clientV3) CollectMetrics(ctx context.Context, in *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
 	return c.diagnostics.CollectMetrics(ctx, in)
 }
@@ -195,7 +195,7 @@ func (c *clientV3) CollectMetrics(ctx context.Context, in *pluginv3.CollectMetri
 //
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
-func WithAuthentication(next clientv3.Client, opts ClientV3Options) (clientv3.Client, error) {
+func WithAuthentication(next service.Client, opts ClientV3Options) (service.Client, error) {
 	if next == nil {
 		return nil, errors.New("plugin token exchange: a client is required")
 	}
@@ -213,7 +213,7 @@ func WithAuthentication(next clientv3.Client, opts ClientV3Options) (clientv3.Cl
 
 // authenticatedClientV3 adds the caller's exchanged access token to requests.
 type authenticatedClientV3 struct {
-	next clientv3.Client
+	next service.Client
 
 	tokenExchange     authn.TokenExchanger
 	pluginID          string
@@ -221,7 +221,7 @@ type authenticatedClientV3 struct {
 	isServiceIdentity func(ctx context.Context) bool
 }
 
-var _ clientv3.Client = (*authenticatedClientV3)(nil)
+var _ service.Client = (*authenticatedClientV3)(nil)
 
 // addMetadataToContext attaches an access token for a request to group. The
 // token is scoped to namespace when the request has a single one, and otherwise
@@ -289,7 +289,7 @@ func (c *authenticatedClientV3) withAudience(ctx context.Context, audience, name
 	return metadata.NewOutgoingContext(ctx, md), nil
 }
 
-// AdmissionReview implements [clientv3.Client].
+// AdmissionReview implements [service.Client].
 // The token is scoped to the request's namespace, or, when the request names
 // none, to the namespace its objects share.
 func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
@@ -307,7 +307,7 @@ func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginv
 	return c.next.AdmissionReview(ctx, in)
 }
 
-// CallRoute implements [clientv3.Client].
+// CallRoute implements [service.Client].
 func (c *authenticatedClientV3) CallRoute(ctx context.Context, in *pluginv3.CallRouteRequest) (grpc.ServerStreamingClient[pluginv3.CallRouteResponse], error) {
 	ctx, err := c.addMetadataToContext(ctx, in.GetGroup(), in.GetNamespace())
 	if err != nil {
@@ -316,7 +316,7 @@ func (c *authenticatedClientV3) CallRoute(ctx context.Context, in *pluginv3.Call
 	return c.next.CallRoute(ctx, in)
 }
 
-// ConvertObjects implements [clientv3.Client].
+// ConvertObjects implements [service.Client].
 func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
 	group := in.GetTarget().GetGroup()
 	raws := in.GetObjects()
@@ -331,7 +331,7 @@ func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3
 	return c.next.ConvertObjects(ctx, in)
 }
 
-// CheckHealth implements [clientv3.Client]. The token audience is the API group
+// CheckHealth implements [service.Client]. The token audience is the API group
 // of the settings object, as for the other calls, or ClientV3Options.PluginID
 // when the request has no settings group.
 func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
@@ -348,7 +348,7 @@ func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.Ch
 	return c.next.CheckHealth(ctx, in)
 }
 
-// CollectMetrics implements [clientv3.Client]. Metrics are process-wide, so the
+// CollectMetrics implements [service.Client]. Metrics are process-wide, so the
 // plugin requires a token for all namespaces, which only a caller with a
 // wildcard namespace (such as the host's service identity) can get.
 func (c *authenticatedClientV3) CollectMetrics(ctx context.Context, in *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {

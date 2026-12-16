@@ -1,109 +1,23 @@
-package appadapter
+package routes
 
 import (
 	"bytes"
-	"errors"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
 
 	"google.golang.org/grpc"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
-// Make sure RouteAdapter implements the service interface. This is important to
-// do since otherwise we will only get a not implemented error response from
-// the plugin at runtime.
-var _ pluginv3.RouteServiceServer = (*deprecatedRouteAdapter)(nil)
-var _ pluginv3.RouteServiceServer = (*routeAdapter)(nil)
-
-// NewRouteAdapter returns a [pluginv3.RouteServiceServer] backed by a.
-func NewRouteAdapter(a app.App) pluginv3.RouteServiceServer {
-	// Check if a full handler gets returned
-	if p, ok := a.(app.RouteHandlerProvider); ok {
-		h, err := p.ProvideRouteHandler()
-		if err != nil {
-			panic(err)
-		}
-		if h != nil {
-			return &routeAdapter{handler: h}
-		}
-	}
-
-	return &deprecatedRouteAdapter{app: a}
+// NewRouteHandler adapts an HTTP handler to the v3 route service. Requests retain their
+// full /apis/group/version URL. Resource metadata is available through resource.RouteRequestInfoFrom.
+func NewRouteHandler(handler http.Handler) pluginv3.RouteServiceServer {
+	return &routeAdapter{handler: handler}
 }
 
-// RouteAdapter implements the v3 route service in terms of an app-sdk App.
-//
-// Experimental: Plugin protocol v3 is a work in progress and may change or be
-// removed without notice.
-type deprecatedRouteAdapter struct {
-	app app.App
-}
-
-// CallRoute implements [pluginv3.RouteServiceServer] by translating the
-// request into an app.CustomRouteRequest and delegating to the app-sdk App's
-// CallCustomRoute.
-func (a *deprecatedRouteAdapter) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
-	u, err := url.Parse(req.GetUrl())
-	if err != nil {
-		return sendError(stream, http.StatusBadRequest, err.Error())
-	}
-
-	rec := newResponseRecorder(stream)
-	customReq := &app.CustomRouteRequest{
-		ResourceIdentifier: routeResourceIdentifier(req),
-		Path:               req.GetPath(),
-		URL:                u,
-		Method:             req.GetMethod(),
-		Headers:            routeHeaders(req.GetHeaders()),
-		Body:               io.NopCloser(bytes.NewReader(req.GetBody())),
-	}
-
-	info := &resource.RouteRequestInfo{
-		FullIdentifier: customReq.ResourceIdentifier,
-	}
-
-	if parent := req.GetResource(); parent != nil {
-		customReq.Parent = &app.RawObject{
-			Raw: parent.GetRaw(),
-		}
-
-		sv := parent.GetDecryptedSecureValues()
-		if len(sv) > 0 {
-			customReq.DecryptedSecureValues = make(resource.DecryptedSecureValues, len(sv))
-			for key, value := range sv {
-				customReq.DecryptedSecureValues[key] = resource.RawSecureValue(value)
-			}
-		}
-
-		info.Parent = parent.GetRaw()
-		info.ResourceVersion = parent.GetRv()
-		info.DecryptedSecureValues = customReq.DecryptedSecureValues
-	}
-
-	ctx := resource.WithRouteRequestInfo(stream.Context(), info)
-	if err := a.app.CallCustomRoute(ctx, rec, customReq); err != nil {
-		if errors.Is(err, app.ErrCustomRouteNotFound) && !rec.sentHeader {
-			return sendError(stream, http.StatusNotFound, "not found")
-		}
-		return err
-	}
-
-	// Send whatever the handler has not flushed. For a handler that never
-	// flushes, this is the whole response in a single message.
-	rec.Flush()
-	return rec.sendErr
-}
-
-// RouteAdapter implements the v3 route service in terms of an app-sdk App.
-//
-// Experimental: Plugin protocol v3 is a work in progress and may change or be
-// removed without notice.
 type routeAdapter struct {
 	handler http.Handler
 }
@@ -170,7 +84,7 @@ func routeHeaders(headers map[string]*pluginv3.StringList) http.Header {
 	return h
 }
 
-// responseRecorder is an app.CustomRouteResponseWriter that translates the
+// responseRecorder is an http.ResponseWriter that translates the
 // response into CallRouteResponse messages. It buffers the body until Flush is
 // called, then sends it as one message. The status code and headers are sent
 // only in the first message. They are fixed by the first WriteHeader, Write, or Flush.

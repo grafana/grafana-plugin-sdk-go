@@ -68,7 +68,7 @@ func TestServerAuthentication(t *testing.T) {
 						}
 						return tt.handlerErr
 					}}
-					opts := ServeOpts{AdmissionServer: server, ConversionServer: server, RouteServer: server}
+					opts := testServerOptions{AdmissionServer: server, ConversionServer: server, RouteServer: server}
 					opts.InsecureSkipAuthentication = tt.disabled
 					if !tt.disabled && !tt.noAuthenticator {
 						opts.Authenticator = authenticatorFunc(func(ctx context.Context, provider authn.TokenProvider) (types.AuthInfo, error) {
@@ -184,12 +184,12 @@ func TestServicesRejectUnauthenticatedRequests(t *testing.T) {
 	// A request that should have been verified, but reached the service
 	// without the plugin SDK's authentication, carries no identity.
 	authenticator := authenticatorFunc(func(context.Context, authn.TokenProvider) (types.AuthInfo, error) { return nil, nil })
-	plugins := ServeOpts{AdmissionServer: server, Authenticator: authenticator}.PluginSet()
+	plugins := testServerOptions{AdmissionServer: server, Authenticator: authenticator}.PluginSet()
 	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-access-token", "valid"))
 	_, err := plugins[pluginKeyAdmission].(*admissionGRPCPlugin).server.AdmissionReview(ctx, req)
 	require.Equal(t, codes.Unauthenticated, status.Code(err))
 
-	plugins = ServeOpts{AdmissionServer: server}.PluginSet()
+	plugins = testServerOptions{AdmissionServer: server}.PluginSet()
 	_, err = plugins[pluginKeyAdmission].(*admissionGRPCPlugin).server.AdmissionReview(ctx, req)
 	require.Equal(t, codes.FailedPrecondition, status.Code(err))
 }

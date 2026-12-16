@@ -4,15 +4,15 @@ import (
 	"encoding/json/v2"
 	"fmt"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/simple"
+	"context"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
 )
 
-// widgetConverter converts widgets between v1alpha1, whose size is in centimetres, and v1, whose
+// Conversion converts widgets between v1alpha1, whose size is in centimetres, and v1, whose
 // size is small, medium or large. Converting to v1 and back keeps a size of the same class, not
 // the same number: v1 has no number to keep.
-type widgetConverter struct{}
 
 // The v1alpha1 size of each v1 size, and the largest v1alpha1 size of each class.
 const (
@@ -24,18 +24,39 @@ const (
 	mediumUpTo = 100
 )
 
-func (widgetConverter) Convert(obj simple.RawKind, targetAPIVersion string) ([]byte, error) {
-	if obj.APIVersion == targetAPIVersion {
-		return obj.Raw, nil
+func (*handlers) ConvertObjects(_ context.Context, req *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+	res := pluginv3.ConvertObjectsResponse_builder{Uid: new(req.GetUid())}.Build()
+	target := req.GetTarget()
+	var converted []*pluginv3.ConvertObjectsResponse_Object
+	for _, raw := range req.GetObjects() {
+		var meta struct {
+			APIVersion string `json:"apiVersion"`
+			Kind       string `json:"kind"`
+		}
+		err := json.Unmarshal(raw, &meta)
+		var out []byte
+		if err == nil {
+			switch {
+			case target.GetGroup() != testappv1.APIGroup || target.GetKind() != "Widget" || meta.Kind != "Widget":
+				err = fmt.Errorf("unsupported conversion kind")
+			case meta.APIVersion == target.GetGroup()+"/"+target.GetVersion():
+				out = raw
+			case meta.APIVersion == testappv1alpha1.GroupVersion.String() && target.GetVersion() == testappv1.APIVersion:
+				out, err = toV1(raw)
+			case meta.APIVersion == testappv1.GroupVersion.String() && target.GetVersion() == testappv1alpha1.APIVersion:
+				out, err = toV1alpha1(raw)
+			default:
+				err = fmt.Errorf("cannot convert a widget from %s to %s", meta.APIVersion, target.GetVersion())
+			}
+		}
+		if err != nil {
+			res.SetError(pluginv3.StatusResult_builder{Status: new("Failure"), Message: new(err.Error())}.Build())
+			return res, nil
+		}
+		converted = append(converted, pluginv3.ConvertObjectsResponse_Object_builder{Raw: out}.Build())
 	}
-	switch {
-	case obj.APIVersion == testappv1alpha1.GroupVersion.String() && targetAPIVersion == testappv1.GroupVersion.String():
-		return toV1(obj.Raw)
-	case obj.APIVersion == testappv1.GroupVersion.String() && targetAPIVersion == testappv1alpha1.GroupVersion.String():
-		return toV1alpha1(obj.Raw)
-	default:
-		return nil, fmt.Errorf("cannot convert a widget from %s to %s", obj.APIVersion, targetAPIVersion)
-	}
+	res.SetConverted(converted)
+	return res, nil
 }
 
 func toV1(raw []byte) ([]byte, error) {

@@ -1,4 +1,4 @@
-package app
+package plugin
 
 import (
 	"context"
@@ -445,6 +445,11 @@ func TestDynamicMultiRunner_Run(t *testing.T) {
 
 type testRunnable struct {
 	RunFunc func(ctx context.Context) error
+}
+
+// Target implements [Runnable].
+func (t *testRunnable) Target() string {
+	return "test"
 }
 
 func (t *testRunnable) Run(ctx context.Context) error {

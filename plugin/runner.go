@@ -1,8 +1,9 @@
-package app
+package plugin
 
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +37,16 @@ type MultiRunner struct {
 	// before stopping execution and returning a timeout error instead of exiting gracefully.
 	// If ExitWait is nil, Run execution will always block until all Runners have exited.
 	ExitWait *time.Duration
+}
+
+func (m *MultiRunner) Target() string {
+	var sb strings.Builder
+	sb.WriteString("MultiRunner")
+	for _, r := range m.Runners {
+		sb.WriteString("/")
+		sb.WriteString(r.Target())
+	}
+	return sb.String()
 }
 
 // Run runs all Runners in separate goroutines, and calls ErrorHandler if any of them exits early with an error.
@@ -167,6 +178,10 @@ type SingletonRunner struct {
 	wg      sync.WaitGroup
 	cancel  context.CancelCauseFunc
 	ctx     context.Context
+}
+
+func (s *SingletonRunner) Target() string {
+	return s.Wrapped.Target()
 }
 
 // Run runs until the provided context.Context is closed, the underlying Runnable completes, or
@@ -340,7 +355,6 @@ func (d *DynamicMultiRunner) RemoveRunnable(runnable Runnable) {
 // HealthChecks implements health.Checker
 func (d *DynamicMultiRunner) HealthChecks() []health.Check {
 	checks := make([]health.Check, 0, len(d.runners)*2)
-
 	for _, tpl := range d.runners {
 		if cast, ok := tpl.runner.(health.Checker); ok {
 			checks = append(checks, cast.HealthChecks()...)
@@ -350,9 +364,9 @@ func (d *DynamicMultiRunner) HealthChecks() []health.Check {
 			checks = append(checks, cast)
 		}
 	}
-
 	return checks
 }
+
 func (d *DynamicMultiRunner) runTuple(tpl *dynamicMultiRunnerTuple) {
 	wg, errs, runCtx := d.wg, d.errs, d.runCtx
 	ctx, cancel := context.WithCancel(runCtx) //nolint:gosec

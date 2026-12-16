@@ -585,7 +585,7 @@ func newEnvironment(t *testing.T, handler http.HandlerFunc) *environment {
 	t.Setenv(env.APIAccessTokenExchangeURL, exchange.URL)
 	t.Setenv(env.APIAccessRouterURL, te.api.URL)
 
-	// What plugin.Run does when the plugin starts.
+	// What plugin.Serve does when the plugin starts.
 	te.settings, err = auth.Settings{}.Resolve("example-app")
 	require.NoError(t, err)
 	return te

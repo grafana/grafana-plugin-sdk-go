@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/appadapter"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/testapp"
 )
 
@@ -36,16 +36,14 @@ func TestTestAppRequestFiles(t *testing.T) {
 		}
 	}
 
-	a, err := testapp.New(app.Config{ManifestData: *manifestdata.LocalManifest().ManifestData})
-	require.NoError(t, err)
-	opts := appadapter.ServeOpts(a)
-	opts.InsecureSkipAuthentication = true
+	setup := testapp.New()
+	plugins := grpcplugin.NewPluginSet(setup.Handlers, plugin.NewDiagnosticsHandler(setup.Handlers.Health), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
-	for _, p := range opts.PluginSet() {
+	for _, p := range plugins {
 		require.NoError(t, p.(goplugin.GRPCPlugin).GRPCServer(nil, server))
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

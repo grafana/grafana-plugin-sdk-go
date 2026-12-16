@@ -50,7 +50,7 @@ func NewEmbeddedManifest(manifestData ManifestData) Manifest {
 	return Manifest{ManifestData: &manifestData}
 }
 
-// Manifest is an app's manifest, compiled into the plugin binary. plugin.Run requires ManifestData.
+// Manifest holds an app's manifest data, which can be compiled into the plugin binary.
 type Manifest struct {
 	ManifestData *ManifestData
 }

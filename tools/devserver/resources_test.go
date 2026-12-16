@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 // fakeAdmission allows an object with a title, adding a label, and denies others.
@@ -60,7 +60,7 @@ func (f *fakeConversion) ConvertObjects(_ context.Context, req *pluginv3.Convert
 
 func TestAdmission(t *testing.T) {
 	admission := &fakeAdmission{requests: make(chan *pluginv3.AdmissionReviewRequest, 1)}
-	hs := newTestServer(t, startPluginWith(t, grpcplugin.ServeOpts{AdmissionServer: admission}))
+	hs := newTestServer(t, startPluginWith(t, service.Handlers{Admission: admission}, nil))
 
 	t.Run("mutated and allowed", func(t *testing.T) {
 		code, out := post(t, hs.URL+"/api/admission", `{"request": {
@@ -121,7 +121,7 @@ func TestAdmission(t *testing.T) {
 
 func TestConversion(t *testing.T) {
 	conversion := &fakeConversion{requests: make(chan *pluginv3.ConvertObjectsRequest, 1)}
-	hs := newTestServer(t, startPluginWith(t, grpcplugin.ServeOpts{ConversionServer: conversion}))
+	hs := newTestServer(t, startPluginWith(t, service.Handlers{Conversion: conversion}, nil))
 
 	code, out := post(t, hs.URL+"/api/conversion", `{"request": {
 		"target": {"version": "v2"},

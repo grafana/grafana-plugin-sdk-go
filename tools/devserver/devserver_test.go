@@ -21,6 +21,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/service"
 )
 
 // fakeDiagnostics records the identity each health check is called with.
@@ -55,23 +56,23 @@ func (f *fakeDiagnostics) CollectMetrics(ctx context.Context, _ *pluginv3.Collec
 	}.Build(), nil
 }
 
-// startPlugin serves diagnostics the way plugin.Run does in server mode with
+// startPlugin serves diagnostics the way plugin.Serve does in server mode with
 // GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true, and returns its address.
 func startPlugin(t *testing.T, diagnostics *fakeDiagnostics) string {
 	t.Helper()
-	return startPluginWith(t, grpcplugin.ServeOpts{DiagnosticsServer: diagnostics})
+	return startPluginWith(t, service.Handlers{}, diagnostics)
 }
 
-// startPluginWith serves opts as startPlugin does.
-func startPluginWith(t *testing.T, opts grpcplugin.ServeOpts) string {
+// startPluginWith serves handlers as startPlugin does.
+func startPluginWith(t *testing.T, handlers service.Handlers, diagnostics service.DiagnosticsService) string {
 	t.Helper()
-	opts.InsecureSkipAuthentication = true
+	plugins := grpcplugin.NewPluginSet(handlers, diagnostics, auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
-	for _, p := range opts.PluginSet() {
+	for _, p := range plugins {
 		gp, ok := p.(goplugin.GRPCPlugin)
 		require.True(t, ok)
 		require.NoError(t, gp.GRPCServer(nil, server))

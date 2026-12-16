@@ -8,7 +8,7 @@ Start with [the steps every port follows](README.md): plan first, and report wha
 In v0, the `backend` package puts hand-written types and a middleware chain between the wire and the
 plugin. In v3, handlers take and return the generated `grafana.plugin.v3` protobuf messages
 (`genproto/pluginv3`), and cross-cutting behaviour such as tracing, metrics, panic recovery and
-authentication runs as gRPC interceptors in `plugin.Run`.
+authentication runs as gRPC interceptors in `plugin.Serve`.
 
 The other changes follow from that and from multi-tenant serving:
 
@@ -24,7 +24,7 @@ The other changes follow from that and from multi-tenant serving:
 | --- | --- |
 | App with `CallResource` and `CheckHealth` handlers | Ready. Move the handlers to v3 routes and health checks (below). |
 | App that also uses grafana-app-sdk | Ready. Follow [From grafana-app-sdk](from-app-sdk.md), and move the v2 handlers as below. |
-| Datasource | Not yet. v3 does not serve the Data, Stream and Diagnostics services to datasources, and the handler contracts on the generated types are not written. Write the plan and report the gaps; port the parts that do not depend on serving (frames, HTTP client, logging) only if the maintainers ask for it. |
+| Datasource | Register DataQuery and CheckHealth handlers on the generated types. Stream has no v3 service yet; report any dependency on it. |
 
 Grafana must also call the v3 services. Today it forwards app `resources` calls to `CallRoute` only
 with [grafana#140081](https://github.com/grafana/grafana/pull/140081), and does not call v3
@@ -36,12 +36,10 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 
 - **`CallResource` becomes a route.** Grafana sends the settings' `resources` subresource to
   `CallRoute`. An app that already has an `http.Handler` (for example the mux it passed to
-  `httpadapter.New`) returns it from `ProvideRouteHandler` (`app.RouteHandlerProvider`, or
-  `simple.AppConfig` custom routes). The handler sees the full URL, including
+  `httpadapter.New`) registers `routes.NewRouteHandler(handler)` as `ServeOpts.Handlers.RouteHandler`. The handler sees the full URL, including
   `/apis/{group}/{version}`. `resource.RouteRequestInfoFrom(ctx)` has the namespace, the settings
   object (`Parent`) and its decrypted secure values; `types.AuthInfoFrom(ctx)` has the caller.
-- **`CheckHealth` takes the generated types.** Implement `appadapter.CheckHealthHandler`, or add a
-  `health.Check` to `App.HealthChecks`. The request's `resource` is the settings object; it carries
+- **`CheckHealth` takes the generated types.** Set `ServeOpts.Handlers.Health` to your handler, or wrap a function with `service.HealthCheckFunc`. The request's `resource` is the settings object; it carries
   no decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no
   `OrgID` and no `GrafanaConfig`; code that reads them has to change.
@@ -51,15 +49,15 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 
 | v0 | v3 |
 | --- | --- |
-| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.Run(provider)`, where `provider` is an `app.Provider`. Datasources: not yet. |
+| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.Serve(plugin.ServeOpts{...})` with explicit handlers. |
 | `backend/instancemgmt` | Removed. Get the settings from each request. |
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |
-| `backend.CallResourceHandler` | Routes in the app: `app.RouteHandlerProvider` or `simple.AppConfig` custom routes |
-| `backend.CheckHealthHandler` | `appadapter.CheckHealthHandler`, or `health.Check` in `App.HealthChecks` |
-| `backend.QueryDataHandler` | `QueryChunkedData` on `pluginv3` types. Not served yet: report it. |
+| `backend.CallResourceHandler` | `ServeOpts.Handlers.RouteHandler`, optionally using `routes.NewRouteHandler(http.Handler)` |
+| `backend.CheckHealthHandler` | `ServeOpts.Handlers.Health` |
+| `backend.QueryDataHandler` | `ServeOpts.Handlers.DataQuery`, implementing `pluginv3.DataServiceServer`. |
 | `backend.StreamHandler` | No v3 service yet: report it. |
-| `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
-| `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Run`. Report any middleware the plugin adds. |
+| `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Serve` traces and measures each call. |
+| `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Serve`. Report any middleware the plugin adds. |
 | `backend/log` | `logging` |
 | `backend/tracing.DefaultTracer()` | `otel.Tracer("<your package path>")` |
 | Prometheus collectors on a custom registry | `metrics.Register` on `prometheus.DefaultRegisterer` |
