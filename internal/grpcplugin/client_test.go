@@ -10,14 +10,14 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 func TestNewClientV3(t *testing.T) {
 	protocol := &testClientProtocol{plugins: map[string]any{
-		pluginKeyAdmission:  pluginv3.NewAdmissionServiceClient(nil),
-		pluginKeyConversion: pluginv3.NewConversionServiceClient(nil),
-		pluginKeyRouter:     pluginv3.NewRouteServiceClient(nil),
+		pluginKeyAdmission:  pluginproto.NewAdmissionServiceClient(nil),
+		pluginKeyConversion: pluginproto.NewConversionServiceClient(nil),
+		pluginKeyRouter:     pluginproto.NewRouteServiceClient(nil),
 	}}
 
 	client, err := NewClientV3(protocol, ClientV3Options{})
@@ -103,9 +103,9 @@ func TestOptionalClientErrors(t *testing.T) {
 		for _, value := range []any{errors.New("connection closed"), "wrong client", nil} {
 			t.Run(fmt.Sprintf("%s/%T", key, value), func(t *testing.T) {
 				protocol := &testClientProtocol{plugins: map[string]any{
-					pluginKeyAdmission:  pluginv3.NewAdmissionServiceClient(nil),
-					pluginKeyConversion: pluginv3.NewConversionServiceClient(nil),
-					pluginKeyRouter:     pluginv3.NewRouteServiceClient(nil),
+					pluginKeyAdmission:  pluginproto.NewAdmissionServiceClient(nil),
+					pluginKeyConversion: pluginproto.NewConversionServiceClient(nil),
+					pluginKeyRouter:     pluginproto.NewRouteServiceClient(nil),
 					key:                 value,
 				}}
 				client, err := NewClientV3(protocol, ClientV3Options{})

@@ -10,22 +10,22 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // fakeAdmission allows an object with a title, adding a label, and denies others.
 type fakeAdmission struct {
-	pluginv3.UnimplementedAdmissionServiceServer
-	requests chan *pluginv3.AdmissionReviewRequest
+	pluginproto.UnimplementedAdmissionServiceServer
+	requests chan *pluginproto.AdmissionReviewRequest
 }
 
-func (f *fakeAdmission) AdmissionReview(_ context.Context, req *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+func (f *fakeAdmission) AdmissionReview(_ context.Context, req *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
 	f.requests <- req
 	var obj map[string]any
 	if err := json.Unmarshal(req.GetObjectBytes(), &obj); err != nil || obj["title"] == nil {
-		return pluginv3.AdmissionReviewResponse_builder{
-			Error: pluginv3.StatusResult_builder{Status: new("Failure"), Message: new("title is required"), Code: new(int32(422))}.Build(),
+		return pluginproto.AdmissionReviewResponse_builder{
+			Error: pluginproto.StatusResult_builder{Status: new("Failure"), Message: new("title is required"), Code: new(int32(422))}.Build(),
 		}.Build(), nil
 	}
 	obj["labels"] = map[string]any{"checked": "true"}
@@ -33,18 +33,18 @@ func (f *fakeAdmission) AdmissionReview(_ context.Context, req *pluginv3.Admissi
 	if err != nil {
 		return nil, err
 	}
-	return pluginv3.AdmissionReviewResponse_builder{Allowed: new(true), Warnings: []string{"looks fine"}, ObjectBytes: mutated}.Build(), nil
+	return pluginproto.AdmissionReviewResponse_builder{Allowed: new(true), Warnings: []string{"looks fine"}, ObjectBytes: mutated}.Build(), nil
 }
 
 // fakeConversion sets each object's apiVersion to the target's.
 type fakeConversion struct {
-	pluginv3.UnimplementedConversionServiceServer
-	requests chan *pluginv3.ConvertObjectsRequest
+	pluginproto.UnimplementedConversionServiceServer
+	requests chan *pluginproto.ConvertObjectsRequest
 }
 
-func (f *fakeConversion) ConvertObjects(_ context.Context, req *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+func (f *fakeConversion) ConvertObjects(_ context.Context, req *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
 	f.requests <- req
-	converted := make([]*pluginv3.ConvertObjectsResponse_Object, len(req.GetObjects()))
+	converted := make([]*pluginproto.ConvertObjectsResponse_Object, len(req.GetObjects()))
 	for i, raw := range req.GetObjects() {
 		var obj map[string]any
 		if err := json.Unmarshal(raw, &obj); err != nil {
@@ -55,13 +55,13 @@ func (f *fakeConversion) ConvertObjects(_ context.Context, req *pluginv3.Convert
 		if err != nil {
 			return nil, err
 		}
-		converted[i] = pluginv3.ConvertObjectsResponse_Object_builder{Raw: out}.Build()
+		converted[i] = pluginproto.ConvertObjectsResponse_Object_builder{Raw: out}.Build()
 	}
-	return pluginv3.ConvertObjectsResponse_builder{Uid: new(req.GetUid()), Converted: converted}.Build(), nil
+	return pluginproto.ConvertObjectsResponse_builder{Uid: new(req.GetUid()), Converted: converted}.Build(), nil
 }
 
 func TestAdmission(t *testing.T) {
-	admission := &fakeAdmission{requests: make(chan *pluginv3.AdmissionReviewRequest, 1)}
+	admission := &fakeAdmission{requests: make(chan *pluginproto.AdmissionReviewRequest, 1)}
 	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{Admission: admission}, nil))
 
 	t.Run("mutated and allowed", func(t *testing.T) {
@@ -74,7 +74,7 @@ func TestAdmission(t *testing.T) {
 		require.Equal(t, "OK", out.Code, out.Message)
 
 		req := <-admission.requests
-		require.Equal(t, pluginv3.AdmissionReviewRequest_OPERATION_UPDATE, req.GetOperation())
+		require.Equal(t, pluginproto.AdmissionReviewRequest_OPERATION_UPDATE, req.GetOperation())
 		require.Equal(t, "example.grafana.app", req.GetKind().GetGroup())
 		require.Equal(t, "v1", req.GetKind().GetVersion())
 		require.Equal(t, "Thing", req.GetKind().GetKind())
@@ -97,7 +97,7 @@ func TestAdmission(t *testing.T) {
 		}}`)
 		require.Equal(t, http.StatusOK, code)
 		req := <-admission.requests
-		require.Equal(t, pluginv3.AdmissionReviewRequest_OPERATION_CREATE, req.GetOperation())
+		require.Equal(t, pluginproto.AdmissionReviewRequest_OPERATION_CREATE, req.GetOperation())
 		require.Equal(t, "other.grafana.app", req.GetKind().GetGroup())
 		require.Empty(t, req.GetNamespace())
 
@@ -122,7 +122,7 @@ func TestAdmission(t *testing.T) {
 }
 
 func TestConversion(t *testing.T) {
-	conversion := &fakeConversion{requests: make(chan *pluginv3.ConvertObjectsRequest, 1)}
+	conversion := &fakeConversion{requests: make(chan *pluginproto.ConvertObjectsRequest, 1)}
 	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{Conversion: conversion}, nil))
 
 	code, out := post(t, hs.URL+"/api/conversion", `{"request": {
@@ -181,11 +181,11 @@ func TestDefaultsParse(t *testing.T) {
 			if name == "admission" {
 				var in admissionRequest
 				require.NoError(t, json.Unmarshal([]byte(raw), &in, json.RejectUnknownMembers(true)))
-				_, err = in.build(&pluginv3.AdmissionReviewRequest{})
+				_, err = in.build(&pluginproto.AdmissionReviewRequest{})
 			} else {
 				var in conversionRequest
 				require.NoError(t, json.Unmarshal([]byte(raw), &in, json.RejectUnknownMembers(true)))
-				_, err = in.build(&pluginv3.ConvertObjectsRequest{})
+				_, err = in.build(&pluginproto.ConvertObjectsRequest{})
 			}
 			require.NoError(t, err)
 		})
@@ -194,11 +194,11 @@ func TestDefaultsParse(t *testing.T) {
 
 func TestManagedResourceIdentity(t *testing.T) {
 	object := jsontext.Value(`{"apiVersion":"example.grafana.app/v1","kind":"Settings","metadata":{"namespace":"tenant-a","name":"settings-a","resourceVersion":"9"}}`)
-	health := new(pluginv3.CheckHealthRequest)
+	health := new(pluginproto.CheckHealthRequest)
 	require.NoError(t, (healthRequest{Resource: object, ResourceType: "settings"}).build(health))
-	query := new(pluginv3.QueryChunkedDataRequest)
+	query := new(pluginproto.QueryChunkedDataRequest)
 	require.NoError(t, (queryRequest{Resource: object, ResourceType: "settings"}).build(query, time.Now()))
-	for _, parent := range []*pluginv3.ResourceObject{health.GetResource(), query.GetResource()} {
+	for _, parent := range []*pluginproto.ResourceObject{health.GetResource(), query.GetResource()} {
 		require.Equal(t, "settings", parent.GetResource())
 		require.Equal(t, "example.grafana.app", parent.GetGroup())
 		require.Equal(t, "v1", parent.GetVersion())

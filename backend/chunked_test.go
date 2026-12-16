@@ -11,14 +11,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // TestChunkedDataWriterSendsSchemaOncePerFrame verifies that the JSON writer sends the schema in the first chunk of
 // each (refID, frameID) pair, also when the joined pairs are the same string.
 func TestChunkedDataWriterSendsSchemaOncePerFrame(t *testing.T) {
-	var chunks []*pluginv3.QueryChunkedDataResponse
-	w := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginv3.QueryChunkedDataResponse) error {
+	var chunks []*pluginproto.QueryChunkedDataResponse
+	w := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginproto.QueryChunkedDataResponse) error {
 		chunks = append(chunks, chunk)
 		return nil
 	})
@@ -29,7 +29,7 @@ func TestChunkedDataWriterSendsSchemaOncePerFrame(t *testing.T) {
 	require.NoError(t, w.WriteFrame(ctx, "a", "b-c", newFrame()))
 	require.NoError(t, w.WriteFrame(ctx, "a", "b-c", newFrame()))
 
-	hasSchema := func(chunk *pluginv3.QueryChunkedDataResponse) bool {
+	hasSchema := func(chunk *pluginproto.QueryChunkedDataResponse) bool {
 		var keys map[string]json.RawMessage
 		require.NoError(t, json.Unmarshal(chunk.GetFrame(), &keys))
 		_, ok := keys["schema"]
@@ -55,7 +55,7 @@ func TestChunkedDataWriterContinuedFrames(t *testing.T) {
 	for name, format := range map[string]DataFrameFormat{"arrow": DataFrameFormat_ARROW, "json": DataFrameFormat_JSON} {
 		t.Run(name, func(t *testing.T) {
 			var chunks int
-			w := NewChunkedDataWriter(format, func(*pluginv3.QueryChunkedDataResponse) error {
+			w := NewChunkedDataWriter(format, func(*pluginproto.QueryChunkedDataResponse) error {
 				chunks++
 				return nil
 			})
@@ -93,9 +93,9 @@ func TestChunkedDataWriterKeepsStateWhenWriteFails(t *testing.T) {
 
 	for name, format := range map[string]DataFrameFormat{"arrow": DataFrameFormat_ARROW, "json": DataFrameFormat_JSON} {
 		t.Run(name, func(t *testing.T) {
-			var chunks []*pluginv3.QueryChunkedDataResponse
+			var chunks []*pluginproto.QueryChunkedDataResponse
 			rejectNext := false
-			w := NewChunkedDataWriter(format, func(chunk *pluginv3.QueryChunkedDataResponse) error {
+			w := NewChunkedDataWriter(format, func(chunk *pluginproto.QueryChunkedDataResponse) error {
 				if rejectNext {
 					rejectNext = false
 					return errRejected
@@ -169,8 +169,8 @@ func TestChunkedDataWriterWriteErrorStatus(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var chunks []*pluginv3.QueryChunkedDataResponse
-			w := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginv3.QueryChunkedDataResponse) error {
+			var chunks []*pluginproto.QueryChunkedDataResponse
+			w := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginproto.QueryChunkedDataResponse) error {
 				chunks = append(chunks, chunk)
 				return nil
 			})

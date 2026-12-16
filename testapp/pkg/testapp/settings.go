@@ -10,7 +10,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpsettings"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // Settings is the app's settings: the jsonData of the settings object that Grafana sends as the
@@ -27,7 +27,7 @@ type Settings struct {
 
 // readSettings reads the settings from a request's resource, the settings object. A request
 // without one gets the defaults.
-func readSettings(obj *pluginv3.ResourceObject) (Settings, error) {
+func readSettings(obj *pluginproto.ResourceObject) (Settings, error) {
 	var o struct {
 		Spec struct {
 			JSONData Settings `json:"jsonData"`
@@ -46,7 +46,7 @@ func readSettings(obj *pluginv3.ResourceObject) (Settings, error) {
 }
 
 // checkUpstream builds a client from the same settings object that supplied the URL.
-func checkUpstream(ctx context.Context, obj *pluginv3.ResourceObject, url string) error {
+func checkUpstream(ctx context.Context, obj *pluginproto.ResourceObject, url string) error {
 	if url == "" {
 		return nil
 	}

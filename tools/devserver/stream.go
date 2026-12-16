@@ -14,7 +14,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // The streaming endpoints, POST /api/query and POST /api/route, answer with newline-delimited
@@ -90,7 +90,7 @@ const defaultQuery = `{
 }`
 
 func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request) {
-	req := &pluginv3.QueryChunkedDataRequest{}
+	req := &pluginproto.QueryChunkedDataRequest{}
 	ctx, token, ok := s.readCall(w, r, func(raw jsontext.Value) error {
 		var in queryRequest
 		if err := json.Unmarshal(raw, &in, json.RejectUnknownMembers(true)); err != nil {
@@ -102,10 +102,10 @@ func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	streamCall(w, ctx, token,
-		func(ctx context.Context) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
+		func(ctx context.Context) (grpc.ServerStreamingClient[pluginproto.QueryChunkedDataResponse], error) {
 			return s.data.QueryChunkedData(ctx, req)
 		},
-		func(res *pluginv3.QueryChunkedDataResponse) any {
+		func(res *pluginproto.QueryChunkedDataResponse) any {
 			chunk := queryChunk{
 				RefID:       res.GetRefId(),
 				FrameID:     res.GetFrameId(),
@@ -114,10 +114,10 @@ func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request) {
 				ErrorSource: res.GetErrorSource(),
 				FrameBytes:  len(res.GetFrame()),
 			}
-			if res.GetFormat() != pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_UNSPECIFIED {
+			if res.GetFormat() != pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_UNSPECIFIED {
 				chunk.Format = strings.TrimPrefix(res.GetFormat().String(), "DATA_FRAME_FORMAT_")
 			}
-			if frame := jsontext.Value(res.GetFrame()); res.GetFormat() == pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON && frame.IsValid() {
+			if frame := jsontext.Value(res.GetFrame()); res.GetFormat() == pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON && frame.IsValid() {
 				chunk.Frame = frame
 			}
 			return chunk
@@ -125,7 +125,7 @@ func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request) {
 }
 
 // build fills in req from q.
-func (q queryRequest) build(req *pluginv3.QueryChunkedDataRequest, now time.Time) error {
+func (q queryRequest) build(req *pluginproto.QueryChunkedDataRequest, now time.Time) error {
 	resource, err := resourceFrom(q.Resource, q.ResourceType)
 	if err != nil {
 		return err
@@ -135,15 +135,15 @@ func (q queryRequest) build(req *pluginv3.QueryChunkedDataRequest, now time.Time
 	switch strings.ToUpper(q.Format) {
 	case "":
 	case "JSON":
-		req.SetFormat(pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON)
+		req.SetFormat(pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON)
 	case "ARROW":
-		req.SetFormat(pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_ARROW)
+		req.SetFormat(pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_ARROW)
 	default:
 		return fmt.Errorf("format %q: use JSON, ARROW or nothing", q.Format)
 	}
-	queries := make([]*pluginv3.DataQuery, len(q.Queries))
+	queries := make([]*pluginproto.DataQuery, len(q.Queries))
 	for i, in := range q.Queries {
-		dq := pluginv3.DataQuery_builder{
+		dq := pluginproto.DataQuery_builder{
 			RefId:         new(in.RefID),
 			QueryType:     new(in.QueryType),
 			MaxDataPoints: new(in.MaxDataPoints),
@@ -165,7 +165,7 @@ func (q queryRequest) build(req *pluginv3.QueryChunkedDataRequest, now time.Time
 			if err != nil {
 				return fmt.Errorf("query %q: timeRange.to: %w", in.RefID, err)
 			}
-			dq.SetTimeRange(pluginv3.TimeRange_builder{FromEpochMs: new(from.UnixMilli()), ToEpochMs: new(to.UnixMilli())}.Build())
+			dq.SetTimeRange(pluginproto.TimeRange_builder{FromEpochMs: new(from.UnixMilli()), ToEpochMs: new(to.UnixMilli())}.Build())
 		}
 		queries[i] = dq
 	}
@@ -228,7 +228,7 @@ type routeChunk struct {
 }
 
 func (s *Server) handleRoute(w http.ResponseWriter, r *http.Request) {
-	req := &pluginv3.CallRouteRequest{}
+	req := &pluginproto.CallRouteRequest{}
 	ctx, token, ok := s.readCall(w, r, func(raw jsontext.Value) error {
 		var in routeRequest
 		if err := json.Unmarshal(raw, &in, json.RejectUnknownMembers(true)); err != nil {
@@ -240,10 +240,10 @@ func (s *Server) handleRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	streamCall(w, ctx, token,
-		func(ctx context.Context) (grpc.ServerStreamingClient[pluginv3.CallRouteResponse], error) {
+		func(ctx context.Context) (grpc.ServerStreamingClient[pluginproto.CallRouteResponse], error) {
 			return s.route.CallRoute(ctx, req)
 		},
-		func(res *pluginv3.CallRouteResponse) any {
+		func(res *pluginproto.CallRouteResponse) any {
 			chunk := routeChunk{Code: res.GetCode()}
 			for name, values := range res.GetHeaders() {
 				if chunk.Headers == nil {
@@ -261,7 +261,7 @@ func (s *Server) handleRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 // build fills in req from q.
-func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
+func (q routeRequest) build(req *pluginproto.CallRouteRequest) error {
 	method := strings.ToUpper(q.Method)
 	if method == "" {
 		method = http.MethodGet
@@ -283,7 +283,7 @@ func (q routeRequest) build(req *pluginv3.CallRouteRequest) error {
 		if len(rest) < 2 {
 			return errors.New("path: a route on a resource names it: …/{resource}/{name}/{route}")
 		}
-		parent := pluginv3.ResourceObject_builder{Group: new(group), Version: new(version), Resource: new(rest[0]), Name: new(rest[1])}.Build()
+		parent := pluginproto.ResourceObject_builder{Group: new(group), Version: new(version), Resource: new(rest[0]), Name: new(rest[1])}.Build()
 		rest = rest[2:]
 		object, meta, err := readObject(q.Parent)
 		if err != nil {
@@ -359,13 +359,13 @@ func streamCall[Res any](
 }
 
 // stringLists converts request file headers to the protobuf form.
-func stringLists(headers map[string][]string) map[string]*pluginv3.StringList {
+func stringLists(headers map[string][]string) map[string]*pluginproto.StringList {
 	if len(headers) == 0 {
 		return nil
 	}
-	m := make(map[string]*pluginv3.StringList, len(headers))
+	m := make(map[string]*pluginproto.StringList, len(headers))
 	for name, values := range headers {
-		m[name] = pluginv3.StringList_builder{Values: values}.Build()
+		m[name] = pluginproto.StringList_builder{Values: values}.Build()
 	}
 	return m
 }

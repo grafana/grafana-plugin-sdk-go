@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -96,7 +96,7 @@ func keys[V any](m map[string]V) []string {
 // TestRenderedOnSend checks that a call renders the templates in the request and in the
 // access token claims, and that a missing variable fails the call before it is sent.
 func TestRenderedOnSend(t *testing.T) {
-	route := &fakeRoute{requests: make(chan *pluginv3.CallRouteRequest, 1)}
+	route := &fakeRoute{requests: make(chan *pluginproto.CallRouteRequest, 1)}
 	addr := startPluginWith(t, plugin.Handlers{RouteHandler: route}, nil)
 	s, err := New(addr)
 	require.NoError(t, err)

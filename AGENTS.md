@@ -34,7 +34,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 - `data/arrow`, `featureflags`: opt-in packages (see below).
 - `openapi`: OpenAPI conversion for build tools and the Grafana server.
 - `kinds/`: CUE sources for the kinds the SDK owns. `apis/`: code generated from them.
-- `proto/`: protobuf sources. `genproto/pluginv3`: generated Go code.
+- `proto/`: protobuf sources. `genproto/v3/plugin`: generated Go code.
 - `testapp/`: a backend-only app that uses each feature once, with its own kinds and generated
   code (`testapp/pkg/apis`). Run it from `testapp/` with `go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg`, which
   also loads its request files (`testapp/testdata/requests`).
@@ -43,7 +43,7 @@ Run every Go command in both the root module and `tools/` (`go -C tools ...`).
 
 ## Rules for v3 code
 
-- **The generated protobuf types are the API.** Handlers take and return `genproto/pluginv3`
+- **The generated protobuf types are the API.** Handlers take and return `genproto/v3/plugin`
   messages. Do not add hand-written mirror types or conversions. The protobuf uses the opaque API
   (edition 2024): use getters and setters; builder fields take pointers (`new("x")`).
 - **No native Kubernetes.** No `k8s.io/client-go`, watch clients, operators, webhooks or CRDs.

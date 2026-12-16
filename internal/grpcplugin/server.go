@@ -7,7 +7,7 @@ import (
 	plugin "github.com/hashicorp/go-plugin"
 	"google.golang.org/grpc"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 const (
@@ -27,11 +27,11 @@ const (
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
 func NewPluginSet(
-	admission pluginv3.AdmissionServiceServer,
-	conversion pluginv3.ConversionServiceServer,
-	route pluginv3.RouteServiceServer,
-	data pluginv3.DataServiceServer,
-	diagnostics pluginv3.DiagnosticsServiceServer,
+	admission pluginproto.AdmissionServiceServer,
+	conversion pluginproto.ConversionServiceServer,
+	route pluginproto.RouteServiceServer,
+	data pluginproto.DataServiceServer,
+	diagnostics pluginproto.DiagnosticsServiceServer,
 	authentication auth.Settings,
 	pluginID string,
 ) plugin.PluginSet {
@@ -89,11 +89,11 @@ func ClientPluginSet() plugin.PluginSet {
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
 type V3Server interface {
-	pluginv3.AdmissionServiceServer
-	pluginv3.ConversionServiceServer
-	pluginv3.RouteServiceServer
-	pluginv3.DiagnosticsServiceServer
-	pluginv3.DataServiceServer
+	pluginproto.AdmissionServiceServer
+	pluginproto.ConversionServiceServer
+	pluginproto.RouteServiceServer
+	pluginproto.DiagnosticsServiceServer
+	pluginproto.DataServiceServer
 }
 
 // UnimplementedV3Server is the stub that plugin authors embed to implement the
@@ -104,11 +104,11 @@ type V3Server interface {
 // Experimental: Plugin protocol v3 is a work in progress and may change or be
 // removed without notice.
 type UnimplementedV3Server struct {
-	pluginv3.UnimplementedAdmissionServiceServer
-	pluginv3.UnimplementedConversionServiceServer
-	pluginv3.UnimplementedRouteServiceServer
-	pluginv3.UnimplementedDiagnosticsServiceServer
-	pluginv3.UnimplementedDataServiceServer
+	pluginproto.UnimplementedAdmissionServiceServer
+	pluginproto.UnimplementedConversionServiceServer
+	pluginproto.UnimplementedRouteServiceServer
+	pluginproto.UnimplementedDiagnosticsServiceServer
+	pluginproto.UnimplementedDataServiceServer
 }
 
 // Compile-time assurance that the stub satisfies the V3 contract.
@@ -122,74 +122,74 @@ var _ V3Server = UnimplementedV3Server{}
 type admissionGRPCPlugin struct {
 	plugin.NetRPCUnsupportedPlugin
 	plugin.GRPCPlugin
-	server pluginv3.AdmissionServiceServer
+	server pluginproto.AdmissionServiceServer
 }
 
 func (p *admissionGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
-	pluginv3.RegisterAdmissionServiceServer(s, p.server)
+	pluginproto.RegisterAdmissionServiceServer(s, p.server)
 	return nil
 }
 
 func (*admissionGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
-	return pluginv3.NewAdmissionServiceClient(c), nil
+	return pluginproto.NewAdmissionServiceClient(c), nil
 }
 
 type conversionGRPCPlugin struct {
 	plugin.NetRPCUnsupportedPlugin
 	plugin.GRPCPlugin
-	server pluginv3.ConversionServiceServer
+	server pluginproto.ConversionServiceServer
 }
 
 func (p *conversionGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
-	pluginv3.RegisterConversionServiceServer(s, p.server)
+	pluginproto.RegisterConversionServiceServer(s, p.server)
 	return nil
 }
 
 func (*conversionGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
-	return pluginv3.NewConversionServiceClient(c), nil
+	return pluginproto.NewConversionServiceClient(c), nil
 }
 
 type routeGRPCPlugin struct {
 	plugin.NetRPCUnsupportedPlugin
 	plugin.GRPCPlugin
-	server pluginv3.RouteServiceServer
+	server pluginproto.RouteServiceServer
 }
 
 func (p *routeGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
-	pluginv3.RegisterRouteServiceServer(s, p.server)
+	pluginproto.RegisterRouteServiceServer(s, p.server)
 	return nil
 }
 
 func (*routeGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
-	return pluginv3.NewRouteServiceClient(c), nil
+	return pluginproto.NewRouteServiceClient(c), nil
 }
 
 type diagnosticsGRPCPlugin struct {
 	plugin.NetRPCUnsupportedPlugin
 	plugin.GRPCPlugin
-	server pluginv3.DiagnosticsServiceServer
+	server pluginproto.DiagnosticsServiceServer
 }
 
 func (p *diagnosticsGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
-	pluginv3.RegisterDiagnosticsServiceServer(s, p.server)
+	pluginproto.RegisterDiagnosticsServiceServer(s, p.server)
 	return nil
 }
 
 func (*diagnosticsGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
-	return pluginv3.NewDiagnosticsServiceClient(c), nil
+	return pluginproto.NewDiagnosticsServiceClient(c), nil
 }
 
 type dataGRPCPlugin struct {
 	plugin.NetRPCUnsupportedPlugin
 	plugin.GRPCPlugin
-	server pluginv3.DataServiceServer
+	server pluginproto.DataServiceServer
 }
 
 func (p *dataGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
-	pluginv3.RegisterDataServiceServer(s, p.server)
+	pluginproto.RegisterDataServiceServer(s, p.server)
 	return nil
 }
 
 func (*dataGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
-	return pluginv3.NewDataServiceClient(c), nil
+	return pluginproto.NewDataServiceClient(c), nil
 }

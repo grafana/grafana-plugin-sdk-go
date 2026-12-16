@@ -10,13 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 func TestChunkedQueryObserverConcurrentWrites(t *testing.T) {
 	const queries = 16
-	var written []*pluginv3.QueryChunkedDataResponse
-	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(c *pluginv3.QueryChunkedDataResponse) error {
+	var written []*pluginproto.QueryChunkedDataResponse
+	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(c *pluginproto.QueryChunkedDataResponse) error {
 		written = append(written, c)
 		return nil
 	})
@@ -56,7 +56,7 @@ func TestChunkedQueryObserverConcurrentWrites(t *testing.T) {
 func TestObserveChunkedErrors(t *testing.T) {
 	sendErr := errors.New("send failed")
 	var writes, observed []string
-	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginv3.QueryChunkedDataResponse) error {
+	sink := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginproto.QueryChunkedDataResponse) error {
 		writes = append(writes, chunk.GetRefId())
 		if chunk.GetError() != "" {
 			require.Equal(t, []string{chunk.GetRefId()}, observed)

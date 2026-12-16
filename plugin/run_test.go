@@ -17,7 +17,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 )
 
@@ -126,8 +126,8 @@ func TestRunServerLifecycle(t *testing.T) {
 		serverDone <- RunConfig(Config{
 			PluginID: "test",
 			Handlers: Handlers{
-				Health: HealthCheckFunc(func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-					return pluginv3.CheckHealthResponse_builder{Status: pluginv3.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
+				Health: HealthCheckFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+					return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
 				}),
 			},
 			Healthy: func(context.Context) error { return nil },
@@ -169,17 +169,17 @@ func TestRunServerLifecycle(t *testing.T) {
 	defer conn.Close() //nolint:errcheck
 	callCtx, callCancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer callCancel()
-	res, err := pluginv3.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginv3.CheckHealthRequest{})
+	res, err := pluginproto.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
-	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus())
+	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus())
 	unhealthy.Store(true)
 	httpRes, err := httpClient.Get("http://" + admin.Addr().String() + "/healthz")
 	require.NoError(t, err)
 	require.Equal(t, http.StatusServiceUnavailable, httpRes.StatusCode)
 	require.NoError(t, httpRes.Body.Close())
-	res, err = pluginv3.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginv3.CheckHealthRequest{})
+	res, err = pluginproto.NewDiagnosticsServiceClient(conn).CheckHealth(callCtx, &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
-	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
+	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
 	require.Contains(t, res.GetMessage(), "worker")
 	require.Contains(t, res.GetMessage(), "stuck")
 	cancel()

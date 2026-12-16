@@ -8,7 +8,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 const (
@@ -20,7 +20,7 @@ const (
 // decrypted secure values. A nil resource uses the default HTTP options.
 // Basic authentication is configured by jsonData.basicAuth and jsonData.basicAuthUser,
 // with basicAuthPassword in the decrypted secure values.
-func Options(obj *pluginv3.ResourceObject) (httpclient.Options, error) {
+func Options(obj *pluginproto.ResourceObject) (httpclient.Options, error) {
 	httpSettings, err := readSettings(obj)
 	if err != nil {
 		return httpclient.Options{}, err
@@ -36,7 +36,7 @@ func Options(obj *pluginv3.ResourceObject) (httpclient.Options, error) {
 	return opts, err
 }
 
-func readSettings(obj *pluginv3.ResourceObject) (*settings, error) {
+func readSettings(obj *pluginproto.ResourceObject) (*settings, error) {
 	var object struct {
 		Spec struct {
 			JSONData jsontext.Value `json:"jsonData"`
@@ -77,7 +77,7 @@ func SecureJSONData(opts httpclient.Options) map[string]string {
 // ProxyOptions returns the secure socks proxy options for a settings resource, or nil
 // when spec.jsonData.enableSecureSocksProxy is false. The proxy client configuration comes
 // from the GF_SECURE_SOCKS_DATASOURCE_PROXY_* environment variables (see package env).
-func ProxyOptions(obj *pluginv3.ResourceObject) (*proxy.Options, error) {
+func ProxyOptions(obj *pluginproto.ResourceObject) (*proxy.Options, error) {
 	s, err := readSettings(obj)
 	if err != nil {
 		return nil, err
@@ -87,7 +87,7 @@ func ProxyOptions(obj *pluginv3.ResourceObject) (*proxy.Options, error) {
 
 // ProxyClient returns a secure socks proxy client for connections that do not go through
 // an HTTP client built from [Options].
-func ProxyClient(obj *pluginv3.ResourceObject) (proxy.Client, error) {
+func ProxyClient(obj *pluginproto.ResourceObject) (proxy.Client, error) {
 	proxyOpts, err := ProxyOptions(obj)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func ProxyClient(obj *pluginv3.ResourceObject) (proxy.Client, error) {
 	return proxy.New(proxyOpts), nil
 }
 
-func proxyOptions(obj *pluginv3.ResourceObject, dat map[string]any) (*proxy.Options, error) {
+func proxyOptions(obj *pluginproto.ResourceObject, dat map[string]any) (*proxy.Options, error) {
 	opts := &proxy.Options{}
 
 	opts.Enabled = proxy.SecureSocksProxyEnabledOnDS(dat)

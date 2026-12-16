@@ -32,7 +32,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 const (
@@ -64,11 +64,11 @@ type Server struct {
 	pluginAddress string
 	conn          *grpc.ClientConn
 	health        healthpb.HealthClient
-	diagnostics   pluginv3.DiagnosticsServiceClient
-	admission     pluginv3.AdmissionServiceClient
-	conversion    pluginv3.ConversionServiceClient
-	data          pluginv3.DataServiceClient
-	route         pluginv3.RouteServiceClient
+	diagnostics   pluginproto.DiagnosticsServiceClient
+	admission     pluginproto.AdmissionServiceClient
+	conversion    pluginproto.ConversionServiceClient
+	data          pluginproto.DataServiceClient
+	route         pluginproto.RouteServiceClient
 	signer        jose.Signer
 	requestsDir   string
 	renderer      renderer
@@ -108,11 +108,11 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 		pluginAddress: pluginAddress,
 		conn:          conn,
 		health:        healthpb.NewHealthClient(conn),
-		diagnostics:   pluginv3.NewDiagnosticsServiceClient(conn),
-		admission:     pluginv3.NewAdmissionServiceClient(conn),
-		conversion:    pluginv3.NewConversionServiceClient(conn),
-		data:          pluginv3.NewDataServiceClient(conn),
-		route:         pluginv3.NewRouteServiceClient(conn),
+		diagnostics:   pluginproto.NewDiagnosticsServiceClient(conn),
+		admission:     pluginproto.NewAdmissionServiceClient(conn),
+		conversion:    pluginproto.NewConversionServiceClient(conn),
+		data:          pluginproto.NewDataServiceClient(conn),
+		route:         pluginproto.NewRouteServiceClient(conn),
 		signer:        signer,
 		renderer:      renderer{environ: os.Environ},
 	}
@@ -254,7 +254,7 @@ type healthRequest struct {
 }
 
 // build fills in req from h.
-func (h healthRequest) build(req *pluginv3.CheckHealthRequest) error {
+func (h healthRequest) build(req *pluginproto.CheckHealthRequest) error {
 	resource, err := resourceFrom(h.Resource, h.ResourceType)
 	if err != nil {
 		return err
@@ -326,7 +326,7 @@ type callResponse struct {
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	req := &pluginv3.CheckHealthRequest{}
+	req := &pluginproto.CheckHealthRequest{}
 	parse := func(raw jsontext.Value) error {
 		var in healthRequest
 		if err := json.Unmarshal(raw, &in, json.RejectUnknownMembers(true)); err != nil {
@@ -335,7 +335,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		return in.build(req)
 	}
 	callWith(s, w, r, req, parse, s.diagnostics.CheckHealth,
-		func(res *pluginv3.CheckHealthResponse, out *callResponse) error {
+		func(res *pluginproto.CheckHealthResponse, out *callResponse) error {
 			var err error
 			out.Response, err = protojson.Marshal(res)
 			if details := jsontext.Value(res.GetJsonDetails()); len(details) > 0 && details.IsValid() {
@@ -346,8 +346,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
-	call(s, w, r, &pluginv3.CollectMetricsRequest{}, s.diagnostics.CollectMetrics,
-		func(res *pluginv3.CollectMetricsResponse, out *callResponse) error {
+	call(s, w, r, &pluginproto.CollectMetricsRequest{}, s.diagnostics.CollectMetrics,
+		func(res *pluginproto.CollectMetricsResponse, out *callResponse) error {
 			out.Text = string(res.GetMetrics())
 			return nil
 		})

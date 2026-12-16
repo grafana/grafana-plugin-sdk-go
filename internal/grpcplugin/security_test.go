@@ -12,7 +12,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -81,11 +81,11 @@ func TestServerRequestScope(t *testing.T) {
 			received := make(chan struct{}, 1)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
 			protocol := delegationProtocol(t, testServerOptions{RouteServer: server, Authenticator: authenticator})
-			client := protocol.plugins[pluginKeyRouter].(pluginv3.RouteServiceClient)
+			client := protocol.plugins[pluginKeyRouter].(pluginproto.RouteServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", delegationGroup, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
-			req := &pluginv3.CallRouteRequest{}
+			req := &pluginproto.CallRouteRequest{}
 			req.SetGroup(delegationGroup)
 			req.SetVersion("v1")
 			req.SetNamespace(tt.requestNamespace)
@@ -101,22 +101,22 @@ func TestServerRequestScope(t *testing.T) {
 
 	for _, tt := range []struct {
 		name   string
-		target *pluginv3.GroupVersionKind
+		target *pluginproto.GroupVersionKind
 		want   codes.Code
 	}{
 		{name: "missing conversion target", want: codes.InvalidArgument},
-		{name: "missing target group", target: &pluginv3.GroupVersionKind{}, want: codes.InvalidArgument},
-		{name: "target group outside token audience", target: pluginv3.GroupVersionKind_builder{Group: new("other.app"), Version: new("v1")}.Build(), want: codes.PermissionDenied},
+		{name: "missing target group", target: &pluginproto.GroupVersionKind{}, want: codes.InvalidArgument},
+		{name: "target group outside token audience", target: pluginproto.GroupVersionKind_builder{Group: new("other.app"), Version: new("v1")}.Build(), want: codes.PermissionDenied},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			received := make(chan struct{}, 1)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
 			protocol := delegationProtocol(t, testServerOptions{ConversionServer: server, Authenticator: authenticator})
-			client := protocol.plugins[pluginKeyConversion].(pluginv3.ConversionServiceClient)
+			client := protocol.plugins[pluginKeyConversion].(pluginproto.ConversionServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", delegationGroup, authn.AccessTokenClaims{Namespace: "stacks-1"})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
-			req := &pluginv3.ConvertObjectsRequest{}
+			req := &pluginproto.ConvertObjectsRequest{}
 			req.SetTarget(tt.target)
 			req.SetNamespace("stacks-1")
 			req.SetObjects([][]byte{delegationObject})
@@ -149,17 +149,17 @@ func TestServerDiagnosticsScope(t *testing.T) {
 			received := make(chan struct{}, 2)
 			server := &authenticationTestServer{check: func(context.Context) error { received <- struct{}{}; return nil }}
 			protocol := delegationProtocol(t, testServerOptions{DiagnosticsServer: server, Authenticator: authenticator, PluginID: pluginID})
-			client := protocol.plugins[pluginKeyDiagnostics].(pluginv3.DiagnosticsServiceClient)
+			client := protocol.plugins[pluginKeyDiagnostics].(pluginproto.DiagnosticsServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
 
-			req := &pluginv3.CheckHealthRequest{}
-			req.SetResource(pluginv3.ResourceObject_builder{Group: new(tt.group), Version: new("v1"), Namespace: new(tt.requestNamespace)}.Build())
+			req := &pluginproto.CheckHealthRequest{}
+			req.SetResource(pluginproto.ResourceObject_builder{Group: new(tt.group), Version: new("v1"), Namespace: new(tt.requestNamespace)}.Build())
 			_, err := client.CheckHealth(ctx, req)
 			require.Equal(t, tt.health, status.Code(err), "CheckHealth")
 
-			_, err = client.CollectMetrics(ctx, &pluginv3.CollectMetricsRequest{})
+			_, err = client.CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
 			require.Equal(t, tt.metrics, status.Code(err), "CollectMetrics")
 
 			want := 0
@@ -199,13 +199,13 @@ func TestServerDataScope(t *testing.T) {
 				return nil
 			}}
 			protocol := delegationProtocol(t, testServerOptions{DataServer: server, Authenticator: authenticator, PluginID: pluginID})
-			client := protocol.plugins[pluginKeyData].(pluginv3.DataServiceClient)
+			client := protocol.plugins[pluginKeyData].(pluginproto.DataServiceClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
 
-			req := &pluginv3.QueryChunkedDataRequest{}
-			req.SetResource(pluginv3.ResourceObject_builder{Group: new(tt.group), Version: new("v1"), Namespace: new(tt.requestNamespace)}.Build())
+			req := &pluginproto.QueryChunkedDataRequest{}
+			req.SetResource(pluginproto.ResourceObject_builder{Group: new(tt.group), Version: new("v1"), Namespace: new(tt.requestNamespace)}.Build())
 			stream, err := client.QueryChunkedData(ctx, req)
 			require.NoError(t, err)
 			_, err = stream.Recv()

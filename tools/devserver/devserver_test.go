@@ -18,27 +18,27 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // fakeDiagnostics records the identity each health check is called with.
 type fakeDiagnostics struct {
-	pluginv3.UnimplementedDiagnosticsServiceServer
+	pluginproto.UnimplementedDiagnosticsServiceServer
 	calls chan types.AuthInfo
 }
 
 // describeResource describes the resource a health check got: "ok in {namespace}", then the rest.
-func describeResource(s *pluginv3.ResourceObject) string {
+func describeResource(s *pluginproto.ResourceObject) string {
 	return fmt.Sprintf("ok in %s: %s/%s %s %s rv %q, %s", s.GetNamespace(),
 		s.GetGroup(), s.GetVersion(), s.GetKind(), s.GetName(), s.GetRv(), s.GetRaw())
 }
 
-func (f *fakeDiagnostics) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+func (f *fakeDiagnostics) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	info, _ := types.AuthInfoFrom(ctx)
 	f.calls <- info
-	return pluginv3.CheckHealthResponse_builder{
-		Status:      pluginv3.CheckHealthResponse_HEALTH_STATUS_OK.Enum(),
+	return pluginproto.CheckHealthResponse_builder{
+		Status:      pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum(),
 		Message:     new(describeResource(req.GetResource())),
 		JsonDetails: []byte(`{"checked":true}`),
 	}.Build(), nil
@@ -46,10 +46,10 @@ func (f *fakeDiagnostics) CheckHealth(ctx context.Context, req *pluginv3.CheckHe
 
 const testMetrics = "# HELP up Whether the plugin is up.\n# TYPE up gauge\nup 1\n"
 
-func (f *fakeDiagnostics) CollectMetrics(ctx context.Context, _ *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
+func (f *fakeDiagnostics) CollectMetrics(ctx context.Context, _ *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
 	info, _ := types.AuthInfoFrom(ctx)
 	f.calls <- info
-	return pluginv3.CollectMetricsResponse_builder{
+	return pluginproto.CollectMetricsResponse_builder{
 		Metrics: []byte(testMetrics),
 	}.Build(), nil
 }
@@ -62,7 +62,7 @@ func startPlugin(t *testing.T, diagnostics *fakeDiagnostics) string {
 }
 
 // startPluginWith serves handlers as startPlugin does.
-func startPluginWith(t *testing.T, handlers plugin.Handlers, diagnostics pluginv3.DiagnosticsServiceServer) string {
+func startPluginWith(t *testing.T, handlers plugin.Handlers, diagnostics pluginproto.DiagnosticsServiceServer) string {
 	t.Helper()
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
@@ -294,20 +294,20 @@ func TestNoCache(t *testing.T) {
 }
 
 // registerTestServices registers fixtures directly against the generated protocol.
-func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnostics pluginv3.DiagnosticsServiceServer) {
+func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnostics pluginproto.DiagnosticsServiceServer) {
 	if handlers.Admission != nil {
-		pluginv3.RegisterAdmissionServiceServer(server, handlers.Admission)
+		pluginproto.RegisterAdmissionServiceServer(server, handlers.Admission)
 	}
 	if handlers.Conversion != nil {
-		pluginv3.RegisterConversionServiceServer(server, handlers.Conversion)
+		pluginproto.RegisterConversionServiceServer(server, handlers.Conversion)
 	}
 	if handlers.RouteHandler != nil {
-		pluginv3.RegisterRouteServiceServer(server, handlers.RouteHandler)
+		pluginproto.RegisterRouteServiceServer(server, handlers.RouteHandler)
 	}
 	if handlers.DataQuery != nil {
-		pluginv3.RegisterDataServiceServer(server, handlers.DataQuery)
+		pluginproto.RegisterDataServiceServer(server, handlers.DataQuery)
 	}
 	if diagnostics != nil {
-		pluginv3.RegisterDiagnosticsServiceServer(server, diagnostics)
+		pluginproto.RegisterDiagnosticsServiceServer(server, diagnostics)
 	}
 }

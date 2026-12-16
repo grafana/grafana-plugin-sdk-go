@@ -5,7 +5,7 @@ import (
 
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	plugin "github.com/hashicorp/go-plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -55,11 +55,11 @@ func TestClientPluginSet(t *testing.T) {
 }
 
 type testServerOptions struct {
-	AdmissionServer   pluginv3.AdmissionServiceServer
-	ConversionServer  pluginv3.ConversionServiceServer
-	RouteServer       pluginv3.RouteServiceServer
-	DiagnosticsServer pluginv3.DiagnosticsServiceServer
-	DataServer        pluginv3.DataServiceServer
+	AdmissionServer   pluginproto.AdmissionServiceServer
+	ConversionServer  pluginproto.ConversionServiceServer
+	RouteServer       pluginproto.RouteServiceServer
+	DiagnosticsServer pluginproto.DiagnosticsServiceServer
+	DataServer        pluginproto.DataServiceServer
 
 	Authenticator authn.Authenticator
 

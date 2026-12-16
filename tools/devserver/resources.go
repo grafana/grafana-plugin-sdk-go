@@ -10,7 +10,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // gvk is a group, version and kind. Empty fields are filled in from an object's apiVersion and
@@ -70,15 +70,15 @@ func (g gvk) fill(meta objectMeta) gvk {
 	return g
 }
 
-func (g gvk) proto() *pluginv3.GroupVersionKind {
-	return pluginv3.GroupVersionKind_builder{Group: new(g.Group), Version: new(g.Version), Kind: new(g.Kind)}.Build()
+func (g gvk) proto() *pluginproto.GroupVersionKind {
+	return pluginproto.GroupVersionKind_builder{Group: new(g.Group), Version: new(g.Version), Kind: new(g.Kind)}.Build()
 }
 
 // resourceFrom returns the resource of a health check or a query, a Kubernetes object such as an
 // app's or a data source's settings, as the ResourceObject Grafana would send: its group, version
 // and kind from apiVersion and kind, and its namespace, name and resource version from metadata.
 // resourceType supplies the plural API resource name. No object, or null, is no resource.
-func resourceFrom(object jsontext.Value, resourceType string) (*pluginv3.ResourceObject, error) {
+func resourceFrom(object jsontext.Value, resourceType string) (*pluginproto.ResourceObject, error) {
 	raw, meta, err := readObject(object)
 	if err != nil {
 		return nil, fmt.Errorf("resource: %w", err)
@@ -87,7 +87,7 @@ func resourceFrom(object jsontext.Value, resourceType string) (*pluginv3.Resourc
 		return nil, nil
 	}
 	kind := gvk{}.fill(meta)
-	result := pluginv3.ResourceObject_builder{
+	result := pluginproto.ResourceObject_builder{
 		Group:     new(kind.Group),
 		Version:   new(kind.Version),
 		Kind:      new(kind.Kind),
@@ -112,7 +112,7 @@ func rawJSON(b []byte) jsontext.Value {
 }
 
 // statusJSON returns st in protobuf JSON, or nil for no status.
-func statusJSON(st *pluginv3.StatusResult) (jsontext.Value, error) {
+func statusJSON(st *pluginproto.StatusResult) (jsontext.Value, error) {
 	if st == nil {
 		return nil, nil
 	}
@@ -155,7 +155,7 @@ const defaultAdmission = `{
 }`
 
 func (s *Server) handleAdmission(w http.ResponseWriter, r *http.Request) {
-	req := &pluginv3.AdmissionReviewRequest{}
+	req := &pluginproto.AdmissionReviewRequest{}
 	var kind gvk
 	callWith(s, w, r, req,
 		func(raw jsontext.Value) error {
@@ -168,7 +168,7 @@ func (s *Server) handleAdmission(w http.ResponseWriter, r *http.Request) {
 			return err
 		},
 		s.admission.AdmissionReview,
-		func(res *pluginv3.AdmissionReviewResponse, out *callResponse) error {
+		func(res *pluginproto.AdmissionReviewResponse, out *callResponse) error {
 			result := admissionResult{Kind: kind, Allowed: res.GetAllowed(), Warnings: res.GetWarnings()}
 			if len(res.GetObjectBytes()) > 0 {
 				result.Object = rawJSON(res.GetObjectBytes())
@@ -183,14 +183,14 @@ func (s *Server) handleAdmission(w http.ResponseWriter, r *http.Request) {
 }
 
 // build fills in req from a, and returns the kind it sends.
-func (a admissionRequest) build(req *pluginv3.AdmissionReviewRequest) (gvk, error) {
+func (a admissionRequest) build(req *pluginproto.AdmissionReviewRequest) (gvk, error) {
 	switch strings.ToUpper(a.Operation) {
 	case "", "CREATE":
-		req.SetOperation(pluginv3.AdmissionReviewRequest_OPERATION_CREATE)
+		req.SetOperation(pluginproto.AdmissionReviewRequest_OPERATION_CREATE)
 	case "UPDATE":
-		req.SetOperation(pluginv3.AdmissionReviewRequest_OPERATION_UPDATE)
+		req.SetOperation(pluginproto.AdmissionReviewRequest_OPERATION_UPDATE)
 	case "DELETE":
-		req.SetOperation(pluginv3.AdmissionReviewRequest_OPERATION_DELETE)
+		req.SetOperation(pluginproto.AdmissionReviewRequest_OPERATION_DELETE)
 	default:
 		return gvk{}, fmt.Errorf("operation %q: use CREATE, UPDATE or DELETE", a.Operation)
 	}
@@ -266,7 +266,7 @@ const defaultConversion = `{
 }`
 
 func (s *Server) handleConversion(w http.ResponseWriter, r *http.Request) {
-	req := &pluginv3.ConvertObjectsRequest{}
+	req := &pluginproto.ConvertObjectsRequest{}
 	var sent conversionResult
 	callWith(s, w, r, req,
 		func(raw jsontext.Value) error {
@@ -279,7 +279,7 @@ func (s *Server) handleConversion(w http.ResponseWriter, r *http.Request) {
 			return err
 		},
 		s.conversion.ConvertObjects,
-		func(res *pluginv3.ConvertObjectsResponse, out *callResponse) error {
+		func(res *pluginproto.ConvertObjectsResponse, out *callResponse) error {
 			result := sent
 			result.UID = res.GetUid()
 			for _, c := range res.GetConverted() {
@@ -295,7 +295,7 @@ func (s *Server) handleConversion(w http.ResponseWriter, r *http.Request) {
 }
 
 // build fills in req from c, and returns the target and namespace it sends.
-func (c conversionRequest) build(req *pluginv3.ConvertObjectsRequest) (conversionResult, error) {
+func (c conversionRequest) build(req *pluginproto.ConvertObjectsRequest) (conversionResult, error) {
 	if len(c.Objects) == 0 {
 		return conversionResult{}, errors.New("send at least one object")
 	}

@@ -19,7 +19,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 func TestNewClientV3RequiresGroupsWithTokenExchange(t *testing.T) {
@@ -37,7 +37,7 @@ func TestClientV3ExchangeScope(t *testing.T) {
 	object := func(ns string) []byte { return fmt.Appendf(nil, `{"metadata":{"namespace":%q}}`, ns) }
 	admission := func(objects ...[]byte) func(context.Context, Client) error {
 		return func(ctx context.Context, c Client) error {
-			req := pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(), ObjectBytes: objects[0]}.Build()
+			req := pluginproto.AdmissionReviewRequest_builder{Kind: pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(), ObjectBytes: objects[0]}.Build()
 			if len(objects) > 1 {
 				req.SetOldObjectBytes(objects[1])
 			}
@@ -47,15 +47,15 @@ func TestClientV3ExchangeScope(t *testing.T) {
 	}
 	admissionIn := func(namespace string, objects ...[]byte) func(context.Context, Client) error {
 		return func(ctx context.Context, c Client) error {
-			req := pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(), Namespace: new(namespace), ObjectBytes: objects[0]}.Build()
+			req := pluginproto.AdmissionReviewRequest_builder{Kind: pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(), Namespace: new(namespace), ObjectBytes: objects[0]}.Build()
 			_, err := c.AdmissionReview(ctx, req)
 			return err
 		}
 	}
 	conversion := func(objects ...[]byte) func(context.Context, Client) error {
 		return func(ctx context.Context, c Client) error {
-			req := &pluginv3.ConvertObjectsRequest{}
-			req.SetTarget(pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build())
+			req := &pluginproto.ConvertObjectsRequest{}
+			req.SetTarget(pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build())
 			req.SetObjects(objects)
 			_, err := c.ConvertObjects(ctx, req)
 			return err
@@ -63,7 +63,7 @@ func TestClientV3ExchangeScope(t *testing.T) {
 	}
 	route := func(group, namespace string) func(context.Context, Client) error {
 		return func(ctx context.Context, c Client) error {
-			_, err := c.CallRoute(ctx, pluginv3.CallRouteRequest_builder{Group: new(group), Version: new("v1"), Namespace: new(namespace)}.Build())
+			_, err := c.CallRoute(ctx, pluginproto.CallRouteRequest_builder{Group: new(group), Version: new("v1"), Namespace: new(namespace)}.Build())
 			return err
 		}
 	}
@@ -138,7 +138,7 @@ func TestClientV3PluginIDAudience(t *testing.T) {
 				return nil, errStopAfterExchange
 			})})
 			require.NoError(t, err)
-			_, err = client.CallRoute(types.WithAuthInfo(context.Background(), caller), pluginv3.CallRouteRequest_builder{Group: new(tt.group), Version: new("v1"), Namespace: new("stacks-1")}.Build())
+			_, err = client.CallRoute(types.WithAuthInfo(context.Background(), caller), pluginproto.CallRouteRequest_builder{Group: new(tt.group), Version: new("v1"), Namespace: new("stacks-1")}.Build())
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				require.False(t, exchanged)
@@ -173,11 +173,11 @@ func TestClientV3CheckHealthAudience(t *testing.T) {
 				return nil, errStopAfterExchange
 			})})
 			require.NoError(t, err)
-			settings := pluginv3.ResourceObject_builder{Group: new(tt.group), Version: new("v1"), Namespace: new("stacks-1")}.Build()
+			settings := pluginproto.ResourceObject_builder{Group: new(tt.group), Version: new("v1"), Namespace: new("stacks-1")}.Build()
 			if tt.resourceLess {
 				settings = nil
 			}
-			_, err = client.CheckHealth(types.WithAuthInfo(context.Background(), caller), pluginv3.CheckHealthRequest_builder{Resource: settings}.Build())
+			_, err = client.CheckHealth(types.WithAuthInfo(context.Background(), caller), pluginproto.CheckHealthRequest_builder{Resource: settings}.Build())
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				require.False(t, exchanged)
@@ -223,12 +223,12 @@ func TestServerAdmissionObjectNamespaces(t *testing.T) {
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", delegationGroup, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()
-			kind := pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build()
-			req := pluginv3.AdmissionReviewRequest_builder{Kind: kind, Namespace: new(tt.requestNamespace), ObjectBytes: tt.objects[0]}.Build()
+			kind := pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build()
+			req := pluginproto.AdmissionReviewRequest_builder{Kind: kind, Namespace: new(tt.requestNamespace), ObjectBytes: tt.objects[0]}.Build()
 			if len(tt.objects) > 1 {
 				req.SetOldObjectBytes(tt.objects[1])
 			}
-			_, err = protocol.plugins[pluginKeyAdmission].(pluginv3.AdmissionServiceClient).AdmissionReview(ctx, req)
+			_, err = protocol.plugins[pluginKeyAdmission].(pluginproto.AdmissionServiceClient).AdmissionReview(ctx, req)
 			require.Equal(t, tt.want, status.Code(err))
 			if tt.want != codes.OK {
 				require.Empty(t, received, "rejected requests must not invoke handlers")
@@ -261,8 +261,8 @@ func TestServerConversionNamespaces(t *testing.T) {
 				}},
 				auth: serverAuth{verifies: true},
 			}
-			req := pluginv3.ConvertObjectsRequest_builder{
-				Target:    pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(),
+			req := pluginproto.ConvertObjectsRequest_builder{
+				Target:    pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(),
 				Namespace: new(tt.requestNamespace),
 				Objects:   tt.objects,
 			}.Build()
@@ -305,20 +305,20 @@ func TestServerPluginIDAudience(t *testing.T) {
 				token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:grafana", tt.audience, authn.AccessTokenClaims{Namespace: "stacks-1"})
 				ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 				defer cancel()
-				kind := pluginv3.GroupVersionKind_builder{Group: new(tt.group), Version: new("v1")}.Build()
+				kind := pluginproto.GroupVersionKind_builder{Group: new(tt.group), Version: new("v1")}.Build()
 				object := fmt.Appendf(nil, `{"metadata":{"namespace":%q}}`, tt.namespace)
 				switch method {
 				case pluginKeyAdmission:
-					_, err = protocol.plugins[method].(pluginv3.AdmissionServiceClient).AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: object}.Build())
+					_, err = protocol.plugins[method].(pluginproto.AdmissionServiceClient).AdmissionReview(ctx, pluginproto.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: object}.Build())
 				case pluginKeyConversion:
-					_, err = protocol.plugins[method].(pluginv3.ConversionServiceClient).ConvertObjects(ctx, pluginv3.ConvertObjectsRequest_builder{
+					_, err = protocol.plugins[method].(pluginproto.ConversionServiceClient).ConvertObjects(ctx, pluginproto.ConvertObjectsRequest_builder{
 						Target:    kind,
 						Namespace: new(tt.namespace),
 						Objects:   [][]byte{object},
 					}.Build())
 				default:
-					var stream grpc.ServerStreamingClient[pluginv3.CallRouteResponse]
-					stream, err = protocol.plugins[method].(pluginv3.RouteServiceClient).CallRoute(ctx, pluginv3.CallRouteRequest_builder{Group: new(tt.group), Version: new("v1"), Namespace: new(tt.namespace)}.Build())
+					var stream grpc.ServerStreamingClient[pluginproto.CallRouteResponse]
+					stream, err = protocol.plugins[method].(pluginproto.RouteServiceClient).CallRoute(ctx, pluginproto.CallRouteRequest_builder{Group: new(tt.group), Version: new("v1"), Namespace: new(tt.namespace)}.Build())
 					require.NoError(t, err)
 					_, err = stream.Recv()
 				}

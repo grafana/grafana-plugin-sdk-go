@@ -122,7 +122,7 @@ App health is `/app/instance/health`; datasource health is
 health endpoint when `health.endpoint` enables it. App and datasource contracts retain
 their existing untyped health endpoint when no details schema is declared.
 
-Handlers continue to return `pluginv3.CheckHealthResponse`, serializing their
+Handlers continue to return `pluginproto.CheckHealthResponse`, serializing their
 generated details into `JsonDetails`. Grafana maps it to the HTTP `details` field.
 No custom route handler or handwritten protobuf response wrapper is needed.
 The test app demonstrates both app and datasource details. Grafana's shared

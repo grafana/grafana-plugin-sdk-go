@@ -9,7 +9,7 @@ import (
 	"github.com/grafana/authlib/types"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
@@ -46,7 +46,7 @@ func New() (plugin.Config, error) {
 }
 
 // newWidgetInstance decodes each parent revision once. Its routes share that snapshot.
-func newWidgetInstance(_ context.Context, parent *pluginv3.ResourceObject) (plugin.ResourceHandlers, error) {
+func newWidgetInstance(_ context.Context, parent *pluginproto.ResourceObject) (plugin.ResourceHandlers, error) {
 	if parent.GetResource() == "app" {
 		// Settings routes use the direct RouteHandler with each request's parent.
 		return plugin.ResourceHandlers{}, nil
@@ -77,7 +77,7 @@ type resourceRef struct {
 
 // CheckHealth checks the settings and optional upstream endpoint, and reports them with the namespace and the caller, so a request's identity and
 // settings are visible from the dev server.
-func (a *handlers) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+func (a *handlers) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	user := "nobody (no access token)"
 	if info, ok := types.AuthInfoFrom(ctx); ok {
 		user = info.GetUsername()
@@ -90,14 +90,14 @@ func (a *handlers) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthReq
 	if obj.GetName() != "" {
 		details.Resource = &resourceRef{Name: obj.GetName(), ResourceVersion: obj.GetRv()}
 	}
-	status := pluginv3.CheckHealthResponse_HEALTH_STATUS_OK
+	status := pluginproto.CheckHealthResponse_HEALTH_STATUS_OK
 	message := fmt.Sprintf("testapp is working, called by %s", user)
 	if settings, err := readSettings(obj); err != nil {
-		status, message = pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
+		status, message = pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
 	} else {
 		details.Amplitude = settings.Amplitude
 		if err := checkUpstream(ctx, obj, settings.URL); err != nil {
-			status, message = pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
+			status, message = pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
 		}
 	}
 	var responseDetails any = details
@@ -115,7 +115,7 @@ func (a *handlers) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthReq
 	if err != nil {
 		return nil, err
 	}
-	return pluginv3.CheckHealthResponse_builder{
+	return pluginproto.CheckHealthResponse_builder{
 		Status:      &status,
 		Message:     &message,
 		JsonDetails: raw,

@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"context"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
 )
@@ -24,10 +24,10 @@ const (
 	mediumUpTo = 100
 )
 
-func (*handlers) ConvertObjects(_ context.Context, req *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
-	res := pluginv3.ConvertObjectsResponse_builder{Uid: new(req.GetUid())}.Build()
+func (*handlers) ConvertObjects(_ context.Context, req *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
+	res := pluginproto.ConvertObjectsResponse_builder{Uid: new(req.GetUid())}.Build()
 	target := req.GetTarget()
-	var converted []*pluginv3.ConvertObjectsResponse_Object
+	var converted []*pluginproto.ConvertObjectsResponse_Object
 	for _, raw := range req.GetObjects() {
 		var meta struct {
 			APIVersion string `json:"apiVersion"`
@@ -50,10 +50,10 @@ func (*handlers) ConvertObjects(_ context.Context, req *pluginv3.ConvertObjectsR
 			}
 		}
 		if err != nil {
-			res.SetError(pluginv3.StatusResult_builder{Status: new("Failure"), Message: new(err.Error())}.Build())
+			res.SetError(pluginproto.StatusResult_builder{Status: new("Failure"), Message: new(err.Error())}.Build())
 			return res, nil
 		}
-		converted = append(converted, pluginv3.ConvertObjectsResponse_Object_builder{Raw: out}.Build())
+		converted = append(converted, pluginproto.ConvertObjectsResponse_Object_builder{Raw: out}.Build())
 	}
 	res.SetConverted(converted)
 	return res, nil

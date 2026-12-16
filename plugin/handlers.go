@@ -3,7 +3,7 @@ package plugin
 import (
 	"context"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // Handlers groups the services registered by a plugin.
@@ -11,16 +11,16 @@ type Handlers struct {
 	// RouteHandler serves custom routes, including settings resources paths.
 	// Settings routes receive the settings object as their request parent.
 	// Proxy paths are handled by Grafana Router and do not reach this handler.
-	RouteHandler pluginv3.RouteServiceServer
+	RouteHandler pluginproto.RouteServiceServer
 
 	// Admission validates and mutates resources before storage.
-	Admission pluginv3.AdmissionServiceServer
+	Admission pluginproto.AdmissionServiceServer
 
 	// Conversion converts resources between versions.
-	Conversion pluginv3.ConversionServiceServer
+	Conversion pluginproto.ConversionServiceServer
 
 	// DataQuery answers data queries.
-	DataQuery pluginv3.DataServiceServer
+	DataQuery pluginproto.DataServiceServer
 
 	// Health checks the settings resource supplied on a request.
 	Health HealthCheckHandler
@@ -31,10 +31,10 @@ type ResourceHandlers struct {
 	// RouteHandler serves custom routes, including settings resources paths.
 	// Settings routes receive the settings object as their request parent.
 	// Proxy paths are handled by Grafana Router and do not reach this handler.
-	RouteHandler pluginv3.RouteServiceServer
+	RouteHandler pluginproto.RouteServiceServer
 
 	// DataQuery answers data queries.
-	DataQuery pluginv3.DataServiceServer
+	DataQuery pluginproto.DataServiceServer
 
 	// Health checks the settings resource supplied on a request.
 	Health HealthCheckHandler
@@ -46,12 +46,12 @@ type ResourceHandlers struct {
 
 // HealthCheckHandler checks the settings resource supplied on a request.
 type HealthCheckHandler interface {
-	CheckHealth(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error)
+	CheckHealth(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
 }
 
 // HealthCheckFunc adapts a function to HealthCheckHandler.
-type HealthCheckFunc func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error)
+type HealthCheckFunc func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
 
-func (f HealthCheckFunc) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+func (f HealthCheckFunc) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	return f(ctx, req)
 }

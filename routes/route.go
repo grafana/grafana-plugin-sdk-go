@@ -9,12 +9,12 @@ import (
 
 	"google.golang.org/grpc"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // NewRouteHandler adapts an HTTP handler to the v3 route service. Requests retain their
 // full /apis/group/version URL. The original protobuf request is available through RequestFromContext.
-func NewRouteHandler(handler http.Handler) pluginv3.RouteServiceServer {
+func NewRouteHandler(handler http.Handler) pluginproto.RouteServiceServer {
 	return &routeAdapter{handler: handler}
 }
 
@@ -24,7 +24,7 @@ type routeAdapter struct {
 
 // CallRoute dispatches the original request URL, including its /apis/group/version
 // prefix, through the handler and streams the HTTP response over gRPC.
-func (a *routeAdapter) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+func (a *routeAdapter) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
 	u, err := url.Parse(req.GetUrl())
 	if err != nil {
 		return sendError(stream, int32(http.StatusBadRequest), err.Error())
@@ -48,13 +48,13 @@ type requestContextKey struct{}
 // RequestFromContext returns the original CallRouteRequest supplied to the HTTP
 // adapter, or nil outside a route call. Treat the request and its parent as
 // read-only; use the generated getters to access metadata and secure values.
-func RequestFromContext(ctx context.Context) *pluginv3.CallRouteRequest {
-	req, _ := ctx.Value(requestContextKey{}).(*pluginv3.CallRouteRequest)
+func RequestFromContext(ctx context.Context) *pluginproto.CallRouteRequest {
+	req, _ := ctx.Value(requestContextKey{}).(*pluginproto.CallRouteRequest)
 	return req
 }
 
 // routeHeaders flattens the v3 StringList header representation into an http.Header.
-func routeHeaders(headers map[string]*pluginv3.StringList) http.Header {
+func routeHeaders(headers map[string]*pluginproto.StringList) http.Header {
 	h := make(http.Header, len(headers))
 	for k, v := range headers {
 		if v == nil {
@@ -72,7 +72,7 @@ func routeHeaders(headers map[string]*pluginv3.StringList) http.Header {
 // called, then sends it as one message. The status code and headers are sent
 // only in the first message. They are fixed by the first WriteHeader, Write, or Flush.
 type responseRecorder struct {
-	stream          grpc.ServerStreamingServer[pluginv3.CallRouteResponse]
+	stream          grpc.ServerStreamingServer[pluginproto.CallRouteResponse]
 	header          http.Header
 	committedHeader http.Header
 	wroteHeader     bool
@@ -84,7 +84,7 @@ type responseRecorder struct {
 
 var _ http.Flusher = (*responseRecorder)(nil)
 
-func newResponseRecorder(stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) *responseRecorder {
+func newResponseRecorder(stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) *responseRecorder {
 	return &responseRecorder{
 		stream:     stream,
 		header:     make(http.Header),
@@ -130,8 +130,8 @@ func (r *responseRecorder) Flush() {
 	r.body.Reset()
 }
 
-func (r *responseRecorder) toCallRouteResponse() *pluginv3.CallRouteResponse {
-	rsp := &pluginv3.CallRouteResponse{}
+func (r *responseRecorder) toCallRouteResponse() *pluginproto.CallRouteResponse {
+	rsp := &pluginproto.CallRouteResponse{}
 	if r.body.Len() > 0 {
 		rsp.SetBody(bytes.Clone(r.body.Bytes()))
 	}
@@ -139,9 +139,9 @@ func (r *responseRecorder) toCallRouteResponse() *pluginv3.CallRouteResponse {
 		return rsp
 	}
 
-	headers := make(map[string]*pluginv3.StringList, len(r.committedHeader))
+	headers := make(map[string]*pluginproto.StringList, len(r.committedHeader))
 	for k, v := range r.committedHeader {
-		sl := &pluginv3.StringList{}
+		sl := &pluginproto.StringList{}
 		sl.SetValues(v)
 		headers[k] = sl
 	}
@@ -157,8 +157,8 @@ func (r *responseRecorder) toCallRouteResponse() *pluginv3.CallRouteResponse {
 	return rsp
 }
 
-func sendError(stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse], code int32, msg string) error {
-	rsp := &pluginv3.CallRouteResponse{}
+func sendError(stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse], code int32, msg string) error {
+	rsp := &pluginproto.CallRouteResponse{}
 	rsp.SetCode(code)
 	if len(msg) > 0 {
 		rsp.SetBody([]byte(msg))

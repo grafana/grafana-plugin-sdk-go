@@ -7,7 +7,7 @@
 // 	protoc        (unknown)
 // source: plugin/v3/diagnostics.proto
 
-package pluginv3
+package pluginproto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -486,8 +486,8 @@ const file_plugin_v3_diagnostics_proto_rawDesc = "" +
 	"\ametrics\x18\x01 \x01(\fR\ametrics2\xd9\x01\n" +
 	"\x12DiagnosticsService\x12\\\n" +
 	"\vCheckHealth\x12%.grafana.plugin.v3.CheckHealthRequest\x1a&.grafana.plugin.v3.CheckHealthResponse\x12e\n" +
-	"\x0eCollectMetrics\x12(.grafana.plugin.v3.CollectMetricsRequest\x1a).grafana.plugin.v3.CollectMetricsResponseB\xd5\x01\n" +
-	"\x15com.grafana.plugin.v3B\x10DiagnosticsProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"\x0eCollectMetrics\x12(.grafana.plugin.v3.CollectMetricsRequest\x1a).grafana.plugin.v3.CollectMetricsResponseB\xd9\x01\n" +
+	"\x15com.grafana.plugin.v3B\x10DiagnosticsProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_diagnostics_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_plugin_v3_diagnostics_proto_msgTypes = make([]protoimpl.MessageInfo, 5)

@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // authenticated reports whether the request's AuthInfo was verified, which the
@@ -48,11 +48,11 @@ type serverAuth struct {
 }
 
 type authenticatedAdmissionServer struct {
-	pluginv3.AdmissionServiceServer
+	pluginproto.AdmissionServiceServer
 	auth serverAuth
 }
 
-func (s *authenticatedAdmissionServer) AdmissionReview(ctx context.Context, req *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+func (s *authenticatedAdmissionServer) AdmissionReview(ctx context.Context, req *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
 	if err := validateRequestGroupVersion(req); err != nil {
 		return nil, err
 	}
@@ -83,11 +83,11 @@ func (s *authenticatedAdmissionServer) AdmissionReview(ctx context.Context, req 
 }
 
 type authenticatedConversionServer struct {
-	pluginv3.ConversionServiceServer
+	pluginproto.ConversionServiceServer
 	auth serverAuth
 }
 
-func (s *authenticatedConversionServer) ConvertObjects(ctx context.Context, req *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+func (s *authenticatedConversionServer) ConvertObjects(ctx context.Context, req *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
 	if err := validateRequestGroupVersion(req); err != nil {
 		return nil, err
 	}
@@ -110,11 +110,11 @@ func (s *authenticatedConversionServer) ConvertObjects(ctx context.Context, req 
 }
 
 type authenticatedRouteServer struct {
-	pluginv3.RouteServiceServer
+	pluginproto.RouteServiceServer
 	auth serverAuth
 }
 
-func (s *authenticatedRouteServer) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+func (s *authenticatedRouteServer) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
 	if err := validateRequestGroupVersion(req); err != nil {
 		return err
 	}
@@ -132,15 +132,15 @@ func (s *authenticatedRouteServer) CallRoute(req *pluginv3.CallRouteRequest, str
 		}
 	}
 	ctx = requestcontext.WithNamespace(ctx, req.GetNamespace())
-	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream[pluginv3.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
+	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream[pluginproto.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
 type authenticatedDiagnosticsServer struct {
-	pluginv3.DiagnosticsServiceServer
+	pluginproto.DiagnosticsServiceServer
 	auth serverAuth
 }
 
-func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	if err := validateRequestGroupVersion(req); err != nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func (s *authenticatedDiagnosticsServer) CheckHealth(ctx context.Context, req *p
 	return s.DiagnosticsServiceServer.CheckHealth(ctx, req)
 }
 
-func (s *authenticatedDiagnosticsServer) CollectMetrics(ctx context.Context, req *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
+func (s *authenticatedDiagnosticsServer) CollectMetrics(ctx context.Context, req *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
 	// Metrics are process-wide and may describe every tenant, so they need a
 	// token for all namespaces.
 	ctx, err := s.auth.pluginContext(ctx, "diagnostics", "", "", true)
@@ -162,11 +162,11 @@ func (s *authenticatedDiagnosticsServer) CollectMetrics(ctx context.Context, req
 }
 
 type authenticatedDataServer struct {
-	pluginv3.DataServiceServer
+	pluginproto.DataServiceServer
 	auth serverAuth
 }
 
-func (s *authenticatedDataServer) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (s *authenticatedDataServer) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	if err := validateRequestGroupVersion(req); err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func (s *authenticatedDataServer) QueryChunkedData(req *pluginv3.QueryChunkedDat
 	if err != nil {
 		return err
 	}
-	return s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginv3.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
+	return s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginproto.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
 // pluginContext checks a diagnostics or data request. group is the API group of

@@ -8,7 +8,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // ManagedService selects a service to dispatch through the instance cache.
@@ -45,14 +45,14 @@ func (m *InstanceManager) Config(services ...ManagedService) (Config, error) {
 
 // DataQuery returns a service that dispatches queries using their settings parent.
 // Use Config for standard setup; this adapter supports custom composition.
-func (m *InstanceManager) DataQuery() pluginv3.DataServiceServer {
+func (m *InstanceManager) DataQuery() pluginproto.DataServiceServer {
 	return &instanceDataHandler{manager: m}
 }
 
 // RouteHandler returns a service for routes carrying a parent. Routes without a
 // parent use the direct handler, when configured. Parents must include group and
 // version, and their namespace must match the request, including an empty namespace.
-func (m *InstanceManager) RouteHandler() pluginv3.RouteServiceServer {
+func (m *InstanceManager) RouteHandler() pluginproto.RouteServiceServer {
 	return &instanceRouteHandler{manager: m}
 }
 
@@ -61,11 +61,11 @@ func (m *InstanceManager) RouteHandler() pluginv3.RouteServiceServer {
 func (m *InstanceManager) Health() HealthCheckHandler { return HealthCheckFunc(m.checkHealth) }
 
 type instanceDataHandler struct {
-	pluginv3.UnimplementedDataServiceServer
+	pluginproto.UnimplementedDataServiceServer
 	manager *InstanceManager
 }
 
-func (h *instanceDataHandler) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (h *instanceDataHandler) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	if req.GetResource() == nil && h.manager.direct.DataQuery != nil {
 		return h.manager.direct.DataQuery.QueryChunkedData(req, stream)
 	}
@@ -84,11 +84,11 @@ func (h *instanceDataHandler) QueryChunkedData(req *pluginv3.QueryChunkedDataReq
 }
 
 type instanceRouteHandler struct {
-	pluginv3.UnimplementedRouteServiceServer
+	pluginproto.UnimplementedRouteServiceServer
 	manager *InstanceManager
 }
 
-func (h *instanceRouteHandler) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+func (h *instanceRouteHandler) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
 	if req.GetResource() == nil && h.manager.direct.RouteHandler != nil {
 		return h.manager.direct.RouteHandler.CallRoute(req, stream)
 	}
@@ -115,7 +115,7 @@ func (h *instanceRouteHandler) CallRoute(req *pluginv3.CallRouteRequest, stream 
 	return entry.instance.RouteHandler.CallRoute(req, stream)
 }
 
-func (m *InstanceManager) checkHealth(ctx context.Context, req *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+func (m *InstanceManager) checkHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	if req.GetResource() == nil && m.direct.Health != nil {
 		return m.direct.Health.CheckHealth(ctx, req)
 	}

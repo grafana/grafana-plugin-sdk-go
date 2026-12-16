@@ -4,7 +4,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // validateRequestGroupVersion applies independently of authentication and handler type.
@@ -17,20 +17,20 @@ func validateRequestGroupVersion(request any) error {
 		return nil
 	}
 	switch req := request.(type) {
-	case *pluginv3.AdmissionReviewRequest:
+	case *pluginproto.AdmissionReviewRequest:
 		return require("kind", req.GetKind().GetGroup(), req.GetKind().GetVersion())
-	case *pluginv3.ConvertObjectsRequest:
+	case *pluginproto.ConvertObjectsRequest:
 		return require("target", req.GetTarget().GetGroup(), req.GetTarget().GetVersion())
-	case *pluginv3.CallRouteRequest:
+	case *pluginproto.CallRouteRequest:
 		if err := require("route", req.GetGroup(), req.GetVersion()); err != nil {
 			return err
 		}
 		if parent := req.GetResource(); parent != nil {
 			return require("resource", parent.GetGroup(), parent.GetVersion())
 		}
-	case *pluginv3.QueryChunkedDataRequest:
+	case *pluginproto.QueryChunkedDataRequest:
 		return require("resource", req.GetResource().GetGroup(), req.GetResource().GetVersion())
-	case *pluginv3.CheckHealthRequest:
+	case *pluginproto.CheckHealthRequest:
 		if parent := req.GetResource(); parent != nil {
 			return require("resource", parent.GetGroup(), parent.GetVersion())
 		}

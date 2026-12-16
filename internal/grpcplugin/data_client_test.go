@@ -15,15 +15,15 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 type dataTestServer struct {
-	pluginv3.UnimplementedDataServiceServer
-	run func(*pluginv3.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error
+	pluginproto.UnimplementedDataServiceServer
+	run func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error
 }
 
-func (s *dataTestServer) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (s *dataTestServer) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	return s.run(req, stream)
 }
 
@@ -50,17 +50,17 @@ func TestDataClient(t *testing.T) {
 	}
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {
-			req := pluginv3.QueryChunkedDataRequest_builder{
-				Resource: pluginv3.ResourceObject_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build(),
-				Queries:  []*pluginv3.DataQuery{pluginv3.DataQuery_builder{RefId: new("A"), Json: []byte(`{"query":"test"}`)}.Build()},
+			req := pluginproto.QueryChunkedDataRequest_builder{
+				Resource: pluginproto.ResourceObject_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build(),
+				Queries:  []*pluginproto.DataQuery{pluginproto.DataQuery_builder{RefId: new("A"), Json: []byte(`{"query":"test"}`)}.Build()},
 			}.Build()
 			t.Run("streams chunks", func(t *testing.T) {
-				received := make(chan *pluginv3.QueryChunkedDataRequest, 1)
-				chunks := []*pluginv3.QueryChunkedDataResponse{
-					pluginv3.QueryChunkedDataResponse_builder{RefId: new("A"), FrameId: new("1"), Frame: []byte(`{"data":1}`)}.Build(),
-					pluginv3.QueryChunkedDataResponse_builder{RefId: new("A"), FrameId: new("1"), Frame: []byte(`{"data":2}`)}.Build(),
+				received := make(chan *pluginproto.QueryChunkedDataRequest, 1)
+				chunks := []*pluginproto.QueryChunkedDataResponse{
+					pluginproto.QueryChunkedDataResponse_builder{RefId: new("A"), FrameId: new("1"), Frame: []byte(`{"data":1}`)}.Build(),
+					pluginproto.QueryChunkedDataResponse_builder{RefId: new("A"), FrameId: new("1"), Frame: []byte(`{"data":2}`)}.Build(),
 				}
-				server := &dataTestServer{run: func(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+				server := &dataTestServer{run: func(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 					received <- req
 					for _, chunk := range chunks {
 						if err := stream.Send(chunk); err != nil {
@@ -83,8 +83,8 @@ func TestDataClient(t *testing.T) {
 			})
 			t.Run("cancellation reaches server", func(t *testing.T) {
 				stopped := make(chan struct{})
-				server := &dataTestServer{run: func(_ *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
-					if err := stream.Send(pluginv3.QueryChunkedDataResponse_builder{RefId: new("A")}.Build()); err != nil {
+				server := &dataTestServer{run: func(_ *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
+					if err := stream.Send(pluginproto.QueryChunkedDataResponse_builder{RefId: new("A")}.Build()); err != nil {
 						return err
 					}
 					<-stream.Context().Done()
@@ -145,8 +145,8 @@ func TestDataClientExchangeScope(t *testing.T) {
 				}),
 			})
 			require.NoError(t, err)
-			_, err = client.QueryChunkedData(types.WithAuthInfo(t.Context(), caller), pluginv3.QueryChunkedDataRequest_builder{
-				Resource: pluginv3.ResourceObject_builder{Group: new(tc.group), Version: new("v1"), Namespace: new(tc.namespace)}.Build(),
+			_, err = client.QueryChunkedData(types.WithAuthInfo(t.Context(), caller), pluginproto.QueryChunkedDataRequest_builder{
+				Resource: pluginproto.ResourceObject_builder{Group: new(tc.group), Version: new("v1"), Namespace: new(tc.namespace)}.Build(),
 			}.Build())
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
@@ -161,12 +161,12 @@ func TestDataClientExchangeScope(t *testing.T) {
 
 func TestDataClientMissingRegistration(t *testing.T) {
 	protocol := &testClientProtocol{plugins: map[string]any{
-		pluginKeyAdmission:  pluginv3.NewAdmissionServiceClient(nil),
-		pluginKeyConversion: pluginv3.NewConversionServiceClient(nil),
-		pluginKeyRouter:     pluginv3.NewRouteServiceClient(nil),
+		pluginKeyAdmission:  pluginproto.NewAdmissionServiceClient(nil),
+		pluginKeyConversion: pluginproto.NewConversionServiceClient(nil),
+		pluginKeyRouter:     pluginproto.NewRouteServiceClient(nil),
 	}}
 	client, err := NewClientV3(protocol, ClientV3Options{})
 	require.NoError(t, err)
-	_, err = client.QueryChunkedData(t.Context(), pluginv3.QueryChunkedDataRequest_builder{}.Build())
+	_, err = client.QueryChunkedData(t.Context(), pluginproto.QueryChunkedDataRequest_builder{}.Build())
 	require.Equal(t, codes.Unimplemented, status.Code(err))
 }

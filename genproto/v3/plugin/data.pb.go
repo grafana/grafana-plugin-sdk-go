@@ -7,7 +7,7 @@
 // 	protoc        (unknown)
 // source: plugin/v3/data.proto
 
-package pluginv3
+package pluginproto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -900,8 +900,8 @@ const file_plugin_v3_data_proto_rawDesc = "" +
 	"\x17DATA_FRAME_FORMAT_ARROW\x10\x01\x12\x1a\n" +
 	"\x16DATA_FRAME_FORMAT_JSON\x10\x022|\n" +
 	"\vDataService\x12m\n" +
-	"\x10QueryChunkedData\x12*.grafana.plugin.v3.QueryChunkedDataRequest\x1a+.grafana.plugin.v3.QueryChunkedDataResponse0\x01B\xce\x01\n" +
-	"\x15com.grafana.plugin.v3B\tDataProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"\x10QueryChunkedData\x12*.grafana.plugin.v3.QueryChunkedDataRequest\x1a+.grafana.plugin.v3.QueryChunkedDataResponse0\x01B\xd2\x01\n" +
+	"\x15com.grafana.plugin.v3B\tDataProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_data_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_plugin_v3_data_proto_msgTypes = make([]protoimpl.MessageInfo, 5)

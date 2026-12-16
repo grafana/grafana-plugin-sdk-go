@@ -3,7 +3,7 @@ package routes
 import (
 	"context"
 	"github.com/emicklei/go-restful/v3"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/metadata"
 	"io"
@@ -11,15 +11,15 @@ import (
 	"testing"
 )
 
-// fakeStream is a minimal grpc.ServerStreamingServer[*pluginv3.CallRouteResponse]
+// fakeStream is a minimal grpc.ServerStreamingServer[*pluginproto.CallRouteResponse]
 // that records the responses sent to it.
 type fakeStream struct {
 	ctx     context.Context
-	sent    []*pluginv3.CallRouteResponse
+	sent    []*pluginproto.CallRouteResponse
 	sendErr error
 }
 
-func (s *fakeStream) Send(rsp *pluginv3.CallRouteResponse) error {
+func (s *fakeStream) Send(rsp *pluginproto.CallRouteResponse) error {
 	if s.sendErr != nil {
 		return s.sendErr
 	}
@@ -44,11 +44,11 @@ func TestRestfulRouteAdapter_FullURL(t *testing.T) {
 		url       string
 		path      string
 		namespace string
-		parent    *pluginv3.ResourceObject
+		parent    *pluginproto.ResourceObject
 	}{
 		{name: "cluster", route: "/foo", url: "/apis/test.grafana.app/v1alpha1/foo?query=a%2Bb&query=c", path: "foo"},
 		{name: "namespaced", route: "/namespaces/{namespace}/bar", url: "/apis/test.grafana.app/v1alpha1/namespaces/default/bar?query=a%2Bb&query=c", path: "bar", namespace: "default"},
-		{name: "resource", route: "/namespaces/{namespace}/things/{name}/baz", url: "/apis/test.grafana.app/v1alpha1/namespaces/default/things/example/baz?query=a%2Bb&query=c", path: "baz", namespace: "default", parent: pluginv3.ResourceObject_builder{Resource: new("things"), Name: new("example")}.Build()},
+		{name: "resource", route: "/namespaces/{namespace}/things/{name}/baz", url: "/apis/test.grafana.app/v1alpha1/namespaces/default/things/example/baz?query=a%2Bb&query=c", path: "baz", namespace: "default", parent: pluginproto.ResourceObject_builder{Resource: new("things"), Name: new("example")}.Build()},
 		{name: "escaped path", route: "/foo/{value}", url: "/apis/test.grafana.app/v1alpha1/foo/a%2Bb?query=a%2Bb&query=c", path: "foo/{value}"},
 		{name: "absolute URL", route: "/foo", url: "https://example.com/apis/test.grafana.app/v1alpha1/foo?query=a%2Bb&query=c", path: "foo"},
 	} {
@@ -77,11 +77,11 @@ func TestRestfulRouteAdapter_FullURL(t *testing.T) {
 				require.NoError(t, err)
 			}))
 			adapter := &routeAdapter{handler: restful.NewContainer().Add(ws)}
-			req := pluginv3.CallRouteRequest_builder{
+			req := pluginproto.CallRouteRequest_builder{
 				Group: new("test.grafana.app"), Version: new("v1alpha1"),
 				Namespace: &tt.namespace, Resource: tt.parent, Path: &tt.path,
 				Method: new(http.MethodPost), Url: &tt.url, Body: []byte("payload"),
-				Headers: map[string]*pluginv3.StringList{"X-Test": pluginv3.StringList_builder{Values: []string{"example"}}.Build()},
+				Headers: map[string]*pluginproto.StringList{"X-Test": pluginproto.StringList_builder{Values: []string{"example"}}.Build()},
 			}.Build()
 			stream := newStream()
 			require.NoError(t, adapter.CallRoute(req, stream))
@@ -97,7 +97,7 @@ func TestRestfulRouteAdapter_InvalidURL(t *testing.T) {
 	adapter := &routeAdapter{handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("handler must not be called for an invalid URL")
 	})}
-	req := &pluginv3.CallRouteRequest{}
+	req := &pluginproto.CallRouteRequest{}
 	req.SetUrl("://not-a-url")
 
 	stream := newStream()
@@ -124,7 +124,7 @@ func TestHTTPRouteAdapter_ResponseCommit(t *testing.T) {
 				w.WriteHeader(http.StatusInternalServerError)
 			}))
 			stream := newStream()
-			require.NoError(t, a.CallRoute(&pluginv3.CallRouteRequest{}, stream))
+			require.NoError(t, a.CallRoute(&pluginproto.CallRouteRequest{}, stream))
 			require.Len(t, stream.sent, 1)
 			require.Equal(t, int32(tc.status), stream.sent[0].GetCode())
 			require.Equal(t, []string{"original"}, stream.sent[0].GetHeaders()["X-Test"].GetValues())
@@ -155,9 +155,9 @@ func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 		_, err = w.Write([]byte("second"))
 		require.NoError(t, err)
 	}))
-	request := pluginv3.CallRouteRequest_builder{
+	request := pluginproto.CallRouteRequest_builder{
 		Group: new("example.app"), Version: new("v1"), Namespace: new("tenant"), Method: new("GET"), Url: new("/apis/example.app/v1/stream?q=a%2Bb"),
-		Resource: pluginv3.ResourceObject_builder{Kind: new("Settings"), Resource: new("settings"), Name: new("instance"), Rv: new("7"), Raw: []byte(`{"spec":{}}`), DecryptedSecureValues: values}.Build(),
+		Resource: pluginproto.ResourceObject_builder{Kind: new("Settings"), Resource: new("settings"), Name: new("instance"), Rv: new("7"), Raw: []byte(`{"spec":{}}`), DecryptedSecureValues: values}.Build(),
 	}.Build()
 	stream := newStream()
 	require.NoError(t, handler.CallRoute(request, stream))
@@ -173,8 +173,8 @@ func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 
 func TestRequestFromContext(t *testing.T) {
 	require.Nil(t, RequestFromContext(t.Context()))
-	parent := pluginv3.ResourceObject_builder{Group: new("example.app"), Version: new("v2"), Name: new("a")}.Build()
-	req := pluginv3.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Method: new("GET"), Url: new("/route"), Resource: parent}.Build()
+	parent := pluginproto.ResourceObject_builder{Group: new("example.app"), Version: new("v2"), Name: new("a")}.Build()
+	req := pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Method: new("GET"), Url: new("/route"), Resource: parent}.Build()
 	h := NewRouteHandler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got := RequestFromContext(r.Context())
 		require.Same(t, req, got)

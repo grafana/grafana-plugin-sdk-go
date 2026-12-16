@@ -26,7 +26,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 const delegationGroup = "example.grafana.app"
@@ -180,18 +180,18 @@ func TestDelegationFailsBeforeRPC(t *testing.T) {
 func TestConversionAudienceValidation(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
-		target *pluginv3.GroupVersionKind
+		target *pluginproto.GroupVersionKind
 	}{
 		{name: "missing target"},
-		{name: "missing target group", target: &pluginv3.GroupVersionKind{}},
-		{name: "target group not served", target: pluginv3.GroupVersionKind_builder{Group: new("other.app"), Version: new("v1")}.Build()},
+		{name: "missing target group", target: &pluginproto.GroupVersionKind{}},
+		{name: "target group not served", target: pluginproto.GroupVersionKind_builder{Group: new("other.app"), Version: new("v1")}.Build()},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			client := &authenticatedClientV3{next: &clientV3{}, groups: []string{delegationGroup}, tokenExchange: tokenExchangerFunc(func(context.Context, authn.TokenExchangeRequest) (*authn.TokenExchangeResponse, error) {
 				t.Fatal("invalid conversion must not exchange tokens")
 				return nil, nil
 			})}
-			req := &pluginv3.ConvertObjectsRequest{}
+			req := &pluginproto.ConvertObjectsRequest{}
 			req.SetTarget(tt.target)
 			req.SetObjects([][]byte{delegationObject})
 			_, err := client.ConvertObjects(context.Background(), req)
@@ -202,9 +202,9 @@ func TestConversionAudienceValidation(t *testing.T) {
 
 func TestDelegationDisabledSendsRequestsUnchanged(t *testing.T) {
 	protocol := &testClientProtocol{plugins: map[string]any{
-		pluginKeyAdmission:  pluginv3.NewAdmissionServiceClient(nil),
-		pluginKeyConversion: pluginv3.NewConversionServiceClient(nil),
-		pluginKeyRouter:     pluginv3.NewRouteServiceClient(nil),
+		pluginKeyAdmission:  pluginproto.NewAdmissionServiceClient(nil),
+		pluginKeyConversion: pluginproto.NewConversionServiceClient(nil),
+		pluginKeyRouter:     pluginproto.NewRouteServiceClient(nil),
 	}}
 	client, err := NewClientV3(protocol, ClientV3Options{})
 	require.NoError(t, err)
@@ -236,18 +236,18 @@ func TestWithAuthenticationValidatesOptions(t *testing.T) {
 func callDelegationMethod(ctx context.Context, client Client, method string) error {
 	switch method {
 	case pluginKeyAdmission:
-		_, err := client.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{Kind: pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(), ObjectBytes: delegationObject}.Build())
+		_, err := client.AdmissionReview(ctx, pluginproto.AdmissionReviewRequest_builder{Kind: pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build(), ObjectBytes: delegationObject}.Build())
 		return err
 	case pluginKeyConversion:
-		_, err := client.ConvertObjects(ctx, pluginv3.ConvertObjectsRequest_builder{
-			Target:    pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v2"), Kind: new("Example")}.Build(),
+		_, err := client.ConvertObjects(ctx, pluginproto.ConvertObjectsRequest_builder{
+			Target:    pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v2"), Kind: new("Example")}.Build(),
 			Namespace: new("stacks-1"),
 			Objects:   [][]byte{delegationObject},
 		}.Build())
 		return err
 	case pluginKeyData:
-		stream, err := client.QueryChunkedData(ctx, pluginv3.QueryChunkedDataRequest_builder{
-			Resource: pluginv3.ResourceObject_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build(),
+		stream, err := client.QueryChunkedData(ctx, pluginproto.QueryChunkedDataRequest_builder{
+			Resource: pluginproto.ResourceObject_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build(),
 		}.Build())
 		if err != nil {
 			return err
@@ -258,7 +258,7 @@ func callDelegationMethod(ctx context.Context, client Client, method string) err
 		}
 		return err
 	default:
-		stream, err := client.CallRoute(ctx, pluginv3.CallRouteRequest_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build())
+		stream, err := client.CallRoute(ctx, pluginproto.CallRouteRequest_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new("stacks-1")}.Build())
 		if err != nil {
 			return err
 		}
@@ -280,8 +280,8 @@ func delegationProtocol(t *testing.T, opts testServerOptions) *testClientProtoco
 	t.Helper()
 	conn := delegationConn(t, opts)
 	return &testClientProtocol{plugins: map[string]any{
-		pluginKeyAdmission: pluginv3.NewAdmissionServiceClient(conn), pluginKeyConversion: pluginv3.NewConversionServiceClient(conn), pluginKeyRouter: pluginv3.NewRouteServiceClient(conn),
-		pluginKeyDiagnostics: pluginv3.NewDiagnosticsServiceClient(conn), pluginKeyData: pluginv3.NewDataServiceClient(conn),
+		pluginKeyAdmission: pluginproto.NewAdmissionServiceClient(conn), pluginKeyConversion: pluginproto.NewConversionServiceClient(conn), pluginKeyRouter: pluginproto.NewRouteServiceClient(conn),
+		pluginKeyDiagnostics: pluginproto.NewDiagnosticsServiceClient(conn), pluginKeyData: pluginproto.NewDataServiceClient(conn),
 	}}
 }
 
@@ -336,8 +336,8 @@ func TestDelegationRequiresResourceGroup(t *testing.T) {
 		t.Fatal("missing audience must not exchange tokens")
 		return nil, nil
 	})}
-	_, err := client.AdmissionReview(context.Background(), &pluginv3.AdmissionReviewRequest{})
+	_, err := client.AdmissionReview(context.Background(), &pluginproto.AdmissionReviewRequest{})
 	require.ErrorContains(t, err, "requires group and version")
-	_, err = client.CallRoute(context.Background(), &pluginv3.CallRouteRequest{})
+	_, err = client.CallRoute(context.Background(), &pluginproto.CallRouteRequest{})
 	require.ErrorContains(t, err, "requires group and version")
 }

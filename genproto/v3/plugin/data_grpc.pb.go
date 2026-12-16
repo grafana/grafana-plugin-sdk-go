@@ -7,7 +7,7 @@
 // - protoc             (unknown)
 // source: plugin/v3/data.proto
 
-package pluginv3
+package pluginproto
 
 import (
 	context "context"

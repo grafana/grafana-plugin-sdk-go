@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // ClientV3Options configures how requests to a plugin are authenticated.
@@ -62,11 +62,11 @@ func (opts ClientV3Options) validate() error {
 
 // clientV3 sends requests to the grafana.plugin.v3 services as given.
 type clientV3 struct {
-	admission   pluginv3.AdmissionServiceClient
-	conversion  pluginv3.ConversionServiceClient
-	route       pluginv3.RouteServiceClient
-	diagnostics pluginv3.DiagnosticsServiceClient
-	data        pluginv3.DataServiceClient
+	admission   pluginproto.AdmissionServiceClient
+	conversion  pluginproto.ConversionServiceClient
+	route       pluginproto.RouteServiceClient
+	diagnostics pluginproto.DiagnosticsServiceClient
+	data        pluginproto.DataServiceClient
 }
 
 var _ Client = (*clientV3)(nil)
@@ -84,17 +84,17 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (Client,
 		}
 	}
 
-	admission, err := dispense[pluginv3.AdmissionServiceClient](rpcClient, pluginKeyAdmission)
+	admission, err := dispense[pluginproto.AdmissionServiceClient](rpcClient, pluginKeyAdmission)
 	if err != nil {
 		return nil, err
 	}
 
-	conversion, err := dispense[pluginv3.ConversionServiceClient](rpcClient, pluginKeyConversion)
+	conversion, err := dispense[pluginproto.ConversionServiceClient](rpcClient, pluginKeyConversion)
 	if err != nil {
 		return nil, err
 	}
 
-	router, err := dispense[pluginv3.RouteServiceClient](rpcClient, pluginKeyRouter)
+	router, err := dispense[pluginproto.RouteServiceClient](rpcClient, pluginKeyRouter)
 	if err != nil {
 		return nil, err
 	}
@@ -102,12 +102,12 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (Client,
 	// Diagnostics are newer than the other services: a host whose plugin set
 	// lacks them gets a client that answers codes.Unimplemented, as a plugin
 	// that does not serve them does.
-	diagnostics, err := dispenseOptional(rpcClient, pluginKeyDiagnostics, pluginv3.DiagnosticsServiceClient(unimplementedDiagnosticsClient{}))
+	diagnostics, err := dispenseOptional(rpcClient, pluginKeyDiagnostics, pluginproto.DiagnosticsServiceClient(unimplementedDiagnosticsClient{}))
 	if err != nil {
 		return nil, err
 	}
 
-	data, err := dispenseOptional(rpcClient, pluginKeyData, pluginv3.DataServiceClient(unimplementedDataClient{}))
+	data, err := dispenseOptional(rpcClient, pluginKeyData, pluginproto.DataServiceClient(unimplementedDataClient{}))
 	if err != nil {
 		return nil, err
 	}
@@ -131,11 +131,11 @@ func NewClientV3FromConn(conn grpc.ClientConnInterface, opts ClientV3Options) (C
 		return nil, errors.New("a gRPC connection is required")
 	}
 	client := &clientV3{
-		admission:   pluginv3.NewAdmissionServiceClient(conn),
-		conversion:  pluginv3.NewConversionServiceClient(conn),
-		route:       pluginv3.NewRouteServiceClient(conn),
-		diagnostics: pluginv3.NewDiagnosticsServiceClient(conn),
-		data:        pluginv3.NewDataServiceClient(conn),
+		admission:   pluginproto.NewAdmissionServiceClient(conn),
+		conversion:  pluginproto.NewConversionServiceClient(conn),
+		route:       pluginproto.NewRouteServiceClient(conn),
+		diagnostics: pluginproto.NewDiagnosticsServiceClient(conn),
+		data:        pluginproto.NewDataServiceClient(conn),
 	}
 	if opts.TokenExchanger == nil {
 		return client, nil
@@ -168,48 +168,48 @@ func dispense[T any](rpcClient plugin.ClientProtocol, key string) (T, error) {
 }
 
 // AdmissionReview implements [Client].
-func (c *clientV3) AdmissionReview(ctx context.Context, in *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+func (c *clientV3) AdmissionReview(ctx context.Context, in *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
 	return c.admission.AdmissionReview(ctx, in)
 }
 
 // CallRoute implements [Client].
-func (c *clientV3) CallRoute(ctx context.Context, in *pluginv3.CallRouteRequest) (grpc.ServerStreamingClient[pluginv3.CallRouteResponse], error) {
+func (c *clientV3) CallRoute(ctx context.Context, in *pluginproto.CallRouteRequest) (grpc.ServerStreamingClient[pluginproto.CallRouteResponse], error) {
 	return c.route.CallRoute(ctx, in)
 }
 
 // ConvertObjects implements [Client].
-func (c *clientV3) ConvertObjects(ctx context.Context, in *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+func (c *clientV3) ConvertObjects(ctx context.Context, in *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
 	return c.conversion.ConvertObjects(ctx, in)
 }
 
 // QueryChunkedData implements [Client].
-func (c *clientV3) QueryChunkedData(ctx context.Context, in *pluginv3.QueryChunkedDataRequest) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
+func (c *clientV3) QueryChunkedData(ctx context.Context, in *pluginproto.QueryChunkedDataRequest) (grpc.ServerStreamingClient[pluginproto.QueryChunkedDataResponse], error) {
 	return c.data.QueryChunkedData(ctx, in)
 }
 
 type unimplementedDataClient struct{}
 
-func (unimplementedDataClient) QueryChunkedData(context.Context, *pluginv3.QueryChunkedDataRequest, ...grpc.CallOption) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
+func (unimplementedDataClient) QueryChunkedData(context.Context, *pluginproto.QueryChunkedDataRequest, ...grpc.CallOption) (grpc.ServerStreamingClient[pluginproto.QueryChunkedDataResponse], error) {
 	return nil, status.Error(codes.Unimplemented, "plugin does not serve data queries")
 }
 
 type unimplementedDiagnosticsClient struct{}
 
-func (unimplementedDiagnosticsClient) CheckHealth(context.Context, *pluginv3.CheckHealthRequest, ...grpc.CallOption) (*pluginv3.CheckHealthResponse, error) {
+func (unimplementedDiagnosticsClient) CheckHealth(context.Context, *pluginproto.CheckHealthRequest, ...grpc.CallOption) (*pluginproto.CheckHealthResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "plugin does not serve diagnostics")
 }
 
-func (unimplementedDiagnosticsClient) CollectMetrics(context.Context, *pluginv3.CollectMetricsRequest, ...grpc.CallOption) (*pluginv3.CollectMetricsResponse, error) {
+func (unimplementedDiagnosticsClient) CollectMetrics(context.Context, *pluginproto.CollectMetricsRequest, ...grpc.CallOption) (*pluginproto.CollectMetricsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "plugin does not serve diagnostics")
 }
 
 // CheckHealth implements [Client].
-func (c *clientV3) CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+func (c *clientV3) CheckHealth(ctx context.Context, in *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	return c.diagnostics.CheckHealth(ctx, in)
 }
 
 // CollectMetrics implements [Client].
-func (c *clientV3) CollectMetrics(ctx context.Context, in *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
+func (c *clientV3) CollectMetrics(ctx context.Context, in *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
 	return c.diagnostics.CollectMetrics(ctx, in)
 }
 
@@ -319,7 +319,7 @@ func (c *authenticatedClientV3) withAudience(ctx context.Context, audience, name
 // AdmissionReview implements [Client].
 // The token is scoped to the request's namespace, or, when the request names
 // none, to the namespace its objects share.
-func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
 	if err := validateRequestGroupVersion(in); err != nil {
 		return nil, err
 	}
@@ -338,7 +338,7 @@ func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginv
 }
 
 // CallRoute implements [Client].
-func (c *authenticatedClientV3) CallRoute(ctx context.Context, in *pluginv3.CallRouteRequest) (grpc.ServerStreamingClient[pluginv3.CallRouteResponse], error) {
+func (c *authenticatedClientV3) CallRoute(ctx context.Context, in *pluginproto.CallRouteRequest) (grpc.ServerStreamingClient[pluginproto.CallRouteResponse], error) {
 	if err := validateRequestGroupVersion(in); err != nil {
 		return nil, err
 	}
@@ -350,7 +350,7 @@ func (c *authenticatedClientV3) CallRoute(ctx context.Context, in *pluginv3.Call
 }
 
 // ConvertObjects implements [Client].
-func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
 	if err := validateRequestGroupVersion(in); err != nil {
 		return nil, err
 	}
@@ -370,7 +370,7 @@ func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3
 // CheckHealth implements [Client]. The token audience is the API group
 // of the settings object, as for the other calls, or ClientV3Options.PluginID
 // when the request has no resource (a process health check).
-func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	if err := validateRequestGroupVersion(in); err != nil {
 		return nil, err
 	}
@@ -389,7 +389,7 @@ func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.Ch
 
 // QueryChunkedData implements [Client]. The token is scoped to the settings
 // resource's group and namespace.
-func (c *authenticatedClientV3) QueryChunkedData(ctx context.Context, in *pluginv3.QueryChunkedDataRequest) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
+func (c *authenticatedClientV3) QueryChunkedData(ctx context.Context, in *pluginproto.QueryChunkedDataRequest) (grpc.ServerStreamingClient[pluginproto.QueryChunkedDataResponse], error) {
 	if err := validateRequestGroupVersion(in); err != nil {
 		return nil, err
 	}
@@ -404,7 +404,7 @@ func (c *authenticatedClientV3) QueryChunkedData(ctx context.Context, in *plugin
 // CollectMetrics implements [Client]. Metrics are process-wide, so the
 // plugin requires a token for all namespaces, which only a caller with a
 // wildcard namespace (such as the host's service identity) can get.
-func (c *authenticatedClientV3) CollectMetrics(ctx context.Context, in *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
+func (c *authenticatedClientV3) CollectMetrics(ctx context.Context, in *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
 	ctx, err := c.addDiagnosticsMetadata(ctx, "*")
 	if err != nil {
 		return nil, err

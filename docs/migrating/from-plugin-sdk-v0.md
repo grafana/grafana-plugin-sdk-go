@@ -7,7 +7,7 @@ Start with [the steps every port follows](README.md): plan first, and report wha
 
 In v0, the `backend` package puts hand-written types and a middleware chain between the wire and the
 plugin. In v3, handlers take and return the generated `grafana.plugin.v3` protobuf messages
-(`genproto/pluginv3`), and cross-cutting behaviour such as tracing, metrics, panic recovery and
+(`genproto/v3/plugin`), and cross-cutting behaviour such as tracing, metrics, panic recovery and
 authentication runs as gRPC interceptors in `plugin.Run`.
 
 The other changes follow from that and from multi-tenant serving:
@@ -54,7 +54,7 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |
 | `backend.CallResourceHandler` | `Config.Handlers.RouteHandler`, optionally using `routes.NewRouteHandler(http.Handler)` |
 | `backend.CheckHealthHandler` | `Config.Handlers.Health` |
-| `backend.QueryDataHandler` | `Config.Handlers.DataQuery`, implementing `pluginv3.DataServiceServer`. |
+| `backend.QueryDataHandler` | `Config.Handlers.DataQuery`, implementing `pluginproto.DataServiceServer`. |
 | `backend.StreamHandler` | No v3 service yet: report it. |
 | `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
 | `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Run`. Report any middleware the plugin adds. |

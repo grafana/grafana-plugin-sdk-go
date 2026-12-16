@@ -13,29 +13,29 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // fakeData answers each query with two chunks of one frame, then an error for refID "B".
 type fakeData struct {
-	pluginv3.UnimplementedDataServiceServer
-	requests chan *pluginv3.QueryChunkedDataRequest
+	pluginproto.UnimplementedDataServiceServer
+	requests chan *pluginproto.QueryChunkedDataRequest
 }
 
-func (f *fakeData) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (f *fakeData) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	f.requests <- req
 	for _, q := range req.GetQueries() {
 		for _, frame := range []string{`{"schema":{"fields":[{"name":"v","type":"number"}]},"data":{"values":[[1]]}}`, `{"data":{"values":[[2]]}}`} {
-			if err := stream.Send(pluginv3.QueryChunkedDataResponse_builder{
+			if err := stream.Send(pluginproto.QueryChunkedDataResponse_builder{
 				RefId: new(q.GetRefId()), FrameId: new("f"), Status: new(int32(200)),
-				Format: pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON.Enum(), Frame: []byte(frame),
+				Format: pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON.Enum(), Frame: []byte(frame),
 			}.Build()); err != nil {
 				return err
 			}
 		}
 		if q.GetRefId() == "B" {
-			if err := stream.Send(pluginv3.QueryChunkedDataResponse_builder{
+			if err := stream.Send(pluginproto.QueryChunkedDataResponse_builder{
 				RefId: new("B"), Status: new(int32(500)), Error: new("boom"), ErrorSource: new("plugin"),
 			}.Build()); err != nil {
 				return err
@@ -47,24 +47,24 @@ func (f *fakeData) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, strea
 
 // fakeRoute answers with the request's URL in two chunks, the second one binary.
 type fakeRoute struct {
-	pluginv3.UnimplementedRouteServiceServer
-	requests chan *pluginv3.CallRouteRequest
+	pluginproto.UnimplementedRouteServiceServer
+	requests chan *pluginproto.CallRouteRequest
 }
 
-func (f *fakeRoute) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+func (f *fakeRoute) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
 	f.requests <- req
 	user := "nobody"
 	if info, ok := types.AuthInfoFrom(stream.Context()); ok {
 		user = info.GetUsername()
 	}
-	if err := stream.Send(pluginv3.CallRouteResponse_builder{
+	if err := stream.Send(pluginproto.CallRouteResponse_builder{
 		Code:    new(int32(201)),
-		Headers: map[string]*pluginv3.StringList{"Content-Type": pluginv3.StringList_builder{Values: []string{"text/plain"}}.Build()},
+		Headers: map[string]*pluginproto.StringList{"Content-Type": pluginproto.StringList_builder{Values: []string{"text/plain"}}.Build()},
 		Body:    []byte(user + " " + req.GetUrl()),
 	}.Build()); err != nil {
 		return err
 	}
-	return stream.Send(pluginv3.CallRouteResponse_builder{Body: []byte{0xff, 0xfe}}.Build())
+	return stream.Send(pluginproto.CallRouteResponse_builder{Body: []byte{0xff, 0xfe}}.Build())
 }
 
 // postStream posts body and returns the events of the streaming response.
@@ -102,7 +102,7 @@ func unmarshalChunk(ev streamEvent, v any) error {
 }
 
 func TestQuery(t *testing.T) {
-	data := &fakeData{requests: make(chan *pluginv3.QueryChunkedDataRequest, 1)}
+	data := &fakeData{requests: make(chan *pluginproto.QueryChunkedDataRequest, 1)}
 	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{DataQuery: data}, nil))
 
 	before := time.Now()
@@ -121,7 +121,7 @@ func TestQuery(t *testing.T) {
 
 	req := <-data.requests
 	require.Equal(t, "default", req.GetResource().GetNamespace())
-	require.Equal(t, pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON, req.GetFormat())
+	require.Equal(t, pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON, req.GetFormat())
 	require.Len(t, req.GetQueries(), 2)
 	a := req.GetQueries()[0]
 	require.Equal(t, "wave", a.GetQueryType())
@@ -168,7 +168,7 @@ func TestQuery(t *testing.T) {
 }
 
 func TestRoute(t *testing.T) {
-	route := &fakeRoute{requests: make(chan *pluginv3.CallRouteRequest, 1)}
+	route := &fakeRoute{requests: make(chan *pluginproto.CallRouteRequest, 1)}
 	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{RouteHandler: route}, nil))
 
 	events := postStream(t, hs.URL+"/api/route", `{
@@ -248,7 +248,7 @@ func TestRouteParentRevision(t *testing.T) {
         "path":"/apis/example.grafana.app/v1/namespaces/tenant-a/widgets/w1/describe",
         "parent":{"metadata":{"name":"w1","namespace":"tenant-a","resourceVersion":"42"}}
     }`), &input))
-	req := new(pluginv3.CallRouteRequest)
+	req := new(pluginproto.CallRouteRequest)
 	require.NoError(t, input.build(req))
 	require.Equal(t, "example.grafana.app", req.GetResource().GetGroup())
 	require.Equal(t, "v1", req.GetResource().GetVersion())

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"encoding/json/v2"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
@@ -20,15 +20,15 @@ const (
 )
 
 // AdmissionReview mutates v1 widgets before validating them.
-func (*handlers) AdmissionReview(_ context.Context, req *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+func (*handlers) AdmissionReview(_ context.Context, req *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
 	kind := req.GetKind()
 	if kind.GetGroup() != testappv1.APIGroup || kind.GetVersion() != testappv1.APIVersion || kind.GetKind() != "Widget" {
 		return deny("unsupported widget kind", http.StatusBadRequest), nil
 	}
-	if req.GetOperation() == pluginv3.AdmissionReviewRequest_OPERATION_DELETE {
-		return pluginv3.AdmissionReviewResponse_builder{Allowed: new(true)}.Build(), nil
+	if req.GetOperation() == pluginproto.AdmissionReviewRequest_OPERATION_DELETE {
+		return pluginproto.AdmissionReviewResponse_builder{Allowed: new(true)}.Build(), nil
 	}
-	if req.GetOperation() != pluginv3.AdmissionReviewRequest_OPERATION_CREATE && req.GetOperation() != pluginv3.AdmissionReviewRequest_OPERATION_UPDATE {
+	if req.GetOperation() != pluginproto.AdmissionReviewRequest_OPERATION_CREATE && req.GetOperation() != pluginproto.AdmissionReviewRequest_OPERATION_UPDATE {
 		return deny("unsupported admission operation", http.StatusBadRequest), nil
 	}
 	var widget testappv1.Widget
@@ -58,11 +58,11 @@ func (*handlers) AdmissionReview(_ context.Context, req *pluginv3.AdmissionRevie
 	if err != nil {
 		return nil, err
 	}
-	return pluginv3.AdmissionReviewResponse_builder{Allowed: new(true), ObjectBytes: raw}.Build(), nil
+	return pluginproto.AdmissionReviewResponse_builder{Allowed: new(true), ObjectBytes: raw}.Build(), nil
 }
 
-func deny(message string, code int32) *pluginv3.AdmissionReviewResponse {
-	return pluginv3.AdmissionReviewResponse_builder{Allowed: new(false), Error: pluginv3.StatusResult_builder{
+func deny(message string, code int32) *pluginproto.AdmissionReviewResponse {
+	return pluginproto.AdmissionReviewResponse_builder{Allowed: new(false), Error: pluginproto.StatusResult_builder{
 		Status: new("Failure"), Reason: new("Invalid"), Message: &message, Code: &code,
 	}.Build()}.Build()
 }

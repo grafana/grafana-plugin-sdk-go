@@ -3,7 +3,7 @@ managed:
   enabled: true
   override:
     - file_option: go_package
-      value: github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3
+      value: github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto
 plugins:
   - local: protoc-gen-go
     out: .

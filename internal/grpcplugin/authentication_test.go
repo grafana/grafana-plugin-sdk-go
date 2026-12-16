@@ -18,7 +18,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 func TestServerAuthentication(t *testing.T) {
@@ -81,17 +81,17 @@ func TestServerAuthentication(t *testing.T) {
 					}
 					plugins := opts.PluginSet()
 					var err error
-					kind := &pluginv3.GroupVersionKind{}
+					kind := &pluginproto.GroupVersionKind{}
 					kind.SetGroup(delegationGroup)
 					kind.SetVersion("v1")
-					admissionReq := &pluginv3.AdmissionReviewRequest{}
+					admissionReq := &pluginproto.AdmissionReviewRequest{}
 					admissionReq.SetKind(kind)
 					admissionReq.SetObjectBytes(delegationObject)
-					conversionReq := &pluginv3.ConvertObjectsRequest{}
+					conversionReq := &pluginproto.ConvertObjectsRequest{}
 					conversionReq.SetTarget(kind)
 					conversionReq.SetNamespace("stacks-1")
 					conversionReq.SetObjects([][]byte{delegationObject})
-					routeReq := &pluginv3.CallRouteRequest{}
+					routeReq := &pluginproto.CallRouteRequest{}
 					routeReq.SetGroup(delegationGroup)
 					routeReq.SetVersion("v1")
 					routeReq.SetNamespace("stacks-1")
@@ -129,46 +129,49 @@ type authenticationTestServer struct {
 	check func(context.Context) error
 }
 
-func (s *authenticationTestServer) AdmissionReview(ctx context.Context, _ *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
-	return &pluginv3.AdmissionReviewResponse{}, s.check(ctx)
+func (s *authenticationTestServer) AdmissionReview(ctx context.Context, _ *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
+	return &pluginproto.AdmissionReviewResponse{}, s.check(ctx)
 }
-func (s *authenticationTestServer) ConvertObjects(ctx context.Context, _ *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
-	return &pluginv3.ConvertObjectsResponse{}, s.check(ctx)
+func (s *authenticationTestServer) ConvertObjects(ctx context.Context, _ *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
+	return &pluginproto.ConvertObjectsResponse{}, s.check(ctx)
 }
-func (s *authenticationTestServer) CheckHealth(ctx context.Context, _ *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-	return &pluginv3.CheckHealthResponse{}, s.check(ctx)
+func (s *authenticationTestServer) CheckHealth(ctx context.Context, _ *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+	return &pluginproto.CheckHealthResponse{}, s.check(ctx)
 }
-func (s *authenticationTestServer) CollectMetrics(ctx context.Context, _ *pluginv3.CollectMetricsRequest) (*pluginv3.CollectMetricsResponse, error) {
-	return &pluginv3.CollectMetricsResponse{}, s.check(ctx)
+func (s *authenticationTestServer) CollectMetrics(ctx context.Context, _ *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
+	return &pluginproto.CollectMetricsResponse{}, s.check(ctx)
 }
-func (s *authenticationTestServer) CallRoute(_ *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
-	if err := stream.Send(&pluginv3.CallRouteResponse{}); err != nil {
+func (s *authenticationTestServer) CallRoute(_ *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
+	if err := stream.Send(&pluginproto.CallRouteResponse{}); err != nil {
 		return err
 	}
 	return s.check(stream.Context())
 }
-func (s *authenticationTestServer) QueryChunkedData(_ *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (s *authenticationTestServer) QueryChunkedData(_ *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	return s.check(stream.Context())
 }
 
 type authenticationTestStream struct {
-	grpc.ServerStreamingServer[pluginv3.CallRouteResponse]
+	grpc.ServerStreamingServer[pluginproto.CallRouteResponse]
 	ctx  context.Context
 	sent bool
 }
 
-func (s *authenticationTestStream) Context() context.Context               { return s.ctx }
-func (s *authenticationTestStream) Send(*pluginv3.CallRouteResponse) error { s.sent = true; return nil }
+func (s *authenticationTestStream) Context() context.Context { return s.ctx }
+func (s *authenticationTestStream) Send(*pluginproto.CallRouteResponse) error {
+	s.sent = true
+	return nil
+}
 
 func TestServicesRejectUnauthenticatedRequests(t *testing.T) {
 	server := &authenticationTestServer{check: func(context.Context) error {
 		t.Fatal("the handler must not run")
 		return nil
 	}}
-	kind := &pluginv3.GroupVersionKind{}
+	kind := &pluginproto.GroupVersionKind{}
 	kind.SetGroup(delegationGroup)
 	kind.SetVersion("v1")
-	req := &pluginv3.AdmissionReviewRequest{}
+	req := &pluginproto.AdmissionReviewRequest{}
 	req.SetKind(kind)
 	req.SetObjectBytes(delegationObject)
 

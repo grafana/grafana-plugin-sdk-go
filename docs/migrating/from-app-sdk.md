@@ -6,12 +6,12 @@ For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 ## What changes
 
 v3 serves explicitly registered handlers through `plugin.RunConfig(plugin.Config{...})`.
-Admission, conversion and data handlers implement the generated `genproto/pluginv3` services.
+Admission, conversion and data handlers implement the generated `genproto/v3/plugin` services.
 Routes can use `routes.NewRouteHandler(http.Handler)`. A health check goes in
 `Config.Handlers.Health`; `plugin.HealthCheckFunc` adapts a function.
 Construct dependencies in your entry point and pass them to the handlers that need them.
 HTTP route handlers use `routes.RequestFromContext(ctx)` to read the original
-`pluginv3.CallRouteRequest`; its `GetResource()` supplies the parent and secure values.
+`pluginproto.CallRouteRequest`; its `GetResource()` supplies the parent and secure values.
 Treat that request as read-only. `resource.RouteRequestInfo` and its context helpers
 are removed. Use slices of `resource.Kind` instead of the deprecated
 `resource.SchemaGroup` and `SimpleSchemaGroup` helpers.
@@ -51,9 +51,9 @@ these packages, including in generated code:
 | `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
 | `k8s.SetTracer`, `operator.SetTracer` | Removed. Use `otel.Tracer(name)`. |
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
-| `k8s.Converter`, `k8s.RawKind` | Implement `pluginv3.ConversionServiceServer` directly. |
+| `k8s.Converter`, `k8s.RawKind` | Implement `pluginproto.ConversionServiceServer` directly. |
 | Webhook servers for admission and conversion | Set `Config.Handlers.Admission` and `Config.Handlers.Conversion` to generated service implementations. |
-| `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginv3.AdmissionServiceServer` using generated requests and responses. |
+| `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `Config.Runners`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
 | Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |

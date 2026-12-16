@@ -67,7 +67,7 @@ The plugin runs in **server mode**, which already exists: a fixed address, no go
 no parent process. It needs no new mode and no dev-only code path. What runs under the debugger is
 what runs in production, apart from skipping authentication.
 
-The dev server calls the plugin with the generated `pluginv3` clients, and puts the token in the
+The dev server calls the plugin with the generated `pluginproto` clients, and puts the token in the
 `x-access-token` metadata (`auth.AccessTokenMetadataKey`), as Grafana does. Calls time out after
 ten minutes, so a call can wait at a breakpoint.
 
@@ -339,7 +339,7 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [x] Metrics: `POST /api/metrics` and the Metrics section; the token editor is shared by all calls.
 - [ ] A CI check that `tools/devserver/ui/dist` matches the sources, and a mage target that builds it.
 - [x] Queries: `POST /api/query`, streamed, and the Query section, which shows chunks as they arrive.
-  The SDK serves `DataService` for an App that implements `pluginv3.DataServiceServer`.
+  The SDK serves `DataService` for an App that implements `pluginproto.DataServiceServer`.
 - [x] Routes: `POST /api/route`, streamed, and the Route section.
 - [x] Admission and conversion: `POST /api/admission` and `POST /api/conversion`, and their sections.
   They showed that `appadapter` dropped the status code and reason of a `resource.AdmissionError`;

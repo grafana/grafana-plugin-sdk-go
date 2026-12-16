@@ -15,7 +15,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/stretchr/testify/require"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 // A handler only forwards its context. The service adapter must attach the
@@ -88,18 +88,18 @@ func TestServerScopesOutgoingRequests(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := calls.Load()
-			kind := pluginv3.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build()
+			kind := pluginproto.GroupVersionKind_builder{Group: new(delegationGroup), Version: new("v1")}.Build()
 			var err error
 			switch tc.method {
 			case pluginKeyAdmission:
 				adapter := authenticatedAdmissionServer{AdmissionServiceServer: server, auth: serverAuth{verifies: true}}
-				_, err = adapter.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: tc.object, OldObjectBytes: tc.oldObject}.Build())
+				_, err = adapter.AdmissionReview(ctx, pluginproto.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: tc.object, OldObjectBytes: tc.oldObject}.Build())
 			case pluginKeyConversion:
 				adapter := authenticatedConversionServer{ConversionServiceServer: server, auth: serverAuth{verifies: true}}
-				_, err = adapter.ConvertObjects(ctx, pluginv3.ConvertObjectsRequest_builder{Target: kind, Namespace: new(tc.namespace)}.Build())
+				_, err = adapter.ConvertObjects(ctx, pluginproto.ConvertObjectsRequest_builder{Target: kind, Namespace: new(tc.namespace)}.Build())
 			case pluginKeyRouter:
 				adapter := authenticatedRouteServer{RouteServiceServer: server, auth: serverAuth{verifies: true}}
-				err = adapter.CallRoute(pluginv3.CallRouteRequest_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new(tc.namespace)}.Build(), &authenticationTestStream{ctx: ctx})
+				err = adapter.CallRoute(pluginproto.CallRouteRequest_builder{Group: new(delegationGroup), Version: new("v1"), Namespace: new(tc.namespace)}.Build(), &authenticationTestStream{ctx: ctx})
 			}
 			if tc.wantErr {
 				require.ErrorIs(t, err, auth.ErrNamespace)
@@ -127,20 +127,20 @@ func TestLocalRequestsCarryNamespaceWithoutCaller(t *testing.T) {
 		return nil
 	}}
 	a := serverAuth{insecure: true}
-	kind := pluginv3.GroupVersionKind_builder{Group: new("example.app"), Version: new("v1")}.Build()
-	parent := pluginv3.ResourceObject_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant")}.Build()
+	kind := pluginproto.GroupVersionKind_builder{Group: new("example.app"), Version: new("v1")}.Build()
+	parent := pluginproto.ResourceObject_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant")}.Build()
 	admission := authenticatedAdmissionServer{server, a}
-	_, err := admission.AdmissionReview(t.Context(), pluginv3.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: []byte(`{"metadata":{"namespace":"tenant"}}`)}.Build())
+	_, err := admission.AdmissionReview(t.Context(), pluginproto.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: []byte(`{"metadata":{"namespace":"tenant"}}`)}.Build())
 	require.NoError(t, err)
 	conversion := authenticatedConversionServer{server, a}
-	_, err = conversion.ConvertObjects(t.Context(), pluginv3.ConvertObjectsRequest_builder{Target: kind, Namespace: new("tenant")}.Build())
+	_, err = conversion.ConvertObjects(t.Context(), pluginproto.ConvertObjectsRequest_builder{Target: kind, Namespace: new("tenant")}.Build())
 	require.NoError(t, err)
 	route := authenticatedRouteServer{server, a}
-	require.NoError(t, route.CallRoute(pluginv3.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant")}.Build(), &authenticationTestStream{ctx: t.Context()}))
+	require.NoError(t, route.CallRoute(pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant")}.Build(), &authenticationTestStream{ctx: t.Context()}))
 	health := authenticatedDiagnosticsServer{server, a}
-	_, err = health.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: parent}.Build())
+	_, err = health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 	require.NoError(t, err)
 	data := authenticatedDataServer{server, a}
-	require.NoError(t, data.QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: parent}.Build(), validationDataStream{ctx: t.Context()}))
+	require.NoError(t, data.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), validationDataStream{ctx: t.Context()}))
 	require.Equal(t, 5, calls)
 }

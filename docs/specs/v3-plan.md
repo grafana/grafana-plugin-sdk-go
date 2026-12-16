@@ -34,6 +34,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Module path | `github.com/grafana/grafana-plugin-sdk-go/v3`, at the root of the `v3` branch |
 | Modules | One runtime module (`…/v3`) holds everything plugins link. Build tooling is a separate module, `…/tools/v3` in `tools/`, so it never enters a plugin's graph. `magefiles/` is a module of its own. No `go.work`. |
 | API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
+| Generated Go package | Protocol messages live in `genproto/v3/plugin`, with Go package name `pluginproto`, so imports need no alias alongside the runtime `plugin` package. The wire package remains `grafana.plugin.v3`. |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. |
 | App plugins | `plugin.RunConfig(plugin.Config{...})` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
 | App-sdk packages | Keep manifest, resource, routing and client models. Remove `app.Provider`, `app.Config`, `app.App`, `simple.App` and `plugin/appadapter`. A plugin constructs dependencies and registers generated service handlers directly with `plugin.Run`. `routes.NewRouteHandler` adapts a standard HTTP handler to the route service. |
@@ -326,7 +327,7 @@ Done:
   - the middlewares that ran only in the v2 default chain: tenant ID, contextual logger, header
     forwarding and HAR capture (with `backend/harcapture` and `backend/querycapture`).
 
-  `ChunkedDataWriter` now writes `pluginv3.QueryChunkedDataResponse`. Until the next item lands, a
+  `ChunkedDataWriter` now writes `pluginproto.QueryChunkedDataResponse`. Until the next item lands, a
   datasource cannot be served on v3.
 - [x] Drop client-go, watch and native Kubernetes (`6092d0f`, `6be08fb`). The root module no longer
   requires `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`; `tools` used
@@ -384,7 +385,7 @@ Done:
   codegen wrote a route's `…RequestParamsObject` file without formatting it; it is now gofmt'd like
   the other generated files.
 - [x] Serve `DataService` over v3. A plugin answers data queries by implementing
-  `pluginv3.DataServiceServer` (`QueryChunkedData` on the generated request and stream).
+  `pluginproto.DataServiceServer` (`QueryChunkedData` on the generated request and stream).
   `Config.Handlers.DataQuery` registers it as `v3-data` in subprocess and server mode;
   an omitted handler answers `Unimplemented`. Like a health check,
   a data request carries the settings object: a verified token needs its API group or the plugin ID
@@ -494,7 +495,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`), with their handler
   interfaces, `backend.User`, `backend/datasource` (`QueryTypeMux`), `backend/resource`
   (`httpadapter`) and `backend/v0adapter`. Handlers take the generated types
-  (`pluginv3.DataServiceServer`, `DiagnosticsServiceServer`) through the app runtime.
+  (`pluginproto.DataServiceServer`, `DiagnosticsServiceServer`) through the app runtime.
   - Namespace becomes an explicit request field; `OrgID` goes.
   - Plugin ID and version become process-level, known at startup.
   - The user comes from the identity in `context.Context` (`types.AuthInfoFrom`), never from request

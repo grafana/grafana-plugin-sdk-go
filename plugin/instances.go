@@ -12,7 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -24,7 +24,7 @@ import (
 // Do not retain the context or cache caller-specific credentials: handlers receive
 // each caller's context separately. On error, return Close for partial resources
 // needing cleanup, or release them before returning empty ResourceHandlers.
-type InstanceFactory func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error)
+type InstanceFactory func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error)
 
 // InstanceOption configures a managed-instance cache.
 type InstanceOption func(*instanceOptions) error
@@ -122,7 +122,7 @@ func NewInstanceManager(direct Handlers, factory InstanceFactory, options ...Ins
 	}, nil
 }
 
-func parentKey(parent *pluginv3.ResourceObject) (instanceKey, error) {
+func parentKey(parent *pluginproto.ResourceObject) (instanceKey, error) {
 	if parent == nil {
 		return instanceKey{}, status.Error(codes.InvalidArgument, "managed handler requires a parent resource")
 	}
@@ -132,7 +132,7 @@ func parentKey(parent *pluginv3.ResourceObject) (instanceKey, error) {
 	return instanceKey{parent.GetNamespace(), parent.GetGroup(), parent.GetVersion(), parent.GetResource(), parent.GetName(), parent.GetRv()}, nil
 }
 
-func (m *InstanceManager) acquire(ctx context.Context, parent *pluginv3.ResourceObject) (*instanceEntry, error) {
+func (m *InstanceManager) acquire(ctx context.Context, parent *pluginproto.ResourceObject) (*instanceEntry, error) {
 	key, err := parentKey(parent)
 	if err != nil {
 		return nil, err
@@ -169,7 +169,7 @@ func (m *InstanceManager) acquire(ctx context.Context, parent *pluginv3.Resource
 			entry = &instanceEntry{key: key, ready: make(chan struct{}), cancel: cancel}
 			m.entries[key] = entry
 			m.live.Add(1)
-			parentCopy := proto.Clone(parent).(*pluginv3.ResourceObject)
+			parentCopy := proto.Clone(parent).(*pluginproto.ResourceObject)
 			go m.construct(factoryCtx, parentCopy, entry)
 		}
 		entry.refs++
@@ -207,7 +207,7 @@ func (m *InstanceManager) await(ctx context.Context, entry *instanceEntry) (*ins
 	}
 }
 
-func (m *InstanceManager) construct(ctx context.Context, parent *pluginv3.ResourceObject, entry *instanceEntry) {
+func (m *InstanceManager) construct(ctx context.Context, parent *pluginproto.ResourceObject, entry *instanceEntry) {
 	instance, err := invokeInstanceFactory(m.factory, ctx, parent)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -233,7 +233,7 @@ func (m *InstanceManager) construct(ctx context.Context, parent *pluginv3.Resour
 	close(entry.ready)
 }
 
-func invokeInstanceFactory(factory InstanceFactory, ctx context.Context, parent *pluginv3.ResourceObject) (instance ResourceHandlers, err error) {
+func invokeInstanceFactory(factory InstanceFactory, ctx context.Context, parent *pluginproto.ResourceObject) (instance ResourceHandlers, err error) {
 	// Factories run outside the gRPC goroutine, so its recovery interceptor cannot catch them.
 	defer func() {
 		if value := recover(); value != nil {

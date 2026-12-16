@@ -7,7 +7,7 @@
 // 	protoc        (unknown)
 // source: plugin/v3/common.proto
 
-package pluginv3
+package pluginproto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -589,8 +589,8 @@ const file_plugin_v3_common_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"$\n" +
 	"\n" +
 	"StringList\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\tR\x06valuesB\xd0\x01\n" +
-	"\x15com.grafana.plugin.v3B\vCommonProtoZFgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3;pluginv3\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
+	"\x06values\x18\x01 \x03(\tR\x06valuesB\xd4\x01\n" +
+	"\x15com.grafana.plugin.v3B\vCommonProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
 var file_plugin_v3_common_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_plugin_v3_common_proto_goTypes = []any{

@@ -5,7 +5,7 @@ import (
 	"github.com/grafana/authlib/authn"
 	"testing"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -22,36 +22,36 @@ func TestServicesRequireGroupVersion(t *testing.T) {
 			if missing != "group" {
 				version = ""
 			}
-			kind := pluginv3.GroupVersionKind_builder{Group: &group, Version: &version}.Build()
-			parent := pluginv3.ResourceObject_builder{Group: &group, Version: &version}.Build()
+			kind := pluginproto.GroupVersionKind_builder{Group: &group, Version: &version}.Build()
+			parent := pluginproto.ResourceObject_builder{Group: &group, Version: &version}.Build()
 			// These wrappers run even when authentication is disabled for local development.
 			a := serverAuth{insecure: true}
 			server := &authenticationTestServer{check: func(context.Context) error { t.Fatal("invalid request reached handler"); return nil }}
 			admission := authenticatedAdmissionServer{server, a}
-			_, err := admission.AdmissionReview(t.Context(), pluginv3.AdmissionReviewRequest_builder{Kind: kind}.Build())
+			_, err := admission.AdmissionReview(t.Context(), pluginproto.AdmissionReviewRequest_builder{Kind: kind}.Build())
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
 			conversion := authenticatedConversionServer{server, a}
-			_, err = conversion.ConvertObjects(t.Context(), pluginv3.ConvertObjectsRequest_builder{Target: kind}.Build())
+			_, err = conversion.ConvertObjects(t.Context(), pluginproto.ConvertObjectsRequest_builder{Target: kind}.Build())
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
 			route := authenticatedRouteServer{server, a}
-			err = route.CallRoute(pluginv3.CallRouteRequest_builder{Group: &group, Version: &version}.Build(), &authenticationTestStream{ctx: t.Context()})
+			err = route.CallRoute(pluginproto.CallRouteRequest_builder{Group: &group, Version: &version}.Build(), &authenticationTestStream{ctx: t.Context()})
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
-			err = route.CallRoute(pluginv3.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Resource: parent}.Build(), &authenticationTestStream{ctx: t.Context()})
+			err = route.CallRoute(pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Resource: parent}.Build(), &authenticationTestStream{ctx: t.Context()})
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
 			health := authenticatedDiagnosticsServer{server, a}
-			_, err = health.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: parent}.Build())
+			_, err = health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
 			data := authenticatedDataServer{server, a}
-			err = data.QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: parent}.Build(), validationDataStream{ctx: t.Context()})
+			err = data.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), validationDataStream{ctx: t.Context()})
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
-			err = data.QueryChunkedData(&pluginv3.QueryChunkedDataRequest{}, validationDataStream{ctx: t.Context()})
+			err = data.QueryChunkedData(&pluginproto.QueryChunkedDataRequest{}, validationDataStream{ctx: t.Context()})
 			require.Equal(t, codes.InvalidArgument, status.Code(err))
 		})
 	}
 }
 
 type validationDataStream struct {
-	grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]
+	grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]
 	ctx context.Context
 }
 
@@ -61,9 +61,9 @@ func TestProcessDiagnosticsNeedNoGroupVersion(t *testing.T) {
 	calls := 0
 	server := &authenticationTestServer{check: func(context.Context) error { calls++; return nil }}
 	diagnostics := authenticatedDiagnosticsServer{server, serverAuth{insecure: true}}
-	_, err := diagnostics.CheckHealth(t.Context(), &pluginv3.CheckHealthRequest{})
+	_, err := diagnostics.CheckHealth(t.Context(), &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
-	_, err = diagnostics.CollectMetrics(t.Context(), &pluginv3.CollectMetricsRequest{})
+	_, err = diagnostics.CollectMetrics(t.Context(), &pluginproto.CollectMetricsRequest{})
 	require.NoError(t, err)
 	require.Equal(t, 2, calls)
 }
@@ -77,16 +77,16 @@ func TestClientRejectsMissingVersionBeforeExchange(t *testing.T) {
 		}),
 	})
 	require.NoError(t, err)
-	kind := pluginv3.GroupVersionKind_builder{Group: new("example.app")}.Build()
-	parent := pluginv3.ResourceObject_builder{Group: new("example.app")}.Build()
-	_, err = client.AdmissionReview(t.Context(), pluginv3.AdmissionReviewRequest_builder{Kind: kind}.Build())
+	kind := pluginproto.GroupVersionKind_builder{Group: new("example.app")}.Build()
+	parent := pluginproto.ResourceObject_builder{Group: new("example.app")}.Build()
+	_, err = client.AdmissionReview(t.Context(), pluginproto.AdmissionReviewRequest_builder{Kind: kind}.Build())
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
-	_, err = client.ConvertObjects(t.Context(), pluginv3.ConvertObjectsRequest_builder{Target: kind}.Build())
+	_, err = client.ConvertObjects(t.Context(), pluginproto.ConvertObjectsRequest_builder{Target: kind}.Build())
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
-	_, err = client.CallRoute(t.Context(), pluginv3.CallRouteRequest_builder{Group: new("example.app")}.Build())
+	_, err = client.CallRoute(t.Context(), pluginproto.CallRouteRequest_builder{Group: new("example.app")}.Build())
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
-	_, err = client.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: parent}.Build())
+	_, err = client.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
-	_, err = client.QueryChunkedData(t.Context(), pluginv3.QueryChunkedDataRequest_builder{Resource: parent}.Build())
+	_, err = client.QueryChunkedData(t.Context(), pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build())
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
 }

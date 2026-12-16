@@ -15,7 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
 func TestQueryChunkedData(t *testing.T) {
@@ -26,16 +26,16 @@ func TestQueryChunkedData(t *testing.T) {
 	defer cancel()
 	before := counterValue(t, "testapp_queries_total")
 
-	query := func(refID, model string) *pluginv3.DataQuery {
-		return pluginv3.DataQuery_builder{
+	query := func(refID, model string) *pluginproto.DataQuery {
+		return pluginproto.DataQuery_builder{
 			RefId:     new(refID),
-			TimeRange: pluginv3.TimeRange_builder{FromEpochMs: new(int64(0)), ToEpochMs: new(int64(60_000))}.Build(),
+			TimeRange: pluginproto.TimeRange_builder{FromEpochMs: new(int64(0)), ToEpochMs: new(int64(60_000))}.Build(),
 			Json:      []byte(model),
 		}.Build()
 	}
-	stream, err := c.data.QueryChunkedData(c.as(t, ctx, "alice", "default"), pluginv3.QueryChunkedDataRequest_builder{
-		Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build(),
-		Queries: []*pluginv3.DataQuery{
+	stream, err := c.data.QueryChunkedData(c.as(t, ctx, "alice", "default"), pluginproto.QueryChunkedDataRequest_builder{
+		Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build(),
+		Queries: []*pluginproto.DataQuery{
 			query("A", `{"chunks": 3, "rows": 2, "delayMs": 1}`),
 			query("B", `{"chunks": 1, "rows": 1, "delayMs": 0, "error": "boom"}`),
 			query("C", `{"chunks": 0}`),
@@ -43,7 +43,7 @@ func TestQueryChunkedData(t *testing.T) {
 	}.Build())
 	require.NoError(t, err)
 
-	chunks := map[string][]*pluginv3.QueryChunkedDataResponse{}
+	chunks := map[string][]*pluginproto.QueryChunkedDataResponse{}
 	for {
 		chunk, err := stream.Recv()
 		if errors.Is(err, io.EOF) {
@@ -57,7 +57,7 @@ func TestQueryChunkedData(t *testing.T) {
 	require.Len(t, a, 3)
 	for _, chunk := range a {
 		require.Equal(t, "wave", chunk.GetFrameId())
-		require.Equal(t, pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON, chunk.GetFormat())
+		require.Equal(t, pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON, chunk.GetFormat())
 		require.EqualValues(t, http.StatusOK, chunk.GetStatus())
 	}
 	var first data.Frame
@@ -87,18 +87,18 @@ func TestQuerySettings(t *testing.T) {
 	c := serveWithOptions(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	query := func(settings *pluginv3.ResourceObject) []*pluginv3.QueryChunkedDataResponse {
+	query := func(settings *pluginproto.ResourceObject) []*pluginproto.QueryChunkedDataResponse {
 		t.Helper()
-		stream, err := c.data.QueryChunkedData(ctx, pluginv3.QueryChunkedDataRequest_builder{
+		stream, err := c.data.QueryChunkedData(ctx, pluginproto.QueryChunkedDataRequest_builder{
 			Resource: settings,
-			Format:   pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON.Enum(),
-			Queries: []*pluginv3.DataQuery{
-				pluginv3.DataQuery_builder{RefId: new("A"), Json: []byte(`{"chunks": 1, "rows": 5, "delayMs": 0}`)}.Build(),
-				pluginv3.DataQuery_builder{RefId: new("B"), Json: []byte(`{"chunks": 1, "rows": 5, "delayMs": 0}`)}.Build(),
+			Format:   pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON.Enum(),
+			Queries: []*pluginproto.DataQuery{
+				pluginproto.DataQuery_builder{RefId: new("A"), Json: []byte(`{"chunks": 1, "rows": 5, "delayMs": 0}`)}.Build(),
+				pluginproto.DataQuery_builder{RefId: new("B"), Json: []byte(`{"chunks": 1, "rows": 5, "delayMs": 0}`)}.Build(),
 			},
 		}.Build())
 		require.NoError(t, err)
-		var chunks []*pluginv3.QueryChunkedDataResponse
+		var chunks []*pluginproto.QueryChunkedDataResponse
 		for {
 			chunk, err := stream.Recv()
 			if errors.Is(err, io.EOF) {
@@ -137,7 +137,7 @@ func TestQuerySettings(t *testing.T) {
 func TestDataServiceNotConfigured(t *testing.T) {
 	require.Nil(t, newConfig(t).Handlers.DataQuery)
 	c := serve(t)
-	stream, err := c.data.QueryChunkedData(t.Context(), &pluginv3.QueryChunkedDataRequest{})
+	stream, err := c.data.QueryChunkedData(t.Context(), &pluginproto.QueryChunkedDataRequest{})
 	require.NoError(t, err)
 	_, err = stream.Recv()
 	require.Equal(t, codes.Unimplemented, status.Code(err))

@@ -33,7 +33,7 @@ to `instances.Close`.
 A factory returns:
 
 ```go
-type InstanceFactory func(context.Context, *pluginv3.ResourceObject) (plugin.ResourceHandlers, error)
+type InstanceFactory func(context.Context, *pluginproto.ResourceObject) (plugin.ResourceHandlers, error)
 
 // A typical factory result:
 return plugin.ResourceHandlers{

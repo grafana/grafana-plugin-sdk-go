@@ -14,10 +14,10 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
-var _ pluginv3.DataServiceServer = (*handlers)(nil)
+var _ pluginproto.DataServiceServer = (*handlers)(nil)
 
 // Query is the model of a data query, in DataQuery.json. Every field is optional.
 type Query struct {
@@ -43,7 +43,7 @@ const (
 // several chunks with a delay between them, so a client can watch the rows arrive. The queries run
 // at the same time, so their chunks interleave. The settings scale the wave and give its unit;
 // invalid settings are each query's error.
-func (a *handlers) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (a *handlers) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	ctx := stream.Context()
 	w := backend.NewChunkedDataWriter(frameFormat(req.GetFormat()), stream.Send)
 
@@ -71,7 +71,7 @@ func (a *handlers) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, strea
 
 // runQuery writes the chunks of one query. A bad query is the query's error, not the request's:
 // only a failed write, or a canceled request, fails the stream.
-func runQuery(ctx context.Context, w backend.ChunkedDataWriter, settings Settings, q *pluginv3.DataQuery) error {
+func runQuery(ctx context.Context, w backend.ChunkedDataWriter, settings Settings, q *pluginproto.DataQuery) error {
 	refID := q.GetRefId()
 	model := Query{Chunks: defaultChunks, Rows: defaultRows, DelayMS: defaultDelayMS}
 	if len(q.GetJson()) > 0 {
@@ -121,7 +121,7 @@ func runQuery(ctx context.Context, w backend.ChunkedDataWriter, settings Setting
 }
 
 // timeRange returns the query's time range, or the last hour if it has none.
-func timeRange(tr *pluginv3.TimeRange) (time.Time, time.Time) {
+func timeRange(tr *pluginproto.TimeRange) (time.Time, time.Time) {
 	if tr.GetToEpochMs() <= tr.GetFromEpochMs() {
 		to := time.Now()
 		return to.Add(-time.Hour), to
@@ -131,8 +131,8 @@ func timeRange(tr *pluginv3.TimeRange) (time.Time, time.Time) {
 
 // frameFormat maps the requested format to the chunked writer's. Arrow, or no preference, means
 // Arrow if the plugin imports data/arrow. The test app does not, so it always answers with JSON.
-func frameFormat(f pluginv3.DataFrameFormat) backend.DataFrameFormat {
-	if f == pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON {
+func frameFormat(f pluginproto.DataFrameFormat) backend.DataFrameFormat {
+	if f == pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON {
 		return backend.DataFrameFormat_JSON
 	}
 	return backend.DataFrameFormat_ARROW

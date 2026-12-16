@@ -23,7 +23,7 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 
@@ -33,11 +33,11 @@ import (
 
 // clients calls the test app over the grafana.plugin.v3 services.
 type clients struct {
-	admission   pluginv3.AdmissionServiceClient
-	conversion  pluginv3.ConversionServiceClient
-	route       pluginv3.RouteServiceClient
-	diagnostics pluginv3.DiagnosticsServiceClient
-	data        pluginv3.DataServiceClient
+	admission   pluginproto.AdmissionServiceClient
+	conversion  pluginproto.ConversionServiceClient
+	route       pluginproto.RouteServiceClient
+	diagnostics pluginproto.DiagnosticsServiceClient
+	data        pluginproto.DataServiceClient
 	signer      jose.Signer
 }
 
@@ -83,11 +83,11 @@ func serveWithOptions(t *testing.T, setup plugin.Config) clients {
 	require.NoError(t, err)
 
 	return clients{
-		admission:   pluginv3.NewAdmissionServiceClient(conn),
-		conversion:  pluginv3.NewConversionServiceClient(conn),
-		route:       pluginv3.NewRouteServiceClient(conn),
-		diagnostics: pluginv3.NewDiagnosticsServiceClient(conn),
-		data:        pluginv3.NewDataServiceClient(conn),
+		admission:   pluginproto.NewAdmissionServiceClient(conn),
+		conversion:  pluginproto.NewConversionServiceClient(conn),
+		route:       pluginproto.NewRouteServiceClient(conn),
+		diagnostics: pluginproto.NewDiagnosticsServiceClient(conn),
+		data:        pluginproto.NewDataServiceClient(conn),
 		signer:      signer,
 	}
 }
@@ -125,33 +125,33 @@ func TestCheckHealth(t *testing.T) {
 	c := serve(t)
 	ctx := context.Background()
 
-	res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
+	res, err := c.diagnostics.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
-	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.Contains(t, res.GetMessage(), "nobody")
 
-	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
+	res, err = c.diagnostics.CheckHealth(c.as(t, ctx, "alice", "default"), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
-	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.JSONEq(t, `{"namespace":"default","user":"alice","amplitude":1}`, string(res.GetJsonDetails()))
 
 	t.Run("with a settings object", func(t *testing.T) {
-		res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{
+		res, err := c.diagnostics.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
 			Resource: settingsObject(`{"amplitude": 2.5}`),
 		}.Build())
 		require.NoError(t, err)
-		require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+		require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 		require.JSONEq(t, `{"namespace":"default","user":"nobody (no access token)",
 			"resource":{"name":"instance","resourceVersion":"7"},"amplitude":2.5}`, string(res.GetJsonDetails()))
 	})
 
 	t.Run("invalid settings fail the check", func(t *testing.T) {
 		for _, jsonData := range []string{`{"amplitude": 0}`, `{"amplitude": "loud"}`} {
-			res, err := c.diagnostics.CheckHealth(ctx, pluginv3.CheckHealthRequest_builder{
+			res, err := c.diagnostics.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
 				Resource: settingsObject(jsonData),
 			}.Build())
 			require.NoError(t, err)
-			require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus(), jsonData)
+			require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus(), jsonData)
 			require.Contains(t, res.GetMessage(), "settings:", jsonData)
 		}
 	})
@@ -177,12 +177,12 @@ func TestCheckHealthUpstream(t *testing.T) {
 			require.NoError(t, err)
 			obj := settingsObject(string(data))
 			obj.SetDecryptedSecureValues(map[string]string{"basicAuthPassword": "upstream-password", "httpHeaderValue1": "upstream-key"})
-			res, err := c.diagnostics.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: obj}.Build())
+			res, err := c.diagnostics.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: obj}.Build())
 			require.NoError(t, err)
 			if code == http.StatusOK {
-				require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+				require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 			} else {
-				require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
+				require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus())
 				require.Contains(t, res.GetMessage(), "HTTP 503")
 			}
 		})
@@ -190,11 +190,11 @@ func TestCheckHealthUpstream(t *testing.T) {
 }
 
 // settingsObject is the app's settings object in the default namespace, with jsonData.
-func settingsObject(jsonData string) *pluginv3.ResourceObject {
+func settingsObject(jsonData string) *pluginproto.ResourceObject {
 	raw := `{"apiVersion": "testapp.grafana.app/v0alpha1", "kind": "Settings",
 		"metadata": {"name": "instance", "namespace": "default", "resourceVersion": "7"},
 		"spec": {"enabled": true, "jsonData": ` + jsonData + `}}`
-	return pluginv3.ResourceObject_builder{
+	return pluginproto.ResourceObject_builder{
 		Group:     new("testapp.grafana.app"),
 		Version:   new("v0alpha1"),
 		Kind:      new("Settings"),
@@ -208,11 +208,11 @@ func settingsObject(jsonData string) *pluginv3.ResourceObject {
 func TestAdmission(t *testing.T) {
 	c := serve(t)
 	ctx := context.Background()
-	review := func(object []byte) *pluginv3.AdmissionReviewResponse {
+	review := func(object []byte) *pluginproto.AdmissionReviewResponse {
 		t.Helper()
-		res, err := c.admission.AdmissionReview(ctx, pluginv3.AdmissionReviewRequest_builder{
-			Operation:   pluginv3.AdmissionReviewRequest_OPERATION_CREATE.Enum(),
-			Kind:        pluginv3.GroupVersionKind_builder{Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Kind: new("Widget")}.Build(),
+		res, err := c.admission.AdmissionReview(ctx, pluginproto.AdmissionReviewRequest_builder{
+			Operation:   pluginproto.AdmissionReviewRequest_OPERATION_CREATE.Enum(),
+			Kind:        pluginproto.GroupVersionKind_builder{Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Kind: new("Widget")}.Build(),
 			ObjectBytes: object,
 		}.Build())
 		require.NoError(t, err)
@@ -248,8 +248,8 @@ func TestConversion(t *testing.T) {
 	c := serve(t)
 	convert := func(object []byte, version string) []byte {
 		t.Helper()
-		res, err := c.conversion.ConvertObjects(context.Background(), pluginv3.ConvertObjectsRequest_builder{
-			Target:  pluginv3.GroupVersionKind_builder{Group: new(testappv1.APIGroup), Version: new(version), Kind: new("Widget")}.Build(),
+		res, err := c.conversion.ConvertObjects(context.Background(), pluginproto.ConvertObjectsRequest_builder{
+			Target:  pluginproto.GroupVersionKind_builder{Group: new(testappv1.APIGroup), Version: new(version), Kind: new("Widget")}.Build(),
 			Objects: [][]byte{object},
 		}.Build())
 		require.NoError(t, err)
@@ -279,7 +279,7 @@ func TestConversion(t *testing.T) {
 }
 
 // callRoute calls a route and returns its status code and body.
-func (c clients) callRoute(t *testing.T, ctx context.Context, req *pluginv3.CallRouteRequest) (int32, []byte) {
+func (c clients) callRoute(t *testing.T, ctx context.Context, req *pluginproto.CallRouteRequest) (int32, []byte) {
 	t.Helper()
 	stream, err := c.route.CallRoute(ctx, req)
 	require.NoError(t, err)
@@ -304,7 +304,7 @@ func TestRoutes(t *testing.T) {
 	group, version := new(testappv1.APIGroup), new(testappv1.APIVersion)
 
 	t.Run("namespaced route on the version", func(t *testing.T) {
-		code, body := c.callRoute(t, c.as(t, ctx, "alice", "default"), pluginv3.CallRouteRequest_builder{
+		code, body := c.callRoute(t, c.as(t, ctx, "alice", "default"), pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Path: new("hello"), Method: new("GET"),
 			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
@@ -312,7 +312,7 @@ func TestRoutes(t *testing.T) {
 		require.Equal(t, int32(200), code, string(body))
 		require.JSONEq(t, `{"message":"Hello, alice!","namespace":"default","user":"alice"}`, string(body))
 
-		_, body = c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+		_, body = c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Path: new("hello"), Method: new("GET"),
 			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello?name=Bob"),
@@ -321,7 +321,7 @@ func TestRoutes(t *testing.T) {
 	})
 
 	t.Run("cluster-scoped route on the version", func(t *testing.T) {
-		code, body := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+		code, body := c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version,
 			Path: new("echo"), Method: new("POST"),
 			Url:  new("/apis/testapp.grafana.app/v1/echo"),
@@ -330,7 +330,7 @@ func TestRoutes(t *testing.T) {
 		require.Equal(t, int32(200), code, string(body))
 		require.JSONEq(t, `{"message":"ping","length":4}`, string(body))
 
-		code, _ = c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+		code, _ = c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version,
 			Path: new("echo"), Method: new("POST"),
 			Url:  new("/apis/testapp.grafana.app/v1/echo"),
@@ -340,9 +340,9 @@ func TestRoutes(t *testing.T) {
 	})
 
 	t.Run("route on a widget", func(t *testing.T) {
-		code, body := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+		code, body := c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
-			Resource: pluginv3.ResourceObject_builder{
+			Resource: pluginproto.ResourceObject_builder{
 				Group: group, Version: version, Namespace: new("default"),
 				Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
 				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge, "blue", "round"),
@@ -355,7 +355,7 @@ func TestRoutes(t *testing.T) {
 	})
 
 	t.Run("unknown route", func(t *testing.T) {
-		code, _ := c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+		code, _ := c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Path: new("nope"), Method: new("GET"),
 			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/nope"),
@@ -367,13 +367,13 @@ func TestRoutes(t *testing.T) {
 func TestMetrics(t *testing.T) {
 	c := serve(t)
 	ctx := context.Background()
-	c.callRoute(t, ctx, pluginv3.CallRouteRequest_builder{
+	c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
 		Path: new("hello"), Method: new("GET"),
 		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
 	}.Build())
 
-	res, err := c.diagnostics.CollectMetrics(ctx, &pluginv3.CollectMetricsRequest{})
+	res, err := c.diagnostics.CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
 	require.NoError(t, err)
 	text := string(res.GetMetrics())
 	require.Contains(t, text, `testapp_route_calls_total{route="hello"}`)
@@ -431,9 +431,9 @@ func TestManagedWidgetRevisions(t *testing.T) {
 		{"1", original, "Original"}, {"1", original, "Original"},
 		{"2", updated, "Updated"}, {"1", original, "Original"},
 	} {
-		code, body := c.callRoute(t, t.Context(), pluginv3.CallRouteRequest_builder{
+		code, body := c.callRoute(t, t.Context(), pluginproto.CallRouteRequest_builder{
 			Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"),
-			Resource: pluginv3.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"), Resource: new("widgets"), Name: new("w1"), Rv: new(tc.rv), Raw: tc.raw}.Build(),
+			Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"), Resource: new("widgets"), Name: new("w1"), Rv: new(tc.rv), Raw: tc.raw}.Build(),
 			Path:     new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
 		}.Build())
 		require.Equal(t, int32(200), code, string(body))
@@ -443,11 +443,11 @@ func TestManagedWidgetRevisions(t *testing.T) {
 
 func TestSettingsResourceRoute(t *testing.T) {
 	c := serve(t)
-	code, body := c.callRoute(t, context.Background(), pluginv3.CallRouteRequest_builder{
+	code, body := c.callRoute(t, context.Background(), pluginproto.CallRouteRequest_builder{
 		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
 		Path: new("resources/test"), Method: new("GET"),
 		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test"),
-		Resource: pluginv3.ResourceObject_builder{
+		Resource: pluginproto.ResourceObject_builder{
 			Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"), Resource: new("app"), Name: new("instance"), Rv: new("1"),
 			Raw: []byte(`{"apiVersion":"testapp.grafana.app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default"},"spec":{"endpoint":"https://example.com"}}`),
 		}.Build(),
@@ -458,7 +458,7 @@ func TestSettingsResourceRoute(t *testing.T) {
 
 func TestSettingsResourceCatchAll(t *testing.T) {
 	c := serve(t)
-	code, body := c.callRoute(t, t.Context(), pluginv3.CallRouteRequest_builder{
+	code, body := c.callRoute(t, t.Context(), pluginproto.CallRouteRequest_builder{
 		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
 		Path: new("resources/test/a/b/c"), Method: new("GET"),
 		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test/a/b/c"),
@@ -475,11 +475,11 @@ func TestDeclaredHealthDetails(t *testing.T) {
 	c := serve(t)
 	for _, resource := range []string{"app", "datasources"} {
 		t.Run(resource, func(t *testing.T) {
-			response, err := c.diagnostics.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{
+			response, err := c.diagnostics.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{
 				Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"), Resource: new(resource), Name: new("instance"),
 			}.Build()}.Build())
 			require.NoError(t, err)
-			require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, response.GetStatus())
+			require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, response.GetStatus())
 			require.JSONEq(t, `{"application":"testapp","features":{"rulerApiEnabled":false}}`, string(response.GetJsonDetails()))
 		})
 	}

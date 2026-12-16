@@ -16,12 +16,12 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 )
 
-func instanceParent(name string) *pluginv3.ResourceObject {
-	return pluginv3.ResourceObject_builder{
+func instanceParent(name string) *pluginproto.ResourceObject {
+	return pluginproto.ResourceObject_builder{
 		Namespace: new("tenant-a"), Group: new("example.grafana.app"), Version: new("v1"),
 		Resource: new("settings"), Name: new(name), Rv: new("1"), Raw: []byte(`{"spec":{}}`),
 	}.Build()
@@ -38,11 +38,11 @@ func instanceManager(t *testing.T, capacity int, factory InstanceFactory) *Insta
 func TestInstanceConfig(t *testing.T) {
 	_, err := NewInstanceManager(Handlers{}, nil)
 	require.ErrorContains(t, err, "factory")
-	_, err = NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	_, err = NewInstanceManager(Handlers{}, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{}, nil
 	}, WithInstanceCapacity(-1))
 	require.ErrorContains(t, err, "capacity")
-	m := instanceManager(t, 0, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 0, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{}, nil
 	})
 	require.Equal(t, 128, m.capacity)
@@ -50,7 +50,7 @@ func TestInstanceConfig(t *testing.T) {
 
 func TestInstanceKeyAndParentCopy(t *testing.T) {
 	var made atomic.Int32
-	m := instanceManager(t, 20, func(_ context.Context, parent *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 20, func(_ context.Context, parent *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		made.Add(1)
 		parent.SetRaw([]byte(`{"changed":true}`))
 		parent.SetName("changed")
@@ -60,7 +60,7 @@ func TestInstanceKeyAndParentCopy(t *testing.T) {
 	parent := instanceParent("a")
 	parent.SetDecryptedSecureValues(map[string]string{"password": "original"})
 	before := proto.Clone(parent)
-	use := func(obj *pluginv3.ResourceObject) {
+	use := func(obj *pluginproto.ResourceObject) {
 		t.Helper()
 		entry, err := m.acquire(t.Context(), obj)
 		require.NoError(t, err)
@@ -70,15 +70,15 @@ func TestInstanceKeyAndParentCopy(t *testing.T) {
 	use(parent)
 	require.EqualValues(t, 1, made.Load())
 	require.True(t, proto.Equal(parent, before))
-	for _, change := range []func(*pluginv3.ResourceObject){
-		func(p *pluginv3.ResourceObject) { p.SetNamespace("tenant-b") },
-		func(p *pluginv3.ResourceObject) { p.SetGroup("other.grafana.app") },
-		func(p *pluginv3.ResourceObject) { p.SetResource("other-settings") },
-		func(p *pluginv3.ResourceObject) { p.SetName("b") },
-		func(p *pluginv3.ResourceObject) { p.SetRv("2") },
-		func(p *pluginv3.ResourceObject) { p.SetVersion("v2") },
+	for _, change := range []func(*pluginproto.ResourceObject){
+		func(p *pluginproto.ResourceObject) { p.SetNamespace("tenant-b") },
+		func(p *pluginproto.ResourceObject) { p.SetGroup("other.grafana.app") },
+		func(p *pluginproto.ResourceObject) { p.SetResource("other-settings") },
+		func(p *pluginproto.ResourceObject) { p.SetName("b") },
+		func(p *pluginproto.ResourceObject) { p.SetRv("2") },
+		func(p *pluginproto.ResourceObject) { p.SetVersion("v2") },
 	} {
-		obj := proto.Clone(parent).(*pluginv3.ResourceObject)
+		obj := proto.Clone(parent).(*pluginproto.ResourceObject)
 		change(obj)
 		use(obj)
 	}
@@ -109,7 +109,7 @@ func TestInstanceKeyAndParentCopy(t *testing.T) {
 func TestInstanceLRUAndLeases(t *testing.T) {
 	closed := make(chan string, 10)
 	var made atomic.Int32
-	m := instanceManager(t, 2, func(_ context.Context, parent *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 2, func(_ context.Context, parent *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		made.Add(1)
 		return ResourceHandlers{Close: func() error { closed <- parent.GetName(); return nil }}, nil
 	})
@@ -157,7 +157,7 @@ func receive[T any](t *testing.T, ch <-chan T) T {
 	return zero
 }
 
-func waitForRefs(t *testing.T, m *InstanceManager, parent *pluginv3.ResourceObject, refs int) {
+func waitForRefs(t *testing.T, m *InstanceManager, parent *pluginproto.ResourceObject, refs int) {
 	t.Helper()
 	key, err := parentKey(parent)
 	require.NoError(t, err)
@@ -171,7 +171,7 @@ func waitForRefs(t *testing.T, m *InstanceManager, parent *pluginv3.ResourceObje
 func TestInstanceConcurrentConstructionAndCallerCancellation(t *testing.T) {
 	entered, proceed := make(chan struct{}), make(chan struct{})
 	var made atomic.Int32
-	m := instanceManager(t, 1, func(ctx context.Context, _ *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 1, func(ctx context.Context, _ *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		made.Add(1)
 		close(entered)
 		select {
@@ -213,7 +213,7 @@ func TestInstanceConcurrentConstructionAndCallerCancellation(t *testing.T) {
 func TestInstanceCanceledConstructionRetriesAfterExit(t *testing.T) {
 	canceled, finish := make(chan struct{}), make(chan struct{})
 	var made atomic.Int32
-	m := instanceManager(t, 1, func(ctx context.Context, _ *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 1, func(ctx context.Context, _ *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		if made.Add(1) == 1 {
 			<-ctx.Done()
 			close(canceled)
@@ -244,7 +244,7 @@ func TestInstanceFactoryFailures(t *testing.T) {
 		t.Run(fail, func(t *testing.T) {
 			var made, cleaned atomic.Int32
 			want := errors.New("failed to connect")
-			m := instanceManager(t, 1, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+			m := instanceManager(t, 1, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 				if made.Add(1) > 1 {
 					return ResourceHandlers{}, nil
 				}
@@ -275,7 +275,7 @@ func TestInstanceFactoryFailures(t *testing.T) {
 func TestInstanceCloseCancelsFactoryAndWaitsForLeases(t *testing.T) {
 	canceled := make(chan struct{})
 	closed := make(chan string, 2)
-	m, err := NewInstanceManager(Handlers{}, func(ctx context.Context, parent *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m, err := NewInstanceManager(Handlers{}, func(ctx context.Context, parent *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		if parent.GetName() == "building" {
 			<-ctx.Done()
 			close(canceled)
@@ -307,7 +307,7 @@ func TestInstanceCloseCancelsFactoryAndWaitsForLeases(t *testing.T) {
 
 func TestInstanceCloseErrors(t *testing.T) {
 	want := errors.New("cleanup failed")
-	m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{Close: func() error { return want }}, nil
 	})
 	require.NoError(t, err)
@@ -333,51 +333,51 @@ func (s instanceStream[T]) Send(value *T) error {
 }
 
 type instanceServices struct {
-	pluginv3.UnimplementedDataServiceServer
-	pluginv3.UnimplementedRouteServiceServer
-	data  func(*pluginv3.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error
-	route func(*pluginv3.CallRouteRequest, grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error
+	pluginproto.UnimplementedDataServiceServer
+	pluginproto.UnimplementedRouteServiceServer
+	data  func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error
+	route func(*pluginproto.CallRouteRequest, grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error
 }
 
-func (h *instanceServices) QueryChunkedData(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+func (h *instanceServices) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	return h.data(req, stream)
 }
-func (h *instanceServices) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+func (h *instanceServices) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
 	return h.route(req, stream)
 }
 
 func TestInstanceHandlerDispatchAndRouteScope(t *testing.T) {
 	var made atomic.Int32
 	type callerKey struct{}
-	m := instanceManager(t, 2, func(_ context.Context, parent *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 2, func(_ context.Context, parent *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		made.Add(1)
 		service := &instanceServices{
-			data: func(req *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
-				return stream.Send(pluginv3.QueryChunkedDataResponse_builder{RefId: new(req.GetQueries()[0].GetRefId())}.Build())
+			data: func(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
+				return stream.Send(pluginproto.QueryChunkedDataResponse_builder{RefId: new(req.GetQueries()[0].GetRefId())}.Build())
 			},
-			route: func(_ *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
-				return stream.Send(pluginv3.CallRouteResponse_builder{Body: []byte(parent.GetNamespace())}.Build())
+			route: func(_ *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
+				return stream.Send(pluginproto.CallRouteResponse_builder{Body: []byte(parent.GetNamespace())}.Build())
 			},
 		}
-		health := HealthCheckFunc(func(ctx context.Context, _ *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
-			return pluginv3.CheckHealthResponse_builder{Message: new(fmt.Sprint(ctx.Value(callerKey{})))}.Build(), nil
+		health := HealthCheckFunc(func(ctx context.Context, _ *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+			return pluginproto.CheckHealthResponse_builder{Message: new(fmt.Sprint(ctx.Value(callerKey{})))}.Build(), nil
 		})
 		return ResourceHandlers{DataQuery: service, RouteHandler: service, Health: health}, nil
 	})
 	parent := instanceParent("a")
 	for _, caller := range []string{"alice", "bob"} {
-		res, err := m.Health().CheckHealth(context.WithValue(t.Context(), callerKey{}, caller), pluginv3.CheckHealthRequest_builder{Resource: parent}.Build())
+		res, err := m.Health().CheckHealth(context.WithValue(t.Context(), callerKey{}, caller), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 		require.NoError(t, err)
 		require.Equal(t, caller, res.GetMessage())
 	}
 	var ref string
-	err := m.DataQuery().QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: parent, Queries: []*pluginv3.DataQuery{pluginv3.DataQuery_builder{RefId: new("A")}.Build()}}.Build(), instanceStream[pluginv3.QueryChunkedDataResponse]{ctx: t.Context(), send: func(res *pluginv3.QueryChunkedDataResponse) error { ref = res.GetRefId(); return nil }})
+	err := m.DataQuery().QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent, Queries: []*pluginproto.DataQuery{pluginproto.DataQuery_builder{RefId: new("A")}.Build()}}.Build(), instanceStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context(), send: func(res *pluginproto.QueryChunkedDataResponse) error { ref = res.GetRefId(); return nil }})
 	require.NoError(t, err)
 	require.Equal(t, "A", ref)
-	routeParent := proto.Clone(parent).(*pluginv3.ResourceObject)
-	req := pluginv3.CallRouteRequest_builder{Resource: routeParent, Group: new(parent.GetGroup()), Version: new(parent.GetVersion()), Namespace: new(parent.GetNamespace())}.Build()
+	routeParent := proto.Clone(parent).(*pluginproto.ResourceObject)
+	req := pluginproto.CallRouteRequest_builder{Resource: routeParent, Group: new(parent.GetGroup()), Version: new(parent.GetVersion()), Namespace: new(parent.GetNamespace())}.Build()
 	var body string
-	stream := instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context(), send: func(res *pluginv3.CallRouteResponse) error { body = string(res.GetBody()); return nil }}
+	stream := instanceStream[pluginproto.CallRouteResponse]{ctx: t.Context(), send: func(res *pluginproto.CallRouteResponse) error { body = string(res.GetBody()); return nil }}
 	require.NoError(t, m.RouteHandler().CallRoute(req, stream))
 	require.Equal(t, "tenant-a", body)
 	require.EqualValues(t, 1, made.Load())
@@ -396,27 +396,27 @@ func TestInstanceStreamKeepsLeaseUntilReturn(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			entered, finish, closed := make(chan struct{}), make(chan struct{}), make(chan string, 2)
 			service := &instanceServices{
-				data: func(_ *pluginv3.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+				data: func(_ *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 					close(entered)
 					<-finish
-					return stream.Send(&pluginv3.QueryChunkedDataResponse{})
+					return stream.Send(&pluginproto.QueryChunkedDataResponse{})
 				},
-				route: func(_ *pluginv3.CallRouteRequest, stream grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+				route: func(_ *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
 					close(entered)
 					<-finish
-					return stream.Send(&pluginv3.CallRouteResponse{})
+					return stream.Send(&pluginproto.CallRouteResponse{})
 				},
 			}
-			m := instanceManager(t, 1, func(_ context.Context, parent *pluginv3.ResourceObject) (ResourceHandlers, error) {
+			m := instanceManager(t, 1, func(_ context.Context, parent *pluginproto.ResourceObject) (ResourceHandlers, error) {
 				return ResourceHandlers{DataQuery: service, RouteHandler: service, Close: func() error { closed <- parent.GetName(); return nil }}, nil
 			})
 			result := make(chan error, 1)
 			sendErr := errors.New("stream closed")
 			go func() {
 				if kind == "data" {
-					result <- m.DataQuery().QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: instanceParent("a")}.Build(), instanceStream[pluginv3.QueryChunkedDataResponse]{ctx: t.Context(), send: func(*pluginv3.QueryChunkedDataResponse) error { return sendErr }})
+					result <- m.DataQuery().QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: instanceParent("a")}.Build(), instanceStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context(), send: func(*pluginproto.QueryChunkedDataResponse) error { return sendErr }})
 				} else {
-					result <- m.RouteHandler().CallRoute(pluginv3.CallRouteRequest_builder{Resource: instanceParent("a"), Namespace: new("tenant-a")}.Build(), instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context(), send: func(*pluginv3.CallRouteResponse) error { return sendErr }})
+					result <- m.RouteHandler().CallRoute(pluginproto.CallRouteRequest_builder{Resource: instanceParent("a"), Namespace: new("tenant-a")}.Build(), instanceStream[pluginproto.CallRouteResponse]{ctx: t.Context(), send: func(*pluginproto.CallRouteResponse) error { return sendErr }})
 				}
 			}()
 			receive(t, entered)
@@ -436,19 +436,19 @@ func TestInstanceStreamKeepsLeaseUntilReturn(t *testing.T) {
 }
 
 func TestInstanceMissingService(t *testing.T) {
-	m := instanceManager(t, 1, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 1, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{}, nil
 	})
 	parent := instanceParent("a")
-	_, err := m.Health().CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: parent}.Build())
+	_, err := m.Health().CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 	require.Equal(t, codes.Unimplemented, status.Code(err))
-	require.Equal(t, codes.Unimplemented, status.Code(m.DataQuery().QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: parent}.Build(), instanceStream[pluginv3.QueryChunkedDataResponse]{ctx: t.Context()})))
-	require.Equal(t, codes.Unimplemented, status.Code(m.RouteHandler().CallRoute(pluginv3.CallRouteRequest_builder{Resource: parent, Namespace: new("tenant-a")}.Build(), instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context()})))
+	require.Equal(t, codes.Unimplemented, status.Code(m.DataQuery().QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), instanceStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})))
+	require.Equal(t, codes.Unimplemented, status.Code(m.RouteHandler().CallRoute(pluginproto.CallRouteRequest_builder{Resource: parent, Namespace: new("tenant-a")}.Build(), instanceStream[pluginproto.CallRouteResponse]{ctx: t.Context()})))
 }
 
 func TestInstanceConcurrentEviction(t *testing.T) {
 	var made, cleaned atomic.Int32
-	m := instanceManager(t, 2, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 2, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		made.Add(1)
 		return ResourceHandlers{Close: func() error { cleaned.Add(1); return nil }}, nil
 	})
@@ -474,21 +474,21 @@ func TestInstanceConcurrentEviction(t *testing.T) {
 
 func TestManagedHealthLeavesProcessHealthDirect(t *testing.T) {
 	var made atomic.Int32
-	m := instanceManager(t, 1, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 1, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		made.Add(1)
 		return ResourceHandlers{}, nil
 	})
 	unhealthy := errors.New("runner stopped")
 	diagnostics := grpcplugin.NewDiagnosticsHandler(m.Health().CheckHealth, func(context.Context) error { return unhealthy })
-	result, err := diagnostics.CheckHealth(t.Context(), &pluginv3.CheckHealthRequest{})
+	result, err := diagnostics.CheckHealth(t.Context(), &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
-	require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, result.GetStatus())
+	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, result.GetStatus())
 	require.Equal(t, unhealthy.Error(), result.GetMessage())
 	require.Zero(t, made.Load())
 }
 
 func TestInstanceCleanupPanic(t *testing.T) {
-	m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{Close: func() error { panic("cleanup failure") }}, nil
 	})
 	require.NoError(t, err)
@@ -503,22 +503,22 @@ func TestInstanceDirectComposition(t *testing.T) {
 	directErr := errors.New("direct handler")
 	factoryErr := errors.New("factory failed")
 	service := &instanceServices{
-		data: func(*pluginv3.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginv3.QueryChunkedDataResponse]) error {
+		data: func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 			return directErr
 		},
-		route: func(*pluginv3.CallRouteRequest, grpc.ServerStreamingServer[pluginv3.CallRouteResponse]) error {
+		route: func(*pluginproto.CallRouteRequest, grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
 			return directErr
 		},
 	}
 	direct := Handlers{
-		Admission:    &pluginv3.UnimplementedAdmissionServiceServer{},
-		Conversion:   &pluginv3.UnimplementedConversionServiceServer{},
+		Admission:    &pluginproto.UnimplementedAdmissionServiceServer{},
+		Conversion:   &pluginproto.UnimplementedConversionServiceServer{},
 		RouteHandler: service,
-		Health: HealthCheckFunc(func(context.Context, *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+		Health: HealthCheckFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 			return nil, directErr
 		}),
 	}
-	m, err := NewInstanceManager(direct, func(_ context.Context, parent *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m, err := NewInstanceManager(direct, func(_ context.Context, parent *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		made.Add(1)
 		if parent.GetName() == "failed" {
 			return ResourceHandlers{}, factoryErr
@@ -536,13 +536,13 @@ func TestInstanceDirectComposition(t *testing.T) {
 	directConfig, err := m.Config()
 	require.NoError(t, err)
 	require.Same(t, service, directConfig.Handlers.RouteHandler)
-	_, err = h.Health.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: instanceParent("settings")}.Build())
+	_, err = h.Health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: instanceParent("settings")}.Build())
 	require.ErrorIs(t, err, directErr)
-	stream := instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context()}
-	require.ErrorIs(t, h.RouteHandler.CallRoute(&pluginv3.CallRouteRequest{}, stream), directErr)
+	stream := instanceStream[pluginproto.CallRouteResponse]{ctx: t.Context()}
+	require.ErrorIs(t, h.RouteHandler.CallRoute(&pluginproto.CallRouteRequest{}, stream), directErr)
 	require.Zero(t, made.Load())
 	parent := instanceParent("a")
-	req := pluginv3.CallRouteRequest_builder{Resource: parent, Namespace: new(parent.GetNamespace())}.Build()
+	req := pluginproto.CallRouteRequest_builder{Resource: parent, Namespace: new(parent.GetNamespace())}.Build()
 	require.ErrorIs(t, h.RouteHandler.CallRoute(req, stream), directErr)
 	require.EqualValues(t, 1, made.Load())
 	req.SetResource(instanceParent("failed"))
@@ -553,16 +553,16 @@ func TestInstanceDirectComposition(t *testing.T) {
 	config, err = m.Config(ManagedData, ManagedHealth)
 	require.NoError(t, err)
 	h = config.Handlers
-	for _, resource := range []*pluginv3.ResourceObject{nil, parent} {
-		err := h.DataQuery.QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: resource}.Build(), instanceStream[pluginv3.QueryChunkedDataResponse]{ctx: t.Context()})
+	for _, resource := range []*pluginproto.ResourceObject{nil, parent} {
+		err := h.DataQuery.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: resource}.Build(), instanceStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})
 		require.ErrorIs(t, err, directErr)
-		_, err = h.Health.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: resource}.Build())
+		_, err = h.Health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: resource}.Build())
 		require.ErrorIs(t, err, directErr)
 	}
 }
 
 func TestInstanceOptions(t *testing.T) {
-	factory := func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	factory := func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{}, nil
 	}
 	for _, options := range [][]InstanceOption{{nil}, {WithInstanceCapacity(-1)}, {WithInstanceTTL(-time.Second)}} {
@@ -589,7 +589,7 @@ func TestInstanceOptions(t *testing.T) {
 func TestInstanceTTL(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var made, closed atomic.Int32
-		m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+		m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 			made.Add(1)
 			time.Sleep(time.Minute) // Construction time does not count toward TTL.
 			return ResourceHandlers{Close: func() error { closed.Add(1); return nil }}, nil
@@ -630,7 +630,7 @@ func TestInstanceTTL(t *testing.T) {
 func TestInstanceTTLTimerCancellation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var closed atomic.Int32
-		m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+		m, err := NewInstanceManager(Handlers{}, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 			return ResourceHandlers{Close: func() error { closed.Add(1); return nil }}, nil
 		}, WithInstanceCapacity(1), WithInstanceTTL(time.Minute))
 		require.NoError(t, err)
@@ -667,7 +667,7 @@ func TestInstanceRouteParentValidation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var made atomic.Int32
-			m := instanceManager(t, 1, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+			m := instanceManager(t, 1, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 				made.Add(1)
 				return ResourceHandlers{}, nil
 			})
@@ -676,10 +676,10 @@ func TestInstanceRouteParentValidation(t *testing.T) {
 			parent.SetVersion(tc.version)
 			parent.SetNamespace(tc.namespace)
 			original := proto.Clone(parent)
-			req := pluginv3.CallRouteRequest_builder{
+			req := pluginproto.CallRouteRequest_builder{
 				Resource: parent, Group: new("example.grafana.app"), Version: new("v1"), Namespace: new(tc.routeNamespace),
 			}.Build()
-			err := m.RouteHandler().CallRoute(req, instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context()})
+			err := m.RouteHandler().CallRoute(req, instanceStream[pluginproto.CallRouteResponse]{ctx: t.Context()})
 			if tc.valid {
 				require.Equal(t, codes.Unimplemented, status.Code(err))
 				require.EqualValues(t, 1, made.Load())
@@ -694,7 +694,7 @@ func TestInstanceRouteParentValidation(t *testing.T) {
 
 func TestInstanceConfigOwnsCleanupAndValidatesServices(t *testing.T) {
 	var closed atomic.Int32
-	m := instanceManager(t, 1, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+	m := instanceManager(t, 1, func(context.Context, *pluginproto.ResourceObject) (ResourceHandlers, error) {
 		return ResourceHandlers{Close: func() error { closed.Add(1); return nil }}, nil
 	})
 	entry, err := m.acquire(t.Context(), instanceParent("a"))

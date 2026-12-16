@@ -7,12 +7,12 @@ import (
 	"sync"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 )
 
 // Experimental: ChunkedDataCallback is called with each response
-type ChunkedDataCallback = func(chunk *pluginv3.QueryChunkedDataResponse) error
+type ChunkedDataCallback = func(chunk *pluginproto.QueryChunkedDataResponse) error
 
 // Experimental: ChunkedDataWriter defines the interface for writing data frames and errors
 // back to the client in chunks.
@@ -64,7 +64,7 @@ func (c *chunkedDataWriter) WriteError(ctx context.Context, refID string, status
 		status = statusFromError(err)
 	}
 
-	chunk := &pluginv3.QueryChunkedDataResponse{}
+	chunk := &pluginproto.QueryChunkedDataResponse{}
 	chunk.SetRefId(refID)
 	chunk.SetStatus(int32(status)) //nolint:gosec // disable G115
 	if err != nil {
@@ -108,17 +108,17 @@ func (c *chunkedDataWriter) WriteFrame(ctx context.Context, refID string, frameI
 
 	f.SetRefID(refID)
 
-	chunk := &pluginv3.QueryChunkedDataResponse{}
+	chunk := &pluginproto.QueryChunkedDataResponse{}
 	chunk.SetRefId(refID)
 	chunk.SetFrameId(frameID)
 	chunk.SetStatus(http.StatusOK)
 
 	var frame []byte
 	if c.format == DataFrameFormat_ARROW {
-		chunk.SetFormat(pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_ARROW)
+		chunk.SetFormat(pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_ARROW)
 		frame, err = arrowcodec.Arrow.MarshalFrame(f)
 	} else {
-		chunk.SetFormat(pluginv3.DataFrameFormat_DATA_FRAME_FORMAT_JSON)
+		chunk.SetFormat(pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON)
 		// Only send the schema the first time we see the frame identifier
 		include := data.IncludeDataOnly
 		if first {

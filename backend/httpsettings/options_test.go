@@ -6,12 +6,12 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy"
-	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/stretchr/testify/require"
 )
 
-func settingsResource(jsonData string, secure map[string]string) *pluginv3.ResourceObject {
-	return pluginv3.ResourceObject_builder{
+func settingsResource(jsonData string, secure map[string]string) *pluginproto.ResourceObject {
+	return pluginproto.ResourceObject_builder{
 		Group:                 new("example.grafana.app"),
 		Name:                  new("settings-name"),
 		Namespace:             new("tenant-a"),
@@ -22,7 +22,7 @@ func settingsResource(jsonData string, secure map[string]string) *pluginv3.Resou
 
 func TestOptions(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
-		for _, obj := range []*pluginv3.ResourceObject{nil, pluginv3.ResourceObject_builder{}.Build(), settingsResource(`{}`, nil)} {
+		for _, obj := range []*pluginproto.ResourceObject{nil, pluginproto.ResourceObject_builder{}.Build(), settingsResource(`{}`, nil)} {
 			opts, err := Options(obj)
 			require.NoError(t, err)
 			require.Nil(t, opts.BasicAuth)
@@ -52,7 +52,7 @@ func TestOptions(t *testing.T) {
 	})
 	t.Run("malformed resources", func(t *testing.T) {
 		for _, raw := range []string{`{`, `[]`, `{"spec":1}`, `{"spec":{"jsonData":[]}}`, `{"spec":{"jsonData":"bad"}}`} {
-			obj := pluginv3.ResourceObject_builder{Raw: []byte(raw)}.Build()
+			obj := pluginproto.ResourceObject_builder{Raw: []byte(raw)}.Build()
 			_, err := Options(obj)
 			require.Error(t, err, raw)
 			_, err = ProxyOptions(obj)
