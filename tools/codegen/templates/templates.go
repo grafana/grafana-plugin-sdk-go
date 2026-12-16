@@ -43,6 +43,7 @@ var (
 		// newlines, backslashes and control characters, so descriptions sourced
 		// from multi-line CUE doc comments produce parseable Go.
 		"goString": strconv.Quote,
+		"goValue":  goValue,
 		// goBoolPtr renders a *bool as a Go expression that evaluates to a *bool.
 		// A nil pointer renders as "nil".
 		"goBoolPtr": func(b *bool) string {
@@ -582,4 +583,24 @@ func ToPackageName(input string) string {
 		return pkgName + "_pkg"
 	}
 	return pkgName
+}
+
+// goValue emits JSON-shaped extension values as Go literals using any.
+func goValue(value any) string {
+	switch v := value.(type) {
+	case map[string]any:
+		fields := make([]string, 0, len(v))
+		for _, key := range slices.Sorted(maps.Keys(v)) {
+			fields = append(fields, strconv.Quote(key)+":"+goValue(v[key]))
+		}
+		return "map[string]any{" + strings.Join(fields, ",") + "}"
+	case []any:
+		items := make([]string, len(v))
+		for i, item := range v {
+			items[i] = goValue(item)
+		}
+		return "[]any{" + strings.Join(items, ",") + "}"
+	default:
+		return fmt.Sprintf("%#v", value)
+	}
 }

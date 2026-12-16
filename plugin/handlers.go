@@ -8,7 +8,9 @@ import (
 
 // Handlers groups the services registered by a plugin.
 type Handlers struct {
-	// RouteHandler serves custom routes.
+	// RouteHandler serves custom routes, including settings resources paths.
+	// Settings routes receive the settings object as their request parent.
+	// Proxy paths are handled by Grafana Router and do not reach this handler.
 	RouteHandler pluginv3.RouteServiceServer
 
 	// Admission validates and mutates resources before storage.
@@ -26,7 +28,9 @@ type Handlers struct {
 
 // ResourceHandlers are used by the instance manager when the request includes a parent resource
 type ResourceHandlers struct {
-	// RouteHandler serves custom routes.
+	// RouteHandler serves custom routes, including settings resources paths.
+	// Settings routes receive the settings object as their request parent.
+	// Proxy paths are handled by Grafana Router and do not reach this handler.
 	RouteHandler pluginv3.RouteServiceServer
 
 	// DataQuery answers data queries.

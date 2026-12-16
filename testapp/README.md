@@ -109,3 +109,18 @@ App-level hello and echo routes use the direct handler. See [Managed instances](
 
 Health and query request files also supply `resourceType: "settings"`, so their
 parent identity is complete when using managed resource handlers.
+
+The v1 manifest also declares [app Settings](kinds/settings.cue). `write-openapi`
+uses Grafana's singleton `app/instance` contract with typed `endpoint` and `retries`
+configuration fields, alongside the ordinary Widget API.
+
+The settings `/resources/test` route uses the existing `RouteHandler` and reads
+configuration from the request parent. Proxy paths are handled by Grafana Router;
+the test app does not register a backend proxy handler.
+
+The CUE `/proxy/something` declaration carries upstream URL, headers, query parameters
+and a role requirement for Grafana Router. It has no plugin backend handler.
+
+`settingsv1.secure` declares `apiToken`. Grafana Router uses its decrypted value
+in the proxy Authorization header through `{{.SecureJsonData.apiToken}}`.
+The token is not part of `spec` or the resource route response.

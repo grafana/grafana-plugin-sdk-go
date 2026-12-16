@@ -1,0 +1,150 @@
+package openapi
+
+import (
+	"encoding/json/v2"
+	"strings"
+	"testing"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/stretchr/testify/require"
+	"k8s.io/kube-openapi/pkg/spec3"
+)
+
+func settingsManifest(t *testing.T) app.ManifestData {
+	t.Helper()
+	var object v1alpha2.AppManifestSpec
+	require.NoError(t, json.Unmarshal([]byte(`{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","plural":"Settings","resource":"app","scope":"Namespaced","schemas":{"Settings":{"type":"object","properties":{"spec":{"type":"object","required":["url"],"properties":{"url":{"type":"string","format":"uri"},"retries":{"type":"integer"}}}}}}}]}]}`), &object))
+	m, err := object.ToManifestData()
+	require.NoError(t, err)
+	return m
+}
+
+func TestAppSettingsContract(t *testing.T) {
+	m := settingsManifest(t)
+	before, err := json.Marshal(m, json.Deterministic(true))
+	require.NoError(t, err)
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	root := "/apis/example-app/v1"
+	item := root + "/namespaces/{namespace}/app/instance"
+	require.Len(t, doc.Paths.Paths, 4)
+	require.Contains(t, doc.Paths.Paths, root+"/")
+	require.NotNil(t, doc.Paths.Paths[item].Get)
+	require.NotNil(t, doc.Paths.Paths[item].Put)
+	require.NotNil(t, doc.Paths.Paths[item].Patch)
+	require.NotNil(t, doc.Paths.Paths[item].Delete)
+	require.Nil(t, doc.Paths.Paths[item].Post)
+	require.Contains(t, doc.Paths.Paths, item+"/health")
+	require.Contains(t, doc.Paths.Paths, item+"/resources")
+	for path, p := range doc.Paths.Paths {
+		require.NotContains(t, path, "{name}")
+		for _, param := range p.Parameters {
+			require.NotEqual(t, "name", param.Name)
+		}
+	}
+	settings := doc.Components.Schemas[settingsModel]
+	require.Equal(t, []any{"example-app/v1"}, settings.Properties["apiVersion"].Enum)
+	specProperty := settings.Properties["spec"]
+	require.Equal(t, "#/components/schemas/SettingsSpec", specProperty.Ref.String())
+	spec := doc.Components.Schemas["SettingsSpec"]
+	for spec.Ref.String() != "" {
+		spec = doc.Components.Schemas[strings.TrimPrefix(spec.Ref.String(), "#/components/schemas/")]
+	}
+	require.Equal(t, []string{"url"}, spec.Required)
+	require.Equal(t, "uri", spec.Properties["url"].Format)
+	require.Contains(t, spec.Properties, "retries")
+	after, err := json.Marshal(m, json.Deterministic(true))
+	require.NoError(t, err)
+	require.Equal(t, string(before), string(after))
+}
+
+func TestAppSettingsCustomRoutes(t *testing.T) {
+	m := settingsManifest(t)
+	m.Versions[0].OpenAPI.Paths = map[string]spec3.PathProps{}
+	require.NoError(t, json.Unmarshal([]byte(`{"namespaces/{namespace}/app/{name}/resources/check":{"get":{"operationId":"checkSettings","responses":{"200":{"description":"OK"}}}}}`), &m.Versions[0].OpenAPI.Paths))
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	p := doc.Paths.Paths["/apis/example-app/v1/namespaces/{namespace}/app/instance/resources/check"]
+	require.NotNil(t, p)
+	require.Equal(t, "checkSettings", p.Get.OperationId)
+	for _, param := range p.Get.Parameters {
+		require.NotEqual(t, "name", param.Name)
+	}
+	require.NotContains(t, doc.Paths.Paths, "/apis/example-app/v1/namespaces/{namespace}/app/instance/resources")
+}
+
+func TestAppSettingsValidation(t *testing.T) {
+	for _, tc := range []struct{ kind, scope string }{{"Other", "Namespaced"}, {"Settings", "Cluster"}} {
+		m := settingsManifest(t)
+		m.Versions[0].Kinds[0].Kind = tc.kind
+		m.Versions[0].Kinds[0].Scope = tc.scope
+		_, err := Build(&m, "", BuildOptions{})
+		require.ErrorContains(t, err, "resource app must declare namespaced kind Settings")
+	}
+	m := settingsManifest(t)
+	m.Versions[0].Kinds[0].Schema = nil
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	require.True(t, doc.Components.Schemas["SettingsSpec"].AdditionalProperties.Allows)
+	// A Settings kind with a different resource remains an ordinary kind.
+	m.Versions[0].Kinds[0].Resource = "settings"
+	doc, err = Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	require.Contains(t, doc.Paths.Paths, "/apis/example-app/v1/namespaces/{namespace}/settings/{name}")
+}
+
+func TestAppSettingsSecureValues(t *testing.T) {
+	for _, schemaLess := range []bool{false, true} {
+		m := settingsManifest(t)
+		kind := &m.Versions[0].Kinds[0]
+		if schemaLess {
+			kind.Schema = nil
+		}
+		kind.SecureValues = []app.ManifestVersionKindSecureValue{{Key: "token", Description: "API token"}}
+		doc, err := Build(&m, "", BuildOptions{})
+		require.NoError(t, err)
+		secure := doc.Components.Schemas[settingsModel].Properties["secure"]
+		require.Contains(t, secure.Properties, "token")
+		require.False(t, secure.AdditionalProperties.Allows)
+	}
+}
+
+func TestAppSettingsUnmodifiedGrafanaContract(t *testing.T) {
+	m := settingsManifest(t)
+	m.Group = "test-app-with-backend"
+	m.Versions[0].Name = "v0alpha1"
+	m.PreferredVersion = "v0alpha1"
+	m.Versions[0].Kinds[0].Schema = nil
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	raw, err := servedContracts.ReadFile("contracts/app-settings.json")
+	require.NoError(t, err)
+	var want routeContract
+	require.NoError(t, json.Unmarshal(raw, &want))
+	got, err := json.Marshal(routeContract{Paths: doc.Paths.Paths, Schemas: doc.Components.Schemas})
+	require.NoError(t, err)
+	expected, err := json.Marshal(want)
+	require.NoError(t, err)
+	require.JSONEq(t, string(expected), string(got))
+}
+
+func TestAppSettingsProxyRoute(t *testing.T) {
+	m := settingsManifest(t)
+	require.NoError(t, json.Unmarshal([]byte(`{"namespaces/{namespace}/app/{name}/proxy/check":{"get":{"operationId":"proxyCheck","responses":{"200":{"description":"OK"}}}}}`), &m.Versions[0].OpenAPI.Paths))
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	p := doc.Paths.Paths["/apis/example-app/v1/namespaces/{namespace}/app/instance/proxy/check"]
+	require.NotNil(t, p)
+	require.Equal(t, "proxyCheck", p.Get.OperationId)
+}
+
+func TestAppSettingsRouterProxyContract(t *testing.T) {
+	m := settingsManifest(t)
+	require.NoError(t, json.Unmarshal([]byte(`{"namespaces/{namespace}/app/{name}/proxy/check":{"get":{"operationId":"proxyCheck","x-grafana-proxy":{"url":"https://example.com"},"responses":{"200":{"description":"OK"}}}}}`), &m.Versions[0].OpenAPI.Paths))
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	p := doc.Paths.Paths["/apis/example-app/v1/namespaces/{namespace}/app/instance/proxy/check"]
+	require.NotNil(t, p)
+	require.NotContains(t, p.Get.Extensions, "x-grafana-proxy")
+}

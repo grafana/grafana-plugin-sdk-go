@@ -31,6 +31,7 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 			}{
 				{"valid", `{url: "{{.URL}}/api", reqRole: "Editor", headers: [{name: "Authorization", content: "Bearer {{.SecureJsonData.token | orEmpty}}"}], body: {id: "{{.JsonData.id}}"}}`, ""},
 				{"lowercase role", `{url: "{{.URL}}/api", reqRole: "editor", headers: [{name: "Authorization", content: "Bearer {{.SecureJsonData.token | orEmpty}}"}], body: {id: "{{.JsonData.id}}"}}`, ""},
+				{"all plugin.json fields", `{url: "{{.URL}}/api", reqRole: "Editor", reqAction: "plugins:write", headers: [{name: "Authorization", content: "Bearer {{.SecureJsonData.token | orEmpty}}"}], urlParams: [{name: "region", content: "{{.JsonData.region}}"}], authType: "jwt", tokenAuth: {url: "https://example.com/token", scopes: ["read"], params: {client_id: "{{.JsonData.clientId}}"}}, jwtTokenAuth: {url: "https://example.com/jwt", scopes: ["write"], params: {private_key: "{{.SecureJsonData.key}}"}}, body: {id: "{{.JsonData.id}}"}}`, ""},
 				{"invalid role", `{reqRole: "SuperAdmin"}`, "SuperAdmin"},
 				{"unknown field", `{reqRol: "Admin"}`, "reqRol"},
 				{"incorrect field case", `{ReqRole: "Admin"}`, "ReqRole"},
@@ -87,6 +88,14 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						require.Equal(t, types.RoleEditor, target.ReqRole)
 						require.Equal(t, "{{.URL}}/api", target.URL)
 						require.Equal(t, "Bearer {{.SecureJsonData.token | orEmpty}}", target.Headers[0].Content)
+						if tc.name == "all plugin.json fields" {
+							require.Equal(t, "plugins:write", target.ReqAction)
+							require.Equal(t, []routes.ProxyURLParam{{Name: "region", Content: "{{.JsonData.region}}"}}, target.URLParams)
+							require.Equal(t, "jwt", target.AuthType)
+							require.Equal(t, &routes.ProxyTokenAuth{URL: "https://example.com/token", Scopes: []string{"read"}, Params: map[string]string{"client_id": "{{.JsonData.clientId}}"}}, target.TokenAuth)
+							require.Equal(t, &routes.ProxyTokenAuth{URL: "https://example.com/jwt", Scopes: []string{"write"}, Params: map[string]string{"private_key": "{{.SecureJsonData.key}}"}}, target.JwtTokenAuth)
+							require.JSONEq(t, `{"id":"{{.JsonData.id}}"}`, string(target.Body))
+						}
 					}
 					_, err = ManifestGoGenerator(ManifestGoGeneratorConfig{Package: "manifestdata", SkipImportsProcess: true}).Generate(manifest)
 					if tc.wantErr != "" {

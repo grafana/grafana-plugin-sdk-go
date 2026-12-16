@@ -84,8 +84,25 @@ func newRoutes(widget *testappv1.Widget) http.Handler {
 	}
 	mux.HandleFunc("GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/hello", handle(hello))
 	mux.HandleFunc("POST /apis/testapp.grafana.app/v1/echo", handle(echo))
+	mux.HandleFunc("GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/app/instance/resources/test", handle(settingsConfig))
+	mux.HandleFunc("GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/app/instance/resources/test/{path...}", handle(func(w http.ResponseWriter, r *http.Request) error {
+		return writeJSON(w, http.StatusOK, map[string]any{
+			"path":     r.PathValue("path"),
+			"segments": strings.Split(r.PathValue("path"), "/"),
+		})
+	}))
 	if widget != nil {
 		mux.HandleFunc("GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/widgets/{name}/describe", handle(func(w http.ResponseWriter, r *http.Request) error { return describeWidget(w, r, widget) }))
 	}
 	return mux
+}
+
+// settingsConfig reads the settings parent of a resource route.
+func settingsConfig(w http.ResponseWriter, req *http.Request) error {
+	parent := routes.RequestFromContext(req.Context()).GetResource()
+	var settings testappv1.Settings
+	if err := json.Unmarshal(parent.GetRaw(), &settings); err != nil {
+		return fmt.Errorf("read settings: %w", err)
+	}
+	return writeJSON(w, http.StatusOK, map[string]string{"url": settings.Spec.Endpoint})
 }

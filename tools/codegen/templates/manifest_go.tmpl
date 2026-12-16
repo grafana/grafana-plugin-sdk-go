@@ -50,7 +50,7 @@ SchemaProps: spec.SchemaProps{
 },{{ if .Extensions }}
 VendorExtensible: spec.VendorExtensible{
     Extensions: spec.Extensions{ {{ range $key, $val := .Extensions }}
-        "{{ $key }}": {{printf "%#v" $val}},{{ end }}
+        "{{ $key }}": {{goValue $val}},{{ end }}
     },
 },{{ end }}{{ end }}
 
@@ -143,7 +143,7 @@ OperationProps: spec3.OperationProps{
 },{{ if .Extensions }}
 VendorExtensible: spec.VendorExtensible{
     Extensions: spec.Extensions{ {{ range $key, $val := .Extensions }}
-        "{{ $key }}": {{printf "%#v" $val}},{{ end }}
+        "{{ $key }}": {{goValue $val}},{{ end }}
     },
 },{{ end }}{{ end }}
 

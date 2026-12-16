@@ -49,7 +49,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Instance management | `plugin.NewInstanceManager` supplies data, route and resource-health adapters through `Config.Handlers`. A bounded LRU keys instances by namespace, group, API version, resource, name and RV. Factories run once per concurrent miss; cleanup waits for active requests. `Config.Close` lets `plugin.Run` own cleanup, including startup failures. See [Managed instances](../managed-instances.md). |
 | Process modes | v3 keeps the go-plugin subprocess mode, alongside server mode. |
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
-| Settings | Settings are passed explicitly as a `ResourceObject` on each request. `httpsettings.Options`, `ProxyOptions` and `ProxyClient` read `spec.jsonData` and the message's decrypted secure values; no instance-settings types or numeric IDs. Basic-auth fields live in `jsonData`. HTTP metric labels retain their names, using the resource name for identity and API group for type; the default SOCKS username is the resource name. The full `AppSettings` and `DataSourceSettings` kind schemas remain phase 2 work. |
+| Settings | Settings are passed explicitly as a `ResourceObject` on each request. `httpsettings.Options`, `ProxyOptions` and `ProxyClient` read `spec.jsonData` and the message's decrypted secure values; no instance-settings types or numeric IDs. Basic-auth fields live in `jsonData`. HTTP metric labels retain their names, using the resource name for identity and API group for type; the default SOCKS username is the resource name. The namespaced `app`/`Settings` declaration describes app configuration in generated OpenAPI; Grafana adoption and the `DataSourceSettings` contract remain phase 2 work. |
 | Environment | Package `env` names every environment variable the SDK reads, and reads them (`env.Get`, `env.Lookup`, with fallback to legacy names). It imports only the standard library. A forbidigo rule in `.golangci.toml` stops other packages calling `os.Getenv` or `os.LookupEnv`, and `internal/optionaldeps` checks that `env` links only the standard library. v3 has no `GrafanaCfg`: nothing sets per-request Grafana configuration, so the proxy settings and the response limit come from `env` alone. |
 | Tracing | `plugin.Run` sets up the global provider automatically from environment settings, with service attributes from the plugin ID and build info. There is no `Config.Tracing` or public provider-options type. Plugins use `otel.Tracer` and add attributes to individual spans. |
 | Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON that Grafana reads from a plugin's stderr. Done. |
@@ -60,6 +60,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Opt-in packages | `data/arrow` and `featureflags` stay in the main module, and only the plugins that import them link arrow-go or OpenFeature. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
 | OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi` itself links it: nothing else in the runtime module imports `openapi`. |
 | Served OpenAPI | Build tooling calls `openapi.Build` or `grafana-plugin-sdk write-openapi` to render a full group/version document, including CRUD, status, discovery and eligible generic routes. Generated built-in contracts come from Grafana's offline exporter; parity fixtures compare complete documents. Example processing is moved from Grafana under Apache-2.0, as authorized by the repository owner. No Grafana or Kubernetes API-server dependencies are added. Grafana adoption of the shared renderer is a follow-up; see [OpenAPI generation](../openapi.md). |
+| Open-map route responses | `{[string]: _}` generates a named `map[string]any` Go type. Set `responseMetadata.typeMeta: false` for a plain JSON object without a Kubernetes metadata wrapper. |
 | v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `Config.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
@@ -438,8 +439,23 @@ both as a subprocess and in server mode.
 
 ### Phase 2: settings kinds
 
-- [ ] Define `AppSettings` and `DataSourceSettings` as resource kinds. They hold what instance settings
-  hold today, including decrypted secure values.
+- A namespaced kind with resource `app` and kind `Settings` declares the plugin's
+  singleton instance settings. Its `spec` is the configuration itself. OpenAPI
+  generation uses Grafana's app-settings contract at `app/instance`, with the
+  manifest's group/version and typed `SettingsSpec`, health and resource routes.
+  It does not generate ordinary collection, status, search or trash operations.
+  Other resource names remain ordinary kinds, including those named `Settings`.
+  Settings `resources` paths dispatch through `RouteHandler`, carrying settings
+  as the parent. `proxy` paths are handled by Grafana Router and never forwarded
+  to the plugin backend. The CUE operation carries the full `plugin.json` proxy
+  configuration in `x-grafana-proxy`; its path and method come from the route.
+  Grafana Router evaluates the templates and executes the proxy request.
+  Publishing proxy OpenAPI does not register a backend route.
+  Grafana adoption of this declaration is a follow-up in `docs/openapi.md`.
+
+- [x] Describe app instance settings with the namespaced `app`/`Settings` kind and
+  render its singleton OpenAPI with a typed `spec`.
+- [ ] Wire the declaration into Grafana and define the `DataSourceSettings` kind.
 - [ ] Decide which properties every `DataSourceSettings` shares, with each plugin's own properties on top.
 - [ ] Pass the settings object on requests as a `ResourceObject`, as `CheckHealthRequest`,
   `QueryChunkedDataRequest` and `CallRouteRequest` do.

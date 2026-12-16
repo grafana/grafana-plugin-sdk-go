@@ -1,6 +1,6 @@
 package kinds
 
-// The test app has one kind, Widget, in two versions, and uses each feature of the SDK once:
+// The test app has Widget in two versions and singleton app Settings. It exercises:
 // conversion between the versions, validation and mutation, a route on a Widget, and routes on
 // the version, namespaced and cluster-scoped.
 manifest: {
@@ -19,7 +19,7 @@ v1alpha1: {
 
 v1: {
 	codegen: ts: enabled: false
-	kinds: [widgetv1]
+	kinds: [widgetv1, settingsv1]
 	routes: {
 		namespaced: {
 			"/hello": {

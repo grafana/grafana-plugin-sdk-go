@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -81,4 +83,47 @@ func TestOpenAPICommand(t *testing.T) {
 			require.Empty(t, out.String())
 		})
 	}
+}
+
+func TestOpenAPIAppSettings(t *testing.T) {
+	// Exercise the CUE-generated test-app manifest through the public command.
+	manifest := filepath.Join("..", "..", "..", "testapp", "pkg", "apis", "definitions", "testapp-manifest.json")
+	cmd := newOpenAPICmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{manifest, "--api-version", "v1"})
+	require.NoError(t, cmd.Execute())
+	var doc struct {
+		Paths      map[string]any `json:"paths"`
+		Components struct {
+			Schemas map[string]jsontext.Value `json:"schemas"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
+	root := "/apis/testapp.grafana.app/v1/namespaces/{namespace}"
+	require.Contains(t, doc.Paths, root+"/app/instance")
+	require.Contains(t, doc.Paths, root+"/app/instance/health")
+	require.Contains(t, doc.Paths, root+"/app/instance/proxy/something")
+	require.Contains(t, doc.Paths, root+"/app/instance/resources/test/{path}")
+	require.NotContains(t, out.String(), "x-grafana-proxy")
+	manifestJSON, err := os.ReadFile(manifest) // #nosec G304 -- fixed generated test-app manifest
+	require.NoError(t, err)
+	require.Contains(t, string(manifestJSON), "x-grafana-proxy")
+	require.Contains(t, string(manifestJSON), "{{.JsonData.endpoint}}/status")
+	require.Contains(t, string(manifestJSON), "{{.SecureJsonData.apiToken}}")
+	require.Contains(t, out.String(), `"apiToken"`)
+	require.NotContains(t, out.String(), "{{.SecureJsonData.apiToken}}")
+	require.Contains(t, doc.Paths, root+"/widgets/{name}")
+	require.NotContains(t, doc.Paths, root+"/app/{name}")
+	// CUE codegen can extract spec into a referenced component.
+	settings := doc.Components.Schemas["SettingsSpec"]
+	var ref struct {
+		Ref string `json:"$ref"`
+	}
+	require.NoError(t, json.Unmarshal(settings, &ref))
+	if ref.Ref != "" {
+		settings = doc.Components.Schemas[strings.TrimPrefix(ref.Ref, "#/components/schemas/")]
+	}
+	require.Contains(t, string(settings), `"endpoint"`)
+	require.Contains(t, string(settings), `"retries"`)
 }

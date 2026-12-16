@@ -47,6 +47,10 @@ func New() (plugin.Config, error) {
 
 // newWidgetInstance decodes each parent revision once. Its routes share that snapshot.
 func newWidgetInstance(_ context.Context, parent *pluginv3.ResourceObject) (plugin.ResourceHandlers, error) {
+	if parent.GetResource() == "app" {
+		// Settings routes use the direct RouteHandler with each request's parent.
+		return plugin.ResourceHandlers{}, nil
+	}
 	var widget testappv1.Widget
 	if err := json.Unmarshal(parent.GetRaw(), &widget); err != nil {
 		return plugin.ResourceHandlers{}, fmt.Errorf("read widget: %w", err)

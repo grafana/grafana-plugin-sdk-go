@@ -625,7 +625,7 @@ var appManifestData = app.ManifestData{
 										"x-grafana-allow-missing-parent":    true,
 										"x-grafana-declared-authz-resource": "testkinds",
 										"x-grafana-test":                    true,
-										"x-grafana-test-value":              map[string]interface{}{"val": "1"},
+										"x-grafana-test-value":              map[string]any{"val": "1"},
 									},
 								},
 							},

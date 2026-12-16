@@ -144,3 +144,11 @@ func TestCustomRouteGoTypesAreFormatted(t *testing.T) {
 	}
 	assert.Contains(t, paths, "v1/gethello_request_params_object_gen.go", "the request params wrapper is generated")
 }
+
+func TestOpenMapResponseType(t *testing.T) {
+	value := cuecontext.New().CompileString(`{[string]: _}`)
+	generated, err := GoTypesFromCUE(value, CUEGoConfig{PackageName: "example", Name: "Response", NamePrefix: "Lookup"}, 0, nil)
+	require.NoError(t, err)
+	require.Contains(t, string(generated), "type LookupResponse map[string]any")
+	require.NotContains(t, string(generated), "struct{}")
+}

@@ -20,7 +20,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-//go:embed contracts/contracts.json
+//go:embed contracts/contracts.json contracts/app-settings.json
 var servedContracts embed.FS
 
 type routeContract struct {
@@ -116,11 +116,17 @@ func Build(manifest *app.ManifestData, version string, opts BuildOptions) (*spec
 	}, Paths: &spec3.Paths{Paths: map[string]*spec3.Path{}}, Components: &spec3.Components{Schemas: map[string]*spec.Schema{}}}
 	doc.Info.AddExtension("x-grafana-plugin", info)
 	root := "/apis/" + manifest.Group + "/" + version
-	if len(v.Kinds) > 0 {
+	if slices.ContainsFunc(v.Kinds, func(kind app.ManifestVersionKind) bool { return !isAppSettings(kind) }) {
 		maps.Copy(doc.Components.Schemas, contracts["cluster"].Schemas)
 		doc.Paths.Paths[root+"/"] = contracts["cluster"].Paths["/"]
 	}
 	for _, kind := range v.Kinds {
+		if isAppSettings(kind) {
+			if err := addAppSettings(doc, root, manifest.Group, version, kind); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if err := addKind(doc, root, manifest.Group, version, kind, contracts); err != nil {
 			return nil, err
 		}
@@ -178,6 +184,9 @@ func validateServedManifest(manifest *app.ManifestData) error {
 		}
 		seen[v.Name] = true
 		for _, kind := range v.Kinds {
+			if kind.Resource == "app" && (!isAppSettings(kind) || kind.Scope != "Namespaced") {
+				return fmt.Errorf("resource app must declare namespaced kind Settings")
+			}
 			if kind.Kind == "" {
 				return fmt.Errorf("version %q has an unnamed kind", v.Name)
 			}
@@ -379,9 +388,22 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v app.ManifestVersion) err
 	}
 	for _, route := range parsed {
 		props := route.Operations
+		settings := route.Kind != nil && isAppSettings(*route.Kind)
+		if settings {
+			route.SpecPath = strings.Replace(route.SpecPath, "app/{name}/", "app/instance/", 1)
+			props.Parameters = withoutNameParameter(props.Parameters)
+			if strings.HasPrefix(route.Subresource, "resources/") {
+				delete(doc.Paths.Paths, root+"/namespaces/{namespace}/app/instance/resources")
+			}
+		}
 		for _, op := range routes.Operations(&props) {
 			if _, proxy := op.Extensions[routes.ExtensionProxy]; proxy {
-				return fmt.Errorf("proxy routes are only served by the app settings API")
+				if !settings || (route.Subresource != "proxy" && !strings.HasPrefix(route.Subresource, "proxy/")) {
+					return fmt.Errorf("proxy declarations are only supported below the app settings proxy subresource")
+				}
+				// Publish the Grafana Router route contract without upstream configuration.
+				// This does not register a backend RouteHandler route.
+				delete(op.Extensions, routes.ExtensionProxy)
 			}
 			var params []*spec3.Parameter
 			if route.Namespaced {
@@ -389,7 +411,11 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v app.ManifestVersion) err
 			}
 			if route.Kind != nil {
 				op.Tags = []string{route.Kind.Kind}
-				params = append(params, &spec3.Parameter{Name: "name", In: "path", Required: true, Description: "name of the parent resource", Schema: spec.StringProperty()})
+				if settings {
+					op.Parameters = withoutNameParameter(op.Parameters)
+				} else {
+					params = append(params, &spec3.Parameter{Name: "name", In: "path", Required: true, Description: "name of the parent resource", Schema: spec.StringProperty()})
+				}
 			}
 			for _, p := range params {
 				if !slices.ContainsFunc(op.Parameters, func(x *spec3.Parameter) bool { return x != nil && x.Name == p.Name && x.In == "path" }) {

@@ -31,3 +31,20 @@ inputs in `served_test.go`.
 Run `go test ./openapi` and `go -C tools test ./cmd/grafana-plugin-sdk -run TestOpenAPI`.
 Review the full-document differences before updating fixtures. Do not hand-edit
 `contracts.json` or exporter output.
+
+## App settings
+
+`app-settings.json` imports the paths and schemas from Grafana's app-settings
+OpenAPI fixture at `pkg/tests/apis/appplugin/testdata/test-app-with-backend-v0alpha1.json`
+(local Grafana revision `1e4218b6b35ca52945bae17eee4c72bde1545b01`). It is included
+under Apache-2.0 with the same authorization as the other contracts. Unlike the
+manifest exporter, this fixture is produced by Grafana's settings API tests.
+
+```sh
+python3 openapi/contracts/import_settings.py /path/to/grafana
+```
+
+The SDK substitutes the manifest group/version and inserts the declared `spec`
+and secure-value schemas. Tests compare the untyped output to the complete
+imported contract and check typed settings and singleton custom routes. There is
+no second copy of the full settings document in testdata.

@@ -440,3 +440,33 @@ func TestManagedWidgetRevisions(t *testing.T) {
 		require.Contains(t, string(body), tc.title)
 	}
 }
+
+func TestSettingsResourceRoute(t *testing.T) {
+	c := serve(t)
+	code, body := c.callRoute(t, context.Background(), pluginv3.CallRouteRequest_builder{
+		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
+		Path: new("resources/test"), Method: new("GET"),
+		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test"),
+		Resource: pluginv3.ResourceObject_builder{
+			Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"), Resource: new("app"), Name: new("instance"), Rv: new("1"),
+			Raw: []byte(`{"apiVersion":"testapp.grafana.app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default"},"spec":{"endpoint":"https://example.com"}}`),
+		}.Build(),
+	}.Build())
+	require.Equal(t, int32(http.StatusOK), code, string(body))
+	require.JSONEq(t, `{"url":"https://example.com"}`, string(body))
+}
+
+func TestSettingsResourceCatchAll(t *testing.T) {
+	c := serve(t)
+	code, body := c.callRoute(t, t.Context(), pluginv3.CallRouteRequest_builder{
+		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
+		Path: new("resources/test/a/b/c"), Method: new("GET"),
+		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test/a/b/c"),
+	}.Build())
+	require.Equal(t, int32(http.StatusOK), code)
+	require.JSONEq(t, `{"path":"a/b/c","segments":["a","b","c"]}`, string(body))
+	var decoded testappv1.GetSettingsResourcePathResponse
+	require.NoError(t, json.Unmarshal(body, &decoded))
+	require.Equal(t, "a/b/c", decoded["path"])
+	require.Equal(t, []any{"a", "b", "c"}, decoded["segments"])
+}

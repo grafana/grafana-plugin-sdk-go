@@ -30,7 +30,59 @@ The document includes:
   to each kind's opt-outs. A deployed server may disable them with feature flags.
 
 This describes one plugin API group/version. It does not include unrelated
-Grafana API groups, legacy HTTP endpoints, or the separate app-settings API.
+Grafana API groups or legacy HTTP endpoints. A kind declared with resource `app`
+and kind `Settings` includes the plugin instance settings API described below.
+
+## App instance settings
+
+Declare a namespaced kind with **resource `app` and kind `Settings`** to describe
+plugin instance configuration. Its `schema.spec` contains the configuration fields
+directly, without an extra `jsonData` wrapper:
+
+```cue
+settings: {
+    kind: "Settings"
+    pluralName: "Settings"
+    resource: "app"
+    scope: "Namespaced"
+    schema: spec: {
+        endpoint: string
+        retries?: int & >=0
+    }
+}
+```
+
+Include this kind in the manifest version's `kinds`. The generated OpenAPI uses
+Grafana's app-settings contract at
+`/apis/<group>/<version>/namespaces/{namespace}/app/instance`: GET, PUT, PATCH and
+DELETE, plus `/health` and `/resources`. It exposes no collection, editable name,
+status, search, trash or list-keys endpoints for settings. PUT creates or replaces
+the singleton. The manifest's schema populates `SettingsSpec`, including referenced
+types and constraints; the CUE `secure` declaration describes the top-level secure fields.
+Without a schema, `spec` remains an open object.
+
+Kind routes declared below `app/{name}/...` are published below
+`app/instance/...`. Declared resource routes replace the generic `/resources`
+placeholder. `resources` paths use `RouteHandler`, with settings as the request parent.
+`proxy` paths are handled by Grafana Router and never forwarded to the plugin
+backend. Their OpenAPI entries describe the Grafana Router contract; upstream
+`x-grafana-proxy` configuration is omitted from the published document.
+
+Declare proxy configuration in the CUE operation's `extensions: "x-grafana-proxy"`.
+It accepts the same fields as `plugin.json` proxy routes: `url`, `urlParams`,
+`headers`, `body`, `reqRole`, `reqAction`, `authType`, `tokenAuth` and
+`jwtTokenAuth`. Authentication objects carry `url`, `scopes` and `params`.
+The route supplies `path` and the HTTP method. Templates such as
+`{{.JsonData.endpoint}}` and `{{.SecureJsonData.token}}` remain in the manifest
+for Grafana Router to evaluate. The full configuration stays in the generated
+AppManifest; only the published OpenAPI omits the upstream extension.
+
+Other kinds in the same version keep their ordinary resource APIs.
+A kind named `Settings` with another resource name is an ordinary resource.
+
+The [test-app declaration](../testapp/kinds/settings.cue) is exercised through
+`write-openapi`. Grafana still needs to consume this declaration when installing
+its settings API; generating the document does not register server handlers.
 
 ## Generate RTK Query clients
 
@@ -98,7 +150,12 @@ The companion Grafana change should:
    serving a live document; the offline command describes all eligible routes.
 3. Compare the shared renderer against Grafana's installed handlers in integration
    tests, and refresh the SDK's built-in contracts when those handlers change.
-4. Remove the duplicated manifest post-processing and fix schema-less component
+4. Recognize the namespaced `app`/`Settings` declaration in the settings builder,
+   using the manifest version and its `spec` schema instead of a separate plugin
+   settings schema. Keep the singleton lifecycle and health handling; dispatch resource paths
+   through the existing v3 `RouteHandler`, passing settings as the parent. Proxy
+   paths remain handled by Grafana Router and must not reach the plugin backend.
+5. Remove the duplicated manifest post-processing and fix schema-less component
    key escaping in the server output.
 
 No Grafana repository changes are included here.
