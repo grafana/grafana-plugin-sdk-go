@@ -642,6 +642,9 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		UserReadable: vk.UserReadable,
 		Conversion:   vk.Conversion,
 	}
+	if vk.Health != nil {
+		mver.Health = &app.ManifestVersionKindHealth{Endpoint: new(vk.Health.Endpoint)}
+	}
 	// FolderScoped defaults to true, so only carry an explicit opt-out (false) to keep
 	// the manifest data clean; a nil pointer is interpreted as folder-scoped downstream.
 	if !vk.FolderScoped {
@@ -702,6 +705,16 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		// Additional Schemas from custom routes
 		for key, val := range additionalSchemas {
 			schemas[key] = val
+		}
+		if vk.Health != nil && vk.Health.Endpoint && vk.Health.Details.Exists() && vk.Health.Details.IncompleteKind() != cue.TopKind {
+			health, additional, err := cueSchemaToSpecSchemaProps(vk.Health.Details, "HealthCheckDetails")
+			if err != nil {
+				return app.ManifestVersionKind{}, fmt.Errorf("health.details for %s: %w", vk.Kind, err)
+			}
+			schemas["HealthCheckDetails"] = spec.Schema{SchemaProps: health}
+			for name, props := range additional {
+				schemas[name] = spec.Schema{SchemaProps: props}
+			}
 		}
 		if err := kindOpenAPISchemas(vk, schemas); err != nil {
 			return app.ManifestVersionKind{}, err

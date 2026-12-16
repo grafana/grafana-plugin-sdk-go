@@ -1,0 +1,114 @@
+package openapi
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/stretchr/testify/require"
+)
+
+func healthKind(t *testing.T, kind, resource, scope string) app.ManifestVersionKind {
+	t.Helper()
+	s, err := app.VersionSchemaFromMap(map[string]any{"components": map[string]any{"schemas": map[string]any{
+		kind: map[string]any{"type": "object", "properties": map[string]any{"spec": map[string]any{"type": "object", "properties": map[string]any{"endpoint": map[string]any{"type": "string"}}}}},
+		"HealthCheckDetails": map[string]any{"type": "object", "required": []string{"application"}, "properties": map[string]any{
+			"application": map[string]any{"type": "string"}, "features": map[string]any{"$ref": "#/components/schemas/Features"},
+		}},
+		"Features": map[string]any{"type": "object", "properties": map[string]any{"rulerApiEnabled": map[string]any{"type": "boolean"}}},
+	}}}, kind)
+	require.NoError(t, err)
+	return app.ManifestVersionKind{Kind: kind, Plural: kind + "s", Resource: resource, Scope: scope, Schema: s}
+}
+
+func TestTypedKindHealth(t *testing.T) {
+	for _, tc := range []struct{ kind, resource, scope, path string }{
+		{"Settings", "app", "Namespaced", "/namespaces/{namespace}/app/instance/health"},
+		{"DataSource", "datasources", "Namespaced", "/namespaces/{namespace}/datasources/{name}/health"},
+		{"Widget", "widgets", "Namespaced", "/namespaces/{namespace}/widgets/{name}/health"},
+		{"Cluster", "clusters", "Cluster", "/clusters/{name}/health"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			m := settingsManifest(t)
+			m.Versions[0].Kinds = []app.ManifestVersionKind{healthKind(t, tc.kind, tc.resource, tc.scope)}
+			before, err := json.Marshal(m, json.Deterministic(true))
+			require.NoError(t, err)
+			doc, err := Build(&m, "", BuildOptions{})
+			require.NoError(t, err)
+			op := doc.Paths.Paths["/apis/example-app/v1"+tc.path].Get
+			require.Equal(t, "get"+tc.kind+"Health", op.OperationId)
+			responseRef := op.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String()
+			result := doc.Components.Schemas[strings.TrimPrefix(responseRef, "#/components/schemas/")]
+			require.Equal(t, []any{"HealthCheckResult"}, result.Properties["kind"].Enum)
+			require.Equal(t, []any{"example-app/v1"}, result.Properties["apiVersion"].Enum)
+			for _, field := range []string{"status", "code", "message", "details"} {
+				require.Contains(t, result.Properties, field)
+			}
+			details := result.Properties["details"]
+			require.Equal(t, "#/components/schemas/example-app.v1."+tc.kind+"HealthCheckDetails", details.Ref.String())
+			detailSchema := doc.Components.Schemas["example-app.v1."+tc.kind+"HealthCheckDetails"]
+			require.Equal(t, []string{"application"}, detailSchema.Required)
+			features := detailSchema.Properties["features"]
+			require.Contains(t, doc.Components.Schemas[strings.TrimPrefix(features.Ref.String(), "#/components/schemas/")].Properties, "rulerApiEnabled")
+			after, err := json.Marshal(m, json.Deterministic(true))
+			require.NoError(t, err)
+			require.Equal(t, string(before), string(after))
+		})
+	}
+}
+
+func TestDataSourceSettingsContract(t *testing.T) {
+	m := settingsManifest(t)
+	m.Versions[0].Kinds = append(m.Versions[0].Kinds, healthKind(t, "DataSource", "datasources", "Namespaced"))
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	root := "/apis/example-app/v1/namespaces/{namespace}/datasources"
+	require.Contains(t, doc.Paths.Paths, root)
+	require.NotNil(t, doc.Paths.Paths[root].Post)
+	require.Contains(t, doc.Paths.Paths, root+"/{name}")
+	for _, sub := range []string{"health", "query", "resources", "access"} {
+		require.Contains(t, doc.Paths.Paths, root+"/{name}/"+sub)
+	}
+	for _, sub := range []string{"status", "search", "trash", "list-keys"} {
+		require.NotContains(t, doc.Paths.Paths, root+"/{name}/"+sub)
+	}
+	require.Contains(t, doc.Paths.Paths, "/apis/example-app/v1/namespaces/{namespace}/app/instance")
+	require.NotContains(t, doc.Paths.Paths, root+"/instance")
+	require.Contains(t, doc.Components.Schemas["DataSourceSpec"].Properties, "endpoint")
+	require.NotContains(t, doc.Paths.Paths, root+"/{name}/resources/scenarios")
+}
+
+func TestKindHealthConfiguration(t *testing.T) {
+	for _, tc := range []struct{ kind, resource string }{{"Settings", "app"}, {"DataSource", "datasources"}, {"Widget", "widgets"}} {
+		for _, endpoint := range []bool{true, false} {
+			t.Run(tc.kind+"/"+fmt.Sprint(endpoint), func(t *testing.T) {
+				m := settingsManifest(t)
+				kind := healthKind(t, tc.kind, tc.resource, "Namespaced")
+				kind.Schema = nil // An endpoint endpoint does not require a details schema.
+				kind.Health = &app.ManifestVersionKindHealth{Endpoint: new(endpoint)}
+				m.Versions[0].Kinds = []app.ManifestVersionKind{kind}
+				doc, err := Build(&m, "", BuildOptions{})
+				if !endpoint && tc.resource != "widgets" {
+					require.ErrorContains(t, err, "requires health.endpoint to be true")
+					return
+				}
+
+				require.NoError(t, err)
+				item := "/{name}"
+				if tc.resource == "app" {
+					item = "/instance"
+				}
+				path := "/apis/example-app/v1/namespaces/{namespace}/" + tc.resource + item + "/health"
+				if !endpoint {
+					require.NotContains(t, doc.Paths.Paths, path)
+					return
+				}
+				require.Contains(t, doc.Paths.Paths, path)
+				result := doc.Components.Schemas["example-app.v1."+tc.kind+"HealthCheckResult"]
+				require.True(t, result.Properties["details"].AdditionalProperties.Allows)
+			})
+		}
+	}
+}

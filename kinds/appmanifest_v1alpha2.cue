@@ -50,6 +50,9 @@ appManifestv1alpha2: appManifestKind & {
 			// description is a human readable description of the field.
 			description?: string
 		}
+		#ManifestVersionKindHealth: {
+			endpoint?: bool | *true
+		}
 		#SecureValue: {
 			// Key used in the secure value map
 			// "*" indicates that any key will be accepted
@@ -101,6 +104,9 @@ appManifestv1alpha2: appManifestKind & {
 				// The schema must contain an object for the kind. All other top-level fields can be referenced by the kind schema
 				[S.kind]: _
 			}
+            // Health controls diagnostics. The details schema is the kind's
+            // HealthCheckDetails component in schemas.
+            health?: #ManifestVersionKindHealth
 			secure?: [...#SecureValue]
 			selectableFields?: [...string]
 			additionalPrinterColumns?: [...#AdditionalPrinterColumns]

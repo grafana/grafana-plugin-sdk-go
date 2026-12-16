@@ -174,7 +174,8 @@ var appManifestData = app.ManifestData{
                 Resource: "{{.Resource}}",
                 Scope: "{{.Scope}}",
                 Conversion: {{.Conversion}}, {{ if .FolderScoped }}
-                FolderScoped: {{ goBoolPtr .FolderScoped }}, {{ end }}{{ if .Storage }}
+                FolderScoped: {{ goBoolPtr .FolderScoped }}, {{ end }}{{ if .Health }}
+ Health: &app.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }}},{{ end }}{{ if .Storage }}
                 Storage: &app.ManifestVersionKindStorage{
                     ListKeys: {{ goBoolPtr .Storage.ListKeys }},
                 }, {{ end }}{{ if .Search }}

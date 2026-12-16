@@ -77,7 +77,10 @@ type AppManifestManifestVersionKind struct {
 	// and references should lead with '#/components/schemas/' just as they would in a standard OpenAPI document.
 	// If route responses in the `routes` section reference a definition in '#/components/schemas',
 	// that schema definition must exist in this section.
-	Schemas                  map[string]interface{}                `json:"schemas"`
+	Schemas map[string]interface{} `json:"schemas"`
+	// Health controls diagnostics. The details schema is the kind's
+	// HealthCheckDetails component in schemas.
+	Health                   *AppManifestManifestVersionKindHealth `json:"health,omitempty"`
 	Secure                   []AppManifestSecureValue              `json:"secure,omitempty"`
 	SelectableFields         []string                              `json:"selectableFields,omitempty"`
 	AdditionalPrinterColumns []AppManifestAdditionalPrinterColumns `json:"additionalPrinterColumns,omitempty"`
@@ -189,6 +192,23 @@ func NewAppManifestMutationCapability() *AppManifestMutationCapability {
 // OpenAPIModelName returns the OpenAPI model name for AppManifestMutationCapability.
 func (AppManifestMutationCapability) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestMutationCapability"
+}
+
+// +k8s:openapi-gen=true
+type AppManifestManifestVersionKindHealth struct {
+	Endpoint *bool `json:"endpoint,omitempty"`
+}
+
+// NewAppManifestManifestVersionKindHealth creates a new AppManifestManifestVersionKindHealth object.
+func NewAppManifestManifestVersionKindHealth() *AppManifestManifestVersionKindHealth {
+	return &AppManifestManifestVersionKindHealth{
+		Endpoint: (func(input bool) *bool { return &input })(true),
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for AppManifestManifestVersionKindHealth.
+func (AppManifestManifestVersionKindHealth) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.appmanifest.v1alpha2.AppManifestManifestVersionKindHealth"
 }
 
 // +k8s:openapi-gen=true

@@ -19,7 +19,7 @@ v1alpha1: {
 
 v1: {
 	codegen: ts: enabled: false
-	kinds: [widgetv1, settingsv1]
+	kinds: [widgetv1, settingsv1, datasourcev1]
 	routes: {
 		namespaced: {
 			"/hello": {

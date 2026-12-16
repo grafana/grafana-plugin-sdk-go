@@ -235,6 +235,10 @@
                                         "description": "folderScoped controls whether resources of this kind are scoped to folders.\nOnly meaningful when scope is \"Namespaced\"; for cluster-scoped kinds the field is ignored.\nDefaults to true (folder-scoped).",
                                         "type": "boolean"
                                     },
+                                    "health": {
+                                        "$ref": "#/components/schemas/ManifestVersionKindHealth",
+                                        "description": "Health controls diagnostics. The details schema is the kind's\nHealthCheckDetails component in schemas."
+                                    },
                                     "kind": {
                                         "description": "Kind is the name of the kind. This should begin with a capital letter and be CamelCased",
                                         "type": "string"
@@ -356,6 +360,16 @@
                                     "ui": {
                                         "$ref": "#/components/schemas/ManifestVersionKindUI",
                                         "description": "ui declares how user interfaces display this kind."
+                                    }
+                                },
+                                "type": "object"
+                            },
+                            "ManifestVersionKindHealth": {
+                                "additionalProperties": false,
+                                "properties": {
+                                    "endpoint": {
+                                        "default": true,
+                                        "type": "boolean"
                                     }
                                 },
                                 "type": "object"

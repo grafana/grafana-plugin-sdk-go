@@ -331,6 +331,16 @@ SchemaWithOperatorState: Schema & {
 	global: bool | *false
 }
 
+
+// #HealthCheck configures backend health check support
+#HealthCheck: {
+	// enable the /health route.
+	endpoint: bool | *true
+
+	// The details schema
+	details: _
+}
+
 // #KindExtensions declares how other Grafana features treat a kind.
 // TODO: allow untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app", next to the typed ones.
 #KindExtensions: {
@@ -485,6 +495,11 @@ Kind: S={
 	// namingStrategy declares what the name of an object of this kind means, and that access
 	// to the object follows from it instead of from the folder the object is in.
 	namingStrategy?: #NamingStrategy
+	// Enable a health check endpoint.  App Settings and DataSources will have health checks
+	health?: #HealthCheck
+    if (S.kind == "Settings" && S.resource == "app") || (S.kind == "DataSource" && S.resource == "datasources") {
+        health: #HealthCheck & {endpoint: true}
+    }
 	// search controls which search endpoints are served for this kind.
 	// /search and /trash are served unless the kind opts out here; /search/hybrid
 	// is not served and the kind is not in the global index unless the kind opts in.

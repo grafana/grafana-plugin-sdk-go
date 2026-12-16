@@ -57,6 +57,9 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 				k.UserReadable = *kind.UserReadable
 			}
 			k.FolderScoped = kind.FolderScoped
+			if kind.Health != nil {
+				k.Health = &app.ManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
+			}
 			if kind.Storage != nil {
 				k.Storage = &app.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
 			}
@@ -417,6 +420,9 @@ func SpecFromManifestData(data app.ManifestData) (*AppManifestSpec, error) {
 				Conversion:       &kind.Conversion,
 				UserReadable:     &kind.UserReadable,
 				FolderScoped:     kind.FolderScoped,
+			}
+			if kind.Health != nil {
+				k.Health = &AppManifestManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
 			}
 			if kind.Storage != nil {
 				k.Storage = &AppManifestManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}

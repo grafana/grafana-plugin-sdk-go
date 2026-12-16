@@ -127,6 +127,11 @@ func (m *ManifestData) Validate() error {
 			hasPreferredVersion = true
 		}
 		for _, kind := range version.Kinds {
+			settings := (kind.Kind == "Settings" && kind.Resource == "app") || (kind.Kind == "DataSource" && kind.Resource == "datasources")
+			if settings && kind.Health != nil && kind.Health.Endpoint != nil && !*kind.Health.Endpoint {
+				errs = multierror.Append(errs, fmt.Errorf("kind %s in version %s requires health.endpoint to be true", kind.Kind, version.Name))
+			}
+
 			if kind.Plural == "" {
 				errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has no plural", kind.Kind, version.Name))
 			}
@@ -579,6 +584,9 @@ type ManifestVersionKind struct {
 	// Schema is the schema of this version, as an OpenAPI document.
 	// This is currently an `any` type as implementation is incomplete.
 	Schema *VersionSchema `json:"schema,omitempty" yaml:"schema,omitempty"`
+	// Health configures the diagnostics health subresource. Details are in the
+	// kind schema's HealthCheckDetails component.
+	Health *ManifestVersionKindHealth `json:"health,omitempty" yaml:"health,omitempty"`
 	// SecureValues describes the secure values used by this kind.
 	SecureValues []ManifestVersionKindSecureValue `json:"secure,omitempty" yaml:"secure,omitempty"`
 	// SelectableFields are the set of JSON paths in the schema which can be used as field selectors
@@ -610,6 +618,12 @@ type ManifestVersionKind struct {
 	Embed *ManifestVersionKindEmbed `json:"embed,omitempty" yaml:"embed,omitempty"`
 	// Extensions declares how other Grafana features, such as provisioning and user interfaces, treat this kind.
 	Extensions *ManifestVersionKindExtensions `json:"extensions,omitempty" yaml:"extensions,omitempty"`
+}
+
+// ManifestVersionKindHealth configures the diagnostics endpoint.
+type ManifestVersionKindHealth struct {
+	// Endpoint defaults to true when Health is present. Plugin settings require true.
+	Endpoint *bool `json:"endpoint,omitempty" yaml:"endpoint,omitempty"`
 }
 
 // ManifestVersionKindSecureValue describes a secure value used by a kind.

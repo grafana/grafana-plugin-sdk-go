@@ -455,8 +455,21 @@ both as a subprocess and in server mode.
 
 - [x] Describe app instance settings with the namespaced `app`/`Settings` kind and
   render its singleton OpenAPI with a typed `spec`.
-- [ ] Wire the declaration into Grafana and define the `DataSourceSettings` kind.
-- [ ] Decide which properties every `DataSourceSettings` shares, with each plugin's own properties on top.
+- A namespaced `datasources`/`DataSource` declaration selects Grafana's named
+  datasource settings contract, with typed spec and secure values. It keeps
+  datasource-specific endpoints rather than generic storage subresources.
+- `health` is an optional CUE kind object. `endpoint` defaults to true and is
+  preserved in JSON and embedded manifests; explicit false suppresses `/health`
+  for ordinary kinds. App and datasource settings always have health endpoints;
+  declaring `health.endpoint: false` for either is an error. `details` is its schema.
+  It generates a named Go details type
+  and a `HealthCheckDetails` component in that kind's manifest schema. The OpenAPI
+  builder adds diagnostics `/health` with the standard HealthCheckResult envelope
+  and a kind-specific details reference. This applies to any kind; app settings
+  retain the singleton path. The protobuf API remains CheckHealthResponse, with
+  the generated details serialized into JsonDetails. No parallel response API.
+- [ ] Wire these declarations and typed health schemas into Grafana.
+- [ ] Decide which properties every `DataSource` settings spec shares, with each plugin's own properties on top.
 - [ ] Pass the settings object on requests as a `ResourceObject`, as `CheckHealthRequest`,
   `QueryChunkedDataRequest` and `CallRouteRequest` do.
 

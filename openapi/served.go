@@ -20,7 +20,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-//go:embed contracts/contracts.json contracts/app-settings.json
+//go:embed contracts/contracts.json contracts/app-settings.json contracts/datasource-settings.json
 var servedContracts embed.FS
 
 type routeContract struct {
@@ -116,21 +116,23 @@ func Build(manifest *app.ManifestData, version string, opts BuildOptions) (*spec
 	}, Paths: &spec3.Paths{Paths: map[string]*spec3.Path{}}, Components: &spec3.Components{Schemas: map[string]*spec.Schema{}}}
 	doc.Info.AddExtension("x-grafana-plugin", info)
 	root := "/apis/" + manifest.Group + "/" + version
-	if slices.ContainsFunc(v.Kinds, func(kind app.ManifestVersionKind) bool { return !isAppSettings(kind) }) {
+	if slices.ContainsFunc(v.Kinds, func(kind app.ManifestVersionKind) bool { return !isPluginSettings(kind) }) {
 		maps.Copy(doc.Components.Schemas, contracts["cluster"].Schemas)
 		doc.Paths.Paths[root+"/"] = contracts["cluster"].Paths["/"]
 	}
 	for _, kind := range v.Kinds {
-		if isAppSettings(kind) {
-			if err := addAppSettings(doc, root, manifest.Group, version, kind); err != nil {
+		if isPluginSettings(kind) {
+			if err := addPluginSettings(doc, root, manifest.Group, version, kind); err != nil {
 				return nil, err
 			}
-			continue
+		} else if err := addKind(doc, root, manifest.Group, version, kind, contracts); err != nil {
+			return nil, err
 		}
-		if err := addKind(doc, root, manifest.Group, version, kind, contracts); err != nil {
+		if err := addKindHealth(doc, root, manifest.Group, version, kind); err != nil {
 			return nil, err
 		}
 	}
+
 	if err := addCustomRoutes(doc, root, v); err != nil {
 		return nil, err
 	}
@@ -186,6 +188,9 @@ func validateServedManifest(manifest *app.ManifestData) error {
 		for _, kind := range v.Kinds {
 			if kind.Resource == "app" && (!isAppSettings(kind) || kind.Scope != "Namespaced") {
 				return fmt.Errorf("resource app must declare namespaced kind Settings")
+			}
+			if isDataSource(kind) && kind.Scope != "Namespaced" {
+				return fmt.Errorf("DataSource settings must be namespaced")
 			}
 			if kind.Kind == "" {
 				return fmt.Errorf("version %q has an unnamed kind", v.Name)
@@ -396,10 +401,16 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v app.ManifestVersion) err
 				delete(doc.Paths.Paths, root+"/namespaces/{namespace}/app/instance/resources")
 			}
 		}
+		if route.Kind != nil && route.Subresource == "health" && (route.Kind.Health != nil || doc.Paths.Paths[root+"/"+route.SpecPath] != nil) {
+			return fmt.Errorf("health for %s is served by diagnostics, not a custom route", route.Kind.Kind)
+		}
+		if route.Kind != nil && isDataSource(*route.Kind) && strings.HasPrefix(route.Subresource, "resources/") {
+			delete(doc.Paths.Paths, root+resourcePath(*route.Kind)+"/{name}/resources")
+		}
 		for _, op := range routes.Operations(&props) {
 			if _, proxy := op.Extensions[routes.ExtensionProxy]; proxy {
-				if !settings || (route.Subresource != "proxy" && !strings.HasPrefix(route.Subresource, "proxy/")) {
-					return fmt.Errorf("proxy declarations are only supported below the app settings proxy subresource")
+				if (route.Kind == nil || !isPluginSettings(*route.Kind)) || (route.Subresource != "proxy" && !strings.HasPrefix(route.Subresource, "proxy/")) {
+					return fmt.Errorf("proxy declarations are only supported below a plugin settings proxy subresource")
 				}
 				// Publish the Grafana Router route contract without upstream configuration.
 				// This does not register a backend RouteHandler route.

@@ -124,3 +124,8 @@ and a role requirement for Grafana Router. It has no plugin backend handler.
 `settingsv1.secure` declares `apiToken`. Grafana Router uses its decrypted value
 in the proxy Authorization header through `{{.SecureJsonData.apiToken}}`.
 The token is not part of `spec` or the resource route response.
+
+App Settings and [DataSource](kinds/datasource.cue) both declare
+`health.details`. Their diagnostics handler marshals the generated details
+with `application` and `features.rulerApiEnabled`; OpenAPI places these inside the
+standard HealthCheckResult envelope at each resource's `/health` subresource.

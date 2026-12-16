@@ -271,8 +271,15 @@ type VersionedKind struct {
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
 	Schema       cue.Value                            `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
+	Health       *KindHealthCheck                     `json:"health,omitempty"`
 	SecureValues []app.ManifestVersionKindSecureValue `json:"secure,omitempty"`
 	Routes       map[string]map[string]CustomRoute    `json:"routes,omitempty"`
+}
+
+// KindHealthCheck configures a kind's diagnostics endpoint and details schema.
+type KindHealthCheck struct {
+	Endpoint bool      `json:"endpoint"`
+	Details  cue.Value `json:"details"`
 }
 
 // VersionedKinds returns a sequence of all VersionedKinds in version order.

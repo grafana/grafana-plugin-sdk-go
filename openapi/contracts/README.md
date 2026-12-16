@@ -48,3 +48,11 @@ The SDK substitutes the manifest group/version and inserts the declared `spec`
 and secure-value schemas. Tests compare the untyped output to the complete
 imported contract and check typed settings and singleton custom routes. There is
 no second copy of the full settings document in testdata.
+
+`import_settings.py` also imports `datasource-settings.json` from Grafana's
+`pkg/tests/apis/openapi_snapshots/grafana-testdata-datasource.datasource.grafana.app-v0alpha1.json`.
+It keeps datasource CRUD and host-owned subresources, omits the testdata plugin's
+custom resource routes and examples, and substitutes Grafana's generic datasource
+spec for testdata's spec. A manifest replaces that generic spec when it declares
+one. Query requests retain the host's generic query shape; plugin-specific query
+schema generation is separate from health details.

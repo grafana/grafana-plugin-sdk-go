@@ -12,6 +12,11 @@ settingsv1: {
 		retries?: int & >=0
 	}
 
+	health: details: {
+		application: string
+		features: {rulerApiEnabled: bool}
+	}
+
 	secure: [{
 		key: "apiToken", description: "API token used by Grafana Router for upstream requests."
 	}]

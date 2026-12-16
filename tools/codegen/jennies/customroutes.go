@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 
+	"cuelang.org/go/cue"
 	"golang.org/x/tools/imports"
 
 	"github.com/grafana/codejen"
@@ -63,6 +64,13 @@ func (c *CustomRouteGoTypesJenny) Generate(appManifest codegen.AppManifest) (cod
 						Kind:       kind.Kind,
 					})
 				}
+			}
+			if kind.Health != nil && kind.Health.Endpoint && kind.Health.Details.Exists() && kind.Health.Details.IncompleteKind() != cue.TopKind && kind.Codegen.Go.Enabled {
+				generated, err := GoTypesFromCUE(kind.Health.Details, CUEGoConfig{PackageName: ToPackageName(version.Name()), Name: "HealthCheckDetails", NamePrefix: exportField(kind.Kind)}, 0, openAPINamer)
+				if err != nil {
+					return nil, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
+				}
+				files = append(files, codejen.File{Data: generated, RelativePath: filepath.Join(getGeneratedPathForKind(c.GroupByKind, appManifest.Properties().Group, kind, version.Name()), strings.ToLower(kind.MachineName)+"_healthcheck_details_gen.go"), From: []codejen.NamedJenny{c}})
 			}
 			for cpath, methods := range kind.Routes {
 				for method, route := range methods {

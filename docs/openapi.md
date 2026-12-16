@@ -84,6 +84,51 @@ The [test-app declaration](../testapp/kinds/settings.cue) is exercised through
 `write-openapi`. Grafana still needs to consume this declaration when installing
 its settings API; generating the document does not register server handlers.
 
+## Datasource settings and typed health checks
+
+A namespaced kind with resource `datasources` and kind `DataSource` uses Grafana's
+datasource contract. It retains collection operations and named instances at
+`/datasources/{name}`, including health, query, access and resources endpoints.
+It does not receive generic search, trash, list-keys or status endpoints. Its
+`schema.spec` replaces `DataSourceSpec`; secure values stay at the top level.
+Resource routes reach `RouteHandler`, while proxy declarations are executed by
+Grafana Router. Other kind/resource combinations keep ordinary resource behavior.
+
+Any kind can configure health with an object. `endpoint` defaults to true when
+`health` is present, and `details` is the response schema:
+
+```cue
+health: details: {
+    application: string
+    features: {rulerApiEnabled: bool}
+}
+```
+
+Use `health: {endpoint: false}` to omit `/health` for ordinary kinds. App
+Settings (`app`/`Settings`) and datasource settings (`datasources`/`DataSource`)
+always require the endpoint; explicitly setting it to false is an error.
+`health: {}` enables an untyped endpoint. Without `health`, ordinary kinds have no
+health endpoint and plugin settings retain their default endpoint.
+
+Codegen emits `<Kind>HealthCheckDetails` Go types and a `HealthCheckDetails`
+component in that kind's manifest schema. `write-openapi` publishes a GET `/health`
+subresource with a kind-specific response component. It has the standard
+`HealthCheckResult` envelope: `kind`, `apiVersion`, `status`, `code`, `message` and
+`details`. The `details` property references the declared schema, including nested
+types and constraints. The envelope's `apiVersion` is the manifest group/version.
+
+App health is `/app/instance/health`; datasource health is
+`/datasources/{name}/health`. Ordinary namespaced or cluster-scoped kinds get a
+health endpoint when `health.endpoint` enables it. App and datasource contracts retain
+their existing untyped health endpoint when no details schema is declared.
+
+Handlers continue to return `pluginv3.CheckHealthResponse`, serializing their
+generated details into `JsonDetails`. Grafana maps it to the HTTP `details` field.
+No custom route handler or handwritten protobuf response wrapper is needed.
+The test app demonstrates both app and datasource details. Grafana's shared
+renderer follow-up must recognize the `HealthCheckDetails` schema and dispatch
+these endpoints through diagnostics, including health on ordinary kinds.
+
 ## Generate RTK Query clients
 
 Use the output as `schemaFile` for

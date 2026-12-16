@@ -470,3 +470,17 @@ func TestSettingsResourceCatchAll(t *testing.T) {
 	require.Equal(t, "a/b/c", decoded["path"])
 	require.Equal(t, []any{"a", "b", "c"}, decoded["segments"])
 }
+
+func TestDeclaredHealthDetails(t *testing.T) {
+	c := serve(t)
+	for _, resource := range []string{"app", "datasources"} {
+		t.Run(resource, func(t *testing.T) {
+			response, err := c.diagnostics.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: pluginv3.ResourceObject_builder{
+				Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"), Resource: new(resource), Name: new("instance"),
+			}.Build()}.Build())
+			require.NoError(t, err)
+			require.Equal(t, pluginv3.CheckHealthResponse_HEALTH_STATUS_OK, response.GetStatus())
+			require.JSONEq(t, `{"application":"testapp","features":{"rulerApiEnabled":false}}`, string(response.GetJsonDetails()))
+		})
+	}
+}

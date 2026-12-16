@@ -100,7 +100,18 @@ func (a *handlers) CheckHealth(ctx context.Context, req *pluginv3.CheckHealthReq
 			status, message = pluginv3.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
 		}
 	}
-	raw, err := json.Marshal(details)
+	var responseDetails any = details
+	switch obj.GetResource() {
+	case "app":
+		typed := testappv1.NewSettingsHealthCheckDetails()
+		typed.Application = Name
+		responseDetails = typed
+	case "datasources":
+		typed := testappv1.NewDataSourceHealthCheckDetails()
+		typed.Application = Name
+		responseDetails = typed
+	}
+	raw, err := json.Marshal(responseDetails)
 	if err != nil {
 		return nil, err
 	}

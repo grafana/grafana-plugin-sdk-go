@@ -16,23 +16,37 @@ import (
 
 const settingsModel = "com.github.grafana.grafana.pkg.apis.appplugin.v0alpha1.Settings"
 
+const dataSourceModel = "com.github.grafana.grafana.pkg.apis.datasource.v0alpha1.DataSource"
+
+func isDataSource(kind app.ManifestVersionKind) bool {
+	return kind.Resource == "datasources" && kind.Kind == "DataSource"
+}
+
+func isPluginSettings(kind app.ManifestVersionKind) bool {
+	return isAppSettings(kind) || isDataSource(kind)
+}
+
 func isAppSettings(kind app.ManifestVersionKind) bool {
 	return kind.Resource == "app" && kind.Kind == "Settings"
 }
 
-// addAppSettings uses Grafana's singleton contract, replacing its open spec with
+// addPluginSettings uses Grafana's app or datasource contract, replacing its spec with
 // the manifest's settings schema. The API version belongs to the manifest; the
 // model names remain Grafana's so existing clients see the same built-in types.
-func addAppSettings(doc *spec3.OpenAPI, root, group, version string, kind app.ManifestVersionKind) error {
-	raw, err := servedContracts.ReadFile("contracts/app-settings.json")
+func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind app.ManifestVersionKind) error {
+	contractFile, templateGroup, model, specName := "app-settings.json", "test-app-with-backend", settingsModel, "SettingsSpec"
+	if isDataSource(kind) {
+		contractFile, templateGroup, model, specName = "datasource-settings.json", "grafana-testdata-datasource.datasource.grafana.app", dataSourceModel, "DataSourceSpec"
+	}
+	raw, err := servedContracts.ReadFile("contracts/" + contractFile)
 	if err != nil {
 		return err
 	}
 	// Substitute only host-owned contract values, before inserting plugin schemas.
 	raw = []byte(strings.NewReplacer(
-		"/apis/test-app-with-backend/v0alpha1", root,
-		"test-app-with-backend/v0alpha1", group+"/"+version,
-		`"group": "test-app-with-backend"`, `"group": "`+group+`"`,
+		"/apis/"+templateGroup+"/v0alpha1", root,
+		templateGroup+"/v0alpha1", group+"/"+version,
+		`"group": "`+templateGroup+`"`, `"group": "`+group+`"`,
 		`"version": "v0alpha1"`, `"version": "`+version+`"`,
 	).Replace(string(raw)))
 	var contract routeContract
@@ -40,34 +54,34 @@ func addAppSettings(doc *spec3.OpenAPI, root, group, version string, kind app.Ma
 		return err
 	}
 	if kind.Schema != nil {
-		name := group + "." + version + ".Settings"
+		name := group + "." + version + "." + kind.Kind
 		defs, err := KubeDefinitions(kind.Schema, schema.GroupVersionKind{Group: group, Version: version, Kind: kind.Kind}, func(name string) spec.Ref {
 			return spec.MustCreateRef("#/components/schemas/" + name)
 		}, group+"."+version, kind.SecureValues...)
 		if err != nil {
-			return fmt.Errorf("app settings: %w", err)
+			return fmt.Errorf("plugin settings: %w", err)
 		}
 		settings := defs[name].Schema
 		settingsSpec, ok := settings.Properties["spec"]
 		if !ok {
-			return fmt.Errorf("app settings schema requires a spec property")
+			return fmt.Errorf("plugin settings schema requires a spec property")
 		}
-		contract.Schemas["SettingsSpec"] = &settingsSpec
+		contract.Schemas[specName] = &settingsSpec
 		source := map[string]*spec.Schema{}
 		for n, def := range defs {
 			s := def.Schema
 			source[n] = &s
 		}
-		source[name] = spec.RefSchema("#/components/schemas/" + settingsModel)
-		source[name+"List"] = spec.RefSchema("#/components/schemas/" + settingsModel + "List")
+		source[name] = spec.RefSchema("#/components/schemas/" + model)
+		source[name+"List"] = spec.RefSchema("#/components/schemas/" + model + "List")
 		if err := addReferencedSchemas(settingsSpec, source, contract.Schemas); err != nil {
 			return err
 		}
 		// A generic empty example is misleading when spec has required fields.
-		contract.Schemas[settingsModel].Example = nil
+		contract.Schemas[model].Example = nil
 	}
 	if len(kind.SecureValues) > 0 {
-		contract.Schemas[settingsModel].Properties["secure"] = app.SecureValuesOpenAPISchema(kind.SecureValues)
+		contract.Schemas[model].Properties["secure"] = app.SecureValuesOpenAPISchema(kind.SecureValues)
 	}
 	maps.Copy(doc.Paths.Paths, contract.Paths)
 	maps.Copy(doc.Components.Schemas, contract.Schemas)

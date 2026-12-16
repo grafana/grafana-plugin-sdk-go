@@ -25,9 +25,12 @@ var (
 	rawSchemaWidgetv1           = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Widget":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"spec":{"additionalProperties":false,"properties":{"size":{"enum":["small","medium","large"],"type":"string"},"tags":{"items":{"type":"string"},"type":"array"},"title":{"type":"string"}},"required":["title","size"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"observedGeneration":{"description":"observedGeneration is the generation the app last saw.","type":"integer"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
 	versionSchemaWidgetv1       app.VersionSchema
 	_                           = json.Unmarshal(rawSchemaWidgetv1, &versionSchemaWidgetv1, jsonv1.DefaultOptionsV1())
-	rawSchemaSettingsv1         = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Settings":{"properties":{"secure":{"type":"object","properties":{"apiToken":{"description":"API token used by Grafana Router for upstream requests.","allOf":[{"$ref":"#/components/schemas/com.github.grafana.grafana-app-sdk.resource.InlineSecureValue"}]}},"additionalProperties":false},"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"com.github.grafana.grafana-app-sdk.resource.InlineSecureValue":{"type":"object","oneOf":[{"required":["create"]},{"required":["name"]},{"required":["remove"]}],"not":{"required":["description"],"not":{"required":["create"]}},"properties":{"create":{"description":"Plaintext value to create in the secret service. Used only in create or update requests.","type":"string","maxLength":24576,"minLength":1},"description":{"description":"Optional description for a newly created secret. Only valid when create is set.","type":"string"},"name":{"description":"Reference to an existing value in the secret service.","type":"string","maxLength":253,"minLength":1},"remove":{"description":"Remove this entry from the secure value map, deleting the secret if it is owned by this resource.","type":"boolean"}},"additionalProperties":false},"spec":{"additionalProperties":false,"properties":{"endpoint":{"description":"The service the plugin connects to. These fields live directly in spec.","type":"string"},"retries":{"minimum":0,"type":"integer"}},"required":["endpoint"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
+	rawSchemaSettingsv1         = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false},"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Settings":{"properties":{"secure":{"type":"object","properties":{"apiToken":{"description":"API token used by Grafana Router for upstream requests.","allOf":[{"$ref":"#/components/schemas/com.github.grafana.grafana-app-sdk.resource.InlineSecureValue"}]}},"additionalProperties":false},"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"com.github.grafana.grafana-app-sdk.resource.InlineSecureValue":{"type":"object","oneOf":[{"required":["create"]},{"required":["name"]},{"required":["remove"]}],"not":{"required":["description"],"not":{"required":["create"]}},"properties":{"create":{"description":"Plaintext value to create in the secret service. Used only in create or update requests.","type":"string","maxLength":24576,"minLength":1},"description":{"description":"Optional description for a newly created secret. Only valid when create is set.","type":"string"},"name":{"description":"Reference to an existing value in the secret service.","type":"string","maxLength":253,"minLength":1},"remove":{"description":"Remove this entry from the secure value map, deleting the secret if it is owned by this resource.","type":"boolean"}},"additionalProperties":false},"spec":{"additionalProperties":false,"properties":{"endpoint":{"description":"The service the plugin connects to. These fields live directly in spec.","type":"string"},"retries":{"minimum":0,"type":"integer"}},"required":["endpoint"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
 	versionSchemaSettingsv1     app.VersionSchema
 	_                           = json.Unmarshal(rawSchemaSettingsv1, &versionSchemaSettingsv1, jsonv1.DefaultOptionsV1())
+	rawSchemaDataSourcev1       = []byte(`{"DataSource":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false},"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"spec":{"additionalProperties":false,"properties":{"jsonData":{"additionalProperties":false,"properties":{"region":{"type":"string"}},"type":"object"},"title":{"type":"string"},"url":{"type":"string"}},"required":["title","url","jsonData"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
+	versionSchemaDataSourcev1   app.VersionSchema
+	_                           = json.Unmarshal(rawSchemaDataSourcev1, &versionSchemaDataSourcev1, jsonv1.DefaultOptionsV1())
 	rawSchemaWidgetv1alpha1     = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Widget":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"spec":{"additionalProperties":false,"properties":{"size":{"description":"size is in centimetres.","type":"integer"},"title":{"type":"string"}},"required":["title","size"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
 	versionSchemaWidgetv1alpha1 app.VersionSchema
 	_                           = json.Unmarshal(rawSchemaWidgetv1alpha1, &versionSchemaWidgetv1alpha1, jsonv1.DefaultOptionsV1())
@@ -125,6 +128,7 @@ var appManifestData = app.ManifestData{
 					Resource:   "app",
 					Scope:      "Namespaced",
 					Conversion: false,
+					Health:     &app.ManifestVersionKindHealth{Endpoint: new(true)},
 					Schema:     &versionSchemaSettingsv1,
 					SecureValues: []app.ManifestVersionKindSecureValue{
 						{Key: "apiToken", Description: "API token used by Grafana Router for upstream requests."},
@@ -262,6 +266,16 @@ var appManifestData = app.ManifestData{
 							},
 						},
 					},
+				},
+
+				{
+					Kind:       "DataSource",
+					Plural:     "DataSources",
+					Resource:   "datasources",
+					Scope:      "Namespaced",
+					Conversion: false,
+					Health:     &app.ManifestVersionKindHealth{Endpoint: new(true)},
+					Schema:     &versionSchemaDataSourcev1,
 				},
 			},
 			// nolint:staticcheck
@@ -460,7 +474,7 @@ var appManifestData = app.ManifestData{
 	Roles: map[string]app.ManifestRole{
 		"testapp:admin": {
 			Title:       "testapp Admin",
-			Description: "Allows all actions on Settings and Widgets",
+			Description: "Allows all actions on DataSources, Settings, and Widgets",
 			Kinds: []app.ManifestRoleKind{
 				{
 					Kind:          "Widget",
@@ -468,6 +482,10 @@ var appManifestData = app.ManifestData{
 				},
 				{
 					Kind:          "Settings",
+					PermissionSet: new("admin"),
+				},
+				{
+					Kind:          "DataSource",
 					PermissionSet: new("admin"),
 				},
 			},
@@ -475,7 +493,7 @@ var appManifestData = app.ManifestData{
 		},
 		"testapp:editor": {
 			Title:       "testapp Editor",
-			Description: "Create, Read, Update, and Delete Settings and Widgets",
+			Description: "Create, Read, Update, and Delete DataSources, Settings, and Widgets",
 			Kinds: []app.ManifestRoleKind{
 				{
 					Kind:          "Widget",
@@ -483,6 +501,10 @@ var appManifestData = app.ManifestData{
 				},
 				{
 					Kind:          "Settings",
+					PermissionSet: new("editor"),
+				},
+				{
+					Kind:          "DataSource",
 					PermissionSet: new("editor"),
 				},
 			},
@@ -490,7 +512,7 @@ var appManifestData = app.ManifestData{
 		},
 		"testapp:reader": {
 			Title:       "testapp Reader",
-			Description: "Read Settings and Widgets",
+			Description: "Read DataSources, Settings, and Widgets",
 			Kinds: []app.ManifestRoleKind{
 				{
 					Kind:          "Widget",
@@ -498,6 +520,10 @@ var appManifestData = app.ManifestData{
 				},
 				{
 					Kind:          "Settings",
+					PermissionSet: new("viewer"),
+				},
+				{
+					Kind:          "DataSource",
 					PermissionSet: new("viewer"),
 				},
 			},
@@ -524,6 +550,7 @@ func LocalManifest() app.Manifest {
 var kindVersionToGoType = map[string]resource.Kind{
 	"Widget/v1":       v1.WidgetKind(),
 	"Settings/v1":     v1.SettingsKind(),
+	"DataSource/v1":   v1.DataSourceKind(),
 	"Widget/v1alpha1": v1alpha1.WidgetKind(),
 }
 
