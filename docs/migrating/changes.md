@@ -27,7 +27,7 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| Module paths `github.com/grafana/grafana-plugin-sdk-go/v4` and `…/tools/v4` | `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3`, the version of the protocol. Rewrite the imports and the `go.mod` requirements. | this commit |
+| Module paths `github.com/grafana/grafana-plugin-sdk-go/v4` and `…/tools/v4` | `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3`, the version of the protocol. Rewrite the imports and the `go.mod` requirements. | `fbf2d92` |
 | `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. | `b299ac1` |
 | `apiclient.ValidateNamespace` | Removed. The clients check names and namespaces themselves (see below). | `3e18191` |
 | `live`: `Channel`, `ParseChannel`, the scope constants | Removed, with no replacement. | `b299ac1` |
@@ -43,7 +43,7 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
 
 | Change | What to do | Commit |
 | --- | --- | --- |
-| Server mode readiness requires the CAP policy to cover every configured manifest's extra permissions. `/readyz` and gRPC health stay unready until policy checks and `Config.Ready` pass. | Set `GF_API_ACCESS_CAP_TOKEN` and `GF_API_ACCESS_TOKEN_EXCHANGE_URL` and grant the requested access/delegated permissions. A manifest requesting none needs no CAP. `Config.Ready` is polled with a five-second deadline and must honor cancellation. | Pending |
+| Server mode readiness requires the CAP policy to cover every configured manifest's extra permissions. `/readyz` and gRPC health stay unready until policy checks and `Config.Ready` pass. | Set `GF_API_ACCESS_CAP_TOKEN` and `GF_API_ACCESS_TOKEN_EXCHANGE_URL` and grant the requested access/delegated permissions. A manifest requesting none needs no CAP. `Config.Ready` is polled with a five-second deadline and must honor cancellation. | `ed5b9a8`, `13aa10e` |
 | Every admission, conversion and route call, and every parent object, needs a group and version; queries need a parent. Calls without them fail with `InvalidArgument` before the handler runs, and host clients refuse to send them. | Nothing, for calls from Grafana. Tests that build requests by hand must set the group and version, also on the parent `ResourceObject`. The `plugintest` helpers build complete requests. | `c32df9b` |
 | `DiagnosticsService` (`v3-diagnostics`) is split into `HealthService` (`v3-health`) and `MetricsService` (`v3-metrics`). | Nothing in a plugin. A host calls the two services under their new keys; `grpcplugin`'s client treats them as optional. | `aca4cdf` |
 | `Update` uses the object's own `resourceVersion` as the precondition when `UpdateOptions.ResourceVersion` is empty, in typed and schemaless clients. | An update from a stale copy now fails with a conflict instead of overwriting newer changes. Read the object again before updating, or clear its `resourceVersion` to write over the stored object. | `73b5d36` |
