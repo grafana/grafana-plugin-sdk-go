@@ -1,0 +1,50 @@
+# Changes between v4 commits
+
+v4 has no releases yet, so a plugin pins a pseudo-version of the `v4` branch. This page lists the
+changes that break a plugin built on an earlier commit: what to change in the plugin's code, and
+the commit that made the change. The newest changes are first.
+
+The list starts after `c657b98` (16 December 2026). Changes before it are not listed.
+
+## Moving to a newer commit
+
+1. Require the runtime and tools modules at the same commit. `go tool grafana-plugin-sdk` runs
+   the CLI from the tools module, so generated code matches the library only when both match:
+
+   ```sh
+   go get github.com/grafana/grafana-plugin-sdk-go/v4@<commit> \
+     github.com/grafana/grafana-plugin-sdk-go/tools/v4@<commit>
+   go mod tidy
+   ```
+
+2. Regenerate the kind code: `go tool grafana-plugin-sdk generate --source kinds`. Also regenerate
+   any kind code the plugin copied from elsewhere, such as Grafana's folder kind.
+3. Work through the tables below for every commit after the one you pinned.
+4. Build, vet and test. Then check that the plugin links neither plugin SDK v0 nor grafana-app-sdk
+   (see [the checks every port runs](README.md)).
+
+## Renamed and removed APIs
+
+| Before | Now | Commit |
+| --- | --- | --- |
+| `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. | `b299ac1` |
+| `apiclient.ValidateNamespace` | Removed. The clients check names and namespaces themselves (see below). | `3e18191` |
+| `live`: `Channel`, `ParseChannel`, the scope constants | Removed, with no replacement. | `b299ac1` |
+| `backend/status`: `Source`, `ErrorWithSource` and their helpers | The same names in `backend`: `backend.ErrorSource`, `backend.ErrorSourcePlugin`, `backend.ErrorSourceDownstream`, `backend.ErrorWithSource`, `backend.NewErrorWithSource`, `backend.ErrorSourceFromError`. | `f89a6f3` |
+| `resource.RouteRequestInfo`, `resource.RouteRequestInfoFrom`, `resource.WithRouteRequestInfo` | `routes.RequestFromContext(ctx)` returns the original `CallRouteRequest`. Read the group, version and namespace from it, and the parent object and its decrypted secure values from `GetResource()`. Treat it as read-only. In tests, call the handler with `plugintest.NewRouteRequest` and `plugintest.CallRoute`. | `3e18191` |
+| `resource.SchemaGroup`, `resource.SimpleSchemaGroup`, `resource.NewSimpleSchemaGroup` | A slice of `resource.Kind`. | `3e18191` |
+| `plugin.Handlers.IsZero` | Removed. | `3e18191` |
+| `plugin.Serve(plugin.ServeOpts{...})` | `plugin.Run(New)`, where `New` is a `func() (plugin.Config, error)`; or `plugin.RunConfig(plugin.Config{...})`. `Config` has the fields `ServeOpts` had, and `Close`, which `Run` calls on every exit. | `b29b774` |
+| `plugin.HealthCheckHandler` | `pluginproto.HealthServiceServer`, from `genproto/v3/plugin`. `plugin.HealthCheckFunc` still adapts a function. | `aca4cdf` |
+| `genproto/pluginv3` | `genproto/v3/plugin`, Go package name `pluginproto`. The types and the wire package, `grafana.plugin.v3`, are unchanged. A plugin can keep its old alias: `pluginv3 "…/v4/genproto/v3/plugin"`. | `a21910f` |
+
+## Behavior changes
+
+| Change | What to do | Commit |
+| --- | --- | --- |
+| Every admission, conversion and route call, and every parent object, needs a group and version; queries need a parent. Calls without them fail with `InvalidArgument` before the handler runs, and host clients refuse to send them. | Nothing, for calls from Grafana. Tests that build requests by hand must set the group and version, also on the parent `ResourceObject`. The `plugintest` helpers build complete requests. | `c32df9b` |
+| `DiagnosticsService` (`v3-diagnostics`) is split into `HealthService` (`v3-health`) and `MetricsService` (`v3-metrics`). | Nothing in a plugin. A host calls the two services under their new keys; `grpcplugin`'s client treats them as optional. | `aca4cdf` |
+| `Update` uses the object's own `resourceVersion` as the precondition when `UpdateOptions.ResourceVersion` is empty, in typed and schemaless clients. | An update from a stale copy now fails with a conflict instead of overwriting newer changes. Read the object again before updating, or clear its `resourceVersion` to write over the stored object. | `73b5d36` |
+| Client item calls need a name. A namespaced kind needs a namespace, a cluster-scoped kind takes none, and a namespaced custom route needs a namespace. Each check fails before a request is sent. | Pass the name and namespace the kind needs. | `2196df9` |
+| Generated route clients send optional query parameters and encode path parameters, and `Update<Subresource>` sends `DryRun`. Generated `DeepCopyInto` copies route parameters. | Regenerate. | `a33df56`, `9589f17` |
+| The SDK registers its command-line flags when `plugin.Run` starts, not when the package is imported. | Nothing, unless the plugin reads the SDK's flags before calling `Run`. | `ece918e` |

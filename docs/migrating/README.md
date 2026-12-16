@@ -6,6 +6,7 @@ These guides are written for coding agents that port a plugin to
 - [From plugin SDK v0](from-plugin-sdk-v0.md): plugins built on `github.com/grafana/grafana-plugin-sdk-go`
   (plugin protocol v2), such as datasources and apps with `CallResource` or `CheckHealth` handlers.
 - [From grafana-app-sdk](from-app-sdk.md): apps built on `github.com/grafana/grafana-app-sdk`.
+- [Changes between v4 commits](changes.md): for plugins already on v4 that move to a newer commit.
 
 v4 is not released yet. Its packages change often, and some of what a plugin uses has not been ported.
 The plan in [docs/specs/v4-plan.md](../specs/v4-plan.md) lists what is done and what is left. Read it
@@ -84,5 +85,5 @@ go get github.com/grafana/grafana-plugin-sdk-go/tools/v4@v4   # only if the plug
 - If you can, run the plugin in Grafana and exercise what it serves.
 
 Write down what you changed, what you could not port and the issues you opened, next to the change (in
-the pull request description, or in a `PLUGIN_SDK_V3.md` as the
+the pull request description, or in a `PLUGIN_SDK_V4.md` as the
 [app-examples](https://github.com/grafana/app-examples) ports do).

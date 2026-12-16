@@ -16,7 +16,8 @@ The plan and its decisions are in `docs/specs/v4-plan.md`. Read it before changi
 boundaries or public APIs, and record new decisions there.
 
 To port a plugin to v4 (from plugin SDK v0 or from grafana-app-sdk), follow
-`docs/migrating/README.md`.
+`docs/migrating/README.md`. To move a plugin to a newer v4 commit, follow
+`docs/migrating/changes.md`.
 
 ## Modules
 
@@ -116,4 +117,7 @@ regenerate:
   `main` use conventional commits (`chore(deps): ...`, `fix(backend): ...`).
 - Commits are signed. Never disable signing or bypass hooks.
 - Keep changes focused, and run build, vet, lint and tests in both modules before committing.
+- When a commit renames or removes a public API, or changes behavior a plugin relies on, add a row
+  to `docs/migrating/changes.md` in the same commit. Name the commit in a follow-up if it is not
+  known yet.
 - Never commit secrets, `.env` files or `.claude/`.

@@ -326,6 +326,8 @@ Done:
   At `c657b98` it registers admission and conversion handlers with `plugin.Run`, builds its
   clients with `grafanaclient.New` and `resourceclient.NewClientRegistry`, and is 38% smaller than on
   `main` (26.0 MB against 41.8 MB). Its watchers wait for resource events (`TODO(resourcebus)`).
+  #153 now also ports example-appsdktest-app (from #154, now closed). At `4e1046e` the todo app is
+  25.9 MB against 41.7 MB on `main`, and example-appsdktest-app 27.6 MB against 42.9 MB.
 - [x] Serve health checks and metrics to apps: `HealthService` under the go-plugin key
   `v3-diagnostics` (`33e012e`). `CheckHealth` runs the App's `HealthChecks`, then
   `app.HealthCheckHandler`.
@@ -594,7 +596,8 @@ serves the `grafana.plugin.v3` services, and passes its tests against them.
 - [ ] Publish a migration guide. It covers the rewrite tool, the v0 adapter and the manual changes,
   starting with moving handlers from v0's hand-written types and middleware to the generated types
   and interceptors. Started in `docs/migrating/`: guides for agents porting from v0 and from app-sdk,
-  which plan first and report missing pieces as issues.
+  which plan first and report missing pieces as issues. `docs/migrating/changes.md` lists the
+  changes that break a plugin moving to a newer v4 commit, starting after `c657b98`.
 - [ ] Tag `v4.0.0` and `tools/v4.0.0`.
 - [ ] Rename `main` to `v0` and make `v4` the default branch.
 - [ ] Switch the create-plugin templates to v4.

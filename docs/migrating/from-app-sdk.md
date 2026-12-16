@@ -18,18 +18,19 @@ are removed. Use slices of `resource.Kind` instead of the deprecated
 `app.Provider`, `app.Config`, `app.App`, `simple.App` and their adapters are gone.
 The manifest remains useful for code generation and API clients; serving does not require one.
 
-Two ported apps show the result:
+Two apps ported in [app-examples#153](https://github.com/grafana/app-examples/pull/153) show
+the result:
 
-- [example-todo-app](https://github.com/grafana/app-examples/pull/153): no v2 handlers. It
+- example-todo-app: no v2 handlers. It
   registers admission and conversion handlers, and builds its clients with `grafanaclient.New` and
   `resourceclient.NewClientRegistry`.
-- [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): had v2
+- example-appsdktest-app: had v2
   `CallResource` and `CheckHealth` handlers, and moves them to a route and a v4 health check (see
   [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)). It also registers
   admission, a go-restful route container through `routes.NewRouteHandler`, and two background
   tasks as `Config.Runners`.
 
-Each pull request's `PLUGIN_SDK_V3.md` lists every change and names the `v4` commit it builds on.
+Each app's `PLUGIN_SDK_V4.md` lists every change and names the `v4` commit it builds on.
 The SDK's [test app](../../testapp) uses each feature of `plugin.Run` once, and always matches
 the current API.
 
