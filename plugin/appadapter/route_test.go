@@ -356,6 +356,7 @@ func TestRouteAdapter_RequestInfo(t *testing.T) {
 			}
 			if tc.parent {
 				parent := &pluginv3.ResourceObject{}
+				parent.SetKind("Thing")
 				parent.SetResource("things")
 				parent.SetName("example")
 				parent.SetRv("42")
@@ -363,6 +364,7 @@ func TestRouteAdapter_RequestInfo(t *testing.T) {
 				parent.SetDecryptedSecureValues(tc.secure)
 				req.SetResource(parent)
 				want.Plural = "things"
+				want.Kind = "Thing"
 				want.Name = "example"
 				want.ResourceVersion = "42"
 				want.Parent = parent.GetRaw()
@@ -586,6 +588,7 @@ func TestNewRouteAdapter_HandlerProvider(t *testing.T) {
 			r.Header.Set("Content-Type", "text/plain")
 			info := resource.RouteRequestInfoFrom(r.Context())
 			require.NotNil(t, info)
+			require.Equal(t, "Thing", info.Kind)
 			require.Equal(t, "things", info.Plural)
 			require.Equal(t, "parent", info.Name)
 			require.Equal(t, "42", info.ResourceVersion)
@@ -604,6 +607,7 @@ func TestNewRouteAdapter_HandlerProvider(t *testing.T) {
 		parent := &pluginv3.ResourceObject{}
 		parent.SetResource("things")
 		parent.SetName("parent")
+		parent.SetKind("Thing")
 		parent.SetRv("42")
 		parent.SetRaw([]byte(`{"spec":{}}`))
 		parent.SetDecryptedSecureValues(map[string]string{"token": "secret"})

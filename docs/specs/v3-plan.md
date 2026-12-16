@@ -524,6 +524,31 @@ This runs alongside phases 1 to 3, in grafana/grafana.
 
 Until GA, every shared fix and dependency update lands twice.
 
+### Upstream review, 2026-12-16
+
+Reviewed plugin-sdk `main` from the branch's merge base `10ac9229` through
+[`f259739e`](https://github.com/grafana/grafana-plugin-sdk-go/commit/f259739eef83f02bb4b4b2cd6dcfb4769ca24acd),
+and app-sdk from the imported v0.65.0 (`56969c74`) through
+[`c4f1fc44`](https://github.com/grafana/grafana-app-sdk/commit/c4f1fc44052e093945f4c8a62ed78a936a5ecae4).
+
+- Ported plugin-sdk #1891: explicit W3C propagation carries baggage, including in a composite
+  propagator. Ported #1909's CI action pin and #1910's OpenTelemetry updates.
+- Ported app-sdk #1774 to `openapi.KubeDefinitions`: preserve vendor schema extensions on kinds,
+  properties and referenced schemas. Vendor metadata does not close an otherwise open map.
+- Ported the remaining route metadata fix from app-sdk #1771: both route adapters preserve the
+  resource kind. The data and diagnostics services, shared resource metadata and admission namespace
+  checks already exist in v3, with its own request-scoping rules.
+- Updated dependencies present in v3 from app-sdk #1764, #1775 and #1777 in both modules, including
+  Go 1.27.5, authlib, gRPC, apimachinery and kin-openapi. The x/net v0.65.0 update includes
+  plugin-sdk #1915's v0.64.0 update. Dependencies of removed packages stay absent.
+- Already covered: plugin-sdk #1912 uses go-jose v4, which v3 already requires; app-sdk #1768's
+  admission error status is preserved. App-sdk #1772 fixes client-go status reporting; v3's HTTP
+  client records the response status before reading or decoding its body.
+- Not applicable: plugin-sdk #1897 exports v0 handler middleware; app-sdk #1766 changes the server's
+  HTTP adapter, which was not imported; #1767 and #1769 change the removed operator package.
+
+### Ongoing maintenance
+
 - **Fixes** land on the branch where they were found and are cherry-picked to the other. Add a
   `backport v3` label and a bot, so this does not depend on memory. Cherry-picks get harder as v3 diverges,
   so land them soon after merging.

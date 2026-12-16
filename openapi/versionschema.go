@@ -2,6 +2,7 @@ package openapi
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -51,6 +52,8 @@ func Components(v *app.VersionSchema) (*openapi3.Components, error) {
 // Open maps declared with additionalProperties: true, {}, or {"type":"object"}
 // also get x-kubernetes-preserve-unknown-fields, and keep their additionalProperties.
 // Constrained value schemas are retained.
+// Vendor x- extensions are preserved as metadata. Kubernetes and Grafana
+// extensions are handled individually because they can affect server behavior.
 //
 // It will error if the underlying schema cannot be parsed as valid openAPI.
 //
@@ -129,6 +132,7 @@ func KubeDefinitions(v *app.VersionSchema, gvk schema.GroupVersionKind, ref comm
 		Dependencies: make([]string, 0),
 	}
 	kind.Dependencies = append(kind.Dependencies, metav1.ObjectMeta{}.OpenAPIModelName())
+	copySchemaVendorExtensions(&kind.Schema, kindSchema.Value.Extensions)
 	// Add the non-metadata properties
 	for k, v := range kindSchema.Value.Properties {
 		if k == "metadata" || k == "apiVersion" || k == "kind" {
@@ -234,6 +238,7 @@ func oapi3SchemaToKubeSchema(sch *openapi3.SchemaRef, ref common.ReferenceCallba
 		Nullable:    sch.Value.Nullable,
 	}
 	applySchemaLimits(&resSchema, sch.Value)
+	copySchemaVendorExtensions(&resSchema, sch.Value.Extensions)
 	// AdditionalProperties
 	if sch.Value.AdditionalProperties.Has != nil {
 		resSchema.AdditionalProperties = &spec.SchemaOrBool{
@@ -346,8 +351,25 @@ func applySchemaLimits(dst *spec.Schema, src *openapi3.Schema) {
 	}
 }
 
+func copySchemaVendorExtensions(dst *spec.Schema, extensions map[string]any) {
+	for name, value := range extensions {
+		if isSchemaVendorExtension(name) {
+			if dst.Extensions == nil {
+				dst.Extensions = make(spec.Extensions)
+			}
+			// AddExtension drops nil, but null is a valid metadata value.
+			dst.Extensions[name] = value
+		}
+	}
+}
+
+func isSchemaVendorExtension(name string) bool {
+	return len(name) > len("x-") && strings.HasPrefix(name, "x-") &&
+		!strings.HasPrefix(name, "x-kubernetes-") && !strings.HasPrefix(name, "x-grafana-")
+}
+
 // isOpenAdditionalProperties recognizes true, {}, and {"type":"object"}.
-// Schemas with constraints, defaults, or other metadata must be retained.
+// Schemas with constraints, defaults, or non-vendor metadata must be retained.
 func isOpenAdditionalProperties(ap openapi3.AdditionalProperties) bool {
 	if ap.Schema == nil {
 		return ap.Has != nil && *ap.Has
@@ -359,10 +381,20 @@ func isOpenAdditionalProperties(ap openapi3.AdditionalProperties) bool {
 	if len(sub.Type.Slice()) > 0 && !sub.Type.Is(openapi3.TypeObject) {
 		return false
 	}
-	// Only the optional object type may be set. Check a copy so the input
-	// schema remains unchanged.
+	// Only the optional object type and opaque vendor metadata may be set.
+	// Check a copy so the input schema remains unchanged.
 	remainder := *sub
 	remainder.Type = nil
+	// Opaque metadata must not change whether unknown map values are preserved.
+	remainder.Extensions = maps.Clone(remainder.Extensions)
+	for name := range remainder.Extensions {
+		if isSchemaVendorExtension(name) {
+			delete(remainder.Extensions, name)
+		}
+	}
+	if len(remainder.Extensions) == 0 {
+		remainder.Extensions = nil
+	}
 	return reflect.ValueOf(remainder).IsZero()
 }
 

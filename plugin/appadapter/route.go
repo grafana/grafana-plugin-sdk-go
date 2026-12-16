@@ -115,13 +115,8 @@ func (a *routeAdapter) CallRoute(req *pluginv3.CallRouteRequest, stream grpc.Ser
 	if err != nil {
 		return sendError(stream, int32(http.StatusBadRequest), err.Error())
 	}
-	info := &resource.RouteRequestInfo{
-		Group:     req.GetGroup(),
-		Version:   req.GetVersion(),
-		Namespace: req.GetNamespace()}
+	info := &resource.RouteRequestInfo{FullIdentifier: routeResourceIdentifier(req)}
 	if parent := req.GetResource(); parent != nil {
-		info.Plural = parent.GetResource()
-		info.Name = parent.GetName()
 		info.ResourceVersion = parent.GetRv()
 		info.Parent = parent.GetRaw()
 		if values := parent.GetDecryptedSecureValues(); len(values) > 0 {
@@ -154,6 +149,7 @@ func routeResourceIdentifier(req *pluginv3.CallRouteRequest) resource.FullIdenti
 		Namespace: req.GetNamespace(),
 	}
 	if parent := req.GetResource(); parent != nil {
+		id.Kind = parent.GetKind()
 		id.Plural = parent.GetResource()
 		id.Name = parent.GetName()
 	}
