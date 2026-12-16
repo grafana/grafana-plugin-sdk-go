@@ -13,6 +13,8 @@ import (
 )
 
 func TestProxyTargetFromOperation(t *testing.T) {
+	// encoding/json/v2 picks "cannot" or "unable to" at random in its error messages,
+	// so type errors are matched on "unmarshal JSON", the part that does not change.
 	for _, tt := range []struct {
 		name, value, wantErr string
 	}{
@@ -31,23 +33,23 @@ func TestProxyTargetFromOperation(t *testing.T) {
 		{name: "null body", value: `{"body":null}`},
 		{name: "array body", value: `{"body":["{{.JsonData.id}}"]}`},
 		{name: "null", value: `null`, wantErr: "must be an object"},
-		{name: "scalar", value: `true`, wantErr: "cannot unmarshal"},
-		{name: "array", value: `[]`, wantErr: "cannot unmarshal"},
+		{name: "scalar", value: `true`, wantErr: "unmarshal JSON"},
+		{name: "array", value: `[]`, wantErr: "unmarshal JSON"},
 		{name: "unknown option", value: `{"reqRol":"Admin"}`, wantErr: `unknown object member name "reqRol"`},
 		{name: "incorrect field case", value: `{"ReqRole":"Admin"}`, wantErr: `unknown object member name "ReqRole"`},
 		{name: "incorrect headers case", value: `{"Headers":[{"name":"X-Test"}]}`, wantErr: `unknown object member name "Headers"`},
 		{name: "incorrect nested case", value: `{"tokenAuth":{"URL":"https://example.com"}}`, wantErr: `unknown object member name "URL"`},
 		{name: "path", value: `{"path":"/x"}`, wantErr: `unknown object member name "path"`},
 		{name: "method", value: `{"method":"GET"}`, wantErr: `unknown object member name "method"`},
-		{name: "URL type", value: `{"url":42}`, wantErr: "cannot unmarshal"},
+		{name: "URL type", value: `{"url":42}`, wantErr: "unmarshal JSON"},
 		{name: "role", value: `{"reqRole":"SuperAdmin"}`, wantErr: "invalid role value"},
 		{name: "null role", value: `{"reqRole":null}`, wantErr: "reqRole must not be null"},
-		{name: "action type", value: `{"reqAction":true}`, wantErr: "cannot unmarshal"},
+		{name: "action type", value: `{"reqAction":true}`, wantErr: "unmarshal JSON"},
 		{name: "auth type", value: `{"authType":"oauth"}`, wantErr: "authType must be"},
 		{name: "azure missing token", value: `{"authType":"azure"}`, wantErr: "requires tokenAuth"},
 		{name: "gce missing token", value: `{"authType":"gce"}`, wantErr: "requires jwtTokenAuth"},
 		{name: "jwt missing token", value: `{"authType":"jwt"}`, wantErr: "requires jwtTokenAuth"},
-		{name: "headers type", value: `{"headers":{}}`, wantErr: "cannot unmarshal"},
+		{name: "headers type", value: `{"headers":{}}`, wantErr: "unmarshal JSON"},
 		{name: "header name", value: `{"headers":[{"name":"bad name","content":"x"}]}`, wantErr: "headers[0].name"},
 		{name: "missing header name", value: `{"headers":[{"content":"x"}]}`, wantErr: "headers[0].name"},
 		{name: "missing header content", value: `{"headers":[{"name":"X-Test"}]}`, wantErr: "headers[0].content is required"},
@@ -55,9 +57,9 @@ func TestProxyTargetFromOperation(t *testing.T) {
 		{name: "header typo", value: `{"headers":[{"name":"X-Test","contents":"x"}]}`, wantErr: `unknown object member name "contents"`},
 		{name: "missing param name", value: `{"urlParams":[{"content":"x"}]}`, wantErr: "urlParams[0].name"},
 		{name: "missing param content", value: `{"urlParams":[{"name":"x"}]}`, wantErr: "urlParams[0].content is required"},
-		{name: "token type", value: `{"tokenAuth":true}`, wantErr: "cannot unmarshal"},
-		{name: "scope type", value: `{"jwtTokenAuth":{"scopes":[1]}}`, wantErr: "cannot unmarshal"},
-		{name: "param type", value: `{"tokenAuth":{"params":{"key":1}}}`, wantErr: "cannot unmarshal"},
+		{name: "token type", value: `{"tokenAuth":true}`, wantErr: "unmarshal JSON"},
+		{name: "scope type", value: `{"jwtTokenAuth":{"scopes":[1]}}`, wantErr: "unmarshal JSON"},
+		{name: "param type", value: `{"tokenAuth":{"params":{"key":1}}}`, wantErr: "unmarshal JSON"},
 		{name: "token typo", value: `{"tokenAuth":{"uri":"https://example.com"}}`, wantErr: `unknown object member name "uri"`},
 		{name: "URL template", value: `{"url":"{{"}`, wantErr: "url:"},
 		{name: "header template", value: `{"headers":[{"name":"X-Test","content":"{{unknown}}"}]}`, wantErr: "headers[0].content:"},
