@@ -7,19 +7,26 @@ For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 
 v3 serves explicitly registered handlers through `plugin.Serve(plugin.ServeOpts{...})`.
 Admission, conversion and data handlers implement the generated `genproto/pluginv3` services.
-Routes can use `routes.NewRouteHandler(http.Handler)`. `CheckHealth` is a function on the options.
+Routes can use `routes.NewRouteHandler(http.Handler)`. A health check goes in
+`ServeOpts.Handlers.Health`; `plugin.HealthCheckFunc` adapts a function.
 Construct dependencies in your entry point and pass them to the handlers that need them.
 `app.Provider`, `app.Config`, `app.App`, `simple.App` and their adapters are gone.
 The manifest remains useful for code generation and API clients; serving does not require one.
 
 Two ported apps show the result:
 
-- [example-todo-app](https://github.com/grafana/app-examples/pull/153): no v2 handlers.
+- [example-todo-app](https://github.com/grafana/app-examples/pull/153): no v2 handlers. It
+  registers admission and conversion handlers, and builds its clients with `grafanaclient.New` and
+  `apiclient.NewClientRegistry`.
 - [example-appsdktest-app](https://github.com/grafana/app-examples/pull/154): had v2
   `CallResource` and `CheckHealth` handlers, and moves them to a route and a v3 health check (see
-  [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)).
+  [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)). It also registers
+  admission, a go-restful route container through `routes.NewRouteHandler`, and two background
+  tasks as `ServeOpts.Runners`.
 
-These examples predate direct handler registration. Each pull request names the `v3` commit it builds on; use the SDK test app for the current setup.
+Each pull request's `PLUGIN_SDK_V3.md` lists every change and names the `v3` commit it builds on.
+The SDK's [test app](../../testapp) uses each feature of `plugin.Serve` once, and always matches
+the current API.
 
 ## Imports
 
