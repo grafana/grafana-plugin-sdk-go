@@ -527,11 +527,15 @@ func TestInstanceDirectComposition(t *testing.T) {
 	}, WithInstanceCapacity(1))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.Close()) })
-	h := m.Handlers(ManagedRoutes)
+	config, err := m.Config(ManagedRoutes)
+	require.NoError(t, err)
+	h := config.Handlers
 	require.Same(t, direct.Admission, h.Admission)
 	require.Same(t, direct.Conversion, h.Conversion)
 	require.Nil(t, h.DataQuery)
-	require.Same(t, service, m.Handlers().RouteHandler)
+	directConfig, err := m.Config()
+	require.NoError(t, err)
+	require.Same(t, service, directConfig.Handlers.RouteHandler)
 	_, err = h.Health.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: instanceParent("settings")}.Build())
 	require.ErrorIs(t, err, directErr)
 	stream := instanceStream[pluginv3.CallRouteResponse]{ctx: t.Context()}
@@ -546,7 +550,9 @@ func TestInstanceDirectComposition(t *testing.T) {
 
 	// Selected data and health services also use their direct fallback.
 	m.direct.DataQuery = service
-	h = m.Handlers(ManagedData, ManagedHealth)
+	config, err = m.Config(ManagedData, ManagedHealth)
+	require.NoError(t, err)
+	h = config.Handlers
 	for _, resource := range []*pluginv3.ResourceObject{nil, parent} {
 		err := h.DataQuery.QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: resource}.Build(), instanceStream[pluginv3.QueryChunkedDataResponse]{ctx: t.Context()})
 		require.ErrorIs(t, err, directErr)
@@ -684,4 +690,20 @@ func TestInstanceRouteParentValidation(t *testing.T) {
 			require.True(t, proto.Equal(original, parent))
 		})
 	}
+}
+
+func TestInstanceConfigOwnsCleanupAndValidatesServices(t *testing.T) {
+	var closed atomic.Int32
+	m := instanceManager(t, 1, func(context.Context, *pluginv3.ResourceObject) (ResourceHandlers, error) {
+		return ResourceHandlers{Close: func() error { closed.Add(1); return nil }}, nil
+	})
+	entry, err := m.acquire(t.Context(), instanceParent("a"))
+	require.NoError(t, err)
+	m.release(entry)
+	config, err := m.Config(ManagedRoutes, ManagedService(999))
+	require.ErrorContains(t, err, "unknown managed service")
+	require.Nil(t, config.Handlers.RouteHandler)
+	require.NotNil(t, config.Close)
+	require.NoError(t, config.Close())
+	require.EqualValues(t, 1, closed.Load())
 }

@@ -1,8 +1,8 @@
 # Managed instances
 
 Use `plugin.NewInstanceManager` when handlers share dependencies constructed from a
-parent resource, such as a datasource's configured HTTP client. Register its adapters
-through `Config.Handlers`:
+parent resource, such as a datasource's configured HTTP client. Its `Config` method
+registers selected services and wires manager cleanup:
 
 ```go
 func run(direct plugin.Handlers, factory plugin.InstanceFactory) error {
@@ -13,19 +13,22 @@ func run(direct plugin.Handlers, factory plugin.InstanceFactory) error {
     if err != nil {
         return err
     }
-    return plugin.RunConfig(plugin.Config{
-        Handlers: instances.Handlers(plugin.ManagedData, plugin.ManagedHealth),
-        Close:    instances.Close,
-    })
+    config, err := instances.Config(plugin.ManagedData, plugin.ManagedHealth)
+    if err != nil {
+        return errors.Join(err, config.Close())
+    }
+    return plugin.RunConfig(config)
 }
 ```
 
-Import `time` and `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` for this example.
+Import `errors`, `time` and `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` for this example.
 Select `ManagedRoutes`, `ManagedData` and/or `ManagedHealth` explicitly; a lazy
 factory cannot declare services before its first request. Unselected services keep
-their direct handlers, including nil for disabled services. `Handlers()` without
-selections returns the direct handlers. Individual adapters remain available for
-custom composition.
+their direct handlers, including nil for disabled services. `Config()` without
+selections returns the direct handlers with manager cleanup. Unknown selections
+return an error and a config whose `Close` still releases the manager. Individual
+adapters remain available for custom composition; in that case, wire `Config.Close`
+to `instances.Close`.
 
 A factory returns:
 
@@ -88,7 +91,7 @@ all requests using that entry finish. Streaming requests keep their instance
 until the handler returns.
 
 `Close` rejects new requests, cancels construction, and waits for requests and
-cleanup to finish. Set `Config.Close` to `instances.Close`; `Run` calls it after
+cleanup to finish. The manager's `Config` method supplies `Config.Close`; `Run` calls it after
 serving and runners stop, including on startup failures, before tracing shuts down.
 Cleanup errors are joined with the run error. If you do not use `Run`, call `Close`
 after serving stops. Factories must honor cancellation;

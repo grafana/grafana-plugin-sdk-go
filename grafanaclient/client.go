@@ -61,6 +61,7 @@ type options struct {
 	requireCaller      bool
 	allNamespaces      bool
 	exchanger          authn.TokenExchanger
+	timeout            time.Duration
 }
 
 // envOptions are the options Grafana sets in the plugin's environment: the base
@@ -70,6 +71,7 @@ type options struct {
 func envOptions() options {
 	return options{
 		baseURL:            env.Get(env.APIAccessRouterURL),
+		timeout:            30 * time.Second,
 		caFile:             env.Get(env.APIAccessCAFile),
 		insecureSkipVerify: env.Get(env.APIAccessInsecureTLS) == "true",
 	}
@@ -116,10 +118,17 @@ func WithTokenExchanger(exchanger authn.TokenExchanger) Option {
 	return func(o *options) { o.exchanger = exchanger }
 }
 
+// WithTimeout sets the total HTTP request timeout, including reading the response.
+// The default is 30 seconds. Zero disables the timeout; negative values are invalid.
+func WithTimeout(timeout time.Duration) Option {
+	return func(o *options) { o.timeout = timeout }
+}
+
 // Client makes authenticated requests to Grafana. It is safe for concurrent use.
 type Client struct {
 	base          *url.URL
 	http          *http.Client
+	transport     *http.Transport
 	allNamespaces bool
 }
 
@@ -137,6 +146,9 @@ func New(opts ...Option) (*Client, error) {
 		if opt != nil {
 			opt(&o)
 		}
+	}
+	if o.timeout < 0 {
+		return nil, errors.New("HTTP timeout must not be negative")
 	}
 	if o.baseURL == "" {
 		return nil, ErrNoAPIServerURL
@@ -166,14 +178,24 @@ func New(opts ...Option) (*Client, error) {
 	}
 	return &Client{
 		base:          base,
+		transport:     transport,
 		allNamespaces: o.allNamespaces,
 		http: &http.Client{
 			Transport: wrap(transport),
-			Timeout:   30 * time.Second,
+			Timeout:   o.timeout,
 			// Return redirects, so the token isn't sent on to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}, nil
+}
+
+// CloseIdleConnections closes idle connections owned by this client. Active
+// requests continue, and the client may be used again. Call this when releasing
+// a managed instance or shutting down a plugin that owns the client.
+func (c *Client) CloseIdleConnections() {
+	if c.transport != nil {
+		c.transport.CloseIdleConnections()
+	}
 }
 
 // NewRequest returns a request to path under the base URL, such as

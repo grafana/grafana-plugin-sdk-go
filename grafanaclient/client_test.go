@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"os"
 	"path/filepath"
 	"strings"
@@ -260,13 +261,13 @@ func TestEnvironmentDefaults(t *testing.T) {
 	t.Setenv(env.APIAccessRouterURL, "https://router.example/grafana")
 	t.Setenv(env.APIAccessCAFile, "/example/ca.pem")
 	t.Setenv(env.APIAccessInsecureTLS, "true")
-	require.Equal(t, options{baseURL: "https://router.example/grafana", caFile: "/example/ca.pem", insecureSkipVerify: true}, envOptions())
+	require.Equal(t, options{baseURL: "https://router.example/grafana", caFile: "/example/ca.pem", insecureSkipVerify: true, timeout: 30 * time.Second}, envOptions())
 
 	t.Setenv(env.APIAccessRouterURL, "")
 	t.Setenv("API_ACCESS_ROUTER_URL", "https://legacy.example")
 	t.Setenv(env.APIAccessCAFile, "")
 	t.Setenv(env.APIAccessInsecureTLS, "")
-	require.Equal(t, options{baseURL: "https://legacy.example"}, envOptions(), "the legacy names are read too")
+	require.Equal(t, options{baseURL: "https://legacy.example", timeout: 30 * time.Second}, envOptions(), "the legacy names are read too")
 }
 
 func TestSubPathRoot(t *testing.T) {
@@ -613,4 +614,37 @@ func (e *environment) only(t *testing.T) *http.Request {
 	defer e.mu.Unlock()
 	require.Len(t, e.requests, 1)
 	return e.requests[0]
+}
+
+func TestTimeoutAndIdleConnectionCleanup(t *testing.T) {
+	setAPIAccessEnv(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }))
+	defer server.Close()
+	for _, timeout := range []time.Duration{-time.Second, 0, time.Minute} {
+		client, err := New(WithBaseURL(server.URL), WithTokenExchanger(&hostExchanger{}), WithAllNamespaces(), WithTimeout(timeout))
+		if timeout < 0 {
+			require.ErrorContains(t, err, "timeout")
+			continue
+		}
+		require.NoError(t, err)
+		require.Equal(t, timeout, client.http.Timeout)
+		for i := range 3 {
+			reused := false
+			ctx := httptrace.WithClientTrace(t.Context(), &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) { reused = info.Reused }})
+			resp, err := getAPI(ctx, client, "/api/test")
+			require.NoError(t, err)
+			_, err = io.Copy(io.Discard, resp.Body)
+			require.NoError(t, err)
+			require.NoError(t, resp.Body.Close())
+			require.Equal(t, i == 1, reused)
+			if i == 1 {
+				client.CloseIdleConnections()
+			}
+		}
+		client.CloseIdleConnections()
+	}
+	client, err := New(WithBaseURL(server.URL), WithTokenExchanger(&hostExchanger{}))
+	require.NoError(t, err)
+	require.Equal(t, 30*time.Second, client.http.Timeout)
+	client.CloseIdleConnections()
 }

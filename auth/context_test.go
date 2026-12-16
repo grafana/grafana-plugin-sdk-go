@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 	"testing"
 
 	"github.com/grafana/authlib/types"
@@ -45,7 +46,7 @@ func TestWithRequestNamespace(t *testing.T) {
 			namespace, err := requestNamespace(scoped, caller)
 			require.NoError(t, err)
 			require.Equal(t, tc.namespace, namespace)
-			require.Nil(t, ctx.Value(namespaceContextKey{}), "the parent context is unchanged")
+			require.Empty(t, requestcontext.Namespace(ctx), "the parent context is unchanged")
 			cancel()
 			require.ErrorIs(t, scoped.Err(), context.Canceled)
 		})

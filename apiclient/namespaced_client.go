@@ -28,6 +28,11 @@ func (c *NamespacedClient[T, L]) List(ctx context.Context, opts resource.ListOpt
 	return c.cli.List(ctx, c.namespace, opts)
 }
 
+// ListAll collects all remaining pages in the namespace.
+func (c *NamespacedClient[T, L]) ListAll(ctx context.Context, opts resource.ListOptions) (L, error) {
+	return c.cli.ListAll(ctx, c.namespace, opts)
+}
+
 // Get gets a resource by name in the namespace.
 func (c *NamespacedClient[T, L]) Get(ctx context.Context, uid string) (T, error) {
 	return c.cli.Get(ctx, resource.Identifier{

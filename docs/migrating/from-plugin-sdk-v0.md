@@ -71,7 +71,7 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 | `data` | `data`. Arrow is opt-in: import `data/arrow` only if the plugin needs it. |
 | `build/buildinfo` | `buildinfo` |
 | `github.com/grafana/grafana-plugin-sdk-go/build` (mage) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| `experimental/status` | `backend/status` |
+| `experimental/status`, `backend/status` | `backend` error-source helpers (`InitErrorSource`, `ErrorSourceFromContext`, `WithErrorSource`) |
 | `experimental/grafanaclient` | `grafanaclient` |
 | `experimental/pluginschema`, `schemabuilder` | Removed. Describe the plugin's APIs in an AppManifest, written in CUE and generated with the v3 CLI. |
 | Any other `experimental/...` package | Removed. Report it if the plugin needs it. |

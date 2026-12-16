@@ -9,6 +9,7 @@ import (
 
 	"github.com/grafana/authlib/types"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -68,6 +69,16 @@ func (s *authenticatedAdmissionServer) AdmissionReview(ctx context.Context, req 
 			return nil, err
 		}
 	}
+	if !verified {
+		namespace := req.GetNamespace()
+		if namespace == "" {
+			namespace, err = singleNamespace(req.GetObjectBytes(), req.GetOldObjectBytes())
+			if err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+		}
+		ctx = requestcontext.WithNamespace(ctx, namespace)
+	}
 	return s.AdmissionServiceServer.AdmissionReview(ctx, req)
 }
 
@@ -93,11 +104,8 @@ func (s *authenticatedConversionServer) ConvertObjects(ctx context.Context, req 
 		if err := checkNamespace(ctx, req.GetNamespace()); err != nil {
 			return nil, err
 		}
-		ctx, err = withRequestNamespace(ctx, req.GetNamespace())
-		if err != nil {
-			return nil, err
-		}
 	}
+	ctx = requestcontext.WithNamespace(ctx, req.GetNamespace())
 	return s.ConversionServiceServer.ConvertObjects(ctx, req)
 }
 
@@ -122,11 +130,8 @@ func (s *authenticatedRouteServer) CallRoute(req *pluginv3.CallRouteRequest, str
 		if err := checkRouteNamespace(ctx, req.GetNamespace()); err != nil {
 			return err
 		}
-		ctx, err = withRequestNamespace(ctx, req.GetNamespace())
-		if err != nil {
-			return err
-		}
 	}
+	ctx = requestcontext.WithNamespace(ctx, req.GetNamespace())
 	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream[pluginv3.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
@@ -179,8 +184,14 @@ func (s *authenticatedDataServer) QueryChunkedData(req *pluginv3.QueryChunkedDat
 // allNamespaces requires a wildcard token. service names the requests in errors.
 func (a serverAuth) pluginContext(ctx context.Context, service, group, namespace string, allNamespaces bool) (context.Context, error) {
 	verified, err := a.authenticated(ctx)
-	if err != nil || !verified {
+	if err != nil {
 		return ctx, err
+	}
+	if !verified {
+		if allNamespaces {
+			return ctx, nil
+		}
+		return requestcontext.WithNamespace(ctx, namespace), nil
 	}
 	if group != "" {
 		if err := a.checkAudience(ctx, group); err != nil {

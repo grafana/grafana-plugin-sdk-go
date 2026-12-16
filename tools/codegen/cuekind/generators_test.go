@@ -439,6 +439,26 @@ func TestManifestGoGenerator(t *testing.T) {
 	})
 }
 
+func TestCustomResourceClientsByGroup(t *testing.T) {
+	parser, err := NewParser(testingCue(t), true)
+	require.NoError(t, err)
+	kinds, err := parser.ManifestParser().Parse("customManifest")
+	require.NoError(t, err)
+	files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
+		Package: "manifestdata", IncludeSchemas: true, ProjectRepo: "codegen-tests",
+		GoGenPath: "pkg/generated", ManifestGoFilePath: "manifestdata", GroupKinds: true,
+	}).Generate(kinds...)
+	require.NoError(t, err)
+	clients := 0
+	for _, file := range files {
+		if strings.HasSuffix(file.RelativePath, "_client_gen.go") {
+			compareToGolden(t, codejen.Files{file}, "go/groupbygroup")
+			clients++
+		}
+	}
+	require.Equal(t, 2, clients)
+}
+
 func TestManifestGoGenerator_Deterministic(t *testing.T) {
 	parser, err := NewParser(testingCue(t), true)
 	require.NoError(t, err)

@@ -320,6 +320,9 @@ func (c *authenticatedClientV3) withAudience(ctx context.Context, audience, name
 // The token is scoped to the request's namespace, or, when the request names
 // none, to the namespace its objects share.
 func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginv3.AdmissionReviewRequest) (*pluginv3.AdmissionReviewResponse, error) {
+	if err := validateRequestGroupVersion(in); err != nil {
+		return nil, err
+	}
 	namespace := in.GetNamespace()
 	if namespace == "" {
 		var err error
@@ -336,6 +339,9 @@ func (c *authenticatedClientV3) AdmissionReview(ctx context.Context, in *pluginv
 
 // CallRoute implements [Client].
 func (c *authenticatedClientV3) CallRoute(ctx context.Context, in *pluginv3.CallRouteRequest) (grpc.ServerStreamingClient[pluginv3.CallRouteResponse], error) {
+	if err := validateRequestGroupVersion(in); err != nil {
+		return nil, err
+	}
 	ctx, err := c.addMetadataToContext(ctx, in.GetGroup(), in.GetNamespace())
 	if err != nil {
 		return nil, err
@@ -345,6 +351,9 @@ func (c *authenticatedClientV3) CallRoute(ctx context.Context, in *pluginv3.Call
 
 // ConvertObjects implements [Client].
 func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3.ConvertObjectsRequest) (*pluginv3.ConvertObjectsResponse, error) {
+	if err := validateRequestGroupVersion(in); err != nil {
+		return nil, err
+	}
 	group := in.GetTarget().GetGroup()
 	raws := in.GetObjects()
 	namespace, err := singleNamespace(raws...)
@@ -360,8 +369,11 @@ func (c *authenticatedClientV3) ConvertObjects(ctx context.Context, in *pluginv3
 
 // CheckHealth implements [Client]. The token audience is the API group
 // of the settings object, as for the other calls, or ClientV3Options.PluginID
-// when the request has no settings group.
+// when the request has no resource (a process health check).
 func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.CheckHealthRequest) (*pluginv3.CheckHealthResponse, error) {
+	if err := validateRequestGroupVersion(in); err != nil {
+		return nil, err
+	}
 	settings := in.GetResource()
 	var err error
 	if group := settings.GetGroup(); group != "" {
@@ -376,18 +388,13 @@ func (c *authenticatedClientV3) CheckHealth(ctx context.Context, in *pluginv3.Ch
 }
 
 // QueryChunkedData implements [Client]. The token is scoped to the settings
-// resource's group and namespace, or the plugin ID when no group is supplied.
+// resource's group and namespace.
 func (c *authenticatedClientV3) QueryChunkedData(ctx context.Context, in *pluginv3.QueryChunkedDataRequest) (grpc.ServerStreamingClient[pluginv3.QueryChunkedDataResponse], error) {
-	settings := in.GetResource()
-	var err error
-	if group := settings.GetGroup(); group != "" {
-		ctx, err = c.addMetadataToContext(ctx, group, settings.GetNamespace())
-	} else {
-		if c.pluginID == "" {
-			return nil, errors.New("plugin token exchange: data queries without a settings group need the plugin ID as the token audience")
-		}
-		ctx, err = c.withAudience(ctx, c.pluginID, settings.GetNamespace())
+	if err := validateRequestGroupVersion(in); err != nil {
+		return nil, err
 	}
+	settings := in.GetResource()
+	ctx, err := c.addMetadataToContext(ctx, settings.GetGroup(), settings.GetNamespace())
 	if err != nil {
 		return nil, err
 	}

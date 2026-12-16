@@ -126,9 +126,9 @@ func TestDataClientExchangeScope(t *testing.T) {
 	}{
 		{name: "settings group", group: delegationGroup, namespace: "stacks-1", wantAudience: delegationGroup},
 		{name: "plugin audience", group: delegationGroup, namespace: "stacks-1", pluginID: "example-plugin", wantAudience: "example-plugin"},
-		{name: "no group", namespace: "stacks-1", pluginID: "example-plugin", wantAudience: "example-plugin"},
+		{name: "no group", namespace: "stacks-1", pluginID: "example-plugin", wantErr: "requires group and version"},
 		{name: "caller namespace", group: delegationGroup, wantAudience: delegationGroup},
-		{name: "no group or plugin ID", wantErr: "need the plugin ID"},
+		{name: "no group or plugin ID", wantErr: "requires group and version"},
 		{name: "wrong group", group: "other.app", pluginID: "example-plugin", wantErr: "is not served"},
 		{name: "wrong namespace", group: delegationGroup, namespace: "stacks-2", wantErr: "does not cover"},
 	} {

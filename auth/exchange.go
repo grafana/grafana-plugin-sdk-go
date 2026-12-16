@@ -9,6 +9,7 @@ import (
 	"github.com/grafana/authlib/types"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 )
 
 var (
@@ -73,7 +74,7 @@ func (e *tokenExchanger) token(ctx context.Context, audiences ...string) (string
 // A request namespace is required unless WithAllNamespaces explicitly allows
 // every namespace its CAP permits. The CAP token is exchanged with no subject.
 func (e *tokenExchanger) pluginToken(ctx context.Context, audiences ...string) (string, error) {
-	namespace, _ := ctx.Value(namespaceContextKey{}).(string)
+	namespace := requestcontext.Namespace(ctx)
 	if namespace == "" {
 		if allowed, _ := ctx.Value(allNamespacesContextKey{}).(bool); !allowed {
 			return "", fmt.Errorf("%w: set WithRequestNamespace or explicitly use WithAllNamespaces", ErrNamespace)

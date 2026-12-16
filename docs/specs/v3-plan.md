@@ -56,7 +56,7 @@ These are settled. Changing one means updating this list and the design doc.
 | JSON | `encoding/json/v2` is the only codec; json-iterator and `GF_PLUGIN_JSON_V2` are gone ([#1907](https://github.com/grafana/grafana-plugin-sdk-go/pull/1907) added the codecs to v0 as an opt-in). `Frame`, `Frames`, `Labels`, `Threshold`, `QueryDataResponse` and `DataResponse` have `MarshalJSONTo` and `UnmarshalJSONFrom` methods, so `encoding/json` and `encoding/json/v2` stream them. Done. |
 | Arrow | Off by default. A plugin opts in by importing `…/v3/data/arrow`. |
 | Feature flags | `featureflags.New` returns an OpenFeature client configured from the process environment: OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL` when it is set; else the explicit toggle list in `GF_INSTANCE_FEATURE_TOGGLES_ENABLE` when it is set, even empty; else OFREP at Grafana's own `/ofrep/v1` under `GF_API_ACCESS_ROUTER_URL`, the URL the API client uses (with its CA and TLS settings, and no token: the endpoint needs no authentication). `featureflags.New` fails at startup when the variables do not name one source: a provider URL without a type, a type without a URL, or a provider URL and a toggle list together. OFREP results are cached for `GF_INSTANCE_OPENFEATURE_CACHE_TTL`, or five minutes. The provider is registered under its own OpenFeature domain, not the default. Every evaluation targets the request namespace (`auth.RequestNamespace`) and carries the host's `GF_INSTANCE_OPENFEATURE_CONTEXT` attributes. It replaces v0's per-request `GrafanaCfg.OpenFeature()`. It is the only way to read feature toggles: `GrafanaCfg.FeatureToggles`, `backend.FeatureToggles` and `backend.EnabledFeatures` are gone, and so is `backend/httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13`. That toggle is experimental, off by default and not enabled in Grafana Cloud; if v3 needs it, it comes back as a minimum TLS version in `env`, not as a toggle. Grafana sends the `GF_INSTANCE_OPENFEATURE_*` variables only per request today. Plugins do not wait for that: without a toggle list, the API server URL is enough to evaluate flags at Grafana's `/ofrep/v1`. |
-| Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (`backend/status`), and the feature-toggle constants (since removed: see Feature flags). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v3 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
+| Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a plugin being ported needs them. Moved out first: `grafanaclient` (top level), the error-source types (now public through `backend`, with implementation in `internal/status`), and the feature-toggle constants (since removed: see Feature flags). Removed: `apis/datasource/v0alpha1`, `pluginschema`, `schemabuilder` (v3 plugins write an AppManifest directly), `marketplace`, `slo`, `featuretoggles`, `e2e`, `http_logger`, `mock`, the golden-file checker, `authclient`, `actions`, `concurrent`, `macros`, `errorsource`, and the root package's frame sorter, file-info frame and REST client. |
 | Opt-in packages | `data/arrow` and `featureflags` stay in the main module, and only the plugins that import them link arrow-go or OpenFeature. No other package may import them: a depguard rule in `.golangci.toml` catches direct imports, and `internal/optionaldeps` fails if any other package links them indirectly. Tests are exempt. |
 | OpenAPI tooling | kin-openapi and package `openapi` are for build tools and the Grafana server, not a plugin's runtime. Runtime packages use only the kube-openapi types their manifest and route models are made of (`spec3`, `validation/spec`, `common`). Two depguard rules in `.golangci.toml` enforce it, and `internal/optionaldeps` fails if any package other than `openapi` itself links it: nothing else in the runtime module imports `openapi`. |
 | Served OpenAPI | Build tooling calls `openapi.Build` or `grafana-plugin-sdk write-openapi` to render a full group/version document, including CRUD, status, discovery and eligible generic routes. Generated built-in contracts come from Grafana's offline exporter; parity fixtures compare complete documents. Example processing is moved from Grafana under Apache-2.0, as authorized by the repository owner. No Grafana or Kubernetes API-server dependencies are added. Grafana adoption of the shared renderer is a follow-up; see [OpenAPI generation](../openapi.md). |
@@ -176,9 +176,10 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   TTL is measured from successful construction and is not renewed on access. Timers
   retire expired entries even without requests; cleanup still waits for active leases.
   Both options reject negative values; later options override earlier ones. It adds no services
-  unless their adapters are registered. `Handlers(ManagedRoutes, ManagedData, ManagedHealth)`
-  replaces only selected direct services with managed adapters; no selections keeps
-  all services direct. Parent-less requests and missing instance services fall back
+  unless their adapters are registered. `InstanceManager.Config(ManagedRoutes, ManagedData, ManagedHealth)`
+  replaces only selected direct services with managed adapters and supplies `Close`;
+  no selections keeps all services direct. Invalid selections return an error with
+  a cleanup-capable config. Individual adapters remain for custom composition. Parent-less requests and missing instance services fall back
   to the direct handler when configured; factory errors propagate. `Config.Close`
   runs after serving and runners stop, before tracing shutdown, on every exit
   including startup failures. Its error is joined with the run error. Factories return `ResourceHandlers` with
@@ -208,6 +209,21 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
 - Remove unused `Handlers.IsZero`, `apiclient.ValidateNamespace`, and the deprecated
   `resource.SchemaGroup`/`SimpleSchemaGroup` APIs. `resource.Schema` and `SimpleSchema`
   remain the schema definitions used by kinds and generated code.
+- Request namespace propagation is independent of token verification. Local requests
+  retain their concrete namespace; unverified identity is preserved without adding
+  incoming authorization checks. Outgoing calls still validate the caller's scope.
+- Authenticated host clients validate group/version before token exchange, sharing
+  the server's validator. Only resource-less health and metrics use diagnostics fallback.
+- `grafanaclient.WithTimeout` defaults to 30 seconds; zero disables it and negative
+  values are rejected. `Client.CloseIdleConnections` closes its owned API transport's
+  idle connections without interrupting active requests.
+- `TypedClient.ListAll` owns pagination, including honoring `Continue`, preserving
+  options, and rejecting repeated tokens. Generated and namespaced clients delegate
+  to it. Generated Create methods rely on TypedClient to set GVK once.
+- `backend` is the public error-source API. The former `backend/status` package moves
+  to `internal/status`; HTTP helpers share that private implementation. The public
+  `backend.InitErrorSource` initializes request error tracking. HTTP APIStatus and
+  gRPC status representations remain separate transport contracts.
 - The test app uses these options directly, with protobuf admission, conversion and query handlers,
   an HTTP route mux, a settings health check and a ticker runner.
 

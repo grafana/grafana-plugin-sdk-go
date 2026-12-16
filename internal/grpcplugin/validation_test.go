@@ -2,6 +2,7 @@ package grpcplugin
 
 import (
 	"context"
+	"github.com/grafana/authlib/authn"
 	"testing"
 
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/pluginv3"
@@ -65,4 +66,27 @@ func TestProcessDiagnosticsNeedNoGroupVersion(t *testing.T) {
 	_, err = diagnostics.CollectMetrics(t.Context(), &pluginv3.CollectMetricsRequest{})
 	require.NoError(t, err)
 	require.Equal(t, 2, calls)
+}
+
+func TestClientRejectsMissingVersionBeforeExchange(t *testing.T) {
+	client, err := WithAuthentication(&clientV3{}, ClientV3Options{
+		PluginID: "example-plugin", Groups: []string{"example.app"},
+		TokenExchanger: tokenExchangerFunc(func(context.Context, authn.TokenExchangeRequest) (*authn.TokenExchangeResponse, error) {
+			t.Fatal("invalid request attempted token exchange")
+			return nil, nil
+		}),
+	})
+	require.NoError(t, err)
+	kind := pluginv3.GroupVersionKind_builder{Group: new("example.app")}.Build()
+	parent := pluginv3.ResourceObject_builder{Group: new("example.app")}.Build()
+	_, err = client.AdmissionReview(t.Context(), pluginv3.AdmissionReviewRequest_builder{Kind: kind}.Build())
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	_, err = client.ConvertObjects(t.Context(), pluginv3.ConvertObjectsRequest_builder{Target: kind}.Build())
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	_, err = client.CallRoute(t.Context(), pluginv3.CallRouteRequest_builder{Group: new("example.app")}.Build())
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	_, err = client.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: parent}.Build())
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	_, err = client.QueryChunkedData(t.Context(), pluginv3.QueryChunkedDataRequest_builder{Resource: parent}.Build())
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
 }

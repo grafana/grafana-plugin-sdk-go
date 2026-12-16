@@ -35,37 +35,10 @@ func (c *TestKind2Client) List(ctx context.Context, namespace string, opts resou
 }
 
 func (c *TestKind2Client) ListAll(ctx context.Context, namespace string, opts resource.ListOptions) (*TestKind2List, error) {
-	resp, err := c.client.List(ctx, namespace, resource.ListOptions{
-		ResourceVersion: opts.ResourceVersion,
-		Limit:           opts.Limit,
-		LabelFilters:    opts.LabelFilters,
-		FieldSelectors:  opts.FieldSelectors,
-	})
-	if err != nil {
-		return nil, err
-	}
-	for resp.GetContinue() != "" {
-		page, err := c.client.List(ctx, namespace, resource.ListOptions{
-			Continue:        resp.GetContinue(),
-			ResourceVersion: opts.ResourceVersion,
-			Limit:           opts.Limit,
-			LabelFilters:    opts.LabelFilters,
-			FieldSelectors:  opts.FieldSelectors,
-		})
-		if err != nil {
-			return nil, err
-		}
-		resp.SetContinue(page.GetContinue())
-		resp.SetResourceVersion(page.GetResourceVersion())
-		resp.SetItems(append(resp.GetItems(), page.GetItems()...))
-	}
-	return resp, nil
+	return c.client.ListAll(ctx, namespace, opts)
 }
 
 func (c *TestKind2Client) Create(ctx context.Context, obj *TestKind2, opts resource.CreateOptions) (*TestKind2, error) {
-	// Make sure apiVersion and kind are set
-	obj.APIVersion = GroupVersion.Identifier()
-	obj.Kind = TestKind2Kind().Kind()
 	return c.client.Create(ctx, obj, opts)
 }
 

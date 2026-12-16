@@ -25,7 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/proxy"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
 )
 
 func TestNewSecureSocksProxyContextDialerInsecureProxy(t *testing.T) {

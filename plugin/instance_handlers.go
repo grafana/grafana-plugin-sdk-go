@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"fmt"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -19,11 +20,12 @@ const (
 	ManagedHealth
 )
 
-// Handlers copies the direct handlers and replaces only the selected services
-// with managed adapters. No selections leaves every handler direct. Admission and
-// conversion always stay direct. Requests without parents and instances missing
-// a selected service fall back to its direct handler, when configured.
-func (m *InstanceManager) Handlers(services ...ManagedService) Handlers {
+// Config returns the direct handlers with selected managed services and the
+// manager's Close callback. Set plugin identity, runners and probes on the result
+// before passing it to RunConfig or returning it from a Run constructor.
+// Invalid selections return an error and a config with Close for cleanup.
+func (m *InstanceManager) Config(services ...ManagedService) (Config, error) {
+	config := Config{Close: m.Close}
 	h := m.direct
 	for _, service := range services {
 		switch service {
@@ -33,13 +35,16 @@ func (m *InstanceManager) Handlers(services ...ManagedService) Handlers {
 			h.DataQuery = m.DataQuery()
 		case ManagedHealth:
 			h.Health = m.Health()
+		default:
+			return config, fmt.Errorf("unknown managed service %d", service)
 		}
 	}
-	return h
+	config.Handlers = h
+	return config, nil
 }
 
 // DataQuery returns a service that dispatches queries using their settings parent.
-// Register it explicitly in Config.Handlers to enable the data service.
+// Use Config for standard setup; this adapter supports custom composition.
 func (m *InstanceManager) DataQuery() pluginv3.DataServiceServer {
 	return &instanceDataHandler{manager: m}
 }

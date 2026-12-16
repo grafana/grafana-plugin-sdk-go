@@ -101,7 +101,7 @@ Grafana and the dev server do. Keep them passing, and add to them with each new 
 
 `New` returns the configuration and an error. `plugin.Run(testapp.New)` skips
 construction for version and build-info requests. Otherwise, it owns `Config.Close`
-and calls it after serving and runners stop. Only `ManagedRoutes` is selected;
+and calls it after serving and runners stop. `managed.Config(plugin.ManagedRoutes)` supplies handlers and cleanup together;
 settings health remains direct and data queries remain disabled. The instance manager caches each widget by namespace, group, API version,
 resource, name and RV; the factory decodes the parent once. The describe-widget request
 includes `metadata.resourceVersion`, which the dev server passes through to the plugin.

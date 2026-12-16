@@ -45,6 +45,36 @@ func (c *TypedClient[T, L]) List(ctx context.Context, namespace string, opts res
 	return res, nil
 }
 
+// ListAll collects every page, starting at opts.Continue when supplied. It
+// preserves filters and limits and returns no partial result on failure.
+func (c *TypedClient[T, L]) ListAll(ctx context.Context, namespace string, opts resource.ListOptions) (L, error) {
+	var zero L
+	result, err := c.List(ctx, namespace, opts)
+	if err != nil {
+		return zero, err
+	}
+	seen := map[string]bool{opts.Continue: true}
+	for result.GetContinue() != "" {
+		if err := ctx.Err(); err != nil {
+			return zero, err
+		}
+		opts.Continue = result.GetContinue()
+		if seen[opts.Continue] {
+			return zero, fmt.Errorf("list returned repeated continuation token %q", opts.Continue)
+		}
+		seen[opts.Continue] = true
+		page, err := c.List(ctx, namespace, opts)
+		if err != nil {
+			return zero, err
+		}
+		result.SetItems(append(result.GetItems(), page.GetItems()...))
+		result.SetContinue(page.GetContinue())
+		result.SetResourceVersion(page.GetResourceVersion())
+		result.SetRemainingItemCount(page.GetRemainingItemCount())
+	}
+	return result, nil
+}
+
 // Get returns an object of the provided type.
 func (c *TypedClient[T, L]) Get(ctx context.Context, id resource.Identifier) (T, error) {
 	var res T

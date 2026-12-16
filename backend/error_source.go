@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/status"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
 )
 
 // ErrorSource type defines the source of the error
@@ -70,6 +70,10 @@ func PluginErrorf(format string, a ...any) error {
 	return PluginError(fmt.Errorf(format, a...))
 }
 
+// InitErrorSource initializes the mutable error source used by HTTP transports.
+// Use the returned context for requests whose downstream failures should be recorded.
+func InitErrorSource(ctx context.Context) context.Context { return status.InitSource(ctx) }
+
 // ErrorSourceFromContext returns the error source stored in the context.
 // If no error source is stored in the context, [DefaultErrorSource] is returned.
 func ErrorSourceFromContext(ctx context.Context) ErrorSource {
@@ -78,7 +82,7 @@ func ErrorSourceFromContext(ctx context.Context) ErrorSource {
 
 // WithErrorSource mutates the provided context by setting the error source to
 // s. If the provided context does not have a error source, the context
-// will not be mutated and an error returned. This means that [status.InitSource]
+// will not be mutated and an error returned. This means that [InitErrorSource]
 // has to be called before this function.
 func WithErrorSource(ctx context.Context, s ErrorSource) error {
 	return status.WithSource(ctx, s)
@@ -86,7 +90,7 @@ func WithErrorSource(ctx context.Context, s ErrorSource) error {
 
 // WithDownstreamErrorSource mutates the provided context by setting the error source to
 // [ErrorSourceDownstream]. If the provided context does not have a error source, the context
-// will not be mutated and an error returned. This means that [status.InitSource] has to be
+// will not be mutated and an error returned. This means that [InitErrorSource] has to be
 // called before this function.
 func WithDownstreamErrorSource(ctx context.Context) error {
 	return status.WithDownstreamSource(ctx)

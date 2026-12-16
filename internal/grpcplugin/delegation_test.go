@@ -195,7 +195,7 @@ func TestConversionAudienceValidation(t *testing.T) {
 			req.SetTarget(tt.target)
 			req.SetObjects([][]byte{delegationObject})
 			_, err := client.ConvertObjects(context.Background(), req)
-			require.ErrorContains(t, err, "API group")
+			require.ErrorContains(t, err, "group")
 		})
 	}
 }
@@ -337,7 +337,7 @@ func TestDelegationRequiresResourceGroup(t *testing.T) {
 		return nil, nil
 	})}
 	_, err := client.AdmissionReview(context.Background(), &pluginv3.AdmissionReviewRequest{})
-	require.ErrorContains(t, err, "API group is required")
+	require.ErrorContains(t, err, "requires group and version")
 	_, err = client.CallRoute(context.Background(), &pluginv3.CallRouteRequest{})
-	require.ErrorContains(t, err, "API group is required")
+	require.ErrorContains(t, err, "requires group and version")
 }

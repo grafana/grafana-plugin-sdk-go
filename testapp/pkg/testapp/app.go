@@ -35,16 +35,14 @@ func New() (plugin.Config, error) {
 	if err != nil {
 		return plugin.Config{}, err
 	}
-	return plugin.Config{
-		PluginID: Name,
-		Manifest: []app.Manifest{manifestdata.LocalManifest()},
-
-		Handlers: managed.Handlers(plugin.ManagedRoutes),
-		Runners:  []plugin.Runnable{newTicker()},
-		Healthy:  func(context.Context) error { return nil },
-		Ready:    func(context.Context) error { return nil },
-		Close:    managed.Close,
-	}, nil
+	config, err := managed.Config(plugin.ManagedRoutes)
+	if err != nil {
+		return config, err
+	}
+	config.PluginID = Name
+	config.Manifest = []app.Manifest{manifestdata.LocalManifest()}
+	config.Runners = []plugin.Runnable{newTicker()}
+	return config, nil
 }
 
 // newWidgetInstance decodes each parent revision once. Its routes share that snapshot.

@@ -127,7 +127,7 @@ func TestClientV3PluginIDAudience(t *testing.T) {
 		{name: "any group without an allowlist", group: "second.grafana.app"},
 		{name: "allowlisted group", groups: []string{delegationGroup}, group: delegationGroup},
 		{name: "group outside the allowlist", groups: []string{delegationGroup}, group: "second.grafana.app", wantErr: "is not served by this plugin"},
-		{name: "missing group", wantErr: "API group is required"},
+		{name: "missing group", wantErr: "requires group and version"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			exchanged := false
@@ -155,12 +155,14 @@ func TestClientV3CheckHealthAudience(t *testing.T) {
 	for _, tt := range []struct {
 		name, pluginID, group, want, wantErr string
 		groups                               []string
+		resourceLess                         bool
 	}{
 		{name: "settings group without a plugin ID", groups: []string{delegationGroup}, group: delegationGroup, want: delegationGroup},
 		{name: "settings group outside the allowlist", groups: []string{delegationGroup}, group: "second.grafana.app", wantErr: "is not served by this plugin"},
 		{name: "settings group with a plugin ID", pluginID: "example-app", group: delegationGroup, want: "example-app"},
-		{name: "no settings group", pluginID: "example-app", want: "example-app"},
-		{name: "no settings group or plugin ID", groups: []string{delegationGroup}, wantErr: "diagnostics need the plugin ID"},
+		{name: "process health", pluginID: "example-app", want: "example-app", resourceLess: true},
+		{name: "no settings group", pluginID: "example-app", wantErr: "requires group and version"},
+		{name: "no settings group or plugin ID", groups: []string{delegationGroup}, wantErr: "requires group and version"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			exchanged := false
@@ -172,6 +174,9 @@ func TestClientV3CheckHealthAudience(t *testing.T) {
 			})})
 			require.NoError(t, err)
 			settings := pluginv3.ResourceObject_builder{Group: new(tt.group), Version: new("v1"), Namespace: new("stacks-1")}.Build()
+			if tt.resourceLess {
+				settings = nil
+			}
 			_, err = client.CheckHealth(types.WithAuthInfo(context.Background(), caller), pluginv3.CheckHealthRequest_builder{Resource: settings}.Build())
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)

@@ -114,3 +114,33 @@ func TestServerScopesOutgoingRequests(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalRequestsCarryNamespaceWithoutCaller(t *testing.T) {
+	calls := 0
+	server := &authenticationTestServer{check: func(ctx context.Context) error {
+		ns, err := auth.RequestNamespace(ctx)
+		require.NoError(t, err)
+		require.Equal(t, "tenant", ns)
+		_, hasCaller := types.AuthInfoFrom(ctx)
+		require.False(t, hasCaller)
+		calls++
+		return nil
+	}}
+	a := serverAuth{insecure: true}
+	kind := pluginv3.GroupVersionKind_builder{Group: new("example.app"), Version: new("v1")}.Build()
+	parent := pluginv3.ResourceObject_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant")}.Build()
+	admission := authenticatedAdmissionServer{server, a}
+	_, err := admission.AdmissionReview(t.Context(), pluginv3.AdmissionReviewRequest_builder{Kind: kind, ObjectBytes: []byte(`{"metadata":{"namespace":"tenant"}}`)}.Build())
+	require.NoError(t, err)
+	conversion := authenticatedConversionServer{server, a}
+	_, err = conversion.ConvertObjects(t.Context(), pluginv3.ConvertObjectsRequest_builder{Target: kind, Namespace: new("tenant")}.Build())
+	require.NoError(t, err)
+	route := authenticatedRouteServer{server, a}
+	require.NoError(t, route.CallRoute(pluginv3.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant")}.Build(), &authenticationTestStream{ctx: t.Context()}))
+	health := authenticatedDiagnosticsServer{server, a}
+	_, err = health.CheckHealth(t.Context(), pluginv3.CheckHealthRequest_builder{Resource: parent}.Build())
+	require.NoError(t, err)
+	data := authenticatedDataServer{server, a}
+	require.NoError(t, data.QueryChunkedData(pluginv3.QueryChunkedDataRequest_builder{Resource: parent}.Build(), validationDataStream{ctx: t.Context()}))
+	require.Equal(t, 5, calls)
+}

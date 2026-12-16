@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 
 	"github.com/grafana/authlib/types"
 )
@@ -42,7 +43,6 @@ func WithAllNamespaces(ctx context.Context) context.Context {
 }
 
 type (
-	namespaceContextKey     struct{}
 	callerTokenContextKey   struct{}
 	allNamespacesContextKey struct{}
 )
@@ -62,7 +62,7 @@ func withNamespace(ctx context.Context, namespace string) context.Context {
 	if concreteNamespace(namespace) == "" {
 		return ctx
 	}
-	return context.WithValue(ctx, namespaceContextKey{}, namespace)
+	return requestcontext.WithNamespace(ctx, namespace)
 }
 
 // concreteNamespace returns "" for an empty namespace or "*", which isn't one tenant.
@@ -76,7 +76,7 @@ func concreteNamespace(namespace string) string {
 // requestNamespace is the namespace the SDK found for the request, or else the
 // caller's if it names one tenant. The caller's token must cover it.
 func requestNamespace(ctx context.Context, caller types.AuthInfo) (string, error) {
-	namespace, _ := ctx.Value(namespaceContextKey{}).(string)
+	namespace := requestcontext.Namespace(ctx)
 	callerNamespace := ""
 	if caller != nil {
 		callerNamespace = caller.GetNamespace()
