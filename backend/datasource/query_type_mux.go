@@ -162,7 +162,11 @@ func (mux *QueryTypeMux) queryChunkedData(ctx context.Context, req *backend.Quer
 		}
 
 		if v.Error != nil || (v.Status.IsValid() && v.Status != backend.StatusOK) {
-			if err := w.WriteError(ctx, k, v.Status, v.Error); err != nil {
+			qErr := v.Error
+			if qErr != nil && v.ErrorSource.IsValid() {
+				qErr = backend.NewErrorWithSource(qErr, v.ErrorSource)
+			}
+			if err := w.WriteError(ctx, k, v.Status, qErr); err != nil {
 				return err
 			}
 		}

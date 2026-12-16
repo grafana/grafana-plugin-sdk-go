@@ -96,18 +96,15 @@ func NewTracerProvider(address string, samplerOpts SamplerOptions, opts tracing.
 func NewTextMapPropagator(pf string) (propagation.TextMapPropagator, error) {
 	var propagators []propagation.TextMapPropagator
 	for propagatorString := range strings.SplitSeq(pf, ",") {
-		var propagator propagation.TextMapPropagator
 		switch PropagatorFormat(propagatorString) {
 		case PropagatorFormatW3C:
-			propagator = propagation.TraceContext{}
+			propagators = append(propagators, propagation.TraceContext{}, propagation.Baggage{})
 		case PropagatorFormatJaeger:
-			propagator = jaegerpropagator.Jaeger{}
+			propagators = append(propagators, jaegerpropagator.Jaeger{})
 		case "":
-			continue
 		default:
-			return nil, fmt.Errorf("unsupported OpenTelemetry propagator: %q", propagator)
+			return nil, fmt.Errorf("unsupported OpenTelemetry propagator: %q", propagatorString)
 		}
-		propagators = append(propagators, propagator)
 	}
 	switch len(propagators) {
 	case 0:
