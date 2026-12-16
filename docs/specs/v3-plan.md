@@ -328,8 +328,9 @@ Done:
   At `c657b98` it registers admission and conversion handlers with `plugin.Run`, builds its
   clients with `grafanaclient.New` and `resourceclient.NewClientRegistry`, and is 38% smaller than on
   `main` (26.0 MB against 41.8 MB). Its watchers wait for resource events (`TODO(resourcebus)`).
-  #153 now also ports example-appsdktest-app (from #154, now closed). At `4e1046e` the todo app is
-  25.9 MB against 41.7 MB on `main`, and example-appsdktest-app 27.6 MB against 42.9 MB.
+  #153 now also ports example-appsdktest-app (from #154, now closed). At `b3adef7` the todo app is
+  26.3 MB against 41.7 MB on `main`, and example-appsdktest-app 27.9 MB against 42.9 MB. Grafana
+  (grafana#140672) and grafana-app-sdk (grafana-app-sdk#1780) pin the same commit.
 - [x] Serve health checks and metrics to apps: `HealthService` under the go-plugin key
   `v3-diagnostics` (`33e012e`). `CheckHealth` runs the App's `HealthChecks`, then
   `app.HealthCheckHandler`.
