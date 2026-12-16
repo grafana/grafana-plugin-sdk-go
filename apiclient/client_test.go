@@ -314,10 +314,45 @@ func TestClient_Update(t *testing.T) {
 		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 
+	t.Run("object RV", func(t *testing.T) {
+		var methods []string
+		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
+			methods = append(methods, r.Method)
+			body, err := io.ReadAll(r.Body)
+			require.Nil(t, err)
+			posted := submittedObj{}
+			assert.Nil(t, json.Unmarshal(body, &posted))
+			// The object's own version is the precondition, not the stored one.
+			assert.Equal(t, "rev1", posted.ObjectMetadata.ResourceVersion)
+			writer.WriteHeader(http.StatusConflict)
+		}
+
+		_, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{})
+		assert.True(t, apierrors.IsConflict(err), "got %v", err)
+		assert.Equal(t, []string{http.MethodPut}, methods)
+	})
+
+	t.Run("option RV overrides object RV", func(t *testing.T) {
+		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
+			assert.Equal(t, http.MethodPut, r.Method)
+			body, err := io.ReadAll(r.Body)
+			require.Nil(t, err)
+			posted := submittedObj{}
+			assert.Nil(t, json.Unmarshal(body, &posted))
+			assert.Equal(t, "rev2", posted.ObjectMetadata.ResourceVersion)
+			writer.Write(responseBytes)
+		}
+
+		_, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{ResourceVersion: "rev2"})
+		assert.Nil(t, err)
+	})
+
 	t.Run("success, no RV", func(t *testing.T) {
+		gets := 0
 		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
 				// Get to get RV
+				gets++
 				writer.Write(responseBytes)
 				return
 			}
@@ -326,6 +361,8 @@ func TestClient_Update(t *testing.T) {
 			require.Nil(t, err)
 			posted := submittedObj{}
 			assert.Nil(t, json.Unmarshal(body, &posted))
+			// With no version anywhere, the stored object's version is sent.
+			assert.Equal(t, responseObj.GetResourceVersion(), posted.ObjectMetadata.ResourceVersion)
 			// id info should have overwritten StaticMeta in object:
 			assert.Equal(t, id.Namespace, posted.ObjectMetadata.Namespace)
 			assert.Equal(t, id.Name, posted.ObjectMetadata.Name)
@@ -335,8 +372,11 @@ func TestClient_Update(t *testing.T) {
 			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
 		}
 
-		resp, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{})
+		obj := getTestObject()
+		obj.SetResourceVersion("")
+		resp, err := client.Update(ctx, id, obj, resource.UpdateOptions{})
 		assert.Nil(t, err)
+		assert.Equal(t, 1, gets)
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))

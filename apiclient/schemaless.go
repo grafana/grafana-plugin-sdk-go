@@ -84,7 +84,8 @@ func (s *SchemalessClient) Create(
 	return client.create(ctx, s.getPlural(id), obj, out, opt, s.codec)
 }
 
-// Update updates an existing resource, and marshals the updated version into the `into` field
+// Update updates an existing resource, and marshals the updated version into the `into` field.
+// It checks resourceVersion as Client.UpdateInto does.
 func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullIdentifier, obj runtime.Object,
 	options resource.UpdateOptions, into runtime.Object) error {
 	if obj == nil {
@@ -102,7 +103,9 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 	if err != nil {
 		return err
 	}
-	if options.ResourceVersion == "" {
+	if options.ResourceVersion != "" {
+		m.SetResourceVersion(options.ResourceVersion)
+	} else if m.GetResourceVersion() == "" {
 		existingMd, err := client.getMetadata(ctx, resource.Identifier{
 			Namespace: identifier.Namespace,
 			Name:      identifier.Name,
@@ -110,10 +113,7 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 		if err != nil {
 			return err
 		}
-
 		m.SetResourceVersion(existingMd.GetResourceVersion())
-	} else {
-		m.SetResourceVersion(options.ResourceVersion)
 	}
 
 	if options.Subresource != "" {

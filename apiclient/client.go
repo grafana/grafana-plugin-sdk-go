@@ -175,7 +175,10 @@ func (c *Client) Update(ctx context.Context, identifier resource.Identifier, obj
 	return into, nil
 }
 
-// UpdateInto updates the provided resource, and marshals the updated resource from kubernetes into `into`
+// UpdateInto updates the provided resource, and marshals the updated resource from kubernetes into `into`.
+// The update is checked against options.ResourceVersion, or else the object's own resourceVersion,
+// and fails with a conflict if the stored object has changed since. An object with neither is
+// written over the stored one.
 func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier, obj runtime.Object,
 	options resource.UpdateOptions, into runtime.Object,
 ) error {
@@ -193,15 +196,14 @@ func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier,
 		return err
 	}
 
-	if options.ResourceVersion == "" {
+	if options.ResourceVersion != "" {
+		m.SetResourceVersion(options.ResourceVersion)
+	} else if m.GetResourceVersion() == "" {
 		existingMd, err := c.client.getMetadata(ctx, identifier, c.schema.Resource())
 		if err != nil {
 			return err
 		}
-
 		m.SetResourceVersion(existingMd.ResourceVersion)
-	} else {
-		m.SetResourceVersion(options.ResourceVersion)
 	}
 
 	if options.Subresource != "" {

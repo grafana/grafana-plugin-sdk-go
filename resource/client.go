@@ -68,8 +68,9 @@ type CreateOptions struct {
 // UpdateOptions are the options passed to a Client.Update call
 type UpdateOptions struct {
 	// ResourceVersion is the ResourceVersion to expect from the storage system when performing an update.
-	// If there is a mismatch, the update will fail. To have the update succeed regardless of ResourceVersion,
-	// leave this field empty.
+	// If there is a mismatch, the update fails with a conflict. When it is empty, the object's own
+	// resourceVersion is used instead. To have the update succeed regardless of ResourceVersion,
+	// leave both empty.
 	ResourceVersion string
 	// Subresource can be set to a non-empty subresource field name to update that subresource,
 	// instead of the main object

@@ -147,6 +147,11 @@ CLI in `package.json`, as the example apps do:
 
 `TypedClient`, `NewTypedClient`, `NamespacedClient`, `NewNamespaced`, `UpdateObject`,
 and `ErrMissingResourceVersion` move from `resource` to `apiclient`.
+
+`Update` now checks the object's own `metadata.resourceVersion` when
+`UpdateOptions.ResourceVersion` is empty, so an update made from a stale copy returns a
+conflict. To write over the stored object, clear the object's resourceVersion first, or
+use `apiclient.UpdateObject`, which reads, changes and retries on conflict.
 `resource.ClientGenerator` is removed. Regenerate clients to use `FromRegistry` constructors:
 
 ```go

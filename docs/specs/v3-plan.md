@@ -85,6 +85,13 @@ These are settled. Changing one means updating this list and the design doc.
   unknown-member validation, and preserve large numbers.
 - OpenAPI generation rewrites built-in operation versions before inserting kind
   names, so a kind's `V1` suffix is preserved.
+- Resource clients reject an item call with no name, a namespaced kind with no
+  namespace and a cluster-scoped kind with one, before sending a request. Paths skip
+  empty segments, so these calls used to reach the collection or the cluster path.
+- `Update` checks against `UpdateOptions.ResourceVersion`, or else the object's own
+  resourceVersion, and returns a conflict when the stored object has changed. Only an
+  object with neither is written over the stored one. app-sdk always replaced the
+  object's version with the stored one.
 
 ## The protobuf types are the API
 
