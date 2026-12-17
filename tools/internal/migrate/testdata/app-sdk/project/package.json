@@ -1,0 +1,7 @@
+{
+  "name": "project",
+  "scripts": {
+    "build": "webpack",
+    "generate:kinds": "node ./.config/app-sdk/generate-kinds.mjs"
+  }
+}

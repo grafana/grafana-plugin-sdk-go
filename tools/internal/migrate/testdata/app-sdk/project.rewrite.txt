@@ -1,0 +1,36 @@
+Rewrote 3 uses and marked 3 in 2 files.
+-- Magefile.go --
+//go:build mage
+
+package main
+
+import (
+	// mage:import
+	build "github.com/grafana/grafana-plugin-sdk-go/tools/v3/build"
+)
+
+// Default builds the plugin.
+var Default = build.BuildAll
+-- pkg/main.go --
+// Command project is an app with v0 health checks and Grafana's folder kind.
+package main
+
+// TODO(v3): `backend` (v0): v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes.
+// TODO(v3): `backend/auth` (v0): The environment variable names and `GetEnv` are in `env`; the rest is in `auth`.
+import (
+	"fmt"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	folderv1 "github.com/grafana/grafana/apps/folder/pkg/apis/folder/v1"
+
+	widgetv1 "example.com/project/pkg/generated/widget/v1"
+	otherv1 "example.com/project/pkg/other/v1"
+)
+
+// TODO(v3): `backend.CheckHealthResult` (v0), `backend.HealthStatusOk` (v0): Set `Config.Handlers.Health`. `plugin.HealthCheckFunc` adapts a function.
+func main() {
+	_ = backend.CheckHealthResult{Status: backend.HealthStatusOk}
+	fmt.Println(env.Get(env.APIAccessRouterURL), folderv1.Folder{}, widgetv1.GroupVersion, otherv1.Thing{})
+	_ = widgetv1.WidgetClient{}
+}

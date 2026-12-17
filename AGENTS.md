@@ -125,11 +125,12 @@ regenerate:
 - Keep changes focused, and run build, vet, lint and tests in both modules before committing.
 - When a commit moves or renames a whole public package, keep the old path as `//go:fix inline`
   aliases (see the Renames decision in the plan): a `go:generate` line that runs
-  `internal/cmd/genalias`. Add a use of it to `tools/cmd/grafana-plugin-sdk/testdata/migrate/v3` and mark
+  `internal/cmd/genalias`. Add a use of it to `tools/cmd/grafana-plugin-sdk/testdata/fix` and mark
   its row *fix*. Do not write aliases for single renamed or removed names.
 - When a commit changes an API that the guides in `docs/migrating/` (`from-app-sdk.md`,
   `from-plugin-sdk-v0.md`) map to, update the guide and the rules in `tools/internal/migrate` in the
-  same commit, so both describe v3 as it is.
+  same commit, so both describe v3 as it is. If `TestV3Names` fails, rerun it with
+  `UPDATE_GOLDEN=1` and add a rule for any name that went.
 - When a commit renames or removes a public API, or changes behavior a plugin relies on, add a row
   to `docs/migrating/changes.md` in the same commit. Name the commit in a follow-up if it is not
   known yet.

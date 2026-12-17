@@ -1,0 +1,923 @@
+github.com/grafana/grafana-plugin-sdk-go/tools/v3/build
+	BeforeBuildCallback
+	Build
+	BuildAll	func()
+	Clean	func() error
+	Config
+	Coverage	func() error
+	Debugger	func() error
+	Format	func() error
+	Lint	func() error
+	ReloadPlugin	func() error
+	SetBeforeBuildCallback	func(cb github.com/grafana/grafana-plugin-sdk-go/tools/v3/build.BeforeBuildCallback) error
+	Test	func() error
+	TestRace	func() error
+	Watch	func() error
+github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2
+	APIGroup
+	APIVersion
+	AppManifest
+	AppManifestAdditionalPrinterColumns
+	AppManifestAdmissionCapabilities
+	AppManifestAdmissionOperation
+	AppManifestAdmissionOperationAll
+	AppManifestAdmissionOperationConnect
+	AppManifestAdmissionOperationCreate
+	AppManifestAdmissionOperationDelete
+	AppManifestAdmissionOperationUpdate
+	AppManifestClient
+	AppManifestKind	func() github.com/grafana/grafana-plugin-sdk-go/v3/resource.Kind
+	AppManifestKindPermission
+	AppManifestList
+	AppManifestManifestVersion
+	AppManifestManifestVersionKind
+	AppManifestManifestVersionKindEmbed
+	AppManifestManifestVersionKindEmbedField
+	AppManifestManifestVersionKindExtensions
+	AppManifestManifestVersionKindHealth
+	AppManifestManifestVersionKindNamingStrategy
+	AppManifestManifestVersionKindNamingStrategyOwner
+	AppManifestManifestVersionKindNamingStrategyOwnerOwners
+	AppManifestManifestVersionKindNamingStrategyOwnerOwnersNamespace
+	AppManifestManifestVersionKindNamingStrategyOwnerOwnersTeam
+	AppManifestManifestVersionKindNamingStrategyOwnerOwnersUser
+	AppManifestManifestVersionKindProvisioning
+	AppManifestManifestVersionKindQuery
+	AppManifestManifestVersionKindSchema
+	AppManifestManifestVersionKindScope
+	AppManifestManifestVersionKindScopeCluster
+	AppManifestManifestVersionKindScopeNamespaced
+	AppManifestManifestVersionKindSearch
+	AppManifestManifestVersionKindStorage
+	AppManifestManifestVersionKindUI
+	AppManifestManifestVersionOpenAPI
+	AppManifestManifestVersionRoutes
+	AppManifestMutationCapability
+	AppManifestOperatorInfo
+	AppManifestOperatorWebhookProperties
+	AppManifestResourceEmbed
+	AppManifestRole
+	AppManifestRoleKind
+	AppManifestRoleKindWithPermissionSet
+	AppManifestRoleKindWithPermissionSetPermissionSet
+	AppManifestRoleKindWithPermissionSetPermissionSetAdmin
+	AppManifestRoleKindWithPermissionSetPermissionSetEditor
+	AppManifestRoleKindWithPermissionSetPermissionSetViewer
+	AppManifestRoleKindWithVerbs
+	AppManifestSchema	func() *github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema
+	AppManifestSearchField
+	AppManifestSearchFieldCapabilities
+	AppManifestSearchFieldCapabilitiesFacet
+	AppManifestSearchFieldCapabilitiesFilter
+	AppManifestSearchFieldCapabilitiesPartial
+	AppManifestSearchFieldCapabilitiesRetrieve
+	AppManifestSearchFieldCapabilitiesSort
+	AppManifestSearchFieldCapabilitiesText
+	AppManifestSearchFieldCapabilitiesUnranked
+	AppManifestSearchFieldType
+	AppManifestSearchFieldTypeBoolean
+	AppManifestSearchFieldTypeDate
+	AppManifestSearchFieldTypeDouble
+	AppManifestSearchFieldTypeInt64
+	AppManifestSearchFieldTypeString
+	AppManifestSecureValue
+	AppManifestSpec
+	AppManifestStatus
+	AppManifestStatusApplyStatusStatus
+	AppManifestStatusApplyStatusStatusFailure
+	AppManifestStatusApplyStatusStatusSuccess
+	AppManifestStatusOperatorStateState
+	AppManifestStatusOperatorStateStateFailed
+	AppManifestStatusOperatorStateStateInProgress
+	AppManifestStatusOperatorStateStateSuccess
+	AppManifestV1alpha2ManifestVersionOpenAPIComponents
+	AppManifestV1alpha2SpecExtraPermissions
+	AppManifestV1alpha2SpecRoleBindings
+	AppManifestValidationCapability
+	AppManifeststatusApplyStatus
+	AppManifeststatusApplyStatusManagedResource
+	AppManifeststatusOperatorState
+	GroupVersion
+	NewAppManifest	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifest
+	NewAppManifestAdditionalPrinterColumns	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdditionalPrinterColumns
+	NewAppManifestAdmissionCapabilities	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdmissionCapabilities
+	NewAppManifestClient	func(client github.com/grafana/grafana-plugin-sdk-go/v3/resource.Client) *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestClient
+	NewAppManifestClientFromRegistry	func(registry *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientRegistry) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestClient, error)
+	NewAppManifestKindPermission	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestKindPermission
+	NewAppManifestManifestVersion	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersion
+	NewAppManifestManifestVersionKind	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKind
+	NewAppManifestManifestVersionKindEmbed	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindEmbed
+	NewAppManifestManifestVersionKindEmbedField	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindEmbedField
+	NewAppManifestManifestVersionKindExtensions	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindExtensions
+	NewAppManifestManifestVersionKindHealth	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindHealth
+	NewAppManifestManifestVersionKindNamingStrategy	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindNamingStrategy
+	NewAppManifestManifestVersionKindNamingStrategyOwner	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindNamingStrategyOwner
+	NewAppManifestManifestVersionKindProvisioning	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindProvisioning
+	NewAppManifestManifestVersionKindQuery	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindQuery
+	NewAppManifestManifestVersionKindSearch	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindSearch
+	NewAppManifestManifestVersionKindStorage	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindStorage
+	NewAppManifestManifestVersionKindUI	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindUI
+	NewAppManifestManifestVersionOpenAPI	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionOpenAPI
+	NewAppManifestManifestVersionRoutes	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionRoutes
+	NewAppManifestMutationCapability	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestMutationCapability
+	NewAppManifestOperatorInfo	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestOperatorInfo
+	NewAppManifestOperatorWebhookProperties	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestOperatorWebhookProperties
+	NewAppManifestResourceEmbed	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestResourceEmbed
+	NewAppManifestRole	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestRole
+	NewAppManifestRoleKindWithPermissionSet	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestRoleKindWithPermissionSet
+	NewAppManifestRoleKindWithVerbs	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestRoleKindWithVerbs
+	NewAppManifestSearchField	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSearchField
+	NewAppManifestSecureValue	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSecureValue
+	NewAppManifestSpec	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec
+	NewAppManifestStatus	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestStatus
+	NewAppManifestV1alpha2ManifestVersionOpenAPIComponents	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestV1alpha2ManifestVersionOpenAPIComponents
+	NewAppManifestV1alpha2SpecExtraPermissions	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestV1alpha2SpecExtraPermissions
+	NewAppManifestV1alpha2SpecRoleBindings	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestV1alpha2SpecRoleBindings
+	NewAppManifestValidationCapability	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestValidationCapability
+	NewAppManifeststatusApplyStatus	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatus
+	NewAppManifeststatusApplyStatusManagedResource	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatusManagedResource
+	NewAppManifeststatusOperatorState	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusOperatorState
+	SpecFromManifestData	func(data github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec, error)
+github.com/grafana/grafana-plugin-sdk-go/v3/apis/manifestdata
+	LocalManifest	func() github.com/grafana/grafana-plugin-sdk-go/v3/app.Manifest
+github.com/grafana/grafana-plugin-sdk-go/v3/app
+	AdmissionCapabilities
+	AdmissionOperation
+	AdmissionOperationAny
+	AdmissionOperationConnect
+	AdmissionOperationCreate
+	AdmissionOperationDelete
+	AdmissionOperationUpdate
+	KindPermission
+	KindPermissionAction
+	KubeOpenAPIReferenceReplacerFunc	func(pkgPrefix string, gvk k8s.io/apimachinery/pkg/runtime/schema.GroupVersionKind) func(string) string
+	Manifest
+	ManifestData
+	ManifestKind
+	ManifestKindNamingStrategy
+	ManifestKindNamingStrategyOwner
+	ManifestKindVersion
+	ManifestOperatorInfo
+	ManifestOperatorWebhookProperties
+	ManifestResourceEmbed
+	ManifestRole
+	ManifestRoleBindings
+	ManifestRoleKind
+	ManifestRolePermissionSetAdmin
+	ManifestRolePermissionSetEditor
+	ManifestRolePermissionSetViewer
+	ManifestVersion
+	ManifestVersionKind
+	ManifestVersionKindAdditionalPrinterColumn
+	ManifestVersionKindEmbed
+	ManifestVersionKindEmbedField
+	ManifestVersionKindExtensions
+	ManifestVersionKindHealth
+	ManifestVersionKindProvisioning
+	ManifestVersionKindQuery
+	ManifestVersionKindSearch
+	ManifestVersionKindSearchField
+	ManifestVersionKindSecureValue
+	ManifestVersionKindStorage
+	ManifestVersionKindUI
+	ManifestVersionOpenAPI
+	ManifestVersionOpenAPIComponents
+	ManifestVersionRoutes
+	MutationCapability
+	NamingStrategyModeOwner
+	NewEmbeddedManifest	func(manifestData github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData) github.com/grafana/grafana-plugin-sdk-go/v3/app.Manifest
+	OpenAPIExtensionAllowMissingParent
+	OpenAPIExtensionAuthzResource
+	OpenAPIExtensionAuthzSubresource
+	OpenAPIExtensionLongRunning
+	OpenAPIExtensionPrefix
+	OpenAPIExtensionProxy
+	OpenAPIExtensionUsesKubernetesListMeta
+	OpenAPIExtensionUsesKubernetesObjectMeta
+	Permissions
+	SecureValuesOpenAPISchema	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue) k8s.io/kube-openapi/pkg/validation/spec.Schema
+	SecureValuesOpenAPISchemaWithReference	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue, ref k8s.io/kube-openapi/pkg/validation/spec.Ref) k8s.io/kube-openapi/pkg/validation/spec.Schema
+	TokenExchangeAudiences	func(manifestData github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData, additionalAudiences ...string) []string
+	ValidationCapability
+	VersionSchema
+	VersionSchemaFromMap	func(openAPISchema map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/app.VersionSchema, error)
+github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime
+	FormatInterval	func(inter time.Duration) string
+	GetIntervalFrom	func(dsInterval string, queryInterval string, queryIntervalMS int64, defaultInterval time.Duration) (time.Duration, error)
+	NewTimeRange	func(from string, to string) github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime.TimeRange
+	ParseDuration	func(inp string) (time.Duration, error)
+	ParseInterval	func(inp string) (time.Duration, error)
+	ParseIntervalStringToTimeDuration	func(interval string) (time.Duration, error)
+	RoundInterval	func(interval time.Duration) time.Duration
+	TimeRange
+	TimeRangeOption
+	WithFiscalStartMonth	func(month time.Month) github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime.TimeRangeOption
+	WithLocation	func(loc *time.Location) github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime.TimeRangeOption
+	WithNow	func(t time.Time) github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime.TimeRangeOption
+	WithRoundUp	func() github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime.TimeRangeOption
+	WithWeekstart	func(weekday time.Weekday) github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime.TimeRangeOption
+github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient
+	BasicAuthOptions
+	BasicAuthenticationMiddleware	func() github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	BasicAuthenticationMiddlewareName
+	CloseCallbackFunc
+	ConfigureBasicAuthAfterContextualMiddleware	func(_ github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Options, existingMiddleware []github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware) []github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	ConfigureClientFunc
+	ConfigureMiddlewareFunc
+	ConfigureTLSConfigFunc
+	ConfigureTransportFunc
+	ContextualMiddleware	func() github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	ContextualMiddlewareFromContext	func(ctx context.Context) []github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	ContextualMiddlewareName
+	CountBytesReader	func(reader io.ReadCloser, callback github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.CloseCallbackFunc) io.ReadCloser
+	CustomHeadersMiddleware	func() github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	CustomHeadersMiddlewareName
+	DataSourceMetricsMiddleware	func() github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	DataSourceMetricsMiddlewareName
+	DefaultMiddlewares	func() []github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	DefaultTimeoutOptions
+	ErrResponseBodyTooLarge
+	ErrorSourceMiddleware	func() github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	ErrorSourceMiddlewareName
+	ErrorSourceRoundTripper	func(_ github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Options, next net/http.RoundTripper) net/http.RoundTripper
+	GetDefaultTransport	func() (net/http.RoundTripper, error)
+	GetTLSConfig	func(opts ...github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Options) (*crypto/tls.Config, error)
+	GetTransport	func(opts ...github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Options) (net/http.RoundTripper, error)
+	MaxBytesReader	func(r io.ReadCloser, n int64) io.ReadCloser
+	Middleware
+	MiddlewareFunc
+	MiddlewareName
+	NamedMiddlewareFunc	func(name string, fn github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.MiddlewareFunc) github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	New	func(opts ...github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Options) (*net/http.Client, error)
+	NewHTTPTransport	func() net/http.RoundTripper
+	NewProvider	func(opts ...github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.ProviderOptions) *github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Provider
+	Options
+	Provider
+	ProviderOptions
+	ResponseLimitMiddleware	func(limit int64) github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	ResponseLimitMiddlewareName
+	RoundTripperFunc
+	SigV4Config
+	TLSOptions
+	TimeoutOptions
+	TracingMiddleware	func(tracer go.opentelemetry.io/otel/trace.Tracer) github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	TracingMiddlewareName
+	UserAgentMiddleware	func() github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware
+	UserAgentMiddlewareName
+	WithContextualMiddleware	func(parent context.Context, middlewares ...github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient.Middleware) context.Context
+	WithResponseLimit	func(parent context.Context, limit int64) context.Context
+github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy
+	AuthOptions
+	Client
+	ClientCfg
+	DefaultTimeoutOptions
+	New	func(opts *github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy.Options) github.com/grafana/grafana-plugin-sdk-go/v3/backend/proxy.Client
+	Options
+	SecureSocksProxyEnabledOnDS	func(jsonData map[string]any) bool
+	TimeoutOptions
+github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo
+	GetBuildInfo
+	Getter
+	GetterFunc
+	Info
+github.com/grafana/grafana-plugin-sdk-go/v3/data
+	AppendJSONData	func(frame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, data []byte) error
+	ConfFloat64
+	Converter
+	DataLink
+	DataTopic
+	DataTopicAnnotations
+	EnumFieldConfig
+	EnumItemIndex
+	ErrFillMissingDisabled
+	ErrorInputFieldsWithoutRows
+	ErrorInputFieldsWithoutRowsWideSeries
+	ErrorNullTimeValues
+	ErrorSeriesUnsorted
+	ErrorWideFrameTooLarge
+	ExplicitNullValue
+	ExplorePanelsState
+	Field
+	FieldConfig
+	FieldConverter
+	FieldType
+	FieldTypeBool
+	FieldTypeConfig
+	FieldTypeEnum
+	FieldTypeFloat32
+	FieldTypeFloat64
+	FieldTypeFor	func(item any) github.com/grafana/grafana-plugin-sdk-go/v3/data.FieldType
+	FieldTypeFromItemTypeString	func(s string) (github.com/grafana/grafana-plugin-sdk-go/v3/data.FieldType, bool)
+	FieldTypeInt16
+	FieldTypeInt32
+	FieldTypeInt64
+	FieldTypeInt8
+	FieldTypeJSON
+	FieldTypeNullableBool
+	FieldTypeNullableEnum
+	FieldTypeNullableFloat32
+	FieldTypeNullableFloat64
+	FieldTypeNullableInt16
+	FieldTypeNullableInt32
+	FieldTypeNullableInt64
+	FieldTypeNullableInt8
+	FieldTypeNullableJSON
+	FieldTypeNullableString
+	FieldTypeNullableTime
+	FieldTypeNullableUint16
+	FieldTypeNullableUint32
+	FieldTypeNullableUint64
+	FieldTypeNullableUint8
+	FieldTypeString
+	FieldTypeTime
+	FieldTypeUint16
+	FieldTypeUint32
+	FieldTypeUint64
+	FieldTypeUint8
+	FieldTypeUnknown
+	Fields
+	FillMissing
+	FillMode
+	FillModeNull
+	FillModePrevious
+	FillModeValue
+	Fingerprint
+	Frame
+	FrameContinuation
+	FrameInclude
+	FrameInputConverter
+	FrameJSONCache
+	FrameMeta
+	FrameMetaFromJSON	func(jsonStr string) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.FrameMeta, error)
+	FrameTestCompareOptions	func() []github.com/google/go-cmp/cmp.Option
+	FrameToJSON	func(frame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, include github.com/grafana/grafana-plugin-sdk-go/v3/data.FrameInclude) ([]byte, error)
+	FrameToJSONCache	func(frame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame) (github.com/grafana/grafana-plugin-sdk-go/v3/data.FrameJSONCache, error)
+	FrameType
+	FrameTypeDirectoryListing
+	FrameTypeKind
+	FrameTypeLogLines
+	FrameTypeNumericLong
+	FrameTypeNumericMulti
+	FrameTypeNumericWide
+	FrameTypeTable
+	FrameTypeTimeSeriesLong
+	FrameTypeTimeSeriesMany
+	FrameTypeTimeSeriesMulti
+	FrameTypeTimeSeriesWide
+	FrameTypeUnknown
+	FrameTypeVersion
+	FrameTypes	func() []github.com/grafana/grafana-plugin-sdk-go/v3/data.FrameType
+	Framer
+	Frames
+	GetMissing	func(fillMissing *github.com/grafana/grafana-plugin-sdk-go/v3/data.FillMissing, field *github.com/grafana/grafana-plugin-sdk-go/v3/data.Field, previousRowIdx int) (any, error)
+	IncludeAll
+	IncludeDataOnly
+	IncludeSchemaOnly
+	InspectType
+	InspectTypeData
+	InspectTypeError
+	InspectTypeMeta
+	InspectTypeNone
+	InspectTypeStats
+	InternalDataLink
+	JoinContinuation	func(earlier *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, next *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame) error
+	JoinContinuationWithLimit	func(earlier *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, next *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, cellLimit int64) error
+	KindLogs
+	KindNumeric
+	KindTimeSeries
+	KindUnknown
+	Labels
+	LabelsFromString	func(s string) (github.com/grafana/grafana-plugin-sdk-go/v3/data.Labels, error)
+	LinkTransformationConfig
+	Logfmt
+	LongToWide	func(longFrame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, fillMissing *github.com/grafana/grafana-plugin-sdk-go/v3/data.FillMissing) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, error)
+	LongToWideWithLimit	func(longFrame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, fillMissing *github.com/grafana/grafana-plugin-sdk-go/v3/data.FillMissing, cellLimit int64) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, error)
+	NewField	func(name string, labels github.com/grafana/grafana-plugin-sdk-go/v3/data.Labels, values any) *github.com/grafana/grafana-plugin-sdk-go/v3/data.Field
+	NewFieldFromFieldType	func(p github.com/grafana/grafana-plugin-sdk-go/v3/data.FieldType, n int) *github.com/grafana/grafana-plugin-sdk-go/v3/data.Field
+	NewFrame	func(name string, fields ...*github.com/grafana/grafana-plugin-sdk-go/v3/data.Field) *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame
+	NewFrameInputConverter	func(fieldConvs []github.com/grafana/grafana-plugin-sdk-go/v3/data.FieldConverter, rowLen int) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.FrameInputConverter, error)
+	NewFrameOfFieldTypes	func(name string, fieldLen int, fTypes ...github.com/grafana/grafana-plugin-sdk-go/v3/data.FieldType) *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame
+	NewThreshold	func(value float64, color string, state string) github.com/grafana/grafana-plugin-sdk-go/v3/data.Threshold
+	Notice
+	NoticeSeverity
+	NoticeSeverityError
+	NoticeSeverityInfo
+	NoticeSeverityWarning
+	NumericFieldTypes	func() []github.com/grafana/grafana-plugin-sdk-go/v3/data.FieldType
+	ParseFrameTypeVersion	func(s string) (github.com/grafana/grafana-plugin-sdk-go/v3/data.FrameTypeVersion, error)
+	QueryStat
+	RangeValueMapper
+	Regex
+	SortWideFrameFields	func(frame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, keys ...string) error
+	SpecialValueEmpty
+	SpecialValueFalse
+	SpecialValueMapper
+	SpecialValueMatch
+	SpecialValueNaN
+	SpecialValueNull
+	SpecialValueNullAndNaN
+	SpecialValueTrue
+	SupportedTransformationTypes
+	Threshold
+	ThresholdsConfig
+	ThresholdsMode
+	ThresholdsModeAbsolute
+	ThresholdsModePercentage
+	TimeRange
+	TimeSeriesSchema
+	TimeSeriesTimeFieldName
+	TimeSeriesType
+	TimeSeriesTypeLong
+	TimeSeriesTypeNot
+	TimeSeriesTypeWide
+	TimeSeriesValueFieldName
+	ValidFieldType	func(t any) bool
+	ValueMapper
+	ValueMapping
+	ValueMappingResult
+	ValueMappings
+	VisType
+	VisTypeFlameGraph
+	VisTypeGraph
+	VisTypeLogs
+	VisTypeNodeGraph
+	VisTypeTable
+	VisTypeTrace
+	WideToLong	func(wideFrame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, error)
+github.com/grafana/grafana-plugin-sdk-go/v3/data/converters
+	AnyToNullableString
+	AnyToString
+	BoolNOOP
+	BoolToNullableBool
+	Boolean
+	Float64EpochMillisToTime
+	Float64EpochSecondsToTime
+	Float64NOOP
+	Float64ToNullableFloat64
+	Int64NOOP
+	Int64ToNullableInt64
+	JSONValueToFloat64
+	JSONValueToInt64
+	JSONValueToNullableFloat64
+	JSONValueToNullableInt64
+	RFC3339StringToNullableTime	func(s string) (*time.Time, error)
+	StringNOOP
+	StringToNullableFloat64
+	Uint64ToNullableUInt64
+	Uint8ArrayToNullableString
+github.com/grafana/grafana-plugin-sdk-go/v3/data/framestruct
+	FieldConverter
+	FramestructOption
+	ToDataFrame	func(name string, toConvert any, opts ...github.com/grafana/grafana-plugin-sdk-go/v3/data/framestruct.FramestructOption) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, error)
+	ToDataFrames	func(name string, toConvert any, opts ...github.com/grafana/grafana-plugin-sdk-go/v3/data/framestruct.FramestructOption) (github.com/grafana/grafana-plugin-sdk-go/v3/data.Frames, error)
+	WithColumn0	func(fieldname string) github.com/grafana/grafana-plugin-sdk-go/v3/data/framestruct.FramestructOption
+	WithConverterFor	func(fieldname string, c github.com/grafana/grafana-plugin-sdk-go/v3/data/framestruct.FieldConverter) github.com/grafana/grafana-plugin-sdk-go/v3/data/framestruct.FramestructOption
+github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil
+	Append	func(frame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, row []any, converters ...github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Converter) error
+	Converter
+	DefaultConverterFunc	func(t reflect.Type) func(in any) (any, error)
+	DefaultMacros
+	ErrColumnTypeNotSupported
+	ErrorBadArgumentCount
+	ErrorFrameFromQuery	func(query *github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Query) github.com/grafana/grafana-plugin-sdk-go/v3/data.Frames
+	ErrorJSON
+	ErrorUnexpectedTypeConversion
+	Field
+	FormatOptionLogs
+	FormatOptionMulti
+	FormatOptionTable
+	FormatOptionTimeSeries
+	FormatOptionTrace
+	FormatQueryOption
+	FrameConverter
+	FrameFromRows	func(rows *database/sql.Rows, rowLimit int64, converters ...github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Converter) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, error)
+	FrameFromRowsWithCapacity	func(rows *database/sql.Rows, rowLimit int64, capacity int, converters ...github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Converter) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, error)
+	GetQuery	func(query github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataQuery) (*github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Query, error)
+	IntOrFloatToNullableFloat64
+	Interpolate	func(query *github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Query, macros github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Macros) (string, error)
+	MacroFunc
+	Macros
+	MakeScanRow	func(colTypes []*database/sql.ColumnType, colNames []string, converters ...github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Converter) (*github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.RowConverter, error)
+	NewDefaultConverter	func(name string, nullable bool, t reflect.Type) github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Converter
+	NewFrame	func(columns []string, converters ...github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Converter) *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame
+	NewRowConverter	func() *github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.RowConverter
+	NewScanRow	func(length int) *github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.ScanRow
+	NullBoolConverter
+	NullByteConverter
+	NullConverters
+	NullDecimalConverter
+	NullInt16Converter
+	NullInt32Converter
+	NullInt64Converter
+	NullStringConverter
+	NullTimeConverter
+	Query
+	ResampleWideFrame	func(f *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, fillMissing *github.com/grafana/grafana-plugin-sdk-go/v3/data.FillMissing, timeRange github.com/grafana/grafana-plugin-sdk-go/v3/backend.TimeRange, interval time.Duration) (*github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, error)
+	ResultSetIterator
+	RowConverter
+	RowIterator
+	Rows
+	STRING
+	ScanRow
+	StringConverter
+	StringFieldReplacer
+	StringFrameConverter	func(s github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.StringConverter) github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.FrameConverter
+	TimeToNullableTime
+	ToConverters	func(s ...github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.StringConverter) []github.com/grafana/grafana-plugin-sdk-go/v3/data/sqlutil.Converter
+github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/maputil
+	GetBool	func(obj map[string]any, key string) (bool, error)
+	GetBoolOptional	func(obj map[string]any, key string) (bool, error)
+	GetMap	func(obj map[string]any, key string) (map[string]any, error)
+	GetMapOptional	func(obj map[string]any, key string) (map[string]any, error)
+	GetString	func(obj map[string]any, key string) (string, error)
+	GetStringOptional	func(obj map[string]any, key string) (string, error)
+github.com/grafana/grafana-plugin-sdk-go/v3/env
+	APIAccessBearerToken
+	APIAccessCAFile
+	APIAccessCAPToken
+	APIAccessInsecureTLS
+	APIAccessRouterURL
+	APIAccessTokenExchangeURL
+	AdminAddress
+	AdminPprof
+	AppTarget
+	DataProxyResponseLimit
+	FeatureTogglesEnable
+	Get	func(name string) string
+	InsecureSkipAuthentication
+	JWKS
+	JWKSURL
+	LogLevel
+	Lookup	func(name string) (string, bool)
+	LookupFunc
+	OTLPAddress
+	OTLPPropagation
+	OTLPSamplerParam
+	OTLPSamplerRemoteURL
+	OTLPSamplerType
+	OpenFeatureCacheTTL
+	OpenFeatureContext
+	OpenFeatureProviderType
+	OpenFeatureProviderURL
+	PluginVersion
+	ProfilerDeprecated
+	ProfilerPortDeprecated
+	ProfilingBlockRate
+	ProfilingEnabled
+	ProfilingMutexRate
+	ProfilingPort
+	SecureSocksProxyAddress
+	SecureSocksProxyAllowInsecure
+	SecureSocksProxyClientCert
+	SecureSocksProxyClientCertContents
+	SecureSocksProxyClientKey
+	SecureSocksProxyClientKeyContents
+	SecureSocksProxyEnabled
+	SecureSocksProxyRootCACert
+	SecureSocksProxyRootCACertContents
+	SecureSocksProxyServerName
+	ServerAddress
+	ServerShutdownTimeout
+	StandaloneAddress	func(pluginID string) string
+	StandaloneAddressPrefix
+github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin
+	AdmissionReviewRequest
+	AdmissionReviewRequest_OPERATION_CREATE
+	AdmissionReviewRequest_OPERATION_DELETE
+	AdmissionReviewRequest_OPERATION_UNSPECIFIED
+	AdmissionReviewRequest_OPERATION_UPDATE
+	AdmissionReviewRequest_Operation
+	AdmissionReviewRequest_Operation_name
+	AdmissionReviewRequest_Operation_value
+	AdmissionReviewRequest_builder
+	AdmissionReviewResponse
+	AdmissionReviewResponse_builder
+	AdmissionServiceClient
+	AdmissionServiceServer
+	AdmissionService_AdmissionReview_FullMethodName
+	AdmissionService_ServiceDesc
+	CallRouteRequest
+	CallRouteRequest_builder
+	CallRouteResponse
+	CallRouteResponse_builder
+	CheckHealthRequest
+	CheckHealthRequest_builder
+	CheckHealthResponse
+	CheckHealthResponse_HEALTH_STATUS_ERROR
+	CheckHealthResponse_HEALTH_STATUS_OK
+	CheckHealthResponse_HEALTH_STATUS_UNSPECIFIED
+	CheckHealthResponse_HealthStatus
+	CheckHealthResponse_HealthStatus_name
+	CheckHealthResponse_HealthStatus_value
+	CheckHealthResponse_builder
+	CollectMetricsRequest
+	CollectMetricsRequest_builder
+	CollectMetricsResponse
+	CollectMetricsResponse_builder
+	ConversionServiceClient
+	ConversionServiceServer
+	ConversionService_ConvertObjects_FullMethodName
+	ConversionService_ServiceDesc
+	ConvertObjectsRequest
+	ConvertObjectsRequest_builder
+	ConvertObjectsResponse
+	ConvertObjectsResponse_Object
+	ConvertObjectsResponse_Object_builder
+	ConvertObjectsResponse_builder
+	DataFrameFormat
+	DataFrameFormat_DATA_FRAME_FORMAT_ARROW
+	DataFrameFormat_DATA_FRAME_FORMAT_JSON
+	DataFrameFormat_DATA_FRAME_FORMAT_UNSPECIFIED
+	DataFrameFormat_name
+	DataFrameFormat_value
+	DataQuery
+	DataQuery_builder
+	DataServiceClient
+	DataServiceServer
+	DataService_QueryChunkedDataClient
+	DataService_QueryChunkedDataServer
+	DataService_QueryChunkedData_FullMethodName
+	DataService_ServiceDesc
+	File_plugin_v3_admission_proto
+	File_plugin_v3_common_proto
+	File_plugin_v3_conversion_proto
+	File_plugin_v3_data_proto
+	File_plugin_v3_health_proto
+	File_plugin_v3_metrics_proto
+	File_plugin_v3_route_proto
+	File_plugin_v3_status_proto
+	GroupVersionKind
+	GroupVersionKind_builder
+	HealthServiceClient
+	HealthServiceServer
+	HealthService_CheckHealth_FullMethodName
+	HealthService_ServiceDesc
+	MetricsServiceClient
+	MetricsServiceServer
+	MetricsService_CollectMetrics_FullMethodName
+	MetricsService_ServiceDesc
+	NewAdmissionServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.AdmissionServiceClient
+	NewConversionServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.ConversionServiceClient
+	NewDataServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.DataServiceClient
+	NewHealthServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.HealthServiceClient
+	NewMetricsServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.MetricsServiceClient
+	NewRouteServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceClient
+	QueryChunkedDataRequest
+	QueryChunkedDataRequest_builder
+	QueryChunkedDataResponse
+	QueryChunkedDataResponse_builder
+	RegisterAdmissionServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.AdmissionServiceServer)
+	RegisterConversionServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.ConversionServiceServer)
+	RegisterDataServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.DataServiceServer)
+	RegisterHealthServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.HealthServiceServer)
+	RegisterMetricsServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.MetricsServiceServer)
+	RegisterRouteServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceServer)
+	ResourceObject
+	ResourceObject_builder
+	RouteServiceClient
+	RouteServiceServer
+	RouteService_CallRouteClient
+	RouteService_CallRouteServer
+	RouteService_CallRoute_FullMethodName
+	RouteService_ServiceDesc
+	StatusCause
+	StatusCause_builder
+	StatusDetails
+	StatusDetails_builder
+	StatusResult
+	StatusResult_builder
+	StringList
+	StringList_builder
+	TimeRange
+	TimeRange_builder
+	UnimplementedAdmissionServiceServer
+	UnimplementedConversionServiceServer
+	UnimplementedDataServiceServer
+	UnimplementedHealthServiceServer
+	UnimplementedMetricsServiceServer
+	UnimplementedRouteServiceServer
+	UnsafeAdmissionServiceServer
+	UnsafeConversionServiceServer
+	UnsafeDataServiceServer
+	UnsafeHealthServiceServer
+	UnsafeMetricsServiceServer
+	UnsafeRouteServiceServer
+github.com/grafana/grafana-plugin-sdk-go/v3/logging
+	Context	func(ctx context.Context, logger github.com/grafana/grafana-plugin-sdk-go/v3/logging.Logger) context.Context
+	ContextualAttributesFromIncomingContext	func(ctx context.Context) []any
+	DefaultLogger
+	DefaultOptions
+	Format
+	FormatJSON
+	FormatPlugin
+	FormatText
+	FromContext	func(ctx context.Context) github.com/grafana/grafana-plugin-sdk-go/v3/logging.Logger
+	InitializerDefaultLogger	func(sink io.Writer, opts github.com/grafana/grafana-plugin-sdk-go/v3/logging.Options) error
+	Level
+	LevelTrace
+	Logger
+	New	func() *github.com/grafana/grafana-plugin-sdk-go/v3/logging.SLogLogger
+	NewPluginHandler	func(w io.Writer, opts *log/slog.HandlerOptions) log/slog.Handler
+	NewSLogLogger	func(handler log/slog.Handler) *github.com/grafana/grafana-plugin-sdk-go/v3/logging.SLogLogger
+	NoOpLogger
+	Options
+	SLogLogger
+	TraceIDKey
+	WithContextualAttributesForOutgoingContext	func(ctx context.Context, logParams []any) context.Context
+github.com/grafana/grafana-plugin-sdk-go/v3/metrics
+	Config
+	DefaultConfig	func(namespace string) github.com/grafana/grafana-plugin-sdk-go/v3/metrics.Config
+	LatencyBuckets
+	Register	func[T github.com/prometheus/client_golang/prometheus.Collector](c T) T
+github.com/grafana/grafana-plugin-sdk-go/v3/plugin
+	Config
+	Handlers
+	HealthCheckFunc
+	HealthCheckHandler
+	ResourceRuntime
+	ResourceRuntimeFactory
+	ResourceRuntimeOption
+	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config, error)) error
+	RunConfig	func(config github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config) (err error)
+	Runnable
+	Serve	func(opts github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config) error
+	ServeOpts
+	TargetAll
+	TargetNone
+	WithResourceRuntimeCapacity	func(capacity int) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ResourceRuntimeOption
+	WithResourceRuntimeIdleTimeout	func(timeout time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ResourceRuntimeOption
+	WithResourceRuntimeTTL	func(ttl time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ResourceRuntimeOption
+github.com/grafana/grafana-plugin-sdk-go/v3/resource
+	Accessor	func(obj any) (github.com/grafana/grafana-plugin-sdk-go/v3/resource.Object, error)
+	AnnoKeyCreatedBy
+	AnnoKeyFolder
+	AnnoKeyManagerAllowsEdits
+	AnnoKeyManagerIdentity
+	AnnoKeyManagerKind
+	AnnoKeyManagerSuspended
+	AnnoKeyMessage
+	AnnoKeySourceChecksum
+	AnnoKeySourcePath
+	AnnoKeySourceTimestamp
+	AnnoKeyUpdatedBy
+	AnnoKeyUpdatedTimestamp
+	Client
+	CopyObject	func(in any) k8s.io/apimachinery/pkg/runtime.Object
+	CopyObjectInto	func[T any](out T, in T) error
+	CopySecureValues	func(values github.com/grafana/grafana-plugin-sdk-go/v3/resource.InlineSecureValues) github.com/grafana/grafana-plugin-sdk-go/v3/resource.InlineSecureValues
+	CreateOptions
+	CustomRouteClient
+	CustomRouteRequestOptions
+	DecryptedSecureValues
+	DeleteOptions
+	DeleteOptionsPreconditions
+	DeleteOptionsPropagationPolicy
+	DeleteOptionsPropagationPolicyBackground
+	DeleteOptionsPropagationPolicyDefault
+	DeleteOptionsPropagationPolicyForeground
+	DeleteOptionsPropagationPolicyOrphan
+	DiscoveryClient
+	FullIdentifier
+	FullIdentifierOf	func(obj k8s.io/apimachinery/pkg/apis/meta/v1.Object) github.com/grafana/grafana-plugin-sdk-go/v3/resource.FullIdentifier
+	Identifier
+	IdentifierOf	func(obj k8s.io/apimachinery/pkg/apis/meta/v1.Object) github.com/grafana/grafana-plugin-sdk-go/v3/resource.Identifier
+	InlineSecureValue
+	InlineSecureValues
+	Kind
+	ListObject
+	ListOptions
+	ManagerKind
+	ManagerKindClassicAPI
+	ManagerKindClassicConvertedPrometheus
+	ManagerKindClassicFP
+	ManagerKindFileProvisioning
+	ManagerKindGrafana
+	ManagerKindKubectl
+	ManagerKindPlugin
+	ManagerKindRepo
+	ManagerKindTerraform
+	ManagerKindUnknown
+	ManagerProperties
+	NamespaceAll
+	NamespaceOwner	func() github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
+	NamespaceResourceOwner
+	NewSecretValue	func(value string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.RawSecureValue
+	NewSimpleSchema	func(group string, version string, zeroVal k8s.io/apimachinery/pkg/runtime.Object, zeroList github.com/grafana/grafana-plugin-sdk-go/v3/resource.ListObject, opts ...github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchemaOption) *github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema
+	NewUnstructuredWrapper	func(obj *k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured) *github.com/grafana/grafana-plugin-sdk-go/v3/resource.UnstructuredWrapper
+	NewWrappedObject	func[T github.com/grafana/grafana-plugin-sdk-go/v3/resource.WrappedObjectType](underlying T) *github.com/grafana/grafana-plugin-sdk-go/v3/resource.WrappedObject[T]
+	Object
+	ObjectWithSecureValues
+	Owner
+	OwnerReference
+	ParseManagerKindString	func(v string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.ManagerKind
+	ParseOwnerFromName	func(name string) (github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference, bool)
+	PatchOp
+	PatchOpAdd
+	PatchOpCopy
+	PatchOpMove
+	PatchOpRemove
+	PatchOpReplace
+	PatchOpTest
+	PatchOperation
+	PatchOptions
+	PatchRequest
+	RawSecureValue
+	ReadJSON	func(in io.Reader, into k8s.io/apimachinery/pkg/runtime.Object) error
+	Schema
+	SchemalessClient
+	SelectableField
+	SimpleSchema
+	SimpleSchemaOption
+	SourceProperties
+	TeamOwner	func(teamUID string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
+	TeamResourceOwner
+	TypedList
+	TypedObject
+	TypedSpecObject
+	TypedSpecStatusObject
+	UnknownResourceOwner
+	UnstructuredWrapper
+	UntypedList
+	UntypedObject
+	UpdateOptions
+	UserOwner	func(userUID string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
+	UserResourceOwner
+	WireFormat
+	WireFormatJSON
+	WireFormatUnknown
+	WithKind	func(kind string) func(*github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
+	WithNamespaced	func(namespaced bool) func(*github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
+	WithResource	func(resource string) func(*github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
+	WithSelectableFields	func(selectableFields []github.com/grafana/grafana-plugin-sdk-go/v3/resource.SelectableField) func(schema *github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
+	WrappedObject
+	WrappedObjectType
+	WriteJSON	func(out io.Writer, obj k8s.io/apimachinery/pkg/runtime.Object) error
+github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient
+	APIClient
+	Client
+	ClientConfig
+	ClientRegistry
+	CustomRouteClient
+	DefaultClientConfig	func() github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientConfig
+	DiscoveryClient
+	ErrMissingResourceVersion
+	NamespacedClient
+	NewClient	func(api github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.APIClient, kind github.com/grafana/grafana-plugin-sdk-go/v3/resource.Kind, config github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientConfig) (*github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.Client, error)
+	NewClientRegistry	func(api github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.APIClient, clientConfig github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientConfig) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientRegistry
+	NewDiscoveryClient	func(api github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.APIClient) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.DiscoveryClient
+	NewHTTPAPIClient	func(baseURL string, client *net/http.Client) (github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.APIClient, error)
+	NewNamespaced	func[T k8s.io/apimachinery/pkg/runtime.Object, L github.com/grafana/grafana-plugin-sdk-go/v3/resource.ListObject](cli *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.TypedClient[T, L], namespace string) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.NamespacedClient[T, L]
+	NewSchemalessClient	func(api github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.APIClient, clientConfig github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientConfig) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.SchemalessClient
+	NewServerResponseError	func(err error, statusCode int32) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ServerResponseError
+	NewTypedClient	func[T k8s.io/apimachinery/pkg/runtime.Object, L github.com/grafana/grafana-plugin-sdk-go/v3/resource.ListObject](cli github.com/grafana/grafana-plugin-sdk-go/v3/resource.Client, kind github.com/grafana/grafana-plugin-sdk-go/v3/resource.Kind) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.TypedClient[T, L]
+	ParseKubernetesError	func(responseBytes []byte, statusCode int, err error) error
+	QueryValues	func(params any) (net/url.Values, error)
+	SchemalessClient
+	ServerResponseError
+	StatusAPIVersion
+	StatusFromError	func(err error) (k8s.io/apimachinery/pkg/api/errors.APIStatus, bool)
+	StatusKind
+	TypedClient
+	UpdateObject	func[T k8s.io/apimachinery/pkg/runtime.Object](ctx context.Context, client github.com/grafana/grafana-plugin-sdk-go/v3/resource.Client, identifier github.com/grafana/grafana-plugin-sdk-go/v3/resource.Identifier, updateFunc func(obj T, isRetry bool) (T, error), opts github.com/grafana/grafana-plugin-sdk-go/v3/resource.UpdateOptions) (T, error)
+github.com/grafana/grafana-plugin-sdk-go/v3/routes
+	ExtensionAllowMissingParent
+	ExtensionAuthzResource
+	ExtensionAuthzSubresource
+	ExtensionAuthzVerb
+	ExtensionLongRunning
+	ExtensionProxy
+	IsLongRunning	func(op *k8s.io/kube-openapi/pkg/spec3.Operation) bool
+	NameParameter
+	NamespaceParameter
+	NamespacedPrefix
+	NewRouteHandler	func(handler net/http.Handler) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceServer
+	Operations	func(props *k8s.io/kube-openapi/pkg/spec3.PathProps) map[string]*k8s.io/kube-openapi/pkg/spec3.Operation
+	Options
+	Parse	func(version github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersion, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) ([]github.com/grafana/grafana-plugin-sdk-go/v3/routes.Route, []github.com/grafana/grafana-plugin-sdk-go/v3/routes.Problem)
+	Problem
+	ProxyAuthTypeAzure
+	ProxyAuthTypeGCE
+	ProxyAuthTypeJWT
+	ProxyHeader
+	ProxyTarget
+	ProxyTargetFromOperation	func(op *k8s.io/kube-openapi/pkg/spec3.Operation) (*github.com/grafana/grafana-plugin-sdk-go/v3/routes.ProxyTarget, bool, error)
+	ProxyTokenAuth
+	ProxyURLParam
+	RequestFromContext	func(ctx context.Context) *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.CallRouteRequest
+	Route
+	Validate	func(manifest *github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) error
+github.com/grafana/grafana-plugin-sdk-go/v3/searchfields
+	CapabilityFacet
+	CapabilityFilter
+	CapabilityPartial
+	CapabilityRetrieve
+	CapabilitySort
+	CapabilityText
+	CapabilityUnranked
+	TypeBoolean
+	TypeDate
+	TypeDouble
+	TypeInt64
+	TypeString
+	TypeUnknown
+	Validate	func(fieldType string, capabilities []string) error

@@ -161,7 +161,8 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 			source := string(file.Data)
 			assert.Contains(t, source, "getFooFromCue")
 			assert.Contains(t, source, "getFooFromOpenAPI")
-			assert.Contains(t, source, "GetDetailsResponse{}")
+			assert.NotContains(t, source, "GetDetailsResponse{}")
+			assert.NotContains(t, source, "GoTypeAssociator")
 			assert.NotContains(t, source, "GetFooReportResponse{}")
 			assert.NotContains(t, source, "GetClusterReportResponse{}")
 			assert.NotContains(t, source, "GetNamespacedReportResponse{}")
@@ -418,6 +419,22 @@ func TestManifestGoGenerator(t *testing.T) {
 		// Check content against the golden files
 		for _, file := range files {
 			compareToGolden(t, codejen.Files{file}, "go/groupbygroup")
+		}
+	})
+
+	t.Run("custom manifest grouped by group", func(t *testing.T) {
+		manifests, err := parser.ManifestParser().Parse("customManifest")
+		require.NoError(t, err)
+		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
+			Package: "manifestdata", IncludeSchemas: true,
+			ProjectRepo: "codegen-tests", GoGenPath: "pkg/generated",
+			ManifestGoFilePath: "manifestdata", GroupKinds: true,
+		}).Generate(manifests...)
+		require.NoError(t, err)
+		for _, file := range files {
+			if strings.HasSuffix(file.RelativePath, "_manifest_gen.go") {
+				compareToGolden(t, codejen.Files{file}, "go/groupbygroup")
+			}
 		}
 	})
 

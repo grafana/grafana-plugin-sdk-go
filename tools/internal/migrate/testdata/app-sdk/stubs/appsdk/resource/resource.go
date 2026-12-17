@@ -2,7 +2,13 @@
 package resource
 
 // StaticMetadata is the stub of app-sdk's static metadata.
-type StaticMetadata struct{ Name string }
+type StaticMetadata struct{ Namespace, Name string }
+
+// Identifier is an object's namespace and name.
+type Identifier struct{ Namespace, Name string }
+
+// Identifier returns the namespace and name.
+func (m StaticMetadata) Identifier() Identifier { return Identifier{m.Namespace, m.Name} }
 
 // Object is an app-sdk object.
 type Object interface {

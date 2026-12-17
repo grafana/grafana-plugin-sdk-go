@@ -131,17 +131,16 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.AppManifest) (codejen
 		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", manifestData.AppName)
 	}
 
+	openAPIVersions := make(map[string]bool)
+	for _, version := range appManifest.Versions() {
+		routes := externalRoutes(version)
+		openAPIVersions[version.Name()] = len(routes.Cluster)+len(routes.Namespaced)+len(routes.Schemas) > 0
+	}
 	buf := bytes.Buffer{}
-	typeVersions, openAPIVersions := manifestTypeVersions(appManifest, manifestData)
 	err = templates.WriteManifestGoFile(templates.ManifestGoFileMetadata{
-		Package:              g.Package,
-		Repo:                 g.ProjectRepo,
-		CodegenPath:          g.CodegenPath,
-		KindsAreGrouped:      !g.GroupByKind,
-		ManifestData:         *manifestData,
-		TypeVersions:         typeVersions,
-		OpenAPIVersions:      openAPIVersions,
-		CodegenManifestGroup: appManifest.Properties().Group,
+		Package:         g.Package,
+		OpenAPIVersions: openAPIVersions,
+		ManifestData:    *manifestData,
 	}, &buf)
 	if err != nil {
 		return nil, err

@@ -4,8 +4,9 @@ For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 [the steps every port follows](README.md): plan first, and report what is missing.
 
 Start the plan with the migration check. It changes nothing, and lists every use of grafana-app-sdk
-and plugin SDK v0 with where it goes in v3, what v3 does not have, and the modules that have to move
-first. Run it outside the app's module graph, at the v3 version you will require:
+and plugin SDK v0 with where it goes in v3, what v3 does not have, the modules that have to move
+first, and the project files and generated code to change. Run it outside the app's module graph,
+at the v3 version you will require:
 
 ```sh
 go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
@@ -16,6 +17,20 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
 
 Add `--json` for a report to process. Its verdict is `stay` (stay on grafana-app-sdk), `blocked` (a
 dependency has to move first), `decide` (the app loses its watchers and reconcilers) or `ready`.
+
+To start the port, run it without `--check`, on a clean working tree:
+
+```sh
+go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
+  migrate --from app-sdk ./...
+```
+
+It rewrites the app's own files: import paths, names that move to another package, and
+`obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`. A name that v3 does not have,
+or a function whose signature changes, keeps its old import. Above each declaration with uses to
+change by hand, it writes a `// TODO(v3):` comment that says what to do. It leaves generated files:
+regenerate them with the v3 CLI (see [Kinds and code generation](#kinds-and-code-generation)).
+Review the diff, then work through the `TODO(v3)` comments and the rest of the report.
 
 ## What changes
 
@@ -198,3 +213,10 @@ Client options and identifiers remain in `resource`; it no longer implements cli
   `Admit`, `Convert`, and `CallRoute` with a request from `NewRouteRequest`.
 - **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
   It does not call v3 `CheckHealth` yet, so health checks report "not implemented".
+
+## Manifest type associations
+
+Generated manifests expose `LocalManifest()` without `GoTypeAssociator` or the
+`Manifest*Associator` lookup functions. These served the app-sdk Kubernetes
+API-server installer. Grafana Router uses manifest schemas and protobuf services;
+use generated kind helpers and route types directly in plugin code.

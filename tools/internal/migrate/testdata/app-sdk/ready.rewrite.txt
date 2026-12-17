@@ -1,0 +1,45 @@
+Rewrote 7 uses and marked 6 in 2 files.
+-- pkg/app/app.go --
+// Package app is an app with a typed client.
+package app
+
+import (
+	"github.com/grafana/grafana-app-sdk/k8s"
+	"github.com/grafana/grafana-app-sdk/plugin"
+	"github.com/grafana/grafana-app-sdk/resource"
+	resourcev3 "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+)
+
+// TODO(v3): `k8s.NewClientRegistry`: Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.
+// TODO(v3): `resource.Kind.Read`, `resource.KindEncodingJSON`: Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`.
+// TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
+// TODO(v3): `plugin.Run`: Call `plugin.RunConfig(plugin.Config{...})` with the handlers set, or `plugin.Run` with a function that returns the `Config`.
+// TODO(v3): `plugin.WithKubeConfig`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
+
+// Run reads an object and runs the plugin.
+func Run(c resourcev3.Client, kind resourcev3.Kind) error {
+	_ = k8s.NewClientRegistry()
+	_ = resourceclient.NewTypedClient[resourcev3.Object](c)
+	obj, err := kind.Read(resource.KindEncodingJSON)
+	if err != nil {
+		return err
+	}
+	_ = obj.GetStaticMetadata()
+	_ = obj.GetName() + obj.GetNamespace()
+	_ = resourcev3.IdentifierOf(obj)
+	return plugin.Run(plugin.WithKubeConfig("kubeconfig"))
+}
+-- pkg/app/app_test.go --
+package app
+
+import (
+	"testing"
+
+	"github.com/grafana/grafana-app-sdk/resource"
+)
+
+// TODO(v3): `resource.Store`: Use the generated `<Kind>Client` or `resourceclient.Client`.
+func TestStore(t *testing.T) {
+	var _ resource.Store
+}
