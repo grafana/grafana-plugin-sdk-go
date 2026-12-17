@@ -23,6 +23,7 @@ type jwksServer struct {
 	mu      sync.Mutex
 	jwks    string
 	status  int
+	gate    chan struct{} // when set, each response waits for it to close
 	fetches atomic.Int32
 }
 
@@ -31,6 +32,12 @@ func newJWKSServer(t *testing.T, jwks string) *jwksServer {
 	s := &jwksServer{jwks: jwks, status: http.StatusOK}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		s.fetches.Add(1)
+		s.mu.Lock()
+		gate := s.gate
+		s.mu.Unlock()
+		if gate != nil {
+			<-gate
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		w.WriteHeader(s.status)
@@ -46,10 +53,51 @@ func (s *jwksServer) set(status int, jwks string) {
 	s.status, s.jwks = status, jwks
 }
 
-type fakeClock struct{ now time.Time }
+// hold makes responses wait until gate is closed; nil stops holding them.
+func (s *jwksServer) hold(gate chan struct{}) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.gate = gate
+}
 
-func (c *fakeClock) Now() time.Time          { return c.now }
-func (c *fakeClock) Advance(d time.Duration) { c.now = c.now.Add(d) }
+// fakeClock is safe to use from the fetches Get starts in the background.
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+func newTestRemoteKeys(t *testing.T, jwks string) (*remoteKeys, *jwksServer, *fakeClock) {
+	t.Helper()
+	server := newJWKSServer(t, jwks)
+	clock := &fakeClock{now: time.Unix(1_000_000, 0)}
+	keys := newRemoteKeys(server.URL)
+	keys.now = clock.Now
+	return keys, server, clock
+}
+
+// waitForRefresh waits until a fetch that Get started in the background has
+// stored its result.
+func waitForRefresh(t *testing.T, keys *remoteKeys, clock *fakeClock) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		keys.mu.Lock()
+		defer keys.mu.Unlock()
+		now := clock.Now()
+		return keys.fetched.Equal(now) || keys.failed.Equal(now)
+	}, 5*time.Second, time.Millisecond)
+}
 
 func testPublicKey(t *testing.T, keyID string) jose.JSONWebKey {
 	t.Helper()
@@ -60,10 +108,7 @@ func testPublicKey(t *testing.T, keyID string) jose.JSONWebKey {
 
 func TestRemoteKeysRefresh(t *testing.T) {
 	a, b := testPublicKey(t, "a"), testPublicKey(t, "b")
-	server := newJWKSServer(t, testJWKS(t, a))
-	clock := &fakeClock{now: time.Unix(1_000_000, 0)}
-	keys := newRemoteKeys(server.URL)
-	keys.now = clock.Now
+	keys, server, clock := newTestRemoteKeys(t, testJWKS(t, a))
 	ctx := context.Background()
 
 	got, err := keys.Get(ctx, "a")
@@ -91,57 +136,109 @@ func TestRemoteKeysRefresh(t *testing.T) {
 	require.ErrorIs(t, err, authn.ErrInvalidSigningKey)
 	require.EqualValues(t, 2, server.fetches.Load())
 
-	// A known key is fetched again after 5 minutes, so a removed key stops working.
+	// The server replaces b with a. Until the keys are 5 minutes old,
+	// requests do not fetch.
 	server.set(http.StatusOK, testJWKS(t, a))
 	clock.Advance(4 * time.Minute)
 	_, err = keys.Get(ctx, "b")
 	require.NoError(t, err)
 	require.EqualValues(t, 2, server.fetches.Load())
+
+	// From 5 minutes, a request gets its key and fetches in the background,
+	// which drops b.
 	clock.Advance(time.Minute)
 	_, err = keys.Get(ctx, "b")
-	require.ErrorIs(t, err, authn.ErrInvalidSigningKey)
+	require.NoError(t, err)
+	waitForRefresh(t, keys, clock)
 	require.EqualValues(t, 3, server.fetches.Load())
+	_, err = keys.Get(ctx, "b")
+	require.ErrorIs(t, err, authn.ErrInvalidSigningKey)
+	_, err = keys.Get(ctx, "a")
+	require.NoError(t, err)
+
+	// Without requests, nothing fetches. Once the keys are 10 minutes old,
+	// the next request waits for a fetch.
+	server.set(http.StatusOK, testJWKS(t, b))
+	clock.Advance(jwksMaxAge)
+	require.EqualValues(t, 3, server.fetches.Load())
+	_, err = keys.Get(ctx, "a")
+	require.ErrorIs(t, err, authn.ErrInvalidSigningKey)
+	require.EqualValues(t, 4, server.fetches.Load())
+	_, err = keys.Get(ctx, "b")
+	require.NoError(t, err)
 }
 
-func TestRemoteKeysFetchFailure(t *testing.T) {
+func TestRemoteKeysBackgroundRefresh(t *testing.T) {
 	a := testPublicKey(t, "a")
-	server := newJWKSServer(t, testJWKS(t, a))
-	clock := &fakeClock{now: time.Unix(1_000_000, 0)}
-	keys := newRemoteKeys(server.URL)
-	keys.now = clock.Now
+	keys, server, clock := newTestRemoteKeys(t, testJWKS(t, a))
 	ctx := context.Background()
 
 	_, err := keys.Get(ctx, "a")
 	require.NoError(t, err)
 
-	// While fetches fail, the last keys are still used.
+	// Requests do not wait for the fetch in the background, and share one.
+	gate := make(chan struct{})
+	server.hold(gate)
+	clock.Advance(jwksRefreshInterval)
+	for range 3 {
+		_, err = keys.Get(ctx, "a")
+		require.NoError(t, err)
+	}
+	require.Eventually(t, func() bool { return server.fetches.Load() == 2 }, 5*time.Second, time.Millisecond)
+	server.hold(nil)
+	close(gate)
+	waitForRefresh(t, keys, clock)
+	require.EqualValues(t, 2, server.fetches.Load())
+
+	// A failed fetch in the background leaves the keys in use, and requests
+	// right after it do not fetch again.
 	server.set(http.StatusInternalServerError, "")
 	clock.Advance(jwksRefreshInterval)
-	got, err := keys.Get(ctx, "a")
-	require.NoError(t, err)
-	require.Equal(t, "a", got.KeyID)
-	require.EqualValues(t, 2, server.fetches.Load())
-
-	// Requests right after a failed fetch do not fetch again. A key ID that
-	// is not in the last keys cannot be checked.
 	_, err = keys.Get(ctx, "a")
 	require.NoError(t, err)
-	_, err = keys.Get(ctx, "unknown")
-	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
-	require.False(t, authn.IsUnauthenticatedErr(err), "a failed fetch is not an invalid token")
-	require.EqualValues(t, 2, server.fetches.Load())
-
-	// After the retry interval, each request fetches again.
-	clock.Advance(jwksRetryInterval)
+	waitForRefresh(t, keys, clock)
+	require.EqualValues(t, 3, server.fetches.Load())
 	_, err = keys.Get(ctx, "a")
 	require.NoError(t, err)
 	require.EqualValues(t, 3, server.fetches.Load())
+}
 
-	// Once the keys are an hour old, they are not used.
-	clock.Advance(jwksMaxStale - jwksRefreshInterval)
+func TestRemoteKeysFetchFailure(t *testing.T) {
+	a := testPublicKey(t, "a")
+	keys, server, clock := newTestRemoteKeys(t, testJWKS(t, a))
+	ctx := context.Background()
+
+	_, err := keys.Get(ctx, "a")
+	require.NoError(t, err)
+	server.set(http.StatusInternalServerError, "")
+
+	// While fetches fail, keys less than 10 minutes old are still used.
+	clock.Advance(jwksRefreshInterval)
+	_, err = keys.Get(ctx, "a")
+	require.NoError(t, err)
+	waitForRefresh(t, keys, clock)
+	clock.Advance(jwksMaxAge - jwksRefreshInterval - time.Second)
+	_, err = keys.Get(ctx, "a")
+	require.NoError(t, err)
+	waitForRefresh(t, keys, clock)
+	require.EqualValues(t, 3, server.fetches.Load())
+
+	// A key ID that is not in them cannot be checked.
+	_, err = keys.Get(ctx, "unknown")
+	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
+	require.False(t, authn.IsUnauthenticatedErr(err), "a failed fetch is not an invalid token")
+	require.EqualValues(t, 3, server.fetches.Load())
+
+	// Past 10 minutes they are not used: the request waits for a fetch, which fails.
+	clock.Advance(jwksRetryInterval)
 	_, err = keys.Get(ctx, "a")
 	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
 	require.False(t, authn.IsUnauthenticatedErr(err), "a failed fetch is not an invalid token")
+	require.EqualValues(t, 4, server.fetches.Load())
+
+	// Requests right after a failed fetch do not fetch again.
+	_, err = keys.Get(ctx, "a")
+	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
 	require.EqualValues(t, 4, server.fetches.Load())
 
 	// The first successful fetch replaces them.

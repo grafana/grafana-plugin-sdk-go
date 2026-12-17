@@ -85,11 +85,13 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 // ignored; at least one non-empty audience is required. If neither variable is
 // set, it returns ErrNoSigningKeys.
 //
-// Keys from GF_JWKS_URL are fetched again every 5 minutes, so a key removed
-// from the set stops working within 5 minutes, and at most once a minute for a
-// token whose key ID is not in the set. While fetches fail, the last keys are
-// used until they are an hour old; then tokens are rejected until a fetch
-// succeeds. The fetch follows redirects only within the URL's origin.
+// Keys from GF_JWKS_URL are fetched again once they are 5 minutes old, in the
+// background, by a request that does not wait for it; nothing fetches without
+// requests. Keys 10 minutes old are not used, even while fetches fail, so a
+// key removed from the set stops working within 10 minutes: the next request
+// waits for a fetch, and is rejected if it fails. A token whose key ID is not
+// in the set fetches them too, at most once a minute. The fetch follows
+// redirects only within the URL's origin.
 func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
 	keysURL := env.Get(env.JWKSURL)
 	keysJSON := env.Get(env.JWKS)
