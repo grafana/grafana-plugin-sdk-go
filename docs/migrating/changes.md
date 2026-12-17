@@ -42,7 +42,7 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `grafana-plugin-sdk fix [packages]` | `grafana-plugin-sdk migrate --from v3 [packages]`. `--from v0` and `--from app-sdk` are not available yet. | COMMIT |
+| `grafana-plugin-sdk fix [packages]` | `grafana-plugin-sdk migrate --from v3 [packages]`. `--from v0` is not available yet, and `--from app-sdk` only checks (`--check`). | `c98f562` |
 | `resourceclient.ClientConfig.CustomMetadataIsAnyType` (also `apiclient.ClientConfig`) | Removed: kinds have no custom metadata fields. Delete the field from the config. | `221ff10` |
 | `GetSubresources()`, `GetSubresource(name)`, `SetSubresource(name, v)` on `resource.Object` (what `resource.Accessor` returns) | Removed. Use `GetStatus()` and `SetStatus(v)` for the status. For other subresources, use the typed object's fields, or `GetSubresource` and `SetSubresource` on it. | `221ff10` |
 | `GetSubresources()` on generated kinds and on `resource.TypedObject`, `TypedSpecObject`, `TypedSpecStatusObject`, `UntypedObject`, `UnstructuredWrapper` and `WrappedObject` | Removed. Read the fields, such as `obj.Status`, or call `GetSubresource(name)`. Regenerate the kinds. | `221ff10` |
