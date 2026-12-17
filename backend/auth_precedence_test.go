@@ -146,7 +146,7 @@ func runQueryDataThroughHeaderMiddleware(t *testing.T, client *http.Client, head
 	}))
 	t.Cleanup(server.Close)
 
-	handler := newHeaderMiddleware().CreateHandlerMiddleware(Handlers{
+	handler := NewHeaderMiddleware().CreateHandlerMiddleware(Handlers{
 		QueryDataHandler: QueryDataHandlerFunc(func(ctx context.Context, _ *QueryDataRequest) (*QueryDataResponse, error) {
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, nil)
 			require.NoError(t, err)
