@@ -35,7 +35,9 @@ const (
 
 // Authentication of the requests Grafana sends to the plugin (see auth.RequestAuthenticator).
 const (
-	// JWKSURL is the URL of the keys (JWKS) that check access tokens.
+	// JWKSURL is the URL of the keys (JWKS) that check access tokens. The SDK
+	// fetches them again every five minutes, and follows redirects only within
+	// the URL's origin.
 	JWKSURL = "GF_JWKS_URL"
 	// JWKS is the keys (JWKS) that check access tokens, as JSON.
 	JWKS = "GF_JWKS"

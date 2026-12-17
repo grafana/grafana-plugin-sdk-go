@@ -9,7 +9,9 @@ import (
 	"net/url"
 
 	"github.com/go-jose/go-jose/v4"
+	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/grafana/authlib/authn"
+	"github.com/grafana/authlib/types"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
@@ -78,9 +80,16 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 //   - GF_JWKS: the keys themselves, as a JWKS JSON document. They must be public
 //     signing keys, each with a key ID.
 //
-// Tokens must be signed by one of the keys and have one of audiences as an
-// audience. Empty audiences are ignored; at least one non-empty audience is
-// required. If neither variable is set, it returns ErrNoSigningKeys.
+// Tokens must be signed by one of the keys, have one of audiences as an
+// audience, and have an expiry that has not passed. Empty audiences are
+// ignored; at least one non-empty audience is required. If neither variable is
+// set, it returns ErrNoSigningKeys.
+//
+// Keys from GF_JWKS_URL are fetched again every 5 minutes, so a key removed
+// from the set stops working within 5 minutes, and at most once a minute for a
+// token whose key ID is not in the set. Once the keys are 5 minutes old, tokens
+// are rejected until a fetch succeeds. The fetch follows redirects only within
+// the URL's origin.
 func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
 	keysURL := env.Get(env.JWKSURL)
 	keysJSON := env.Get(env.JWKS)
@@ -108,7 +117,7 @@ func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
 		if err := validateSigningKeysURL(keysURL); err != nil {
 			return nil, fmt.Errorf("invalid %s: %w", env.JWKSURL, err)
 		}
-		keys = authn.NewKeyRetriever(authn.KeyRetrieverConfig{SigningKeysURL: keysURL})
+		keys = newRemoteKeys(keysURL)
 	} else {
 		static, err := parseSigningKeys(keysJSON)
 		if err != nil {
@@ -118,7 +127,28 @@ func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
 	}
 
 	verifier := authn.NewAccessTokenVerifier(authn.VerifierConfig{AllowedAudiences: allowedAudiences}, keys)
-	return authn.NewAccessTokenAuthenticator(verifier), nil
+	return accessTokenAuthenticator{verifier: verifier}, nil
+}
+
+// accessTokenAuthenticator is authn.AccessTokenAuthenticator for tokens that
+// must have an expiry: the verifier checks an expiry only when there is one.
+type accessTokenAuthenticator struct {
+	verifier *authn.AccessTokenVerifier
+}
+
+func (a accessTokenAuthenticator) Authenticate(ctx context.Context, provider authn.TokenProvider) (types.AuthInfo, error) {
+	token, ok := provider.AccessToken(ctx)
+	if !ok {
+		return nil, authn.ErrMissingRequiredToken
+	}
+	claims, err := a.verifier.Verify(ctx, token)
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify access token: %w", err)
+	}
+	if claims.Expiry == nil {
+		return nil, fmt.Errorf("%w: the access token has no expiry", jwt.ErrInvalidClaims)
+	}
+	return authn.NewAccessTokenAuthInfo(*claims), nil
 }
 
 func validateSigningKeysURL(raw string) error {
@@ -158,16 +188,11 @@ func parseSigningKeys(raw string) (staticKeys, error) {
 	keys := make(staticKeys, len(set.Keys))
 	for i := range set.Keys {
 		key := &set.Keys[i]
-		switch {
-		case key.KeyID == "":
-			return nil, fmt.Errorf("key %d has no key ID", i)
-		case !key.IsPublic():
-			// Anyone who can read a private key could sign tokens with it.
-			return nil, fmt.Errorf("key %q is not a public key", key.KeyID)
-		case !key.Valid():
-			return nil, fmt.Errorf("key %q is invalid", key.KeyID)
-		case key.Use != "" && key.Use != "sig":
-			return nil, fmt.Errorf("key %q is not a signing key", key.KeyID)
+		if err := checkSigningKey(key); err != nil {
+			if key.KeyID == "" {
+				return nil, fmt.Errorf("key %d %w", i, err)
+			}
+			return nil, fmt.Errorf("key %q %w", key.KeyID, err)
 		}
 		if _, ok := keys[key.KeyID]; ok {
 			return nil, fmt.Errorf("duplicate key ID %q", key.KeyID)

@@ -72,6 +72,12 @@ func TestNewAuthenticatorFromEnvVerifiesSignedAccessTokens(t *testing.T) {
 			otherKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			require.NoError(t, err)
 			require.Error(t, authenticate(signTestToken(t, otherKey, "test", "example.grafana.app")), "a token signed by another key must be rejected")
+
+			// A token must have an expiry, and it must not have passed.
+			err = authenticate(signTestClaims(t, key, "test", jwt.Claims{Subject: "access-policy:grafana", Audience: jwt.Audience{"example.grafana.app"}}))
+			require.True(t, authn.IsUnauthenticatedErr(err), "no expiry: %v", err)
+			err = authenticate(signTestClaims(t, key, "test", jwt.Claims{Subject: "access-policy:grafana", Audience: jwt.Audience{"example.grafana.app"}, Expiry: jwt.NewNumericDate(time.Now().Add(-2 * time.Minute))}))
+			require.True(t, authn.IsUnauthenticatedErr(err), "expired: %v", err)
 		})
 	}
 }
@@ -232,10 +238,14 @@ func testJWKS(t *testing.T, keys ...jose.JSONWebKey) string {
 
 func signTestToken(t *testing.T, key *ecdsa.PrivateKey, keyID, audience string) string {
 	t.Helper()
+	return signTestClaims(t, key, keyID, jwt.Claims{Subject: "access-policy:grafana", Audience: jwt.Audience{audience}, Expiry: jwt.NewNumericDate(time.Now().Add(time.Hour))})
+}
+
+func signTestClaims(t *testing.T, key *ecdsa.PrivateKey, keyID string, claims jwt.Claims) string {
+	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key}, (&jose.SignerOptions{}).WithType(jose.ContentType(authn.TokenTypeAccess)).WithHeader("kid", keyID))
 	require.NoError(t, err)
-	token, err := jwt.Signed(signer).Claims(jwt.Claims{Subject: "access-policy:grafana", Audience: jwt.Audience{audience}, Expiry: jwt.NewNumericDate(time.Now().Add(time.Hour))}).
-		Claims(authn.AccessTokenClaims{Namespace: "stacks-1"}).Serialize()
+	token, err := jwt.Signed(signer).Claims(claims).Claims(authn.AccessTokenClaims{Namespace: "stacks-1"}).Serialize()
 	require.NoError(t, err)
 	return token
 }
