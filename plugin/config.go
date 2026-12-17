@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
@@ -10,6 +11,8 @@ import (
 // Only configured services are registered.
 // Metrics are always collected from prometheus.DefaultGatherer.
 type Config struct {
+	resourceRuntimes map[schema.GroupResource]struct{}
+
 	// PluginID defaults to the ID compiled into the binary's build info.
 	PluginID string
 
@@ -38,6 +41,7 @@ type Config struct {
 	Ready func(context.Context) error
 
 	// Close releases shared dependencies after handlers and runners stop.
+	// Set custom cleanup before calling WithResourceRuntime so it is preserved.
 	// RunConfig calls it once on every exit, including startup failures, and joins its
 	// error with the run error. Nil means no cleanup is needed.
 	Close func() error

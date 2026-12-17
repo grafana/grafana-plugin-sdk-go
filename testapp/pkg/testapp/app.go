@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"time"
 
 	"github.com/grafana/authlib/types"
 
@@ -22,22 +23,22 @@ const Name = "testapp"
 // Pass New to plugin.Run, which owns the configuration and its cleanup.
 func New() (plugin.Config, error) {
 	h := &handlers{}
-	managed, err := plugin.NewInstanceManager(
-		plugin.Handlers{
+	config := plugin.Config{
+		Handlers: plugin.Handlers{
 			Admission:    h,
 			Conversion:   h,
 			RouteHandler: routes.NewRouteHandler(newRoutes(nil)),
 			Health:       h,
 		},
-		newWidgetInstance,
-		plugin.WithInstanceCapacity(128),
+	}
+	err := config.WithResourceRuntime(
+		testappv1.WidgetKind().GroupResource(),
+		newWidgetHandlers,
+		plugin.WithResourceRuntimeCapacity(128),
+		plugin.WithResourceRuntimeIdleTimeout(5*time.Minute),
 	)
 	if err != nil {
 		return plugin.Config{}, err
-	}
-	config, err := managed.Config(plugin.ManagedRoutes)
-	if err != nil {
-		return config, err
 	}
 	config.PluginID = Name
 	config.Manifest = []app.Manifest{manifestdata.LocalManifest()}
@@ -45,17 +46,13 @@ func New() (plugin.Config, error) {
 	return config, nil
 }
 
-// newWidgetInstance decodes each parent revision once. Its routes share that snapshot.
-func newWidgetInstance(_ context.Context, parent *pluginproto.ResourceObject) (plugin.ResourceHandlers, error) {
-	if parent.GetResource() == "app" {
-		// Settings routes use the direct RouteHandler with each request's parent.
-		return plugin.ResourceHandlers{}, nil
-	}
+// newWidgetHandlers decodes the parent revision for each runtime entry. Its routes share that snapshot.
+func newWidgetHandlers(_ context.Context, parent *pluginproto.ResourceObject) (plugin.ResourceRuntime, error) {
 	var widget testappv1.Widget
 	if err := json.Unmarshal(parent.GetRaw(), &widget); err != nil {
-		return plugin.ResourceHandlers{}, fmt.Errorf("read widget: %w", err)
+		return plugin.ResourceRuntime{}, fmt.Errorf("read widget: %w", err)
 	}
-	return plugin.ResourceHandlers{RouteHandler: routes.NewRouteHandler(newRoutes(&widget))}, nil
+	return plugin.ResourceRuntime{RouteHandler: routes.NewRouteHandler(newRoutes(&widget))}, nil
 }
 
 type handlers struct{}

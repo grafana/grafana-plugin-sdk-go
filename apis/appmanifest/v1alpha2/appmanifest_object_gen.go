@@ -42,29 +42,6 @@ func (o *AppManifest) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *AppManifest) GetSubresource(name string) (any, bool) {
-	switch name {
-	case "status":
-		return o.Status, true
-	default:
-		return nil, false
-	}
-}
-
-func (o *AppManifest) SetSubresource(name string, value any) error {
-	switch name {
-	case "status":
-		cast, ok := value.(AppManifestStatus)
-		if !ok {
-			return fmt.Errorf("cannot set status type %#v, not of type AppManifestStatus", value)
-		}
-		o.Status = cast
-		return nil
-	default:
-		return fmt.Errorf("subresource '%s' does not exist", name)
-	}
-}
-
 func (o *AppManifest) DeepCopyObject() runtime.Object {
 	return o.DeepCopy()
 }

@@ -41,33 +41,6 @@ func (u *UntypedObject) SetSpec(spec any) error {
 	return nil
 }
 
-func (u *UntypedObject) GetSubresource(key string) (any, bool) {
-	if sr, ok := u.Subresources[key]; ok {
-		return sr, true
-	}
-	return nil, false
-}
-
-func (u *UntypedObject) SetSubresource(key string, val any) error {
-	cast, ok := val.(jsonv1.RawMessage)
-	if !ok {
-		if check, ok := val.([]byte); ok {
-			cast = check
-		} else {
-			var err error
-			cast, err = json.Marshal(val, jsonv1.DefaultOptionsV1())
-			if err != nil {
-				return err
-			}
-		}
-	}
-	if u.Subresources == nil {
-		u.Subresources = make(map[string]jsonv1.RawMessage)
-	}
-	u.Subresources[key] = cast
-	return nil
-}
-
 func (u *UntypedObject) UnmarshalJSON(data []byte) error {
 	m := make(map[string]jsonv1.RawMessage)
 	err := json.Unmarshal(data, &m, jsonv1.DefaultOptionsV1())

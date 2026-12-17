@@ -14,7 +14,7 @@ The other changes follow from that and from multi-tenant serving:
 
 - **No `PluginContext`.** A request carries its settings object as its `resource`, whose namespace
   names the tenant. The caller's identity is in the `context.Context`. There is no `OrgID`.
-- **Resource-backed instances.** `plugin.NewInstanceManager` caches handlers by parent resource revision. Register its data, route and health adapters through `Config.Handlers`; see [Managed instances](../managed-instances.md).
+- **Resource runtimes.** `plugin.Config.WithResourceRuntime` caches handlers by parent resource revision. Register a `schema.GroupResource` to manage data, routes and health together; see [Resource runtimes](../resource-runtime.md).
 - **No `GrafanaConfig` or `UserAgent`.** Process configuration comes from environment variables.
 - **`CallResource` becomes `CallRoute`**, and **`QueryData` becomes `QueryChunkedData`**.
 
@@ -43,14 +43,14 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
   no decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no
   `OrgID` and no `GrafanaConfig`; code that reads them has to change.
-- Move per-instance construction to a `plugin.InstanceFactory`. Return shared handlers and one cleanup function, and set `Config.Close` to the manager's `Close`.
+- Move per-instance construction to a `plugin.ResourceRuntimeFactory`. Return shared handlers and one cleanup function, and pass the factory to `plugin.Config.WithResourceRuntime`, which wires `Config.Close`.
 
 ## Where things moved
 
 | v0 | v3 |
 | --- | --- |
 | `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.RunConfig(plugin.Config{...})` with explicit handlers. |
-| `backend/instancemgmt` | `plugin.NewInstanceManager`, keyed by parent identity and revision. |
+| `backend/instancemgmt` | `plugin.Config.WithResourceRuntime`, keyed by parent identity and revision. |
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |
 | `backend.CallResourceHandler` | `Config.Handlers.RouteHandler`, optionally using `routes.NewRouteHandler(http.Handler)` |
 | `backend.CheckHealthHandler` | `Config.Handlers.Health` |

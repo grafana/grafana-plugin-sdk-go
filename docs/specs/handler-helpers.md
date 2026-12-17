@@ -125,7 +125,7 @@ func (h RouteHandlers) Register(mux *http.ServeMux) error
 - **Conversion through a hub.** With three or more versions, functions to and from one version, chained,
   are fewer than one per pair. Add `conversion.Hub` if an app needs it.
 - **Settings and managed routes.** Whether `RouteHandlers` covers settings resource paths
-  (`app/instance/resources/…`) and routes served per parent object through `ResourceHandlers`, or
+  (`app/instance/resources/…`) and routes served per parent object through `ResourceRuntime`, or
   only routes of a version and of a kind.
 
 ## Tasks

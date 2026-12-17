@@ -282,23 +282,6 @@ func (tro *TestResourceObject) SetSpec(spec any) error {
 	return fmt.Errorf("wrong type for spec")
 }
 
-func (tro *TestResourceObject) GetSubresource(name string) (any, bool) {
-	if name == "status" {
-		return tro.Status, true
-	}
-	return nil, false
-}
-
-func (tro *TestResourceObject) SetSubresource(name string, value any) error {
-	if name != "status" {
-		return fmt.Errorf("unknown subresource")
-	}
-	if cast, ok := value.(TestResourceStatus); ok {
-		tro.Status = cast
-	}
-	return fmt.Errorf("wrong type for spec")
-}
-
 func (tro *TestResourceObject) DeepCopyObject() runtime.Object {
 	return resource.CopyObject(tro)
 }

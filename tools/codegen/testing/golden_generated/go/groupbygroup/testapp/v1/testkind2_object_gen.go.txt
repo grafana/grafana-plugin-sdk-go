@@ -42,29 +42,6 @@ func (o *TestKind2) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *TestKind2) GetSubresource(name string) (any, bool) {
-	switch name {
-	case "status":
-		return o.Status, true
-	default:
-		return nil, false
-	}
-}
-
-func (o *TestKind2) SetSubresource(name string, value any) error {
-	switch name {
-	case "status":
-		cast, ok := value.(TestKind2Status)
-		if !ok {
-			return fmt.Errorf("cannot set status type %#v, not of type TestKind2Status", value)
-		}
-		o.Status = cast
-		return nil
-	default:
-		return fmt.Errorf("subresource '%s' does not exist", name)
-	}
-}
-
 func (o *TestKind2) DeepCopyObject() runtime.Object {
 	return o.DeepCopy()
 }

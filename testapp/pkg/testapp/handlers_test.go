@@ -4,6 +4,8 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
@@ -63,4 +65,47 @@ func TestHandlers(t *testing.T) {
 		require.Equal(t, http.StatusOK, rsp.Code, string(rsp.Body))
 		require.JSONEq(t, `{"description":"w1 is a large widget titled \"Gizmo\", tagged blue, round."}`, string(rsp.Body))
 	})
+}
+
+func TestWidgetRuntimeIdleExpiration(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		config, err := New()
+		require.NoError(t, err)
+		before := counterValue(t, "plugins_resource_runtime_evictions_total")
+		req := pluginproto.CallRouteRequest_builder{
+			Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
+			Resource: pluginproto.ResourceObject_builder{
+				Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
+				Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
+				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge),
+			}.Build(),
+			Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
+		}.Build()
+		for range 2 {
+			rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.RouteHandler, req)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, rsp.Code)
+			require.Contains(t, string(rsp.Body), "Gizmo")
+			time.Sleep(5 * time.Minute)
+			synctest.Wait()
+		}
+		require.Equal(t, before+2, counterValue(t, "plugins_resource_runtime_evictions_total"))
+		require.NoError(t, config.Close())
+	})
+}
+
+func TestSettingsBypassWidgetRuntime(t *testing.T) {
+	config, err := New()
+	require.NoError(t, err)
+	before := counterValue(t, "plugins_resource_runtime_evictions_total")
+	req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test", nil,
+		plugintest.WithParent([]byte(`{"apiVersion":"testapp.grafana.app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default","resourceVersion":"1"},"spec":{"endpoint":"https://example.com"}}`)))
+	require.NoError(t, err)
+	rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.RouteHandler, req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, rsp.Code, string(rsp.Body))
+	require.JSONEq(t, `{"url":"https://example.com"}`, string(rsp.Body))
+	require.NoError(t, config.Close())
+	// No widget runtime was created for settings, so shutdown has nothing to retire.
+	require.Equal(t, before, counterValue(t, "plugins_resource_runtime_evictions_total"))
 }

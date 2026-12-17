@@ -109,7 +109,7 @@ annotation keys.
 | `obj.SetStaticMetadata(...)` | `SetName`, `SetNamespace` and `SetGroupVersionKind` on the typed object |
 | `obj.GetCommonMetadata()`, `SetCommonMetadata` | The `metav1.Object` methods (`GetUID`, `GetLabels`, `GetCreationTimestamp`, ...) |
 | `obj.GetCreatedBy()`, `GetUpdatedBy()`, `GetUpdateTimestamp()` and their setters | `m, err := resource.Accessor(obj)`, then `m.GetCreatedBy()`, `m.GetUpdatedBy()`, `m.GetUpdatedTimestamp()` |
-| `obj.GetSpec()`, `GetSubresource("status")` on any object | `m.GetSpec()`, `m.GetStatus()`. Generated kinds keep their own `GetSpec` and subresource methods. |
+| `obj.GetSpec()`, `GetSubresource("status")` on any object | `m.GetSpec()`, `m.GetStatus()`. Generated kinds keep `GetSpec` and `SetSpec`. Access other subresources through their fields. |
 | `obj.Copy()` | `obj.DeepCopyObject()` |
 | `resource.Store`, `TypedStore`, `SimpleStore` | The generated `<Kind>Client` or `resourceclient.Client`. Set status with `UpdateOptions{Subresource: "status"}` (or the generated `UpdateStatus`) after changing it through `resource.Accessor`. |
 | `resource.SubresourceStatus` | The string `"status"` |

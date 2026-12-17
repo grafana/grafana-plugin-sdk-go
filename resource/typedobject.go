@@ -20,9 +20,7 @@ var (
 	_ runtime.Object = &TypedSpecStatusObject[any, any]{}
 )
 
-// TypedSpecObject is an implementation of Object which has a typed Spec,
-// and arbitrary untyped subresources, similar to UntypedObject.
-// TODO: should this instead have _no_ subresources, rather than untyped ones?
+// TypedSpecObject holds a typed spec without status or other subresource fields.
 type TypedSpecObject[T any] struct {
 	metav1.TypeMeta   `  json:",inline"`
 	metav1.ObjectMeta `  json:"metadata"`
@@ -42,14 +40,6 @@ func (t *TypedSpecObject[T]) SetSpec(spec any) error {
 	}
 	t.Spec = cast
 	return nil
-}
-
-func (*TypedSpecObject[T]) GetSubresource(_ string) (any, bool) {
-	return nil, false
-}
-
-func (*TypedSpecObject[T]) SetSubresource(_ string, _ any) error {
-	return errors.New("TypedSpecObject does not allow subresources")
 }
 
 // DeepCopyObject creates a copy of the object. It uses JSON marshaling for copying the spec data.
@@ -94,25 +84,6 @@ func (t *TypedSpecStatusObject[T, S]) SetSpec(spec any) error {
 	return nil
 }
 
-func (t *TypedSpecStatusObject[T, S]) GetSubresource(key string) (any, bool) {
-	if key == "status" {
-		return t.Status, true
-	}
-	return nil, false
-}
-
-func (t *TypedSpecStatusObject[T, S]) SetSubresource(key string, val any) error {
-	if key != "status" {
-		return fmt.Errorf("subresource '%s' is not valid", key)
-	}
-	cast, ok := val.(S)
-	if !ok {
-		return errors.New("status value is not of the correct type")
-	}
-	t.Status = cast
-	return nil
-}
-
 // DeepCopyObject creates a copy of the object, using JSON marshaling to copy the spec and status objects.
 // nolint:revive,staticcheck
 func (t *TypedSpecStatusObject[T, S]) DeepCopyObject() runtime.Object {
@@ -141,8 +112,7 @@ func (t *TypedSpecStatusObject[T, S]) DeepCopyObject() runtime.Object {
 // TypedObject is an implementation of Object which has a typed Spec, and an arbitrary set of typed subresources
 // governed by top-level exported fields of the SubresourceCatalog type.
 // It is generally more efficient to use a bespoke Object implementation, or TypedSpecObject or TypedSpecStatusObject,
-// as this type requires the use of more complex generic logic for JSON marshal/unmarshal and the Subresource methods
-// used in Object.
+// as this type uses reflection for JSON encoding and status access.
 type TypedObject[Spec, SubresourceCatalog any] struct {
 	Secure            InlineSecureValues `json:"secure,omitempty" yaml:"secure,omitempty"`
 	metav1.TypeMeta   `                   json:",inline"`
@@ -162,79 +132,6 @@ func (t *TypedObject[Spec, Sub]) SetSpec(spec any) error {
 	}
 	t.Spec = cast
 	return nil
-}
-
-func (t *TypedObject[Spec, Sub]) GetSubresource(key string) (any, bool) {
-	val := reflect.ValueOf(t.Subresources)
-
-	switch val.Kind() {
-	case reflect.Struct:
-		typ := reflect.TypeOf(t.Subresources)
-		for i := 0; i < val.NumField(); i++ {
-			if getFieldName(typ.Field(i)) == key {
-				return val.Field(i).Interface(), true
-			}
-		}
-	case reflect.Map:
-		for _, k := range val.MapKeys() {
-			if k.String() == key {
-				return val.MapIndex(k).Interface(), true
-			}
-		}
-	default:
-		return nil, false
-	}
-	return nil, false
-}
-
-func (t *TypedObject[Spec, Sub]) SetSubresource(key string, value any) error {
-	typ := reflect.TypeOf(t.Subresources)
-	val := reflect.ValueOf(t.Subresources)
-
-	switch val.Kind() {
-	case reflect.Struct:
-		for i := 0; i < val.NumField(); i++ {
-			if getFieldName(typ.Field(i)) == key {
-				if typ.Field(i).Type != reflect.TypeOf(value) {
-					return fmt.Errorf(
-						"cannot assign value of type %s to subresource '%s' of type %s",
-						reflect.TypeOf(value).String(),
-						key,
-						typ.Field(i).Type.String(),
-					)
-				}
-				field := reflect.ValueOf(&t.Subresources).Elem().Field(i)
-				if !field.CanSet() {
-					return errors.New("cannot set value")
-				}
-				field.Set(reflect.ValueOf(value))
-				return nil
-			}
-		}
-	case reflect.Map:
-		if val.IsNil() {
-			ok := false
-			t.Subresources, ok = reflect.TypeAssert[Sub](reflect.MakeMap(reflect.MapOf(typ.Key(), typ.Elem())))
-			if !ok {
-				return errors.New("subresource catalog is a nil map which could not be instantiated")
-			}
-		}
-		if !reflect.TypeOf(key).AssignableTo(typ.Key()) {
-			return fmt.Errorf("subresource map has an unassignable key type of '%s'", typ.Key().String())
-		}
-		if !reflect.TypeOf(value).AssignableTo(typ.Elem()) {
-			return fmt.Errorf(
-				"subresource map requires a value of type '%s', provided value '%s' is not assignable",
-				typ.Elem().String(),
-				reflect.TypeOf(value),
-			)
-		}
-		val.SetMapIndex(reflect.ValueOf(key), reflect.ValueOf(value))
-		return nil
-	default:
-	}
-
-	return fmt.Errorf("subresource '%s' does not exist", key)
 }
 
 // DeepCopyObject creates a copy of the object, using JSON marshaling to copy the spec and status objects.
@@ -320,15 +217,6 @@ func (t *TypedObject[Spec, Sub]) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, &t.Subresources, jsonv1.DefaultOptionsV1())
 }
 
-func getFieldName(field reflect.StructField) string {
-	name := field.Name
-	if tag, ok := field.Tag.Lookup("json"); ok {
-		split := strings.Split(tag, ",")
-		name = split[0]
-	}
-	return name
-}
-
 func (t *TypedSpecObject[T]) GetSecureValues() InlineSecureValues { return t.Secure }
 func (t *TypedSpecObject[T]) SetSecureValues(values InlineSecureValues) error {
 	t.Secure = values
@@ -345,4 +233,9 @@ func (t *TypedObject[Spec, Sub]) GetSecureValues() InlineSecureValues { return t
 func (t *TypedObject[Spec, Sub]) SetSecureValues(values InlineSecureValues) error {
 	t.Secure = values
 	return nil
+}
+
+// statusContainer exposes the catalog only to the package's status accessor.
+func (t *TypedObject[Spec, Sub]) statusContainer() reflect.Value {
+	return reflect.ValueOf(&t.Subresources).Elem()
 }

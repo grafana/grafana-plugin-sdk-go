@@ -53,6 +53,11 @@ func (k Kind) GroupVersionKind() schema.GroupVersionKind {
 	}
 }
 
+// GroupResource returns the API group and resource name across versions.
+func (k Kind) GroupResource() schema.GroupResource {
+	return k.GroupVersionResource().GroupResource()
+}
+
 // GroupVersionResource is a convenience method that assembles a schema.GroupVersionResource from Group(), Version(), and Resource()
 func (k Kind) GroupVersionResource() schema.GroupVersionResource {
 	if k.Schema == nil {

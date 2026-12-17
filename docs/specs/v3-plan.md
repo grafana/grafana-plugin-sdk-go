@@ -41,7 +41,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
 | SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
-| Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status, subresources and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep their `GetSpec`, `SetSpec` and subresource methods, which the accessor uses, and copy with `DeepCopyObject`. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
+| Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep `GetSpec` and `SetSpec`, and copy with `DeepCopyObject`. `resource.Kind` exposes `GroupResource() schema.GroupResource` using the declared API group and resource name, independent of object metadata and API version. Generic `GetSubresource` and `SetSubresource` methods are removed from generated and hand-written types. Use fields directly, or the accessor’s `GetStatus` and `SetStatus`, which support struct fields and the typed, untyped and unstructured status containers. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
 | Client packages | `resourceclient` owns resource operations, typed clients, discovery and custom routes. It accepts an `APIClient` transport; `grafanaclient` provides Grafana authentication and HTTP connectivity. The former `apiclient` package is renamed to `resourceclient`. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `resourceclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
 | Metrics | Process-wide: every collector registers on `prometheus.DefaultRegisterer` (`metrics.Register`), and `CollectMetrics` gathers the default gatherer. No `metrics.Provider` or `PrometheusCollectors`. |
@@ -49,7 +49,7 @@ These are settled. Changing one means updating this list and the design doc.
 | v3 services | From app-sdk: Admission, Conversion, Route (`CallRoute`). Copied from v0 without `PluginContext`: Health (`CheckHealth`, whose request carries the settings object as a `ResourceObject`), Metrics (`CollectMetrics`, which is process-wide) and Data (`QueryChunkedData` only). One `ResourceObject` message carries a resource in every request; on `CallRoute` its fields 1 to 5 match app-sdk's `RouteResource`, so Grafana's app-sdk client stays compatible. No Stream service until a plugin being ported needs one. |
 | Not in v3 | Unary `QueryData` (a whole-frame response is one chunk per frame) and `CallResource` (replaced by `CallRoute`). |
 | pluginv2 | v3 neither contains nor serves the pluginv2 protobuf (`genproto/pluginv2`). A v3 plugin needs a Grafana that calls the v3 services. |
-| Instance management | `plugin.NewInstanceManager` supplies data, route and resource-health adapters through `Config.Handlers`. A bounded LRU keys instances by namespace, group, API version, resource, name and RV. Factories run once per concurrent miss; cleanup waits for active requests. `Config.Close` lets `plugin.Run` own cleanup, including startup failures. See [Managed instances](../managed-instances.md). |
+| Resource runtimes | `ResourceRuntime` is the factory result: handlers and cleanup for one parent revision (2026-12-17). The manager is private; `plugin.Config.WithResourceRuntime` registers route, data and health adapters and cleanup for an explicit `schema.GroupResource`. Repeated calls register distinct resource types with separate factories and cache options; duplicates fail without changing the config. Cleanup composes with previously registered runtimes and custom cleanup. Other resource types use direct handlers without runtime construction. This renames individual symbols without aliases. A different RV or API version retires the previous entry for the resource in arrival order; existing requests drain before cleanup. Optional idle expiration starts after the last request releases. Process-wide metrics report cached and draining entries, construction failures and eviction reasons, labeled by API group and plural resource name. Namespace, name, API version and revision are not labels. `plugin.Config.WithResourceRuntime` supplies data, route and resource-health adapters through `Config.Handlers`. A bounded LRU keys entries by namespace, group, API version, resource, name and RV. Factories run once per concurrent miss; cleanup waits for active requests. `Config.Close` lets `plugin.Run` own cleanup, including startup failures. See [Resource runtimes](../resource-runtime.md). |
 | CAP readiness | In server mode, manifests requesting extra permissions require a configured CAP token and exchange URL. Readiness checks the exchanged token's grants and delegation with authlib's permission matcher, including exact `plugins.app:access` delegation for app-plugin groups. Checks compose with `Config.Ready`; neither an insecure incoming transport nor a custom callback bypasses them. HTTP `/readyz` and gRPC health Check/Watch share a polled result, initially not ready. Liveness, subprocess mode and named runners are unchanged. |
 | Process modes | v3 keeps the go-plugin subprocess mode, alongside server mode. |
 | Tenant and config | `GrafanaConfig`, `UserAgent` and the tenant fields go away. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read a license file or variable (`GF_MARKETPLACE_LICENSE_PATH`, `GF_MARKETPLACE_LICENSE_TEXT`). |
@@ -211,28 +211,30 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   alongside `Healthy`; failures include the runner target.
   A `CheckHealth` request without a resource runs the same combined liveness check.
   With a resource, it calls the author's `Handlers.Health` implementation.
-- `plugin.NewInstanceManager(direct, factory, options...)` provides opt-in adapters
-  for `Config.Handlers.DataQuery`, `RouteHandler` and `Health`.
-  `WithInstanceCapacity` defaults to 128; `WithInstanceTTL` defaults to zero (disabled).
+- `config.WithResourceRuntime(resource, factory, options...)` provides opt-in adapters
+  for `Config.Handlers.DataQuery`, `RouteHandler` and `Health`, scoped to the required group and plural resource name. Other resource types bypass construction and use direct handlers, or return Unimplemented.
+  `WithResourceRuntimeCapacity` defaults to 128; `WithResourceRuntimeTTL` defaults to zero (disabled).
+  `WithResourceRuntimeIdleTimeout` defaults to zero and measures inactivity after the last request releases. Different RVs or API versions retire the previous entry for the same namespace/group/resource/name in arrival order, even if replacement construction fails. Retired entries drain and cannot return to the cache.
   TTL is measured from successful construction and is not renewed on access. Timers
   retire expired entries even without requests; cleanup still waits for active leases.
-  Both options reject negative values; later options override earlier ones. It adds no services
-  unless their adapters are registered. `InstanceManager.Config(ManagedRoutes, ManagedData, ManagedHealth)`
-  replaces only selected direct services with managed adapters and supplies `Close`;
-  no selections keeps all services direct. Invalid selections return an error with
-  a cleanup-capable config. Individual adapters remain for custom composition. Parent-less requests and missing instance services fall back
+  Options reject negative values; later options override earlier ones. Registration
+  installs route, data and health adapters together for the `schema.GroupResource`;
+  there is no per-service selection. Resource health can initialize the runtime and
+  share its dependencies with queries and routes. Admission and conversion stay direct.
+  Invalid scope, options or duplicate registration return an error without changing the config.
+  Custom hosts use the returned handlers and cleanup; the manager is private.
+  Parent-less requests and missing runtime services fall back
   to the direct handler when configured; factory errors propagate. `Config.Close`
   runs after serving and runners stop, before tracing shutdown, on every exit
-  including startup failures. Its error is joined with the run error. Factories return `ResourceHandlers` with
+  including startup failures. Its error is joined with the run error. Factories return `ResourceRuntime` with
   data, route and health handlers plus their shared `Close` callback;
   admission and conversion stay direct because they carry no parent settings object.
   LRU keys include namespace, group, API version, resource, name and RV. Factory inputs,
   including decrypted values, must be stable for a key. Failed construction is not
   cached. One canceled waiter does not cancel construction for other waiters; the
-  last waiter or manager shutdown cancels it. Eviction removes entries from lookup
+  last waiter or runtime shutdown cancels it. Eviction removes entries from lookup
   but defers cleanup until all requests, including streams, release them. `Close`
-  drains outstanding work and cleanup. The standard-library implementation adds no
-  dependencies. Details and composition examples are in [Managed instances](../managed-instances.md).
+  drains outstanding work and cleanup. Lifecycle metrics use the existing Prometheus dependency; no new modules are added. Details and composition examples are in [Resource runtimes](../resource-runtime.md).
 - All v3 API service boundaries require a nonempty group and version, independently
   of authentication: admission kind, conversion target, route identity and every supplied
   resource parent. Queries require a resource parent. Invalid requests return gRPC
@@ -554,7 +556,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   `GF_DATAPROXY_RESPONSE_LIMIT`; the outbound user agent is `Grafana <plugin>/<version>`. The other
   `GrafanaCfg` values (SQL row limit and connection defaults, concurrent query count, user-facing
   default error, live client queue size) get an environment variable when a ported plugin needs one.
-- [x] Make serving multi-tenant first: `plugin.NewInstanceManager` keys resource-backed state
+- [x] Make serving multi-tenant first: `plugin.Config.WithResourceRuntime` keys resource-backed state
   by namespace and parent identity, API version and revision.
 - [ ] Make `QueryChunkedData` the only query call, and drop unary `QueryData` from the v3 handler interfaces.
 - [x] Replace the app container with direct setup. Removed `app.Provider`, `app.Config`, `app.App`,

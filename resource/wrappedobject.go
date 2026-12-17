@@ -187,14 +187,6 @@ func (*WrappedObject[T]) SetSpec(_ any) error {
 	return errors.New("no spec to set in wrapped object")
 }
 
-func (*WrappedObject[T]) GetSubresource(_ string) (any, bool) {
-	return nil, false
-}
-
-func (*WrappedObject[T]) SetSubresource(_ string, _ any) error {
-	return errors.New("cannot set subresource in wrapped object")
-}
-
 func (o *WrappedObject[T]) DeepCopyObject() runtime.Object {
 	cpy := o.Object.DeepCopyObject()
 	cast, ok := cpy.(T)

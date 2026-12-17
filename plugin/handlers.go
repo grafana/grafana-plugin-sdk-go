@@ -27,8 +27,9 @@ type Handlers struct {
 	Health pluginproto.HealthServiceServer
 }
 
-// ResourceHandlers are used by the instance manager when the request includes a parent resource
-type ResourceHandlers struct {
+// ResourceRuntime holds handlers and shared cleanup for one parent resource revision.
+// ResourceRuntimeFactory constructs it; WithResourceRuntime manages its lifetime.
+type ResourceRuntime struct {
 	// RouteHandler serves custom routes, including settings resources paths.
 	// Settings routes receive the settings object as their request parent.
 	// Proxy paths are handled by Grafana Router and do not reach this handler.
@@ -41,7 +42,7 @@ type ResourceHandlers struct {
 	Health pluginproto.HealthServiceServer
 
 	// Close releases shared dependencies once, after all requests using this
-	// instance finish. It is also called on a partially returned instance on error.
+	// entry finish. It is also called when the factory returns handlers with an error.
 	Close func() error
 }
 

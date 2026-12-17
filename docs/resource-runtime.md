@@ -1,0 +1,170 @@
+# Resource runtimes
+
+Use `plugin.Config.WithResourceRuntime` when handlers share dependencies constructed from a
+parent resource. A `ResourceRuntime` holds handlers and cleanup for one revision of
+that resource. For example, routes can share a SQL connection pool constructed from
+the resource's connection settings. The SDK privately manages caching and lifetime.
+
+```go
+func run(direct plugin.Handlers, factory plugin.ResourceRuntimeFactory) error {
+    config := plugin.Config{Handlers: direct}
+    err := config.WithResourceRuntime(
+        schema.GroupResource{Group: "example.grafana.app", Resource: "databases"}, factory,
+        plugin.WithResourceRuntimeCapacity(128),
+        plugin.WithResourceRuntimeIdleTimeout(10*time.Minute),
+    )
+    if err != nil {
+        return err
+    }
+    return plugin.RunConfig(config)
+}
+```
+
+Import `time`, `k8s.io/apimachinery/pkg/runtime/schema` and
+`github.com/grafana/grafana-plugin-sdk-go/v3/plugin` for this example.
+Registration enables routes, data queries and resource health together. A health
+check can initialize the runtime, and subsequent routes and queries reuse it.
+If the runtime does not supply a service, its direct handler is used when present;
+otherwise the request returns `Unimplemented`. Admission and conversion stay direct.
+Invalid scope, options or duplicate registrations return an error without changing the config.
+Call `config.WithResourceRuntime` again for each additional kind, using its
+`Kind().GroupResource()`, factory and options. Set direct handlers and custom
+`Close` before registering runtimes: registration wraps both and preserves prior cleanup.
+If a later registration fails, close the existing config before returning.
+
+The `schema.GroupResource` group and plural resource name are required and match exactly. Only parents
+with that group and resource use the factory. All API versions and namespaces of
+that resource type share this registration, with separate cache entries by parent
+identity and revision. Other resource types go directly to the supplied handlers,
+without construction or runtime-key validation. Without a direct handler, an
+unmatched resource returns `Unimplemented`.
+
+Set identity, runners and probes on the config. Custom hosts can use its
+`Handlers` directly and call `Config.Close` after serving stops. The manager and its
+individual adapters are private.
+
+A factory returns:
+
+```go
+type ResourceRuntimeFactory func(context.Context, *pluginproto.ResourceObject) (plugin.ResourceRuntime, error)
+
+// A typical factory result:
+return plugin.ResourceRuntime{
+    DataQuery: handler,
+    Health:    handler,
+    Close: func() error {
+        client.CloseIdleConnections()
+        return nil
+    },
+}, nil
+```
+
+The factory receives a private copy of the parent. Runtimes and their handlers
+may serve concurrent requests. Do not retain the factory's context or caller
+credentials. Use each handler invocation's context for the caller's identity and
+outgoing requests. The factory context retains the initiating caller's values,
+but its cancellation follows the callers waiting for construction and runtime
+shutdown, not the initiating caller's deadline alone. The context is also canceled
+when construction returns; manage longer-lived work through the cleanup callback.
+
+## Identity and lifetime
+
+The key is **namespace + group + API version + resource + name + RV**. Namespace
+may be empty for a cluster-scoped parent. Group, API version, resource, name and RV are required for every managed service.
+The resource is the plural API resource name, not the kind. A route parent’s namespace must equal the route request namespace, even
+when either is empty. Missing group/version or conflicting namespace/group fields
+are rejected; the adapter does not fill or rewrite parent fields.
+
+A key must describe the same factory inputs on every request, including decrypted
+secure values. Hosts must provide those values consistently and change RV when the
+configuration changes.
+
+Only one entry is available for reuse per namespace, group, resource and name.
+A request with a different RV or API version immediately retires that entry and
+starts constructing its replacement. Requests that already acquired the old entry,
+including callers still waiting for construction, finish using it. Cleanup runs
+once they all release it. A retired factory cannot put its entry back in the cache.
+A failed replacement returns its error; it does not restore the previous entry.
+
+Revisions follow request arrival order, under the runtime lock. They are opaque
+strings and are not compared numerically. A late request carrying an older revision
+replaces the current entry again; it never reuses a retired entry.
+
+Concurrent requests for one key share construction. One caller can cancel without
+canceling construction for the others. When no callers remain, the factory is
+canceled; callers reusing that cache entry wait for it to return before retrying.
+A revision change can retire it and start a separate construction. Failed
+constructions are not cached. A returned runtime's cleanup runs even when the
+factory also returns an error; alternatively, release partial resources yourself
+and return empty `ResourceRuntime`.
+
+Options are optional: capacity defaults to 128; TTL and idle timeout default to zero (disabled).
+`WithResourceRuntimeCapacity(0)` selects the default capacity; `WithResourceRuntimeTTL(0)` disables
+expiration. Negative values are rejected. Repeated options use the last value.
+
+`WithResourceRuntimeIdleTimeout` starts an idle timer when the last active request
+releases an entry. A new request cancels that timer; the next idle period starts
+when all requests finish again. Long requests and streams are never idle. Expiration
+closes the entry automatically without needing another request. Zero disables idle
+expiration; negative values are rejected. It is independent of TTL: whichever
+limit is reached first retires the entry.
+
+TTL starts when construction succeeds and does not reset on access. Expired entries
+are removed automatically, even without new requests. A subsequent request builds a
+new runtime for the same key. Active requests continue using the expired runtime;
+its cleanup waits for them to finish. Eviction and shutdown cancel its expiration timer.
+
+The LRU bounds cached entries; construction and evicted
+runtimes still serving requests may temporarily exceed it. Eviction removes an
+entry from lookup immediately. Cleanup runs once, outside the cache lock, after
+all requests using that entry finish. Streaming requests keep their runtime
+until the handler returns.
+
+`Config.Close` rejects new requests, cancels construction, and waits for requests and
+cleanup to finish. `WithResourceRuntime` supplies this callback; `Run` calls it after
+serving and runners stop, including on startup failures, before tracing shuts down.
+Cleanup errors are joined with the run error. If you do not use `Run`, call `Config.Close`
+after serving stops. Factories must honor cancellation;
+handlers and cleanup must return. Do not call it from the factory, a managed
+handler, or its cleanup callback. Concurrent or repeated calls are safe. Cleanup
+errors during eviction are logged; cleanup errors during shutdown are also
+returned from `Config.Close`.
+
+## Direct handlers
+
+Admission and conversion remain directly registered: their messages do not carry
+a parent settings object. Factories return `ResourceRuntime`, which exposes
+only routes, data queries and resource health.
+Resource-less `CheckHealth` still runs the process health check, without creating
+a runtime. Requests without a parent use the direct handler
+when configured. Requests with a parent matching the configured group and resource use the factory's handler, falling back to
+the direct handler if that runtime does not provide the service. Without either,
+the adapter returns `Unimplemented`. A missing parent without a direct handler is
+`InvalidArgument`. Factory errors propagate without falling back.
+
+The [test app](../testapp/pkg/testapp/app.go) registers a widget runtime: it decodes
+each cached widget revision once, scoped to `testapp.grafana.app/widgets`, while its app-level hello and echo routes remain direct.
+Its settings health handler stays direct and never invokes the widget factory.
+
+For dev-server health and query inputs, set `"resourceType": "settings"` (or the
+parent's actual plural resource name) alongside the `resource` JSON object.
+Include `apiVersion`, `metadata.name`, `metadata.namespace` and
+`metadata.resourceVersion` in that object. Parent-backed route inputs get the
+resource name from the URL and RV from the parent's metadata.
+
+## Lifecycle metrics
+
+Collectors are shared across all resource runtimes in the process and registered
+through `metrics.Register` on the default Prometheus registerer:
+
+| Metric | Meaning |
+| --- | --- |
+| `plugins_resource_runtime_cached_entries` | Entries available for reuse, including construction in progress. |
+| `plugins_resource_runtime_draining_entries` | Retired entries still held by requests or construction waiters. Decrements when the last holder releases; cleanup may still be running. |
+| `plugins_resource_runtime_construction_failures_total` | Factory errors, including cancellation and recovered panics. |
+| `plugins_resource_runtime_evictions_total{reason}` | Entries retired, counted once, with reason `revision`, `idle`, `ttl`, `capacity`, `construction_failed`, `canceled` or `shutdown`. |
+
+All metrics have `group` (API group) and `resource` (plural resource name) labels.
+Evictions also have `reason`. Namespace, name, API version and revision are not labels.
+Series are created when a resource type is first used. Shutdown drains the runtime's gauge
+contributions to zero; counters remain cumulative.

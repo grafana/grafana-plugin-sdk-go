@@ -375,11 +375,25 @@ func TestMetrics(t *testing.T) {
 		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
 	}.Build())
 
+	c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
+		Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
+		Resource: pluginproto.ResourceObject_builder{
+			Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
+			Resource: new("widgets"), Name: new("metrics-widget"), Rv: new("1"),
+			Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge),
+		}.Build(),
+		Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/metrics-widget/describe"),
+	}.Build())
+
 	res, err := c.metrics.CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
 	require.NoError(t, err)
 	text := string(res.GetMetrics())
 	require.Contains(t, text, `testapp_route_calls_total{route="hello"}`)
 	require.Contains(t, text, "# TYPE testapp_widget_admissions_total counter")
+	require.Contains(t, text, "# TYPE plugins_resource_runtime_cached_entries gauge")
+	require.Contains(t, text, `plugins_resource_runtime_cached_entries{group="testapp.grafana.app",resource="widgets"}`)
+	require.Contains(t, text, "# TYPE plugins_resource_runtime_draining_entries gauge")
+	require.Contains(t, text, "# TYPE plugins_resource_runtime_construction_failures_total counter")
 }
 
 func TestTicker(t *testing.T) {

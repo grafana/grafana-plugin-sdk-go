@@ -55,29 +55,6 @@ func ({{.ObjectShortName}} *{{.TypeName}}) SetSpec(spec any) error {
 	return nil
 }
 
-func ({{.ObjectShortName}} *{{.TypeName}}) GetSubresource(name string) (any,bool) {
-	switch name { {{ range .Subresources }}
-	case"{{ .JSONName }}":
-		return {{$root.ObjectShortName}}.{{.Name}}, true
-	{{ end }}default:
-		return nil, false
-	}
-}
-
-func ({{.ObjectShortName}} *{{.TypeName}}) SetSubresource(name string, value any) error {
-	switch name { {{ range .Subresources }}
-	case"{{ .JSONName }}":
-		cast, ok := value.({{.TypeName}})
-		if !ok {
-			return fmt.Errorf("cannot set {{.JSONName}} type %#v, not of type {{.TypeName}}", value)
-		}
-		{{$root.ObjectShortName}}.{{.Name}} = cast
-		return nil
-	{{ end }}default:
-		return fmt.Errorf("subresource '%s' does not exist", name)
-	}
-}
-
 func ({{.ObjectShortName}} *{{.TypeName}}) DeepCopyObject() runtime.Object {
 	return {{.ObjectShortName}}.DeepCopy()
 }

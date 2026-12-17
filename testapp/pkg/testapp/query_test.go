@@ -133,12 +133,20 @@ func TestQuerySettings(t *testing.T) {
 	})
 }
 
-// The default test app does not advertise a data service.
-func TestDataServiceNotConfigured(t *testing.T) {
-	require.Nil(t, newConfig(t).Handlers.DataQuery)
+// The runtime registers a data adapter even when neither it nor the direct
+// handlers implement queries. Both scoped and unscoped requests are unimplemented.
+func TestDataServiceWithoutQueryHandler(t *testing.T) {
+	require.NotNil(t, newConfig(t).Handlers.DataQuery)
 	c := serve(t)
-	stream, err := c.data.QueryChunkedData(t.Context(), &pluginproto.QueryChunkedDataRequest{})
-	require.NoError(t, err)
-	_, err = stream.Recv()
-	require.Equal(t, codes.Unimplemented, status.Code(err))
+	widget := pluginproto.ResourceObject_builder{
+		Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"),
+		Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
+		Raw: []byte(`{"spec":{"title":"Gizmo","size":"large"}}`),
+	}.Build()
+	for _, parent := range []*pluginproto.ResourceObject{settingsObject(`{}`), widget} {
+		stream, err := c.data.QueryChunkedData(t.Context(), pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build())
+		require.NoError(t, err)
+		_, err = stream.Recv()
+		require.Equal(t, codes.Unimplemented, status.Code(err))
+	}
 }

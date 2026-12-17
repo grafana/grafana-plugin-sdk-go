@@ -50,29 +50,6 @@ func (o *Settings) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *Settings) GetSubresource(name string) (any, bool) {
-	switch name {
-	case "status":
-		return o.Status, true
-	default:
-		return nil, false
-	}
-}
-
-func (o *Settings) SetSubresource(name string, value any) error {
-	switch name {
-	case "status":
-		cast, ok := value.(SettingsStatus)
-		if !ok {
-			return fmt.Errorf("cannot set status type %#v, not of type SettingsStatus", value)
-		}
-		o.Status = cast
-		return nil
-	default:
-		return fmt.Errorf("subresource '%s' does not exist", name)
-	}
-}
-
 func (o *Settings) DeepCopyObject() runtime.Object {
 	return o.DeepCopy()
 }

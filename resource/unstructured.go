@@ -7,7 +7,7 @@ import (
 
 var _ runtime.Object = &UnstructuredWrapper{}
 
-// UnstructuredWrapper wraps unstructured.Unstructured so that it has the spec and subresource methods of a typed object
+// UnstructuredWrapper wraps unstructured.Unstructured with typed-object spec methods
 type UnstructuredWrapper struct {
 	*unstructured.Unstructured `json:",inline"`
 }
@@ -26,16 +26,6 @@ func (u *UnstructuredWrapper) GetSpec() any {
 
 func (u *UnstructuredWrapper) SetSpec(a any) error {
 	u.Object["spec"] = a
-	return nil
-}
-
-func (u *UnstructuredWrapper) GetSubresource(s string) (any, bool) {
-	sr, ok := u.Object[s]
-	return sr, ok
-}
-
-func (u *UnstructuredWrapper) SetSubresource(key string, val any) error {
-	u.Object[key] = val
 	return nil
 }
 

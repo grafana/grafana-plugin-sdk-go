@@ -16,8 +16,9 @@ Then open http://localhost:7700. To debug the app instead, run `dev` without `--
 `./pkg` from your editor with the environment `dev` prints. From the root of the repository, add
 `--run ./testapp/pkg --requests ./testapp/testdata/requests`.
 
-Data queries are disabled by default (`DataQuery: nil` in [app.go](pkg/testapp/app.go)).
-Set `DataQuery: h` to try the query examples below. Query tests enable the handler explicitly.
+The runtime registers a data service, but queries return `Unimplemented` by default.
+Set `DataQuery: h` in the direct handlers in [app.go](pkg/testapp/app.go) to try the
+query examples below. Query tests enable the handler explicitly.
 
 Each section of the page can load a request from [testdata/requests](testdata/requests/), one
 folder for each kind of request. Each section starts with its folder's `default`:
@@ -102,11 +103,12 @@ Grafana and the dev server do. Keep them passing, and add to them with each new 
 
 `New` returns the configuration and an error. `plugin.Run(testapp.New)` skips
 construction for version and build-info requests. Otherwise, it owns `Config.Close`
-and calls it after serving and runners stop. `managed.Config(plugin.ManagedRoutes)` supplies handlers and cleanup together;
-settings health remains direct and data queries remain disabled. The instance manager caches each widget by namespace, group, API version,
+and calls it after serving and runners stop. `plugin.Config.WithResourceRuntime` supplies handlers and cleanup together for the widget
+`schema.GroupResource`. Routes, data and resource health all use that registration;
+settings health stays direct because settings are outside the widget scope. The resource runtime caches each widget by namespace, group, API version,
 resource, name and RV; the factory decodes the parent once. The describe-widget request
 includes `metadata.resourceVersion`, which the dev server passes through to the plugin.
-App-level hello and echo routes use the direct handler. See [Managed instances](../docs/managed-instances.md).
+App-level hello and echo routes use the direct handler. Widget runtimes expire after five idle minutes and drain previous requests when their revision changes. See [Resource runtimes](../docs/resource-runtime.md).
 
 Health and query request files also supply `resourceType: "settings"`, so their
 parent identity is complete when using managed resource handlers.
