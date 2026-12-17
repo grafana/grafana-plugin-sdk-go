@@ -305,3 +305,25 @@ func TestGetMacroMatches(t *testing.T) {
 		assert.Nil(t, matches)
 	})
 }
+
+func TestDefaultTimeGroupMacro(t *testing.T) {
+	q := &Query{}
+
+	t.Run("supported period", func(t *testing.T) {
+		res, err := macroTimeGroup(q, []string{"time", "hour"})
+		assert.NoError(t, err)
+		assert.Equal(t, "datepart(hour, time),datepart(day, time),datepart(month, time),datepart(year, time)", res)
+	})
+
+	t.Run("wrong argument count reports the expected count", func(t *testing.T) {
+		_, err := macroTimeGroup(q, []string{"time"})
+		assert.ErrorIs(t, err, ErrorBadArgumentCount)
+		assert.ErrorContains(t, err, "expected 2 arguments, received 1")
+	})
+
+	t.Run("unsupported period is an error", func(t *testing.T) {
+		res, err := macroTimeGroup(q, []string{"time", "week"})
+		assert.Error(t, err)
+		assert.Empty(t, res)
+	})
+}
