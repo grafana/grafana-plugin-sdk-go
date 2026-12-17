@@ -325,7 +325,7 @@ Done:
   (`109f9f0`). The CUE module path of the kind definitions and the `InlineSecureValue` OpenAPI model
   name keep their app-sdk names, because apps and Grafana read them.
 - [x] Pin `tools/go.mod` to a published v3 pseudo-version, so other modules can require `tools/v3`
-  (`0224a12`).
+  (`0224a12`). It now requires `v3.0.0-alpha.1`.
 - [x] Port an app: [app-examples#153](https://github.com/grafana/app-examples/pull/153) builds the todo
   app on v3 with no app-sdk and no v0, and ran in Grafana nightly unchanged (13% smaller then).
   At `c657b98` it registers admission and conversion handlers with `plugin.Run`, builds its
