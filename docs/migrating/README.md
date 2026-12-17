@@ -39,8 +39,11 @@ The plan lists:
 4. **The order of the changes**, and how you will check each step (build, tests, binary size, running
    in Grafana).
 
-A binary cannot link v3 together with plugin SDK v0 or grafana-app-sdk: they fail at init. So the
-port happens all at once. Plan it so the plugin builds again at the end, not after each package.
+A binary can link v3 together with plugin SDK v0, and with grafana-app-sdk v0.67.0 or later, but only
+one of them serves the plugin. So the handlers move to v3 all at once: plan it so the plugin builds
+again at the end, not after each package. Code that only calls v0 or app-sdk helpers can move later,
+and keeps them in the binary until it does. grafana-app-sdk before v0.67.0 has its own copy of the
+`grafana.plugin.v3` protobuf package and fails at init next to v3.
 
 ### 2. Report what is missing
 

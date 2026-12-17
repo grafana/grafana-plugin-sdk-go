@@ -83,9 +83,9 @@ plugin SDK v0's services next to the v3 ones while app-sdk plugins move, and wil
 
 ## Things to watch for
 
-- **Two SDKs in one binary.** v0 and v3 conflict at init, through any dependency. Shared libraries on
-  v0 (`sqlds`, `grafana-aws-sdk`, `grafana-azure-sdk-go`, …) need v3 versions first. List them in the
-  plan.
+- **Two SDKs in one binary.** v0 and v3 link in one binary, but only one serves the plugin. Shared
+  libraries on v0 (`sqlds`, `grafana-aws-sdk`, `grafana-azure-sdk-go`, …) take and return v0 types,
+  which v3 handlers cannot use, so they need v3 versions first. List them in the plan.
 - **Tests.** Tests that build v0 request types, `PluginContext` or use `backend/handlertest` need
   rewriting on the generated types. `plugin/plugintest` calls v3 handlers as a host does.
 - **Do not port the middleware.** If the plugin wraps handlers with its own middleware, write down what

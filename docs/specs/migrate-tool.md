@@ -17,7 +17,7 @@ packages, renamed functions, regenerated kinds, stale generated files. Each v3 c
 updating every open port by hand.
 
 `//go:fix inline` cannot do this from v0 or app-sdk. Aliases in those modules would have to import v3,
-and a binary that links v3 with v0 or app-sdk fails at init. A rewriter that runs on the plugin's
+and every plugin on v0 or app-sdk would link it. A rewriter that runs on the plugin's
 source is the only way to automate the mechanical part.
 
 ## Who reads what
