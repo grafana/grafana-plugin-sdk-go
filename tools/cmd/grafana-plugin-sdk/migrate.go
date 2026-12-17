@@ -1,33 +1,20 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"os/exec"
-	"strings"
+	"runtime/debug"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/migrate"
 	"github.com/spf13/cobra"
-	"golang.org/x/tools/go/analysis/passes/inline"
-	"golang.org/x/tools/go/analysis/singlechecker"
+	"golang.org/x/mod/module"
 )
-
-// inlineDriverArg makes this binary run the inline analyzer's own driver, so
-// that migrate can run it once per pass. It is not a command for people to use.
-const inlineDriverArg = "__inline-driver"
-
-// maxFixPasses bounds the passes migrate --from v3 runs. Each pass applies every
-// fix that does not overlap another; nested calls of old names need one pass per level.
-const maxFixPasses = 10
 
 // The sources migrate ports from.
 const (
-	migrateFromV3     = "v3"
 	migrateFromV0     = "v0"
 	migrateFromAppSDK = "app-sdk"
 )
@@ -39,28 +26,26 @@ func newMigrateCmd() *cobra.Command {
 		jsonOut bool
 	)
 	cmd := &cobra.Command{
-		Use:   "migrate --from v3|v0|app-sdk [--check [--json]] [packages]",
-		Short: "Move code to the current v3 SDK",
-		Long: `Move code to the current v3 SDK, from the source given with --from.
+		Use:   "migrate --from app-sdk|v0 [--check [--json]] [packages]",
+		Short: "Move a plugin from grafana-app-sdk or plugin SDK v0 to v3",
+		Long: `Move a plugin from grafana-app-sdk or plugin SDK v0 to v3, from the source given
+with --from. For code already on v3, use fix.
 
---from v3 moves code from older v3 names to the new ones. When the SDK moves or
-renames a package, the old path stays for a while as //go:fix inline aliases.
-migrate applies them to the packages given (default ./...): it rewrites calls,
-types and constants to the new names and imports. Run it after requiring a newer
-SDK, then build and test. It runs the same fixer as go fix -inline, and repeats it
-until every fix is applied: go fix -inline (Go 1.27) leaves a file unchanged when
-two of its fixes overlap, as in a call of an old function whose argument calls
-another one. Variables cannot be inlined: replace the old package's variables by
-hand.
+--from app-sdk --check reports what the code uses of grafana-app-sdk and plugin SDK
+v0, and where each use goes in v3, without changing anything: imports, names, what v3
+does not have (operators, informers, watchers and client-go, which mean the app
+should stay on grafana-app-sdk), modules that still import grafana-app-sdk or plugin
+SDK v0, project files such as the codegen config, and generated code to regenerate.
+The report is Markdown, or JSON with --json.
 
---from app-sdk --check reports what the code uses of grafana-app-sdk, and where
-each use goes in v3, without changing anything: imports, names that need more than
-a new import path, what v3 does not have (operators, informers, watchers and
-client-go, which mean the app should stay on grafana-app-sdk), modules that still
-import grafana-app-sdk or plugin SDK v0, and generated files to regenerate. The
-report is Markdown, or JSON with --json. Run it with go run …@<v3 tag>, outside
-the app's module graph. Rewriting app-sdk code is not available yet: follow
-docs/migrating/from-app-sdk.md.
+--from app-sdk without --check rewrites the uses that have a one-to-one replacement,
+in place: import paths, names that move to another package, and expressions such as
+obj.GetStaticMetadata().Name. Above each declaration with uses to change by hand, it
+writes a TODO(v3) comment that says what to do. It leaves generated files, which the
+v3 CLI regenerates. Run it on a clean working tree, review the diff, then run --check
+again and follow docs/migrating/from-app-sdk.md.
+
+Run it with go run …@<v3 version>, outside the app's module graph.
 
 --from v0 (plugin SDK v0) is not available yet. Follow
 docs/migrating/from-plugin-sdk-v0.md.`,
@@ -68,37 +53,66 @@ docs/migrating/from-plugin-sdk-v0.md.`,
 			if len(args) == 0 {
 				args = []string{"./..."}
 			}
-			if check && from != migrateFromAppSDK {
-				return fmt.Errorf("--check is available only with --from %s", migrateFromAppSDK)
-			}
 			if jsonOut && !check {
 				return errors.New("--json needs --check")
 			}
 			switch from {
-			case migrateFromV3:
-				self, err := os.Executable()
-				if err != nil {
-					return err
-				}
-				return runFixPasses(self, args, cmd.ErrOrStderr())
 			case migrateFromV0:
 				return errors.New("migrate --from v0 is not available yet: follow docs/migrating/from-plugin-sdk-v0.md")
 			case migrateFromAppSDK:
+				opts := migrate.Options{From: from, Patterns: args}
 				if !check {
-					return errors.New("migrate --from app-sdk can only --check yet: follow docs/migrating/from-app-sdk.md")
+					return runRewrite(cmd.OutOrStdout(), opts)
 				}
-				return runCheck(cmd.OutOrStdout(), migrate.Options{From: from, Patterns: args}, jsonOut)
+				return runCheck(cmd.OutOrStdout(), opts, jsonOut)
+			case "v3":
+				return errors.New("code already on v3 moves with fix, not migrate: run grafana-plugin-sdk fix")
 			default:
-				return fmt.Errorf("unknown --from %q: use %s, %s or %s", from, migrateFromV3, migrateFromV0, migrateFromAppSDK)
+				return fmt.Errorf("unknown --from %q: use %s or %s", from, migrateFromAppSDK, migrateFromV0)
 			}
 		},
 	}
-	cmd.Flags().StringVar(&from, "from", "", "the SDK the code is on: v3 (an older v3 tag or commit), v0 (plugin SDK v0) or app-sdk (grafana-app-sdk)")
-	cmd.SilenceUsage = true // errors are about the code, not the command line
+	cmd.Flags().StringVar(&from, "from", "", "the SDK the code is on: app-sdk (grafana-app-sdk) or v0 (plugin SDK v0)")
 	cmd.Flags().BoolVar(&check, "check", false, "report what the code uses and where it goes in v3, and change nothing")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "write the --check report as JSON")
+	cmd.SilenceUsage = true // errors are about the code, not the command line
 	_ = cmd.MarkFlagRequired("from")
 	return cmd
+}
+
+// runRewrite rewrites the code and says what is left to do.
+func runRewrite(out io.Writer, opts migrate.Options) error {
+	res, err := migrate.Rewrite(opts)
+	if err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	_, _ = fmt.Fprintf(out, "Rewrote %d uses and marked %d to change by hand (TODO(v3)) in %d files:\n",
+		res.Uses, res.Marked, len(res.Files))
+	for _, f := range res.Files {
+		_, _ = fmt.Fprintf(out, "  %s\n", f)
+	}
+	if len(res.LoadErrors) > 0 {
+		_, _ = fmt.Fprintf(out, "\nThe packages did not all load (%d errors), so some uses were left as they were.\n", len(res.LoadErrors))
+	}
+	_, _ = fmt.Fprintf(out, "\nNext: require the SDK (go get github.com/grafana/grafana-plugin-sdk-go/v3@%s), "+
+		"run migrate --from app-sdk --check for what is left, and follow docs/migrating/from-app-sdk.md.\n", sdkVersion())
+	return nil
+}
+
+// sdkVersion is the version of the SDK to require: the tools module's own version, or for a
+// pseudo-version its commit.
+func sdkVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return "<version>"
+	}
+	v := info.Main.Version
+	if module.IsPseudoVersion(v) {
+		if rev, err := module.PseudoVersionRev(v); err == nil {
+			return rev
+		}
+	}
+	return v
 }
 
 // runCheck writes the migration check report for opts to out.
@@ -111,30 +125,4 @@ func runCheck(out io.Writer, opts migrate.Options, jsonOut bool) error {
 		return json.MarshalWrite(out, report, jsontext.WithIndent("  "))
 	}
 	return report.WriteMarkdown(out)
-}
-
-// runFixPasses runs the inline driver in self until it reports no fixes left.
-func runFixPasses(self string, packages []string, stderr interface{ Write([]byte) (int, error) }) error {
-	args := append([]string{inlineDriverArg, "-fix"}, packages...)
-	for range maxFixPasses {
-		var out bytes.Buffer
-		c := exec.Command(self, args...) // #nosec G204 -- this binary, with the user's package patterns
-		c.Stdout, c.Stderr = &out, &out
-		err := c.Run()
-		if err == nil {
-			return nil
-		}
-		if _, ok := errors.AsType[*exec.ExitError](err); ok && strings.Contains(out.String(), "Re-run the command") {
-			continue // a pass applied some fixes and skipped overlapping ones
-		}
-		_, _ = stderr.Write(out.Bytes())
-		return fmt.Errorf("migrate: %w", err)
-	}
-	return fmt.Errorf("migrate: fixes left after %d passes", maxFixPasses)
-}
-
-// runInlineDriver runs the inline analyzer with the arguments after inlineDriverArg.
-func runInlineDriver() {
-	os.Args = append([]string{os.Args[0]}, os.Args[2:]...)
-	singlechecker.Main(inline.Analyzer)
 }

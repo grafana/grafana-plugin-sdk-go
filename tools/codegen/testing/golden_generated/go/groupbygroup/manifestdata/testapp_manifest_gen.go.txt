@@ -8,19 +8,11 @@ package manifestdata
 import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
-	"fmt"
-	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
-
-	v1 "codegen-tests/pkg/generated/testapp/v1"
-	v2 "codegen-tests/pkg/generated/testapp/v2"
-	v3 "codegen-tests/pkg/generated/testapp/v3"
-	v4 "codegen-tests/pkg/generated/testapp/v4"
 )
 
 var (
@@ -1212,93 +1204,4 @@ var appManifestData = app.ManifestData{
 
 func LocalManifest() app.Manifest {
 	return app.NewEmbeddedManifest(appManifestData)
-}
-
-var kindVersionToGoType = map[string]resource.Kind{
-	"TestKind/v1":  v1.TestKindKind(),
-	"TestKind2/v1": v1.TestKind2Kind(),
-	"TestKind/v2":  v2.TestKindKind(),
-	"TestKind/v3":  v3.TestKindKind(),
-	"TestKind/v4":  v4.TestKindKind(),
-}
-
-// ManifestGoTypeAssociator returns the associated resource.Kind instance for a given Kind and Version, if one exists.
-// If there is no association for the provided Kind and Version, exists will return false.
-func ManifestGoTypeAssociator(kind, version string) (goType resource.Kind, exists bool) {
-	goType, exists = kindVersionToGoType[fmt.Sprintf("%s/%s", kind, version)]
-	return goType, exists
-}
-
-var customRouteToGoResponseType = map[string]any{
-
-	"v3|TestKind|emptyresp|POST": v3.CreateEmptyRespResponse{},
-
-	"v3|TestKind|files/{file}|GET": v3.FetchTestKindFileResponse{},
-
-	"v3|TestKind|reconcile|POST": v3.CreateReconcileRequestResponse{},
-
-	"v3|TestKind|search|GET": v3.GetTestKindSearchResultResponse{},
-
-	"v3||<namespace>/foobar|POST": v3.CreateFoobarResponse{},
-}
-
-// ManifestCustomRouteResponsesAssociator returns the associated response go type for a given kind, version, custom route path, and method, if one exists.
-// kind may be empty for custom routes which are not kind subroutes. Leading slashes are removed from subroute paths.
-// If there is no association for the provided kind, version, custom route path, and method, exists will return false.
-// Resource routes (those without a kind) should prefix their route with "<namespace>/" if the route is namespaced (otherwise the route is assumed to be cluster-scope)
-func ManifestCustomRouteResponsesAssociator(kind, version, path, verb string) (goType any, exists bool) {
-	if len(path) > 0 && path[0] == '/' {
-		path = path[1:]
-	}
-	goType, exists = customRouteToGoResponseType[fmt.Sprintf("%s|%s|%s|%s", version, kind, path, strings.ToUpper(verb))]
-	return goType, exists
-}
-
-var customRouteToGoParamsType = map[string]runtime.Object{
-
-	"v3|TestKind|files/{file}|GET": &v3.FetchTestKindFileRequestParamsObject{},
-
-	"v3|TestKind|search|GET": &v3.GetTestKindSearchResultRequestParamsObject{},
-}
-
-func ManifestCustomRouteQueryAssociator(kind, version, path, verb string) (goType runtime.Object, exists bool) {
-	if len(path) > 0 && path[0] == '/' {
-		path = path[1:]
-	}
-	goType, exists = customRouteToGoParamsType[fmt.Sprintf("%s|%s|%s|%s", version, kind, path, strings.ToUpper(verb))]
-	return goType, exists
-}
-
-var customRouteToGoRequestBodyType = map[string]any{
-
-	"v3|TestKind|reconcile|POST": &v3.CreateReconcileRequestRequestBody{},
-
-	"v3||<namespace>/foobar|POST": v3.CreateFoobarRequestBody{},
-}
-
-func ManifestCustomRouteRequestBodyAssociator(kind, version, path, verb string) (goType any, exists bool) {
-	if len(path) > 0 && path[0] == '/' {
-		path = path[1:]
-	}
-	goType, exists = customRouteToGoRequestBodyType[fmt.Sprintf("%s|%s|%s|%s", version, kind, path, strings.ToUpper(verb))]
-	return goType, exists
-}
-
-type GoTypeAssociator struct{}
-
-func NewGoTypeAssociator() *GoTypeAssociator {
-	return &GoTypeAssociator{}
-}
-
-func (g *GoTypeAssociator) KindToGoType(kind, version string) (goType resource.Kind, exists bool) {
-	return ManifestGoTypeAssociator(kind, version)
-}
-func (g *GoTypeAssociator) CustomRouteReturnGoType(kind, version, path, verb string) (goType any, exists bool) {
-	return ManifestCustomRouteResponsesAssociator(kind, version, path, verb)
-}
-func (g *GoTypeAssociator) CustomRouteQueryGoType(kind, version, path, verb string) (goType runtime.Object, exists bool) {
-	return ManifestCustomRouteQueryAssociator(kind, version, path, verb)
-}
-func (g *GoTypeAssociator) CustomRouteRequestBodyGoType(kind, version, path, verb string) (goType any, exists bool) {
-	return ManifestCustomRouteRequestBodyAssociator(kind, version, path, verb)
 }

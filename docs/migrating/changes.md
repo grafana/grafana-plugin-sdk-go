@@ -23,8 +23,8 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    go mod tidy
    ```
 
-2. Move the code off old names: `go tool grafana-plugin-sdk migrate --from v3 ./...`. It rewrites
-   what the rows marked *fix* below cover, and runs until every fix is applied. Plain `go fix -inline ./...` does
+2. Move the code off old names: `go tool grafana-plugin-sdk fix ./...`. It rewrites what the rows
+   marked *fix* below cover, and runs until every fix is applied. Plain `go fix -inline ./...` does
    the same, but in Go 1.27 it leaves a file unchanged when two of its fixes overlap, as in
    `apiclient.NewClientRegistry(api, apiclient.DefaultClientConfig())`.
 3. Regenerate the kind code: `go tool grafana-plugin-sdk generate --source kinds`. Also regenerate
@@ -42,9 +42,9 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Generated `GoTypeAssociator`, `NewGoTypeAssociator`, `ManifestGoTypeAssociator` and `ManifestCustomRoute*Associator` | Removed. Regenerate the kinds. Use `LocalManifest()` for registration and generated `Kind()` helpers and route types directly. Grafana Router does not need Go type associations. | COMMIT |
 | `plugin.WithResourceRuntime(direct, resource, factory, options...)` | Initialize `config := plugin.Config{Handlers: direct}`, then call `config.WithResourceRuntime(resource, factory, options...)`. Register each group+resource once. Each registration preserves existing handlers and cleanup; configure custom `Close` first. Errors leave the config unchanged. | COMMIT |
 | `plugin.NewInstanceManager`, `InstanceManager`, `ResourceHandlers`, `InstanceFactory`, `InstanceOption`, `WithInstanceCapacity`, `WithInstanceTTL` | `ResourceRuntime` replaces `ResourceHandlers` as the factory result. Call `config.WithResourceRuntime(schema.GroupResource{Group: group, Resource: resource}, factory, options...)` on a `plugin.Config` scoped to the exact API group and plural resource name for routes, data and health together; other resource types use direct handlers. The manager and its adapters are private. Use `ResourceRuntimeFactory`, `ResourceRuntimeOption`, `WithResourceRuntimeCapacity` and `WithResourceRuntimeTTL`. No aliases. See the lifecycle changes below. | COMMIT |
-| `grafana-plugin-sdk fix [packages]` | `grafana-plugin-sdk migrate --from v3 [packages]`. `--from v0` is not available yet, and `--from app-sdk` only checks (`--check`). | `c98f562` |
 | `resourceclient.ClientConfig.CustomMetadataIsAnyType` (also `apiclient.ClientConfig`) | Removed: kinds have no custom metadata fields. Delete the field from the config. | `221ff10` |
 | `GetSubresource(name)` and `SetSubresource(name, value)` on generated kinds and hand-written resource types | Removed. Read or assign fields directly, or use `resource.Accessor(obj)` with `GetStatus()` and `SetStatus(value)`. Regenerate the kinds. | COMMIT |
 | `GetSubresources()`, `GetSubresource(name)`, `SetSubresource(name, v)` on `resource.Object` (what `resource.Accessor` returns) | Removed. Use `GetStatus()` and `SetStatus(v)` for the status. For other subresources, use the typed object's fields. | `221ff10` |

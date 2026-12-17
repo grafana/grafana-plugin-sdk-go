@@ -2,9 +2,13 @@ package migrate
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+	"unicode"
 )
 
 // TestCheckAppSDK checks the apps in testdata/app-sdk against stub grafana-app-sdk,
@@ -28,6 +32,7 @@ func TestCheckAppSDK(t *testing.T) {
 		{"stay", VerdictStay},
 		{"decide", VerdictDecide},
 		{"ready", VerdictReady},
+		{"project", VerdictReady},
 	} {
 		t.Run(tc.app, func(t *testing.T) {
 			report, err := Check(Options{From: "app-sdk", Dir: filepath.Join(dir, tc.app), Env: env})
@@ -93,4 +98,45 @@ func TestPackageRule(t *testing.T) {
 			t.Errorf("%s: %q, want %q", path, r.Action, want)
 		}
 	}
+}
+
+// TestRuleGuides checks that each rule links to a heading of its guide, so that the report's
+// links keep working when a guide changes.
+func TestRuleGuides(t *testing.T) {
+	anchors := make(map[string]bool)
+	for _, guide := range []string{"README.md", "from-app-sdk.md", "from-plugin-sdk-v0.md"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "migrating", guide)) // #nosec G304 -- a guide in this repository
+		if err != nil {
+			t.Fatal(err)
+		}
+		anchors[guideBase+guide] = true
+		for line := range strings.Lines(string(data)) {
+			if heading, ok := strings.CutPrefix(line, "#"); ok {
+				anchors[guideBase+guide+"#"+anchor(strings.TrimLeft(heading, "# "))] = true
+			}
+		}
+	}
+	for _, r := range slices.Concat(appSDK.packages, slices.Collect(maps.Values(appSDK.symbols))) {
+		url := r.Guide
+		if strings.HasPrefix(url, "#") {
+			url = appSDK.guide + url
+		}
+		if url != "" && !anchors[url] {
+			t.Errorf("%s links to %s, which is not a heading", r.Name, url)
+		}
+	}
+}
+
+// anchor is GitHub's anchor for a Markdown heading.
+func anchor(heading string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(heading)) {
+		switch {
+		case r == ' ':
+			b.WriteRune('-')
+		case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

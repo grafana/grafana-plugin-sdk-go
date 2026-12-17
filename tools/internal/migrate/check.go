@@ -63,44 +63,22 @@ type Finding struct {
 	Uses  []Pos  `json:"uses"`
 }
 
-// Dependency is a module the plugin depends on that imports grafana-app-sdk or plugin SDK v0.
-// It must move to v3 first, or be replaced.
-type Dependency struct {
-	Module  string   `json:"module"`
-	Version string   `json:"version,omitempty"`
-	Imports []string `json:"imports"`
+// loaded is a plugin's packages, loaded with type information.
+type loaded struct {
+	src      *source
+	dir      string // the directory the packages were loaded from
+	root     string // the main module's directory
+	patterns []string
+	pkgs     []*packages.Package
 }
 
-// Report is the result of a check.
-type Report struct {
-	From    string  `json:"from"`
-	Title   string  `json:"title"`
-	Guide   string  `json:"guide"`
-	Verdict Verdict `json:"verdict"`
-	// Imports are the packages of the source SDK, plugin SDK v0 and Kubernetes that
-	// the plugin's own code imports.
-	Imports []Finding `json:"imports"`
-	// Symbols are uses of names that need more than a new import path.
-	Symbols []Finding `json:"symbols"`
-	// Dependencies are modules that still import grafana-app-sdk or plugin SDK v0.
-	Dependencies []Dependency `json:"dependencies"`
-	// Generated are generated files that use the source SDK. Regenerating them with
-	// the v3 CLI replaces them, so their uses are not listed.
-	Generated []string `json:"generated"`
-	// LoadErrors are errors from loading the packages. A plugin that does not build
-	// is checked only in part.
-	LoadErrors []string `json:"loadErrors,omitempty"`
-}
-
-// Check reports what a plugin uses of the source SDK and where each use goes in v3.
-// It changes nothing.
-func Check(opts Options) (*Report, error) {
+func load(opts Options) (*loaded, error) {
 	var src *source
 	switch opts.From {
 	case appSDK.name:
 		src = appSDK
 	default:
-		return nil, fmt.Errorf("no migration check for %q", opts.From)
+		return nil, fmt.Errorf("no migration rules for %q", opts.From)
 	}
 	patterns := opts.Patterns
 	if len(patterns) == 0 {
@@ -110,7 +88,6 @@ func Check(opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedImports | packages.NeedSyntax |
 			packages.NeedTypes | packages.NeedTypesInfo | packages.NeedModule,
@@ -129,14 +106,93 @@ func Check(opts Options) (*Report, error) {
 		}
 		return nil, errors.New(msg)
 	}
+	// Paths are reported from the module root, where the codegen config and go.mod are.
+	root := dir
+	for _, pkg := range pkgs {
+		if pkg.Module != nil && pkg.Module.Main && pkg.Module.Dir != "" {
+			root = pkg.Module.Dir
+			break
+		}
+	}
+	return &loaded{src: src, dir: dir, root: root, patterns: patterns, pkgs: pkgs}, nil
+}
+
+// Dependency is a module the plugin depends on that imports grafana-app-sdk or plugin SDK v0.
+// It must move to v3 first, or be replaced.
+type Dependency struct {
+	Module  string   `json:"module"`
+	Version string   `json:"version,omitempty"`
+	Imports []string `json:"imports"`
+	// UsedAt are the plugin's own imports of the module's packages.
+	UsedAt []Pos `json:"usedAt,omitempty"`
+	// Replace says how the plugin can do without the module. Empty means the module has to move
+	// to v3 first.
+	Replace string `json:"replace,omitempty"`
+
+	onlyMain bool // only the plugin's own packages import the module
+}
+
+// grafanaApps is the path of Grafana's app modules, which hold the kinds of Grafana's own APIs.
+const grafanaApps = "github.com/grafana/grafana/apps/"
+
+// Report is the result of a check.
+type Report struct {
+	From    string  `json:"from"`
+	Title   string  `json:"title"`
+	Guide   string  `json:"guide"`
+	Verdict Verdict `json:"verdict"`
+	// Imports are the packages of the source SDK, plugin SDK v0 and Kubernetes that
+	// the plugin's own code imports.
+	Imports []Finding `json:"imports"`
+	// Symbols are uses of names that need more than a new import path.
+	Symbols []Finding `json:"symbols"`
+	// Dependencies are modules that still import grafana-app-sdk or plugin SDK v0.
+	Dependencies []Dependency `json:"dependencies"`
+	// Generated are generated files that use the source SDK. Regenerating them with
+	// the v3 CLI replaces them, so their uses are not listed.
+	Generated []string `json:"generated"`
+	// Copied are generated files that use the source SDK, outside the codegen config's
+	// goGenPath: code generated from kinds the plugin does not define, such as a copy of one of
+	// Grafana's kinds.
+	Copied []string `json:"copied"`
+	// Stale are generated files that v3 codegen no longer writes. Delete them after regenerating.
+	Stale []string `json:"stale"`
+	// Project are changes to files other than the Go packages: the codegen config, build
+	// scripts and go.mod.
+	Project []Finding `json:"project"`
+	// LoadErrors are errors from loading the packages. A plugin that does not build
+	// is checked only in part.
+	LoadErrors []string `json:"loadErrors,omitempty"`
+}
+
+// Check reports what a plugin uses of the source SDK and where each use goes in v3.
+// It changes nothing.
+func Check(opts Options) (*Report, error) {
+	l, err := load(opts)
+	if err != nil {
+		return nil, err
+	}
+	src, dir, root, pkgs, patterns := l.src, l.dir, l.root, l.pkgs, l.patterns
+	proj, err := scanProject(root, src.guide)
+	if err != nil {
+		return nil, err
+	}
 
 	c := &checker{
-		src:       src,
-		dir:       dir,
-		findings:  make(map[string]*Finding),
-		seen:      make(map[string]bool),
-		generated: make(map[string]bool),
-		errors:    make(map[string]bool),
+		src:        src,
+		dir:        root,
+		goGenPath:  proj.goGenPath,
+		findings:   make(map[string]*Finding),
+		seen:       make(map[string]bool),
+		generated:  make(map[string]bool),
+		copied:     make(map[string]bool),
+		stale:      make(map[string]bool),
+		importUses: make(map[string]map[Pos]bool),
+		chained:    make(map[token.Position]bool),
+		errors:     make(map[string]bool),
+	}
+	for _, s := range proj.stale {
+		c.stale[s] = true
 	}
 	for _, pkg := range pkgs {
 		for _, e := range pkg.Errors {
@@ -144,52 +200,77 @@ func Check(opts Options) (*Report, error) {
 		}
 		c.checkPackage(pkg)
 	}
+	// Mage files have a build tag, so packages.Load leaves them out. Only their imports matter.
+	fset := token.NewFileSet()
+	for _, name := range proj.mage {
+		file, err := parseImports(fset, name)
+		if err != nil {
+			c.errors[err.Error()] = true
+			continue
+		}
+		c.checkImports(fset, file, false)
+	}
 
 	deps, err := dependencies(dir, opts.Env, patterns)
 	if err != nil {
 		return nil, err
 	}
-	return c.report(deps), nil
+	for i := range deps {
+		d := &deps[i]
+		d.UsedAt = c.usesOf(d.Module)
+		if app, ok := strings.CutPrefix(d.Module, grafanaApps); ok && d.onlyMain && len(d.UsedAt) > 0 {
+			d.Replace = fmt.Sprintf("It holds the kinds of Grafana's %s app. Copy the kind's CUE from `apps/%s/kinds` in "+
+				"Grafana, keeping only what the plugin uses, generate it with the v3 CLI, and import the generated "+
+				"package instead, as the example apps do for the folder kind.", app, app)
+		}
+	}
+	r := c.report(deps)
+	r.Project = proj.findings
+	return r, nil
 }
 
 type checker struct {
-	src       *source
-	dir       string
-	findings  map[string]*Finding // by kind ("import" or "symbol") and name
-	seen      map[string]bool     // finding name and position, to drop the duplicates that test variants load
-	generated map[string]bool
-	errors    map[string]bool
+	src        *source
+	dir        string
+	goGenPath  string              // the codegen config's goGenPath, or empty if unknown
+	findings   map[string]*Finding // by kind ("import" or "symbol") and name
+	seen       map[string]bool     // finding name and position, to drop the duplicates that test variants load
+	generated  map[string]bool
+	copied     map[string]bool
+	stale      map[string]bool
+	importUses map[string]map[Pos]bool // every import of the plugin's own files, by path
+	chained    map[token.Position]bool // methods whose use is part of a chain with a rule of its own
+	errors     map[string]bool
 }
 
 func (c *checker) checkPackage(pkg *packages.Package) {
 	if pkg.Module != nil && !pkg.Module.Main {
 		return
 	}
+	gen := generatedFiles(pkg)
 	for _, file := range pkg.Syntax {
 		name := c.rel(pkg.Fset.Position(file.Package).Filename)
-		generated := ast.IsGenerated(file)
-		for _, spec := range file.Imports {
-			path, err := strconv.Unquote(spec.Path.Value)
-			if err != nil {
-				continue
-			}
-			r, ok := c.src.packageRule(path)
-			if !ok {
-				continue
-			}
-			if generated {
+		generated := gen[file]
+		usesSDK := c.checkImports(pkg.Fset, file, generated)
+		if generated {
+			switch {
+			case staleGenerated(name):
+				c.stale[name] = true
+			case !usesSDK:
+			case c.goGenPath != "" && !strings.HasPrefix(name, c.goGenPath):
+				c.copied[name] = true
+			default:
 				c.generated[name] = true
-				continue
 			}
-			r.Name = path
-			c.add("import", r, pkg.Fset.Position(spec.Pos()))
+			continue
 		}
-		if generated || pkg.TypesInfo == nil {
+		if pkg.TypesInfo == nil {
 			continue
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
+				c.checkChain(pkg, x)
 				c.checkSelector(pkg, x)
 			case *ast.CompositeLit:
 				c.checkCompositeLit(pkg, x)
@@ -197,6 +278,53 @@ func (c *checker) checkPackage(pkg *packages.Package) {
 			return true
 		})
 	}
+}
+
+// checkImports records file's imports, and adds those the rules cover unless the file is
+// generated. It reports whether the file imports a package the rules cover.
+func (c *checker) checkImports(fset *token.FileSet, file *ast.File, generated bool) bool {
+	covered := false
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+		pos := fset.Position(spec.Pos())
+		if c.importUses[path] == nil {
+			c.importUses[path] = make(map[Pos]bool)
+		}
+		c.importUses[path][Pos{File: c.rel(pos.Filename), Line: pos.Line}] = true
+		r, ok := c.src.packageRule(path)
+		if !ok {
+			continue
+		}
+		covered = true
+		if !generated {
+			r.Name = path
+			c.add("import", r, pos)
+		}
+	}
+	return covered
+}
+
+// usesOf returns where the plugin imports packages of module.
+func (c *checker) usesOf(module string) []Pos {
+	var ps []Pos
+	for path, uses := range c.importUses {
+		if path == module || strings.HasPrefix(path, module+"/") {
+			for p := range uses {
+				ps = append(ps, p)
+			}
+		}
+	}
+	sortPos(ps)
+	return ps
+}
+
+func sortPos(ps []Pos) {
+	slices.SortFunc(ps, func(a, b Pos) int {
+		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
+	})
 }
 
 // checkSelector looks up x.Sel: a package-level name, a method or a field.
@@ -207,23 +335,23 @@ func (c *checker) checkSelector(pkg *packages.Package, x *ast.SelectorExpr) {
 	if !ok {
 		// A qualified identifier, pkg.Name.
 		if obj := info.Uses[x.Sel]; obj != nil && obj.Pkg() != nil {
-			c.addSymbol(obj.Pkg().Path()+"."+obj.Name(), pos)
+			c.addSymbol(obj.Pkg().Path()+"."+obj.Name(), obj, pos)
 		}
 		return
 	}
 	obj := sel.Obj()
 	if fn, ok := obj.(*types.Func); ok {
-		c.addSymbol("*."+fn.Name(), pos)
+		c.addSymbol("*."+fn.Name(), nil, pos)
 		if recv := fn.Signature().Recv(); recv != nil {
 			if path, typ, ok := namedType(recv.Type()); ok {
-				c.addSymbol(path+"."+typ+"."+fn.Name(), pos)
+				c.addSymbol(path+"."+typ+"."+fn.Name(), nil, pos)
 			}
 		}
 		return
 	}
 	if len(sel.Index()) == 1 { // a field of the type itself, not a promoted one
 		if path, typ, ok := namedType(sel.Recv()); ok {
-			c.addSymbol(path+"."+typ+"."+obj.Name(), pos)
+			c.addSymbol(path+"."+typ+"."+obj.Name(), nil, pos)
 		}
 	}
 }
@@ -245,7 +373,7 @@ func (c *checker) checkCompositeLit(pkg *packages.Package, x *ast.CompositeLit) 
 			continue
 		}
 		if key, ok := kv.Key.(*ast.Ident); ok {
-			c.addSymbol(path+"."+typ+"."+key.Name, pkg.Fset.Position(key.Pos()))
+			c.addSymbol(path+"."+typ+"."+key.Name, nil, pkg.Fset.Position(key.Pos()))
 		}
 	}
 }
@@ -265,15 +393,54 @@ func namedType(t types.Type) (path, name string, ok bool) {
 	return obj.Pkg().Path(), obj.Name(), true
 }
 
-func (c *checker) addSymbol(name string, pos token.Position) {
-	r, ok := c.src.symbols[name]
-	if !ok {
+func (c *checker) addSymbol(name string, obj types.Object, pos token.Position) {
+	r, ok := c.src.symbolRule(name, obj)
+	if !ok || c.chained[pos] {
 		return
 	}
-	if method, ok := strings.CutPrefix(r.Name, "*."); ok {
-		r.Name = method + " (any type)"
-	}
 	c.add("symbol", r, pos)
+}
+
+// checkChain looks up a field or method of what a method returns, such as
+// obj.GetStaticMetadata().Name, which has a one-to-one replacement where the method alone does
+// not. Rules for chains are named "*.<Method>().<Name>" or "*.<Method>().<Method>().<Name>".
+// The method's own use is then not listed again.
+func (c *checker) checkChain(pkg *packages.Package, x *ast.SelectorExpr) {
+	// The calls x.Sel is chained to, from the outermost: in a.B().C().D, the calls C() and B().
+	names := []string{x.Sel.Name}
+	if sel, ok := pkg.TypesInfo.Selections[x]; ok && sel.Kind() == types.MethodVal {
+		names[0] += "()"
+	}
+	var methods []token.Position
+	for e := x.X; ; {
+		call, ok := e.(*ast.CallExpr)
+		if !ok || len(call.Args) > 0 {
+			break
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			break
+		}
+		if _, isMethod := pkg.TypesInfo.Selections[sel]; !isMethod {
+			break
+		}
+		pos := pkg.Fset.Position(sel.Sel.Pos())
+		if c.chained[pos] {
+			return // part of a longer chain that has a rule
+		}
+		names = append(names, sel.Sel.Name+"()")
+		methods = append(methods, pos)
+		e = sel.X
+	}
+	// The longest chain that ends at x.Sel and has a rule.
+	slices.Reverse(names) // from the innermost call to x.Sel
+	for i := range methods {
+		if r, ok := c.src.symbolRule("*."+strings.Join(names[i:], "."), nil); ok {
+			c.chained[methods[len(methods)-1-i]] = true
+			c.add("symbol", r, methods[len(methods)-1-i])
+			return
+		}
+	}
 }
 
 func (c *checker) add(kind string, r Rule, pos token.Position) {
@@ -286,9 +453,12 @@ func (c *checker) add(kind string, r Rule, pos token.Position) {
 	f := c.findings[key]
 	if f == nil {
 		f = &Finding{Name: r.Name, Action: r.Action, To: r.To, Note: r.Note}
-		if r.Guide != "" {
+		switch {
+		case strings.HasPrefix(r.Guide, "#"):
 			f.Guide = c.src.guide + r.Guide
-		} else if r.Action != ActionUnmapped && isV0(r.Name) {
+		case r.Guide != "":
+			f.Guide = r.Guide
+		case r.Action != ActionUnmapped && isV0(r.Name):
 			f.Guide = v0Guide
 		}
 		c.findings[key] = f
@@ -312,12 +482,13 @@ func (c *checker) report(deps []Dependency) *Report {
 		Symbols:      []Finding{},
 		Dependencies: deps,
 		Generated:    sortedKeys(c.generated),
+		Copied:       sortedKeys(c.copied),
+		Stale:        sortedKeys(c.stale),
+		Project:      []Finding{},
 		LoadErrors:   sortedKeys(c.errors),
 	}
 	for key, f := range c.findings {
-		slices.SortFunc(f.Uses, func(a, b Pos) int {
-			return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
-		})
+		sortPos(f.Uses)
 		if strings.HasPrefix(key, "import ") {
 			r.Imports = append(r.Imports, *f)
 		} else {
@@ -336,7 +507,7 @@ func (c *checker) report(deps []Dependency) *Report {
 	switch {
 	case has(ActionStay):
 		r.Verdict = VerdictStay
-	case len(deps) > 0:
+	case slices.ContainsFunc(deps, func(d Dependency) bool { return d.Replace == "" }):
 		r.Verdict = VerdictBlocked
 	case has(ActionDrop):
 		r.Verdict = VerdictDecide
@@ -348,7 +519,7 @@ func (c *checker) report(deps []Dependency) *Report {
 
 // actionOrder sorts findings with the most serious first.
 func actionOrder(a Action) int {
-	return slices.Index([]Action{ActionStay, ActionDrop, ActionMissing, ActionUnmapped, ActionManual, ActionMove}, a)
+	return slices.Index([]Action{ActionStay, ActionDrop, ActionMissing, ActionUnmapped, ActionManual, ActionRewrite, ActionMove}, a)
 }
 
 func sortedKeys(m map[string]bool) []string {
@@ -375,9 +546,25 @@ func dependencies(dir string, env, patterns []string) ([]Dependency, error) {
 	}
 	byModule := make(map[string]*Dependency)
 	imports := make(map[string]map[string]bool)
+	importedFrom := make(map[string]map[string]bool) // module path to the modules that import it
 	packages.Visit(pkgs, nil, func(p *packages.Package) {
 		m := p.Module
-		if m == nil || m.Main || isSDKModule(m.Path) {
+		if m == nil {
+			return
+		}
+		for _, q := range p.Imports {
+			if q.Module != nil && q.Module.Path != m.Path {
+				if importedFrom[q.Module.Path] == nil {
+					importedFrom[q.Module.Path] = make(map[string]bool)
+				}
+				from := m.Path
+				if m.Main {
+					from = "" // the plugin
+				}
+				importedFrom[q.Module.Path][from] = true
+			}
+		}
+		if m.Main || isSDKModule(m.Path) {
 			return
 		}
 		for path := range p.Imports {
@@ -394,6 +581,8 @@ func dependencies(dir string, env, patterns []string) ([]Dependency, error) {
 	deps := make([]Dependency, 0, len(byModule))
 	for path, d := range byModule {
 		d.Imports = sortedKeys(imports[path])
+		from := importedFrom[path]
+		d.onlyMain = len(from) == 1 && from[""]
 		deps = append(deps, *d)
 	}
 	slices.SortFunc(deps, func(a, b Dependency) int { return strings.Compare(a.Module, b.Module) })

@@ -3,6 +3,9 @@ package migrate
 import (
 	"fmt"
 	"io"
+	"path"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -12,99 +15,188 @@ const maxUses = 5
 // WriteMarkdown writes the report for a person or an agent to read.
 func (r *Report) WriteMarkdown(w io.Writer) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Migration check: %s to v3\n\n", r.Title)
+	r.writeVerdict(&b)
+	r.writeBlockers(&b)
+	r.writeTables(&b)
+	r.writeGenerated(&b)
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+func (r *Report) writeVerdict(b *strings.Builder) {
+	fmt.Fprintf(b, "# Migration check: %s to v3\n\n", r.Title)
 	switch r.Verdict {
 	case VerdictStay:
-		fmt.Fprintf(&b, "**Stay on %s.** The plugin uses what v3 does not have (see Blockers). "+
+		fmt.Fprintf(b, "**Stay on %s.** The plugin uses what v3 does not have (see Blockers). "+
 			"Port it only if it can do without them.\n", r.Title)
 	case VerdictDecide:
 		b.WriteString("**Port only if the app can do without what v3 does not have yet** (see What the app loses). " +
 			"Otherwise stay on grafana-app-sdk.\n")
 	case VerdictBlocked:
-		b.WriteString("**Blocked.** Modules the plugin depends on still use grafana-app-sdk or plugin SDK v0. " +
-			"They have to move to v3 first, or be replaced.\n")
+		b.WriteString("**Blocked.** Modules the plugin depends on still use grafana-app-sdk or plugin SDK v0, " +
+			"and have to move to v3 first (see Blockers).\n")
 	default:
-		fmt.Fprintf(&b, "**Ready to port**, with %d uses to change by hand.\n", r.manualCount())
+		b.WriteString("**Ready to port.**\n")
 	}
-	fmt.Fprintf(&b, "\nFollow the guide: %s\n", r.Guide)
+	fmt.Fprintf(b, "\nFollow the guide: %s\n", r.Guide)
+	fmt.Fprintf(b, "\nIn all: %s with a one-to-one replacement, %s to change by hand, and %s to regenerate.\n",
+		plural(r.moveCount(), "use"), plural(r.manualCount(), "use"), plural(len(r.generatedDirs()), "generated package"))
 
 	if len(r.LoadErrors) > 0 {
 		b.WriteString("\n## Load errors\n\nThe packages did not all load, so this report may be incomplete.\n\n")
 		for _, e := range r.LoadErrors {
-			fmt.Fprintf(&b, "- %s\n", e)
+			fmt.Fprintf(b, "- %s\n", e)
 		}
 	}
+}
 
-	var blockers []Finding
-	for _, f := range append(append([]Finding{}, r.Imports...), r.Symbols...) {
-		if f.Action == ActionStay {
+// writeBlockers writes what decides whether the plugin can move: blockers, modules to
+// replace and what the app loses.
+func (r *Report) writeBlockers(b *strings.Builder) {
+	var blockers, drops []Finding
+	for _, f := range slices.Concat(r.Imports, r.Symbols) {
+		switch f.Action {
+		case ActionStay:
 			blockers = append(blockers, f)
+		case ActionDrop:
+			drops = append(drops, f)
 		}
 	}
-	if len(blockers) > 0 || len(r.Dependencies) > 0 {
+	var blocking, replace []Dependency
+	for _, d := range r.Dependencies {
+		if d.Replace == "" {
+			blocking = append(blocking, d)
+		} else {
+			replace = append(replace, d)
+		}
+	}
+	if len(blockers) > 0 || len(blocking) > 0 {
 		b.WriteString("\n## Blockers\n\n")
 		for _, f := range blockers {
-			fmt.Fprintf(&b, "- `%s`: %s Used at %s.\n", shortName(f.Name), f.Note, uses(f.Uses))
+			fmt.Fprintf(b, "- %s: %s Used at %s.\n", shortName(f.Name), f.Note, uses(f.Uses))
 		}
-		for _, d := range r.Dependencies {
-			mod := d.Module
-			if d.Version != "" {
-				mod += "@" + d.Version
+		for _, d := range blocking {
+			fmt.Fprintf(b, "- Module `%s` imports %s. Move it to v3 first, or replace it.", d.versioned(), code(d.Imports))
+			if len(d.UsedAt) > 0 {
+				fmt.Fprintf(b, " Used at %s.", uses(d.UsedAt))
 			}
-			fmt.Fprintf(&b, "- Module `%s` imports %s. Move it to v3 first, or replace it.\n", mod, code(d.Imports))
+			b.WriteString("\n")
 		}
 	}
-
-	var drops []Finding
-	for _, f := range append(append([]Finding{}, r.Imports...), r.Symbols...) {
-		if f.Action == ActionDrop {
-			drops = append(drops, f)
+	if len(replace) > 0 {
+		b.WriteString("\n## Modules to replace\n\nThese modules import grafana-app-sdk or plugin SDK v0, " +
+			"and only the plugin imports them, so the plugin can do without them.\n\n")
+		for _, d := range replace {
+			fmt.Fprintf(b, "- `%s`: %s Used at %s.\n", d.versioned(), d.Replace, uses(d.UsedAt))
 		}
 	}
 	if len(drops) > 0 {
 		b.WriteString("\n## What the app loses\n\n")
 		for _, f := range drops {
-			fmt.Fprintf(&b, "- `%s`: %s Used at %s.\n", shortName(f.Name), f.Note, uses(f.Uses))
+			fmt.Fprintf(b, "- %s: %s Used at %s.\n", shortName(f.Name), f.Note, uses(f.Uses))
 		}
 	}
-
-	if countListed(r.Imports) > 0 {
-		b.WriteString("\n## Imports\n\n| Package | In v3 | Used at |\n| --- | --- | --- |\n")
-		for _, f := range r.Imports {
-			if listed(f) {
-				fmt.Fprintf(&b, "| `%s` | %s | %s |\n", f.Name, what(f), uses(f.Uses))
-			}
-		}
-	}
-
-	if countListed(r.Symbols) > 0 {
-		b.WriteString("\n## Names\n\n| Name | In v3 | Used at |\n| --- | --- | --- |\n")
-		for _, f := range r.Symbols {
-			if listed(f) {
-				fmt.Fprintf(&b, "| `%s` | %s | %s |\n", shortName(f.Name), what(f), uses(f.Uses))
-			}
-		}
-	}
-
-	if len(r.Generated) > 0 {
-		b.WriteString("\n## Generated files\n\nThese use the source SDK. Regenerate them with " +
-			"`grafana-plugin-sdk generate` from the v3 tools module, and delete the files it no longer writes:\n\n")
-		for _, f := range r.Generated {
-			fmt.Fprintf(&b, "- %s\n", f)
-		}
-	}
-	_, err := io.WriteString(w, b.String())
-	return err
 }
 
+// writeTables writes the imports, names and project files to change.
+func (r *Report) writeTables(b *strings.Builder) {
+	table := func(title, header string, fs []Finding, name func(Finding) string) {
+		if countListed(fs) == 0 {
+			return
+		}
+		fmt.Fprintf(b, "\n## %s\n\n| %s | In v3 | Used at |\n| --- | --- | --- |\n", title, header)
+		for _, f := range fs {
+			if listed(f) {
+				fmt.Fprintf(b, "| %s | %s | %s |\n", name(f), what(f), uses(f.Uses))
+			}
+		}
+	}
+	table("Imports", "Package", r.Imports, func(f Finding) string { return "`" + f.Name + "`" })
+	table("Names", "Name", r.Symbols, func(f Finding) string { return shortName(f.Name) })
+	table("Project files", "File", r.Project, func(f Finding) string { return f.Name })
+}
+
+// writeGenerated writes the generated packages to regenerate and the files to delete.
+func (r *Report) writeGenerated(b *strings.Builder) {
+	if len(r.Generated)+len(r.Copied)+len(r.Stale) == 0 {
+		return
+	}
+	b.WriteString("\n## Generated code\n")
+	list := func(intro string, items []string) {
+		if len(items) == 0 {
+			return
+		}
+		b.WriteString("\n" + intro + "\n\n")
+		for _, item := range items {
+			fmt.Fprintf(b, "- %s\n", item)
+		}
+	}
+	list("Regenerate these packages with `go tool grafana-plugin-sdk generate --source kinds`, after the codegen "+
+		"config changes above. Their uses of the source SDK are not listed.", dirs(r.Generated))
+	list("These packages are generated from kinds the plugin does not define: they are outside the codegen config's "+
+		"`goGenPath`. Copy each kind's CUE into the plugin and generate it with the v3 CLI, or change the code by hand. "+
+		"Their uses of the source SDK are not listed.", dirs(r.Copied))
+	list("Delete these files after regenerating: v3 codegen does not write them. It writes `constants_gen.go` and "+
+		"`<app>_manifest_gen.go` in place of `constants.go` and `<app>_manifest.go`, and no codecs or "+
+		"`types.metadata.gen.ts`.", r.Stale)
+}
+
+// manualCount is the number of uses to change by hand: in the code, the project files and the
+// imports of modules to replace.
 func (r *Report) manualCount() int {
 	n := 0
-	for _, f := range append(append([]Finding{}, r.Imports...), r.Symbols...) {
-		if f.Action != ActionMove && f.Action != ActionDrop {
+	for _, f := range slices.Concat(r.Imports, r.Symbols, r.Project) {
+		if f.Action != ActionMove && f.Action != ActionRewrite && f.Action != ActionDrop && f.Action != ActionStay {
+			n += len(f.Uses)
+		}
+	}
+	for _, d := range r.Dependencies {
+		if d.Replace != "" {
+			n += len(d.UsedAt)
+		}
+	}
+	return n
+}
+
+// moveCount is the number of uses with a one-to-one replacement: a new import path or name,
+// or a rewritten expression.
+func (r *Report) moveCount() int {
+	n := 0
+	for _, f := range slices.Concat(r.Imports, r.Symbols) {
+		if f.Action == ActionMove || f.Action == ActionRewrite {
 			n += len(f.Uses)
 		}
 	}
 	return n
+}
+
+// generatedDirs are the packages to regenerate.
+func (r *Report) generatedDirs() []string { return dirs(slices.Concat(r.Generated, r.Copied)) }
+
+// dirs returns the sorted directories of files.
+func dirs(files []string) []string {
+	var ds []string
+	for _, f := range files {
+		if d := path.Dir(f); !slices.Contains(ds, d) {
+			ds = append(ds, d)
+		}
+	}
+	slices.Sort(ds)
+	return ds
+}
+
+func (d Dependency) versioned() string {
+	if d.Version == "" {
+		return d.Module
+	}
+	return d.Module + "@" + d.Version
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return strconv.Itoa(n) + " " + noun + "s"
 }
 
 // listed reports whether a finding goes in the Imports and Names tables. Blockers and
@@ -121,16 +213,26 @@ func countListed(fs []Finding) int {
 	return n
 }
 
-// shortName drops the grafana-app-sdk module path from a name, as in resource.Kind.Read.
+// shortName formats a name as Markdown code without the SDK's module path, as in
+// `resource.Kind.Read`, and says what "*.Method" means.
 func shortName(name string) string {
-	return strings.TrimPrefix(name, appSDKPath+"/")
+	if expr, ok := strings.CutPrefix(name, "*."); ok {
+		return "`obj." + expr + "`"
+	}
+	if rest, ok := strings.CutPrefix(name, appSDKPath+"/"); ok {
+		return "`" + rest + "`"
+	}
+	if rest, ok := strings.CutPrefix(name, v0Path+"/"); ok && !strings.HasPrefix(rest, "v3/") {
+		return "`" + rest + "` (v0)"
+	}
+	return "`" + name + "`"
 }
 
 // what says what a finding becomes in v3.
 func what(f Finding) string {
 	var s string
 	switch f.Action {
-	case ActionMove:
+	case ActionMove, ActionRewrite:
 		s = "`" + f.To + "`"
 	case ActionStay:
 		s = "**Stay.** " + f.Note

@@ -12,6 +12,9 @@ type Action string
 const (
 	// ActionMove is the same API under a new import path or name.
 	ActionMove Action = "move"
+	// ActionRewrite is an expression with a one-to-one replacement, such as
+	// obj.GetStaticMetadata().Name, which is obj.GetName().
+	ActionRewrite Action = "rewrite"
 	// ActionManual needs a change by hand.
 	ActionManual Action = "manual"
 	// ActionMissing has no v3 equivalent yet.
@@ -32,13 +35,14 @@ type Rule struct {
 	// "<import path>.<Type>.<Member>" for a field or method; or "*.<Method>" for a
 	// method of that name on any type.
 	Name string
-	// To is the v3 import path or name, for ActionMove.
+	// To is the v3 import path or name, for ActionMove, or the replacement, for ActionRewrite.
 	To string
 	// Action is what to do with a use.
 	Action Action
 	// Note says what to do, for actions other than ActionMove.
 	Note string
-	// Guide is the anchor of the guide section that explains the change, such as "#imports".
+	// Guide is the section of the guide that explains the change: an anchor in the source's
+	// guide, such as "#imports", or the URL of a section in another guide.
 	Guide string
 }
 
@@ -129,6 +133,20 @@ func newAppSDKSource() *source {
 	rule := func(name string, action Action, note, guide string) Rule {
 		return Rule{Name: name, Action: action, Note: note, Guide: guide}
 	}
+	rewrite := func(name, to string) Rule {
+		return Rule{Name: name, To: to, Action: ActionRewrite, Guide: "#objects-and-metadata"}
+	}
+	// each is a rule for each name in package pkg.
+	each := func(pkg string, action Action, note, guide string, names ...string) []Rule {
+		out := make([]Rule, 0, len(names))
+		for _, n := range names {
+			out = append(out, rule(p+"/"+pkg+"."+n, action, note, guide))
+		}
+		return out
+	}
+	symbolMove := func(name, to, guide string) Rule {
+		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: guide}
+	}
 	const (
 		noEvents    = "v3 delivers no resource events yet. Port only if the app can do without it: leave it unwired with a `TODO(resourcebus)` comment, and say in the plan what the app loses."
 		noOperator  = "The app runs its own operator or informers, which v3 does not have."
@@ -139,6 +157,14 @@ func newAppSDKSource() *source {
 		noAdmission = "Implement `pluginproto.AdmissionServiceServer` with the generated requests and responses, and set `Config.Handlers.Admission`."
 		accessor    = "Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`."
 		tracer      = "Removed: `plugin.Run` sets up tracing. Use `otel.Tracer(name)`."
+		kubeConfig  = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
+		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `Config.Handlers.Conversion`."
+		customRoute = "Serve routes as an `http.Handler` with `routes.NewRouteHandler`, set in `Config.Handlers.RouteHandler`. Read the call with `routes.RequestFromContext(ctx)`."
+		runners     = "Register background tasks in `Config.Runners`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle."
+		manifestLoc = "Removed: `app.Manifest` holds only `ManifestData`. Use the generated `LocalManifest()` where manifest data is needed."
+		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
+		noCRDs      = "CRDs are not in v3."
+		idToken     = "Removed: the caller is in the context (`types.AuthInfoFrom(ctx)`), and `grafanaclient` exchanges tokens for outgoing calls."
 	)
 
 	packages := []Rule{
@@ -204,16 +230,85 @@ func newAppSDKSource() *source {
 		rule(p+"/app.NewAPIServerManifest", ActionManual, "Removed: use the generated `LocalManifest()` where manifest data is needed.", "#imports"),
 		rule(p+"/app.NewOnDiskManifest", ActionManual, "Removed: use the generated `LocalManifest()` where manifest data is needed.", "#imports"),
 		rule(p+"/app.ManifestLocation", ActionManual, "Removed: `app.Manifest` holds only `ManifestData`.", "#imports"),
-		rule(p+"/plugin.WithKubeConfig", ActionManual, "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.", "#imports"),
-		rule(p+"/plugin.WithClientGenerator", ActionManual, "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.", "#imports"),
+		rule(p+"/app.SpecificConfig", ActionManual, noApp, "#imports"),
+		rule(p+"/app.ErrNotImplemented", ActionManual, "Removed: leave the handler unset in `Config.Handlers`.", "#what-changes"),
+		rule(p+"/app.GetCRDOpenAPISchema", ActionMissing, noCRDs, "#not-in-v3"),
+		rule(p+"/app.ManifestLocationFilePath", ActionManual, manifestLoc, "#imports"),
+		rule(p+"/app.ManifestLocationType", ActionManual, manifestLoc, "#imports"),
+		rule(p+"/plugin.WithKubeConfig", ActionManual, kubeConfig, "#imports"),
+		rule(p+"/plugin.WithClientGenerator", ActionManual, kubeConfig, "#imports"),
+		rule(p+"/plugin.BuildClientGenerator", ActionManual, kubeConfig, "#imports"),
+		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
+		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
+		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set `Config.PluginID`, or leave it empty to use the plugin ID from build info.", "#background-work-and-health"),
+		rule(p+"/plugin.Run", ActionManual, "Call `plugin.RunConfig(plugin.Config{...})` with the handlers set, or `plugin.Run` with a function that returns the `Config`.", "#what-changes"),
+		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
+		rule(p+"/plugin.RunOption", ActionManual, "Options are fields of `plugin.Config`: call `plugin.RunConfig(plugin.Config{...})`.", "#what-changes"),
+		rule(p+"/plugin.EnvVarTarget", ActionManual, "Set `Config.Targets`, or `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
+		symbolMove("/plugin.TokenExchangeAudiences", "/app.TokenExchangeAudiences", "#imports"),
 		rule(p+"/plugin.NewLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),
+		rule(p+"/plugin.PluginLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),
 		rule(p+"/plugin.WithAppFunc", ActionManual, "Move the v2 handlers to routes and a v3 health check.", "#imports"),
 		rule(p+"/plugin.WithManageOpts", ActionManual, "Move the v2 handlers to routes and a v3 health check.", "#imports"),
 		rule(p+"/simple.SetTraceProvider", ActionManual, tracer, "#imports"),
 		rule(p+"/k8s.SetTracer", ActionManual, tracer, "#imports"),
-		rule(p+"/metrics.Provider", ActionManual, "Register collectors with `metrics.Register` on `prometheus.DefaultRegisterer`.", "#imports"),
-		rule(p+"/k8s.Converter", ActionManual, "Implement `pluginproto.ConversionServiceServer` and set `Config.Handlers.Conversion`.", "#imports"),
-		rule(p+"/k8s.RawKind", ActionManual, "Implement `pluginproto.ConversionServiceServer` and set `Config.Handlers.Conversion`.", "#imports"),
+	}
+	symbols = append(symbols, each("metrics", ActionManual, "Register collectors with `metrics.Register` on `prometheus.DefaultRegisterer`.", "#imports",
+		"Provider", "Exporter", "ExporterConfig")...)
+	symbols = append(symbols, each("k8s", ActionManual, noConvert, "#imports", "Converter", "RawKind")...)
+	symbols = append(symbols, each("app", ActionManual, noConvert, "#imports", "ConversionRequest", "RawObject")...)
+
+	// Routes.
+	symbols = append(symbols, each("app", ActionManual, customRoute, "#what-changes",
+		"RouteHandlerProvider", "CustomRouteRequest", "CustomRouteResponseWriter")...)
+	symbols = append(symbols, each("k8s", ActionManual, customRoute, "#what-changes",
+		"CustomRouteHandler", "NewCustomRouteHandler", "CustomRouteHandlerConfig")...)
+	symbols = append(symbols, rule(p+"/k8s.CustomRouteCaller", ActionManual, "Use the generated client's route methods, or `resourceclient.CustomRouteClient`.", "#resource-clients"))
+	symbols = append(symbols, each("resource", ActionManual,
+		"Removed: read the call with `routes.RequestFromContext(ctx)`. Its `GetResource()` supplies the parent and secure values.", "#what-changes",
+		"RouteRequestInfo", "WithRouteRequestInfo", "RouteRequestInfoFrom")...)
+
+	// Runners.
+	symbols = append(symbols, each("app", ActionManual, runners, "#background-work-and-health",
+		"Runnable", "MultiRunner", "NewMultiRunner", "SingletonRunner", "NewSingletonRunner", "DynamicMultiRunner", "NewDynamicMultiRunner",
+		"NamedRunnerProvider", "RunnableCollectorDefaultErrorHandler", "ErrOtherRunStopped", "ErrRunnerExitTimeout")...)
+
+	// Connecting to Grafana.
+	symbols = append(symbols, each("k8s", ActionManual, idToken, "#background-work-and-health",
+		"ContextWithIDToken", "IDTokenFromContext")...)
+	symbols = append(symbols, each("k8s", ActionManual, kubeConfig, "#imports",
+		"NewTokenExchangeRestConfig", "NewTokenExchangeRemoteRestConfig", "RemoteRestConfig", "TokenExchangeCredentials",
+		"RemoteServiceTarget", "TLSConfig", "NewClientWithRESTInterface")...)
+
+	// Schemas.
+	symbols = append(symbols,
+		symbolMove("/resource.WithPlural", "/resource.WithResource", "#objects-and-metadata"))
+	symbols = append(symbols, each("resource", ActionManual,
+		"Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one.", "#objects-and-metadata",
+		"WithScope", "SchemaScope", "NamespacedScope", "ClusterScope")...)
+	symbols = append(symbols, each("resource", ActionManual, "Use a slice of `resource.Kind`.", "#what-changes",
+		"SchemaGroup", "SimpleSchemaGroup", "NewSimpleSchemaGroup", "KindCollection")...)
+	symbols = append(symbols, each("resource", ActionManual, accessor, "#objects-and-metadata",
+		"StaticMetadata", "CommonMetadata", "ObjectMetadataOption")...)
+	symbols = append(symbols, each("resource", ActionManual, annotations, "#objects-and-metadata",
+		"AnnotationPrefix", "AnnotationUpdateTimestamp", "ReadGrafanaAnnotation", "WriteGrafanaAnnotation",
+		"GetGrafanaAnnotationField", "SanitizeAnnotationFieldName", "ErrAnnotationMissing")...)
+	symbols = append(symbols, each("resource", ActionManual, `Use the subresource's name as a string, such as "status".`, "#objects-and-metadata",
+		"SubresourceName", "MapSubresourceCatalog")...)
+	symbols = append(symbols, each("resource", ActionDrop, "The clients have no `Watch`. "+noEvents, "#not-in-v3",
+		"WatchEvent", "WatchOptions", "WatchResponse")...)
+	symbols = append(symbols, each("resource", ActionManual, noStore, "#objects-and-metadata",
+		"StoreListOptions", "SimpleStoreMetadata", "SimpleStoreObject")...)
+	symbols = append(symbols, each("k8s", ActionMissing, noCRDs, "#not-in-v3",
+		"NewManager", "ResourceManager", "CustomResourceDefinition", "CustomResourceDefinitionSpec")...)
+	symbols = append(symbols, rule(p+"/resource.RegisterSchemaOptions", ActionMissing, noCRDs, "#not-in-v3"))
+
+	symbols = append(symbols, []Rule{
+
+		// Generated app-sdk manifest type associations are not used by Grafana Router.
+		rule(p+"/app/manifestdata.GoTypeAssociator", ActionManual, "Regenerate manifests and use LocalManifest(); Grafana Router does not need Go type associations.", "#manifest-type-associations"),
+		rule(p+"/app/manifestdata.NewGoTypeAssociator", ActionManual, "Use LocalManifest() for registration and generated kind helpers directly.", "#manifest-type-associations"),
 
 		// Admission.
 		rule(p+"/resource.AdmissionRequest", ActionManual, noAdmission, "#imports"),
@@ -221,6 +316,17 @@ func newAppSDKSource() *source {
 		rule(p+"/resource.MutatingAdmissionController", ActionManual, noAdmission, "#imports"),
 		rule(p+"/resource.SimpleValidatingAdmissionController", ActionManual, noAdmission, "#imports"),
 		rule(p+"/resource.SimpleMutatingAdmissionController", ActionManual, noAdmission, "#imports"),
+	}...)
+	symbols = append(symbols, each("resource", ActionManual, noAdmission, "#imports",
+		"AdmissionAction", "AdmissionActionCreate", "AdmissionActionUpdate", "AdmissionActionDelete", "AdmissionActionConnect",
+		"AdmissionUserInfo", "AdmissionError", "MutatingResponse")...)
+	symbols = append(symbols, each("app", ActionManual, noAdmission, "#imports",
+		"AdmissionRequest", "MutatingResponse", "ValidatingAdmissionController", "MutatingAdmissionController")...)
+	symbols = append(symbols, each("k8s", ActionManual, noAdmission, "#imports",
+		"NewWebhookServer", "WebhookServer", "WebhookServerConfig", "WebhookHandler", "WebhookHandlerConfig", "ConfigureWebhookHandler",
+		"OpinionatedMutatingAdmissionController", "OpinionatedValidatingAdmissionController", "SimpleAdmissionError", "ManifestRequiresWebhooks")...)
+
+	symbols = append(symbols, []Rule{
 
 		// Stores and clients.
 		rule(p+"/resource.Store", ActionManual, noStore, "#objects-and-metadata"),
@@ -253,12 +359,26 @@ func newAppSDKSource() *source {
 		rule(p+"/resource.Kind.Read", ActionManual, noCodec, "#objects-and-metadata"),
 		rule(p+"/resource.Kind.Write", ActionManual, noCodec, "#objects-and-metadata"),
 
-		// Object metadata, on generated kinds as well as app-sdk's own types.
+		// Object metadata, on generated kinds as well as app-sdk's own types. Both are a
+		// metav1.Object in v3.
+		rewrite("*.GetStaticMetadata().Name", "obj.GetName()"),
+		rewrite("*.GetStaticMetadata().Namespace", "obj.GetNamespace()"),
+		rewrite("*.GetStaticMetadata().Identifier().Name", "obj.GetName()"),
+		rewrite("*.GetStaticMetadata().Identifier().Namespace", "obj.GetNamespace()"),
+		rewrite("*.GetStaticMetadata().Identifier()", "resource.IdentifierOf(obj)"),
+		rewrite("*.GetStaticMetadata().FullIdentifier()", "resource.FullIdentifierOf(obj)"),
+		rewrite("*.GetStaticMetadata().Group", "resource.FullIdentifierOf(obj).Group"),
+		rewrite("*.GetStaticMetadata().Version", "resource.FullIdentifierOf(obj).Version"),
+		rewrite("*.GetStaticMetadata().Kind", "resource.FullIdentifierOf(obj).Kind"),
 		rule("*.GetStaticMetadata", ActionManual, accessor, "#objects-and-metadata"),
 		rule("*.SetStaticMetadata", ActionManual, "Use `SetName`, `SetNamespace` and `SetGroupVersionKind` on the typed object.", "#objects-and-metadata"),
 		rule("*.GetCommonMetadata", ActionManual, accessor, "#objects-and-metadata"),
 		rule("*.SetCommonMetadata", ActionManual, accessor, "#objects-and-metadata"),
-	}
+	}...)
+
+	v0Packages, v0Symbols := v0Rules()
+	packages = append(packages, v0Packages...)
+	symbols = append(symbols, v0Symbols...)
 
 	s := &source{
 		name:     "app-sdk",

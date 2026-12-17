@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"slices"
 	"strings"
 
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -126,48 +125,4 @@ func mergeExternalRoutes(target *app.ManifestVersionRoutes, source app.ManifestV
 		maps.Copy(target.Schemas, source.Schemas)
 	}
 	return nil
-}
-
-// Imported operations have no generated request/response types. Exclude them
-// from Go associations, including operations that override a CUE definition.
-func manifestTypeVersions(manifest codegen.AppManifest, data *app.ManifestData) ([]app.ManifestVersion, map[string]bool) {
-	versions := make([]app.ManifestVersion, len(data.Versions))
-	copy(versions, data.Versions)
-	imported := make(map[string]bool)
-	for idx, version := range manifest.Versions() {
-		routes := externalRoutes(version)
-		if len(routes.Cluster)+len(routes.Namespaced)+len(routes.Schemas) == 0 {
-			continue
-		}
-		imported[version.Name()] = true
-		versions[idx].Kinds = slices.Clone(versions[idx].Kinds)
-		for kindIdx := range versions[idx].Kinds {
-			kind := &versions[idx].Kinds[kindIdx]
-			kind.Routes = withoutExternalOperations(kind.Routes, externalKindRoutes(*kind, routes))
-		}
-		versionRoutes := &versions[idx].Routes //nolint:staticcheck // Routes is deprecated but still drives generated Go associations
-		versionRoutes.Cluster = withoutExternalOperations(versionRoutes.Cluster, routes.Cluster)
-		versionRoutes.Namespaced = withoutExternalOperations(versionRoutes.Namespaced, routes.Namespaced)
-	}
-	return versions, imported
-}
-
-func withoutExternalOperations(paths, external map[string]spec3.PathProps) map[string]spec3.PathProps {
-	result := maps.Clone(paths)
-	for path, source := range external {
-		props := result[path]
-		targets := []**spec3.Operation{&props.Get, &props.Put, &props.Post, &props.Delete, &props.Options, &props.Head, &props.Patch, &props.Trace}
-		operations := []*spec3.Operation{source.Get, source.Put, source.Post, source.Delete, source.Options, source.Head, source.Patch, source.Trace}
-		for idx, op := range operations {
-			if op != nil {
-				*targets[idx] = nil
-			}
-		}
-		if len(getRouteNames(&props)) == 0 && props.Trace == nil {
-			delete(result, path)
-			continue
-		}
-		result[path] = props
-	}
-	return result
 }

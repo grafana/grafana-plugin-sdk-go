@@ -8,5 +8,5 @@ vendor/
 .env
 .env.*
 
-# Left behind when TestMigrateFromV3MovesOldNames is interrupted
+# Left behind when TestFixMovesOldNames is interrupted
 tools/cmd/grafana-plugin-sdk/fixme*/

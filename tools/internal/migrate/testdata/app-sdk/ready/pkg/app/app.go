@@ -16,5 +16,7 @@ func Run(c resource.Client, kind resource.Kind) error {
 		return err
 	}
 	_ = obj.GetStaticMetadata()
+	_ = obj.GetStaticMetadata().Name + obj.GetStaticMetadata().Identifier().Namespace
+	_ = obj.GetStaticMetadata().Identifier()
 	return plugin.Run(plugin.WithKubeConfig("kubeconfig"))
 }

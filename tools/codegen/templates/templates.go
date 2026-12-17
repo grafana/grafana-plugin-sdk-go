@@ -7,14 +7,12 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"text/template"
 
-	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
@@ -192,21 +190,9 @@ func WriteWrappedType(metadata WrappedTypeMetadata, out io.Writer) error {
 }
 
 type ManifestGoFileMetadata struct {
-	Package              string
-	Repo                 string
-	CodegenPath          string
-	KindsAreGrouped      bool
-	ManifestData         app.ManifestData
-	TypeVersions         []app.ManifestVersion
-	OpenAPIVersions      map[string]bool
-	CodegenManifestGroup string
-}
-
-func (m ManifestGoFileMetadata) GeneratedTypeVersions() []app.ManifestVersion {
-	if m.TypeVersions != nil {
-		return m.TypeVersions
-	}
-	return m.ManifestData.Versions
+	OpenAPIVersions map[string]bool
+	Package         string
+	ManifestData    app.ManifestData
 }
 
 func (ManifestGoFileMetadata) ToAdmissionOperationName(input app.AdmissionOperation) string {
@@ -238,111 +224,6 @@ func (ManifestGoFileMetadata) ToJSONBacktickString(input any) string {
 
 func (ManifestGoFileMetadata) ToPackageName(input string) string {
 	return ToPackageName(input)
-}
-
-func (ManifestGoFileMetadata) KindToPackageName(input string) string {
-	return ToPackageName(strings.ToLower(input))
-}
-
-func (m ManifestGoFileMetadata) GetPackageName(kind, version string) string {
-	if m.KindsAreGrouped {
-		return ToPackageName(version)
-	}
-	return fmt.Sprintf("%s%s", m.KindToPackageName(kind), ToPackageName(version))
-}
-
-func (ManifestGoFileMetadata) GroupToPackageName(input string) string {
-	return ToPackageName(strings.Split(input, ".")[0])
-}
-
-func (ManifestGoFileMetadata) GoKindName(kind string) string {
-	if len(kind) > 0 {
-		return strings.ToUpper(kind[:1]) + kind[1:]
-	}
-	return strings.ToUpper(kind)
-}
-
-func (ManifestGoFileMetadata) ExportedFieldName(name string) string {
-	sanitized := regexp.MustCompile("[^A-Za-z0-9_]").ReplaceAllString(name, "")
-	if len(sanitized) > 1 {
-		return strings.ToUpper(sanitized[:1]) + sanitized[1:]
-	}
-	return strings.ToUpper(sanitized)
-}
-
-func (m ManifestGoFileMetadata) Packages() []string {
-	pkgs := make([]string, 0)
-	if m.KindsAreGrouped {
-		gvs := make(map[string]string)
-		for _, v := range m.GeneratedTypeVersions() {
-			routes := v.Routes //nolint:staticcheck // Routes is deprecated but still decides which version packages are imported
-			if m.OpenAPIVersions[v.Name] && len(v.Kinds)+len(routes.Cluster)+len(routes.Namespaced) == 0 {
-				continue
-			}
-			gvs[fmt.Sprintf("%s/%s", m.GroupToPackageName(m.CodegenManifestGroup), ToPackageName(v.Name))] = ToPackageName(v.Name)
-		}
-		for pkg, alias := range gvs {
-			pkgs = append(pkgs, fmt.Sprintf("%s \"%s\"", alias, filepath.Join(m.Repo, m.CodegenPath, pkg)))
-		}
-	} else {
-		for _, v := range m.GeneratedTypeVersions() {
-			for _, k := range v.Kinds {
-				pkgs = append(pkgs, fmt.Sprintf("%s%s \"%s\"", m.KindToPackageName(k.Kind), ToPackageName(v.Name), filepath.Join(m.Repo, m.CodegenPath, m.KindToPackageName(k.Kind), ToPackageName(v.Name))))
-			}
-			routes := v.Routes //nolint:staticcheck // Routes is deprecated but still decides which version packages are imported
-			if len(routes.Namespaced) > 0 || len(routes.Cluster) > 0 {
-				pkgs = append(pkgs, fmt.Sprintf("%s \"%s\"", ToPackageName(v.Name), filepath.Join(m.Repo, m.CodegenPath, m.GroupToPackageName(m.CodegenManifestGroup), ToPackageName(v.Name))))
-			}
-		}
-	}
-	// Sort for consistent output
-	slices.Sort(pkgs)
-	return pkgs
-}
-
-// ReturnsKind returns true if the operation responds with the resource of a kind of the version, by
-// referencing its schema (responseKind), rather than with a response type of its own. No Go response
-// type is generated for such an operation.
-func (ManifestGoFileMetadata) ReturnsKind(version app.ManifestVersion, op *spec3.Operation) bool {
-	if op == nil || op.Responses == nil {
-		return false
-	}
-	responses := make([]*spec3.Response, 0, len(op.Responses.StatusCodeResponses)+1)
-	responses = append(responses, op.Responses.Default)
-	for _, r := range op.Responses.StatusCodeResponses {
-		responses = append(responses, r)
-	}
-	for _, r := range responses {
-		if r == nil {
-			continue
-		}
-		for _, content := range r.Content {
-			if content == nil || content.Schema == nil {
-				continue
-			}
-			ref, found := strings.CutPrefix(content.Schema.Ref.String(), "#/components/schemas/")
-			if found && slices.ContainsFunc(version.Kinds, func(k app.ManifestVersionKind) bool { return k.Kind == ref }) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// HasQueryParams returns true if the operation declares a query parameter, which is the only kind of
-// parameter that has a generated Go request params type.
-func (ManifestGoFileMetadata) HasQueryParams(op *spec3.Operation) bool {
-	if op == nil {
-		return false
-	}
-	return slices.ContainsFunc(op.Parameters, func(p *spec3.Parameter) bool { return p != nil && p.In == "query" })
-}
-
-func (ManifestGoFileMetadata) StripLeadingSlash(path string) string {
-	for len(path) > 0 && path[0] == '/' {
-		path = path[1:]
-	}
-	return path
 }
 
 // HasVersionSchemas reports whether any kind has a resource or health details schema.
