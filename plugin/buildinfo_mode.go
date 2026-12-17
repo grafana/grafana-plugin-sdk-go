@@ -8,18 +8,19 @@ import (
 	"sync"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/cmdflag"
 )
 
 var (
-	buildInfoMode *bool
-	versionMode   *bool
+	buildInfoMode func() bool
+	versionMode   func() bool
 
 	// registerInfoFlags adds -buildinfo and -version to the command line when
 	// the plugin is served, not when the package is imported, so hosts that
 	// import the package for its types keep their own flags.
 	registerInfoFlags = sync.OnceFunc(func() {
-		buildInfoMode = flag.Bool("buildinfo", false, "print build info and exit")
-		versionMode = flag.Bool("version", false, "print version and exit")
+		buildInfoMode = cmdflag.Bool("buildinfo", "print build info and exit")
+		versionMode = cmdflag.Bool("version", "print version and exit")
 	})
 )
 
@@ -29,7 +30,7 @@ func infoModeEnabled() bool {
 	if !flag.Parsed() {
 		flag.Parse()
 	}
-	return *buildInfoMode || *versionMode
+	return buildInfoMode() || versionMode()
 }
 
 // runInfoMode prints the build info as JSON (-buildinfo) or just the version (-version).
@@ -45,7 +46,7 @@ func runInfoMode() error {
 	if err != nil {
 		return fmt.Errorf("marshal build info: %w", err)
 	}
-	if *versionMode {
+	if versionMode() {
 		fmt.Println(bi.Version)
 	} else {
 		fmt.Println(string(bib))
