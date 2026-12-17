@@ -19,16 +19,17 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/cmdflag"
 )
 
 var (
-	standaloneEnabled *bool
+	standaloneEnabled func() bool
 
 	// registerFlags adds -standalone to the command line when the plugin is
 	// served, not when the package is imported, so hosts that import the SDK
 	// for its types keep their own flags.
 	registerFlags = sync.OnceFunc(func() {
-		standaloneEnabled = flag.Bool("standalone", false, "should this run standalone")
+		standaloneEnabled = cmdflag.Bool("standalone", "should this run standalone")
 	})
 
 	errStandaloneFileNotFound = errors.New("standalone.txt file not found")
@@ -56,7 +57,7 @@ func ServerModeEnabled(pluginID string) (ServerSettings, bool) {
 	registerFlags()
 	flag.Parse() // Parse the flags so that we can check values for -standalone
 
-	if *standaloneEnabled {
+	if standaloneEnabled() {
 		s, err := serverSettings(pluginID)
 		if err != nil {
 			log.Printf("Error: %s", err.Error())

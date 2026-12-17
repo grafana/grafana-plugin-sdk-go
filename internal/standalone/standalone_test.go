@@ -25,12 +25,12 @@ func TestServerModeEnabled(t *testing.T) {
 		testDataDir, err := filepath.Abs("testdata")
 		require.NoError(t, err)
 
+		registerFlags()
 		before := standaloneEnabled
 		t.Cleanup(func() {
 			standaloneEnabled = before
 		})
-		truthy := true
-		standaloneEnabled = &truthy
+		standaloneEnabled = func() bool { return true }
 
 		settings, enabled := ServerModeEnabled(pluginID)
 		require.True(t, enabled)

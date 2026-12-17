@@ -490,15 +490,17 @@ func TestRunConfiguration(t *testing.T) {
 }
 
 func TestRunInfoSkipsConstruction(t *testing.T) {
-	oldInfo, oldVersion := *buildInfoMode, *versionMode
+	registerInfoFlags()
+	oldInfo, oldVersion := buildInfoMode, versionMode
 	oldGetter := buildinfo.GetBuildInfo
 	t.Cleanup(func() {
-		*buildInfoMode, *versionMode = oldInfo, oldVersion
+		buildInfoMode, versionMode = oldInfo, oldVersion
 		buildinfo.GetBuildInfo = oldGetter
 	})
 	for _, mode := range []string{"version", "buildinfo"} {
 		for _, fail := range []bool{false, true} {
-			*versionMode, *buildInfoMode = mode == "version", mode == "buildinfo"
+			versionMode = func() bool { return mode == "version" }
+			buildInfoMode = func() bool { return mode == "buildinfo" }
 			infoErr := errors.New("build info unavailable")
 			buildinfo.GetBuildInfo = func() (buildinfo.Info, error) {
 				if fail {
