@@ -87,9 +87,9 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 //
 // Keys from GF_JWKS_URL are fetched again every 5 minutes, so a key removed
 // from the set stops working within 5 minutes, and at most once a minute for a
-// token whose key ID is not in the set. Once the keys are 5 minutes old, tokens
-// are rejected until a fetch succeeds. The fetch follows redirects only within
-// the URL's origin.
+// token whose key ID is not in the set. While fetches fail, the last keys are
+// used until they are an hour old; then tokens are rejected until a fetch
+// succeeds. The fetch follows redirects only within the URL's origin.
 func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
 	keysURL := env.Get(env.JWKSURL)
 	keysJSON := env.Get(env.JWKS)

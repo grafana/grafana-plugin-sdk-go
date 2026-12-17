@@ -114,24 +114,52 @@ func TestRemoteKeysFetchFailure(t *testing.T) {
 	_, err := keys.Get(ctx, "a")
 	require.NoError(t, err)
 
-	// Once the keys are 5 minutes old, they are not used if a fetch fails.
+	// While fetches fail, the last keys are still used.
 	server.set(http.StatusInternalServerError, "")
 	clock.Advance(jwksRefreshInterval)
+	got, err := keys.Get(ctx, "a")
+	require.NoError(t, err)
+	require.Equal(t, "a", got.KeyID)
+	require.EqualValues(t, 2, server.fetches.Load())
+
+	// Requests right after a failed fetch do not fetch again. A key ID that
+	// is not in the last keys cannot be checked.
 	_, err = keys.Get(ctx, "a")
+	require.NoError(t, err)
+	_, err = keys.Get(ctx, "unknown")
 	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
 	require.False(t, authn.IsUnauthenticatedErr(err), "a failed fetch is not an invalid token")
 	require.EqualValues(t, 2, server.fetches.Load())
 
-	// Requests right after a failed fetch do not fetch again.
-	_, err = keys.Get(ctx, "a")
-	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
-	require.EqualValues(t, 2, server.fetches.Load())
-
-	server.set(http.StatusOK, testJWKS(t, a))
+	// After the retry interval, each request fetches again.
 	clock.Advance(jwksRetryInterval)
 	_, err = keys.Get(ctx, "a")
 	require.NoError(t, err)
 	require.EqualValues(t, 3, server.fetches.Load())
+
+	// Once the keys are an hour old, they are not used.
+	clock.Advance(jwksMaxStale - jwksRefreshInterval)
+	_, err = keys.Get(ctx, "a")
+	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
+	require.False(t, authn.IsUnauthenticatedErr(err), "a failed fetch is not an invalid token")
+	require.EqualValues(t, 4, server.fetches.Load())
+
+	// The first successful fetch replaces them.
+	server.set(http.StatusOK, testJWKS(t, testPublicKey(t, "b")))
+	clock.Advance(jwksRetryInterval)
+	_, err = keys.Get(ctx, "b")
+	require.NoError(t, err)
+	_, err = keys.Get(ctx, "a")
+	require.ErrorIs(t, err, authn.ErrInvalidSigningKey)
+	require.EqualValues(t, 5, server.fetches.Load())
+}
+
+func TestRemoteKeysFirstFetchFails(t *testing.T) {
+	server := newJWKSServer(t, "")
+	server.set(http.StatusServiceUnavailable, "")
+	_, err := newRemoteKeys(server.URL).Get(context.Background(), "a")
+	require.ErrorIs(t, err, authn.ErrFetchingSigningKey)
+	require.False(t, authn.IsUnauthenticatedErr(err))
 }
 
 func TestRemoteKeysRedirects(t *testing.T) {

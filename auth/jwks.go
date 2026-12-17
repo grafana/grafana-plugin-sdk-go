@@ -19,9 +19,13 @@ import (
 )
 
 const (
-	// jwksRefreshInterval is how long fetched keys are used. A key removed
-	// from the set stops working by then.
+	// jwksRefreshInterval is how long fetched keys are used before they are
+	// fetched again. A key removed from the set stops working by then.
 	jwksRefreshInterval = 5 * time.Minute
+	// jwksMaxStale is how long fetched keys are still used while fetches
+	// fail, so that a short outage of the server that serves them does not
+	// reject every request.
+	jwksMaxStale = time.Hour
 	// jwksUnknownKeyInterval is how often a token with a key ID the plugin
 	// does not have can fetch the keys again, to find a newly added key.
 	jwksUnknownKeyInterval = time.Minute
@@ -34,8 +38,9 @@ const (
 )
 
 // remoteKeys is a KeyRetriever for a JWKS served at a URL. Fetched keys are
-// used for jwksRefreshInterval. Once they are older, a fetch must succeed
-// before any token is accepted again: old keys are never used.
+// used for jwksRefreshInterval, then fetched again. A successful fetch
+// replaces them all. While fetches fail, they are used until they are
+// jwksMaxStale old, and then no token is accepted until a fetch succeeds.
 type remoteKeys struct {
 	url    string
 	client *http.Client
@@ -45,7 +50,7 @@ type remoteKeys struct {
 	mu      sync.Mutex
 	keys    map[string]*jose.JSONWebKey
 	fetched time.Time // zero before the first successful fetch
-	failed  time.Time // last failed fetch
+	failed  time.Time // last failed fetch, zero after a successful one
 }
 
 func newRemoteKeys(url string) *remoteKeys {
@@ -72,43 +77,51 @@ func newJWKSClient() *http.Client {
 }
 
 func (k *remoteKeys) Get(ctx context.Context, keyID string) (*jose.JSONWebKey, error) {
-	key, _, fetch, err := k.lookup(keyID)
+	key, fetch, err := k.lookup(keyID)
 	if !fetch {
 		return key, err
 	}
 	// One fetch serves every request waiting for it, so it does not end
 	// when the request that started it is canceled.
-	_, err, _ = k.group.Do("fetch", func() (any, error) {
+	_, fetchErr, _ := k.group.Do("fetch", func() (any, error) {
 		return nil, k.refresh(context.WithoutCancel(ctx))
 	})
-	if err != nil {
-		return nil, err
-	}
-	key, found, _, _ := k.lookup(keyID)
-	if !found {
+	// After the fetch, lookup answers from the new keys or, if it failed,
+	// from the old ones while they are not too old.
+	key, fetch, err = k.lookup(keyID)
+	if fetch {
+		if fetchErr != nil {
+			return nil, fetchErr
+		}
 		return nil, authn.ErrInvalidSigningKey
 	}
-	return key, nil
+	return key, err
 }
 
-// lookup returns the key for keyID, and whether the keys must be fetched
+// lookup returns the key for keyID, or whether the keys must be fetched
 // before it is known. When they need not be, err is the result for keyID.
-func (k *remoteKeys) lookup(keyID string) (key *jose.JSONWebKey, found, fetch bool, err error) {
+func (k *remoteKeys) lookup(keyID string) (key *jose.JSONWebKey, fetch bool, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	now := k.now()
+	have := !k.fetched.IsZero()
 	age := now.Sub(k.fetched)
-	fresh := !k.fetched.IsZero() && age < jwksRefreshInterval
-	key, found = k.keys[keyID]
-	switch {
-	case fresh && found:
-		return key, true, false, nil
-	case fresh && age < jwksUnknownKeyInterval:
-		return nil, false, false, authn.ErrInvalidSigningKey
-	case !k.failed.IsZero() && now.Sub(k.failed) < jwksRetryInterval:
-		return nil, false, false, fmt.Errorf("%w: the last fetch failed", authn.ErrFetchingSigningKey)
+	key, found := k.keys[keyID]
+	fresh := have && age < jwksRefreshInterval
+	if fresh && found {
+		return key, false, nil
 	}
-	return nil, false, true, nil
+	if fresh && age < jwksUnknownKeyInterval {
+		return nil, false, authn.ErrInvalidSigningKey
+	}
+	if !k.failed.IsZero() && now.Sub(k.failed) < jwksRetryInterval {
+		// The last fetch failed: use the keys while they are not too old.
+		if found && have && age < jwksMaxStale {
+			return key, false, nil
+		}
+		return nil, false, fmt.Errorf("%w: the last fetch failed", authn.ErrFetchingSigningKey)
+	}
+	return nil, true, nil
 }
 
 func (k *remoteKeys) refresh(ctx context.Context) error {
