@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"testing"
 	"time"
 
@@ -222,25 +221,6 @@ func TestMarshalJSONPatch(t *testing.T) {
 	}
 }
 
-type TestCodec struct {
-	ReadFunc  func(reader io.Reader, object runtime.Object) error
-	WriteFunc func(writer io.Writer, object runtime.Object) error
-}
-
-func (tc *TestCodec) Read(reader io.Reader, object runtime.Object) error {
-	if tc.ReadFunc != nil {
-		return tc.ReadFunc(reader, object)
-	}
-	return nil
-}
-
-func (tc *TestCodec) Write(writer io.Writer, object runtime.Object) error {
-	if tc.WriteFunc != nil {
-		return tc.WriteFunc(writer, object)
-	}
-	return nil
-}
-
 type TestResourceObject struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata"`
@@ -300,12 +280,6 @@ func (tro *TestResourceObject) SetSpec(spec any) error {
 		tro.Spec = cast
 	}
 	return fmt.Errorf("wrong type for spec")
-}
-
-func (tro *TestResourceObject) GetSubresources() map[string]any {
-	return map[string]any{
-		"status": tro.Status,
-	}
 }
 
 func (tro *TestResourceObject) GetSubresource(name string) (any, bool) {

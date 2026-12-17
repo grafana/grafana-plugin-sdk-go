@@ -21,8 +21,8 @@ func TestAppManifestKind_Read(t *testing.T) {
 	// Valid JSON
 	file, err := os.ReadFile(filepath.Join("testfiles", "manifest-01.json"))
 	require.Nil(t, err)
-	obj, err := kind.Read(bytes.NewReader(file), resource.KindEncodingJSON)
-	require.Nil(t, err)
+	obj := kind.ZeroValue()
+	require.Nil(t, resource.ReadJSON(bytes.NewReader(file), obj))
 	cast, ok := obj.(*AppManifest)
 	require.True(t, ok, "read object is not of type *AppManifest")
 	tm, _ := time.Parse(time.RFC3339, "2025-02-19T20:36:00Z")
@@ -133,8 +133,8 @@ func TestAppManifestKind_Write(t *testing.T) {
 	// Valid JSON
 	file, err := os.ReadFile(filepath.Join("testfiles", "manifest-01.json"))
 	require.Nil(t, err)
-	obj, err := kind.Read(bytes.NewReader(file), resource.KindEncodingJSON)
-	require.Nil(t, err)
+	obj := kind.ZeroValue()
+	require.Nil(t, resource.ReadJSON(bytes.NewReader(file), obj))
 	cast, ok := obj.(*AppManifest)
 	require.True(t, ok, "read object is not of type *AppManifest")
 	// the default value for dryRunKinds is false, so it becomes *false when loaded from nil
@@ -144,7 +144,7 @@ func TestAppManifestKind_Write(t *testing.T) {
 	require.False(t, *cast.Spec.DryRunKinds)
 	cast.Spec.DryRunKinds = nil
 	out := bytes.Buffer{}
-	err = kind.Write(cast, &out, resource.KindEncodingJSON)
+	err = resource.WriteJSON(&out, cast)
 	require.Nil(t, err)
 	assert.JSONEq(t, string(file), out.String())
 }

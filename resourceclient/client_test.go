@@ -24,7 +24,6 @@ var (
 	testSchema = resource.NewSimpleSchema("group", "version", &resource.TypedSpecObject[testSpec]{}, &resource.TypedList[*resource.TypedSpecObject[testSpec]]{}, resource.WithKind("test"))
 	testKind   = resource.Kind{
 		Schema: testSchema,
-		Codecs: map[resource.KindEncoding]resource.Codec{resource.KindEncodingJSON: resource.NewJSONCodec()},
 	}
 	responseObj       = getTestObject()
 	k8sResponseObject = struct {
@@ -80,7 +79,6 @@ func TestClient_Get(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
-		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 }
 
@@ -129,7 +127,6 @@ func TestClient_GetInto(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.Spec, into.Spec)
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 }
 
@@ -185,7 +182,6 @@ func TestClient_Create(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
-		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 }
 
@@ -249,7 +245,6 @@ func TestClient_CreateInto(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 }
 
@@ -307,7 +302,6 @@ func TestClient_Update(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
-		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 
 	t.Run("object RV", func(t *testing.T) {
@@ -376,7 +370,6 @@ func TestClient_Update(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
-		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 
 	t.Run("success, subresource", func(t *testing.T) {
@@ -403,7 +396,6 @@ func TestClient_Update(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
-		assert.Equal(t, responseObj.GetSubresources(), subresourcesOf(resp))
 	})
 }
 
@@ -469,7 +461,6 @@ func TestClient_UpdateInto(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 
 	t.Run("success, no RV", func(t *testing.T) {
@@ -499,7 +490,6 @@ func TestClient_UpdateInto(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 
 	t.Run("success, subresource", func(t *testing.T) {
@@ -527,7 +517,6 @@ func TestClient_UpdateInto(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 }
 
@@ -659,7 +648,6 @@ func TestClient_List(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
 
 	t.Run("success, with filters", func(t *testing.T) {
@@ -685,7 +673,6 @@ func TestClient_List(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
 	t.Run("success, with field selectors", func(t *testing.T) {
 		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
@@ -710,7 +697,6 @@ func TestClient_List(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
 }
 
@@ -803,15 +789,6 @@ func specOf(obj any) any {
 	}
 	spec, _ := o.GetSpec()
 	return spec
-}
-
-// subresourcesOf returns the subresources of a typed object.
-func subresourcesOf(obj any) map[string]any {
-	o, err := resource.Accessor(obj)
-	if err != nil {
-		panic(err)
-	}
-	return o.GetSubresources()
 }
 
 func TestListScopeValidation(t *testing.T) {

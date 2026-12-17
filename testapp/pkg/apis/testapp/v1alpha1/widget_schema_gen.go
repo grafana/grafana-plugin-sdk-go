@@ -14,13 +14,10 @@ var (
 		resource.WithResource("widgets"), resource.WithNamespaced(true))
 	kindWidget = resource.Kind{
 		Schema: schemaWidget,
-		Codecs: map[resource.KindEncoding]resource.Codec{
-			resource.KindEncodingJSON: &WidgetJSONCodec{},
-		},
 	}
 )
 
-// Kind returns a resource.Kind for this Schema with a JSON codec
+// Kind returns a resource.Kind for this Schema
 func WidgetKind() resource.Kind {
 	return kindWidget
 }

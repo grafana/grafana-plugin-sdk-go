@@ -30,9 +30,6 @@ func TestObjectWithSecureValuesRoundTrip(t *testing.T) {
 			payload := `{"apiVersion":"test/v1","kind":"Foo","metadata":{},"spec":{},"secure":{"key":{"create":"test-plaintext","description":"a key"},"ref":{"name":"existing"},"delete":{"remove":true}}}`
 			require.NoError(t, json.Unmarshal([]byte(payload), obj))
 			require.Len(t, obj.GetSecureValues(), 3)
-			accessor, err := Accessor(obj)
-			require.NoError(t, err)
-			assert.NotContains(t, accessor.GetSubresources(), "secure")
 			assert.Equal(t, "test-plaintext", string(obj.GetSecureValues()["key"].Create))
 			copied, ok := obj.DeepCopyObject().(ObjectWithSecureValues)
 			require.True(t, ok)
@@ -41,13 +38,16 @@ func TestObjectWithSecureValuesRoundTrip(t *testing.T) {
 			assert.Equal(t, "test-plaintext", string(copied.GetSecureValues()["key"].Create))
 			delete(copied.GetSecureValues(), "ref")
 			assert.Contains(t, obj.GetSecureValues(), "ref")
-			codec := &JSONCodec{}
+			redacted, err := json.Marshal(obj)
+			require.NoError(t, err)
+			assert.NotContains(t, string(redacted), "test-plaintext")
+			assert.Contains(t, string(redacted), "[REDACTED]")
 			for range 2 {
 				var encoded bytes.Buffer
-				require.NoError(t, codec.Write(&encoded, obj))
+				require.NoError(t, WriteJSON(&encoded, obj))
 				assert.Contains(t, encoded.String(), "test-plaintext")
 				restored := tt.newObject()
-				require.NoError(t, codec.Read(&encoded, restored))
+				require.NoError(t, ReadJSON(&encoded, restored))
 				assert.Equal(t, obj.GetSecureValues(), restored.GetSecureValues())
 			}
 

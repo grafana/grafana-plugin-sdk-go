@@ -14,13 +14,10 @@ var (
 		resource.WithResource("customkinds"), resource.WithNamespaced(true))
 	kindCustomKind = resource.Kind{
 		Schema: schemaCustomKind,
-		Codecs: map[resource.KindEncoding]resource.Codec{
-			resource.KindEncodingJSON: &CustomKindJSONCodec{},
-		},
 	}
 )
 
-// Kind returns a resource.Kind for this Schema with a JSON codec
+// Kind returns a resource.Kind for this Schema
 func CustomKindKind() resource.Kind {
 	return kindCustomKind
 }

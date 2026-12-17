@@ -27,7 +27,6 @@ func TestKind_GroupVersionKind(t *testing.T) {
 
 	require.Equal(t, gvk, Kind{
 		Schema: k.Schema,
-		Codecs: k.Codecs,
 	}.GroupVersionKind(), "GVK does not require pointer")
 }
 
@@ -97,11 +96,10 @@ func TestKind_GroupVersionResource(t *testing.T) {
 	)}
 	require.Equal(t, kind.GroupVersionResource(), Kind{
 		Schema: kind.Schema,
-		Codecs: kind.Codecs,
 	}.GroupVersionResource(), "GVR does not require pointer")
 }
 
-func TestJSONCodec_Read(t *testing.T) {
+func TestReadJSON(t *testing.T) {
 	emptyJSONErr := json.NewDecoder(&bytes.Buffer{}).Decode(&struct{}{})
 	unexpectedEndErr := json.Unmarshal([]byte{}, &struct{}{})
 
@@ -155,11 +153,9 @@ func TestJSONCodec_Read(t *testing.T) {
 	}}
 
 	for _, test := range tests {
-		c := &JSONCodec{}
-
 		t.Run(test.name, func(t *testing.T) {
 			out := &UntypedObject{}
-			err := c.Read(bytes.NewReader(test.input), out)
+			err := ReadJSON(bytes.NewReader(test.input), out)
 			require.Equal(t, test.err, err)
 			if test.obj != nil {
 				assert.Equal(t, *test.obj, *out)

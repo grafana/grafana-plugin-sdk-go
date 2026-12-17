@@ -60,8 +60,7 @@ const (
 const subresourceStatus = "status"
 
 // Object is the view of an API object that Accessor returns. It reads and writes the
-// Kubernetes object metadata, the grafana.app/ annotations, and the spec, status and
-// other subresources.
+// Kubernetes object metadata, the grafana.app/ annotations, the spec and the status.
 type Object interface {
 	metav1.Object
 
@@ -92,14 +91,6 @@ type Object interface {
 	// SetStatus sets the status. The type must match the existing value.
 	SetStatus(any) error
 
-	// GetSubresources returns the object's subresources, such as status, by name.
-	GetSubresources() map[string]any
-	// GetSubresource returns the named subresource. The second value is false
-	// if the object has no such subresource.
-	GetSubresource(name string) (any, bool)
-	// SetSubresource sets the named subresource. The type must match the existing value.
-	SetSubresource(name string, val any) error
-
 	// FindTitle looks for spec.title, spec.name and title, in that order,
 	// and returns defaultTitle if none is set.
 	FindTitle(defaultTitle string) string
@@ -129,9 +120,8 @@ type specObject interface {
 }
 
 // subresourceObject is implemented by typed objects, including the generated kinds,
-// that give access to their subresources without reflection.
+// that give access to their subresources, such as status, without reflection.
 type subresourceObject interface {
-	GetSubresources() map[string]any
 	GetSubresource(name string) (any, bool)
 	SetSubresource(name string, val any) error
 }
@@ -373,14 +363,14 @@ func (m *accessor) SetSpec(s any) (err error) {
 }
 
 func (m *accessor) GetStatus() (any, error) {
-	if status, ok := m.GetSubresource(subresourceStatus); ok {
+	if status, ok := m.getSubresource(subresourceStatus); ok {
 		return status, nil
 	}
 	return nil, fmt.Errorf("unable to read status")
 }
 
 func (m *accessor) SetStatus(s any) error {
-	if err := m.SetSubresource(subresourceStatus, s); err != nil {
+	if err := m.setSubresource(subresourceStatus, s); err != nil {
 		return fmt.Errorf("unable to set status: %w", err)
 	}
 	return nil
@@ -432,28 +422,8 @@ func (m *accessor) subresourceField(name string) (reflect.Value, bool) {
 	return reflect.Value{}, false
 }
 
-func (m *accessor) GetSubresources() map[string]any {
-	if m.subresources != nil {
-		return m.subresources.GetSubresources()
-	}
-	res := make(map[string]any)
-	if u, ok := m.asUnstructured(); ok {
-		for k, v := range u.Object {
-			if !notSubresources[k] {
-				res[k] = v
-			}
-		}
-		return res
-	}
-	for k, f := range m.subresourceFields() {
-		if f.CanInterface() {
-			res[k] = f.Interface()
-		}
-	}
-	return res
-}
-
-func (m *accessor) GetSubresource(name string) (any, bool) {
+// getSubresource returns the named subresource, such as status.
+func (m *accessor) getSubresource(name string) (any, bool) {
 	if m.subresources != nil {
 		return m.subresources.GetSubresource(name)
 	}
@@ -470,7 +440,8 @@ func (m *accessor) GetSubresource(name string) (any, bool) {
 	return nil, false
 }
 
-func (m *accessor) SetSubresource(name string, val any) (err error) {
+// setSubresource sets the named subresource. The type must match the existing value.
+func (m *accessor) setSubresource(name string, val any) (err error) {
 	if m.subresources != nil {
 		return m.subresources.SetSubresource(name, val)
 	}

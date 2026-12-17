@@ -42,12 +42,6 @@ func (o *TestKind) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *TestKind) GetSubresources() map[string]any {
-	return map[string]any{
-		"status": o.Status,
-	}
-}
-
 func (o *TestKind) GetSubresource(name string) (any, bool) {
 	switch name {
 	case "status":

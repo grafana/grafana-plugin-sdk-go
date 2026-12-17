@@ -45,9 +45,6 @@ func ResourceGenerator(projectRepo, generatedAPIPath string, groupKinds bool) *c
 		&jennies.SchemaGenerator{
 			GroupByKind: !groupKinds,
 		},
-		&jennies.CodecGenerator{
-			GroupByKind: !groupKinds,
-		},
 		&jennies.Constants{
 			GroupByKind: !groupKinds,
 		},

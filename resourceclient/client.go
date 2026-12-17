@@ -24,22 +24,11 @@ var _ resource.Client = &Client{}
 type Client struct {
 	client *groupVersionClient
 	schema resource.Schema
-	codec  resource.Codec
 	config ClientConfig
 }
 
 // ClientConfig is the configuration object for creating Clients.
 type ClientConfig struct {
-	// CustomMetadataIsAnyType tells the Client if the custom metadata of an object can be of any type, or is limited to only strings.
-	// By default, this is false, with which the client will assume custom metadata is only a string type,
-	// and not invoke reflection to turn the type into a string when encoding to the underlying kubernetes annotation storage.
-	// If set to true, the client will use reflection to get the type of each custom metadata field,
-	// and convert it into a string (structs and lists will be converted into stringified JSON).
-	// Keep in mind that the metadata bytes blob used in unmarshaling will always have custom metadata as string types,
-	// regardless of how this value is set, so make sure your typed objects can handle
-	// turning strings into non-string types when unmarshaling if you plan to have custom metadata keys which have non-string values.
-	CustomMetadataIsAnyType bool
-
 	// MetricsConfig configures the request metrics of the clients, which are registered with
 	// prometheus.DefaultRegisterer.
 	MetricsConfig metrics.Config
@@ -48,8 +37,7 @@ type ClientConfig struct {
 // DefaultClientConfig returns a ClientConfig using defaults that assume you have used the SDK codegen tooling
 func DefaultClientConfig() ClientConfig {
 	return ClientConfig{
-		CustomMetadataIsAnyType: false,
-		MetricsConfig:           metrics.DefaultConfig(""),
+		MetricsConfig: metrics.DefaultConfig(""),
 	}
 }
 
@@ -62,10 +50,6 @@ func newClient(api APIClient, kind resource.Kind, config ClientConfig, metrics *
 	if api == nil {
 		return nil, errNoAPIClient
 	}
-	codec := kind.Codec(resource.KindEncodingJSON)
-	if codec == nil {
-		return nil, errors.New("no codec for KindEncodingJSON")
-	}
 	if metrics == nil {
 		shared := newClientMetrics(config)
 		metrics = &shared
@@ -73,7 +57,6 @@ func newClient(api APIClient, kind resource.Kind, config ClientConfig, metrics *
 	return &Client{
 		client: metrics.client(api, kind.Group(), kind.Version(), config),
 		schema: kind,
-		codec:  codec,
 		config: config,
 	}, nil
 }
@@ -102,7 +85,7 @@ func (c *Client) ListInto(ctx context.Context, namespace string, options resourc
 	return c.client.list(ctx, namespace, c.schema.Resource(), into, options,
 		func(raw []byte) (runtime.Object, error) {
 			into := c.schema.ZeroValue()
-			err := c.codec.Read(bytes.NewReader(raw), into)
+			err := resource.ReadJSON(bytes.NewReader(raw), into)
 			return into, err
 		})
 }
@@ -126,7 +109,7 @@ func (c *Client) GetInto(ctx context.Context, identifier resource.Identifier, in
 	if err := c.checkScope(identifier.Namespace); err != nil {
 		return err
 	}
-	return c.client.get(ctx, identifier, c.schema.Resource(), into, c.codec)
+	return c.client.get(ctx, identifier, c.schema.Resource(), into)
 }
 
 // Create creates a new resource, and returns the resulting created resource
@@ -157,7 +140,7 @@ func (c *Client) CreateInto(
 		return err
 	}
 
-	return c.client.create(ctx, c.schema.Resource(), obj, into, opts, c.codec)
+	return c.client.create(ctx, c.schema.Resource(), obj, into, opts)
 }
 
 // Update updates the provided resource, and returns the updated resource from kubernetes
@@ -207,9 +190,9 @@ func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier,
 	}
 
 	if options.Subresource != "" {
-		return c.client.updateSubresource(ctx, c.schema.Resource(), options.Subresource, obj, into, options, c.codec)
+		return c.client.updateSubresource(ctx, c.schema.Resource(), options.Subresource, obj, into, options)
 	}
-	return c.client.update(ctx, c.schema.Resource(), obj, into, options, c.codec)
+	return c.client.update(ctx, c.schema.Resource(), obj, into, options)
 }
 
 // Patch performs a JSON Patch on the provided resource, and returns the updated object
@@ -231,7 +214,7 @@ func (c *Client) PatchInto(ctx context.Context, identifier resource.Identifier, 
 	if err := c.checkScope(identifier.Namespace); err != nil {
 		return err
 	}
-	return c.client.patch(ctx, identifier, c.schema.Resource(), patch, into, options, c.codec)
+	return c.client.patch(ctx, identifier, c.schema.Resource(), patch, into, options)
 }
 
 // Delete deletes the specified resource

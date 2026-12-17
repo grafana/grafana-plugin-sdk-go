@@ -42,12 +42,6 @@ func (o *DataSource) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *DataSource) GetSubresources() map[string]any {
-	return map[string]any{
-		"status": o.Status,
-	}
-}
-
 func (o *DataSource) GetSubresource(name string) (any, bool) {
 	switch name {
 	case "status":

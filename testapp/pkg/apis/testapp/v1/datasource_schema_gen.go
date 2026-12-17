@@ -14,13 +14,10 @@ var (
 		resource.WithResource("datasources"), resource.WithNamespaced(true))
 	kindDataSource = resource.Kind{
 		Schema: schemaDataSource,
-		Codecs: map[resource.KindEncoding]resource.Codec{
-			resource.KindEncodingJSON: &DataSourceJSONCodec{},
-		},
 	}
 )
 
-// Kind returns a resource.Kind for this Schema with a JSON codec
+// Kind returns a resource.Kind for this Schema
 func DataSourceKind() resource.Kind {
 	return kindDataSource
 }

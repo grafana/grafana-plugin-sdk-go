@@ -87,9 +87,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	require.NoError(t, err)
 	found := false
 	for _, file := range goFiles {
-		if file.RelativePath == "connection/v1/connection_codec_gen.go" {
-			assert.Contains(t, string(file.Data), "resource.NewJSONCodec().Write(writer, from)")
-		}
+		assert.NotContains(t, file.RelativePath, "_codec_gen.go")
 		if file.RelativePath == "connection/v1/connection_object_gen.go" {
 			found = true
 			assert.Contains(t, string(file.Data), "Secure resource.InlineSecureValues")

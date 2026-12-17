@@ -1,6 +1,7 @@
 package resource
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -10,79 +11,6 @@ import (
 type TestCatalog struct {
 	A string `json:"a"`
 	B int    `json:"b"`
-}
-
-func TestTypedObject_GetSubresources(t *testing.T) {
-	t.Run("TestCatalog", func(t *testing.T) {
-		o := TypedObject[any, TestCatalog]{
-			Subresources: TestCatalog{
-				A: "foo",
-				B: 2,
-			},
-		}
-		sr := o.GetSubresources()
-		assert.Equal(t, map[string]any{
-			"a": o.Subresources.A,
-			"b": o.Subresources.B,
-		}, sr)
-	})
-
-	t.Run("map[int]any", func(t *testing.T) {
-		o := TypedObject[any, map[int]any]{
-			Subresources: map[int]any{
-				2: "foo",
-			},
-		}
-		// This isn't a valid use-case, so the returned data isn't valid
-		sr := o.GetSubresources()
-		assert.Equal(t, map[string]any{
-			"<int Value>": "foo",
-		}, sr)
-	})
-
-	t.Run("map[string]int", func(t *testing.T) {
-		o := TypedObject[any, map[string]int]{
-			Subresources: map[string]int{
-				"foo": 2,
-				"bar": 4,
-			},
-		}
-		sr := o.GetSubresources()
-		assert.Equal(t, map[string]any{
-			"foo": 2,
-			"bar": 4,
-		}, sr)
-	})
-
-	t.Run("map[string]testCatalog", func(t *testing.T) {
-		o := TypedObject[any, map[string]TestCatalog]{
-			Subresources: map[string]TestCatalog{
-				"foo": {
-					A: "foo",
-					B: 2,
-				},
-				"bar": {
-					A: "bar",
-					B: 4,
-				},
-			},
-		}
-		sr := o.GetSubresources()
-		assert.Equal(t, map[string]any{
-			"foo": o.Subresources["foo"],
-			"bar": o.Subresources["bar"],
-		}, sr)
-	})
-
-	t.Run("invalid types", func(t *testing.T) {
-		o := TypedObject[any, int]{}
-		sr := o.GetSubresources()
-		assert.Nil(t, sr)
-
-		o2 := TypedObject[any, map[int]any]{}
-		sr = o2.GetSubresources()
-		assert.Equal(t, map[string]any{}, sr)
-	})
 }
 
 func TestTypedObject_GetSubresource(t *testing.T) {
@@ -208,13 +136,13 @@ func TestTypedObject_SetSubresource(t *testing.T) {
 	})
 }
 
-func TestTypedObject_MarshalJSON_Subresources(t *testing.T) {
+func TestTypedObject_MarshalJSONTo_Subresources(t *testing.T) {
 	o := &TypedObject[any, TestCatalog]{
 		Subresources: TestCatalog{A: "foo", B: 2},
 	}
 	var b []byte
 	var err error
-	assert.NotPanics(t, func() { b, err = o.MarshalJSON() })
+	assert.NotPanics(t, func() { b, err = json.Marshal(o) })
 	assert.NoError(t, err)
 	assert.JSONEq(t, `{"kind":"","apiVersion":"","metadata":{},"spec":null,"a":"foo","b":2}`, string(b))
 }

@@ -167,19 +167,17 @@ func TestUpdateObject(t *testing.T) {
 			},
 			GetIntoFunc: func(ctx context.Context, identifier resource.Identifier, into runtime.Object) error {
 				getIntoCalls++
-				codec := resource.NewJSONCodec()
 				buf := &bytes.Buffer{}
-				codec.Write(buf, getIntoObj)
-				return codec.Read(buf, into)
+				_ = resource.WriteJSON(buf, getIntoObj)
+				return resource.ReadJSON(buf, into)
 			},
 			UpdateIntoFunc: func(ctx context.Context, identifier resource.Identifier, obj runtime.Object, options resource.UpdateOptions, into runtime.Object) error {
 				updateIntoCalls++
 				assert.Equal(t, funcObj, obj)
 				if updateIntoCalls == 2 {
-					codec := resource.NewJSONCodec()
 					buf := &bytes.Buffer{}
-					codec.Write(buf, updatedObj)
-					return codec.Read(buf, into)
+					_ = resource.WriteJSON(buf, updatedObj)
+					return resource.ReadJSON(buf, into)
 				}
 				return updateErr
 			},
@@ -213,17 +211,15 @@ func TestUpdateObject(t *testing.T) {
 			},
 			GetIntoFunc: func(ctx context.Context, identifier resource.Identifier, into runtime.Object) error {
 				getIntoCalls++
-				codec := resource.NewJSONCodec()
 				buf := &bytes.Buffer{}
-				codec.Write(buf, getIntoObj)
-				return codec.Read(buf, into)
+				_ = resource.WriteJSON(buf, getIntoObj)
+				return resource.ReadJSON(buf, into)
 			},
 			UpdateIntoFunc: func(ctx context.Context, identifier resource.Identifier, obj runtime.Object, options resource.UpdateOptions, into runtime.Object) error {
 				updateIntoCalls++
-				codec := resource.NewJSONCodec()
 				buf := &bytes.Buffer{}
-				codec.Write(buf, updatedObj)
-				return codec.Read(buf, into)
+				_ = resource.WriteJSON(buf, updatedObj)
+				return resource.ReadJSON(buf, into)
 			},
 		}, resource.Identifier{}, func(obj *resource.UntypedObject, isRetry bool) (*resource.UntypedObject, error) {
 			assert.Equal(t, updateFuncCalls > 0, isRetry)

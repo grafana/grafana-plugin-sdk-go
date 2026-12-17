@@ -10,7 +10,7 @@ import (
 )
 
 // RawSecureValue holds plaintext received in a create request. Normal formatting
-// and direct JSON/YAML serialization redact it. JSONCodec preserves plaintext for transport.
+// and direct JSON/YAML serialization redact it. WriteJSON preserves plaintext for transport.
 type RawSecureValue string
 
 func (RawSecureValue) String() string                 { return "[REDACTED]" }

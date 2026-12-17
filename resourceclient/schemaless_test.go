@@ -86,7 +86,6 @@ func TestSchemalessClient_Get(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.Spec, into.Spec)
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 
 	t.Run("success, id2", func(t *testing.T) {
@@ -102,7 +101,6 @@ func TestSchemalessClient_Get(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.Spec, into.Spec)
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 }
 
@@ -169,7 +167,6 @@ func TestSchemalessClient_Create(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 }
 
@@ -238,7 +235,6 @@ func TestSchemalessClient_Update(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 
 	t.Run("success, no RV", func(t *testing.T) {
@@ -268,7 +264,6 @@ func TestSchemalessClient_Update(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 
 	t.Run("success, subresource", func(t *testing.T) {
@@ -296,7 +291,6 @@ func TestSchemalessClient_Update(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
 		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), into.GetSubresources())
 	})
 }
 
@@ -437,7 +431,6 @@ func TestSchemalessClient_List(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
 
 	t.Run("success, with filters", func(t *testing.T) {
@@ -463,7 +456,6 @@ func TestSchemalessClient_List(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
 
 	t.Run("success, with fieldSelectors", func(t *testing.T) {
@@ -489,7 +481,6 @@ func TestSchemalessClient_List(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(item))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(item))
 		assert.Equal(t, responseObj.GetSpec(), item.GetSpec())
-		assert.Equal(t, responseObj.GetSubresources(), item.GetSubresources())
 	})
 }
 
@@ -502,5 +493,5 @@ func getSchemalessClientTestSetup(_ ...schema.GroupVersion) (*SchemalessClient, 
 	}))
 	s.Server = server
 	api, _ := NewHTTPAPIClient(server.URL, server.Client())
-	return NewSchemalessClient(api, ClientConfig{CustomMetadataIsAnyType: false}), &s
+	return NewSchemalessClient(api, ClientConfig{}), &s
 }

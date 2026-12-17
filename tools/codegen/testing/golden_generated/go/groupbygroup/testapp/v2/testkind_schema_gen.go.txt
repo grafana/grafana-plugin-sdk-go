@@ -73,13 +73,10 @@ var (
 		}))
 	kindTestKind = resource.Kind{
 		Schema: schemaTestKind,
-		Codecs: map[resource.KindEncoding]resource.Codec{
-			resource.KindEncodingJSON: &TestKindJSONCodec{},
-		},
 	}
 )
 
-// Kind returns a resource.Kind for this Schema with a JSON codec
+// Kind returns a resource.Kind for this Schema
 func TestKindKind() resource.Kind {
 	return kindTestKind
 }

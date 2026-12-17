@@ -50,12 +50,6 @@ func (o *Settings) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *Settings) GetSubresources() map[string]any {
-	return map[string]any{
-		"status": o.Status,
-	}
-}
-
 func (o *Settings) GetSubresource(name string) (any, bool) {
 	switch name {
 	case "status":

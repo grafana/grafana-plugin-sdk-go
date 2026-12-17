@@ -5,7 +5,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"io"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -13,40 +12,17 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-// PassthroughJSONCodec just passes through Read/Write operations to json.Unmarshal/json.Marshal without any other handling.
-// This differs from JSONCodec in that it does not try to format the provided object into any particular shape.
-// It should be used for objects which do not adhere to having their contents in `spec`, as it does not force that shape
-// like JSONCodec does.
-type PassthroughJSONCodec struct{}
-
-// NewPassthroughJSONCodec returns a pointer to a new instance of PassthroughJSONCodec
-func NewPassthroughJSONCodec() *PassthroughJSONCodec {
-	return &PassthroughJSONCodec{}
-}
-
-func (PassthroughJSONCodec) Read(in io.Reader, into runtime.Object) error {
-	return json.UnmarshalDecode(jsontext.NewDecoder(in), into, jsonv1.DefaultOptionsV1())
-}
-
-func (PassthroughJSONCodec) Write(out io.Writer, obj runtime.Object) error {
-	return json.MarshalWrite(out, obj, jsonv1.DefaultOptionsV1())
-}
-
 type WrappedObjectType interface {
 	runtime.Object
 	schema.ObjectKind
 	metav1.Object
 }
 
-// Compile-time interface compliance checks
-var (
-	_ Codec          = NewPassthroughJSONCodec()
-	_ runtime.Object = NewWrappedObject(&UntypedObject{})
-)
+// Compile-time interface compliance check
+var _ runtime.Object = NewWrappedObject(&UntypedObject{})
 
 // WrappedObject wraps a kubernetes object which can't be easily represented with TypedObject (for example, kubernetes
 // resources which do not have a `spec`) in an Object-implementing wrapper.
-// WrappedObject instances should use PassthroughJSONCodec instead of JSONCodec when used in a Kind.
 type WrappedObject[T WrappedObjectType] struct {
 	Object T `json:",inline"`
 }
@@ -61,8 +37,10 @@ func NewWrappedObject[T WrappedObjectType](underlying T) *WrappedObject[T] {
 // UnwrapObject returns the native Kubernetes object inside this wrapper.
 func (o *WrappedObject[T]) UnwrapObject() runtime.Object { return o.Object }
 
-func (o *WrappedObject[T]) MarshalJSON() ([]byte, error) {
-	return json.Marshal(o.Object, jsonv1.DefaultOptionsV1())
+// MarshalJSONTo writes the wrapped object. It encodes with enc's options,
+// so WriteJSON can write secure values in plaintext.
+func (o *WrappedObject[T]) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, o.Object, jsonv1.DefaultOptionsV1())
 }
 
 func (o *WrappedObject[T]) UnmarshalJSON(data []byte) error {
@@ -207,10 +185,6 @@ func (*WrappedObject[T]) GetSpec() any {
 
 func (*WrappedObject[T]) SetSpec(_ any) error {
 	return errors.New("no spec to set in wrapped object")
-}
-
-func (*WrappedObject[T]) GetSubresources() map[string]any {
-	return map[string]any{}
 }
 
 func (*WrappedObject[T]) GetSubresource(_ string) (any, bool) {

@@ -23,24 +23,14 @@ type SchemalessClient struct {
 	api          APIClient
 	clientConfig ClientConfig
 
-	// codec is used for encoding/decoding JSON bytes into objects
-	codec resource.Codec
-
 	metrics clientMetrics
 }
 
 // NewSchemalessClient creates a new SchemalessClient which sends its requests with api.
 func NewSchemalessClient(api APIClient, clientConfig ClientConfig) *SchemalessClient {
-	return NewSchemalessClientWithCodec(api, clientConfig, resource.NewJSONCodec())
-}
-
-// NewSchemalessClientWithCodec creates a new SchemalessClient which sends its requests with api,
-// and reads and writes objects with jsonCodec.
-func NewSchemalessClientWithCodec(api APIClient, clientConfig ClientConfig, jsonCodec resource.Codec) *SchemalessClient {
 	return &SchemalessClient{
 		api:          api,
 		clientConfig: clientConfig,
-		codec:        jsonCodec,
 		metrics:      newClientMetrics(clientConfig),
 	}
 }
@@ -60,7 +50,7 @@ func (s *SchemalessClient) Get(ctx context.Context, identifier resource.FullIden
 	return client.get(ctx, resource.Identifier{
 		Namespace: identifier.Namespace,
 		Name:      identifier.Name,
-	}, s.getResource(identifier), into, s.codec)
+	}, s.getResource(identifier), into)
 }
 
 // Create creates a new resource, and marshals the storage response (the created object) into the `into` field.
@@ -82,7 +72,7 @@ func (s *SchemalessClient) Create(
 		return err
 	}
 
-	return client.create(ctx, s.getResource(id), obj, out, opt, s.codec)
+	return client.create(ctx, s.getResource(id), obj, out, opt)
 }
 
 // Update updates an existing resource, and marshals the updated version into the `into` field.
@@ -118,9 +108,9 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 	}
 
 	if options.Subresource != "" {
-		return client.updateSubresource(ctx, s.getResource(identifier), options.Subresource, obj, into, options, s.codec)
+		return client.updateSubresource(ctx, s.getResource(identifier), options.Subresource, obj, into, options)
 	}
-	return client.update(ctx, s.getResource(identifier), obj, into, options, s.codec)
+	return client.update(ctx, s.getResource(identifier), obj, into, options)
 }
 
 // Patch performs a JSON Patch on the provided resource, and marshals the updated version into the `into` field
@@ -134,7 +124,7 @@ func (s *SchemalessClient) Patch(ctx context.Context, identifier resource.FullId
 	return client.patch(ctx, resource.Identifier{
 		Namespace: identifier.Namespace,
 		Name:      identifier.Name,
-	}, s.getResource(identifier), patch, into, options, s.codec)
+	}, s.getResource(identifier), patch, into, options)
 }
 
 // Delete deletes a resource identified by identifier
@@ -164,7 +154,7 @@ func (s *SchemalessClient) List(ctx context.Context, identifier resource.FullIde
 	return client.list(ctx, identifier.Namespace, s.getResource(identifier), into, options,
 		func(raw []byte) (runtime.Object, error) {
 			into := exampleListItem.DeepCopyObject()
-			err := s.codec.Read(bytes.NewReader(raw), into)
+			err := resource.ReadJSON(bytes.NewReader(raw), into)
 			return into, err
 		})
 }

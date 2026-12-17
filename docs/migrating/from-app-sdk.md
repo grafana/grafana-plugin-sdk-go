@@ -88,13 +88,14 @@ annotation keys.
 | app-sdk | v3 |
 | --- | --- |
 | `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status, subresources and the Grafana annotation helpers. |
+| `kind.Codec(resource.KindEncodingJSON)`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. `resource.Kind` has only its `Schema`. |
 | `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` |
 | `obj.GetStaticMetadata().FullIdentifier()` | `resource.FullIdentifierOf(obj)` |
 | `obj.GetStaticMetadata().Kind` (`.Group`, `.Version`) | `obj.GroupVersionKind().Kind` on a generated kind, or `GetGroupVersionKind()` on the accessor |
 | `obj.SetStaticMetadata(...)` | `SetName`, `SetNamespace` and `SetGroupVersionKind` on the typed object |
 | `obj.GetCommonMetadata()`, `SetCommonMetadata` | The `metav1.Object` methods (`GetUID`, `GetLabels`, `GetCreationTimestamp`, ...) |
 | `obj.GetCreatedBy()`, `GetUpdatedBy()`, `GetUpdateTimestamp()` and their setters | `m, err := resource.Accessor(obj)`, then `m.GetCreatedBy()`, `m.GetUpdatedBy()`, `m.GetUpdatedTimestamp()` |
-| `obj.GetSpec()`, `GetSubresource("status")` on any object | `m.GetSpec()`, `m.GetStatus()`, `m.GetSubresource(name)`. Generated kinds keep their own `GetSpec` and subresource methods. |
+| `obj.GetSpec()`, `GetSubresource("status")` on any object | `m.GetSpec()`, `m.GetStatus()`. Generated kinds keep their own `GetSpec` and subresource methods. |
 | `obj.Copy()` | `obj.DeepCopyObject()` |
 | `resource.Store`, `TypedStore`, `SimpleStore` | The generated `<Kind>Client` or `resourceclient.Client`. Set status with `UpdateOptions{Subresource: "status"}` (or the generated `UpdateStatus`) after changing it through `resource.Accessor`. |
 | `resource.SubresourceStatus` | The string `"status"` |

@@ -120,13 +120,6 @@ func NewSchemalessClient(api APIClient, clientConfig ClientConfig) *SchemalessCl
 	return resourceclient.NewSchemalessClient(api, clientConfig)
 }
 
-// NewSchemalessClientWithCodec calls [resourceclient.NewSchemalessClientWithCodec].
-//
-//go:fix inline
-func NewSchemalessClientWithCodec(api APIClient, clientConfig ClientConfig, jsonCodec resource.Codec) *SchemalessClient {
-	return resourceclient.NewSchemalessClientWithCodec(api, clientConfig, jsonCodec)
-}
-
 // NewServerResponseError calls [resourceclient.NewServerResponseError].
 //
 //go:fix inline

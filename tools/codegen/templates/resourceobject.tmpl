@@ -55,12 +55,6 @@ func ({{.ObjectShortName}} *{{.TypeName}}) SetSpec(spec any) error {
 	return nil
 }
 
-func ({{.ObjectShortName}} *{{.TypeName}}) GetSubresources() map[string]any {
-	return map[string]any{ {{ range .Subresources }}
-		"{{.JSONName}}": {{$root.ObjectShortName}}.{{.Name}},
-	{{ end }} }
-}
-
 func ({{.ObjectShortName}} *{{.TypeName}}) GetSubresource(name string) (any,bool) {
 	switch name { {{ range .Subresources }}
 	case"{{ .JSONName }}":

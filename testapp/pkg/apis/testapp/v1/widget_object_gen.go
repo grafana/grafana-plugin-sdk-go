@@ -42,12 +42,6 @@ func (o *Widget) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *Widget) GetSubresources() map[string]any {
-	return map[string]any{
-		"status": o.Status,
-	}
-}
-
 func (o *Widget) GetSubresource(name string) (any, bool) {
 	switch name {
 	case "status":

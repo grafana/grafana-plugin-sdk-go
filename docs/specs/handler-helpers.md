@@ -51,7 +51,7 @@ admission.NewHandler(
 ```
 
 - `Request[T]` has the operation, the object, the old object (nil on create) and the namespace.
-  Objects are decoded with the kind's JSON codec.
+  Objects are decoded with `resource.ReadJSON`.
 - One review mutates, then validates the mutated object, as the host sends one call for both.
   Either function may be nil.
 - A mutated object is encoded into `ObjectBytes`; without `Mutate`, `ObjectBytes` is left empty and

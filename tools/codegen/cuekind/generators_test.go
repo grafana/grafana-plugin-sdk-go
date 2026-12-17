@@ -191,8 +191,8 @@ func TestResourceGenerator(t *testing.T) {
 		files, err := ResourceGenerator("codegen-tests", "pkg/generated", false).Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
-		// 12 (7 -> object, spec, status, schema, codec, constants) * 2 versions
-		assert.Len(t, files, 12, "should be 12 files generated, got %d", len(files))
+		// 10 (5 -> object, spec, status, schema, constants) * 2 versions
+		assert.Len(t, files, 10, "should be 10 files generated, got %d", len(files))
 		// Check content against the golden files
 		compareToGolden(t, files, "go/groupbykind")
 	})
@@ -201,8 +201,8 @@ func TestResourceGenerator(t *testing.T) {
 		files, err := ResourceGenerator("codegen-tests", "pkg/generated", true).Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
-		// 12 (7 -> object, spec, status, schema, codec, constants) * 2 versions
-		assert.Len(t, files, 12, "should be 12 files generated, got %d", len(files))
+		// 10 (5 -> object, spec, status, schema, constants) * 2 versions
+		assert.Len(t, files, 10, "should be 10 files generated, got %d", len(files))
 		// Check content against the golden files
 		compareToGolden(t, files, "go/groupbygroup")
 	})
@@ -211,8 +211,8 @@ func TestResourceGenerator(t *testing.T) {
 		files, err := ResourceGenerator("codegen-tests", "pkg/generated", true).Generate(sameGroupKinds...)
 		require.NoError(t, err)
 		// Check number of files generated
-		// Prior: 23 for v1–v3; +6 for v4 TestKind (object, spec, status, schema, codec, constants)
-		assert.Len(t, files, 29, "should be 29 files generated, got %d", len(files))
+		// 19 for v1–v3; +5 for v4 TestKind (object, spec, status, schema, constants)
+		assert.Len(t, files, 24, "should be 24 files generated, got %d", len(files))
 		// Check content against the golden files
 		compareToGolden(t, files, "go/groupbygroup")
 	})

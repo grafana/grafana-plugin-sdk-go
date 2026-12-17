@@ -53,7 +53,7 @@ func (*ManifestGenerator) JennyName() string {
 	return "ManifestGenerator"
 }
 
-// Generate creates one or more codec go files for the provided Kind
+// Generate creates the manifest go file for the provided app manifest
 // nolint:dupl
 func (m *ManifestGenerator) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
 	manifestData, err := buildManifestData(appManifest, m.IncludeSchemas)

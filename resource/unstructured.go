@@ -29,17 +29,6 @@ func (u *UnstructuredWrapper) SetSpec(a any) error {
 	return nil
 }
 
-func (u *UnstructuredWrapper) GetSubresources() map[string]any {
-	subresources := make(map[string]any)
-	for k, v := range u.Object {
-		if k == "metadata" || k == "apiVersion" || k == "kind" || k == "spec" {
-			continue
-		}
-		subresources[k] = v
-	}
-	return subresources
-}
-
 func (u *UnstructuredWrapper) GetSubresource(s string) (any, bool) {
 	sr, ok := u.Object[s]
 	return sr, ok

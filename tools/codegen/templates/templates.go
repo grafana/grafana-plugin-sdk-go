@@ -56,7 +56,6 @@ var (
 
 	templateResourceObject, _         = template.ParseFS(templates, "resourceobject.tmpl")
 	templateSchema, _                 = template.ParseFS(templates, "schema.tmpl")
-	templateCodec, _                  = template.ParseFS(templates, "codec.tmpl")
 	templateWrappedType, _            = template.ParseFS(templates, "wrappedtype.tmpl")
 	templateTSType, _                 = template.ParseFS(templates, "tstype.tmpl")
 	templateConstants, _              = template.ParseFS(templates, "constants.tmpl")
@@ -105,11 +104,10 @@ func WriteResourceTSType(metadata ResourceTSTemplateMetadata, out io.Writer) err
 
 // SchemaMetadata is the metadata required by the Resource Schema template
 type SchemaMetadata struct {
-	HasSecureValues bool
-	Package         string
-	Group           string
-	Version         string
-	Kind            string
+	Package string
+	Group   string
+	Version string
+	Kind    string
 	// Resource is the lowercase API resource name.
 	Resource         string
 	Namespaced       bool
@@ -178,11 +176,6 @@ func (SchemaMetadata) ToObjectPath(s string) string {
 // WriteSchema executes the Resource Schema template, and writes out the generated go code to out
 func WriteSchema(metadata SchemaMetadata, out io.Writer) error {
 	return templateSchema.Execute(out, metadata)
-}
-
-// WriteCodec executes the Generic Resource Codec template, and writes out the generated go code to out
-func WriteCodec(metadata SchemaMetadata, out io.Writer) error {
-	return templateCodec.Execute(out, metadata)
 }
 
 // WrappedTypeMetadata is the metadata required by the wrappedtype go code template

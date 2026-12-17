@@ -131,7 +131,6 @@ func TestClient_CoreGroupAndEscaping(t *testing.T) {
 	require.NoError(t, err)
 	core := resource.Kind{
 		Schema: resource.NewSimpleSchema("", "v1", &resource.UntypedObject{}, &resource.UntypedList{}, resource.WithKind("ConfigMap")),
-		Codecs: map[resource.KindEncoding]resource.Codec{resource.KindEncodingJSON: resource.NewJSONCodec()},
 	}
 	c, err := NewClient(api, core, DefaultClientConfig())
 	require.NoError(t, err)

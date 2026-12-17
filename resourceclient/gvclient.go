@@ -186,7 +186,7 @@ func (g *groupVersionClient) send(req *http.Request, statusCode *int) ([]byte, e
 }
 
 func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identifier, resourceName string,
-	into runtime.Object, codec resource.Codec) error {
+	into runtime.Object) error {
 	if err := requireName(identifier.Name); err != nil {
 		return err
 	}
@@ -196,7 +196,7 @@ func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identi
 	if err != nil {
 		return err
 	}
-	return codec.Read(bytes.NewReader(raw), into)
+	return resource.ReadJSON(bytes.NewReader(raw), into)
 }
 
 type metadataObject struct {
@@ -235,14 +235,13 @@ func (g *groupVersionClient) create(
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.CreateOptions,
-	codec resource.Codec,
 ) error {
 	m, err := meta.Accessor(obj)
 	if err != nil {
 		return err
 	}
 	buf := &bytes.Buffer{}
-	if err := codec.Write(buf, obj); err != nil {
+	if err := resource.WriteJSON(buf, obj); err != nil {
 		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
 	}
 	raw, err := g.do(ctx, "kubernetes-create", request{
@@ -252,7 +251,7 @@ func (g *groupVersionClient) create(
 	if err != nil {
 		return err
 	}
-	return readInto(raw, into, codec)
+	return readInto(raw, into)
 }
 
 func (g *groupVersionClient) update(
@@ -261,9 +260,8 @@ func (g *groupVersionClient) update(
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.UpdateOptions,
-	codec resource.Codec,
 ) error {
-	return g.put(ctx, "kubernetes-update", resourceName, "", obj, into, opts, codec)
+	return g.put(ctx, "kubernetes-update", resourceName, "", obj, into, opts)
 }
 
 func (g *groupVersionClient) updateSubresource(
@@ -272,9 +270,8 @@ func (g *groupVersionClient) updateSubresource(
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.UpdateOptions,
-	codec resource.Codec,
 ) error {
-	return g.put(ctx, "kubernetes-update-subresource", resourceName, subresource, obj, into, opts, codec)
+	return g.put(ctx, "kubernetes-update-subresource", resourceName, subresource, obj, into, opts)
 }
 
 func (g *groupVersionClient) put(
@@ -283,7 +280,6 @@ func (g *groupVersionClient) put(
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.UpdateOptions,
-	codec resource.Codec,
 ) error {
 	m, err := meta.Accessor(obj)
 	if err != nil {
@@ -293,7 +289,7 @@ func (g *groupVersionClient) put(
 		return err
 	}
 	buf := &bytes.Buffer{}
-	if err := codec.Write(buf, obj); err != nil {
+	if err := resource.WriteJSON(buf, obj); err != nil {
 		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
 	}
 	r := request{
@@ -307,7 +303,7 @@ func (g *groupVersionClient) put(
 	if err != nil {
 		return err
 	}
-	return readInto(raw, into, codec)
+	return readInto(raw, into)
 }
 
 func (g *groupVersionClient) patch(
@@ -317,7 +313,6 @@ func (g *groupVersionClient) patch(
 	patch resource.PatchRequest,
 	into runtime.Object,
 	opts resource.PatchOptions,
-	codec resource.Codec,
 ) error {
 	if err := requireName(identifier.Name); err != nil {
 		return err
@@ -338,7 +333,7 @@ func (g *groupVersionClient) patch(
 	if err != nil {
 		return err
 	}
-	return readInto(raw, into, codec)
+	return readInto(raw, into)
 }
 
 func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Identifier, resourceName string, options resource.DeleteOptions) error {
@@ -434,9 +429,9 @@ func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, 
 	return g.do(ctx, "kubernetes-custom-route", r)
 }
 
-// readInto decodes raw into into with codec.
-func readInto(raw []byte, into runtime.Object, codec resource.Codec) error {
-	if err := codec.Read(bytes.NewReader(raw), into); err != nil {
+// readInto decodes the JSON object in raw into into.
+func readInto(raw []byte, into runtime.Object) error {
+	if err := resource.ReadJSON(bytes.NewReader(raw), into); err != nil {
 		return fmt.Errorf("unable to convert kubernetes response to resource: %w", err)
 	}
 	return nil

@@ -342,9 +342,6 @@ func TestAccessor_Unstructured(t *testing.T) {
 			status, err := m.GetStatus()
 			require.NoError(t, err)
 			assert.Equal(t, map[string]any{"ok": true}, status)
-			assert.Equal(t, map[string]any{"status": map[string]any{"ok": true}}, m.GetSubresources())
-			_, ok := m.GetSubresource("spec")
-			assert.False(t, ok)
 
 			secure, err := m.GetSecureValues()
 			require.NoError(t, err)
@@ -394,15 +391,7 @@ func TestAccessor_Reflection(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, plainStatus{Count: 3}, status)
 
-	assert.Equal(t, map[string]any{"Status": plainStatus{Count: 3}, "scale": 0}, m.GetSubresources())
-	require.NoError(t, m.SetSubresource("scale", 2))
-	scale, ok := m.GetSubresource("scale")
-	require.True(t, ok)
-	assert.Equal(t, 2, scale)
-	require.Error(t, m.SetSubresource("scale", "two"))
-	require.Error(t, m.SetSubresource("missing", 1))
-	_, ok = m.GetSubresource("Secure")
-	assert.False(t, ok)
+	require.Error(t, m.SetStatus("wrong type"))
 
 	require.NoError(t, m.SetSecureValues(resource.InlineSecureValues{"password": {Name: "pw"}}))
 	assert.Equal(t, "pw", obj.Secure.Password.Name)
@@ -414,7 +403,7 @@ func TestAccessor_Reflection(t *testing.T) {
 	obj.APIVersion = "example.grafana.app/v2"
 	obj.Kind = "Plain"
 	assert.Equal(t, schema.GroupVersionKind{Group: "example.grafana.app", Version: "v2", Kind: "Plain"}, m.GetGroupVersionKind())
-	_, ok = m.GetRuntimeObject()
+	_, ok := m.GetRuntimeObject()
 	assert.False(t, ok)
 }
 

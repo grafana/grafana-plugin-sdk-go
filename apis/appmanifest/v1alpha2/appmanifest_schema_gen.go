@@ -14,13 +14,10 @@ var (
 		resource.WithResource("appmanifests"), resource.WithNamespaced(false))
 	kindAppManifest = resource.Kind{
 		Schema: schemaAppManifest,
-		Codecs: map[resource.KindEncoding]resource.Codec{
-			resource.KindEncodingJSON: &AppManifestJSONCodec{},
-		},
 	}
 )
 
-// Kind returns a resource.Kind for this Schema with a JSON codec
+// Kind returns a resource.Kind for this Schema
 func AppManifestKind() resource.Kind {
 	return kindAppManifest
 }

@@ -2,6 +2,7 @@ package resource
 
 import (
 	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -38,14 +39,6 @@ func (u *UntypedObject) SetSpec(spec any) error {
 	}
 	u.Spec = cast
 	return nil
-}
-
-func (u *UntypedObject) GetSubresources() map[string]any {
-	sr := make(map[string]any)
-	for k, v := range u.Subresources {
-		sr[k] = v
-	}
-	return sr
 }
 
 func (u *UntypedObject) GetSubresource(key string) (any, bool) {
@@ -116,7 +109,9 @@ func (u *UntypedObject) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (u *UntypedObject) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes the object as Kubernetes-style JSON. It encodes with enc's options,
+// so WriteJSON can write secure values in plaintext.
+func (u *UntypedObject) MarshalJSONTo(enc *jsontext.Encoder) error {
 	m := make(map[string]any)
 	m["kind"] = u.Kind
 	m["apiVersion"] = u.APIVersion
@@ -128,7 +123,7 @@ func (u *UntypedObject) MarshalJSON() ([]byte, error) {
 	if len(u.Secure) > 0 {
 		m["secure"] = u.Secure
 	}
-	return json.Marshal(m, jsonv1.DefaultOptionsV1())
+	return json.MarshalEncode(enc, m, jsonv1.DefaultOptionsV1())
 }
 
 // DeepCopyObject creates a copy of the object, using JSON marshaling to copy the spec,

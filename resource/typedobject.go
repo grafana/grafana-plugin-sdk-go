@@ -3,6 +3,7 @@ package resource
 
 import (
 	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -41,10 +42,6 @@ func (t *TypedSpecObject[T]) SetSpec(spec any) error {
 	}
 	t.Spec = cast
 	return nil
-}
-
-func (*TypedSpecObject[T]) GetSubresources() map[string]any {
-	return map[string]any{}
 }
 
 func (*TypedSpecObject[T]) GetSubresource(_ string) (any, bool) {
@@ -95,10 +92,6 @@ func (t *TypedSpecStatusObject[T, S]) SetSpec(spec any) error {
 	}
 	t.Spec = cast
 	return nil
-}
-
-func (t *TypedSpecStatusObject[T, S]) GetSubresources() map[string]any {
-	return map[string]any{"status": t.Status}
 }
 
 func (t *TypedSpecStatusObject[T, S]) GetSubresource(key string) (any, bool) {
@@ -169,27 +162,6 @@ func (t *TypedObject[Spec, Sub]) SetSpec(spec any) error {
 	}
 	t.Spec = cast
 	return nil
-}
-
-func (t *TypedObject[Spec, Sub]) GetSubresources() map[string]any {
-	sr := make(map[string]any)
-	// TODO: better way than reflection?
-	val := reflect.ValueOf(t.Subresources)
-
-	switch val.Kind() {
-	case reflect.Struct:
-		typ := reflect.TypeOf(t.Subresources)
-		for i := 0; i < val.NumField(); i++ {
-			sr[getFieldName(typ.Field(i))] = val.Field(i).Interface()
-		}
-	case reflect.Map:
-		for _, key := range val.MapKeys() {
-			sr[key.String()] = val.MapIndex(key).Interface()
-		}
-	default:
-		return nil
-	}
-	return sr
 }
 
 func (t *TypedObject[Spec, Sub]) GetSubresource(key string) (any, bool) {
@@ -290,7 +262,9 @@ func (t *TypedObject[Spec, Sub]) DeepCopyObject() runtime.Object {
 	return cpy
 }
 
-func (t *TypedObject[Spec, Sub]) MarshalJSON() ([]byte, error) {
+// MarshalJSONTo writes the object as Kubernetes-style JSON. It encodes with enc's options,
+// so WriteJSON can write secure values in plaintext.
+func (t *TypedObject[Spec, Sub]) MarshalJSONTo(enc *jsontext.Encoder) error {
 	m := make(map[string]any)
 	m["kind"] = t.Kind
 	m["apiVersion"] = t.APIVersion
@@ -311,16 +285,12 @@ func (t *TypedObject[Spec, Sub]) MarshalJSON() ([]byte, error) {
 				continue
 			}
 		}
-		marshaled, err := json.Marshal(v.Field(i).Interface(), jsonv1.DefaultOptionsV1())
-		m[fn] = jsonv1.RawMessage(marshaled)
-		if err != nil {
-			return nil, err
-		}
+		m[fn] = v.Field(i).Interface()
 	}
 	if len(t.Secure) > 0 {
 		m["secure"] = t.Secure
 	}
-	return json.Marshal(m, jsonv1.DefaultOptionsV1())
+	return json.MarshalEncode(enc, m, jsonv1.DefaultOptionsV1())
 }
 
 func (t *TypedObject[Spec, Sub]) UnmarshalJSON(data []byte) error {

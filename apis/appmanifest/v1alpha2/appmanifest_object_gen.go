@@ -42,12 +42,6 @@ func (o *AppManifest) SetSpec(spec any) error {
 	return nil
 }
 
-func (o *AppManifest) GetSubresources() map[string]any {
-	return map[string]any{
-		"status": o.Status,
-	}
-}
-
 func (o *AppManifest) GetSubresource(name string) (any, bool) {
 	switch name {
 	case "status":
