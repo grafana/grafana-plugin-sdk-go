@@ -119,6 +119,8 @@ regenerate:
 
 ## Commits and pull requests
 
+- `v3` is protected: changes reach it through pull requests. Open every pull request for v3 work
+  against the `v3` branch (`gh pr create --base v3`), never `main`, which is the default branch.
 - Commits on `v3` start with `v3: ` (docs-only changes may use `specs: ` or `docs: `). Commits for
   `main` use conventional commits (`chore(deps): ...`, `fix(backend): ...`).
 - Commits are signed. Never disable signing or bypass hooks.
