@@ -1,5 +1,8 @@
 # Changes between v3 commits
 
+For code already on v3 that moves to a newer tag or commit. Porting from grafana-app-sdk or plugin
+SDK v0? Skip this page: [the guides](README.md) describe v3 as it is now.
+
 v3 is tagged as alphas, `v3.0.0-alpha.N`, starting with `v3.0.0-alpha.1` at `27ddd57`. A plugin
 requires an alpha tag, or a commit of the `v3` branch for changes not tagged yet. This page lists the
 changes that break a plugin built on an earlier tag or commit: what to change in the plugin's code,
@@ -20,8 +23,8 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    go mod tidy
    ```
 
-2. Move the code off old names: `go tool grafana-plugin-sdk fix ./...`. It rewrites what the rows
-   marked *fix* below cover, and runs until every fix is applied. Plain `go fix -inline ./...` does
+2. Move the code off old names: `go tool grafana-plugin-sdk migrate --from v3 ./...`. It rewrites
+   what the rows marked *fix* below cover, and runs until every fix is applied. Plain `go fix -inline ./...` does
    the same, but in Go 1.27 it leaves a file unchanged when two of its fixes overlap, as in
    `apiclient.NewClientRegistry(api, apiclient.DefaultClientConfig())`.
 3. Regenerate the kind code: `go tool grafana-plugin-sdk generate --source kinds`. Also regenerate
@@ -32,28 +35,30 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
 
 ## Renamed and removed APIs
 
-Rows marked *fix* keep the old name as an alias until the second alpha tag after the change, so
-the plugin builds unchanged and step 2 moves it. Variables, such as `pluginv3.RouteService_ServiceDesc`,
+Rows marked *fix* are package moves that keep the old path as an alias until the second alpha tag
+after the change, so the plugin builds unchanged and step 2 moves it. Other rows have no alias:
+change the code by hand. Variables, such as `pluginv3.RouteService_ServiceDesc`,
 are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `resourceclient.ClientConfig.CustomMetadataIsAnyType` (also `apiclient.ClientConfig`) | Removed: kinds have no custom metadata fields. Delete the field from the config. | COMMIT |
-| `GetSubresources()`, `GetSubresource(name)`, `SetSubresource(name, v)` on `resource.Object` (what `resource.Accessor` returns) | Removed. Use `GetStatus()` and `SetStatus(v)` for the status. For other subresources, use the typed object's fields, or `GetSubresource` and `SetSubresource` on it. | COMMIT |
-| `GetSubresources()` on generated kinds and on `resource.TypedObject`, `TypedSpecObject`, `TypedSpecStatusObject`, `UntypedObject`, `UnstructuredWrapper` and `WrappedObject` | Removed. Read the fields, such as `obj.Status`, or call `GetSubresource(name)`. Regenerate the kinds. | COMMIT |
-| `resource.Codec`, `resource.KindEncoding` (`KindEncodingJSON`, `KindEncodingYAML`, `KindEncodingUnknown`), `resource.Kind.Codecs`, `Kind.Codec` | Removed: objects are always JSON. `resource.Kind` has only its `Schema`; build one as `resource.Kind{Schema: s}`. Regenerate the kinds: the generated `<Kind>JSONCodec` types are gone, so delete the old `*_codec_gen.go` files. | COMMIT |
-| `resource.JSONCodec`, `resource.NewJSONCodec()`, `resource.PassthroughJSONCodec`, `resource.NewPassthroughJSONCodec()` | `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. `WriteJSON` marshals the object as it is, as `PassthroughJSONCodec` did, and writes secure create values as plaintext; `json.Marshal` still redacts them. | COMMIT |
-| `MarshalJSON()` on `resource.TypedObject`, `UntypedObject` and `WrappedObject` | `MarshalJSONTo(*jsontext.Encoder)`, so that `WriteJSON`'s options reach them. `json.Marshal(obj)` works as before; replace direct calls to `obj.MarshalJSON()` with it. | COMMIT |
-| `kind.Read(r, resource.KindEncodingJSON)`, `kind.Write(obj, w, resource.KindEncodingJSON)` | `obj := kind.ZeroValue()` and `resource.ReadJSON(r, obj)`; `resource.WriteJSON(w, obj)` | COMMIT |
-| `resourceclient.NewSchemalessClientWithCodec`, `apiclient.NewSchemalessClientWithCodec` | `NewSchemalessClient`, which reads and writes with `resource.ReadJSON` and `resource.WriteJSON` | COMMIT |
-| `resource.FullIdentifier.Plural` (JSON `plural`) | `FullIdentifier.Resource` (JSON `resource`), the resource in the API path. Without it, `SchemalessClient` uses the lowercased kind plus "s". | COMMIT |
-| `resource.Schema.Plural()`, `SimpleSchema.Plural()`, `resource.WithPlural` | Removed. Use `Resource()`, and set it with `resource.WithResource("<resource>")`: without it, `Resource()` is the lowercased kind plus "s". Generated schemas always set it. Regenerate the kinds. | COMMIT |
-| `resource.Schema.Scope()`, `resource.SchemaScope`, `resource.NamespacedScope`, `resource.ClusterScope`, `resource.WithScope` | `Namespaced() bool` and `resource.WithNamespaced(bool)`. A `SimpleSchema` is namespaced unless `WithNamespaced(false)` is passed. Regenerate the kinds. | COMMIT |
-| Generated `types.metadata.gen.ts` (`Metadata`, `defaultMetadata`) for each kind version | Not generated. Use the `Metadata` type in `<kind>_object_gen.ts`, which has the Kubernetes metadata fields. Delete the old file and its re-exports after regenerating. | COMMIT |
-| Custom fields in a kind's `metadata` (`metadata: { myField: string }`), their generated `Get<Field>` and `Set<Field>` methods, and the `grafana.com/<field>` annotations they used | Removed. A kind's metadata is `metav1.ObjectMeta`, and CUE rejects other fields. Keep the value in `spec`, or in an annotation under the plugin's own key. Regenerate the kinds. | COMMIT |
-| A `resource.PatchRequest` path `/metadata/<field>` for a field that is not in `metav1.ObjectMeta` (written to a `grafana.com/<field>` annotation) | Returns an error. Patch `/metadata/annotations/<key>`. `/metadata/createdBy`, `/metadata/updatedBy` and `/metadata/updateTimestamp` still go to Grafana's annotations. | COMMIT |
-| `resourceclient.AnnotationPrefix` (`grafana.com/`) | Removed. | COMMIT |
-| The `grafana-app-sdk-resource-version` label that clients added on create and update | Not added. | COMMIT |
+| `grafana-plugin-sdk fix [packages]` | `grafana-plugin-sdk migrate --from v3 [packages]`. `--from v0` and `--from app-sdk` are not available yet. | COMMIT |
+| `resourceclient.ClientConfig.CustomMetadataIsAnyType` (also `apiclient.ClientConfig`) | Removed: kinds have no custom metadata fields. Delete the field from the config. | `221ff10` |
+| `GetSubresources()`, `GetSubresource(name)`, `SetSubresource(name, v)` on `resource.Object` (what `resource.Accessor` returns) | Removed. Use `GetStatus()` and `SetStatus(v)` for the status. For other subresources, use the typed object's fields, or `GetSubresource` and `SetSubresource` on it. | `221ff10` |
+| `GetSubresources()` on generated kinds and on `resource.TypedObject`, `TypedSpecObject`, `TypedSpecStatusObject`, `UntypedObject`, `UnstructuredWrapper` and `WrappedObject` | Removed. Read the fields, such as `obj.Status`, or call `GetSubresource(name)`. Regenerate the kinds. | `221ff10` |
+| `resource.Codec`, `resource.KindEncoding` (`KindEncodingJSON`, `KindEncodingYAML`, `KindEncodingUnknown`), `resource.Kind.Codecs`, `Kind.Codec` | Removed: objects are always JSON. `resource.Kind` has only its `Schema`; build one as `resource.Kind{Schema: s}`. Regenerate the kinds: the generated `<Kind>JSONCodec` types are gone, so delete the old `*_codec_gen.go` files. | `221ff10` |
+| `resource.JSONCodec`, `resource.NewJSONCodec()`, `resource.PassthroughJSONCodec`, `resource.NewPassthroughJSONCodec()` | `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. `WriteJSON` marshals the object as it is, as `PassthroughJSONCodec` did, and writes secure create values as plaintext; `json.Marshal` still redacts them. | `221ff10` |
+| `MarshalJSON()` on `resource.TypedObject`, `UntypedObject` and `WrappedObject` | `MarshalJSONTo(*jsontext.Encoder)`, so that `WriteJSON`'s options reach them. `json.Marshal(obj)` works as before; replace direct calls to `obj.MarshalJSON()` with it. | `221ff10` |
+| `kind.Read(r, resource.KindEncodingJSON)`, `kind.Write(obj, w, resource.KindEncodingJSON)` | `obj := kind.ZeroValue()` and `resource.ReadJSON(r, obj)`; `resource.WriteJSON(w, obj)` | `221ff10` |
+| `resourceclient.NewSchemalessClientWithCodec`, `apiclient.NewSchemalessClientWithCodec` | `NewSchemalessClient`, which reads and writes with `resource.ReadJSON` and `resource.WriteJSON` | `221ff10` |
+| `resource.FullIdentifier.Plural` (JSON `plural`) | `FullIdentifier.Resource` (JSON `resource`), the resource in the API path. Without it, `SchemalessClient` uses the lowercased kind plus "s". | `a3ad5e7` |
+| `resource.Schema.Plural()`, `SimpleSchema.Plural()`, `resource.WithPlural` | Removed. Use `Resource()`, and set it with `resource.WithResource("<resource>")`: without it, `Resource()` is the lowercased kind plus "s". Generated schemas always set it. Regenerate the kinds. | `a3ad5e7` |
+| `resource.Schema.Scope()`, `resource.SchemaScope`, `resource.NamespacedScope`, `resource.ClusterScope`, `resource.WithScope` | `Namespaced() bool` and `resource.WithNamespaced(bool)`. A `SimpleSchema` is namespaced unless `WithNamespaced(false)` is passed. Regenerate the kinds. | `a3ad5e7` |
+| Generated `types.metadata.gen.ts` (`Metadata`, `defaultMetadata`) for each kind version | Not generated. Use the `Metadata` type in `<kind>_object_gen.ts`, which has the Kubernetes metadata fields. Delete the old file and its re-exports after regenerating. | `a3ad5e7` |
+| Custom fields in a kind's `metadata` (`metadata: { myField: string }`), their generated `Get<Field>` and `Set<Field>` methods, and the `grafana.com/<field>` annotations they used | Removed. A kind's metadata is `metav1.ObjectMeta`, and CUE rejects other fields. Keep the value in `spec`, or in an annotation under the plugin's own key. Regenerate the kinds. | `a3ad5e7` |
+| A `resource.PatchRequest` path `/metadata/<field>` for a field that is not in `metav1.ObjectMeta` (written to a `grafana.com/<field>` annotation) | Returns an error. Patch `/metadata/annotations/<key>`. `/metadata/createdBy`, `/metadata/updatedBy` and `/metadata/updateTimestamp` still go to Grafana's annotations. | `a3ad5e7` |
+| `resourceclient.AnnotationPrefix` (`grafana.com/`) | Removed. | `a3ad5e7` |
+| The `grafana-app-sdk-resource-version` label that clients added on create and update | Not added. | `a3ad5e7` |
 | `/metadata/extraFields/<field>` in a `resource.PatchRequest` (app-sdk's `CommonMetadata.ExtraFields`) | `/metadata/<field>`. A path under `extraFields` now returns an error. | `d822392` |
 | Module paths `github.com/grafana/grafana-plugin-sdk-go/v4` and `…/tools/v4` | `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3`, the version of the protocol. Rewrite the imports and the `go.mod` requirements. | `fbf2d92` |
 | `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. *fix* | `b299ac1` |

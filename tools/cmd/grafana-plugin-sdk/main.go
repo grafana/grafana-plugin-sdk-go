@@ -1,6 +1,6 @@
 // Command grafana-plugin-sdk generates code from CUE kinds and app manifests,
 // runs a local dev server that sends requests to a plugin (dev), and moves
-// code from the SDK's old names to the new ones (fix).
+// code to the current SDK (migrate).
 //
 // Its generate and version commands are a port of the grafana-app-sdk CLI.
 package main
@@ -48,7 +48,7 @@ func main() {
 	rootCmd.AddCommand(generateCmd)
 	rootCmd.AddCommand(devCmd)
 	rootCmd.AddCommand(newOpenAPICmd())
-	rootCmd.AddCommand(newFixCmd())
+	rootCmd.AddCommand(newMigrateCmd())
 
 	err := rootCmd.Execute()
 	if err != nil {

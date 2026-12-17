@@ -52,6 +52,15 @@ jobs:
         run: |
           mage -v build
 
+      # The repository builds the tools module against the runtime module in it, through go.work.
+      # Plugins get the runtime module at the version tools/go.mod requires: build and vet against that.
+      - name: Build the tools module against the runtime version it requires
+        env:
+          GOWORK: "off"
+        run: |
+          go -C tools build ./...
+          go -C tools vet ./...
+
       - name: Install test dependencies
         run: |
           sudo apt update

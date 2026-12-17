@@ -3,6 +3,20 @@
 For apps built on `github.com/grafana/grafana-app-sdk`. Start with
 [the steps every port follows](README.md): plan first, and report what is missing.
 
+Start the plan with the migration check. It changes nothing, and lists every use of grafana-app-sdk
+and plugin SDK v0 with where it goes in v3, what v3 does not have, and the modules that have to move
+first. Run it outside the app's module graph, at the v3 version you will require:
+
+```sh
+go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
+  migrate --from app-sdk --check ./...
+```
+
+`migrate` is not in `v3.0.0-alpha.1`: use a later tag, or a commit of the `v3` branch.
+
+Add `--json` for a report to process. Its verdict is `stay` (stay on grafana-app-sdk), `blocked` (a
+dependency has to move first), `decide` (the app loses its watchers and reconcilers) or `ready`.
+
 ## What changes
 
 v3 serves explicitly registered handlers through `plugin.RunConfig(plugin.Config{...})`.

@@ -6,7 +6,11 @@ These guides are written for coding agents that port a plugin to
 - [From plugin SDK v0](from-plugin-sdk-v0.md): plugins built on `github.com/grafana/grafana-plugin-sdk-go`
   (plugin protocol v2), such as datasources and apps with `CallResource` or `CheckHealth` handlers.
 - [From grafana-app-sdk](from-app-sdk.md): apps built on `github.com/grafana/grafana-app-sdk`.
-- [Changes between v3 commits](changes.md): for plugins already on v3 that move to a newer commit.
+  Apps that run their own operator or informers, or use client-go clientsets, stay on
+  grafana-app-sdk. Apps with watchers or reconcilers move only if they can do without them.
+
+Both guides describe v3 as it is now. A plugin already on v3 that moves to a newer tag or commit
+follows [Changes between v3 commits](changes.md) instead.
 
 v3 is not released yet. Its packages change often, and some of what a plugin uses has not been ported.
 The plan in [docs/specs/v3-plan.md](../specs/v3-plan.md) lists what is done and what is left. Read it

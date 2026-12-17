@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestMain lets the test binary stand in for the CLI when fix runs it as the inline driver.
+// TestMain lets the test binary stand in for the CLI when migrate runs it as the inline driver.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == inlineDriverArg {
 		runInlineDriver()
@@ -18,18 +18,19 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// TestFixMovesOldNames runs fix on code that uses each of the SDK's old names
-// (testdata/fix/before.go.txt) and compares the result with testdata/fix/after.go.txt.
+// TestMigrateFromV3MovesOldNames runs migrate --from v3 on code that uses each of the SDK's old
+// names (testdata/migrate/v3/before.go.txt) and compares the result with
+// testdata/migrate/v3/after.go.txt.
 // The sample nests calls of old functions, which go fix -inline leaves alone.
-func TestFixMovesOldNames(t *testing.T) {
+func TestMigrateFromV3MovesOldNames(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks packages")
 	}
-	before, err := os.ReadFile(filepath.Join("testdata", "fix", "before.go.txt"))
+	before, err := os.ReadFile(filepath.Join("testdata", "migrate", "v3", "before.go.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := os.ReadFile(filepath.Join("testdata", "fix", "after.go.txt"))
+	want, err := os.ReadFile(filepath.Join("testdata", "migrate", "v3", "after.go.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +62,38 @@ func TestFixMovesOldNames(t *testing.T) {
 	}
 	for _, old := range []string{"/v3/apiclient\"", "/v3/backend/status\"", "/v3/genproto/pluginv3\"", "plugin.Serve", "plugin.HealthCheckHandler"} {
 		if strings.Contains(string(got), old) {
-			t.Errorf("fix left %s", old)
+			t.Errorf("migrate left %s", old)
 		}
 	}
 	if out, err := exec.Command("go", "vet", pkg).CombinedOutput(); err != nil { // #nosec G204 -- the package this test wrote
 		t.Errorf("go vet %s: %v\n%s", pkg, err, out)
 	}
 	if !bytes.Equal(got, want) {
-		t.Errorf("fix output differs from testdata/fix/after.go.txt:\n%s", got)
+		t.Errorf("migrate output differs from testdata/migrate/v3/after.go.txt:\n%s", got)
+	}
+}
+
+// TestMigrateFrom checks that migrate needs --from, and names the guide for sources it cannot
+// port yet.
+func TestMigrateFrom(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, `required flag(s) "from" not set`},
+		{[]string{"--from", "v2"}, `unknown --from "v2"`},
+		{[]string{"--from", "v0"}, "from-plugin-sdk-v0.md"},
+		{[]string{"--from", "app-sdk"}, "from-app-sdk.md"},
+		{[]string{"--from", "v3", "--check"}, "--check is available only with --from app-sdk"},
+		{[]string{"--from", "app-sdk", "--json"}, "--json needs --check"},
+	} {
+		cmd := newMigrateCmd()
+		cmd.SetArgs(tc.args)
+		cmd.SetOut(&bytes.Buffer{})
+		cmd.SetErr(&bytes.Buffer{})
+		err := cmd.Execute()
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("migrate %v: got %v, want an error containing %q", tc.args, err, tc.want)
+		}
 	}
 }

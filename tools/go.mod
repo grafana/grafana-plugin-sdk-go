@@ -137,6 +137,3 @@ require (
 	sigs.k8s.io/randfill v1.0.0 // indirect
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
 )
-
-// Until v3 is tagged, the tools build against the runtime module in this repository.
-replace github.com/grafana/grafana-plugin-sdk-go/v3 => ../

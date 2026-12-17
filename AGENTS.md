@@ -22,10 +22,17 @@ To port a plugin to v3 (from plugin SDK v0 or from grafana-app-sdk), follow
 | Path | Module | Purpose |
 | --- | --- | --- |
 | `/` | `github.com/grafana/grafana-plugin-sdk-go/v3` | Runtime packages that plugins import |
-| `tools/` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3` | `grafana-plugin-sdk` CLI, codegen, mage build targets. Build time only; replaces the root module with `../` |
+| `tools/` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3` | `grafana-plugin-sdk` CLI, codegen, mage build targets. Build time only |
 | `magefiles/` | separate module | Mage targets for this repository |
 
 Run every Go command in both the root module and `tools/` (`go -C tools ...`).
+
+`go.work` puts the three modules in one workspace, so `tools` builds against the runtime module in
+this repository. Outside it, `tools` gets the runtime module at the version `tools/go.mod` requires,
+and CI builds it that way too (`GOWORK=off go -C tools build ./...`). When `tools` needs a runtime API
+that is newer than that version, push the runtime change first, then require its commit in
+`tools/go.mod` (`GOWORK=off go -C tools get github.com/grafana/grafana-plugin-sdk-go/v3@<commit>`).
+A test that runs the go command on a module of its own sets `GOWORK=off`.
 
 ## Layout
 
@@ -85,6 +92,7 @@ go vet ./... && go -C tools vet ./...
 golangci-lint run ./... && (cd tools && golangci-lint run ./...)   # or: mage lint
 go test ./... && go -C tools test ./...                             # or: mage test
 go mod tidy && go -C tools mod tidy
+GOWORK=off go -C tools build ./...                                  # tools against the runtime version it requires
 gofmt -l $(git ls-files '*.go')                                     # must print nothing
 ```
 
@@ -115,10 +123,13 @@ regenerate:
   `main` use conventional commits (`chore(deps): ...`, `fix(backend): ...`).
 - Commits are signed. Never disable signing or bypass hooks.
 - Keep changes focused, and run build, vet, lint and tests in both modules before committing.
-- When a commit renames or moves a public API, keep the old name as a `//go:fix inline` alias (see
-  the Renames decision in the plan): for a whole package, a `go:generate` line that runs
-  `internal/cmd/genalias`; for single names, a hand-written alias with the new names in its
-  signature. Add a use of it to `tools/cmd/grafana-plugin-sdk/testdata/fix` and mark its row *fix*.
+- When a commit moves or renames a whole public package, keep the old path as `//go:fix inline`
+  aliases (see the Renames decision in the plan): a `go:generate` line that runs
+  `internal/cmd/genalias`. Add a use of it to `tools/cmd/grafana-plugin-sdk/testdata/migrate/v3` and mark
+  its row *fix*. Do not write aliases for single renamed or removed names.
+- When a commit changes an API that the guides in `docs/migrating/` (`from-app-sdk.md`,
+  `from-plugin-sdk-v0.md`) map to, update the guide and the rules in `tools/internal/migrate` in the
+  same commit, so both describe v3 as it is.
 - When a commit renames or removes a public API, or changes behavior a plugin relies on, add a row
   to `docs/migrating/changes.md` in the same commit. Name the commit in a follow-up if it is not
   known yet.

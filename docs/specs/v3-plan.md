@@ -32,7 +32,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Area | Decision |
 | --- | --- |
 | Module path | `github.com/grafana/grafana-plugin-sdk-go/v3`, at the root of the `v3` branch |
-| Modules | One runtime module (`…/v3`) holds everything plugins link. Build tooling is a separate module, `…/tools/v3` in `tools/`, so it never enters a plugin's graph. `magefiles/` is a module of its own. No `go.work`. |
+| Modules | One runtime module (`…/v3`) holds everything plugins link. Build tooling is a separate module, `…/tools/v3` in `tools/`, so it never enters a plugin's graph. `magefiles/` is a module of its own. A committed `go.work` puts the three in one workspace (2026-12-17); `tools/go.mod` has no `replace`, so `go run …/tools/v3/cmd/grafana-plugin-sdk@<tag>` works, and CI builds `tools` with `GOWORK=off` against the runtime version it requires. |
 | API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Generated Go package | Protocol messages live in `genproto/v3/plugin`, with Go package name `pluginproto`, so imports need no alias alongside the runtime `plugin` package. The wire package remains `grafana.plugin.v3`. |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. The SDK module and the protocol share the version v3: they arrive together, and one number is easier to follow than two. |
@@ -67,7 +67,8 @@ These are settled. Changing one means updating this list and the design doc.
 | Open-map route responses | `{[string]: _}` generates a named `map[string]any` Go type. Set `responseMetadata.typeMeta: false` for a plain JSON object without a Kubernetes metadata wrapper. |
 | v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `Config.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
-| Renames | Before GA, a renamed or moved API keeps its old name as a `//go:fix inline` alias until the second alpha tag after the change: `genalias` (`internal/cmd/genalias`) writes the aliases for a whole package, as for `apiclient` and `genproto/pluginv3`; single names are written by hand, with the new names in their signatures, as in `backend/status` and `plugin/deprecated.go`. `grafana-plugin-sdk fix` applies them. It runs the `inline` analyzer until no fix is left, because `go fix -inline` (Go 1.27.5) writes nothing to a file whose fixes overlap, as nested calls of old functions do. Variables cannot be inlined; the old package keeps them as plain variables. A name with no direct replacement, such as `IsCancelledError` or `PluginContext`, gets no alias. |
+| Renames | Before GA, a moved or renamed package keeps its old path as `//go:fix inline` aliases until the second alpha tag after the change. `genalias` (`internal/cmd/genalias`) writes them, as for `apiclient` and `genproto/pluginv3`, and `grafana-plugin-sdk migrate --from v3` applies them. It runs the `inline` analyzer until no fix is left, because `go fix -inline` (Go 1.27.5) writes nothing to a file whose fixes overlap, as nested calls of old functions do. Variables cannot be inlined; the old package keeps them as plain variables. Renamed or removed single names get no alias (2026-12-17): few plugins are on v3 yet, and hand-written aliases add API to keep for two tags. The ones already written, in `backend/status` and `plugin/deprecated.go`, stay until they expire. |
+| Migration | Plugins move to v3 from grafana-app-sdk or plugin SDK v0 with `grafana-plugin-sdk migrate --from app-sdk` or `--from v0` in the tools module, not `//go:fix inline`: aliases in those modules would import v3, and a binary that links both fails at init. See [the migration tool](migrate-tool.md). The guides in `docs/migrating/` describe v3 as it is now; `changes.md` is only for code already on v3. Apps that run their own operator or informers, or use client-go clientsets, stay on grafana-app-sdk. Apps with watchers or reconcilers move only if they can do without them. Canaries: app-examples' `example-todo-app` and `example-appsdktest-app`, and `ryantxu/noaa-datasource`. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
 
 ### Review follow-up (2026-12-16)
@@ -583,8 +584,8 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
     stripped).
 - [ ] Ship a rewrite tool in `…/tools/v3` for the mechanical part of migration: import paths, moved
   packages and renamed functions. `//go:fix inline` cannot express removing `PluginContext`, so the tool
-  does not rely on it. Started: `grafana-plugin-sdk fix` applies the aliases that v3's own renames
-  keep (see the Renames decision).
+  does not rely on it. Designed in [the migration tool](migrate-tool.md). Started: `grafana-plugin-sdk
+  migrate --from v3` applies the aliases that v3's own package moves keep (see the Renames decision).
 
 Done when a datasource written against `…/v3/backend` uses only generated request and response types,
 serves the v3 services, and passes its tests against them.

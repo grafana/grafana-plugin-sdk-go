@@ -1,0 +1,36 @@
+// Package resource is a stub of grafana-app-sdk's resource package.
+package resource
+
+// StaticMetadata is the stub of app-sdk's static metadata.
+type StaticMetadata struct{ Name string }
+
+// Object is an app-sdk object.
+type Object interface {
+	GetStaticMetadata() StaticMetadata
+}
+
+// Client is an app-sdk client.
+type Client interface {
+	Watch(namespace string) error
+}
+
+// KindEncoding is an app-sdk encoding.
+type KindEncoding string
+
+// KindEncodingJSON is JSON.
+const KindEncodingJSON KindEncoding = "application/json"
+
+// Kind is an app-sdk kind.
+type Kind struct{}
+
+// Read reads an object.
+func (Kind) Read(encoding KindEncoding) (Object, error) { return nil, nil }
+
+// TypedClient is an app-sdk typed client.
+type TypedClient[T Object] struct{ Client Client }
+
+// NewTypedClient returns a TypedClient.
+func NewTypedClient[T Object](c Client) *TypedClient[T] { return &TypedClient[T]{Client: c} }
+
+// Store is an app-sdk store.
+type Store struct{}
