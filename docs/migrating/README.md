@@ -64,12 +64,16 @@ One report for each missing piece is easier to track than one long list. Link th
 Follow the plan. Do not copy SDK code into the plugin to fill a gap you reported. Wait for the answer,
 or leave a `TODO(v3): <issue link>` where the code would go.
 
-Pin v3 to a pseudo-version of the `v3` branch until there are `v3.0.0-alpha.N` tags:
+Require v3 at its newest alpha tag, [`v3.0.0-alpha.1`](https://github.com/grafana/grafana-plugin-sdk-go/tree/v3.0.0-alpha.1)
+or a later `v3.0.0-alpha.N`. The runtime and tools modules are tagged together; use the same version
+for both:
 
 ```sh
-go get github.com/grafana/grafana-plugin-sdk-go/v3@v3
-go get github.com/grafana/grafana-plugin-sdk-go/tools/v3@v3   # only if the plugin uses the build tools or codegen
+go get github.com/grafana/grafana-plugin-sdk-go/v3@v3.0.0-alpha.1
+go get github.com/grafana/grafana-plugin-sdk-go/tools/v3@v3.0.0-alpha.1   # only if the plugin uses the build tools or codegen
 ```
+
+To build on a change that is not tagged yet, use a commit of the `v3` branch for both modules.
 
 ### 4. Check the result
 

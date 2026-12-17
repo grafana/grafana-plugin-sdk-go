@@ -1,19 +1,22 @@
 # Changes between v3 commits
 
-v3 has no releases yet, so a plugin pins a pseudo-version of the `v3` branch. This page lists the
-changes that break a plugin built on an earlier commit: what to change in the plugin's code, and
-the commit that made the change. The newest changes are first.
+v3 is tagged as alphas, `v3.0.0-alpha.N`, starting with `v3.0.0-alpha.1` at `27ddd57`. A plugin
+requires an alpha tag, or a commit of the `v3` branch for changes not tagged yet. This page lists the
+changes that break a plugin built on an earlier tag or commit: what to change in the plugin's code,
+and the commit that made the change. The newest changes are first. Every change listed up to
+`27ddd57` is in `v3.0.0-alpha.1`.
 
 The list starts after `c657b98` (16 December 2026). Changes before it are not listed.
 
-## Moving to a newer commit
+## Moving to a newer version
 
-1. Require the runtime and tools modules at the same commit. `go tool grafana-plugin-sdk` runs
-   the CLI from the tools module, so generated code matches the library only when both match:
+1. Require the runtime and tools modules at the same alpha tag or commit. `go tool
+   grafana-plugin-sdk` runs the CLI from the tools module, so generated code matches the library
+   only when both match:
 
    ```sh
-   go get github.com/grafana/grafana-plugin-sdk-go/v3@<commit> \
-     github.com/grafana/grafana-plugin-sdk-go/tools/v3@<commit>
+   go get github.com/grafana/grafana-plugin-sdk-go/v3@<version> \
+     github.com/grafana/grafana-plugin-sdk-go/tools/v3@<version>
    go mod tidy
    ```
 
@@ -23,13 +26,13 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    `apiclient.NewClientRegistry(api, apiclient.DefaultClientConfig())`.
 3. Regenerate the kind code: `go tool grafana-plugin-sdk generate --source kinds`. Also regenerate
    any kind code the plugin copied from elsewhere, such as Grafana's folder kind.
-4. Work through the tables below for every commit after the one you pinned.
+4. Work through the tables below for every commit after the tag or commit you required before.
 5. Build, vet and test. Then check that the plugin links neither plugin SDK v0 nor grafana-app-sdk
    (see [the checks every port runs](README.md)).
 
 ## Renamed and removed APIs
 
-Rows marked *fix* keep the old name as an alias until the second alpha release after the change, so
+Rows marked *fix* keep the old name as an alias until the second alpha tag after the change, so
 the plugin builds unchanged and step 2 moves it. Variables, such as `pluginv3.RouteService_ServiceDesc`,
 are kept but not moved: replace them by hand.
 
