@@ -2,9 +2,12 @@ package plugin
 
 import (
 	"context"
+
+	"google.golang.org/grpc"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 )
 
 // Config declares the handlers and background work started by RunConfig.
@@ -23,6 +26,15 @@ type Config struct {
 
 	// The backend hooks
 	Handlers Handlers
+
+	// Services registers more gRPC services on the plugin's server, next to the
+	// grafana.plugin.v3 services, in every serve mode. A plugin that also serves plugin SDK
+	// v0's services while it moves to v3 registers them here. authentication is the setting
+	// RunConfig resolved from the environment; in server mode it requires an access token.
+	// The server traces, measures and recovers every call, but checks access tokens only on
+	// grafana.plugin.v3 calls, so these services check their own. Named targets serve no
+	// gRPC and do not call Services.
+	Services func(server *grpc.Server, authentication auth.Settings) error
 
 	// Targets defaults to GF_APP_TARGET, then "all" (gRPC and all runners).
 	// Named targets run only those runners. "none" runs only gRPC.

@@ -13,8 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
@@ -73,6 +76,72 @@ func TestRunDirectHandlers(t *testing.T) {
 	default:
 		t.Fatal("runner was not joined")
 	}
+}
+
+func TestRunServices(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		serverAddress string
+		requireToken  bool
+	}{
+		{name: "subprocess"},
+		{name: "server mode", serverAddress: "127.0.0.1:0", requireToken: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(string(env.InsecureSkipAuthentication), "true")
+			t.Setenv(string(env.JWKS), "")
+			t.Setenv(string(env.JWKSURL), "")
+			t.Setenv(string(env.ServerAddress), tc.serverAddress)
+			old := manage
+			t.Cleanup(func() { manage = old })
+
+			var got auth.Settings
+			want := errors.New("server stopped")
+			manage = func(opts internalserve.Options) error {
+				require.False(t, opts.Authentication.RequireAccessToken, "RunConfig leaves server mode's token requirement to serve")
+				server := grpc.NewServer()
+				defer server.Stop()
+				names, err := internalserve.RegisterPlugins(server, opts.Plugins)
+				require.NoError(t, err)
+				require.Equal(t, []string{"services", "v3-health", "v3-metrics"}, names)
+				require.Contains(t, server.GetServiceInfo(), healthpb.Health_ServiceDesc.ServiceName)
+				return want
+			}
+			err := RunConfig(Config{
+				PluginID: "example",
+				Manifest: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
+				Services: func(server *grpc.Server, authentication auth.Settings) error {
+					got = authentication
+					healthpb.RegisterHealthServer(server, health.NewServer())
+					return nil
+				},
+			})
+			require.ErrorIs(t, err, want)
+			require.Equal(t, []string{"example.grafana.app"}, got.Audiences)
+			require.True(t, got.InsecureSkipAuthentication)
+			require.Equal(t, tc.requireToken, got.RequireAccessToken)
+		})
+	}
+}
+
+func TestRunServicesError(t *testing.T) {
+	t.Setenv(string(env.InsecureSkipAuthentication), "true")
+	t.Setenv(string(env.JWKS), "")
+	t.Setenv(string(env.JWKSURL), "")
+	old := manage
+	t.Cleanup(func() { manage = old })
+	want := errors.New("register failed")
+	manage = func(opts internalserve.Options) error {
+		server := grpc.NewServer()
+		defer server.Stop()
+		_, err := internalserve.RegisterPlugins(server, opts.Plugins)
+		return err
+	}
+	err := RunConfig(Config{
+		PluginID: "example",
+		Services: func(*grpc.Server, auth.Settings) error { return want },
+	})
+	require.ErrorIs(t, err, want)
 }
 
 func TestSelectRunners(t *testing.T) {

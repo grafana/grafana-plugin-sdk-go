@@ -8,6 +8,9 @@ import (
 	"strings"
 	"sync"
 
+	goplugin "github.com/hashicorp/go-plugin"
+	"google.golang.org/grpc"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
@@ -103,8 +106,16 @@ func RunConfig(config Config) (err error) {
 		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.RouteHandler, config.Handlers.DataQuery,
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.PluginID,
 	)
+	serverMode := env.Get(env.ServerAddress) != ""
+	if config.Services != nil {
+		extra := authentication
+		extra.RequireAccessToken = extra.RequireAccessToken || serverMode
+		services[servicesPluginKey] = &servicesPlugin{register: func(server *grpc.Server) error {
+			return config.Services(server, extra)
+		}}
+	}
 	ready := config.Ready
-	if env.Get(env.ServerAddress) != "" {
+	if serverMode {
 		ready = serverReadiness(config.Manifest, ready)
 	}
 	return manage(serve.Options{
@@ -112,6 +123,23 @@ func RunConfig(config Config) (err error) {
 		Healthy: healthy, Ready: ready,
 		Start: func(ctx context.Context) func() { return startRunners(ctx, runners) },
 	})
+}
+
+// servicesPluginKey names Config.Services among the services RunConfig serves.
+const servicesPluginKey = "services"
+
+// servicesPlugin registers Config.Services on the plugin's gRPC server.
+type servicesPlugin struct {
+	goplugin.NetRPCUnsupportedPlugin
+	register func(*grpc.Server) error
+}
+
+func (p *servicesPlugin) GRPCServer(_ *goplugin.GRPCBroker, server *grpc.Server) error {
+	return p.register(server)
+}
+
+func (*servicesPlugin) GRPCClient(context.Context, *goplugin.GRPCBroker, *grpc.ClientConn) (any, error) {
+	return nil, errors.New("plugin services have no client")
 }
 
 var manage = serve.Manage
