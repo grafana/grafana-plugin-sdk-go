@@ -2,6 +2,7 @@ package resourceclient
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"testing"
@@ -184,37 +185,18 @@ func TestMarshalJSONPatch(t *testing.T) {
 			expectedError: nil,
 		},
 		{
-			name: "using extraFields",
+			name: "extraFields is rejected",
 			patch: resource.PatchRequest{
 				Operations: []resource.PatchOperation{
 					{
 						Path:      "/metadata/extraFields/generation",
 						Operation: resource.PatchOpReplace,
 						Value:     "12345",
-					}, {
-						Path:      "/metadata/extraFields/managedFields/manager",
-						Operation: resource.PatchOpReplace,
-						Value:     "new",
-					},
-				},
-			},
-			expectedJSON: []byte(`[
-						{"path":"/metadata/generation","op":"replace","value":"12345"},
-						{"path":"/metadata/managedFields/manager","op":"replace","value":"new"}]`),
-			expectedError: nil,
-		},
-		{
-			name: "try to replace entire metadata/extraFields object",
-			patch: resource.PatchRequest{
-				Operations: []resource.PatchOperation{
-					{
-						Path:      "/metadata/extraFields",
-						Operation: resource.PatchOpReplace,
 					},
 				},
 			},
 			expectedJSON:  nil,
-			expectedError: fmt.Errorf("cannot patch entire extraFields, please patch fields in extraFields instead"),
+			expectedError: errors.New("metadata.extraFields is not supported: patch /metadata/<field> instead"),
 		},
 	}
 

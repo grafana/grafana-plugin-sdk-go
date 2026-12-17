@@ -93,7 +93,7 @@ Schema: {
 		// Can't use this as it's not yet enforced CUE:
 		//...string
 		// Have to do this gnarly regex instead
-		[!~"^(uid|creationTimestamp|deletionTimestamp|finalizers|resourceVersion|generation|labels|updateTimestamp|createdBy|updatedBy|extraFields)$"]: string
+		[!~"^(uid|creationTimestamp|deletionTimestamp|finalizers|resourceVersion|generation|labels|updateTimestamp|createdBy|updatedBy)$"]: string
 	}
 
 	spec: _

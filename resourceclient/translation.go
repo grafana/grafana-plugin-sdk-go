@@ -76,28 +76,22 @@ func marshalJSONPatch(patch resource.PatchRequest) ([]byte, error) {
 			// Normal kube metadata
 			continue
 		}
-		// UNLESS it's extraFields, which holds implementation-specific extra fields
+		// app-sdk patched ObjectMeta fields through /metadata/extraFields/<field>. v3 patches them at
+		// /metadata/<field>; fail instead of writing the path to an annotation.
 		if parts[1] == "extraFields" {
-			if len(parts) < 3 {
-				return nil, errors.New("cannot patch entire extraFields, please patch fields in extraFields instead")
-			}
-			// Just take the remaining part of the path and put it after /metadata
-			// If it's not a valid kubernetes metadata object, that's because the user has done something funny with extraFields,
-			// and it wouldn't be properly encoded/decoded by the translator anyway
-			op.Path = "/metadata/" + strings.Join(parts[2:], "/")
-		} else {
-			// Otherwise, update the path to be in annotations, as that's where all the custom and non-kubernetes common metadata goes.
-			// createdBy, updatedBy and updateTimestamp map to Grafana's annotation keys (see resource.Accessor),
-			// other fields get the AnnotationPrefix.
-			// Replace '/' with '~1' for encoding into a patch path.
-			key, ok := grafanaMetadataAnnotations[parts[1]]
-			if !ok || len(parts) > 2 {
-				key = AnnotationPrefix + strings.Join(parts[1:], "/")
-			}
-			op.Path = "/metadata/annotations/" + strings.ReplaceAll(key, "/", "~1")
-			if op.Operation == resource.PatchOpReplace {
-				op.Operation = resource.PatchOpAdd // We change this for safety--they behave the same within a map, but if they key is absent, replace won't work
-			}
+			return nil, errors.New("metadata.extraFields is not supported: patch /metadata/<field> instead")
+		}
+		// Otherwise, update the path to be in annotations, as that's where all the custom and non-kubernetes common metadata goes.
+		// createdBy, updatedBy and updateTimestamp map to Grafana's annotation keys (see resource.Accessor),
+		// other fields get the AnnotationPrefix.
+		// Replace '/' with '~1' for encoding into a patch path.
+		key, ok := grafanaMetadataAnnotations[parts[1]]
+		if !ok || len(parts) > 2 {
+			key = AnnotationPrefix + strings.Join(parts[1:], "/")
+		}
+		op.Path = "/metadata/annotations/" + strings.ReplaceAll(key, "/", "~1")
+		if op.Operation == resource.PatchOpReplace {
+			op.Operation = resource.PatchOpAdd // We change this for safety--they behave the same within a map, but if they key is absent, replace won't work
 		}
 		patch.Operations[idx] = op
 	}

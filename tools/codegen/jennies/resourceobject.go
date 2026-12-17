@@ -41,9 +41,7 @@ var (
 		Finalizers:                 []string{"foo"},
 		ManagedFields:              []metav1.ManagedFieldsEntry{{}},
 	}, jsonv1.DefaultOptionsV1())
-	commonMetadataFieldMap = map[string]any{
-		"extraFields": struct{}{}, // This needs to be ignored but is currently joined in in kindsys
-	}
+	commonMetadataFieldMap = map[string]any{}
 	_ = json.Unmarshal(commonMetadataBytes, &commonMetadataFieldMap, jsonv1.DefaultOptionsV1())
 )
 

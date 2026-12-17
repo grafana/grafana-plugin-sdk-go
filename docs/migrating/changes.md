@@ -38,6 +38,7 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `/metadata/extraFields/<field>` in a `resource.PatchRequest` (app-sdk's `CommonMetadata.ExtraFields`) | `/metadata/<field>`. A path under `extraFields` now returns an error, and kinds may name a custom metadata field `extraFields`. | COMMIT |
 | Module paths `github.com/grafana/grafana-plugin-sdk-go/v4` and `…/tools/v4` | `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3`, the version of the protocol. Rewrite the imports and the `go.mod` requirements. | `fbf2d92` |
 | `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. *fix* | `b299ac1` |
 | `apiclient.ValidateNamespace` | Removed. The clients check names and namespaces themselves (see below). | `3e18191` |
