@@ -206,8 +206,10 @@ Client options and identifiers remain in `resource`; it no longer implements cli
 
 ## Things to watch for
 
-- **Two SDKs in one binary.** app-sdk links plugin SDK v0, and both conflict with v3 at init. Every
-  module the app imports that pulls in app-sdk or v0 has to go in the same change.
+- **Two SDKs in one binary.** v3 links next to grafana-app-sdk v0.67.0 or later and plugin SDK v0, so
+  modules the app imports that pull them in build, and keep them in the binary. Earlier app-sdk
+  versions have their own copy of the `grafana.plugin.v3` protobuf package and fail at init next to
+  v3: require v0.67.0 or later.
 - **Tests that use the Kubernetes client**, fake clientsets or envtest need rewriting against
   `resourceclient.APIClient` or a fake `resource.Client`. Call handlers with `plugin/plugintest`:
   `Admit`, `Convert`, and `CallRoute` with a request from `NewRouteRequest`.

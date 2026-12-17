@@ -1,6 +1,6 @@
 # Moving to v3
 
-Status: in progress, phase 1 · Last updated: 2026-12-17
+Status: in progress, phase 1 · Last updated: 2026-12-18
 
 v3 merges grafana-plugin-sdk-go and grafana-app-sdk into one SDK,
 `github.com/grafana/grafana-plugin-sdk-go/v3`. It is built on its own `v3` branch, and v0 keeps
@@ -36,7 +36,7 @@ These are settled. Changing one means updating this list and the design doc.
 | API types | Handlers use the generated `grafana.plugin.v3` types directly. v3 has no hand-written request or response types in front of them, no to/from-protobuf conversion, and no SDK handler middleware chain. Cross-cutting concerns are gRPC interceptors. See [The protobuf types are the API](#the-protobuf-types-are-the-api). |
 | Generated Go package | Protocol messages live in `genproto/v3/plugin`, with Go package name `pluginproto`, so imports need no alias alongside the runtime `plugin` package. The wire package remains `grafana.plugin.v3`. |
 | Protocol | The `grafana.plugin.v3` gRPC services. The protobuf lives in `proto/plugin/v3` with package `grafana.plugin.v3`, so the gRPC names match app-sdk and Grafana. The go-plugin handshake stays at protocol version 2. The SDK module and the protocol share the version v3: they arrive together, and one number is easier to follow than two. |
-| App plugins | `plugin.RunConfig(plugin.Config{...})` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). An app binary cannot also link app-sdk or plugin-sdk v0: they conflict at init. |
+| App plugins | `plugin.RunConfig(plugin.Config{...})` serves only the `grafana.plugin.v3` services, through `internal/serve`, and does not link the pluginv2 protobuf (`backend.proto`). A binary can also link plugin SDK v0, and grafana-app-sdk v0.67.0 or later, which uses this module's `grafana.plugin.v3` protobuf package (2026-12-18, checked with app-examples' `example-appsdktest-app` on [grafana-app-sdk#1784](https://github.com/grafana/grafana-app-sdk/pull/1784)). Only one of them serves the plugin process. grafana-app-sdk before v0.67.0 has its own copy of the `grafana.plugin.v3` package, which conflicts with this module's at init. |
 | App-sdk packages | Keep manifest, resource, routing and client models. Remove `app.Provider`, `app.Config`, `app.App`, `simple.App` and `plugin/appadapter`. A plugin constructs dependencies and registers generated service handlers directly with `plugin.Run`. `routes.NewRouteHandler` adapts a standard HTTP handler to the route service. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
@@ -69,7 +69,7 @@ These are settled. Changing one means updating this list and the design doc.
 | v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `Config.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Renames | Before GA, a moved or renamed package keeps its old path as `//go:fix inline` aliases until the second alpha tag after the change. `genalias` (`internal/cmd/genalias`) writes them, as for `apiclient` and `genproto/pluginv3`, and `grafana-plugin-sdk fix` applies them. It runs the `inline` analyzer until no fix is left, because `go fix -inline` (Go 1.27.5) writes nothing to a file whose fixes overlap, as nested calls of old functions do. Variables cannot be inlined; the old package keeps them as plain variables. Renamed or removed single names get no alias (2026-12-17): few plugins are on v3 yet, and hand-written aliases add API to keep for two tags. The ones already written, in `backend/status` and `plugin/deprecated.go`, stay until they expire. |
-| Migration | Plugins move to v3 from grafana-app-sdk or plugin SDK v0 with `grafana-plugin-sdk migrate --from app-sdk` or `--from v0` in the tools module, not `//go:fix inline`: aliases in those modules would import v3, and a binary that links both fails at init. See [the migration tool](migrate-tool.md). The guides in `docs/migrating/` describe v3 as it is now; `changes.md` is only for code already on v3. Apps that run their own operator or informers, or use client-go clientsets, stay on grafana-app-sdk. Apps with watchers or reconcilers move only if they can do without them. Canaries: app-examples' `example-todo-app` and `example-appsdktest-app`, and `ryantxu/noaa-datasource`. |
+| Migration | Plugins move to v3 from grafana-app-sdk or plugin SDK v0 with `grafana-plugin-sdk migrate --from app-sdk` or `--from v0` in the tools module, not `//go:fix inline`: aliases in those modules would import v3 into every plugin that uses them. See [the migration tool](migrate-tool.md). The guides in `docs/migrating/` describe v3 as it is now; `changes.md` is only for code already on v3. Apps that run their own operator or informers, or use client-go clientsets, stay on grafana-app-sdk. Apps with watchers or reconcilers move only if they can do without them. Canaries: app-examples' `example-todo-app` and `example-appsdktest-app`, and `ryantxu/noaa-datasource`. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
 
 ### Review follow-up (2026-12-16)
@@ -443,7 +443,7 @@ To do:
   in `tools/go.mod` so `go run …@version` works.
 - [ ] Grafana calls v3 `CheckHealth` (with the settings as parent) and `CollectMetrics` for plugins that
   serve `v3-diagnostics`. Deferred: Grafana's client is app-sdk's, whose generated code has no
-  Diagnostics, and Grafana cannot link both. It follows Grafana's move to the v3 module.
+  Diagnostics, and before app-sdk v0.67.0 Grafana could not link both protobuf packages. It follows Grafana's move to the v3 module.
 - [ ] Grafana forwards app `resources` calls to `CallRoute` for v3-only plugins:
   [grafana#140081](https://github.com/grafana/grafana/pull/140081) (draft). Its responses get the
   same header handling as v2 resource responses. Manifest v3 routes get it from app-sdk's
