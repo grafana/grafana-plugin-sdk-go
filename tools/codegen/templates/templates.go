@@ -67,52 +67,16 @@ var (
 	templateManifestGoFile, _ = template.New("manifest_go.tmpl").Funcs(funcMap).ParseFS(templates, "manifest_go.tmpl")
 )
 
-var (
-	// GoTypeString is a CustomMetadataFieldGoType for "string" go types
-	GoTypeString = CustomMetadataFieldGoType{
-		GoType: "string",
-		SetFuncTemplate: func(inputVarName string, setToVarName string) string {
-			return fmt.Sprintf("%s = %s", setToVarName, inputVarName)
-		},
-		GetFuncTemplate: func(varName string) string {
-			return fmt.Sprintf("return %s", varName)
-		},
-	}
-	// GoTypeInt is a CustomMetadataFieldGoType for "int" go types
-	GoTypeInt = CustomMetadataFieldGoType{
-		GoType: "int",
-		SetFuncTemplate: func(inputVarName string, setToVarName string) string {
-			return fmt.Sprintf("%s = strconv.Itoa(%s)", setToVarName, inputVarName)
-		},
-		GetFuncTemplate: func(varName string) string {
-			return fmt.Sprintf("i, _ := strconv.Atoi(%s)\nreturn i", varName)
-		},
-		AdditionalImports: []string{"strconv"},
-	}
-	// GoTypeTime is a CustomMetadataFieldGoType for "time.Time" go types
-	GoTypeTime = CustomMetadataFieldGoType{
-		GoType: "time.Time",
-		SetFuncTemplate: func(inputVarName string, setToVarName string) string {
-			return fmt.Sprintf("%s = %s.Format(time.RFC3339)", setToVarName, inputVarName)
-		},
-		GetFuncTemplate: func(varName string) string {
-			return fmt.Sprintf("parsed, _ := time.Parse(time.RFC3339, %s)\nreturn parsed", varName)
-		},
-		AdditionalImports: []string{"time"},
-	}
-)
-
 // ResourceObjectTemplateMetadata is the metadata required by the Resource Object template
 type ResourceObjectTemplateMetadata struct {
-	HasSecureValues      bool
-	Package              string
-	TypeName             string
-	SpecTypeName         string
-	ObjectTypeName       string
-	ObjectShortName      string
-	OpenAPIModelName     string
-	Subresources         []SubresourceMetadata
-	CustomMetadataFields []ObjectMetadataField
+	HasSecureValues  bool
+	Package          string
+	TypeName         string
+	SpecTypeName     string
+	ObjectTypeName   string
+	ObjectShortName  string
+	OpenAPIModelName string
+	Subresources     []SubresourceMetadata
 }
 
 // SubresourceMetadata is subresource information used in templates
@@ -146,10 +110,9 @@ type SchemaMetadata struct {
 	Group           string
 	Version         string
 	Kind            string
-	Plural          string
-	// Resource is the lowercase API resource name. It is only emitted if it differs from the lowercased Plural.
+	// Resource is the lowercase API resource name.
 	Resource         string
-	Scope            string
+	Namespaced       bool
 	SelectableFields []SchemaMetadataSelectableField
 	FuncPrefix       string
 }
@@ -220,29 +183,6 @@ func WriteSchema(metadata SchemaMetadata, out io.Writer) error {
 // WriteCodec executes the Generic Resource Codec template, and writes out the generated go code to out
 func WriteCodec(metadata SchemaMetadata, out io.Writer) error {
 	return templateCodec.Execute(out, metadata)
-}
-
-type ObjectMetadataField struct {
-	JSONName  string
-	FieldName string
-	GoType    CustomMetadataFieldGoType
-}
-
-// CustomMetadataFieldGoType is a struct that contains information and codegen functions for a Go type which needs
-// setters and getters in a generated kind
-// TODO: do we need the approach to be this generic/is there a less-confusing way to implement this?
-type CustomMetadataFieldGoType struct {
-	// GoType is the type string (ex. "string", "time.Time")
-	GoType string
-	// SetFuncTemplate should return a go template string that sets the value.
-	// inputVarName is the name of the variable in the SetX function (which has type of GoType),
-	// and setToVarName is the name of the string-type variable which it must be set to
-	SetFuncTemplate func(inputVarName string, setToVarName string) string
-	// GetFuncTemplate should return a go template string that gets the value as the appropriate go type.
-	// fromStringVarName is the string-type variable name which the value is currently stored as
-	GetFuncTemplate func(fromStringVarName string) string
-	// AdditionalImports is a list of any additional imports needed for the Get/Set functions or type (such as "time")
-	AdditionalImports []string
 }
 
 // WrappedTypeMetadata is the metadata required by the wrappedtype go code template

@@ -422,12 +422,12 @@ func TestGetCUEValueKindString(t *testing.T) {
 // (e.g. type MyType string) compile correctly.
 func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
 	base := templates.SchemaMetadata{
-		Package: "v1",
-		Group:   "test.grafana.app",
-		Version: "v1",
-		Kind:    "MyKind",
-		Plural:  "mykinds",
-		Scope:   "Namespaced",
+		Package:    "v1",
+		Group:      "test.grafana.app",
+		Version:    "v1",
+		Kind:       "MyKind",
+		Resource:   "mykinds",
+		Namespaced: true,
 	}
 
 	tests := []struct {

@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"k8s.io/apimachinery/pkg/runtime"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 var (
@@ -45,7 +46,7 @@ func NewSchemalessClientWithCodec(api APIClient, clientConfig ClientConfig, json
 }
 
 // Get gets a resource from kubernetes with the Kind and GroupVersion determined from the FullIdentifier,
-// using the namespace and name in FullIdentifier. If identifier.Plural is present, it will use that,
+// using the namespace and name in FullIdentifier. If identifier.Resource is present, it will use it,
 // otherwise, LOWER(identifier.Kind) + s is used for the resource.
 // The returned resource is marshaled into `into`.
 func (s *SchemalessClient) Get(ctx context.Context, identifier resource.FullIdentifier, into runtime.Object) error {
@@ -59,7 +60,7 @@ func (s *SchemalessClient) Get(ctx context.Context, identifier resource.FullIden
 	return client.get(ctx, resource.Identifier{
 		Namespace: identifier.Namespace,
 		Name:      identifier.Name,
-	}, s.getPlural(identifier), into, s.codec)
+	}, s.getResource(identifier), into, s.codec)
 }
 
 // Create creates a new resource, and marshals the storage response (the created object) into the `into` field.
@@ -81,7 +82,7 @@ func (s *SchemalessClient) Create(
 		return err
 	}
 
-	return client.create(ctx, s.getPlural(id), obj, out, opt, s.codec)
+	return client.create(ctx, s.getResource(id), obj, out, opt, s.codec)
 }
 
 // Update updates an existing resource, and marshals the updated version into the `into` field.
@@ -109,7 +110,7 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 		existingMd, err := client.getMetadata(ctx, resource.Identifier{
 			Namespace: identifier.Namespace,
 			Name:      identifier.Name,
-		}, s.getPlural(identifier))
+		}, s.getResource(identifier))
 		if err != nil {
 			return err
 		}
@@ -117,9 +118,9 @@ func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullI
 	}
 
 	if options.Subresource != "" {
-		return client.updateSubresource(ctx, s.getPlural(identifier), options.Subresource, obj, into, options, s.codec)
+		return client.updateSubresource(ctx, s.getResource(identifier), options.Subresource, obj, into, options, s.codec)
 	}
-	return client.update(ctx, s.getPlural(identifier), obj, into, options, s.codec)
+	return client.update(ctx, s.getResource(identifier), obj, into, options, s.codec)
 }
 
 // Patch performs a JSON Patch on the provided resource, and marshals the updated version into the `into` field
@@ -133,7 +134,7 @@ func (s *SchemalessClient) Patch(ctx context.Context, identifier resource.FullId
 	return client.patch(ctx, resource.Identifier{
 		Namespace: identifier.Namespace,
 		Name:      identifier.Name,
-	}, s.getPlural(identifier), patch, into, options, s.codec)
+	}, s.getResource(identifier), patch, into, options, s.codec)
 }
 
 // Delete deletes a resource identified by identifier
@@ -146,7 +147,7 @@ func (s *SchemalessClient) Delete(ctx context.Context, identifier resource.FullI
 	return client.delete(ctx, resource.Identifier{
 		Namespace: identifier.Namespace,
 		Name:      identifier.Name,
-	}, s.getPlural(identifier), options)
+	}, s.getResource(identifier), options)
 }
 
 // List lists all resources that satisfy identifier, ignoring `Name`. The response is marshaled into `into`
@@ -160,7 +161,7 @@ func (s *SchemalessClient) List(ctx context.Context, identifier resource.FullIde
 		return err
 	}
 
-	return client.list(ctx, identifier.Namespace, s.getPlural(identifier), into, options,
+	return client.list(ctx, identifier.Namespace, s.getResource(identifier), into, options,
 		func(raw []byte) (runtime.Object, error) {
 			into := exampleListItem.DeepCopyObject()
 			err := s.codec.Read(bytes.NewReader(raw), into)
@@ -176,9 +177,9 @@ func (s *SchemalessClient) getClient(identifier resource.FullIdentifier) (*group
 }
 
 //nolint:revive
-func (s *SchemalessClient) getPlural(identifier resource.FullIdentifier) string {
-	if identifier.Plural != "" {
-		return identifier.Plural
+func (s *SchemalessClient) getResource(identifier resource.FullIdentifier) string {
+	if identifier.Resource != "" {
+		return identifier.Resource
 	}
 	return fmt.Sprintf("%ss", strings.ToLower(identifier.Kind))
 }

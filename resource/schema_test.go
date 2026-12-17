@@ -12,7 +12,8 @@ func TestNewSimpleSchema(t *testing.T) {
 		assert.Equal(t, "g", sch.Group())
 		assert.Equal(t, "v", sch.Version())
 		assert.Equal(t, "TypedSpecObject[interface {}]", sch.Kind())
-		assert.Equal(t, "typedspecobject[interface {}]s", sch.Plural())
+		assert.Equal(t, "typedspecobject[interface {}]s", sch.Resource())
+		assert.True(t, sch.Namespaced(), "namespaced by default")
 		assert.Equal(t, &TypedSpecObject[any]{}, sch.ZeroValue())
 	})
 
@@ -21,17 +22,13 @@ func TestNewSimpleSchema(t *testing.T) {
 		assert.Equal(t, "g", sch.Group())
 		assert.Equal(t, "v", sch.Version())
 		assert.Equal(t, "Obj", sch.Kind())
-		assert.Equal(t, "objs", sch.Plural())
+		assert.Equal(t, "objs", sch.Resource())
 		assert.Equal(t, &TypedSpecObject[any]{}, sch.ZeroValue())
 	})
 
-	t.Run("with plural", func(t *testing.T) {
-		sch := NewSimpleSchema("g", "v", &TypedSpecObject[any]{}, &TypedList[*TypedSpecObject[any]]{}, WithKind("Obj"), WithPlural("plural"))
-		assert.Equal(t, "g", sch.Group())
-		assert.Equal(t, "v", sch.Version())
-		assert.Equal(t, "Obj", sch.Kind())
-		assert.Equal(t, "plural", sch.Plural())
-		assert.Equal(t, &TypedSpecObject[any]{}, sch.ZeroValue())
+	t.Run("cluster-scoped", func(t *testing.T) {
+		sch := NewSimpleSchema("g", "v", &TypedSpecObject[any]{}, &TypedList[*TypedSpecObject[any]]{}, WithNamespaced(false))
+		assert.False(t, sch.Namespaced())
 	})
 }
 
@@ -40,26 +37,18 @@ func TestSimpleSchema_Resource(t *testing.T) {
 		return NewSimpleSchema("g", "v", &TypedSpecObject[any]{}, &TypedList[*TypedSpecObject[any]]{}, opts...)
 	}
 
-	t.Run("defaults to lowercased kind plus s without plural", func(t *testing.T) {
+	t.Run("defaults to lowercased kind plus s", func(t *testing.T) {
 		assert.Equal(t, "objs", newSchema(WithKind("Obj")).Resource())
 	})
 
-	t.Run("defaults to lowercased plural", func(t *testing.T) {
-		sch := newSchema(WithKind("Obj"), WithPlural("Things"))
-		assert.Equal(t, "things", sch.Resource())
-		assert.Equal(t, "Things", sch.Plural(), "Plural is unchanged")
-	})
-
-	t.Run("with resource differs from plural", func(t *testing.T) {
-		sch := newSchema(WithKind("FooBar"), WithPlural("foo_bars"), WithResource("foo-bars"))
-		assert.Equal(t, "foo-bars", sch.Resource())
-		assert.Equal(t, "foo_bars", sch.Plural(), "Plural is unchanged")
+	t.Run("with resource", func(t *testing.T) {
+		assert.Equal(t, "foo-bars", newSchema(WithKind("FooBar"), WithResource("foo-bars")).Resource())
 	})
 
 	t.Run("kind group version resource uses resource", func(t *testing.T) {
-		k := Kind{Schema: newSchema(WithKind("FooBar"), WithPlural("foo_bars"), WithResource("foo-bars"))}
+		k := Kind{Schema: newSchema(WithKind("FooBar"), WithResource("foo-bars"))}
 		assert.Equal(t, "foo-bars", k.GroupVersionResource().Resource)
-		k = Kind{Schema: newSchema(WithKind("FooBar"), WithPlural("FooBars"))}
+		k = Kind{Schema: newSchema(WithKind("FooBar"))}
 		assert.Equal(t, "foobars", k.GroupVersionResource().Resource)
 	})
 }

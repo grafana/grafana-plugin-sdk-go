@@ -14,7 +14,7 @@ import (
 // schema is unexported to prevent accidental overwrites
 var (
 	schemaTestKind = resource.NewSimpleSchema("testapp.ext.grafana.app", "v4", NewTestKind(), &TestKindList{}, resource.WithKind("TestKind"),
-		resource.WithPlural("testkinds"), resource.WithScope(resource.NamespacedScope), resource.WithSelectableFields([]resource.SelectableField{resource.SelectableField{
+		resource.WithResource("testkinds"), resource.WithNamespaced(true), resource.WithSelectableFields([]resource.SelectableField{resource.SelectableField{
 			FieldSelector: ".spec.union.spec.name",
 			FieldValueFunc: func(o runtime.Object) (string, error) {
 				cast, ok := o.(*TestKind)

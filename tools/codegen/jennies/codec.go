@@ -11,7 +11,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 type CodecGenerator struct {
@@ -38,9 +37,8 @@ func (c *CodecGenerator) Generate(appManifest codegen.AppManifest) (codejen.File
 			continue
 		}
 
-		if kind.Scope != string(resource.NamespacedScope) && kind.Scope != string(resource.ClusterScope) {
-			return nil, fmt.Errorf("scope '%s' is invalid, must be one of: '%s', '%s'",
-				kind.Scope, resource.ClusterScope, resource.NamespacedScope)
+		if _, err := kindNamespaced(kind.Scope); err != nil {
+			return nil, err
 		}
 
 		prefix := ""
@@ -55,8 +53,6 @@ func (c *CodecGenerator) Generate(appManifest codegen.AppManifest) (codejen.File
 			Group:           appManifest.Properties().Group,
 			Version:         version.Name(),
 			Kind:            kind.Kind,
-			Plural:          kind.PluralMachineName,
-			Scope:           kind.Scope,
 			FuncPrefix:      prefix,
 		}, &b)
 		if err != nil {

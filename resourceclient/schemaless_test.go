@@ -46,7 +46,7 @@ func TestSchemalessClient_Get(t *testing.T) {
 		Group:     testGroupVersions[1].Group,
 		Version:   testGroupVersions[1].Version,
 		Kind:      "bar",
-		Plural:    "unexpected",
+		Resource:  "unexpected",
 	}
 	ctx := context.TODO()
 
@@ -93,7 +93,7 @@ func TestSchemalessClient_Get(t *testing.T) {
 		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id2.Group, id2.Version, id2.Namespace, id2.Plural, id2.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/%s/%s/namespaces/%s/%s/%s", id2.Group, id2.Version, id2.Namespace, id2.Resource, id2.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}

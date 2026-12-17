@@ -1,6 +1,7 @@
 package jennies
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -54,6 +55,18 @@ func GetGeneratedGoTypePath(groupByKind bool, shortGroup string, version string,
 		return filepath.Join(ToPackageName(kindMachineName), ToPackageName(version))
 	}
 	return filepath.Join(ToPackageName(shortGroup), ToPackageName(version))
+}
+
+// kindNamespaced reports whether a kind with the given scope is namespaced.
+// The scope must be "Namespaced" or "Cluster".
+func kindNamespaced(scope string) (bool, error) {
+	switch scope {
+	case "Namespaced":
+		return true, nil
+	case "Cluster":
+		return false, nil
+	}
+	return false, fmt.Errorf("scope '%s' is invalid, must be one of: 'Cluster', 'Namespaced'", scope)
 }
 
 // kindResource returns the API resource name for the kind, which comes from the kind's definition.

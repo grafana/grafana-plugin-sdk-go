@@ -148,10 +148,6 @@ func TestMarshalJSONPatch(t *testing.T) {
 						Operation: resource.PatchOpReplace,
 						Value:     "foo",
 					}, {
-						Path:      "/metadata/customKey",
-						Operation: resource.PatchOpReplace,
-						Value:     "bar",
-					}, {
 						Path:      "/metadata/updateTimestamp",
 						Operation: resource.PatchOpAdd,
 						Value:     "2026-01-02T03:04:05Z",
@@ -160,7 +156,6 @@ func TestMarshalJSONPatch(t *testing.T) {
 			},
 			expectedJSON: []byte(`[
 						{"path":"/metadata/annotations/grafana.app~1createdBy","op":"add","value":"foo"},
-						{"path":"/metadata/annotations/grafana.com~1customKey","op":"add","value":"bar"},
 						{"path":"/metadata/annotations/grafana.app~1updatedTimestamp","op":"add","value":"2026-01-02T03:04:05Z"}]`),
 			expectedError: nil,
 		},
@@ -185,6 +180,20 @@ func TestMarshalJSONPatch(t *testing.T) {
 			expectedError: nil,
 		},
 		{
+			name: "custom metadata keys are rejected",
+			patch: resource.PatchRequest{
+				Operations: []resource.PatchOperation{
+					{
+						Path:      "/metadata/customKey",
+						Operation: resource.PatchOpReplace,
+						Value:     "bar",
+					},
+				},
+			},
+			expectedJSON:  nil,
+			expectedError: errors.New("cannot patch /metadata/customKey: not an ObjectMeta field; patch /metadata/annotations/<key> instead"),
+		},
+		{
 			name: "extraFields is rejected",
 			patch: resource.PatchRequest{
 				Operations: []resource.PatchOperation{
@@ -196,7 +205,7 @@ func TestMarshalJSONPatch(t *testing.T) {
 				},
 			},
 			expectedJSON:  nil,
-			expectedError: errors.New("metadata.extraFields is not supported: patch /metadata/<field> instead"),
+			expectedError: errors.New("cannot patch /metadata/extraFields/generation: not an ObjectMeta field; patch /metadata/annotations/<key> instead"),
 		},
 	}
 

@@ -11,7 +11,7 @@ import (
 // schema is unexported to prevent accidental overwrites
 var (
 	schemaAppManifest = resource.NewSimpleSchema("apps.grafana.app", "v1alpha2", NewAppManifest(), &AppManifestList{}, resource.WithKind("AppManifest"),
-		resource.WithPlural("appmanifests"), resource.WithScope(resource.ClusterScope))
+		resource.WithResource("appmanifests"), resource.WithNamespaced(false))
 	kindAppManifest = resource.Kind{
 		Schema: schemaAppManifest,
 		Codecs: map[resource.KindEncoding]resource.Codec{

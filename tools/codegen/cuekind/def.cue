@@ -82,19 +82,11 @@ Config: {
 }
 
 Schema: {
-	// metadata holds the Kubernetes object metadata, and can be extended with custom string fields.
+	// metadata is the Kubernetes object metadata (metav1.ObjectMeta in Go). Kinds cannot add fields to it:
+	// keep plugin values in spec, or in annotations under the plugin's own keys.
 	// Grafana keeps who created and updated an object, and when, in annotations
-	// (grafana.app/createdBy, grafana.app/updatedBy, grafana.app/updatedTimestamp), not in fields.
-	// Custom fields may not use the names createdBy, updatedBy or updateTimestamp.
-	metadata: {
-		_kubeObjectMetadata
-	} & {
-		// All extensions to this metadata need to have string values (for APIServer encoding-to-annotations purposes)
-		// Can't use this as it's not yet enforced CUE:
-		//...string
-		// Have to do this gnarly regex instead
-		[!~"^(uid|creationTimestamp|deletionTimestamp|finalizers|resourceVersion|generation|labels|updateTimestamp|createdBy|updatedBy)$"]: string
-	}
+	// (grafana.app/createdBy, grafana.app/updatedBy, grafana.app/updatedTimestamp).
+	metadata: close(_kubeObjectMetadata)
 
 	spec: _
 

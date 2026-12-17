@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -33,11 +32,6 @@ import (
 )
 
 const (
-	versionLabel = "grafana-app-sdk-resource-version"
-
-	// AnnotationPrefix is the prefix used in annotations which contain grafana kind metadata
-	AnnotationPrefix = "grafana.com/"
-
 	// userAgent is sent with every request.
 	userAgent = "grafana-plugin-sdk-go/v3"
 
@@ -73,7 +67,7 @@ type request struct {
 	verb        string // the metrics verb, such as GET, LIST or CREATE
 	method      string // the HTTP method
 	namespace   string
-	plural      string
+	resource    string
 	name        string
 	subresource []string
 	query       url.Values
@@ -85,7 +79,7 @@ type request struct {
 }
 
 // path returns the request's path: /apis/<group>/<version> (or /api/<version> for the core group),
-// then namespaces/<namespace>, <plural>, <name> and the subresource, each one when set.
+// then namespaces/<namespace>, <resource>, <name> and the subresource, each one when set.
 func (g *groupVersionClient) path(r request) string {
 	segments := []string{"apis", g.group, g.version}
 	if g.group == "" {
@@ -94,8 +88,8 @@ func (g *groupVersionClient) path(r request) string {
 	if strings.TrimSpace(r.namespace) != "" {
 		segments = append(segments, "namespaces", r.namespace)
 	}
-	if r.plural != "" {
-		segments = append(segments, r.plural)
+	if r.resource != "" {
+		segments = append(segments, r.resource)
 		if r.name != "" {
 			segments = append(segments, r.name)
 		}
@@ -154,8 +148,8 @@ func (g *groupVersionClient) do(ctx context.Context, spanName string, r request)
 	start := time.Now()
 	sc := 0
 	raw, err := g.send(req, &sc)
-	g.logRequestDuration(time.Since(start), sc, r.verb, r.plural, subresource)
-	g.incRequestCounter(sc, r.verb, r.plural, subresource)
+	g.logRequestDuration(time.Since(start), sc, r.verb, r.resource, subresource)
+	g.incRequestCounter(sc, r.verb, r.resource, subresource)
 	span.SetAttributes(
 		attribute.Int("http.response.status_code", sc),
 		attribute.String("http.request.method", r.method),
@@ -191,13 +185,13 @@ func (g *groupVersionClient) send(req *http.Request, statusCode *int) ([]byte, e
 	return raw, nil
 }
 
-func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identifier, plural string,
+func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identifier, resourceName string,
 	into runtime.Object, codec resource.Codec) error {
 	if err := requireName(identifier.Name); err != nil {
 		return err
 	}
 	raw, err := g.do(ctx, "kubernetes-get", request{
-		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
+		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, resource: resourceName, name: identifier.Name,
 	})
 	if err != nil {
 		return err
@@ -210,13 +204,13 @@ type metadataObject struct {
 	metav1.ObjectMeta `json:"metadata"`
 }
 
-func (g *groupVersionClient) getMetadata(ctx context.Context, identifier resource.Identifier, plural string) (
+func (g *groupVersionClient) getMetadata(ctx context.Context, identifier resource.Identifier, resourceName string) (
 	*metadataObject, error) {
 	if err := requireName(identifier.Name); err != nil {
 		return nil, err
 	}
 	raw, err := g.do(ctx, "kubernetes-getmetadata", request{
-		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
+		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, resource: resourceName, name: identifier.Name,
 	})
 	if err != nil {
 		return nil, err
@@ -237,15 +231,13 @@ func dryRunQuery(dryRun bool) url.Values {
 
 func (g *groupVersionClient) create(
 	ctx context.Context,
-	plural string,
+	resourceName string,
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.CreateOptions,
 	codec resource.Codec,
 ) error {
-	m, err := addLabels(obj, map[string]string{
-		versionLabel: g.version,
-	})
+	m, err := meta.Accessor(obj)
 	if err != nil {
 		return err
 	}
@@ -254,7 +246,7 @@ func (g *groupVersionClient) create(
 		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
 	}
 	raw, err := g.do(ctx, "kubernetes-create", request{
-		verb: "CREATE", method: http.MethodPost, namespace: m.GetNamespace(), plural: plural,
+		verb: "CREATE", method: http.MethodPost, namespace: m.GetNamespace(), resource: resourceName,
 		query: dryRunQuery(opts.DryRun), body: buf,
 	})
 	if err != nil {
@@ -265,43 +257,39 @@ func (g *groupVersionClient) create(
 
 func (g *groupVersionClient) update(
 	ctx context.Context,
-	plural string,
+	resourceName string,
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
-	return g.put(ctx, "kubernetes-update", plural, "", obj, into, opts, codec)
+	return g.put(ctx, "kubernetes-update", resourceName, "", obj, into, opts, codec)
 }
 
 func (g *groupVersionClient) updateSubresource(
 	ctx context.Context,
-	plural, subresource string,
+	resourceName, subresource string,
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
-	return g.put(ctx, "kubernetes-update-subresource", plural, subresource, obj, into, opts, codec)
+	return g.put(ctx, "kubernetes-update-subresource", resourceName, subresource, obj, into, opts, codec)
 }
 
 func (g *groupVersionClient) put(
 	ctx context.Context,
-	spanName, plural, subresource string,
+	spanName, resourceName, subresource string,
 	obj runtime.Object,
 	into runtime.Object,
 	opts resource.UpdateOptions,
 	codec resource.Codec,
 ) error {
-	if m, err := meta.Accessor(obj); err != nil {
-		return err
-	} else if err := requireName(m.GetName()); err != nil {
+	m, err := meta.Accessor(obj)
+	if err != nil {
 		return err
 	}
-	m, err := addLabels(obj, map[string]string{
-		versionLabel: g.version,
-	})
-	if err != nil {
+	if err := requireName(m.GetName()); err != nil {
 		return err
 	}
 	buf := &bytes.Buffer{}
@@ -309,7 +297,7 @@ func (g *groupVersionClient) put(
 		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
 	}
 	r := request{
-		verb: "UPDATE", method: http.MethodPut, namespace: m.GetNamespace(), plural: plural, name: m.GetName(),
+		verb: "UPDATE", method: http.MethodPut, namespace: m.GetNamespace(), resource: resourceName, name: m.GetName(),
 		query: dryRunQuery(opts.DryRun), body: buf, metricsSubresource: subresource,
 	}
 	if subresource != "" {
@@ -325,7 +313,7 @@ func (g *groupVersionClient) put(
 func (g *groupVersionClient) patch(
 	ctx context.Context,
 	identifier resource.Identifier,
-	plural string,
+	resourceName string,
 	patch resource.PatchRequest,
 	into runtime.Object,
 	opts resource.PatchOptions,
@@ -339,7 +327,7 @@ func (g *groupVersionClient) patch(
 		return err
 	}
 	r := request{
-		verb: "PATCH", method: http.MethodPatch, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
+		verb: "PATCH", method: http.MethodPatch, namespace: identifier.Namespace, resource: resourceName, name: identifier.Name,
 		query: dryRunQuery(opts.DryRun), body: bytes.NewReader(patchBytes), contentType: string(types.JSONPatchType),
 		metricsSubresource: opts.Subresource,
 	}
@@ -353,12 +341,12 @@ func (g *groupVersionClient) patch(
 	return readInto(raw, into, codec)
 }
 
-func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Identifier, plural string, options resource.DeleteOptions) error {
+func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Identifier, resourceName string, options resource.DeleteOptions) error {
 	if err := requireName(identifier.Name); err != nil {
 		return err
 	}
 	r := request{
-		verb: "DELETE", method: http.MethodDelete, namespace: identifier.Namespace, plural: plural, name: identifier.Name,
+		verb: "DELETE", method: http.MethodDelete, namespace: identifier.Namespace, resource: resourceName, name: identifier.Name,
 	}
 	deleteOptions := metav1.DeleteOptions{
 		Kind:       "DeleteOptions",
@@ -389,7 +377,7 @@ func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Ide
 	return err
 }
 
-func (g *groupVersionClient) list(ctx context.Context, namespace, plural string, into resource.ListObject,
+func (g *groupVersionClient) list(ctx context.Context, namespace, resourceName string, into resource.ListObject,
 	options resource.ListOptions, itemParser func([]byte) (runtime.Object, error)) error {
 	query := url.Values{}
 	if len(options.LabelFilters) > 0 {
@@ -408,7 +396,7 @@ func (g *groupVersionClient) list(ctx context.Context, namespace, plural string,
 		query.Set("resourceVersion", options.ResourceVersion)
 	}
 	raw, err := g.do(ctx, "kubernetes-list", request{
-		verb: "LIST", method: http.MethodGet, namespace: namespace, plural: plural, query: query,
+		verb: "LIST", method: http.MethodGet, namespace: namespace, resource: resourceName, query: query,
 	})
 	if err != nil {
 		return err
@@ -416,8 +404,8 @@ func (g *groupVersionClient) list(ctx context.Context, namespace, plural string,
 	return rawToListWithParser(raw, into, itemParser)
 }
 
-func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, plural, name string, opts resource.CustomRouteRequestOptions) ([]byte, error) {
-	if plural != "" {
+func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, resourceName, name string, opts resource.CustomRouteRequestOptions) ([]byte, error) {
+	if resourceName != "" {
 		// A subresource route belongs to one object.
 		if err := requireName(name); err != nil {
 			return nil, err
@@ -436,7 +424,7 @@ func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, 
 		subresource = strings.Split(p, "/")
 	}
 	r := request{
-		verb: opts.Verb, method: opts.Verb, namespace: namespace, plural: plural, name: name,
+		verb: opts.Verb, method: opts.Verb, namespace: namespace, resource: resourceName, name: name,
 		subresource: subresource, query: opts.Query, headers: opts.Headers, metricsSubresource: opts.Path,
 	}
 	if opts.Body != nil {
@@ -508,18 +496,3 @@ func (m clientMetrics) client(api APIClient, group, version string, cfg ClientCo
 }
 
 var errNoAPIClient = errors.New("no APIClient: the client was created without one")
-
-// addLabels adds labels to obj and returns its object metadata.
-func addLabels(obj runtime.Object, labels map[string]string) (metav1.Object, error) {
-	m, err := meta.Accessor(obj)
-	if err != nil {
-		return nil, err
-	}
-	l := m.GetLabels()
-	if l == nil {
-		l = make(map[string]string)
-	}
-	maps.Copy(l, labels)
-	m.SetLabels(l)
-	return m, nil
-}

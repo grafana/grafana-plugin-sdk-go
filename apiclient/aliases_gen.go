@@ -61,11 +61,6 @@ type ServerResponseError = resourceclient.ServerResponseError
 //go:fix inline
 type TypedClient[T runtime.Object, L resource.ListObject] = resourceclient.TypedClient[T, L]
 
-// AnnotationPrefix is [resourceclient.AnnotationPrefix].
-//
-//go:fix inline
-const AnnotationPrefix = resourceclient.AnnotationPrefix
-
 // StatusAPIVersion is [resourceclient.StatusAPIVersion].
 //
 //go:fix inline

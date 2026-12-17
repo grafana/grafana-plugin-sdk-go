@@ -11,21 +11,20 @@ import (
 func TestWriteSchema_Resource(t *testing.T) {
 	md := SchemaMetadata{
 		Package: "v1", Group: "foo.grafana.app", Version: "v1", Kind: "FooBar",
-		Plural: "foo_bars", Scope: "Namespaced", FuncPrefix: "FooBar",
+		Resource: "foo-bars", Namespaced: true, FuncPrefix: "FooBar",
 	}
 
-	t.Run("omits WithResource when not set", func(t *testing.T) {
+	t.Run("namespaced", func(t *testing.T) {
 		var b bytes.Buffer
 		require.NoError(t, WriteSchema(md, &b))
-		assert.Contains(t, b.String(), `resource.WithPlural("foo_bars"), resource.WithScope(`)
-		assert.NotContains(t, b.String(), "WithResource")
+		assert.Contains(t, b.String(), `resource.WithResource("foo-bars"), resource.WithNamespaced(true)`)
 	})
 
-	t.Run("emits WithResource when set", func(t *testing.T) {
+	t.Run("cluster-scoped", func(t *testing.T) {
 		md := md
-		md.Resource = "foo-bars"
+		md.Namespaced = false
 		var b bytes.Buffer
 		require.NoError(t, WriteSchema(md, &b))
-		assert.Contains(t, b.String(), `resource.WithPlural("foo_bars"), resource.WithResource("foo-bars"), resource.WithScope(`)
+		assert.Contains(t, b.String(), `resource.WithResource("foo-bars"), resource.WithNamespaced(false)`)
 	})
 }

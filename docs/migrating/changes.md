@@ -38,7 +38,15 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `/metadata/extraFields/<field>` in a `resource.PatchRequest` (app-sdk's `CommonMetadata.ExtraFields`) | `/metadata/<field>`. A path under `extraFields` now returns an error, and kinds may name a custom metadata field `extraFields`. | `d822392` |
+| `resource.FullIdentifier.Plural` (JSON `plural`) | `FullIdentifier.Resource` (JSON `resource`), the resource in the API path. Without it, `SchemalessClient` uses the lowercased kind plus "s". | COMMIT |
+| `resource.Schema.Plural()`, `SimpleSchema.Plural()`, `resource.WithPlural` | Removed. Use `Resource()`, and set it with `resource.WithResource("<resource>")`: without it, `Resource()` is the lowercased kind plus "s". Generated schemas always set it. Regenerate the kinds. | COMMIT |
+| `resource.Schema.Scope()`, `resource.SchemaScope`, `resource.NamespacedScope`, `resource.ClusterScope`, `resource.WithScope` | `Namespaced() bool` and `resource.WithNamespaced(bool)`. A `SimpleSchema` is namespaced unless `WithNamespaced(false)` is passed. Regenerate the kinds. | COMMIT |
+| Generated `types.metadata.gen.ts` (`Metadata`, `defaultMetadata`) for each kind version | Not generated. Use the `Metadata` type in `<kind>_object_gen.ts`, which has the Kubernetes metadata fields. Delete the old file and its re-exports after regenerating. | COMMIT |
+| Custom fields in a kind's `metadata` (`metadata: { myField: string }`), their generated `Get<Field>` and `Set<Field>` methods, and the `grafana.com/<field>` annotations they used | Removed. A kind's metadata is `metav1.ObjectMeta`, and CUE rejects other fields. Keep the value in `spec`, or in an annotation under the plugin's own key. Regenerate the kinds. | COMMIT |
+| A `resource.PatchRequest` path `/metadata/<field>` for a field that is not in `metav1.ObjectMeta` (written to a `grafana.com/<field>` annotation) | Returns an error. Patch `/metadata/annotations/<key>`. `/metadata/createdBy`, `/metadata/updatedBy` and `/metadata/updateTimestamp` still go to Grafana's annotations. | COMMIT |
+| `resourceclient.AnnotationPrefix` (`grafana.com/`) | Removed. | COMMIT |
+| The `grafana-app-sdk-resource-version` label that clients added on create and update | Not added. | COMMIT |
+| `/metadata/extraFields/<field>` in a `resource.PatchRequest` (app-sdk's `CommonMetadata.ExtraFields`) | `/metadata/<field>`. A path under `extraFields` now returns an error. | `d822392` |
 | Module paths `github.com/grafana/grafana-plugin-sdk-go/v4` and `…/tools/v4` | `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3`, the version of the protocol. Rewrite the imports and the `go.mod` requirements. | `fbf2d92` |
 | `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. *fix* | `b299ac1` |
 | `apiclient.ValidateNamespace` | Removed. The clients check names and namespaces themselves (see below). | `3e18191` |

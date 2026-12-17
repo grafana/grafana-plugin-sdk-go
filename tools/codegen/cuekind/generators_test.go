@@ -231,7 +231,10 @@ func TestTypeScriptResourceGenerator(t *testing.T) {
 		files, err := TypeScriptResourceGenerator().Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
-		assert.Len(t, files, 8)
+		assert.Len(t, files, 6)
+		for _, f := range files {
+			assert.NotContains(t, f.RelativePath, "types.metadata.gen.ts")
+		}
 		// Check content against the golden files
 		compareToGolden(t, files, "typescript/versioned")
 	})

@@ -33,25 +33,25 @@ func TestKind_GroupVersionKind(t *testing.T) {
 
 func TestKind_GroupVersionResource(t *testing.T) {
 	tests := []struct {
-		name     string
-		kind     string
-		plural   string
-		resource string
+		name         string
+		kind         string
+		withResource string
+		resource     string
 	}{
 		{
-			name:     "lowercase plural",
-			kind:     "Widget",
-			plural:   "widgets",
-			resource: "widgets",
+			name:         "resource set",
+			kind:         "Widget",
+			withResource: "widgets",
+			resource:     "widgets",
 		},
 		{
-			name:     "mixed-case plural is lowercased",
-			kind:     "Widget",
-			plural:   "WidgetItems",
-			resource: "widgetitems",
+			name:         "resource that differs from the kind",
+			kind:         "Widget",
+			withResource: "widget-items",
+			resource:     "widget-items",
 		},
 		{
-			name:     "missing plural falls back to lowercased kind",
+			name:     "missing resource falls back to lowercased kind",
 			kind:     "WidgetItem",
 			resource: "widgetitems",
 		},
@@ -59,16 +59,11 @@ func TestKind_GroupVersionResource(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			resourceSchema := NewSimpleSchema(
-				"group",
-				"version",
-				&UntypedObject{},
-				&UntypedList{},
-				WithKind(tt.kind),
-			)
-			// NewSimpleSchema supplies a default plural, so set the field directly to
-			// exercise Kind's behavior when a Schema returns an empty plural.
-			resourceSchema.plural = tt.plural
+			opts := []SimpleSchemaOption{WithKind(tt.kind)}
+			if tt.withResource != "" {
+				opts = append(opts, WithResource(tt.withResource))
+			}
+			resourceSchema := NewSimpleSchema("group", "version", &UntypedObject{}, &UntypedList{}, opts...)
 			kind := Kind{
 				Schema: resourceSchema,
 			}

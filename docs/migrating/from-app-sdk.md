@@ -98,7 +98,8 @@ annotation keys.
 | `obj.Copy()` | `obj.DeepCopyObject()` |
 | `resource.Store`, `TypedStore`, `SimpleStore` | The generated `<Kind>Client` or `resourceclient.Client`. Set status with `UpdateOptions{Subresource: "status"}` (or the generated `UpdateStatus`) after changing it through `resource.Accessor`. |
 | `resource.SubresourceStatus` | The string `"status"` |
-| `createdBy`, `updatedBy` and `updateTimestamp` in a kind's generated metadata type | Not fields. Read them through `resource.Accessor`. Custom metadata fields may not use those names. |
+| `createdBy`, `updatedBy` and `updateTimestamp` in a kind's generated metadata type | Not fields. Read them through `resource.Accessor`. |
+| Custom fields in a kind's `metadata`, with generated `Get<Field>` and `Set<Field>` methods over `grafana.com/<field>` annotations, and the generated `types.metadata.gen.ts` | Not supported: a kind's metadata is `metav1.ObjectMeta`. Keep the value in `spec`, or in an annotation under the plugin's own key. In TypeScript, use the `Metadata` type in `<kind>_object_gen.ts`. |
 
 The accessor writes `grafana.app/createdBy`, `grafana.app/updatedBy` and
 `grafana.app/updatedTimestamp`, the keys Grafana's storage writes. It still reads app-sdk's

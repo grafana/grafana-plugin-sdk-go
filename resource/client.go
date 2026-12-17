@@ -20,14 +20,15 @@ type Identifier struct {
 }
 
 // FullIdentifier is a globally-unique identifier, consisting of Schema identity information
-// (Group, Version, Kind, Plural) and within-schema identity information (Namespace, Name)
+// (Group, Version, Kind, Resource) and within-schema identity information (Namespace, Name)
 type FullIdentifier struct {
 	Namespace string `json:"namespace,omitempty"`
 	Name      string `json:"name,omitempty"`
 	Group     string `json:"group,omitempty"`
 	Version   string `json:"version,omitempty"`
 	Kind      string `json:"kind,omitempty"`
-	Plural    string `json:"plural,omitempty"`
+	// Resource is the lowercase resource in the API path, such as "widgets".
+	Resource string `json:"resource,omitempty"`
 }
 
 // IdentifierOf returns the namespace and name of obj.
@@ -40,7 +41,7 @@ func IdentifierOf(obj metav1.Object) Identifier {
 
 // FullIdentifierOf returns the group, version, kind, namespace and name of obj,
 // which is a typed object (a runtime.Object) or an Object from Accessor.
-// Plural cannot be inferred from the object, so it is left empty.
+// Resource cannot be inferred from the object, so it is left empty.
 func FullIdentifierOf(obj metav1.Object) FullIdentifier {
 	var gvk schema.GroupVersionKind
 	switch o := obj.(type) {
@@ -218,11 +219,11 @@ type Client interface {
 	Delete(ctx context.Context, identifier Identifier, options DeleteOptions) error
 
 	// List lists objects based on the options criteria.
-	// For resources with a schema.Scope() of ClusterScope, `namespace` must be resource.NamespaceAll
+	// For cluster-scoped resources (schema.Namespaced() is false), `namespace` must be resource.NamespaceAll
 	List(ctx context.Context, namespace string, options ListOptions) (ListObject, error)
 
 	// ListInto lists objects based on the options criteria, and marshals the list response into the `into` field.
-	// For resources with a schema.Scope() of ClusterScope, `namespace` must be resource.NamespaceAll.
+	// For cluster-scoped resources (schema.Namespaced() is false), `namespace` must be resource.NamespaceAll.
 	ListInto(ctx context.Context, namespace string, options ListOptions, into ListObject) error
 
 	// SubresourceRequest makes a request to a resource's subresource path using the provided verb.

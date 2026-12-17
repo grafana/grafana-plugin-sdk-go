@@ -71,38 +71,6 @@ func (o *CustomKind) SetSubresource(name string, value any) error {
 	}
 }
 
-func (o *CustomKind) GetCustomMetadataField() string {
-	if o.ObjectMeta.Annotations == nil {
-		o.ObjectMeta.Annotations = make(map[string]string)
-	}
-
-	return o.ObjectMeta.Annotations["grafana.com/customMetadataField"]
-}
-
-func (o *CustomKind) SetCustomMetadataField(customMetadataField string) {
-	if o.ObjectMeta.Annotations == nil {
-		o.ObjectMeta.Annotations = make(map[string]string)
-	}
-
-	o.ObjectMeta.Annotations["grafana.com/customMetadataField"] = customMetadataField
-}
-
-func (o *CustomKind) GetOtherMetadataField() string {
-	if o.ObjectMeta.Annotations == nil {
-		o.ObjectMeta.Annotations = make(map[string]string)
-	}
-
-	return o.ObjectMeta.Annotations["grafana.com/otherMetadataField"]
-}
-
-func (o *CustomKind) SetOtherMetadataField(otherMetadataField string) {
-	if o.ObjectMeta.Annotations == nil {
-		o.ObjectMeta.Annotations = make(map[string]string)
-	}
-
-	o.ObjectMeta.Annotations["grafana.com/otherMetadataField"] = otherMetadataField
-}
-
 func (o *CustomKind) DeepCopyObject() runtime.Object {
 	return o.DeepCopy()
 }

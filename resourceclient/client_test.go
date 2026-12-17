@@ -72,7 +72,7 @@ func TestClient_Get(t *testing.T) {
 		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		resp, err := client.Get(ctx, id)
@@ -120,7 +120,7 @@ func TestClient_GetInto(t *testing.T) {
 		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -177,7 +177,7 @@ func TestClient_Create(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", id.Namespace, testSchema.Plural()), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", id.Namespace, testSchema.Resource()), r.URL.Path)
 		}
 
 		resp, err := client.Create(ctx, id, getTestObject(), resource.CreateOptions{})
@@ -240,7 +240,7 @@ func TestClient_CreateInto(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", id.Namespace, testSchema.Plural()), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", id.Namespace, testSchema.Resource()), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -297,7 +297,7 @@ func TestClient_Update(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		resp, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{
@@ -365,7 +365,7 @@ func TestClient_Update(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		obj := getTestObject()
@@ -392,7 +392,7 @@ func TestClient_Update(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s/status", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s/status", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		resp, err := client.Update(ctx, id, getTestObject(), resource.UpdateOptions{
@@ -458,7 +458,7 @@ func TestClient_UpdateInto(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -490,7 +490,7 @@ func TestClient_UpdateInto(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -515,7 +515,7 @@ func TestClient_UpdateInto(t *testing.T) {
 			assert.Equal(t, responseObj.Spec, posted.Spec)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s/status", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s/status", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		into := resource.TypedSpecObject[testSpec]{}
@@ -557,7 +557,7 @@ func TestClient_Delete(t *testing.T) {
 			assert.Equal(t, http.MethodDelete, r.Method)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 		}
 
 		err := client.Delete(ctx, id, resource.DeleteOptions{})
@@ -569,7 +569,7 @@ func TestClient_Delete(t *testing.T) {
 			assert.Equal(t, http.MethodDelete, r.Method)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 			body, err := io.ReadAll(r.Body)
 			require.NoError(t, err)
 			opts := metav1.DeleteOptions{}
@@ -590,7 +590,7 @@ func TestClient_Delete(t *testing.T) {
 			assert.Equal(t, http.MethodDelete, r.Method)
 			writer.Write(responseBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Plural(), id.Name), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testSchema.Resource(), id.Name), r.URL.Path)
 			body, err := io.ReadAll(r.Body)
 			require.NoError(t, err)
 			opts := metav1.DeleteOptions{}
@@ -647,7 +647,7 @@ func TestClient_List(t *testing.T) {
 			assert.Nil(t, err)
 			writer.Write(listBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", ns, testSchema.Plural()), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", ns, testSchema.Resource()), r.URL.Path)
 		}
 
 		list, err := client.List(ctx, ns, resource.ListOptions{})
@@ -671,7 +671,7 @@ func TestClient_List(t *testing.T) {
 			assert.Nil(t, err)
 			writer.Write(listBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", ns, testSchema.Plural()), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", ns, testSchema.Resource()), r.URL.Path)
 		}
 
 		list, err := client.List(ctx, ns, resource.ListOptions{
@@ -696,7 +696,7 @@ func TestClient_List(t *testing.T) {
 			assert.Nil(t, err)
 			writer.Write(listBytes)
 			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", ns, testSchema.Plural()), r.URL.Path)
+			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", ns, testSchema.Resource()), r.URL.Path)
 		}
 
 		list, err := client.List(ctx, ns, resource.ListOptions{
@@ -818,7 +818,7 @@ func TestListScopeValidation(t *testing.T) {
 	api, err := NewHTTPAPIClient("http://example.invalid", &http.Client{Transport: noRequestTransport{t}})
 	require.NoError(t, err)
 	kind := testKind
-	kind.Schema = resource.NewSimpleSchema("group", "version", &resource.TypedSpecObject[testSpec]{}, &resource.TypedList[*resource.TypedSpecObject[testSpec]]{}, resource.WithScope(resource.ClusterScope))
+	kind.Schema = resource.NewSimpleSchema("group", "version", &resource.TypedSpecObject[testSpec]{}, &resource.TypedList[*resource.TypedSpecObject[testSpec]]{}, resource.WithNamespaced(false))
 	registry := NewClientRegistry(api, DefaultClientConfig())
 	for _, build := range []func() (resource.Client, error){
 		func() (resource.Client, error) { return NewClient(api, kind, DefaultClientConfig()) },
@@ -827,7 +827,7 @@ func TestListScopeValidation(t *testing.T) {
 		client, err := build()
 		require.NoError(t, err)
 		_, listErr := client.List(t.Context(), "tenant", resource.ListOptions{})
-		require.ErrorContains(t, listErr, "cannot list resources")
+		require.ErrorContains(t, listErr, "cannot list cluster-scoped")
 		intoErr := client.ListInto(t.Context(), "tenant", resource.ListOptions{}, kind.ZeroListValue())
 		require.EqualError(t, intoErr, listErr.Error())
 	}

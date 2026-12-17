@@ -18,7 +18,7 @@ import (
 // schema is unexported to prevent accidental overwrites
 var (
     schema{{.Kind}} = resource.NewSimpleSchema("{{.Group}}", "{{.Version}}", New{{.Kind}}(), &{{.Kind}}List{}, resource.WithKind("{{.Kind}}"),
-        resource.WithPlural("{{.Plural}}"),{{if .Resource}} resource.WithResource("{{.Resource}}"),{{end}} resource.WithScope(resource.{{.Scope}}Scope) {{if gt $sfl 0}}, resource.WithSelectableFields([]resource.SelectableField{ {{ range .SelectableFields }}resource.SelectableField{
+        resource.WithResource("{{.Resource}}"), resource.WithNamespaced({{.Namespaced}}) {{if gt $sfl 0}}, resource.WithSelectableFields([]resource.SelectableField{ {{ range .SelectableFields }}resource.SelectableField{
             FieldSelector: "{{.Field}}",
             FieldValueFunc: func(o runtime.Object) (string, error) {
                 cast, ok := o.(*{{$root.Kind}})

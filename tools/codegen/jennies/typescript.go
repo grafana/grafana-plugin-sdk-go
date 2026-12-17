@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
-
 	"github.com/grafana/codejen"
 	"github.com/grafana/cog"
 
@@ -195,6 +194,11 @@ func (j TypeScriptTypes) generateFilesAtDepth(v cue.Value, version string, vk *c
 
 	files := make(codejen.Files, 0, 1)
 	for it.Next() {
+		// Kinds cannot extend metadata, so it gets no type of its own: <kind>_object_gen.ts
+		// defines the Kubernetes Metadata type.
+		if currDepth == 0 && it.Selector().String() == "metadata" {
+			continue
+		}
 		f, err := j.generateFilesAtDepth(it.Value(), version, vk, currDepth+1, pathPrefix, prefix)
 		if err != nil {
 			return nil, err

@@ -4,8 +4,7 @@
 
 package {{.Package}}{{$root := .}}
 
-import ({{ range .CustomMetadataFields }}{{ range $imp := .GoType.AdditionalImports }}
-	"{{$imp}}"{{ end }}{{ end }}
+import (
 	"fmt"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -84,26 +83,6 @@ func ({{.ObjectShortName}} *{{.TypeName}}) SetSubresource(name string, value any
 		return fmt.Errorf("subresource '%s' does not exist", name)
 	}
 }
-
-{{range .CustomMetadataFields}}func ({{$root.ObjectShortName}} *{{$root.TypeName}}) Get{{.FieldName}}() {{.GoType.GoType}} {
-	if {{$root.ObjectShortName}}.ObjectMeta.Annotations == nil {
-		{{$root.ObjectShortName}}.ObjectMeta.Annotations = make(map[string]string)
-	}
-	{{ $var := (printf "%v.ObjectMeta.Annotations[\"grafana.com/%v\"]" $root.ObjectShortName .JSONName) }}
-	{{ $ret := (call .GoType.GetFuncTemplate $var) }}
-	{{ $ret }}
-}
-
-func ({{$root.ObjectShortName}} *{{$root.TypeName}}) Set{{.FieldName}}({{.JSONName}} {{.GoType.GoType}}) {
-	if {{$root.ObjectShortName}}.ObjectMeta.Annotations == nil {
-		{{$root.ObjectShortName}}.ObjectMeta.Annotations = make(map[string]string)
-	}
-	{{ $var := (printf "%v.ObjectMeta.Annotations[\"grafana.com/%v\"]" $root.ObjectShortName .JSONName) }}
-	{{ $ret := (call .GoType.SetFuncTemplate .JSONName $var) }}
-	{{ $ret }}
-}
-
-{{end}}
 
 func ({{.ObjectShortName}} *{{.TypeName}}) DeepCopyObject() runtime.Object {
 	return {{.ObjectShortName}}.DeepCopy()

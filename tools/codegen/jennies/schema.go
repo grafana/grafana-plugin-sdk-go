@@ -15,7 +15,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 type SchemaGenerator struct {
@@ -34,9 +33,9 @@ func (*SchemaGenerator) JennyName() string {
 func (s *SchemaGenerator) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
-		if kind.Scope != string(resource.NamespacedScope) && kind.Scope != string(resource.ClusterScope) {
-			return nil, fmt.Errorf("%s/%s: scope '%s' is invalid, must be one of: '%s', '%s'",
-				version.Name(), kind.Kind, kind.Scope, resource.ClusterScope, resource.NamespacedScope)
+		namespaced, err := kindNamespaced(kind.Scope)
+		if err != nil {
+			return nil, fmt.Errorf("%s/%s: %w", version.Name(), kind.Kind, err)
 		}
 		prefix := ""
 		if !s.GroupByKind {
@@ -46,22 +45,14 @@ func (s *SchemaGenerator) Generate(appManifest codegen.AppManifest) (codejen.Fil
 		if err != nil {
 			return nil, err
 		}
-		// The API serves the kind's resource (the same value as the manifest's kind resource), which
-		// differs from the PluralMachineName used for Plural when the plural contains a '-'.
-		// Only emit the resource when it differs, to keep generated code for other kinds unchanged.
-		apiResource := ""
-		if r := kindResource(kind); r != strings.ToLower(kind.PluralMachineName) {
-			apiResource = r
-		}
 		b := bytes.Buffer{}
 		err = templates.WriteSchema(templates.SchemaMetadata{
 			Package:          ToPackageName(version.Name()),
 			Group:            appManifest.Properties().FullGroup,
 			Version:          version.Name(),
 			Kind:             kind.Kind,
-			Plural:           kind.PluralMachineName,
-			Resource:         apiResource,
-			Scope:            kind.Scope,
+			Resource:         kindResource(kind),
+			Namespaced:       namespaced,
 			SelectableFields: sf,
 			FuncPrefix:       prefix,
 		}, &b)

@@ -22,7 +22,7 @@ func TestItemCallsNeedNameAndScope(t *testing.T) {
 	namespaced, err := NewClient(api, testKind, DefaultClientConfig())
 	require.NoError(t, err)
 	clusterKind := testKind
-	clusterKind.Schema = resource.NewSimpleSchema("group", "version", &resource.TypedSpecObject[testSpec]{}, &resource.TypedList[*resource.TypedSpecObject[testSpec]]{}, resource.WithKind("test"), resource.WithScope(resource.ClusterScope))
+	clusterKind.Schema = resource.NewSimpleSchema("group", "version", &resource.TypedSpecObject[testSpec]{}, &resource.TypedList[*resource.TypedSpecObject[testSpec]]{}, resource.WithKind("test"), resource.WithNamespaced(false))
 	cluster, err := NewClient(api, clusterKind, DefaultClientConfig())
 	require.NoError(t, err)
 
@@ -66,7 +66,7 @@ func TestItemCallsNeedNameAndScope(t *testing.T) {
 
 	t.Run("schemaless", func(t *testing.T) {
 		schemaless := NewSchemalessClient(api, DefaultClientConfig())
-		id := resource.FullIdentifier{Namespace: "ns", Group: "group", Version: "version", Kind: "test", Plural: "tests"}
+		id := resource.FullIdentifier{Namespace: "ns", Group: "group", Version: "version", Kind: "test", Resource: "tests"}
 		require.ErrorIs(t, schemaless.Delete(ctx, id, resource.DeleteOptions{}), errNoName)
 		require.ErrorIs(t, schemaless.Get(ctx, id, getTestObject()), errNoName)
 		require.Zero(t, sent.n.Swap(0), "a request reached the API server")

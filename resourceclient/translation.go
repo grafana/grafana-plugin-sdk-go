@@ -4,6 +4,7 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 
@@ -67,7 +68,6 @@ func marshalJSONPatch(patch resource.PatchRequest) ([]byte, error) {
 		if len(op.Path) < len("/metadata/") || op.Path[:len("/metadata/")] != "/metadata/" {
 			continue
 		}
-		// If the next part of the path isn't a key in metav1.ObjectMeta, then we put it in annotations
 		parts := strings.Split(strings.Trim(op.Path, "/"), "/")
 		if len(parts) <= 1 {
 			return nil, errors.New("invalid patch path")
@@ -76,19 +76,13 @@ func marshalJSONPatch(patch resource.PatchRequest) ([]byte, error) {
 			// Normal kube metadata
 			continue
 		}
-		// app-sdk patched ObjectMeta fields through /metadata/extraFields/<field>. v3 patches them at
-		// /metadata/<field>; fail instead of writing the path to an annotation.
-		if parts[1] == "extraFields" {
-			return nil, errors.New("metadata.extraFields is not supported: patch /metadata/<field> instead")
-		}
-		// Otherwise, update the path to be in annotations, as that's where all the custom and non-kubernetes common metadata goes.
-		// createdBy, updatedBy and updateTimestamp map to Grafana's annotation keys (see resource.Accessor),
-		// other fields get the AnnotationPrefix.
-		// Replace '/' with '~1' for encoding into a patch path.
+		// createdBy, updatedBy and updateTimestamp are kept in Grafana's annotations (see resource.Accessor).
+		// Any other path is not part of the object's metadata.
 		key, ok := grafanaMetadataAnnotations[parts[1]]
 		if !ok || len(parts) > 2 {
-			key = AnnotationPrefix + strings.Join(parts[1:], "/")
+			return nil, fmt.Errorf("cannot patch %s: not an ObjectMeta field; patch /metadata/annotations/<key> instead", op.Path)
 		}
+		// Replace '/' with '~1' for encoding into a patch path.
 		op.Path = "/metadata/annotations/" + strings.ReplaceAll(key, "/", "~1")
 		if op.Operation == resource.PatchOpReplace {
 			op.Operation = resource.PatchOpAdd // We change this for safety--they behave the same within a map, but if they key is absent, replace won't work

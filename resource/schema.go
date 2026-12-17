@@ -1,18 +1,10 @@
 package resource
 
 import (
-	"fmt"
 	"reflect"
 	"strings"
 
 	"k8s.io/apimachinery/pkg/runtime"
-)
-
-type SchemaScope string
-
-const (
-	NamespacedScope = SchemaScope("Namespaced")
-	ClusterScope    = SchemaScope("Cluster")
 )
 
 // Schema is an interface which represents an object schema for a particular group, version, and kind.
@@ -26,20 +18,16 @@ type Schema interface {
 	Version() string
 	// Kind returns the Schema kind
 	Kind() string
-	// Plural returns the plural name of the Schema kind
-	Plural() string
-	// Resource returns the lowercase resource name used in the Kubernetes API path
+	// Resource returns the lowercase resource name used in the API path
 	// (e.g. /apis/<group>/<version>/namespaces/<ns>/<resource>) and in the GroupVersionResource.
-	// It defaults to the lowercased Plural(), but can differ from it, as Plural() may use a
-	// machine-friendly form (e.g. "foo_bars") while the API serves "foo-bars".
 	Resource() string
 	// ZeroValue returns the "zero-value", "default", or "empty" version of an Object of this Schema
 	ZeroValue() runtime.Object
 	// ZeroListValue returns a ListObject implementation which represents an empty (or appropriately "zero-value")
 	// version of the Schema's List.
 	ZeroListValue() ListObject
-	// Scope returns the scope of the schema object
-	Scope() SchemaScope
+	// Namespaced returns whether the schema object is namespaced
+	Namespaced() bool
 	// SelectableFields returns a list of fully-qualified field selectors which can be used for querying
 	SelectableFields() []SelectableField
 }
@@ -61,9 +49,8 @@ type SimpleSchema struct {
 	group            string
 	version          string
 	kind             string
-	plural           string
 	resource         string
-	scope            SchemaScope
+	namespaced       bool
 	selectableFields []SelectableField
 	zero             runtime.Object
 	zeroList         ListObject
@@ -84,26 +71,18 @@ func (s *SimpleSchema) Kind() string {
 	return s.kind
 }
 
-// Plural returns the SimpleSchema's Plural
-func (s *SimpleSchema) Plural() string {
-	return s.plural
-}
-
 // Resource returns the SimpleSchema's Resource if set with WithResource.
-// Otherwise it returns the lowercased Plural, or the lowercased Kind plus "s" if there is no Plural.
+// Otherwise it returns the lowercased Kind plus "s".
 func (s *SimpleSchema) Resource() string {
 	if s.resource != "" {
 		return s.resource
 	}
-	if s.plural != "" {
-		return strings.ToLower(s.plural)
-	}
 	return strings.ToLower(s.kind) + "s"
 }
 
-// Scope returns the SimpleSchema's Scope
-func (s *SimpleSchema) Scope() SchemaScope {
-	return s.scope
+// Namespaced returns whether the SimpleSchema's object is namespaced
+func (s *SimpleSchema) Namespaced() bool {
+	return s.namespaced
 }
 
 // ZeroValue returns a copy the SimpleSchema's zero-valued Object instance
@@ -128,15 +107,9 @@ func (s *SimpleSchema) SelectableFields() []SelectableField {
 // SimpleSchemaOption is an options function that can be passed to NewSimpleSchema to modify the resulting output
 type SimpleSchemaOption func(*SimpleSchema)
 
-// WithPlural returns a SimpleSchemaOption that sets the SimpleSchema's Plural to the provided string
-func WithPlural(plural string) func(*SimpleSchema) {
-	return func(s *SimpleSchema) {
-		s.plural = plural
-	}
-}
-
-// WithResource returns a SimpleSchemaOption that sets the SimpleSchema's Resource to the provided string.
-// It only needs to be set when the resource served by the API differs from the lowercased Plural.
+// WithResource returns a SimpleSchemaOption that sets the SimpleSchema's Resource: the lowercase
+// resource name in the API path, such as "widgets".
+// It only needs to be set when the resource served by the API is not the lowercased Kind plus "s".
 func WithResource(resource string) func(*SimpleSchema) {
 	return func(s *SimpleSchema) {
 		s.resource = resource
@@ -152,10 +125,11 @@ func WithKind(kind string) func(*SimpleSchema) {
 	}
 }
 
-// WithScope returns a SimpleSchemaOption that sets the SimpleSchema's Scope to the provided SchemaScope
-func WithScope(scope SchemaScope) func(schema *SimpleSchema) {
+// WithNamespaced returns a SimpleSchemaOption that sets whether the SimpleSchema's object is namespaced.
+// A SimpleSchema is namespaced unless WithNamespaced(false) is passed.
+func WithNamespaced(namespaced bool) func(*SimpleSchema) {
 	return func(s *SimpleSchema) {
-		s.scope = scope
+		s.namespaced = namespaced
 	}
 }
 
@@ -169,10 +143,11 @@ func WithSelectableFields(selectableFields []SelectableField) func(schema *Simpl
 // NewSimpleSchema returns a new SimpleSchema
 func NewSimpleSchema(group, version string, zeroVal runtime.Object, zeroList ListObject, opts ...SimpleSchemaOption) *SimpleSchema {
 	s := SimpleSchema{
-		group:    group,
-		version:  version,
-		zero:     zeroVal,
-		zeroList: zeroList,
+		group:      group,
+		version:    version,
+		namespaced: true,
+		zero:       zeroVal,
+		zeroList:   zeroList,
 	}
 	for _, opt := range opts {
 		opt(&s)
@@ -183,12 +158,6 @@ func NewSimpleSchema(group, version string, zeroVal runtime.Object, zeroList Lis
 			t = t.Elem()
 		}
 		s.kind = t.Name()
-	}
-	if s.scope == "" {
-		s.scope = NamespacedScope
-	}
-	if s.plural == "" {
-		s.plural = fmt.Sprintf("%ss", strings.ToLower(s.kind))
 	}
 	return &s
 }

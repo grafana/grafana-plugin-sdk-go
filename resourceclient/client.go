@@ -79,7 +79,7 @@ func newClient(api APIClient, kind resource.Kind, config ClientConfig, metrics *
 }
 
 // List lists resources in the provided namespace.
-// For resources with a schema.Scope() of ClusterScope, `namespace` must be resource.NamespaceAll
+// For cluster-scoped resources (schema.Namespaced() is false), `namespace` must be resource.NamespaceAll
 func (c *Client) List(ctx context.Context, namespace string, options resource.ListOptions) (
 	resource.ListObject, error,
 ) {
@@ -95,9 +95,9 @@ func (c *Client) List(ctx context.Context, namespace string, options resource.Li
 func (c *Client) ListInto(ctx context.Context, namespace string, options resource.ListOptions,
 	into resource.ListObject,
 ) error {
-	if c.schema.Scope() == resource.ClusterScope && namespace != resource.NamespaceAll {
-		return fmt.Errorf("cannot list resources with schema scope \"%s\" in namespace \"%s\", must be NamespaceAll (\"%s\")",
-			resource.ClusterScope, namespace, resource.NamespaceAll)
+	if !c.schema.Namespaced() && namespace != resource.NamespaceAll {
+		return fmt.Errorf("cannot list cluster-scoped %s in namespace %q, must be NamespaceAll (%q)",
+			c.schema.Kind(), namespace, resource.NamespaceAll)
 	}
 	return c.client.list(ctx, namespace, c.schema.Resource(), into, options,
 		func(raw []byte) (runtime.Object, error) {
@@ -262,10 +262,10 @@ func (c *Client) SubresourceRequest(ctx context.Context, identifier resource.Ide
 // kind's request with no namespace would go to the cluster-wide path, across every namespace.
 func (c *Client) checkScope(namespace string) error {
 	switch {
-	case c.schema.Scope() == resource.NamespacedScope && strings.TrimSpace(namespace) == "":
-		return fmt.Errorf("a namespace is required for %s, which has schema scope %q", c.schema.Kind(), resource.NamespacedScope)
-	case c.schema.Scope() == resource.ClusterScope && namespace != resource.NamespaceAll:
-		return fmt.Errorf("cannot use namespace %q for %s, which has schema scope %q", namespace, c.schema.Kind(), resource.ClusterScope)
+	case c.schema.Namespaced() && strings.TrimSpace(namespace) == "":
+		return fmt.Errorf("a namespace is required for %s, which is namespaced", c.schema.Kind())
+	case !c.schema.Namespaced() && namespace != resource.NamespaceAll:
+		return fmt.Errorf("cannot use namespace %q for %s, which is cluster-scoped", namespace, c.schema.Kind())
 	}
 	return nil
 }

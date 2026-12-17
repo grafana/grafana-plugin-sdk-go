@@ -11,7 +11,7 @@ import (
 // schema is unexported to prevent accidental overwrites
 var (
 	schemaWidget = resource.NewSimpleSchema("testapp.grafana.app", "v1alpha1", NewWidget(), &WidgetList{}, resource.WithKind("Widget"),
-		resource.WithPlural("widgets"), resource.WithScope(resource.NamespacedScope))
+		resource.WithResource("widgets"), resource.WithNamespaced(true))
 	kindWidget = resource.Kind{
 		Schema: schemaWidget,
 		Codecs: map[resource.KindEncoding]resource.Codec{

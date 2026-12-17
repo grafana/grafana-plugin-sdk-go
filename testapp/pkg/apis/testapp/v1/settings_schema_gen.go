@@ -11,7 +11,7 @@ import (
 // schema is unexported to prevent accidental overwrites
 var (
 	schemaSettings = resource.NewSimpleSchema("testapp.grafana.app", "v1", NewSettings(), &SettingsList{}, resource.WithKind("Settings"),
-		resource.WithPlural("settings"), resource.WithResource("app"), resource.WithScope(resource.NamespacedScope))
+		resource.WithResource("app"), resource.WithNamespaced(true))
 	kindSettings = resource.Kind{
 		Schema: schemaSettings,
 		Codecs: map[resource.KindEncoding]resource.Codec{
