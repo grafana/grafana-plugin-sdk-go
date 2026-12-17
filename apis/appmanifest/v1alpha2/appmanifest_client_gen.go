@@ -54,7 +54,7 @@ func (c *AppManifestClient) UpdateStatus(ctx context.Context, identifier resourc
 	return c.client.Update(ctx, &AppManifest{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       AppManifestKind().Kind(),
-			APIVersion: GroupVersion.Identifier(),
+			APIVersion: AppManifestKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			ResourceVersion: opts.ResourceVersion,

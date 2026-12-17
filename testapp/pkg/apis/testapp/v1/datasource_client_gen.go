@@ -54,7 +54,7 @@ func (c *DataSourceClient) UpdateStatus(ctx context.Context, identifier resource
 	return c.client.Update(ctx, &DataSource{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       DataSourceKind().Kind(),
-			APIVersion: GroupVersion.Identifier(),
+			APIVersion: DataSourceKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			ResourceVersion: opts.ResourceVersion,

@@ -54,7 +54,7 @@ func (c *TestKindClient) UpdateStatus(ctx context.Context, identifier resource.I
 	return c.client.Update(ctx, &TestKind{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       TestKindKind().Kind(),
-			APIVersion: GroupVersion.Identifier(),
+			APIVersion: TestKindKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			ResourceVersion: opts.ResourceVersion,

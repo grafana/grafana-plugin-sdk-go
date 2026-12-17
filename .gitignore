@@ -7,3 +7,6 @@ vendor/
 .claude/
 .env
 .env.*
+
+# Left behind when TestFixMovesOldNames is interrupted
+tools/cmd/grafana-plugin-sdk/fixme*/

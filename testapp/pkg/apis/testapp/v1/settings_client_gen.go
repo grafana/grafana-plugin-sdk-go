@@ -58,7 +58,7 @@ func (c *SettingsClient) UpdateStatus(ctx context.Context, identifier resource.I
 	return c.client.Update(ctx, &Settings{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       SettingsKind().Kind(),
-			APIVersion: GroupVersion.Identifier(),
+			APIVersion: SettingsKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			ResourceVersion: opts.ResourceVersion,

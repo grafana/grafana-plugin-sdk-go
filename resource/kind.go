@@ -88,6 +88,17 @@ func (k Kind) NewIdentityObject(id Identifier, resourceVersion string) (runtime.
 	return obj, nil
 }
 
+// GroupVersion is a convenience method that assembles a schema.GroupVersion from Group() and Version()
+func (k Kind) GroupVersion() schema.GroupVersion {
+	if k.Schema == nil {
+		return schema.GroupVersion{}
+	}
+	return schema.GroupVersion{
+		Group:   k.Group(),
+		Version: k.Version(),
+	}
+}
+
 // GroupVersionKind is a convenience method that assembles a schema.GroupVersionKind from Group(), Version(), and Kind()
 func (k Kind) GroupVersionKind() schema.GroupVersionKind {
 	if k.Schema == nil {

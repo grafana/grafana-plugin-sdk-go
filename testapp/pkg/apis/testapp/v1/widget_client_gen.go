@@ -58,7 +58,7 @@ func (c *WidgetClient) UpdateStatus(ctx context.Context, identifier resource.Ide
 	return c.client.Update(ctx, &Widget{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       WidgetKind().Kind(),
-			APIVersion: GroupVersion.Identifier(),
+			APIVersion: WidgetKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			ResourceVersion: opts.ResourceVersion,

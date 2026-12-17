@@ -31,6 +31,13 @@ func TestKind_GroupVersionKind(t *testing.T) {
 	}.GroupVersionKind(), "GVK does not require pointer")
 }
 
+func TestKind_GroupVersion(t *testing.T) {
+	assert.Equal(t, schema.GroupVersion{}, Kind{}.GroupVersion())
+	k := Kind{Schema: NewSimpleSchema("group", "version", &UntypedObject{}, &UntypedList{}, WithKind("kind"))}
+	assert.Equal(t, schema.GroupVersion{Group: "group", Version: "version"}, k.GroupVersion())
+	assert.Equal(t, "group/version", k.GroupVersion().Identifier())
+}
+
 func TestKind_GroupVersionResource(t *testing.T) {
 	tests := []struct {
 		name         string
