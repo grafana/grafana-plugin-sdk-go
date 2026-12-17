@@ -14,7 +14,7 @@ require (
 	github.com/go-openapi/spec v1.0.3
 	github.com/go-openapi/strfmt v0.28.0
 	github.com/go-openapi/swag/loading v0.30.0
-	github.com/go-openapi/validate v1.0.4
+	github.com/go-openapi/validate v1.0.5
 	github.com/gobwas/glob v0.2.3
 	github.com/google/go-cmp v0.7.0
 	github.com/google/uuid v1.6.0
@@ -81,7 +81,7 @@ require (
 	github.com/go-openapi/swag v0.29.2 // indirect
 	github.com/go-openapi/swag/cmdutils v0.29.2 // indirect
 	github.com/go-openapi/swag/conv v0.30.0 // indirect
-	github.com/go-openapi/swag/fileutils v0.29.3 // indirect
+	github.com/go-openapi/swag/fileutils v0.30.0 // indirect
 	github.com/go-openapi/swag/jsonutils v0.30.0 // indirect
 	github.com/go-openapi/swag/mangling v0.30.0 // indirect
 	github.com/go-openapi/swag/netutils v0.29.2 // indirect
