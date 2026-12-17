@@ -1,5 +1,6 @@
 // Command grafana-plugin-sdk generates code from CUE kinds and app manifests,
-// and runs a local dev server that sends requests to a plugin (dev).
+// runs a local dev server that sends requests to a plugin (dev), and moves
+// code from the SDK's old names to the new ones (fix).
 //
 // Its generate and version commands are a port of the grafana-app-sdk CLI.
 package main
@@ -29,6 +30,10 @@ const (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == inlineDriverArg {
+		runInlineDriver()
+		return
+	}
 	rootCmd.SetFlagErrorFunc(errorOnDeprecatedFlags)
 
 	rootCmd.PersistentFlags().StringP(configFlag, "c", "config", "Path selector of the config object within the manifest")
@@ -43,6 +48,7 @@ func main() {
 	rootCmd.AddCommand(generateCmd)
 	rootCmd.AddCommand(devCmd)
 	rootCmd.AddCommand(newOpenAPICmd())
+	rootCmd.AddCommand(newFixCmd())
 
 	err := rootCmd.Execute()
 	if err != nil {

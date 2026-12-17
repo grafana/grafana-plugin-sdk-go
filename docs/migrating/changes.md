@@ -17,27 +17,35 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    go mod tidy
    ```
 
-2. Regenerate the kind code: `go tool grafana-plugin-sdk generate --source kinds`. Also regenerate
+2. Move the code off old names: `go tool grafana-plugin-sdk fix ./...`. It rewrites what the rows
+   marked *fix* below cover, and runs until every fix is applied. Plain `go fix -inline ./...` does
+   the same, but in Go 1.27 it leaves a file unchanged when two of its fixes overlap, as in
+   `apiclient.NewClientRegistry(api, apiclient.DefaultClientConfig())`.
+3. Regenerate the kind code: `go tool grafana-plugin-sdk generate --source kinds`. Also regenerate
    any kind code the plugin copied from elsewhere, such as Grafana's folder kind.
-3. Work through the tables below for every commit after the one you pinned.
-4. Build, vet and test. Then check that the plugin links neither plugin SDK v0 nor grafana-app-sdk
+4. Work through the tables below for every commit after the one you pinned.
+5. Build, vet and test. Then check that the plugin links neither plugin SDK v0 nor grafana-app-sdk
    (see [the checks every port runs](README.md)).
 
 ## Renamed and removed APIs
 
+Rows marked *fix* keep the old name as an alias until the second alpha release after the change, so
+the plugin builds unchanged and step 2 moves it. Variables, such as `pluginv3.RouteService_ServiceDesc`,
+are kept but not moved: replace them by hand.
+
 | Before | Now | Commit |
 | --- | --- | --- |
 | Module paths `github.com/grafana/grafana-plugin-sdk-go/v4` and `…/tools/v4` | `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3`, the version of the protocol. Rewrite the imports and the `go.mod` requirements. | `fbf2d92` |
-| `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. | `b299ac1` |
+| `apiclient`: `NewClientRegistry`, `ClientRegistry`, `APIClient`, `TypedClient`, `DefaultClientConfig` and the rest | `resourceclient`, with the same names. Generated `New…ClientFromRegistry` constructors take a `*resourceclient.ClientRegistry`. *fix* | `b299ac1` |
 | `apiclient.ValidateNamespace` | Removed. The clients check names and namespaces themselves (see below). | `3e18191` |
 | `live`: `Channel`, `ParseChannel`, the scope constants | Removed, with no replacement. | `b299ac1` |
-| `backend/status`: `Source`, `ErrorWithSource` and their helpers | The same names in `backend`: `backend.ErrorSource`, `backend.ErrorSourcePlugin`, `backend.ErrorSourceDownstream`, `backend.ErrorWithSource`, `backend.NewErrorWithSource`, `backend.ErrorSourceFromError`. | `f89a6f3` |
+| `backend/status`: `Source`, `ErrorWithSource` and their helpers | The same names in `backend`: `backend.ErrorSource`, `backend.ErrorSourcePlugin`, `backend.ErrorSourceDownstream`, `backend.ErrorWithSource`, `backend.NewErrorWithSource`, `backend.ErrorSourceFromError`. The context functions are `backend.InitErrorSource`, `WithErrorSource`, `WithDownstreamErrorSource`, `ErrorSourceFromContext` and `ErrorSourceFromHTTPStatus`. `IsCancelledError` has no replacement. *fix* | `f89a6f3` |
 | `resource.RouteRequestInfo`, `resource.RouteRequestInfoFrom`, `resource.WithRouteRequestInfo` | `routes.RequestFromContext(ctx)` returns the original `CallRouteRequest`. Read the group, version and namespace from it, and the parent object and its decrypted secure values from `GetResource()`. Treat it as read-only. In tests, call the handler with `plugintest.NewRouteRequest` and `plugintest.CallRoute`. | `3e18191` |
 | `resource.SchemaGroup`, `resource.SimpleSchemaGroup`, `resource.NewSimpleSchemaGroup` | A slice of `resource.Kind`. | `3e18191` |
 | `plugin.Handlers.IsZero` | Removed. | `3e18191` |
-| `plugin.Serve(plugin.ServeOpts{...})` | `plugin.Run(New)`, where `New` is a `func() (plugin.Config, error)`; or `plugin.RunConfig(plugin.Config{...})`. `Config` has the fields `ServeOpts` had, and `Close`, which `Run` calls on every exit. | `b29b774` |
-| `plugin.HealthCheckHandler` | `pluginproto.HealthServiceServer`, from `genproto/v3/plugin`. `plugin.HealthCheckFunc` still adapts a function. | `aca4cdf` |
-| `genproto/pluginv3` | `genproto/v3/plugin`, Go package name `pluginproto`. The types and the wire package, `grafana.plugin.v3`, are unchanged. A plugin can keep its old alias: `pluginv3 "…/v3/genproto/v3/plugin"`. | `a21910f` |
+| `plugin.Serve(plugin.ServeOpts{...})` | `plugin.Run(New)`, where `New` is a `func() (plugin.Config, error)`; or `plugin.RunConfig(plugin.Config{...})`. `Config` has the fields `ServeOpts` had, and `Close`, which `Run` calls on every exit. *fix* moves `Serve` to `RunConfig`. | `b29b774` |
+| `plugin.HealthCheckHandler` | `pluginproto.HealthServiceServer`, from `genproto/v3/plugin`. `plugin.HealthCheckFunc` still adapts a function. *fix* | `aca4cdf` |
+| `genproto/pluginv3` | `genproto/v3/plugin`, Go package name `pluginproto`. The types and the wire package, `grafana.plugin.v3`, are unchanged. A plugin can keep its old alias: `pluginv3 "…/v3/genproto/v3/plugin"`. *fix*, except for variables | `a21910f` |
 
 ## Behavior changes
 

@@ -1,0 +1,43 @@
+package fixme
+
+import (
+	"context"
+	"errors"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"k8s.io/apimachinery/pkg/runtime"
+)
+
+type health struct{}
+
+func (health) CheckHealth(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+	res := &pluginproto.CheckHealthResponse{}
+	res.SetStatus(pluginproto.CheckHealthResponse_HEALTH_STATUS_OK)
+	return res, nil
+}
+
+var _ pluginproto.HealthServiceServer = health{}
+
+func clients(api resourceclient.APIClient, cli resource.Client, kind resource.Kind) (*resourceclient.TypedClient[runtime.Object, resource.ListObject], *resourceclient.ClientRegistry) {
+	typed := resourceclient.NewTypedClient[runtime.Object, resource.ListObject](cli, kind)
+	return typed, resourceclient.NewClientRegistry(api, resourceclient.DefaultClientConfig())
+}
+
+func source(ctx context.Context) backend.ErrorSource {
+	ctx = backend.InitErrorSource(ctx)
+	if err := backend.WithDownstreamErrorSource(ctx); err != nil {
+		return backend.ErrorSourcePlugin
+	}
+	if backend.IsDownstreamError(backend.DownstreamError(errors.New("x"))) {
+		return backend.ErrorSourceFromContext(ctx)
+	}
+	return backend.ErrorSourceDownstream
+}
+
+func run() error {
+	return plugin.RunConfig(plugin.Config{Handlers: plugin.Handlers{Health: health{}}})
+}

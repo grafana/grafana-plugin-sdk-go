@@ -67,6 +67,7 @@ These are settled. Changing one means updating this list and the design doc.
 | Open-map route responses | `{[string]: _}` generates a named `map[string]any` Go type. Set `responseMetadata.typeMeta: false` for a plain JSON object without a Kubernetes metadata wrapper. |
 | v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `Config.Handlers.Health`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
+| Renames | Before GA, a renamed or moved API keeps its old name as a `//go:fix inline` alias until the second alpha tag after the change: `genalias` (`internal/cmd/genalias`) writes the aliases for a whole package, as for `apiclient` and `genproto/pluginv3`; single names are written by hand, with the new names in their signatures, as in `backend/status` and `plugin/deprecated.go`. `grafana-plugin-sdk fix` applies them. It runs the `inline` analyzer until no fix is left, because `go fix -inline` (Go 1.27.5) writes nothing to a file whose fixes overlap, as nested calls of old functions do. Variables cannot be inlined; the old package keeps them as plain variables. A name with no direct replacement, such as `IsCancelledError` or `PluginContext`, gets no alias. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
 
 ### Review follow-up (2026-12-16)
@@ -576,7 +577,8 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
     stripped).
 - [ ] Ship a rewrite tool in `…/tools/v3` for the mechanical part of migration: import paths, moved
   packages and renamed functions. `//go:fix inline` cannot express removing `PluginContext`, so the tool
-  does not rely on it.
+  does not rely on it. Started: `grafana-plugin-sdk fix` applies the aliases that v3's own renames
+  keep (see the Renames decision).
 
 Done when a datasource written against `…/v3/backend` uses only generated request and response types,
 serves the v3 services, and passes its tests against them.

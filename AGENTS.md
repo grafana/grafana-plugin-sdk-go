@@ -115,6 +115,10 @@ regenerate:
   `main` use conventional commits (`chore(deps): ...`, `fix(backend): ...`).
 - Commits are signed. Never disable signing or bypass hooks.
 - Keep changes focused, and run build, vet, lint and tests in both modules before committing.
+- When a commit renames or moves a public API, keep the old name as a `//go:fix inline` alias (see
+  the Renames decision in the plan): for a whole package, a `go:generate` line that runs
+  `internal/cmd/genalias`; for single names, a hand-written alias with the new names in its
+  signature. Add a use of it to `tools/cmd/grafana-plugin-sdk/testdata/fix` and mark its row *fix*.
 - When a commit renames or removes a public API, or changes behavior a plugin relies on, add a row
   to `docs/migrating/changes.md` in the same commit. Name the commit in a follow-up if it is not
   known yet.
