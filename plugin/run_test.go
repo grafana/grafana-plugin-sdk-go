@@ -78,7 +78,7 @@ func TestRunDirectHandlers(t *testing.T) {
 	}
 }
 
-func TestRunServices(t *testing.T) {
+func TestRunRegisterServices(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		serverAddress string
@@ -110,7 +110,7 @@ func TestRunServices(t *testing.T) {
 			err := RunConfig(Config{
 				PluginID: "example",
 				Manifest: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
-				Services: func(server *grpc.Server, authentication auth.Settings) error {
+				RegisterServices: func(server *grpc.Server, authentication auth.Settings) error {
 					got = authentication
 					healthpb.RegisterHealthServer(server, health.NewServer())
 					return nil
@@ -124,7 +124,7 @@ func TestRunServices(t *testing.T) {
 	}
 }
 
-func TestRunServicesError(t *testing.T) {
+func TestRunRegisterServicesError(t *testing.T) {
 	t.Setenv(string(env.InsecureSkipAuthentication), "true")
 	t.Setenv(string(env.JWKS), "")
 	t.Setenv(string(env.JWKSURL), "")
@@ -138,8 +138,8 @@ func TestRunServicesError(t *testing.T) {
 		return err
 	}
 	err := RunConfig(Config{
-		PluginID: "example",
-		Services: func(*grpc.Server, auth.Settings) error { return want },
+		PluginID:         "example",
+		RegisterServices: func(*grpc.Server, auth.Settings) error { return want },
 	})
 	require.ErrorIs(t, err, want)
 }

@@ -107,11 +107,11 @@ func RunConfig(config Config) (err error) {
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.PluginID,
 	)
 	serverMode := env.Get(env.ServerAddress) != ""
-	if config.Services != nil {
+	if config.RegisterServices != nil {
 		extra := authentication
 		extra.RequireAccessToken = extra.RequireAccessToken || serverMode
 		services[servicesPluginKey] = &servicesPlugin{register: func(server *grpc.Server) error {
-			return config.Services(server, extra)
+			return config.RegisterServices(server, extra)
 		}}
 	}
 	ready := config.Ready
@@ -125,10 +125,10 @@ func RunConfig(config Config) (err error) {
 	})
 }
 
-// servicesPluginKey names Config.Services among the services RunConfig serves.
+// servicesPluginKey names Config.RegisterServices among the services RunConfig serves.
 const servicesPluginKey = "services"
 
-// servicesPlugin registers Config.Services on the plugin's gRPC server.
+// servicesPlugin registers Config.RegisterServices on the plugin's gRPC server.
 type servicesPlugin struct {
 	goplugin.NetRPCUnsupportedPlugin
 	register func(*grpc.Server) error

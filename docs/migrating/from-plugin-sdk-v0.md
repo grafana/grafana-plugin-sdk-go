@@ -45,11 +45,9 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
   `OrgID` and no `GrafanaConfig`; code that reads them has to change.
 - Move per-instance construction to a `plugin.ResourceRuntimeFactory`. Return shared handlers and one cleanup function, and pass the factory to `plugin.Config.WithResourceRuntime`, which wires `Config.Close`.
 
-Until every caller uses the v3 calls, an app can serve its v2 handlers too: `Config.Services`
-registers plugin SDK v0's services on the plugin's gRPC server. The server traces and recovers
-those calls but checks tokens only on v3 calls, so the v2 handlers check their own (v0's
-`X-Access-Token` header, with `auth.NewRequestAuthenticator(authentication).AuthenticateHeader`).
-grafana-app-sdk's `plugin.WithAppFunc` does this.
+Move every v2 handler: a ported plugin serves only v3 calls. The deprecated
+`Config.RegisterServices` exists only for grafana-app-sdk's `plugin.WithAppFunc`, which serves
+plugin SDK v0's services next to the v3 ones while app-sdk plugins move, and will be removed.
 
 ## Where things moved
 
