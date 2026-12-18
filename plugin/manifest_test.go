@@ -71,7 +71,7 @@ func TestReadManifestErrors(t *testing.T) {
 	for _, input := range []string{"", "null", "[]", "{}", string(raw) + "{}",
 		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":null}`,
 		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app"}}`,
-		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","apis":[null]}}`,
+		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[null]}}`,
 	} {
 		_, err := ReadManifest(strings.NewReader(input))
 		require.Error(t, err, input)
@@ -94,7 +94,7 @@ func TestRunRejectsManifestBeforeStartup(t *testing.T) {
 func TestReadManifestPreservesProxy(t *testing.T) {
 	const input = `{
 		"apiVersion":"plugins.grafana.app/v1alpha1", "kind":"PluginManifest",
-		"spec":{"id":"example-app","apis":[{
+		"spec":{"id":"example-app","server":true,"apis":[{
 			"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest",
 			"spec":{"appName":"example-app","group":"example-app","versions":[{
 				"name":"v1","kinds":[],"openapi":{"paths":{"/proxy":{"post":{
@@ -149,11 +149,36 @@ func TestReadManifestCapabilities(t *testing.T) {
 
 func TestRunnableTargetIsRequired(t *testing.T) {
 	_, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
-	require.ErrorContains(t, err, "invalid runnable target")
+	require.ErrorContains(t, err, "unknown object member")
 }
 
 func TestRunnableDescriptionOptional(t *testing.T) {
 	manifest, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
 	require.NoError(t, err)
 	require.Equal(t, []ManifestRunnable{{Target: "worker"}}, manifest.Runnables)
+}
+
+func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
+	for _, spec := range []string{
+		`{"id":"example","apis":[]}`,
+		`{"id":"example","apis":[],"server":null}`,
+		`{"id":"example","apis":[],"server":"false"}`,
+		`{"id":"example","apis":[],"sever":true}`,
+		`{"id":"example","apis":[],"server":false,"runnables":[]}`,
+	} {
+		for _, partial := range []bool{false, true} {
+			var opts []ManifestLoadOption
+			if partial {
+				opts = append(opts, WithPartialRoutes(func(ManifestRouteProblem) { t.Error("structural errors must not be reported as skipped routes") }))
+			}
+			m, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":`+spec+`}`), opts...)
+			require.Error(t, err, spec)
+			require.Equal(t, Manifest{}, m)
+		}
+	}
+	for _, server := range []string{"false", "true"} {
+		m, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example","apis":[],"server":` + server + `}}`))
+		require.NoError(t, err)
+		require.Equal(t, server == "true", m.Server)
+	}
 }

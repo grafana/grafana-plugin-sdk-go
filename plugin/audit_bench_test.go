@@ -20,7 +20,11 @@ func BenchmarkAuditInstance(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				defer m.close()
+				b.Cleanup(func() {
+					if err := m.close(); err != nil {
+						b.Error(err)
+					}
+				})
 				parent := runtimeParent("a")
 				ctx := context.Background()
 				e, err := m.acquire(ctx, parent)

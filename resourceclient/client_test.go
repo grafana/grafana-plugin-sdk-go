@@ -816,3 +816,52 @@ func (r noRequestTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	r.t.Fatal("invalid scope reached the API server")
 	return nil, fmt.Errorf("unexpected request")
 }
+
+func TestUpdateObjectRetryUsesFreshServerState(t *testing.T) {
+	type object = resource.TypedSpecObject[map[string]string]
+	kind := resource.Kind{Schema: resource.NewSimpleSchema("group", "v1", &object{}, &resource.TypedList[*object]{}, resource.WithKind("Thing"))}
+	client, server := getClientTestSetup(kind)
+	defer server.Close()
+	gets, puts := 0, 0
+	server.responseFunc = func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			gets++
+			if gets == 1 {
+				_, _ = io.WriteString(w, `{"metadata":{"name":"test","namespace":"ns","resourceVersion":"1","labels":{"removed":"old"}},"spec":{"removed":"old","keep":"old"}}`)
+			} else {
+				_, _ = io.WriteString(w, `{"metadata":{"name":"test","namespace":"ns","resourceVersion":"2"},"spec":{"keep":"new"}}`)
+			}
+		case http.MethodPut:
+			puts++
+			var obj object
+			if err := resource.ReadJSON(r.Body, &obj); err != nil {
+				t.Error(err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if puts == 1 {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			assert.Equal(t, map[string]string{"keep": "new", "mine": "edit"}, obj.Spec)
+			assert.Empty(t, obj.Labels)
+			assert.Equal(t, "2", obj.ResourceVersion)
+			_ = resource.WriteJSON(w, &obj)
+		default:
+			t.Errorf("unexpected method %s", r.Method)
+		}
+	}
+	updated, err := UpdateObject(t.Context(), client, resource.Identifier{Namespace: "ns", Name: "test"}, func(obj *object, retry bool) (*object, error) {
+		if retry {
+			require.NotContains(t, obj.Spec, "removed")
+			require.Empty(t, obj.Labels)
+		}
+		obj.Spec["mine"] = "edit"
+		return obj, nil
+	}, resource.UpdateOptions{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"keep": "new", "mine": "edit"}, updated.Spec)
+	require.Equal(t, 2, gets)
+	require.Equal(t, 2, puts)
+}

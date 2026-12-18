@@ -26,7 +26,17 @@ func validateRequestGroupVersion(request any) error {
 			return err
 		}
 		if parent := req.GetResource(); parent != nil {
-			return require("resource", parent.GetGroup(), parent.GetVersion())
+			if err := require("resource", parent.GetGroup(), parent.GetVersion()); err != nil {
+				return err
+			}
+			if parent.GetGroup() != req.GetGroup() {
+				return status.Error(codes.InvalidArgument, "parent group does not match route group")
+			}
+			// Older app-sdk hosts omit resource.namespace. The request namespace
+			// remains authoritative, but a supplied parent must not contradict it.
+			if parent.GetNamespace() != "" && parent.GetNamespace() != req.GetNamespace() {
+				return status.Error(codes.InvalidArgument, "parent namespace does not match route namespace")
+			}
 		}
 	case *pluginproto.QueryChunkedDataRequest:
 		return require("resource", req.GetResource().GetGroup(), req.GetResource().GetVersion())

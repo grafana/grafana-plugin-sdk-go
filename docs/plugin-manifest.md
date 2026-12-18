@@ -240,3 +240,9 @@ The comparison is conservative: replacing a legacy route with differently shaped
 routes is not accepted merely because sampled requests happen to match.
 Other plugin.json metadata, including UI fields and executable information, is
 not represented by this compatibility check.
+
+Manifest structure is checked before startup. `spec.server` must be an explicit
+boolean; omission and `null` are errors. Unknown PluginManifest fields are errors,
+including misspelled runnable fields. Standard `metadata` and `status` are accepted.
+Embedded AppManifest specs keep their existing decoding behavior. Partial route
+loading does not relax these structural checks.

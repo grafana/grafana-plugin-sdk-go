@@ -42,6 +42,14 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| HTTP route URLs inconsistent with request metadata | When an API group is supplied, `routes.NewHandler` requires a full `/apis/{group}/{version}` URL with the matching namespace and no dot or repeated-separator segments. Invalid URLs return HTTP 400 before the handler runs. | `COMMIT` |
+| Route requests with conflicting parent metadata | Parent group and any nonempty parent namespace must match the route before direct handlers run or clients exchange tokens. Legacy hosts may still omit the parent namespace. | `COMMIT` |
+| Resource identifiers and custom route paths containing `.` or `..` segments | Resource clients reject these before sending instead of allowing a server to normalize them to another path. | `COMMIT` |
+| Devserver requests from other browser origins or non-loopback Host names | Rejected. Use the local UI or call its loopback address from a command-line client. | `COMMIT` |
+| `plugin.api.json` with an omitted/null `spec.server` or unknown PluginManifest fields | Set `spec.server` explicitly to `true` or `false` and correct unknown field names. These structural errors are fatal even with `WithPartialRoutes`. Embedded AppManifest specs retain their existing decoder. | `COMMIT` |
+| HTTP route adapter buffering until explicit flush or handler return | `routes.NewHandler` also flushes at 64 KiB. Hosts must concatenate streamed body chunks; only the first carries status and headers. A send failure can now surface during `Write`. | `COMMIT` |
+| Resource client responses larger than 64 MiB | Return an explicit size-limit error instead of silently returning truncated custom-route data. | `COMMIT` |
+| `resourceclient.UpdateObject` conflict retries | Fetch a fresh object on each retry, preserving concurrent field deletions. Custom `resource.Client` implementations must support repeated `Get` calls. | `COMMIT` |
 | Manifest route failures | Loading remains strict by default and now validates modern route declarations. Opt into `plugin.WithPartialRoutes(report)` to load accepted routes with diagnostics. Hosts can set `openapi.BuildOptions.ReportRouteProblem` for partial publication. Structural and runtime configuration errors remain fatal; build preparation stays strict. | `COMMIT` |
 | Runnable manifest `name` / `ManifestRunnable.Name` | Use `target` / `ManifestRunnable.Target`, matching each configured `Runnable.Target()` exactly. Missing or undeclared implementations fail startup, including when only a subset is launched. | `COMMIT` |
 | `RunOpts.Runners`, `RunOpts.Targets` | Rename the implementation list to `RunOpts.Runnables`. Pass target selection at launch: `plugin.Run(configure, plugin.WithTargets("worker"))` or `opts.Run(plugin.WithTargets("worker"))`. Without an option, `GF_APP_TARGET` still defaults to `all`; `WithTargets()` explicitly selects all. | `COMMIT` |

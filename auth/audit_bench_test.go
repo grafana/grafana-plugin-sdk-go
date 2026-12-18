@@ -18,11 +18,11 @@ func BenchmarkAuditAuth(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key}, (&jose.SignerOptions{}).WithHeader("kid", "audit"))
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key}, (&jose.SignerOptions{}).WithType(jose.ContentType(authn.TokenTypeAccess)).WithHeader("kid", "audit"))
 	if err != nil {
 		b.Fatal(err)
 	}
-	token, err := jwt.Signed(signer).Claims(jwt.Claims{Subject: "access-policy:test", Audience: jwt.Audience{"test-app"}, Expiry: jwt.NewNumericDate(time.Now().Add(time.Hour))}).Claims(map[string]any{"namespace": "stacks-1"}).Serialize()
+	token, err := jwt.Signed(signer).Claims(jwt.Claims{Subject: "access-policy:test", Audience: jwt.Audience{"test-app"}, Expiry: jwt.NewNumericDate(time.Now().Add(time.Hour))}).Claims(authn.AccessTokenClaims{Namespace: "stacks-1"}).Serialize()
 	if err != nil {
 		b.Fatal(err)
 	}

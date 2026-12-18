@@ -115,8 +115,10 @@ func ReadManifest(r io.Reader, options ...ManifestLoadOption) (Manifest, error) 
 		APIVersion string         `json:"apiVersion"`
 		Kind       string         `json:"kind"`
 		Spec       jsontext.Value `json:"spec"`
+		Metadata   jsontext.Value `json:"metadata,omitempty"`
+		Status     jsontext.Value `json:"status,omitempty"`
 	}
-	if err := json.UnmarshalRead(r, &envelope); err != nil {
+	if err := json.UnmarshalRead(r, &envelope, json.RejectUnknownMembers(true)); err != nil {
 		return Manifest{}, fmt.Errorf("read plugin.api.json: %w", err)
 	}
 	if envelope.Kind != "PluginManifest" {
@@ -142,9 +144,19 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (Mani
 	var spec pluginv1alpha1.PluginManifestSpec
 	// Group specs are open JSON objects until their own version is selected.
 	// Preserve numbers while passing them to that version's AppManifest decoder.
-	err := json.Unmarshal(raw, &spec, manifestJSONNumbers)
+	err := json.Unmarshal(raw, &spec, manifestJSONNumbers, json.RejectUnknownMembers(true))
 	if err != nil {
 		return Manifest{}, fmt.Errorf("read PluginManifest spec: %w", err)
+	}
+	// Generated scalar fields cannot distinguish omission or null from false.
+	var required struct {
+		Server *bool `json:"server"`
+	}
+	if err := json.Unmarshal(raw, &required); err != nil {
+		return Manifest{}, fmt.Errorf("read PluginManifest spec: %w", err)
+	}
+	if required.Server == nil {
+		return Manifest{}, errors.New("PluginManifest spec.server must be a boolean")
 	}
 	if spec.Apis == nil {
 		return Manifest{}, errors.New("PluginManifest spec.apis must be an array")

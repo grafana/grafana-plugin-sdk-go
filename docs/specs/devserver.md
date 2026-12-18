@@ -385,3 +385,9 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
   need adding before standalone mode can go?
 - Should the dev server also be able to point the plugin at a fake API server for runnables, or is a
   real Grafana with `GF_API_ACCESS_*` enough?
+
+### Browser request boundaries
+
+The HTTP handler accepts only loopback Host names and uses the standard library's
+cross-origin protection for browser writes. Browser calls must come from the dev
+server's own origin. Command-line calls without browser headers remain supported.
