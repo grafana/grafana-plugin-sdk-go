@@ -42,8 +42,8 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `plugin.Handlers.QueryData`, `plugin.Instance.QueryData` | `QueryChunkedData`, matching the generated streaming method. `plugin.QueryChunkedDataHandlerFunc` and `plugin.CallRouteHandlerFunc` adapt streaming functions. | `COMMIT` |
-| `plugin.WithInstanceCapacity` | `plugin.WithInstanceCacheCapacity`; the cached-entry limit is unchanged. | `COMMIT` |
+| `plugin.Handlers.QueryData`, `plugin.Instance.QueryData` | `QueryChunkedData`, matching the generated streaming method. `plugin.QueryChunkedDataHandlerFunc` and `plugin.CallRouteHandlerFunc` adapt streaming functions. | `6dffbda7` |
+| `plugin.WithInstanceCapacity` | `plugin.WithInstanceCacheCapacity`; the cached-entry limit is unchanged. | `6dffbda7` |
 | `plugin.Config`, `plugin.RunConfig(config)` | `plugin.RunOpts` and `opts.Run()`. `plugin.Run` takes a `func() (plugin.RunOpts, error)`. | `COMMIT` |
 | `plugin.ServeOpts`, `plugin.Serve(opts)` (aliases kept since `27ddd57`) | Removed: `plugin.RunOpts` and `opts.Run()` | `COMMIT` |
 | `plugin.Config.Manifest` | `RunOpts.Manifests` | `COMMIT` |
