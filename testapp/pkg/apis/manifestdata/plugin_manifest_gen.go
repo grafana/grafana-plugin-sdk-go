@@ -12,8 +12,8 @@ func LocalPluginManifest() plugin.Manifest {
 	return plugin.Manifest{
 		ID: "testapp-app", Name: "SDK test app", Version: "", Server: true,
 		APIs: []app.ManifestData{
-			localPluginAPI(appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappApp.DeepCopy()),
+			localPluginAPI(appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappExtGrafanaApp.DeepCopy()),
 		},
 		Runnables: []plugin.ManifestRunnable{

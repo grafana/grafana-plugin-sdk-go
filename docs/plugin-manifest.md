@@ -255,7 +255,9 @@ API map keys are quoted group names. Each value can list versions directly.
 For group-level options, use an explicit API declaration with `versions`,
 `appName`, `roles`, or `preferredVersion`. The map key sets the group; an explicit
 `groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`
-or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order.
+or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order. Multi-API Go manifest filenames use the full
+group name. If API groups share a short package name, their generated package
+paths use the full group with punctuation replaced by underscores.
 
 A version can merge paths and schemas from a saved OpenAPI 3.0 document:
 

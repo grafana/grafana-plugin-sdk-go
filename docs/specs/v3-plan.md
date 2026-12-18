@@ -878,3 +878,8 @@ The generate command emits only plugin.api.json, with AppManifest documents
 embedded for each group. It keeps generated Go AppManifest helpers but no longer
 writes separate AppManifest JSON files. write-openapi accepts plugin.api.json
 with --group to select an API, while retaining standalone AppManifest input.
+
+Full API group names identify rendered manifest files and multi-API Go manifest
+filenames. Validate group names as DNS subdomains before constructing paths.
+Shared short package names fall back to the full group, using the existing Go
+package sanitizer, so a plugin ID and its matching extension group coexist.

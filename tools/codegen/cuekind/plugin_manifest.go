@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -66,6 +67,9 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppM
 	slices.Sort(groups)
 	var apis []codegen.AppManifest
 	for _, group := range groups {
+		if problems := validation.IsDNS1123Subdomain(group); len(problems) > 0 {
+			return cue.Value{}, nil, fmt.Errorf("invalid API group %q: %s", group, strings.Join(problems, "; "))
+		}
 		value := apiMap.LookupPath(cue.MakePath(cue.Str(group)))
 		// A group can contain versions directly, or an API declaration with
 		// versions and group-level options such as roles and preferredVersion.
@@ -100,17 +104,31 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppM
 		api.(*codegen.SimpleManifest).VersionRewrites = rewrites
 		apis = append(apis, api)
 	}
+	// Keep existing short package paths where they are unique. A shared short
+	// name uses the full group so distinct APIs do not overwrite each other's types.
+	counts := make(map[string]int)
+	for _, api := range apis {
+		counts[api.Properties().Group]++
+	}
+	for _, api := range apis {
+		if counts[api.Properties().Group] > 1 {
+			api.(*codegen.SimpleManifest).Group = api.Properties().FullGroup
+		}
+	}
 	return document, apis, nil
 }
 
 func renderPluginManifest(document cue.Value, apis []codegen.AppManifest, includeSchemas bool) ([]byte, error) {
-	files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", IncludeSchemas: includeSchemas}).Generate(apis...)
-	if err != nil {
-		return nil, err
-	}
-	apiDocuments := make([]jsontext.Value, 0, len(files))
-	for _, file := range files {
-		apiDocuments = append(apiDocuments, jsontext.Value(file.Data))
+	apiDocuments := make([]jsontext.Value, 0, len(apis))
+	for _, api := range apis {
+		// The full group is the identity, even when app names are shared.
+		files, err := ManifestGenerator(ManifestGeneratorConfig{
+			Extension: "json", FileName: api.Properties().FullGroup + ".json", IncludeSchemas: includeSchemas,
+		}).Generate(api)
+		if err != nil {
+			return nil, err
+		}
+		apiDocuments = append(apiDocuments, jsontext.Value(files[0].Data))
 	}
 	apisJSON, err := json.Marshal(apiDocuments)
 	if err != nil {

@@ -58,6 +58,7 @@ func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
 		"unknown property":   strings.Replace(samplePlugin, "server: true", "server: true, typo: true", 1),
 		"invalid runnable":   strings.Replace(samplePlugin, "watcher", "../watcher", 1),
 		"duplicate runnable": strings.Replace(samplePlugin, `target: "watcher", description: "Observe upstream changes."`, `target: "watcher"}, {target: "watcher"`, 1),
+		"unsafe API":         strings.Replace(samplePlugin, "sample.ext.grafana.app", "../sample.ext.grafana.app", 1),
 		"unowned API":        strings.Replace(samplePlugin, "sample.ext.grafana.app", "foreign.example.com", 1),
 	}
 	for name, source := range tests {

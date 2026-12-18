@@ -9,203 +9,6 @@
         "apiVersion": "apps.grafana.app/v1alpha2",
         "kind": "AppManifest",
         "metadata": {
-          "name": "testapp-app-datasource"
-        },
-        "spec": {
-          "appName": "testapp-app-datasource",
-          "appDisplayName": "testapp-app-datasource",
-          "group": "testapp-app.datasource.grafana.app",
-          "versions": [
-            {
-              "name": "v0alpha1",
-              "served": true,
-              "kinds": [
-                {
-                  "kind": "DataSource",
-                  "plural": "DataSources",
-                  "resource": "datasources",
-                  "scope": "Namespaced",
-                  "userReadable": false,
-                  "schemas": {
-                    "DataSource": {
-                      "properties": {
-                        "spec": {
-                          "$ref": "#/components/schemas/spec"
-                        },
-                        "status": {
-                          "$ref": "#/components/schemas/status"
-                        }
-                      },
-                      "required": [
-                        "spec"
-                      ]
-                    },
-                    "OperatorState": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "descriptiveState": {
-                          "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                          "type": "string"
-                        },
-                        "details": {
-                          "additionalProperties": true,
-                          "description": "details contains any extra information that is operator-specific",
-                          "type": "object"
-                        },
-                        "lastEvaluation": {
-                          "description": "lastEvaluation is the ResourceVersion last evaluated",
-                          "type": "string"
-                        },
-                        "state": {
-                          "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                          "enum": [
-                            "success",
-                            "in_progress",
-                            "failed"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "lastEvaluation",
-                        "state"
-                      ],
-                      "type": "object"
-                    },
-                    "spec": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "jsonData": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "region": {
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "url",
-                        "jsonData"
-                      ],
-                      "type": "object"
-                    },
-                    "status": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "additionalFields": {
-                          "additionalProperties": true,
-                          "description": "additionalFields is reserved for future use",
-                          "type": "object"
-                        },
-                        "operatorStates": {
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/OperatorState"
-                          },
-                          "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  },
-                  "health": {
-                    "endpoint": true,
-                    "details": {
-                      "HealthCheckDetails": {
-                        "description": "The details schema",
-                        "type": "object",
-                        "required": [
-                          "application",
-                          "features"
-                        ],
-                        "properties": {
-                          "application": {
-                            "type": "string"
-                          },
-                          "features": {
-                            "type": "object",
-                            "required": [
-                              "rulerApiEnabled"
-                            ],
-                            "properties": {
-                              "rulerApiEnabled": {
-                                "type": "boolean"
-                              }
-                            },
-                            "additionalProperties": false
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "query": {
-                    "endpoint": true
-                  },
-                  "conversion": false
-                }
-              ]
-            }
-          ],
-          "preferredVersion": "v0alpha1",
-          "roles": {
-            "testapp-app-datasource:admin": {
-              "title": "testapp-app-datasource Admin",
-              "description": "Allows all actions on DataSources",
-              "kinds": [
-                {
-                  "kind": "DataSource",
-                  "permissionSet": "admin"
-                }
-              ]
-            },
-            "testapp-app-datasource:editor": {
-              "title": "testapp-app-datasource Editor",
-              "description": "Create, Read, Update, and Delete DataSources",
-              "kinds": [
-                {
-                  "kind": "DataSource",
-                  "permissionSet": "editor"
-                }
-              ]
-            },
-            "testapp-app-datasource:reader": {
-              "title": "testapp-app-datasource Reader",
-              "description": "Read DataSources",
-              "kinds": [
-                {
-                  "kind": "DataSource",
-                  "permissionSet": "viewer"
-                }
-              ]
-            }
-          },
-          "roleBindings": {
-            "viewer": [
-              "testapp-app-datasource:reader"
-            ],
-            "editor": [
-              "testapp-app-datasource:editor"
-            ],
-            "admin": [
-              "testapp-app-datasource:admin"
-            ]
-          }
-        }
-      },
-      {
-        "apiVersion": "apps.grafana.app/v1alpha2",
-        "kind": "AppManifest",
-        "metadata": {
           "name": "testapp-app"
         },
         "spec": {
@@ -1048,6 +851,203 @@
             ],
             "admin": [
               "testapp-app:admin"
+            ]
+          }
+        }
+      },
+      {
+        "apiVersion": "apps.grafana.app/v1alpha2",
+        "kind": "AppManifest",
+        "metadata": {
+          "name": "testapp-app-datasource"
+        },
+        "spec": {
+          "appName": "testapp-app-datasource",
+          "appDisplayName": "testapp-app-datasource",
+          "group": "testapp-app.datasource.grafana.app",
+          "versions": [
+            {
+              "name": "v0alpha1",
+              "served": true,
+              "kinds": [
+                {
+                  "kind": "DataSource",
+                  "plural": "DataSources",
+                  "resource": "datasources",
+                  "scope": "Namespaced",
+                  "userReadable": false,
+                  "schemas": {
+                    "DataSource": {
+                      "properties": {
+                        "spec": {
+                          "$ref": "#/components/schemas/spec"
+                        },
+                        "status": {
+                          "$ref": "#/components/schemas/status"
+                        }
+                      },
+                      "required": [
+                        "spec"
+                      ]
+                    },
+                    "OperatorState": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "descriptiveState": {
+                          "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
+                          "type": "string"
+                        },
+                        "details": {
+                          "additionalProperties": true,
+                          "description": "details contains any extra information that is operator-specific",
+                          "type": "object"
+                        },
+                        "lastEvaluation": {
+                          "description": "lastEvaluation is the ResourceVersion last evaluated",
+                          "type": "string"
+                        },
+                        "state": {
+                          "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
+                          "enum": [
+                            "success",
+                            "in_progress",
+                            "failed"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "lastEvaluation",
+                        "state"
+                      ],
+                      "type": "object"
+                    },
+                    "spec": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "jsonData": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "region": {
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "url",
+                        "jsonData"
+                      ],
+                      "type": "object"
+                    },
+                    "status": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "additionalFields": {
+                          "additionalProperties": true,
+                          "description": "additionalFields is reserved for future use",
+                          "type": "object"
+                        },
+                        "operatorStates": {
+                          "additionalProperties": {
+                            "$ref": "#/components/schemas/OperatorState"
+                          },
+                          "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
+                          "type": "object"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "health": {
+                    "endpoint": true,
+                    "details": {
+                      "HealthCheckDetails": {
+                        "description": "The details schema",
+                        "type": "object",
+                        "required": [
+                          "application",
+                          "features"
+                        ],
+                        "properties": {
+                          "application": {
+                            "type": "string"
+                          },
+                          "features": {
+                            "type": "object",
+                            "required": [
+                              "rulerApiEnabled"
+                            ],
+                            "properties": {
+                              "rulerApiEnabled": {
+                                "type": "boolean"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "query": {
+                    "endpoint": true
+                  },
+                  "conversion": false
+                }
+              ]
+            }
+          ],
+          "preferredVersion": "v0alpha1",
+          "roles": {
+            "testapp-app-datasource:admin": {
+              "title": "testapp-app-datasource Admin",
+              "description": "Allows all actions on DataSources",
+              "kinds": [
+                {
+                  "kind": "DataSource",
+                  "permissionSet": "admin"
+                }
+              ]
+            },
+            "testapp-app-datasource:editor": {
+              "title": "testapp-app-datasource Editor",
+              "description": "Create, Read, Update, and Delete DataSources",
+              "kinds": [
+                {
+                  "kind": "DataSource",
+                  "permissionSet": "editor"
+                }
+              ]
+            },
+            "testapp-app-datasource:reader": {
+              "title": "testapp-app-datasource Reader",
+              "description": "Read DataSources",
+              "kinds": [
+                {
+                  "kind": "DataSource",
+                  "permissionSet": "viewer"
+                }
+              ]
+            }
+          },
+          "roleBindings": {
+            "viewer": [
+              "testapp-app-datasource:reader"
+            ],
+            "editor": [
+              "testapp-app-datasource:editor"
+            ],
+            "admin": [
+              "testapp-app-datasource:admin"
             ]
           }
         }

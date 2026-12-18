@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -174,5 +175,36 @@ func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
 			}
 		}
 		require.True(t, found)
+	}
+}
+
+func TestGenerateGroupsWithSameShortName(t *testing.T) {
+	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
+ widget: {kind: "Widget", pluralName: "Widgets", scope: "Namespaced", schema: spec: {title: string}}
+ plugin: {id: "sample", server: true, apis: {
+  "sample": {v1: kinds: [widget]}
+  "sample.ext.grafana.app": {v1: kinds: [widget]}
+ }}
+ `))
+	require.NoError(t, err)
+	parser, err := cuekind.NewParser(c, true)
+	require.NoError(t, err)
+	cfg := testConfig(true)
+	cfg.Codegen.TsEnabled = false
+	cfg.ManifestSelectors = []string{"plugin"}
+	files, err := generateKindsCue(parser, cfg)
+	require.NoError(t, err)
+	paths := make(map[string]bool)
+	for _, file := range files {
+		require.False(t, paths[file.RelativePath], "duplicate output %s", file.RelativePath)
+		paths[file.RelativePath] = true
+	}
+	for _, path := range []string{
+		"sample/v1/widget_object_gen.go",
+		"sample_ext_grafana_app/v1/widget_object_gen.go",
+		"manifestdata/sample_manifest_gen.go",
+		"manifestdata/sample.ext.grafana.app_manifest_gen.go",
+	} {
+		require.True(t, paths[filepath.Join(cfg.Codegen.GoGenPath, path)], "missing %s", path)
 	}
 }

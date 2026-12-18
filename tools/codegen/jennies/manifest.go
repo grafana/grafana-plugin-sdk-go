@@ -166,10 +166,14 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.AppManifest) (codejen
 		}
 	}
 
+	fileGroup := appManifest.Properties().Group
+	if g.UniqueNames {
+		fileGroup = manifestData.Group
+	}
 	files := make(codejen.Files, 0, 1)
 	files = append(files, codejen.File{
 		Data:         formatted,
-		RelativePath: filepath.Join(g.DestinationPath, fmt.Sprintf("%s_manifest_gen.go", appManifest.Properties().Group)),
+		RelativePath: filepath.Join(g.DestinationPath, fmt.Sprintf("%s_manifest_gen.go", fileGroup)),
 		From:         []codejen.NamedJenny{g},
 	})
 

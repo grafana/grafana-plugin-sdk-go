@@ -42,6 +42,7 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Multi-API Go manifest filenames used shortened group names. | Regenerate; filenames now retain the full API group. Remove the old generated manifest files. When short package names collide, package paths use the full group with punctuation replaced by underscores. | Pending |
 | Separate AppManifest JSON files from `generate` | Use `plugin.api.json`; API documents are embedded in it. Remove old generated AppManifest JSON files. For OpenAPI export, pass `plugin.api.json --group <group>`. Replace `definitions.manifestFileName` with `definitions.pluginManifestPath`. | Pending |
 | Plugin API group names defaulted to their first DNS label. | Defaults retain all labels before `.ext.grafana.app` or `.grafana.app`, joined with hyphens. Regenerate and update imports for multi-label groups. `<pluginID>.datasource.grafana.app` is now an allowed owned group. | Pending |
 | Generated manifest helpers | Regenerate to add `LocalPluginManifest() plugin.Manifest` (no error return or JSON parsing) alongside `LocalManifest()`. Both accessors now return independent data; multiple APIs use group-qualified `LocalManifest<Group>()` names. CUE versions may declare `rewrite`; aliases emit only `name` and `rewrite`, generate no types, and require an SDK with the additive AppManifest rewrite field. Runtime rewriting remains unsupported. | `COMMIT` |
