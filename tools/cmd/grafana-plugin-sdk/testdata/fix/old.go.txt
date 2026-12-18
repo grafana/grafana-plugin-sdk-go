@@ -1,0 +1,84 @@
+// Package old stands for an SDK package that moved: it keeps its names as //go:fix inline
+// aliases of the new ones, as genalias writes them for a moved package.
+package old
+
+import (
+	"context"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"k8s.io/apimachinery/pkg/runtime"
+)
+
+// A moved package: type, generic type and function aliases, including a function whose
+// arguments call another alias.
+
+//go:fix inline
+type APIClient = resourceclient.APIClient
+
+//go:fix inline
+type ClientConfig = resourceclient.ClientConfig
+
+//go:fix inline
+type ClientRegistry = resourceclient.ClientRegistry
+
+//go:fix inline
+type TypedClient[T runtime.Object, L resource.ListObject] = resourceclient.TypedClient[T, L]
+
+//go:fix inline
+func DefaultClientConfig() resourceclient.ClientConfig { return resourceclient.DefaultClientConfig() }
+
+//go:fix inline
+func NewClientRegistry(api resourceclient.APIClient, clientConfig resourceclient.ClientConfig) *resourceclient.ClientRegistry {
+	return resourceclient.NewClientRegistry(api, clientConfig)
+}
+
+//go:fix inline
+func NewTypedClient[T runtime.Object, L resource.ListObject](cli resource.Client, kind resource.Kind) *resourceclient.TypedClient[T, L] {
+	return resourceclient.NewTypedClient[T, L](cli, kind)
+}
+
+// Renamed names: types, constants and functions with new names.
+
+//go:fix inline
+type Source = backend.ErrorSource
+
+//go:fix inline
+const SourcePlugin = backend.ErrorSourcePlugin
+
+//go:fix inline
+const SourceDownstream = backend.ErrorSourceDownstream
+
+//go:fix inline
+func InitSource(ctx context.Context) context.Context { return backend.InitErrorSource(ctx) }
+
+//go:fix inline
+func WithDownstreamSource(ctx context.Context) error { return backend.WithDownstreamErrorSource(ctx) }
+
+//go:fix inline
+func SourceFromContext(ctx context.Context) backend.ErrorSource {
+	return backend.ErrorSourceFromContext(ctx)
+}
+
+//go:fix inline
+func DownstreamError(err error) error { return backend.DownstreamError(err) }
+
+//go:fix inline
+func IsDownstreamError(err error) bool { return backend.IsDownstreamError(err) }
+
+// Generated protobuf types and enum values under an old package, and an interface under an old
+// name.
+
+//go:fix inline
+type CheckHealthRequest = pluginproto.CheckHealthRequest
+
+//go:fix inline
+type CheckHealthResponse = pluginproto.CheckHealthResponse
+
+//go:fix inline
+const CheckHealthResponse_HEALTH_STATUS_OK = pluginproto.CheckHealthResponse_HEALTH_STATUS_OK
+
+//go:fix inline
+type HealthCheckHandler = pluginproto.HealthServiceServer
