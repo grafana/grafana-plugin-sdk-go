@@ -15,12 +15,14 @@ import (
 
 func TestEmbeddedPluginManifest(t *testing.T) {
 	config := newConfig(t)
-	require.Equal(t, Name, config.Manifest.ID)
+	require.Equal(t, "testapp-app", config.Manifest.ID)
 	require.True(t, config.Manifest.Server)
-	require.Equal(t, []string{watcherName, reconcilerName}, []string{config.Manifest.Runnables[0].Target, config.Manifest.Runnables[1].Target})
+	var targets []string
 	for _, runnable := range config.Manifest.Runnables {
+		targets = append(targets, runnable.Target)
 		require.NotEmpty(t, runnable.Description)
 	}
+	require.ElementsMatch(t, []string{"watcher", "reconciler"}, targets)
 	require.NoError(t, config.Manifest.Validate())
 	require.Len(t, config.Runnables, len(config.Manifest.Runnables))
 	for i, runner := range config.Runnables {

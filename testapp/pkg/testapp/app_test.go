@@ -401,7 +401,7 @@ func TestTicker(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	before := counterValue(t, "testapp_ticker_ticks_total")
-	runner := &ticker{target: watcherName, interval: time.Millisecond}
+	runner := newTicker("watcher", time.Millisecond)
 	go func() { done <- runner.Run(ctx) }()
 	require.Eventually(t, func() bool { return counterValue(t, "testapp_ticker_ticks_total") > before }, 5*time.Second, time.Millisecond)
 	cancel()
@@ -410,11 +410,12 @@ func TestTicker(t *testing.T) {
 }
 
 func TestTickerHealth(t *testing.T) {
-	runner := newTicker(watcherName)
+	const interval = time.Minute
+	runner := newTicker("watcher", interval)
 	require.ErrorContains(t, runner.HealthCheck(t.Context()), "not running")
 	runner.lastTick.Store(time.Now().UnixNano())
 	require.NoError(t, runner.HealthCheck(t.Context()))
-	runner.lastTick.Store(time.Now().Add(-3 * tickInterval).UnixNano())
+	runner.lastTick.Store(time.Now().Add(-3 * interval).UnixNano())
 	require.ErrorContains(t, runner.HealthCheck(t.Context()), "stopped ticking")
 }
 
@@ -500,7 +501,7 @@ func TestDeclaredHealthDetails(t *testing.T) {
 			}.Build()}.Build())
 			require.NoError(t, err)
 			require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, response.GetStatus())
-			require.JSONEq(t, `{"application":"testapp-app","features":{"rulerApiEnabled":false}}`, string(response.GetJsonDetails()))
+			require.JSONEq(t, `{"application":"testapp","features":{"rulerApiEnabled":false}}`, string(response.GetJsonDetails()))
 		})
 	}
 }

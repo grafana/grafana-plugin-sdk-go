@@ -17,15 +17,12 @@ import (
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
 
-const Name = "testapp-app"
-
 // New registers handlers, probes and background work.
 // Pass New to plugin.Run, which owns the configuration and its cleanup.
 func New() (plugin.RunOpts, error) {
-	manifest := manifestdata.LocalPluginManifest()
 	h := &handlers{}
 	config := plugin.RunOpts{
-		Manifest: manifest,
+		Manifest: manifestdata.LocalPluginManifest(),
 		Handlers: plugin.Handlers{
 			Admission:        h,
 			Conversion:       h,
@@ -34,18 +31,17 @@ func New() (plugin.RunOpts, error) {
 			CheckHealth:      h,
 		},
 	}
-	err := config.ManageInstances(
+	if err := config.ManageInstances(
 		testappv1.WidgetKind().GroupResource(),
-		newWidgetHandlers,
+		newWidgetHandlers, // Called each time a new instance is referenced
 		plugin.WithInstanceCacheCapacity(128),
 		plugin.WithInstanceIdleTimeout(5*time.Minute),
-	)
-	if err != nil {
+	); err != nil {
 		return plugin.RunOpts{}, err
 	}
 	config.Runnables = []plugin.Runnable{
-		newTicker(watcherName),
-		newTicker(reconcilerName),
+		newTicker("watcher", 1*time.Minute),
+		newTicker("reconciler", 5*time.Minute),
 	}
 	return config, nil
 }
@@ -105,11 +101,11 @@ func (a *handlers) CheckHealth(ctx context.Context, req *pluginproto.CheckHealth
 	switch obj.GetResource() {
 	case "app":
 		typed := testappv1.NewSettingsHealthCheckDetails()
-		typed.Application = Name
+		typed.Application = "testapp"
 		responseDetails = typed
 	case "datasources":
 		typed := datasourcev0alpha1.NewDataSourceHealthCheckDetails()
-		typed.Application = Name
+		typed.Application = "testapp"
 		responseDetails = typed
 	}
 	raw, err := json.Marshal(responseDetails)

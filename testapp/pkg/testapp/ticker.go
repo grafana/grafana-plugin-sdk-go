@@ -9,15 +9,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-const (
-	// Named sample tasks, selectable through GF_APP_TARGET.
-	watcherName    = "watcher"
-	reconcilerName = "reconciler"
-
-	// tickInterval is how often the ticker ticks.
-	tickInterval = 5 * time.Minute
-)
-
 // ticker demonstrates background work by logging every five minutes.
 // The watcher and reconciler samples do not watch or reconcile resources.
 type ticker struct {
@@ -26,7 +17,9 @@ type ticker struct {
 	lastTick atomic.Int64
 }
 
-func newTicker(target string) *ticker { return &ticker{target: target, interval: tickInterval} }
+func newTicker(target string, interval time.Duration) *ticker {
+	return &ticker{target: target, interval: interval}
+}
 
 func (t *ticker) Target() string { return t.target }
 
