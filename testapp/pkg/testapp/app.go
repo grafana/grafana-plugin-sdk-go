@@ -27,14 +27,14 @@ func New() (plugin.RunOpts, error) {
 		Handlers: plugin.Handlers{
 			Admission:   h,
 			Conversion:  h,
-			CallRoute:   routes.NewHandler(newRoutes(nil)),
+			CallRoute:   plugin.CallRouteHandlerFunc(routes.NewHandler(newRoutes(nil)).CallRoute),
 			CheckHealth: h,
 		},
 	}
 	err := config.ManageInstances(
 		testappv1.WidgetKind().GroupResource(),
 		newWidgetHandlers,
-		plugin.WithInstanceCapacity(128),
+		plugin.WithInstanceCacheCapacity(128),
 		plugin.WithInstanceIdleTimeout(5*time.Minute),
 	)
 	if err != nil {

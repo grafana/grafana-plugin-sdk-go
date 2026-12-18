@@ -70,7 +70,7 @@ These are settled. Changing one means updating this list and the design doc.
 | v0 handlers | No adapter. `backend` has no `PluginContext`, no v0 request types, no handler interfaces and no handler middleware. A ported app serves its `CallResource` handler as a route (Grafana forwards the settings' `resources` subresource to `CallRoute`, with the settings object as `resource`) and its health check with `RunOpts.Handlers.CheckHealth`. `backend/v0adapter` did this for a while (`42f5a89`) and was removed. |
 | Grafana | Grafana supports both lines: a separate v3 client next to the v0 one, with adapters between them. |
 | Renames | Before GA, a moved or renamed package keeps its old path as `//go:fix inline` aliases until the second alpha tag after the change. `genalias` (`internal/cmd/genalias`) writes them, as for `apiclient` and `genproto/pluginv3`, and `grafana-plugin-sdk fix` applies them. It runs the `inline` analyzer until no fix is left, because `go fix -inline` (Go 1.27.5) writes nothing to a file whose fixes overlap, as nested calls of old functions do. Variables cannot be inlined; the old package keeps them as plain variables. Renamed or removed single names get no alias (2026-12-17): few plugins are on v3 yet, and hand-written aliases add API to keep for two tags. The ones already written, in `backend/status` and `plugin/deprecated.go`, stay until they expire, except `plugin.ServeOpts` and `plugin.Serve`, which went with the Names change. |
-| Names | Where v3 has the same concept as plugin SDK v0, it uses v0's name (2026-12-18), so a ported plugin reads the same: `plugin.RunOpts` and `opts.Run()`, like v0's `backend.ServeOpts` and `backend.Serve` but named after `plugin.Run`, since a process with named targets starts no server; `Handlers.QueryData`, `Handlers.CheckHealth` and `Handlers.CallRoute` (v0's `QueryDataHandler`, `CheckHealthHandler` and `CallResourceHandler`, without the suffix); `plugin.CheckHealthHandlerFunc`; and `plugin.Instance`, `plugin.InstanceFactoryFunc` and `RunOpts.ManageInstances` (v0's `instancemgmt.Instance`, `datasource.InstanceFactoryFunc` and `datasource.Manage`). `RunOpts` replaces `Config`, which reads like saved settings. `routes.NewHandler` drops the stutter of `routes.NewRouteHandler`. Within v3 these renames have no aliases. |
+| Names | Where v3 has the same concept as plugin SDK v0, it uses v0's name (2026-12-18), so a ported plugin reads the same: `plugin.RunOpts` and `opts.Run()`, like v0's `backend.ServeOpts` and `backend.Serve` but named after `plugin.Run`, since a process with named targets starts no server; `Handlers.QueryChunkedData`, `Handlers.CheckHealth` and `Handlers.CallRoute` (v0's `QueryChunkedDataHandler`, `CheckHealthHandler` and `CallResourceHandler`, without the suffix); `plugin.CheckHealthHandlerFunc`; and `plugin.Instance`, `plugin.InstanceFactoryFunc` and `RunOpts.ManageInstances` (v0's `instancemgmt.Instance`, `datasource.InstanceFactoryFunc` and `datasource.Manage`). `RunOpts` replaces `Config`, which reads like saved settings. `routes.NewHandler` drops the stutter of `routes.NewRouteHandler`. Within v3 these renames have no aliases. Handler fields match their generated methods: `QueryChunkedData` makes the streaming contract explicit. `CallRouteHandlerFunc` and `QueryChunkedDataHandlerFunc` join `CheckHealthHandlerFunc` as direct adapters to generated services. `WithInstanceCacheCapacity` names the cached-entry limit; draining entries may exceed it. Apps and datasources use `plugin.Run(configure)` by default, with `opts.Run()` for already-built configurations. Instance cleanup stays an explicit `Close` callback; v0's `Dispose()` is not discovered. |
 | Migration | Plugins move to v3 from grafana-app-sdk or plugin SDK v0 with `grafana-plugin-sdk migrate --from app-sdk` or `--from v0` in the tools module, not `//go:fix inline`: aliases in those modules would import v3 into every plugin that uses them. See [the migration tool](migrate-tool.md). The guides in `docs/migrating/` describe v3 as it is now; `changes.md` is only for code already on v3. Apps that run their own operator or informers, or use client-go clientsets, stay on grafana-app-sdk. Apps with watchers or reconcilers move only if they can do without them. Canaries: app-examples' `example-todo-app` and `example-appsdktest-app`, and `ryantxu/noaa-datasource`. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
 
@@ -151,7 +151,7 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
 
 - `plugin.RunOpts.Run` groups route, admission, conversion and data service implementations
   and a health-check handler under `RunOpts.Handlers`. Process configuration, runners and probes
-  remain on `Config`. Only configured services are registered; omitted services are absent
+  remain on `RunOpts`. Only configured services are registered; omitted services are absent
   from gRPC discovery and return Unimplemented. Health and metrics remain configured by the SDK for process probes and the default
   Prometheus gatherer, even without a resource health handler.
 - There is no provider or application container. `app` retains manifest models; runner lifecycle is owned by `plugin.Run`;
@@ -160,7 +160,7 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
 - `routes.NewHandler` owns the HTTP-to-CallRoute adapter and its tests. Plugins register
   its result as `RunOpts.Handlers.CallRoute`; the adapter does not depend on `plugin`.
 - `plugin.Handlers` and `CheckHealthHandlerFunc` are author-facing types.
-  Handler fields, including Health, use generated protobuf service interfaces directly. The `service` package is
+  Handler fields, including CheckHealth, use generated protobuf service interfaces directly. The `service` package is
   removed. `internal/grpcplugin.NewPluginSet` accepts generated server interfaces and resolved
   authentication; it does not import `plugin`.
   Server registration, authentication wrappers, process health and metrics live in `internal/grpcplugin`.
@@ -216,8 +216,8 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   A `CheckHealth` request without a resource runs the same combined liveness check.
   With a resource, it calls the author's `Handlers.CheckHealth` implementation.
 - `config.ManageInstances(resource, factory, options...)` provides opt-in adapters
-  for `RunOpts.Handlers.QueryData`, `CallRoute` and `CheckHealth`, scoped to the required group and plural resource name. Other resource types bypass construction and use direct handlers, or return Unimplemented.
-  `WithInstanceCapacity` defaults to 128; `WithInstanceTTL` defaults to zero (disabled).
+  for `RunOpts.Handlers.QueryChunkedData`, `CallRoute` and `CheckHealth`, scoped to the required group and plural resource name. Other resource types bypass construction and use direct handlers, or return Unimplemented.
+  `WithInstanceCacheCapacity` defaults to 128; `WithInstanceTTL` defaults to zero (disabled).
   `WithInstanceIdleTimeout` defaults to zero and measures inactivity after the last request releases. Different RVs or API versions retire the previous entry for the same namespace/group/resource/name in arrival order, even if replacement construction fails. Retired entries drain and cannot return to the cache.
   TTL is measured from successful construction and is not renewed on access. Timers
   retire expired entries even without requests; cleanup still waits for active leases.
@@ -426,7 +426,7 @@ Done:
   the other generated files.
 - [x] Serve `DataService` over v3. A plugin answers data queries by implementing
   `pluginproto.DataServiceServer` (`QueryChunkedData` on the generated request and stream).
-  `RunOpts.Handlers.QueryData` registers it as `v3-data` in subprocess and server mode;
+  `RunOpts.Handlers.QueryChunkedData` registers it as `v3-data` in subprocess and server mode;
   an omitted handler answers `Unimplemented`. Like a health check,
   a data request carries the settings object: a verified token needs its API group or the plugin ID
   as its audience, and its namespace is checked as for routes. Metrics carry no settings, so they need

@@ -17,7 +17,7 @@ Then open http://localhost:7700. To debug the app instead, run `dev` without `--
 `--run ./testapp/pkg --requests ./testapp/testdata/requests`.
 
 The runtime registers a data service, but queries return `Unimplemented` by default.
-Set `QueryData: h` in the direct handlers in [app.go](pkg/testapp/app.go) to try the
+Set `QueryChunkedData: h` in the direct handlers in [app.go](pkg/testapp/app.go) to try the
 query examples below. Query tests enable the handler explicitly.
 
 Each section of the page can load a request from [testdata/requests](testdata/requests/), one

@@ -16,11 +16,12 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 func TestQueryChunkedData(t *testing.T) {
 	setup := newConfig(t)
-	setup.Handlers.QueryData = &handlers{}
+	setup.Handlers.QueryChunkedData = plugin.QueryChunkedDataHandlerFunc((&handlers{}).QueryChunkedData)
 	c := serveWithOptions(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -83,7 +84,7 @@ func TestQueryChunkedData(t *testing.T) {
 
 func TestQuerySettings(t *testing.T) {
 	setup := newConfig(t)
-	setup.Handlers.QueryData = &handlers{}
+	setup.Handlers.QueryChunkedData = plugin.QueryChunkedDataHandlerFunc((&handlers{}).QueryChunkedData)
 	c := serveWithOptions(t, setup)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -136,7 +137,7 @@ func TestQuerySettings(t *testing.T) {
 // The runtime registers a data adapter even when neither it nor the direct
 // handlers implement queries. Both scoped and unscoped requests are unimplemented.
 func TestDataServiceWithoutQueryHandler(t *testing.T) {
-	require.NotNil(t, newConfig(t).Handlers.QueryData)
+	require.NotNil(t, newConfig(t).Handlers.QueryChunkedData)
 	c := serve(t)
 	widget := pluginproto.ResourceObject_builder{
 		Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"),

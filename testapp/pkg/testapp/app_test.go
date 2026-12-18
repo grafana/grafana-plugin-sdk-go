@@ -60,7 +60,7 @@ func newConfig(t *testing.T) plugin.RunOpts {
 func serveWithOptions(t *testing.T, setup plugin.RunOpts) clients {
 	t.Helper()
 
-	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.CallRoute, setup.Handlers.QueryData, grpcplugin.NewHealthHandler(setup.Handlers.CheckHealth.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
+	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.CallRoute, setup.Handlers.QueryChunkedData, grpcplugin.NewHealthHandler(setup.Handlers.CheckHealth.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),

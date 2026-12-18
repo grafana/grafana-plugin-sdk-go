@@ -34,10 +34,15 @@ Review the diff, then work through the `TODO(v3)` comments and the rest of the r
 
 ## What changes
 
-v3 serves explicitly registered handlers through `plugin.RunOpts{...}.Run()`.
+v3 serves explicitly registered handlers through `plugin.Run(configure)`, where `configure`
+returns `(plugin.RunOpts, error)`. This skips construction for version and build-info requests
+and owns cleanup on configuration failure. Use `opts.Run()` for an already-built configuration.
 Admission, conversion and data handlers implement the generated `genproto/v3/plugin` services.
 Routes can use `routes.NewHandler(http.Handler)`. A health check goes in
 `RunOpts.Handlers.CheckHealth`; `plugin.CheckHealthHandlerFunc` adapts a function.
+Set data handlers in `RunOpts.Handlers.QueryChunkedData`. Functions can use
+`plugin.QueryChunkedDataHandlerFunc` or `plugin.CallRouteHandlerFunc` to implement the
+generated streaming services.
 Construct dependencies in your entry point and pass them to the handlers that need them.
 HTTP route handlers use `routes.RequestFromContext(ctx)` to read the original
 `pluginproto.CallRouteRequest`; its `GetResource()` supplies the parent and secure values.

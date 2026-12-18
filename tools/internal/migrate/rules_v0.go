@@ -7,7 +7,7 @@ func v0Rules() (packages, symbols []Rule) {
 		p      = v0Path
 		moved  = v0Guide + "#where-things-moved"
 		apps   = v0Guide + "#apps-move-the-v2-handlers"
-		route  = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`."
+		route  = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature."
 		health = "Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function."
 		config = "Removed: process settings come from the environment, through `env`."
 	)
@@ -21,9 +21,9 @@ func v0Rules() (packages, symbols []Rule) {
 	packages = []Rule{
 		manual("/backend", "v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, "+
 			"settings types or v2 handlers. The names below say where each use goes.", moved),
-		manual("/backend/app", "`app.Manage` becomes `plugin.Run`, and the v2 handlers become routes and a health check.", apps),
-		manual("/backend/datasource", "`datasource.Manage` becomes `RunOpts.Run`, with `RunOpts.Handlers.QueryData` and `RunOpts.Handlers.CheckHealth`.", moved),
-		manual("/backend/instancemgmt", "Use `plugin.RunOpts.ManageInstances`, keyed by the parent object and its revision.", moved),
+		manual("/backend/app", "`app.Manage` becomes `plugin.Run(configure)`, and the v2 handlers become routes and a health check.", apps),
+		manual("/backend/datasource", "`datasource.Manage` becomes `plugin.Run(configure)`, with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
+		manual("/backend/instancemgmt", "Use `plugin.RunOpts.ManageInstances`, keyed by the parent object and its revision. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered.", moved),
 		manual("/backend/resource/httpadapter", "Serve the `http.Handler` as a route with `routes.NewHandler`.", apps),
 		manual("/backend/auth", "The environment variable names and `GetEnv` are in `env`; the rest is in `auth`.", moved),
 		manual("/backend/tracing", "Use `otel.Tracer(\"<package path>\")`: `plugin.Run` sets up the provider.", moved),
@@ -67,14 +67,16 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend(health, apps,
 		"CheckHealthHandler", "CheckHealthHandlerFunc", "CheckHealthRequest", "CheckHealthResult",
 		"HealthStatusOk", "HealthStatusError", "HealthStatusUnknown")...)
-	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryData` to a `pluginproto.DataServiceServer`.", moved,
-		"QueryDataHandler", "QueryDataHandlerFunc", "QueryDataRequest")...)
-	symbols = append(symbols, backend("Use `plugin.RunOpts{...}.Run()` with the handlers set.", moved,
+	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.DataServiceServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.", moved,
+		"QueryDataHandler", "QueryDataHandlerFunc", "QueryDataRequest",
+		"QueryChunkedDataHandler", "QueryChunkedDataHandlerFunc", "QueryChunkedDataRequest")...)
+	symbols = append(symbols, backend("Use `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error) with the handlers set.", moved,
 		"Serve", "ServeOpts")...)
 	symbols = append(symbols, backend(config, moved, "GrafanaConfig", "GrafanaConfigFromContext", "UserAgent")...)
 	symbols = append(symbols,
-		manual("/backend/app.Manage", "Use `plugin.Run`.", apps),
-		manual("/backend/datasource.Manage", "Use `RunOpts.Run` with `RunOpts.Handlers.QueryData` and `RunOpts.Handlers.CheckHealth`.", moved),
+		manual("/backend/instancemgmt.InstanceDisposer", "Set `plugin.Instance.Close` explicitly; wrap Dispose() in a func() error that returns nil.", v0Guide+"#startup-and-instance-cleanup"),
+		manual("/backend/app.Manage", "Use `plugin.Run(configure)`.", apps),
+		manual("/backend/datasource.Manage", "Use `plugin.Run(configure)` with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
 		Rule{Name: p + "/backend/auth.GetEnv", To: v3Path + "/env.Get", Action: ActionMove, Guide: moved},
 		env("EnvVarAPIAccessRouterURL", "APIAccessRouterURL"),
 		env("EnvVarAPIAccessCAFile", "APIAccessCAFile"),

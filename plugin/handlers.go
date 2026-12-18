@@ -3,6 +3,8 @@ package plugin
 import (
 	"context"
 
+	"google.golang.org/grpc"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
@@ -20,8 +22,8 @@ type Handlers struct {
 	// Conversion converts resources between versions.
 	Conversion pluginproto.ConversionServiceServer
 
-	// QueryData answers data queries.
-	QueryData pluginproto.DataServiceServer
+	// QueryChunkedData answers data queries.
+	QueryChunkedData pluginproto.DataServiceServer
 
 	// CheckHealth checks the settings resource supplied on a request.
 	CheckHealth pluginproto.HealthServiceServer
@@ -35,8 +37,8 @@ type Instance struct {
 	// Proxy paths are handled by Grafana Router and do not reach this handler.
 	CallRoute pluginproto.RouteServiceServer
 
-	// QueryData answers data queries.
-	QueryData pluginproto.DataServiceServer
+	// QueryChunkedData answers data queries.
+	QueryChunkedData pluginproto.DataServiceServer
 
 	// CheckHealth checks the settings resource supplied on a request.
 	CheckHealth pluginproto.HealthServiceServer
@@ -51,4 +53,18 @@ type CheckHealthHandlerFunc func(context.Context, *pluginproto.CheckHealthReques
 
 func (f CheckHealthHandlerFunc) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	return f(ctx, req)
+}
+
+// CallRouteHandlerFunc adapts a function to pluginproto.RouteServiceServer.
+type CallRouteHandlerFunc func(*pluginproto.CallRouteRequest, grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error
+
+func (f CallRouteHandlerFunc) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
+	return f(req, stream)
+}
+
+// QueryChunkedDataHandlerFunc adapts a function to pluginproto.DataServiceServer.
+type QueryChunkedDataHandlerFunc func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error
+
+func (f QueryChunkedDataHandlerFunc) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
+	return f(req, stream)
 }

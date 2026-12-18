@@ -22,14 +22,14 @@ import (
 // Set direct handlers and custom cleanup before registering instances; do not
 // replace them afterward. On error, the config is unchanged.
 func (config *RunOpts) ManageInstances(resource schema.GroupResource, factory InstanceFactoryFunc, options ...InstanceOption) error {
-	if _, exists := config.instances[resource]; exists {
-		return fmt.Errorf("instance already registered for %s", resource)
+	if _, exists := config.managedResources[resource]; exists {
+		return fmt.Errorf("instances already registered for resource type %s", resource)
 	}
 	manager, err := newInstanceManager(config.Handlers, resource, factory, options...)
 	if err != nil {
 		return err
 	}
-	registered := maps.Clone(config.instances)
+	registered := maps.Clone(config.managedResources)
 	if registered == nil {
 		registered = make(map[schema.GroupResource]struct{})
 	}
@@ -43,14 +43,14 @@ func (config *RunOpts) ManageInstances(resource schema.GroupResource, factory In
 		}
 		return err
 	})
-	config.instances = registered
+	config.managedResources = registered
 	return nil
 }
 
 func (r *instanceManager) config() RunOpts {
 	h := r.direct
 	h.CallRoute = r.routeHandler()
-	h.QueryData = r.dataQuery()
+	h.QueryChunkedData = r.dataQuery()
 	h.CheckHealth = r.health()
 	return RunOpts{Handlers: h, Close: r.close}
 }
@@ -80,8 +80,8 @@ type instanceDataHandler struct {
 
 func (h *instanceDataHandler) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
 	if !h.manager.matches(req.GetResource()) {
-		if h.manager.direct.QueryData != nil {
-			return h.manager.direct.QueryData.QueryChunkedData(req, stream)
+		if h.manager.direct.QueryChunkedData != nil {
+			return h.manager.direct.QueryChunkedData.QueryChunkedData(req, stream)
 		}
 		return unmanagedResourceError(req.GetResource())
 	}
@@ -90,13 +90,13 @@ func (h *instanceDataHandler) QueryChunkedData(req *pluginproto.QueryChunkedData
 		return err
 	}
 	defer h.manager.release(entry)
-	if entry.handlers.QueryData == nil {
-		if h.manager.direct.QueryData != nil {
-			return h.manager.direct.QueryData.QueryChunkedData(req, stream)
+	if entry.handlers.QueryChunkedData == nil {
+		if h.manager.direct.QueryChunkedData != nil {
+			return h.manager.direct.QueryChunkedData.QueryChunkedData(req, stream)
 		}
 		return status.Error(codes.Unimplemented, "instance does not serve data queries")
 	}
-	return entry.handlers.QueryData.QueryChunkedData(req, stream)
+	return entry.handlers.QueryChunkedData.QueryChunkedData(req, stream)
 }
 
 type instanceRouteHandler struct {

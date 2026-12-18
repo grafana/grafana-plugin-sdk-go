@@ -37,10 +37,10 @@ type instanceOptions struct {
 	idleTimeout time.Duration
 }
 
-// WithInstanceCapacity sets the maximum number of cached entries. Zero uses
+// WithInstanceCacheCapacity sets the maximum number of cached entries. Zero uses
 // the default of 128. Construction and evicted entries still serving requests
 // can temporarily exceed this limit. Negative values are invalid.
-func WithInstanceCapacity(capacity int) InstanceOption {
+func WithInstanceCacheCapacity(capacity int) InstanceOption {
 	return func(opts *instanceOptions) error {
 		if capacity < 0 {
 			return errors.New("instance capacity must not be negative")
