@@ -28,7 +28,7 @@ func NewPluginSet(
 	admission pluginproto.AdmissionServiceServer,
 	conversion pluginproto.ConversionServiceServer,
 	route pluginproto.RouteServiceServer,
-	data pluginproto.DataServiceServer,
+	data pluginproto.QueryChunkedDataServer,
 	health pluginproto.HealthServiceServer,
 	metrics pluginproto.MetricsServiceServer,
 	authentication auth.Settings,
@@ -97,7 +97,7 @@ type V3Server interface {
 	pluginproto.RouteServiceServer
 	pluginproto.HealthServiceServer
 	pluginproto.MetricsServiceServer
-	pluginproto.DataServiceServer
+	pluginproto.QueryChunkedDataServer
 }
 
 // UnimplementedV3Server is the stub that plugin authors embed to implement the
@@ -113,7 +113,7 @@ type UnimplementedV3Server struct {
 	pluginproto.UnimplementedRouteServiceServer
 	pluginproto.UnimplementedHealthServiceServer
 	pluginproto.UnimplementedMetricsServiceServer
-	pluginproto.UnimplementedDataServiceServer
+	pluginproto.UnimplementedQueryChunkedDataServer
 }
 
 // Compile-time assurance that the stub satisfies the V3 contract.
@@ -202,16 +202,16 @@ func (*metricsGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c 
 type dataGRPCPlugin struct {
 	plugin.NetRPCUnsupportedPlugin
 	plugin.GRPCPlugin
-	server pluginproto.DataServiceServer
+	server pluginproto.QueryChunkedDataServer
 }
 
 func (p *dataGRPCPlugin) GRPCServer(_ *plugin.GRPCBroker, s *grpc.Server) error {
-	pluginproto.RegisterDataServiceServer(s, p.server)
+	pluginproto.RegisterQueryChunkedDataServer(s, p.server)
 	return nil
 }
 
 func (*dataGRPCPlugin) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, c *grpc.ClientConn) (any, error) {
-	return pluginproto.NewDataServiceClient(c), nil
+	return pluginproto.NewQueryChunkedDataClient(c), nil
 }
 
 // UnverifiedServices wraps the handlers as the plugin set does when tokens are

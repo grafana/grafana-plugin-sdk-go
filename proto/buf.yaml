@@ -8,6 +8,10 @@ lint:
     # The files live in plugin/v3 but keep the grafana.plugin.v3 package, so the
     # gRPC names (/grafana.plugin.v3.RouteService/CallRoute) match grafana-app-sdk.
     - PACKAGE_DIRECTORY_MATCH
+  ignore_only:
+    # The single-method data service generates QueryChunkedDataServer for Go plugins.
+    SERVICE_SUFFIX:
+      - plugin/v3/data.proto
 breaking:
   use:
     - FILE

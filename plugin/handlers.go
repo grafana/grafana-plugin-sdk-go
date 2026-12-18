@@ -23,7 +23,7 @@ type Handlers struct {
 	Conversion pluginproto.ConversionServiceServer
 
 	// QueryChunkedData answers data queries.
-	QueryChunkedData pluginproto.DataServiceServer
+	QueryChunkedData pluginproto.QueryChunkedDataServer
 
 	// CheckHealth checks the settings resource supplied on a request.
 	CheckHealth pluginproto.HealthServiceServer
@@ -38,7 +38,7 @@ type Instance struct {
 	CallRoute pluginproto.RouteServiceServer
 
 	// QueryChunkedData answers data queries.
-	QueryChunkedData pluginproto.DataServiceServer
+	QueryChunkedData pluginproto.QueryChunkedDataServer
 
 	// CheckHealth checks the settings resource supplied on a request.
 	CheckHealth pluginproto.HealthServiceServer
@@ -62,7 +62,7 @@ func (f CallRouteHandlerFunc) CallRoute(req *pluginproto.CallRouteRequest, strea
 	return f(req, stream)
 }
 
-// QueryChunkedDataHandlerFunc adapts a function to pluginproto.DataServiceServer.
+// QueryChunkedDataHandlerFunc adapts a function to pluginproto.QueryChunkedDataServer.
 type QueryChunkedDataHandlerFunc func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error
 
 func (f QueryChunkedDataHandlerFunc) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {

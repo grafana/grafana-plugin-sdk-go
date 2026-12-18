@@ -67,7 +67,7 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend(health, apps,
 		"CheckHealthHandler", "CheckHealthHandlerFunc", "CheckHealthRequest", "CheckHealthResult",
 		"HealthStatusOk", "HealthStatusError", "HealthStatusUnknown")...)
-	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.DataServiceServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.", moved,
+	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.QueryChunkedDataServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.", moved,
 		"QueryDataHandler", "QueryDataHandlerFunc", "QueryDataRequest",
 		"QueryChunkedDataHandler", "QueryChunkedDataHandlerFunc", "QueryChunkedDataRequest")...)
 	symbols = append(symbols, backend("Use `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error) with the handlers set.", moved,

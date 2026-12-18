@@ -167,7 +167,7 @@ func (s *authenticatedMetricsServer) CollectMetrics(ctx context.Context, req *pl
 }
 
 type authenticatedDataServer struct {
-	pluginproto.DataServiceServer
+	pluginproto.QueryChunkedDataServer
 	auth serverAuth
 }
 
@@ -179,7 +179,7 @@ func (s *authenticatedDataServer) QueryChunkedData(req *pluginproto.QueryChunked
 	if err != nil {
 		return err
 	}
-	return s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginproto.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
+	return s.QueryChunkedDataServer.QueryChunkedData(req, &requestNamespaceStream[pluginproto.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
 // pluginContext checks a health, metrics or data request. group is the API group of

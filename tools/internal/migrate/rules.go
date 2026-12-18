@@ -376,6 +376,16 @@ func newAppSDKSource() *source {
 		rule("*.SetCommonMetadata", ActionManual, accessor, "#objects-and-metadata"),
 	}...)
 
+	for _, name := range []string{
+		"DataServiceClient", "DataServiceServer", "DataService_QueryChunkedDataClient",
+		"DataService_QueryChunkedDataServer", "DataService_QueryChunkedData_FullMethodName",
+		"DataService_ServiceDesc", "NewDataServiceClient", "RegisterDataServiceServer",
+		"UnimplementedDataServiceServer", "UnsafeDataServiceServer",
+	} {
+		symbols = append(symbols, symbolMove("/plugin/genproto/grafana/plugin/v3."+name,
+			"/genproto/v3/plugin."+strings.Replace(name, "DataService", "QueryChunkedData", 1), "#what-changes"))
+	}
+
 	v0Packages, v0Symbols := v0Rules()
 	packages = append(packages, v0Packages...)
 	symbols = append(symbols, v0Symbols...)

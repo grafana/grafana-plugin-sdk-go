@@ -19,7 +19,7 @@ import (
 
 // fakeData answers each query with two chunks of one frame, then an error for refID "B".
 type fakeData struct {
-	pluginproto.UnimplementedDataServiceServer
+	pluginproto.UnimplementedQueryChunkedDataServer
 	requests chan *pluginproto.QueryChunkedDataRequest
 }
 

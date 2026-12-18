@@ -213,4 +213,4 @@ A `datasources`/`DataSource` CUE kind must explicitly declare `query: {}` to
 publish `/datasources/{name}/query` in generated OpenAPI. The `endpoint` field
 defaults to true; `query: {endpoint: false}` omits that endpoint. Other kinds
 cannot declare `query`. Query execution
-uses `Handlers.QueryChunkedData` and the generated DataService protocol.
+uses `Handlers.QueryChunkedData` and the generated QueryChunkedData protocol.

@@ -19,7 +19,7 @@ on `main`, and the services marked pluginv2 below were copied from it.
 | `common.proto`, `status.proto` | shared messages | grafana-app-sdk |
 | `health.proto` | `HealthService`: `CheckHealth` | pluginv2 `Diagnostics` |
 | `metrics.proto` | `MetricsService`: `CollectMetrics` (SDK-owned) | pluginv2 `Diagnostics` |
-| `data.proto` | `DataService`: `QueryChunkedData`, the only query call | pluginv2 `Data` |
+| `data.proto` | `QueryChunkedData`: `QueryChunkedData`, the only query call | pluginv2 `Data` |
 
 The services copied from pluginv2 have no `PluginContext`. Each request has
 `resource` instead: the object it is for, such as the plugin's settings, as a

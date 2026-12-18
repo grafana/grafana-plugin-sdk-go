@@ -136,7 +136,7 @@ func TestQuerySettings(t *testing.T) {
 
 // The runtime registers a data adapter even when neither it nor the direct
 // handlers implement queries. Both scoped and unscoped requests are unimplemented.
-func TestDataServiceWithoutQueryHandler(t *testing.T) {
+func TestQueryChunkedDataWithoutQueryHandler(t *testing.T) {
 	require.NotNil(t, newConfig(t).Handlers.QueryChunkedData)
 	c := serve(t)
 	widget := pluginproto.ResourceObject_builder{

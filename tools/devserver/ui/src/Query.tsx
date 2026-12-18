@@ -42,7 +42,7 @@ export function Query({
     <section>
       <h2>Query</h2>
       <p className="muted">
-        Calls <code>DataService.QueryChunkedData</code>, and shows each chunk as the plugin sends it. Each query's{' '}
+        Calls <code>QueryChunkedData.QueryChunkedData</code>, and shows each chunk as the plugin sends it. Each query's{' '}
         <code>json</code> is the query model. A time is epoch milliseconds, RFC 3339, or relative, such as{' '}
         <code>now-1h</code>.
       </p>

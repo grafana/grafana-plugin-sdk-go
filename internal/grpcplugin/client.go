@@ -67,7 +67,7 @@ type clientV3 struct {
 	route      pluginproto.RouteServiceClient
 	health     pluginproto.HealthServiceClient
 	metrics    pluginproto.MetricsServiceClient
-	data       pluginproto.DataServiceClient
+	data       pluginproto.QueryChunkedDataClient
 }
 
 var _ Client = (*clientV3)(nil)
@@ -111,7 +111,7 @@ func NewClientV3(rpcClient plugin.ClientProtocol, opts ClientV3Options) (Client,
 		return nil, err
 	}
 
-	data, err := dispenseOptional(rpcClient, pluginKeyData, pluginproto.DataServiceClient(unimplementedDataClient{}))
+	data, err := dispenseOptional(rpcClient, pluginKeyData, pluginproto.QueryChunkedDataClient(unimplementedDataClient{}))
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func NewClientV3FromConn(conn grpc.ClientConnInterface, opts ClientV3Options) (C
 		route:      pluginproto.NewRouteServiceClient(conn),
 		health:     pluginproto.NewHealthServiceClient(conn),
 		metrics:    pluginproto.NewMetricsServiceClient(conn),
-		data:       pluginproto.NewDataServiceClient(conn),
+		data:       pluginproto.NewQueryChunkedDataClient(conn),
 	}
 	if opts.TokenExchanger == nil {
 		return client, nil

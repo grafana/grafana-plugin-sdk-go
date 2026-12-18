@@ -632,12 +632,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin
 	DataFrameFormat_value
 	DataQuery
 	DataQuery_builder
-	DataServiceClient
-	DataServiceServer
-	DataService_QueryChunkedDataClient
-	DataService_QueryChunkedDataServer
-	DataService_QueryChunkedData_FullMethodName
-	DataService_ServiceDesc
 	File_plugin_v3_admission_proto
 	File_plugin_v3_common_proto
 	File_plugin_v3_conversion_proto
@@ -658,19 +652,25 @@ github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin
 	MetricsService_ServiceDesc
 	NewAdmissionServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.AdmissionServiceClient
 	NewConversionServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.ConversionServiceClient
-	NewDataServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.DataServiceClient
 	NewHealthServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.HealthServiceClient
 	NewMetricsServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.MetricsServiceClient
+	NewQueryChunkedDataClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.QueryChunkedDataClient
 	NewRouteServiceClient	func(cc google.golang.org/grpc.ClientConnInterface) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceClient
+	QueryChunkedDataClient
 	QueryChunkedDataRequest
 	QueryChunkedDataRequest_builder
 	QueryChunkedDataResponse
 	QueryChunkedDataResponse_builder
+	QueryChunkedDataServer
+	QueryChunkedData_QueryChunkedDataClient
+	QueryChunkedData_QueryChunkedDataServer
+	QueryChunkedData_QueryChunkedData_FullMethodName
+	QueryChunkedData_ServiceDesc
 	RegisterAdmissionServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.AdmissionServiceServer)
 	RegisterConversionServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.ConversionServiceServer)
-	RegisterDataServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.DataServiceServer)
 	RegisterHealthServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.HealthServiceServer)
 	RegisterMetricsServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.MetricsServiceServer)
+	RegisterQueryChunkedDataServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.QueryChunkedDataServer)
 	RegisterRouteServiceServer	func(s google.golang.org/grpc.ServiceRegistrar, srv github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceServer)
 	ResourceObject
 	ResourceObject_builder
@@ -692,15 +692,15 @@ github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin
 	TimeRange_builder
 	UnimplementedAdmissionServiceServer
 	UnimplementedConversionServiceServer
-	UnimplementedDataServiceServer
 	UnimplementedHealthServiceServer
 	UnimplementedMetricsServiceServer
+	UnimplementedQueryChunkedDataServer
 	UnimplementedRouteServiceServer
 	UnsafeAdmissionServiceServer
 	UnsafeConversionServiceServer
-	UnsafeDataServiceServer
 	UnsafeHealthServiceServer
 	UnsafeMetricsServiceServer
+	UnsafeQueryChunkedDataServer
 	UnsafeRouteServiceServer
 github.com/grafana/grafana-plugin-sdk-go/v3/logging
 	Context	func(ctx context.Context, logger github.com/grafana/grafana-plugin-sdk-go/v3/logging.Logger) context.Context

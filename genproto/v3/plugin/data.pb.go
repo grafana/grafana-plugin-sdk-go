@@ -416,7 +416,7 @@ func (b0 DataQuery_builder) Build() *DataQuery {
 	return m0
 }
 
-// QueryChunkedDataRequest is the request for DataService.QueryChunkedData.
+// QueryChunkedDataRequest is the request for QueryChunkedData.QueryChunkedData.
 type QueryChunkedDataRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Resource    *ResourceObject        `protobuf:"bytes,1,opt,name=resource"`
@@ -898,8 +898,8 @@ const file_plugin_v3_data_proto_rawDesc = "" +
 	"\x0fDataFrameFormat\x12!\n" +
 	"\x1dDATA_FRAME_FORMAT_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DATA_FRAME_FORMAT_ARROW\x10\x01\x12\x1a\n" +
-	"\x16DATA_FRAME_FORMAT_JSON\x10\x022|\n" +
-	"\vDataService\x12m\n" +
+	"\x16DATA_FRAME_FORMAT_JSON\x10\x022\x81\x01\n" +
+	"\x10QueryChunkedData\x12m\n" +
 	"\x10QueryChunkedData\x12*.grafana.plugin.v3.QueryChunkedDataRequest\x1a+.grafana.plugin.v3.QueryChunkedDataResponse0\x01B\xd2\x01\n" +
 	"\x15com.grafana.plugin.v3B\tDataProtoZJgithub.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin;pluginproto\xa2\x02\x03GPX\xaa\x02\x11Grafana.Plugin.V3\xca\x02\x11Grafana\\Plugin\\V3\xe2\x02\x1dGrafana\\Plugin\\V3\\GPBMetadata\xea\x02\x13Grafana::Plugin::V3b\beditionsp\xe9\a"
 
@@ -923,8 +923,8 @@ var file_plugin_v3_data_proto_depIdxs = []int32{
 	0, // 4: grafana.plugin.v3.QueryChunkedDataRequest.format:type_name -> grafana.plugin.v3.DataFrameFormat
 	0, // 5: grafana.plugin.v3.QueryChunkedDataResponse.format:type_name -> grafana.plugin.v3.DataFrameFormat
 	7, // 6: grafana.plugin.v3.QueryChunkedDataRequest.HeadersEntry.value:type_name -> grafana.plugin.v3.StringList
-	3, // 7: grafana.plugin.v3.DataService.QueryChunkedData:input_type -> grafana.plugin.v3.QueryChunkedDataRequest
-	4, // 8: grafana.plugin.v3.DataService.QueryChunkedData:output_type -> grafana.plugin.v3.QueryChunkedDataResponse
+	3, // 7: grafana.plugin.v3.QueryChunkedData.QueryChunkedData:input_type -> grafana.plugin.v3.QueryChunkedDataRequest
+	4, // 8: grafana.plugin.v3.QueryChunkedData.QueryChunkedData:output_type -> grafana.plugin.v3.QueryChunkedDataResponse
 	8, // [8:9] is the sub-list for method output_type
 	7, // [7:8] is the sub-list for method input_type
 	7, // [7:7] is the sub-list for extension type_name
