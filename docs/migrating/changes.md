@@ -57,7 +57,7 @@ are kept but not moved: replace them by hand.
 | `plugin.WithInstanceCapacity` | `plugin.WithInstanceCacheCapacity`; the cached-entry limit is unchanged. | `8a935d00` |
 | `plugin.Config`, `plugin.RunConfig(config)` | `plugin.RunOpts` and `opts.Run()`. `plugin.Run` takes a `func() (plugin.RunOpts, error)`. | `a10303f5` |
 | `plugin.ServeOpts`, `plugin.Serve(opts)` (aliases kept since `27ddd57`) | Removed: `plugin.RunOpts` and `opts.Run()` | `a10303f5` |
-| `plugin.Config.Manifest` | `RunOpts.Manifests` | `a10303f5` |
+| `plugin.Config.Manifest` | `RunOpts.Manifest.APIs` | `a10303f5` |
 | `plugin.Config.RegisterServices` (deprecated) | `RunOpts.RegisterGRPCServices`, still deprecated | `a10303f5` |
 | `Handlers.DataQuery`, `Handlers.Health`, `Handlers.RouteHandler`, and the same fields of `plugin.ResourceRuntime` | `QueryData`, `CheckHealth` and `CallRoute`, plugin SDK v0's handler names without the suffix | `a10303f5` |
 | `plugin.HealthCheckFunc` | `plugin.CheckHealthHandlerFunc` | `a10303f5` |

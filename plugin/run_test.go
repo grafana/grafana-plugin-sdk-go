@@ -610,7 +610,7 @@ func TestRunManifestImplementationMismatch(t *testing.T) {
 		want   string
 	}{
 		{"route", RunOpts{Handlers: Handlers{CallRoute: &pluginproto.UnimplementedRouteServiceServer{}}}, "manifest.server"},
-		{"query", RunOpts{Handlers: Handlers{QueryChunkedData: &pluginproto.UnimplementedQueryChunkedDataServer{}}}, "manifest.server"},
+		{"query", RunOpts{Handlers: Handlers{QueryChunkedData: &pluginproto.UnimplementedDataServiceServer{}}}, "manifest.server"},
 		{"health", RunOpts{Handlers: Handlers{CheckHealth: &pluginproto.UnimplementedHealthServiceServer{}}}, "manifest.server"},
 		{"admission", RunOpts{Handlers: Handlers{Admission: &pluginproto.UnimplementedAdmissionServiceServer{}}}, "manifest.server"},
 		{"conversion", RunOpts{Handlers: Handlers{Conversion: &pluginproto.UnimplementedConversionServiceServer{}}}, "manifest.server"},
