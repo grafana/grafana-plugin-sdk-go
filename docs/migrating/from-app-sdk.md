@@ -107,6 +107,11 @@ returns an error. `WithRequireCaller()` requires token exchange.
 Register `plugin.Runnable` values in `RunOpts.Runnables`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
 `plugin.WithTargets(...)` passed to `plugin.Run` or `opts.Run` selects the launch targets.
 Without that option, `GF_APP_TARGET` defaults to `all`, starting the declared server and every runner.
+This changes what `GF_APP_TARGET` means. app-sdk's `plugin.Run` always served the API and read the
+variable as the App's runnables to start beside it: `GF_APP_TARGET=informers` served the API and
+ran the informers. In v3 a target is a whole process role, and a named target does not serve the
+API. To split an app across deployments, run one with `GF_APP_TARGET=none` for the API and one
+with the background targets, such as `GF_APP_TARGET=informers`.
 Explicit names run only those runners, without gRPC or incoming authentication setup; `none`
 starts only gRPC. Runners must return when canceled. With named targets, `Run` returns when
 all runners finish; a runner error cancels the others and is returned.
@@ -159,7 +164,9 @@ Report anything below that the app depends on, with where it is used.
 - **CRD registration** (`resource.Manager`) and CRD output.
 - **AppManifest v1alpha1.** v1alpha2 is the only manifest version.
 - **Modules built on app-sdk types**, such as `github.com/grafana/grafana/apps/folder`. Their clients do
-  not take a v3 client generator. The example apps copy the kind they need into the app.
+  not take a v3 client generator. Do not copy their kinds into the app either: an app generates code
+  only for the kinds it hosts. Call other apps' APIs with a schemaless client (see
+  [APIs the app does not host](#apis-the-app-does-not-host)).
 
 ## Kinds and code generation
 
@@ -171,7 +178,13 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk 
 ```
 
 Or add it as a `tool` in `go.mod` and run `go tool grafana-plugin-sdk generate --source kinds`. Its
-dependencies join the module graph, not the binary.
+dependencies join the module graph, not the binary. A Magefile that imports `tools/v3/build` gets
+`mage generate:kinds`, which runs the same command.
+
+Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the CUE PluginManifest to
+`src/plugin.api.json` after checking compatibility with plugin.json; see
+[Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
+the generated files it no longer writes in each kind's directory.
 
 Change the CUE sources before you regenerate:
 
@@ -219,6 +232,30 @@ widget, err := widgets.Get(ctx, resource.Identifier{Namespace: "stacks-1", Name:
 
 Generated clients also accept a `resource.Client` directly for tests and custom implementations.
 Client options and identifiers remain in `resource`; it no longer implements client behavior.
+
+### APIs the app does not host
+
+An app generates code only for the kinds it hosts. To call another app's API, such as Grafana's
+folders, use a schemaless client with `resource.UntypedObject`, not a copy of that app's kinds.
+Typed clients for such APIs will come from a shared module that the hosting app publishes; until
+one exists, stay with the untyped objects:
+
+```go
+folders := resourceclient.NewSchemalessClient(api, resourceclient.DefaultClientConfig())
+id := resource.FullIdentifier{
+    Group: "folder.grafana.app", Version: "v1", Kind: "Folder", Resource: "folders",
+    Namespace: "stacks-1", Name: "example",
+}
+folder := &resource.UntypedObject{}
+if err := folders.Get(ctx, id, folder); err != nil {
+    return err
+}
+title, _ := folder.Spec["title"].(string)
+
+id.Name = ""
+list := &resource.UntypedList{}
+err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObject{})
+```
 
 ## Things to watch for
 

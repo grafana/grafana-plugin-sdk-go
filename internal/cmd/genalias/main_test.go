@@ -8,41 +8,42 @@ import (
 	"testing"
 )
 
-// TestAliasFilesAreCurrent fails when a package that holds old names lacks an
-// alias for a new declaration. Run go generate in that package to fix it.
-func TestAliasFilesAreCurrent(t *testing.T) {
+// TestGeneratedAliasesBuild generates the aliases a package would keep if it moved, for two
+// packages of this module, and checks that they build: every exported declaration, generic
+// types and functions included, gets an alias that type-checks.
+func TestGeneratedAliasesBuild(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go vet")
+	}
 	const module = "github.com/grafana/grafana-plugin-sdk-go/v3"
 	root := filepath.Join("..", "..", "..")
-	for _, tc := range []struct{ out, src, alias, pkg string }{
-		{out: "apiclient", src: "resourceclient", alias: "resourceclient", pkg: "apiclient"},
-		{out: "genproto/pluginv3", src: "genproto/v3/plugin", alias: "pluginproto", pkg: "pluginv3"},
+	for _, tc := range []struct{ src, alias, pkg, want string }{
+		{src: "resourceclient", alias: "resourceclient", pkg: "oldclient", want: "func NewClientRegistry("},
+		{src: "genproto/v3/plugin", alias: "pluginproto", pkg: "oldproto", want: "type CheckHealthRequest = pluginproto.CheckHealthRequest"},
 	} {
-		t.Run(tc.out, func(t *testing.T) {
-			want, err := Generate(filepath.Join(root, tc.src), module+"/"+tc.src, tc.alias, tc.pkg)
+		t.Run(tc.src, func(t *testing.T) {
+			got, err := Generate(filepath.Join(root, tc.src), module+"/"+tc.src, tc.alias, tc.pkg)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := os.ReadFile(filepath.Join(root, tc.out, "aliases_gen.go")) // #nosec G304 -- a file of this module
+			for _, want := range []string{"//go:fix inline", tc.want} {
+				if !bytes.Contains(got, []byte(want)) {
+					t.Errorf("the aliases of %s lack %q", tc.src, want)
+				}
+			}
+			// The package must be in this module, so that it builds against the package it aliases.
+			dir, err := os.MkdirTemp(".", tc.pkg)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.Equal(got, want) {
-				t.Errorf("%s/aliases_gen.go is out of date: run go generate ./%s", tc.out, tc.out)
+			t.Cleanup(func() { _ = os.RemoveAll(dir) })
+			if err := os.WriteFile(filepath.Join(dir, "aliases_gen.go"), got, 0o600); err != nil { // #nosec G703 -- a directory this test created
+				t.Fatal(err)
+			}
+			pkg := "./" + filepath.Base(dir)
+			if out, err := exec.Command("go", "vet", pkg).CombinedOutput(); err != nil { // #nosec G204 -- the package this test wrote
+				t.Errorf("go vet %s: %v\n%s", pkg, err, out)
 			}
 		})
-	}
-}
-
-// TestGoFixLeavesAliasPackagesAlone keeps go fix, run on this repository, from
-// rewriting the packages that hold old names. go fix skips generated files; the
-// hand-written ones use the new names in their signatures, so it has nothing to do.
-func TestGoFixLeavesAliasPackagesAlone(t *testing.T) {
-	if testing.Short() {
-		t.Skip("runs go fix")
-	}
-	const module = "github.com/grafana/grafana-plugin-sdk-go/v3"
-	args := []string{"fix", "-diff", module + "/apiclient", module + "/genproto/pluginv3", module + "/backend/status"}
-	if out, err := exec.Command("go", args...).CombinedOutput(); err != nil { // #nosec G204 -- this test's constants
-		t.Errorf("go fix would change a package of old names: %v\n%s", err, out)
 	}
 }

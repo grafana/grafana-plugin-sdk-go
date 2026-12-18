@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 const (
@@ -23,11 +25,15 @@ var generateCmd = &cobra.Command{
 	RunE: generateCmdFunc,
 }
 
+// pluginDirFlag names the directory with plugin.json whose plugin.api.json generate updates.
+const pluginDirFlag = "plugin-dir"
+
 //nolint:goconst
 func setupGenerateCmd() {
 	// Don't show "usage" information when an error is returned form the command,
 	// because our errors are not command-usage-based
 	generateCmd.SilenceUsage = true
+	generateCmd.Flags().String(pluginDirFlag, "", "Directory with plugin.json: validate compatibility and write the generated plugin.api.json")
 }
 
 //nolint:funlen,revive,gocyclo
@@ -42,6 +48,10 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	configSelector, err := cmd.Flags().GetString(configFlag)
+	if err != nil {
+		return err
+	}
+	pluginDir, err := cmd.Flags().GetString(pluginDirFlag)
 	if err != nil {
 		return err
 	}
@@ -65,6 +75,13 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
+	if pluginDir != "" {
+		if !cfg.Definitions.GenManifest {
+			return fmt.Errorf("--%s requires definitions.genManifest: true", pluginDirFlag)
+		}
+		cfg.Definitions.PluginManifestPath = filepath.Join(pluginDir, "plugin.api.json")
+	}
+
 	switch v := genSrc.(type) {
 	case *cuekind.Cue:
 		parser, err := cuekind.NewParser(v,
@@ -78,6 +95,12 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 			return err
 		}
 
+		if pluginDir != "" {
+			if err := validateGeneratedPluginManifest(pluginDir, files); err != nil {
+				return err
+			}
+		}
+
 		for _, f := range files {
 			err = writeFile(f.RelativePath, f.Data)
 			if err != nil {
@@ -85,6 +108,9 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 			}
 		}
 		if err = removeLegacyGeneratedFiles(files); err != nil {
+			return err
+		}
+		if err = removeStaleGeneratedFiles(files, cfg); err != nil {
 			return err
 		}
 
@@ -270,4 +296,25 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 		relativePath = filepath.Join(relativePath, targetResource)
 	}
 	return generator.Generate(cuekind.PostResourceGenerationGenerator(repo, relativePath, cfg.GroupKinds()), cfg.ManifestSelectors...)
+}
+
+// validateGeneratedPluginManifest checks compatibility before any generated files are written.
+func validateGeneratedPluginManifest(pluginDir string, files codejen.Files) error {
+	target := filepath.Join(pluginDir, "plugin.api.json")
+	for _, file := range files {
+		if filepath.Clean(file.RelativePath) != filepath.Clean(target) {
+			continue
+		}
+		manifest, err := plugin.ReadManifest(bytes.NewReader(file.Data))
+		if err != nil {
+			return err
+		}
+		legacy, err := os.Open(filepath.Join(pluginDir, "plugin.json")) // #nosec G304 -- pluginDir is the directory explicitly selected by the CLI caller.
+		if err != nil {
+			return err
+		}
+		defer legacy.Close() //nolint:errcheck
+		return manifest.ValidatePluginJSON(legacy)
+	}
+	return fmt.Errorf("no generated PluginManifest for %s", target)
 }

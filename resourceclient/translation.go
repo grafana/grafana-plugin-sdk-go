@@ -2,6 +2,7 @@ package resourceclient
 
 import (
 	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -30,7 +31,12 @@ func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([
 	// Attempt to parse all items in the list before setting the parsed metadata,
 	// as the parser could return an error, and we don't want to _partially_ unmarshal the list (just metadata) into `into`
 	items := make([]runtime.Object, 0)
+	apiVersion, kind := listItemTypeMeta(um.TypeMeta)
 	for _, item := range um.Items {
+		item, err := withTypeMeta(item, apiVersion, kind)
+		if err != nil {
+			return err
+		}
 		parsed, err := itemParser(item)
 		if err != nil {
 			return err
@@ -44,6 +50,42 @@ func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([
 	into.SetRemainingItemCount(um.Metadata.GetRemainingItemCount())
 	into.SetItems(items)
 	return nil
+}
+
+// listItemTypeMeta returns the apiVersion and kind of the items of a list of kind <Kind>List, or
+// empty strings if the list's kind does not name them.
+func listItemTypeMeta(list metav1.TypeMeta) (apiVersion, kind string) {
+	kind, ok := strings.CutSuffix(list.Kind, "List")
+	if !ok || kind == "" || list.APIVersion == "" {
+		return "", ""
+	}
+	return list.APIVersion, kind
+}
+
+// withTypeMeta returns item with apiVersion and kind added where it has none. Kubernetes omits
+// them from the items of typed lists, and parsers such as resource.UntypedObject's need them, as
+// client-go's unstructured lists do.
+func withTypeMeta(item jsonv1.RawMessage, apiVersion, kind string) (jsonv1.RawMessage, error) {
+	if apiVersion == "" {
+		return item, nil
+	}
+	var fields map[string]jsontext.Value
+	if err := json.Unmarshal(item, &fields); err != nil {
+		// Not an object: the parser reports it.
+		return item, nil //nolint:nilerr
+	}
+	_, hasAPIVersion := fields["apiVersion"]
+	_, hasKind := fields["kind"]
+	if hasAPIVersion && hasKind {
+		return item, nil
+	}
+	if !hasAPIVersion {
+		fields["apiVersion"], _ = jsontext.AppendQuote(nil, apiVersion)
+	}
+	if !hasKind {
+		fields["kind"], _ = jsontext.AppendQuote(nil, kind)
+	}
+	return json.Marshal(fields, json.Deterministic(true))
 }
 
 var metaV1Fields = getV1ObjectMetaFields()

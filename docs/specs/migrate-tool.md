@@ -66,7 +66,8 @@ to follow instead.
      app-sdk, such as `sqlds` or `grafana-aws-sdk`;
    - every use the tool cannot rewrite, with a link to the guide section;
    - modules of Grafana apps, such as `github.com/grafana/grafana/apps/folder`, that only the
-     plugin imports: they do not block, because the app can generate its own copy of the kind;
+     plugin imports: they do not block, because the app can call those APIs with the schemaless
+     client instead;
    - project files: codegen config fields v3 removed, a `goGenPath` that is not set (app-sdk wrote
      `pkg/generated/`, v3 writes `pkg/apis/`), the `package.json` kinds script, mage files and
      `go.mod` requirements;
@@ -137,7 +138,7 @@ a checked-in expectation, so the gap only shrinks.
 
 - [x] `migrate --from app-sdk --check`, in `tools/internal/migrate`, with the verdicts above. On the
   app-examples apps before #153: todo and okr `decide`, appsdktest and aisdk `ready`
-  (appsdktest replaces `grafana/apps/folder` with its own copy of the kind).
+  (appsdktest calls the folder API without `grafana/apps/folder`).
 - [ ] `migrate --from v0 --check`.
 - [x] The rule engine for app-sdk: import paths, names, metadata chains, with golden tests.
 - [x] `TODO(v3)` markers.

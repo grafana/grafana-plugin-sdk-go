@@ -7,6 +7,7 @@ github.com/grafana/grafana-plugin-sdk-go/tools/v3/build
 	Coverage	func() error
 	Debugger	func() error
 	Format	func() error
+	Generate
 	Lint	func() error
 	ReloadPlugin	func() error
 	SetBeforeBuildCallback	func(cb github.com/grafana/grafana-plugin-sdk-go/tools/v3/build.BeforeBuildCallback) error
@@ -735,7 +736,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CheckHealthHandlerFunc
 	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
 	Handlers
-	HealthCheckHandler
 	Instance
 	InstanceFactoryFunc
 	InstanceOption

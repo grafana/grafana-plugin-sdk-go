@@ -338,6 +338,20 @@ the CUE declaration order. Embedded API documents use the AppManifest field orde
 requires a single root. Invalid roots fail before files are written, including
 when manifest output is disabled. AppManifest wire formats are unchanged.
 
+## Keeping plugin.api.json current
+
+`mage generate:kinds` invokes `generate --source kinds --plugin-dir src` for app
+plugins. `--plugin-dir` writes the CUE PluginManifest to that directory and checks
+it against `plugin.json` before writing any generated files. It requires manifest
+output to be enabled and one plugin root. All plugin properties come from CUE;
+include the settings API and legacy route coverage required by plugin.json.
+
+Generation removes obsolete generated code in the kind/version directories it
+writes. It does not emit separate AppManifest JSON files or app-sdk-manifest.json.
+For manifests produced elsewhere, `manifest --plugin-dir src --update
+--app-manifest <file>` and `tools/manifest.Update` remain available to replace
+individual APIs while preserving other plugin properties.
+
 ## Build-time preparation
 
 For app plugins, the Mage backend build targets prepare
@@ -348,8 +362,8 @@ it. Invalid or incompatible files fail the build; they never trigger derivation.
 When the file is absent, the build derives the settings API from plugin.json,
 appends any files explicitly listed in `Config.AppManifestFiles`, validates the
 result, and publishes plugin.api.json atomically. Existing app-sdk-manifest.json
-files are kept. Their generation remains the responsibility of the existing
-codegen step; run it before manifest preparation.
+files are kept. They can still be supplied by external migration tooling; the CUE generator
+now writes only plugin.api.json.
 
 Other build systems, including frontend-only builds, can run:
 
@@ -360,7 +374,8 @@ grafana-plugin-sdk manifest --plugin-dir src \
 
 Omit `--app-manifest` when no additional AppManifest exists, or repeat it for
 multiple APIs. These inputs are used only on first creation. Once plugin.api.json
-exists, maintain it explicitly; subsequent builds validate it.
+exists, builds only validate it; code generation keeps it current (see
+[above](#keeping-pluginapijson-current)).
 
 The same step is available as
 `tools/v3/manifest.Ensure(pluginDir, appManifestFiles...)`.

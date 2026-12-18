@@ -10,7 +10,7 @@ In all: 3 uses with a one-to-one replacement, 11 uses to change by hand, and 2 g
 
 These modules import grafana-app-sdk or plugin SDK v0, and only the plugin imports them, so the plugin can do without them.
 
-- `github.com/grafana/grafana/apps/folder@v0.0.0`: It holds the kinds of Grafana's folder app. Copy the kind's CUE from `apps/folder/kinds` in Grafana, keeping only what the plugin uses, generate it with the v3 CLI, and import the generated package instead, as the example apps do for the folder kind. Used at pkg/main.go:9.
+- `github.com/grafana/grafana/apps/folder@v0.0.0`: It holds the kinds of Grafana's folder app. A plugin generates code only for the kinds it hosts: until the folder app publishes a shared v3 client, call its APIs with `resourceclient.NewSchemalessClient` and `resource.UntypedObject`, and drop the module. Used at pkg/main.go:9.
 
 ## Imports
 
@@ -45,7 +45,7 @@ Regenerate these packages with `go tool grafana-plugin-sdk generate --source kin
 
 - pkg/generated/widget/v1
 
-These packages are generated from kinds the plugin does not define: they are outside the codegen config's `goGenPath`. Copy each kind's CUE into the plugin and generate it with the v3 CLI, or change the code by hand. Their uses of the source SDK are not listed.
+These packages are generated from kinds the plugin does not define: they are outside the codegen config's `goGenPath`. A plugin generates code only for the kinds it hosts: delete them, and until the hosting app publishes a shared client, call those APIs with `resourceclient.NewSchemalessClient` and `resource.UntypedObject`. Their uses of the source SDK are not listed.
 
 - pkg/other/v1
 
