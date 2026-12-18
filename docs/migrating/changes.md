@@ -42,7 +42,7 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `pluginproto.DataServiceServer`, `DataServiceClient` and their generated helpers | `QueryChunkedDataServer`, `QueryChunkedDataClient` and corresponding helpers. The RPC path is now `/grafana.plugin.v3.QueryChunkedData/QueryChunkedData`; update hosts and plugins together. Message fields and the `v3-data` key are unchanged. | `COMMIT` |
+| `pluginproto.DataServiceServer`, `DataServiceClient` and their generated helpers | `QueryChunkedDataServer`, `QueryChunkedDataClient` and corresponding helpers. The RPC path is now `/grafana.plugin.v3.QueryChunkedData/QueryChunkedData`; update hosts and plugins together. Message fields and the `v3-data` key are unchanged. | `26e986cb` |
 | `plugin.Handlers.QueryData`, `plugin.Instance.QueryData` | `QueryChunkedData`, matching the generated streaming method. `plugin.QueryChunkedDataHandlerFunc` and `plugin.CallRouteHandlerFunc` adapt streaming functions. | `6dffbda7` |
 | `plugin.WithInstanceCapacity` | `plugin.WithInstanceCacheCapacity`; the cached-entry limit is unchanged. | `6dffbda7` |
 | `plugin.Config`, `plugin.RunConfig(config)` | `plugin.RunOpts` and `opts.Run()`. `plugin.Run` takes a `func() (plugin.RunOpts, error)`. | `COMMIT` |
