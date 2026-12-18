@@ -335,7 +335,7 @@ func (s runtimeStream[T]) Send(value *T) error {
 }
 
 type runtimeServices struct {
-	pluginproto.UnimplementedQueryChunkedDataServer
+	pluginproto.UnimplementedDataServiceServer
 	pluginproto.UnimplementedRouteServiceServer
 	data  func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error
 	route func(*pluginproto.CallRouteRequest, grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error

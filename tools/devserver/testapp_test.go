@@ -1,17 +1,21 @@
 package devserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"net"
 	"net/http"
 	"path/filepath"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/common/expfmt"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 
@@ -68,11 +72,7 @@ func TestTestAppRequestFiles(t *testing.T) {
 		if streaming[kind] {
 			events := postStream(t, hs.URL+"/api/"+kind, string(body))
 			result := events[len(events)-1].Result
-			if kind == "query" {
-				require.Equal(t, "Unimplemented", result.Code, result.Message)
-			} else {
-				require.Equal(t, "OK", result.Code, result.Message)
-			}
+			require.Equal(t, "OK", result.Code, result.Message)
 			return
 		}
 		code, out := post(t, hs.URL+"/api/"+kind, string(body))
@@ -82,6 +82,15 @@ func TestTestAppRequestFiles(t *testing.T) {
 
 	// Each request, with the first token, and each token, with a health check.
 	tokens := files.Files["token"]
+	// Metrics take no request file: the call has no input.
+	t.Run("metrics", func(t *testing.T) {
+		body, err := json.Marshal(map[string]jsontext.Value{"accessToken": jsontext.Value(tokens[0].Content)})
+		require.NoError(t, err)
+		code, out := post(t, hs.URL+"/api/metrics", string(body))
+		require.Equal(t, http.StatusOK, code)
+		require.Equal(t, "OK", out.Code, out.Message)
+		require.Contains(t, out.Text, "testapp_ticker_ticks_total")
+	})
 	for _, kind := range []string{"health", "query", "route", "admission", "conversion"} {
 		for _, f := range files.Files[kind] {
 			t.Run(f.Path, func(t *testing.T) {
@@ -98,10 +107,26 @@ func TestTestAppRequestFiles(t *testing.T) {
 	}
 }
 
+// testAppDiagnostics serves the test app's health check, and the default Prometheus
+// registry as a plugin process does.
 type testAppDiagnostics struct {
 	pluginproto.UnimplementedHealthServiceServer
 	pluginproto.UnimplementedMetricsServiceServer
 	health pluginproto.HealthServiceServer
+}
+
+func (testAppDiagnostics) CollectMetrics(context.Context, *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	for _, family := range families {
+		if _, err := expfmt.MetricFamilyToText(&buf, family); err != nil {
+			return nil, err
+		}
+	}
+	return pluginproto.CollectMetricsResponse_builder{Metrics: buf.Bytes()}.Build(), nil
 }
 
 func (d testAppDiagnostics) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {

@@ -56,7 +56,7 @@ func (r *instanceManager) config() RunOpts {
 }
 
 // dataQuery returns a service that dispatches queries using their settings parent.
-func (r *instanceManager) dataQuery() pluginproto.QueryChunkedDataServer {
+func (r *instanceManager) dataQuery() pluginproto.DataServiceServer {
 	return &instanceDataHandler{manager: r}
 }
 
@@ -74,7 +74,7 @@ func (r *instanceManager) health() pluginproto.HealthServiceServer {
 }
 
 type instanceDataHandler struct {
-	pluginproto.UnimplementedQueryChunkedDataServer
+	pluginproto.UnimplementedDataServiceServer
 	manager *instanceManager
 }
 

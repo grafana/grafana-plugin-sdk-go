@@ -114,15 +114,13 @@ These are settled. Changing one means updating this list and the design doc.
 
 ### Data service name
 
-The data service is named `QueryChunkedData` (2026-12-18), generating
-`pluginproto.QueryChunkedDataServer` and `QueryChunkedDataClient`. This aligns the
-Go interface with the only query method without a separate handler alias.
-The RPC path changes from `/grafana.plugin.v3.DataService/QueryChunkedData` to
-`/grafana.plugin.v3.QueryChunkedData/QueryChunkedData`. There are no deployed v3
-datasources to preserve; hosts and plugins must update together. Message fields,
-streaming behavior and the `v3-data` go-plugin key are unchanged. The service has
-a file-scoped exception to buf's `SERVICE_SUFFIX` rule to keep the generated Go name.
-Route and health service names remain unchanged.
+The data service stays `DataService` (2026-12-18). Its RPC path,
+`/grafana.plugin.v3.DataService/QueryChunkedData`, is part of the wire protocol that Grafana,
+grafana-app-sdk v0.67.0 and later, and plugins built on them already use, so v3 does not
+rename it. Go handler names do not follow the generated interface:
+`Handlers.QueryChunkedData` and `plugin.QueryChunkedDataHandlerFunc` take a
+`pluginproto.DataServiceServer`. A rename to `QueryChunkedData` (`8a935d00`) was reverted
+for this reason.
 
 ## The protobuf types are the API
 
@@ -436,8 +434,8 @@ Done:
   (`dev --run ./testapp/pkg`). `mage kinds` regenerates its code. Its query parameter showed that
   codegen wrote a route's `…RequestParamsObject` file without formatting it; it is now gofmt'd like
   the other generated files.
-- [x] Serve `QueryChunkedData` over v3. A plugin answers data queries by implementing
-  `pluginproto.QueryChunkedDataServer` (`QueryChunkedData` on the generated request and stream).
+- [x] Serve `DataService` over v3. A plugin answers data queries by implementing
+  `pluginproto.DataServiceServer` (`QueryChunkedData` on the generated request and stream).
   `RunOpts.Handlers.QueryChunkedData` registers it as `v3-data` in subprocess and server mode;
   an omitted handler answers `Unimplemented`. Like a health check,
   a data request carries the settings object: a verified token needs its API group or the plugin ID
@@ -555,7 +553,7 @@ Done when a v3 request can carry its settings object without a `PluginContext`.
   `SubscribeStreamRequest`, `PublishStreamRequest`, `RunStreamRequest`), with their handler
   interfaces, `backend.User`, `backend/datasource` (`QueryTypeMux`), `backend/resource`
   (`httpadapter`) and `backend/v0adapter`. Handlers take the generated types
-  (`pluginproto.QueryChunkedDataServer`, `HealthServiceServer`) through the app runtime.
+  (`pluginproto.DataServiceServer`, `HealthServiceServer`) through the app runtime.
   - Namespace becomes an explicit request field; `OrgID` goes.
   - Plugin ID and version become process-level, known at startup.
   - The user comes from the identity in `context.Context` (`types.AuthInfoFrom`), never from request

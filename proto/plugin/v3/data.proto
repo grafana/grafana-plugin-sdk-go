@@ -6,12 +6,12 @@ package grafana.plugin.v3;
 
 import "plugin/v3/common.proto";
 
-// QueryChunkedData answers data queries.
+// DataService answers data queries.
 //
 // Copied from the pluginv2 Data service (proto/backend.proto), without the
 // PluginContext. QueryChunkedData is the only way to query: pluginv2's unary
 // QueryData is not part of v3. A response of whole frames is one chunk per frame.
-service QueryChunkedData {
+service DataService {
   // QueryChunkedData runs the queries and streams their frames back in chunks.
   rpc QueryChunkedData(QueryChunkedDataRequest) returns (stream QueryChunkedDataResponse);
 }
@@ -51,7 +51,7 @@ message DataQuery {
   string query_type = 6;
 }
 
-// QueryChunkedDataRequest is the request for QueryChunkedData.QueryChunkedData.
+// QueryChunkedDataRequest is the request for DataService.QueryChunkedData.
 message QueryChunkedDataRequest {
   // resource is the settings object of the plugin instance. Its namespace
   // identifies the tenant.

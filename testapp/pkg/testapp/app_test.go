@@ -38,7 +38,7 @@ type clients struct {
 	route      pluginproto.RouteServiceClient
 	health     pluginproto.HealthServiceClient
 	metrics    pluginproto.MetricsServiceClient
-	data       pluginproto.QueryChunkedDataClient
+	data       pluginproto.DataServiceClient
 	signer     jose.Signer
 }
 
@@ -89,7 +89,7 @@ func serveWithOptions(t *testing.T, setup plugin.RunOpts) clients {
 		route:      pluginproto.NewRouteServiceClient(conn),
 		health:     pluginproto.NewHealthServiceClient(conn),
 		metrics:    pluginproto.NewMetricsServiceClient(conn),
-		data:       pluginproto.NewQueryChunkedDataClient(conn),
+		data:       pluginproto.NewDataServiceClient(conn),
 		signer:     signer,
 	}
 }

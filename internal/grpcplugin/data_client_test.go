@@ -19,7 +19,7 @@ import (
 )
 
 type dataTestServer struct {
-	pluginproto.UnimplementedQueryChunkedDataServer
+	pluginproto.UnimplementedDataServiceServer
 	run func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error
 }
 

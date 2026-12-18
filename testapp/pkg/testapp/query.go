@@ -17,7 +17,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
-var _ pluginproto.QueryChunkedDataServer = (*handlers)(nil)
+var _ pluginproto.DataServiceServer = (*handlers)(nil)
 
 // Query is the model of a data query, in DataQuery.json. Every field is optional.
 type Query struct {

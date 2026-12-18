@@ -281,7 +281,7 @@ func delegationProtocol(t *testing.T, opts testServerOptions) *testClientProtoco
 	conn := delegationConn(t, opts)
 	return &testClientProtocol{plugins: map[string]any{
 		pluginKeyAdmission: pluginproto.NewAdmissionServiceClient(conn), pluginKeyConversion: pluginproto.NewConversionServiceClient(conn), pluginKeyRouter: pluginproto.NewRouteServiceClient(conn),
-		pluginKeyHealth: pluginproto.NewHealthServiceClient(conn), pluginKeyMetrics: pluginproto.NewMetricsServiceClient(conn), pluginKeyData: pluginproto.NewQueryChunkedDataClient(conn),
+		pluginKeyHealth: pluginproto.NewHealthServiceClient(conn), pluginKeyMetrics: pluginproto.NewMetricsServiceClient(conn), pluginKeyData: pluginproto.NewDataServiceClient(conn),
 	}}
 }
 
