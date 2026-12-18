@@ -154,13 +154,13 @@ func newAppSDKSource() *source {
 		noApp       = "There is no `app.App` in v3: construct the dependencies and handlers, then call `plugin.Run`."
 		noCodec     = "Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`."
 		noStore     = "Use the generated `<Kind>Client` or `resourceclient.Client`."
-		noAdmission = "Implement `pluginproto.AdmissionServiceServer` with the generated requests and responses, and set `Config.Handlers.Admission`."
+		noAdmission = "Implement `pluginproto.AdmissionServiceServer` with the generated requests and responses, and set `RunOpts.Handlers.Admission`."
 		accessor    = "Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`."
 		tracer      = "Removed: `plugin.Run` sets up tracing. Use `otel.Tracer(name)`."
 		kubeConfig  = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
-		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `Config.Handlers.Conversion`."
-		customRoute = "Serve routes as an `http.Handler` with `routes.NewRouteHandler`, set in `Config.Handlers.RouteHandler`. Read the call with `routes.RequestFromContext(ctx)`."
-		runners     = "Register background tasks in `Config.Runners`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle."
+		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
+		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
+		runners     = "Register background tasks in `RunOpts.Runners`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle."
 		manifestLoc = "Removed: `app.Manifest` holds only `ManifestData`. Use the generated `LocalManifest()` where manifest data is needed."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
 		noCRDs      = "CRDs are not in v3."
@@ -174,7 +174,7 @@ func newAppSDKSource() *source {
 		moved("/app/manifestdata", "/apis/manifestdata", "#imports"),
 		rule(p+"/codegen/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/cmd/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
-		rule(p+"/health", ActionManual, "Set `Config.Handlers.Health`, and give each runner a `HealthCheck`.", "#background-work-and-health"),
+		rule(p+"/health", ActionManual, "Set `RunOpts.Handlers.CheckHealth`, and give each runner a `HealthCheck`.", "#background-work-and-health"),
 		moved("/k8s", "/resourceclient", "#resource-clients"),
 		rule(p+"/k8s/cache", ActionStay, "Informer caches are not in v3.", "#not-in-v3"),
 		moved("/logging", "/logging", "#imports"),
@@ -183,7 +183,7 @@ func newAppSDKSource() *source {
 		moved("/plugin", "/plugin", "#imports"),
 		rule(p+"/plugin/appadapter", ActionManual, noApp, "#what-changes"),
 		moved("/plugin/genproto/grafana/plugin/v3", "/genproto/v3/plugin", "#imports"),
-		rule(p+"/plugin/httpadapter", ActionMissing, "Serve the `http.Handler` as a route with `routes.NewRouteHandler`.", "#not-in-v3"),
+		rule(p+"/plugin/httpadapter", ActionMissing, "Serve the `http.Handler` as a route with `routes.NewHandler`.", "#not-in-v3"),
 		moved("/resource", "/resource", "#objects-and-metadata"),
 		rule(p+"/resourcebus/...", ActionMissing, noEvents, "#not-in-v3"),
 		moved("/routes", "/routes", "#imports"),
@@ -231,7 +231,7 @@ func newAppSDKSource() *source {
 		rule(p+"/app.NewOnDiskManifest", ActionManual, "Removed: use the generated `LocalManifest()` where manifest data is needed.", "#imports"),
 		rule(p+"/app.ManifestLocation", ActionManual, "Removed: `app.Manifest` holds only `ManifestData`.", "#imports"),
 		rule(p+"/app.SpecificConfig", ActionManual, noApp, "#imports"),
-		rule(p+"/app.ErrNotImplemented", ActionManual, "Removed: leave the handler unset in `Config.Handlers`.", "#what-changes"),
+		rule(p+"/app.ErrNotImplemented", ActionManual, "Removed: leave the handler unset in `RunOpts.Handlers`.", "#what-changes"),
 		rule(p+"/app.GetCRDOpenAPISchema", ActionMissing, noCRDs, "#not-in-v3"),
 		rule(p+"/app.ManifestLocationFilePath", ActionManual, manifestLoc, "#imports"),
 		rule(p+"/app.ManifestLocationType", ActionManual, manifestLoc, "#imports"),
@@ -241,11 +241,11 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.WithPluginID", ActionManual, "Set `Config.PluginID`, or leave it empty to use the plugin ID from build info.", "#background-work-and-health"),
-		rule(p+"/plugin.Run", ActionManual, "Call `plugin.RunConfig(plugin.Config{...})` with the handlers set, or `plugin.Run` with a function that returns the `Config`.", "#what-changes"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set `RunOpts.PluginID`, or leave it empty to use the plugin ID from build info.", "#background-work-and-health"),
+		rule(p+"/plugin.Run", ActionManual, "Call `plugin.RunOpts{...}.Run()` with the handlers set, or `plugin.Run` with a function that returns the `RunOpts`.", "#what-changes"),
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
-		rule(p+"/plugin.RunOption", ActionManual, "Options are fields of `plugin.Config`: call `plugin.RunConfig(plugin.Config{...})`.", "#what-changes"),
-		rule(p+"/plugin.EnvVarTarget", ActionManual, "Set `Config.Targets`, or `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
+		rule(p+"/plugin.RunOption", ActionManual, "Options are fields of `plugin.RunOpts`: call `plugin.RunOpts{...}.Run()`.", "#what-changes"),
+		rule(p+"/plugin.EnvVarTarget", ActionManual, "Set `RunOpts.Targets`, or `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
 		symbolMove("/plugin.TokenExchangeAudiences", "/app.TokenExchangeAudiences", "#imports"),
 		rule(p+"/plugin.NewLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),
 		rule(p+"/plugin.PluginLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),

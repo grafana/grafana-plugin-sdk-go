@@ -98,7 +98,7 @@ func (s *source) symbolRule(name string, obj types.Object) (Rule, bool) {
 }
 
 // shortSignature drops the import paths from a signature's types but their last element, so
-// that func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config) reads func(plugin.Config).
+// that func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts) reads func(plugin.RunOpts).
 func shortSignature(sig string) string {
 	return importPath.ReplaceAllString(sig, "$1.")
 }

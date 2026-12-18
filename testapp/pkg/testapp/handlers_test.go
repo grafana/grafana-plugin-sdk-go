@@ -44,7 +44,7 @@ func TestHandlers(t *testing.T) {
 	t.Run("route with the caller", func(t *testing.T) {
 		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.grafana.app/v1/namespaces/default/hello", nil)
 		require.NoError(t, err)
-		rsp, err := plugintest.CallRoute(ctx, handlers.RouteHandler, req)
+		rsp, err := plugintest.CallRoute(ctx, handlers.CallRoute, req)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, rsp.Code, string(rsp.Body))
 		require.JSONEq(t, `{"message":"Hello, alice!","namespace":"default","user":"alice"}`, string(rsp.Body))
@@ -60,7 +60,7 @@ func TestHandlers(t *testing.T) {
 		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe", nil,
 			plugintest.WithParent(parent))
 		require.NoError(t, err)
-		rsp, err := plugintest.CallRoute(ctx, handlers.RouteHandler, req)
+		rsp, err := plugintest.CallRoute(ctx, handlers.CallRoute, req)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, rsp.Code, string(rsp.Body))
 		require.JSONEq(t, `{"description":"w1 is a large widget titled \"Gizmo\", tagged blue, round."}`, string(rsp.Body))
@@ -71,7 +71,7 @@ func TestWidgetRuntimeIdleExpiration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		config, err := New()
 		require.NoError(t, err)
-		before := counterValue(t, "plugins_resource_runtime_evictions_total")
+		before := counterValue(t, "plugins_instance_evictions_total")
 		req := pluginproto.CallRouteRequest_builder{
 			Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
 			Resource: pluginproto.ResourceObject_builder{
@@ -82,14 +82,14 @@ func TestWidgetRuntimeIdleExpiration(t *testing.T) {
 			Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
 		}.Build()
 		for range 2 {
-			rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.RouteHandler, req)
+			rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.CallRoute, req)
 			require.NoError(t, err)
 			require.Equal(t, http.StatusOK, rsp.Code)
 			require.Contains(t, string(rsp.Body), "Gizmo")
 			time.Sleep(5 * time.Minute)
 			synctest.Wait()
 		}
-		require.Equal(t, before+2, counterValue(t, "plugins_resource_runtime_evictions_total"))
+		require.Equal(t, before+2, counterValue(t, "plugins_instance_evictions_total"))
 		require.NoError(t, config.Close())
 	})
 }
@@ -97,15 +97,15 @@ func TestWidgetRuntimeIdleExpiration(t *testing.T) {
 func TestSettingsBypassWidgetRuntime(t *testing.T) {
 	config, err := New()
 	require.NoError(t, err)
-	before := counterValue(t, "plugins_resource_runtime_evictions_total")
+	before := counterValue(t, "plugins_instance_evictions_total")
 	req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test", nil,
 		plugintest.WithParent([]byte(`{"apiVersion":"testapp.grafana.app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default","resourceVersion":"1"},"spec":{"endpoint":"https://example.com"}}`)))
 	require.NoError(t, err)
-	rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.RouteHandler, req)
+	rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.CallRoute, req)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, rsp.Code, string(rsp.Body))
 	require.JSONEq(t, `{"url":"https://example.com"}`, string(rsp.Body))
 	require.NoError(t, config.Close())
 	// No widget runtime was created for settings, so shutdown has nothing to retire.
-	require.Equal(t, before, counterValue(t, "plugins_resource_runtime_evictions_total"))
+	require.Equal(t, before, counterValue(t, "plugins_instance_evictions_total"))
 }

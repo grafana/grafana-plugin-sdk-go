@@ -34,10 +34,10 @@ Review the diff, then work through the `TODO(v3)` comments and the rest of the r
 
 ## What changes
 
-v3 serves explicitly registered handlers through `plugin.RunConfig(plugin.Config{...})`.
+v3 serves explicitly registered handlers through `plugin.RunOpts{...}.Run()`.
 Admission, conversion and data handlers implement the generated `genproto/v3/plugin` services.
-Routes can use `routes.NewRouteHandler(http.Handler)`. A health check goes in
-`Config.Handlers.Health`; `plugin.HealthCheckFunc` adapts a function.
+Routes can use `routes.NewHandler(http.Handler)`. A health check goes in
+`RunOpts.Handlers.CheckHealth`; `plugin.CheckHealthHandlerFunc` adapts a function.
 Construct dependencies in your entry point and pass them to the handlers that need them.
 HTTP route handlers use `routes.RequestFromContext(ctx)` to read the original
 `pluginproto.CallRouteRequest`; its `GetResource()` supplies the parent and secure values.
@@ -56,8 +56,8 @@ the result:
 - example-appsdktest-app: had v2
   `CallResource` and `CheckHealth` handlers, and moves them to a route and a v3 health check (see
   [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)). It also registers
-  admission, a go-restful route container through `routes.NewRouteHandler`, and two background
-  tasks as `Config.Runners`.
+  admission, a go-restful route container through `routes.NewHandler`, and two background
+  tasks as `RunOpts.Runners`.
 
 Each app's `PLUGIN_SDK_V3.md` lists every change and names the `v3` commit it builds on.
 The SDK's [test app](../../testapp) uses each feature of `plugin.Run` once, and always matches
@@ -82,9 +82,9 @@ these packages, including in generated code:
 | `k8s.SetTracer`, `operator.SetTracer` | Removed. Use `otel.Tracer(name)`. |
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
 | `k8s.Converter`, `k8s.RawKind` | Implement `pluginproto.ConversionServiceServer` directly. |
-| Webhook servers for admission and conversion | Set `Config.Handlers.Admission` and `Config.Handlers.Conversion` to generated service implementations. |
+| Webhook servers for admission and conversion | Set `RunOpts.Handlers.Admission` and `RunOpts.Handlers.Conversion` to generated service implementations. |
 | `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
-| `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `Config.Runners`; `plugin.Run` owns their lifecycle. |
+| `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runners`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
 | Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |
 
@@ -97,15 +97,15 @@ status the caller may not write, pass `auth.AsApp(ctx)`; the calls stay in the r
 Token exchange takes precedence over deprecated bearer credentials; partial exchange configuration
 returns an error. `WithRequireCaller()` requires token exchange.
 
-Register `plugin.Runnable` values in `Config.Runners`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
-`Config.Targets` or `GF_APP_TARGET` defaults to `all`, starting gRPC and every runner.
+Register `plugin.Runnable` values in `RunOpts.Runners`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
+`RunOpts.Targets` or `GF_APP_TARGET` defaults to `all`, starting gRPC and every runner.
 Explicit names run only those runners, without gRPC or incoming authentication setup; `none`
-starts only gRPC. Runners must return when canceled. With named targets, `Serve` returns when
+starts only gRPC. Runners must return when canceled. With named targets, `Run` returns when
 all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
-Authentication uses the environment and the plugin ID from `Config.PluginID` or build info.
-Supply manifests in `Config.Manifest` to accept their served API groups.
+Authentication uses the environment and the plugin ID from `RunOpts.PluginID` or build info.
+Supply manifests in `RunOpts.Manifests` to accept their served API groups.
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ## Objects and metadata

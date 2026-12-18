@@ -28,7 +28,7 @@ import (
 	otherv1 "example.com/project/pkg/other/v1"
 )
 
-// TODO(v3): `backend.CheckHealthResult` (v0), `backend.HealthStatusOk` (v0): Set `Config.Handlers.Health`. `plugin.HealthCheckFunc` adapts a function.
+// TODO(v3): `backend.CheckHealthResult` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
 func main() {
 	_ = backend.CheckHealthResult{Status: backend.HealthStatusOk}
 	fmt.Println(env.Get(env.APIAccessRouterURL), folderv1.Folder{}, widgetv1.GroupVersion, otherv1.Thing{})

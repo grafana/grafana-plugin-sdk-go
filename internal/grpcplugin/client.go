@@ -31,7 +31,7 @@ type ClientV3Options struct {
 	TokenExchanger authn.TokenExchanger
 
 	// PluginID, if set, is the audience of every token, which the plugin accepts
-	// for every API group it serves (see plugin.Config.PluginID). Otherwise each
+	// for every API group it serves (see plugin.RunOpts.PluginID). Otherwise each
 	// token's audience is the request's API group.
 	PluginID string
 

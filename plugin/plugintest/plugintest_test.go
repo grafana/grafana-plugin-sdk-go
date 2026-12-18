@@ -64,7 +64,7 @@ func TestCallRoute(t *testing.T) {
 		w.(http.Flusher).Flush()
 		_, _ = w.Write([]byte("!"))
 	})
-	handler := routes.NewRouteHandler(mux)
+	handler := routes.NewHandler(mux)
 	ctx := types.WithAuthInfo(t.Context(), User("default", "alice"))
 
 	req, err := NewRouteRequest(http.MethodGet, "/apis/example.grafana.app/v1/namespaces/default/hello", nil)

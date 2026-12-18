@@ -21,38 +21,38 @@ const Name = "testapp"
 
 // New registers handlers, probes and background work.
 // Pass New to plugin.Run, which owns the configuration and its cleanup.
-func New() (plugin.Config, error) {
+func New() (plugin.RunOpts, error) {
 	h := &handlers{}
-	config := plugin.Config{
+	config := plugin.RunOpts{
 		Handlers: plugin.Handlers{
-			Admission:    h,
-			Conversion:   h,
-			RouteHandler: routes.NewRouteHandler(newRoutes(nil)),
-			Health:       h,
+			Admission:   h,
+			Conversion:  h,
+			CallRoute:   routes.NewHandler(newRoutes(nil)),
+			CheckHealth: h,
 		},
 	}
-	err := config.WithResourceRuntime(
+	err := config.ManageInstances(
 		testappv1.WidgetKind().GroupResource(),
 		newWidgetHandlers,
-		plugin.WithResourceRuntimeCapacity(128),
-		plugin.WithResourceRuntimeIdleTimeout(5*time.Minute),
+		plugin.WithInstanceCapacity(128),
+		plugin.WithInstanceIdleTimeout(5*time.Minute),
 	)
 	if err != nil {
-		return plugin.Config{}, err
+		return plugin.RunOpts{}, err
 	}
 	config.PluginID = Name
-	config.Manifest = []app.Manifest{manifestdata.LocalManifest()}
+	config.Manifests = []app.Manifest{manifestdata.LocalManifest()}
 	config.Runners = []plugin.Runnable{newTicker()}
 	return config, nil
 }
 
 // newWidgetHandlers decodes the parent revision for each runtime entry. Its routes share that snapshot.
-func newWidgetHandlers(_ context.Context, parent *pluginproto.ResourceObject) (plugin.ResourceRuntime, error) {
+func newWidgetHandlers(_ context.Context, parent *pluginproto.ResourceObject) (plugin.Instance, error) {
 	var widget testappv1.Widget
 	if err := json.Unmarshal(parent.GetRaw(), &widget); err != nil {
-		return plugin.ResourceRuntime{}, fmt.Errorf("read widget: %w", err)
+		return plugin.Instance{}, fmt.Errorf("read widget: %w", err)
 	}
-	return plugin.ResourceRuntime{RouteHandler: routes.NewRouteHandler(newRoutes(&widget))}, nil
+	return plugin.Instance{CallRoute: routes.NewHandler(newRoutes(&widget))}, nil
 }
 
 type handlers struct{}

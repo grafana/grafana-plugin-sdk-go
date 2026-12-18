@@ -44,7 +44,7 @@ func TestTestAppRequestFiles(t *testing.T) {
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
-	registerTestServices(server, setup.Handlers, testAppDiagnostics{health: setup.Handlers.Health})
+	registerTestServices(server, setup.Handlers, testAppDiagnostics{health: setup.Handlers.CheckHealth})
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	go func() { _ = server.Serve(listener) }()

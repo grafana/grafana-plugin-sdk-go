@@ -12,7 +12,7 @@ import (
 )
 
 // teamsRoute reads a team using the incoming request's identity. An app serves
-// it as a custom route (routes.NewRouteHandler). Passing the request's
+// it as a custom route (routes.NewHandler). Passing the request's
 // context preserves the caller and cancellation.
 type teamsRoute struct {
 	client *grafanaclient.Client

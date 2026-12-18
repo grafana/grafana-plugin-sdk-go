@@ -97,7 +97,7 @@ func keys[V any](m map[string]V) []string {
 // access token claims, and that a missing variable fails the call before it is sent.
 func TestRenderedOnSend(t *testing.T) {
 	route := &fakeRoute{requests: make(chan *pluginproto.CallRouteRequest, 1)}
-	addr := startPluginWith(t, plugin.Handlers{RouteHandler: route}, nil)
+	addr := startPluginWith(t, plugin.Handlers{CallRoute: route}, nil)
 	s, err := New(addr)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })

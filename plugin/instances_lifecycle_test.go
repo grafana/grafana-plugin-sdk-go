@@ -17,12 +17,12 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
-func TestResourceRuntimeIdleTimeout(t *testing.T) {
+func TestInstanceIdleTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var closed atomic.Int32
-		m, err := newResourceRuntimeManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (ResourceRuntime, error) {
-			return ResourceRuntime{Close: func() error { closed.Add(1); return nil }}, nil
-		}, WithResourceRuntimeIdleTimeout(time.Minute))
+		m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
+			return Instance{Close: func() error { closed.Add(1); return nil }}, nil
+		}, WithInstanceIdleTimeout(time.Minute))
 		require.NoError(t, err)
 		first, err := m.acquire(t.Context(), runtimeParent("a"))
 		require.NoError(t, err)
@@ -56,12 +56,12 @@ func TestResourceRuntimeIdleTimeout(t *testing.T) {
 	})
 }
 
-func TestResourceRuntimeRevisionDrains(t *testing.T) {
+func TestInstanceRevisionDrains(t *testing.T) {
 	for _, versionChange := range []bool{false, true} {
 		t.Run(map[bool]string{false: "revision", true: "api version"}[versionChange], func(t *testing.T) {
 			closed := make(chan string, 4)
-			m := testResourceRuntime(t, 10, func(_ context.Context, p *pluginproto.ResourceObject) (ResourceRuntime, error) {
-				return ResourceRuntime{Close: func() error { closed <- p.GetVersion() + "/" + p.GetRv(); return nil }}, nil
+			m := testInstance(t, 10, func(_ context.Context, p *pluginproto.ResourceObject) (Instance, error) {
+				return Instance{Close: func() error { closed <- p.GetVersion() + "/" + p.GetRv(); return nil }}, nil
 			})
 			old, err := m.acquire(t.Context(), runtimeParent("a"))
 			require.NoError(t, err)
@@ -106,12 +106,12 @@ func TestResourceRuntimeRevisionDrains(t *testing.T) {
 	}
 }
 
-func TestResourceRuntimeRetiredConstruction(t *testing.T) {
+func TestInstanceRetiredConstruction(t *testing.T) {
 	for _, shutdown := range []bool{false, true} {
 		t.Run(map[bool]string{false: "finish", true: "shutdown"}[shutdown], func(t *testing.T) {
 			entered, finish := make(chan struct{}), make(chan struct{})
 			closed := make(chan string, 2)
-			m := testResourceRuntime(t, 10, func(ctx context.Context, p *pluginproto.ResourceObject) (ResourceRuntime, error) {
+			m := testInstance(t, 10, func(ctx context.Context, p *pluginproto.ResourceObject) (Instance, error) {
 				if p.GetRv() == "1" {
 					close(entered)
 					select {
@@ -119,9 +119,9 @@ func TestResourceRuntimeRetiredConstruction(t *testing.T) {
 					case <-ctx.Done():
 					}
 				}
-				return ResourceRuntime{Close: func() error { closed <- p.GetRv(); return nil }}, nil
+				return Instance{Close: func() error { closed <- p.GetRv(); return nil }}, nil
 			})
-			result := make(chan *runtimeEntry, 1)
+			result := make(chan *instanceEntry, 1)
 			errs := make(chan error, 1)
 			go func() { e, err := m.acquire(t.Context(), runtimeParent("a")); result <- e; errs <- err }()
 			receive(t, entered)
@@ -150,12 +150,12 @@ func TestResourceRuntimeRetiredConstruction(t *testing.T) {
 	}
 }
 
-func TestResourceRuntimeMetrics(t *testing.T) {
-	m := testResourceRuntime(t, 1, func(_ context.Context, p *pluginproto.ResourceObject) (ResourceRuntime, error) {
+func TestInstanceMetrics(t *testing.T) {
+	m := testInstance(t, 1, func(_ context.Context, p *pluginproto.ResourceObject) (Instance, error) {
 		if p.GetRv() == "bad" {
-			return ResourceRuntime{}, errors.New("bad config")
+			return Instance{}, errors.New("bad config")
 		}
-		return ResourceRuntime{}, nil
+		return Instance{}, nil
 	})
 	cached := runtimeMetricValue(t, m.metrics.cached.WithLabelValues("example.grafana.app", "settings"))
 	draining := runtimeMetricValue(t, m.metrics.draining.WithLabelValues("example.grafana.app", "settings"))
@@ -179,13 +179,13 @@ func TestResourceRuntimeMetrics(t *testing.T) {
 	require.Equal(t, cached, runtimeMetricValue(t, m.metrics.cached.WithLabelValues("example.grafana.app", "settings")))
 }
 
-func TestResourceRuntimeIdleOptions(t *testing.T) {
-	factory := func(context.Context, *pluginproto.ResourceObject) (ResourceRuntime, error) {
-		return ResourceRuntime{}, nil
+func TestInstanceIdleOptions(t *testing.T) {
+	factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
+		return Instance{}, nil
 	}
-	_, err := newResourceRuntimeManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithResourceRuntimeIdleTimeout(-time.Second))
+	_, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(-time.Second))
 	require.Error(t, err)
-	m, err := newResourceRuntimeManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithResourceRuntimeIdleTimeout(time.Minute), WithResourceRuntimeIdleTimeout(0))
+	m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(time.Minute), WithInstanceIdleTimeout(0))
 	require.NoError(t, err)
 	require.Zero(t, m.idleTimeout)
 	require.NoError(t, m.close())
@@ -201,12 +201,12 @@ func runtimeMetricValue(t *testing.T, metric prometheus.Metric) float64 {
 	return value.GetCounter().GetValue()
 }
 
-func TestResourceRuntimeExpirationMetrics(t *testing.T) {
+func TestInstanceExpirationMetrics(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		factory := func(context.Context, *pluginproto.ResourceObject) (ResourceRuntime, error) {
-			return ResourceRuntime{}, nil
+		factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
+			return Instance{}, nil
 		}
-		m, err := newResourceRuntimeManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithResourceRuntimeIdleTimeout(time.Minute), WithResourceRuntimeTTL(2*time.Minute), WithResourceRuntimeCapacity(1))
+		m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(time.Minute), WithInstanceTTL(2*time.Minute), WithInstanceCapacity(1))
 		require.NoError(t, err)
 		count := func(reason string) float64 {
 			return runtimeMetricValue(t, m.metrics.evictions.WithLabelValues("example.grafana.app", "settings", reason))
@@ -241,12 +241,12 @@ func TestResourceRuntimeExpirationMetrics(t *testing.T) {
 	})
 }
 
-func TestResourceRuntimeMetricsSharedAcrossRuntimes(t *testing.T) {
-	factory := func(context.Context, *pluginproto.ResourceObject) (ResourceRuntime, error) {
-		return ResourceRuntime{}, nil
+func TestInstanceMetricsSharedAcrossRuntimes(t *testing.T) {
+	factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
+		return Instance{}, nil
 	}
-	first := testResourceRuntime(t, 1, factory)
-	second := testResourceRuntime(t, 1, factory)
+	first := testInstance(t, 1, factory)
+	second := testInstance(t, 1, factory)
 	before := runtimeMetricValue(t, first.metrics.cached.WithLabelValues("example.grafana.app", "settings"))
 	a, err := first.acquire(t.Context(), runtimeParent("a"))
 	require.NoError(t, err)
@@ -262,19 +262,19 @@ func TestResourceRuntimeMetricsSharedAcrossRuntimes(t *testing.T) {
 	require.Equal(t, before, runtimeMetricValue(t, first.metrics.cached.WithLabelValues("example.grafana.app", "settings")))
 }
 
-func TestResourceRuntimeMetricLabels(t *testing.T) {
-	m := testResourceRuntime(t, 10, func(_ context.Context, p *pluginproto.ResourceObject) (ResourceRuntime, error) {
+func TestInstanceMetricLabels(t *testing.T) {
+	m := testInstance(t, 10, func(_ context.Context, p *pluginproto.ResourceObject) (Instance, error) {
 		if p.GetRv() == "bad" {
-			return ResourceRuntime{}, errors.New("invalid config")
+			return Instance{}, errors.New("invalid config")
 		}
-		return ResourceRuntime{}, nil
+		return Instance{}, nil
 	})
 	parents := []*pluginproto.ResourceObject{runtimeParent("a"), runtimeParent("b"), runtimeParent("c")}
 	parents[0].SetGroup("labels.example.app")
 	parents[1].SetGroup("other-labels.example.app")
 	parents[2].SetGroup("labels.example.app")
 	parents[2].SetResource("widgets")
-	entries := make([]*runtimeEntry, len(parents))
+	entries := make([]*instanceEntry, len(parents))
 	for i, p := range parents {
 		entry, err := m.acquire(t.Context(), p)
 		require.NoError(t, err)

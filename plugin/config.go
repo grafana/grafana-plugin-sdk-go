@@ -10,34 +10,32 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 )
 
-// Config declares the handlers and background work started by RunConfig.
+// RunOpts declares the handlers and background work started by Run.
 // Only configured services are registered.
 // Metrics are always collected from prometheus.DefaultGatherer.
-type Config struct {
-	resourceRuntimes map[schema.GroupResource]struct{}
-
+type RunOpts struct {
 	// PluginID defaults to the ID compiled into the binary's build info.
 	PluginID string
 
-	// Manifest adds API-group audiences to the plugin ID for authentication.
+	// Manifests adds API-group audiences to the plugin ID for authentication.
 	// In server mode, its extra permissions must be covered by the CAP policy before readiness.
 	// Signing keys and local-development authentication settings come from the environment.
-	Manifest []app.Manifest
+	Manifests []app.Manifest
 
 	// The backend hooks
 	Handlers Handlers
 
-	// RegisterServices registers more gRPC services on the plugin's server, next to the
+	// RegisterGRPCServices registers more gRPC services on the plugin's server, next to the
 	// grafana.plugin.v3 services, in every serve mode. authentication is the setting
-	// RunConfig resolved from the environment; in server mode it requires an access token.
+	// Run resolved from the environment; in server mode it requires an access token.
 	// The server traces, measures and recovers every call, but checks access tokens only on
 	// grafana.plugin.v3 calls, so these services check their own. Named targets serve no
-	// gRPC and do not call RegisterServices.
+	// gRPC and do not call RegisterGRPCServices.
 	//
-	// Deprecated: RegisterServices exists only so grafana-app-sdk's plugin.WithAppFunc can
+	// Deprecated: RegisterGRPCServices exists only so grafana-app-sdk's plugin.WithAppFunc can
 	// serve plugin SDK v0's services while app-sdk plugins move to v3. It will be removed.
 	// Serve v3 handlers in Handlers instead.
-	RegisterServices func(server *grpc.Server, authentication auth.Settings) error
+	RegisterGRPCServices func(server *grpc.Server, authentication auth.Settings) error
 
 	// Targets defaults to GF_APP_TARGET, then "all" (gRPC and all runners).
 	// Named targets run only those runners. "none" runs only gRPC.
@@ -56,10 +54,13 @@ type Config struct {
 	Ready func(context.Context) error
 
 	// Close releases shared dependencies after handlers and runners stop.
-	// Set custom cleanup before calling WithResourceRuntime so it is preserved.
-	// RunConfig calls it once on every exit, including startup failures, and joins its
+	// Set custom cleanup before calling ManageInstances so it is preserved.
+	// Run calls it once on every exit, including startup failures, and joins its
 	// error with the run error. Nil means no cleanup is needed.
 	Close func() error
+
+	// instances tracks the schema.GroupResource of each managed instance.
+	instances map[schema.GroupResource]struct{}
 }
 
 // Runnable is a named background task. Run must return when its context is canceled.

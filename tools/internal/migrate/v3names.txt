@@ -730,23 +730,20 @@ github.com/grafana/grafana-plugin-sdk-go/v3/metrics
 	LatencyBuckets
 	Register	func[T github.com/prometheus/client_golang/prometheus.Collector](c T) T
 github.com/grafana/grafana-plugin-sdk-go/v3/plugin
-	Config
+	CheckHealthHandlerFunc
 	Handlers
-	HealthCheckFunc
 	HealthCheckHandler
-	ResourceRuntime
-	ResourceRuntimeFactory
-	ResourceRuntimeOption
-	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config, error)) error
-	RunConfig	func(config github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config) (err error)
+	Instance
+	InstanceFactoryFunc
+	InstanceOption
+	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) error
+	RunOpts
 	Runnable
-	Serve	func(opts github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config) error
-	ServeOpts
 	TargetAll
 	TargetNone
-	WithResourceRuntimeCapacity	func(capacity int) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ResourceRuntimeOption
-	WithResourceRuntimeIdleTimeout	func(timeout time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ResourceRuntimeOption
-	WithResourceRuntimeTTL	func(ttl time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ResourceRuntimeOption
+	WithInstanceCapacity	func(capacity int) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
+	WithInstanceIdleTimeout	func(timeout time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
+	WithInstanceTTL	func(ttl time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	Accessor	func(obj any) (github.com/grafana/grafana-plugin-sdk-go/v3/resource.Object, error)
 	AnnoKeyCreatedBy
@@ -890,7 +887,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	NameParameter
 	NamespaceParameter
 	NamespacedPrefix
-	NewRouteHandler	func(handler net/http.Handler) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceServer
+	NewHandler	func(handler net/http.Handler) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceServer
 	Operations	func(props *k8s.io/kube-openapi/pkg/spec3.PathProps) map[string]*k8s.io/kube-openapi/pkg/spec3.Operation
 	Options
 	Parse	func(version github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersion, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) ([]github.com/grafana/grafana-plugin-sdk-go/v3/routes.Route, []github.com/grafana/grafana-plugin-sdk-go/v3/routes.Problem)

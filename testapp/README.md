@@ -17,7 +17,7 @@ Then open http://localhost:7700. To debug the app instead, run `dev` without `--
 `--run ./testapp/pkg --requests ./testapp/testdata/requests`.
 
 The runtime registers a data service, but queries return `Unimplemented` by default.
-Set `DataQuery: h` in the direct handlers in [app.go](pkg/testapp/app.go) to try the
+Set `QueryData: h` in the direct handlers in [app.go](pkg/testapp/app.go) to try the
 query examples below. Query tests enable the handler explicitly.
 
 Each section of the page can load a request from [testdata/requests](testdata/requests/), one
@@ -102,13 +102,13 @@ Grafana and the dev server do. Keep them passing, and add to them with each new 
 ## Managed parent routes
 
 `New` returns the configuration and an error. `plugin.Run(testapp.New)` skips
-construction for version and build-info requests. Otherwise, it owns `Config.Close`
-and calls it after serving and runners stop. `plugin.Config.WithResourceRuntime` supplies handlers and cleanup together for the widget
+construction for version and build-info requests. Otherwise, it owns `RunOpts.Close`
+and calls it after serving and runners stop. `plugin.RunOpts.ManageInstances` supplies handlers and cleanup together for the widget
 `schema.GroupResource`. Routes, data and resource health all use that registration;
-settings health stays direct because settings are outside the widget scope. The resource runtime caches each widget by namespace, group, API version,
+settings health stays direct because settings are outside the widget scope. The instance manager caches each widget by namespace, group, API version,
 resource, name and RV; the factory decodes the parent once. The describe-widget request
 includes `metadata.resourceVersion`, which the dev server passes through to the plugin.
-App-level hello and echo routes use the direct handler. Widget runtimes expire after five idle minutes and drain previous requests when their revision changes. See [Resource runtimes](../docs/resource-runtime.md).
+App-level hello and echo routes use the direct handler. Widget instances expire after five idle minutes and drain previous requests when their revision changes. See [Instances](../docs/instances.md).
 
 Health and query request files also supply `resourceType: "settings"`, so their
 parent identity is complete when using managed resource handlers.
@@ -117,7 +117,7 @@ The v1 manifest also declares [app Settings](kinds/settings.cue). `write-openapi
 uses Grafana's singleton `app/instance` contract with typed `endpoint` and `retries`
 configuration fields, alongside the ordinary Widget API.
 
-The settings `/resources/test` route uses the existing `RouteHandler` and reads
+The settings `/resources/test` route uses the existing `Handlers.CallRoute` and reads
 configuration from the request parent. Proxy paths are handled by Grafana Router;
 the test app does not register a backend proxy handler.
 

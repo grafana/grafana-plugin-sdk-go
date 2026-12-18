@@ -12,9 +12,9 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
-// NewRouteHandler adapts an HTTP handler to the v3 route service. Requests retain their
+// NewHandler adapts an HTTP handler to the v3 route service. Requests retain their
 // full /apis/group/version URL. The original protobuf request is available through RequestFromContext.
-func NewRouteHandler(handler http.Handler) pluginproto.RouteServiceServer {
+func NewHandler(handler http.Handler) pluginproto.RouteServiceServer {
 	return &routeAdapter{handler: handler}
 }
 

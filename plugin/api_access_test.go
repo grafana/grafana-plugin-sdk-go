@@ -304,10 +304,10 @@ func TestRunCAPReadiness(t *testing.T) {
 				return nil
 			}
 			manifest := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("get")}})
-			require.NoError(t, RunConfig(Config{
-				PluginID: "test", Manifest: []app.Manifest{app.NewEmbeddedManifest(manifest)},
+			require.NoError(t, RunOpts{
+				PluginID: "test", Manifests: []app.Manifest{app.NewEmbeddedManifest(manifest)},
 				Ready: func(context.Context) error { readyCalls++; return nil },
-			}))
+			}.Run())
 		})
 	}
 }

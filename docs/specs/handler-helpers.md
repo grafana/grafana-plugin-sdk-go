@@ -20,7 +20,7 @@ around its handlers:
   one's pattern, and route clients are generated from the same operations.
 
 The generated protobuf types stay the API. These helpers build a `pluginproto` service from typed
-functions, as `routes.NewRouteHandler` builds one from an `http.Handler`. A handler that needs the
+functions, as `routes.NewHandler` builds one from an `http.Handler`. A handler that needs the
 protobuf still implements the service directly.
 
 ## Admission and conversion
@@ -104,7 +104,7 @@ type RouteHandlers struct {
 func (h RouteHandlers) Register(mux *http.ServeMux) error
 ```
 
-- Patterns include the method and the full `/apis/<group>/<version>` path, as `NewRouteHandler`
+- Patterns include the method and the full `/apis/<group>/<version>` path, as `NewHandler`
   dispatches them. They come from `routes.Parse`, so they match the router's own patterns,
   including catch-all `{path...}` parameters.
 - A missing handler is an error from `Register`, at startup, not a 404 per request. An app that serves
@@ -125,7 +125,7 @@ func (h RouteHandlers) Register(mux *http.ServeMux) error
 - **Conversion through a hub.** With three or more versions, functions to and from one version, chained,
   are fewer than one per pair. Add `conversion.Hub` if an app needs it.
 - **Settings and managed routes.** Whether `RouteHandlers` covers settings resource paths
-  (`app/instance/resources/…`) and routes served per parent object through `ResourceRuntime`, or
+  (`app/instance/resources/…`) and routes served per parent object through `Instance`, or
   only routes of a version and of a kind.
 
 ## Tasks

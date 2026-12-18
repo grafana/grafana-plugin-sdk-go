@@ -41,11 +41,11 @@ type ServiceOptions struct {
 // without notice.
 func RegisterServices(server *grpc.Server, handlers plugin.Handlers, opts ServiceOptions) error {
 	var check func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
-	if handlers.Health != nil {
-		check = handlers.Health.CheckHealth
+	if handlers.CheckHealth != nil {
+		check = handlers.CheckHealth.CheckHealth
 	}
 	services := internal.NewPluginSet(
-		handlers.Admission, handlers.Conversion, handlers.RouteHandler, handlers.DataQuery,
+		handlers.Admission, handlers.Conversion, handlers.CallRoute, handlers.QueryData,
 		internal.NewHealthHandler(check, nil), nil, opts.Authentication, opts.PluginID,
 	)
 	_, err := serve.RegisterPlugins(server, services)
