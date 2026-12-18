@@ -117,6 +117,9 @@ func (m *ManifestData) Validate() error {
 		folderScoped bool
 		version      string
 	}
+	if err := m.validateVersionRewrites(); err != nil {
+		return err
+	}
 	hasPreferredVersion := false
 	var errs error
 	kinds := make(map[string]kindData)
@@ -467,6 +470,8 @@ type ManifestKindVersion struct {
 type ManifestVersion struct {
 	// Name is the version name string, such as "v1" or "v1alpha1"
 	Name string `json:"name" yaml:"name"`
+	// Rewrite names an identical version. Runtime rewriting is not yet supported.
+	Rewrite string `json:"rewrite,omitempty" yaml:"rewrite,omitempty"`
 	// Served dictates whether this version is served by the API server.
 	// A version cannot be removed from a manifest until it is no longer served.
 	Served bool `json:"served" yaml:"served"`

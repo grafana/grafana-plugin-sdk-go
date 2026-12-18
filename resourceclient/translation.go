@@ -99,7 +99,7 @@ var grafanaMetadataAnnotations = map[string]string{
 }
 
 func marshalJSONPatch(patch resource.PatchRequest) ([]byte, error) {
-	// Correct for differing metadata paths in kubernetes
+	// Translate annotation-backed metadata to its wire path.
 	for idx, op := range patch.Operations {
 		// We don't allow a patch on the metadata object as a whole
 		if op.Path == "/metadata" {

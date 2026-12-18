@@ -31,19 +31,18 @@ _kubeObjectMetadata: {
 }
 
 #DefinitionsConfig: {
-	// Whether to generate app manifest files: AppManifest v1alpha2 objects, with OpenAPI kind schemas.
+	// Whether to generate plugin.api.json, containing all versioned API manifests.
 	genManifest: bool | *true
-	// Path where the app manifest will be created.
+	// Default directory for plugin.api.json.
 	// Only applicable if genManifest is true.
 	path: string | *"definitions"
-	// Encoding for kubernetes manifest files.
+	// Legacy encoding setting; plugin.api.json is always JSON.
 	// Allowed values are "json" and "yaml"
 	encoding: *"json" | "yaml"
-	// Filename for the generated app manifest, relative to `path`.
-	// When empty, the filename defaults to "<appName>-manifest.<encoding>".
-	// Cannot be used when more than one manifest is generated (see manifestSelectors),
-	// as all manifests would be written to the same file.
+	// Legacy setting retained for an actionable error; use pluginManifestPath.
 	manifestFileName: string | *""
+	// Output JSON path for a single PluginManifest. Empty uses <path>/plugin.api.json.
+	pluginManifestPath: string | *""
 	// Whether to include kind schemas in the generated app manifest.
 	// Set this to false to exclude schemas (for example, when working around recursive type limitations).
 	manifestSchemas: bool | *true
@@ -53,8 +52,10 @@ _kubeObjectMetadata: {
 	// Whether to generate go code.
 	// Set this to false for frontend-only apps which have no go module: when false, no go files
 	// are generated, and neither a go.mod nor the `go` binary is required to run codegen.
-	// TypeScript and app manifest JSON/YAML generation are unaffected.
+	// TypeScript and PluginManifest JSON generation are unaffected.
 	goEnabled: bool | *true
+	// Whether to generate TypeScript for this plugin.
+	tsEnabled: bool | *true
 	// Module name found in go.mod.
 	// If absent it will be inferred from ./go.mod.
 	goModule: string | *""
@@ -77,8 +78,8 @@ Config: {
 	definitions: #DefinitionsConfig
 	codegen:     #CodegenConfig
 	kinds:       #KindsConfig
-	// Path selector to use for the manifest.
-	manifestSelectors: [...string] | *["manifest"]
+	// Selectors for PluginManifest roots. AppManifest roots are not accepted.
+	manifestSelectors: [...string] | *["plugin"]
 }
 
 Schema: {
@@ -522,6 +523,8 @@ Kind: S={
 
 Version: S={
 	name: string
+	// Marks this version as the API group's preferred version. At most one may be true.
+	preferred?: bool
 	// importOpenAPIFile optionally names a saved OpenAPI 3.0 document relative to the CUE source directory.
 	// Its routes and schemas are included in manifests only; OpenAPI takes precedence over CUE.
 	importOpenAPIFile?: string & !=""
@@ -661,7 +664,7 @@ Manifest: S={
 	// if present, this value is used for the full group instead.
 	// groupOverride must have at least two parts (i.e. 'foo.bar'), but can be longer.
 	// The length of fullGroup + kind name (for each kind) cannot exceed 62 characters
-	groupOverride?: =~"^([a-z][a-z0-9-.]{0,48}[a-z0-9])\\.([a-z][a-z0-9-]{0,48}[a-z0-9])$"
+	groupOverride?: =~"^([a-z][a-z0-9-.]{0,61}[a-z0-9])$"
 
 	// _computedGroups is a list of groups computed from information in the plugin trait.
 	// The first element is always the "most correct" one to use.
@@ -709,3 +712,22 @@ Manifest: S={
 		}
 	}
 }
+
+
+// PluginManifest is the authoring model. The generator adds the versioned wire
+// envelope and replaces each CUE API declaration with an AppManifest document.
+PluginManifest: close({
+	id: string
+	name?: string
+	version?: string
+	server: bool
+	apis: {[string]: _}
+	runnable?: [...close({
+		target: string
+		description?: string
+	})]
+	permissions?: [...close({
+		action: string
+		scope: string
+	})]
+})

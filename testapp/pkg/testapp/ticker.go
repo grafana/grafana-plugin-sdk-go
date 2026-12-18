@@ -9,28 +9,25 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-const (
-	// tickerName names the ticker runnable, for GF_APP_TARGET.
-	tickerName = "ticker"
-	// tickInterval is how often the ticker ticks.
-	tickInterval = 30 * time.Second
-)
-
-// ticker is the app's background work: it logs and counts a tick every 30 seconds.
+// ticker demonstrates background work by logging every five minutes.
+// The watcher and reconciler samples do not watch or reconcile resources.
 type ticker struct {
+	target   string
 	interval time.Duration
 	lastTick atomic.Int64
 }
 
-func newTicker() *ticker { return &ticker{interval: tickInterval} }
+func newTicker(target string, interval time.Duration) *ticker {
+	return &ticker{target: target, interval: interval}
+}
 
-func (*ticker) Target() string { return tickerName }
+func (t *ticker) Target() string { return t.target }
 
 // Run ticks until ctx is done.
 func (t *ticker) Run(ctx context.Context) error {
 	t.lastTick.Store(time.Now().UnixNano())
 	defer t.lastTick.Store(0)
-	logger := logging.FromContext(ctx).With("runnable", tickerName)
+	logger := logging.FromContext(ctx).With("runnable", t.target)
 	logger.Info("Ticker started", "interval", t.interval.String())
 	tick := time.NewTicker(t.interval)
 	defer tick.Stop()
@@ -42,7 +39,7 @@ func (t *ticker) Run(ctx context.Context) error {
 		case <-tick.C:
 			t.lastTick.Store(time.Now().UnixNano())
 			tickerTicks.Inc()
-			logger.Debug("Tick")
+			logger.Info("Tick")
 		}
 	}
 }

@@ -3,8 +3,6 @@
 package main
 
 import (
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -42,29 +40,7 @@ func Kinds() error {
 			return err
 		}
 	}
-	return testPluginManifest()
-}
-
-// testPluginManifest wraps the generated AppManifest for the test app's runtime.
-func testPluginManifest() error {
-	raw, err := os.ReadFile("testapp/pkg/apis/definitions/testapp-manifest.json")
-	if err != nil {
-		return err
-	}
-	manifest := map[string]any{
-		"apiVersion": "plugins.grafana.app/v1alpha1",
-		"kind":       "PluginManifest",
-		"spec": map[string]any{
-			"id": "testapp", "name": "SDK test app", "server": true,
-			"runnable": []map[string]string{{"target": "ticker", "description": "Log and count a tick every 30 seconds."}},
-			"apis":     []jsontext.Value{raw},
-		},
-	}
-	data, err := json.Marshal(manifest, json.Deterministic(true), jsontext.WithIndent("  "))
-	if err != nil {
-		return err
-	}
-	return os.WriteFile("testapp/pkg/testapp/plugin.api.json", append(data, '\n'), 0644)
+	return nil
 }
 
 // Protobuf protobuf related commands.

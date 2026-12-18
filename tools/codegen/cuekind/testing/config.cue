@@ -15,7 +15,7 @@ configJson: {
 	kinds: {
 		grouping: "group"
 	}
-	manifestSelectors: ["customManifest", "testManifest"]
+	manifestSelectors: ["customPlugin", "testPlugin"]
 }
 
 configYaml: {
@@ -33,7 +33,7 @@ configYaml: {
 	kinds: {
 		grouping: "group"
 	}
-	manifestSelectors: ["customManifest", "testManifest"]
+	manifestSelectors: ["customPlugin", "testPlugin"]
 }
 
 configKind: {
@@ -51,7 +51,7 @@ configKind: {
 	kinds: {
 		grouping: "kind"
 	}
-	manifestSelectors: ["customManifest"]
+	manifestSelectors: ["customPlugin"]
 }
 
 configIntegrationGen1: {
@@ -67,7 +67,7 @@ configIntegrationGen1: {
 	kinds: {
 		grouping: "kind"
 	}
-	manifestSelectors: ["testManifest", "customManifest"]
+	manifestSelectors: ["testPlugin", "customPlugin"]
 }
 
 configIntegrationGen2: {
@@ -83,10 +83,10 @@ configIntegrationGen2: {
 	kinds: {
 		grouping: "group"
 	}
-	manifestSelectors: ["testManifest", "customManifest"]
+	manifestSelectors: ["testPlugin", "customPlugin"]
 }
 
 configIntegrationGen3: {
-	manifestSelectors: ["integrationManifest"]
+	manifestSelectors: ["integrationPlugin"]
 	kinds: grouping: "group"
 }

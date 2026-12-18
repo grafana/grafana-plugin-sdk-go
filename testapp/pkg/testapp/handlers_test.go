@@ -12,7 +12,7 @@ import (
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/plugintest"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 )
 
 // TestHandlers calls the app's handlers with plugintest, without a gRPC server.
@@ -33,7 +33,7 @@ func TestHandlers(t *testing.T) {
 
 	t.Run("conversion", func(t *testing.T) {
 		rsp, err := plugintest.Convert(ctx, handlers.Conversion, testappv1.GroupVersion.WithKind("Widget"),
-			[]byte(`{"apiVersion":"testapp.ext.grafana.app/v1alpha1","kind":"Widget","metadata":{"name":"w1"},"spec":{"title":"Gizmo","size":42}}`))
+			[]byte(`{"apiVersion":"testapp-app/v1alpha1","kind":"Widget","metadata":{"name":"w1"},"spec":{"title":"Gizmo","size":42}}`))
 		require.NoError(t, err)
 		require.Nil(t, rsp.GetError(), rsp.GetError().GetMessage())
 		var v1 testappv1.Widget
@@ -42,7 +42,7 @@ func TestHandlers(t *testing.T) {
 	})
 
 	t.Run("route with the caller", func(t *testing.T) {
-		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.ext.grafana.app/v1/namespaces/default/hello", nil)
+		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.ext.grafana.app/v1alpha1/namespaces/default/hello", nil)
 		require.NoError(t, err)
 		rsp, err := plugintest.CallRoute(ctx, handlers.CallRoute, req)
 		require.NoError(t, err)
@@ -57,7 +57,7 @@ func TestHandlers(t *testing.T) {
 		w.Spec = testappv1.WidgetSpec{Title: "Gizmo", Size: testappv1.WidgetSpecSizeLarge, Tags: []string{"blue", "round"}}
 		parent, err := json.Marshal(w)
 		require.NoError(t, err)
-		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.ext.grafana.app/v1/namespaces/default/widgets/w1/describe", nil,
+		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp-app/v1/namespaces/default/widgets/w1/describe", nil,
 			plugintest.WithParent(parent))
 		require.NoError(t, err)
 		rsp, err := plugintest.CallRoute(ctx, handlers.CallRoute, req)
@@ -79,7 +79,7 @@ func TestWidgetRuntimeIdleExpiration(t *testing.T) {
 				Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
 				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge),
 			}.Build(),
-			Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/widgets/w1/describe"),
+			Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp-app/v1/namespaces/default/widgets/w1/describe"),
 		}.Build()
 		for range 2 {
 			rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.CallRoute, req)
@@ -98,8 +98,8 @@ func TestSettingsBypassWidgetRuntime(t *testing.T) {
 	config, err := New()
 	require.NoError(t, err)
 	before := counterValue(t, "plugins_instance_evictions_total")
-	req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.ext.grafana.app/v1/namespaces/default/app/instance/resources/test", nil,
-		plugintest.WithParent([]byte(`{"apiVersion":"testapp.ext.grafana.app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default","resourceVersion":"1"},"spec":{"endpoint":"https://example.com"}}`)))
+	req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp-app/v1/namespaces/default/app/instance/resources/test", nil,
+		plugintest.WithParent([]byte(`{"apiVersion":"testapp-app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default","resourceVersion":"1"},"spec":{"endpoint":"https://example.com"}}`)))
 	require.NoError(t, err)
 	rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.CallRoute, req)
 	require.NoError(t, err)

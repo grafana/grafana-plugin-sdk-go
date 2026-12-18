@@ -73,8 +73,8 @@ func (d Manifest) Validate() error {
 			return fmt.Errorf("invalid group %q: %s", group, strings.Join(problems, "; "))
 		}
 		prefix, external := strings.CutSuffix(group, pluginGroupSuffix)
-		if group != d.ID && (!external || prefix == "") {
-			return fmt.Errorf("group %q must match plugin ID %q or end in %s", group, d.ID, pluginGroupSuffix)
+		if group != d.ID && group != d.ID+".datasource.grafana.app" && (!external || prefix == "") {
+			return fmt.Errorf("group %q must match plugin ID %q, its .datasource.grafana.app group, or end in %s", group, d.ID, pluginGroupSuffix)
 		}
 		if _, exists := seen[group]; exists {
 			return fmt.Errorf("duplicate group %q", group)

@@ -6,12 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"cuelang.org/go/cue/cuecontext"
 	"github.com/grafana/codejen"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 )
 
 // testConfig returns a config equivalent to the `configJson` selector in
@@ -27,12 +29,13 @@ func testConfig(goEnabled bool) *config.Config {
 		},
 		Codegen: &config.CodegenConfig{
 			GoEnabled:    goEnabled,
+			TsEnabled:    true,
 			GoModule:     "codegen-tests",
 			GoModGenPath: "pkg/generated",
 			GoGenPath:    "pkg/generated",
 			TsGenPath:    "plugin/src/generated",
 		},
-		ManifestSelectors: []string{"customManifest", "testManifest"},
+		ManifestSelectors: []string{"customPlugin", "testPlugin"},
 	}
 }
 
@@ -102,7 +105,7 @@ func TestGenerateKindsCueGoDisabled(t *testing.T) {
 // manifest clobber the previous one.
 func TestGenerateKindsCueManifestFileNameMultipleSelectors(t *testing.T) {
 	cfg := testConfig(true)
-	cfg.Definitions.ManifestFileName = "my-manifest.json"
+	cfg.Definitions.ManifestFileName = "my-manifest.json" //nolint:staticcheck // Verify migration guidance for the legacy setting.
 	require.Len(t, cfg.ManifestSelectors, 2, "this test relies on more than one manifest selector")
 
 	_, err := generateKindsCue(testParser(t), cfg)
@@ -110,74 +113,149 @@ func TestGenerateKindsCueManifestFileNameMultipleSelectors(t *testing.T) {
 	assert.Contains(t, err.Error(), "manifestFileName")
 }
 
-// TestGenerateKindsCueManifestFileNameSingleSelector verifies that with a single manifest,
-// the configured filename is used verbatim inside the definitions path.
-func TestGenerateKindsCueManifestFileNameSingleSelector(t *testing.T) {
-	cfg := testConfig(true)
-	cfg.Definitions.ManifestFileName = "my-manifest.json"
-	cfg.ManifestSelectors = []string{"testManifest"}
-
-	files, err := generateKindsCue(testParser(t), cfg)
-	require.NoError(t, err)
-
-	want := filepath.Join(cfg.Definitions.Path, "my-manifest.json")
-	var found int
-	for _, f := range files {
-		if f.RelativePath == want {
-			found++
-		}
+func TestGenerateRequiresPluginRoot(t *testing.T) {
+	for _, output := range []bool{true, false} {
+		cfg := testConfig(false)
+		cfg.Codegen.TsEnabled = false
+		cfg.Definitions.GenManifest = output
+		cfg.ManifestSelectors = []string{"testManifest"}
+		files, err := generateKindsCue(testParser(t), cfg)
+		require.ErrorContains(t, err, "must be a PluginManifest root")
+		require.Empty(t, files)
 	}
-	assert.Equal(t, 1, found, "expected exactly one manifest written to %s", want)
 }
 
-// TestGenerateKindsCueManifestFileNameUnset verifies the default filename is unchanged when
-// no manifestFileName is configured.
-func TestGenerateKindsCueManifestFileNameUnset(t *testing.T) {
-	cfg := testConfig(true)
-	cfg.ManifestSelectors = []string{"testManifest"}
-
-	files, err := generateKindsCue(testParser(t), cfg)
+func TestGeneratePluginConfig(t *testing.T) {
+	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
 	require.NoError(t, err)
-
-	want := filepath.Join(cfg.Definitions.Path, "test-app-manifest.json")
-	var found int
-	for _, f := range files {
-		if f.RelativePath == want {
-			found++
+	cfg, err := config.Load(c, "")
+	require.NoError(t, err)
+	// Keep this test focused on TypeScript suppression and manifest generation.
+	cfg.Codegen.GoEnabled = false
+	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
+	require.NoError(t, err)
+	files, err := generateKindsCue(parser, cfg)
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	var found bool
+	for _, file := range files {
+		require.Equal(t, ".json", filepath.Ext(file.RelativePath))
+		if file.RelativePath == cfg.Definitions.PluginManifestPath {
+			found = true
+			require.Contains(t, string(file.Data), `"target": "watcher"`)
+			require.Contains(t, string(file.Data), `"target": "reconciler"`)
+			require.NotContains(t, string(file.Data), `"codegen"`)
 		}
 	}
-	assert.Equal(t, 1, found, "expected the default manifest filename at %s", want)
+	require.True(t, found)
 }
 
-// TestUpdatePluginManifest verifies that --plugin-dir writes the generated AppManifest files, and
-// only those, into plugin.api.json.
-func TestUpdatePluginManifest(t *testing.T) {
+func TestGeneratePluginManifestOutputCollision(t *testing.T) {
+	cfg := testConfig(false)
+	cfg.ManifestSelectors = []string{"testPlugin"}
+	cfg.Codegen.GoEnabled = true
+	cfg.Definitions.PluginManifestPath = filepath.Join(cfg.Codegen.GoGenPath, "manifestdata", "plugin_manifest_gen.go")
+	files, err := generateKindsCue(testParser(t), cfg)
+	require.ErrorContains(t, err, "conflicts with generated file")
+	require.Empty(t, files)
+}
+
+func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
+	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
+	require.NoError(t, err)
+	cfg, err := config.Load(c, "")
+	require.NoError(t, err)
+	cfg.Codegen.GoModule = "github.com/grafana/grafana-plugin-sdk-go/v3"
+	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
+	require.NoError(t, err)
+	for _, genJSON := range []bool{true, false} {
+		cfg.Definitions.GenManifest = genJSON
+		files, err := generateKindsCue(parser, cfg)
+		require.NoError(t, err)
+		var found bool
+		for _, f := range files {
+			require.NotContains(t, filepath.ToSlash(f.RelativePath), "/testapp/v0alpha1/")
+			if strings.HasSuffix(f.RelativePath, "/plugin_manifest_gen.go") {
+				found = true
+				require.Contains(t, string(f.Data), "func LocalPluginManifest() plugin.Manifest")
+				require.Contains(t, string(f.Data), "appManifestDataTestappApp.DeepCopy()")
+				require.NotContains(t, string(f.Data), "ReadManifest")
+				require.NotContains(t, string(f.Data), "localPluginManifestJSON")
+			}
+		}
+		require.True(t, found)
+	}
+}
+
+func TestGenerateGroupsWithSameShortName(t *testing.T) {
+	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
+ widget: {kind: "Widget", pluralName: "Widgets", scope: "Namespaced", schema: spec: {title: string}}
+ plugin: {id: "sample", server: true, apis: {
+  "sample": {v1: kinds: [widget]}
+  "sample.ext.grafana.app": {v1: kinds: [widget]}
+ }}
+ `))
+	require.NoError(t, err)
+	parser, err := cuekind.NewParser(c, true)
+	require.NoError(t, err)
+	cfg := testConfig(true)
+	cfg.ManifestSelectors = []string{"plugin"}
+	files, err := generateKindsCue(parser, cfg)
+	require.NoError(t, err)
+	paths := make(map[string]bool)
+	for _, file := range files {
+		require.False(t, paths[file.RelativePath], "duplicate output %s", file.RelativePath)
+		paths[file.RelativePath] = true
+	}
+	for _, path := range []string{
+		"sample/v1/widget_object_gen.go",
+		"sample_ext_grafana_app/v1/widget_object_gen.go",
+		"manifestdata/sample_manifest_gen.go",
+		"manifestdata/sample.ext.grafana.app_manifest_gen.go",
+	} {
+		require.True(t, paths[filepath.Join(cfg.Codegen.GoGenPath, path)], "missing %s", path)
+	}
+	for _, group := range []string{"sample", "sample.ext.grafana.app"} {
+		for _, name := range []string{"types.spec.gen.ts", "types.status.gen.ts", "widget_object_gen.ts"} {
+			require.True(t, paths[filepath.Join(cfg.Codegen.TsGenPath, group, "widget", "v1", name)], "missing TypeScript output for %s: %s", group, name)
+		}
+	}
+}
+
+func TestGenerateSingleGroupTypeScriptPaths(t *testing.T) {
+	cfg := testConfig(false)
+	cfg.ManifestSelectors = []string{"testPlugin"}
+	files, err := generateKindsCue(testParser(t), cfg)
+	require.NoError(t, err)
+	apis, err := testParser(t).PluginManifestParser().Parse("testPlugin")
+	require.NoError(t, err)
+	require.Len(t, apis, 1)
+	expected, err := cuekind.TypeScriptResourceGenerator().Generate(apis...)
+	require.NoError(t, err)
+	require.NotEmpty(t, expected)
+	actual := make(map[string][]byte)
+	for _, file := range files {
+		if filepath.Ext(file.RelativePath) == ".ts" {
+			actual[file.RelativePath] = file.Data
+		}
+	}
+	require.Len(t, actual, len(expected))
+	for _, file := range expected {
+		require.Equal(t, file.Data, actual[filepath.Join(cfg.Codegen.TsGenPath, file.RelativePath)])
+	}
+}
+
+func TestValidateGeneratedPluginManifest(t *testing.T) {
 	dir := t.TempDir()
-	pluginDir := filepath.Join(dir, "src")
-	require.NoError(t, os.MkdirAll(pluginDir, 0o750))
-	require.NoError(t, os.WriteFile(filepath.Join(pluginDir, "plugin.json"), []byte(`{"id":"example-app","type":"app"}`), 0o600))
-	cfg := testConfig(true)
-	cfg.Definitions.Path = pluginDir
-	api := filepath.Join(pluginDir, "example-manifest.json")
-	require.NoError(t, os.WriteFile(api, []byte(`{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"example","group":"example.ext.grafana.app","versions":[{"name":"v1","served":true,"kinds":[]}]}}`), 0o600))
-	files := codejen.Files{
-		{RelativePath: api},
-		// Not an AppManifest: TypeScript and Go code, and JSON in another directory.
-		{RelativePath: filepath.Join(pluginDir, "generated", "example", "v1", "types.spec.gen.ts")},
-		{RelativePath: filepath.Join(dir, "pkg", "generated", "example", "v1", "example_object_gen.go")},
-		{RelativePath: filepath.Join(dir, "other", "schema.json")},
-	}
-	require.NoError(t, updatePluginManifest(pluginDir, files, cfg))
-	raw, err := os.ReadFile(filepath.Join(pluginDir, "plugin.api.json")) // #nosec G304 -- path is inside t.TempDir.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"id":"testapp-app","type":"app"}`), 0600))
+	require.NoError(t, manifest.Ensure(dir))
+	raw, err := os.ReadFile(filepath.Join(dir, "plugin.api.json")) // #nosec G304 -- fixture inside t.TempDir.
 	require.NoError(t, err)
-	assert.Contains(t, string(raw), "example.ext.grafana.app")
-	// For now also as app-sdk-manifest.json.
-	raw, err = os.ReadFile(filepath.Join(pluginDir, appSDKManifestFile)) // #nosec G304 -- path is inside t.TempDir.
-	require.NoError(t, err)
-	assert.Contains(t, string(raw), "example.ext.grafana.app")
-
-	cfg.Definitions.GenManifest = false
-	assert.ErrorContains(t, updatePluginManifest(pluginDir, files, cfg), "genManifest")
-	cfg.Definitions.GenManifest, cfg.Definitions.Encoding = true, "yaml"
-	assert.ErrorContains(t, updatePluginManifest(pluginDir, files, cfg), "json")
+	require.NoError(t, os.Remove(filepath.Join(dir, "plugin.api.json")))
+	files := codejen.Files{{RelativePath: filepath.Join(dir, "plugin.api.json"), Data: raw}}
+	require.NoError(t, validateGeneratedPluginManifest(dir, files))
+	require.NoFileExists(t, filepath.Join(dir, "plugin.api.json"))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"id":"wrong-app","type":"app"}`), 0600))
+	require.Error(t, validateGeneratedPluginManifest(dir, files))
+	require.Error(t, validateGeneratedPluginManifest(dir, nil))
 }

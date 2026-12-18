@@ -9,12 +9,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// ReadJSON decodes the Kubernetes-style JSON object in `in` into `into`.
+// ReadJSON decodes the resource JSON object in `in` into `into`.
 func ReadJSON(in io.Reader, into runtime.Object) error {
 	return json.UnmarshalDecode(jsontext.NewDecoder(in), into, jsonv1.DefaultOptionsV1())
 }
 
-// WriteJSON encodes obj as a Kubernetes-style JSON object, as it is sent to the API server.
+// WriteJSON encodes obj as a resource JSON object, as it is sent to the API server.
 // Unlike json.Marshal, it writes secure create values as plaintext. It does not consume them.
 func WriteJSON(out io.Writer, obj runtime.Object) error {
 	return json.MarshalWrite(out, obj, jsonv1.DefaultOptionsV1(), plaintextSecureValues)

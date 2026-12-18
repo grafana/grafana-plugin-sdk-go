@@ -67,5 +67,18 @@ func TestParseConfigMissingSelector(t *testing.T) {
 	assert.Equal(t, "definitions", cfg.Definitions.Path)
 	assert.True(t, cfg.Codegen.GoEnabled)
 	assert.Equal(t, "pkg/apis/", cfg.Codegen.GoGenPath)
-	assert.Equal(t, []string{"manifest"}, cfg.ManifestSelectors)
+	assert.Equal(t, []string{"plugin"}, cfg.ManifestSelectors)
+}
+
+func TestPluginConfig(t *testing.T) {
+	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
+	require.NoError(t, err)
+	cfg, err := Load(c, "")
+	require.NoError(t, err)
+	require.Equal(t, []string{"plugin"}, cfg.ManifestSelectors)
+	require.Equal(t, "testapp/pkg/apis", cfg.Codegen.GoGenPath)
+	require.False(t, cfg.Codegen.TsEnabled)
+	require.True(t, cfg.Codegen.GoEnabled)
+	require.Equal(t, "testapp/pkg/plugin.api.json", cfg.Definitions.PluginManifestPath)
+	require.Equal(t, "group", cfg.Kinds.Grouping)
 }

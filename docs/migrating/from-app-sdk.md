@@ -80,6 +80,7 @@ these packages, including in generated code:
 | --- | --- |
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `resourceclient` |
+| `k8s.ParseKubernetesError` | `resourceclient.ParseAPIError` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Run`. |
 | `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
@@ -180,13 +181,19 @@ Or add it as a `tool` in `go.mod` and run `go tool grafana-plugin-sdk generate -
 dependencies join the module graph, not the binary. A Magefile that imports `tools/v3/build` gets
 `mage generate:kinds`, which runs the same command.
 
-Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the generated AppManifests into
-`src/plugin.api.json`, the manifest v3 reads; see
+Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the CUE PluginManifest to
+`src/plugin.api.json` after checking compatibility with plugin.json; see
 [Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
 the generated files it no longer writes in each kind's directory.
 
-Change `kinds/config.cue` before you regenerate:
+Change the CUE sources before you regenerate:
 
+- Use `plugin.cue` with a `plugin` root, the new default for `manifestSelectors`.
+  Each selected root must declare a plugin. Move the old API
+  declaration (`appName`, `versions`, etc.) into an `apis` map keyed by API group and declare the plugin's
+  `id`, `server`, and runnables directly on the root. Keep generation settings in
+  `config.cue`. The generator supplies the versioned JSON envelope; the CUE source
+  needs no `apiVersion`, `kind`, or `spec`. See [the CUE example](../plugin-manifest.md#cue-generation).
 - Remove `definitions.genCRDs` and `definitions.manifestVersion`. The config schema is closed, so they
   are errors now.
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep

@@ -137,7 +137,7 @@ func scanProject(root string, guide string) (*project, error) {
 				if strings.Contains(line, "generate-kinds.mjs") || strings.Contains(line, "grafana-app-sdk generate") {
 					add(rel, n, "The kinds script in package.json",
 						"It runs the grafana-app-sdk CLI, which writes app-sdk imports. Run "+
-							"`go tool grafana-plugin-sdk generate --source kinds` instead.", "#kinds-and-code-generation")
+							"`go tool grafana-plugin-sdk generate --source kinds` instead. Use plugin.cue with a plugin root: move the API declarations into an apis map keyed by group, add id and server, and keep generation settings in config.cue.", "#kinds-and-code-generation")
 				}
 			})
 		case rel == "go.mod":

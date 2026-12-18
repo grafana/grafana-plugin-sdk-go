@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -10,12 +11,14 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
+	sdkplugin "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/spf13/cobra"
 )
 
 func newOpenAPICmd() *cobra.Command {
-	var output, version string
+	var output, version, group string
 	var opts sdkopenapi.BuildOptions
 	cmd := &cobra.Command{
 		Use:   "write-openapi <manifest.json>",
@@ -26,14 +29,7 @@ func newOpenAPICmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var manifest v1alpha2.AppManifest
-			if err = json.Unmarshal(raw, &manifest); err != nil {
-				return fmt.Errorf("read manifest: %w", err)
-			}
-			if manifest.APIVersion != v1alpha2.GroupVersion.String() || manifest.Kind != "AppManifest" {
-				return fmt.Errorf("expected an AppManifest with apiVersion %s", v1alpha2.GroupVersion.String())
-			}
-			data, err := manifest.Spec.ToManifestData()
+			data, manifestPluginID, err := readOpenAPIManifest(raw, group)
 			if err != nil {
 				return err
 			}
@@ -58,7 +54,10 @@ func newOpenAPICmd() *cobra.Command {
 			}
 			config := opts
 			if config.PluginID == "" {
-				config.PluginID = plugin.ID
+				config.PluginID = manifestPluginID
+				if config.PluginID == "" {
+					config.PluginID = plugin.ID
+				}
 			}
 			config.PluginVersion = plugin.Info.Version
 			config.PluginBuildTime = plugin.Info.Build.Time
@@ -93,12 +92,16 @@ func newOpenAPICmd() *cobra.Command {
 				}
 				path := output
 				if version == "" {
-					path = filepath.Join(output, data.Group+"-"+v+".json")
+					name := data.Group + "-" + v + ".json"
+					if !filepath.IsLocal(name) || filepath.Base(name) != name {
+						return fmt.Errorf("invalid OpenAPI output filename %q", name)
+					}
+					path = filepath.Join(output, name)
 				}
-				if err = os.MkdirAll(filepath.Dir(path), 0750); err != nil {
+				if err = os.MkdirAll(filepath.Dir(path), 0750); err != nil { // #nosec G703 -- CLI-selected output; manifest-derived names are checked above.
 					return err
 				}
-				if err = os.WriteFile(path, rendered[v], 0600); err != nil {
+				if err = os.WriteFile(path, rendered[v], 0600); err != nil { // #nosec G703 -- CLI-selected output; manifest-derived names are checked above.
 					return err
 				}
 				if _, err = fmt.Fprintf(cmd.ErrOrStderr(), "Wrote %s\n", path); err != nil {
@@ -109,8 +112,49 @@ func newOpenAPICmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&output, "output", "o", "", "Output file for one version, or directory for all served versions")
+	cmd.Flags().StringVar(&group, "group", "", "Select an API group from a PluginManifest (required when it owns multiple groups)")
 	cmd.Flags().StringVar(&version, "api-version", "", "Select one served API version (default: all)")
-	cmd.Flags().StringVar(&opts.PluginID, "plugin-id", "", "Override the plugin ID (default: plugin.json, then manifest appName)")
+	cmd.Flags().StringVar(&opts.PluginID, "plugin-id", "", "Override the plugin ID (default: PluginManifest ID, plugin.json, then manifest appName)")
 	cmd.Flags().StringVar(&opts.BuildVersion, "grafana-version", "", "Grafana build version to publish in info.version")
 	return cmd
+}
+
+// readOpenAPIManifest selects one API while retaining support for standalone AppManifest input.
+func readOpenAPIManifest(raw []byte, group string) (app.ManifestData, string, error) {
+	var header struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(raw, &header); err != nil {
+		return app.ManifestData{}, "", fmt.Errorf("read manifest: %w", err)
+	}
+	if header.Kind == "PluginManifest" {
+		manifest, err := sdkplugin.ReadManifest(bytes.NewReader(raw))
+		if err != nil {
+			return app.ManifestData{}, "", err
+		}
+		if group == "" && len(manifest.APIs) != 1 {
+			return app.ManifestData{}, "", fmt.Errorf("select an API with --group (plugin owns %d groups)", len(manifest.APIs))
+		}
+		for _, api := range manifest.APIs {
+			if group == "" || api.Group == group {
+				return api, manifest.ID, nil
+			}
+		}
+		return app.ManifestData{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
+	}
+	var manifest v1alpha2.AppManifest
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		return app.ManifestData{}, "", fmt.Errorf("read manifest: %w", err)
+	}
+	if manifest.APIVersion != v1alpha2.GroupVersion.String() || manifest.Kind != "AppManifest" {
+		return app.ManifestData{}, "", fmt.Errorf("expected a PluginManifest or an AppManifest with apiVersion %s", v1alpha2.GroupVersion.String())
+	}
+	data, err := manifest.Spec.ToManifestData()
+	if err != nil {
+		return app.ManifestData{}, "", err
+	}
+	if group != "" && group != data.Group {
+		return app.ManifestData{}, "", fmt.Errorf("manifest has no API group %q", group)
+	}
+	return data, "", nil
 }

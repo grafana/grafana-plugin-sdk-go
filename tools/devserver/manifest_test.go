@@ -17,7 +17,7 @@ import (
 )
 
 func TestManifestCapabilities(t *testing.T) {
-	s, err := New("localhost:1", WithManifestFile("../../testapp/pkg/testapp/plugin.api.json"))
+	s, err := New("localhost:1", WithManifestFile("../../testapp/pkg/plugin.api.json"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	response := httptest.NewRecorder()
@@ -28,7 +28,12 @@ func TestManifestCapabilities(t *testing.T) {
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
 	require.True(t, view.Exists)
 	require.True(t, view.Server)
-	require.Equal(t, []manifestRunnableView{{Target: "ticker", Description: "Log and count a tick every 30 seconds."}}, view.Runnables)
+	require.Len(t, view.Runnables, 2)
+	require.Equal(t, "watcher", view.Runnables[0].Target)
+	require.Equal(t, "reconciler", view.Runnables[1].Target)
+	for _, runnable := range view.Runnables {
+		require.NotEmpty(t, runnable.Description)
+	}
 	require.True(t, view.Document.IsValid())
 	seen := map[string]bool{}
 	for _, api := range view.APIs {
@@ -91,7 +96,7 @@ func TestManifestRefresh(t *testing.T) {
 	require.Contains(t, get(200), `"exists":false`)
 	require.NoError(t, os.WriteFile(filename, []byte(`{"broken":true}`), 0600))
 	require.Contains(t, get(422), `"error"`)
-	raw, err := os.ReadFile("../../testapp/pkg/testapp/plugin.api.json")
+	raw, err := os.ReadFile("../../testapp/pkg/plugin.api.json")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filename, raw, 0600)) // #nosec G703 -- filename is inside t.TempDir.
 	require.Contains(t, get(200), `"exists":true`)
@@ -149,7 +154,7 @@ func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
 }
 
 func TestManifestWithoutServerHasNoTesters(t *testing.T) {
-	raw, err := os.ReadFile("../../testapp/pkg/testapp/plugin.api.json")
+	raw, err := os.ReadFile("../../testapp/pkg/plugin.api.json")
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"server": true`)
 	filename := filepath.Join(t.TempDir(), "plugin.api.json")
@@ -174,12 +179,27 @@ func TestManifestWithoutServerHasNoTesters(t *testing.T) {
 }
 
 func TestManifestShowsSkippedRoutes(t *testing.T) {
-	raw, err := os.ReadFile("../../testapp/pkg/testapp/plugin.api.json")
+	raw, err := os.ReadFile("../../testapp/pkg/plugin.api.json")
 	require.NoError(t, err)
 	var document map[string]any
 	require.NoError(t, json.Unmarshal(raw, &document))
-	api := document["spec"].(map[string]any)["apis"].([]any)[0].(map[string]any)["spec"].(map[string]any)
-	version := api["versions"].([]any)[0].(map[string]any)
+	var api map[string]any
+	for _, candidate := range document["spec"].(map[string]any)["apis"].([]any) {
+		spec := candidate.(map[string]any)["spec"].(map[string]any)
+		if spec["group"] == "testapp.ext.grafana.app" {
+			api = spec
+		}
+	}
+	require.NotNil(t, api)
+	var version map[string]any
+	for _, candidate := range api["versions"].([]any) {
+		v := candidate.(map[string]any)
+		if v["name"] == "v1alpha1" {
+			version = v
+			break
+		}
+	}
+	require.NotNil(t, version)
 	paths := version["openapi"].(map[string]any)["paths"].(map[string]any)
 	paths["/bad-route"] = map[string]any{"get": 123}
 	paths["/bad-ref"] = map[string]any{"get": map[string]any{"responses": map[string]any{"200": map[string]any{"$ref": "#/components/responses/Missing"}}}}
@@ -198,7 +218,14 @@ func TestManifestShowsSkippedRoutes(t *testing.T) {
 	require.Len(t, view.Problems, 2)
 	require.Equal(t, "/bad-route", view.Problems[0].Path)
 	require.Equal(t, "/bad-ref", view.Problems[1].Path)
-	require.NotEmpty(t, view.APIs[0].Endpoints)
+	var found bool
+	for _, api := range view.APIs {
+		if api.Version == "v1alpha1" {
+			require.NotEmpty(t, api.Endpoints)
+			found = true
+		}
+	}
+	require.True(t, found)
 	for _, api := range view.APIs {
 		for _, endpoint := range api.Endpoints {
 			require.NotContains(t, endpoint.Path, "/bad-")

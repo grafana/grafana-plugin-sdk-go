@@ -118,7 +118,7 @@ func (g *groupVersionClient) path(r request) (string, error) {
 }
 
 // do sends r and returns the response body. A response outside 2xx is returned as an error from
-// ParseKubernetesError, as is a failure to send the request.
+// ParseAPIError, as is a failure to send the request.
 func (g *groupVersionClient) do(ctx context.Context, spanName string, r request) ([]byte, error) {
 	ctx, span := tracer().Start(ctx, spanName)
 	defer span.End()
@@ -156,7 +156,7 @@ func (g *groupVersionClient) do(ctx context.Context, spanName string, r request)
 	if subresource == "" {
 		subresource = "spec"
 	}
-	logger.Debug("executing kubernetes request", "method", r.method, "url", req.URL.String())
+	logger.Debug("executing resource request", "method", r.method, "url", req.URL.String())
 	start := time.Now()
 	sc := 0
 	raw, err := g.send(req, &sc)
@@ -170,7 +170,7 @@ func (g *groupVersionClient) do(ctx context.Context, spanName string, r request)
 		attribute.String("url.full", req.URL.String()),
 	)
 	if err != nil {
-		err = ParseKubernetesError(raw, sc, err)
+		err = ParseAPIError(raw, sc, err)
 		span.SetStatus(codes.Error, err.Error())
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func (g *groupVersionClient) get(ctx context.Context, identifier resource.Identi
 	if err := requireName(identifier.Name); err != nil {
 		return err
 	}
-	raw, err := g.do(ctx, "kubernetes-get", request{
+	raw, err := g.do(ctx, "resource-get", request{
 		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, resource: resourceName, name: identifier.Name,
 	})
 	if err != nil {
@@ -224,7 +224,7 @@ func (g *groupVersionClient) getMetadata(ctx context.Context, identifier resourc
 	if err := requireName(identifier.Name); err != nil {
 		return nil, err
 	}
-	raw, err := g.do(ctx, "kubernetes-getmetadata", request{
+	raw, err := g.do(ctx, "resource-getmetadata", request{
 		verb: "GET", method: http.MethodGet, namespace: identifier.Namespace, resource: resourceName, name: identifier.Name,
 	})
 	if err != nil {
@@ -257,9 +257,9 @@ func (g *groupVersionClient) create(
 	}
 	buf := &bytes.Buffer{}
 	if err := resource.WriteJSON(buf, obj); err != nil {
-		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
+		return fmt.Errorf("error marshaling resource JSON: %w", err)
 	}
-	raw, err := g.do(ctx, "kubernetes-create", request{
+	raw, err := g.do(ctx, "resource-create", request{
 		verb: "CREATE", method: http.MethodPost, namespace: m.GetNamespace(), resource: resourceName,
 		query: dryRunQuery(opts.DryRun), body: buf,
 	})
@@ -276,7 +276,7 @@ func (g *groupVersionClient) update(
 	into runtime.Object,
 	opts resource.UpdateOptions,
 ) error {
-	return g.put(ctx, "kubernetes-update", resourceName, "", obj, into, opts)
+	return g.put(ctx, "resource-update", resourceName, "", obj, into, opts)
 }
 
 func (g *groupVersionClient) updateSubresource(
@@ -286,7 +286,7 @@ func (g *groupVersionClient) updateSubresource(
 	into runtime.Object,
 	opts resource.UpdateOptions,
 ) error {
-	return g.put(ctx, "kubernetes-update-subresource", resourceName, subresource, obj, into, opts)
+	return g.put(ctx, "resource-update-subresource", resourceName, subresource, obj, into, opts)
 }
 
 func (g *groupVersionClient) put(
@@ -305,7 +305,7 @@ func (g *groupVersionClient) put(
 	}
 	buf := &bytes.Buffer{}
 	if err := resource.WriteJSON(buf, obj); err != nil {
-		return fmt.Errorf("error marshaling kubernetes JSON: %w", err)
+		return fmt.Errorf("error marshaling resource JSON: %w", err)
 	}
 	r := request{
 		verb: "UPDATE", method: http.MethodPut, namespace: m.GetNamespace(), resource: resourceName, name: m.GetName(),
@@ -344,7 +344,7 @@ func (g *groupVersionClient) patch(
 	if opts.Subresource != "" {
 		r.subresource = []string{opts.Subresource}
 	}
-	raw, err := g.do(ctx, "kubernetes-patch", r)
+	raw, err := g.do(ctx, "resource-patch", r)
 	if err != nil {
 		return err
 	}
@@ -383,7 +383,7 @@ func (g *groupVersionClient) delete(ctx context.Context, identifier resource.Ide
 		}
 		r.body = bytes.NewReader(opts)
 	}
-	_, err := g.do(ctx, "kubernetes-delete", r)
+	_, err := g.do(ctx, "resource-delete", r)
 	return err
 }
 
@@ -405,7 +405,7 @@ func (g *groupVersionClient) list(ctx context.Context, namespace, resourceName s
 	if options.ResourceVersion != "" {
 		query.Set("resourceVersion", options.ResourceVersion)
 	}
-	raw, err := g.do(ctx, "kubernetes-list", request{
+	raw, err := g.do(ctx, "resource-list", request{
 		verb: "LIST", method: http.MethodGet, namespace: namespace, resource: resourceName, query: query,
 	})
 	if err != nil {
@@ -441,13 +441,13 @@ func (g *groupVersionClient) customRouteRequest(ctx context.Context, namespace, 
 		r.body = opts.Body
 		defer func() { _ = opts.Body.Close() }()
 	}
-	return g.do(ctx, "kubernetes-custom-route", r)
+	return g.do(ctx, "resource-custom-route", r)
 }
 
 // readInto decodes the JSON object in raw into into.
 func readInto(raw []byte, into runtime.Object) error {
 	if err := resource.ReadJSON(bytes.NewReader(raw), into); err != nil {
-		return fmt.Errorf("unable to convert kubernetes response to resource: %w", err)
+		return fmt.Errorf("unable to convert API response to resource: %w", err)
 	}
 	return nil
 }
@@ -477,7 +477,7 @@ func newClientMetrics(cfg ClientConfig) clientMetrics {
 	return clientMetrics{
 		requestDurations: metrics.Register(prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Namespace:                       cfg.MetricsConfig.Namespace,
-			Subsystem:                       "kubernetes_client",
+			Subsystem:                       "resource_client",
 			Name:                            "request_duration_seconds",
 			Help:                            "Time (in seconds) spent serving HTTP requests.",
 			Buckets:                         metrics.LatencyBuckets,
@@ -487,9 +487,9 @@ func newClientMetrics(cfg ClientConfig) clientMetrics {
 		}, []string{"status_code", "verb", "kind", "subresource"})),
 		totalRequests: metrics.Register(prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name:      "requests_total",
-			Subsystem: "kubernetes_client",
+			Subsystem: "resource_client",
 			Namespace: cfg.MetricsConfig.Namespace,
-			Help:      "Total number of kubernetes requests",
+			Help:      "Total number of resource API requests",
 		}, []string{"status_code", "verb", "kind", "subresource"})),
 	}
 }

@@ -105,6 +105,8 @@ func ManifestGenerator(cfg ManifestGeneratorConfig) *codejen.JennyList[codegen.A
 
 // ManifestGoGeneratorConfig configures the ManifestGoGenerator JennyList.
 type ManifestGoGeneratorConfig struct {
+	// UniqueNames distinguishes manifest symbols when multiple APIs share a package.
+	UniqueNames        bool
 	Package            string
 	IncludeSchemas     bool
 	ProjectRepo        string
@@ -119,6 +121,7 @@ type ManifestGoGeneratorConfig struct {
 func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[codegen.AppManifest] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	g.Append(&jennies.ManifestGoGenerator{
+		UniqueNames:        cfg.UniqueNames,
 		Package:            cfg.Package,
 		IncludeSchemas:     cfg.IncludeSchemas,
 		ProjectRepo:        cfg.ProjectRepo,

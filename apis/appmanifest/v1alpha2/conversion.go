@@ -41,6 +41,16 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 			Served: true,
 			Kinds:  make([]app.ManifestVersionKind, len(version.Kinds)),
 		}
+		if version.Rewrite != nil {
+			if version.Served != nil || len(version.Kinds) > 0 || version.Routes != nil || version.Openapi != nil {
+				return app.ManifestData{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
+			}
+			if *version.Rewrite == "" {
+				return app.ManifestData{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
+			}
+			data.Versions[idx] = app.ManifestVersion{Name: version.Name, Rewrite: *version.Rewrite}
+			continue
+		}
 		if version.Served != nil {
 			v.Served = *version.Served
 		}
@@ -417,6 +427,10 @@ func SpecFromManifestData(data app.ManifestData) (*AppManifestSpec, error) {
 	}
 	// Versions
 	for _, version := range data.Versions {
+		if version.Rewrite != "" {
+			manifestSpec.Versions = append(manifestSpec.Versions, AppManifestManifestVersion{Name: version.Name, Rewrite: &version.Rewrite})
+			continue
+		}
 		ver := AppManifestManifestVersion{
 			Name:   version.Name,
 			Served: &version.Served,

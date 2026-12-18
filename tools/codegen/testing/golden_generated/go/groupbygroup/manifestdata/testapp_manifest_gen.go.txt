@@ -1203,5 +1203,5 @@ var appManifestData = app.ManifestData{
 }
 
 func LocalManifest() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestData)
+	return app.NewEmbeddedManifest(appManifestData.DeepCopy())
 }

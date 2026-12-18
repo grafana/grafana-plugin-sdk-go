@@ -243,6 +243,7 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`plugin.Manifest`). Load plugin.api.json with `plugin.LoadManifest` or `plugin.ReadManifest`; owned groups must equal the ID or end in .ext.grafana.app.", "#background-work-and-health"),
 		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error). Set RunOpts.Manifest to the plugin manifest (load with WithPartialRoutes(report) to omit invalid routes with diagnostics), with Server true for handlers and Runnables matching background tasks; use opts.Run() for an already-built configuration.", "#what-changes"),
+		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
 		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by configure. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
 		rule(p+"/plugin.EnvVarTarget", ActionManual, "Pass `plugin.WithTargets(...)` to `plugin.Run` or `opts.Run`, or set `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),

@@ -10,7 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-func TestParseKubernetesError(t *testing.T) {
+func TestParseAPIError(t *testing.T) {
 	tests := []struct {
 		name        string
 		bytes       []byte
@@ -95,7 +95,7 @@ func TestParseKubernetesError(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := ParseKubernetesError(test.bytes, test.statusCode, test.err)
+			err := ParseAPIError(test.bytes, test.statusCode, test.err)
 			assert.Equal(t, test.expectedErr, err)
 		})
 	}

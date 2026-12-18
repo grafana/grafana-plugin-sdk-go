@@ -258,13 +258,15 @@ appManifestv1alpha2: appManifestKind & {
 		#ManifestVersion: {
 			// Name is the version name string, such as "v1" or "v1alpha1"
 			name: string
+			// Rewrite declares an identical version. Runtime rewriting is not yet supported.
+			rewrite?: string
 			// Served dictates whether this version is served by the API server.
 			// A version cannot be removed from a manifest until it is no longer served.
 			served?: bool | *true
 			// Kinds is a list of all the kinds served in this version.
 			// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
 			// or newly added (and didn't exist for older versions).
-			kinds: [...#ManifestVersionKind]
+			kinds?: [...#ManifestVersionKind]
 			// Routes is a section defining version-level custom resource routes.
 			// These routes are registered at the same level as kinds, and thus should not conflict with existing kinds.
 			// Deprecated: routes are now exposed under the openapi property

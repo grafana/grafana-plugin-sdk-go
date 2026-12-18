@@ -136,7 +136,7 @@ func audienceFor(u *url.URL) string {
 	return defaultAudience
 }
 
-// isGroup reports whether s can be a Kubernetes API group: a DNS subdomain of
+// isGroup reports whether s can be an API group: a DNS subdomain of
 // lowercase letters, digits, "-" and ".".
 func isGroup(s string) bool {
 	if s == "" || len(s) > 253 || s[0] == '.' || s[0] == '-' || s[len(s)-1] == '.' || s[len(s)-1] == '-' {

@@ -23,10 +23,8 @@ var (
 	_ apierrors.APIStatus = (*ServerResponseError)(nil)
 )
 
-// ServerResponseError represents an HTTP error from the kubernetes control plane.
-// It contains the underlying error returned by the kubernetes go client,
-// and the status code returned from the API.
-// It implements the apierrors.APIStatus interface for compatibility with the client-go code.
+// ServerResponseError contains an HTTP status code and the underlying request error.
+// It implements apierrors.APIStatus for callers that inspect API status details.
 type ServerResponseError struct {
 	err        error
 	statusCode int32
@@ -42,7 +40,7 @@ func NewServerResponseError(err error, statusCode int32) *ServerResponseError {
 	}
 }
 
-// Error returns the Error() of the underlying kubernetes client error
+// Error returns the Error() of the underlying request error
 func (s *ServerResponseError) Error() string {
 	return s.statusMsg
 }
@@ -59,15 +57,15 @@ func (s *ServerResponseError) Status() metav1.Status {
 	}
 }
 
-// Unwrap returns the underlying kubernetes go client error
+// Unwrap returns the underlying request error
 func (s *ServerResponseError) Unwrap() error {
 	return s.err
 }
 
-// ParseKubernetesError parses the error response from the Kubernetes API server.
-// It will try to parse the body or the error into a standard Kubernetes API error type,
+// ParseAPIError parses an API error response.
+// It will try to parse the body or the error into a standard API status error,
 // and will fall back to returning a ServerResponseError otherwise.
-func ParseKubernetesError(responseBytes []byte, statusCode int, err error) error {
+func ParseAPIError(responseBytes []byte, statusCode int, err error) error {
 	if len(responseBytes) > 0 {
 		var parsed metav1.Status
 		// If we can parse the response body, use the error contained there instead, because it's clearer
@@ -89,7 +87,7 @@ func ParseKubernetesError(responseBytes []byte, statusCode int, err error) error
 	}
 
 	if statusCode == 0 {
-		// Usually k8s returns 0 when the server timed out the request
+		// A zero status means no HTTP response was received
 		// before the proper error (including proper status code) could be returned.
 		// In this case, we should return a generic 503 error (since the semantics are the same).
 		return NewServerResponseError(err, http.StatusServiceUnavailable)
@@ -102,7 +100,7 @@ func ParseKubernetesError(responseBytes []byte, statusCode int, err error) error
 	return err
 }
 
-// StatusFromError returns the API status error if it is a Kubernetes API error,
+// StatusFromError returns the API status error if the error implements apierrors.APIStatus,
 // or falls back to a generic error with the status code 500.
 func StatusFromError(err error) (apierrors.APIStatus, bool) {
 	if err == nil {

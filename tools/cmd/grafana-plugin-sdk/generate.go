@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,7 +12,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 const (
@@ -31,7 +33,7 @@ func setupGenerateCmd() {
 	// Don't show "usage" information when an error is returned form the command,
 	// because our errors are not command-usage-based
 	generateCmd.SilenceUsage = true
-	generateCmd.Flags().String(pluginDirFlag, "", "Directory with plugin.json: write the generated AppManifests into its plugin.api.json, creating it if missing")
+	generateCmd.Flags().String(pluginDirFlag, "", "Directory with plugin.json: validate compatibility and write the generated plugin.api.json")
 }
 
 //nolint:funlen,revive,gocyclo
@@ -73,6 +75,13 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
+	if pluginDir != "" {
+		if !cfg.Definitions.GenManifest {
+			return fmt.Errorf("--%s requires definitions.genManifest: true", pluginDirFlag)
+		}
+		cfg.Definitions.PluginManifestPath = filepath.Join(pluginDir, "plugin.api.json")
+	}
+
 	switch v := genSrc.(type) {
 	case *cuekind.Cue:
 		parser, err := cuekind.NewParser(v,
@@ -86,6 +95,12 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 			return err
 		}
 
+		if pluginDir != "" {
+			if err := validateGeneratedPluginManifest(pluginDir, files); err != nil {
+				return err
+			}
+		}
+
 		for _, f := range files {
 			err = writeFile(f.RelativePath, f.Data)
 			if err != nil {
@@ -97,11 +112,6 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		}
 		if err = removeStaleGeneratedFiles(files, cfg); err != nil {
 			return err
-		}
-		if pluginDir != "" {
-			if err = updatePluginManifest(pluginDir, files, cfg); err != nil {
-				return err
-			}
 		}
 
 		// Jennies that need to be run post-file-write.
@@ -128,9 +138,28 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 
 //nolint:funlen,goconst
 func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files, error) {
-	generatorForManifest, err := codegen.NewGenerator(parser.ManifestParser())
+	if cfg.Definitions.ManifestFileName != "" { //nolint:staticcheck // Reject the legacy setting with migration guidance.
+		return nil, fmt.Errorf("definitions.manifestFileName is no longer supported; use definitions.pluginManifestPath for plugin.api.json")
+	}
+	apis, err := parser.PluginManifestParser().Parse(cfg.ManifestSelectors...)
 	if err != nil {
 		return nil, err
+	}
+	generatorForManifest, err := codegen.NewGenerator(parser.PluginManifestParser())
+	if err != nil {
+		return nil, err
+	}
+
+	if cfg.Codegen.GoEnabled && len(apis) > 1 {
+		names := make(map[string]string, len(apis))
+		for _, api := range apis {
+			group := api.Properties().FullGroup
+			name := templates.ManifestNameSuffix(group)
+			if previous, exists := names[name]; exists {
+				return nil, fmt.Errorf("API groups %q and %q generate the same Go manifest name %q", previous, group, name)
+			}
+			names[name] = group
+		}
 	}
 
 	// The go module path is only needed when go code is generated. A frontend-only project with
@@ -159,13 +188,24 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 			resourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.GoGenPath, f.RelativePath)
 		}
 	}
-	tsResourceFiles, err := generatorForManifest.Generate(cuekind.TypeScriptResourceGenerator(), cfg.ManifestSelectors...)
-	if err != nil {
-		return nil, err
+	var tsResourceFiles codejen.Files
+	if cfg.Codegen.TsEnabled {
+		for _, api := range apis {
+			files, err := cuekind.TypeScriptResourceGenerator().Generate(api)
+			if err != nil {
+				return nil, err
+			}
+			dir := cfg.Codegen.TsGenPath
+			if len(apis) > 1 {
+				dir = filepath.Join(dir, api.Properties().FullGroup)
+			}
+			for i := range files {
+				files[i].RelativePath = filepath.Join(dir, files[i].RelativePath)
+			}
+			tsResourceFiles = append(tsResourceFiles, files...)
+		}
 	}
-	for i, f := range tsResourceFiles {
-		tsResourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.TsGenPath, f.RelativePath)
-	}
+
 	// Manifest
 	var goManifestFiles codejen.Files
 	if cfg.Codegen.GoEnabled {
@@ -182,6 +222,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 
 		goManifestFiles, err = generatorForManifest.Generate(cuekind.ManifestGoGenerator(cuekind.ManifestGoGeneratorConfig{
 			Package:            manifestPkg,
+			UniqueNames:        len(apis) > 1,
 			IncludeSchemas:     cfg.Definitions.ManifestSchemas,
 			ProjectRepo:        goModule,
 			GoGenPath:          goModGenPath,
@@ -194,41 +235,50 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 		for i, f := range goManifestFiles {
 			goManifestFiles[i].RelativePath = filepath.Join(cfg.Codegen.GoGenPath, f.RelativePath)
 		}
-	}
-
-	// App manifest
-	var manifestFiles codejen.Files
-	if cfg.Definitions.GenManifest {
-		// One manifest is generated per manifest selector, and a fixed filename would make
-		// every one of them collide on the same path, so reject the combination up-front.
-		if cfg.Definitions.ManifestFileName != "" && len(cfg.ManifestSelectors) > 1 {
-			return nil, fmt.Errorf("definitions.manifestFileName cannot be used with multiple "+
-				"manifestSelectors (%d configured): all manifests would be written to %q",
-				len(cfg.ManifestSelectors), cfg.Definitions.ManifestFileName)
-		}
-
-		manifestFiles, err = generatorForManifest.Generate(cuekind.ManifestGenerator(cuekind.ManifestGeneratorConfig{
-			Extension:      cfg.Definitions.Encoding,
-			FileName:       cfg.Definitions.ManifestFileName,
-			IncludeSchemas: cfg.Definitions.ManifestSchemas,
-		}), cfg.ManifestSelectors...)
+		pluginFiles, err := generatePluginManifestGo(parser, cfg, manifestPath, manifestPkg, goModule, goModGenPath, len(apis) > 1)
 		if err != nil {
 			return nil, err
 		}
-		seenManifestPaths := make(map[string]struct{}, len(manifestFiles))
-		for i, f := range manifestFiles {
-			manifestFiles[i].RelativePath = filepath.Join(cfg.Definitions.Path, f.RelativePath)
-			if _, dup := seenManifestPaths[manifestFiles[i].RelativePath]; dup {
-				return nil, fmt.Errorf("multiple app manifests would be written to the same file %q", manifestFiles[i].RelativePath)
-			}
-			seenManifestPaths[manifestFiles[i].RelativePath] = struct{}{}
-		}
+		goManifestFiles = append(goManifestFiles, pluginFiles...)
 	}
 
 	allFiles := append(make(codejen.Files, 0), resourceFiles...)
 	allFiles = append(allFiles, tsResourceFiles...)
-	allFiles = append(allFiles, manifestFiles...)
 	allFiles = append(allFiles, goManifestFiles...)
+	return appendPluginManifestFiles(allFiles, parser, cfg)
+}
+
+func appendPluginManifestFiles(allFiles codejen.Files, parser *cuekind.Parser, cfg *config.Config) (codejen.Files, error) {
+	if !cfg.Definitions.GenManifest {
+		return allFiles, nil
+	}
+
+	selectors := cfg.ManifestSelectors
+	if len(selectors) == 0 {
+		selectors = []string{cuekind.DefaultManifestSelector}
+	}
+	if cfg.Definitions.PluginManifestPath != "" && len(selectors) > 1 {
+		return nil, fmt.Errorf("definitions.pluginManifestPath requires a single PluginManifest selector")
+	}
+	for _, selector := range selectors {
+		raw, err := parser.PluginManifestJSON(selector, cfg.Definitions.ManifestSchemas)
+		if err != nil {
+			return nil, err
+		}
+		output := cfg.Definitions.PluginManifestPath
+		if output == "" {
+			output = filepath.Join(cfg.Definitions.Path, "plugin.api.json")
+			if len(selectors) > 1 {
+				output = filepath.Join(cfg.Definitions.Path, selector, "plugin.api.json")
+			}
+		}
+		for _, file := range allFiles {
+			if filepath.Clean(file.RelativePath) == filepath.Clean(output) {
+				return nil, fmt.Errorf("plugin manifest output conflicts with generated file %q", output)
+			}
+		}
+		allFiles = append(allFiles, codejen.File{RelativePath: output, Data: raw})
+	}
 	return allFiles, nil
 }
 
@@ -237,7 +287,7 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 	if err != nil {
 		return nil, err
 	}
-	generator, err := codegen.NewGenerator[codegen.AppManifest](parser.ManifestParser())
+	generator, err := codegen.NewGenerator[codegen.AppManifest](parser.PluginManifestParser())
 	if err != nil {
 		return nil, err
 	}
@@ -248,25 +298,23 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 	return generator.Generate(cuekind.PostResourceGenerationGenerator(repo, relativePath, cfg.GroupKinds()), cfg.ManifestSelectors...)
 }
 
-// updatePluginManifest writes the AppManifest files this run generated into plugin.api.json in
-// pluginDir (see manifest.Update), and for now also to app-sdk-manifest.json (see
-// writeAppSDKManifest).
-func updatePluginManifest(pluginDir string, files codejen.Files, cfg *config.Config) error {
-	if !cfg.Definitions.GenManifest {
-		return fmt.Errorf("--%s needs the AppManifest files: set definitions.genManifest to true", pluginDirFlag)
-	}
-	if cfg.Definitions.Encoding != "json" {
-		return fmt.Errorf("--%s needs JSON AppManifest files: set definitions.encoding to \"json\"", pluginDirFlag)
-	}
-	var apis []string
-	for _, f := range files {
-		if filepath.Dir(f.RelativePath) == filepath.Clean(cfg.Definitions.Path) && filepath.Ext(f.RelativePath) == ".json" {
-			apis = append(apis, f.RelativePath)
+// validateGeneratedPluginManifest checks compatibility before any generated files are written.
+func validateGeneratedPluginManifest(pluginDir string, files codejen.Files) error {
+	target := filepath.Join(pluginDir, "plugin.api.json")
+	for _, file := range files {
+		if filepath.Clean(file.RelativePath) != filepath.Clean(target) {
+			continue
 		}
+		manifest, err := plugin.ReadManifest(bytes.NewReader(file.Data))
+		if err != nil {
+			return err
+		}
+		legacy, err := os.Open(filepath.Join(pluginDir, "plugin.json")) // #nosec G304 -- pluginDir is the directory explicitly selected by the CLI caller.
+		if err != nil {
+			return err
+		}
+		defer legacy.Close() //nolint:errcheck
+		return manifest.ValidatePluginJSON(legacy)
 	}
-	fmt.Printf(" * Updating %s\n", filepath.Join(pluginDir, "plugin.api.json"))
-	if err := manifest.Update(pluginDir, apis...); err != nil {
-		return err
-	}
-	return writeAppSDKManifest(pluginDir, apis)
+	return fmt.Errorf("no generated PluginManifest for %s", target)
 }

@@ -88,7 +88,7 @@ Or let `dev` start the plugin, when no debugger is needed. In this repository, t
 
 ```sh
 cd testapp
-go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/testapp/plugin.api.json
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/plugin.api.json
 ```
 
 In a plugin's own directory:

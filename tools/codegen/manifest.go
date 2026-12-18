@@ -21,6 +21,8 @@ type AppManifest interface {
 }
 
 type AppManifestProperties struct {
+	// VersionRewrites are manifest-only aliases; no code is generated for them.
+	VersionRewrites map[string]string `json:"-"`
 	// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
 	// Custom embedding builders omit their entry and define their content version in Go.
 	Embed            map[string]ResourceEmbed              `json:"embed,omitempty"`

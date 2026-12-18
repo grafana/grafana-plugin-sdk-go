@@ -20,8 +20,8 @@ const defaultKindsPath = "kinds"
 // Generate is the namespace of the code generation targets.
 type Generate mg.Namespace
 
-// Kinds generates the code for the plugin's kinds and, for an app plugin, writes their
-// AppManifests into plugin.api.json, creating it if missing. It runs
+// Kinds generates code and, for an app plugin, writes the CUE PluginManifest to
+// plugin.api.json after checking compatibility with plugin.json. It runs
 // `grafana-plugin-sdk generate --source kinds --plugin-dir src`. Config.KindsPath and
 // Config.PluginJSONPath, set in the before-build callback, select other directories.
 func (Generate) Kinds() error {

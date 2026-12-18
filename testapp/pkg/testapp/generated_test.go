@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
 )
 
 // The generated route parameter objects copy their parameters.
@@ -46,7 +46,7 @@ func TestRouteClientSendsQuery(t *testing.T) {
 	require.NoError(t, err)
 	_, err = routes.GetHello(t.Context(), "default", testappv1.GetHelloRequest{})
 	require.NoError(t, err)
-	const hello = "/apis/testapp.ext.grafana.app/v1/namespaces/default/hello"
+	const hello = "/apis/testapp.ext.grafana.app/v1alpha1/namespaces/default/hello"
 	require.Equal(t, []string{hello, hello}, paths)
 	require.Equal(t, []url.Values{{"name": {"grafana"}}, {}}, queries)
 }

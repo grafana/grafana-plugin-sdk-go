@@ -60,7 +60,8 @@ Without a launch option, `GF_APP_TARGET` selects targets and defaults to `all`.
 than once, the last selection wins.
 
 `apis` is an array, which can be empty. Each group must equal the plugin ID
-(for its settings API) or be a valid DNS subdomain ending in `.ext.grafana.app`.
+(for its settings API), equal `<pluginID>.datasource.grafana.app`, or be a valid DNS
+subdomain ending in `.ext.grafana.app`.
 Group names must be unique. Dependency groups in an AppManifest's permissions
 are not owned groups and do not have this restriction.
 
@@ -204,39 +205,152 @@ Build preparation and `ValidatePluginJSON` remain strict. The devserver uses par
 and generation to show valid endpoints alongside a **Skipped routes** list with no Test buttons.
 Files are never rewritten by partial loading.
 
+## CUE generation
+
+The `generate` command accepts plugin declarations, with `plugin` as the default
+entry point. Put generation settings in a sibling `config.cue` at the CUE package
+root, such as `kinds/config.cue`. The default configuration selector is `config`;
+`config.manifestSelectors` defaults to `["plugin"]`.
+
+The authoring model does not need `apiVersion`, `kind` or `spec`. In `plugin.cue`:
+
+```cue
+package kinds
+
+plugin: {
+    id: "example-app"
+    server: true
+    apis: {
+        "example.ext.grafana.app": {
+            v1: kinds: [widget]
+        }
+    }
+    runnable: [{
+        target: "watcher"
+        description: "Observe changes in an upstream service."
+    }]
+}
+```
+
+In `config.cue`:
+
+```cue
+package kinds
+
+config: {
+    codegen: {
+        goGenPath: "pkg/apis"
+        tsEnabled: false
+    }
+    definitions: pluginManifestPath: "src/plugin.api.json"
+}
+```
+
+The generator adds the `plugins.grafana.app/v1alpha1` PluginManifest envelope.
+Configuration is omitted from JSON. `config.codegen.goEnabled` and
+`config.codegen.tsEnabled` default to true and control generation for the whole
+plugin; kind-specific settings can further restrict generation.
+
+API map keys are quoted group names. Each value can list versions directly.
+For group-level options, use an explicit API declaration with `versions`,
+`appName`, `roles`, or `preferredVersion`. The map key sets the group; an explicit
+`groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`
+or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order. Multi-API Go manifest filenames use the full
+group name. If API groups share a short package name, their generated package
+paths use the full group with punctuation replaced by underscores. TypeScript
+output adds a full group folder when multiple APIs are generated:
+`<tsGenPath>/<group>/<kind>/<version>/`. Single-API TypeScript paths are unchanged.
+
+A version can merge paths and schemas from a saved OpenAPI 3.0 document:
+
+```cue
+v1alpha1: exampleV1alpha1 & {importOpenAPIFile: "v0alpha1.openapi.json"}
+```
+
+Use CUE's `&` and a quoted filename, relative to the CUE package directory.
+JSON and YAML are supported. Imported operations override matching CUE operations;
+other operations are retained. Imported schemas are included in the manifest,
+without generating extra Go or TypeScript types. Missing or malformed files fail generation.
+
+To mark a preferred version where it is declared, define a reusable CUE value:
+
+```cue
+preferredVersion: {preferred: true}
+
+plugin: apis: {
+    "example.ext.grafana.app": {
+        v1: exampleV1 & preferredVersion
+        v1alpha1: exampleV1alpha1
+    }
+}
+```
+
+Generation fails if more than one version in a group has `preferred: true`.
+An explicit group-level `preferredVersion` must agree with the marker. Without
+a marker, the existing explicit selection or default version selection applies.
+The marker is authoring-only; output uses AppManifest's existing `preferredVersion`.
+
+Generation replaces the CUE API declarations with independently versioned
+AppManifest documents in the output. Plugin properties and runnable descriptions
+come from the root; runnable targets must match the Go implementations.
+Leader election is not configured or managed by the SDK yet.
+
+A version can declare an identical, manifest-only alias:
+
+```cue
+plugin: apis: {
+    "example.ext.grafana.app": {
+        v1alpha1: exampleV1alpha1
+        v0alpha1: {rewrite: v1alpha1}
+    }
+}
+```
+
+The output version is `{"name":"v0alpha1","rewrite":"v1alpha1"}`. No types,
+clients, or schemas are generated for the alias. The target must be a concrete
+version in the same group; missing targets, self-references, rewrite chains, and
+extra alias properties fail generation. A quoted target name is also accepted.
+Rewrite versions cannot be preferred. Runtime request rewriting is not yet
+supported, so aliases expose no testable endpoints in the devserver.
+
+When Go generation is enabled, the manifest package also exports:
+
+```go
+func LocalPluginManifest() plugin.Manifest
+```
+
+It constructs a Go literal and copies the existing generated API data, without
+embedding or parsing a second JSON manifest. Validation happens during generation
+and in `Run`; each call returns independent mutable data. It includes plugin properties, APIs, runnables, and
+rewrite declarations. It is generated even when manifest JSON output is disabled.
+`LocalManifest()` remains available for the AppManifest and also returns an
+independent copy. With multiple APIs, its name includes the API group to avoid
+collisions (for example `LocalManifestExampleExtGrafanaApp`). With multiple plugin
+selectors, each plugin helper is placed in its own selector subdirectory to keep
+the function names distinct.
+
+With `definitions.genManifest: true` (the default), generation writes only
+`plugin.api.json`, containing the versioned AppManifest documents for all APIs.
+Separate AppManifest JSON files are not emitted. Plugin properties in `spec` retain
+the CUE declaration order. Embedded API documents use the AppManifest field order. The default plugin output is
+`<definitions.path>/plugin.api.json`. With multiple selected roots it is
+`<definitions.path>/<selector>/plugin.api.json`; an explicit `pluginManifestPath`
+requires a single root. Invalid roots fail before files are written, including
+when manifest output is disabled. AppManifest wire formats are unchanged.
+
 ## Keeping plugin.api.json current
 
-Code generation keeps the APIs of the plugin's kinds in `plugin.api.json`:
+`mage generate:kinds` invokes `generate --source kinds --plugin-dir src` for app
+plugins. `--plugin-dir` writes the CUE PluginManifest to that directory and checks
+it against `plugin.json` before writing any generated files. It requires manifest
+output to be enabled and one plugin root. All plugin properties come from CUE;
+include the settings API and legacy route coverage required by plugin.json.
 
-```sh
-mage generate:kinds
-# Or, without a Magefile:
-go tool grafana-plugin-sdk generate --source kinds --plugin-dir src
-```
-
-With `--plugin-dir`, `generate` writes each AppManifest it generates into `src/plugin.api.json`.
-It replaces the API with the same group and adds a new group after the others. The rest of the
-file stays as written, such as `spec.runnable`, `spec.permissions` and the settings API. When the
-file is missing, `generate` creates it from plugin.json, as the build does. The result must load
-and match plugin.json, or the file is left unchanged and `generate` fails. The file is written only
-when it changes. `--plugin-dir` needs `definitions.genManifest: true` and the JSON encoding in
-`kinds/config.cue`. `mage generate:kinds` passes `--plugin-dir src` for app plugins.
-
-For now, `--plugin-dir` also copies the AppManifest to `src/app-sdk-manifest.json`, which Grafana
-reads until it reads the APIs from `plugin.api.json`. Configs scaffolded by create-plugin already
-write the AppManifest there (`definitions.path: "src"`, `manifestFileName:
-"app-sdk-manifest.json"`), so nothing is copied. The file holds one AppManifest: when a run
-generates several, it is not written. An existing file for another API group is an error.
-
-Commit `plugin.api.json` with the generated code. To write AppManifest files generated elsewhere
-into it, run:
-
-```sh
-grafana-plugin-sdk manifest --plugin-dir src --update \
-  --app-manifest path/to/app-manifest.json
-```
-
-The same step is available as `tools/v3/manifest.Update(pluginDir, appManifestFiles...)`.
+Generation removes obsolete generated code in the kind/version directories it
+writes. It does not emit separate AppManifest JSON files or app-sdk-manifest.json.
+For manifests produced elsewhere, `manifest --plugin-dir src --update
+--app-manifest <file>` and `tools/manifest.Update` remain available to replace
+individual APIs while preserving other plugin properties.
 
 ## Build-time preparation
 
@@ -248,8 +362,8 @@ it. Invalid or incompatible files fail the build; they never trigger derivation.
 When the file is absent, the build derives the settings API from plugin.json,
 appends any files explicitly listed in `Config.AppManifestFiles`, validates the
 result, and publishes plugin.api.json atomically. Existing app-sdk-manifest.json
-files are kept. Their generation remains the responsibility of the existing
-codegen step; run it before manifest preparation.
+files are kept. They can still be supplied by external migration tooling; the CUE generator
+now writes only plugin.api.json.
 
 Other build systems, including frontend-only builds, can run:
 

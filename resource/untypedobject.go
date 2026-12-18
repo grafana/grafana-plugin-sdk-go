@@ -16,7 +16,7 @@ var (
 	_ ListObject     = &UntypedList{}
 )
 
-// UntypedObject implements Object and represents a generic implementation of an instance of any kubernetes Kind.
+// UntypedObject implements runtime.Object for a resource of any kind.
 type UntypedObject struct {
 	metav1.TypeMeta
 	metav1.ObjectMeta `json:"metadata"`
@@ -82,7 +82,7 @@ func (u *UntypedObject) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSONTo writes the object as Kubernetes-style JSON. It encodes with enc's options,
+// MarshalJSONTo writes the object as resource JSON. It encodes with enc's options,
 // so WriteJSON can write secure values in plaintext.
 func (u *UntypedObject) MarshalJSONTo(enc *jsontext.Encoder) error {
 	m := make(map[string]any)
