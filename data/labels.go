@@ -2,14 +2,18 @@ package data
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"hash/fnv"
 	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"unsafe"
 
 	jsoniter "github.com/json-iterator/go"
+
+	"github.com/grafana/grafana-plugin-sdk-go/internal/sdkjson"
 )
 
 // Labels are used to add metadata to an object.  The JSON will always be sorted keys
@@ -148,6 +152,28 @@ func LabelsFromString(s string) (Labels, error) {
 
 // MarshalJSON marshals Labels to JSON.
 func (l Labels) MarshalJSON() ([]byte, error) {
+	if !sdkjson.V2() {
+		return iterMarshalLabels(l)
+	}
+	return sdkjson.Marshal(l.marshalJSONTo, jsonV2Options)
+}
+
+func (l Labels) marshalJSONTo(enc *jsontext.Encoder) error {
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	for _, k := range slices.Sorted(maps.Keys(l)) {
+		if err := enc.WriteToken(jsontext.String(k)); err != nil {
+			return err
+		}
+		if err := enc.WriteToken(jsontext.String(l[k])); err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndObject)
+}
+
+func iterMarshalLabels(l Labels) ([]byte, error) {
 	cfg := jsoniter.ConfigCompatibleWithStandardLibrary
 	stream := cfg.BorrowStream(nil)
 	defer cfg.ReturnStream(stream)
@@ -191,6 +217,10 @@ func (codec *dataLabelsCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream
 	v := (*Labels)(ptr)
 	if v == nil {
 		stream.WriteNil()
+		return
+	}
+	if sdkjson.V2() {
+		sdkjson.IterWriteV2(stream, v.marshalJSONTo, jsonV2Options)
 		return
 	}
 	writeLabelsJSON(*v, stream)

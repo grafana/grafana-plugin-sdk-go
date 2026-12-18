@@ -25,22 +25,29 @@ func NewManager(instanceManager instancemgmt.InstanceManager) *Manager {
 	return &Manager{InstanceManager: instanceManager}
 }
 
+func instanceErrorResponse(err error, queries []backend.DataQuery) (string, backend.ErrorSource, bool) {
+	if len(queries) == 0 {
+		// shouldn't be possible, but just in case
+		return "", "", false
+	}
+	esErr, ok := errors.AsType[backend.ErrorWithSource](err)
+	if !ok { // not an errorsource error, return opaquely
+		return "", "", false
+	}
+	return queries[0].RefID, esErr.ErrorSource(), true
+}
+
 func (m *Manager) QueryData(ctx context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
 	h, err := m.Get(ctx, req.PluginContext)
 	if err != nil {
-		if len(req.Queries) == 0 {
-			// shouldn't be possible, but just in case
-			return nil, err
-		}
-		var esErr backend.ErrorWithSource
-		ok := errors.As(err, &esErr)
-		if !ok { // not an errorsource error, return opaquely
+		refID, source, ok := instanceErrorResponse(err, req.Queries)
+		if !ok {
 			return nil, err
 		}
 		resp := backend.NewQueryDataResponse()
-		resp.Responses[req.Queries[0].RefID] = backend.DataResponse{
+		resp.Responses[refID] = backend.DataResponse{
 			Error:       err,
-			ErrorSource: esErr.ErrorSource(),
+			ErrorSource: source,
 		}
 		return resp, nil
 	}
@@ -53,7 +60,11 @@ func (m *Manager) QueryData(ctx context.Context, req *backend.QueryDataRequest) 
 func (m *Manager) QueryChunkedData(ctx context.Context, req *backend.QueryChunkedDataRequest, w backend.ChunkedDataWriter) error {
 	h, err := m.Get(ctx, req.PluginContext)
 	if err != nil {
-		return err
+		refID, _, ok := instanceErrorResponse(err, req.Queries)
+		if !ok {
+			return err
+		}
+		return w.WriteError(ctx, refID, 0, err)
 	}
 	if ds, ok := h.(backend.QueryChunkedDataHandler); ok {
 		return ds.QueryChunkedData(ctx, req, w)

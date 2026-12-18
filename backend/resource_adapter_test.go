@@ -160,7 +160,7 @@ func TestCallResource(t *testing.T) {
 		handlers := Handlers{
 			CallResourceHandler: &testCallResourceWithHeaders{},
 		}
-		handlerWithMw, err := HandlerFromMiddlewares(handlers, newHeaderMiddleware())
+		handlerWithMw, err := HandlerFromMiddlewares(handlers, NewHeaderMiddleware())
 		require.NoError(t, err)
 		adapter := newResourceSDKAdapter(handlerWithMw)
 		err = adapter.CallResource(&pluginv2.CallResourceRequest{
