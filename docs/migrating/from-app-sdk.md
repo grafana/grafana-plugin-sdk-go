@@ -117,7 +117,7 @@ annotation keys.
 | app-sdk | v3 |
 | --- | --- |
 | `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status, subresources and the Grafana annotation helpers. |
-| `kind.Codec(resource.KindEncodingJSON)`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. `resource.Kind` has only its `Schema`. |
+| `kind.Codec(resource.KindEncodingJSON)`, `resource.KindEncodingYAML`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. `resource.Kind` has only its `Schema`. A plugin reads and writes no other encoding: YAML and the rest belong to Grafana's router. |
 | `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` |
 | `obj.GetStaticMetadata().FullIdentifier()` | `resource.FullIdentifierOf(obj)` |
 | `obj.GetStaticMetadata().Kind` (`.Group`, `.Version`) | `obj.GroupVersionKind().Kind` on a generated kind, or `GetGroupVersionKind()` on the accessor |
