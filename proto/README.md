@@ -34,11 +34,12 @@ rules, unlike pluginv2:
 
 ## Regenerating Go code
 
-Install `buf`, `protoc-gen-go` and `protoc-gen-go-grpc`, at the versions
-recorded at the top of the generated files:
+Install Buf 1.76.0, matching CI and supporting protobuf edition 2024. Install
+`protoc-gen-go` and `protoc-gen-go-grpc` at the versions recorded at the top of
+the generated files:
 
 ```sh
-go install github.com/bufbuild/buf/cmd/buf@latest
+go install github.com/bufbuild/buf/cmd/buf@v1.76.0
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
 go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
 ```
