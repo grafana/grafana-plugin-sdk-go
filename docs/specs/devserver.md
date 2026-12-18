@@ -31,7 +31,7 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Network | Localhost only. The dev server listens only on loopback addresses, and connects only to a plugin on one (`devserver.CheckLoopback`). |
 | Authentication | Insecure. The plugin runs with `GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true`, so it reads a token's claims without checking its signature, audience or namespace. The UI edits the token's claims as JSON, and the dev server signs them as given with an ES256 key it creates at startup (the plugin still checks the JWT type and expiry). Sending no token is an option. |
 | Manifest discovery | Deferred. `DiscoveryService.ListManifests` comes later; until then the dev server needs no manifest. |
-| First features | The health check (`HealthService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`QueryChunkedData.QueryChunkedData`) and routes (`RouteService.CallRoute`), then admission (`AdmissionService.AdmissionReview`) and conversion (`ConversionService.ConvertObjects`). |
+| First features | The health check (`HealthService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`DataService.QueryChunkedData`) and routes (`RouteService.CallRoute`), then admission (`AdmissionService.AdmissionReview`) and conversion (`ConversionService.ConvertObjects`). |
 | Streaming | Queries and routes stream their responses. The dev server writes each chunk to the browser as newline-delimited JSON as soon as it arrives, so the UI shows chunks as the plugin sends them. Closing the request cancels the call to the plugin. |
 | Friendly request shapes | Health checks, queries, routes, admission and conversion take JSON shaped for people, not raw protobuf JSON: objects and query models are JSON rather than base64, times can be relative (`now-1h`), a route is the method and URL path Grafana would pass, with the parent resource as JSON, and the dev server reads the group, version, namespace and resource from the path, kinds default to the objects' `apiVersion` and `kind`, and a health check's or query's resource is the object, whose identity the dev server reads from its metadata. |
 | UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
@@ -123,7 +123,7 @@ The UI uses a JSON API, which also works with `curl`. Every response, the UI's f
 | `POST /api/metrics` | `MetricsService.CollectMetrics` |
 | `POST /api/admission` | `AdmissionService.AdmissionReview` |
 | `POST /api/conversion` | `ConversionService.ConvertObjects` |
-| `POST /api/query` | `QueryChunkedData.QueryChunkedData`, streamed |
+| `POST /api/query` | `DataService.QueryChunkedData`, streamed |
 | `POST /api/route` | `RouteService.CallRoute`, streamed |
 
 The `POST` endpoints take `{"request": <the request message as protobuf JSON>, "accessToken": <claims>}`.
@@ -339,7 +339,7 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [x] Metrics: `POST /api/metrics` and the Metrics section; the token editor is shared by all calls.
 - [ ] A CI check that `tools/devserver/ui/dist` matches the sources, and a mage target that builds it.
 - [x] Queries: `POST /api/query`, streamed, and the Query section, which shows chunks as they arrive.
-  The SDK serves `QueryChunkedData` for an App that implements `pluginproto.QueryChunkedDataServer`.
+  The SDK serves `QueryChunkedData` for an App that implements `pluginproto.DataServiceServer`.
 - [x] Routes: `POST /api/route`, streamed, and the Route section.
 - [x] Admission and conversion: `POST /api/admission` and `POST /api/conversion`, and their sections.
   They showed that `appadapter` dropped the status code and reason of a `resource.AdmissionError`;

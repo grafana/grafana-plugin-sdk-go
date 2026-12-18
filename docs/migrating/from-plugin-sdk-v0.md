@@ -89,7 +89,7 @@ The query adapter requires the streaming `QueryChunkedData` signature; a v0 unar
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |
 | `backend.CallResourceHandler` | `RunOpts.Handlers.CallRoute`, optionally using `routes.NewHandler(http.Handler)` |
 | `backend.CheckHealthHandler` | `RunOpts.Handlers.CheckHealth` |
-| `backend.QueryDataHandler` | `RunOpts.Handlers.QueryChunkedData`, implementing `pluginproto.QueryChunkedDataServer`. |
+| `backend.QueryDataHandler` | `RunOpts.Handlers.QueryChunkedData`, implementing `pluginproto.DataServiceServer`. |
 | `backend.StreamHandler` | No v3 service yet: report it. |
 | `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
 | `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Run`. Report any middleware the plugin adds. |

@@ -68,7 +68,7 @@ type testServerOptions struct {
 	RouteServer      pluginproto.RouteServiceServer
 	HealthServer     pluginproto.HealthServiceServer
 	MetricsServer    pluginproto.MetricsServiceServer
-	DataServer       pluginproto.QueryChunkedDataServer
+	DataServer       pluginproto.DataServiceServer
 
 	Authenticator authn.Authenticator
 

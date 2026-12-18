@@ -11,18 +11,13 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 func TestQueryChunkedData(t *testing.T) {
-	setup := newConfig(t)
-	setup.Handlers.QueryChunkedData = plugin.QueryChunkedDataHandlerFunc((&handlers{}).QueryChunkedData)
-	c := serveWithOptions(t, setup)
+	c := serve(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	before := counterValue(t, "testapp_queries_total")
@@ -83,9 +78,7 @@ func TestQueryChunkedData(t *testing.T) {
 }
 
 func TestQuerySettings(t *testing.T) {
-	setup := newConfig(t)
-	setup.Handlers.QueryChunkedData = plugin.QueryChunkedDataHandlerFunc((&handlers{}).QueryChunkedData)
-	c := serveWithOptions(t, setup)
+	c := serve(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	query := func(settings *pluginproto.ResourceObject) []*pluginproto.QueryChunkedDataResponse {
@@ -134,20 +127,23 @@ func TestQuerySettings(t *testing.T) {
 	})
 }
 
-// The runtime registers a data adapter even when neither it nor the direct
-// handlers implement queries. Both scoped and unscoped requests are unimplemented.
-func TestQueryChunkedDataWithoutQueryHandler(t *testing.T) {
-	require.NotNil(t, newConfig(t).Handlers.QueryChunkedData)
+// New registers the query handler directly, so queries reach it for any parent: the
+// settings, and widgets, whose instances serve routes but not queries.
+func TestQueryChunkedDataForEachParent(t *testing.T) {
 	c := serve(t)
 	widget := pluginproto.ResourceObject_builder{
 		Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"),
 		Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
 		Raw: []byte(`{"spec":{"title":"Gizmo","size":"large"}}`),
 	}.Build()
-	for _, parent := range []*pluginproto.ResourceObject{settingsObject(`{}`), widget} {
-		stream, err := c.data.QueryChunkedData(t.Context(), pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build())
+	for _, parent := range []*pluginproto.ResourceObject{settingsObject(`{"amplitude": 2}`), widget} {
+		stream, err := c.data.QueryChunkedData(t.Context(), pluginproto.QueryChunkedDataRequest_builder{
+			Resource: parent,
+			Queries:  []*pluginproto.DataQuery{pluginproto.DataQuery_builder{RefId: new("A"), Json: []byte(`{"chunks": 1, "rows": 1}`)}.Build()},
+		}.Build())
 		require.NoError(t, err)
-		_, err = stream.Recv()
-		require.Equal(t, codes.Unimplemented, status.Code(err))
+		chunk, err := stream.Recv()
+		require.NoError(t, err, parent.GetResource())
+		require.Equal(t, "A", chunk.GetRefId())
 	}
 }

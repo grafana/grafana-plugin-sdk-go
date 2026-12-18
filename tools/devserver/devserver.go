@@ -68,7 +68,7 @@ type Server struct {
 	metrics        pluginproto.MetricsServiceClient
 	admission      pluginproto.AdmissionServiceClient
 	conversion     pluginproto.ConversionServiceClient
-	data           pluginproto.QueryChunkedDataClient
+	data           pluginproto.DataServiceClient
 	route          pluginproto.RouteServiceClient
 	signer         jose.Signer
 	requestsDir    string
@@ -113,7 +113,7 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 		metrics:        pluginproto.NewMetricsServiceClient(conn),
 		admission:      pluginproto.NewAdmissionServiceClient(conn),
 		conversion:     pluginproto.NewConversionServiceClient(conn),
-		data:           pluginproto.NewQueryChunkedDataClient(conn),
+		data:           pluginproto.NewDataServiceClient(conn),
 		route:          pluginproto.NewRouteServiceClient(conn),
 		signer:         signer,
 		renderer:       renderer{environ: os.Environ},
@@ -138,7 +138,7 @@ func (s *Server) Close() error {
 //	POST /api/metrics     calls MetricsService.CollectMetrics
 //	POST /api/admission   calls AdmissionService.AdmissionReview
 //	POST /api/conversion  calls ConversionService.ConvertObjects
-//	POST /api/query       calls QueryChunkedData.QueryChunkedData, and streams the chunks
+//	POST /api/query       calls DataService.QueryChunkedData, and streams the chunks
 //	POST /api/route       calls RouteService.CallRoute, and streams the chunks
 //
 // The JSON string values of each request and of the access token claims are rendered as

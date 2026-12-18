@@ -42,6 +42,7 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `pluginproto.QueryChunkedDataServer`, `QueryChunkedDataClient` and their generated helpers (since `26e986cb`) | `DataServiceServer`, `DataServiceClient` and their helpers again. The RPC path is `/grafana.plugin.v3.DataService/QueryChunkedData` again, as Grafana and grafana-app-sdk call it. `Handlers.QueryChunkedData` and `plugin.QueryChunkedDataHandlerFunc` keep their names. | `COMMIT` |
 | `pluginproto.DataServiceServer`, `DataServiceClient` and their generated helpers | `QueryChunkedDataServer`, `QueryChunkedDataClient` and corresponding helpers. The RPC path is now `/grafana.plugin.v3.QueryChunkedData/QueryChunkedData`; update hosts and plugins together. Message fields and the `v3-data` key are unchanged. | `26e986cb` |
 | `plugin.Handlers.QueryData`, `plugin.Instance.QueryData` | `QueryChunkedData`, matching the generated streaming method. `plugin.QueryChunkedDataHandlerFunc` and `plugin.CallRouteHandlerFunc` adapt streaming functions. | `6dffbda7` |
 | `plugin.WithInstanceCapacity` | `plugin.WithInstanceCacheCapacity`; the cached-entry limit is unchanged. | `6dffbda7` |

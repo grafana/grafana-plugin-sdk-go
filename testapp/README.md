@@ -16,9 +16,8 @@ Then open http://localhost:7700. To debug the app instead, run `dev` without `--
 `./pkg` from your editor with the environment `dev` prints. From the root of the repository, add
 `--run ./testapp/pkg --requests ./testapp/testdata/requests`.
 
-The runtime registers a data service, but queries return `Unimplemented` by default.
-Set `QueryChunkedData: h` in the direct handlers in [app.go](pkg/testapp/app.go) to try the
-query examples below. Query tests enable the handler explicitly.
+Queries go to `QueryChunkedData` in the direct handlers in [app.go](pkg/testapp/app.go), for
+any parent: widget instances serve only routes, so their queries reach the same handler.
 
 Each section of the page can load a request from [testdata/requests](testdata/requests/), one
 folder for each kind of request. Each section starts with its folder's `default`:

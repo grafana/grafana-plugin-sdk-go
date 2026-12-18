@@ -22,34 +22,34 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	QueryChunkedData_QueryChunkedData_FullMethodName = "/grafana.plugin.v3.QueryChunkedData/QueryChunkedData"
+	DataService_QueryChunkedData_FullMethodName = "/grafana.plugin.v3.DataService/QueryChunkedData"
 )
 
-// QueryChunkedDataClient is the client API for QueryChunkedData service.
+// DataServiceClient is the client API for DataService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// QueryChunkedData answers data queries.
+// DataService answers data queries.
 //
 // Copied from the pluginv2 Data service (proto/backend.proto), without the
 // PluginContext. QueryChunkedData is the only way to query: pluginv2's unary
 // QueryData is not part of v3. A response of whole frames is one chunk per frame.
-type QueryChunkedDataClient interface {
+type DataServiceClient interface {
 	// QueryChunkedData runs the queries and streams their frames back in chunks.
 	QueryChunkedData(ctx context.Context, in *QueryChunkedDataRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[QueryChunkedDataResponse], error)
 }
 
-type queryChunkedDataClient struct {
+type dataServiceClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewQueryChunkedDataClient(cc grpc.ClientConnInterface) QueryChunkedDataClient {
-	return &queryChunkedDataClient{cc}
+func NewDataServiceClient(cc grpc.ClientConnInterface) DataServiceClient {
+	return &dataServiceClient{cc}
 }
 
-func (c *queryChunkedDataClient) QueryChunkedData(ctx context.Context, in *QueryChunkedDataRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[QueryChunkedDataResponse], error) {
+func (c *dataServiceClient) QueryChunkedData(ctx context.Context, in *QueryChunkedDataRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[QueryChunkedDataResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &QueryChunkedData_ServiceDesc.Streams[0], QueryChunkedData_QueryChunkedData_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &DataService_ServiceDesc.Streams[0], DataService_QueryChunkedData_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -64,74 +64,74 @@ func (c *queryChunkedDataClient) QueryChunkedData(ctx context.Context, in *Query
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type QueryChunkedData_QueryChunkedDataClient = grpc.ServerStreamingClient[QueryChunkedDataResponse]
+type DataService_QueryChunkedDataClient = grpc.ServerStreamingClient[QueryChunkedDataResponse]
 
-// QueryChunkedDataServer is the server API for QueryChunkedData service.
-// All implementations should embed UnimplementedQueryChunkedDataServer
+// DataServiceServer is the server API for DataService service.
+// All implementations should embed UnimplementedDataServiceServer
 // for forward compatibility.
 //
-// QueryChunkedData answers data queries.
+// DataService answers data queries.
 //
 // Copied from the pluginv2 Data service (proto/backend.proto), without the
 // PluginContext. QueryChunkedData is the only way to query: pluginv2's unary
 // QueryData is not part of v3. A response of whole frames is one chunk per frame.
-type QueryChunkedDataServer interface {
+type DataServiceServer interface {
 	// QueryChunkedData runs the queries and streams their frames back in chunks.
 	QueryChunkedData(*QueryChunkedDataRequest, grpc.ServerStreamingServer[QueryChunkedDataResponse]) error
 }
 
-// UnimplementedQueryChunkedDataServer should be embedded to have
+// UnimplementedDataServiceServer should be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedQueryChunkedDataServer struct{}
+type UnimplementedDataServiceServer struct{}
 
-func (UnimplementedQueryChunkedDataServer) QueryChunkedData(*QueryChunkedDataRequest, grpc.ServerStreamingServer[QueryChunkedDataResponse]) error {
+func (UnimplementedDataServiceServer) QueryChunkedData(*QueryChunkedDataRequest, grpc.ServerStreamingServer[QueryChunkedDataResponse]) error {
 	return status.Error(codes.Unimplemented, "method QueryChunkedData not implemented")
 }
-func (UnimplementedQueryChunkedDataServer) testEmbeddedByValue() {}
+func (UnimplementedDataServiceServer) testEmbeddedByValue() {}
 
-// UnsafeQueryChunkedDataServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to QueryChunkedDataServer will
+// UnsafeDataServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to DataServiceServer will
 // result in compilation errors.
-type UnsafeQueryChunkedDataServer interface {
-	mustEmbedUnimplementedQueryChunkedDataServer()
+type UnsafeDataServiceServer interface {
+	mustEmbedUnimplementedDataServiceServer()
 }
 
-func RegisterQueryChunkedDataServer(s grpc.ServiceRegistrar, srv QueryChunkedDataServer) {
-	// If the following call panics, it indicates UnimplementedQueryChunkedDataServer was
+func RegisterDataServiceServer(s grpc.ServiceRegistrar, srv DataServiceServer) {
+	// If the following call panics, it indicates UnimplementedDataServiceServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&QueryChunkedData_ServiceDesc, srv)
+	s.RegisterService(&DataService_ServiceDesc, srv)
 }
 
-func _QueryChunkedData_QueryChunkedData_Handler(srv interface{}, stream grpc.ServerStream) error {
+func _DataService_QueryChunkedData_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(QueryChunkedDataRequest)
 	if err := stream.RecvMsg(m); err != nil {
 		return err
 	}
-	return srv.(QueryChunkedDataServer).QueryChunkedData(m, &grpc.GenericServerStream[QueryChunkedDataRequest, QueryChunkedDataResponse]{ServerStream: stream})
+	return srv.(DataServiceServer).QueryChunkedData(m, &grpc.GenericServerStream[QueryChunkedDataRequest, QueryChunkedDataResponse]{ServerStream: stream})
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type QueryChunkedData_QueryChunkedDataServer = grpc.ServerStreamingServer[QueryChunkedDataResponse]
+type DataService_QueryChunkedDataServer = grpc.ServerStreamingServer[QueryChunkedDataResponse]
 
-// QueryChunkedData_ServiceDesc is the grpc.ServiceDesc for QueryChunkedData service.
+// DataService_ServiceDesc is the grpc.ServiceDesc for DataService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var QueryChunkedData_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "grafana.plugin.v3.QueryChunkedData",
-	HandlerType: (*QueryChunkedDataServer)(nil),
+var DataService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "grafana.plugin.v3.DataService",
+	HandlerType: (*DataServiceServer)(nil),
 	Methods:     []grpc.MethodDesc{},
 	Streams: []grpc.StreamDesc{
 		{
 			StreamName:    "QueryChunkedData",
-			Handler:       _QueryChunkedData_QueryChunkedData_Handler,
+			Handler:       _DataService_QueryChunkedData_Handler,
 			ServerStreams: true,
 		},
 	},

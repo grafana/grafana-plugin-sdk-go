@@ -25,10 +25,11 @@ func New() (plugin.RunOpts, error) {
 	h := &handlers{}
 	config := plugin.RunOpts{
 		Handlers: plugin.Handlers{
-			Admission:   h,
-			Conversion:  h,
-			CallRoute:   plugin.CallRouteHandlerFunc(routes.NewHandler(newRoutes(nil)).CallRoute),
-			CheckHealth: h,
+			Admission:        h,
+			Conversion:       h,
+			QueryChunkedData: h,
+			CallRoute:        plugin.CallRouteHandlerFunc(routes.NewHandler(newRoutes(nil)).CallRoute),
+			CheckHealth:      h,
 		},
 	}
 	err := config.ManageInstances(
