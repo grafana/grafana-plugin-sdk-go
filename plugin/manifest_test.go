@@ -121,28 +121,39 @@ func TestReadManifestPreservesProxy(t *testing.T) {
 func TestRunnableNames(t *testing.T) {
 	for _, name := range []string{"a", "0", "sync", "sync-data", "abcdefghijklmno"} {
 		t.Run(name, func(t *testing.T) {
-			require.NoError(t, (Manifest{ID: "example", Runnables: []ManifestRunnable{{Name: name}}}).Validate())
+			require.NoError(t, (Manifest{ID: "example", Runnables: []ManifestRunnable{{Target: name}}}).Validate())
 			_, err := selectRunners([]Runnable{testRunner{name: name}}, nil)
 			require.NoError(t, err)
 		})
 	}
 	for _, name := range []string{"", "abcdefghijklmnop", "all", "none", ".", "..", "../sync", "sync/job", `sync\job`, "Sync", "sync_job", "sync.job", "sync job", "sync,job", "-sync", "sync-", "同步", "sync\x00"} {
 		t.Run(name, func(t *testing.T) {
-			require.ErrorContains(t, (Manifest{ID: "example", Runnables: []ManifestRunnable{{Name: name}}}).Validate(), "invalid runnable name")
+			require.ErrorContains(t, (Manifest{ID: "example", Runnables: []ManifestRunnable{{Target: name}}}).Validate(), "invalid runnable target")
 			_, err := selectRunners([]Runnable{testRunner{name: name}}, nil)
 			require.ErrorContains(t, err, "invalid runner name")
 		})
 	}
-	require.ErrorContains(t, (Manifest{ID: "example", Runnables: []ManifestRunnable{{Name: "sync"}, {Name: "sync"}}}).Validate(), "duplicate runnable")
+	require.ErrorContains(t, (Manifest{ID: "example", Runnables: []ManifestRunnable{{Target: "sync"}, {Target: "sync"}}}).Validate(), "duplicate runnable")
 }
 
 func TestReadManifestCapabilities(t *testing.T) {
 	m, err := LoadManifest("testdata/plugin.api.json")
 	require.NoError(t, err)
 	require.True(t, m.Server)
-	require.Equal(t, []ManifestRunnable{{Name: "sync", Description: "Synchronize remote data."}}, m.Runnables)
+	require.Equal(t, []ManifestRunnable{{Target: "sync", Description: "Synchronize remote data."}}, m.Runnables)
 	for _, value := range []string{`"true"`, `1`, `{}`} {
 		_, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","apis":[],"server":` + value + `}}`))
 		require.Error(t, err)
 	}
+}
+
+func TestRunnableTargetIsRequired(t *testing.T) {
+	_, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
+	require.ErrorContains(t, err, "invalid runnable target")
+}
+
+func TestRunnableDescriptionOptional(t *testing.T) {
+	manifest, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
+	require.NoError(t, err)
+	require.Equal(t, []ManifestRunnable{{Target: "worker"}}, manifest.Runnables)
 }

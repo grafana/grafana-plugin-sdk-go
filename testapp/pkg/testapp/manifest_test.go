@@ -18,7 +18,7 @@ func TestEmbeddedPluginManifest(t *testing.T) {
 	config := newConfig(t)
 	require.Equal(t, Name, config.Manifest.ID)
 	require.True(t, config.Manifest.Server)
-	require.Equal(t, []plugin.ManifestRunnable{{Name: tickerName, Description: "Log and count a tick every 30 seconds."}}, config.Manifest.Runnables)
+	require.Equal(t, []plugin.ManifestRunnable{{Target: tickerName, Description: "Log and count a tick every 30 seconds."}}, config.Manifest.Runnables)
 	require.NoError(t, config.Manifest.Validate())
 	require.Len(t, config.Manifest.APIs, 1)
 	raw, err := os.ReadFile("../apis/definitions/testapp-manifest.json")

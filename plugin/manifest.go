@@ -28,18 +28,18 @@ type Manifest struct {
 	// Server declares that the plugin provides a gRPC server. It must be true
 	// when RunOpts configures handlers or additional gRPC services.
 	Server bool
-	// Runnables declares the named tasks implemented by RunOpts.Runnables.
+	// Runnables declares the targets implemented by RunOpts.Runnables.
 	Runnables []ManifestRunnable
 	// Permissions preserves legacy IAM grants temporarily and may be replaced.
 	Permissions []Permission
 }
 
 // ManifestRunnable describes a background task available as a named run target.
-// Name must match the implementation's Runnable.Target.
+// Target must match the implementation's Runnable.Target().
 // TODO: Support required permissions per runnable; when unspecified, inherit
 // the global CAP token.
 type ManifestRunnable struct {
-	Name        string
+	Target      string
 	Description string
 }
 
@@ -57,13 +57,13 @@ func (d Manifest) Validate() error {
 	}
 	tasks := make(map[string]struct{}, len(d.Runnables))
 	for _, task := range d.Runnables {
-		if !validRunnerName(task.Name) {
-			return fmt.Errorf("invalid runnable name %q: use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved", task.Name)
+		if !validRunnerName(task.Target) {
+			return fmt.Errorf("invalid runnable target %q: use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved", task.Target)
 		}
-		if _, exists := tasks[task.Name]; exists {
-			return fmt.Errorf("duplicate runnable name %q", task.Name)
+		if _, exists := tasks[task.Target]; exists {
+			return fmt.Errorf("duplicate runnable target %q", task.Target)
 		}
-		tasks[task.Name] = struct{}{}
+		tasks[task.Target] = struct{}{}
 	}
 	seen := make(map[string]struct{}, len(d.APIs))
 	for i := range d.APIs {
@@ -88,13 +88,14 @@ func (d Manifest) Validate() error {
 }
 
 // LoadManifest reads a plugin.api.json file. Run does not discover or load files.
-func LoadManifest(filename string) (Manifest, error) {
+// Loading is strict unless WithPartialRoutes is supplied.
+func LoadManifest(filename string, options ...ManifestLoadOption) (Manifest, error) {
 	f, err := os.Open(filename) // #nosec G304 -- the caller selects the manifest.
 	if err != nil {
 		return Manifest{}, fmt.Errorf("load plugin manifest %q: %w", filename, err)
 	}
 	defer func() { _ = f.Close() }()
-	manifest, err := ReadManifest(f)
+	manifest, err := ReadManifest(f, options...)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("%s: %w", filename, err)
 	}
@@ -104,7 +105,12 @@ func LoadManifest(filename string) (Manifest, error) {
 // ReadManifest reads one versioned PluginManifest, including from an embedded
 // plugin.api.json. Each group is a versioned AppManifest document. Unsupported
 // PluginManifest and AppManifest versions are rejected independently.
-func ReadManifest(r io.Reader) (Manifest, error) {
+// WithPartialRoutes permits route-local failures; fatal errors return no manifest.
+func ReadManifest(r io.Reader, options ...ManifestLoadOption) (Manifest, error) {
+	opts, err := manifestOptions(options)
+	if err != nil {
+		return Manifest{}, err
+	}
 	var envelope struct {
 		APIVersion string         `json:"apiVersion"`
 		Kind       string         `json:"kind"`
@@ -117,10 +123,9 @@ func ReadManifest(r io.Reader) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("expected PluginManifest, got kind %q", envelope.Kind)
 	}
 	var manifest Manifest
-	var err error
 	switch envelope.APIVersion {
 	case pluginv1alpha1.GroupVersion.String():
-		manifest, err = readManifestV1Alpha1(envelope.Spec)
+		manifest, err = readManifestV1Alpha1(envelope.Spec, opts)
 	default:
 		err = fmt.Errorf("unsupported PluginManifest apiVersion %q", envelope.APIVersion)
 	}
@@ -133,7 +138,7 @@ func ReadManifest(r io.Reader) (Manifest, error) {
 	return manifest, nil
 }
 
-func readManifestV1Alpha1(raw jsontext.Value) (Manifest, error) {
+func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (Manifest, error) {
 	var spec pluginv1alpha1.PluginManifestSpec
 	// Group specs are open JSON objects until their own version is selected.
 	// Preserve numbers while passing them to that version's AppManifest decoder.
@@ -152,13 +157,17 @@ func readManifestV1Alpha1(raw jsontext.Value) (Manifest, error) {
 		manifest.Version = *spec.Version
 	}
 	for _, runnable := range spec.Runnable {
-		manifest.Runnables = append(manifest.Runnables, ManifestRunnable{Name: runnable.Name, Description: runnable.Description})
+		task := ManifestRunnable{Target: runnable.Target}
+		if runnable.Description != nil {
+			task.Description = *runnable.Description
+		}
+		manifest.Runnables = append(manifest.Runnables, task)
 	}
 	for _, permission := range spec.Permissions {
 		manifest.Permissions = append(manifest.Permissions, Permission{Action: permission.Action, Scope: permission.Scope})
 	}
 	for i, group := range spec.Apis {
-		converted, err := readAppManifest(group)
+		converted, err := readAppManifest(group, options)
 		if err != nil {
 			return Manifest{}, fmt.Errorf("apis[%d]: %w", i, err)
 		}
@@ -167,7 +176,7 @@ func readManifestV1Alpha1(raw jsontext.Value) (Manifest, error) {
 	return manifest, nil
 }
 
-func readAppManifest(group pluginv1alpha1.PluginManifestAPI) (app.ManifestData, error) {
+func readAppManifest(group pluginv1alpha1.PluginManifestAPI, options manifestLoadOptions) (app.ManifestData, error) {
 	if group.Kind != "AppManifest" {
 		return app.ManifestData{}, fmt.Errorf("expected AppManifest, got kind %q", group.Kind)
 	}
@@ -176,6 +185,9 @@ func readAppManifest(group pluginv1alpha1.PluginManifestAPI) (app.ManifestData, 
 	}
 	switch group.ApiVersion {
 	case appv1alpha2.GroupVersion.String():
+		if options.partial {
+			options.filterRawPaths(group.Spec)
+		}
 		data, err := json.Marshal(group.Spec)
 		if err != nil {
 			return app.ManifestData{}, err
@@ -185,7 +197,7 @@ func readAppManifest(group pluginv1alpha1.PluginManifestAPI) (app.ManifestData, 
 			return app.ManifestData{}, err
 		}
 		converted, err := spec.ToManifestData()
-		if err != nil {
+		if err != nil && (!options.partial || converted.Group == "") {
 			return app.ManifestData{}, err
 		}
 		// kube-openapi's decoder represents extension numbers as float64.
@@ -204,8 +216,11 @@ func readAppManifest(group pluginv1alpha1.PluginManifestAPI) (app.ManifestData, 
 		}
 		for i := range converted.Versions {
 			normalizeManifestRoutes(&converted.Versions[i])
+			if err := options.filter(converted.Group, &converted.Versions[i]); err != nil {
+				return app.ManifestData{}, err
+			}
 		}
-		return converted, nil
+		return converted, converted.Validate()
 	default:
 		return app.ManifestData{}, fmt.Errorf("unsupported AppManifest apiVersion %q", group.ApiVersion)
 	}

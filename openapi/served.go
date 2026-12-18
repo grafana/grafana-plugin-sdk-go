@@ -32,11 +32,15 @@ type routeContract struct {
 // BuildOptions describes the host and plugin metadata published in a served document.
 // BuildVersion is Grafana's version, not the plugin's API version.
 type BuildOptions struct {
-	PluginID        string
-	PluginVersion   string
-	PluginBuildTime int64
-	Description     string
-	BuildVersion    string
+	// ReportRouteProblem enables partial route setup. Invalid custom routes or
+	// methods are omitted and reported. Nil keeps strict, all-or-nothing builds.
+	// Invalid kind schemas or shared components remain fatal.
+	ReportRouteProblem func(routes.Problem)
+	PluginID           string
+	PluginVersion      string
+	PluginBuildTime    int64
+	Description        string
+	BuildVersion       string
 }
 
 // ServedVersions lists served versions, with the preferred version first.
@@ -62,6 +66,9 @@ func ServedVersions(manifest *app.ManifestData) []string {
 // are included regardless of deployment feature flags. No server is started.
 // The input manifest is not modified.
 func Build(manifest *app.ManifestData, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
+	if opts.ReportRouteProblem != nil {
+		manifest = normalizePartialManifest(manifest)
+	}
 	if err := validateServedManifest(manifest); err != nil {
 		return nil, err
 	}
@@ -133,14 +140,14 @@ func Build(manifest *app.ManifestData, version string, opts BuildOptions) (*spec
 		}
 	}
 
-	if err := addCustomRoutes(doc, root, v); err != nil {
-		return nil, err
-	}
 	for name, s := range v.OpenAPI.Components.Schemas {
 		doc.Components.Schemas[name] = &s
 	}
 	doc.Components.Responses = v.OpenAPI.Components.Responses
 	doc.Components.Examples = v.OpenAPI.Components.Examples
+	if err := addCustomRoutesPartial(doc, root, v, opts.ReportRouteProblem); err != nil {
+		return nil, err
+	}
 	// Generic models carry the GVKs of every served version, as in Grafana's scheme.
 	for _, suffix := range []string{"", "List"} {
 		if generic := doc.Components.Schemas["k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"+suffix]; generic != nil {

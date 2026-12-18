@@ -14,7 +14,15 @@ import (
 // Do not use this helper as a fallback for an invalid plugin.api.json.
 // Its API uses the plugin ID as its group and declares app/Settings at v0alpha1.
 // Additional APIs can be appended to Manifest.APIs by the caller.
-func DeriveManifestFromPluginJSON(r io.Reader) (Manifest, error) {
+// WithPartialRoutes skips invalid legacy declarations and reports their original indexes.
+func DeriveManifestFromPluginJSON(r io.Reader, options ...ManifestLoadOption) (Manifest, error) {
+	opts, err := manifestOptions(options)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if opts.partial {
+		return derivePartialPluginJSON(r, opts)
+	}
 	legacy, err := pluginjson.Read(r)
 	if err != nil {
 		return Manifest{}, err

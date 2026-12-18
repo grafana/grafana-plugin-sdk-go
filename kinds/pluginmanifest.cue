@@ -14,36 +14,45 @@ pluginManifest: {
 	scope: "Cluster"
 	codegen: ts: enabled: false
 	schema: {
+		spec: {
+			// ID identifies the plugin and its settings API group.
+			id: string
+			name?: string
+			version?: string
+
+			// APIs declares the plugin ID group and groups ending in .ext.grafana.app.
+			apis: [...#API]
+
+			// Server declares that this plugin serves handlers over gRPC.
+			server: bool
+
+			// Named background tasks available for target selection.
+			runnable?: [...#Runnable]
+
+			// Temporary legacy IAM grants; this representation may be replaced.
+			permissions?: [...{
+				action: string
+				scope: string
+			}]
+		}
+
+		// Each group is an independently versioned AppManifest document.
 		#API: {
-			// Each group is an independently versioned AppManifest document.
 			apiVersion: string
 			kind: "AppManifest"
 			metadata?: {[string]: _}
 			spec: {[string]: _}
 			status?: {[string]: _}
 		}
+
 		#Runnable: {
-			name: string & =~"^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$" & !="all" & !="none"
-			description: string
+			// The runnables target identifier
+			target: string & =~"^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$" & !="all" & !="none"
+
+			// Explain what the target does (if non obvious from the target name)
+			description?: string
 
 			// TODO, this could have permissions declared that are different than the server required permissions
-		}
-		spec: {
-			// ID identifies the plugin and its settings API group.
-			id: string
-			name?: string
-			version?: string
-			// Server declares that this plugin serves handlers over gRPC.
-			server: bool
-			// Named background tasks available for target selection.
-			runnable?: [...#Runnable]
-			// APIs declares the plugin ID group and groups ending in .ext.grafana.app.
-			apis: [...#API]
-			// Temporary legacy IAM grants; this representation may be replaced.
-			permissions?: [...{
-				action: string
-				scope: string
-			}]
 		}
 	}
 }

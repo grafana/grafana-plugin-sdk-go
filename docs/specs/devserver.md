@@ -164,9 +164,10 @@ warnings, or the error:
 ### Plugin manifest
 
 `--manifest` defaults to `src/plugin.api.json`. The capabilities panel lists API groups, versions,
-kinds and published endpoints, plus the server flag and background task names and descriptions,
+kinds and published endpoints, plus the server flag and background task targets and descriptions,
 with the original document available below. Manifests with `server: false` have no endpoint Test buttons. Refresh reads the file
-again. A missing or invalid file is shown in the panel and does not prevent other debugging.
+again. A missing file or fatal manifest error is shown in the panel and does not prevent other debugging.
+Invalid individual routes are omitted and listed under Skipped routes; valid endpoints retain their testers.
 The dev server never derives or rewrites the manifest.
 
 Test buttons open the health, query, route, admission or conversion editor with a sample request.

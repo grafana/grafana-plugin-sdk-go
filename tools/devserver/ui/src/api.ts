@@ -245,7 +245,8 @@ export interface ManifestEndpoint {
   tester?: ManifestTester; reason?: string; request?: unknown;
 }
 export interface ManifestView {
-  server: boolean; runnable: { name: string; description: string }[];
+  problems: { group: string; version: string; path: string; method?: string; reason: string }[];
+  server: boolean; runnable: { target: string; description: string }[];
   file: string; exists: boolean; id?: string; name?: string; version?: string; document?: unknown;
   apis: { group: string; version: string; served: boolean; kinds: string[]; endpoints: ManifestEndpoint[] }[];
 }

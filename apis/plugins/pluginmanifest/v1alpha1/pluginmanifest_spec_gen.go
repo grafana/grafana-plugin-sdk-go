@@ -4,8 +4,11 @@ package v1alpha1
 
 // +k8s:openapi-gen=true
 type PluginManifestRunnable struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	// The runnables target identifier
+	Target string `json:"target"`
+	// Explain what the target does (if non obvious from the target name)
+	// TODO, this could have permissions declared that are different than the server required permissions
+	Description *string `json:"description,omitempty"`
 }
 
 // NewPluginManifestRunnable creates a new PluginManifestRunnable object.

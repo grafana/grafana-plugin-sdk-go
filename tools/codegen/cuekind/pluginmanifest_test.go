@@ -46,7 +46,7 @@ func TestPluginManifestRunnableNames(t *testing.T) {
 		{"Sync", false}, {"-sync", false}, {"sync-", false}, {"同步", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			spec := ctx.CompileString(fmt.Sprintf(`{id: "example", server: false, apis: [], runnable: [{name: %q, description: "Work"}]}`, tc.name))
+			spec := ctx.CompileString(fmt.Sprintf(`{id: "example", server: false, apis: [], runnable: [{target: %q, description: "Work"}]}`, tc.name))
 			err := schema.Unify(spec).Validate(cue.Concrete(true))
 			if tc.valid {
 				require.NoError(t, err)

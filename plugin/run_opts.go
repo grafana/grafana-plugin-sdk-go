@@ -33,7 +33,7 @@ type RunOpts struct {
 	// Serve v3 handlers in Handlers instead.
 	RegisterGRPCServices func(server *grpc.Server, authentication auth.Settings) error
 
-	// Runnables implement Manifest.Runnables, with exactly one implementation per name.
+	// Runnables implement Manifest.Runnables, with exactly one implementation per target.
 	// They are selected by launch options or GF_APP_TARGET and are canceled and joined on shutdown.
 	// TODO: Allow each runnable to declare required permissions. Without a
 	// per-runnable declaration, it inherits the global CAP token.

@@ -28,7 +28,7 @@ func TestManifestCapabilities(t *testing.T) {
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
 	require.True(t, view.Exists)
 	require.True(t, view.Server)
-	require.Equal(t, []manifestRunnableView{{Name: "ticker", Description: "Log and count a tick every 30 seconds."}}, view.Runnables)
+	require.Equal(t, []manifestRunnableView{{Target: "ticker", Description: "Log and count a tick every 30 seconds."}}, view.Runnables)
 	require.True(t, view.Document.IsValid())
 	seen := map[string]bool{}
 	for _, api := range view.APIs {
@@ -171,4 +171,40 @@ func TestManifestWithoutServerHasNoTesters(t *testing.T) {
 			require.NotEmpty(t, endpoint.Reason)
 		}
 	}
+}
+
+func TestManifestShowsSkippedRoutes(t *testing.T) {
+	raw, err := os.ReadFile("../../testapp/pkg/testapp/plugin.api.json")
+	require.NoError(t, err)
+	var document map[string]any
+	require.NoError(t, json.Unmarshal(raw, &document))
+	api := document["spec"].(map[string]any)["apis"].([]any)[0].(map[string]any)["spec"].(map[string]any)
+	version := api["versions"].([]any)[0].(map[string]any)
+	paths := version["openapi"].(map[string]any)["paths"].(map[string]any)
+	paths["/bad-route"] = map[string]any{"get": 123}
+	paths["/bad-ref"] = map[string]any{"get": map[string]any{"responses": map[string]any{"200": map[string]any{"$ref": "#/components/responses/Missing"}}}}
+	raw, err = json.Marshal(document)
+	require.NoError(t, err)
+	filename := filepath.Join(t.TempDir(), "plugin.api.json")
+	require.NoError(t, os.WriteFile(filename, raw, 0600)) // #nosec G703 -- fixture inside t.TempDir.
+	s, err := New("localhost:1", WithManifestFile(filename))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	response := httptest.NewRecorder()
+	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	var view manifestView
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
+	require.Len(t, view.Problems, 2)
+	require.Equal(t, "/bad-route", view.Problems[0].Path)
+	require.Equal(t, "/bad-ref", view.Problems[1].Path)
+	require.NotEmpty(t, view.APIs[0].Endpoints)
+	for _, api := range view.APIs {
+		for _, endpoint := range api.Endpoints {
+			require.NotContains(t, endpoint.Path, "/bad-")
+		}
+	}
+	after, err := os.ReadFile(filename) // #nosec G304 -- fixture inside t.TempDir.
+	require.NoError(t, err)
+	require.Equal(t, string(raw), string(after))
 }

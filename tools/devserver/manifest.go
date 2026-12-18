@@ -24,11 +24,20 @@ func WithManifestFile(filename string) Option {
 }
 
 type manifestRunnableView struct {
-	Name        string `json:"name"`
+	Target      string `json:"target"`
 	Description string `json:"description"`
 }
 
+type manifestProblemView struct {
+	Group   string `json:"group"`
+	Version string `json:"version"`
+	Path    string `json:"path"`
+	Method  string `json:"method,omitempty"`
+	Reason  string `json:"reason"`
+}
+
 type manifestView struct {
+	Problems  []manifestProblemView  `json:"problems"`
 	Server    bool                   `json:"server"`
 	Runnables []manifestRunnableView `json:"runnable"`
 	File      string                 `json:"file"`
@@ -71,7 +80,10 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	manifest, err := plugin.ReadManifest(bytes.NewReader(raw))
+	report := func(problem plugin.ManifestRouteProblem) {
+		view.Problems = append(view.Problems, manifestProblemView{Group: problem.Group, Version: problem.Version, Path: problem.Path, Method: problem.Method, Reason: problem.Reason})
+	}
+	manifest, err := plugin.ReadManifest(bytes.NewReader(raw), plugin.WithPartialRoutes(report))
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
@@ -80,13 +92,13 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	view.Server = manifest.Server
 	view.Runnables = []manifestRunnableView{}
 	for _, task := range manifest.Runnables {
-		view.Runnables = append(view.Runnables, manifestRunnableView{Name: task.Name, Description: task.Description})
+		view.Runnables = append(view.Runnables, manifestRunnableView{Target: task.Target, Description: task.Description})
 	}
 	view.Document = raw
 	view.ID, view.Name, view.Version = manifest.ID, manifest.Name, manifest.Version
 	for _, api := range manifest.APIs {
 		for _, version := range api.Versions {
-			entry, err := describeManifestVersion(api, version)
+			entry, err := describeManifestVersion(api, version, func(problem routes.Problem) { report(plugin.ManifestRouteProblem{Group: api.Group, Problem: problem}) })
 			if err != nil {
 				writeError(w, http.StatusUnprocessableEntity, err)
 				return
@@ -106,7 +118,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
-func describeManifestVersion(api app.ManifestData, version app.ManifestVersion) (manifestAPIView, error) {
+func describeManifestVersion(api app.ManifestData, version app.ManifestVersion, reports ...func(routes.Problem)) (manifestAPIView, error) {
 	view := manifestAPIView{Group: api.Group, Version: version.Name, Served: version.Served, Kinds: []string{}, Endpoints: []manifestEndpoint{}}
 	for _, kind := range version.Kinds {
 		view.Kinds = append(view.Kinds, kind.Kind+" ("+kind.Resource+")")
@@ -114,12 +126,16 @@ func describeManifestVersion(api app.ManifestData, version app.ManifestVersion) 
 	if !version.Served {
 		return view, nil
 	}
-	doc, err := openapi.Build(&api, version.Name, openapi.BuildOptions{})
+	options := openapi.BuildOptions{}
+	if len(reports) > 0 {
+		options.ReportRouteProblem = reports[0]
+	}
+	doc, err := openapi.Build(&api, version.Name, options)
 	if err != nil {
 		return view, fmt.Errorf("%s/%s: %w", api.Group, version.Name, err)
 	}
 	parsed, problems := routes.Parse(version, routes.Options{})
-	if len(problems) > 0 {
+	if len(problems) > 0 && options.ReportRouteProblem == nil {
 		return view, problems[0]
 	}
 	root := "/apis/" + api.Group + "/" + version.Name

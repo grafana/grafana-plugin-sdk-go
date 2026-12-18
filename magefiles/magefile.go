@@ -56,7 +56,7 @@ func testPluginManifest() error {
 		"kind":       "PluginManifest",
 		"spec": map[string]any{
 			"id": "testapp", "name": "SDK test app", "server": true,
-			"runnable": []map[string]string{{"name": "ticker", "description": "Log and count a tick every 30 seconds."}},
+			"runnable": []map[string]string{{"target": "ticker", "description": "Log and count a tick every 30 seconds."}},
 			"apis":     []jsontext.Value{raw},
 		},
 	}

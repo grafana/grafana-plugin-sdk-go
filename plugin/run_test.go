@@ -67,7 +67,7 @@ func TestRunDirectHandlers(t *testing.T) {
 		return want
 	}
 	err := RunOpts{
-		Manifest:  Manifest{ID: "example", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}}, APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
+		Manifest:  Manifest{ID: "example", Server: true, Runnables: []ManifestRunnable{{Target: "worker"}}, APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
 		Runnables: []Runnable{runner},
 	}.Run()
 
@@ -195,7 +195,7 @@ func TestRunServerLifecycle(t *testing.T) {
 	}
 	go func() {
 		serverDone <- RunOpts{
-			Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}}},
+			Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Target: "worker"}}},
 			Handlers: Handlers{
 				CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 					return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
@@ -315,7 +315,7 @@ func TestRunRunnerHealth(t *testing.T) {
 					}
 					return nil
 				}
-				opts := RunOpts{Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}, {Name: "other"}}}, Runnables: runners}
+				opts := RunOpts{Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Target: "worker"}, {Target: "other"}}}, Runnables: runners}
 				if !processHealthy {
 					opts.Healthy = func(ctx context.Context) error {
 						require.Same(t, t.Context(), ctx)
@@ -372,7 +372,7 @@ func TestRunNamedTargets(t *testing.T) {
 				t.Setenv(string(env.AppTarget), TargetAll)
 			}
 			var called atomic.Int32
-			err := RunOpts{Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}, {Name: "other"}}}, Runnables: []Runnable{
+			err := RunOpts{Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Target: "worker"}, {Target: "other"}}}, Runnables: []Runnable{
 				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
 				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
 			}}.Run(options...)
@@ -474,11 +474,11 @@ func TestRunOwnsCleanup(t *testing.T) {
 			var options []LaunchOption
 			switch mode {
 			case "server":
-				config.Manifest.Runnables = []ManifestRunnable{{Name: "worker"}}
+				config.Manifest.Runnables = []ManifestRunnable{{Target: "worker"}}
 				config.Runnables = []Runnable{testRunner{"worker", func(ctx context.Context) error { <-ctx.Done(); events = append(events, "runner"); return ctx.Err() }}}
 			case "runner":
 				options = []LaunchOption{WithTargets("worker")}
-				config.Manifest.Runnables = []ManifestRunnable{{Name: "worker"}}
+				config.Manifest.Runnables = []ManifestRunnable{{Target: "worker"}}
 				config.Runnables = []Runnable{testRunner{"worker", func(context.Context) error { events = append(events, "runner"); return runErr }}}
 			case "targets":
 				options = []LaunchOption{WithTargets("missing")}
@@ -537,7 +537,7 @@ func TestRunConfiguration(t *testing.T) {
 			err := Run(func() (RunOpts, error) {
 				calls++
 				return RunOpts{
-					Manifest:  Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}}},
+					Manifest:  Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Target: "worker"}}},
 					Runnables: []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
 					Close:     func() error { closes++; return nil },
 				}, nil
@@ -616,7 +616,7 @@ func TestRunManifestImplementationMismatch(t *testing.T) {
 		{"conversion", RunOpts{Handlers: Handlers{Conversion: &pluginproto.UnimplementedConversionServiceServer{}}}, "manifest.server"},
 		{"extra services", RunOpts{RegisterGRPCServices: func(*grpc.Server, auth.Settings) error { return nil }}, "manifest.server"},
 		{"undeclared runner", RunOpts{Runnables: []Runnable{testRunner{name: "worker"}}}, "not declared"},
-		{"missing implementation", RunOpts{Manifest: Manifest{Runnables: []ManifestRunnable{{Name: "worker"}}}}, "no implementation"},
+		{"missing implementation", RunOpts{Manifest: Manifest{Runnables: []ManifestRunnable{{Target: "worker"}}}}, "no implementation"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(string(env.AppTarget), "all")
@@ -641,7 +641,7 @@ func TestRunWithoutServer(t *testing.T) {
 		calls := 0
 		config := RunOpts{Manifest: Manifest{ID: "example"}}
 		if withTask {
-			config.Manifest.Runnables = []ManifestRunnable{{Name: "worker", Description: "Do background work."}}
+			config.Manifest.Runnables = []ManifestRunnable{{Target: "worker", Description: "Do background work."}}
 			config.Runnables = []Runnable{testRunner{"worker", func(context.Context) error { calls++; return nil }}}
 		}
 		require.NoError(t, config.Run())
@@ -649,6 +649,30 @@ func TestRunWithoutServer(t *testing.T) {
 			require.Equal(t, 1, calls)
 		} else {
 			require.Zero(t, calls)
+		}
+	}
+}
+
+func TestRunChecksUnselectedRunnableTargets(t *testing.T) {
+	oldManage, oldRun := manage, run
+	t.Cleanup(func() { manage, run = oldManage, oldRun })
+	manage = func(internalserve.Options) error { t.Fatal("invalid configuration started server"); return nil }
+	run = func(func(context.Context) error) error { t.Fatal("invalid configuration started runnable"); return nil }
+	for _, declaredOnly := range []bool{true, false} {
+		config := RunOpts{
+			Manifest:  Manifest{ID: "example", Runnables: []ManifestRunnable{{Target: "worker"}}},
+			Runnables: []Runnable{testRunner{name: "worker"}},
+		}
+		if declaredOnly {
+			config.Manifest.Runnables = append(config.Manifest.Runnables, ManifestRunnable{Target: "other"})
+		} else {
+			config.Runnables = append(config.Runnables, testRunner{name: "other"})
+		}
+		err := config.Run(WithTargets("worker"))
+		if declaredOnly {
+			require.ErrorContains(t, err, `manifest runnable "other" has no implementation`)
+		} else {
+			require.ErrorContains(t, err, `runner "other" is not declared`)
 		}
 	}
 }

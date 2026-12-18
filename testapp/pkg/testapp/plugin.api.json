@@ -1252,7 +1252,7 @@
     "runnable": [
       {
         "description": "Log and count a tick every 30 seconds.",
-        "name": "ticker"
+        "target": "ticker"
       }
     ],
     "server": true

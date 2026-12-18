@@ -286,7 +286,7 @@ func (config RunOpts) validateManifestImplementations() error {
 	}
 	names := make(map[string]bool, len(config.Manifest.Runnables))
 	for _, task := range config.Manifest.Runnables {
-		names[task.Name] = false
+		names[task.Target] = false
 	}
 	for _, runner := range config.Runnables {
 		// selectRunners has already checked nil, duplicate and invalid runners.
@@ -297,8 +297,8 @@ func (config RunOpts) validateManifestImplementations() error {
 		names[name] = true
 	}
 	for _, task := range config.Manifest.Runnables {
-		if !names[task.Name] {
-			return fmt.Errorf("manifest runnable %q has no implementation", task.Name)
+		if !names[task.Target] {
+			return fmt.Errorf("manifest runnable %q has no implementation", task.Target)
 		}
 	}
 	return nil

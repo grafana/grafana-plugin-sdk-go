@@ -37,8 +37,8 @@ export function Capabilities({ onTest }: { onTest: (endpoint: ManifestEndpoint) 
         <p><span className="badge">Server: {manifest.server ? 'enabled' : 'disabled'}</span></p>
         {manifest.runnable.length > 0 && <>
           <h3>Background tasks</h3>
-          <dl>{manifest.runnable.map((task) => <div key={task.name}>
-            <dt><code>{task.name}</code></dt><dd>{task.description}</dd>
+          <dl>{manifest.runnable.map((task) => <div key={task.target}>
+            <dt><code>{task.target}</code></dt><dd>{task.description}</dd>
           </div>)}</dl>
         </>}
         <p className="muted">
@@ -47,6 +47,13 @@ export function Capabilities({ onTest }: { onTest: (endpoint: ManifestEndpoint) 
         </p>
         <input type="search" aria-label="Filter capabilities" placeholder="Filter endpoints, kinds or API groups"
           value={filter} onChange={(e) => setFilter(e.target.value)} />
+        {manifest.problems.length > 0 && <div className="capability-api">
+          <h3>Skipped routes ({manifest.problems.length})</h3>
+          <p className="muted">These declarations are invalid. The valid routes remain available.</p>
+          <ul>{manifest.problems.map((problem, index) => <li key={index}>
+            <code>{problem.group}/{problem.version} {problem.method} {problem.path}</code>: {problem.reason}
+          </li>)}</ul>
+        </div>}
         {manifest.apis.length === 0 && <p className="muted">No APIs declared.</p>}
         {manifest.apis.map((api) => {
           const match = filter.trim().toLowerCase();

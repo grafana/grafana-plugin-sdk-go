@@ -40,7 +40,7 @@ func TestLaunchTargets(t *testing.T) {
 			closed := false
 			config := RunOpts{Manifest: Manifest{ID: "example"}, Close: func() error { closed = true; return nil }}
 			for _, name := range []string{"one", "two"} {
-				config.Manifest.Runnables = append(config.Manifest.Runnables, ManifestRunnable{Name: name})
+				config.Manifest.Runnables = append(config.Manifest.Runnables, ManifestRunnable{Target: name})
 				config.Runnables = append(config.Runnables, testRunner{name, func(context.Context) error {
 					mu.Lock()
 					defer mu.Unlock()

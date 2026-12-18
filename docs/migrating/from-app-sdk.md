@@ -236,8 +236,13 @@ use generated kind helpers and route types directly in plugin code.
 
 Set `RunOpts.Manifest.Server` (`spec.server` in plugin.api.json) to true when registering
 handlers, including managed instances or legacy gRPC services. Declare each background task in
-`Manifest.Runnables` (`spec.runnable`), with its name and description. Every name must match
+`Manifest.Runnables` (`spec.runnable`), with its target and description. Every target must match
 one `Runnable.Target()` implementation in `RunOpts.Runnables`. Names use 1–15 lowercase letters,
 digits or hyphens, starting and ending with a letter or digit; `all` and `none` are reserved.
 When `server` is false, `all` runs background tasks only. Legacy derivation maps `backend` to
 `server`; add runnable declarations explicitly.
+
+For partial route setup, pass `plugin.WithPartialRoutes(report)` to manifest loading. The callback
+receives `plugin.ManifestRouteProblem` for each omitted path or method. Fatal errors still return
+no manifest. Hosts can also set `openapi.BuildOptions.ReportRouteProblem`; builds remain strict.
+See [partial route setup](../plugin-manifest.md#partial-route-setup).

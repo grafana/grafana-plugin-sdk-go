@@ -39,14 +39,14 @@ background tasks, without a gRPC server. With no tasks, the process completes.
 `runnable` describes available background tasks, for example:
 
 ```json
-"runnable": [{"name": "sync", "description": "Synchronize remote data."}]
+"runnable": [{"target": "sync", "description": "Synchronize remote data."}]
 ```
 
-These become `Manifest.Runnables` (`[]plugin.ManifestRunnable`). Each name must
+These become `Manifest.Runnables` (`[]plugin.ManifestRunnable`). Each target must
 match exactly one `RunOpts.Runnables` implementation's `Runnable.Target()`, and every
 implementation must be declared. Names must be 1–15 lowercase letters, digits or
 hyphens, starting and ending with a letter or digit. `all` and `none` are reserved.
-The names are safe as filenames and labels. Descriptions explain what each task does.
+The names are safe as filenames and labels. Optional descriptions explain what each task does.
 `runnable` declares available tasks. Select tasks at launch, independently of configuration:
 
 ```go
@@ -163,8 +163,46 @@ Here `additionalAPI` is an `app.ManifestData`. Group ownership and uniqueness
 rules still apply. Derivation does not merge or override the generated settings
 API with another AppManifest.
 
-Loading is strict: errors return no usable manifest. AppManifest v1alpha1,
+Loading is strict by default: errors return no usable manifest. AppManifest v1alpha1,
 v0 PluginSchema files, plugin discovery and deployment metadata are not loaded.
+
+## Partial route setup
+
+Opt in when a running deployment should keep valid routes available despite route errors:
+
+```go
+manifest, err := plugin.LoadManifest("src/plugin.api.json",
+    plugin.WithPartialRoutes(func(problem plugin.ManifestRouteProblem) {
+        logging.DefaultLogger.Warn("Skipping manifest route", "problem", problem.Error())
+    }))
+if err != nil {
+    return plugin.RunOpts{}, err
+}
+return plugin.RunOpts{Manifest: manifest, Handlers: handlers}, nil
+```
+
+`ReadManifest` and `DeriveManifestFromPluginJSON` accept the same option. The callback is
+required. Problems identify the group, version, path, method (when only one operation is
+omitted), and reason. Malformed path objects are omitted as a unit. Legacy diagnostics retain
+original route indexes, and each accepted legacy declaration must preserve the remaining
+routes' matching behavior. Modern routes remain authoritative even if all of them are omitted;
+deprecated routes are not revived.
+
+The returned manifest contains only accepted route declarations. Invalid JSON documents,
+unsupported versions, plugin identity, kind/schema and role errors remain fatal and return no
+manifest. `Run` still rejects server/handler and runnable/target mismatches. Diagnostics can be
+reported before a later fatal error; the returned error always takes precedence.
+
+Hosts generating served OpenAPI opt in separately with
+`openapi.BuildOptions{ReportRouteProblem: func(problem routes.Problem) { ... }}`.
+This also isolates host-specific route errors and unresolved route references; invalid shared
+schemas remain fatal. Register routes from the accepted manifest/parser output and publish the
+filtered OpenAPI document, not the original declarations. The SDK does not rewrite arbitrary
+HTTP handlers supplied by a plugin.
+
+Build preparation and `ValidatePluginJSON` remain strict. The devserver uses partial loading
+and generation to show valid endpoints alongside a **Skipped routes** list with no Test buttons.
+Files are never rewritten by partial loading.
 
 ## Build-time preparation
 
