@@ -7,8 +7,8 @@ v3 is tagged as alphas, `v3.0.0-alpha.N`, starting with `v3.0.0-alpha.1` at `27d
 requires an alpha tag, or a commit of the `v3` branch for changes not tagged yet. This page lists the
 changes that break a plugin built on an earlier tag or commit: what to change in the plugin's code,
 and the commit that made the change. The newest changes are first. Every change listed up to
-`27ddd57` is in `v3.0.0-alpha.1`, up to `973668d8` in `v3.0.0-alpha.2`, and the rest in
-`v3.0.0-alpha.3`.
+`27ddd57` is in `v3.0.0-alpha.1`, up to `973668d8` in `v3.0.0-alpha.2`, and up to `9b89f5f9` in
+`v3.0.0-alpha.3`. The rest are not tagged yet.
 
 The list starts after `c657b98` (16 December 2026). Changes before it are not listed.
 
@@ -28,6 +28,8 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    kinds --plugin-dir src` for an app without a Magefile. The generator deletes the generated files
    it no longer writes in each kind's directory, such as the old `*_codec_gen.go` files, and writes
    the complete CUE PluginManifest to `src/plugin.api.json` after checking plugin.json compatibility.
+   For a plugin with one API it also writes that API's AppManifest to `src/app-sdk-manifest.json`,
+   which Grafana reads until it loads `plugin.api.json`.
    Before tools at `da4b72e0`, it did neither: delete those files by hand. Generate code only for the
    kinds the plugin hosts. For an API it only calls, such as Grafana's folders, delete any copied
    kind code and use `resourceclient.NewSchemalessClient` with `resource.UntypedObject` until the
@@ -55,14 +57,14 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| TypeScript output from multiple API groups shared kind directories. | Regenerate and update imports to `<tsGenPath>/<full-group>/<kind>/<version>/`. Single-group output paths are unchanged. Remove obsolete generated files from the old locations. | Pending |
-| Multi-API Go manifest filenames used shortened group names. | Regenerate; filenames now retain the full API group. Remove the old generated manifest files. When short package names collide, package paths use the full group with punctuation replaced by underscores. | Pending |
-| Separate AppManifest JSON files from `generate` | Use `plugin.api.json`; API documents are embedded in it. Remove old generated AppManifest JSON files. For OpenAPI export, pass `plugin.api.json --group <group>`. Replace `definitions.manifestFileName` with `definitions.pluginManifestPath`. | Pending |
-| Plugin API group names defaulted to their first DNS label. | Defaults retain all labels before `.ext.grafana.app` or `.grafana.app`, joined with hyphens. Regenerate and update imports for multi-label groups. `<pluginID>.datasource.grafana.app` is now an allowed owned group. | Pending |
-| Generated manifest helpers | Regenerate to add `LocalPluginManifest() plugin.Manifest` (no error return or JSON parsing) alongside `LocalManifest()`. Both accessors now return independent data; multiple APIs use group-qualified `LocalManifest<Group>()` names. CUE versions may declare `rewrite`; aliases emit only `name` and `rewrite`, generate no types, and require an SDK with the additive AppManifest rewrite field. Runtime rewriting remains unsupported. | `COMMIT` |
-| AppManifest CUE roots passed to `generate` | Use `plugin.cue` with a `plugin` root (the new default selector). Each selected root now declares a plugin: `id`, `server`, `apis` and optional runnables. Move API declarations into an `apis` map keyed by group (values can list versions directly) and keep generation settings in `config.cue`. The generator adds the versioned PluginManifest envelope and writes `plugin.api.json` with embedded AppManifest documents. | `COMMIT` |
-| `resourceclient.ParseKubernetesError` | `resourceclient.ParseAPIError`. The old single-name API has no alias. | `COMMIT` |
-| Resource client telemetry named `kubernetes-*` / `*_kubernetes_client_*` | Span names use `resource-*`; metric subsystems use `resource_client`. Update trace filters and metric queries. | `COMMIT` |
+| TypeScript output from multiple API groups shared kind directories. | Regenerate and update imports to `<tsGenPath>/<full-group>/<kind>/<version>/`. Single-group output paths are unchanged. Remove obsolete generated files from the old locations. | `07991895` |
+| Multi-API Go manifest filenames used shortened group names. | Regenerate; filenames now retain the full API group. Remove the old generated manifest files. When short package names collide, package paths use the full group with punctuation replaced by underscores. | `07991895` |
+| Separate AppManifest JSON files from `generate` | Use `plugin.api.json`; API documents are embedded in it. Remove old generated AppManifest JSON files; `src/app-sdk-manifest.json` is still written (step 2). For OpenAPI export, pass `plugin.api.json --group <group>`. Replace `definitions.manifestFileName` with `definitions.pluginManifestPath`. | `07991895` |
+| Plugin API group names defaulted to their first DNS label. | Defaults retain all labels before `.ext.grafana.app` or `.grafana.app`, joined with hyphens. Regenerate and update imports for multi-label groups. `<pluginID>.datasource.grafana.app` is now an allowed owned group. | `07991895` |
+| Generated manifest helpers | Regenerate to add `LocalPluginManifest() plugin.Manifest` (no error return or JSON parsing) alongside `LocalManifest()`. Both accessors now return independent data; multiple APIs use group-qualified `LocalManifest<Group>()` names. CUE versions may declare `rewrite`; aliases emit only `name` and `rewrite`, generate no types, and require an SDK with the additive AppManifest rewrite field. Runtime rewriting remains unsupported. | `07991895` |
+| AppManifest CUE roots passed to `generate` | Use `plugin.cue` with a `plugin` root (the new default selector). Each selected root now declares a plugin: `id`, `server`, `apis` and optional runnables. Move API declarations into an `apis` map keyed by group (values can list versions directly) and keep generation settings in `config.cue`. The generator adds the versioned PluginManifest envelope and writes `plugin.api.json` with embedded AppManifest documents. | `07991895` |
+| `resourceclient.ParseKubernetesError` | `resourceclient.ParseAPIError`. The old single-name API has no alias. | `07991895` |
+| Resource client telemetry named `kubernetes-*` / `*_kubernetes_client_*` | Span names use `resource-*`; metric subsystems use `resource_client`. Update trace filters and metric queries. | `07991895` |
 | The aliases of the *fix* rows below: packages `apiclient`, `genproto/pluginv3` and `backend/status`, and `plugin.HealthCheckHandler` | Removed. Run `go tool grafana-plugin-sdk fix ./...` at `v3.0.0-alpha.2` first (see above). `backend/status.IsCancelledError` had no new name: use `errors.Is(err, context.Canceled) \|\| status.Code(err) == codes.Canceled`, with gRPC's `status` and `codes`. | `a00c91d9` |
 | HTTP route URLs inconsistent with request metadata | When an API group is supplied, `routes.NewHandler` requires a full `/apis/{group}/{version}` URL with the matching namespace and no dot or repeated-separator segments. Invalid URLs return HTTP 400 before the handler runs. | `7d1e1fbd` |
 | Route requests with conflicting parent metadata | Parent group and any nonempty parent namespace must match the route before direct handlers run or clients exchange tokens. Legacy hosts may still omit the parent namespace. | `7d1e1fbd` |

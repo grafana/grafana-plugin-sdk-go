@@ -20,8 +20,8 @@ v3 starts from one process serving many tenants:
 - Plugin ID and version are known at startup, not sent with each call.
 - Process configuration comes from the environment, read in one package (`env`), not from
   per-request config.
-- Settings become versioned objects passed with the request (phase 2), and per-tenant state is keyed
-  by namespace and settings object (phase 3).
+- Settings are versioned objects passed with the request, and per-tenant state is keyed by
+  namespace and settings object.
 
 ## Versioned APIs are the native model
 
@@ -32,7 +32,7 @@ separate SDK built on the Kubernetes operator model.
 In v3, a plugin describes its API as kinds in an AppManifest (v1alpha2), with an OpenAPI schema for
 each version. Codegen writes the Go and TypeScript types. Grafana sends admission, conversion and
 route calls over `grafana.plugin.v3`, keyed by API version, and the plugin handles them as the
-generated types. Data source settings become kinds too (phase 2).
+generated types. App and data source settings are kinds too.
 
 ## No middleware madness
 

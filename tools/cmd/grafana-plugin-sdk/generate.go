@@ -107,6 +107,15 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 				return err
 			}
 		}
+		if pluginDir != "" {
+			for _, f := range files {
+				if filepath.Clean(f.RelativePath) == filepath.Clean(cfg.Definitions.PluginManifestPath) {
+					if err = writeAppSDKManifest(pluginDir, f.Data); err != nil {
+						return err
+					}
+				}
+			}
+		}
 		if err = removeLegacyGeneratedFiles(files); err != nil {
 			return err
 		}

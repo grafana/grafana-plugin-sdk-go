@@ -347,7 +347,10 @@ output to be enabled and one plugin root. All plugin properties come from CUE;
 include the settings API and legacy route coverage required by plugin.json.
 
 Generation removes obsolete generated code in the kind/version directories it
-writes. It does not emit separate AppManifest JSON files or app-sdk-manifest.json.
+writes. It does not emit separate AppManifest JSON files. For a plugin with one API,
+`--plugin-dir` also writes that API's AppManifest to `app-sdk-manifest.json`, which
+Grafana reads until it loads plugin.api.json. With several APIs it notes that the
+file holds one AppManifest and leaves it alone.
 For manifests produced elsewhere, `manifest --plugin-dir src --update
 --app-manifest <file>` and `tools/manifest.Update` remain available to replace
 individual APIs while preserving other plugin properties.
@@ -362,8 +365,7 @@ it. Invalid or incompatible files fail the build; they never trigger derivation.
 When the file is absent, the build derives the settings API from plugin.json,
 appends any files explicitly listed in `Config.AppManifestFiles`, validates the
 result, and publishes plugin.api.json atomically. Existing app-sdk-manifest.json
-files are kept. They can still be supplied by external migration tooling; the CUE generator
-now writes only plugin.api.json.
+files are kept.
 
 Other build systems, including frontend-only builds, can run:
 
