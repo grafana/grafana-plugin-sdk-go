@@ -15,7 +15,7 @@ require (
 	github.com/go-openapi/strfmt v0.28.0
 	github.com/go-openapi/swag/loading v0.30.0
 	github.com/go-openapi/validate v1.0.5
-	github.com/gobwas/glob v0.2.3
+	github.com/gobwas/glob v1.1.0
 	github.com/google/go-cmp v0.7.0
 	github.com/grafana/authlib v0.0.0-20261215163247-eb72f3808904
 	github.com/grafana/authlib/types v0.0.0-20261215163247-eb72f3808904
