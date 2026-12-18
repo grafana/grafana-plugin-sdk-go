@@ -195,6 +195,10 @@ func TestUpdatePluginManifest(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(pluginDir, "plugin.api.json")) // #nosec G304 -- path is inside t.TempDir.
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), "example.ext.grafana.app")
+	// For now also as app-sdk-manifest.json.
+	raw, err = os.ReadFile(filepath.Join(pluginDir, appSDKManifestFile)) // #nosec G304 -- path is inside t.TempDir.
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "example.ext.grafana.app")
 
 	cfg.Definitions.GenManifest = false
 	assert.ErrorContains(t, updatePluginManifest(pluginDir, files, cfg), "genManifest")

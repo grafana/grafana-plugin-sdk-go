@@ -249,7 +249,8 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 }
 
 // updatePluginManifest writes the AppManifest files this run generated into plugin.api.json in
-// pluginDir (see manifest.Update).
+// pluginDir (see manifest.Update), and for now also to app-sdk-manifest.json (see
+// writeAppSDKManifest).
 func updatePluginManifest(pluginDir string, files codejen.Files, cfg *config.Config) error {
 	if !cfg.Definitions.GenManifest {
 		return fmt.Errorf("--%s needs the AppManifest files: set definitions.genManifest to true", pluginDirFlag)
@@ -264,5 +265,8 @@ func updatePluginManifest(pluginDir string, files codejen.Files, cfg *config.Con
 		}
 	}
 	fmt.Printf(" * Updating %s\n", filepath.Join(pluginDir, "plugin.api.json"))
-	return manifest.Update(pluginDir, apis...)
+	if err := manifest.Update(pluginDir, apis...); err != nil {
+		return err
+	}
+	return writeAppSDKManifest(pluginDir, apis)
 }

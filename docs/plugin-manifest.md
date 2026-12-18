@@ -222,6 +222,12 @@ and match plugin.json, or the file is left unchanged and `generate` fails. The f
 when it changes. `--plugin-dir` needs `definitions.genManifest: true` and the JSON encoding in
 `kinds/config.cue`. `mage generate:kinds` passes `--plugin-dir src` for app plugins.
 
+For now, `--plugin-dir` also copies the AppManifest to `src/app-sdk-manifest.json`, which Grafana
+reads until it reads the APIs from `plugin.api.json`. Configs scaffolded by create-plugin already
+write the AppManifest there (`definitions.path: "src"`, `manifestFileName:
+"app-sdk-manifest.json"`), so nothing is copied. The file holds one AppManifest: when a run
+generates several, it is not written. An existing file for another API group is an error.
+
 Commit `plugin.api.json` with the generated code. To write AppManifest files generated elsewhere
 into it, run:
 

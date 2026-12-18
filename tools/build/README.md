@@ -23,7 +23,7 @@ var Default = build.BuildAll
 https://magefile.org/importing/
 
 `mage generate:kinds` generates the code for the kinds in `kinds` and, for an app plugin, writes their
-AppManifests into `src/plugin.api.json`. It runs `grafana-plugin-sdk generate --source kinds
+AppManifests into `src/plugin.api.json` and, for now, `src/app-sdk-manifest.json`. It runs `grafana-plugin-sdk generate --source kinds
 --plugin-dir src` at the version of the tools module in the plugin's `go.mod`.
 `Config.KindsPath` and `Config.PluginJSONPath` select other directories.
 

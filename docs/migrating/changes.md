@@ -26,8 +26,8 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
 2. Regenerate the kind code: `mage generate:kinds`, or `go tool grafana-plugin-sdk generate --source
    kinds --plugin-dir src` for an app without a Magefile. The generator deletes the generated files
    it no longer writes in each kind's directory, such as the old `*_codec_gen.go` files, and writes
-   the AppManifests into `src/plugin.api.json`. Before tools at `COMMIT`, it did neither: delete
-   those files by hand. Also regenerate any kind code the plugin copied from elsewhere, such as
+   the AppManifests into `src/plugin.api.json`, and for now also `src/app-sdk-manifest.json`.
+   Before tools at `COMMIT`, it did neither: delete those files by hand. Also regenerate any kind code the plugin copied from elsewhere, such as
    Grafana's folder kind. Keep the CUE source of such a copy in the plugin, with a `config.cue` of
    its own that sets `codegen.goManifest: false`, so that it can be regenerated: `go tool
    grafana-plugin-sdk generate --source kinds/folder`.
