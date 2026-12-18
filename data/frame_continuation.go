@@ -42,9 +42,9 @@ func JoinContinuation(earlier, next *Frame) error {
 // Continues.Fields maps each field of next to a field of earlier, or marks it as new. In the rows of
 // earlier, a new field gets Continues.FillValue, or the zero value of its type. After the join, earlier
 // has the fields in the order of next, followed by the rows of next. earlier keeps its name and meta,
-// and Meta.UniqueRowIDFields moves to the new field order. earlier keeps its rows without a copy. The
-// function validates the mapping and the size before it allocates, and on an error earlier does not
-// change.
+// Meta.UniqueRowIDFields moves to the new field order, and any notices in next.Meta.Notices are
+// appended to earlier.Meta.Notices. earlier keeps its rows without a copy. The function validates the
+// mapping and the size before it allocates, and on an error earlier does not change.
 func JoinContinuationWithLimit(earlier, next *Frame, cellLimit int64) error {
 	if next.Meta == nil || next.Meta.Continues == nil {
 		return errors.New("the frame does not continue an earlier frame")
@@ -108,16 +108,34 @@ func JoinContinuationWithLimit(earlier, next *Frame, cellLimit int64) error {
 		fields[i].AppendAll(next.Fields[i])
 	}
 	earlier.Fields = fields
-	if earlier.Meta != nil && len(earlier.Meta.UniqueRowIDFields) > 0 {
-		// The meta can be shared with other frames, so the join changes a copy.
-		meta := *earlier.Meta
+	joinContinuationMeta(earlier, next, mappedFrom)
+	return nil
+}
+
+func joinContinuationMeta(earlier, next *Frame, mappedFrom []int) {
+	hasUniqueRowIDs := earlier.Meta != nil && len(earlier.Meta.UniqueRowIDFields) > 0
+	hasNewNotices := next.Meta != nil && len(next.Meta.Notices) > 0
+	if !hasUniqueRowIDs && !hasNewNotices {
+		return
+	}
+	// The meta can be shared with other frames, so the join changes a copy.
+	var meta FrameMeta
+	if earlier.Meta != nil {
+		meta = *earlier.Meta
+	}
+	if hasUniqueRowIDs {
 		meta.UniqueRowIDFields = make([]int, len(earlier.Meta.UniqueRowIDFields))
 		for k, j := range earlier.Meta.UniqueRowIDFields {
 			meta.UniqueRowIDFields[k] = mappedFrom[j]
 		}
-		earlier.Meta = &meta
 	}
-	return nil
+	if hasNewNotices {
+		notices := make([]Notice, 0, len(meta.Notices)+len(next.Meta.Notices))
+		notices = append(notices, meta.Notices...)
+		notices = append(notices, next.Meta.Notices...)
+		meta.Notices = notices
+	}
+	earlier.Meta = &meta
 }
 
 // newContinuedField returns a new field with the schema and the rows of next, after earlierRows rows of

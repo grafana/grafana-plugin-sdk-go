@@ -80,7 +80,7 @@ func (f *Frame) MarshalJSON() ([]byte, error) {
 }
 
 func (f *Frame) marshalJSONTo(enc *jsontext.Encoder) error {
-	return writeDataFrame(enc, f, true, true)
+	return writeDataFrame(enc, f, true, false, true)
 }
 
 // Frames is a slice of Frame pointers.
