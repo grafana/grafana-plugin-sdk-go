@@ -23,6 +23,11 @@ var ensureMu sync.Mutex
 func Ensure(pluginDir string, appManifestFiles ...string) error {
 	ensureMu.Lock()
 	defer ensureMu.Unlock()
+	return ensure(pluginDir, appManifestFiles...)
+}
+
+// ensure is Ensure, with ensureMu held.
+func ensure(pluginDir string, appManifestFiles ...string) error {
 	legacy, err := os.ReadFile(filepath.Join(pluginDir, "plugin.json")) // #nosec G304 -- caller selects the plugin.
 	if err != nil {
 		return err

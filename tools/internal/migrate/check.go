@@ -153,7 +153,7 @@ type Report struct {
 	Generated []string `json:"generated"`
 	// Copied are generated files that use the source SDK, outside the codegen config's
 	// goGenPath: code generated from kinds the plugin does not define, such as a copy of one of
-	// Grafana's kinds.
+	// Grafana's kinds. A plugin generates code only for the kinds it hosts.
 	Copied []string `json:"copied"`
 	// Stale are generated files that v3 codegen no longer writes. Delete them after regenerating.
 	Stale []string `json:"stale"`
@@ -219,9 +219,9 @@ func Check(opts Options) (*Report, error) {
 		d := &deps[i]
 		d.UsedAt = c.usesOf(d.Module)
 		if app, ok := strings.CutPrefix(d.Module, grafanaApps); ok && d.onlyMain && len(d.UsedAt) > 0 {
-			d.Replace = fmt.Sprintf("It holds the kinds of Grafana's %s app. Copy the kind's CUE from `apps/%s/kinds` in "+
-				"Grafana, keeping only what the plugin uses, generate it with the v3 CLI, and import the generated "+
-				"package instead, as the example apps do for the folder kind.", app, app)
+			d.Replace = fmt.Sprintf("It holds the kinds of Grafana's %s app. A plugin generates code only for the "+
+				"kinds it hosts: until the %s app publishes a shared v3 client, call its APIs with "+
+				"`resourceclient.NewSchemalessClient` and `resource.UntypedObject`, and drop the module.", app, app)
 		}
 	}
 	r := c.report(deps)
