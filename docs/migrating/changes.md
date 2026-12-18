@@ -7,7 +7,8 @@ v3 is tagged as alphas, `v3.0.0-alpha.N`, starting with `v3.0.0-alpha.1` at `27d
 requires an alpha tag, or a commit of the `v3` branch for changes not tagged yet. This page lists the
 changes that break a plugin built on an earlier tag or commit: what to change in the plugin's code,
 and the commit that made the change. The newest changes are first. Every change listed up to
-`27ddd57` is in `v3.0.0-alpha.1`.
+`27ddd57` is in `v3.0.0-alpha.1`, up to `973668d8` in `v3.0.0-alpha.2`, and the rest in
+`v3.0.0-alpha.3`.
 
 The list starts after `c657b98` (16 December 2026). Changes before it are not listed.
 
@@ -27,7 +28,7 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    kinds --plugin-dir src` for an app without a Magefile. The generator deletes the generated files
    it no longer writes in each kind's directory, such as the old `*_codec_gen.go` files, and writes
    the AppManifests into `src/plugin.api.json`, and for now also `src/app-sdk-manifest.json`.
-   Before tools at `COMMIT`, it did neither: delete those files by hand. Generate code only for the
+   Before tools at `da4b72e0`, it did neither: delete those files by hand. Generate code only for the
    kinds the plugin hosts. For an API it only calls, such as Grafana's folders, delete any copied
    kind code and use `resourceclient.NewSchemalessClient` with `resource.UntypedObject` until the
    hosting app publishes a shared client.
@@ -49,12 +50,12 @@ change the code by hand. Variables, such as `pluginv3.RouteService_ServiceDesc`,
 are kept but not moved: replace them by hand.
 
 The aliases of every *fix* row so far were in `v3.0.0-alpha.1` and `v3.0.0-alpha.2`, and are removed
-at `COMMIT`. Code that still uses the old names moves in two steps: require both modules at
+at `a00c91d9`. Code that still uses the old names moves in two steps: require both modules at
 `v3.0.0-alpha.2` and run step 4, then require the newer version.
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| The aliases of the *fix* rows below: packages `apiclient`, `genproto/pluginv3` and `backend/status`, and `plugin.HealthCheckHandler` | Removed. Run `go tool grafana-plugin-sdk fix ./...` at `v3.0.0-alpha.2` first (see above). `backend/status.IsCancelledError` had no new name: use `errors.Is(err, context.Canceled) \|\| status.Code(err) == codes.Canceled`, with gRPC's `status` and `codes`. | `COMMIT` |
+| The aliases of the *fix* rows below: packages `apiclient`, `genproto/pluginv3` and `backend/status`, and `plugin.HealthCheckHandler` | Removed. Run `go tool grafana-plugin-sdk fix ./...` at `v3.0.0-alpha.2` first (see above). `backend/status.IsCancelledError` had no new name: use `errors.Is(err, context.Canceled) \|\| status.Code(err) == codes.Canceled`, with gRPC's `status` and `codes`. | `a00c91d9` |
 | HTTP route URLs inconsistent with request metadata | When an API group is supplied, `routes.NewHandler` requires a full `/apis/{group}/{version}` URL with the matching namespace and no dot or repeated-separator segments. Invalid URLs return HTTP 400 before the handler runs. | `7d1e1fbd` |
 | Route requests with conflicting parent metadata | Parent group and any nonempty parent namespace must match the route before direct handlers run or clients exchange tokens. Legacy hosts may still omit the parent namespace. | `7d1e1fbd` |
 | Resource identifiers and custom route paths containing `.` or `..` segments | Resource clients reject these before sending instead of allowing a server to normalize them to another path. | `7d1e1fbd` |
@@ -121,7 +122,7 @@ at `COMMIT`. Code that still uses the old names moves in two steps: require both
 
 | Change | What to do | Commit |
 | --- | --- | --- |
-| `grafana-plugin-sdk generate` deletes the files named `*_gen.go`, `*_gen.ts` or `*.gen.ts` with a `DO NOT EDIT` header that it no longer writes, in the directories of the kind versions it writes. It prints each file it deletes. | Nothing, unless the plugin keeps a generated file there that the generator no longer writes: move it out of the kind's directory. | `COMMIT` |
+| `grafana-plugin-sdk generate` deletes the files named `*_gen.go`, `*_gen.ts` or `*.gen.ts` with a `DO NOT EDIT` header that it no longer writes, in the directories of the kind versions it writes. It prints each file it deletes. | Nothing, unless the plugin keeps a generated file there that the generator no longer writes: move it out of the kind's directory. | `da4b72e0` |
 | Resource clients give list items without `apiVersion` or `kind` the list's, with the kind `<Kind>List` less `List`, before parsing them. Kubernetes omits them from the items of typed lists, and `resource.UntypedObject` failed to read such items with "error reading apiVersion: unexpected end of JSON input". | Nothing. Remove workarounds that skipped decoding list items, such as a custom codec. | `90c35fe0` |
 | `auth.NewAuthenticatorFromEnv` rejects access tokens without an expiry (`exp`). Keys from `GF_JWKS_URL` are fetched again in the background once they are five minutes old, and are not used once they are ten minutes old, even while fetches fail: a key removed from the set stops working within ten minutes, and if the keys server is down for longer than that, tokens are rejected until a fetch succeeds. The fetch follows redirects only within the URL's origin. | Nothing, for tokens Grafana issues, which have an expiry. Tests that sign their own tokens must set `exp`. Serve the keys from the origin of `GF_JWKS_URL`. | `2d99e73d` |
 | Resource runtimes retire the previous entry when a different RV or API version arrives for the same namespace/group/resource/name. Existing requests drain before cleanup, even if replacement construction fails. Late older revisions replace the current entry again. | Keep factory inputs stable for each revision. Use `WithResourceRuntimeIdleTimeout` to close unused entries after the last request finishes; zero disables it. TTL remains a separate maximum age. Lifecycle metrics are exported on the default registry. | `77750903` |
