@@ -204,6 +204,34 @@ Build preparation and `ValidatePluginJSON` remain strict. The devserver uses par
 and generation to show valid endpoints alongside a **Skipped routes** list with no Test buttons.
 Files are never rewritten by partial loading.
 
+## Keeping plugin.api.json current
+
+Code generation keeps the APIs of the plugin's kinds in `plugin.api.json`:
+
+```sh
+mage generate
+# Or, without a Magefile:
+go tool grafana-plugin-sdk generate --source kinds --plugin-dir src
+```
+
+With `--plugin-dir`, `generate` writes each AppManifest it generates into `src/plugin.api.json`.
+It replaces the API with the same group and adds a new group after the others. The rest of the
+file stays as written, such as `spec.runnable`, `spec.permissions` and the settings API. When the
+file is missing, `generate` creates it from plugin.json, as the build does. The result must load
+and match plugin.json, or the file is left unchanged and `generate` fails. The file is written only
+when it changes. `--plugin-dir` needs `definitions.genManifest: true` and the JSON encoding in
+`kinds/config.cue`. `mage generate` passes `--plugin-dir src` for app plugins.
+
+Commit `plugin.api.json` with the generated code. To write AppManifest files generated elsewhere
+into it, run:
+
+```sh
+grafana-plugin-sdk manifest --plugin-dir src --update \
+  --app-manifest path/to/app-manifest.json
+```
+
+The same step is available as `tools/v3/manifest.Update(pluginDir, appManifestFiles...)`.
+
 ## Build-time preparation
 
 For app plugins, the Mage backend build targets prepare
@@ -226,7 +254,8 @@ grafana-plugin-sdk manifest --plugin-dir src \
 
 Omit `--app-manifest` when no additional AppManifest exists, or repeat it for
 multiple APIs. These inputs are used only on first creation. Once plugin.api.json
-exists, maintain it explicitly; subsequent builds validate it.
+exists, builds only validate it; code generation keeps it current (see
+[above](#keeping-pluginapijson-current)).
 
 The same step is available as
 `tools/v3/manifest.Ensure(pluginDir, appManifestFiles...)`.

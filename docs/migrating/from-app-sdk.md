@@ -106,6 +106,11 @@ returns an error. `WithRequireCaller()` requires token exchange.
 Register `plugin.Runnable` values in `RunOpts.Runnables`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
 `plugin.WithTargets(...)` passed to `plugin.Run` or `opts.Run` selects the launch targets.
 Without that option, `GF_APP_TARGET` defaults to `all`, starting the declared server and every runner.
+This changes what `GF_APP_TARGET` means. app-sdk's `plugin.Run` always served the API and read the
+variable as the App's runnables to start beside it: `GF_APP_TARGET=informers` served the API and
+ran the informers. In v3 a target is a whole process role, and a named target does not serve the
+API. To split an app across deployments, run one with `GF_APP_TARGET=none` for the API and one
+with the background targets, such as `GF_APP_TARGET=informers`.
 Explicit names run only those runners, without gRPC or incoming authentication setup; `none`
 starts only gRPC. Runners must return when canceled. With named targets, `Run` returns when
 all runners finish; a runner error cancels the others and is returned.
@@ -170,7 +175,13 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk 
 ```
 
 Or add it as a `tool` in `go.mod` and run `go tool grafana-plugin-sdk generate --source kinds`. Its
-dependencies join the module graph, not the binary.
+dependencies join the module graph, not the binary. A Magefile that imports `tools/v3/build` gets
+`mage generate`, which runs the same command.
+
+Add `--plugin-dir src` (`mage generate` adds it for an app) to write the generated AppManifests into
+`src/plugin.api.json`, the manifest v3 reads; see
+[Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
+the generated files it no longer writes in each kind's directory.
 
 Change `kinds/config.cue` before you regenerate:
 
@@ -179,6 +190,8 @@ Change `kinds/config.cue` before you regenerate:
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
   the old layout.
 - The `--crdmanifest` flag is gone.
+- For kinds the app only calls, such as a copy of Grafana's folder kind, set
+  `codegen.goManifest: false`: the app needs their types and clients, not their manifest.
 - The CUE module path of the kind definitions stays `github.com/grafana/grafana-app-sdk/codegen/cuekind`.
 
 create-plugin's `npm run generate:kinds` (`.config/app-sdk/generate-kinds.mjs`) still downloads the

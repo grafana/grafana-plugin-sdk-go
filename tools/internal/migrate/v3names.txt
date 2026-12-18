@@ -7,6 +7,7 @@ github.com/grafana/grafana-plugin-sdk-go/tools/v3/build
 	Coverage	func() error
 	Debugger	func() error
 	Format	func() error
+	Generate	func() error
 	Lint	func() error
 	ReloadPlugin	func() error
 	SetBeforeBuildCallback	func(cb github.com/grafana/grafana-plugin-sdk-go/tools/v3/build.BeforeBuildCallback) error

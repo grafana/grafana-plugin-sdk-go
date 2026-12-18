@@ -23,11 +23,14 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    go mod tidy
    ```
 
-2. Regenerate the kind code: `go tool grafana-plugin-sdk generate --source kinds`. The generator
-   does not delete files it no longer writes, such as the old `*_codec_gen.go` files: delete them.
-   Also regenerate any kind code the plugin copied from elsewhere, such as Grafana's folder kind.
-   Keep the CUE source of such a copy in the plugin, with a `config.cue` of its own, so that it can
-   be regenerated: `go tool grafana-plugin-sdk generate --source kinds/folder`.
+2. Regenerate the kind code: `mage generate`, or `go tool grafana-plugin-sdk generate --source
+   kinds --plugin-dir src` for an app without a Magefile. The generator deletes the generated files
+   it no longer writes in each kind's directory, such as the old `*_codec_gen.go` files, and writes
+   the AppManifests into `src/plugin.api.json`. Before tools at `COMMIT`, it did neither: delete
+   those files by hand. Also regenerate any kind code the plugin copied from elsewhere, such as
+   Grafana's folder kind. Keep the CUE source of such a copy in the plugin, with a `config.cue` of
+   its own that sets `codegen.goManifest: false`, so that it can be regenerated: `go tool
+   grafana-plugin-sdk generate --source kinds/folder`.
 3. Work through the tables below for every commit after the tag or commit you required before, and
    change the code for each row not marked *fix*.
 4. Move the code off old names: `go tool grafana-plugin-sdk fix ./...`. It rewrites what the rows
@@ -113,6 +116,8 @@ are kept but not moved: replace them by hand.
 
 | Change | What to do | Commit |
 | --- | --- | --- |
+| `grafana-plugin-sdk generate` deletes the files named `*_gen.go`, `*_gen.ts` or `*.gen.ts` with a `DO NOT EDIT` header that it no longer writes, in the directories of the kind versions it writes. It prints each file it deletes. | Nothing, unless the plugin keeps a generated file there that the generator no longer writes: move it out of the kind's directory. | `COMMIT` |
+| `tools/v3/build` adds the `Generate` target (`mage generate`), which runs `grafana-plugin-sdk generate --source kinds`, with `--plugin-dir src` for an app, at the tools module's version in the plugin's `go.mod`. A Magefile that imports `build` without a namespace and defines its own `Generate` fails with `"generate" target has multiple definitions`. | Rename the plugin's own target, or import `build` under a namespace (`// mage:import build`). Set `Config.KindsPath` for kinds outside `kinds`. | `COMMIT` |
 | Resource clients give list items without `apiVersion` or `kind` the list's, with the kind `<Kind>List` less `List`, before parsing them. Kubernetes omits them from the items of typed lists, and `resource.UntypedObject` failed to read such items with "error reading apiVersion: unexpected end of JSON input". | Nothing. Remove workarounds that skipped decoding list items, such as a custom codec. | `COMMIT` |
 | `auth.NewAuthenticatorFromEnv` rejects access tokens without an expiry (`exp`). Keys from `GF_JWKS_URL` are fetched again in the background once they are five minutes old, and are not used once they are ten minutes old, even while fetches fail: a key removed from the set stops working within ten minutes, and if the keys server is down for longer than that, tokens are rejected until a fetch succeeds. The fetch follows redirects only within the URL's origin. | Nothing, for tokens Grafana issues, which have an expiry. Tests that sign their own tokens must set `exp`. Serve the keys from the origin of `GF_JWKS_URL`. | `2d99e73d` |
 | Resource runtimes retire the previous entry when a different RV or API version arrives for the same namespace/group/resource/name. Existing requests drain before cleanup, even if replacement construction fails. Late older revisions replace the current entry again. | Keep factory inputs stable for each revision. Use `WithResourceRuntimeIdleTimeout` to close unused entries after the last request finishes; zero disables it. TTL remains a separate maximum age. Lifecycle metrics are exported on the default registry. | `77750903` |

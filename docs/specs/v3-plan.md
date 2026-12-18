@@ -224,6 +224,9 @@ is in `plugin/run_opts.go`, and service interfaces remain in `plugin/handlers.go
   run only those runners, without gRPC or incoming authentication setup. This mode exits when
   all selected runners finish; a runner error cancels the others and is returned. SIGINT and
   SIGTERM cancel and join runners. With gRPC, runner errors are logged without stopping the server.
+  A target is a process role. app-sdk's `plugin.Run` instead always served the API and read
+  `GF_APP_TARGET` as the runnables to add; v3 does not follow it, and app-sdk should move to v3's
+  meaning (`none` for the API, names for background work).
   A runner must honor context cancellation.
 - `Healthy` and `Ready` are process checks for server mode's `/healthz` and `/readyz`. Readiness
   also follows server shutdown. In server mode it additionally checks manifest CAP permissions

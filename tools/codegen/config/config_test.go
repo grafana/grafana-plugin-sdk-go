@@ -26,6 +26,7 @@ func TestParseConfigOverridesDefaults(t *testing.T) {
 	assert.Equal(t, "github.com/example/module", cfg.Codegen.GoModule)
 	assert.Equal(t, "internal/mod", cfg.Codegen.GoModGenPath)
 	assert.Equal(t, "alt/pkg/", cfg.Codegen.GoGenPath)
+	assert.False(t, cfg.Codegen.GoManifest)
 	assert.Equal(t, "alt/ts/", cfg.Codegen.TsGenPath)
 	assert.True(t, cfg.Codegen.EnableK8sPostProcessing)
 	assert.False(t, cfg.Codegen.EnableOperatorStatusGeneration)
@@ -46,6 +47,7 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 
 	assert.True(t, cfg.Codegen.GoEnabled)
 	assert.Equal(t, "pkg/apis/", cfg.Codegen.GoGenPath)
+	assert.True(t, cfg.Codegen.GoManifest)
 	assert.Equal(t, "plugin/src/generated/", cfg.Codegen.TsGenPath)
 	assert.False(t, cfg.Codegen.EnableK8sPostProcessing)
 	assert.True(t, cfg.Codegen.EnableOperatorStatusGeneration)

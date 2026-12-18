@@ -1,0 +1,131 @@
+package manifest
+
+import (
+	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+)
+
+// Update writes the AppManifest files into plugin.api.json beside plugin.json. Without
+// plugin.api.json it creates the file as Ensure does. In an existing file, each AppManifest
+// replaces the API with the same group, or is added after the others; every other field and API,
+// such as the runnables and the settings API, is kept. The result must load and match plugin.json.
+// The file is rewritten only when it changes, and never partially.
+func Update(pluginDir string, appManifestFiles ...string) error {
+	ensureMu.Lock()
+	defer ensureMu.Unlock()
+	target := filepath.Join(pluginDir, "plugin.api.json")
+	current, err := os.ReadFile(target) // #nosec G304 -- caller selects the plugin.
+	if errors.Is(err, os.ErrNotExist) {
+		return ensure(pluginDir, appManifestFiles...)
+	}
+	if err != nil {
+		return err
+	}
+	legacy, err := os.ReadFile(filepath.Join(pluginDir, "plugin.json")) // #nosec G304 -- caller selects the plugin.
+	if err != nil {
+		return err
+	}
+
+	var doc map[string]jsontext.Value
+	if err := json.Unmarshal(current, &doc); err != nil {
+		return fmt.Errorf("%s: %w", target, err)
+	}
+	var spec map[string]jsontext.Value
+	if err := json.Unmarshal(doc["spec"], &spec); err != nil {
+		return fmt.Errorf("%s: spec: %w", target, err)
+	}
+	var apis []jsontext.Value
+	if raw, ok := spec["apis"]; ok {
+		if err := json.Unmarshal(raw, &apis); err != nil {
+			return fmt.Errorf("%s: spec.apis: %w", target, err)
+		}
+	}
+	for _, name := range appManifestFiles {
+		raw, err := os.ReadFile(name) // #nosec G304 -- caller explicitly supplies the APIs.
+		if err != nil {
+			return err
+		}
+		group, err := appManifestGroup(raw)
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		replaced := false
+		for i, api := range apis {
+			if g, err := appManifestGroup(api); err == nil && g == group {
+				apis[i], replaced = raw, true
+				break
+			}
+		}
+		if !replaced {
+			apis = append(apis, raw)
+		}
+	}
+	if spec["apis"], err = json.Marshal(apis); err != nil {
+		return err
+	}
+	if doc["spec"], err = json.Marshal(spec, json.Deterministic(true)); err != nil {
+		return err
+	}
+	out, err := json.Marshal(doc, json.Deterministic(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return err
+	}
+	out = append(out, '\n')
+	if bytes.Equal(out, current) {
+		return nil
+	}
+	modern, err := plugin.ReadManifest(bytes.NewReader(out))
+	if err != nil {
+		return err
+	}
+	if err := modern.ValidatePluginJSON(bytes.NewReader(legacy)); err != nil {
+		return fmt.Errorf("%s: %w", target, err)
+	}
+	return replaceFile(pluginDir, target, out)
+}
+
+// appManifestGroup returns the API group of an AppManifest document.
+func appManifestGroup(raw []byte) (string, error) {
+	var m struct {
+		Kind string `json:"kind"`
+		Spec struct {
+			Group string `json:"group"`
+		} `json:"spec"`
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return "", fmt.Errorf("read AppManifest (plugin.api.json takes JSON AppManifests): %w", err)
+	}
+	if m.Kind != "AppManifest" || m.Spec.Group == "" {
+		return "", fmt.Errorf("expected an AppManifest with spec.group, got kind %q", m.Kind)
+	}
+	return m.Spec.Group, nil
+}
+
+// replaceFile writes data to target through a temporary file in dir, so that readers see the old
+// file or the new one, never part of it.
+func replaceFile(dir, target string, data []byte) error {
+	temp, err := os.CreateTemp(dir, ".plugin-api-*.json")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(temp.Name()) }()
+	if err := temp.Chmod(0644); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if _, err := temp.Write(data); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(temp.Name(), target)
+}
