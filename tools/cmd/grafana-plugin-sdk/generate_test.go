@@ -30,7 +30,6 @@ func testConfig(goEnabled bool) *config.Config {
 			GoModule:     "codegen-tests",
 			GoModGenPath: "pkg/generated",
 			GoGenPath:    "pkg/generated",
-			GoManifest:   true,
 			TsGenPath:    "plugin/src/generated",
 		},
 		ManifestSelectors: []string{"customManifest", "testManifest"},
@@ -96,29 +95,6 @@ func TestGenerateKindsCueGoDisabled(t *testing.T) {
 	}
 	assert.Positive(t, tsCount, "TypeScript files should still be generated when goEnabled is false")
 	assert.Positive(t, defCount, "manifest files should still be generated when goEnabled is false")
-}
-
-// TestGenerateKindsCueGoManifestDisabled verifies that `codegen: goManifest: false` drops only the
-// Go manifest: the kinds' Go code and the manifest files are still generated.
-func TestGenerateKindsCueGoManifestDisabled(t *testing.T) {
-	cfg := testConfig(true)
-	cfg.Codegen.GoManifest = false
-	files, err := generateKindsCue(testParser(t), cfg)
-	require.NoError(t, err)
-
-	var goCount, defCount int
-	for _, f := range files {
-		assert.False(t, strings.HasSuffix(f.RelativePath, "_manifest_gen.go"),
-			"the go app manifest should not be generated when goManifest is false, got %s", f.RelativePath)
-		switch filepath.Ext(f.RelativePath) {
-		case ".go":
-			goCount++
-		case ".json":
-			defCount++
-		}
-	}
-	assert.Positive(t, goCount, "the kinds' go code should still be generated")
-	assert.Positive(t, defCount, "manifest files should still be generated")
 }
 
 // TestGenerateKindsCueManifestFileNameMultipleSelectors verifies that a fixed manifest filename

@@ -15,7 +15,6 @@ configA: {
 		goModule:                       "github.com/example/module"
 		goModGenPath:                   "internal/mod"
 		goGenPath:                      "alt/pkg/"
-		goManifest:                     false
 		tsGenPath:                      "alt/ts/"
 		enableK8sPostProcessing:        true
 		enableOperatorStatusGeneration: false

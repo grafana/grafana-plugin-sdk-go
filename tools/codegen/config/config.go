@@ -29,12 +29,10 @@ type DefinitionsConfig struct {
 }
 
 type CodegenConfig struct {
-	GoEnabled    bool
-	GoModule     string
-	GoModGenPath string
-	GoGenPath    string
-	// GoManifest generates the Go manifest (LocalManifest) when GoEnabled is true.
-	GoManifest                     bool
+	GoEnabled                      bool
+	GoModule                       string
+	GoModGenPath                   string
+	GoGenPath                      string
 	TsGenPath                      string
 	EnableK8sPostProcessing        bool
 	EnableOperatorStatusGeneration bool

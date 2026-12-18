@@ -27,10 +27,10 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    kinds --plugin-dir src` for an app without a Magefile. The generator deletes the generated files
    it no longer writes in each kind's directory, such as the old `*_codec_gen.go` files, and writes
    the AppManifests into `src/plugin.api.json`, and for now also `src/app-sdk-manifest.json`.
-   Before tools at `COMMIT`, it did neither: delete those files by hand. Also regenerate any kind code the plugin copied from elsewhere, such as
-   Grafana's folder kind. Keep the CUE source of such a copy in the plugin, with a `config.cue` of
-   its own that sets `codegen.goManifest: false`, so that it can be regenerated: `go tool
-   grafana-plugin-sdk generate --source kinds/folder`.
+   Before tools at `COMMIT`, it did neither: delete those files by hand. Generate code only for the
+   kinds the plugin hosts. For an API it only calls, such as Grafana's folders, delete any copied
+   kind code and use `resourceclient.NewSchemalessClient` with `resource.UntypedObject` until the
+   hosting app publishes a shared client.
 3. Work through the tables below for every commit after the tag or commit you required before, and
    change the code for each row not marked *fix*.
 4. Move the code off old names: `go tool grafana-plugin-sdk fix ./...`. It rewrites what the rows

@@ -163,7 +163,9 @@ Report anything below that the app depends on, with where it is used.
 - **CRD registration** (`resource.Manager`) and CRD output.
 - **AppManifest v1alpha1.** v1alpha2 is the only manifest version.
 - **Modules built on app-sdk types**, such as `github.com/grafana/grafana/apps/folder`. Their clients do
-  not take a v3 client generator. The example apps copy the kind they need into the app.
+  not take a v3 client generator. Do not copy their kinds into the app either: an app generates code
+  only for the kinds it hosts. Call other apps' APIs with a schemaless client (see
+  [APIs the app does not host](#apis-the-app-does-not-host)).
 
 ## Kinds and code generation
 
@@ -190,8 +192,6 @@ Change `kinds/config.cue` before you regenerate:
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
   the old layout.
 - The `--crdmanifest` flag is gone.
-- For kinds the app only calls, such as a copy of Grafana's folder kind, set
-  `codegen.goManifest: false`: the app needs their types and clients, not their manifest.
 - The CUE module path of the kind definitions stays `github.com/grafana/grafana-app-sdk/codegen/cuekind`.
 
 create-plugin's `npm run generate:kinds` (`.config/app-sdk/generate-kinds.mjs`) still downloads the
@@ -225,6 +225,30 @@ widget, err := widgets.Get(ctx, resource.Identifier{Namespace: "stacks-1", Name:
 
 Generated clients also accept a `resource.Client` directly for tests and custom implementations.
 Client options and identifiers remain in `resource`; it no longer implements client behavior.
+
+### APIs the app does not host
+
+An app generates code only for the kinds it hosts. To call another app's API, such as Grafana's
+folders, use a schemaless client with `resource.UntypedObject`, not a copy of that app's kinds.
+Typed clients for such APIs will come from a shared module that the hosting app publishes; until
+one exists, stay with the untyped objects:
+
+```go
+folders := resourceclient.NewSchemalessClient(api, resourceclient.DefaultClientConfig())
+id := resource.FullIdentifier{
+    Group: "folder.grafana.app", Version: "v1", Kind: "Folder", Resource: "folders",
+    Namespace: "stacks-1", Name: "example",
+}
+folder := &resource.UntypedObject{}
+if err := folders.Get(ctx, id, folder); err != nil {
+    return err
+}
+title, _ := folder.Spec["title"].(string)
+
+id.Name = ""
+list := &resource.UntypedList{}
+err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObject{})
+```
 
 ## Things to watch for
 

@@ -63,11 +63,6 @@ _kubeObjectMetadata: {
 	goModGenPath: string | *""
 	// Path to directory where generated Go code will reside.
 	goGenPath: string | *"pkg/apis/"
-	// Whether to generate the Go manifest (LocalManifest) in <goGenPath>/manifestdata.
-	// Set this to false for kinds the plugin only calls, such as a copy of another app's kinds:
-	// the plugin needs their types and clients, not their manifest.
-	// Only applicable if goEnabled is true. definitions.genManifest controls the manifest files.
-	goManifest: bool | *true
 	// Path to directory where generated TypeScript code will reside.
 	tsGenPath: string | *"plugin/src/generated/"
 	// Whether to run post-processing on generated files after they are written to disk.

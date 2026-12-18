@@ -168,7 +168,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	}
 	// Manifest
 	var goManifestFiles codejen.Files
-	if cfg.Codegen.GoEnabled && cfg.Codegen.GoManifest {
+	if cfg.Codegen.GoEnabled {
 		// Backwards-compatibility for manifests written to the base generated path
 		manifestPath := "manifestdata"
 		if hasManifestGoFile(goModGenPath) {
