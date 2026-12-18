@@ -230,7 +230,9 @@ func (token *LicenseToken) validateSubject(appURL string) error {
 
 	// Match the scheme, authority and path separately, so a ** in the host cannot match
 	// across the path and accept a URL on another host, like https://evil.com/x.acme.com/.
-	subjectParts := splitURL(token.Subject)
+	// The subject authority ends only at "/", because ? is a glob wildcard there, while the
+	// app URL authority also ends at ? or #, so https://evil.com?.acme.com/ cannot match.
+	subjectParts := splitURL(token.Subject, "/")
 	var globs [len(subjectParts)]glob.Glob
 	for i, part := range subjectParts {
 		g, err := glob.Compile(part, '.', '/', ':')
@@ -240,7 +242,7 @@ func (token *LicenseToken) validateSubject(appURL string) error {
 		globs[i] = g
 	}
 
-	for i, part := range splitURL(appURL) {
+	for i, part := range splitURL(appURL, "/?#") {
 		if !globs[i].Match(part) {
 			return fmt.Errorf("%w: instance %q, license %q", errNoMatchAppURL, appURL, token.Subject)
 		}
@@ -250,12 +252,12 @@ func (token *LicenseToken) validateSubject(appURL string) error {
 }
 
 // splitURL splits a URL, or a URL glob pattern, into its scheme, its authority (host and port),
-// and the rest (path, query and fragment, starting with "/"). It does not use net/url because
-// patterns like http*:// are not valid URLs.
-func splitURL(s string) [3]string {
+// and the rest (path, query and fragment), which starts at the first of authorityDelimiters.
+// It does not use net/url because patterns like http*:// are not valid URLs.
+func splitURL(s, authorityDelimiters string) [3]string {
 	scheme, rest, _ := strings.Cut(s, "://")
 	authority, path := rest, ""
-	if i := strings.IndexByte(rest, '/'); i >= 0 {
+	if i := strings.IndexAny(rest, authorityDelimiters); i >= 0 {
 		authority, path = rest[:i], rest[i:]
 	}
 	return [3]string{scheme, authority, path}

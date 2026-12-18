@@ -296,6 +296,11 @@ func TestValidateSubject(t *testing.T) {
 		{"https://**.acme.com/", "https://evil.com/x.acme.com/", false},
 		{"https://**.acme.com/", "https://evil.com/a/b.acme.com/", false},
 		{"**://a.acme.com/", "https://evil.com/://a.acme.com/", false},
+		{"https://**.acme.com/", "https://evil.com?.acme.com/", false},
+		{"https://**.acme.com/", "https://evil.com#.acme.com/", false},
+
+		// ? in the subject host is a glob wildcard, not a query delimiter.
+		{"https://node?.acme.com/", "https://node1.acme.com/", true},
 
 		// Brace alternatives inside the host can list several domains.
 		{"https://**.{domain-a.com,domain-b.com}/", "https://x.domain-a.com/", true},
