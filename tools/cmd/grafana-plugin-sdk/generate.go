@@ -11,6 +11,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 )
 
 const (
@@ -22,11 +23,15 @@ var generateCmd = &cobra.Command{
 	RunE: generateCmdFunc,
 }
 
+// pluginDirFlag names the directory with plugin.json whose plugin.api.json generate updates.
+const pluginDirFlag = "plugin-dir"
+
 //nolint:goconst
 func setupGenerateCmd() {
 	// Don't show "usage" information when an error is returned form the command,
 	// because our errors are not command-usage-based
 	generateCmd.SilenceUsage = true
+	generateCmd.Flags().String(pluginDirFlag, "", "Directory with plugin.json: write the generated AppManifests into its plugin.api.json, creating it if missing")
 }
 
 //nolint:funlen,revive,gocyclo
@@ -41,6 +46,10 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	configSelector, err := cmd.Flags().GetString(configFlag)
+	if err != nil {
+		return err
+	}
+	pluginDir, err := cmd.Flags().GetString(pluginDirFlag)
 	if err != nil {
 		return err
 	}
@@ -85,6 +94,14 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		}
 		if err = removeLegacyGeneratedFiles(files); err != nil {
 			return err
+		}
+		if err = removeStaleGeneratedFiles(files, cfg); err != nil {
+			return err
+		}
+		if pluginDir != "" {
+			if err = updatePluginManifest(pluginDir, files, cfg); err != nil {
+				return err
+			}
 		}
 
 		// Jennies that need to be run post-file-write.
@@ -229,4 +246,27 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 		relativePath = filepath.Join(relativePath, targetResource)
 	}
 	return generator.Generate(cuekind.PostResourceGenerationGenerator(repo, relativePath, cfg.GroupKinds()), cfg.ManifestSelectors...)
+}
+
+// updatePluginManifest writes the AppManifest files this run generated into plugin.api.json in
+// pluginDir (see manifest.Update), and for now also to app-sdk-manifest.json (see
+// writeAppSDKManifest).
+func updatePluginManifest(pluginDir string, files codejen.Files, cfg *config.Config) error {
+	if !cfg.Definitions.GenManifest {
+		return fmt.Errorf("--%s needs the AppManifest files: set definitions.genManifest to true", pluginDirFlag)
+	}
+	if cfg.Definitions.Encoding != "json" {
+		return fmt.Errorf("--%s needs JSON AppManifest files: set definitions.encoding to \"json\"", pluginDirFlag)
+	}
+	var apis []string
+	for _, f := range files {
+		if filepath.Dir(f.RelativePath) == filepath.Clean(cfg.Definitions.Path) && filepath.Ext(f.RelativePath) == ".json" {
+			apis = append(apis, f.RelativePath)
+		}
+	}
+	fmt.Printf(" * Updating %s\n", filepath.Join(pluginDir, "plugin.api.json"))
+	if err := manifest.Update(pluginDir, apis...); err != nil {
+		return err
+	}
+	return writeAppSDKManifest(pluginDir, apis)
 }

@@ -134,7 +134,8 @@ func (r *Report) writeGenerated(b *strings.Builder) {
 	list("Regenerate these packages with `go tool grafana-plugin-sdk generate --source kinds`, after the codegen "+
 		"config changes above. Their uses of the source SDK are not listed.", dirs(r.Generated))
 	list("These packages are generated from kinds the plugin does not define: they are outside the codegen config's "+
-		"`goGenPath`. Copy each kind's CUE into the plugin and generate it with the v3 CLI, or change the code by hand. "+
+		"`goGenPath`. A plugin generates code only for the kinds it hosts: delete them, and until the hosting app "+
+		"publishes a shared client, call those APIs with `resourceclient.NewSchemalessClient` and `resource.UntypedObject`. "+
 		"Their uses of the source SDK are not listed.", dirs(r.Copied))
 	list("Delete these files after regenerating: v3 codegen does not write them. It writes `constants_gen.go` and "+
 		"`<app>_manifest_gen.go` in place of `constants.go` and `<app>_manifest.go`, and no codecs or "+
