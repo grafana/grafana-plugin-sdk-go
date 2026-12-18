@@ -176,9 +176,9 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk 
 
 Or add it as a `tool` in `go.mod` and run `go tool grafana-plugin-sdk generate --source kinds`. Its
 dependencies join the module graph, not the binary. A Magefile that imports `tools/v3/build` gets
-`mage generate`, which runs the same command.
+`mage generate:manifest`, which runs the same command.
 
-Add `--plugin-dir src` (`mage generate` adds it for an app) to write the generated AppManifests into
+Add `--plugin-dir src` (`mage generate:manifest` adds it for an app) to write the generated AppManifests into
 `src/plugin.api.json`, the manifest v3 reads; see
 [Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
 the generated files it no longer writes in each kind's directory.

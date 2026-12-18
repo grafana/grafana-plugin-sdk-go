@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/magefile/mage/mg"
 	"github.com/magefile/mage/sh"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/pluginjson"
@@ -16,11 +17,15 @@ const cliPackage = "github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafan
 
 const defaultKindsPath = "kinds"
 
-// Generate generates the code for the plugin's kinds and, for an app plugin, writes their
+// Generate is the namespace of the code generation targets.
+type Generate mg.Namespace
+
+// Manifest generates the code for the plugin's kinds and, for an app plugin, writes their
 // AppManifests into plugin.api.json, creating it if missing. It runs
 // `grafana-plugin-sdk generate --source kinds --plugin-dir src`. Config.KindsPath and
 // Config.PluginJSONPath, set in the before-build callback, select other directories.
-func Generate() error {
+// Build.GenerateManifestFile writes a different file, the build's go_plugin_build_manifest.
+func (Generate) Manifest() error {
 	cfg, err := beforeBuild(Config{})
 	if err != nil {
 		return err
@@ -32,7 +37,7 @@ func Generate() error {
 	return sh.RunV("go", args...)
 }
 
-// generateArgs returns the go command's arguments for Generate.
+// generateArgs returns the go command's arguments for Generate.Manifest.
 func generateArgs(cfg Config) ([]string, error) {
 	kinds := cfg.KindsPath
 	if kinds == "" {
