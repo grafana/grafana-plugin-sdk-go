@@ -734,7 +734,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CheckHealthHandlerFunc
 	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
 	Handlers
-	HealthCheckHandler
 	Instance
 	InstanceFactoryFunc
 	InstanceOption

@@ -45,8 +45,13 @@ after the change, so the plugin builds unchanged and step 4 moves it. Other rows
 change the code by hand. Variables, such as `pluginv3.RouteService_ServiceDesc`,
 are kept but not moved: replace them by hand.
 
+The aliases of every *fix* row so far were in `v3.0.0-alpha.1` and `v3.0.0-alpha.2`, and are removed
+at `COMMIT`. Code that still uses the old names moves in two steps: require both modules at
+`v3.0.0-alpha.2` and run step 4, then require the newer version.
+
 | Before | Now | Commit |
 | --- | --- | --- |
+| The aliases of the *fix* rows below: packages `apiclient`, `genproto/pluginv3` and `backend/status`, and `plugin.HealthCheckHandler` | Removed. Run `go tool grafana-plugin-sdk fix ./...` at `v3.0.0-alpha.2` first (see above). `backend/status.IsCancelledError` had no new name: use `errors.Is(err, context.Canceled) \|\| status.Code(err) == codes.Canceled`, with gRPC's `status` and `codes`. | `COMMIT` |
 | HTTP route URLs inconsistent with request metadata | When an API group is supplied, `routes.NewHandler` requires a full `/apis/{group}/{version}` URL with the matching namespace and no dot or repeated-separator segments. Invalid URLs return HTTP 400 before the handler runs. | `7d1e1fbd` |
 | Route requests with conflicting parent metadata | Parent group and any nonempty parent namespace must match the route before direct handlers run or clients exchange tokens. Legacy hosts may still omit the parent namespace. | `7d1e1fbd` |
 | Resource identifiers and custom route paths containing `.` or `..` segments | Resource clients reject these before sending instead of allowing a server to normalize them to another path. | `7d1e1fbd` |

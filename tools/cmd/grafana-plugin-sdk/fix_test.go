@@ -18,14 +18,19 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// TestFixMovesOldNames runs fix on code that uses each of the SDK's old names
-// (testdata/fix/before.go.txt) and compares the result with testdata/fix/after.go.txt.
+// TestFixMovesOldNames runs fix on code (testdata/fix/before.go.txt) that uses old names of SDK
+// declarations, kept as //go:fix inline aliases in package old (testdata/fix/old.go.txt), as an
+// SDK package that moved keeps them. It compares the result with testdata/fix/after.go.txt.
 // The sample nests calls of old functions, which go fix -inline leaves alone.
 func TestFixMovesOldNames(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks packages")
 	}
 	before, err := os.ReadFile(filepath.Join("testdata", "fix", "before.go.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSrc, err := os.ReadFile(filepath.Join("testdata", "fix", "old.go.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,8 +45,16 @@ func TestFixMovesOldNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	oldDir := filepath.Join(dir, "old")
+	if err := os.Mkdir(oldDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(oldDir, "old.go"), oldSrc, 0o600); err != nil { // #nosec G703 -- a directory this test created
+		t.Fatal(err)
+	}
+	oldPkg := "github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk/" + filepath.Base(dir) + "/old"
 	file := filepath.Join(dir, "fixme.go")
-	if err := os.WriteFile(file, before, 0o600); err != nil { // #nosec G703 -- a directory this test created
+	if err := os.WriteFile(file, bytes.ReplaceAll(before, []byte("OLDPKG"), []byte(oldPkg)), 0o600); err != nil { // #nosec G703 -- a directory this test created
 		t.Fatal(err)
 	}
 	pkg := "./" + filepath.Base(dir)
@@ -59,7 +72,7 @@ func TestFixMovesOldNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []string{"/v3/apiclient\"", "/v3/backend/status\"", "/v3/genproto/pluginv3\"", "plugin.HealthCheckHandler"} {
+	for _, old := range []string{oldPkg, "old."} {
 		if strings.Contains(string(got), old) {
 			t.Errorf("fix left %s", old)
 		}
