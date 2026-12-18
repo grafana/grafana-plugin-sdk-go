@@ -151,13 +151,13 @@ Before adding an interceptor or wrapper to v3:
 
 ## Where each v0 middleware goes
 
-The plan decides each one in [phase 3](v3-plan.md#phase-3-the-v3-contracts). Status today:
+Where each one goes in v3:
 
 | v0 middleware | v3 |
 | --- | --- |
 | tracing, metrics | gRPC interceptors in `internal/serve` (done) |
 | alert forwarding | removed (done) |
 | authentication | gRPC interceptor on every v3 method (done) |
-| tenant ID, contextual logger, header forwarding, HAR capture | `backend/v0adapter` only; v3 gets one only if a ported plugin needs it |
+| tenant ID, contextual logger, header forwarding, HAR capture | removed; v3 gets one only if a ported plugin needs it |
 | logger | to fold into a server interceptor (open) |
 | error source, chunked | to decide (open) |
