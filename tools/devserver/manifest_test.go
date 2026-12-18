@@ -21,7 +21,7 @@ func TestManifestCapabilities(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	response := httptest.NewRecorder()
-	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost/api/manifest", nil))
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
 	var view manifestView
@@ -84,7 +84,7 @@ func TestManifestRefresh(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	get := func(code int) string {
 		response := httptest.NewRecorder()
-		s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+		s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost/api/manifest", nil))
 		require.Equal(t, code, response.Code, response.Body.String())
 		return response.Body.String()
 	}
@@ -158,7 +158,7 @@ func TestManifestWithoutServerHasNoTesters(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	response := httptest.NewRecorder()
-	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost/api/manifest", nil))
 	require.Equal(t, http.StatusOK, response.Code)
 	var view manifestView
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
@@ -191,7 +191,7 @@ func TestManifestShowsSkippedRoutes(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	response := httptest.NewRecorder()
-	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost/api/manifest", nil))
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	var view manifestView
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))

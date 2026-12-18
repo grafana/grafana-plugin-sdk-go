@@ -80,7 +80,7 @@ type request struct {
 
 // path returns the request's path: /apis/<group>/<version> (or /api/<version> for the core group),
 // then namespaces/<namespace>, <resource>, <name> and the subresource, each one when set.
-func (g *groupVersionClient) path(r request) string {
+func (g *groupVersionClient) path(r request) (string, error) {
 	segments := []string{"apis", g.group, g.version}
 	if g.group == "" {
 		segments = []string{"api", g.version}
@@ -100,6 +100,13 @@ func (g *groupVersionClient) path(r request) string {
 		if s == "" {
 			continue
 		}
+		// Escaping does not protect dot segments from server-side path cleaning.
+		// Also check encoded separators that a proxy may decode before routing.
+		for part := range strings.SplitSeq(strings.ReplaceAll(s, `\`, "/"), "/") {
+			if part == "." || part == ".." {
+				return "", errors.New("API request path must not contain dot segments")
+			}
+		}
 		b.WriteByte('/')
 		b.WriteString(url.PathEscape(s))
 	}
@@ -107,7 +114,7 @@ func (g *groupVersionClient) path(r request) string {
 		b.WriteByte('?')
 		b.WriteString(r.query.Encode())
 	}
-	return b.String()
+	return b.String(), nil
 }
 
 // do sends r and returns the response body. A response outside 2xx is returned as an error from
@@ -117,7 +124,12 @@ func (g *groupVersionClient) do(ctx context.Context, spanName string, r request)
 	defer span.End()
 	logger := logging.FromContext(ctx)
 
-	req, err := g.api.NewRequest(ctx, r.method, g.path(r), r.body)
+	requestPath, err := g.path(r)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		return nil, err
+	}
+	req, err := g.api.NewRequest(ctx, r.method, requestPath, r.body)
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		return nil, err
@@ -174,9 +186,12 @@ func (g *groupVersionClient) send(req *http.Request, statusCode *int) ([]byte, e
 	}
 	defer func() { _ = resp.Body.Close() }()
 	*statusCode = resp.StatusCode
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(raw) > maxResponseBytes {
+		return nil, fmt.Errorf("API response exceeds %d bytes", maxResponseBytes)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return raw, apierrors.NewGenericServerResponse(resp.StatusCode, req.Method,

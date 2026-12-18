@@ -167,7 +167,7 @@ func (s *Server) Handler() http.Handler {
 		panic(err) // the embedded directory always exists
 	}
 	mux.Handle("GET /", http.FileServerFS(ui))
-	return noCache(mux)
+	return noCache(localBrowserRequests(mux))
 }
 
 // noCache tells the browser not to store any response.

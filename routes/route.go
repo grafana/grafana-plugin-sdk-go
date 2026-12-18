@@ -5,7 +5,7 @@ import (
 	"context"
 	"math"
 	"net/http"
-	"net/url"
+	"strings"
 
 	"google.golang.org/grpc"
 
@@ -25,22 +25,49 @@ type routeAdapter struct {
 // CallRoute dispatches the original request URL, including its /apis/group/version
 // prefix, through the handler and streams the HTTP response over gRPC.
 func (a *routeAdapter) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
-	u, err := url.Parse(req.GetUrl())
+	ctx := context.WithValue(stream.Context(), requestContextKey{}, req)
+	httpReq, err := http.NewRequestWithContext(ctx, req.GetMethod(), req.GetUrl(), bytes.NewReader(req.GetBody()))
 	if err != nil {
 		return sendError(stream, int32(http.StatusBadRequest), err.Error())
 	}
-	ctx := context.WithValue(stream.Context(), requestContextKey{}, req)
-	httpReq, err := http.NewRequestWithContext(ctx, req.GetMethod(), u.String(), bytes.NewReader(req.GetBody()))
-	if err != nil {
-		return sendError(stream, int32(http.StatusBadRequest), err.Error())
+	if !routeURLMatchesScope(req, httpReq.URL.Path) {
+		return sendError(stream, int32(http.StatusBadRequest), "route URL does not match the request scope")
 	}
 	httpReq.Header = routeHeaders(req.GetHeaders())
-	httpReq.RequestURI = u.RequestURI()
+	httpReq.RequestURI = httpReq.URL.RequestURI()
 
 	rec := newResponseRecorder(stream)
 	a.handler.ServeHTTP(rec, httpReq)
 	rec.Flush()
 	return rec.sendErr
+}
+
+// routeURLMatchesScope binds HTTP routing to the scope checked by the gRPC
+// service. Standalone adapter calls without API metadata keep their plain URLs.
+func routeURLMatchesScope(req *pluginproto.CallRouteRequest, path string) bool {
+	if req.GetGroup() == "" {
+		return true
+	}
+	apiPath, ok := strings.CutPrefix(path, "/apis/")
+	if !ok || strings.Contains(path, "//") {
+		return false
+	}
+	// A mux must not clean this into a different group or namespace.
+	for segment := range strings.SplitSeq(apiPath, "/") {
+		if segment == "." || segment == ".." {
+			return false
+		}
+	}
+	group, rest, _ := strings.Cut(apiPath, "/")
+	version, rest, _ := strings.Cut(rest, "/")
+	namespace := ""
+	if namespaced, ok := strings.CutPrefix(rest, "namespaces/"); ok {
+		namespace, _, _ = strings.Cut(namespaced, "/")
+		if namespace == "" {
+			return false
+		}
+	}
+	return group == req.GetGroup() && version == req.GetVersion() && namespace == req.GetNamespace()
 }
 
 type requestContextKey struct{}
@@ -67,9 +94,11 @@ func routeHeaders(headers map[string]*pluginproto.StringList) http.Header {
 	return h
 }
 
+const routeChunkSize = 64 << 10
+
 // responseRecorder is an http.ResponseWriter that translates the
-// response into CallRouteResponse messages. It buffers the body until Flush is
-// called, then sends it as one message. The status code and headers are sent
+// response into CallRouteResponse messages. It flushes at routeChunkSize or
+// when the handler calls Flush. The status code and headers are sent
 // only in the first message. They are fixed by the first WriteHeader, Write, or Flush.
 type responseRecorder struct {
 	stream          grpc.ServerStreamingServer[pluginproto.CallRouteResponse]
@@ -96,8 +125,8 @@ func (r *responseRecorder) Header() http.Header {
 	return r.header
 }
 
-// Write buffers b until the next Flush. It returns the error from a previous
-// failed send, so a handler stops writing once the caller has gone away.
+// Write copies b into bounded chunks. A failed send stops this write and all
+// subsequent writes. Sent messages own their buffers; handlers may reuse b.
 func (r *responseRecorder) Write(b []byte) (int, error) {
 	if r.sendErr != nil {
 		return 0, r.sendErr
@@ -105,7 +134,20 @@ func (r *responseRecorder) Write(b []byte) (int, error) {
 	if !r.wroteHeader {
 		r.WriteHeader(http.StatusOK)
 	}
-	return r.body.Write(b)
+	written := 0
+	for len(b) > 0 {
+		n := min(len(b), routeChunkSize-r.body.Len())
+		_, _ = r.body.Write(b[:n])
+		written += n
+		b = b[n:]
+		if r.body.Len() == routeChunkSize {
+			r.Flush()
+			if r.sendErr != nil {
+				return written, r.sendErr
+			}
+		}
+	}
+	return written, nil
 }
 
 func (r *responseRecorder) WriteHeader(statusCode int) {
@@ -127,13 +169,14 @@ func (r *responseRecorder) Flush() {
 		r.WriteHeader(http.StatusOK)
 	}
 	r.sendErr = r.stream.Send(r.toCallRouteResponse())
-	r.body.Reset()
 }
 
 func (r *responseRecorder) toCallRouteResponse() *pluginproto.CallRouteResponse {
 	rsp := &pluginproto.CallRouteResponse{}
 	if r.body.Len() > 0 {
-		rsp.SetBody(bytes.Clone(r.body.Bytes()))
+		rsp.SetBody(r.body.Bytes())
+		// Transfer ownership; never reuse storage retained by a sent message.
+		r.body = bytes.Buffer{}
 	}
 	if r.sentHeader {
 		return rsp

@@ -146,7 +146,7 @@ func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 		require.Equal(t, "7", parent.GetRv())
 		require.JSONEq(t, `{"spec":{}}`, string(parent.GetRaw()))
 		require.Equal(t, "secret", parent.GetDecryptedSecureValues()["token"])
-		require.Equal(t, "/apis/example.app/v1/stream?q=a%2Bb", r.RequestURI)
+		require.Equal(t, "/apis/example.app/v1/namespaces/tenant/stream?q=a%2Bb", r.RequestURI)
 		w.Header().Set("X-Test", "value")
 		w.WriteHeader(http.StatusAccepted)
 		_, err := w.Write([]byte("first"))
@@ -156,7 +156,7 @@ func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 		require.NoError(t, err)
 	}))
 	request := pluginproto.CallRouteRequest_builder{
-		Group: new("example.app"), Version: new("v1"), Namespace: new("tenant"), Method: new("GET"), Url: new("/apis/example.app/v1/stream?q=a%2Bb"),
+		Group: new("example.app"), Version: new("v1"), Namespace: new("tenant"), Method: new("GET"), Url: new("/apis/example.app/v1/namespaces/tenant/stream?q=a%2Bb"),
 		Resource: pluginproto.ResourceObject_builder{Kind: new("Settings"), Resource: new("settings"), Name: new("instance"), Rv: new("7"), Raw: []byte(`{"spec":{}}`), DecryptedSecureValues: values}.Build(),
 	}.Build()
 	stream := newStream()
@@ -174,7 +174,7 @@ func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 func TestRequestFromContext(t *testing.T) {
 	require.Nil(t, RequestFromContext(t.Context()))
 	parent := pluginproto.ResourceObject_builder{Group: new("example.app"), Version: new("v2"), Name: new("a")}.Build()
-	req := pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Method: new("GET"), Url: new("/route"), Resource: parent}.Build()
+	req := pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Method: new("GET"), Url: new("/apis/example.app/v1/route"), Resource: parent}.Build()
 	h := NewHandler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got := RequestFromContext(r.Context())
 		require.Same(t, req, got)
@@ -183,4 +183,76 @@ func TestRequestFromContext(t *testing.T) {
 		require.Equal(t, "v2", got.GetResource().GetVersion())
 	}))
 	require.NoError(t, h.CallRoute(req, newStream()))
+}
+
+func TestRouteHandlerChunksOwnTheirBodies(t *testing.T) {
+	stream := newStream()
+	body := make([]byte, 2*routeChunkSize+13)
+	for i := range body {
+		body[i] = byte(i)
+	}
+	original := append([]byte(nil), body...)
+	handler := NewHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Test", "original")
+		w.WriteHeader(http.StatusAccepted)
+		n, err := w.Write(body)
+		require.NoError(t, err)
+		require.Equal(t, len(body), n)
+		require.Len(t, stream.sent, 2, "full chunks must send before the handler returns")
+		clear(body) // HTTP handlers may reuse the caller's buffer after Write.
+		w.Header().Set("X-Test", "changed")
+		w.(http.Flusher).Flush()
+		_, err = w.Write([]byte("tail"))
+		require.NoError(t, err)
+	}))
+	require.NoError(t, handler.CallRoute(&pluginproto.CallRouteRequest{}, stream))
+	require.Len(t, stream.sent, 4)
+	var got []byte
+	for i, chunk := range stream.sent {
+		require.LessOrEqual(t, len(chunk.GetBody()), routeChunkSize)
+		got = append(got, chunk.GetBody()...)
+		if i > 0 {
+			require.Zero(t, chunk.GetCode())
+			require.Empty(t, chunk.GetHeaders())
+		}
+	}
+	require.Equal(t, append(original, []byte("tail")...), got)
+	require.EqualValues(t, http.StatusAccepted, stream.sent[0].GetCode())
+	require.Equal(t, []string{"original"}, stream.sent[0].GetHeaders()["X-Test"].GetValues())
+}
+
+func TestRouteHandlerChunkSendFailure(t *testing.T) {
+	stream := newStream()
+	stream.sendErr = io.ErrClosedPipe
+	handler := NewHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n, err := w.Write(make([]byte, 2*routeChunkSize))
+		require.Equal(t, routeChunkSize, n)
+		require.ErrorIs(t, err, io.ErrClosedPipe)
+		n, err = w.Write([]byte("more"))
+		require.Zero(t, n)
+		require.ErrorIs(t, err, io.ErrClosedPipe)
+	}))
+	require.ErrorIs(t, handler.CallRoute(&pluginproto.CallRouteRequest{}, stream), io.ErrClosedPipe)
+}
+
+func TestRouteURLMatchesAuthenticatedScope(t *testing.T) {
+	for _, target := range []string{
+		"/apis/other.app/v1/namespaces/tenant-a/route",
+		"/apis/example.app/v2/namespaces/tenant-a/route",
+		"/apis/example.app/v1/namespaces/tenant-b/route",
+		"https://example.com/apis/example.app/v1/namespaces/tenant-b/route",
+		"/apis/example.app/v1/namespaces/tenant-a/../tenant-b/route",
+		"/apis/example.app/v1/namespaces/tenant-a/%2e%2e/tenant-b/route",
+		"/apis/example.app/v1/namespaces//tenant-a/route",
+		"/apis/example.app/v1/route",
+	} {
+		t.Run(target, func(t *testing.T) {
+			handler := NewHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("mismatched URL reached handler") }))
+			request := pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant-a"), Method: new("GET"), Url: new(target)}.Build()
+			stream := newStream()
+			require.NoError(t, handler.CallRoute(request, stream))
+			require.Len(t, stream.sent, 1)
+			require.EqualValues(t, http.StatusBadRequest, stream.sent[0].GetCode())
+		})
+	}
 }

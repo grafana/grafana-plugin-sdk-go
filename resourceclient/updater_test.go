@@ -163,6 +163,9 @@ func TestUpdateObject(t *testing.T) {
 		resp, err := UpdateObject(ctx, &mockClient{
 			GetFunc: func(context.Context, resource.Identifier) (runtime.Object, error) {
 				getCalls++
+				if getCalls > 1 {
+					return getIntoObj, nil
+				}
 				return getObj, nil
 			},
 			GetIntoFunc: func(ctx context.Context, identifier resource.Identifier, into runtime.Object) error {

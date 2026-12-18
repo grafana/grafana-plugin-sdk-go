@@ -88,3 +88,27 @@ func (c *countingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	c.n.Add(1)
 	return nil, errors.New("request sent")
 }
+
+func TestRequestsRejectDotSegmentsBeforeSending(t *testing.T) {
+	sent := &countingTransport{}
+	api, err := NewHTTPAPIClient("https://example.invalid", &http.Client{Transport: sent})
+	require.NoError(t, err)
+	client, err := NewClient(api, testKind, DefaultClientConfig())
+	require.NoError(t, err)
+	for _, name := range []string{".", "..", "../other", "a/../other", `a\..\other`} {
+		_, err := client.Get(t.Context(), resource.Identifier{Namespace: "ns", Name: name})
+		require.ErrorContains(t, err, "dot segments", name)
+	}
+	require.ErrorContains(t, client.Delete(t.Context(), resource.Identifier{Namespace: "..", Name: "thing"}, resource.DeleteOptions{}), "dot segments")
+	routes, err := NewClientRegistry(api, DefaultClientConfig()).GetCustomRouteClient(schema.GroupVersion{Group: "group", Version: "v1"}, "ns")
+	require.NoError(t, err)
+	for _, path := range []string{"../other", "files/../../other"} {
+		_, err := routes.NamespacedRequest(t.Context(), "ns", resource.CustomRouteRequestOptions{Path: path, Verb: http.MethodPost})
+		require.ErrorContains(t, err, "dot segments")
+	}
+	_, err = routes.NamespacedRequest(t.Context(), "ns", resource.CustomRouteRequestOptions{Path: "files/{path}", PathParams: map[string]string{"path": "../../other"}, Verb: http.MethodGet})
+	require.ErrorContains(t, err, "dot segments")
+	schemaless := NewSchemalessClient(api, DefaultClientConfig())
+	require.ErrorContains(t, schemaless.Delete(t.Context(), resource.FullIdentifier{Group: "..", Version: "v1", Namespace: "ns", Resource: "things", Name: "a"}, resource.DeleteOptions{}), "dot segments")
+	require.Zero(t, sent.n.Load())
+}

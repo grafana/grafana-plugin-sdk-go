@@ -3,18 +3,17 @@ package plugin
 import (
 	"container/list"
 	"context"
-
 	"errors"
 	"fmt"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sync"
 	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -325,24 +324,29 @@ func (r *instanceManager) release(entry *instanceEntry) {
 		entry.cancel()
 	}
 	if entry.refs == 0 && entry.built && !entry.retired && r.idleTimeout > 0 {
-		deadline := time.Now().Add(r.idleTimeout)
-		entry.idleDeadline = deadline
-		entry.idleTimer = time.AfterFunc(r.idleTimeout, func() {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			// Stop may race with a callback already waiting for the lock.
-			if !entry.retired && entry.refs == 0 && entry.idleDeadline.Equal(deadline) {
-				r.retireLocked(entry, "idle")
-			}
-		})
+		entry.idleDeadline = time.Now().Add(r.idleTimeout)
+		if entry.idleTimer == nil {
+			entry.idleTimer = time.AfterFunc(r.idleTimeout, func() { r.expireIdle(entry) })
+		} else {
+			entry.idleTimer.Reset(r.idleTimeout)
+		}
 	}
 	r.disposeLocked(entry)
+}
+
+// expireIdle may run after Stop or Reset when an earlier callback was already
+// waiting for the lock. Only the current idle deadline can retire the entry.
+func (r *instanceManager) expireIdle(entry *instanceEntry) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !entry.retired && entry.refs == 0 && !entry.idleDeadline.IsZero() && !time.Now().Before(entry.idleDeadline) {
+		r.retireLocked(entry, "idle")
+	}
 }
 
 func (r *instanceManager) stopIdleLocked(entry *instanceEntry) {
 	if entry.idleTimer != nil {
 		entry.idleTimer.Stop()
-		entry.idleTimer = nil
 	}
 	entry.idleDeadline = time.Time{}
 }

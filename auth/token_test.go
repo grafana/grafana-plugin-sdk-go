@@ -58,6 +58,9 @@ func TestAuthenticateAccessToken(t *testing.T) {
 					token, ok := provider.AccessToken(ctx)
 					require.True(t, ok)
 					require.Equal(t, tt.token, token)
+					idToken, hasIDToken := provider.IDToken(ctx)
+					require.False(t, hasIDToken)
+					require.Empty(t, idToken)
 					if tt.noIdentity {
 						return nil, nil
 					}

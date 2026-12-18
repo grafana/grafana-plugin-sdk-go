@@ -24,13 +24,20 @@ func UpdateObject[T runtime.Object](ctx context.Context, client resource.Client,
 	if updateFunc == nil {
 		return empty, errors.New("updateFunc must not be nil")
 	}
-	rawObj, err := client.Get(ctx, identifier)
+	get := func() (T, error) {
+		rawObj, err := client.Get(ctx, identifier)
+		if err != nil {
+			return empty, err
+		}
+		obj, ok := rawObj.(T)
+		if !ok {
+			return empty, errors.New("unable to cast object into provided type")
+		}
+		return obj, nil
+	}
+	obj, err := get()
 	if err != nil {
 		return empty, err
-	}
-	obj, ok := rawObj.(T)
-	if !ok {
-		return empty, errors.New("unable to cast object into provided type")
 	}
 
 	doUpdate := func(obj T, isRetry bool) (T, error) {
@@ -56,7 +63,9 @@ func UpdateObject[T runtime.Object](ctx context.Context, client resource.Client,
 	retries := 0
 	for err != nil && apierrors.IsConflict(err) && retries < 2 {
 		retries++
-		err = client.GetInto(ctx, identifier, obj)
+		// Decode each revision into a fresh object. Reusing obj would preserve
+		// fields omitted by the server, including concurrent deletions.
+		obj, err = get()
 		if err != nil {
 			return empty, err
 		}

@@ -9,7 +9,6 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -42,7 +41,7 @@ func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authentica
 	if token == "" {
 		return nil, status.Error(codes.Unauthenticated, "an access token is required")
 	}
-	info, err := authenticator.Authenticate(ctx, authn.NewGRPCTokenProvider(metadata.Pairs(AccessTokenMetadataKey, token)))
+	info, err := authenticator.Authenticate(ctx, accessTokenProvider(token))
 	if err != nil {
 		// Key retrieval can discard the underlying context error. Check the
 		// request context as well, and never expose an authenticator's error text.
@@ -65,6 +64,15 @@ func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authentica
 	}
 	return types.WithAuthInfo(ctx, &authenticatedAuthInfo{AuthInfo: info}), nil
 }
+
+// accessTokenProvider passes the already-extracted token without rebuilding metadata.
+type accessTokenProvider string
+
+func (p accessTokenProvider) AccessToken(context.Context) (string, bool) {
+	return string(p), p != ""
+}
+
+func (accessTokenProvider) IDToken(context.Context) (string, bool) { return "", false }
 
 // authenticatedAuthInfo wraps an AuthInfo to omit tokens when printing or logging.
 type authenticatedAuthInfo struct {

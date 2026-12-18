@@ -168,3 +168,60 @@ func TestClient_Errors(t *testing.T) {
 		require.ErrorIs(t, err, errNoAPIClient)
 	})
 }
+
+type limitedResponseAPI struct {
+	APIClient
+	body   *countedResponseBody
+	status int
+}
+
+func (a limitedResponseAPI) Do(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: a.status, Body: a.body}, nil
+}
+
+type countedResponseBody struct {
+	remaining int
+	closed    bool
+}
+
+func (b *countedResponseBody) Read(p []byte) (int, error) {
+	if b.remaining == 0 {
+		return 0, io.EOF
+	}
+	n := min(len(p), b.remaining)
+	clear(p[:n])
+	b.remaining -= n
+	return n, nil
+}
+func (b *countedResponseBody) Close() error { b.closed = true; return nil }
+
+func TestCustomRouteResponseSizeLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		size, status int
+		wantError    bool
+	}{
+		{"at limit", maxResponseBytes, http.StatusOK, false},
+		{"above limit", maxResponseBytes + 2, http.StatusOK, true},
+		{"oversized error", maxResponseBytes + 2, http.StatusBadRequest, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base, err := NewHTTPAPIClient("https://example.com", nil)
+			require.NoError(t, err)
+			body := &countedResponseBody{remaining: tc.size}
+			registry := NewClientRegistry(limitedResponseAPI{APIClient: base, body: body, status: tc.status}, DefaultClientConfig())
+			client, err := registry.GetCustomRouteClient(schema.GroupVersion{Group: "group", Version: "v1"}, "")
+			require.NoError(t, err)
+			data, err := client.ClusteredRequest(t.Context(), resource.CustomRouteRequestOptions{Path: "large", Verb: http.MethodGet})
+			require.True(t, body.closed)
+			if tc.wantError {
+				require.ErrorContains(t, err, "API response exceeds")
+				require.Nil(t, data)
+				require.Equal(t, 1, body.remaining)
+			} else {
+				require.NoError(t, err)
+				require.Len(t, data, tc.size)
+			}
+		})
+	}
+}

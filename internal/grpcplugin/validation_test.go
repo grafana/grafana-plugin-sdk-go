@@ -91,3 +91,29 @@ func TestClientRejectsMissingVersionBeforeExchange(t *testing.T) {
 	_, err = client.QueryChunkedData(t.Context(), pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build())
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
 }
+
+func TestRouteParentMatchesRequestScope(t *testing.T) {
+	for _, tc := range []struct {
+		name, group, namespace string
+		want                   codes.Code
+	}{
+		{"same scope", "example.app", "tenant-a", codes.OK},
+		{"legacy namespace omitted", "example.app", "", codes.OK},
+		{"other tenant", "example.app", "tenant-b", codes.InvalidArgument},
+		{"other group", "other.app", "tenant-a", codes.InvalidArgument},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			handler := &authenticationTestServer{check: func(context.Context) error { calls++; return nil }}
+			server := authenticatedRouteServer{handler, serverAuth{insecure: true}}
+			req := pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Namespace: new("tenant-a"), Resource: pluginproto.ResourceObject_builder{Group: new(tc.group), Version: new("v1"), Namespace: new(tc.namespace)}.Build()}.Build()
+			err := server.CallRoute(req, &authenticationTestStream{ctx: t.Context()})
+			require.Equal(t, tc.want, status.Code(err))
+			if tc.want == codes.OK {
+				require.Equal(t, 1, calls)
+			} else {
+				require.Zero(t, calls)
+			}
+		})
+	}
+}
