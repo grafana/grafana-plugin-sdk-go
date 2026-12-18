@@ -7,8 +7,8 @@ func v0Rules() (packages, symbols []Rule) {
 		p      = v0Path
 		moved  = v0Guide + "#where-things-moved"
 		apps   = v0Guide + "#apps-move-the-v2-handlers"
-		route  = "Serve it as a route: set `Config.Handlers.RouteHandler`, often with `routes.NewRouteHandler(http.Handler)`."
-		health = "Set `Config.Handlers.Health`. `plugin.HealthCheckFunc` adapts a function."
+		route  = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`."
+		health = "Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function."
 		config = "Removed: process settings come from the environment, through `env`."
 	)
 	move := func(name, to string) Rule {
@@ -22,9 +22,9 @@ func v0Rules() (packages, symbols []Rule) {
 		manual("/backend", "v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, "+
 			"settings types or v2 handlers. The names below say where each use goes.", moved),
 		manual("/backend/app", "`app.Manage` becomes `plugin.Run`, and the v2 handlers become routes and a health check.", apps),
-		manual("/backend/datasource", "`datasource.Manage` becomes `plugin.RunConfig`, with `Config.Handlers.DataQuery` and `Config.Handlers.Health`.", moved),
-		manual("/backend/instancemgmt", "Use `plugin.Config.WithResourceRuntime`, keyed by the parent object and its revision.", moved),
-		manual("/backend/resource/httpadapter", "Serve the `http.Handler` as a route with `routes.NewRouteHandler`.", apps),
+		manual("/backend/datasource", "`datasource.Manage` becomes `RunOpts.Run`, with `RunOpts.Handlers.QueryData` and `RunOpts.Handlers.CheckHealth`.", moved),
+		manual("/backend/instancemgmt", "Use `plugin.RunOpts.ManageInstances`, keyed by the parent object and its revision.", moved),
+		manual("/backend/resource/httpadapter", "Serve the `http.Handler` as a route with `routes.NewHandler`.", apps),
 		manual("/backend/auth", "The environment variable names and `GetEnv` are in `env`; the rest is in `auth`.", moved),
 		manual("/backend/tracing", "Use `otel.Tracer(\"<package path>\")`: `plugin.Run` sets up the provider.", moved),
 		manual("/backend/useragent", config, moved),
@@ -67,14 +67,14 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend(health, apps,
 		"CheckHealthHandler", "CheckHealthHandlerFunc", "CheckHealthRequest", "CheckHealthResult",
 		"HealthStatusOk", "HealthStatusError", "HealthStatusUnknown")...)
-	symbols = append(symbols, backend("Set `Config.Handlers.DataQuery` to a `pluginproto.DataServiceServer`.", moved,
+	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryData` to a `pluginproto.DataServiceServer`.", moved,
 		"QueryDataHandler", "QueryDataHandlerFunc", "QueryDataRequest")...)
-	symbols = append(symbols, backend("Use `plugin.RunConfig(plugin.Config{...})` with the handlers set.", moved,
+	symbols = append(symbols, backend("Use `plugin.RunOpts{...}.Run()` with the handlers set.", moved,
 		"Serve", "ServeOpts")...)
 	symbols = append(symbols, backend(config, moved, "GrafanaConfig", "GrafanaConfigFromContext", "UserAgent")...)
 	symbols = append(symbols,
 		manual("/backend/app.Manage", "Use `plugin.Run`.", apps),
-		manual("/backend/datasource.Manage", "Use `plugin.RunConfig` with `Config.Handlers.DataQuery` and `Config.Handlers.Health`.", moved),
+		manual("/backend/datasource.Manage", "Use `RunOpts.Run` with `RunOpts.Handlers.QueryData` and `RunOpts.Handlers.CheckHealth`.", moved),
 		Rule{Name: p + "/backend/auth.GetEnv", To: v3Path + "/env.Get", Action: ActionMove, Guide: moved},
 		env("EnvVarAPIAccessRouterURL", "APIAccessRouterURL"),
 		env("EnvVarAPIAccessCAFile", "APIAccessCAFile"),

@@ -103,7 +103,7 @@ func unmarshalChunk(ev streamEvent, v any) error {
 
 func TestQuery(t *testing.T) {
 	data := &fakeData{requests: make(chan *pluginproto.QueryChunkedDataRequest, 1)}
-	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{DataQuery: data}, nil))
+	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{QueryData: data}, nil))
 
 	before := time.Now()
 	events := postStream(t, hs.URL+"/api/query", `{
@@ -169,7 +169,7 @@ func TestQuery(t *testing.T) {
 
 func TestRoute(t *testing.T) {
 	route := &fakeRoute{requests: make(chan *pluginproto.CallRouteRequest, 1)}
-	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{RouteHandler: route}, nil))
+	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{CallRoute: route}, nil))
 
 	events := postStream(t, hs.URL+"/api/route", `{
 		"request": {

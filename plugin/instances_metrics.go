@@ -6,32 +6,32 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/metrics"
 )
 
-// All runtimes in a process share these collectors. Labels identify resource types,
+// All instances in a process share these collectors. Labels identify resource types,
 // never individual resources, namespaces or revisions.
-type runtimeMetrics struct {
+type instanceMetrics struct {
 	cached    *prometheus.GaugeVec
 	draining  *prometheus.GaugeVec
 	failures  *prometheus.CounterVec
 	evictions *prometheus.CounterVec
 }
 
-func newRuntimeMetrics() runtimeMetrics {
-	return runtimeMetrics{
+func newInstanceMetrics() instanceMetrics {
+	return instanceMetrics{
 		cached: metrics.Register(prometheus.NewGaugeVec(prometheus.GaugeOpts{
-			Name: "plugins_resource_runtime_cached_entries",
-			Help: "Resource runtime entries available for reuse, including construction in progress.",
+			Name: "plugins_instance_cached_entries",
+			Help: "Instance entries available for reuse, including construction in progress.",
 		}, []string{"group", "resource"})),
 		draining: metrics.Register(prometheus.NewGaugeVec(prometheus.GaugeOpts{
-			Name: "plugins_resource_runtime_draining_entries",
-			Help: "Retired resource runtime entries waiting for requests or construction waiters to release them.",
+			Name: "plugins_instance_draining_entries",
+			Help: "Retired instance entries waiting for requests or construction waiters to release them.",
 		}, []string{"group", "resource"})),
 		failures: metrics.Register(prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "plugins_resource_runtime_construction_failures_total",
-			Help: "Resource runtime factories returning errors, including cancellation and recovered panics.",
+			Name: "plugins_instance_construction_failures_total",
+			Help: "Instance factories returning errors, including cancellation and recovered panics.",
 		}, []string{"group", "resource"})),
 		evictions: metrics.Register(prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "plugins_resource_runtime_evictions_total",
-			Help: "Resource runtime entries retired, by reason.",
+			Name: "plugins_instance_evictions_total",
+			Help: "Instance entries retired, by reason.",
 		}, []string{"group", "resource", "reason"})),
 	}
 }

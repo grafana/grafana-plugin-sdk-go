@@ -97,9 +97,9 @@ func TestSymbolMoves(t *testing.T) {
 
 func TestShortSignature(t *testing.T) {
 	for in, want := range map[string]string{
-		"func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Config, error)) error": "func(configure func() (plugin.Config, error)) error",
-		"func(ctx context.Context, obj k8s.io/apimachinery/pkg/runtime.Object) []*example.com/a.B":        "func(ctx context.Context, obj runtime.Object) []*a.B",
-		"func(m map[string]github.com/x/y.Z, f ...github.com/x/y.Opt)":                                    "func(m map[string]y.Z, f ...y.Opt)",
+		"func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) error": "func(configure func() (plugin.RunOpts, error)) error",
+		"func(ctx context.Context, obj k8s.io/apimachinery/pkg/runtime.Object) []*example.com/a.B":         "func(ctx context.Context, obj runtime.Object) []*a.B",
+		"func(m map[string]github.com/x/y.Z, f ...github.com/x/y.Opt)":                                     "func(m map[string]y.Z, f ...y.Opt)",
 	} {
 		if got := shortSignature(in); got != want {
 			t.Errorf("shortSignature(%q) = %q, want %q", in, got, want)

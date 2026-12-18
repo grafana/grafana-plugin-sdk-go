@@ -63,7 +63,7 @@ Without a schema, `spec` remains an open object.
 
 Kind routes declared below `app/{name}/...` are published below
 `app/instance/...`. Declared resource routes replace the generic `/resources`
-placeholder. `resources` paths use `RouteHandler`, with settings as the request parent.
+placeholder. `resources` paths use `Handlers.CallRoute`, with settings as the request parent.
 `proxy` paths are handled by Grafana Router and never forwarded to the plugin
 backend. Their OpenAPI entries describe the Grafana Router contract; upstream
 `x-grafana-proxy` configuration is omitted from the published document.
@@ -91,7 +91,7 @@ datasource contract. It retains collection operations and named instances at
 `/datasources/{name}`, including health, query, access and resources endpoints.
 It does not receive generic search, trash, list-keys or status endpoints. Its
 `schema.spec` replaces `DataSourceSpec`; secure values stay at the top level.
-Resource routes reach `RouteHandler`, while proxy declarations are executed by
+Resource routes reach `Handlers.CallRoute`, while proxy declarations are executed by
 Grafana Router. Other kind/resource combinations keep ordinary resource behavior.
 
 Any kind can configure health with an object. `endpoint` defaults to true when
@@ -200,7 +200,7 @@ The companion Grafana change should:
 4. Recognize the namespaced `app`/`Settings` declaration in the settings builder,
    using the manifest version and its `spec` schema instead of a separate plugin
    settings schema. Keep the singleton lifecycle and health handling; dispatch resource paths
-   through the existing v3 `RouteHandler`, passing settings as the parent. Proxy
+   through the existing v3 `Handlers.CallRoute`, passing settings as the parent. Proxy
    paths remain handled by Grafana Router and must not reach the plugin backend.
 5. Remove the duplicated manifest post-processing and fix schema-less component
    key escaping in the server output.
@@ -213,4 +213,4 @@ A `datasources`/`DataSource` CUE kind must explicitly declare `query: {}` to
 publish `/datasources/{name}/query` in generated OpenAPI. The `endpoint` field
 defaults to true; `query: {endpoint: false}` omits that endpoint. Other kinds
 cannot declare `query`. Query execution
-uses `Handlers.DataQuery` and the generated DataService protocol.
+uses `Handlers.QueryData` and the generated DataService protocol.

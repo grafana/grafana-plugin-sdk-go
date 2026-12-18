@@ -14,7 +14,7 @@ The other changes follow from that and from multi-tenant serving:
 
 - **No `PluginContext`.** A request carries its settings object as its `resource`, whose namespace
   names the tenant. The caller's identity is in the `context.Context`. There is no `OrgID`.
-- **Resource runtimes.** `plugin.Config.WithResourceRuntime` caches handlers by parent resource revision. Register a `schema.GroupResource` to manage data, routes and health together; see [Resource runtimes](../resource-runtime.md).
+- **Instances.** `plugin.RunOpts.ManageInstances` caches handlers by parent resource revision. Register a `schema.GroupResource` to manage data, routes and health together; see [Instances](../instances.md).
 - **No `GrafanaConfig` or `UserAgent`.** Process configuration comes from environment variables.
 - **`CallResource` becomes `CallRoute`**, and **`QueryData` becomes `QueryChunkedData`**.
 
@@ -24,7 +24,7 @@ The other changes follow from that and from multi-tenant serving:
 | --- | --- |
 | App with `CallResource` and `CheckHealth` handlers | Ready. Move the handlers to v3 routes and health checks (below). |
 | App that also uses grafana-app-sdk | Ready. Follow [From grafana-app-sdk](from-app-sdk.md), and move the v2 handlers as below. |
-| Datasource | Register DataQuery and CheckHealth handlers on the generated types. Stream has no v3 service yet; report any dependency on it. |
+| Datasource | Set `Handlers.QueryData` and `Handlers.CheckHealth` to handlers on the generated types. Stream has no v3 service yet; report any dependency on it. |
 
 Grafana must also call the v3 services. Today it forwards app `resources` calls to `CallRoute` only
 with [grafana#140081](https://github.com/grafana/grafana/pull/140081), and does not call v3
@@ -36,29 +36,29 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
 
 - **`CallResource` becomes a route.** Grafana sends the settings' `resources` subresource to
   `CallRoute`. An app that already has an `http.Handler` (for example the mux it passed to
-  `httpadapter.New`) registers `routes.NewRouteHandler(handler)` as `Config.Handlers.RouteHandler`. The handler sees the full URL, including
+  `httpadapter.New`) registers `routes.NewHandler(handler)` as `RunOpts.Handlers.CallRoute`. The handler sees the full URL, including
   `/apis/{group}/{version}`. `routes.RequestFromContext(ctx)` returns the original `CallRouteRequest`, including the namespace and parent settings
   object (`GetResource()`) and its decrypted secure values; `types.AuthInfoFrom(ctx)` has the caller.
-- **`CheckHealth` takes the generated types.** Set `Config.Handlers.Health` to your handler, or wrap a function with `plugin.HealthCheckFunc`. The request's `resource` is the settings object; it carries
+- **`CheckHealth` takes the generated types.** Set `RunOpts.Handlers.CheckHealth` to your handler, or wrap a function with `plugin.CheckHealthHandlerFunc`. The request's `resource` is the settings object; it carries
   no decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no
   `OrgID` and no `GrafanaConfig`; code that reads them has to change.
-- Move per-instance construction to a `plugin.ResourceRuntimeFactory`. Return shared handlers and one cleanup function, and pass the factory to `plugin.Config.WithResourceRuntime`, which wires `Config.Close`.
+- Move per-instance construction to a `plugin.InstanceFactoryFunc`. Return shared handlers and one cleanup function, and pass the factory to `plugin.RunOpts.ManageInstances`, which wires `RunOpts.Close`.
 
 Move every v2 handler: a ported plugin serves only v3 calls. The deprecated
-`Config.RegisterServices` exists only for grafana-app-sdk's `plugin.WithAppFunc`, which serves
+`RunOpts.RegisterGRPCServices` exists only for grafana-app-sdk's `plugin.WithAppFunc`, which serves
 plugin SDK v0's services next to the v3 ones while app-sdk plugins move, and will be removed.
 
 ## Where things moved
 
 | v0 | v3 |
 | --- | --- |
-| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.RunConfig(plugin.Config{...})` with explicit handlers. |
-| `backend/instancemgmt` | `plugin.Config.WithResourceRuntime`, keyed by parent identity and revision. |
+| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.RunOpts{...}.Run()` with explicit handlers. |
+| `backend/instancemgmt` | `plugin.RunOpts.ManageInstances`, keyed by parent identity and revision. |
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |
-| `backend.CallResourceHandler` | `Config.Handlers.RouteHandler`, optionally using `routes.NewRouteHandler(http.Handler)` |
-| `backend.CheckHealthHandler` | `Config.Handlers.Health` |
-| `backend.QueryDataHandler` | `Config.Handlers.DataQuery`, implementing `pluginproto.DataServiceServer`. |
+| `backend.CallResourceHandler` | `RunOpts.Handlers.CallRoute`, optionally using `routes.NewHandler(http.Handler)` |
+| `backend.CheckHealthHandler` | `RunOpts.Handlers.CheckHealth` |
+| `backend.QueryDataHandler` | `RunOpts.Handlers.QueryData`, implementing `pluginproto.DataServiceServer`. |
 | `backend.StreamHandler` | No v3 service yet: report it. |
 | `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
 | `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Run`. Report any middleware the plugin adds. |

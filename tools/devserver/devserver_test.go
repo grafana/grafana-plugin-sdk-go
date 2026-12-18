@@ -302,11 +302,11 @@ func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnos
 	if handlers.Conversion != nil {
 		pluginproto.RegisterConversionServiceServer(server, handlers.Conversion)
 	}
-	if handlers.RouteHandler != nil {
-		pluginproto.RegisterRouteServiceServer(server, handlers.RouteHandler)
+	if handlers.CallRoute != nil {
+		pluginproto.RegisterRouteServiceServer(server, handlers.CallRoute)
 	}
-	if handlers.DataQuery != nil {
-		pluginproto.RegisterDataServiceServer(server, handlers.DataQuery)
+	if handlers.QueryData != nil {
+		pluginproto.RegisterDataServiceServer(server, handlers.QueryData)
 	}
 	if diagnostics != nil {
 		pluginproto.RegisterHealthServiceServer(server, diagnostics)

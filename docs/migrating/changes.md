@@ -42,6 +42,14 @@ are kept but not moved: replace them by hand.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `plugin.Config`, `plugin.RunConfig(config)` | `plugin.RunOpts` and `opts.Run()`. `plugin.Run` takes a `func() (plugin.RunOpts, error)`. | `COMMIT` |
+| `plugin.ServeOpts`, `plugin.Serve(opts)` (aliases kept since `27ddd57`) | Removed: `plugin.RunOpts` and `opts.Run()` | `COMMIT` |
+| `plugin.Config.Manifest` | `RunOpts.Manifests` | `COMMIT` |
+| `plugin.Config.RegisterServices` (deprecated) | `RunOpts.RegisterGRPCServices`, still deprecated | `COMMIT` |
+| `Handlers.DataQuery`, `Handlers.Health`, `Handlers.RouteHandler`, and the same fields of `plugin.ResourceRuntime` | `QueryData`, `CheckHealth` and `CallRoute`, plugin SDK v0's handler names without the suffix | `COMMIT` |
+| `plugin.HealthCheckFunc` | `plugin.CheckHealthHandlerFunc` | `COMMIT` |
+| `plugin.ResourceRuntime`, `ResourceRuntimeFactory`, `ResourceRuntimeOption`, `Config.WithResourceRuntime`, `WithResourceRuntimeCapacity`, `WithResourceRuntimeTTL`, `WithResourceRuntimeIdleTimeout` | `plugin.Instance`, `InstanceFactoryFunc`, `InstanceOption`, `RunOpts.ManageInstances`, `WithInstanceCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout`. The metrics `plugins_resource_runtime_*` are now `plugins_instance_*`, and the guide is [Instances](../instances.md). | `COMMIT` |
+| `routes.NewRouteHandler` | `routes.NewHandler` | `COMMIT` |
 | Generated `GoTypeAssociator`, `NewGoTypeAssociator`, `ManifestGoTypeAssociator` and `ManifestCustomRoute*Associator` | Removed. Regenerate the kinds. Use `LocalManifest()` for registration and generated `Kind()` helpers and route types directly. Grafana Router does not need Go type associations. | `9f806669` |
 | `plugin.WithResourceRuntime(direct, resource, factory, options...)` | Initialize `config := plugin.Config{Handlers: direct}`, then call `config.WithResourceRuntime(resource, factory, options...)`. Register each group+resource once. Each registration preserves existing handlers and cleanup; configure custom `Close` first. Errors leave the config unchanged. | COMMIT |
 | `plugin.NewInstanceManager`, `InstanceManager`, `ResourceHandlers`, `InstanceFactory`, `InstanceOption`, `WithInstanceCapacity`, `WithInstanceTTL` | `ResourceRuntime` replaces `ResourceHandlers` as the factory result. Call `config.WithResourceRuntime(schema.GroupResource{Group: group, Resource: resource}, factory, options...)` on a `plugin.Config` scoped to the exact API group and plural resource name for routes, data and health together; other resource types use direct handlers. The manager and its adapters are private. Use `ResourceRuntimeFactory`, `ResourceRuntimeOption`, `WithResourceRuntimeCapacity` and `WithResourceRuntimeTTL`. No aliases. See the lifecycle changes below. | COMMIT |

@@ -59,7 +59,7 @@ func TestFixMovesOldNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, old := range []string{"/v3/apiclient\"", "/v3/backend/status\"", "/v3/genproto/pluginv3\"", "plugin.Serve", "plugin.HealthCheckHandler"} {
+	for _, old := range []string{"/v3/apiclient\"", "/v3/backend/status\"", "/v3/genproto/pluginv3\"", "plugin.HealthCheckHandler"} {
 		if strings.Contains(string(got), old) {
 			t.Errorf("fix left %s", old)
 		}

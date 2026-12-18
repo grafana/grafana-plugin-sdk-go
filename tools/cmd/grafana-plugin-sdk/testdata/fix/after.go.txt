@@ -39,5 +39,5 @@ func source(ctx context.Context) backend.ErrorSource {
 }
 
 func run() error {
-	return plugin.RunConfig(plugin.Config{Handlers: plugin.Handlers{Health: health{}}})
+	return plugin.RunOpts{Handlers: plugin.Handlers{CheckHealth: health{}}}.Run()
 }

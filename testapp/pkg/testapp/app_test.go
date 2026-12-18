@@ -49,7 +49,7 @@ func serve(t *testing.T) clients {
 	return serveWithOptions(t, newConfig(t))
 }
 
-func newConfig(t *testing.T) plugin.Config {
+func newConfig(t *testing.T) plugin.RunOpts {
 	t.Helper()
 	config, err := New()
 	require.NoError(t, err)
@@ -57,10 +57,10 @@ func newConfig(t *testing.T) plugin.Config {
 	return config
 }
 
-func serveWithOptions(t *testing.T, setup plugin.Config) clients {
+func serveWithOptions(t *testing.T, setup plugin.RunOpts) clients {
 	t.Helper()
 
-	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.RouteHandler, setup.Handlers.DataQuery, grpcplugin.NewHealthHandler(setup.Handlers.Health.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
+	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.CallRoute, setup.Handlers.QueryData, grpcplugin.NewHealthHandler(setup.Handlers.CheckHealth.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
@@ -390,10 +390,10 @@ func TestMetrics(t *testing.T) {
 	text := string(res.GetMetrics())
 	require.Contains(t, text, `testapp_route_calls_total{route="hello"}`)
 	require.Contains(t, text, "# TYPE testapp_widget_admissions_total counter")
-	require.Contains(t, text, "# TYPE plugins_resource_runtime_cached_entries gauge")
-	require.Contains(t, text, `plugins_resource_runtime_cached_entries{group="testapp.grafana.app",resource="widgets"}`)
-	require.Contains(t, text, "# TYPE plugins_resource_runtime_draining_entries gauge")
-	require.Contains(t, text, "# TYPE plugins_resource_runtime_construction_failures_total counter")
+	require.Contains(t, text, "# TYPE plugins_instance_cached_entries gauge")
+	require.Contains(t, text, `plugins_instance_cached_entries{group="testapp.grafana.app",resource="widgets"}`)
+	require.Contains(t, text, "# TYPE plugins_instance_draining_entries gauge")
+	require.Contains(t, text, "# TYPE plugins_instance_construction_failures_total counter")
 }
 
 func TestTicker(t *testing.T) {

@@ -21,13 +21,13 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// Run constructs the plugin configuration and starts it with RunConfig.
+// Run constructs the plugin configuration and starts it with RunOpts.Run.
 // Version and build-info requests return without calling configure. Otherwise,
 // configure is called once, before tracing and serving are initialized.
-// Run owns the returned Config.Close, including when configure returns an error.
+// Run owns the returned RunOpts.Close, including when configure returns an error.
 // On failure, configure may return Close to release partial resources, or clean
-// them up itself and return an empty Config.
-func Run(configure func() (Config, error)) error {
+// them up itself and return an empty RunOpts.
+func Run(configure func() (RunOpts, error)) error {
 	if infoModeEnabled() {
 		return runInfoMode()
 	}
@@ -41,18 +41,18 @@ func Run(configure func() (Config, error)) error {
 		}
 		return err
 	}
-	return RunConfig(config)
+	return config.Run()
 }
 
-// RunConfig starts the configured handlers and runners. It uses
+// Run starts the configured handlers and runners. It uses
 // go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
 // is set, and standalone mode for debugging. No manifest or application container is required.
 // It configures tracing, profiling, authentication and request metrics from the environment.
 // The default target, all, starts handlers and runners. Named targets run only those
 // runners, without a gRPC server. The none target serves handlers without runners.
-// RunConfig owns Config.Close and calls it on every return, including info mode
+// Run owns Close and calls it on every return, including info mode
 // and startup failures, after serving and runners stop and before tracing shuts down.
-func RunConfig(config Config) (err error) {
+func (config RunOpts) Run() (err error) {
 	var shutdown func()
 	defer func() {
 		if shutdown != nil {
@@ -86,7 +86,7 @@ func RunConfig(config Config) (err error) {
 	if len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone {
 		return run(func(ctx context.Context) error { return runRunners(ctx, runners) })
 	}
-	settings := auth.Settings{Audiences: manifestGroups(config.Manifest)}
+	settings := auth.Settings{Audiences: manifestGroups(config.Manifests)}
 	authentication, err := settings.Resolve(config.PluginID)
 	if err != nil {
 		return err
@@ -99,24 +99,24 @@ func RunConfig(config Config) (err error) {
 		return errors.Join(err, checkRunners(ctx, runners))
 	}
 	var checkHealth func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error)
-	if config.Handlers.Health != nil {
-		checkHealth = config.Handlers.Health.CheckHealth
+	if config.Handlers.CheckHealth != nil {
+		checkHealth = config.Handlers.CheckHealth.CheckHealth
 	}
 	services := grpcplugin.NewPluginSet(
-		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.RouteHandler, config.Handlers.DataQuery,
+		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.CallRoute, config.Handlers.QueryData,
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.PluginID,
 	)
 	serverMode := env.Get(env.ServerAddress) != ""
-	if config.RegisterServices != nil {
+	if config.RegisterGRPCServices != nil {
 		extra := authentication
 		extra.RequireAccessToken = extra.RequireAccessToken || serverMode
 		services[servicesPluginKey] = &servicesPlugin{register: func(server *grpc.Server) error {
-			return config.RegisterServices(server, extra)
+			return config.RegisterGRPCServices(server, extra)
 		}}
 	}
 	ready := config.Ready
 	if serverMode {
-		ready = serverReadiness(config.Manifest, ready)
+		ready = serverReadiness(config.Manifests, ready)
 	}
 	return manage(serve.Options{
 		PluginID: config.PluginID, Plugins: services, Authentication: authentication,
@@ -125,10 +125,10 @@ func RunConfig(config Config) (err error) {
 	})
 }
 
-// servicesPluginKey names Config.RegisterServices among the services RunConfig serves.
+// servicesPluginKey names RunOpts.RegisterGRPCServices among the services Run registers.
 const servicesPluginKey = "services"
 
-// servicesPlugin registers Config.RegisterServices on the plugin's gRPC server.
+// servicesPlugin registers RunOpts.RegisterGRPCServices on the plugin's gRPC server.
 type servicesPlugin struct {
 	goplugin.NetRPCUnsupportedPlugin
 	register func(*grpc.Server) error

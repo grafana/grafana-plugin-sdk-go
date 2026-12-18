@@ -117,7 +117,7 @@ func TestHTTPRouteAdapter_ResponseCommit(t *testing.T) {
 		{"flush", func(w http.ResponseWriter) { w.(http.Flusher).Flush() }, http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := NewRouteHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			a := NewHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("X-Test", "original")
 				tc.write(w)
 				w.Header().Set("X-Test", "changed")
@@ -134,7 +134,7 @@ func TestHTTPRouteAdapter_ResponseCommit(t *testing.T) {
 
 func TestRouteHandlerMetadataAndStreaming(t *testing.T) {
 	values := map[string]string{"token": "secret"}
-	handler := NewRouteHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := NewHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		info := RequestFromContext(r.Context())
 		require.Equal(t, "example.app", info.GetGroup())
 		require.Equal(t, "v1", info.GetVersion())
@@ -175,7 +175,7 @@ func TestRequestFromContext(t *testing.T) {
 	require.Nil(t, RequestFromContext(t.Context()))
 	parent := pluginproto.ResourceObject_builder{Group: new("example.app"), Version: new("v2"), Name: new("a")}.Build()
 	req := pluginproto.CallRouteRequest_builder{Group: new("example.app"), Version: new("v1"), Method: new("GET"), Url: new("/route"), Resource: parent}.Build()
-	h := NewRouteHandler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	h := NewHandler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got := RequestFromContext(r.Context())
 		require.Same(t, req, got)
 		require.Same(t, parent, got.GetResource())

@@ -66,10 +66,11 @@ func TestRunDirectHandlers(t *testing.T) {
 		}
 		return want
 	}
-	err := RunConfig(Config{
-		PluginID: "example", Manifest: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
+	err := RunOpts{
+		PluginID: "example", Manifests: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
 		Runners: []Runnable{runner},
-	})
+	}.Run()
+
 	require.ErrorIs(t, err, want)
 	select {
 	case <-stopped:
@@ -98,7 +99,7 @@ func TestRunRegisterServices(t *testing.T) {
 			var got auth.Settings
 			want := errors.New("server stopped")
 			manage = func(opts internalserve.Options) error {
-				require.False(t, opts.Authentication.RequireAccessToken, "RunConfig leaves server mode's token requirement to serve")
+				require.False(t, opts.Authentication.RequireAccessToken, "Run leaves server mode's token requirement to serve")
 				server := grpc.NewServer()
 				defer server.Stop()
 				names, err := internalserve.RegisterPlugins(server, opts.Plugins)
@@ -107,15 +108,16 @@ func TestRunRegisterServices(t *testing.T) {
 				require.Contains(t, server.GetServiceInfo(), healthpb.Health_ServiceDesc.ServiceName)
 				return want
 			}
-			err := RunConfig(Config{
-				PluginID: "example",
-				Manifest: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
-				RegisterServices: func(server *grpc.Server, authentication auth.Settings) error {
+			err := RunOpts{
+				PluginID:  "example",
+				Manifests: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
+				RegisterGRPCServices: func(server *grpc.Server, authentication auth.Settings) error {
 					got = authentication
 					healthpb.RegisterHealthServer(server, health.NewServer())
 					return nil
 				},
-			})
+			}.Run()
+
 			require.ErrorIs(t, err, want)
 			require.Equal(t, []string{"example.grafana.app"}, got.Audiences)
 			require.True(t, got.InsecureSkipAuthentication)
@@ -137,10 +139,11 @@ func TestRunRegisterServicesError(t *testing.T) {
 		_, err := internalserve.RegisterPlugins(server, opts.Plugins)
 		return err
 	}
-	err := RunConfig(Config{
-		PluginID:         "example",
-		RegisterServices: func(*grpc.Server, auth.Settings) error { return want },
-	})
+	err := RunOpts{
+		PluginID:             "example",
+		RegisterGRPCServices: func(*grpc.Server, auth.Settings) error { return want },
+	}.Run()
+
 	require.ErrorIs(t, err, want)
 }
 
@@ -192,10 +195,10 @@ func TestRunServerLifecycle(t *testing.T) {
 		return internalserve.ServeServer(ctx, opts, internalserve.ServerSettings{ShutdownTimeout: time.Second}, listener, admin)
 	}
 	go func() {
-		serverDone <- RunConfig(Config{
+		serverDone <- RunOpts{
 			PluginID: "test",
 			Handlers: Handlers{
-				Health: HealthCheckFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+				CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 					return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
 				}),
 			},
@@ -210,7 +213,8 @@ func TestRunServerLifecycle(t *testing.T) {
 					return nil
 				},
 			}},
-		})
+		}.Run()
+
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -312,14 +316,14 @@ func TestRunRunnerHealth(t *testing.T) {
 					}
 					return nil
 				}
-				opts := Config{PluginID: "test", Targets: targets, Runners: runners}
+				opts := RunOpts{PluginID: "test", Targets: targets, Runners: runners}
 				if !processHealthy {
 					opts.Healthy = func(ctx context.Context) error {
 						require.Same(t, t.Context(), ctx)
 						return processErr
 					}
 				}
-				require.NoError(t, RunConfig(opts))
+				require.NoError(t, opts.Run())
 			})
 		}
 	}
@@ -379,10 +383,11 @@ func TestRunNamedTargets(t *testing.T) {
 				t.Setenv(string(env.AppTarget), TargetAll)
 			}
 			var called atomic.Int32
-			err := RunConfig(Config{PluginID: "test", Targets: targets, Runners: []Runnable{
+			err := RunOpts{PluginID: "test", Targets: targets, Runners: []Runnable{
 				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
 				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
-			}})
+			}}.Run()
+
 			require.NoError(t, err)
 			require.Equal(t, int32(1), called.Load())
 		})
@@ -449,7 +454,7 @@ func TestRunCleansUpTracingOnAuthenticationFailure(t *testing.T) {
 	setupTracer = func(string) (func(), error) {
 		return func() { cleaned = true }, nil
 	}
-	require.Error(t, RunConfig(Config{PluginID: "test"}))
+	require.Error(t, RunOpts{PluginID: "test"}.Run())
 	require.True(t, cleaned)
 }
 
@@ -476,7 +481,7 @@ func TestRunOwnsCleanup(t *testing.T) {
 				return runErr
 			}
 			run = func(f func(context.Context) error) error { return f(t.Context()) }
-			config := Config{PluginID: "test", Close: func() error { events = append(events, "close"); return closeErr }}
+			config := RunOpts{PluginID: "test", Close: func() error { events = append(events, "close"); return closeErr }}
 			switch mode {
 			case "server":
 				config.Runners = []Runnable{testRunner{"worker", func(ctx context.Context) error { <-ctx.Done(); events = append(events, "runner"); return ctx.Err() }}}
@@ -489,7 +494,7 @@ func TestRunOwnsCleanup(t *testing.T) {
 				t.Setenv(string(env.InsecureSkipAuthentication), "false")
 				t.Setenv(string(env.JWKS), "invalid JSON")
 			}
-			err := RunConfig(config)
+			err := config.Run()
 			require.ErrorIs(t, err, closeErr)
 			switch mode {
 			case "server", "runner":
@@ -512,9 +517,9 @@ func TestRunConfiguration(t *testing.T) {
 		initErr, closeErr := errors.New("construction failed"), errors.New("cleanup failed")
 		for _, partial := range []bool{false, true} {
 			calls, closes := 0, 0
-			err := Run(func() (Config, error) {
+			err := Run(func() (RunOpts, error) {
 				calls++
-				config := Config{}
+				config := RunOpts{}
 				if partial {
 					config.Close = func() error { closes++; return closeErr }
 				}
@@ -537,9 +542,9 @@ func TestRunConfiguration(t *testing.T) {
 		setupTracer = func(string) (func(), error) { return func() {}, nil }
 		for _, target := range []string{"worker", "missing"} {
 			calls, closes, runs := 0, 0, 0
-			err := Run(func() (Config, error) {
+			err := Run(func() (RunOpts, error) {
 				calls++
-				return Config{
+				return RunOpts{
 					Targets: []string{target},
 					Runners: []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
 					Close:   func() error { closes++; return nil },
@@ -577,9 +582,9 @@ func TestRunInfoSkipsConstruction(t *testing.T) {
 				}
 				return buildinfo.Info{Version: "test"}, nil
 			}
-			err := Run(func() (Config, error) {
+			err := Run(func() (RunOpts, error) {
 				t.Fatal("info mode called the constructor")
-				return Config{}, nil
+				return RunOpts{}, nil
 			})
 			if fail {
 				require.ErrorIs(t, err, infoErr)
@@ -589,7 +594,7 @@ func TestRunInfoSkipsConstruction(t *testing.T) {
 			// An already-constructed config still needs cleanup in info mode.
 			closed := 0
 			closeErr := errors.New("cleanup failed")
-			err = RunConfig(Config{Close: func() error { closed++; return closeErr }})
+			err = RunOpts{Close: func() error { closed++; return closeErr }}.Run()
 			require.Equal(t, 1, closed)
 			require.ErrorIs(t, err, closeErr)
 			if fail {

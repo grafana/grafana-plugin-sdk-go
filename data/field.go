@@ -36,7 +36,7 @@ type Field struct {
 // Fields is a slice of Field pointers.
 type Fields []*Field
 
-// NewField returns a instance of *Field. Supported types for values are:
+// NewField returns an instance of *Field. Supported types for values are:
 //
 // Integers:
 //

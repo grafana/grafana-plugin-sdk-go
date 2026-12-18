@@ -24,8 +24,8 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 
 | Name | In v3 | Used at |
 | --- | --- | --- |
-| `backend.CheckHealthResult` (v0) | Set `Config.Handlers.Health`. `plugin.HealthCheckFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:16 |
-| `backend.HealthStatusOk` (v0) | Set `Config.Handlers.Health`. `plugin.HealthCheckFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:16 |
+| `backend.CheckHealthResult` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:16 |
+| `backend.HealthStatusOk` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:16 |
 | `backend/auth.EnvVarAPIAccessRouterURL` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.APIAccessRouterURL` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:17 |
 | `backend/auth.GetEnv` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.Get` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:17 |
 
