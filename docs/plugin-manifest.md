@@ -209,7 +209,7 @@ Files are never rewritten by partial loading.
 Code generation keeps the APIs of the plugin's kinds in `plugin.api.json`:
 
 ```sh
-mage generate:manifest
+mage generate:kinds
 # Or, without a Magefile:
 go tool grafana-plugin-sdk generate --source kinds --plugin-dir src
 ```
@@ -220,7 +220,7 @@ file stays as written, such as `spec.runnable`, `spec.permissions` and the setti
 file is missing, `generate` creates it from plugin.json, as the build does. The result must load
 and match plugin.json, or the file is left unchanged and `generate` fails. The file is written only
 when it changes. `--plugin-dir` needs `definitions.genManifest: true` and the JSON encoding in
-`kinds/config.cue`. `mage generate:manifest` passes `--plugin-dir src` for app plugins.
+`kinds/config.cue`. `mage generate:kinds` passes `--plugin-dir src` for app plugins.
 
 Commit `plugin.api.json` with the generated code. To write AppManifest files generated elsewhere
 into it, run:

@@ -23,7 +23,7 @@ The list starts after `c657b98` (16 December 2026). Changes before it are not li
    go mod tidy
    ```
 
-2. Regenerate the kind code: `mage generate:manifest`, or `go tool grafana-plugin-sdk generate --source
+2. Regenerate the kind code: `mage generate:kinds`, or `go tool grafana-plugin-sdk generate --source
    kinds --plugin-dir src` for an app without a Magefile. The generator deletes the generated files
    it no longer writes in each kind's directory, such as the old `*_codec_gen.go` files, and writes
    the AppManifests into `src/plugin.api.json`. Before tools at `COMMIT`, it did neither: delete

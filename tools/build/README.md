@@ -22,14 +22,14 @@ var Default = build.BuildAll
 
 https://magefile.org/importing/
 
-`mage generate:manifest` generates the code for the kinds in `kinds` and, for an app plugin, writes their
+`mage generate:kinds` generates the code for the kinds in `kinds` and, for an app plugin, writes their
 AppManifests into `src/plugin.api.json`. It runs `grafana-plugin-sdk generate --source kinds
 --plugin-dir src` at the version of the tools module in the plugin's `go.mod`.
 `Config.KindsPath` and `Config.PluginJSONPath` select other directories.
 
 App backend builds create a missing `src/plugin.api.json` or validate an existing
 one against `src/plugin.json` before compilation. Builds never rewrite an
-existing file; `mage generate:manifest` does. `Config.PluginJSONPath` selects a different directory.
+existing file; `mage generate:kinds` does. `Config.PluginJSONPath` selects a different directory.
 
 Set `Config.AppManifestFiles` in your before-build callback to append generated
 AppManifest files during initial creation, for example
