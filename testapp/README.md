@@ -9,7 +9,7 @@ With the dev server, from this directory, as a plugin runs it from its own:
 
 ```sh
 cd testapp
-go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/testapp/plugin.api.json
 ```
 
 Then open http://localhost:7700. To debug the app instead, run `dev` without `--run`, and start
@@ -40,7 +40,7 @@ The ticker runs under the dev server too. Set `GF_APP_TARGET=none` to disable ba
 
 ## What it has
 
-One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
+One kind, `Widget`, in group `testapp.ext.grafana.app`, in two versions:
 
 | Version | Spec |
 | --- | --- |
@@ -54,8 +54,8 @@ One kind, `Widget`, in group `testapp.grafana.app`, in two versions:
 | Mutation | [admission.go](pkg/testapp/admission.go) | Trims a `v1` widget's title, sorts and deduplicates its tags, and labels it with its size. |
 | Validation | [admission.go](pkg/testapp/admission.go) | Rejects a `v1` widget without a title or with more than five tags. |
 | Managed route on a kind | [app.go](pkg/testapp/app.go), [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` uses a cached, decoded widget revision. |
-| Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.grafana.app/v1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
-| Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.grafana.app/v1/echo` returns the message in the body. |
+| Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.ext.grafana.app/v1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
+| Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.ext.grafana.app/v1/echo` returns the message in the body. |
 | Settings | [settings.go](pkg/testapp/settings.go) | The app's settings, `spec.jsonData` of the settings object a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
 | Outbound HTTP | [settings.go](pkg/testapp/settings.go) | Set `spec.jsonData.url` to GET an upstream during a health check. `httpsettings.Options` configures the client from the resource, including basic auth, TLS and custom headers from its decrypted secure values. The integration test uses a local HTTP server. |
 | Health checks | [app.go](pkg/testapp/app.go) | A `CheckHealth` function that checks the settings, and reports the namespace, the caller and the settings object it checked. |
@@ -131,3 +131,6 @@ App Settings and [DataSource](kinds/datasource.cue) both declare
 `health.details`. Their diagnostics handler marshals the generated details
 with `application` and `features.rulerApiEnabled`; OpenAPI places these inside the
 standard HealthCheckResult envelope at each resource's `/health` subresource.
+
+`mage kinds` also writes `pkg/testapp/plugin.api.json`, wrapping the generated AppManifest.
+The test app embeds this file and loads it with `plugin.ReadManifest` into `RunOpts.Manifest`.

@@ -1,15 +1,20 @@
 package kinds
 
-// config is the codegen configuration for the kinds the SDK owns. Paths are relative to the
-// root of the repository: regenerate from there with `mage kinds`.
-config: {
-	codegen: {
-		goGenPath: "apis"
-	}
+// Paths are relative to the repository root. Regenerate both configurations with mage kinds.
+_sdkConfig: {
 	definitions: {
-		path: "apis/definitions"
+		// The SDK uses generated Go types, not a deployable app manifest.
+		genManifest: false
 	}
-	kinds: {
-		grouping: "group"
-	}
+	kinds: grouping: "group"
+}
+
+config: _sdkConfig & {
+	codegen: goGenPath: "apis"
+	manifestSelectors: ["manifest"]
+}
+
+pluginManifestConfig: _sdkConfig & {
+	codegen: goGenPath: "apis/plugins"
+	manifestSelectors: ["pluginManifestDefinition"]
 }

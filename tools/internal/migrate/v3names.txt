@@ -732,13 +732,22 @@ github.com/grafana/grafana-plugin-sdk-go/v3/metrics
 github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CallRouteHandlerFunc
 	CheckHealthHandlerFunc
+	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
 	Handlers
 	HealthCheckHandler
 	Instance
 	InstanceFactoryFunc
 	InstanceOption
+	LaunchOption
+	LoadManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
+	Manifest
+	ManifestLoadOption
+	ManifestRouteProblem
+	ManifestRunnable
+	Permission
 	QueryChunkedDataHandlerFunc
-	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) error
+	ReadManifest	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
+	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
 	RunOpts
 	Runnable
 	TargetAll
@@ -746,6 +755,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	WithInstanceCacheCapacity	func(capacity int) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 	WithInstanceIdleTimeout	func(timeout time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 	WithInstanceTTL	func(ttl time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
+	WithPartialRoutes	func(report func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestRouteProblem)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
+	WithTargets	func(names ...string) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption
 github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	Accessor	func(obj any) (github.com/grafana/grafana-plugin-sdk-go/v3/resource.Object, error)
 	AnnoKeyCreatedBy
@@ -886,6 +897,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	ExtensionLongRunning
 	ExtensionProxy
 	IsLongRunning	func(op *k8s.io/kube-openapi/pkg/spec3.Operation) bool
+	MatchProxyPath	func(route github.com/grafana/grafana-plugin-sdk-go/v3/routes.Route, escapedPath string) (suffix string, matched bool)
 	NameParameter
 	NamespaceParameter
 	NamespacedPrefix

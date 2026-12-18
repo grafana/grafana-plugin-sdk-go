@@ -838,7 +838,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 			return directErr
 		},
 	}
-	config := RunOpts{PluginID: "example", Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+	config := RunOpts{Manifest: Manifest{ID: "example", Server: true}, Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 		return nil, directErr
 	})}, Close: func() error { customClosed++; return closeErr }}
 	made, closed := map[string]int{}, map[string]int{}
@@ -861,7 +861,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 	for _, name := range []string{"settings", "widgets"} {
 		require.NoError(t, config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: name}, factory))
 	}
-	require.Equal(t, "example", config.PluginID)
+	require.Equal(t, "example", config.Manifest.ID)
 	before := config.Handlers
 	require.ErrorContains(t, config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory), "already registered")
 	require.Error(t, config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: "invalid"}, nil))

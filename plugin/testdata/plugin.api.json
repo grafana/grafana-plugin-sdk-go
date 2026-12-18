@@ -1,0 +1,37 @@
+{
+  "apiVersion": "plugins.grafana.app/v1alpha1",
+  "kind": "PluginManifest",
+  "spec": {
+    "id": "example-app",
+    "server": true,
+    "runnable": [{"target":"sync","description":"Synchronize remote data."}],
+    "name": "Example",
+    "version": "1.2.3",
+    "apis": [
+      {
+        "apiVersion": "apps.grafana.app/v1alpha2",
+        "kind": "AppManifest",
+        "spec": {
+          "appName": "example-app",
+          "appDisplayName": "Example settings",
+          "group": "example-app",
+          "versions": [{"name": "v1", "served": true, "kinds": []}]
+        }
+      },
+      {
+        "apiVersion": "apps.grafana.app/v1alpha2",
+        "kind": "AppManifest",
+        "spec": {
+          "appName": "example-app",
+          "appDisplayName": "Example APIs",
+          "group": "example.ext.grafana.app",
+          "versions": [{"name": "v1", "served": true, "kinds": []}],
+          "extraPermissions": {
+            "accessKinds": [{"group": "folder.grafana.app", "resource": "folders", "actions": ["get"]}],
+            "delegatedAccessKinds": [{"group": "other.ext.grafana.app", "resource": "widgets", "actions": ["list"]}]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 {
   "operation": "CREATE",
   "object": {
-    "apiVersion": "testapp.grafana.app/v1",
+    "apiVersion": "testapp.ext.grafana.app/v1",
     "kind": "Widget",
     "metadata": {"name": "w2", "namespace": "default"},
     "spec": {"title": "", "size": "small", "tags": ["1", "2", "3", "4", "5", "6"]}

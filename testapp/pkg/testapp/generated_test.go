@@ -46,7 +46,7 @@ func TestRouteClientSendsQuery(t *testing.T) {
 	require.NoError(t, err)
 	_, err = routes.GetHello(t.Context(), "default", testappv1.GetHelloRequest{})
 	require.NoError(t, err)
-	const hello = "/apis/testapp.grafana.app/v1/namespaces/default/hello"
+	const hello = "/apis/testapp.ext.grafana.app/v1/namespaces/default/hello"
 	require.Equal(t, []string{hello, hello}, paths)
 	require.Equal(t, []url.Values{{"name": {"grafana"}}, {}}, queries)
 }

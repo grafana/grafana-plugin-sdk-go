@@ -88,7 +88,7 @@ Or let `dev` start the plugin, when no debugger is needed. In this repository, t
 
 ```sh
 cd testapp
-go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/testapp/plugin.api.json
 ```
 
 In a plugin's own directory:
@@ -97,7 +97,7 @@ In a plugin's own directory:
 grafana-plugin-sdk dev --run ./pkg               # arguments after -- go to the plugin
 ```
 
-`--run` and `--requests` are relative to the directory `dev` was started from. That is the shell's `PWD`, because
+`--run`, `--manifest` and `--requests` are relative to the directory `dev` was started from. That is the shell's `PWD`, because
 `go -C tools run …` changes the working directory before `dev` starts but leaves `PWD` as it was.
 
 `--run` builds the main package with `go build` into a temporary directory, and runs it with those
@@ -117,6 +117,7 @@ The UI uses a JSON API, which also works with `curl`. Every response, the UI's f
 | Method and path | Does |
 | --- | --- |
 | `GET /api/status` | Whether the plugin is reachable, and its gRPC health status |
+| `GET /api/manifest` | The selected plugin.api.json and its capabilities, read on each request |
 | `GET /api/files` | The request files, by kind, each with its text and, if it is not a valid request of its kind, why |
 | `GET /api/defaults` | Sample requests for health, queries, admission and conversion, and access token claims |
 | `POST /api/health` | `HealthService.CheckHealth` |
@@ -145,7 +146,7 @@ as a `StatusResult`, and the mutated object when the plugin changed it:
 
 ```json
 {"operation": "CREATE",
- "object": {"apiVersion": "testapp.grafana.app/v1", "kind": "Widget",
+ "object": {"apiVersion": "testapp.ext.grafana.app/v1", "kind": "Widget",
             "metadata": {"name": "w1", "namespace": "default"}, "spec": {"title": " Gizmo "}}}
 ```
 
@@ -156,9 +157,23 @@ warnings, or the error:
 
 ```json
 {"target": {"version": "v1"},
- "objects": [{"apiVersion": "testapp.grafana.app/v1alpha1", "kind": "Widget",
+ "objects": [{"apiVersion": "testapp.ext.grafana.app/v1alpha1", "kind": "Widget",
               "metadata": {"name": "w1", "namespace": "default"}, "spec": {"size": 42}}]}
 ```
+
+### Plugin manifest
+
+`--manifest` defaults to `src/plugin.api.json`. The capabilities panel lists API groups, versions,
+kinds and published endpoints, plus the server flag and background task targets and descriptions,
+with the original document available below. Manifests with `server: false` have no endpoint Test buttons. Refresh reads the file
+again. A missing file or fatal manifest error is shown in the panel and does not prevent other debugging.
+Invalid individual routes are omitted and listed under Skipped routes; valid endpoints retain their testers.
+The dev server never derives or rewrites the manifest.
+
+Test buttons open the health, query, route, admission or conversion editor with a sample request.
+Fill in the resource's spec and request parameters before sending. CRUD, search, access and proxy
+operations have no test button: they require the external API server or Grafana's proxy. CONNECT
+admission is also informational because the plugin protocol does not support it.
 
 ### Request files
 
@@ -226,8 +241,8 @@ A route request is the HTTP request Grafana would pass: the method, the path
 and a body. The dev server reads the group, version and namespace from the path:
 
 ```json
-{"method": "GET", "path": "/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe",
- "parent": {"apiVersion": "testapp.grafana.app/v1", "kind": "Widget", …},
+{"method": "GET", "path": "/apis/testapp.ext.grafana.app/v1/namespaces/default/widgets/w1/describe",
+ "parent": {"apiVersion": "testapp.ext.grafana.app/v1", "kind": "Widget", …},
  "headers": {"Accept": ["application/json"]}, "body": ""}
 ```
 
@@ -256,7 +271,11 @@ The default claims are shaped like a token from Grafana's token exchange for a u
 
 ### UI
 
-One page:
+Two tabs share the plugin status: **API** lists manifest capabilities, and **Handlers** holds the
+access token, request editors, metrics and request files. API Test buttons switch to Handlers and
+focus the matching editor. Switching tabs preserves editor contents and results.
+
+The Handlers tab includes:
 
 - **Status:** the plugin's address and health status, polled every two seconds.
 - **Access token:** a JSON editor for the claims, used by every call, with a "Send a token" switch
@@ -346,7 +365,7 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
   it now sends them in the `StatusResult`.
 - [ ] Decode Arrow frames in the UI, or have the dev server convert them to JSON.
 - [ ] A call log in the UI.
-- [ ] `DiscoveryService.ListManifests`, so the UI can list kinds and routes.
+- [x] Load `plugin.api.json` to list capabilities and open request editors for plugin-owned endpoints.
 - [x] `dev --run ./pkg`, which builds and starts the plugin, and stops it with the dev server.
 - [ ] `dev --run ./pkg --dlv`, which starts it under `dlv --headless` for editors that attach.
 - [x] Run the SDK's test app (`testapp/`) with `dev --run ./testapp/pkg`.

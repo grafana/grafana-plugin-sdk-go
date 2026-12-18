@@ -13,7 +13,7 @@ import (
 
 func TestGeneratedGroupResource(t *testing.T) {
 	// Settings uses a resource name that cannot be inferred from its kind.
-	expected := schema.GroupResource{Group: "testapp.grafana.app", Resource: "app"}
+	expected := schema.GroupResource{Group: "testapp.ext.grafana.app", Resource: "app"}
 	require.Equal(t, expected, testappv1.SettingsKind().GroupResource())
 	require.Equal(t, testappv1.WidgetKind().GroupResource(), testappv1alpha1.WidgetKind().GroupResource())
 	require.Equal(t, schema.GroupResource{}, resource.Kind{}.GroupResource())

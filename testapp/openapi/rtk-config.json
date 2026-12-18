@@ -1,5 +1,5 @@
 {
-  "schemaFile": "./generated/testapp.grafana.app-v1.json",
+  "schemaFile": "./generated/testapp.ext.grafana.app-v1.json",
   "apiFile": "./emptyApi.ts",
   "apiImport": "emptySplitApi",
   "outputFile": "./generated/testappApi.ts",

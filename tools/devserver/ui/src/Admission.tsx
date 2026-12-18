@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AdmissionResult, call, RequestFile } from './api';
+import { AdmissionResult, call, RequestPreset, RequestFile } from './api';
 import { Diff } from './Diff';
 import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
@@ -10,12 +10,17 @@ export function Admission({
   token,
   defaultRequest,
   files,
+  preset,
 }: {
   token: Token;
   defaultRequest?: string;
   files?: RequestFile[];
+  preset?: RequestPreset;
 }) {
   const [request, setRequest] = useStoredText('admission.request');
+  useEffect(() => {
+    if (preset) setRequest(preset.text);
+  }, [preset, setRequest]);
   const { result, error, busy, run } = useCall();
   // sent is the object of the request that was sent, to diff the mutated object against.
   const [sent, setSent] = useState<unknown>();

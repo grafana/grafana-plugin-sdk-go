@@ -1,0 +1,86 @@
+package plugin
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+	"github.com/stretchr/testify/require"
+)
+
+func TestDeriveManifestFromPluginJSON(t *testing.T) {
+	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{
+ "id":"example-app","type":"app","name":"Example","info":{"version":"1.2.3"},
+ "backend":true,
+ "iam":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]},
+ "routes":[{"path":"upstream/:id","method":"GET","url":"https://example.com/{{ .JsonData.host }}"}]
+ }`))
+	require.NoError(t, err)
+	require.Equal(t, "example-app", manifest.ID)
+	require.Equal(t, "Example", manifest.Name)
+	require.Equal(t, "1.2.3", manifest.Version)
+	require.Equal(t, []Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
+	require.Len(t, manifest.APIs, 1)
+	api := manifest.APIs[0]
+	require.Equal(t, manifest.ID, api.Group)
+	require.Equal(t, "v0alpha1", api.PreferredVersion)
+	version := api.Versions[0]
+	kind := version.Kinds[0]
+	require.Equal(t, "Settings", kind.Kind)
+	require.Equal(t, "app", kind.Resource)
+	require.Equal(t, []string{"instance"}, kind.FixedNames)
+	require.False(t, *kind.FolderScoped)
+	require.NotNil(t, kind.Schema)
+	require.Contains(t, version.OpenAPI.Paths, legacySettingsRoot+"/resources/{path:*}")
+	op := version.OpenAPI.Paths[legacySettingsRoot+"/proxy/upstream/{param1}"].Get
+	require.NotNil(t, op)
+	target, ok, err := routes.ProxyTargetFromOperation(op)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, "https://example.com/{{ .JsonData.host }}", target.URL)
+}
+
+func TestDeriveManifestFromPluginJSONFrontend(t *testing.T) {
+	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app"}`))
+	require.NoError(t, err)
+	require.Empty(t, manifest.APIs[0].Versions[0].OpenAPI.Paths)
+	require.Empty(t, manifest.Permissions)
+}
+
+func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
+	for _, input := range []string{
+		`{"id":"example-app","type":"datasource"}`,
+		`{"id":"example-app","type":"panel"}`,
+		`{"id":"example-app","type":"app","routes":[null]}`,
+		`{"id":"example-app","type":"app","routes":[{"path":"foo","method":"GET,POST","url":"https://example.com"}]}`,
+		`{"id":"example-app","type":"app","routes":[{"path":"foo/*","url":"https://example.com"},{"path":"foo/bar","url":"https://different.example.com"}]}`,
+		`{"id":"example-app","type":"app","routes":[{"path":"foo/:int","url":"https://example.com"}]}`,
+		`{}`, `null`, `{`,
+	} {
+		t.Run(input, func(t *testing.T) {
+			_, err := DeriveManifestFromPluginJSON(strings.NewReader(input))
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestReadManifestLegacyPermissions(t *testing.T) {
+	manifest, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","apis":[],"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}`))
+	require.NoError(t, err)
+	require.Equal(t, []Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
+}
+
+func TestLegacyProxyFirstDeclarationWins(t *testing.T) {
+	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","routes":[
+ {"path":"foo/:id","method":"GET","url":"https://first.example.com"},
+ {"path":"foo/:other","method":"HEAD","url":"https://second.example.com"},
+ {"path":"foo/:id","method":"POST","url":"https://post.example.com"}]}`))
+	require.NoError(t, err)
+	props := manifest.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/foo/{param1}"]
+	target, _, err := routes.ProxyTargetFromOperation(props.Head)
+	require.NoError(t, err)
+	require.Equal(t, "https://second.example.com", target.URL)
+	target, _, err = routes.ProxyTargetFromOperation(props.Post)
+	require.NoError(t, err)
+	require.Equal(t, "https://post.example.com", target.URL)
+}

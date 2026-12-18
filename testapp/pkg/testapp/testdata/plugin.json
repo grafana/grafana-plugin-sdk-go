@@ -1,0 +1,12 @@
+{
+  "id": "testapp-app",
+  "type": "app",
+  "name": "Test app",
+  "backend": true,
+  "iam": {
+    "permissions": [{"action": "dashboards:read", "scope": "dashboards:uid:*"}]
+  },
+  "routes": [
+    {"path": "example/:id", "method": "GET", "url": "https://example.com/{{ .JsonData.path }}"}
+  ]
+}

@@ -12,6 +12,8 @@ type Config struct {
 	RootPackagePath        string
 	OutputBinaryPath       string
 	PluginJSONPath         string
+	// AppManifestFiles are additional APIs used only when creating a missing plugin.api.json.
+	AppManifestFiles []string
 }
 
 // BeforeBuildCallback hooks into the build process

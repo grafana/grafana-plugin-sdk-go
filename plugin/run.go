@@ -13,7 +13,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
@@ -22,12 +21,13 @@ import (
 )
 
 // Run constructs the plugin configuration and starts it with RunOpts.Run.
+// Launch options select targets independently of the plugin configuration.
 // Version and build-info requests return without calling configure. Otherwise,
 // configure is called once, before tracing and serving are initialized.
 // Run owns the returned RunOpts.Close, including when configure returns an error.
 // On failure, configure may return Close to release partial resources, or clean
 // them up itself and return an empty RunOpts.
-func Run(configure func() (RunOpts, error)) error {
+func Run(configure func() (RunOpts, error), options ...LaunchOption) error {
 	if infoModeEnabled() {
 		return runInfoMode()
 	}
@@ -41,18 +41,18 @@ func Run(configure func() (RunOpts, error)) error {
 		}
 		return err
 	}
-	return config.Run()
+	return config.Run(options...)
 }
 
 // Run starts the configured handlers and runners. It uses
 // go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
-// is set, and standalone mode for debugging. No manifest or application container is required.
+// is set, and standalone mode for debugging. Manifest is validated before startup.
 // It configures tracing, profiling, authentication and request metrics from the environment.
-// The default target, all, starts handlers and runners. Named targets run only those
+// The default target, all, starts the declared server and runners. Named targets run only those
 // runners, without a gRPC server. The none target serves handlers without runners.
 // Run owns Close and calls it on every return, including info mode
 // and startup failures, after serving and runners stop and before tracing shuts down.
-func (config RunOpts) Run() (err error) {
+func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	var shutdown func()
 	defer func() {
 		if shutdown != nil {
@@ -65,29 +65,41 @@ func (config RunOpts) Run() (err error) {
 	if infoModeEnabled() {
 		return runInfoMode()
 	}
-	if config.PluginID == "" {
-		if info, err := buildinfo.GetBuildInfo(); err == nil {
-			config.PluginID = info.PluginID
-		}
+	if err := config.Manifest.Validate(); err != nil {
+		return fmt.Errorf("plugin manifest: %w", err)
 	}
-	targets := config.Targets
-	if len(targets) == 0 {
+
+	launch := launchOptions{}
+	for _, option := range options {
+		if option == nil {
+			return errors.New("launch option cannot be nil")
+		}
+		option(&launch)
+	}
+	targets := launch.targets
+	if !launch.targetsSet {
 		targets = parseTargets(env.Get(env.AppTarget))
 	}
-	runners, err := selectRunners(config.Runners, targets)
+	runners, err := selectRunners(config.Runnables, targets)
 	if err != nil {
 		return err
 	}
-	serve.SetupPluginEnvironment(config.PluginID)
-	shutdown, err = setupTracer(config.PluginID)
+	if err := config.validateManifestImplementations(); err != nil {
+		return err
+	}
+	if !config.Manifest.Server && len(targets) == 1 && targets[0] == TargetNone {
+		return errors.New("target none requires manifest.server to be true")
+	}
+	serve.SetupPluginEnvironment(config.Manifest.ID)
+	shutdown, err = setupTracer(config.Manifest.ID)
 	if err != nil {
 		return fmt.Errorf("setup tracer: %w", err)
 	}
-	if len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone {
+	if !config.Manifest.Server || (len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone) {
 		return run(func(ctx context.Context) error { return runRunners(ctx, runners) })
 	}
-	settings := auth.Settings{Audiences: manifestGroups(config.Manifests)}
-	authentication, err := settings.Resolve(config.PluginID)
+	settings := auth.Settings{Audiences: manifestGroups(config.Manifest.APIs)}
+	authentication, err := settings.Resolve(config.Manifest.ID)
 	if err != nil {
 		return err
 	}
@@ -104,7 +116,7 @@ func (config RunOpts) Run() (err error) {
 	}
 	services := grpcplugin.NewPluginSet(
 		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.CallRoute, config.Handlers.QueryChunkedData,
-		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.PluginID,
+		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.Manifest.ID,
 	)
 	serverMode := env.Get(env.ServerAddress) != ""
 	if config.RegisterGRPCServices != nil {
@@ -116,10 +128,10 @@ func (config RunOpts) Run() (err error) {
 	}
 	ready := config.Ready
 	if serverMode {
-		ready = serverReadiness(config.Manifests, ready)
+		ready = serverReadiness(config.Manifest.APIs, ready)
 	}
 	return manage(serve.Options{
-		PluginID: config.PluginID, Plugins: services, Authentication: authentication,
+		PluginID: config.Manifest.ID, Plugins: services, Authentication: authentication,
 		Healthy: healthy, Ready: ready,
 		Start: func(ctx context.Context) func() { return startRunners(ctx, runners) },
 	})
@@ -147,7 +159,7 @@ var run = serve.Run
 var setupTracer = serve.SetupTracer
 
 const (
-	// TargetAll starts the gRPC server and every registered runner.
+	// TargetAll starts the declared gRPC server and every registered runner.
 	TargetAll = "all"
 	// TargetNone starts the gRPC server without runners.
 	TargetNone = "none"
@@ -160,8 +172,8 @@ func selectRunners(runners []Runnable, targets []string) ([]Runnable, error) {
 			return nil, errors.New("runner cannot be nil")
 		}
 		name := runner.Target()
-		if name == "" || strings.ContainsAny(name, ", \t\r\n") || name == TargetAll || name == TargetNone {
-			return nil, fmt.Errorf("invalid runner name %q", name)
+		if !validRunnerName(name) {
+			return nil, fmt.Errorf("invalid runner name %q: use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved", name)
 		}
 		if _, exists := named[name]; exists {
 			return nil, fmt.Errorf("duplicate runner name %q", name)
@@ -254,16 +266,40 @@ func checkRunners(ctx context.Context, runners []Runnable) error {
 
 // manifestGroups returns the API groups served by the supplied manifests.
 // Dependencies and outgoing token audiences do not describe services this plugin serves.
-func manifestGroups(manifests []app.Manifest) []string {
+func manifestGroups(manifests []app.ManifestData) []string {
 	var groups []string
 	for _, manifest := range manifests {
-		if manifest.ManifestData == nil {
-			continue
-		}
-		group := manifest.ManifestData.Group
+		group := manifest.Group
 		if group != "" && !slices.Contains(groups, group) {
 			groups = append(groups, group)
 		}
 	}
 	return groups
+}
+
+// validateManifestImplementations checks the entire configuration, regardless of
+// which targets this process selects, so the manifest describes the same plugin.
+func (config RunOpts) validateManifestImplementations() error {
+	h := config.Handlers
+	if !config.Manifest.Server && (h.Admission != nil || h.Conversion != nil || h.CallRoute != nil || h.QueryChunkedData != nil || h.CheckHealth != nil || config.RegisterGRPCServices != nil) {
+		return errors.New("manifest.server must be true when handlers or additional gRPC services are configured")
+	}
+	names := make(map[string]bool, len(config.Manifest.Runnables))
+	for _, task := range config.Manifest.Runnables {
+		names[task.Target] = false
+	}
+	for _, runner := range config.Runnables {
+		// selectRunners has already checked nil, duplicate and invalid runners.
+		name := runner.Target()
+		if _, exists := names[name]; !exists {
+			return fmt.Errorf("runner %q is not declared in manifest.runnable", name)
+		}
+		names[name] = true
+	}
+	for _, task := range config.Manifest.Runnables {
+		if !names[task.Target] {
+			return fmt.Errorf("manifest runnable %q has no implementation", task.Target)
+		}
+	}
+	return nil
 }

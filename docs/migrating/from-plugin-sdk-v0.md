@@ -56,6 +56,15 @@ For both apps and datasources, call `plugin.Run(configure)`, where `configure` r
 dependencies and owns `RunOpts.Close`, including when configuration returns an error.
 Return the partially built options with that error so their registered cleanup runs.
 Use `opts.Run()` when the configuration is already constructed.
+Set `RunOpts.Manifest` to a `plugin.Manifest` loaded explicitly from `plugin.api.json` with
+`plugin.LoadManifest` or `plugin.ReadManifest`. It supplies the required plugin ID and owned groups;
+groups must equal the ID or end in `.ext.grafana.app`. For an existing app plugin that does not yet ship `plugin.api.json`,
+`plugin.DeriveManifestFromPluginJSON(pluginReader)`
+converts its legacy definition. Append any additional AppManifest data to
+`manifest.APIs` manually, then validate the result.
+This is a temporary migration helper; callers must ensure that no
+`plugin.api.json` is available. Never fall back after a modern manifest fails to load.
+See [Plugin manifests](../plugin-manifest.md).
 
 v0 discovers an instance's `Dispose()` method. v3 calls the `Instance.Close` callback
 returned by the factory; it does not discover `Dispose()` on a handler. Wire existing
@@ -121,3 +130,13 @@ The query adapter requires the streaming `QueryChunkedData` signature; a v0 unar
   rewriting on the generated types. `plugin/plugintest` calls v3 handlers as a host does.
 - **Do not port the middleware.** If the plugin wraps handlers with its own middleware, write down what
   it does and report it. v3 does that work in interceptors, or not at all.
+
+### Server and runnable declarations
+
+Set `RunOpts.Manifest.Server` (`spec.server` in plugin.api.json) to true when registering
+handlers, including managed instances or legacy gRPC services. Declare each background task in
+`Manifest.Runnables` (`spec.runnable`), with its target and description. Every target must match
+one `Runnable.Target()` implementation in `RunOpts.Runnables`. Names use 1–15 lowercase letters,
+digits or hyphens, starting and ending with a letter or digit; `all` and `none` are reserved.
+When `server` is false, `all` runs background tasks only. Legacy derivation maps `backend` to
+`server`; add runnable declarations explicitly.

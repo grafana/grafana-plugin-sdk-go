@@ -51,7 +51,7 @@ Treat that request as read-only. `resource.RouteRequestInfo` and its context hel
 are removed. Use slices of `resource.Kind` instead of the deprecated
 `resource.SchemaGroup` and `SimpleSchemaGroup` helpers.
 `app.Provider`, `app.Config`, `app.App`, `simple.App` and their adapters are gone.
-The manifest remains useful for code generation and API clients; serving does not require one.
+AppManifest documents describe APIs for code generation and clients; RunOpts.Manifest declares the plugin and its server and background tasks.
 
 Two apps ported in [app-examples#153](https://github.com/grafana/app-examples/pull/153) show
 the result:
@@ -63,7 +63,7 @@ the result:
   `CallResource` and `CheckHealth` handlers, and moves them to a route and a v3 health check (see
   [moving the v2 handlers](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)). It also registers
   admission, a go-restful route container through `routes.NewHandler`, and two background
-  tasks as `RunOpts.Runners`.
+  tasks as `RunOpts.Runnables`.
 
 Each app's `PLUGIN_SDK_V3.md` lists every change and names the `v3` commit it builds on.
 The SDK's [test app](../../testapp) uses each feature of `plugin.Run` once, and always matches
@@ -90,7 +90,7 @@ these packages, including in generated code:
 | `k8s.Converter`, `k8s.RawKind` | Implement `pluginproto.ConversionServiceServer` directly. |
 | Webhook servers for admission and conversion | Set `RunOpts.Handlers.Admission` and `RunOpts.Handlers.Conversion` to generated service implementations. |
 | `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
-| `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runners`; `plugin.Run` owns their lifecycle. |
+| `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
 | Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |
 
@@ -103,15 +103,18 @@ status the caller may not write, pass `auth.AsApp(ctx)`; the calls stay in the r
 Token exchange takes precedence over deprecated bearer credentials; partial exchange configuration
 returns an error. `WithRequireCaller()` requires token exchange.
 
-Register `plugin.Runnable` values in `RunOpts.Runners`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
-`RunOpts.Targets` or `GF_APP_TARGET` defaults to `all`, starting gRPC and every runner.
+Register `plugin.Runnable` values in `RunOpts.Runnables`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
+`plugin.WithTargets(...)` passed to `plugin.Run` or `opts.Run` selects the launch targets.
+Without that option, `GF_APP_TARGET` defaults to `all`, starting the declared server and every runner.
 Explicit names run only those runners, without gRPC or incoming authentication setup; `none`
 starts only gRPC. Runners must return when canceled. With named targets, `Run` returns when
 all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
-Authentication uses the environment and the plugin ID from `RunOpts.PluginID` or build info.
-Supply manifests in `RunOpts.Manifests` to accept their served API groups.
+Authentication uses the environment and `RunOpts.Manifest`, a `plugin.Manifest` containing the plugin ID
+and owned groups. Load `plugin.api.json` with `plugin.LoadManifest`, or embed it and call
+`plugin.ReadManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
+see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ## Objects and metadata
@@ -228,3 +231,18 @@ Generated manifests expose `LocalManifest()` without `GoTypeAssociator` or the
 `Manifest*Associator` lookup functions. These served the app-sdk Kubernetes
 API-server installer. Grafana Router uses manifest schemas and protobuf services;
 use generated kind helpers and route types directly in plugin code.
+
+### Server and runnable declarations
+
+Set `RunOpts.Manifest.Server` (`spec.server` in plugin.api.json) to true when registering
+handlers, including managed instances or legacy gRPC services. Declare each background task in
+`Manifest.Runnables` (`spec.runnable`), with its target and description. Every target must match
+one `Runnable.Target()` implementation in `RunOpts.Runnables`. Names use 1–15 lowercase letters,
+digits or hyphens, starting and ending with a letter or digit; `all` and `none` are reserved.
+When `server` is false, `all` runs background tasks only. Legacy derivation maps `backend` to
+`server`; add runnable declarations explicitly.
+
+For partial route setup, pass `plugin.WithPartialRoutes(report)` to manifest loading. The callback
+receives `plugin.ManifestRouteProblem` for each omitted path or method. Fatal errors still return
+no manifest. Hosts can also set `openapi.BuildOptions.ReportRouteProblem`; builds remain strict.
+See [partial route setup](../plugin-manifest.md#partial-route-setup).

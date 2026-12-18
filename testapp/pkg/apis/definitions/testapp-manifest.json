@@ -7,7 +7,7 @@
     "spec": {
         "appName": "testapp",
         "appDisplayName": "testapp",
-        "group": "testapp.grafana.app",
+        "group": "testapp.ext.grafana.app",
         "versions": [
             {
                 "name": "v1",

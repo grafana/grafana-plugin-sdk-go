@@ -18,6 +18,7 @@ import (
 
 const (
 	apiAccessCheckName = "api-access"
+
 	// apiAccessRetryInterval is how long a failed token exchange is reported
 	// before it is tried again, so that readiness probes don't hammer the token
 	// exchange service.
@@ -27,6 +28,7 @@ const (
 	// serving an app plugin's API group. A token on behalf of a user carries only
 	// the user's permissions that it delegates, so it must delegate this one.
 	appAccessPermission = "plugins.app:access"
+
 	// pluginGroupSuffix ends the API groups of app plugins.
 	pluginGroupSuffix = ".ext.grafana.app"
 )
@@ -208,13 +210,10 @@ func tokenGrants(permissions []string, group, resource, verb string) bool {
 }
 
 // serverReadiness combines policy checks for all manifests with the plugin's check.
-func serverReadiness(manifests []app.Manifest, ready func(context.Context) error) func(context.Context) error {
+func serverReadiness(manifests []app.ManifestData, ready func(context.Context) error) func(context.Context) error {
 	var checks []*apiAccessCheck
 	for _, manifest := range manifests {
-		if manifest.ManifestData == nil {
-			continue
-		}
-		if check := newAPIAccessCheck(*manifest.ManifestData); check != nil {
+		if check := newAPIAccessCheck(manifest); check != nil {
 			checks = append(checks, check)
 		}
 	}

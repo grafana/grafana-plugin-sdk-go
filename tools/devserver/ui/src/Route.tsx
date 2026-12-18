@@ -1,10 +1,10 @@
 import { KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CallResult, RequestFile, RouteChunk, RouteRequest } from './api';
+import { CallResult, RequestPreset, RequestFile, RouteChunk, RouteRequest } from './api';
 import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { StreamHead, Token, TokenHint, TokenSent, pretty, useStoredObject, useStream } from './shared';
 
-const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
 // RouteForm is the form's state. The dev server builds the CallRouteRequest from it.
 interface RouteForm {
@@ -35,16 +35,24 @@ export function Route({
   token,
   defaultRequest,
   files,
+  preset,
 }: {
   token: Token;
   // defaultRequest is the route file named default: null if there is none, undefined until known.
   defaultRequest?: string | null;
   files?: RequestFile[];
+  preset?: RequestPreset;
 }) {
   const [form, setForm, stored] = useStoredObject<RouteForm>('route.request', initialForm);
   // formText compares the form with the route files, which FilePicker shows.
   const formText = useMemo(() => JSON.stringify(form), [form]);
   const started = useRef(stored);
+  useEffect(() => {
+    if (preset) {
+      started.current = true;
+      setForm(formFromFile(preset.text));
+    }
+  }, [preset, setForm]);
   useEffect(() => {
     if (!started.current && defaultRequest !== undefined) {
       started.current = true;

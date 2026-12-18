@@ -305,8 +305,8 @@ func TestRunCAPReadiness(t *testing.T) {
 			}
 			manifest := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("get")}})
 			require.NoError(t, RunOpts{
-				PluginID: "test", Manifests: []app.Manifest{app.NewEmbeddedManifest(manifest)},
-				Ready: func(context.Context) error { readyCalls++; return nil },
+				Manifest: Manifest{ID: "test", Server: true, APIs: []app.ManifestData{manifest}},
+				Ready:    func(context.Context) error { readyCalls++; return nil },
 			}.Run())
 		})
 	}
@@ -334,15 +334,15 @@ func TestCAPReadinessExchange(t *testing.T) {
 	t.Setenv(env.APIAccessTokenExchangeURL, exchange.URL)
 	m := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("get", "list")}})
 	extra := errors.New("warming up")
-	check := serverReadiness([]app.Manifest{app.NewEmbeddedManifest(m)}, func(context.Context) error { return extra })
+	check := serverReadiness([]app.ManifestData{m}, func(context.Context) error { return extra })
 	require.ErrorIs(t, check(t.Context()), extra)
 	require.ErrorIs(t, check(t.Context()), extra)
 	require.EqualValues(t, 1, calls.Load(), "successful token exchanges are cached")
 	// Every manifest is checked, including ones after a successful policy.
 	other := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("create")}})
-	check = serverReadiness([]app.Manifest{app.NewEmbeddedManifest(m), app.NewEmbeddedManifest(other)}, nil)
+	check = serverReadiness([]app.ManifestData{m, other}, nil)
 	require.ErrorContains(t, check(t.Context()), "folders:create")
-	require.Nil(t, serverReadiness([]app.Manifest{{}, app.NewEmbeddedManifest(manifestWith(nil))}, nil))
+	require.Nil(t, serverReadiness([]app.ManifestData{manifestWith(nil)}, nil))
 }
 
 func TestAPIAccessCheckExpiredToken(t *testing.T) {

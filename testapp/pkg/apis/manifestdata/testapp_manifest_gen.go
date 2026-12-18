@@ -38,7 +38,7 @@ var (
 var appManifestData = app.ManifestData{
 	AppName:          "testapp",
 	AppDisplayName:   "testapp",
-	Group:            "testapp.grafana.app",
+	Group:            "testapp.ext.grafana.app",
 	PreferredVersion: "v1alpha1",
 	Versions: []app.ManifestVersion{
 		{

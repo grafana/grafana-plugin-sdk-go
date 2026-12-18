@@ -40,8 +40,11 @@ These are settled. Changing one means updating this list and the design doc.
 | App-sdk packages | Keep manifest, resource, routing and client models. Remove `app.Provider`, `app.Config`, `app.App`, `simple.App` and `plugin/appadapter`. A plugin constructs dependencies and registers generated service handlers directly with `plugin.Run`. `routes.NewHandler` adapts a standard HTTP handler to the route service. |
 | Native Kubernetes | v3 runs apps only through the plugin gRPC model: no native Kubernetes operator, webhooks, CRDs or watch. |
 | App manifests | AppManifest v1alpha2 is the only manifest version: kind schemas are OpenAPI documents. v3 has no AppManifest v1alpha1, no CRD-shaped schemas and no CRD output, in the runtime, `openapi` or codegen. |
+| Plugin manifest | `server` declares whether the plugin serves gRPC; configured handlers and additional gRPC registrations require it to be true. With false, the default launch runs background tasks only. `runnable` declares each task’s target and description and maps to `Manifest.Runnables`; names match `Runnable.Target()` implementations exactly. Names use 1–15 lowercase letters, digits or hyphens, beginning and ending with a letter or digit; `all` and `none` are reserved. Runtime and CUE validate this filename/label contract. `RunOpts.Manifest` is one `plugin.Manifest` with plugin properties and owned groups. `plugin.api.json` is a versioned `PluginManifest` (`plugins.grafana.app/v1alpha1`), with independently versioned AppManifest documents in `spec.apis`. Explicit `LoadManifest`/`ReadManifest` converts it to the runtime type and normalizes deprecated AppManifest routes into OpenAPI paths using Grafana’s precedence rules; AppManifest types remain unchanged. Every group must equal the plugin ID or be a DNS subdomain ending in `.ext.grafana.app`; duplicate groups and unsupported versions fail. Run validates before startup and uses the ID and groups for authentication and CAP readiness. The ID is required, with no build-info fallback or implicit file loading. CUE in `kinds/pluginmanifest.cue` generates the wire types; `mage kinds` also writes the test app’s embedded `plugin.api.json`. |
+| Legacy plugin definitions | `internal/pluginjson` reads existing `plugin.json` files for app-only conversion through plugin.DeriveManifestFromPluginJSON. The result owns the plugin ID API with v0alpha1 app/Settings, backend resource routes and proxy declarations. Legacy IAM action/scope grants live temporarily on plugin.Manifest.Permissions and may be replaced; AppManifest is unchanged. Identity, capabilities and IAM action/scope permissions are typed; proxy routes reuse `routes.ProxyTarget`. Other fields remain raw JSON. Parsing checks ID and plugin type without applying Grafana server defaults. The reader stays internal; manifest conversion is a separate step. Conversion materializes trailing-slash aliases and probes ServeMux matching against the supported legacy matcher semantics without importing Grafana. Compatible overlaps and wildcards are checked with the host forwarding adapter, routes.MatchProxyPath, which rejects nonmatches and returns a decoded legacy suffix; hosts must use it or equivalent legacy matching. Explicit HEAD operations override GET fallback. OPTIONS is retained in OpenAPI publication. Derivation reads only plugin.json and builds its settings API. Additional AppManifest data is appended manually to Manifest.APIs; settings composition and overrides are not supported. DeriveManifestFromPluginJSON is the single temporary migration helper, accepting one reader; callers must use LoadManifest/ReadManifest whenever plugin.api.json is available, even if invalid. Loading is strict by default; WithPartialRoutes opts into reporting and omitting invalid route declarations, while structural errors remain fatal. v0 PluginSchema support stays excluded. |
+| Build-time plugin manifest | The tools/manifest.Ensure step creates plugin.api.json only if absent, using the public legacy derivation helper and explicitly supplied AppManifest files. Existing files are authoritative and validated with Manifest.ValidatePluginJSON without rewriting or fallback. Mage app backend targets run it before compilation; the manifest CLI command supports frontend and other builds. Publication uses a complete temporary file and exclusive hard link to avoid overwriting concurrent output. Existing app-sdk-manifest.json generation stays unchanged. Compatibility requires legacy identity, IAM grants and route coverage, rejects changed proxy behavior, and permits nonconflicting additions. Tools now requires the runtime APIs from this change; update its pinned runtime after publishing the runtime commit. |
 | Manifest Go types | Generated manifests expose `LocalManifest()` and schemas. Grafana Router hosts kinds from the manifest and calls protobuf services; it does not need app-sdk’s Kubernetes API-server Go type resolver. Do not generate `GoTypeAssociator`, its lookup functions or type maps. Clients use generated kinds and route types directly. |
-| SDK kinds layout | The kind the SDK owns (AppManifest) is laid out like Grafana's apps (`apps/playlist`): CUE sources and `config.cue` in `kinds/`, generated code in `apis/appmanifest/v1alpha2` and `apis/manifestdata`, and the manifest JSON in `apis/definitions`. `app` holds only the runtime. `mage kinds` regenerates them. The codegen default `goGenPath` is `pkg/apis/`, which is where Grafana's apps put it. |
+| SDK kinds layout | One CUE package under `kinds/` contains both kinds. `appmanifest_compat.cue` holds the app-sdk-compatible AppManifest kind and its generation manifest; `appmanifest_v1alpha2.cue` preserves its schema. `pluginmanifest.cue` holds PluginManifest and its generation manifest. Shared settings in `config.cue` provide `config` for AppManifest and `pluginManifestConfig` for PluginManifest. Separate configurations preserve the API groups and generated paths: `apis/appmanifest/v1alpha2`, `apis/manifestdata`, and `apis/plugins/`. Standalone manifest JSON generation is disabled. `app` holds the AppManifest runtime model and `plugin` holds the PluginManifest runtime model. `mage kinds` runs both configurations and regenerates the test app. |
 | Object metadata | One accessor, `resource.Accessor(obj) (resource.Object, error)`, reads and writes object metadata, like `meta.Accessor` in apimachinery. It is based on Grafana's `GrafanaMetaAccessor` (`pkg/apimachinery/utils/meta.go`, with the parts of `manager.go` it needs; both approved for copying under Apache-2.0). It uses Grafana's `grafana.app/` annotation keys and still reads the old `grafana.com/` ones. `resource.Object` is the accessor's interface (`metav1.Object` with the GVK, spec, status and the annotation helpers), not something typed objects implement. Typed objects are passed as `runtime.Object` in clients, codecs, schemas, lists and admission; generated kinds keep `GetSpec` and `SetSpec`, and copy with `DeepCopyObject`. `resource.Kind` exposes `GroupResource() schema.GroupResource` using the declared API group and resource name, independent of object metadata and API version. Generic `GetSubresource` and `SetSubresource` methods are removed from generated and hand-written types. Use fields directly, or the accessor’s `GetStatus` and `SetStatus`, which support struct fields and the typed, untyped and unstructured status containers. `StaticMetadata`, `CommonMetadata`, their methods and `Copy()` are gone, from the runtime, the hand-written types and the generated code, and so are the `resource` stores. Later, Grafana's `utils.MetaAccessor` can wrap the v3 one. |
 | Client packages | `resourceclient` owns resource operations, typed clients, discovery and custom routes. It accepts an `APIClient` transport; `grafanaclient` provides Grafana authentication and HTTP connectivity. The former `apiclient` package is renamed to `resourceclient`. |
 | Kubernetes client | The resource clients send plain `net/http` requests to Grafana's `/apis` through `resourceclient.APIClient`, which `grafanaclient` implements with token exchange. v3 does not link `k8s.io/client-go`, `k8s.io/api` or `apiextensions-apiserver`, and has no watch client. Resource events are not delivered to apps yet. |
@@ -157,7 +160,7 @@ calls the constructor once. Both entry points own `RunOpts.Close`; `Run` also cl
 a partially returned configuration on constructor failure, joining both errors.
 Construction precedes tracing setup. `Run` covers both serving gRPC
 and executing named runners. Its implementation is in `plugin/run.go`, configuration
-is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
+is in `plugin/run_opts.go`, and service interfaces remain in `plugin/handlers.go`.
 
 - `plugin.RunOpts.Run` groups route, admission, conversion and data service implementations
   and a health-check handler under `RunOpts.Handlers`. Process configuration, runners and probes
@@ -190,12 +193,12 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   `grpcplugin.UnimplementedClient` or use `grpcplugin.ClientFunc`, which resolves the client, or
   an error, on each call.
   Plugins use `plugin.Run`.
-- `PluginID` defaults to build info. Authentication resolves from the environment using the
-  plugin ID plus each optional `RunOpts.Manifests`'s served API group. Outgoing token audiences
+- `RunOpts.Manifest` supplies the plugin ID and owned API groups. Authentication resolves from
+  the environment using that identity and those groups. Outgoing token audiences
   from `app.TokenExchangeAudiences` include dependencies and are not used for incoming verification.
   `plugin.Run` resolves authentication once; internal serving consumes those resolved settings.
-  Duplicate and empty served groups are ignored. There is no author-facing authentication-settings field.
-  A manifest is not needed to start a plugin. API clients are constructed explicitly with
+  Invalid and duplicate groups fail before startup. There is no author-facing authentication-settings field.
+  The manifest is required, and may declare no groups. API clients are constructed explicitly with
   `grafanaclient.New(grafanaclient.WithAudiences(audiences...))` when needed. `app.TokenExchangeAudiences` derives
   audiences from a manifest; `resourceclient.NewClientRegistry` constructs resource clients.
   Outbound API setup lives outside `plugin`. `grafanaclient.New` is the sole constructor,
@@ -213,8 +216,11 @@ is in `plugin/config.go`, and service interfaces remain in `plugin/handlers.go`.
   and update helpers live in `resourceclient`. A `ClientRegistry` constructs clients sharing one
   `APIClient`, configuration, metrics and discovery cache. Generated `New…ClientFromRegistry`
   constructors replace `FromGenerator`; the redundant `resource.ClientGenerator` is removed.
-- `Targets` or `GF_APP_TARGET` selects what runs. The default, `all`, starts the gRPC
-  handlers and every `plugin.Runnable`; `none` starts only gRPC. Explicit runner names
+- Launch option `WithTargets(...)` or `GF_APP_TARGET` selects what runs.
+  `RunOpts.Runnables` declares implementations; target selection belongs to `Run(configure, options...)`
+  or `opts.Run(options...)`, not the configuration. `WithTargets` overrides the environment; an
+  explicitly empty selection means all. The default, `all`, starts the gRPC
+  handlers when `Manifest.Server` is true and every `plugin.Runnable`; `none` starts only gRPC and requires `server: true`. Explicit runner names
   run only those runners, without gRPC or incoming authentication setup. This mode exits when
   all selected runners finish; a runner error cancels the others and is returned. SIGINT and
   SIGTERM cancel and join runners. With gRPC, runner errors are logged without stopping the server.
@@ -724,7 +730,7 @@ removal of client-go, `operator` and webhooks (`6be08fb`).
 - [x] **Settings: one request shape.** `httpsettings` consumes `ResourceObject` directly,
   reading `spec.jsonData` and decrypted secure values. `backend.AppInstanceSettings` and
   `DataSourceInstanceSettings` are removed. Phase 2 still defines the complete kind schemas.
-- [x] **Runners: one lifecycle.** `RunOpts.Runners` is the single runner list.
+- [x] **Runnables: one lifecycle.** `RunOpts.Runnables` is the single runner list.
   `plugin.Run` selects, starts, cancels and joins it. `MultiRunner`, `SingletonRunner` and
   `DynamicMultiRunner` were removed; no production callers needed their separate lifecycle rules.
 - [ ] **Resource clients and stores: seven client types and three stores.**
@@ -809,3 +815,20 @@ list/get and subresource matching follow Grafana. This adds `go-querystring` as 
 indirect dependency. A stripped Linux amd64 blank-import comparison measured
 11,833,504 bytes for authn and 12,681,376 bytes for authz; no Kubernetes clients or
 OpenAPI tooling are added to the runtime.
+
+### Dev server manifest capabilities (2026-12-18)
+
+The dev server reads `src/plugin.api.json` (or `dev --manifest`) on refresh. It uses the served
+OpenAPI contract to list endpoints and offers request presets for plugin gRPC capabilities.
+CRUD and other host-managed operations are informational; the dev server does not emulate an
+API server or Grafana's proxy. Reading the manifest never derives or overwrites it.
+
+### Partial route setup
+
+`LoadManifest`, `ReadManifest` and legacy derivation accept `WithPartialRoutes`, with a required
+callback for structured `ManifestRouteProblem` diagnostics. Only route-local errors are
+recoverable; the returned manifest contains accepted routes. Strict loading validates modern
+routes too. `openapi.BuildOptions.ReportRouteProblem` independently enables partial host route
+publication, including route reference errors. Builds and legacy compatibility checks stay
+strict. The devserver uses partial setup and displays skipped routes without test controls.
+AppManifest types and conversion APIs remain unchanged.

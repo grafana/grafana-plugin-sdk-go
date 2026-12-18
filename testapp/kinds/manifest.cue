@@ -5,7 +5,7 @@ package kinds
 // the version, namespaced and cluster-scoped.
 manifest: {
 	appName:       "testapp"
-	groupOverride: "testapp.grafana.app"
+	groupOverride: "testapp.ext.grafana.app"
 	versions: {
 		"v1alpha1": v1alpha1
 		"v1":       v1

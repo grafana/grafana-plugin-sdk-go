@@ -2,28 +2,36 @@
 package testapp
 
 import (
+	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json/v2"
 	"fmt"
 	"time"
 
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
 )
 
 const Name = "testapp"
 
+//go:embed plugin.api.json
+var manifestJSON []byte
+
 // New registers handlers, probes and background work.
 // Pass New to plugin.Run, which owns the configuration and its cleanup.
 func New() (plugin.RunOpts, error) {
+	manifest, err := plugin.ReadManifest(bytes.NewReader(manifestJSON))
+	if err != nil {
+		return plugin.RunOpts{}, err
+	}
 	h := &handlers{}
 	config := plugin.RunOpts{
+		Manifest: manifest,
 		Handlers: plugin.Handlers{
 			Admission:        h,
 			Conversion:       h,
@@ -32,7 +40,7 @@ func New() (plugin.RunOpts, error) {
 			CheckHealth:      h,
 		},
 	}
-	err := config.ManageInstances(
+	err = config.ManageInstances(
 		testappv1.WidgetKind().GroupResource(),
 		newWidgetHandlers,
 		plugin.WithInstanceCacheCapacity(128),
@@ -41,9 +49,7 @@ func New() (plugin.RunOpts, error) {
 	if err != nil {
 		return plugin.RunOpts{}, err
 	}
-	config.PluginID = Name
-	config.Manifests = []app.Manifest{manifestdata.LocalManifest()}
-	config.Runners = []plugin.Runnable{newTicker()}
+	config.Runnables = []plugin.Runnable{newTicker()}
 	return config, nil
 }
 
