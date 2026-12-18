@@ -1,6 +1,7 @@
 package resourceclient
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -319,4 +321,31 @@ func (o *TestResourceObjectList) SetItems(items []runtime.Object) {
 	for i := range items {
 		o.Items[i] = *items[i].(*TestResourceObject)
 	}
+}
+
+func TestRawToListWithParserItemTypeMeta(t *testing.T) {
+	parse := func(raw []byte) (runtime.Object, error) {
+		obj := &resource.UntypedObject{}
+		return obj, resource.ReadJSON(bytes.NewReader(raw), obj)
+	}
+	raw := []byte(`{"apiVersion":"a.ext.grafana.app/v1","kind":"FooList","metadata":{},"items":[
+		{"metadata":{"name":"a"},"spec":{"title":"A"}},
+		{"apiVersion":"a.ext.grafana.app/v2","kind":"Bar","metadata":{"name":"b"}}
+	]}`)
+
+	list := &resource.UntypedList{}
+	require.NoError(t, rawToListWithParser(raw, list, parse))
+	items := list.GetItems()
+	require.Len(t, items, 2)
+	// Kubernetes omits apiVersion and kind from the items of a typed list: they take the list's.
+	first := items[0].(*resource.UntypedObject)
+	assert.Equal(t, "a.ext.grafana.app/v1, Kind=Foo", first.GroupVersionKind().String())
+	assert.Equal(t, "a", first.GetName())
+	assert.Equal(t, map[string]any{"title": "A"}, first.Spec)
+	// An item's own apiVersion and kind are kept.
+	assert.Equal(t, "a.ext.grafana.app/v2, Kind=Bar", items[1].GetObjectKind().GroupVersionKind().String())
+
+	// Without a <Kind>List kind, items are parsed as they are.
+	err := rawToListWithParser([]byte(`{"kind":"Status","items":[{"metadata":{"name":"a"}}]}`), &resource.UntypedList{}, parse)
+	assert.ErrorContains(t, err, "error reading apiVersion")
 }
