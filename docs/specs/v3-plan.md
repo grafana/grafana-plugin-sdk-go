@@ -883,3 +883,7 @@ Full API group names identify rendered manifest files and multi-API Go manifest
 filenames. Validate group names as DNS subdomains before constructing paths.
 Shared short package names fall back to the full group, using the existing Go
 package sanitizer, so a plugin ID and its matching extension group coexist.
+
+When generating multiple API groups, TypeScript files use a full group directory
+under tsGenPath so identical kind/version names can coexist. Single-group output
+keeps its existing paths. Relative imports within each kind stay unchanged.

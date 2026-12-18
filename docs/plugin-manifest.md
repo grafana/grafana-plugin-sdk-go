@@ -257,7 +257,9 @@ For group-level options, use an explicit API declaration with `versions`,
 `groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`
 or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order. Multi-API Go manifest filenames use the full
 group name. If API groups share a short package name, their generated package
-paths use the full group with punctuation replaced by underscores.
+paths use the full group with punctuation replaced by underscores. TypeScript
+output adds a full group folder when multiple APIs are generated:
+`<tsGenPath>/<group>/<kind>/<version>/`. Single-API TypeScript paths are unchanged.
 
 A version can merge paths and schemas from a saved OpenAPI 3.0 document:
 

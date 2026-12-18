@@ -164,14 +164,22 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	}
 	var tsResourceFiles codejen.Files
 	if cfg.Codegen.TsEnabled {
-		tsResourceFiles, err = generatorForManifest.Generate(cuekind.TypeScriptResourceGenerator(), cfg.ManifestSelectors...)
-		if err != nil {
-			return nil, err
-		}
-		for i, f := range tsResourceFiles {
-			tsResourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.TsGenPath, f.RelativePath)
+		for _, api := range apis {
+			files, err := cuekind.TypeScriptResourceGenerator().Generate(api)
+			if err != nil {
+				return nil, err
+			}
+			dir := cfg.Codegen.TsGenPath
+			if len(apis) > 1 {
+				dir = filepath.Join(dir, api.Properties().FullGroup)
+			}
+			for i := range files {
+				files[i].RelativePath = filepath.Join(dir, files[i].RelativePath)
+			}
+			tsResourceFiles = append(tsResourceFiles, files...)
 		}
 	}
+
 	// Manifest
 	var goManifestFiles codejen.Files
 	if cfg.Codegen.GoEnabled {

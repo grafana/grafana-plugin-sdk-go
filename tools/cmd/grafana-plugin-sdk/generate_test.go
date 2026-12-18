@@ -190,7 +190,6 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 	parser, err := cuekind.NewParser(c, true)
 	require.NoError(t, err)
 	cfg := testConfig(true)
-	cfg.Codegen.TsEnabled = false
 	cfg.ManifestSelectors = []string{"plugin"}
 	files, err := generateKindsCue(parser, cfg)
 	require.NoError(t, err)
@@ -206,5 +205,33 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 		"manifestdata/sample.ext.grafana.app_manifest_gen.go",
 	} {
 		require.True(t, paths[filepath.Join(cfg.Codegen.GoGenPath, path)], "missing %s", path)
+	}
+	for _, group := range []string{"sample", "sample.ext.grafana.app"} {
+		for _, name := range []string{"types.spec.gen.ts", "types.status.gen.ts", "widget_object_gen.ts"} {
+			require.True(t, paths[filepath.Join(cfg.Codegen.TsGenPath, group, "widget", "v1", name)], "missing TypeScript output for %s: %s", group, name)
+		}
+	}
+}
+
+func TestGenerateSingleGroupTypeScriptPaths(t *testing.T) {
+	cfg := testConfig(false)
+	cfg.ManifestSelectors = []string{"testPlugin"}
+	files, err := generateKindsCue(testParser(t), cfg)
+	require.NoError(t, err)
+	apis, err := testParser(t).PluginManifestParser().Parse("testPlugin")
+	require.NoError(t, err)
+	require.Len(t, apis, 1)
+	expected, err := cuekind.TypeScriptResourceGenerator().Generate(apis...)
+	require.NoError(t, err)
+	require.NotEmpty(t, expected)
+	actual := make(map[string][]byte)
+	for _, file := range files {
+		if filepath.Ext(file.RelativePath) == ".ts" {
+			actual[file.RelativePath] = file.Data
+		}
+	}
+	require.Len(t, actual, len(expected))
+	for _, file := range expected {
+		require.Equal(t, file.Data, actual[filepath.Join(cfg.Codegen.TsGenPath, file.RelativePath)])
 	}
 }
