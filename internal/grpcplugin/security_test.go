@@ -199,7 +199,7 @@ func TestServerDataScope(t *testing.T) {
 				return nil
 			}}
 			protocol := delegationProtocol(t, testServerOptions{DataServer: server, Authenticator: authenticator, PluginID: pluginID})
-			client := protocol.plugins[pluginKeyData].(pluginproto.DataServiceClient)
+			client := protocol.plugins[pluginKeyData].(pluginproto.QueryChunkedDataClient)
 			token := signDelegationToken(t, key, authn.TokenTypeAccess, "access-policy:plugin", tt.audience, authn.AccessTokenClaims{Namespace: tt.tokenNamespace})
 			ctx, cancel := context.WithTimeout(metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-access-token", token)), 5*time.Second)
 			defer cancel()

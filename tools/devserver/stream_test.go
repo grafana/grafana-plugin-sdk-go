@@ -19,7 +19,7 @@ import (
 
 // fakeData answers each query with two chunks of one frame, then an error for refID "B".
 type fakeData struct {
-	pluginproto.UnimplementedDataServiceServer
+	pluginproto.UnimplementedQueryChunkedDataServer
 	requests chan *pluginproto.QueryChunkedDataRequest
 }
 
@@ -103,7 +103,7 @@ func unmarshalChunk(ev streamEvent, v any) error {
 
 func TestQuery(t *testing.T) {
 	data := &fakeData{requests: make(chan *pluginproto.QueryChunkedDataRequest, 1)}
-	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{QueryData: data}, nil))
+	hs := newTestServer(t, startPluginWith(t, plugin.Handlers{QueryChunkedData: data}, nil))
 
 	before := time.Now()
 	events := postStream(t, hs.URL+"/api/query", `{

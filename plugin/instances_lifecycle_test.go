@@ -206,7 +206,7 @@ func TestInstanceExpirationMetrics(t *testing.T) {
 		factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 			return Instance{}, nil
 		}
-		m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(time.Minute), WithInstanceTTL(2*time.Minute), WithInstanceCapacity(1))
+		m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(time.Minute), WithInstanceTTL(2*time.Minute), WithInstanceCacheCapacity(1))
 		require.NoError(t, err)
 		count := func(reason string) float64 {
 			return runtimeMetricValue(t, m.metrics.evictions.WithLabelValues("example.grafana.app", "settings", reason))

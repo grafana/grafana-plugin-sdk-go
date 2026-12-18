@@ -59,8 +59,8 @@ type RunOpts struct {
 	// error with the run error. Nil means no cleanup is needed.
 	Close func() error
 
-	// instances tracks the schema.GroupResource of each managed instance.
-	instances map[schema.GroupResource]struct{}
+	// managedResources tracks resource types registered with ManageInstances.
+	managedResources map[schema.GroupResource]struct{}
 }
 
 // Runnable is a named background task. Run must return when its context is canceled.

@@ -38,7 +38,7 @@ type clients struct {
 	route      pluginproto.RouteServiceClient
 	health     pluginproto.HealthServiceClient
 	metrics    pluginproto.MetricsServiceClient
-	data       pluginproto.DataServiceClient
+	data       pluginproto.QueryChunkedDataClient
 	signer     jose.Signer
 }
 
@@ -60,7 +60,7 @@ func newConfig(t *testing.T) plugin.RunOpts {
 func serveWithOptions(t *testing.T, setup plugin.RunOpts) clients {
 	t.Helper()
 
-	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.CallRoute, setup.Handlers.QueryData, grpcplugin.NewHealthHandler(setup.Handlers.CheckHealth.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
+	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.CallRoute, setup.Handlers.QueryChunkedData, grpcplugin.NewHealthHandler(setup.Handlers.CheckHealth.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
@@ -89,7 +89,7 @@ func serveWithOptions(t *testing.T, setup plugin.RunOpts) clients {
 		route:      pluginproto.NewRouteServiceClient(conn),
 		health:     pluginproto.NewHealthServiceClient(conn),
 		metrics:    pluginproto.NewMetricsServiceClient(conn),
-		data:       pluginproto.NewDataServiceClient(conn),
+		data:       pluginproto.NewQueryChunkedDataClient(conn),
 		signer:     signer,
 	}
 }

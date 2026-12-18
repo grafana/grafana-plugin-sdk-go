@@ -10,7 +10,7 @@ func run(direct plugin.Handlers, factory plugin.InstanceFactoryFunc) error {
     config := plugin.RunOpts{Handlers: direct}
     err := config.ManageInstances(
         schema.GroupResource{Group: "example.grafana.app", Resource: "databases"}, factory,
-        plugin.WithInstanceCapacity(128),
+        plugin.WithInstanceCacheCapacity(128),
         plugin.WithInstanceIdleTimeout(10*time.Minute),
     )
     if err != nil {
@@ -50,7 +50,7 @@ type InstanceFactoryFunc func(context.Context, *pluginproto.ResourceObject) (plu
 
 // A typical factory result:
 return plugin.Instance{
-    QueryData:   handler,
+    QueryChunkedData: handler,
     CheckHealth: handler,
     Close: func() error {
         client.CloseIdleConnections()
@@ -58,6 +58,9 @@ return plugin.Instance{
     },
 }, nil
 ```
+
+Unlike v0, v3 does not discover a handler's `Dispose()` method. Set `Instance.Close`
+explicitly; see [instance cleanup](migrating/from-plugin-sdk-v0.md#startup-and-instance-cleanup).
 
 The factory receives a private copy of the parent. Instances and their handlers
 may serve concurrent requests. Do not retain the factory's context or caller
@@ -99,7 +102,7 @@ factory also returns an error; alternatively, release partial resources yourself
 and return empty `Instance`.
 
 Options are optional: capacity defaults to 128; TTL and idle timeout default to zero (disabled).
-`WithInstanceCapacity(0)` selects the default capacity; `WithInstanceTTL(0)` disables
+`WithInstanceCacheCapacity(0)` selects the default capacity; `WithInstanceTTL(0)` disables
 expiration. Negative values are rejected. Repeated options use the last value.
 
 `WithInstanceIdleTimeout` starts an idle timer when the last active request

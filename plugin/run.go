@@ -103,7 +103,7 @@ func (config RunOpts) Run() (err error) {
 		checkHealth = config.Handlers.CheckHealth.CheckHealth
 	}
 	services := grpcplugin.NewPluginSet(
-		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.CallRoute, config.Handlers.QueryData,
+		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.CallRoute, config.Handlers.QueryChunkedData,
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.PluginID,
 	)
 	serverMode := env.Get(env.ServerAddress) != ""

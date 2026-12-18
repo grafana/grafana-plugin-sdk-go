@@ -45,7 +45,7 @@ func RegisterServices(server *grpc.Server, handlers plugin.Handlers, opts Servic
 		check = handlers.CheckHealth.CheckHealth
 	}
 	services := internal.NewPluginSet(
-		handlers.Admission, handlers.Conversion, handlers.CallRoute, handlers.QueryData,
+		handlers.Admission, handlers.Conversion, handlers.CallRoute, handlers.QueryChunkedData,
 		internal.NewHealthHandler(check, nil), nil, opts.Authentication, opts.PluginID,
 	)
 	_, err := serve.RegisterPlugins(server, services)

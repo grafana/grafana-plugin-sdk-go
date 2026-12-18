@@ -24,7 +24,7 @@ The other changes follow from that and from multi-tenant serving:
 | --- | --- |
 | App with `CallResource` and `CheckHealth` handlers | Ready. Move the handlers to v3 routes and health checks (below). |
 | App that also uses grafana-app-sdk | Ready. Follow [From grafana-app-sdk](from-app-sdk.md), and move the v2 handlers as below. |
-| Datasource | Set `Handlers.QueryData` and `Handlers.CheckHealth` to handlers on the generated types. Stream has no v3 service yet; report any dependency on it. |
+| Datasource | Set `Handlers.QueryChunkedData` and `Handlers.CheckHealth` to handlers on the generated types. Stream has no v3 service yet; report any dependency on it. |
 
 Grafana must also call the v3 services. Today it forwards app `resources` calls to `CallRoute` only
 with [grafana#140081](https://github.com/grafana/grafana/pull/140081), and does not call v3
@@ -49,16 +49,47 @@ Move every v2 handler: a ported plugin serves only v3 calls. The deprecated
 `RunOpts.RegisterGRPCServices` exists only for grafana-app-sdk's `plugin.WithAppFunc`, which serves
 plugin SDK v0's services next to the v3 ones while app-sdk plugins move, and will be removed.
 
+## Startup and instance cleanup
+
+For both apps and datasources, call `plugin.Run(configure)`, where `configure` returns
+`(plugin.RunOpts, error)`. It handles version and build-info requests before constructing
+dependencies and owns `RunOpts.Close`, including when configuration returns an error.
+Return the partially built options with that error so their registered cleanup runs.
+Use `opts.Run()` when the configuration is already constructed.
+
+v0 discovers an instance's `Dispose()` method. v3 calls the `Instance.Close` callback
+returned by the factory; it does not discover `Dispose()` on a handler. Wire existing
+cleanup explicitly:
+
+```go
+return plugin.Instance{
+    QueryChunkedData: ds,
+    CheckHealth:      ds,
+    Close: func() error {
+        ds.Dispose()
+        return nil
+    },
+}, nil
+```
+
+Here `ds` implements the generated data and health service interfaces. If it already has
+`Close() error`, use `Close: ds.Close`. Cleanup runs after active requests finish.
+`plugin.QueryChunkedDataHandlerFunc`, `plugin.CallRouteHandlerFunc` and
+`plugin.CheckHealthHandlerFunc` adapt functions using the generated request and response types.
+The query adapter requires the streaming `QueryChunkedData` signature; a v0 unary
+`QueryData` function must be rewritten to send chunks.
+
 ## Where things moved
 
 | v0 | v3 |
 | --- | --- |
-| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.RunOpts{...}.Run()` with explicit handlers. |
+| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.Run(configure)`, where `configure` returns `(plugin.RunOpts, error)` with explicit handlers. |
+| `instancemgmt.InstanceDisposer.Dispose()` | Set `plugin.Instance.Close` explicitly in the factory. |
 | `backend/instancemgmt` | `plugin.RunOpts.ManageInstances`, keyed by parent identity and revision. |
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |
 | `backend.CallResourceHandler` | `RunOpts.Handlers.CallRoute`, optionally using `routes.NewHandler(http.Handler)` |
 | `backend.CheckHealthHandler` | `RunOpts.Handlers.CheckHealth` |
-| `backend.QueryDataHandler` | `RunOpts.Handlers.QueryData`, implementing `pluginproto.DataServiceServer`. |
+| `backend.QueryDataHandler` | `RunOpts.Handlers.QueryChunkedData`, implementing `pluginproto.QueryChunkedDataServer`. |
 | `backend.StreamHandler` | No v3 service yet: report it. |
 | `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
 | `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Run`. Report any middleware the plugin adds. |

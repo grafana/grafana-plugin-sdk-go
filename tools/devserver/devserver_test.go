@@ -305,8 +305,8 @@ func registerTestServices(server *grpc.Server, handlers plugin.Handlers, diagnos
 	if handlers.CallRoute != nil {
 		pluginproto.RegisterRouteServiceServer(server, handlers.CallRoute)
 	}
-	if handlers.QueryData != nil {
-		pluginproto.RegisterDataServiceServer(server, handlers.QueryData)
+	if handlers.QueryChunkedData != nil {
+		pluginproto.RegisterQueryChunkedDataServer(server, handlers.QueryChunkedData)
 	}
 	if diagnostics != nil {
 		pluginproto.RegisterHealthServiceServer(server, diagnostics)

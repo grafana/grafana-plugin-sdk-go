@@ -31,7 +31,7 @@ func runtimeParent(name string) *pluginproto.ResourceObject {
 
 func testInstance(t *testing.T, capacity int, factory InstanceFactoryFunc) *instanceManager {
 	t.Helper()
-	m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceCapacity(capacity))
+	m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceCacheCapacity(capacity))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.close()) })
 	return m
@@ -42,7 +42,7 @@ func TestInstanceConfig(t *testing.T) {
 	require.ErrorContains(t, err, "factory")
 	_, err = newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{}, nil
-	}, WithInstanceCapacity(-1))
+	}, WithInstanceCacheCapacity(-1))
 	require.ErrorContains(t, err, "capacity")
 	m := testInstance(t, 0, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{}, nil
@@ -335,7 +335,7 @@ func (s runtimeStream[T]) Send(value *T) error {
 }
 
 type runtimeServices struct {
-	pluginproto.UnimplementedDataServiceServer
+	pluginproto.UnimplementedQueryChunkedDataServer
 	pluginproto.UnimplementedRouteServiceServer
 	data  func(*pluginproto.QueryChunkedDataRequest, grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error
 	route func(*pluginproto.CallRouteRequest, grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error
@@ -364,7 +364,7 @@ func TestInstanceHandlerDispatchAndRouteScope(t *testing.T) {
 		health := CheckHealthHandlerFunc(func(ctx context.Context, _ *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 			return pluginproto.CheckHealthResponse_builder{Message: new(fmt.Sprint(ctx.Value(callerKey{})))}.Build(), nil
 		})
-		return Instance{QueryData: service, CallRoute: service, CheckHealth: health}, nil
+		return Instance{QueryChunkedData: service, CallRoute: service, CheckHealth: health}, nil
 	})
 	parent := runtimeParent("a")
 	for _, caller := range []string{"alice", "bob"} {
@@ -411,7 +411,7 @@ func TestInstanceStreamKeepsLeaseUntilReturn(t *testing.T) {
 					},
 				}
 				m := testInstance(t, 1, func(_ context.Context, parent *pluginproto.ResourceObject) (Instance, error) {
-					return Instance{QueryData: service, CallRoute: service, Close: func() error { closed <- parent.GetName(); return nil }}, nil
+					return Instance{QueryChunkedData: service, CallRoute: service, Close: func() error { closed <- parent.GetName(); return nil }}, nil
 				})
 				result := make(chan error, 1)
 				sendErr := errors.New("stream closed")
@@ -533,14 +533,14 @@ func TestInstanceDirectComposition(t *testing.T) {
 			return Instance{}, factoryErr
 		}
 		return Instance{}, nil
-	}, WithInstanceCapacity(1))
+	}, WithInstanceCacheCapacity(1))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.close()) })
 	config := m.config()
 	h := config.Handlers
 	require.Same(t, direct.Admission, h.Admission)
 	require.Same(t, direct.Conversion, h.Conversion)
-	require.NotNil(t, h.QueryData)
+	require.NotNil(t, h.QueryChunkedData)
 	_, err = h.CheckHealth.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: runtimeParent("a")}.Build())
 	require.ErrorIs(t, err, directErr)
 	stream := runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()}
@@ -554,11 +554,11 @@ func TestInstanceDirectComposition(t *testing.T) {
 	require.ErrorIs(t, h.CallRoute.CallRoute(req, stream), factoryErr)
 
 	// Data and health services also use their direct fallback.
-	m.direct.QueryData = service
+	m.direct.QueryChunkedData = service
 	config = m.config()
 	h = config.Handlers
 	for _, resource := range []*pluginproto.ResourceObject{nil, parent} {
-		err := h.QueryData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: resource}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})
+		err := h.QueryChunkedData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: resource}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})
 		require.ErrorIs(t, err, directErr)
 		_, err = h.CheckHealth.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: resource}.Build())
 		require.ErrorIs(t, err, directErr)
@@ -569,7 +569,7 @@ func TestInstanceOptions(t *testing.T) {
 	factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{}, nil
 	}
-	for _, options := range [][]InstanceOption{{nil}, {WithInstanceCapacity(-1)}, {WithInstanceTTL(-time.Second)}} {
+	for _, options := range [][]InstanceOption{{nil}, {WithInstanceCacheCapacity(-1)}, {WithInstanceTTL(-time.Second)}} {
 		_, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, options...)
 		require.Error(t, err)
 	}
@@ -579,8 +579,8 @@ func TestInstanceOptions(t *testing.T) {
 		ttl      time.Duration
 	}{
 		{nil, 128, 0},
-		{[]InstanceOption{WithInstanceCapacity(5), WithInstanceTTL(time.Minute)}, 5, time.Minute},
-		{[]InstanceOption{WithInstanceCapacity(5), WithInstanceCapacity(0), WithInstanceTTL(time.Minute), WithInstanceTTL(0)}, 128, 0},
+		{[]InstanceOption{WithInstanceCacheCapacity(5), WithInstanceTTL(time.Minute)}, 5, time.Minute},
+		{[]InstanceOption{WithInstanceCacheCapacity(5), WithInstanceCacheCapacity(0), WithInstanceTTL(time.Minute), WithInstanceTTL(0)}, 128, 0},
 	} {
 		m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, tc.options...)
 		require.NoError(t, err)
@@ -636,7 +636,7 @@ func TestInstanceTTLTimerCancellation(t *testing.T) {
 		var closed atomic.Int32
 		m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 			return Instance{Close: func() error { closed.Add(1); return nil }}, nil
-		}, WithInstanceCapacity(1), WithInstanceTTL(time.Minute))
+		}, WithInstanceCacheCapacity(1), WithInstanceTTL(time.Minute))
 		require.NoError(t, err)
 		first, err := m.acquire(t.Context(), runtimeParent("a"))
 		require.NoError(t, err)
@@ -712,7 +712,7 @@ func TestManageInstances(t *testing.T) {
 	}
 	factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		made.Add(1)
-		return Instance{QueryData: service, CallRoute: service, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+		return Instance{QueryChunkedData: service, CallRoute: service, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 			return &pluginproto.CheckHealthResponse{}, nil
 		}), Close: func() error { closed.Add(1); return nil }}, nil
 	}
@@ -727,7 +727,7 @@ func TestManageInstances(t *testing.T) {
 	_, err = config.Handlers.CheckHealth.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 	require.NoError(t, err)
 	require.EqualValues(t, 1, made.Load())
-	require.NoError(t, config.Handlers.QueryData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()}))
+	require.NoError(t, config.Handlers.QueryChunkedData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()}))
 	require.NoError(t, config.Handlers.CallRoute.CallRoute(pluginproto.CallRouteRequest_builder{Resource: parent, Namespace: new(parent.GetNamespace())}.Build(), runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()}))
 	require.EqualValues(t, 1, made.Load())
 	require.NoError(t, config.Close())
@@ -737,7 +737,7 @@ func TestManageInstances(t *testing.T) {
 		factory InstanceFactoryFunc
 		options []InstanceOption
 	}{
-		{nil, nil}, {factory, []InstanceOption{WithInstanceCapacity(-1)}},
+		{nil, nil}, {factory, []InstanceOption{WithInstanceCacheCapacity(-1)}},
 	} {
 		config := RunOpts{Handlers: direct}
 		err := config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, tc.factory, tc.options...)
@@ -762,7 +762,7 @@ func TestInstanceScope(t *testing.T) {
 						return directErr
 					},
 				}
-				direct = Handlers{QueryData: h, CallRoute: h, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+				direct = Handlers{QueryChunkedData: h, CallRoute: h, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 					return nil, directErr
 				})}
 			}
@@ -791,7 +791,7 @@ func TestInstanceScope(t *testing.T) {
 					parent.SetRv("")
 				} // Unmanaged parents do not need an instance cache key.
 				before := made.Load()
-				dataErr := config.Handlers.QueryData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})
+				dataErr := config.Handlers.QueryChunkedData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})
 				routeErr := config.Handlers.CallRoute.CallRoute(pluginproto.CallRouteRequest_builder{Resource: parent, Group: new(tc.group), Namespace: new(parent.GetNamespace())}.Build(), runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()})
 				_, healthErr := config.Handlers.CheckHealth.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 				for _, got := range []error{dataErr, routeErr, healthErr} {
@@ -838,7 +838,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 			return directErr
 		},
 	}
-	config := RunOpts{PluginID: "example", Handlers: Handlers{QueryData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+	config := RunOpts{PluginID: "example", Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 		return nil, directErr
 	})}, Close: func() error { customClosed++; return closeErr }}
 	made, closed := map[string]int{}, map[string]int{}
@@ -854,7 +854,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 				return responseErr
 			},
 		}
-		return Instance{QueryData: service, CallRoute: service, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+		return Instance{QueryChunkedData: service, CallRoute: service, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 			return nil, responseErr
 		}), Close: func() error { closed[name]++; return responseErr }}, nil
 	}
@@ -875,7 +875,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 		}
 		_, err := config.Handlers.CheckHealth.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 		require.EqualError(t, err, want)
-		require.EqualError(t, config.Handlers.QueryData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()}), want)
+		require.EqualError(t, config.Handlers.QueryChunkedData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()}), want)
 		require.EqualError(t, config.Handlers.CallRoute.CallRoute(pluginproto.CallRouteRequest_builder{Resource: parent, Namespace: new(parent.GetNamespace())}.Build(), runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()}), want)
 	}
 	require.Equal(t, map[string]int{"settings": 1, "widgets": 1}, made)

@@ -162,26 +162,6 @@ type DataQuery = pluginproto.DataQuery
 //go:fix inline
 type DataQuery_builder = pluginproto.DataQuery_builder
 
-// DataServiceClient is [pluginproto.DataServiceClient].
-//
-//go:fix inline
-type DataServiceClient = pluginproto.DataServiceClient
-
-// DataServiceServer is [pluginproto.DataServiceServer].
-//
-//go:fix inline
-type DataServiceServer = pluginproto.DataServiceServer
-
-// DataService_QueryChunkedDataClient is [pluginproto.DataService_QueryChunkedDataClient].
-//
-//go:fix inline
-type DataService_QueryChunkedDataClient = pluginproto.DataService_QueryChunkedDataClient
-
-// DataService_QueryChunkedDataServer is [pluginproto.DataService_QueryChunkedDataServer].
-//
-//go:fix inline
-type DataService_QueryChunkedDataServer = pluginproto.DataService_QueryChunkedDataServer
-
 // GroupVersionKind is [pluginproto.GroupVersionKind].
 //
 //go:fix inline
@@ -212,6 +192,11 @@ type MetricsServiceClient = pluginproto.MetricsServiceClient
 //go:fix inline
 type MetricsServiceServer = pluginproto.MetricsServiceServer
 
+// QueryChunkedDataClient is [pluginproto.QueryChunkedDataClient].
+//
+//go:fix inline
+type QueryChunkedDataClient = pluginproto.QueryChunkedDataClient
+
 // QueryChunkedDataRequest is [pluginproto.QueryChunkedDataRequest].
 //
 //go:fix inline
@@ -231,6 +216,21 @@ type QueryChunkedDataResponse = pluginproto.QueryChunkedDataResponse
 //
 //go:fix inline
 type QueryChunkedDataResponse_builder = pluginproto.QueryChunkedDataResponse_builder
+
+// QueryChunkedDataServer is [pluginproto.QueryChunkedDataServer].
+//
+//go:fix inline
+type QueryChunkedDataServer = pluginproto.QueryChunkedDataServer
+
+// QueryChunkedData_QueryChunkedDataClient is [pluginproto.QueryChunkedData_QueryChunkedDataClient].
+//
+//go:fix inline
+type QueryChunkedData_QueryChunkedDataClient = pluginproto.QueryChunkedData_QueryChunkedDataClient
+
+// QueryChunkedData_QueryChunkedDataServer is [pluginproto.QueryChunkedData_QueryChunkedDataServer].
+//
+//go:fix inline
+type QueryChunkedData_QueryChunkedDataServer = pluginproto.QueryChunkedData_QueryChunkedDataServer
 
 // ResourceObject is [pluginproto.ResourceObject].
 //
@@ -322,11 +322,6 @@ type UnimplementedAdmissionServiceServer = pluginproto.UnimplementedAdmissionSer
 //go:fix inline
 type UnimplementedConversionServiceServer = pluginproto.UnimplementedConversionServiceServer
 
-// UnimplementedDataServiceServer is [pluginproto.UnimplementedDataServiceServer].
-//
-//go:fix inline
-type UnimplementedDataServiceServer = pluginproto.UnimplementedDataServiceServer
-
 // UnimplementedHealthServiceServer is [pluginproto.UnimplementedHealthServiceServer].
 //
 //go:fix inline
@@ -336,6 +331,11 @@ type UnimplementedHealthServiceServer = pluginproto.UnimplementedHealthServiceSe
 //
 //go:fix inline
 type UnimplementedMetricsServiceServer = pluginproto.UnimplementedMetricsServiceServer
+
+// UnimplementedQueryChunkedDataServer is [pluginproto.UnimplementedQueryChunkedDataServer].
+//
+//go:fix inline
+type UnimplementedQueryChunkedDataServer = pluginproto.UnimplementedQueryChunkedDataServer
 
 // UnimplementedRouteServiceServer is [pluginproto.UnimplementedRouteServiceServer].
 //
@@ -352,11 +352,6 @@ type UnsafeAdmissionServiceServer = pluginproto.UnsafeAdmissionServiceServer
 //go:fix inline
 type UnsafeConversionServiceServer = pluginproto.UnsafeConversionServiceServer
 
-// UnsafeDataServiceServer is [pluginproto.UnsafeDataServiceServer].
-//
-//go:fix inline
-type UnsafeDataServiceServer = pluginproto.UnsafeDataServiceServer
-
 // UnsafeHealthServiceServer is [pluginproto.UnsafeHealthServiceServer].
 //
 //go:fix inline
@@ -366,6 +361,11 @@ type UnsafeHealthServiceServer = pluginproto.UnsafeHealthServiceServer
 //
 //go:fix inline
 type UnsafeMetricsServiceServer = pluginproto.UnsafeMetricsServiceServer
+
+// UnsafeQueryChunkedDataServer is [pluginproto.UnsafeQueryChunkedDataServer].
+//
+//go:fix inline
+type UnsafeQueryChunkedDataServer = pluginproto.UnsafeQueryChunkedDataServer
 
 // UnsafeRouteServiceServer is [pluginproto.UnsafeRouteServiceServer].
 //
@@ -432,11 +432,6 @@ const DataFrameFormat_DATA_FRAME_FORMAT_JSON = pluginproto.DataFrameFormat_DATA_
 //go:fix inline
 const DataFrameFormat_DATA_FRAME_FORMAT_UNSPECIFIED = pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_UNSPECIFIED
 
-// DataService_QueryChunkedData_FullMethodName is [pluginproto.DataService_QueryChunkedData_FullMethodName].
-//
-//go:fix inline
-const DataService_QueryChunkedData_FullMethodName = pluginproto.DataService_QueryChunkedData_FullMethodName
-
 // HealthService_CheckHealth_FullMethodName is [pluginproto.HealthService_CheckHealth_FullMethodName].
 //
 //go:fix inline
@@ -446,6 +441,11 @@ const HealthService_CheckHealth_FullMethodName = pluginproto.HealthService_Check
 //
 //go:fix inline
 const MetricsService_CollectMetrics_FullMethodName = pluginproto.MetricsService_CollectMetrics_FullMethodName
+
+// QueryChunkedData_QueryChunkedData_FullMethodName is [pluginproto.QueryChunkedData_QueryChunkedData_FullMethodName].
+//
+//go:fix inline
+const QueryChunkedData_QueryChunkedData_FullMethodName = pluginproto.QueryChunkedData_QueryChunkedData_FullMethodName
 
 // RouteService_CallRoute_FullMethodName is [pluginproto.RouteService_CallRoute_FullMethodName].
 //
@@ -466,13 +466,6 @@ func NewConversionServiceClient(cc grpc.ClientConnInterface) ConversionServiceCl
 	return pluginproto.NewConversionServiceClient(cc)
 }
 
-// NewDataServiceClient calls [pluginproto.NewDataServiceClient].
-//
-//go:fix inline
-func NewDataServiceClient(cc grpc.ClientConnInterface) DataServiceClient {
-	return pluginproto.NewDataServiceClient(cc)
-}
-
 // NewHealthServiceClient calls [pluginproto.NewHealthServiceClient].
 //
 //go:fix inline
@@ -485,6 +478,13 @@ func NewHealthServiceClient(cc grpc.ClientConnInterface) HealthServiceClient {
 //go:fix inline
 func NewMetricsServiceClient(cc grpc.ClientConnInterface) MetricsServiceClient {
 	return pluginproto.NewMetricsServiceClient(cc)
+}
+
+// NewQueryChunkedDataClient calls [pluginproto.NewQueryChunkedDataClient].
+//
+//go:fix inline
+func NewQueryChunkedDataClient(cc grpc.ClientConnInterface) QueryChunkedDataClient {
+	return pluginproto.NewQueryChunkedDataClient(cc)
 }
 
 // NewRouteServiceClient calls [pluginproto.NewRouteServiceClient].
@@ -508,13 +508,6 @@ func RegisterConversionServiceServer(s grpc.ServiceRegistrar, srv ConversionServ
 	pluginproto.RegisterConversionServiceServer(s, srv)
 }
 
-// RegisterDataServiceServer calls [pluginproto.RegisterDataServiceServer].
-//
-//go:fix inline
-func RegisterDataServiceServer(s grpc.ServiceRegistrar, srv DataServiceServer) {
-	pluginproto.RegisterDataServiceServer(s, srv)
-}
-
 // RegisterHealthServiceServer calls [pluginproto.RegisterHealthServiceServer].
 //
 //go:fix inline
@@ -527,6 +520,13 @@ func RegisterHealthServiceServer(s grpc.ServiceRegistrar, srv HealthServiceServe
 //go:fix inline
 func RegisterMetricsServiceServer(s grpc.ServiceRegistrar, srv MetricsServiceServer) {
 	pluginproto.RegisterMetricsServiceServer(s, srv)
+}
+
+// RegisterQueryChunkedDataServer calls [pluginproto.RegisterQueryChunkedDataServer].
+//
+//go:fix inline
+func RegisterQueryChunkedDataServer(s grpc.ServiceRegistrar, srv QueryChunkedDataServer) {
+	pluginproto.RegisterQueryChunkedDataServer(s, srv)
 }
 
 // RegisterRouteServiceServer calls [pluginproto.RegisterRouteServiceServer].
@@ -554,8 +554,6 @@ var (
 	DataFrameFormat_name = pluginproto.DataFrameFormat_name
 	// DataFrameFormat_value is [pluginproto.DataFrameFormat_value].
 	DataFrameFormat_value = pluginproto.DataFrameFormat_value
-	// DataService_ServiceDesc is [pluginproto.DataService_ServiceDesc].
-	DataService_ServiceDesc = pluginproto.DataService_ServiceDesc
 	// File_plugin_v3_admission_proto is [pluginproto.File_plugin_v3_admission_proto].
 	File_plugin_v3_admission_proto = pluginproto.File_plugin_v3_admission_proto
 	// File_plugin_v3_common_proto is [pluginproto.File_plugin_v3_common_proto].
@@ -576,6 +574,8 @@ var (
 	HealthService_ServiceDesc = pluginproto.HealthService_ServiceDesc
 	// MetricsService_ServiceDesc is [pluginproto.MetricsService_ServiceDesc].
 	MetricsService_ServiceDesc = pluginproto.MetricsService_ServiceDesc
+	// QueryChunkedData_ServiceDesc is [pluginproto.QueryChunkedData_ServiceDesc].
+	QueryChunkedData_ServiceDesc = pluginproto.QueryChunkedData_ServiceDesc
 	// RouteService_ServiceDesc is [pluginproto.RouteService_ServiceDesc].
 	RouteService_ServiceDesc = pluginproto.RouteService_ServiceDesc
 )
