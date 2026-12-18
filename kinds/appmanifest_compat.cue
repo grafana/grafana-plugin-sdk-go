@@ -1,6 +1,6 @@
 package kinds
 
-manifest: {
+manifestAPI: {
 	appName: "app-manifest"
 	groupOverride: "apps.grafana.app"
 	versions: {
@@ -33,4 +33,10 @@ appManifestKind: {
 	codegen: {
 		ts: enabled: false
 	}
+}
+
+plugin: {
+	id: "apps.grafana.app"
+	server: false
+	apis: {"apps.grafana.app": manifestAPI}
 }

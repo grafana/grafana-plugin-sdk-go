@@ -17,7 +17,7 @@ var (
 )
 
 // SchemalessClient implements resource.SchemalessClient and works with any kind on an API server that
-// serves Kubernetes-style APIs, without being tied to a particular Schema (or GroupVersion).
+// serves Kubernetes-shaped APIs, without being tied to a particular Schema (or GroupVersion).
 // It sends plain HTTP requests through an APIClient.
 type SchemalessClient struct {
 	api          APIClient
@@ -35,7 +35,7 @@ func NewSchemalessClient(api APIClient, clientConfig ClientConfig) *SchemalessCl
 	}
 }
 
-// Get gets a resource from kubernetes with the Kind and GroupVersion determined from the FullIdentifier,
+// Get gets a resource from the API server with the Kind and GroupVersion determined from the FullIdentifier,
 // using the namespace and name in FullIdentifier. If identifier.Resource is present, it will use it,
 // otherwise, LOWER(identifier.Kind) + s is used for the resource.
 // The returned resource is marshaled into `into`.

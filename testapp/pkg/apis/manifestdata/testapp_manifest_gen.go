@@ -10,524 +10,60 @@ import (
 	"encoding/json/v2"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"k8s.io/kube-openapi/pkg/spec3"
-	"k8s.io/kube-openapi/pkg/validation/spec"
 )
 
-var (
-	rawSchemaWidgetv1            = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Widget":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"spec":{"additionalProperties":false,"properties":{"size":{"enum":["small","medium","large"],"type":"string"},"tags":{"items":{"type":"string"},"type":"array"},"title":{"type":"string"}},"required":["title","size"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"observedGeneration":{"description":"observedGeneration is the generation the app last saw.","type":"integer"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaWidgetv1        app.VersionSchema
-	_                            = json.Unmarshal(rawSchemaWidgetv1, &versionSchemaWidgetv1, jsonv1.DefaultOptionsV1())
-	rawSchemaSettingsv1          = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Settings":{"properties":{"secure":{"type":"object","properties":{"apiToken":{"description":"API token used by Grafana Router for upstream requests.","allOf":[{"$ref":"#/components/schemas/com.github.grafana.grafana-app-sdk.resource.InlineSecureValue"}]}},"additionalProperties":false},"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"com.github.grafana.grafana-app-sdk.resource.InlineSecureValue":{"type":"object","oneOf":[{"required":["create"]},{"required":["name"]},{"required":["remove"]}],"not":{"required":["description"],"not":{"required":["create"]}},"properties":{"create":{"description":"Plaintext value to create in the secret service. Used only in create or update requests.","type":"string","maxLength":24576,"minLength":1},"description":{"description":"Optional description for a newly created secret. Only valid when create is set.","type":"string"},"name":{"description":"Reference to an existing value in the secret service.","type":"string","maxLength":253,"minLength":1},"remove":{"description":"Remove this entry from the secure value map, deleting the secret if it is owned by this resource.","type":"boolean"}},"additionalProperties":false},"spec":{"additionalProperties":false,"properties":{"endpoint":{"description":"The service the plugin connects to. These fields live directly in spec.","type":"string"},"retries":{"minimum":0,"type":"integer"}},"required":["endpoint"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaSettingsv1      app.VersionSchema
-	_                            = json.Unmarshal(rawSchemaSettingsv1, &versionSchemaSettingsv1, jsonv1.DefaultOptionsV1())
-	rawHealthDetailsSettingsv1   = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false}}`)
-	healthDetailsSettingsv1      app.VersionSchema
-	_                            = json.Unmarshal(rawHealthDetailsSettingsv1, &healthDetailsSettingsv1, jsonv1.DefaultOptionsV1())
-	rawSchemaDataSourcev1        = []byte(`{"DataSource":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"spec":{"additionalProperties":false,"properties":{"jsonData":{"additionalProperties":false,"properties":{"region":{"type":"string"}},"type":"object"},"title":{"type":"string"},"url":{"type":"string"}},"required":["title","url","jsonData"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaDataSourcev1    app.VersionSchema
-	_                            = json.Unmarshal(rawSchemaDataSourcev1, &versionSchemaDataSourcev1, jsonv1.DefaultOptionsV1())
-	rawHealthDetailsDataSourcev1 = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false}}`)
-	healthDetailsDataSourcev1    app.VersionSchema
-	_                            = json.Unmarshal(rawHealthDetailsDataSourcev1, &healthDetailsDataSourcev1, jsonv1.DefaultOptionsV1())
-	rawSchemaWidgetv1alpha1      = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Widget":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"spec":{"additionalProperties":false,"properties":{"size":{"description":"size is in centimeters.","type":"integer"},"title":{"type":"string"}},"required":["title","size"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaWidgetv1alpha1  app.VersionSchema
-	_                            = json.Unmarshal(rawSchemaWidgetv1alpha1, &versionSchemaWidgetv1alpha1, jsonv1.DefaultOptionsV1())
-)
-
-var appManifestData = app.ManifestData{
+var appManifestDataTestappExtGrafanaApp = app.ManifestData{
 	AppName:          "testapp",
 	AppDisplayName:   "testapp",
 	Group:            "testapp.ext.grafana.app",
 	PreferredVersion: "v1alpha1",
 	Versions: []app.ManifestVersion{
 		{
-			Name:   "v1",
-			Served: true,
-			Kinds: []app.ManifestVersionKind{
-				{
-					Kind:       "Widget",
-					Plural:     "Widgets",
-					Resource:   "widgets",
-					Scope:      "Namespaced",
-					Conversion: true,
-					Admission: &app.AdmissionCapabilities{
-						Validation: &app.ValidationCapability{
-							Operations: []app.AdmissionOperation{
-								app.AdmissionOperationCreate,
-								app.AdmissionOperationUpdate,
-							},
-						},
-						Mutation: &app.MutationCapability{
-							Operations: []app.AdmissionOperation{
-								app.AdmissionOperationCreate,
-								app.AdmissionOperationUpdate,
-							},
-						},
-					},
-					Schema: &versionSchemaWidgetv1,
-					Routes: map[string]spec3.PathProps{
-						"/describe": {
-							Get: &spec3.Operation{
-								OperationProps: spec3.OperationProps{
-									Summary: "Describes a widget in one sentence.",
-
-									OperationId: "describeWidget",
-
-									Responses: &spec3.Responses{
-										ResponsesProps: spec3.ResponsesProps{
-											Default: &spec3.Response{
-												ResponseProps: spec3.ResponseProps{
-													Description: "Default OK response",
-													Content: map[string]*spec3.MediaType{
-														"application/json": {
-															MediaTypeProps: spec3.MediaTypeProps{
-																Schema: &spec.Schema{
-																	SchemaProps: spec.SchemaProps{
-																		Type: []string{"object"},
-																		Properties: map[string]spec.Schema{
-																			"apiVersion": {
-																				SchemaProps: spec.SchemaProps{
-																					Type:        []string{"string"},
-																					Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-																				},
-																			},
-																			"description": {
-																				SchemaProps: spec.SchemaProps{
-																					Type: []string{"string"},
-																				},
-																			},
-																			"kind": {
-																				SchemaProps: spec.SchemaProps{
-																					Type:        []string{"string"},
-																					Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-																				},
-																			},
-																		},
-																		Required: []string{
-																			"description",
-																			"apiVersion",
-																			"kind",
-																		},
-																	}},
-															}},
-													},
-												},
-											},
-										}},
-								},
-							},
-						},
-					},
-				},
-
-				{
-					Kind:       "Settings",
-					Plural:     "Settings",
-					Resource:   "app",
-					Scope:      "Namespaced",
-					Conversion: false,
-					Health:     &app.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsSettingsv1},
-					Schema:     &versionSchemaSettingsv1,
-					SecureValues: []app.ManifestVersionKindSecureValue{
-						{Key: "apiToken", Description: "API token used by Grafana Router for upstream requests."},
-					},
-					Routes: map[string]spec3.PathProps{
-						"/proxy/something": {
-							Get: &spec3.Operation{
-								OperationProps: spec3.OperationProps{
-
-									OperationId: "proxySettingsGetSomething",
-
-									Responses: &spec3.Responses{
-										ResponsesProps: spec3.ResponsesProps{
-											Default: &spec3.Response{
-												ResponseProps: spec3.ResponseProps{
-													Description: "Default OK response",
-													Content: map[string]*spec3.MediaType{
-														"application/json": {
-															MediaTypeProps: spec3.MediaTypeProps{
-																Schema: &spec.Schema{
-																	SchemaProps: spec.SchemaProps{
-																		Type: []string{"object"},
-																		Properties: map[string]spec.Schema{
-																			"apiVersion": {
-																				SchemaProps: spec.SchemaProps{
-																					Type:        []string{"string"},
-																					Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-																				},
-																			},
-																			"kind": {
-																				SchemaProps: spec.SchemaProps{
-																					Type:        []string{"string"},
-																					Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-																				},
-																			},
-																		},
-																		AdditionalProperties: &spec.SchemaOrBool{
-																			Allows: true,
-																		},
-																		Required: []string{
-																			"apiVersion",
-																			"kind",
-																		},
-																	}},
-															}},
-													},
-												},
-											},
-										}},
-								},
-								VendorExtensible: spec.VendorExtensible{
-									Extensions: spec.Extensions{
-										"x-grafana-proxy": map[string]any{"headers": []any{map[string]any{"content": "application/json", "name": "Accept"}, map[string]any{"content": "Bearer {{.SecureJsonData.apiToken}}", "name": "Authorization"}}, "reqRole": "Viewer", "url": "{{.JsonData.endpoint}}/status", "urlParams": []any{map[string]any{"content": "testapp", "name": "source"}}},
-									},
-								},
-							},
-						},
-						"/resources/test": {
-							Get: &spec3.Operation{
-								OperationProps: spec3.OperationProps{
-
-									OperationId: "getSettingsResourceTest",
-
-									Responses: &spec3.Responses{
-										ResponsesProps: spec3.ResponsesProps{
-											Default: &spec3.Response{
-												ResponseProps: spec3.ResponseProps{
-													Description: "Default OK response",
-													Content: map[string]*spec3.MediaType{
-														"application/json": {
-															MediaTypeProps: spec3.MediaTypeProps{
-																Schema: &spec.Schema{
-																	SchemaProps: spec.SchemaProps{
-																		Type: []string{"object"},
-																		Properties: map[string]spec.Schema{
-																			"apiVersion": {
-																				SchemaProps: spec.SchemaProps{
-																					Type:        []string{"string"},
-																					Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-																				},
-																			},
-																			"kind": {
-																				SchemaProps: spec.SchemaProps{
-																					Type:        []string{"string"},
-																					Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-																				},
-																			},
-																			"url": {
-																				SchemaProps: spec.SchemaProps{
-																					Type: []string{"string"},
-																				},
-																			},
-																		},
-																		Required: []string{
-																			"url",
-																			"apiVersion",
-																			"kind",
-																		},
-																	}},
-															}},
-													},
-												},
-											},
-										}},
-								},
-							},
-						},
-						"/resources/test/{path:*}": {
-							Get: &spec3.Operation{
-								OperationProps: spec3.OperationProps{
-
-									OperationId: "getSettingsResourceTestWithPath",
-
-									Responses: &spec3.Responses{
-										ResponsesProps: spec3.ResponsesProps{
-											Default: &spec3.Response{
-												ResponseProps: spec3.ResponseProps{
-													Description: "Default OK response",
-													Content: map[string]*spec3.MediaType{
-														"application/json": {
-															MediaTypeProps: spec3.MediaTypeProps{
-																Schema: &spec.Schema{
-																	SchemaProps: spec.SchemaProps{
-																		Type: []string{"object"},
-																		AdditionalProperties: &spec.SchemaOrBool{
-																			Allows: true,
-																		},
-																	}},
-															}},
-													},
-												},
-											},
-										}},
-								},
-							},
-						},
-					},
-				},
-
-				{
-					Kind:       "DataSource",
-					Plural:     "DataSources",
-					Resource:   "datasources",
-					Scope:      "Namespaced",
-					Conversion: false,
-					Query:      &app.ManifestVersionKindQuery{Endpoint: new(true)},
-					Health:     &app.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsDataSourcev1},
-					Schema:     &versionSchemaDataSourcev1,
-				},
-			},
-			// nolint:staticcheck
-			Routes: app.ManifestVersionRoutes{
-				Namespaced: map[string]spec3.PathProps{
-					"/hello": {
-						Get: &spec3.Operation{
-							OperationProps: spec3.OperationProps{
-								Summary: "Greets the caller, in the request's namespace.",
-
-								OperationId: "getHello",
-
-								Parameters: []*spec3.Parameter{
-
-									{
-										ParameterProps: spec3.ParameterProps{
-											Name:        "name",
-											In:          "query",
-											Description: "Who to greet. Defaults to the caller's name.",
-											Schema: &spec.Schema{
-												SchemaProps: spec.SchemaProps{
-													Type: []string{"string"},
-												},
-											},
-										},
-									},
-								},
-
-								Responses: &spec3.Responses{
-									ResponsesProps: spec3.ResponsesProps{
-										Default: &spec3.Response{
-											ResponseProps: spec3.ResponseProps{
-												Description: "Default OK response",
-												Content: map[string]*spec3.MediaType{
-													"application/json": {
-														MediaTypeProps: spec3.MediaTypeProps{
-															Schema: &spec.Schema{
-																SchemaProps: spec.SchemaProps{
-																	Type: []string{"object"},
-																	Properties: map[string]spec.Schema{
-																		"apiVersion": {
-																			SchemaProps: spec.SchemaProps{
-																				Type:        []string{"string"},
-																				Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-																			},
-																		},
-																		"kind": {
-																			SchemaProps: spec.SchemaProps{
-																				Type:        []string{"string"},
-																				Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-																			},
-																		},
-																		"message": {
-																			SchemaProps: spec.SchemaProps{
-																				Type: []string{"string"},
-																			},
-																		},
-																		"namespace": {
-																			SchemaProps: spec.SchemaProps{
-																				Type: []string{"string"},
-																			},
-																		},
-																		"user": {
-																			SchemaProps: spec.SchemaProps{
-																				Type:        []string{"string"},
-																				Description: "user is the caller's identity, from the access token.",
-																			},
-																		},
-																	},
-																	Required: []string{
-																		"message",
-																		"namespace",
-																		"user",
-																		"apiVersion",
-																		"kind",
-																	},
-																}},
-														}},
-												},
-											},
-										},
-									}},
-							},
-						},
-					},
-				},
-				Cluster: map[string]spec3.PathProps{
-					"/echo": {
-						Post: &spec3.Operation{
-							OperationProps: spec3.OperationProps{
-								Summary: "Returns the message it is sent.",
-
-								OperationId: "echo",
-
-								RequestBody: &spec3.RequestBody{
-									RequestBodyProps: spec3.RequestBodyProps{
-
-										Required: true,
-										Content: map[string]*spec3.MediaType{
-											"application/json": {
-												MediaTypeProps: spec3.MediaTypeProps{
-													Schema: &spec.Schema{
-														SchemaProps: spec.SchemaProps{
-															Type: []string{"object"},
-															Properties: map[string]spec.Schema{
-																"message": {
-																	SchemaProps: spec.SchemaProps{
-																		Type: []string{"string"},
-																	},
-																},
-															},
-															Required: []string{
-																"message",
-															},
-														}},
-												}},
-										},
-									}},
-								Responses: &spec3.Responses{
-									ResponsesProps: spec3.ResponsesProps{
-										Default: &spec3.Response{
-											ResponseProps: spec3.ResponseProps{
-												Description: "Default OK response",
-												Content: map[string]*spec3.MediaType{
-													"application/json": {
-														MediaTypeProps: spec3.MediaTypeProps{
-															Schema: &spec.Schema{
-																SchemaProps: spec.SchemaProps{
-																	Type: []string{"object"},
-																	Properties: map[string]spec.Schema{
-																		"apiVersion": {
-																			SchemaProps: spec.SchemaProps{
-																				Type:        []string{"string"},
-																				Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-																			},
-																		},
-																		"kind": {
-																			SchemaProps: spec.SchemaProps{
-																				Type:        []string{"string"},
-																				Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-																			},
-																		},
-																		"length": {
-																			SchemaProps: spec.SchemaProps{
-																				Type: []string{"integer"},
-																			},
-																		},
-																		"message": {
-																			SchemaProps: spec.SchemaProps{
-																				Type: []string{"string"},
-																			},
-																		},
-																	},
-																	Required: []string{
-																		"message",
-																		"length",
-																		"apiVersion",
-																		"kind",
-																	},
-																}},
-														}},
-												},
-											},
-										},
-									}},
-							},
-						},
-					},
-				},
-				Schemas: map[string]spec.Schema{},
-			},
-			OpenAPI: func() app.ManifestVersionOpenAPI {
-				var openAPI app.ManifestVersionOpenAPI
-				if err := json.Unmarshal([]byte("{\"paths\":{\"/echo\":{\"post\":{\"summary\":\"Returns the message it is sent.\",\"operationId\":\"echo\",\"requestBody\":{\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\"],\"properties\":{\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}},\"required\":true},\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"length\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"length\":{\"type\":\"integer\"},\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}}},\"/namespaces/{namespace}/app/{name}/proxy/something\":{\"get\":{\"operationId\":\"proxySettingsGetSomething\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":true}}}}},\"x-grafana-proxy\":{\"headers\":[{\"content\":\"application/json\",\"name\":\"Accept\"},{\"content\":\"Bearer {{.SecureJsonData.apiToken}}\",\"name\":\"Authorization\"}],\"reqRole\":\"Viewer\",\"url\":\"{{.JsonData.endpoint}}/status\",\"urlParams\":[{\"content\":\"testapp\",\"name\":\"source\"}]}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test\":{\"get\":{\"operationId\":\"getSettingsResourceTest\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"url\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test/{path:*}\":{\"get\":{\"operationId\":\"getSettingsResourceTestWithPath\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/hello\":{\"get\":{\"summary\":\"Greets the caller, in the request's namespace.\",\"operationId\":\"getHello\",\"parameters\":[{\"name\":\"name\",\"in\":\"query\",\"description\":\"Who to greet. Defaults to the caller's name.\",\"schema\":{\"type\":\"string\"}}],\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"namespace\",\"user\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"namespace\":{\"type\":\"string\"},\"user\":{\"description\":\"user is the caller's identity, from the access token.\",\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/widgets/{name}/describe\":{\"get\":{\"summary\":\"Describes a widget in one sentence.\",\"operationId\":\"describeWidget\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"description\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"description\":{\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]}}}"), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
-					panic(err)
-				}
-				return openAPI
-			}(),
+			Name:    "v0alpha1",
+			Rewrite: "v1alpha1",
+			Served:  false,
+			Kinds:   []app.ManifestVersionKind{},
 		},
 
 		{
 			Name:   "v1alpha1",
 			Served: true,
-			Kinds: []app.ManifestVersionKind{
-				{
-					Kind:       "Widget",
-					Plural:     "Widgets",
-					Resource:   "widgets",
-					Scope:      "Namespaced",
-					Conversion: true,
-					Schema:     &versionSchemaWidgetv1alpha1,
-				},
-			},
+			Kinds:  []app.ManifestVersionKind{},
+			// nolint:staticcheck
+			Routes: func() app.ManifestVersionRoutes {
+				var routes app.ManifestVersionRoutes
+				if err := json.Unmarshal([]byte("{\"namespaced\":{\"/hello\":{\"get\":{\"summary\":\"Greets the caller, in the request's namespace.\",\"operationId\":\"getHello\",\"parameters\":[{\"name\":\"name\",\"in\":\"query\",\"description\":\"Who to greet. Defaults to the caller's name.\",\"schema\":{\"type\":\"string\"}}],\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"namespace\",\"user\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"namespace\":{\"type\":\"string\"},\"user\":{\"description\":\"user is the caller's identity, from the access token.\",\"type\":\"string\"}},\"additionalProperties\":false}}}}}}}},\"cluster\":{\"/echo\":{\"post\":{\"summary\":\"Returns the message it is sent.\",\"operationId\":\"echo\",\"requestBody\":{\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\"],\"properties\":{\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}},\"required\":true},\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"length\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"length\":{\"type\":\"integer\"},\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}}}},\"schemas\":{\"hello\":{\"required\":[\"lastRun\"],\"properties\":{\"lastRun\":{\"type\":\"string\"}}}}}"), &routes, jsonv1.DefaultOptionsV1()); err != nil {
+					panic(err)
+				}
+				return routes
+			}(),
+			OpenAPI: func() app.ManifestVersionOpenAPI {
+				var openAPI app.ManifestVersionOpenAPI
+				if err := json.Unmarshal([]byte("{\"paths\":{\"/echo\":{\"post\":{\"summary\":\"Returns the message it is sent.\",\"operationId\":\"echo\",\"requestBody\":{\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\"],\"properties\":{\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}},\"required\":true},\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"length\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"length\":{\"type\":\"integer\"},\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}}},\"/namespaces/{namespace}/hello\":{\"get\":{\"summary\":\"Greets the caller, in the request's namespace.\",\"operationId\":\"getHello\",\"parameters\":[{\"name\":\"name\",\"in\":\"query\",\"description\":\"Who to greet. Defaults to the caller's name.\",\"schema\":{\"type\":\"string\"}}],\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"namespace\",\"user\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"namespace\":{\"type\":\"string\"},\"user\":{\"description\":\"user is the caller's identity, from the access token.\",\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]}},\"components\":{\"schemas\":{\"hello\":{\"required\":[\"lastRun\"],\"properties\":{\"lastRun\":{\"type\":\"string\"}}}}}}"), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
+					panic(err)
+				}
+				return openAPI
+			}(),
 		},
 	},
 	Roles: map[string]app.ManifestRole{
 		"testapp:admin": {
 			Title:       "testapp Admin",
-			Description: "Allows all actions on DataSources, Settings, and Widgets",
-			Kinds: []app.ManifestRoleKind{
-				{
-					Kind:          "Widget",
-					PermissionSet: new("admin"),
-				},
-				{
-					Kind:          "Settings",
-					PermissionSet: new("admin"),
-				},
-				{
-					Kind:          "DataSource",
-					PermissionSet: new("admin"),
-				},
-			},
-			Routes: []string{},
+			Description: "Allows all actions on ",
+			Kinds:       []app.ManifestRoleKind{},
+			Routes:      []string{},
 		},
 		"testapp:editor": {
 			Title:       "testapp Editor",
-			Description: "Create, Read, Update, and Delete DataSources, Settings, and Widgets",
-			Kinds: []app.ManifestRoleKind{
-				{
-					Kind:          "Widget",
-					PermissionSet: new("editor"),
-				},
-				{
-					Kind:          "Settings",
-					PermissionSet: new("editor"),
-				},
-				{
-					Kind:          "DataSource",
-					PermissionSet: new("editor"),
-				},
-			},
-			Routes: []string{},
+			Description: "Create, Read, Update, and Delete ",
+			Kinds:       []app.ManifestRoleKind{},
+			Routes:      []string{},
 		},
 		"testapp:reader": {
 			Title:       "testapp Reader",
-			Description: "Read DataSources, Settings, and Widgets",
-			Kinds: []app.ManifestRoleKind{
-				{
-					Kind:          "Widget",
-					PermissionSet: new("viewer"),
-				},
-				{
-					Kind:          "Settings",
-					PermissionSet: new("viewer"),
-				},
-				{
-					Kind:          "DataSource",
-					PermissionSet: new("viewer"),
-				},
-			},
-			Routes: []string{},
+			Description: "Read ",
+			Kinds:       []app.ManifestRoleKind{},
+			Routes:      []string{},
 		},
 	},
 	RoleBindings: &app.ManifestRoleBindings{
@@ -543,6 +79,6 @@ var appManifestData = app.ManifestData{
 	},
 }
 
-func LocalManifest() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestData)
+func LocalManifestTestappExtGrafanaApp() app.Manifest {
+	return app.NewEmbeddedManifest(appManifestDataTestappExtGrafanaApp.DeepCopy())
 }

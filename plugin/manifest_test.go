@@ -37,10 +37,10 @@ func TestLoadManifest(t *testing.T) {
 }
 
 func TestManifestValidation(t *testing.T) {
-	for _, group := range []string{"example-app", "example.ext.grafana.app", "nested.example.ext.grafana.app"} {
+	for _, group := range []string{"example-app", "example-app.datasource.grafana.app", "example.ext.grafana.app", "nested.example.ext.grafana.app"} {
 		require.NoError(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: group}}}).Validate())
 	}
-	for _, group := range []string{"", "other-app", "example.grafana.app", "ext.grafana.app", ".ext.grafana.app", "*.ext.grafana.app", "UPPER.ext.grafana.app", "example.ext.grafana.app.evil", "a..ext.grafana.app"} {
+	for _, group := range []string{"", "other-app", "other-app.datasource.grafana.app", "nested.example-app.datasource.grafana.app", "example-app.datasource.grafana.app.evil", "example.grafana.app", "ext.grafana.app", ".ext.grafana.app", "*.ext.grafana.app", "UPPER.ext.grafana.app", "example.ext.grafana.app.evil", "a..ext.grafana.app"} {
 		t.Run(group, func(t *testing.T) {
 			require.Error(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: group}}}).Validate())
 		})

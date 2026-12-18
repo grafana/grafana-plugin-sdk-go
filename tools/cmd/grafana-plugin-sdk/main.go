@@ -37,7 +37,7 @@ func main() {
 	}
 	rootCmd.SetFlagErrorFunc(errorOnDeprecatedFlags)
 
-	rootCmd.PersistentFlags().StringP(configFlag, "c", "config", "Path selector of the config object within the manifest")
+	rootCmd.PersistentFlags().StringP(configFlag, "c", "config", "Path selector of the codegen configuration")
 	rootCmd.PersistentFlags().StringP(sourceFlag, "s", "kinds", "Path to directory with your codegen source files (such as a CUE module)")
 	rootCmd.PersistentFlags().StringP(formatFlag, "f", FormatCUE, "Format in which kinds are written for this project (currently allowed values are 'cue')")
 

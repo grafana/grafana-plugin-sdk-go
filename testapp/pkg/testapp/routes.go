@@ -10,10 +10,11 @@ import (
 	"github.com/grafana/authlib/types"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	routev1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 )
 
-// hello serves GET /apis/testapp.ext.grafana.app/v1/namespaces/{namespace}/hello, a namespaced route
+// hello serves GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{namespace}/hello, a namespaced route
 // on the version. It greets the name in the query, or the caller.
 func hello(w http.ResponseWriter, req *http.Request) error {
 	ctx := req.Context()
@@ -30,24 +31,24 @@ func hello(w http.ResponseWriter, req *http.Request) error {
 	}
 	routeCalls.WithLabelValues("hello").Inc()
 
-	res := testappv1.NewGetHelloResponse()
+	res := routev1alpha1.NewGetHelloResponse()
 	res.Message = "Hello, " + name + "!"
 	res.Namespace = routes.RequestFromContext(ctx).GetNamespace()
 	res.User = user
 	return writeJSON(w, http.StatusOK, res)
 }
 
-// echo serves POST /apis/testapp.ext.grafana.app/v1/echo, a cluster-scoped route on the version. It
+// echo serves POST /apis/testapp.ext.grafana.app/v1alpha1/echo, a cluster-scoped route on the version. It
 // returns the message in the request body.
 func echo(w http.ResponseWriter, req *http.Request) error {
 	defer req.Body.Close() //nolint:errcheck
-	var body testappv1.EchoRequestBody
+	var body routev1alpha1.EchoRequestBody
 	if err := json.UnmarshalRead(io.LimitReader(req.Body, 1<<20), &body); err != nil {
 		return writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the body must be {\"message\": \"...\"}: " + err.Error()})
 	}
 	routeCalls.WithLabelValues("echo").Inc()
 
-	res := testappv1.NewEchoResponse()
+	res := routev1alpha1.NewEchoResponse()
 	res.Message = body.Message
 	res.Length = int64(len(body.Message))
 	return writeJSON(w, http.StatusOK, res)
@@ -82,17 +83,17 @@ func newRoutes(widget *testappv1.Widget) http.Handler {
 			}
 		}
 	}
-	mux.HandleFunc("GET /apis/testapp.ext.grafana.app/v1/namespaces/{namespace}/hello", handle(hello))
-	mux.HandleFunc("POST /apis/testapp.ext.grafana.app/v1/echo", handle(echo))
-	mux.HandleFunc("GET /apis/testapp.ext.grafana.app/v1/namespaces/{namespace}/app/instance/resources/test", handle(settingsConfig))
-	mux.HandleFunc("GET /apis/testapp.ext.grafana.app/v1/namespaces/{namespace}/app/instance/resources/test/{path...}", handle(func(w http.ResponseWriter, r *http.Request) error {
+	mux.HandleFunc("GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{namespace}/hello", handle(hello))
+	mux.HandleFunc("POST /apis/testapp.ext.grafana.app/v1alpha1/echo", handle(echo))
+	mux.HandleFunc("GET /apis/testapp-app/v1/namespaces/{namespace}/app/instance/resources/test", handle(settingsConfig))
+	mux.HandleFunc("GET /apis/testapp-app/v1/namespaces/{namespace}/app/instance/resources/test/{path...}", handle(func(w http.ResponseWriter, r *http.Request) error {
 		return writeJSON(w, http.StatusOK, map[string]any{
 			"path":     r.PathValue("path"),
 			"segments": strings.Split(r.PathValue("path"), "/"),
 		})
 	}))
 	if widget != nil {
-		mux.HandleFunc("GET /apis/testapp.ext.grafana.app/v1/namespaces/{namespace}/widgets/{name}/describe", handle(func(w http.ResponseWriter, r *http.Request) error { return describeWidget(w, r, widget) }))
+		mux.HandleFunc("GET /apis/testapp-app/v1/namespaces/{namespace}/widgets/{name}/describe", handle(func(w http.ResponseWriter, r *http.Request) error { return describeWidget(w, r, widget) }))
 	}
 	return mux
 }

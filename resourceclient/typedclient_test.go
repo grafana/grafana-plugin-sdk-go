@@ -10,7 +10,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
-	widgetv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	widgetv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 )
 
 func TestTypedClientConstruction(t *testing.T) {

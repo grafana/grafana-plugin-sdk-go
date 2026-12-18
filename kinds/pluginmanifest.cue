@@ -1,6 +1,6 @@
 package kinds
 
-pluginManifestDefinition: {
+pluginManifestDefinitionAPI: {
 	appName: "plugin-manifest"
 	groupOverride: "plugins.grafana.app"
 	versions: v1alpha1: {
@@ -20,7 +20,7 @@ pluginManifest: {
 			name?: string
 			version?: string
 
-			// APIs declares the plugin ID group and groups ending in .ext.grafana.app.
+			// APIs declares the plugin ID group, its .datasource.grafana.app group, and groups ending in .ext.grafana.app.
 			apis: [...#API]
 
 			// Server declares that this plugin serves handlers over gRPC.
@@ -55,4 +55,10 @@ pluginManifest: {
 			// TODO, this could have permissions declared that are different than the server required permissions
 		}
 	}
+}
+
+pluginManifestDefinition: {
+	id: "plugins.grafana.app"
+	server: false
+	apis: {"plugins.grafana.app": pluginManifestDefinitionAPI}
 }

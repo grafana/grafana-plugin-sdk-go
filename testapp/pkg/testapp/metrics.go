@@ -30,6 +30,6 @@ var (
 	tickerTicks = metrics.Register(prometheus.NewCounter(prometheus.CounterOpts{
 		Namespace: "testapp",
 		Name:      "ticker_ticks_total",
-		Help:      "Ticks of the ticker runnable.",
+		Help:      "Ticks of the sample background tasks.",
 	}))
 )

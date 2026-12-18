@@ -190,6 +190,7 @@ func WriteWrappedType(metadata WrappedTypeMetadata, out io.Writer) error {
 }
 
 type ManifestGoFileMetadata struct {
+	NameSuffix      string
 	OpenAPIVersions map[string]bool
 	Package         string
 	ManifestData    app.ManifestData
@@ -404,4 +405,13 @@ func goValue(value any) string {
 	default:
 		return fmt.Sprintf("%#v", value)
 	}
+}
+
+// ManifestNameSuffix distinguishes generated manifests for multiple API groups.
+func ManifestNameSuffix(group string) string {
+	parts := strings.FieldsFunc(group, func(r rune) bool { return r == '.' || r == '-' || r == '_' })
+	for i, part := range parts {
+		parts[i] = strings.ToUpper(part[:1]) + part[1:]
+	}
+	return strings.Join(parts, "")
 }

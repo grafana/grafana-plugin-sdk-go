@@ -80,6 +80,7 @@ these packages, including in generated code:
 | --- | --- |
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `resourceclient` |
+| `k8s.ParseKubernetesError` | `resourceclient.ParseAPIError` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Run`. |
 | `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
@@ -172,8 +173,14 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk 
 Or add it as a `tool` in `go.mod` and run `go tool grafana-plugin-sdk generate --source kinds`. Its
 dependencies join the module graph, not the binary.
 
-Change `kinds/config.cue` before you regenerate:
+Change the CUE sources before you regenerate:
 
+- Use `plugin.cue` with a `plugin` root, the new default for `manifestSelectors`.
+  Each selected root must declare a plugin. Move the old API
+  declaration (`appName`, `versions`, etc.) into an `apis` map keyed by API group and declare the plugin's
+  `id`, `server`, and runnables directly on the root. Keep generation settings in
+  `config.cue`. The generator supplies the versioned JSON envelope; the CUE source
+  needs no `apiVersion`, `kind`, or `spec`. See [the CUE example](../plugin-manifest.md#cue-generation).
 - Remove `definitions.genCRDs` and `definitions.manifestVersion`. The config schema is closed, so they
   are errors now.
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep

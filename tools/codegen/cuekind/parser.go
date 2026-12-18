@@ -4,18 +4,21 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
+	"strings"
 
 	"cuelang.org/go/cue"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
 
-const DefaultManifestSelector = "manifest"
+const DefaultManifestSelector = "plugin"
 
 type Parser struct {
-	root        cue.Value
-	manifestDef cue.Value
-	files       fs.FS
+	root              cue.Value
+	manifestDef       cue.Value
+	pluginManifestDef cue.Value
+	files             fs.FS
 }
 
 type parser[T any] struct {
@@ -30,9 +33,10 @@ func NewParser(c *Cue, enableOperatorStatusGeneration bool) (*Parser, error) {
 	}
 
 	return &Parser{
-		root:        c.Root,
-		manifestDef: manifestDef,
-		files:       c.files,
+		root:              c.Root,
+		manifestDef:       manifestDef,
+		pluginManifestDef: c.Defs.LookupPath(cue.MakePath(cue.Str("PluginManifest"))),
+		files:             c.files,
 	}, nil
 }
 
@@ -59,14 +63,22 @@ func (p *Parser) ManifestParser() codegen.Parser[codegen.AppManifest] {
 	}
 }
 
-// ParseManifest parses ManifestSelector (or the root object if no selector is provided) as a CUE app manifest,
-// returning the parsed codegen.AppManifest object or an error.
+// ParseManifest parses an individual CUE API declaration for low-level generators.
+// The generate command accepts only PluginManifest roots through PluginManifestParser.
 func (p *Parser) ParseManifest(manifestSelector string) (codegen.AppManifest, error) {
 	val := p.root
 	if manifestSelector != "" {
 		val = val.LookupPath(cue.MakePath(cue.Str(manifestSelector)))
 	}
 
+	return p.parseAPI(val)
+}
+
+func (p *Parser) parseAPI(val cue.Value) (codegen.AppManifest, error) {
+	val, err := applyPreferredVersion(val)
+	if err != nil {
+		return nil, err
+	}
 	val = val.Unify(p.manifestDef)
 	if val.Err() != nil {
 		return nil, val.Err()
@@ -89,6 +101,43 @@ func (p *Parser) ParseManifest(manifestSelector string) (codegen.AppManifest, er
 	}
 
 	return manifest, nil
+}
+
+// applyPreferredVersion resolves version markers before applying the fallback preference.
+func applyPreferredVersion(value cue.Value) (cue.Value, error) {
+	versions := value.LookupPath(cue.MakePath(cue.Str("versions")))
+	if !versions.Exists() {
+		return value, nil
+	}
+	fields, err := versions.Fields()
+	if err != nil {
+		return cue.Value{}, err
+	}
+	var preferred []string
+	for fields.Next() {
+		flag := fields.Value().LookupPath(cue.MakePath(cue.Str("preferred")))
+		if !flag.Exists() {
+			continue
+		}
+		marked, err := flag.Bool()
+		if err != nil {
+			return cue.Value{}, fmt.Errorf("version %q preferred marker must be a concrete boolean: %w", fields.Selector().Unquoted(), err)
+		}
+		if marked {
+			preferred = append(preferred, fields.Selector().Unquoted())
+		}
+	}
+	if len(preferred) > 1 {
+		slices.Sort(preferred)
+		return cue.Value{}, fmt.Errorf("multiple versions marked preferred: %s", strings.Join(preferred, ", "))
+	}
+	if len(preferred) == 1 {
+		value = value.FillPath(cue.MakePath(cue.Str("preferredVersion")), preferred[0])
+		if err := value.Err(); err != nil {
+			return cue.Value{}, fmt.Errorf("preferred version marker conflicts with preferredVersion: %w", err)
+		}
+	}
+	return value, nil
 }
 
 // getManifestDefinition loads the manifest CUE definition

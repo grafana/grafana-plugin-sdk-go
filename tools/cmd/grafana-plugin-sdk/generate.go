@@ -11,6 +11,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 )
 
 const (
@@ -111,9 +112,28 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 
 //nolint:funlen,goconst
 func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files, error) {
-	generatorForManifest, err := codegen.NewGenerator(parser.ManifestParser())
+	if cfg.Definitions.ManifestFileName != "" { //nolint:staticcheck // Reject the legacy setting with migration guidance.
+		return nil, fmt.Errorf("definitions.manifestFileName is no longer supported; use definitions.pluginManifestPath for plugin.api.json")
+	}
+	apis, err := parser.PluginManifestParser().Parse(cfg.ManifestSelectors...)
 	if err != nil {
 		return nil, err
+	}
+	generatorForManifest, err := codegen.NewGenerator(parser.PluginManifestParser())
+	if err != nil {
+		return nil, err
+	}
+
+	if cfg.Codegen.GoEnabled && len(apis) > 1 {
+		names := make(map[string]string, len(apis))
+		for _, api := range apis {
+			group := api.Properties().FullGroup
+			name := templates.ManifestNameSuffix(group)
+			if previous, exists := names[name]; exists {
+				return nil, fmt.Errorf("API groups %q and %q generate the same Go manifest name %q", previous, group, name)
+			}
+			names[name] = group
+		}
 	}
 
 	// The go module path is only needed when go code is generated. A frontend-only project with
@@ -142,12 +162,15 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 			resourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.GoGenPath, f.RelativePath)
 		}
 	}
-	tsResourceFiles, err := generatorForManifest.Generate(cuekind.TypeScriptResourceGenerator(), cfg.ManifestSelectors...)
-	if err != nil {
-		return nil, err
-	}
-	for i, f := range tsResourceFiles {
-		tsResourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.TsGenPath, f.RelativePath)
+	var tsResourceFiles codejen.Files
+	if cfg.Codegen.TsEnabled {
+		tsResourceFiles, err = generatorForManifest.Generate(cuekind.TypeScriptResourceGenerator(), cfg.ManifestSelectors...)
+		if err != nil {
+			return nil, err
+		}
+		for i, f := range tsResourceFiles {
+			tsResourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.TsGenPath, f.RelativePath)
+		}
 	}
 	// Manifest
 	var goManifestFiles codejen.Files
@@ -165,6 +188,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 
 		goManifestFiles, err = generatorForManifest.Generate(cuekind.ManifestGoGenerator(cuekind.ManifestGoGeneratorConfig{
 			Package:            manifestPkg,
+			UniqueNames:        len(apis) > 1,
 			IncludeSchemas:     cfg.Definitions.ManifestSchemas,
 			ProjectRepo:        goModule,
 			GoGenPath:          goModGenPath,
@@ -177,41 +201,50 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 		for i, f := range goManifestFiles {
 			goManifestFiles[i].RelativePath = filepath.Join(cfg.Codegen.GoGenPath, f.RelativePath)
 		}
-	}
-
-	// App manifest
-	var manifestFiles codejen.Files
-	if cfg.Definitions.GenManifest {
-		// One manifest is generated per manifest selector, and a fixed filename would make
-		// every one of them collide on the same path, so reject the combination up-front.
-		if cfg.Definitions.ManifestFileName != "" && len(cfg.ManifestSelectors) > 1 {
-			return nil, fmt.Errorf("definitions.manifestFileName cannot be used with multiple "+
-				"manifestSelectors (%d configured): all manifests would be written to %q",
-				len(cfg.ManifestSelectors), cfg.Definitions.ManifestFileName)
-		}
-
-		manifestFiles, err = generatorForManifest.Generate(cuekind.ManifestGenerator(cuekind.ManifestGeneratorConfig{
-			Extension:      cfg.Definitions.Encoding,
-			FileName:       cfg.Definitions.ManifestFileName,
-			IncludeSchemas: cfg.Definitions.ManifestSchemas,
-		}), cfg.ManifestSelectors...)
+		pluginFiles, err := generatePluginManifestGo(parser, cfg, manifestPath, manifestPkg, goModule, goModGenPath, len(apis) > 1)
 		if err != nil {
 			return nil, err
 		}
-		seenManifestPaths := make(map[string]struct{}, len(manifestFiles))
-		for i, f := range manifestFiles {
-			manifestFiles[i].RelativePath = filepath.Join(cfg.Definitions.Path, f.RelativePath)
-			if _, dup := seenManifestPaths[manifestFiles[i].RelativePath]; dup {
-				return nil, fmt.Errorf("multiple app manifests would be written to the same file %q", manifestFiles[i].RelativePath)
-			}
-			seenManifestPaths[manifestFiles[i].RelativePath] = struct{}{}
-		}
+		goManifestFiles = append(goManifestFiles, pluginFiles...)
 	}
 
 	allFiles := append(make(codejen.Files, 0), resourceFiles...)
 	allFiles = append(allFiles, tsResourceFiles...)
-	allFiles = append(allFiles, manifestFiles...)
 	allFiles = append(allFiles, goManifestFiles...)
+	return appendPluginManifestFiles(allFiles, parser, cfg)
+}
+
+func appendPluginManifestFiles(allFiles codejen.Files, parser *cuekind.Parser, cfg *config.Config) (codejen.Files, error) {
+	if !cfg.Definitions.GenManifest {
+		return allFiles, nil
+	}
+
+	selectors := cfg.ManifestSelectors
+	if len(selectors) == 0 {
+		selectors = []string{cuekind.DefaultManifestSelector}
+	}
+	if cfg.Definitions.PluginManifestPath != "" && len(selectors) > 1 {
+		return nil, fmt.Errorf("definitions.pluginManifestPath requires a single PluginManifest selector")
+	}
+	for _, selector := range selectors {
+		raw, err := parser.PluginManifestJSON(selector, cfg.Definitions.ManifestSchemas)
+		if err != nil {
+			return nil, err
+		}
+		output := cfg.Definitions.PluginManifestPath
+		if output == "" {
+			output = filepath.Join(cfg.Definitions.Path, "plugin.api.json")
+			if len(selectors) > 1 {
+				output = filepath.Join(cfg.Definitions.Path, selector, "plugin.api.json")
+			}
+		}
+		for _, file := range allFiles {
+			if filepath.Clean(file.RelativePath) == filepath.Clean(output) {
+				return nil, fmt.Errorf("plugin manifest output conflicts with generated file %q", output)
+			}
+		}
+		allFiles = append(allFiles, codejen.File{RelativePath: output, Data: raw})
+	}
 	return allFiles, nil
 }
 
@@ -220,7 +253,7 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 	if err != nil {
 		return nil, err
 	}
-	generator, err := codegen.NewGenerator[codegen.AppManifest](parser.ManifestParser())
+	generator, err := codegen.NewGenerator[codegen.AppManifest](parser.PluginManifestParser())
 	if err != nil {
 		return nil, err
 	}

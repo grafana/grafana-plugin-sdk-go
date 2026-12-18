@@ -23,13 +23,15 @@ type DefinitionsConfig struct {
 	ManifestSchemas bool
 	Encoding        string
 	Path            string
-	// ManifestFileName overrides the generated app manifest's filename (relative to Path).
-	// When empty, the filename defaults to "<appName>-manifest.<Encoding>".
+	// Deprecated: separate AppManifest files are no longer generated. Use PluginManifestPath.
 	ManifestFileName string
+	// PluginManifestPath is the output JSON path for a single PluginManifest.
+	PluginManifestPath string
 }
 
 type CodegenConfig struct {
 	GoEnabled                      bool
+	TsEnabled                      bool
 	GoModule                       string
 	GoModGenPath                   string
 	GoGenPath                      string

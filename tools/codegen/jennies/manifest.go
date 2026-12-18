@@ -103,6 +103,7 @@ func (m *ManifestGenerator) Generate(appManifest codegen.AppManifest) (codejen.F
 }
 
 type ManifestGoGenerator struct {
+	UniqueNames        bool
 	Package            string
 	ProjectRepo        string
 	CodegenPath        string
@@ -137,7 +138,12 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.AppManifest) (codejen
 		openAPIVersions[version.Name()] = len(routes.Cluster)+len(routes.Namespaced)+len(routes.Schemas) > 0
 	}
 	buf := bytes.Buffer{}
+	suffix := ""
+	if g.UniqueNames {
+		suffix = templates.ManifestNameSuffix(manifestData.Group)
+	}
 	err = templates.WriteManifestGoFile(templates.ManifestGoFileMetadata{
+		NameSuffix:      suffix,
 		Package:         g.Package,
 		OpenAPIVersions: openAPIVersions,
 		ManifestData:    *manifestData,
@@ -277,6 +283,11 @@ func buildManifestData(m codegen.AppManifest, includeSchemas bool) (*app.Manifes
 		}
 		manifest.Versions = append(manifest.Versions, ver)
 	}
+
+	for _, name := range slices.Sorted(maps.Keys(m.Properties().VersionRewrites)) {
+		manifest.Versions = append(manifest.Versions, app.ManifestVersion{Name: name, Rewrite: m.Properties().VersionRewrites[name]})
+	}
+	slices.SortFunc(manifest.Versions, func(a, b app.ManifestVersion) int { return strings.Compare(a.Name, b.Name) })
 
 	if extra := m.Properties().ExtraPermissions; len(extra.AccessKinds) > 0 || len(extra.DelegatedAccessKinds) > 0 {
 		manifest.ExtraPermissions = &app.Permissions{

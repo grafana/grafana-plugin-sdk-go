@@ -21,8 +21,8 @@ type WrappedObjectType interface {
 // Compile-time interface compliance check
 var _ runtime.Object = NewWrappedObject(&UntypedObject{})
 
-// WrappedObject wraps a kubernetes object which can't be easily represented with TypedObject (for example, kubernetes
-// resources which do not have a `spec`) in an Object-implementing wrapper.
+// WrappedObject wraps an object that cannot be represented with TypedObject,
+// such as a resource without a spec. It implements runtime.Object.
 type WrappedObject[T WrappedObjectType] struct {
 	Object T `json:",inline"`
 }
@@ -34,7 +34,7 @@ func NewWrappedObject[T WrappedObjectType](underlying T) *WrappedObject[T] {
 	}
 }
 
-// UnwrapObject returns the native Kubernetes object inside this wrapper.
+// UnwrapObject returns the underlying object inside this wrapper.
 func (o *WrappedObject[T]) UnwrapObject() runtime.Object { return o.Object }
 
 // MarshalJSONTo writes the wrapped object. It encodes with enc's options,

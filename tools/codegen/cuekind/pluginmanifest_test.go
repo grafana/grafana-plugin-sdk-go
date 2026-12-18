@@ -21,7 +21,7 @@ func TestPluginManifestSchema(t *testing.T) {
 	require.Len(t, instances, 1)
 	schema := ctx.BuildInstance(instances[0]).LookupPath(cue.ParsePath("pluginManifest.schema.spec"))
 	require.NoError(t, schema.Err())
-	raw, err := os.ReadFile("../../../testapp/pkg/testapp/plugin.api.json")
+	raw, err := os.ReadFile("../../../testapp/pkg/plugin.api.json")
 	require.NoError(t, err)
 	document, err := cuejson.Extract("plugin.api.json", raw)
 	require.NoError(t, err)

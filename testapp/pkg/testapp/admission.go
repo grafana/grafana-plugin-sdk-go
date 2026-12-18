@@ -9,14 +9,14 @@ import (
 
 	"encoding/json/v2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 )
 
 const (
 	// maxTags is the most tags a widget may have.
 	maxTags = 5
 	// sizeLabel is the label the mutator sets to a widget's size, so widgets can be listed by size.
-	sizeLabel = "testapp.ext.grafana.app/size"
+	sizeLabel = "testapp-app/size"
 )
 
 // AdmissionReview mutates v1 widgets before validating them.

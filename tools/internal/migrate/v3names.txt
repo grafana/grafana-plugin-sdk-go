@@ -140,6 +140,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2
 	SpecFromManifestData	func(data github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec, error)
 github.com/grafana/grafana-plugin-sdk-go/v3/apis/manifestdata
 	LocalManifest	func() github.com/grafana/grafana-plugin-sdk-go/v3/app.Manifest
+	LocalPluginManifest	func() github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest
 github.com/grafana/grafana-plugin-sdk-go/v3/app
 	AdmissionCapabilities
 	AdmissionOperation
@@ -880,7 +881,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient
 	NewSchemalessClient	func(api github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.APIClient, clientConfig github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientConfig) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.SchemalessClient
 	NewServerResponseError	func(err error, statusCode int32) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ServerResponseError
 	NewTypedClient	func[T k8s.io/apimachinery/pkg/runtime.Object, L github.com/grafana/grafana-plugin-sdk-go/v3/resource.ListObject](cli github.com/grafana/grafana-plugin-sdk-go/v3/resource.Client, kind github.com/grafana/grafana-plugin-sdk-go/v3/resource.Kind) *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.TypedClient[T, L]
-	ParseKubernetesError	func(responseBytes []byte, statusCode int, err error) error
+	ParseAPIError	func(responseBytes []byte, statusCode int, err error) error
 	QueryValues	func(params any) (net/url.Values, error)
 	SchemalessClient
 	ServerResponseError

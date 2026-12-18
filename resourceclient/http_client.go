@@ -10,9 +10,8 @@ import (
 	"strings"
 )
 
-// APIClient sends HTTP requests to an API server that serves Kubernetes-style APIs under /apis,
-// such as Grafana's. The clients in this package build their requests with NewRequest and send them
-// with Do; they use plain HTTP and do not use k8s.io/client-go.
+// APIClient sends HTTP requests to Grafana's Kubernetes-shaped APIs under /apis.
+// The clients in this package build requests with NewRequest and send them with Do.
 //
 // In a plugin, use the client grafanaclient.New returns,
 // which authenticates each request as the caller in its context, or as the plugin. NewHTTPAPIClient

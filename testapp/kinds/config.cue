@@ -1,15 +1,13 @@
 package kinds
 
-// config is the codegen configuration for the test app. Paths are relative to the root of the
-// repository: regenerate from there with `mage testapp`.
+// Paths are relative to the repository root; regenerate with mage kinds.
 config: {
 	codegen: {
 		goGenPath: "testapp/pkg/apis"
+		tsEnabled: false
 	}
 	definitions: {
-		path: "testapp/pkg/apis/definitions"
+		pluginManifestPath: "testapp/pkg/plugin.api.json"
 	}
-	kinds: {
-		grouping: "group"
-	}
+	kinds: grouping: "group"
 }

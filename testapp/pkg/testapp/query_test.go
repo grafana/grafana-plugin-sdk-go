@@ -30,7 +30,7 @@ func TestQueryChunkedData(t *testing.T) {
 		}.Build()
 	}
 	stream, err := c.data.QueryChunkedData(c.as(t, ctx, "alice", "default"), pluginproto.QueryChunkedDataRequest_builder{
-		Resource: pluginproto.ResourceObject_builder{Group: new("testapp.ext.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build(),
+		Resource: pluginproto.ResourceObject_builder{Group: new("testapp-app"), Version: new("v1"), Namespace: new("default")}.Build(),
 		Queries: []*pluginproto.DataQuery{
 			query("A", `{"chunks": 3, "rows": 2, "delayMs": 1}`),
 			query("B", `{"chunks": 1, "rows": 1, "delayMs": 0, "error": "boom"}`),
@@ -132,7 +132,7 @@ func TestQuerySettings(t *testing.T) {
 func TestQueryChunkedDataForEachParent(t *testing.T) {
 	c := serve(t)
 	widget := pluginproto.ResourceObject_builder{
-		Group: new("testapp.ext.grafana.app"), Version: new("v1"), Namespace: new("default"),
+		Group: new("testapp-app"), Version: new("v1"), Namespace: new("default"),
 		Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
 		Raw: []byte(`{"spec":{"title":"Gizmo","size":"large"}}`),
 	}.Build()

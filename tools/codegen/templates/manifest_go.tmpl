@@ -145,16 +145,16 @@ VendorExtensible: spec.VendorExtensible{
 
 {{- if .HasVersionSchemas }}
 var ({{ range .ManifestData.Versions }}{{$v:=.}}{{ range .Kinds }}{{ if .Schema }}
-    rawSchema{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Schema}})
-    versionSchema{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
-    _ = json.Unmarshal(rawSchema{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
-    rawHealthDetails{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Health.Details}})
-    healthDetails{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
-    _ = json.Unmarshal(rawHealthDetails{{.Kind}}{{$.ToPackageName $v.Name}}, &healthDetails{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
+    rawSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Schema}})
+    versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
+    _ = json.Unmarshal(rawSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
+    rawHealthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Health.Details}})
+    healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
+    _ = json.Unmarshal(rawHealthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, &healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
 )
 {{- end }}
 
-var appManifestData = app.ManifestData{
+var appManifestData{{.NameSuffix}} = app.ManifestData{
     AppName: "{{.ManifestData.AppName}}",
     AppDisplayName: "{{.ManifestData.AppDisplayName}}",
     Group: "{{.ManifestData.Group}}",
@@ -164,7 +164,8 @@ var appManifestData = app.ManifestData{
     },{{ end }}
     Versions: []app.ManifestVersion{ {{ range .ManifestData.Versions }}{{$v:=.}}
         {
-            Name: "{{.Name}}",
+            Name: "{{.Name}}",{{ if .Rewrite }}
+            Rewrite: "{{.Rewrite}}",{{ end }}
             Served: {{.Served}},
             Kinds: []app.ManifestVersionKind{ {{ range .Kinds }}
             {
@@ -175,7 +176,7 @@ var appManifestData = app.ManifestData{
                 Conversion: {{.Conversion}}, {{ if .FolderScoped }}
                 FolderScoped: {{ goBoolPtr .FolderScoped }}, {{ end }}{{ if .Query }}
  Query: &app.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
- Health: &app.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{.Kind}}{{$.ToPackageName $v.Name}},{{ end }}},{{ end }}{{ if .Storage }}
+ Health: &app.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}},{{ end }}},{{ end }}{{ if .Storage }}
                 Storage: &app.ManifestVersionKindStorage{
                     ListKeys: {{ goBoolPtr .Storage.ListKeys }},
                 }, {{ end }}{{ if .Search }}
@@ -217,7 +218,7 @@ var appManifestData = app.ManifestData{
                         {{ end }} }, {{ end }}
                     }, {{ end }}
                 }, {{ end }}{{ if .Schema }}
-                Schema: &versionSchema{{.Kind}}{{$.ToPackageName $v.Name}},{{end}}{{ if .SelectableFields }}
+                Schema: &versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}},{{end}}{{ if .SelectableFields }}
                 SelectableFields: []string{ {{ range .SelectableFields }}
                     "{{.}}",{{ end }}
                 },{{end}}{{ if .FixedNames }}
@@ -387,10 +388,13 @@ var appManifestData = app.ManifestData{
         {{ end }}{{ end }} },
         Admin: []string{ {{ if .ManifestData.RoleBindings.Admin }}
             {{ range .ManifestData.RoleBindings.Admin }}"{{ . }}",
-        {{ end }}{{ end }} },
+        {{ end }}{{ end }} },{{ if .ManifestData.RoleBindings.Additional }}
+        Additional: map[string][]string{ {{ range $group, $roles := .ManifestData.RoleBindings.Additional }}
+            {{ goString $group }}: { {{ range $roles }}{{ goString . }},{{ end }} },
+        {{ end }} },{{ end }}
     },{{ end }}
 }
 
-func LocalManifest() app.Manifest {
-    return app.NewEmbeddedManifest(appManifestData)
+func LocalManifest{{.NameSuffix}}() app.Manifest {
+    return app.NewEmbeddedManifest(appManifestData{{.NameSuffix}}.DeepCopy())
 }

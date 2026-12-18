@@ -1,19 +1,15 @@
 package kinds
 
-// Paths are relative to the repository root. Regenerate both configurations with mage kinds.
+// The SDK generates Go types, not a deployable plugin manifest.
 _sdkConfig: {
-	definitions: {
-		// The SDK uses generated Go types, not a deployable app manifest.
-		genManifest: false
-	}
+	definitions: genManifest: false
+	codegen: tsEnabled: false
 	kinds: grouping: "group"
 }
-
 config: _sdkConfig & {
 	codegen: goGenPath: "apis"
-	manifestSelectors: ["manifest"]
+	manifestSelectors: ["plugin"]
 }
-
 pluginManifestConfig: _sdkConfig & {
 	codegen: goGenPath: "apis/plugins"
 	manifestSelectors: ["pluginManifestDefinition"]

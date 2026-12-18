@@ -26,12 +26,13 @@ func testConfig(goEnabled bool) *config.Config {
 		},
 		Codegen: &config.CodegenConfig{
 			GoEnabled:    goEnabled,
+			TsEnabled:    true,
 			GoModule:     "codegen-tests",
 			GoModGenPath: "pkg/generated",
 			GoGenPath:    "pkg/generated",
 			TsGenPath:    "plugin/src/generated",
 		},
-		ManifestSelectors: []string{"customManifest", "testManifest"},
+		ManifestSelectors: []string{"customPlugin", "testPlugin"},
 	}
 }
 
@@ -94,7 +95,7 @@ func TestGenerateKindsCueGoDisabled(t *testing.T) {
 // manifest clobber the previous one.
 func TestGenerateKindsCueManifestFileNameMultipleSelectors(t *testing.T) {
 	cfg := testConfig(true)
-	cfg.Definitions.ManifestFileName = "my-manifest.json"
+	cfg.Definitions.ManifestFileName = "my-manifest.json" //nolint:staticcheck // Verify migration guidance for the legacy setting.
 	require.Len(t, cfg.ManifestSelectors, 2, "this test relies on more than one manifest selector")
 
 	_, err := generateKindsCue(testParser(t), cfg)
@@ -102,41 +103,76 @@ func TestGenerateKindsCueManifestFileNameMultipleSelectors(t *testing.T) {
 	assert.Contains(t, err.Error(), "manifestFileName")
 }
 
-// TestGenerateKindsCueManifestFileNameSingleSelector verifies that with a single manifest,
-// the configured filename is used verbatim inside the definitions path.
-func TestGenerateKindsCueManifestFileNameSingleSelector(t *testing.T) {
-	cfg := testConfig(true)
-	cfg.Definitions.ManifestFileName = "my-manifest.json"
-	cfg.ManifestSelectors = []string{"testManifest"}
-
-	files, err := generateKindsCue(testParser(t), cfg)
-	require.NoError(t, err)
-
-	want := filepath.Join(cfg.Definitions.Path, "my-manifest.json")
-	var found int
-	for _, f := range files {
-		if f.RelativePath == want {
-			found++
-		}
+func TestGenerateRequiresPluginRoot(t *testing.T) {
+	for _, output := range []bool{true, false} {
+		cfg := testConfig(false)
+		cfg.Codegen.TsEnabled = false
+		cfg.Definitions.GenManifest = output
+		cfg.ManifestSelectors = []string{"testManifest"}
+		files, err := generateKindsCue(testParser(t), cfg)
+		require.ErrorContains(t, err, "must be a PluginManifest root")
+		require.Empty(t, files)
 	}
-	assert.Equal(t, 1, found, "expected exactly one manifest written to %s", want)
 }
 
-// TestGenerateKindsCueManifestFileNameUnset verifies the default filename is unchanged when
-// no manifestFileName is configured.
-func TestGenerateKindsCueManifestFileNameUnset(t *testing.T) {
-	cfg := testConfig(true)
-	cfg.ManifestSelectors = []string{"testManifest"}
-
-	files, err := generateKindsCue(testParser(t), cfg)
+func TestGeneratePluginConfig(t *testing.T) {
+	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
 	require.NoError(t, err)
-
-	want := filepath.Join(cfg.Definitions.Path, "test-app-manifest.json")
-	var found int
-	for _, f := range files {
-		if f.RelativePath == want {
-			found++
+	cfg, err := config.Load(c, "")
+	require.NoError(t, err)
+	// Keep this test focused on TypeScript suppression and manifest generation.
+	cfg.Codegen.GoEnabled = false
+	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
+	require.NoError(t, err)
+	files, err := generateKindsCue(parser, cfg)
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	var found bool
+	for _, file := range files {
+		require.Equal(t, ".json", filepath.Ext(file.RelativePath))
+		if file.RelativePath == cfg.Definitions.PluginManifestPath {
+			found = true
+			require.Contains(t, string(file.Data), `"target": "watcher"`)
+			require.Contains(t, string(file.Data), `"target": "reconciler"`)
+			require.NotContains(t, string(file.Data), `"codegen"`)
 		}
 	}
-	assert.Equal(t, 1, found, "expected the default manifest filename at %s", want)
+	require.True(t, found)
+}
+
+func TestGeneratePluginManifestOutputCollision(t *testing.T) {
+	cfg := testConfig(false)
+	cfg.ManifestSelectors = []string{"testPlugin"}
+	cfg.Codegen.GoEnabled = true
+	cfg.Definitions.PluginManifestPath = filepath.Join(cfg.Codegen.GoGenPath, "manifestdata", "plugin_manifest_gen.go")
+	files, err := generateKindsCue(testParser(t), cfg)
+	require.ErrorContains(t, err, "conflicts with generated file")
+	require.Empty(t, files)
+}
+
+func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
+	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
+	require.NoError(t, err)
+	cfg, err := config.Load(c, "")
+	require.NoError(t, err)
+	cfg.Codegen.GoModule = "github.com/grafana/grafana-plugin-sdk-go/v3"
+	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
+	require.NoError(t, err)
+	for _, genJSON := range []bool{true, false} {
+		cfg.Definitions.GenManifest = genJSON
+		files, err := generateKindsCue(parser, cfg)
+		require.NoError(t, err)
+		var found bool
+		for _, f := range files {
+			require.NotContains(t, filepath.ToSlash(f.RelativePath), "/testapp/v0alpha1/")
+			if strings.HasSuffix(f.RelativePath, "/plugin_manifest_gen.go") {
+				found = true
+				require.Contains(t, string(f.Data), "func LocalPluginManifest() plugin.Manifest")
+				require.Contains(t, string(f.Data), "appManifestDataTestappApp.DeepCopy()")
+				require.NotContains(t, string(f.Data), "ReadManifest")
+				require.NotContains(t, string(f.Data), "localPluginManifestJSON")
+			}
+		}
+		require.True(t, found)
+	}
 }

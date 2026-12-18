@@ -17,7 +17,7 @@ import (
 
 var _ resource.Client = &Client{}
 
-// Client is an implementation of resource.Client for an API server that serves Kubernetes-style APIs,
+// Client is an implementation of resource.Client for an API server that serves Kubernetes-shaped APIs,
 // such as Grafana's /apis. It sends plain HTTP requests through an APIClient.
 // A Client is specific to the Schema it was created with.
 // Create Clients with ClientRegistry.ClientFor or NewClient.
@@ -143,7 +143,7 @@ func (c *Client) CreateInto(
 	return c.client.create(ctx, c.schema.Resource(), obj, into, opts)
 }
 
-// Update updates the provided resource, and returns the updated resource from kubernetes
+// Update updates the provided resource, and returns the updated resource from the API server
 func (c *Client) Update(ctx context.Context, identifier resource.Identifier, obj runtime.Object,
 	options resource.UpdateOptions,
 ) (runtime.Object, error) {
@@ -158,7 +158,7 @@ func (c *Client) Update(ctx context.Context, identifier resource.Identifier, obj
 	return into, nil
 }
 
-// UpdateInto updates the provided resource, and marshals the updated resource from kubernetes into `into`.
+// UpdateInto updates the provided resource, and marshals the updated resource from the API server into `into`.
 // The update is checked against options.ResourceVersion, or else the object's own resourceVersion,
 // and fails with a conflict if the stored object has changed since. An object with neither is
 // written over the stored one.

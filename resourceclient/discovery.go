@@ -25,7 +25,7 @@ const discoveryTimeout = 32 * time.Second
 
 var _ resource.DiscoveryClient = (*DiscoveryClient)(nil)
 
-// DiscoveryClient is a resource.DiscoveryClient that reads the Kubernetes discovery documents
+// DiscoveryClient is a resource.DiscoveryClient that reads the API discovery documents
 // for a single API group, with plain GET requests to /apis (or /api for the core group).
 type DiscoveryClient struct {
 	client *groupDiscoveryClient

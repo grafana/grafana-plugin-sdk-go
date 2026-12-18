@@ -60,7 +60,8 @@ Without a launch option, `GF_APP_TARGET` selects targets and defaults to `all`.
 than once, the last selection wins.
 
 `apis` is an array, which can be empty. Each group must equal the plugin ID
-(for its settings API) or be a valid DNS subdomain ending in `.ext.grafana.app`.
+(for its settings API), equal `<pluginID>.datasource.grafana.app`, or be a valid DNS
+subdomain ending in `.ext.grafana.app`.
 Group names must be unique. Dependency groups in an AppManifest's permissions
 are not owned groups and do not have this restriction.
 
@@ -203,6 +204,135 @@ HTTP handlers supplied by a plugin.
 Build preparation and `ValidatePluginJSON` remain strict. The devserver uses partial loading
 and generation to show valid endpoints alongside a **Skipped routes** list with no Test buttons.
 Files are never rewritten by partial loading.
+
+## CUE generation
+
+The `generate` command accepts plugin declarations, with `plugin` as the default
+entry point. Put generation settings in a sibling `config.cue` at the CUE package
+root, such as `kinds/config.cue`. The default configuration selector is `config`;
+`config.manifestSelectors` defaults to `["plugin"]`.
+
+The authoring model does not need `apiVersion`, `kind` or `spec`. In `plugin.cue`:
+
+```cue
+package kinds
+
+plugin: {
+    id: "example-app"
+    server: true
+    apis: {
+        "example.ext.grafana.app": {
+            v1: kinds: [widget]
+        }
+    }
+    runnable: [{
+        target: "watcher"
+        description: "Observe changes in an upstream service."
+    }]
+}
+```
+
+In `config.cue`:
+
+```cue
+package kinds
+
+config: {
+    codegen: {
+        goGenPath: "pkg/apis"
+        tsEnabled: false
+    }
+    definitions: pluginManifestPath: "src/plugin.api.json"
+}
+```
+
+The generator adds the `plugins.grafana.app/v1alpha1` PluginManifest envelope.
+Configuration is omitted from JSON. `config.codegen.goEnabled` and
+`config.codegen.tsEnabled` default to true and control generation for the whole
+plugin; kind-specific settings can further restrict generation.
+
+API map keys are quoted group names. Each value can list versions directly.
+For group-level options, use an explicit API declaration with `versions`,
+`appName`, `roles`, or `preferredVersion`. The map key sets the group; an explicit
+`groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`
+or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order.
+
+A version can merge paths and schemas from a saved OpenAPI 3.0 document:
+
+```cue
+v1alpha1: exampleV1alpha1 & {importOpenAPIFile: "v0alpha1.openapi.json"}
+```
+
+Use CUE's `&` and a quoted filename, relative to the CUE package directory.
+JSON and YAML are supported. Imported operations override matching CUE operations;
+other operations are retained. Imported schemas are included in the manifest,
+without generating extra Go or TypeScript types. Missing or malformed files fail generation.
+
+To mark a preferred version where it is declared, define a reusable CUE value:
+
+```cue
+preferredVersion: {preferred: true}
+
+plugin: apis: {
+    "example.ext.grafana.app": {
+        v1: exampleV1 & preferredVersion
+        v1alpha1: exampleV1alpha1
+    }
+}
+```
+
+Generation fails if more than one version in a group has `preferred: true`.
+An explicit group-level `preferredVersion` must agree with the marker. Without
+a marker, the existing explicit selection or default version selection applies.
+The marker is authoring-only; output uses AppManifest's existing `preferredVersion`.
+
+Generation replaces the CUE API declarations with independently versioned
+AppManifest documents in the output. Plugin properties and runnable descriptions
+come from the root; runnable targets must match the Go implementations.
+Leader election is not configured or managed by the SDK yet.
+
+A version can declare an identical, manifest-only alias:
+
+```cue
+plugin: apis: {
+    "example.ext.grafana.app": {
+        v1alpha1: exampleV1alpha1
+        v0alpha1: {rewrite: v1alpha1}
+    }
+}
+```
+
+The output version is `{"name":"v0alpha1","rewrite":"v1alpha1"}`. No types,
+clients, or schemas are generated for the alias. The target must be a concrete
+version in the same group; missing targets, self-references, rewrite chains, and
+extra alias properties fail generation. A quoted target name is also accepted.
+Rewrite versions cannot be preferred. Runtime request rewriting is not yet
+supported, so aliases expose no testable endpoints in the devserver.
+
+When Go generation is enabled, the manifest package also exports:
+
+```go
+func LocalPluginManifest() plugin.Manifest
+```
+
+It constructs a Go literal and copies the existing generated API data, without
+embedding or parsing a second JSON manifest. Validation happens during generation
+and in `Run`; each call returns independent mutable data. It includes plugin properties, APIs, runnables, and
+rewrite declarations. It is generated even when manifest JSON output is disabled.
+`LocalManifest()` remains available for the AppManifest and also returns an
+independent copy. With multiple APIs, its name includes the API group to avoid
+collisions (for example `LocalManifestExampleExtGrafanaApp`). With multiple plugin
+selectors, each plugin helper is placed in its own selector subdirectory to keep
+the function names distinct.
+
+With `definitions.genManifest: true` (the default), generation writes only
+`plugin.api.json`, containing the versioned AppManifest documents for all APIs.
+Separate AppManifest JSON files are not emitted. Plugin properties in `spec` retain
+the CUE declaration order. Embedded API documents use the AppManifest field order. The default plugin output is
+`<definitions.path>/plugin.api.json`. With multiple selected roots it is
+`<definitions.path>/<selector>/plugin.api.json`; an explicit `pluginManifestPath`
+requires a single root. Invalid roots fail before files are written, including
+when manifest output is disabled. AppManifest wire formats are unchanged.
 
 ## Build-time preparation
 

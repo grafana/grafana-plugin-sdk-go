@@ -159,7 +159,7 @@ func (t *TypedObject[Spec, Sub]) DeepCopyObject() runtime.Object {
 	return cpy
 }
 
-// MarshalJSONTo writes the object as Kubernetes-style JSON. It encodes with enc's options,
+// MarshalJSONTo writes the object as resource JSON. It encodes with enc's options,
 // so WriteJSON can write secure values in plaintext.
 func (t *TypedObject[Spec, Sub]) MarshalJSONTo(enc *jsontext.Encoder) error {
 	m := make(map[string]any)

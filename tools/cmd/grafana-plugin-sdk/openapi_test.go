@@ -87,11 +87,11 @@ func TestOpenAPICommand(t *testing.T) {
 
 func TestOpenAPIAppSettings(t *testing.T) {
 	// Exercise the CUE-generated test-app manifest through the public command.
-	manifest := filepath.Join("..", "..", "..", "testapp", "pkg", "apis", "definitions", "testapp-manifest.json")
+	manifest := filepath.Join("..", "..", "..", "testapp", "pkg", "plugin.api.json")
 	cmd := newOpenAPICmd()
 	var out bytes.Buffer
 	cmd.SetOut(&out)
-	cmd.SetArgs([]string{manifest, "--api-version", "v1"})
+	cmd.SetArgs([]string{manifest, "--group", "testapp-app", "--api-version", "v1"})
 	require.NoError(t, cmd.Execute())
 	var doc struct {
 		Paths      map[string]any `json:"paths"`
@@ -100,7 +100,7 @@ func TestOpenAPIAppSettings(t *testing.T) {
 		} `json:"components"`
 	}
 	require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
-	root := "/apis/testapp.ext.grafana.app/v1/namespaces/{namespace}"
+	root := "/apis/testapp-app/v1/namespaces/{namespace}"
 	require.Contains(t, doc.Paths, root+"/app/instance")
 	require.Contains(t, doc.Paths, root+"/app/instance/health")
 	require.Contains(t, doc.Paths, root+"/app/instance/proxy/something")
@@ -126,4 +126,17 @@ func TestOpenAPIAppSettings(t *testing.T) {
 	}
 	require.Contains(t, string(settings), `"endpoint"`)
 	require.Contains(t, string(settings), `"retries"`)
+}
+
+func TestOpenAPIPluginGroupSelection(t *testing.T) {
+	raw, err := os.ReadFile("../../../testapp/pkg/plugin.api.json")
+	require.NoError(t, err)
+	_, _, err = readOpenAPIManifest(raw, "")
+	require.ErrorContains(t, err, "--group")
+	_, _, err = readOpenAPIManifest(raw, "missing")
+	require.ErrorContains(t, err, "no API group")
+	data, id, err := readOpenAPIManifest(raw, "testapp-app.datasource.grafana.app")
+	require.NoError(t, err)
+	require.Equal(t, "testapp-app", id)
+	require.Equal(t, "testapp-app.datasource.grafana.app", data.Group)
 }

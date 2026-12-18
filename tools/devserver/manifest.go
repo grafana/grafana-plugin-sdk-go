@@ -49,6 +49,7 @@ type manifestView struct {
 	APIs      []manifestAPIView      `json:"apis"`
 }
 type manifestAPIView struct {
+	Rewrite   string             `json:"rewrite,omitempty"`
 	Group     string             `json:"group"`
 	Version   string             `json:"version"`
 	Served    bool               `json:"served"`
@@ -119,7 +120,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 }
 
 func describeManifestVersion(api app.ManifestData, version app.ManifestVersion, reports ...func(routes.Problem)) (manifestAPIView, error) {
-	view := manifestAPIView{Group: api.Group, Version: version.Name, Served: version.Served, Kinds: []string{}, Endpoints: []manifestEndpoint{}}
+	view := manifestAPIView{Group: api.Group, Version: version.Name, Rewrite: version.Rewrite, Served: version.Served, Kinds: []string{}, Endpoints: []manifestEndpoint{}}
 	for _, kind := range version.Kinds {
 		view.Kinds = append(view.Kinds, kind.Kind+" ("+kind.Resource+")")
 	}

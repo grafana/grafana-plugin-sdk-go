@@ -9,7 +9,7 @@ With the dev server, from this directory, as a plugin runs it from its own:
 
 ```sh
 cd testapp
-go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/testapp/plugin.api.json
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/plugin.api.json
 ```
 
 Then open http://localhost:7700. To debug the app instead, run `dev` without `--run`, and start
@@ -36,11 +36,15 @@ file: run `TESTAPP_API_KEY=… go -C ../tools run …`, and the body has
 ``${{ env `TESTAPP_API_KEY` `not set` }}``, which the dev server fills in when it sends the request.
 A test in `tools/devserver` sends each file to the app, so keep them working.
 
-The ticker runs under the dev server too. Set `GF_APP_TARGET=none` to disable background work.
+The watcher and reconciler run under the dev server too. Set `GF_APP_TARGET=none` to disable background work.
 
 ## What it has
 
-One kind, `Widget`, in group `testapp.ext.grafana.app`, in two versions:
+Three API groups: `testapp-app` for Settings and Widget,
+`testapp-app.datasource.grafana.app` for DataSource, and
+`testapp.ext.grafana.app` for custom routes and imported OpenAPI schemas.
+
+`Widget`, in group `testapp-app`, in two versions:
 
 | Version | Spec |
 | --- | --- |
@@ -54,14 +58,14 @@ One kind, `Widget`, in group `testapp.ext.grafana.app`, in two versions:
 | Mutation | [admission.go](pkg/testapp/admission.go) | Trims a `v1` widget's title, sorts and deduplicates its tags, and labels it with its size. |
 | Validation | [admission.go](pkg/testapp/admission.go) | Rejects a `v1` widget without a title or with more than five tags. |
 | Managed route on a kind | [app.go](pkg/testapp/app.go), [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` uses a cached, decoded widget revision. |
-| Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.ext.grafana.app/v1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
-| Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.ext.grafana.app/v1/echo` returns the message in the body. |
+| Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
+| Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.ext.grafana.app/v1alpha1/echo` returns the message in the body. |
 | Settings | [settings.go](pkg/testapp/settings.go) | The app's settings, `spec.jsonData` of the settings object a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
 | Outbound HTTP | [settings.go](pkg/testapp/settings.go) | Set `spec.jsonData.url` to GET an upstream during a health check. `httpsettings.Options` configures the client from the resource, including basic auth, TLS and custom headers from its decrypted secure values. The integration test uses a local HTTP server. |
 | Health checks | [app.go](pkg/testapp/app.go) | A `CheckHealth` function that checks the settings, and reports the namespace, the caller and the settings object it checked. |
 | Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. The settings' `amplitude` scales the wave and `unit` is the value field's unit; invalid settings are each query's error. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
-| Runnable | [ticker.go](pkg/testapp/ticker.go) | A named runnable, `ticker`. The default target, `all`, starts it with gRPC. `GF_APP_TARGET=ticker` runs only the ticker; `GF_APP_TARGET=none` runs only gRPC. |
+| Runnable | [ticker.go](pkg/testapp/ticker.go) | Two sample runnables, `watcher` and `reconciler`, each log every five minutes. The default target, `all`, starts both with gRPC. `GF_APP_TARGET=watcher` or `GF_APP_TARGET=reconciler` runs just that task; `GF_APP_TARGET=none` runs only gRPC. |
 | Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.New)`. |
 | Handler tests | [handlers_test.go](pkg/testapp/handlers_test.go) | `plugin/plugintest` calls the admission, conversion and route handlers without a gRPC server, with a caller from `plugintest.User`. |
@@ -79,7 +83,7 @@ From the repository root, after generating the kinds:
 
 ```sh
 go -C tools run ./cmd/grafana-plugin-sdk write-openapi \
-  ../testapp/pkg/apis/definitions/testapp-manifest.json -o ../testapp/openapi/generated
+  ../testapp/pkg/plugin.api.json --group testapp-app -o ../testapp/openapi/generated
 npx @rtk-query/codegen-openapi testapp/openapi/rtk-config.json
 ```
 
@@ -132,5 +136,14 @@ App Settings and [DataSource](kinds/datasource.cue) both declare
 with `application` and `features.rulerApiEnabled`; OpenAPI places these inside the
 standard HealthCheckResult envelope at each resource's `/health` subresource.
 
-`mage kinds` also writes `pkg/testapp/plugin.api.json`, wrapping the generated AppManifest.
+`mage kinds` also writes `pkg/plugin.api.json`, wrapping the generated AppManifest.
 The test app embeds this file and loads it with `plugin.ReadManifest` into `RunOpts.Manifest`.
+
+The plugin properties and runnable descriptions are declared in [kinds/plugin.cue](kinds/plugin.cue).
+Its APIs are defined in [kinds/apis.cue](kinds/apis.cue), and generation settings live in
+[kinds/config.cue](kinds/config.cue). Run `mage kinds` from the repository root
+to regenerate the embedded `plugin.api.json` and kind code.
+
+The generated `manifestdata.LocalPluginManifest()` constructs the declaration used by app setup from Go data.
+The `v0alpha1` version declares a rewrite to `v1alpha1`, with no generated types;
+runtime rewriting is not implemented yet.

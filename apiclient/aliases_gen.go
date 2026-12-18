@@ -134,11 +134,11 @@ func NewTypedClient[T runtime.Object, L resource.ListObject](cli resource.Client
 	return resourceclient.NewTypedClient[T, L](cli, kind)
 }
 
-// ParseKubernetesError calls [resourceclient.ParseKubernetesError].
+// ParseAPIError calls [resourceclient.ParseAPIError].
 //
 //go:fix inline
-func ParseKubernetesError(responseBytes []byte, statusCode int, err error) error {
-	return resourceclient.ParseKubernetesError(responseBytes, statusCode, err)
+func ParseAPIError(responseBytes []byte, statusCode int, err error) error {
+	return resourceclient.ParseAPIError(responseBytes, statusCode, err)
 }
 
 // QueryValues calls [resourceclient.QueryValues].

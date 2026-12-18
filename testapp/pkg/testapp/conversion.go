@@ -6,8 +6,8 @@ import (
 
 	"context"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1"
-	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
+	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1alpha1"
 )
 
 // Conversion converts widgets between v1alpha1, whose size is in centimetres, and v1, whose
