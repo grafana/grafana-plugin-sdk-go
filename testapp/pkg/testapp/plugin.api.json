@@ -1248,6 +1248,13 @@
       }
     ],
     "id": "testapp",
-    "name": "SDK test app"
+    "name": "SDK test app",
+    "runnable": [
+      {
+        "description": "Log and count a tick every 30 seconds.",
+        "name": "ticker"
+      }
+    ],
+    "server": true
   }
 }

@@ -33,12 +33,11 @@ type RunOpts struct {
 	// Serve v3 handlers in Handlers instead.
 	RegisterGRPCServices func(server *grpc.Server, authentication auth.Settings) error
 
-	// Targets defaults to GF_APP_TARGET, then "all" (gRPC and all runners).
-	// Named targets run only those runners. "none" runs only gRPC.
-	Targets []string
-
-	// Runners are selected by Targets and are canceled and joined on shutdown.
-	Runners []Runnable
+	// Runnables implement Manifest.Runnables, with exactly one implementation per name.
+	// They are selected by launch options or GF_APP_TARGET and are canceled and joined on shutdown.
+	// TODO: Allow each runnable to declare required permissions. Without a
+	// per-runnable declaration, it inherits the global CAP token.
+	Runnables []Runnable
 
 	// Healthy adds a process liveness check for /healthz and resource-less CheckHealth calls.
 	// Selected runners are also checked, even when Healthy is nil.
@@ -63,7 +62,9 @@ type RunOpts struct {
 // With gRPC, a returned error is logged without stopping the server. With named
 // targets, an error cancels the other runners and is returned by Run.
 type Runnable interface {
-	// Allows selectively starting background tasks
+	// Target names this task in Manifest.Runnables and selects it at launch.
+	// Use 1-15 lowercase letters, digits or hyphens, starting and ending with
+	// a letter or digit. The launch targets "all" and "none" are reserved.
 	Target() string
 
 	// Run the background task until its context is canceled. A returned error is logged.

@@ -21,7 +21,7 @@ func Build() error {
 }
 
 // Kinds regenerates the code for the kinds in this repository: it runs the codegen CLI in tools/
-// on kinds/ and kinds/pluginmanifest/, and on testapp/kinds/. It also writes
+// on both configurations in kinds/ and on testapp/kinds/. It also writes
 // the test app's embedded plugin.api.json. Each source contains its output configuration.
 func Kinds() error {
 	dir, err := os.MkdirTemp("", "grafana-plugin-sdk-")
@@ -33,8 +33,12 @@ func Kinds() error {
 	if err := sh.RunV("go", "-C", "tools", "build", "-o", cli, "./cmd/grafana-plugin-sdk"); err != nil {
 		return err
 	}
-	for _, source := range []string{"kinds", "kinds/pluginmanifest", "testapp/kinds"} {
-		if err := sh.RunV(cli, "generate", "--source", source); err != nil {
+	for _, target := range []struct{ source, config string }{
+		{"kinds", "config"},
+		{"kinds", "pluginManifestConfig"},
+		{"testapp/kinds", "config"},
+	} {
+		if err := sh.RunV(cli, "generate", "--source", target.source, "--config", target.config); err != nil {
 			return err
 		}
 	}
@@ -51,8 +55,9 @@ func testPluginManifest() error {
 		"apiVersion": "plugins.grafana.app/v1alpha1",
 		"kind":       "PluginManifest",
 		"spec": map[string]any{
-			"id": "testapp", "name": "SDK test app",
-			"apis": []jsontext.Value{raw},
+			"id": "testapp", "name": "SDK test app", "server": true,
+			"runnable": []map[string]string{{"name": "ticker", "description": "Log and count a tick every 30 seconds."}},
+			"apis":     []jsontext.Value{raw},
 		},
 	}
 	data, err := json.Marshal(manifest, json.Deterministic(true), jsontext.WithIndent("  "))

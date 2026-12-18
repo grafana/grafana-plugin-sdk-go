@@ -160,7 +160,7 @@ func newAppSDKSource() *source {
 		kubeConfig  = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
 		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
-		runners     = "Register background tasks in `RunOpts.Runners`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle."
+		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each name and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
 		manifestLoc = "Removed: `app.Manifest` holds only `ManifestData`. Use the generated `LocalManifest()` where manifest data is needed."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
 		noCRDs      = "CRDs are not in v3."
@@ -242,10 +242,10 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`plugin.Manifest`). Load plugin.api.json with `plugin.LoadManifest` or `plugin.ReadManifest`; owned groups must equal the ID or end in .ext.grafana.app.", "#background-work-and-health"),
-		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error). Set RunOpts.Manifest to the plugin manifest; use opts.Run() for an already-built configuration.", "#what-changes"),
+		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error). Set RunOpts.Manifest to the plugin manifest, with Server true for handlers and Runnables matching background tasks; use opts.Run() for an already-built configuration.", "#what-changes"),
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
-		rule(p+"/plugin.RunOption", ActionManual, "Options are fields of `plugin.RunOpts`, returned by the configure function passed to `plugin.Run`.", "#what-changes"),
-		rule(p+"/plugin.EnvVarTarget", ActionManual, "Set `RunOpts.Targets`, or `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
+		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by configure. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
+		rule(p+"/plugin.EnvVarTarget", ActionManual, "Pass `plugin.WithTargets(...)` to `plugin.Run` or `opts.Run`, or set `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
 		symbolMove("/plugin.TokenExchangeAudiences", "/app.TokenExchangeAudiences", "#imports"),
 		rule(p+"/plugin.NewLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),
 		rule(p+"/plugin.PluginLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),

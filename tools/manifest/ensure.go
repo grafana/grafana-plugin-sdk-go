@@ -73,7 +73,7 @@ func Ensure(pluginDir string, appManifestFiles ...string) error {
 	}
 	raw, err := json.Marshal(map[string]any{
 		"apiVersion": "plugins.grafana.app/v1alpha1", "kind": "PluginManifest",
-		"spec": map[string]any{"id": derived.ID, "name": derived.Name, "version": derived.Version, "apis": apis, "permissions": permissions},
+		"spec": map[string]any{"id": derived.ID, "name": derived.Name, "version": derived.Version, "server": derived.Server, "apis": apis, "permissions": permissions},
 	}, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return err

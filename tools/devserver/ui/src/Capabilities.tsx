@@ -34,6 +34,13 @@ export function Capabilities({ onTest }: { onTest: (endpoint: ManifestEndpoint) 
       </p>}
       {manifest?.exists && <>
         <p><strong>{manifest.name || manifest.id}</strong> <code>{manifest.id}</code> {manifest.version}</p>
+        <p><span className="badge">Server: {manifest.server ? 'enabled' : 'disabled'}</span></p>
+        {manifest.runnable.length > 0 && <>
+          <h3>Background tasks</h3>
+          <dl>{manifest.runnable.map((task) => <div key={task.name}>
+            <dt><code>{task.name}</code></dt><dd>{task.description}</dd>
+          </div>)}</dl>
+        </>}
         <p className="muted">
           Test opens a request editor with sample values; edit the resource and request before sending.
           CRUD and other API server operations are informational. Proxy routes run in Grafana.

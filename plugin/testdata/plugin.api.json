@@ -3,6 +3,8 @@
   "kind": "PluginManifest",
   "spec": {
     "id": "example-app",
+    "server": true,
+    "runnable": [{"name":"sync","description":"Synchronize remote data."}],
     "name": "Example",
     "version": "1.2.3",
     "apis": [

@@ -25,8 +25,22 @@ type Manifest struct {
 	Name    string
 	Version string
 	APIs    []app.ManifestData
+	// Server declares that the plugin provides a gRPC server. It must be true
+	// when RunOpts configures handlers or additional gRPC services.
+	Server bool
+	// Runnables declares the named tasks implemented by RunOpts.Runnables.
+	Runnables []ManifestRunnable
 	// Permissions preserves legacy IAM grants temporarily and may be replaced.
 	Permissions []Permission
+}
+
+// ManifestRunnable describes a background task available as a named run target.
+// Name must match the implementation's Runnable.Target.
+// TODO: Support required permissions per runnable; when unspecified, inherit
+// the global CAP token.
+type ManifestRunnable struct {
+	Name        string
+	Description string
 }
 
 // Permission is a legacy IAM action/scope grant. This temporary representation
@@ -40,6 +54,16 @@ type Permission struct {
 func (d Manifest) Validate() error {
 	if problems := validation.IsDNS1123Subdomain(d.ID); len(problems) > 0 {
 		return fmt.Errorf("invalid plugin ID %q: %s", d.ID, strings.Join(problems, "; "))
+	}
+	tasks := make(map[string]struct{}, len(d.Runnables))
+	for _, task := range d.Runnables {
+		if !validRunnerName(task.Name) {
+			return fmt.Errorf("invalid runnable name %q: use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved", task.Name)
+		}
+		if _, exists := tasks[task.Name]; exists {
+			return fmt.Errorf("duplicate runnable name %q", task.Name)
+		}
+		tasks[task.Name] = struct{}{}
 	}
 	seen := make(map[string]struct{}, len(d.APIs))
 	for i := range d.APIs {
@@ -120,12 +144,15 @@ func readManifestV1Alpha1(raw jsontext.Value) (Manifest, error) {
 	if spec.Apis == nil {
 		return Manifest{}, errors.New("PluginManifest spec.apis must be an array")
 	}
-	manifest := Manifest{ID: spec.Id, APIs: make([]app.ManifestData, 0, len(spec.Apis))}
+	manifest := Manifest{ID: spec.Id, Server: spec.Server, APIs: make([]app.ManifestData, 0, len(spec.Apis))}
 	if spec.Name != nil {
 		manifest.Name = *spec.Name
 	}
 	if spec.Version != nil {
 		manifest.Version = *spec.Version
+	}
+	for _, runnable := range spec.Runnable {
+		manifest.Runnables = append(manifest.Runnables, ManifestRunnable{Name: runnable.Name, Description: runnable.Description})
 	}
 	for _, permission := range spec.Permissions {
 		manifest.Permissions = append(manifest.Permissions, Permission{Action: permission.Action, Scope: permission.Scope})
@@ -217,3 +244,7 @@ var manifestJSONNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec 
 	}
 	return err
 }))
+
+func validRunnerName(name string) bool {
+	return len(name) < 16 && len(validation.IsDNS1123Label(name)) == 0 && name != TargetAll && name != TargetNone
+}

@@ -18,6 +18,7 @@ import (
 
 const (
 	apiAccessCheckName = "api-access"
+
 	// apiAccessRetryInterval is how long a failed token exchange is reported
 	// before it is tried again, so that readiness probes don't hammer the token
 	// exchange service.
@@ -27,6 +28,7 @@ const (
 	// serving an app plugin's API group. A token on behalf of a user carries only
 	// the user's permissions that it delegates, so it must delegate this one.
 	appAccessPermission = "plugins.app:access"
+
 	// pluginGroupSuffix ends the API groups of app plugins.
 	pluginGroupSuffix = ".ext.grafana.app"
 )

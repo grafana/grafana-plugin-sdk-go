@@ -164,7 +164,8 @@ warnings, or the error:
 ### Plugin manifest
 
 `--manifest` defaults to `src/plugin.api.json`. The capabilities panel lists API groups, versions,
-kinds and published endpoints, with the original document available below. Refresh reads the file
+kinds and published endpoints, plus the server flag and background task names and descriptions,
+with the original document available below. Manifests with `server: false` have no endpoint Test buttons. Refresh reads the file
 again. A missing or invalid file is shown in the panel and does not prevent other debugging.
 The dev server never derives or rewrites the manifest.
 

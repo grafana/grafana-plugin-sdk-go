@@ -67,8 +67,8 @@ func TestRunDirectHandlers(t *testing.T) {
 		return want
 	}
 	err := RunOpts{
-		Manifest: Manifest{ID: "example", APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
-		Runners:  []Runnable{runner},
+		Manifest:  Manifest{ID: "example", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}}, APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
+		Runnables: []Runnable{runner},
 	}.Run()
 
 	require.ErrorIs(t, err, want)
@@ -109,7 +109,7 @@ func TestRunRegisterServices(t *testing.T) {
 				return want
 			}
 			err := RunOpts{
-				Manifest: Manifest{ID: "example", APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
+				Manifest: Manifest{ID: "example", Server: true, APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
 				RegisterGRPCServices: func(server *grpc.Server, authentication auth.Settings) error {
 					got = authentication
 					healthpb.RegisterHealthServer(server, health.NewServer())
@@ -139,7 +139,7 @@ func TestRunRegisterServicesError(t *testing.T) {
 		return err
 	}
 	err := RunOpts{
-		Manifest:             Manifest{ID: "example"},
+		Manifest:             Manifest{ID: "example", Server: true},
 		RegisterGRPCServices: func(*grpc.Server, auth.Settings) error { return want },
 	}.Run()
 
@@ -195,7 +195,7 @@ func TestRunServerLifecycle(t *testing.T) {
 	}
 	go func() {
 		serverDone <- RunOpts{
-			Manifest: Manifest{ID: "test"},
+			Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}}},
 			Handlers: Handlers{
 				CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 					return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
@@ -203,7 +203,7 @@ func TestRunServerLifecycle(t *testing.T) {
 			},
 			Healthy: func(context.Context) error { return nil },
 			Ready:   func(context.Context) error { return errors.New("warming up") },
-			Runners: []Runnable{healthTestRunner{
+			Runnables: []Runnable{healthTestRunner{
 				testRunner: testRunner{"worker", func(ctx context.Context) error { close(started); <-ctx.Done(); close(stopped); return nil }},
 				check: func(context.Context) error {
 					if unhealthy.Load() {
@@ -315,14 +315,14 @@ func TestRunRunnerHealth(t *testing.T) {
 					}
 					return nil
 				}
-				opts := RunOpts{Manifest: Manifest{ID: "test"}, Targets: targets, Runners: runners}
+				opts := RunOpts{Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}, {Name: "other"}}}, Runnables: runners}
 				if !processHealthy {
 					opts.Healthy = func(ctx context.Context) error {
 						require.Same(t, t.Context(), ctx)
 						return processErr
 					}
 				}
-				require.NoError(t, opts.Run())
+				require.NoError(t, opts.Run(WithTargets(targets...)))
 			})
 		}
 	}
@@ -366,16 +366,16 @@ func TestRunNamedTargets(t *testing.T) {
 			previous := manage
 			t.Cleanup(func() { manage = previous })
 			manage = func(internalserve.Options) error { t.Fatal("runner target started gRPC"); return nil }
-			var targets []string
+			var options []LaunchOption
 			if source == "options" {
-				targets = []string{"worker"}
+				options = []LaunchOption{WithTargets("worker")}
 				t.Setenv(string(env.AppTarget), TargetAll)
 			}
 			var called atomic.Int32
-			err := RunOpts{Manifest: Manifest{ID: "test"}, Targets: targets, Runners: []Runnable{
+			err := RunOpts{Manifest: Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}, {Name: "other"}}}, Runnables: []Runnable{
 				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
 				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
-			}}.Run()
+			}}.Run(options...)
 
 			require.NoError(t, err)
 			require.Equal(t, int32(1), called.Load())
@@ -443,7 +443,7 @@ func TestRunCleansUpTracingOnAuthenticationFailure(t *testing.T) {
 	setupTracer = func(string) (func(), error) {
 		return func() { cleaned = true }, nil
 	}
-	require.Error(t, RunOpts{Manifest: Manifest{ID: "test"}}.Run())
+	require.Error(t, RunOpts{Manifest: Manifest{ID: "test", Server: true}}.Run())
 	require.True(t, cleaned)
 }
 
@@ -470,20 +470,23 @@ func TestRunOwnsCleanup(t *testing.T) {
 				return runErr
 			}
 			run = func(f func(context.Context) error) error { return f(t.Context()) }
-			config := RunOpts{Manifest: Manifest{ID: "test"}, Close: func() error { events = append(events, "close"); return closeErr }}
+			config := RunOpts{Manifest: Manifest{ID: "test", Server: true}, Close: func() error { events = append(events, "close"); return closeErr }}
+			var options []LaunchOption
 			switch mode {
 			case "server":
-				config.Runners = []Runnable{testRunner{"worker", func(ctx context.Context) error { <-ctx.Done(); events = append(events, "runner"); return ctx.Err() }}}
+				config.Manifest.Runnables = []ManifestRunnable{{Name: "worker"}}
+				config.Runnables = []Runnable{testRunner{"worker", func(ctx context.Context) error { <-ctx.Done(); events = append(events, "runner"); return ctx.Err() }}}
 			case "runner":
-				config.Targets = []string{"worker"}
-				config.Runners = []Runnable{testRunner{"worker", func(context.Context) error { events = append(events, "runner"); return runErr }}}
+				options = []LaunchOption{WithTargets("worker")}
+				config.Manifest.Runnables = []ManifestRunnable{{Name: "worker"}}
+				config.Runnables = []Runnable{testRunner{"worker", func(context.Context) error { events = append(events, "runner"); return runErr }}}
 			case "targets":
-				config.Targets = []string{"missing"}
+				options = []LaunchOption{WithTargets("missing")}
 			case "authentication":
 				t.Setenv(string(env.InsecureSkipAuthentication), "false")
 				t.Setenv(string(env.JWKS), "invalid JSON")
 			}
-			err := config.Run()
+			err := config.Run(options...)
 			require.ErrorIs(t, err, closeErr)
 			switch mode {
 			case "server", "runner":
@@ -534,12 +537,11 @@ func TestRunConfiguration(t *testing.T) {
 			err := Run(func() (RunOpts, error) {
 				calls++
 				return RunOpts{
-					Manifest: Manifest{ID: "test"},
-					Targets:  []string{target},
-					Runners:  []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
-					Close:    func() error { closes++; return nil },
+					Manifest:  Manifest{ID: "test", Server: true, Runnables: []ManifestRunnable{{Name: "worker"}}},
+					Runnables: []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
+					Close:     func() error { closes++; return nil },
 				}, nil
-			})
+			}, WithTargets(target))
 			require.Equal(t, 1, calls)
 			require.Equal(t, 1, closes)
 			if target == "worker" {
@@ -590,6 +592,63 @@ func TestRunInfoSkipsConstruction(t *testing.T) {
 			if fail {
 				require.ErrorIs(t, err, infoErr)
 			}
+		}
+	}
+}
+
+func TestRunManifestImplementationMismatch(t *testing.T) {
+	previousManage, previousRun := manage, run
+	t.Cleanup(func() { manage, run = previousManage, previousRun })
+	manage = func(internalserve.Options) error { t.Fatal("started server with mismatched manifest"); return nil }
+	run = func(func(context.Context) error) error {
+		t.Fatal("started runners with mismatched manifest")
+		return nil
+	}
+	for _, tc := range []struct {
+		name   string
+		config RunOpts
+		want   string
+	}{
+		{"route", RunOpts{Handlers: Handlers{CallRoute: &pluginproto.UnimplementedRouteServiceServer{}}}, "manifest.server"},
+		{"query", RunOpts{Handlers: Handlers{QueryChunkedData: &pluginproto.UnimplementedQueryChunkedDataServer{}}}, "manifest.server"},
+		{"health", RunOpts{Handlers: Handlers{CheckHealth: &pluginproto.UnimplementedHealthServiceServer{}}}, "manifest.server"},
+		{"admission", RunOpts{Handlers: Handlers{Admission: &pluginproto.UnimplementedAdmissionServiceServer{}}}, "manifest.server"},
+		{"conversion", RunOpts{Handlers: Handlers{Conversion: &pluginproto.UnimplementedConversionServiceServer{}}}, "manifest.server"},
+		{"extra services", RunOpts{RegisterGRPCServices: func(*grpc.Server, auth.Settings) error { return nil }}, "manifest.server"},
+		{"undeclared runner", RunOpts{Runnables: []Runnable{testRunner{name: "worker"}}}, "not declared"},
+		{"missing implementation", RunOpts{Manifest: Manifest{Runnables: []ManifestRunnable{{Name: "worker"}}}}, "no implementation"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(string(env.AppTarget), "all")
+			tc.config.Manifest.ID = "example"
+			closed := false
+			tc.config.Close = func() error { closed = true; return nil }
+			require.ErrorContains(t, tc.config.Run(), tc.want)
+			require.True(t, closed)
+		})
+	}
+}
+
+func TestRunWithoutServer(t *testing.T) {
+	oldManage, oldRun, oldTracer := manage, run, setupTracer
+	t.Cleanup(func() { manage, run, setupTracer = oldManage, oldRun, oldTracer })
+	manage = func(internalserve.Options) error { t.Fatal("server:false started gRPC"); return nil }
+	run = func(f func(context.Context) error) error { return f(t.Context()) }
+	setupTracer = func(string) (func(), error) { return func() {}, nil }
+	t.Setenv(string(env.JWKS), "invalid authentication is ignored")
+	t.Setenv(string(env.AppTarget), "all")
+	for _, withTask := range []bool{true, false} {
+		calls := 0
+		config := RunOpts{Manifest: Manifest{ID: "example"}}
+		if withTask {
+			config.Manifest.Runnables = []ManifestRunnable{{Name: "worker", Description: "Do background work."}}
+			config.Runnables = []Runnable{testRunner{"worker", func(context.Context) error { calls++; return nil }}}
+		}
+		require.NoError(t, config.Run())
+		if withTask {
+			require.Equal(t, 1, calls)
+		} else {
+			require.Zero(t, calls)
 		}
 	}
 }

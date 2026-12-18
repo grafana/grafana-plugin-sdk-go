@@ -1,18 +1,12 @@
-package pluginmanifest
+package kinds
 
-manifest: {
+pluginManifestDefinition: {
 	appName: "plugin-manifest"
 	groupOverride: "plugins.grafana.app"
 	versions: v1alpha1: {
 		codegen: ts: enabled: false
 		kinds: [pluginManifest]
 	}
-}
-
-config: {
-	codegen: goGenPath: "apis/plugins"
-	definitions: genManifest: false
-	kinds: grouping: "group"
 }
 
 pluginManifest: {
@@ -28,11 +22,21 @@ pluginManifest: {
 			spec: {[string]: _}
 			status?: {[string]: _}
 		}
+		#Runnable: {
+			name: string & =~"^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$" & !="all" & !="none"
+			description: string
+
+			// TODO, this could have permissions declared that are different than the server required permissions
+		}
 		spec: {
 			// ID identifies the plugin and its settings API group.
 			id: string
 			name?: string
 			version?: string
+			// Server declares that this plugin serves handlers over gRPC.
+			server: bool
+			// Named background tasks available for target selection.
+			runnable?: [...#Runnable]
 			// APIs declares the plugin ID group and groups ending in .ext.grafana.app.
 			apis: [...#API]
 			// Temporary legacy IAM grants; this representation may be replaced.

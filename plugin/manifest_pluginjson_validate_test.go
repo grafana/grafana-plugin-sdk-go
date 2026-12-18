@@ -67,3 +67,20 @@ func TestCompatibilityPreservesLegacySpecificRoutes(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, m.ValidatePluginJSON(strings.NewReader(source)))
 }
+
+func TestLegacyBackendRequiresServer(t *testing.T) {
+	for _, backend := range []string{"true", "false"} {
+		source := `{"id":"example-app","type":"app","backend":` + backend + `}`
+		m, err := DeriveManifestFromPluginJSON(strings.NewReader(source))
+		require.NoError(t, err)
+		require.Equal(t, backend == "true", m.Server)
+		require.Empty(t, m.Runnables)
+		require.NoError(t, m.ValidatePluginJSON(strings.NewReader(source)))
+		m.Server = false
+		if backend == "true" {
+			require.ErrorContains(t, m.ValidatePluginJSON(strings.NewReader(source)), "backend requires")
+		}
+		m.Server = true
+		require.NoError(t, m.ValidatePluginJSON(strings.NewReader(source)))
+	}
+}

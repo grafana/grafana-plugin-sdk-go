@@ -33,6 +33,9 @@ func (m Manifest) ValidatePluginJSON(r io.Reader) error {
 		return err
 	}
 	var errs []error
+	if legacy.Backend && !m.Server {
+		errs = append(errs, errors.New("plugin.json backend requires manifest.server to be true"))
+	}
 	for _, field := range []struct{ name, want, got string }{
 		{"id", legacy.ID, m.ID}, {"name", legacy.Name, m.Name}, {"info.version", legacy.Info.Version, m.Version},
 	} {

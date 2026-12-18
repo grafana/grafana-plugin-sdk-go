@@ -12,6 +12,8 @@ document, including its kinds, routes, roles and permissions.
     "id": "example-app",
     "name": "Example",
     "version": "1.0.0",
+    "server": true,
+    "runnable": [],
     "apis": [
       {
         "apiVersion": "apps.grafana.app/v1alpha2",
@@ -29,6 +31,34 @@ document, including its kinds, routes, roles and permissions.
 ```
 
 The plugin ID is required. Name and plugin release version are optional.
+`server` declares whether this plugin serves gRPC handlers. It must be true when
+`RunOpts.Handlers` or `RegisterGRPCServices` is configured. Omitted `server` loads
+as false; new documents should set it explicitly. With false, `all` runs only the
+background tasks, without a gRPC server. With no tasks, the process completes.
+
+`runnable` describes available background tasks, for example:
+
+```json
+"runnable": [{"name": "sync", "description": "Synchronize remote data."}]
+```
+
+These become `Manifest.Runnables` (`[]plugin.ManifestRunnable`). Each name must
+match exactly one `RunOpts.Runnables` implementation's `Runnable.Target()`, and every
+implementation must be declared. Names must be 1–15 lowercase letters, digits or
+hyphens, starting and ending with a letter or digit. `all` and `none` are reserved.
+The names are safe as filenames and labels. Descriptions explain what each task does.
+`runnable` declares available tasks. Select tasks at launch, independently of configuration:
+
+```go
+plugin.Run(configure, plugin.WithTargets("sync"))
+// Or, for an already constructed configuration:
+opts.Run(plugin.WithTargets("sync"))
+```
+
+Without a launch option, `GF_APP_TARGET` selects targets and defaults to `all`.
+`WithTargets()` explicitly selects all, ignoring the environment; when passed more
+than once, the last selection wins.
+
 `apis` is an array, which can be empty. Each group must equal the plugin ID
 (for its settings API) or be a valid DNS subdomain ending in `.ext.grafana.app`.
 Group names must be unique. Dependency groups in an AppManifest's permissions
@@ -73,6 +103,8 @@ Only use this temporary migration helper while the plugin has no
 an invalid modern manifest is an error, not a reason to fall back to plugin.json.
 The derivation helper accepts readers and cannot check files, so the caller
 must enforce this precedence.
+
+Legacy `backend` becomes `server`. Legacy files do not declare runnable tasks; add those explicitly.
 
 Use `plugin.DeriveManifestFromPluginJSON(reader)` with an open file or embedded data, and pass the returned manifest to `RunOpts.Manifest`.
 Only app plugins are supported.

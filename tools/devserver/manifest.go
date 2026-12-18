@@ -23,14 +23,21 @@ func WithManifestFile(filename string) Option {
 	return func(s *Server) { s.manifestFile = filename }
 }
 
+type manifestRunnableView struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
 type manifestView struct {
-	File     string            `json:"file"`
-	Exists   bool              `json:"exists"`
-	ID       string            `json:"id,omitempty"`
-	Name     string            `json:"name,omitempty"`
-	Version  string            `json:"version,omitempty"`
-	Document jsontext.Value    `json:"document,omitzero"`
-	APIs     []manifestAPIView `json:"apis"`
+	Server    bool                   `json:"server"`
+	Runnables []manifestRunnableView `json:"runnable"`
+	File      string                 `json:"file"`
+	Exists    bool                   `json:"exists"`
+	ID        string                 `json:"id,omitempty"`
+	Name      string                 `json:"name,omitempty"`
+	Version   string                 `json:"version,omitempty"`
+	Document  jsontext.Value         `json:"document,omitzero"`
+	APIs      []manifestAPIView      `json:"apis"`
 }
 type manifestAPIView struct {
 	Group     string             `json:"group"`
@@ -70,6 +77,11 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	view.Exists = true
+	view.Server = manifest.Server
+	view.Runnables = []manifestRunnableView{}
+	for _, task := range manifest.Runnables {
+		view.Runnables = append(view.Runnables, manifestRunnableView{Name: task.Name, Description: task.Description})
+	}
 	view.Document = raw
 	view.ID, view.Name, view.Version = manifest.ID, manifest.Name, manifest.Version
 	for _, api := range manifest.APIs {
@@ -78,6 +90,15 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 			if err != nil {
 				writeError(w, http.StatusUnprocessableEntity, err)
 				return
+			}
+			if !manifest.Server {
+				for i := range entry.Endpoints {
+					endpoint := &entry.Endpoints[i]
+					if endpoint.Tester != "" {
+						endpoint.Tester, endpoint.Request = "", nil
+						endpoint.Reason = "This manifest does not declare a plugin server."
+					}
+				}
 			}
 			view.APIs = append(view.APIs, entry)
 		}

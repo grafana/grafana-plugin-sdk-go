@@ -27,6 +27,8 @@ func TestManifestCapabilities(t *testing.T) {
 	var view manifestView
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
 	require.True(t, view.Exists)
+	require.True(t, view.Server)
+	require.Equal(t, []manifestRunnableView{{Name: "ticker", Description: "Log and count a tick every 30 seconds."}}, view.Runnables)
 	require.True(t, view.Document.IsValid())
 	seen := map[string]bool{}
 	for _, api := range view.APIs {
@@ -144,4 +146,29 @@ func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
 	kind := app.ManifestVersionKind{Kind: "Settings", Resource: "app", Scope: "Namespaced"}
 	object := manifestObject("example-app", "v1", kind)
 	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
+}
+
+func TestManifestWithoutServerHasNoTesters(t *testing.T) {
+	raw, err := os.ReadFile("../../testapp/pkg/testapp/plugin.api.json")
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"server": true`)
+	filename := filepath.Join(t.TempDir(), "plugin.api.json")
+	require.NoError(t, os.WriteFile(filename, []byte(strings.Replace(string(raw), `"server": true`, `"server": false`, 1)), 0600)) // #nosec G703 -- fixture inside t.TempDir.
+	s, err := New("localhost:1", WithManifestFile(filename))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	response := httptest.NewRecorder()
+	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+	require.Equal(t, http.StatusOK, response.Code)
+	var view manifestView
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
+	require.False(t, view.Server)
+	require.NotEmpty(t, view.APIs)
+	for _, api := range view.APIs {
+		for _, endpoint := range api.Endpoints {
+			require.Empty(t, endpoint.Tester)
+			require.Nil(t, endpoint.Request)
+			require.NotEmpty(t, endpoint.Reason)
+		}
+	}
 }

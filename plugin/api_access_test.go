@@ -305,7 +305,7 @@ func TestRunCAPReadiness(t *testing.T) {
 			}
 			manifest := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("get")}})
 			require.NoError(t, RunOpts{
-				Manifest: Manifest{ID: "test", APIs: []app.ManifestData{manifest}},
+				Manifest: Manifest{ID: "test", Server: true, APIs: []app.ManifestData{manifest}},
 				Ready:    func(context.Context) error { readyCalls++; return nil },
 			}.Run())
 		})

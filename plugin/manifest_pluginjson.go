@@ -53,7 +53,7 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (Manifest, error) {
 	}
 
 	manifest := Manifest{
-		ID: legacy.ID, Name: legacy.Name, Version: legacy.Info.Version,
+		ID: legacy.ID, Name: legacy.Name, Version: legacy.Info.Version, Server: legacy.Backend,
 		APIs: []app.ManifestData{{
 			AppName: legacy.ID, AppDisplayName: legacy.Name, Group: legacy.ID,
 			PreferredVersion: version.Name, Versions: []app.ManifestVersion{version},

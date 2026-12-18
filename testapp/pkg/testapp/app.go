@@ -49,7 +49,7 @@ func New() (plugin.RunOpts, error) {
 	if err != nil {
 		return plugin.RunOpts{}, err
 	}
-	config.Runners = []plugin.Runnable{newTicker()}
+	config.Runnables = []plugin.Runnable{newTicker()}
 	return config, nil
 }
 

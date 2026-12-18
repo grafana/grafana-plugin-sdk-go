@@ -26,6 +26,7 @@ manifest: {
 	}
 }
 
+// Keep AppManifest compatible with app-sdk while PluginManifest evolves independently.
 appManifestKind: {
 	kind: "AppManifest"
 	scope: "Cluster"

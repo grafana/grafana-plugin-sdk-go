@@ -34,6 +34,7 @@ func TestEnsureCreatesAndPreserves(t *testing.T) {
 	require.Contains(t, string(original), "9007199254740993")
 	m, err := plugin.ReadManifest(bytes.NewReader(original))
 	require.NoError(t, err)
+	require.True(t, m.Server)
 	require.Len(t, m.APIs, 2)
 	require.NoError(t, m.ValidatePluginJSON(strings.NewReader(legacyJSON)))
 	// Extra inputs must not be read or merged once the modern file exists.

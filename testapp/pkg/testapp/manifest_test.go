@@ -17,6 +17,8 @@ import (
 func TestEmbeddedPluginManifest(t *testing.T) {
 	config := newConfig(t)
 	require.Equal(t, Name, config.Manifest.ID)
+	require.True(t, config.Manifest.Server)
+	require.Equal(t, []plugin.ManifestRunnable{{Name: tickerName, Description: "Log and count a tick every 30 seconds."}}, config.Manifest.Runnables)
 	require.NoError(t, config.Manifest.Validate())
 	require.Len(t, config.Manifest.APIs, 1)
 	raw, err := os.ReadFile("../apis/definitions/testapp-manifest.json")
@@ -60,6 +62,7 @@ func TestLegacyPluginManifest(t *testing.T) {
 	manifest, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
 	require.NoError(t, err)
 	require.NoError(t, manifest.ValidatePluginJSON(bytes.NewReader(legacy)))
+	manifest.Runnables = config.Manifest.Runnables
 	config.Manifest = manifest
 	require.NoError(t, config.Manifest.Validate())
 	require.Equal(t, "testapp-app", config.Manifest.APIs[0].Group)

@@ -130,3 +130,13 @@ The query adapter requires the streaming `QueryChunkedData` signature; a v0 unar
   rewriting on the generated types. `plugin/plugintest` calls v3 handlers as a host does.
 - **Do not port the middleware.** If the plugin wraps handlers with its own middleware, write down what
   it does and report it. v3 does that work in interceptors, or not at all.
+
+### Server and runnable declarations
+
+Set `RunOpts.Manifest.Server` (`spec.server` in plugin.api.json) to true when registering
+handlers, including managed instances or legacy gRPC services. Declare each background task in
+`Manifest.Runnables` (`spec.runnable`), with its name and description. Every name must match
+one `Runnable.Target()` implementation in `RunOpts.Runnables`. Names use 1–15 lowercase letters,
+digits or hyphens, starting and ending with a letter or digit; `all` and `none` are reserved.
+When `server` is false, `all` runs background tasks only. Legacy derivation maps `backend` to
+`server`; add runnable declarations explicitly.

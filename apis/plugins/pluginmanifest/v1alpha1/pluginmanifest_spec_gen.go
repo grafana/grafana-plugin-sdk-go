@@ -3,6 +3,22 @@
 package v1alpha1
 
 // +k8s:openapi-gen=true
+type PluginManifestRunnable struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// NewPluginManifestRunnable creates a new PluginManifestRunnable object.
+func NewPluginManifestRunnable() *PluginManifestRunnable {
+	return &PluginManifestRunnable{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for PluginManifestRunnable.
+func (PluginManifestRunnable) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.plugins.pluginmanifest.v1alpha1.PluginManifestRunnable"
+}
+
+// +k8s:openapi-gen=true
 type PluginManifestAPI struct {
 	// Each group is an independently versioned AppManifest document.
 	ApiVersion string                 `json:"apiVersion"`
@@ -31,6 +47,10 @@ type PluginManifestSpec struct {
 	Id      string  `json:"id"`
 	Name    *string `json:"name,omitempty"`
 	Version *string `json:"version,omitempty"`
+	// Server declares that this plugin serves handlers over gRPC.
+	Server bool `json:"server"`
+	// Named background tasks available for target selection.
+	Runnable []PluginManifestRunnable `json:"runnable,omitempty"`
 	// APIs declares the plugin ID group and groups ending in .ext.grafana.app.
 	Apis []PluginManifestAPI `json:"apis"`
 	// Temporary legacy IAM grants; this representation may be replaced.
