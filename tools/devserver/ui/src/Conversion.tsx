@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ConversionResult, call, RequestFile } from './api';
+import { ConversionResult, call, RequestPreset, RequestFile } from './api';
 import { Diff } from './Diff';
 import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
@@ -10,12 +10,17 @@ export function Conversion({
   token,
   defaultRequest,
   files,
+  preset,
 }: {
   token: Token;
   defaultRequest?: string;
   files?: RequestFile[];
+  preset?: RequestPreset;
 }) {
   const [request, setRequest] = useStoredText('conversion.request');
+  useEffect(() => {
+    if (preset) setRequest(preset.text);
+  }, [preset, setRequest]);
   const { result, error, busy, run } = useCall();
   // sent are the objects that were sent, to diff the converted ones against.
   const [sent, setSent] = useState<unknown[]>([]);

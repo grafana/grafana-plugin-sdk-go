@@ -50,7 +50,7 @@ func TestRunDirectHandlers(t *testing.T) {
 	want := errors.New("server stopped")
 	manage = func(opts internalserve.Options) error {
 		require.Equal(t, "example", opts.PluginID)
-		require.Equal(t, []string{"example.grafana.app"}, opts.Authentication.Audiences)
+		require.Equal(t, []string{"example.ext.grafana.app"}, opts.Authentication.Audiences)
 		require.True(t, opts.Authentication.InsecureSkipAuthentication)
 		server := grpc.NewServer()
 		defer server.Stop()
@@ -67,8 +67,8 @@ func TestRunDirectHandlers(t *testing.T) {
 		return want
 	}
 	err := RunOpts{
-		PluginID: "example", Manifests: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
-		Runners: []Runnable{runner},
+		Manifest: Manifest{ID: "example", APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
+		Runners:  []Runnable{runner},
 	}.Run()
 
 	require.ErrorIs(t, err, want)
@@ -109,8 +109,7 @@ func TestRunRegisterServices(t *testing.T) {
 				return want
 			}
 			err := RunOpts{
-				PluginID:  "example",
-				Manifests: []app.Manifest{app.NewEmbeddedManifest(app.ManifestData{Group: "example.grafana.app"})},
+				Manifest: Manifest{ID: "example", APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
 				RegisterGRPCServices: func(server *grpc.Server, authentication auth.Settings) error {
 					got = authentication
 					healthpb.RegisterHealthServer(server, health.NewServer())
@@ -119,7 +118,7 @@ func TestRunRegisterServices(t *testing.T) {
 			}.Run()
 
 			require.ErrorIs(t, err, want)
-			require.Equal(t, []string{"example.grafana.app"}, got.Audiences)
+			require.Equal(t, []string{"example.ext.grafana.app"}, got.Audiences)
 			require.True(t, got.InsecureSkipAuthentication)
 			require.Equal(t, tc.requireToken, got.RequireAccessToken)
 		})
@@ -140,7 +139,7 @@ func TestRunRegisterServicesError(t *testing.T) {
 		return err
 	}
 	err := RunOpts{
-		PluginID:             "example",
+		Manifest:             Manifest{ID: "example"},
 		RegisterGRPCServices: func(*grpc.Server, auth.Settings) error { return want },
 	}.Run()
 
@@ -196,7 +195,7 @@ func TestRunServerLifecycle(t *testing.T) {
 	}
 	go func() {
 		serverDone <- RunOpts{
-			PluginID: "test",
+			Manifest: Manifest{ID: "test"},
 			Handlers: Handlers{
 				CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 					return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
@@ -316,7 +315,7 @@ func TestRunRunnerHealth(t *testing.T) {
 					}
 					return nil
 				}
-				opts := RunOpts{PluginID: "test", Targets: targets, Runners: runners}
+				opts := RunOpts{Manifest: Manifest{ID: "test"}, Targets: targets, Runners: runners}
 				if !processHealthy {
 					opts.Healthy = func(ctx context.Context) error {
 						require.Same(t, t.Context(), ctx)
@@ -347,24 +346,14 @@ func TestRunnerHealthErrors(t *testing.T) {
 
 func TestManifestGroups(t *testing.T) {
 	require.Empty(t, manifestGroups(nil))
-	require.Empty(t, manifestGroups([]app.Manifest{{}}))
-	manifests := []app.Manifest{
-		app.NewEmbeddedManifest(app.ManifestData{
-			Group: "first.app",
-			ExtraPermissions: &app.Permissions{
-				AccessKinds:          []app.KindPermission{{Group: "shared.app"}, {Group: ""}},
-				DelegatedAccessKinds: []app.KindPermission{{Group: "delegated.app"}},
-			},
-		}),
-		{},
-		app.NewEmbeddedManifest(app.ManifestData{Group: "first.app"}),
-		app.NewEmbeddedManifest(app.ManifestData{}),
-		app.NewEmbeddedManifest(app.ManifestData{
-			Group:            "second.app",
-			ExtraPermissions: &app.Permissions{AccessKinds: []app.KindPermission{{Group: "shared.app"}, {Group: "first.app"}}},
-		}),
+	manifests := []app.ManifestData{
+		{Group: "first.ext.grafana.app", ExtraPermissions: &app.Permissions{
+			AccessKinds:          []app.KindPermission{{Group: "shared.app"}},
+			DelegatedAccessKinds: []app.KindPermission{{Group: "delegated.app"}},
+		}},
+		{Group: "second.ext.grafana.app"},
 	}
-	require.Equal(t, []string{"first.app", "second.app"}, manifestGroups(manifests))
+	require.Equal(t, []string{"first.ext.grafana.app", "second.ext.grafana.app"}, manifestGroups(manifests))
 }
 
 func TestRunNamedTargets(t *testing.T) {
@@ -383,7 +372,7 @@ func TestRunNamedTargets(t *testing.T) {
 				t.Setenv(string(env.AppTarget), TargetAll)
 			}
 			var called atomic.Int32
-			err := RunOpts{PluginID: "test", Targets: targets, Runners: []Runnable{
+			err := RunOpts{Manifest: Manifest{ID: "test"}, Targets: targets, Runners: []Runnable{
 				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
 				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
 			}}.Run()
@@ -454,7 +443,7 @@ func TestRunCleansUpTracingOnAuthenticationFailure(t *testing.T) {
 	setupTracer = func(string) (func(), error) {
 		return func() { cleaned = true }, nil
 	}
-	require.Error(t, RunOpts{PluginID: "test"}.Run())
+	require.Error(t, RunOpts{Manifest: Manifest{ID: "test"}}.Run())
 	require.True(t, cleaned)
 }
 
@@ -481,7 +470,7 @@ func TestRunOwnsCleanup(t *testing.T) {
 				return runErr
 			}
 			run = func(f func(context.Context) error) error { return f(t.Context()) }
-			config := RunOpts{PluginID: "test", Close: func() error { events = append(events, "close"); return closeErr }}
+			config := RunOpts{Manifest: Manifest{ID: "test"}, Close: func() error { events = append(events, "close"); return closeErr }}
 			switch mode {
 			case "server":
 				config.Runners = []Runnable{testRunner{"worker", func(ctx context.Context) error { <-ctx.Done(); events = append(events, "runner"); return ctx.Err() }}}
@@ -545,9 +534,10 @@ func TestRunConfiguration(t *testing.T) {
 			err := Run(func() (RunOpts, error) {
 				calls++
 				return RunOpts{
-					Targets: []string{target},
-					Runners: []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
-					Close:   func() error { closes++; return nil },
+					Manifest: Manifest{ID: "test"},
+					Targets:  []string{target},
+					Runners:  []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
+					Close:    func() error { closes++; return nil },
 				}, nil
 			})
 			require.Equal(t, 1, calls)

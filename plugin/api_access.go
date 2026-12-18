@@ -208,13 +208,10 @@ func tokenGrants(permissions []string, group, resource, verb string) bool {
 }
 
 // serverReadiness combines policy checks for all manifests with the plugin's check.
-func serverReadiness(manifests []app.Manifest, ready func(context.Context) error) func(context.Context) error {
+func serverReadiness(manifests []app.ManifestData, ready func(context.Context) error) func(context.Context) error {
 	var checks []*apiAccessCheck
 	for _, manifest := range manifests {
-		if manifest.ManifestData == nil {
-			continue
-		}
-		if check := newAPIAccessCheck(*manifest.ManifestData); check != nil {
+		if check := newAPIAccessCheck(manifest); check != nil {
 			checks = append(checks, check)
 		}
 	}

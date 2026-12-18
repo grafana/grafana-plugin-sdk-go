@@ -1,0 +1,119 @@
+package plugin
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+)
+
+func TestLoadManifest(t *testing.T) {
+	d, err := LoadManifest("testdata/plugin.api.json")
+	require.NoError(t, err)
+	require.Equal(t, "example-app", d.ID)
+	require.Equal(t, "Example", d.Name)
+	require.Equal(t, "1.2.3", d.Version)
+	require.Len(t, d.APIs, 2)
+	require.Equal(t, []string{"example-app", "example.ext.grafana.app"}, manifestGroups(d.APIs))
+	require.Equal(t, "v1", d.APIs[0].Versions[0].Name)
+	require.Equal(t, []app.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []app.KindPermissionAction{"get"}}}, d.APIs[1].ExtraPermissions.AccessKinds)
+	require.Equal(t, []app.KindPermission{{Group: "other.ext.grafana.app", Resource: "widgets", Actions: []app.KindPermissionAction{"list"}}}, d.APIs[1].ExtraPermissions.DelegatedAccessKinds)
+
+	raw, err := os.ReadFile("testdata/plugin.api.json")
+	require.NoError(t, err)
+	fromReader, err := ReadManifest(bytes.NewReader(raw))
+	require.NoError(t, err)
+	require.Equal(t, d, fromReader)
+
+	_, err = LoadManifest(filepath.Join(t.TempDir(), "plugin.api.json"))
+	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestManifestValidation(t *testing.T) {
+	for _, group := range []string{"example-app", "example.ext.grafana.app", "nested.example.ext.grafana.app"} {
+		require.NoError(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: group}}}).Validate())
+	}
+	for _, group := range []string{"", "other-app", "example.grafana.app", "ext.grafana.app", ".ext.grafana.app", "*.ext.grafana.app", "UPPER.ext.grafana.app", "example.ext.grafana.app.evil", "a..ext.grafana.app"} {
+		t.Run(group, func(t *testing.T) {
+			require.Error(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: group}}}).Validate())
+		})
+	}
+	require.Error(t, (Manifest{}).Validate())
+	require.ErrorContains(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: "example-app"}, {Group: "example-app"}}}).Validate(), "duplicate group")
+	require.Error(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: "example-app", PreferredVersion: "missing"}}}).Validate())
+}
+
+func TestReadManifestErrors(t *testing.T) {
+	raw, err := os.ReadFile("testdata/plugin.api.json")
+	require.NoError(t, err)
+	for _, tc := range []struct{ name, from, to, message string }{
+		{"plugin version", "plugins.grafana.app/v1alpha1", "plugins.grafana.app/v9", "unsupported PluginManifest apiVersion"},
+		{"manifest version", "apps.grafana.app/v1alpha2", "apps.grafana.app/v9", "unsupported AppManifest apiVersion"},
+		{"plugin kind", "PluginManifest", "SomethingElse", "expected PluginManifest"},
+		{"manifest kind", "AppManifest", "SomethingElse", "expected AppManifest"},
+		{"ownership", "example.ext.grafana.app", "other.grafana.app", "must match plugin ID"},
+		{"duplicate group", "example.ext.grafana.app", "example-app", "duplicate group"},
+		{"bad property", `"name": "Example"`, `"name": 42`, "unmarshal"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, err := ReadManifest(strings.NewReader(strings.ReplaceAll(string(raw), tc.from, tc.to)))
+			require.ErrorContains(t, err, tc.message)
+			require.Equal(t, Manifest{}, d)
+		})
+	}
+	for _, input := range []string{"", "null", "[]", "{}", string(raw) + "{}",
+		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":null}`,
+		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app"}}`,
+		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","apis":[null]}}`,
+	} {
+		_, err := ReadManifest(strings.NewReader(input))
+		require.Error(t, err, input)
+	}
+}
+
+func TestRunRejectsManifestBeforeStartup(t *testing.T) {
+	oldTracer := setupTracer
+	t.Cleanup(func() { setupTracer = oldTracer })
+	setupTracer = func(string) (func(), error) { t.Fatal("invalid manifest reached startup"); return nil, nil }
+	closeErr := errors.New("cleanup")
+	err := (RunOpts{
+		Manifest: Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: "foreign.grafana.app"}}},
+		Close:    func() error { return closeErr },
+	}).Run()
+	require.ErrorContains(t, err, "must match plugin ID")
+	require.ErrorIs(t, err, closeErr)
+}
+
+func TestReadManifestPreservesProxy(t *testing.T) {
+	const input = `{
+		"apiVersion":"plugins.grafana.app/v1alpha1", "kind":"PluginManifest",
+		"spec":{"id":"example-app","apis":[{
+			"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest",
+			"spec":{"appName":"example-app","group":"example-app","versions":[{
+				"name":"v1","kinds":[],"openapi":{"paths":{"/proxy":{"post":{
+					"operationId":"proxy","responses":{"200":{"description":"OK"}},
+					"x-grafana-proxy":{"url":"https://example.com","reqAction":"example:read",
+						"headers":[{"name":"X-Key","content":"{{ .SecureJsonData.key }}"}],
+						"body":{"number":9007199254740993,"template":"{{ .JsonData.value }}"}}
+				}}}}
+			}]}
+		}]}
+	}`
+	manifest, err := ReadManifest(strings.NewReader(input))
+	require.NoError(t, err)
+	operation := manifest.APIs[0].Versions[0].OpenAPI.Paths["/proxy"].Post
+	target, found, err := routes.ProxyTargetFromOperation(operation)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, "example:read", target.ReqAction)
+	require.Equal(t, "{{ .SecureJsonData.key }}", target.Headers[0].Content)
+	require.Contains(t, string(target.Body), "9007199254740993")
+	require.Contains(t, string(target.Body), "{{ .JsonData.value }}")
+}

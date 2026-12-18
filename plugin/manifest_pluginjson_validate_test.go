@@ -1,0 +1,69 @@
+package plugin
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"k8s.io/kube-openapi/pkg/spec3"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+)
+
+const compatibleLegacy = `{"id":"example-app","name":"Example","type":"app","info":{"version":"1.0"},"iam":{"permissions":[{"action":"dashboards:read","scope":"dashboards:*"}]},"routes":[{"path":"api/*","method":"GET","url":"https://upstream.example.com","reqRole":"Admin"}]}`
+
+func TestManifestValidatePluginJSON(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*Manifest)
+		want   string
+	}{
+		{"unchanged", func(*Manifest) {}, ""},
+		{"identity", func(m *Manifest) { m.ID = "other-app" }, "ID"},
+		{"name", func(m *Manifest) { m.Name = "Different" }, "name"},
+		{"version", func(m *Manifest) { m.Version = "2.0" }, "info.version"},
+		{"IAM", func(m *Manifest) { m.Permissions = nil }, "missing action"},
+		{"missing API", func(m *Manifest) { m.APIs = nil }, "settings API"},
+		{"missing route", func(m *Manifest) { m.APIs[0].Versions[0].OpenAPI.Paths = nil }, "missing"},
+		{"changed target", func(m *Manifest) {
+			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/api/{path:*}"].Get.Extensions[routes.ExtensionProxy] = routes.ProxyTarget{URL: "https://other.example.com", ReqRole: "Admin"}
+		}, "conflicts"},
+		{"changed access", func(m *Manifest) {
+			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/api/{path:*}"].Get.Extensions[routes.ExtensionProxy] = routes.ProxyTarget{URL: "https://upstream.example.com"}
+		}, "conflicts"},
+		{"additional route", func(m *Manifest) {
+			op := legacyOperation("extra")
+			op.AddExtension(routes.ExtensionProxy, routes.ProxyTarget{URL: "https://other.example.com"})
+			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/extra"] = spec3.PathProps{Get: op}
+		}, ""},
+		{"encoded shadowing route", func(m *Manifest) {
+			op := legacyOperation("shadow")
+			op.AddExtension(routes.ExtensionProxy, routes.ProxyTarget{URL: "https://other.example.com"})
+			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/%61pi/special"] = spec3.PathProps{Get: op}
+		}, "conflicts"},
+		{"shadowing route", func(m *Manifest) {
+			op := legacyOperation("shadow")
+			op.AddExtension(routes.ExtensionProxy, routes.ProxyTarget{URL: "https://other.example.com"})
+			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/api/special"] = spec3.PathProps{Get: op}
+		}, "conflicts"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, err := DeriveManifestFromPluginJSON(strings.NewReader(compatibleLegacy))
+			require.NoError(t, err)
+			tc.change(&m)
+			err = m.ValidatePluginJSON(strings.NewReader(compatibleLegacy))
+			if tc.want == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestCompatibilityPreservesLegacySpecificRoutes(t *testing.T) {
+	source := `{"id":"example-app","type":"app","routes":[{"path":"api/special","url":"https://special.example.com"},{"path":"api/*","url":"https://default.example.com"}]}`
+	m, err := DeriveManifestFromPluginJSON(strings.NewReader(source))
+	require.NoError(t, err)
+	require.NoError(t, m.ValidatePluginJSON(strings.NewReader(source)))
+}

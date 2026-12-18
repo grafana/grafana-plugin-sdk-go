@@ -146,7 +146,7 @@ the adapter returns `Unimplemented`. A missing parent without a direct handler i
 `InvalidArgument`. Factory errors propagate without falling back.
 
 The [test app](../testapp/pkg/testapp/app.go) registers widget instances: it decodes
-each cached widget revision once, scoped to `testapp.grafana.app/widgets`, while its app-level hello and echo routes remain direct.
+each cached widget revision once, scoped to `testapp.ext.grafana.app/widgets`, while its app-level hello and echo routes remain direct.
 Its settings health handler stays direct and never invokes the widget factory.
 
 For dev-server health and query inputs, set `"resourceType": "settings"` (or the

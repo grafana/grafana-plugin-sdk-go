@@ -88,9 +88,9 @@ same `routes.Parse` result and with the same operation names:
 
 ```go
 const (
-	GetHelloPattern       = "GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/hello"
-	EchoPattern           = "POST /apis/testapp.grafana.app/v1/echo"
-	DescribeWidgetPattern = "GET /apis/testapp.grafana.app/v1/namespaces/{namespace}/widgets/{name}/describe"
+	GetHelloPattern       = "GET /apis/testapp.ext.grafana.app/v1/namespaces/{namespace}/hello"
+	EchoPattern           = "POST /apis/testapp.ext.grafana.app/v1/echo"
+	DescribeWidgetPattern = "GET /apis/testapp.ext.grafana.app/v1/namespaces/{namespace}/widgets/{name}/describe"
 )
 
 type RouteHandlers struct {

@@ -72,6 +72,7 @@ type Server struct {
 	route          pluginproto.RouteServiceClient
 	signer         jose.Signer
 	requestsDir    string
+	manifestFile   string
 	renderer       renderer
 }
 
@@ -133,6 +134,7 @@ func (s *Server) Close() error {
 //
 //	GET  /api/status      whether the plugin is reachable and serving
 //	GET  /api/defaults    sample requests, and access token claims
+//	GET  /api/manifest    the plugin manifest and capabilities (see WithManifestFile)
 //	GET  /api/files       the request files (see WithRequestsDir)
 //	POST /api/health      calls HealthService.CheckHealth
 //	POST /api/metrics     calls MetricsService.CollectMetrics
@@ -153,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	mux.HandleFunc("GET /api/defaults", handleDefaults)
 	mux.HandleFunc("GET /api/files", s.handleFiles)
+	mux.HandleFunc("GET /api/manifest", s.handleManifest)
 	mux.HandleFunc("POST /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/metrics", s.handleMetrics)
 	mux.HandleFunc("POST /api/admission", s.handleAdmission)

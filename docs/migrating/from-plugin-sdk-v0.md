@@ -56,6 +56,15 @@ For both apps and datasources, call `plugin.Run(configure)`, where `configure` r
 dependencies and owns `RunOpts.Close`, including when configuration returns an error.
 Return the partially built options with that error so their registered cleanup runs.
 Use `opts.Run()` when the configuration is already constructed.
+Set `RunOpts.Manifest` to a `plugin.Manifest` loaded explicitly from `plugin.api.json` with
+`plugin.LoadManifest` or `plugin.ReadManifest`. It supplies the required plugin ID and owned groups;
+groups must equal the ID or end in `.ext.grafana.app`. For an existing app plugin that does not yet ship `plugin.api.json`,
+`plugin.DeriveManifestFromPluginJSON(pluginReader)`
+converts its legacy definition. Append any additional AppManifest data to
+`manifest.APIs` manually, then validate the result.
+This is a temporary migration helper; callers must ensure that no
+`plugin.api.json` is available. Never fall back after a modern manifest fails to load.
+See [Plugin manifests](../plugin-manifest.md).
 
 v0 discovers an instance's `Dispose()` method. v3 calls the `Instance.Close` callback
 returned by the factory; it does not discover `Dispose()` on a handler. Wire existing

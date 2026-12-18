@@ -1,0 +1,166 @@
+package plugin
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"k8s.io/kube-openapi/pkg/spec3"
+	"k8s.io/kube-openapi/pkg/validation/spec"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+)
+
+const legacySettingsRoot = "/namespaces/{namespace}/app/{name}"
+
+var legacyMethods = []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
+
+func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, error) {
+	paths := make(map[string]spec3.PathProps)
+	if legacy.Backend {
+		for _, suffix := range []string{"/resources", "/resources/{path:*}"} {
+			props := spec3.PathProps{}
+			for _, method := range legacyMethods {
+				operation := legacyOperation("The plugin's resource response")
+				if strings.Contains(suffix, "{") {
+					operation.Parameters = []*spec3.Parameter{legacyPathParameter("path")}
+				}
+				*legacyOperationSlot(&props, method) = operation
+			}
+			paths[legacySettingsRoot+suffix] = props
+		}
+	}
+	for i, route := range legacy.Routes {
+		if route == nil {
+			return nil, fmt.Errorf("plugin.json routes[%d] must be an object", i)
+		}
+		path, parameters, err := legacyProxyPath(route.Path)
+		if err != nil {
+			return nil, fmt.Errorf("plugin.json routes[%d]: %w", i, err)
+		}
+		methods, err := legacyProxyMethods(route.Method)
+		if err != nil {
+			return nil, fmt.Errorf("plugin.json routes[%d]: %w", i, err)
+		}
+		key := legacySettingsRoot + "/proxy" + path
+		props := paths[key]
+		for _, method := range methods {
+			slot := legacyOperationSlot(&props, method)
+			if *slot != nil {
+				continue // plugin.json uses the first declaration for this path and method.
+			}
+			operation := legacyOperation("The proxied response")
+			operation.OperationId = "legacyProxy" + strconv.Itoa(i) + method
+			operation.Parameters = parameters
+			operation.AddExtension(routes.ExtensionProxy, route.ProxyTarget)
+			target, _, err := routes.ProxyTargetFromOperation(operation)
+			if err != nil {
+				return nil, fmt.Errorf("plugin.json routes[%d]: %w", i, err)
+			}
+			operation.Extensions[routes.ExtensionProxy] = *target
+			*slot = operation
+		}
+		paths[key] = props
+		if !strings.HasSuffix(path, "{path:*}") {
+			alias := props
+			for method, op := range routes.Operations(&props) {
+				copy := *op
+				copy.OperationId += "TrailingSlash"
+				*legacyOperationSlot(&alias, method) = &copy
+			}
+			paths[key+"/"] = alias
+		}
+	}
+	version := app.ManifestVersion{
+		Name: "v0alpha1", Kinds: []app.ManifestVersionKind{{Kind: "Settings", Resource: "app", Scope: "Namespaced"}},
+		OpenAPI: app.ManifestVersionOpenAPI{Paths: paths},
+	}
+	parsed, problems := routes.Parse(version, routes.Options{})
+	if len(problems) > 0 {
+		return nil, fmt.Errorf("plugin.json routes: %w", problems[0])
+	}
+	if err := verifyLegacyProxyRoutes(legacy.Routes, parsed); err != nil {
+		return nil, err
+	}
+	return paths, nil
+}
+
+func legacyOperation(description string) *spec3.Operation {
+	return &spec3.Operation{
+		Responses: &spec3.Responses{
+			Default: &spec3.Response{Description: description},
+		},
+	}
+}
+
+func legacyPathParameter(name string) *spec3.Parameter {
+	return &spec3.Parameter{
+		Name: name, In: "path", Required: true, Schema: spec.StringProperty(),
+	}
+}
+
+// legacyProxyPath accepts literal segments, :parameters and wildcards. Names
+// are positional so equivalent patterns merge and cannot shadow namespace/name.
+func legacyProxyPath(path string) (string, []*spec3.Parameter, error) {
+	path = strings.TrimSuffix(strings.TrimPrefix(path, "/"), "/")
+	if path == "" {
+		return "", nil, errors.New("proxy path must not be empty")
+	}
+	segments := strings.Split(path, "/")
+	var parameters []*spec3.Parameter
+	for i, segment := range segments {
+		switch {
+		case segment == "*" || strings.HasPrefix(segment, ":"):
+			if segment != "*" && !legacyParameterName(segment[1:]) {
+				return "", nil, fmt.Errorf("unsupported proxy parameter %q", segment)
+			}
+			name := "param" + strconv.Itoa(i)
+			segments[i] = "{" + name + "}"
+			if segment == "*" && i == len(segments)-1 {
+				name, segments[i] = "path", "{path:*}"
+			}
+			parameters = append(parameters, legacyPathParameter(name))
+		case segment == "" || segment == "." || segment == ".." || strings.ContainsAny(segment, ":*?(){}\\#% \t\r\n"):
+			return "", nil, fmt.Errorf("unsupported proxy path segment %q", segment)
+		}
+	}
+	return "/" + strings.Join(segments, "/"), parameters, nil
+}
+
+func legacyParameterName(name string) bool {
+	if name == "" || name == "int" || name == "string" {
+		return false
+	}
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func legacyProxyMethods(method string) ([]string, error) {
+	if method == "" || method == "*" {
+		return slices.DeleteFunc(slices.Clone(legacyMethods), func(m string) bool { return m == http.MethodHead }), nil
+	}
+
+	if slices.Contains(legacyMethods, method) {
+		return []string{method}, nil
+	}
+	return nil, fmt.Errorf("unsupported proxy method %q", method)
+}
+
+func legacyOperationSlot(props *spec3.PathProps, method string) **spec3.Operation {
+	return map[string]**spec3.Operation{
+		http.MethodGet: &props.Get, http.MethodHead: &props.Head, http.MethodPost: &props.Post,
+		http.MethodPut: &props.Put, http.MethodPatch: &props.Patch, http.MethodDelete: &props.Delete,
+		http.MethodOptions: &props.Options,
+	}[method]
+}

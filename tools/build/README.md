@@ -21,3 +21,17 @@ var Default = build.BuildAll
 ```
 
 https://magefile.org/importing/
+
+App backend builds create a missing `src/plugin.api.json` or validate an existing
+one against `src/plugin.json` before compilation. Existing files are never
+rewritten. `Config.PluginJSONPath` selects a different directory.
+
+Set `Config.AppManifestFiles` in your before-build callback to append generated
+AppManifest files during initial creation, for example
+`[]string{"src/app-sdk-manifest.json"}`. Generate those files first. They remain
+on disk for older consumers.
+
+For frontend packaging, run `grafana-plugin-sdk manifest --plugin-dir src`
+before bundling, adding `--app-manifest src/app-sdk-manifest.json` when needed.
+This uses the same step as the Mage targets. Derivation currently supports app
+plugins only; other plugin types retain their existing build behavior.

@@ -6,7 +6,6 @@ import (
 	"google.golang.org/grpc"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 )
 
@@ -14,13 +13,10 @@ import (
 // Only configured services are registered.
 // Metrics are always collected from prometheus.DefaultGatherer.
 type RunOpts struct {
-	// PluginID defaults to the ID compiled into the binary's build info.
-	PluginID string
-
-	// Manifests adds API-group audiences to the plugin ID for authentication.
-	// In server mode, its extra permissions must be covered by the CAP policy before readiness.
-	// Signing keys and local-development authentication settings come from the environment.
-	Manifests []app.Manifest
+	// Manifest declares the plugin identity and its owned API groups. Load it
+	// from plugin.api.json with LoadManifest or ReadManifest, or construct it in Go.
+	// Group permissions must be covered by the CAP policy before server readiness.
+	Manifest Manifest
 
 	// The backend hooks
 	Handlers Handlers

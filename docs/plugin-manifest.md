@@ -1,0 +1,172 @@
+# Plugin manifests
+
+`plugin.api.json` describes the plugin and the API groups it owns. Its kind is
+`PluginManifest`. Each group is a complete, independently versioned `AppManifest`
+document, including its kinds, routes, roles and permissions.
+
+```json
+{
+  "apiVersion": "plugins.grafana.app/v1alpha1",
+  "kind": "PluginManifest",
+  "spec": {
+    "id": "example-app",
+    "name": "Example",
+    "version": "1.0.0",
+    "apis": [
+      {
+        "apiVersion": "apps.grafana.app/v1alpha2",
+        "kind": "AppManifest",
+        "spec": {
+          "appName": "example-app",
+          "appDisplayName": "Example API",
+          "group": "example.ext.grafana.app",
+          "versions": [{"name": "v1", "served": true, "kinds": []}]
+        }
+      }
+    ]
+  }
+}
+```
+
+The plugin ID is required. Name and plugin release version are optional.
+`apis` is an array, which can be empty. Each group must equal the plugin ID
+(for its settings API) or be a valid DNS subdomain ending in `.ext.grafana.app`.
+Group names must be unique. Dependency groups in an AppManifest's permissions
+are not owned groups and do not have this restriction.
+
+Load the file explicitly during configuration:
+
+```go
+func configure() (plugin.RunOpts, error) {
+    manifest, err := plugin.LoadManifest("plugin.api.json")
+    if err != nil {
+        return plugin.RunOpts{}, err
+    }
+    return plugin.RunOpts{Manifest: manifest}, nil // Add handlers and runners here.
+}
+```
+
+For an embedded file, use `//go:embed plugin.api.json` on a `[]byte` variable,
+then call `plugin.ReadManifest(bytes.NewReader(manifestJSON))`. The test app
+uses this approach; `mage kinds` regenerates its embedded file.
+
+Go code can construct `plugin.Manifest` directly. Its `APIs` is a slice of
+`app.ManifestData`; generated manifests provide this through
+`LocalManifest().ManifestData`. `Run` validates either form before starting
+tracing, handlers or runners. It uses the ID and group names for authentication,
+and every group's extra permissions for server readiness checks. It does not
+load files implicitly or infer the ID from build info. Version and build-info
+requests still return before configuration is constructed.
+
+The loader converts versioned files into the runtime `plugin.Manifest` type.
+Currently it accepts `plugins.grafana.app/v1alpha1` and embedded
+`apps.grafana.app/v1alpha2` documents. Unsupported versions fail explicitly.
+Future PluginManifest versions get their own CUE schema, generated types and
+conversion; AppManifest versions evolve independently. The plugin's release
+`spec.version` and each group's served API versions are separate from these
+document format versions.
+
+## Temporary migration from plugin.json
+
+Only use this temporary migration helper while the plugin has no
+`plugin.api.json`. Once that file exists, use `LoadManifest` or `ReadManifest`;
+an invalid modern manifest is an error, not a reason to fall back to plugin.json.
+The derivation helper accepts readers and cannot check files, so the caller
+must enforce this precedence.
+
+Use `plugin.DeriveManifestFromPluginJSON(reader)` with an open file or embedded data, and pass the returned manifest to `RunOpts.Manifest`.
+Only app plugins are supported.
+
+Conversion declares the plugin ID as an API group with a `v0alpha1`
+namespaced `app` resource of kind `Settings`. Its fixed name is `instance`,
+its spec accepts arbitrary settings, and it supports secure values and health.
+Backend plugins also get resource routes. Proxy routes retain their targets,
+templates and method declarations. Unsupported path patterns and overlapping
+patterns whose forwarding behavior cannot be preserved return errors.
+Literal paths, named parameters and intermediate wildcards get explicit
+trailing-slash aliases, so both forms are served without redirects or subtree
+matching. Conversion probes the generated ServeMux patterns against the
+supported legacy matching rules. Compatible wildcard and overlapping routes are
+accepted; routes that change the upstream target or forwarded suffix fail.
+Explicit HEAD declarations take precedence over GET fallback. OPTIONS operations
+are retained in the published OpenAPI document.
+
+A proxy host must call `routes.MatchProxyPath(route, request.URL.EscapedPath())`
+after selecting a route, with a path relative to the API version. If it returns
+false, return not found. Otherwise append its decoded suffix to the upstream
+path. This preserves legacy wildcard behavior, including ignoring one trailing
+slash and rejecting an empty tail. It does not perform the upstream request.
+
+Legacy `iam.permissions` action/scope grants are preserved in
+`plugin.Manifest.Permissions`. This representation is temporary and may be
+replaced. Versioned PluginManifest files can declare the same grants in
+`spec.permissions`. These grants are declarations for Grafana; they do not
+become AppManifest kind permissions or SDK readiness checks. AppManifest is
+unchanged. Other legacy UI metadata and role definitions are not converted.
+
+
+When loading embedded AppManifest documents, the loader moves deprecated
+version and kind routes into `OpenAPI.Paths` and clears the old route fields.
+Existing OpenAPI paths are authoritative: when present, legacy routes and their
+schemas are discarded. Otherwise, legacy schemas move into components, with
+existing component schemas taking precedence. AppManifest types and their
+standalone conversion remain unchanged.
+
+
+## Additional APIs
+
+Derivation reads only plugin.json. Append independently loaded or generated
+AppManifest data to the result explicitly:
+
+```go
+manifest, err := plugin.DeriveManifestFromPluginJSON(pluginJSONReader)
+if err != nil {
+    return err
+}
+manifest.APIs = append(manifest.APIs, additionalAPI)
+return manifest.Validate()
+```
+
+Here `additionalAPI` is an `app.ManifestData`. Group ownership and uniqueness
+rules still apply. Derivation does not merge or override the generated settings
+API with another AppManifest.
+
+Loading is strict: errors return no usable manifest. AppManifest v1alpha1,
+v0 PluginSchema files, plugin discovery and deployment metadata are not loaded.
+
+## Build-time preparation
+
+For app plugins, the Mage backend build targets prepare
+`src/plugin.api.json` before compiling (or use `Config.PluginJSONPath`).
+An existing file is loaded and checked against plugin.json, without rewriting
+it. Invalid or incompatible files fail the build; they never trigger derivation.
+
+When the file is absent, the build derives the settings API from plugin.json,
+appends any files explicitly listed in `Config.AppManifestFiles`, validates the
+result, and publishes plugin.api.json atomically. Existing app-sdk-manifest.json
+files are kept. Their generation remains the responsibility of the existing
+codegen step; run it before manifest preparation.
+
+Other build systems, including frontend-only builds, can run:
+
+```sh
+grafana-plugin-sdk manifest --plugin-dir src \
+  --app-manifest src/app-sdk-manifest.json
+```
+
+Omit `--app-manifest` when no additional AppManifest exists, or repeat it for
+multiple APIs. These inputs are used only on first creation. Once plugin.api.json
+exists, maintain it explicitly; subsequent builds validate it.
+
+The same step is available as
+`tools/v3/manifest.Ensure(pluginDir, appManifestFiles...)`.
+Schedule it before frontend packaging so both JSON files are bundled.
+
+`Manifest.ValidatePluginJSON(reader)` checks app identity, legacy IAM grants,
+the settings API, and required route shapes and methods (including HEAD fallback).
+Additional APIs and routes are allowed. Added routes intersecting legacy routes
+must retain their proxy configuration, authorization checks and forwarded suffix.
+The comparison is conservative: replacing a legacy route with differently shaped
+routes is not accepted merely because sampled requests happen to match.
+Other plugin.json metadata, including UI fields and executable information, is
+not represented by this compatibility check.

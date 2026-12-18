@@ -22,6 +22,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/build/utils"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/pluginjson"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 )
 
@@ -112,6 +113,12 @@ func getBuildBackendCmdInfo(cfg Config) (Config, []string, error) {
 	pluginJSONPath := defaultPluginJSONPath
 	if cfg.PluginJSONPath != "" {
 		pluginJSONPath = cfg.PluginJSONPath
+	}
+	// Legacy derivation currently supports app plugins only.
+	if kind, err := pluginjson.GetStringValueFromJSON(filepath.Join(pluginJSONPath, "plugin.json"), "type"); err == nil && kind == "app" {
+		if err := manifest.Ensure(pluginJSONPath, cfg.AppManifestFiles...); err != nil {
+			return cfg, nil, err
+		}
 	}
 	exePath, err := getExecutableNameForPlugin(cfg.OS, cfg.Arch, pluginJSONPath)
 	if err != nil {

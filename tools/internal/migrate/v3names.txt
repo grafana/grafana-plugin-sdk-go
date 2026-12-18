@@ -732,12 +732,17 @@ github.com/grafana/grafana-plugin-sdk-go/v3/metrics
 github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CallRouteHandlerFunc
 	CheckHealthHandlerFunc
+	DeriveManifestFromPluginJSON	func(r io.Reader) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
 	Handlers
 	HealthCheckHandler
 	Instance
 	InstanceFactoryFunc
 	InstanceOption
+	LoadManifest	func(filename string) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
+	Manifest
+	Permission
 	QueryChunkedDataHandlerFunc
+	ReadManifest	func(r io.Reader) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
 	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) error
 	RunOpts
 	Runnable
@@ -886,6 +891,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	ExtensionLongRunning
 	ExtensionProxy
 	IsLongRunning	func(op *k8s.io/kube-openapi/pkg/spec3.Operation) bool
+	MatchProxyPath	func(route github.com/grafana/grafana-plugin-sdk-go/v3/routes.Route, escapedPath string) (suffix string, matched bool)
 	NameParameter
 	NamespaceParameter
 	NamespacedPrefix

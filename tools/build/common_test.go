@@ -386,3 +386,21 @@ func createPluginJSON(t *testing.T, pluginDir string, executable string) {
 	err = f.Close()
 	require.NoError(t, err)
 }
+
+func TestBuildPreparesPluginAPIManifest(t *testing.T) {
+	dir := t.TempDir()
+	legacy := []byte(`{"id":"example-app","type":"app","name":"Example","backend":true,"executable":"gpx_example"}`)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), legacy, 0600))
+	cfg := newBuildConfig("linux", "amd64")
+	cfg.PluginJSONPath = dir
+	_, _, err := getBuildBackendCmdInfo(cfg)
+	require.NoError(t, err)
+	target := filepath.Join(dir, "plugin.api.json")
+	require.FileExists(t, target)
+	require.NoError(t, os.WriteFile(target, []byte("invalid manifest"), 0600))
+	_, _, err = getBuildBackendCmdInfo(cfg)
+	require.Error(t, err)
+	data, err := os.ReadFile(target) // #nosec G304 -- target is inside t.TempDir.
+	require.NoError(t, err)
+	require.Equal(t, "invalid manifest", string(data))
+}

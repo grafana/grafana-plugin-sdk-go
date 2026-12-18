@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QueryChunk, RequestFile } from './api';
+import { QueryChunk, RequestPreset, RequestFile } from './api';
 import { FilePicker } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
 import { StreamHead, Token, TokenHint, TokenSent, pretty, useStoredText, useStream } from './shared';
@@ -11,12 +11,17 @@ export function Query({
   token,
   defaultRequest,
   files,
+  preset,
 }: {
   token: Token;
   defaultRequest?: string;
   files?: RequestFile[];
+  preset?: RequestPreset;
 }) {
   const [request, setRequest] = useStoredText('query.request');
+  useEffect(() => {
+    if (preset) setRequest(preset.text);
+  }, [preset, setRequest]);
   const { chunks, result, error, busy, startedAt, run, cancel } = useStream<QueryChunk>('/api/query');
   const [selected, setSelected] = useState<number>();
 

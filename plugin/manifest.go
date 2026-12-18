@@ -1,0 +1,219 @@
+package plugin
+
+import (
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/kube-openapi/pkg/spec3"
+
+	appv1alpha2 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+)
+
+// Manifest declares a plugin's properties and the API groups it owns.
+// ReadManifest converts plugin.api.json; DeriveManifestFromPluginJSON converts legacy app plugin.json.
+type Manifest struct {
+	ID      string
+	Name    string
+	Version string
+	APIs    []app.ManifestData
+	// Permissions preserves legacy IAM grants temporarily and may be replaced.
+	Permissions []Permission
+}
+
+// Permission is a legacy IAM action/scope grant. This temporary representation
+// may be replaced as plugin permissions evolve.
+type Permission struct {
+	Action string
+	Scope  string
+}
+
+// Validate checks the plugin identity, group ownership and manifest declarations.
+func (d Manifest) Validate() error {
+	if problems := validation.IsDNS1123Subdomain(d.ID); len(problems) > 0 {
+		return fmt.Errorf("invalid plugin ID %q: %s", d.ID, strings.Join(problems, "; "))
+	}
+	seen := make(map[string]struct{}, len(d.APIs))
+	for i := range d.APIs {
+		manifest := &d.APIs[i]
+		group := manifest.Group
+		if problems := validation.IsDNS1123Subdomain(group); len(problems) > 0 {
+			return fmt.Errorf("invalid group %q: %s", group, strings.Join(problems, "; "))
+		}
+		prefix, external := strings.CutSuffix(group, pluginGroupSuffix)
+		if group != d.ID && (!external || prefix == "") {
+			return fmt.Errorf("group %q must match plugin ID %q or end in %s", group, d.ID, pluginGroupSuffix)
+		}
+		if _, exists := seen[group]; exists {
+			return fmt.Errorf("duplicate group %q", group)
+		}
+		seen[group] = struct{}{}
+		if err := manifest.Validate(); err != nil {
+			return fmt.Errorf("group %q: %w", group, err)
+		}
+	}
+	return nil
+}
+
+// LoadManifest reads a plugin.api.json file. Run does not discover or load files.
+func LoadManifest(filename string) (Manifest, error) {
+	f, err := os.Open(filename) // #nosec G304 -- the caller selects the manifest.
+	if err != nil {
+		return Manifest{}, fmt.Errorf("load plugin manifest %q: %w", filename, err)
+	}
+	defer func() { _ = f.Close() }()
+	manifest, err := ReadManifest(f)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("%s: %w", filename, err)
+	}
+	return manifest, nil
+}
+
+// ReadManifest reads one versioned PluginManifest, including from an embedded
+// plugin.api.json. Each group is a versioned AppManifest document. Unsupported
+// PluginManifest and AppManifest versions are rejected independently.
+func ReadManifest(r io.Reader) (Manifest, error) {
+	var envelope struct {
+		APIVersion string         `json:"apiVersion"`
+		Kind       string         `json:"kind"`
+		Spec       jsontext.Value `json:"spec"`
+	}
+	if err := json.UnmarshalRead(r, &envelope); err != nil {
+		return Manifest{}, fmt.Errorf("read plugin.api.json: %w", err)
+	}
+	if envelope.Kind != "PluginManifest" {
+		return Manifest{}, fmt.Errorf("expected PluginManifest, got kind %q", envelope.Kind)
+	}
+	var manifest Manifest
+	var err error
+	switch envelope.APIVersion {
+	case pluginv1alpha1.GroupVersion.String():
+		manifest, err = readManifestV1Alpha1(envelope.Spec)
+	default:
+		err = fmt.Errorf("unsupported PluginManifest apiVersion %q", envelope.APIVersion)
+	}
+	if err == nil {
+		err = manifest.Validate()
+	}
+	if err != nil {
+		return Manifest{}, err
+	}
+	return manifest, nil
+}
+
+func readManifestV1Alpha1(raw jsontext.Value) (Manifest, error) {
+	var spec pluginv1alpha1.PluginManifestSpec
+	// Group specs are open JSON objects until their own version is selected.
+	// Preserve numbers while passing them to that version's AppManifest decoder.
+	err := json.Unmarshal(raw, &spec, manifestJSONNumbers)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("read PluginManifest spec: %w", err)
+	}
+	if spec.Apis == nil {
+		return Manifest{}, errors.New("PluginManifest spec.apis must be an array")
+	}
+	manifest := Manifest{ID: spec.Id, APIs: make([]app.ManifestData, 0, len(spec.Apis))}
+	if spec.Name != nil {
+		manifest.Name = *spec.Name
+	}
+	if spec.Version != nil {
+		manifest.Version = *spec.Version
+	}
+	for _, permission := range spec.Permissions {
+		manifest.Permissions = append(manifest.Permissions, Permission{Action: permission.Action, Scope: permission.Scope})
+	}
+	for i, group := range spec.Apis {
+		converted, err := readAppManifest(group)
+		if err != nil {
+			return Manifest{}, fmt.Errorf("apis[%d]: %w", i, err)
+		}
+		manifest.APIs = append(manifest.APIs, converted)
+	}
+	return manifest, nil
+}
+
+func readAppManifest(group pluginv1alpha1.PluginManifestAPI) (app.ManifestData, error) {
+	if group.Kind != "AppManifest" {
+		return app.ManifestData{}, fmt.Errorf("expected AppManifest, got kind %q", group.Kind)
+	}
+	if group.Spec == nil {
+		return app.ManifestData{}, errors.New("AppManifest spec is required")
+	}
+	switch group.ApiVersion {
+	case appv1alpha2.GroupVersion.String():
+		data, err := json.Marshal(group.Spec)
+		if err != nil {
+			return app.ManifestData{}, err
+		}
+		var spec appv1alpha2.AppManifestSpec
+		if err := json.Unmarshal(data, &spec, manifestJSONNumbers); err != nil {
+			return app.ManifestData{}, err
+		}
+		converted, err := spec.ToManifestData()
+		if err != nil {
+			return app.ManifestData{}, err
+		}
+		// kube-openapi's decoder represents extension numbers as float64.
+		// Keep the original declarations, including proxy bodies and templates.
+		for i, version := range spec.Versions {
+			if version.Openapi != nil {
+				preserveOperationExtensions(converted.Versions[i].OpenAPI.Paths, version.Openapi.Paths)
+			}
+			if version.Routes != nil {
+				preserveOperationExtensions(converted.Versions[i].Routes.Namespaced, version.Routes.Namespaced) //nolint:staticcheck // Legacy AppManifest routes still decode.
+				preserveOperationExtensions(converted.Versions[i].Routes.Cluster, version.Routes.Cluster)       //nolint:staticcheck // Legacy AppManifest routes still decode.
+			}
+			for j, kind := range version.Kinds {
+				preserveOperationExtensions(converted.Versions[i].Kinds[j].Routes, kind.Routes)
+			}
+		}
+		for i := range converted.Versions {
+			normalizeManifestRoutes(&converted.Versions[i])
+		}
+		return converted, nil
+	default:
+		return app.ManifestData{}, fmt.Errorf("unsupported AppManifest apiVersion %q", group.ApiVersion)
+	}
+}
+
+func preserveOperationExtensions(paths map[string]spec3.PathProps, source map[string]any) {
+	for path, props := range paths {
+		rawPath, _ := source[path].(map[string]any)
+		for method, operation := range map[string]*spec3.Operation{
+			"get": props.Get, "put": props.Put, "post": props.Post, "delete": props.Delete,
+			"options": props.Options, "head": props.Head, "patch": props.Patch, "trace": props.Trace,
+		} {
+			if operation == nil {
+				continue
+			}
+			rawOperation, _ := rawPath[method].(map[string]any)
+			for name, value := range rawOperation {
+				if strings.HasPrefix(name, "x-") {
+					if operation.Extensions == nil {
+						operation.Extensions = make(map[string]any)
+					}
+					operation.Extensions[name] = value
+				}
+			}
+		}
+	}
+}
+
+var manifestJSONNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec *jsontext.Decoder, value *any) error {
+	if dec.PeekKind() != '0' {
+		return errors.ErrUnsupported
+	}
+	number, err := dec.ReadValue()
+	if err == nil {
+		*value = jsonv1.Number(number)
+	}
+	return err
+}))

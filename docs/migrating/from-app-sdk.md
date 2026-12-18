@@ -110,8 +110,10 @@ starts only gRPC. Runners must return when canceled. With named targets, `Run` r
 all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
-Authentication uses the environment and the plugin ID from `RunOpts.PluginID` or build info.
-Supply manifests in `RunOpts.Manifests` to accept their served API groups.
+Authentication uses the environment and `RunOpts.Manifest`, a `plugin.Manifest` containing the plugin ID
+and owned groups. Load `plugin.api.json` with `plugin.LoadManifest`, or embed it and call
+`plugin.ReadManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
+see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ## Objects and metadata

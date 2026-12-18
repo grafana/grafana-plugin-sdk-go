@@ -10,7 +10,7 @@ import (
 
 // schema is unexported to prevent accidental overwrites
 var (
-	schemaDataSource = resource.NewSimpleSchema("testapp.grafana.app", "v1", NewDataSource(), &DataSourceList{}, resource.WithKind("DataSource"),
+	schemaDataSource = resource.NewSimpleSchema("testapp.ext.grafana.app", "v1", NewDataSource(), &DataSourceList{}, resource.WithKind("DataSource"),
 		resource.WithResource("datasources"), resource.WithNamespaced(true))
 	kindDataSource = resource.Kind{
 		Schema: schemaDataSource,

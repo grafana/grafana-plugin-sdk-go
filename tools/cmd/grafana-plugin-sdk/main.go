@@ -47,6 +47,7 @@ func main() {
 
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(generateCmd)
+	rootCmd.AddCommand(newManifestCmd())
 	rootCmd.AddCommand(devCmd)
 	rootCmd.AddCommand(newOpenAPICmd())
 	rootCmd.AddCommand(newFixCmd())

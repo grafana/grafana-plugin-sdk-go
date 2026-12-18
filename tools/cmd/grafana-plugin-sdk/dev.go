@@ -21,6 +21,7 @@ const (
 	devPluginAdminAddressFlag = "plugin-admin-address"
 	devRunFlag                = "run"
 	devRequestsFlag           = "requests"
+	devManifestFlag           = "manifest"
 )
 
 var devCmd = &cobra.Command{
@@ -40,6 +41,10 @@ each kind: token, health, query, route, admission and conversion. Their JSON
 string values can use the environment, as ${{ .Env.API_KEY }}, which dev fills
 in when it sends the request. --requests is relative to the same directory.
 
+The capabilities panel reads --manifest (src/plugin.api.json by default), relative
+to the same directory. It opens request editors for plugin endpoints; CRUD requires
+an external API server.
+
 dev listens on localhost only, and the plugin skips authentication: the access
 token is built from claims you edit in the page.`,
 	Example: `  grafana-plugin-sdk dev
@@ -57,6 +62,7 @@ token is built from claims you edit in the page.`,
 }
 
 func setupDevCmd() {
+	devCmd.Flags().String(devManifestFlag, "src/plugin.api.json", "Plugin manifest displayed in the capabilities UI")
 	devCmd.Flags().String(devAddressFlag, devserver.DefaultAddress, "Address the dev server listens on (localhost only)")
 	devCmd.Flags().String(devPluginAddressFlag, devserver.DefaultPluginAddress, "The plugin's gRPC address, its GF_PLUGIN_SERVER_ADDRESS (localhost only)")
 	devCmd.Flags().String(devPluginAdminAddressFlag, devserver.DefaultPluginAdminAddress, "The plugin's admin address, its GF_PLUGIN_ADMIN_ADDRESS")
@@ -96,7 +102,14 @@ func runDev(cmd *cobra.Command, args []string) error {
 		requestsDir = filepath.Join(dir, requestsDir)
 	}
 
-	server, err := devserver.New(pluginAddress, devserver.WithRequestsDir(requestsDir))
+	manifestFile, err := cmd.Flags().GetString(devManifestFlag)
+	if err != nil {
+		return err
+	}
+	if !filepath.IsAbs(manifestFile) {
+		manifestFile = filepath.Join(dir, manifestFile)
+	}
+	server, err := devserver.New(pluginAddress, devserver.WithRequestsDir(requestsDir), devserver.WithManifestFile(manifestFile))
 	if err != nil {
 		return err
 	}

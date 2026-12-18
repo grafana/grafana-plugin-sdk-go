@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capabilities } from './Capabilities';
 import { Admission } from './Admission';
-import { CallResult, Defaults, RequestFile, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
+import { CallResult, Defaults, ManifestEndpoint, ManifestTester, RequestPreset, RequestFile, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
 import { Conversion } from './Conversion';
 import { FilePicker, RequestFiles, defaultFile, useFiles } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
@@ -13,6 +14,24 @@ const metricsRefreshInterval = 5000;
 
 export function App() {
   const status = useStatus();
+  const [tab, setTab] = useState<'api' | 'handlers'>('api');
+  const [selection, setSelection] = useState<{ tester: ManifestTester; preset: RequestPreset }>();
+  const selectCapability = (endpoint: ManifestEndpoint) => {
+    const tester = endpoint.tester;
+    if (!tester) return;
+    setTab('handlers');
+    setSelection((previous) => ({
+      tester,
+      preset: { text: pretty(endpoint.request), revision: (previous?.preset.revision ?? 0) + 1 },
+    }));
+  };
+  useEffect(() => {
+    if (!selection) return;
+    const editor = document.getElementById(`tester-${selection.tester}`);
+    editor?.focus({ preventScroll: true });
+    editor?.scrollIntoView({ behavior: 'smooth' });
+  }, [selection]);
+
   const [defaults, setDefaults] = useState<{
     request: string;
     query: string;
@@ -74,37 +93,100 @@ export function App() {
         <StatusBadge status={status} />
       </header>
       {status?.state === 'UNREACHABLE' && <StartHint status={status} />}
-      {defaultsError && <p className="error">{defaultsError}</p>}
-      <section>
-        <h2>Access token</h2>
-        <p className="muted">
-          Sent with every call. The plugin runs with authentication skipped, so it gets the identity these claims
-          describe. Strings can take values from the environment, as <code>{'${{ .Env.NAME }}'}</code>.
-        </p>
-        <JSONEditor
-          label="Claims"
-          value={tokenText ?? ''}
-          onChange={setTokenText}
-          onReset={start && (() => setTokenText(start.accessToken))}
-          disabled={!sendToken}
-          extra={
-            <>
-              <FilePicker files={files.files?.files.token} value={tokenText} onLoad={(f) => setTokenText(f.content)} />
-              <label className="check">
-                <input type="checkbox" checked={sendToken} onChange={(e) => setSendToken(e.target.checked)} />
-                Send a token
-              </label>
-            </>
-          }
-        />
-      </section>
-      <HealthCheck token={token} defaultRequest={start?.request} files={files.files?.files.health} />
-      <Query token={token} defaultRequest={start?.query} files={files.files?.files.query} />
-      <Route token={token} defaultRequest={start?.route} files={files.files?.files.route} />
-      <Admission token={token} defaultRequest={start?.admission} files={files.files?.files.admission} />
-      <Conversion token={token} defaultRequest={start?.conversion} files={files.files?.files.conversion} />
-      <Metrics token={token} />
-      <RequestFiles files={files.files} error={files.error} onRefresh={files.refresh} />
+      <div className="tabs" role="tablist" aria-label="Dev server views">
+        {(['api', 'handlers'] as const).map((name) => (
+          <button
+            key={name}
+            id={`tab-${name}`}
+            role="tab"
+            aria-selected={tab === name}
+            aria-controls={`panel-${name}`}
+            tabIndex={tab === name ? 0 : -1}
+            onClick={() => setTab(name)}
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const next = event.key === 'Home' ? 'api' : event.key === 'End' ? 'handlers'
+                : name === 'api' ? 'handlers' : 'api';
+              setTab(next);
+              document.getElementById(`tab-${next}`)?.focus();
+            }}
+          >
+            {name === 'api' ? 'API' : 'Handlers'}
+          </button>
+        ))}
+      </div>
+      <div id="panel-api" role="tabpanel" aria-labelledby="tab-api" hidden={tab !== 'api'}>
+        <Capabilities onTest={selectCapability} />
+      </div>
+      <div id="panel-handlers" role="tabpanel" aria-labelledby="tab-handlers" hidden={tab !== 'handlers'}>
+        {defaultsError && <p className="error">{defaultsError}</p>}
+        <section>
+          <h2>Access token</h2>
+          <p className="muted">
+            Sent with every call. The plugin runs with authentication skipped, so it gets the identity these claims
+            describe. Strings can take values from the environment, as <code>{'${{ .Env.NAME }}'}</code>.
+          </p>
+          <JSONEditor
+            label="Claims"
+            value={tokenText ?? ''}
+            onChange={setTokenText}
+            onReset={start && (() => setTokenText(start.accessToken))}
+            disabled={!sendToken}
+            extra={
+              <>
+                <FilePicker files={files.files?.files.token} value={tokenText} onLoad={(f) => setTokenText(f.content)} />
+                <label className="check">
+                  <input type="checkbox" checked={sendToken} onChange={(e) => setSendToken(e.target.checked)} />
+                  Send a token
+                </label>
+              </>
+            }
+          />
+        </section>
+        <div id="tester-health" tabIndex={-1}>
+          <HealthCheck
+            preset={selection?.tester === 'health' ? selection.preset : undefined}
+            token={token}
+            defaultRequest={start?.request}
+            files={files.files?.files.health}
+          />
+        </div>
+        <div id="tester-query" tabIndex={-1}>
+          <Query
+            preset={selection?.tester === 'query' ? selection.preset : undefined}
+            token={token}
+            defaultRequest={start?.query}
+            files={files.files?.files.query}
+          />
+        </div>
+        <div id="tester-route" tabIndex={-1}>
+          <Route
+            preset={selection?.tester === 'route' ? selection.preset : undefined}
+            token={token}
+            defaultRequest={start?.route}
+            files={files.files?.files.route}
+          />
+        </div>
+        <div id="tester-admission" tabIndex={-1}>
+          <Admission
+            preset={selection?.tester === 'admission' ? selection.preset : undefined}
+            token={token}
+            defaultRequest={start?.admission}
+            files={files.files?.files.admission}
+          />
+        </div>
+        <div id="tester-conversion" tabIndex={-1}>
+          <Conversion
+            preset={selection?.tester === 'conversion' ? selection.preset : undefined}
+            token={token}
+            defaultRequest={start?.conversion}
+            files={files.files?.files.conversion}
+          />
+        </div>
+        <Metrics token={token} />
+        <RequestFiles files={files.files} error={files.error} onRefresh={files.refresh} />
+      </div>
     </div>
   );
 }
@@ -165,12 +247,17 @@ function HealthCheck({
   token,
   defaultRequest,
   files,
+  preset,
 }: {
   token: Token;
   defaultRequest?: string;
   files?: RequestFile[];
+  preset?: RequestPreset;
 }) {
   const [request, setRequest] = useStoredText('health.request');
+  useEffect(() => {
+    if (preset) setRequest(preset.text);
+  }, [preset, setRequest]);
   const { result, error, busy, run } = useCall();
 
   useEffect(() => {

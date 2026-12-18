@@ -7,7 +7,8 @@ config: {
 		goGenPath: "apis"
 	}
 	definitions: {
-		path: "apis/definitions"
+		// The SDK uses generated Go types, not a deployable app manifest.
+		genManifest: false
 	}
 	kinds: {
 		grouping: "group"

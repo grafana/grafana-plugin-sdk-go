@@ -127,12 +127,12 @@ func TestCheckHealth(t *testing.T) {
 	c := serve(t)
 	ctx := context.Background()
 
-	res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
+	res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.ext.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.Contains(t, res.GetMessage(), "nobody")
 
-	res, err = c.health.CheckHealth(c.as(t, ctx, "alice", "default"), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
+	res, err = c.health.CheckHealth(c.as(t, ctx, "alice", "default"), pluginproto.CheckHealthRequest_builder{Resource: pluginproto.ResourceObject_builder{Group: new("testapp.ext.grafana.app"), Version: new("v1"), Namespace: new("default")}.Build()}.Build())
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.JSONEq(t, `{"namespace":"default","user":"alice","amplitude":1}`, string(res.GetJsonDetails()))
@@ -193,11 +193,11 @@ func TestCheckHealthUpstream(t *testing.T) {
 
 // settingsObject is the app's settings object in the default namespace, with jsonData.
 func settingsObject(jsonData string) *pluginproto.ResourceObject {
-	raw := `{"apiVersion": "testapp.grafana.app/v0alpha1", "kind": "Settings",
+	raw := `{"apiVersion": "testapp.ext.grafana.app/v0alpha1", "kind": "Settings",
 		"metadata": {"name": "instance", "namespace": "default", "resourceVersion": "7"},
 		"spec": {"enabled": true, "jsonData": ` + jsonData + `}}`
 	return pluginproto.ResourceObject_builder{
-		Group:     new("testapp.grafana.app"),
+		Group:     new("testapp.ext.grafana.app"),
 		Version:   new("v0alpha1"),
 		Kind:      new("Settings"),
 		Namespace: new("default"),
@@ -309,7 +309,7 @@ func TestRoutes(t *testing.T) {
 		code, body := c.callRoute(t, c.as(t, ctx, "alice", "default"), pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Path: new("hello"), Method: new("GET"),
-			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
+			Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/hello"),
 		}.Build())
 		require.Equal(t, int32(200), code, string(body))
 		require.JSONEq(t, `{"message":"Hello, alice!","namespace":"default","user":"alice"}`, string(body))
@@ -317,7 +317,7 @@ func TestRoutes(t *testing.T) {
 		_, body = c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Path: new("hello"), Method: new("GET"),
-			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello?name=Bob"),
+			Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/hello?name=Bob"),
 		}.Build())
 		require.Contains(t, string(body), `"Hello, Bob!"`)
 	})
@@ -326,7 +326,7 @@ func TestRoutes(t *testing.T) {
 		code, body := c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version,
 			Path: new("echo"), Method: new("POST"),
-			Url:  new("/apis/testapp.grafana.app/v1/echo"),
+			Url:  new("/apis/testapp.ext.grafana.app/v1/echo"),
 			Body: []byte(`{"message":"ping"}`),
 		}.Build())
 		require.Equal(t, int32(200), code, string(body))
@@ -335,7 +335,7 @@ func TestRoutes(t *testing.T) {
 		code, _ = c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version,
 			Path: new("echo"), Method: new("POST"),
-			Url:  new("/apis/testapp.grafana.app/v1/echo"),
+			Url:  new("/apis/testapp.ext.grafana.app/v1/echo"),
 			Body: []byte(`not json`),
 		}.Build())
 		require.Equal(t, int32(400), code)
@@ -350,7 +350,7 @@ func TestRoutes(t *testing.T) {
 				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge, "blue", "round"),
 			}.Build(),
 			Path: new("describe"), Method: new("GET"),
-			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
+			Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/widgets/w1/describe"),
 		}.Build())
 		require.Equal(t, int32(200), code, string(body))
 		require.JSONEq(t, `{"description":"w1 is a large widget titled \"Gizmo\", tagged blue, round."}`, string(body))
@@ -360,7 +360,7 @@ func TestRoutes(t *testing.T) {
 		code, _ := c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),
 			Path: new("nope"), Method: new("GET"),
-			Url: new("/apis/testapp.grafana.app/v1/namespaces/default/nope"),
+			Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/nope"),
 		}.Build())
 		require.Equal(t, int32(404), code)
 	})
@@ -372,7 +372,7 @@ func TestMetrics(t *testing.T) {
 	c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
 		Path: new("hello"), Method: new("GET"),
-		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/hello"),
+		Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/hello"),
 	}.Build())
 
 	c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
@@ -382,7 +382,7 @@ func TestMetrics(t *testing.T) {
 			Resource: new("widgets"), Name: new("metrics-widget"), Rv: new("1"),
 			Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge),
 		}.Build(),
-		Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/metrics-widget/describe"),
+		Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/widgets/metrics-widget/describe"),
 	}.Build())
 
 	res, err := c.metrics.CollectMetrics(ctx, &pluginproto.CollectMetricsRequest{})
@@ -391,7 +391,7 @@ func TestMetrics(t *testing.T) {
 	require.Contains(t, text, `testapp_route_calls_total{route="hello"}`)
 	require.Contains(t, text, "# TYPE testapp_widget_admissions_total counter")
 	require.Contains(t, text, "# TYPE plugins_instance_cached_entries gauge")
-	require.Contains(t, text, `plugins_instance_cached_entries{group="testapp.grafana.app",resource="widgets"}`)
+	require.Contains(t, text, `plugins_instance_cached_entries{group="testapp.ext.grafana.app",resource="widgets"}`)
 	require.Contains(t, text, "# TYPE plugins_instance_draining_entries gauge")
 	require.Contains(t, text, "# TYPE plugins_instance_construction_failures_total counter")
 }
@@ -448,9 +448,9 @@ func TestManagedWidgetRevisions(t *testing.T) {
 		{"2", updated, "Updated"}, {"1", original, "Original"},
 	} {
 		code, body := c.callRoute(t, t.Context(), pluginproto.CallRouteRequest_builder{
-			Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"),
-			Resource: pluginproto.ResourceObject_builder{Group: new("testapp.grafana.app"), Version: new("v1"), Namespace: new("default"), Resource: new("widgets"), Name: new("w1"), Rv: new(tc.rv), Raw: tc.raw}.Build(),
-			Path:     new("describe"), Method: new("GET"), Url: new("/apis/testapp.grafana.app/v1/namespaces/default/widgets/w1/describe"),
+			Group: new("testapp.ext.grafana.app"), Version: new("v1"), Namespace: new("default"),
+			Resource: pluginproto.ResourceObject_builder{Group: new("testapp.ext.grafana.app"), Version: new("v1"), Namespace: new("default"), Resource: new("widgets"), Name: new("w1"), Rv: new(tc.rv), Raw: tc.raw}.Build(),
+			Path:     new("describe"), Method: new("GET"), Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/widgets/w1/describe"),
 		}.Build())
 		require.Equal(t, int32(200), code, string(body))
 		require.Contains(t, string(body), tc.title)
@@ -462,10 +462,10 @@ func TestSettingsResourceRoute(t *testing.T) {
 	code, body := c.callRoute(t, context.Background(), pluginproto.CallRouteRequest_builder{
 		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
 		Path: new("resources/test"), Method: new("GET"),
-		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test"),
+		Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/app/instance/resources/test"),
 		Resource: pluginproto.ResourceObject_builder{
 			Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"), Resource: new("app"), Name: new("instance"), Rv: new("1"),
-			Raw: []byte(`{"apiVersion":"testapp.grafana.app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default"},"spec":{"endpoint":"https://example.com"}}`),
+			Raw: []byte(`{"apiVersion":"testapp.ext.grafana.app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"default"},"spec":{"endpoint":"https://example.com"}}`),
 		}.Build(),
 	}.Build())
 	require.Equal(t, int32(http.StatusOK), code, string(body))
@@ -477,7 +477,7 @@ func TestSettingsResourceCatchAll(t *testing.T) {
 	code, body := c.callRoute(t, t.Context(), pluginproto.CallRouteRequest_builder{
 		Group: new(testappv1.APIGroup), Version: new(testappv1.APIVersion), Namespace: new("default"),
 		Path: new("resources/test/a/b/c"), Method: new("GET"),
-		Url: new("/apis/testapp.grafana.app/v1/namespaces/default/app/instance/resources/test/a/b/c"),
+		Url: new("/apis/testapp.ext.grafana.app/v1/namespaces/default/app/instance/resources/test/a/b/c"),
 	}.Build())
 	require.Equal(t, int32(http.StatusOK), code)
 	require.JSONEq(t, `{"path":"a/b/c","segments":["a","b","c"]}`, string(body))

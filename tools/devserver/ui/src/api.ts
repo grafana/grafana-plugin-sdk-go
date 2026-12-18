@@ -237,3 +237,17 @@ export interface Files {
 export async function getFiles(): Promise<Files> {
   return readJSON(await fetch('/api/files'));
 }
+
+export type ManifestTester = 'health' | 'query' | 'route' | 'admission' | 'conversion';
+export interface RequestPreset { text: string; revision: number }
+export interface ManifestEndpoint {
+  method: string; path: string; summary?: string; category: string;
+  tester?: ManifestTester; reason?: string; request?: unknown;
+}
+export interface ManifestView {
+  file: string; exists: boolean; id?: string; name?: string; version?: string; document?: unknown;
+  apis: { group: string; version: string; served: boolean; kinds: string[]; endpoints: ManifestEndpoint[] }[];
+}
+export async function getManifest(): Promise<ManifestView> {
+  return readJSON(await fetch('/api/manifest'));
+}

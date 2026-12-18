@@ -387,7 +387,7 @@ func addReferencedSchemas(value any, source, target map[string]*spec.Schema) err
 }
 
 func addCustomRoutes(doc *spec3.OpenAPI, root string, v app.ManifestVersion) error {
-	parsed, problems := routes.Parse(v, routes.Options{ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace, http.MethodOptions}})
+	parsed, problems := routes.Parse(v, routes.Options{ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
 	if len(problems) > 0 {
 		return fmt.Errorf("invalid custom route: %w", problems[0])
 	}

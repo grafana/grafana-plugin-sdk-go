@@ -24,7 +24,7 @@ func NewCustomRouteClient(client resource.CustomRouteClient) *CustomRouteClient 
 
 func NewCustomRouteClientFromRegistry(registry *resourceclient.ClientRegistry, defaultNamespace string) (*CustomRouteClient, error) {
 	client, err := registry.GetCustomRouteClient(schema.GroupVersion{
-		Group:   "testapp.grafana.app",
+		Group:   "testapp.ext.grafana.app",
 		Version: "v1",
 	}, defaultNamespace)
 	if err != nil {

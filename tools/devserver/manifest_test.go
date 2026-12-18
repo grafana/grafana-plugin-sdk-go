@@ -1,0 +1,147 @@
+package devserver
+
+import (
+	"encoding/json/v2"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/stretchr/testify/require"
+)
+
+func TestManifestCapabilities(t *testing.T) {
+	s, err := New("localhost:1", WithManifestFile("../../testapp/pkg/testapp/plugin.api.json"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	response := httptest.NewRecorder()
+	s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+	var view manifestView
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
+	require.True(t, view.Exists)
+	require.True(t, view.Document.IsValid())
+	seen := map[string]bool{}
+	for _, api := range view.APIs {
+		for _, endpoint := range api.Endpoints {
+			seen[endpoint.Category] = true
+			if endpoint.Tester == "" {
+				require.Nil(t, endpoint.Request)
+				require.NotEmpty(t, endpoint.Reason)
+				continue
+			}
+			raw, err := json.Marshal(endpoint.Request)
+			require.NoError(t, err)
+			require.NoError(t, checkRequest(endpoint.Tester, raw), endpoint.Path)
+			switch endpoint.Tester {
+			case "route":
+				var r routeRequest
+				require.NoError(t, json.Unmarshal(raw, &r))
+				require.NoError(t, r.build(&pluginproto.CallRouteRequest{}), endpoint.Path)
+			case "health":
+				var r healthRequest
+				require.NoError(t, json.Unmarshal(raw, &r))
+				require.NoError(t, r.build(&pluginproto.CheckHealthRequest{}))
+			case "query":
+				var r queryRequest
+				require.NoError(t, json.Unmarshal(raw, &r))
+				require.NoError(t, r.build(&pluginproto.QueryChunkedDataRequest{}, time.Now()))
+			case "admission":
+				var r admissionRequest
+				require.NoError(t, json.Unmarshal(raw, &r))
+				_, err = r.build(&pluginproto.AdmissionReviewRequest{})
+				require.NoError(t, err)
+				require.Contains(t, string(raw), api.Group+"/"+api.Version)
+			case "conversion":
+				var r conversionRequest
+				require.NoError(t, json.Unmarshal(raw, &r))
+				_, err = r.build(&pluginproto.ConvertObjectsRequest{})
+				require.NoError(t, err)
+			default:
+				t.Fatalf("unknown tester %q", endpoint.Tester)
+			}
+			require.NotEqual(t, "CRUD / API server", endpoint.Category)
+		}
+	}
+	for _, category := range []string{"CRUD / API server", "Custom route", "Health", "Query", "Admission", "Conversion"} {
+		require.True(t, seen[category], "missing category %s", category)
+	}
+}
+
+func TestManifestRefresh(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "plugin.api.json")
+	s, err := New("localhost:1", WithManifestFile(filename))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	get := func(code int) string {
+		response := httptest.NewRecorder()
+		s.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/manifest", nil))
+		require.Equal(t, code, response.Code, response.Body.String())
+		return response.Body.String()
+	}
+	require.Contains(t, get(200), `"exists":false`)
+	require.NoError(t, os.WriteFile(filename, []byte(`{"broken":true}`), 0600))
+	require.Contains(t, get(422), `"error"`)
+	raw, err := os.ReadFile("../../testapp/pkg/testapp/plugin.api.json")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filename, raw, 0600)) // #nosec G703 -- filename is inside t.TempDir.
+	require.Contains(t, get(200), `"exists":true`)
+	require.NoError(t, os.Remove(filename))
+	require.Contains(t, get(200), `"exists":false`)
+}
+
+func TestManifestAdmissionWildcard(t *testing.T) {
+	api := app.ManifestData{Group: "test-app"}
+	version := app.ManifestVersion{Name: "v1", Served: true, Kinds: []app.ManifestVersionKind{{
+		Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced",
+		Admission: &app.AdmissionCapabilities{Validation: &app.ValidationCapability{Operations: []app.AdmissionOperation{app.AdmissionOperationAny}}},
+	}}}
+	api.Versions = []app.ManifestVersion{version}
+	view, err := describeManifestVersion(api, version)
+	require.NoError(t, err)
+	count := 0
+	for _, endpoint := range view.Endpoints {
+		if endpoint.Category != "Admission" {
+			continue
+		}
+		count++
+		if strings.HasSuffix(endpoint.Path, "CONNECT") {
+			require.Empty(t, endpoint.Tester)
+		} else {
+			require.Equal(t, "admission", endpoint.Tester)
+		}
+	}
+	require.Equal(t, 4, count)
+}
+
+func TestManifestProxyIsInformational(t *testing.T) {
+	manifest, err := plugin.DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","name":"Example","type":"app","info":{"version":"1.0.0"},"routes":[{"path":"upstream","url":"https://example.com","method":"GET"}]}`))
+	require.NoError(t, err)
+	api := manifest.APIs[0]
+	view, err := describeManifestVersion(api, api.Versions[0])
+	require.NoError(t, err)
+	found := false
+	for _, endpoint := range view.Endpoints {
+		if !strings.Contains(endpoint.Path, "/proxy/") {
+			continue
+		}
+		found = true
+		require.Equal(t, "Proxy", endpoint.Category)
+		require.Empty(t, endpoint.Tester)
+		require.Nil(t, endpoint.Request)
+	}
+	require.True(t, found)
+}
+
+func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
+	kind := app.ManifestVersionKind{Kind: "Settings", Resource: "app", Scope: "Namespaced"}
+	object := manifestObject("example-app", "v1", kind)
+	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
+}

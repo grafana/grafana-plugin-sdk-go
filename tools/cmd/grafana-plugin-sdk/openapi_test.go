@@ -100,7 +100,7 @@ func TestOpenAPIAppSettings(t *testing.T) {
 		} `json:"components"`
 	}
 	require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
-	root := "/apis/testapp.grafana.app/v1/namespaces/{namespace}"
+	root := "/apis/testapp.ext.grafana.app/v1/namespaces/{namespace}"
 	require.Contains(t, doc.Paths, root+"/app/instance")
 	require.Contains(t, doc.Paths, root+"/app/instance/health")
 	require.Contains(t, doc.Paths, root+"/app/instance/proxy/something")

@@ -16,7 +16,7 @@ const (
 	// maxTags is the most tags a widget may have.
 	maxTags = 5
 	// sizeLabel is the label the mutator sets to a widget's size, so widgets can be listed by size.
-	sizeLabel = "testapp.grafana.app/size"
+	sizeLabel = "testapp.ext.grafana.app/size"
 )
 
 // AdmissionReview mutates v1 widgets before validating them.

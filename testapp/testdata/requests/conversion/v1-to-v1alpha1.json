@@ -2,7 +2,7 @@
   "target": {"version": "v1alpha1"},
   "objects": [
     {
-      "apiVersion": "testapp.grafana.app/v1",
+      "apiVersion": "testapp.ext.grafana.app/v1",
       "kind": "Widget",
       "metadata": {"name": "w1", "namespace": "default"},
       "spec": {"title": "Gizmo", "size": "medium", "tags": ["blue"]}

@@ -3,6 +3,8 @@
 package main
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,8 +21,8 @@ func Build() error {
 }
 
 // Kinds regenerates the code for the kinds in this repository: it runs the codegen CLI in tools/
-// on the CUE in kinds/, writing apis/ (see kinds/config.cue), and on the test app's CUE in
-// testapp/kinds/, writing testapp/pkg/apis/ (see testapp/kinds/config.cue).
+// on kinds/ and kinds/pluginmanifest/, and on testapp/kinds/. It also writes
+// the test app's embedded plugin.api.json. Each source contains its output configuration.
 func Kinds() error {
 	dir, err := os.MkdirTemp("", "grafana-plugin-sdk-")
 	if err != nil {
@@ -31,12 +33,33 @@ func Kinds() error {
 	if err := sh.RunV("go", "-C", "tools", "build", "-o", cli, "./cmd/grafana-plugin-sdk"); err != nil {
 		return err
 	}
-	for _, source := range []string{"kinds", "testapp/kinds"} {
+	for _, source := range []string{"kinds", "kinds/pluginmanifest", "testapp/kinds"} {
 		if err := sh.RunV(cli, "generate", "--source", source); err != nil {
 			return err
 		}
 	}
-	return nil
+	return testPluginManifest()
+}
+
+// testPluginManifest wraps the generated AppManifest for the test app's runtime.
+func testPluginManifest() error {
+	raw, err := os.ReadFile("testapp/pkg/apis/definitions/testapp-manifest.json")
+	if err != nil {
+		return err
+	}
+	manifest := map[string]any{
+		"apiVersion": "plugins.grafana.app/v1alpha1",
+		"kind":       "PluginManifest",
+		"spec": map[string]any{
+			"id": "testapp", "name": "SDK test app",
+			"apis": []jsontext.Value{raw},
+		},
+	}
+	data, err := json.Marshal(manifest, json.Deterministic(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return err
+	}
+	return os.WriteFile("testapp/pkg/testapp/plugin.api.json", append(data, '\n'), 0644)
 }
 
 // Protobuf protobuf related commands.
