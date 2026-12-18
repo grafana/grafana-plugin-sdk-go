@@ -40,7 +40,10 @@ func TestInstanceIdleTimeout(t *testing.T) {
 		m.release(again)
 		// A stale callback may acquire the lock after a new idle period starts.
 		m.expireIdle(first)
-		require.False(t, first.retired)
+		m.mu.Lock()
+		retired := first.retired
+		m.mu.Unlock()
+		require.False(t, retired)
 		time.Sleep(59 * time.Second)
 		synctest.Wait()
 		require.Zero(t, closed.Load())
