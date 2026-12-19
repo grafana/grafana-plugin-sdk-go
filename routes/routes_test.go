@@ -11,19 +11,19 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 )
 
 func get() spec3.PathProps { return spec3.PathProps{Get: &spec3.Operation{}} }
 
-func testVersion(paths map[string]spec3.PathProps) app.ManifestVersion {
-	return app.ManifestVersion{
+func testVersion(paths map[string]spec3.PathProps) sdkapi.ManifestVersion {
+	return sdkapi.ManifestVersion{
 		Name: "v1",
-		Kinds: []app.ManifestVersionKind{
+		Kinds: []sdkapi.ManifestVersionKind{
 			{Kind: "Thing", Plural: "Things", Resource: "things", Scope: "Namespaced"},
 			{Kind: "Node", Plural: "Nodes", Resource: "nodes", Scope: "Cluster"},
 		},
-		OpenAPI: app.ManifestVersionOpenAPI{Paths: paths},
+		OpenAPI: sdkapi.ManifestVersionOpenAPI{Paths: paths},
 	}
 }
 
@@ -278,13 +278,13 @@ func TestParseUnservedMethods(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	require.NoError(t, Validate(nil, Options{}))
-	require.NoError(t, Validate(&app.APIDefinition{Versions: []app.ManifestVersion{testVersion(map[string]spec3.PathProps{
+	require.NoError(t, Validate(&sdkapi.GroupDefinition{Versions: []sdkapi.ManifestVersion{testVersion(map[string]spec3.PathProps{
 		"/ok": get(),
 	})}}, Options{}))
 
-	manifest := &app.APIDefinition{Versions: []app.ManifestVersion{
+	manifest := &sdkapi.GroupDefinition{Versions: []sdkapi.ManifestVersion{
 		testVersion(map[string]spec3.PathProps{"/things": get()}),
-		{Name: "v2", OpenAPI: app.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
+		{Name: "v2", OpenAPI: sdkapi.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
 			"/a/{x}": get(), "/a/{y}": get(),
 		}}},
 	}}
@@ -531,7 +531,7 @@ func TestParseUnservedHeadDoesNotFallBackToGet(t *testing.T) {
 // A kind's fixed names are answered by the app, so a route at exactly one is
 // allowed where it would otherwise shadow the kind's resource.
 func TestParseFixedNames(t *testing.T) {
-	version := func(paths map[string]spec3.PathProps, fixed ...string) app.ManifestVersion {
+	version := func(paths map[string]spec3.PathProps, fixed ...string) sdkapi.ManifestVersion {
 		v := testVersion(paths)
 		v.Kinds[0].FixedNames = fixed
 		v.Kinds[1].FixedNames = fixed
@@ -602,10 +602,10 @@ func TestParseFixedNames(t *testing.T) {
 }
 
 func TestParseUsesKindResourceNotPlural(t *testing.T) {
-	version := app.ManifestVersion{
+	version := sdkapi.ManifestVersion{
 		Name:  "v1",
-		Kinds: []app.ManifestVersionKind{{Kind: "Widget", Plural: "Widgets", Resource: "widgets-v2", Scope: "Namespaced"}},
-		OpenAPI: app.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
+		Kinds: []sdkapi.ManifestVersionKind{{Kind: "Widget", Plural: "Widgets", Resource: "widgets-v2", Scope: "Namespaced"}},
+		OpenAPI: sdkapi.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
 			"/namespaces/{namespace}/widgets-v2/{name}/reload": get(),
 			"/namespaces/{namespace}/widgets/{name}/reload":    get(),
 		}},
@@ -669,7 +669,7 @@ func TestBuiltinReservationsMatchManifest(t *testing.T) {
 		t.Run(subresource, func(t *testing.T) {
 			version := testVersion(map[string]spec3.PathProps{"namespaces/{namespace}/things/{name}/" + subresource: get()})
 			version.Kinds[0].Routes = map[string]spec3.PathProps{subresource: get()}
-			manifest := app.APIDefinition{Group: "example.grafana.app", Versions: []app.ManifestVersion{version}}
+			manifest := sdkapi.GroupDefinition{Group: "example.grafana.app", Versions: []sdkapi.ManifestVersion{version}}
 			manifestErr := manifest.Validate()
 			_, problems := Parse(version, Options{})
 			if subresource == "describe" {

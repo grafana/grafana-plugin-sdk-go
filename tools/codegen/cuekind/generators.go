@@ -20,7 +20,7 @@ import (
 // If `groupKinds` is true, kinds within the same group will exist in the same package.
 // When combined with `versioned`, each version package will contain all kinds in the group
 // which have a schema for that version.
-func ResourceGenerator(projectRepo, generatedAPIPath string, groupKinds bool) *codejen.JennyList[codegen.APIDefinition] {
+func ResourceGenerator(projectRepo, generatedAPIPath string, groupKinds bool) *codejen.JennyList[codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	g.Append(
 		&jennies.GoTypes{
@@ -53,7 +53,7 @@ func ResourceGenerator(projectRepo, generatedAPIPath string, groupKinds bool) *c
 }
 
 // TypeScriptResourceGenerator returns a Generator which generates TypeScript resource code.
-func TypeScriptResourceGenerator() *codejen.JennyList[codegen.APIDefinition] {
+func TypeScriptResourceGenerator() *codejen.JennyList[codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	g.Append(&jennies.TypeScriptTypes{
 		Depth: 1,
@@ -61,8 +61,8 @@ func TypeScriptResourceGenerator() *codejen.JennyList[codegen.APIDefinition] {
 	return g
 }
 
-func PostResourceGenerationGenerator(projectRepo, goGenPath string, groupKinds bool) *codejen.JennyList[codegen.APIDefinition] {
-	g := codejen.JennyListWithNamer[codegen.APIDefinition](namerFuncManifest)
+func PostResourceGenerationGenerator(projectRepo, goGenPath string, groupKinds bool) *codejen.JennyList[codegen.GroupDefinition] {
+	g := codejen.JennyListWithNamer[codegen.GroupDefinition](namerFuncManifest)
 	g.Append(&jennies.OpenAPI{
 		GoModName:   projectRepo,
 		GoGenPath:   goGenPath,
@@ -81,7 +81,7 @@ type ManifestGeneratorConfig struct {
 	IncludeSchemas bool
 }
 
-func ManifestGenerator(cfg ManifestGeneratorConfig) *codejen.JennyList[codegen.APIDefinition] {
+func ManifestGenerator(cfg ManifestGeneratorConfig) *codejen.JennyList[codegen.GroupDefinition] {
 	generator := &jennies.ManifestGenerator{
 		Encoder:        jsonEncoder,
 		FileExtension:  cfg.Extension,
@@ -98,7 +98,7 @@ func ManifestGenerator(cfg ManifestGeneratorConfig) *codejen.JennyList[codegen.A
 		// defaults to json
 	}
 
-	g := codejen.JennyListWithNamer[codegen.APIDefinition](namerFuncManifest)
+	g := codejen.JennyListWithNamer[codegen.GroupDefinition](namerFuncManifest)
 	g.Append(generator)
 	return g
 }
@@ -118,7 +118,7 @@ type ManifestGoGeneratorConfig struct {
 	SkipImportsProcess bool
 }
 
-func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[codegen.APIDefinition] {
+func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	g.Append(&jennies.ManifestGoGenerator{
 		UniqueNames:        cfg.UniqueNames,
@@ -169,7 +169,7 @@ func reverseParts(dotSeparatedName string) string {
 	return strings.Join(parts, ".")
 }
 
-func namerFuncManifest(m codegen.APIDefinition) string {
+func namerFuncManifest(m codegen.GroupDefinition) string {
 	if m == nil {
 		return "nil"
 	}

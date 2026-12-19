@@ -16,7 +16,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -44,7 +44,7 @@ type BuildOptions struct {
 }
 
 // ServedVersions lists served versions, with the preferred version first.
-func ServedVersions(manifest *app.APIDefinition) []string {
+func ServedVersions(manifest *sdkapi.GroupDefinition) []string {
 	if manifest == nil {
 		return nil
 	}
@@ -65,7 +65,7 @@ func ServedVersions(manifest *app.APIDefinition) []string {
 // Grafana's offline exporter: eligible search, trash, hybrid and list-keys routes
 // are included regardless of deployment feature flags. No server is started.
 // The input manifest is not modified.
-func Build(manifest *app.APIDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
+func Build(manifest *sdkapi.GroupDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
 	if opts.ReportRouteProblem != nil {
 		manifest = normalizePartialManifest(manifest)
 	}
@@ -82,7 +82,7 @@ func Build(manifest *app.APIDefinition, version string, opts BuildOptions) (*spe
 	if !slices.Contains(versions, version) {
 		return nil, fmt.Errorf("manifest does not serve version %q", version)
 	}
-	var v app.ManifestVersion
+	var v sdkapi.ManifestVersion
 	for _, candidate := range manifest.Versions {
 		if candidate.Name == version {
 			v = candidate
@@ -94,7 +94,7 @@ func Build(manifest *app.APIDefinition, version string, opts BuildOptions) (*spe
 	if err != nil {
 		return nil, err
 	}
-	v = app.ManifestVersion{}
+	v = sdkapi.ManifestVersion{}
 	if err = json.Unmarshal(raw, &v); err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func Build(manifest *app.APIDefinition, version string, opts BuildOptions) (*spe
 	}, Paths: &spec3.Paths{Paths: map[string]*spec3.Path{}}, Components: &spec3.Components{Schemas: map[string]*spec.Schema{}}}
 	doc.Info.AddExtension("x-grafana-plugin", info)
 	root := "/apis/" + manifest.Group + "/" + version
-	if slices.ContainsFunc(v.Kinds, func(kind app.ManifestVersionKind) bool { return !isPluginSettings(kind) }) {
+	if slices.ContainsFunc(v.Kinds, func(kind sdkapi.ManifestVersionKind) bool { return !isPluginSettings(kind) }) {
 		maps.Copy(doc.Components.Schemas, contracts["cluster"].Schemas)
 		doc.Paths.Paths[root+"/"] = contracts["cluster"].Paths["/"]
 	}
@@ -173,7 +173,7 @@ func Build(manifest *app.APIDefinition, version string, opts BuildOptions) (*spe
 	return doc, nil
 }
 
-func validateServedManifest(manifest *app.APIDefinition) error {
+func validateServedManifest(manifest *sdkapi.GroupDefinition) error {
 	if manifest == nil {
 		return fmt.Errorf("manifest is required")
 	}
@@ -210,7 +210,7 @@ func validateServedManifest(manifest *app.APIDefinition) error {
 	return nil
 }
 
-func addKind(doc *spec3.OpenAPI, root, group, version string, kind app.ManifestVersionKind, contracts map[string]routeContract) error {
+func addKind(doc *spec3.OpenAPI, root, group, version string, kind sdkapi.ManifestVersionKind, contracts map[string]routeContract) error {
 	gvk := schema.GroupVersionKind{Group: group, Version: version, Kind: kind.Kind}
 	defs := map[string]common.OpenAPIDefinition{}
 	var err error
@@ -285,7 +285,7 @@ func addKind(doc *spec3.OpenAPI, root, group, version string, kind app.ManifestV
 	return addKindPaths(doc, root, gvk, kind, contract, defs)
 }
 
-func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind app.ManifestVersionKind, contract routeContract, defs map[string]common.OpenAPIDefinition) error {
+func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkapi.ManifestVersionKind, contract routeContract, defs map[string]common.OpenAPIDefinition) error {
 	group, version := gvk.Group, gvk.Version
 	name := group + "." + version + "." + kind.Kind
 	s := defs[name].Schema
@@ -328,7 +328,7 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 	return nil
 }
 
-func servesKindPath(path string, kind app.ManifestVersionKind, hasStatus bool) bool {
+func servesKindPath(path string, kind sdkapi.ManifestVersionKind, hasStatus bool) bool {
 	switch {
 	case path == "/":
 		return false
@@ -347,7 +347,7 @@ func servesKindPath(path string, kind app.ManifestVersionKind, hasStatus bool) b
 	}
 }
 
-func resourcePath(kind app.ManifestVersionKind) string {
+func resourcePath(kind sdkapi.ManifestVersionKind) string {
 	if kind.Scope == "Cluster" {
 		return "/" + kind.Resource
 	}
@@ -393,7 +393,7 @@ func addReferencedSchemas(value any, source, target map[string]*spec.Schema) err
 	return visit(tree)
 }
 
-func addCustomRoutes(doc *spec3.OpenAPI, root string, v app.ManifestVersion) error {
+func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapi.ManifestVersion) error {
 	parsed, problems := routes.Parse(v, routes.Options{ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
 	if len(problems) > 0 {
 		return fmt.Errorf("invalid custom route: %w", problems[0])

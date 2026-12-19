@@ -4,7 +4,7 @@ import (
 	"encoding/json/v2"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -58,7 +58,7 @@ func TestKubeDefinitions_VendorExtensions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var field map[string]any
 			require.NoError(t, json.Unmarshal([]byte(tc.schema), &field))
-			vs, err := app.VersionSchemaFromMap(map[string]any{
+			vs, err := sdkapi.VersionSchemaFromMap(map[string]any{
 				"Widget": map[string]any{"type": "object", "properties": map[string]any{"spec": field}},
 			}, "Widget")
 			require.NoError(t, err)
@@ -76,7 +76,7 @@ func TestKubeDefinitions_VendorExtensions(t *testing.T) {
 }
 
 func TestKubeDefinitions_VendorExtensionsOnKindAndReferences(t *testing.T) {
-	var vs app.VersionSchema
+	var vs sdkapi.VersionSchema
 	require.NoError(t, json.Unmarshal([]byte(`{
 		"Widget":{"type":"object","x-catalog-type":"entity","properties":{
 			"spec":{"$ref":"#/components/schemas/Owner"}
@@ -92,7 +92,7 @@ func TestKubeDefinitions_VendorExtensionsOnKindAndReferences(t *testing.T) {
 }
 
 func TestKubeDefinitions_PlatformExtensions(t *testing.T) {
-	var vs app.VersionSchema
+	var vs sdkapi.VersionSchema
 	require.NoError(t, json.Unmarshal([]byte(`{
 		"Widget":{"type":"object","x-grafana-unknown":true,"properties":{
 			"spec":{"type":"object","x-kubernetes-preserve-unknown-fields":true,

@@ -9,6 +9,9 @@ import (
 	"os"
 	"path/filepath"
 
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -60,12 +63,12 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		if err := json.Unmarshal(spec["id"], &pluginID); err != nil {
 			return err
 		}
-		imported, err := (plugin.Manifest{ID: pluginID}).ImportAppManifests(bytes.NewReader(raw))
+		imported, err := appcompat.ImportAppManifests(sdkapi.PluginManifest{ID: pluginID}, bytes.NewReader(raw))
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		var native bytes.Buffer
-		if err := imported.WritePluginManifest(&native); err != nil {
+		if err := plugin.WritePluginManifest(imported, &native); err != nil {
 			return err
 		}
 		var converted struct {
@@ -106,7 +109,7 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 	if err != nil {
 		return err
 	}
-	if err := modern.ValidatePluginJSON(bytes.NewReader(legacy)); err != nil {
+	if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 		return fmt.Errorf("%s: %w", target, err)
 	}
 	return replaceFile(pluginDir, target, out)
@@ -123,7 +126,7 @@ func apiDefinitionGroup(raw []byte) (string, error) {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return "", fmt.Errorf("read API definition: %w", err)
 	}
-	if (m.Kind != "AppManifest" && m.Kind != "APIDefinition") || m.Spec.Group == "" {
+	if (m.Kind != "AppManifest" && m.Kind != "GroupDefinition") || m.Spec.Group == "" {
 		return "", fmt.Errorf("expected an AppManifest with spec.group, got kind %q", m.Kind)
 	}
 	return m.Spec.Group, nil

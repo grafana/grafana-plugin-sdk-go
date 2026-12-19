@@ -12,7 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -20,48 +20,48 @@ import (
 func TestResolveOperatorURL(t *testing.T) {
 	tests := []struct {
 		name    string
-		props   codegen.APIDefinitionProperties
+		props   codegen.GroupDefinitionProperties
 		want    *string
 		wantErr string
 	}{
 		{
 			name:  "neither set",
-			props: codegen.APIDefinitionProperties{},
+			props: codegen.GroupDefinitionProperties{},
 			want:  nil,
 		},
 		{
 			name:  "deprecated operatorURL only",
-			props: codegen.APIDefinitionProperties{OperatorURL: new("https://foo.bar:8443")},
+			props: codegen.GroupDefinitionProperties{OperatorURL: new("https://foo.bar:8443")},
 			want:  new("https://foo.bar:8443"),
 		},
 		{
 			name: "structured operator.url only",
-			props: codegen.APIDefinitionProperties{
-				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
+			props: codegen.GroupDefinitionProperties{
+				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
 			},
 			want: new("https://foo.bar:8443"),
 		},
 		{
 			name: "both set to same value",
-			props: codegen.APIDefinitionProperties{
+			props: codegen.GroupDefinitionProperties{
 				OperatorURL: new("https://foo.bar:8443"),
-				Operator:    &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
+				Operator:    &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
 			},
 			want: new("https://foo.bar:8443"),
 		},
 		{
 			name: "both set to different values errors",
-			props: codegen.APIDefinitionProperties{
+			props: codegen.GroupDefinitionProperties{
 				OperatorURL: new("https://deprecated:8443"),
-				Operator:    &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://structured:8443")},
+				Operator:    &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://structured:8443")},
 			},
 			wantErr: "both set but differ",
 		},
 		{
 			name: "operator set without url falls back to deprecated",
-			props: codegen.APIDefinitionProperties{
+			props: codegen.GroupDefinitionProperties{
 				OperatorURL: new("https://foo.bar:8443"),
-				Operator:    &codegen.APIDefinitionPropertiesOperatorInfo{},
+				Operator:    &codegen.GroupDefinitionPropertiesOperatorInfo{},
 			},
 			want: new("https://foo.bar:8443"),
 		},
@@ -83,20 +83,20 @@ func TestResolveOperatorURL(t *testing.T) {
 func TestOperatorWebhookPaths(t *testing.T) {
 	tests := []struct {
 		name                                    string
-		props                                   codegen.APIDefinitionProperties
+		props                                   codegen.GroupDefinitionProperties
 		wantConversion, wantValidation, wantMut string
 	}{
 		{
 			name:           "no operator uses defaults",
-			props:          codegen.APIDefinitionProperties{},
+			props:          codegen.GroupDefinitionProperties{},
 			wantConversion: "/convert",
 			wantValidation: "/validate",
 			wantMut:        "/mutate",
 		},
 		{
 			name: "operator without webhooks uses defaults",
-			props: codegen.APIDefinitionProperties{
-				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar")},
+			props: codegen.GroupDefinitionProperties{
+				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar")},
 			},
 			wantConversion: "/convert",
 			wantValidation: "/validate",
@@ -104,9 +104,9 @@ func TestOperatorWebhookPaths(t *testing.T) {
 		},
 		{
 			name: "custom paths override defaults",
-			props: codegen.APIDefinitionProperties{
-				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{
-					Webhooks: &codegen.APIDefinitionPropertiesOperatorWebhookProperties{
+			props: codegen.GroupDefinitionProperties{
+				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{
+					Webhooks: &codegen.GroupDefinitionPropertiesOperatorWebhookProperties{
 						ConversionPath: "/custom/convert",
 						ValidationPath: "/custom/validate",
 						MutationPath:   "/custom/mutate",
@@ -119,9 +119,9 @@ func TestOperatorWebhookPaths(t *testing.T) {
 		},
 		{
 			name: "partial override keeps defaults for unset paths",
-			props: codegen.APIDefinitionProperties{
-				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{
-					Webhooks: &codegen.APIDefinitionPropertiesOperatorWebhookProperties{
+			props: codegen.GroupDefinitionProperties{
+				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{
+					Webhooks: &codegen.GroupDefinitionPropertiesOperatorWebhookProperties{
 						ValidationPath: "/custom/validate",
 					},
 				},
@@ -185,7 +185,7 @@ func TestProcessKindVersion_Search(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		search   codegen.KindSearch
-		expected *app.ManifestVersionKindSearch
+		expected *sdkapi.ManifestVersionKindSearch
 	}{{
 		// Only a choice that differs from its default is written to the manifest,
 		// so all three at their defaults produce nothing at all.
@@ -195,29 +195,29 @@ func TestProcessKindVersion_Search(t *testing.T) {
 	}, {
 		name:     "search opt-out",
 		search:   codegen.KindSearch{Endpoint: false, Trash: true},
-		expected: &app.ManifestVersionKindSearch{Endpoint: new(false)},
+		expected: &sdkapi.ManifestVersionKindSearch{Endpoint: new(false)},
 	}, {
 		name:     "trash opt-out",
 		search:   codegen.KindSearch{Endpoint: true, Trash: false},
-		expected: &app.ManifestVersionKindSearch{Trash: new(false)},
+		expected: &sdkapi.ManifestVersionKindSearch{Trash: new(false)},
 	}, {
 		name:     "both opt-out",
 		search:   codegen.KindSearch{Endpoint: false, Trash: false},
-		expected: &app.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
+		expected: &sdkapi.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
 	}, {
 		// Hybrid defaults off, so unlike the other two it is written when true.
 		name:     "hybrid opt-in",
 		search:   codegen.KindSearch{Endpoint: true, Trash: true, Hybrid: true},
-		expected: &app.ManifestVersionKindSearch{Hybrid: new(true)},
+		expected: &sdkapi.ManifestVersionKindSearch{Hybrid: new(true)},
 	}, {
 		name:     "hybrid opt-in with trash opt-out",
 		search:   codegen.KindSearch{Endpoint: true, Trash: false, Hybrid: true},
-		expected: &app.ManifestVersionKindSearch{Trash: new(false), Hybrid: new(true)},
+		expected: &sdkapi.ManifestVersionKindSearch{Trash: new(false), Hybrid: new(true)},
 	}, {
 		// Global defaults off, so it is written only when true.
 		name:     "global opt-in",
 		search:   codegen.KindSearch{Endpoint: true, Trash: true, Global: true},
-		expected: &app.ManifestVersionKindSearch{Global: new(true)},
+		expected: &sdkapi.ManifestVersionKindSearch{Global: new(true)},
 	}} {
 		t.Run(tc.name, func(t *testing.T) {
 			mver, err := processKindVersion(codegen.VersionedKind{
@@ -237,7 +237,7 @@ func TestProcessKindVersion_Extensions(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		extensions *codegen.KindExtensions
-		expected   *app.ManifestVersionKindExtensions
+		expected   *sdkapi.ManifestVersionKindExtensions
 	}{
 		{name: "unset"},
 		{name: "empty", extensions: &codegen.KindExtensions{}},
@@ -248,8 +248,8 @@ func TestProcessKindVersion_Extensions(t *testing.T) {
 		{
 			name:       "provisioning disabled",
 			extensions: &codegen.KindExtensions{Provisioning: &codegen.KindProvisioning{}},
-			expected: &app.ManifestVersionKindExtensions{
-				Provisioning: &app.ManifestVersionKindProvisioning{Enabled: new(false)},
+			expected: &sdkapi.ManifestVersionKindExtensions{
+				Provisioning: &sdkapi.ManifestVersionKindProvisioning{Enabled: new(false)},
 			},
 		},
 	} {
@@ -271,7 +271,7 @@ func TestProcessKindVersion_UI(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		ui       *codegen.KindUI
-		expected *app.ManifestVersionKindUI
+		expected *sdkapi.ManifestVersionKindUI
 	}{
 		{name: "unset"},
 		{name: "empty", ui: &codegen.KindUI{}},
@@ -280,7 +280,7 @@ func TestProcessKindVersion_UI(t *testing.T) {
 			ui: &codegen.KindUI{
 				Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
 			},
-			expected: &app.ManifestVersionKindUI{
+			expected: &sdkapi.ManifestVersionKindUI{
 				Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
 			},
 		},
@@ -294,7 +294,7 @@ func TestProcessKindVersion_UI(t *testing.T) {
 				Extensions:   &codegen.KindExtensions{UI: tc.ui},
 			}, "v1", false)
 			require.NoError(t, err)
-			var ui *app.ManifestVersionKindUI
+			var ui *sdkapi.ManifestVersionKindUI
 			if mver.Extensions != nil {
 				ui = mver.Extensions.UI
 			}
@@ -307,7 +307,7 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		embed    *codegen.KindEmbed
-		expected *app.ManifestVersionKindEmbed
+		expected *sdkapi.ManifestVersionKindEmbed
 	}{
 		{name: "unset", embed: nil, expected: nil},
 		{
@@ -318,8 +318,8 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 					{Name: "title", Path: "spec.title"},
 				},
 			},
-			expected: &app.ManifestVersionKindEmbed{
-				Fields: []app.ManifestVersionKindEmbedField{
+			expected: &sdkapi.ManifestVersionKindEmbed{
+				Fields: []sdkapi.ManifestVersionKindEmbedField{
 					{Name: "summary", Path: "spec.summary"},
 					{Name: "title", Path: "spec.title"},
 				},
@@ -362,12 +362,12 @@ func TestProcessKindVersion_IndependentSearchAndEmbedFields(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, []app.ManifestVersionKindSearchField{
+	assert.Equal(t, []sdkapi.ManifestVersionKindSearchField{
 		{Name: "title", Path: "spec.title", Type: "string", Capabilities: []string{"text"}},
 		{Name: "count", Path: "spec.count", Type: "int64", Capabilities: []string{"filter"}},
 	}, mver.SearchFields)
 	require.NotNil(t, mver.Embed)
-	assert.Equal(t, []app.ManifestVersionKindEmbedField{
+	assert.Equal(t, []sdkapi.ManifestVersionKindEmbedField{
 		{Name: "summary", Path: "spec.summary"},
 	}, mver.Embed.Fields)
 }
@@ -427,14 +427,14 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, map[string]app.ManifestResourceEmbed{"foos": {ReembedVersion: 3}}, got.Embed)
+			assert.Equal(t, map[string]sdkapi.ManifestResourceEmbed{"foos": {ReembedVersion: 3}}, got.Embed)
 			require.Len(t, got.Versions, 2)
 			require.Len(t, got.Versions[0].Kinds, 1)
 			require.Len(t, got.Versions[1].Kinds, 1)
 			require.NotNil(t, got.Versions[0].Kinds[0].Embed)
 			require.NotNil(t, got.Versions[1].Kinds[0].Embed)
-			assert.Equal(t, []app.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Versions[0].Kinds[0].Embed.Fields)
-			assert.Equal(t, []app.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Versions[1].Kinds[0].Embed.Fields)
+			assert.Equal(t, []sdkapi.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Versions[0].Kinds[0].Embed.Fields)
+			assert.Equal(t, []sdkapi.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Versions[1].Kinds[0].Embed.Fields)
 		})
 	}
 }
@@ -454,7 +454,7 @@ func TestBuildManifestData_ValidateRoutes(t *testing.T) {
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: app.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						ImportedRoutes: sdkapi.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
 							Cluster: map[string]spec3.PathProps{tt.path: {Get: &spec3.Operation{}}},
 						},
 					},
@@ -489,7 +489,7 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: app.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						ImportedRoutes: sdkapi.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
 							Cluster: map[string]spec3.PathProps{"/stream": {Get: op}},
 						},
 					},
@@ -870,9 +870,9 @@ func TestProcessKindVersion_NamingStrategy(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, &app.ManifestKindNamingStrategy{
+	assert.Equal(t, &sdkapi.ManifestKindNamingStrategy{
 		Mode: "owner",
-		Owner: &app.ManifestKindNamingStrategyOwner{
+		Owner: &sdkapi.ManifestKindNamingStrategyOwner{
 			Owners:        []resource.Owner{resource.UserResourceOwner, resource.TeamResourceOwner},
 			AllowOrgAdmin: true,
 		},

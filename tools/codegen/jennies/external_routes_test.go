@@ -8,21 +8,21 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 )
 
 func TestMergeExternalRoutes(t *testing.T) {
 	get := &spec3.Operation{OperationId: "getFromCue"}
 	post := &spec3.Operation{OperationId: "createFromCue"}
 	externalGet := &spec3.Operation{OperationId: "getFromOpenAPI"}
-	target := app.ManifestVersionRoutes{
+	target := sdkapi.ManifestVersionRoutes{
 		Cluster: map[string]spec3.PathProps{"/query": {Get: get, Post: post}},
 		Schemas: map[string]spec.Schema{
 			"Result":  {SchemaProps: spec.SchemaProps{Type: []string{"string"}}},
 			"CueOnly": {SchemaProps: spec.SchemaProps{Type: []string{"boolean"}}},
 		},
 	}
-	external := app.ManifestVersionRoutes{
+	external := sdkapi.ManifestVersionRoutes{
 		Cluster: map[string]spec3.PathProps{"/query": {Get: externalGet}},
 		Schemas: map[string]spec.Schema{
 			"Result": {SchemaProps: spec.SchemaProps{Type: []string{"integer"}}},
@@ -43,11 +43,11 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 			cueGet := &spec3.Operation{OperationId: "getCueDetails"}
 			cuePost := &spec3.Operation{OperationId: "createCueDetails"}
 			importedGet := &spec3.Operation{OperationId: "getExternalDetails"}
-			version := app.ManifestVersion{Kinds: []app.ManifestVersionKind{{
+			version := sdkapi.ManifestVersion{Kinds: []sdkapi.ManifestVersionKind{{
 				Kind: "Foo", Plural: "foos", Resource: "foos", Scope: scope,
 				Routes: map[string]spec3.PathProps{"/details": {Get: cueGet, Post: cuePost}},
 			}}}
-			source := app.ManifestVersionRoutes{
+			source := sdkapi.ManifestVersionRoutes{
 				Cluster:    map[string]spec3.PathProps{"/foos/{name}/details": {Get: importedGet}},
 				Namespaced: map[string]spec3.PathProps{"/foos/{name}/details": {Get: importedGet}},
 			}
@@ -71,17 +71,17 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 func TestMergeExternalVersionPreservesKindSchemas(t *testing.T) {
 	for _, name := range []string{"Widget", "spec"} {
 		t.Run(name, func(t *testing.T) {
-			schema, err := app.VersionSchemaFromMap(map[string]any{
+			schema, err := sdkapi.VersionSchemaFromMap(map[string]any{
 				"Widget": map[string]any{"type": "object", "properties": map[string]any{
 					"spec": map[string]any{"$ref": "#/components/schemas/spec"},
 				}},
 				"spec": map[string]any{"type": "object"},
 			}, "Widget")
 			require.NoError(t, err)
-			version := app.ManifestVersion{Kinds: []app.ManifestVersionKind{{
+			version := sdkapi.ManifestVersion{Kinds: []sdkapi.ManifestVersionKind{{
 				Kind: "Widget", Plural: "widgets", Resource: "widgets", Scope: "Cluster", Schema: schema,
 			}}}
-			err = mergeExternalVersionRoutes(&version, app.ManifestVersionRoutes{
+			err = mergeExternalVersionRoutes(&version, sdkapi.ManifestVersionRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{name: {SchemaProps: spec.SchemaProps{Type: []string{"string"}}}},
 			})
@@ -100,14 +100,14 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 				"Widget": map[string]any{"type": "object"},
 				name:     map[string]any{"type": "string", "description": "Shared schema"},
 			}
-			kindSchema, err := app.VersionSchemaFromMap(map[string]any{
+			kindSchema, err := sdkapi.VersionSchemaFromMap(map[string]any{
 				"components": map[string]any{"schemas": schemas},
 			}, "Widget")
 			require.NoError(t, err)
-			version := app.ManifestVersion{Kinds: []app.ManifestVersionKind{{
+			version := sdkapi.ManifestVersion{Kinds: []sdkapi.ManifestVersionKind{{
 				Kind: "Widget", Plural: "widgets", Resource: "widgets", Scope: "Cluster", Schema: kindSchema,
 			}}}
-			source := app.ManifestVersionRoutes{
+			source := sdkapi.ManifestVersionRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{
 					name:  {SchemaProps: spec.SchemaProps{Type: []string{"string"}, Description: "Shared schema"}},

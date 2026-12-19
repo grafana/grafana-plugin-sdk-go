@@ -2,10 +2,10 @@ package kinds
 
 pluginManifestDefinitionAPI: {
 	appName:       "plugin-manifest"
-	groupOverride: "plugins.grafana.app"
+	groupOverride: "api.grafana.app"
 	versions: v1alpha1: {
 		codegen: ts: enabled: false
-		kinds: [pluginManifest, apiDefinition]
+		kinds: [pluginManifest, groupDefinition]
 	}
 }
 
@@ -36,10 +36,10 @@ pluginManifest: {
 			}]
 		}
 
-		// Each group is an independently versioned APIDefinition document.
+		// Each group is an independently versioned GroupDefinition document.
 		#API: {
 			apiVersion: string
-			kind:       "APIDefinition"
+			kind:       "GroupDefinition"
 			metadata?: {[string]: _}
 			spec: {[string]: _}
 			status?: {[string]: _}
@@ -58,7 +58,7 @@ pluginManifest: {
 }
 
 pluginManifestDefinition: {
-	id:     "plugins.grafana.app"
+	id:     "api.grafana.app"
 	server: false
-	apis: {"plugins.grafana.app": pluginManifestDefinitionAPI}
+	apis: {"api.grafana.app": pluginManifestDefinitionAPI}
 }

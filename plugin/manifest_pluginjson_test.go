@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
 )
@@ -19,7 +21,7 @@ func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	require.Equal(t, "example-app", manifest.ID)
 	require.Equal(t, "Example", manifest.Name)
 	require.Equal(t, "1.2.3", manifest.Version)
-	require.Equal(t, []Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
+	require.Equal(t, []sdkapi.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
 	require.Len(t, manifest.APIs, 1)
 	api := manifest.APIs[0]
 	require.Equal(t, manifest.ID, api.Group)
@@ -65,9 +67,9 @@ func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
 }
 
 func TestReadManifestLegacyPermissions(t *testing.T) {
-	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[],"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[],"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}`))
 	require.NoError(t, err)
-	require.Equal(t, []Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
+	require.Equal(t, []sdkapi.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
 }
 
 func TestLegacyProxyFirstDeclarationWins(t *testing.T) {

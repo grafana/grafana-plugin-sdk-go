@@ -7,15 +7,15 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 )
 
 func TestManifestGoPreservesAdditionalBindings(t *testing.T) {
 	var out bytes.Buffer
 	err := WriteManifestGoFile(ManifestGoFileMetadata{
 		Package: "manifestdata",
-		ManifestData: app.APIDefinition{
-			RoleBindings: &app.ManifestRoleBindings{
+		ManifestData: sdkapi.GroupDefinition{
+			RoleBindings: &sdkapi.ManifestRoleBindings{
 				Additional: map[string][]string{"team": {"viewer", "editor"}},
 			},
 		},

@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 )
@@ -48,7 +48,7 @@ func TestLegacyPluginManifest(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
 	require.NoError(t, err)
-	require.NoError(t, manifest.ValidatePluginJSON(bytes.NewReader(legacy)))
+	require.NoError(t, plugin.ValidatePluginJSON(manifest, bytes.NewReader(legacy)))
 	manifest.Runnables = config.Manifest.Runnables
 	config.Manifest = manifest
 	require.NoError(t, config.Manifest.Validate())
@@ -94,7 +94,7 @@ func TestLocalPluginManifest(t *testing.T) {
 	require.False(t, local.APIs[extension].Versions[0].Served)
 	local.APIs[extension].Versions[0].Rewrite = "changed"
 	local.Runnables[0].Description = "changed"
-	local.APIs[extension].Roles = map[string]app.ManifestRole{"changed": {}}
+	local.APIs[extension].Roles = map[string]sdkapi.ManifestRole{"changed": {}}
 	for i := range local.APIs[extension].Versions {
 		version := &local.APIs[extension].Versions[i]
 		for _, path := range version.OpenAPI.Paths {
@@ -115,4 +115,25 @@ func TestLocalPluginManifest(t *testing.T) {
 	againJSON, err := json.Marshal(again)
 	require.NoError(t, err)
 	require.JSONEq(t, string(diskJSON), string(againJSON))
+}
+
+// Consumers such as search indexers can read capabilities without the full kind schema.
+func TestKindCapabilities(t *testing.T) {
+	manifest := manifestdata.LocalPluginManifest()
+	var kinds int
+	for _, group := range manifest.APIs {
+		for _, version := range group.Versions {
+			for _, kind := range version.Kinds {
+				kinds++
+				view := kind.Capabilities()
+				require.Equal(t, kind.SelectableFields, view.SelectableFields)
+				require.Equal(t, kind.SearchFields, view.SearchFields)
+				require.Equal(t, kind.Search, view.Search)
+				require.Equal(t, kind.Storage, view.Storage)
+				require.Equal(t, kind.Embed, view.Embed)
+				require.Equal(t, kind.Extensions, view.Extensions)
+			}
+		}
+	}
+	require.Positive(t, kinds)
 }

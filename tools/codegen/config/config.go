@@ -23,7 +23,7 @@ type DefinitionsConfig struct {
 	ManifestSchemas bool
 	Encoding        string
 	Path            string
-	// Deprecated: separate APIDefinition files are no longer generated. Use PluginManifestPath.
+	// Deprecated: separate GroupDefinition files are no longer generated. Use PluginManifestPath.
 	ManifestFileName string
 	// PluginManifestPath is the output JSON path for a single PluginManifest.
 	PluginManifestPath string

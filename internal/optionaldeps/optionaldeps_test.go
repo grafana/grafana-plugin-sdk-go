@@ -117,3 +117,14 @@ func TestEnvLinksOnlyTheStandardLibrary(t *testing.T) {
 		}
 	}
 }
+
+// Native declarations and loading must not depend on temporary AppManifest compatibility.
+func TestNativeAPIsDoNotLinkAppManifestCompatibility(t *testing.T) {
+	for pkg, deps := range listDeps(t, module+"/api", module+"/plugin", module+"/apis/api/...") {
+		for _, dep := range deps {
+			if dep == module+"/app" || strings.HasPrefix(dep, module+"/apis/appmanifest/") {
+				t.Errorf("%s links temporary compatibility package %s", pkg, dep)
+			}
+		}
+	}
+}

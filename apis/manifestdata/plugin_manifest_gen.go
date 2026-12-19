@@ -3,15 +3,14 @@
 package manifestdata
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 )
 
 // LocalPluginManifest constructs the generated plugin declaration with independent API data.
-func LocalPluginManifest() plugin.Manifest {
-	return plugin.Manifest{
+func LocalPluginManifest() sdkapi.PluginManifest {
+	return sdkapi.PluginManifest{
 		ID: "apps.grafana.app", Name: "", Version: "", Server: false,
-		APIs: []app.APIDefinition{
+		APIs: []sdkapi.GroupDefinition{
 			localPluginAPI(appManifestData.DeepCopy()),
 		},
 	}
@@ -19,9 +18,9 @@ func LocalPluginManifest() plugin.Manifest {
 
 // localPluginAPI receives an independent copy. Its OpenAPI already includes all
 // generated routes, so discard the legacy copies just as the manifest loader does.
-func localPluginAPI(data app.APIDefinition) app.APIDefinition {
+func localPluginAPI(data sdkapi.GroupDefinition) sdkapi.GroupDefinition {
 	for i := range data.Versions {
-		data.Versions[i].Routes = app.ManifestVersionRoutes{} //nolint:staticcheck // Generated OpenAPI is authoritative.
+		data.Versions[i].Routes = sdkapi.ManifestVersionRoutes{} //nolint:staticcheck // Generated OpenAPI is authoritative.
 		for j := range data.Versions[i].Kinds {
 			data.Versions[i].Kinds[j].Routes = nil
 		}

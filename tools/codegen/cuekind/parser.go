@@ -44,13 +44,13 @@ func (p *parser[T]) Parse(selectors ...string) ([]T, error) {
 	return p.parseFunc(selectors...)
 }
 
-func (p *Parser) ManifestParser() codegen.Parser[codegen.APIDefinition] {
-	return &parser[codegen.APIDefinition]{
-		parseFunc: func(s ...string) ([]codegen.APIDefinition, error) {
+func (p *Parser) ManifestParser() codegen.Parser[codegen.GroupDefinition] {
+	return &parser[codegen.GroupDefinition]{
+		parseFunc: func(s ...string) ([]codegen.GroupDefinition, error) {
 			if len(s) == 0 {
 				s = []string{DefaultManifestSelector}
 			}
-			manifests := make([]codegen.APIDefinition, 0, len(s))
+			manifests := make([]codegen.GroupDefinition, 0, len(s))
 			for _, selector := range s {
 				m, err := p.ParseManifest(selector)
 				if err != nil {
@@ -65,7 +65,7 @@ func (p *Parser) ManifestParser() codegen.Parser[codegen.APIDefinition] {
 
 // ParseManifest parses an individual CUE API declaration for low-level generators.
 // The generate command accepts only PluginManifest roots through PluginManifestParser.
-func (p *Parser) ParseManifest(manifestSelector string) (codegen.APIDefinition, error) {
+func (p *Parser) ParseManifest(manifestSelector string) (codegen.GroupDefinition, error) {
 	val := p.root
 	if manifestSelector != "" {
 		val = val.LookupPath(cue.MakePath(cue.Str(manifestSelector)))
@@ -74,7 +74,7 @@ func (p *Parser) ParseManifest(manifestSelector string) (codegen.APIDefinition, 
 	return p.parseAPI(val)
 }
 
-func (p *Parser) parseAPI(val cue.Value) (codegen.APIDefinition, error) {
+func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 	val, err := applyPreferredVersion(val)
 	if err != nil {
 		return nil, err

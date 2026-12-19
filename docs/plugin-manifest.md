@@ -1,12 +1,12 @@
 # Plugin manifests
 
 `plugin.api.json` describes the plugin and the API groups it owns. Its kind is
-`PluginManifest`. Each group is a complete, independently versioned `APIDefinition`
+`PluginManifest`. Each group is a complete, independently versioned `GroupDefinition`
 document, including its kinds, routes, roles and permissions.
 
 ```json
 {
-  "apiVersion": "plugins.grafana.app/v1alpha1",
+  "apiVersion": "api.grafana.app/v1alpha1",
   "kind": "PluginManifest",
   "spec": {
     "id": "example-app",
@@ -16,8 +16,8 @@ document, including its kinds, routes, roles and permissions.
     "runnable": [],
     "apis": [
       {
-        "apiVersion": "plugins.grafana.app/v1alpha1",
-        "kind": "APIDefinition",
+        "apiVersion": "api.grafana.app/v1alpha1",
+        "kind": "GroupDefinition",
         "spec": {
           "appName": "example-app",
           "appDisplayName": "Example API",
@@ -41,7 +41,7 @@ background tasks, without a gRPC server. With no tasks, the process completes.
 "runnable": [{"target": "sync", "description": "Synchronize remote data."}]
 ```
 
-These become `Manifest.Runnables` (`[]plugin.ManifestRunnable`). Each target must
+These become `Manifest.Runnables` (`[]api.Runnable`). Each target must
 match exactly one `RunOpts.Runnables` implementation's `Runnable.Target()`, and every
 implementation must be declared. Names must be 1–15 lowercase letters, digits or
 hyphens, starting and ending with a letter or digit. `all` and `none` are reserved.
@@ -61,7 +61,7 @@ than once, the last selection wins.
 `apis` is an array, which can be empty. Each group must equal the plugin ID
 (for its settings API), equal `<pluginID>.datasource.grafana.app`, or be a valid DNS
 subdomain ending in `.ext.grafana.app`.
-Group names must be unique. Dependency groups in an APIDefinition's permissions
+Group names must be unique. Dependency groups in a GroupDefinition's permissions
 are not owned groups and do not have this restriction.
 
 Load the file explicitly during configuration:
@@ -80,36 +80,49 @@ For an embedded file, use `//go:embed plugin.api.json` on a `[]byte` variable,
 then call `plugin.ReadPluginManifest(bytes.NewReader(manifestJSON))`. The test app
 uses this approach; `mage kinds` regenerates its embedded file.
 
-Go code can construct `plugin.Manifest` directly. Its `APIs` is a slice of
-`app.APIDefinition`; generated code exposes the whole declaration through
+Go code can construct `api.PluginManifest` directly. Its `APIs` is a slice of
+`api.GroupDefinition`; generated code exposes the whole declaration through
 `LocalPluginManifest()`. There is no public per-group local helper. `Run` validates either form before starting
 tracing, handlers or runners. It uses the ID and group names for authentication,
 and every group's extra permissions for server readiness checks. It does not
 load files implicitly or infer the ID from build info. Version and build-info
 requests still return before configuration is constructed.
 
-The loader converts versioned files into the runtime `plugin.Manifest` type.
-Currently it accepts `plugins.grafana.app/v1alpha1` and embedded
-`plugins.grafana.app/v1alpha1` documents. Unsupported versions fail explicitly.
+The loader converts versioned files into the runtime `api.PluginManifest` type.
+Currently it accepts `api.grafana.app/v1alpha1` and embedded
+`api.grafana.app/v1alpha1` documents. Unsupported versions fail explicitly.
 Future PluginManifest versions get their own CUE schema, generated types and
-conversion; APIDefinition versions evolve independently. Older embedded
-AppManifest v1alpha2 documents are accepted during migration. The plugin's release
+conversion; GroupDefinition versions evolve independently. Embedded AppManifest documents are rejected. Convert them explicitly with
+`app.ImportAppManifests` before writing a native PluginManifest. The plugin's release
 `spec.version` and each group's served API versions are separate from these
 document format versions.
 
+## Kind capabilities
+
+Search indexers and similar consumers can use `kind.Capabilities()` to obtain an
+`api.KindCapabilities` view containing `search`, `selectableFields`, `searchFields`,
+`storage`, `embed`, and `extensions`. The result is an independent copy and keeps
+omitted settings and explicit `false` values; it does not apply defaults.
+
+CUE `#KindCapabilities` shares these fields with the full GroupDefinition kind.
+It is not a saved resource and has no API envelope, schema, routes, or resource client.
+
 ## Temporary AppManifest compatibility
 
-`manifest.ExportAppManifests()` returns one legacy AppManifest v1alpha2 JSON document per
+The `app` package holds these conversions temporarily; they will move to grafana-app-sdk.
+Permanent declarations live in `api`; loading and serving live in `plugin`.
+
+`app.ExportAppManifests(manifest)` returns one legacy AppManifest v1alpha2 JSON document per
 API group, in API order. A plugin with no APIs returns an empty slice. This is a temporary
 projection for older Grafana loaders: plugin ID, release properties, server configuration,
 runnables and legacy IAM grants are not represented in the exported documents.
 
-`manifest.ImportAppManifests(readers...)` appends legacy documents to a copy of the supplied
+`app.ImportAppManifests(manifest, readers...)` appends legacy documents to a copy of the supplied
 plugin manifest, preserving its plugin properties. Duplicate or unowned groups and invalid
 documents fail without returning partial results. Neither helper mutates its input.
 There is no lossless round-trip promise, bundle, or metadata annotation.
 
-`manifest.WritePluginManifest(writer)` emits the native PluginManifest with APIDefinitions.
+`plugin.WritePluginManifest(manifest, writer)` emits the native PluginManifest with GroupDefinitions.
 New consumers should load that file with `LoadPluginManifest` or `ReadPluginManifest`.
 
 ## Temporary migration from plugin.json
@@ -146,11 +159,11 @@ path. This preserves legacy wildcard behavior, including ignoring one trailing
 slash and rejecting an empty tail. It does not perform the upstream request.
 
 Legacy `iam.permissions` action/scope grants are preserved in
-`plugin.Manifest.Permissions`. This representation is temporary and may be
+`api.PluginManifest.Permissions`. This representation is temporary and may be
 replaced. Versioned PluginManifest files can declare the same grants in
 `spec.permissions`. These grants are declarations for Grafana; they do not
 become API-group kind permissions or SDK readiness checks. The legacy AppManifest
-schema remains separate from the native APIDefinition schema. Other legacy UI metadata and role definitions are not converted.
+schema remains separate from the native GroupDefinition schema. Other legacy UI metadata and role definitions are not converted.
 
 
 When loading API definitions or legacy AppManifest documents, the loader moves deprecated
@@ -174,7 +187,7 @@ manifest.APIs = append(manifest.APIs, additionalAPI)
 return manifest.Validate()
 ```
 
-Here `additionalAPI` is an `app.APIDefinition`. Group ownership and uniqueness
+Here `additionalAPI` is an `api.GroupDefinition`. Group ownership and uniqueness
 rules still apply. Derivation does not merge or override the generated settings
 API with another definition.
 
@@ -260,7 +273,7 @@ config: {
 }
 ```
 
-The generator adds the `plugins.grafana.app/v1alpha1` PluginManifest envelope.
+The generator adds the `api.grafana.app/v1alpha1` PluginManifest envelope.
 Configuration is omitted from JSON. `config.codegen.goEnabled` and
 `config.codegen.tsEnabled` default to true and control generation for the whole
 plugin; kind-specific settings can further restrict generation.
@@ -302,10 +315,10 @@ plugin: apis: {
 Generation fails if more than one version in a group has `preferred: true`.
 An explicit group-level `preferredVersion` must agree with the marker. Without
 a marker, the existing explicit selection or default version selection applies.
-The marker is authoring-only; output uses APIDefinition's `preferredVersion`.
+The marker is authoring-only; output uses GroupDefinition's `preferredVersion`.
 
 Generation replaces the CUE API declarations with independently versioned
-APIDefinition documents in the output. Plugin properties and runnable descriptions
+GroupDefinition documents in the output. Plugin properties and runnable descriptions
 come from the root; runnable targets must match the Go implementations.
 Leader election is not configured or managed by the SDK yet.
 
@@ -330,21 +343,21 @@ supported, so aliases expose no testable endpoints in the devserver.
 When Go generation is enabled, the manifest package also exports:
 
 ```go
-func LocalPluginManifest() plugin.Manifest
+func LocalPluginManifest() api.PluginManifest
 ```
 
 It constructs a Go literal and copies the existing generated API data, without
 embedding or parsing a second JSON manifest. Validation happens during generation
 and in `Run`; each call returns independent mutable data. It includes plugin properties, APIs, runnables, and
 rewrite declarations. It is generated even when manifest JSON output is disabled.
-No per-group `LocalManifest()` or `LocalAPIDefinition()` helper is generated. With multiple plugin
+No per-group `LocalManifest()` or `LocalGroupDefinition()` helper is generated. With multiple plugin
 selectors, each plugin helper is placed in its own selector subdirectory to keep
 the function names distinct.
 
 With `definitions.genManifest: true` (the default), generation writes only
-`plugin.api.json`, containing the versioned APIDefinition documents for all APIs.
+`plugin.api.json`, containing the versioned GroupDefinition documents for all APIs.
 Separate AppManifest JSON files are not emitted. Plugin properties in `spec` retain
-the CUE declaration order. Embedded API documents use the APIDefinition field order. The default plugin output is
+the CUE declaration order. Embedded API documents use the GroupDefinition field order. The default plugin output is
 `<definitions.path>/plugin.api.json`. With multiple selected roots it is
 `<definitions.path>/<selector>/plugin.api.json`; an explicit `pluginManifestPath`
 requires a single root. Invalid roots fail before files are written, including
@@ -395,7 +408,7 @@ The same step is available as
 `tools/v3/manifest.Ensure(pluginDir, appManifestFiles...)`.
 Schedule it before frontend packaging so both JSON files are bundled.
 
-`Manifest.ValidatePluginJSON(reader)` checks app identity, legacy IAM grants,
+`plugin.ValidatePluginJSON(manifest, reader)` checks app identity, legacy IAM grants,
 the settings API, and required route shapes and methods (including HEAD fallback).
 Additional APIs and routes are allowed. Added routes intersecting legacy routes
 must retain their proxy configuration, authorization checks and forwarded suffix.
@@ -407,5 +420,5 @@ not represented by this compatibility check.
 Manifest structure is checked before startup. `spec.server` must be an explicit
 boolean; omission and `null` are errors. Unknown PluginManifest fields are errors,
 including misspelled runnable fields. Standard `metadata` and `status` are accepted.
-Embedded AppManifest specs keep their existing decoding behavior. Partial route
+GroupDefinition specs use their own versioned decoder. Partial route
 loading does not relax these structural checks.

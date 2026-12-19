@@ -34,7 +34,7 @@ func (*ClientJenny) JennyName() string {
 	return "ClientJenny"
 }
 
-func (r *ClientJenny) Generate(appManifest codegen.APIDefinition) (codejen.Files, error) {
+func (r *ClientJenny) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 
 	groupVersionFiles, err := r.generateCustomRouteClients(appManifest)
@@ -52,7 +52,7 @@ func (r *ClientJenny) Generate(appManifest codegen.APIDefinition) (codejen.Files
 	return files, nil
 }
 
-func (r *ClientJenny) generateResourceClients(appManifest codegen.APIDefinition) (codejen.Files, error) {
+func (r *ClientJenny) generateResourceClients(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
 		if !kind.Codegen.Go.Enabled {
@@ -123,7 +123,7 @@ func (r *ClientJenny) generateResourceClients(appManifest codegen.APIDefinition)
 	return files, nil
 }
 
-func (r *ClientJenny) generateCustomRouteClients(appManifest codegen.APIDefinition) (codejen.Files, error) {
+func (r *ClientJenny) generateCustomRouteClients(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for _, version := range appManifest.Versions() {
 		md := templates.GoCustomRouteClientMetadata{
@@ -182,7 +182,7 @@ type responseTypeOf func(codegen.CustomRoute) (string, *templates.GoImport, erro
 // response type generated for the route, or else the type generated for the kind it returns. The
 // type of a kind is in the package of its group and version, unless generating by kind, when it is
 // in the package of the kind and version, which is imported unless the client is in it too.
-func (r *ClientJenny) responseType(appManifest codegen.APIDefinition, version codegen.Version, owner string) responseTypeOf {
+func (r *ClientJenny) responseType(appManifest codegen.GroupDefinition, version codegen.Version, owner string) responseTypeOf {
 	return func(route codegen.CustomRoute) (string, *templates.GoImport, error) {
 		if route.ResponseKind == "" {
 			return toExportedFieldName(route.Name) + "Response", nil, nil

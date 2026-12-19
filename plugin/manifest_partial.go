@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -58,7 +58,7 @@ func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) 
 	return result, nil
 }
 
-func (o manifestLoadOptions) filter(group string, version *app.ManifestVersion) error {
+func (o manifestLoadOptions) filter(group string, version *sdkapi.ManifestVersion) error {
 	accepted, problems := routes.Parse(*version, routes.Options{})
 	if len(problems) == 0 {
 		return nil
@@ -80,7 +80,7 @@ func (o manifestLoadOptions) filter(group string, version *app.ManifestVersion) 
 	return nil
 }
 
-// Check each raw path independently before the AppManifest decoder sees it. An
+// Check each raw path independently before the GroupDefinition decoder sees it. An
 // undecodable path is removed as a unit, so a broken HEAD cannot fall through to GET.
 func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 	group, _ := spec["group"].(string)
@@ -141,29 +141,29 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 	}
 }
 
-func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (Manifest, error) {
+func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdkapi.PluginManifest, error) {
 	var document map[string]jsontext.Value
 	if err := json.UnmarshalRead(reader, &document); err != nil {
-		return Manifest{}, err
+		return sdkapi.PluginManifest{}, err
 	}
 	var declarations []jsontext.Value
 	if raw, ok := document["routes"]; ok {
 		if err := json.Unmarshal(raw, &declarations); err != nil {
-			return Manifest{}, fmt.Errorf("plugin.json routes: %w", err)
+			return sdkapi.PluginManifest{}, fmt.Errorf("plugin.json routes: %w", err)
 		}
 	}
 	delete(document, "routes")
 	raw, err := json.Marshal(document)
 	if err != nil {
-		return Manifest{}, err
+		return sdkapi.PluginManifest{}, err
 	}
 	legacy, err := pluginjson.Read(bytes.NewReader(raw))
 	if err != nil {
-		return Manifest{}, err
+		return sdkapi.PluginManifest{}, err
 	}
 	result, err := manifestFromPluginJSON(legacy)
 	if err != nil {
-		return Manifest{}, err
+		return sdkapi.PluginManifest{}, err
 	}
 	for i, raw := range declarations {
 		var route *pluginjson.Route
@@ -178,7 +178,7 @@ func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (Man
 		if err == nil {
 			candidate := *legacy
 			candidate.Routes = append(slices.Clone(legacy.Routes), route)
-			var next Manifest
+			var next sdkapi.PluginManifest
 			next, err = manifestFromPluginJSON(&candidate)
 			if err == nil {
 				legacy, result = &candidate, next

@@ -1,6 +1,6 @@
 {
-    "apiVersion": "plugins.grafana.app/v1alpha1",
-    "kind": "APIDefinition",
+    "apiVersion": "api.grafana.app/v1alpha1",
+    "kind": "GroupDefinition",
     "metadata": {
         "name": "integration"
     },
@@ -443,14 +443,14 @@
                                 "type": "object"
                             }
                         },
+                        "conversion": false,
                         "selectableFields": [
                             ".spec.title",
                             ".spec.routing.type",
                             ".spec.routing.target",
                             ".spec.routing.tree",
                             ".spec.nullable.target"
-                        ],
-                        "conversion": false
+                        ]
                     }
                 ],
                 "routes": {

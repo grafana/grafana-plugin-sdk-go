@@ -51,12 +51,18 @@ after the change, so the plugin builds unchanged and step 4 moves it. Other rows
 change the code by hand. Variables, such as `pluginv3.RouteService_ServiceDesc`,
 are kept but not moved: replace them by hand.
 
-The aliases of every *fix* row so far were in `v3.0.0-alpha.1` and `v3.0.0-alpha.2`, and are removed
+The aliases of the *fix* rows predating `a00c91d9` were in `v3.0.0-alpha.1` and `v3.0.0-alpha.2`, and are removed
 at `a00c91d9`. Code that still uses the old names moves in two steps: require both modules at
 `v3.0.0-alpha.2` and run step 4, then require the newer version.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `app` declaration types and helpers | **fix:** use `api` for unchanged names, such as `ManifestVersion` and `TokenExchangeAudiences`. `app` now holds temporary AppManifest compatibility, planned to move to app-sdk. | Pending |
+| `app.APIDefinition`, `plugin.Manifest`, `plugin.ManifestRunnable`, `plugin.Permission` | `api.GroupDefinition`, `api.PluginManifest`, `api.Runnable`, `api.Permission`. Regenerate `LocalPluginManifest()`. | Pending |
+| Manifest conversion and writing methods | Use `app.ImportAppManifests(manifest, readers...)`, `app.ExportAppManifests(manifest)`, `plugin.WritePluginManifest(manifest, writer)`, and `plugin.ValidatePluginJSON(manifest, reader)`. | Pending |
+| `plugins.grafana.app/v1alpha1` documents and embedded AppManifest | Regenerate as `api.grafana.app/v1alpha1` PluginManifest and GroupDefinition. Native loading rejects legacy documents; use explicit temporary `app` conversions. | Pending |
+| `apis/plugins/pluginmanifest/v1alpha1`, `apis/plugins/manifestdata` | **fix:** move surviving names to `apis/api/pluginmanifest/v1alpha1` and `apis/api/manifestdata`. Group wire types now live in `apis/api/groupdefinition/v1alpha1`; each kind package uses unprefixed nested types (`Spec`, `ManifestVersion`, etc.). Regenerate consumers. | Pending |
+| `codegen.APIDefinition` and related properties | `codegen.GroupDefinition` and `GroupDefinitionProperties*`; `APIDefinitionKindPermission` becomes `GroupDefinitionKindPermission`. | Pending |
 | `app.ManifestData`, `app.Manifest`, `app.NewEmbeddedManifest`, generated `LocalManifest()` | Use `app.APIDefinition` in `plugin.Manifest.APIs`. Load the whole plugin manifest or use generated `LocalPluginManifest()`; per-group wrappers and public helpers are removed. | `803100ad` |
 | `plugin.LoadManifest`, `plugin.ReadManifest` | `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`. | `803100ad` |
 | PluginManifest APIs were AppManifest documents. | Regenerate to embed `APIDefinition` documents (`plugins.grafana.app/v1alpha1`). Old embedded AppManifests still load during migration. `ImportAppManifests` and `ExportAppManifests` provide temporary legacy translation. | `803100ad` |

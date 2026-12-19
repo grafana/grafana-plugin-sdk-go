@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -15,7 +17,7 @@ func appManifest(group, version string) []byte {
 	return []byte(`{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"extra","group":"` + group + `","versions":[{"name":"` + version + `","served":true,"kinds":[]}]}}`)
 }
 
-func readManifest(t *testing.T, dir string) (plugin.Manifest, []byte) {
+func readManifest(t *testing.T, dir string) (sdkapi.PluginManifest, []byte) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, "plugin.api.json")) // #nosec G304 -- path is inside t.TempDir.
 	require.NoError(t, err)
@@ -24,7 +26,7 @@ func readManifest(t *testing.T, dir string) (plugin.Manifest, []byte) {
 	return m, raw
 }
 
-func groupVersions(m plugin.Manifest) map[string]string {
+func groupVersions(m sdkapi.PluginManifest) map[string]string {
 	out := map[string]string{}
 	for _, api := range m.APIs {
 		out[api.Group] = api.Versions[0].Name
@@ -61,10 +63,10 @@ func TestUpdateReplacesTheSameGroupAndKeepsTheRest(t *testing.T) {
 
 	m, updated := readManifest(t, dir)
 	require.Equal(t, map[string]string{"example-app": "v0alpha1", "extra.ext.grafana.app": "v2", "other.ext.grafana.app": "v1"}, groupVersions(m))
-	require.Equal(t, []plugin.ManifestRunnable{{Target: "sync", Description: "Sync"}}, m.Runnables)
+	require.Equal(t, []sdkapi.Runnable{{Target: "sync", Description: "Sync"}}, m.Runnables)
 	require.Contains(t, string(updated), "9007199254740993")
 	require.NotContains(t, string(updated), `"kind": "AppManifest"`)
-	require.Contains(t, string(updated), `"kind": "APIDefinition"`)
+	require.Contains(t, string(updated), `"kind": "GroupDefinition"`)
 
 	// Nothing changed: the file is not rewritten.
 	info, err := os.Stat(path)

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/stretchr/testify/require"
 )
@@ -34,9 +34,9 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 			require.NoError(t, err)
 			files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", IncludeSchemas: true}).Generate(manifest)
 			require.NoError(t, err)
-			var output v1alpha1.APIDefinition
+			var output v1alpha1.GroupDefinition
 			require.NoError(t, json.Unmarshal(files[0].Data, &output))
-			data, err := output.Spec.ToAPIDefinition()
+			data, err := output.Spec.ToGroupDefinition()
 			require.NoError(t, err)
 			require.Equal(t, tc.endpoint, *data.Versions[0].Kinds[0].Query.Endpoint)
 			doc, err := openapi.Build(&data, "v1", openapi.BuildOptions{})
@@ -51,7 +51,7 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 			require.NoError(t, err)
 			found := false
 			for _, file := range goFiles {
-				if strings.Contains(string(file.Data), "app.ManifestVersionKindQuery") {
+				if strings.Contains(string(file.Data), "sdkapi.ManifestVersionKindQuery") {
 					found = true
 					require.Contains(t, string(file.Data), "Endpoint: new("+fmt.Sprint(tc.endpoint)+")")
 				}

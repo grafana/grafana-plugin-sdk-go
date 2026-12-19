@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -21,7 +21,7 @@ import (
 // IAM grants and routes declared in plugin.json. Additional APIs and routes are
 // allowed, provided they do not change how legacy requests are forwarded.
 // It does not modify the manifest or derive a replacement.
-func (m Manifest) ValidatePluginJSON(r io.Reader) error {
+func ValidatePluginJSON(m sdkapi.PluginManifest, r io.Reader) error {
 	legacy, err := pluginjson.Read(r)
 	if err != nil {
 		return err
@@ -45,12 +45,12 @@ func (m Manifest) ValidatePluginJSON(r io.Reader) error {
 	}
 	if legacy.IAM != nil {
 		for _, p := range legacy.IAM.Permissions {
-			if !slices.Contains(m.Permissions, Permission{Action: p.Action, Scope: p.Scope}) {
+			if !slices.Contains(m.Permissions, sdkapi.Permission{Action: p.Action, Scope: p.Scope}) {
 				errs = append(errs, fmt.Errorf("plugin.json iam: missing action %q scope %q", p.Action, p.Scope))
 			}
 		}
 	}
-	var version *app.ManifestVersion
+	var version *sdkapi.ManifestVersion
 	for _, api := range m.APIs {
 		if api.Group != legacy.ID {
 			continue

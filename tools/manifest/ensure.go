@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sync"
 
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -35,7 +37,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 		if err != nil {
 			return err
 		}
-		if err := modern.ValidatePluginJSON(bytes.NewReader(legacy)); err != nil {
+		if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 			return fmt.Errorf("%s: %w", target, err)
 		}
 		return nil
@@ -55,13 +57,13 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 		if err != nil {
 			return err
 		}
-		derived, err = derived.ImportAppManifests(bytes.NewReader(raw))
+		derived, err = appcompat.ImportAppManifests(derived, bytes.NewReader(raw))
 		if err != nil {
 			return err
 		}
 	}
 	var output bytes.Buffer
-	if err := derived.WritePluginManifest(&output); err != nil {
+	if err := plugin.WritePluginManifest(derived, &output); err != nil {
 		return err
 	}
 	raw := output.Bytes()
@@ -69,7 +71,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 	if err != nil {
 		return err
 	}
-	if err := modern.ValidatePluginJSON(bytes.NewReader(legacy)); err != nil {
+	if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 		return err
 	}
 	// Publish a complete file without ever replacing an existing manifest, even

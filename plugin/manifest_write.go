@@ -6,17 +6,21 @@ import (
 	"fmt"
 	"io"
 
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	groupv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/groupdefinition/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
+
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/pluginmanifest/v1alpha1"
 )
 
-// WritePluginManifest writes m as a versioned PluginManifest containing APIDefinitions.
+// WritePluginManifest writes m as a versioned PluginManifest containing GroupDefinitions.
 // Validate and convert the complete manifest before writing anything.
-func (m Manifest) WritePluginManifest(w io.Writer) error {
+func WritePluginManifest(m sdkapi.PluginManifest, w io.Writer) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}
-	spec := pluginv1alpha1.PluginManifestSpec{
-		Id: m.ID, Server: m.Server, Apis: make([]pluginv1alpha1.PluginManifestAPI, 0, len(m.APIs)),
+	spec := pluginv1alpha1.Spec{
+		Id: m.ID, Server: m.Server, Apis: make([]pluginv1alpha1.API, 0, len(m.APIs)),
 	}
 	if m.Name != "" {
 		spec.Name = new(m.Name)
@@ -25,17 +29,17 @@ func (m Manifest) WritePluginManifest(w io.Writer) error {
 		spec.Version = new(m.Version)
 	}
 	for _, runnable := range m.Runnables {
-		task := pluginv1alpha1.PluginManifestRunnable{Target: runnable.Target}
+		task := pluginv1alpha1.Runnable{Target: runnable.Target}
 		if runnable.Description != "" {
 			task.Description = new(runnable.Description)
 		}
 		spec.Runnable = append(spec.Runnable, task)
 	}
 	for _, permission := range m.Permissions {
-		spec.Permissions = append(spec.Permissions, pluginv1alpha1.PluginManifestV1alpha1SpecPermissions{Action: permission.Action, Scope: permission.Scope})
+		spec.Permissions = append(spec.Permissions, pluginv1alpha1.V1alpha1SpecPermissions{Action: permission.Action, Scope: permission.Scope})
 	}
 	for _, api := range m.APIs {
-		apiSpec, err := pluginv1alpha1.SpecFromAPIDefinition(api.DeepCopy())
+		apiSpec, err := groupv1alpha1.SpecFromGroupDefinition(api.DeepCopy())
 		if err != nil {
 			return fmt.Errorf("group %q: %w", api.Group, err)
 		}
@@ -44,18 +48,18 @@ func (m Manifest) WritePluginManifest(w io.Writer) error {
 			return err
 		}
 		var fields map[string]any
-		if err := json.Unmarshal(raw, &fields, manifestJSONNumbers); err != nil {
+		if err := json.Unmarshal(raw, &fields, manifestutil.JSONNumbers); err != nil {
 			return err
 		}
-		spec.Apis = append(spec.Apis, pluginv1alpha1.PluginManifestAPI{
-			ApiVersion: pluginv1alpha1.GroupVersion.String(), Kind: "APIDefinition",
+		spec.Apis = append(spec.Apis, pluginv1alpha1.API{
+			ApiVersion: groupv1alpha1.GroupVersion.String(), Kind: "GroupDefinition",
 			Metadata: map[string]any{"name": api.AppName}, Spec: fields,
 		})
 	}
 	raw, err := json.Marshal(struct {
-		APIVersion string                            `json:"apiVersion"`
-		Kind       string                            `json:"kind"`
-		Spec       pluginv1alpha1.PluginManifestSpec `json:"spec"`
+		APIVersion string              `json:"apiVersion"`
+		Kind       string              `json:"kind"`
+		Spec       pluginv1alpha1.Spec `json:"spec"`
 	}{pluginv1alpha1.GroupVersion.String(), "PluginManifest", spec}, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return err

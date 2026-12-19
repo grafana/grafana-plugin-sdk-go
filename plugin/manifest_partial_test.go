@@ -11,7 +11,7 @@ import (
 )
 
 func partialDocument(paths string) string {
-	return `{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":true,"apis":[{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"APIDefinition","spec":{"appName":"example","group":"example","versions":[{"name":"v1","served":true,"kinds":[],"openapi":{"paths":` + paths + `}}]}}]}}`
+	return `{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":true,"apis":[{"apiVersion":"api.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"example","group":"example","versions":[{"name":"v1","served":true,"kinds":[],"openapi":{"paths":` + paths + `}}]}}]}}`
 }
 
 func TestPartialManifestRoutes(t *testing.T) {
@@ -76,7 +76,7 @@ func TestPartialLegacyRoutes(t *testing.T) {
 	require.Contains(t, paths, legacySettingsRoot+"/proxy/two")
 	require.Contains(t, paths, legacySettingsRoot+"/resources")
 	require.NotContains(t, paths, legacySettingsRoot+"/proxy/bad")
-	require.Error(t, m.ValidatePluginJSON(strings.NewReader(raw)), "compatibility checks stay strict")
+	require.Error(t, ValidatePluginJSON(m, strings.NewReader(raw)), "compatibility checks stay strict")
 }
 
 func TestPartialManifestStartsValidServer(t *testing.T) {

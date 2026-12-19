@@ -10,7 +10,7 @@ import (
 // Any type parser should be able to parse a kind into this definition to supply
 // to various common Jennies in the codegen package.
 //
-// Deprecated: use APIDefinition instead
+// Deprecated: use GroupDefinition instead
 type Kind interface {
 	Name() string
 	Properties() KindProperties
@@ -24,7 +24,7 @@ type KindProperties struct {
 	Kind string `json:"kind"`
 	// Group is the group the Kind is a part of
 	Group string `json:"group"`
-	// ManifestGroup is the group shortname used by the APIDefinition this Kind belongs to
+	// ManifestGroup is the group shortname used by the GroupDefinition this Kind belongs to
 	ManifestGroup string `json:"manifestGroup"`
 	// MachineName is the machine version of the Kind, which follows the regex: /^[a-z]+[a-z0-9]*$/
 	MachineName string `json:"machineName"`

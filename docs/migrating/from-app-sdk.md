@@ -82,7 +82,7 @@ these packages, including in generated code:
 | `k8s` (the resource client) | `resourceclient` |
 | `k8s.ParseKubernetesError` | `resourceclient.ParseAPIError` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Run`. |
-| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
+| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(api.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
 | `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
@@ -93,7 +93,7 @@ these packages, including in generated code:
 | `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `LocalPluginManifest()`. API groups are `app.APIDefinition` values in `plugin.Manifest.APIs`; there is no per-group loader or public local helper. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `LocalPluginManifest()`. API groups are `api.GroupDefinition` values in `api.PluginManifest.APIs`; there is no per-group loader or public local helper. |
 
 ## Background work and health
 
@@ -117,11 +117,11 @@ starts only gRPC. Runners must return when canceled. With named targets, `Run` r
 all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
-Authentication uses the environment and `RunOpts.Manifest`, a `plugin.Manifest` containing the plugin ID
+Authentication uses the environment and `RunOpts.Manifest`, an `api.PluginManifest` containing the plugin ID
 and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
 `plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
-`app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
+`api.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ## Objects and metadata
 
@@ -271,12 +271,12 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 
 ## API definitions and legacy manifests
 
-`app.ManifestData` becomes `app.APIDefinition`. A versioned PluginManifest contains one
-`APIDefinition` (`plugins.grafana.app/v1alpha1`) per API group. Regenerate code and load the
+`app.ManifestData` becomes `api.GroupDefinition` in v3. A versioned PluginManifest contains one
+`GroupDefinition` (`api.grafana.app/v1alpha1`) per API group. Regenerate code and load the
 whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
 
 `apis/appmanifest/v1alpha2` remains for temporary compatibility with app-sdk. Use
-`plugin.Manifest.ImportAppManifests` to append legacy documents to explicit plugin properties,
+`app.ImportAppManifests` to append legacy documents to explicit plugin properties,
 and `ExportAppManifests` to export one AppManifest per API group. Export omits plugin-only
 properties, including runnables and legacy IAM grants; it is not a lossless round trip.
 

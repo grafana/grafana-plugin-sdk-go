@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
@@ -119,7 +119,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
-func describeManifestVersion(api app.APIDefinition, version app.ManifestVersion, reports ...func(routes.Problem)) (manifestAPIView, error) {
+func describeManifestVersion(api sdkapi.GroupDefinition, version sdkapi.ManifestVersion, reports ...func(routes.Problem)) (manifestAPIView, error) {
 	view := manifestAPIView{Group: api.Group, Version: version.Name, Rewrite: version.Rewrite, Served: version.Served, Kinds: []string{}, Endpoints: []manifestEndpoint{}}
 	for _, kind := range version.Kinds {
 		view.Kinds = append(view.Kinds, kind.Kind+" ("+kind.Resource+")")
@@ -192,7 +192,7 @@ func describeManifestVersion(api app.APIDefinition, version app.ManifestVersion,
 	return view, nil
 }
 
-func manifestObject(group, version string, kind app.ManifestVersionKind) map[string]any {
+func manifestObject(group, version string, kind sdkapi.ManifestVersionKind) map[string]any {
 	name := "example"
 	if kind.Resource == "app" && kind.Kind == "Settings" {
 		name = "instance"
@@ -205,7 +205,7 @@ func manifestObject(group, version string, kind app.ManifestVersionKind) map[str
 	}
 	return map[string]any{"apiVersion": group + "/" + version, "kind": kind.Kind, "metadata": meta, "spec": map[string]any{}}
 }
-func manifestPathKind(root, path string, kinds []app.ManifestVersionKind) *app.ManifestVersionKind {
+func manifestPathKind(root, path string, kinds []sdkapi.ManifestVersionKind) *sdkapi.ManifestVersionKind {
 	for _, kind := range kinds {
 		base := root
 		if kind.Scope != "Cluster" {
@@ -219,7 +219,7 @@ func manifestPathKind(root, path string, kinds []app.ManifestVersionKind) *app.M
 	}
 	return nil
 }
-func routePreset(method, path, group, version string, kind *app.ManifestVersionKind) map[string]any {
+func routePreset(method, path, group, version string, kind *sdkapi.ManifestVersionKind) map[string]any {
 	parts := strings.Split(path, "/")
 	for i, part := range parts {
 		if part == "{namespace}" {
@@ -238,7 +238,7 @@ func routePreset(method, path, group, version string, kind *app.ManifestVersionK
 	return request
 }
 
-func manifestItemPath(root string, kind app.ManifestVersionKind) string {
+func manifestItemPath(root string, kind sdkapi.ManifestVersionKind) string {
 	if kind.Scope != "Cluster" {
 		root += "/namespaces/{namespace}"
 	}
@@ -249,31 +249,31 @@ func manifestItemPath(root string, kind app.ManifestVersionKind) string {
 	return root + "/" + kind.Resource + "/" + name
 }
 
-func manifestRPCEndpoints(api app.APIDefinition, version app.ManifestVersion) []manifestEndpoint {
+func manifestRPCEndpoints(api sdkapi.GroupDefinition, version sdkapi.ManifestVersion) []manifestEndpoint {
 	endpoints := []manifestEndpoint{}
 	for _, kind := range version.Kinds {
 		object := manifestObject(api.Group, version.Name, kind)
 		if kind.Admission != nil {
-			operations := []app.AdmissionOperation{}
+			operations := []sdkapi.AdmissionOperation{}
 			if kind.Admission.Validation != nil {
 				operations = append(operations, kind.Admission.Validation.Operations...)
 			}
 			if kind.Admission.Mutation != nil {
 				operations = append(operations, kind.Admission.Mutation.Operations...)
 			}
-			if slices.Contains(operations, app.AdmissionOperationAny) {
-				operations = []app.AdmissionOperation{app.AdmissionOperationCreate, app.AdmissionOperationUpdate, app.AdmissionOperationDelete, app.AdmissionOperationConnect}
+			if slices.Contains(operations, sdkapi.AdmissionOperationAny) {
+				operations = []sdkapi.AdmissionOperation{sdkapi.AdmissionOperationCreate, sdkapi.AdmissionOperationUpdate, sdkapi.AdmissionOperationDelete, sdkapi.AdmissionOperationConnect}
 			}
 			for _, operation := range slices.Compact(slices.Sorted(slices.Values(operations))) {
 				endpoint := manifestEndpoint{Method: "RPC", Path: kind.Kind + " · " + string(operation), Category: "Admission"}
-				if operation == app.AdmissionOperationConnect {
+				if operation == sdkapi.AdmissionOperationConnect {
 					endpoint.Reason = "CONNECT admission is not supported by the plugin protocol."
 				} else {
 					request := map[string]any{"operation": operation, "kind": gvk{Group: api.Group, Version: version.Name, Kind: kind.Kind}}
-					if operation != app.AdmissionOperationDelete {
+					if operation != sdkapi.AdmissionOperationDelete {
 						request["object"] = object
 					}
-					if operation != app.AdmissionOperationCreate {
+					if operation != sdkapi.AdmissionOperationCreate {
 						request["oldObject"] = object
 					}
 					endpoint.Tester, endpoint.Request = "admission", request
@@ -284,7 +284,7 @@ func manifestRPCEndpoints(api app.APIDefinition, version app.ManifestVersion) []
 		if kind.Conversion {
 			sourceVersion := version.Name
 			for _, other := range api.Versions {
-				if other.Name != version.Name && slices.ContainsFunc(other.Kinds, func(k app.ManifestVersionKind) bool { return k.Kind == kind.Kind }) {
+				if other.Name != version.Name && slices.ContainsFunc(other.Kinds, func(k sdkapi.ManifestVersionKind) bool { return k.Kind == kind.Kind }) {
 					sourceVersion = other.Name
 					break
 				}

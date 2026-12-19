@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -67,7 +67,7 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 }
 
 // Small in-memory inputs cover variations that do not need a full Grafana snapshot.
-func smallServedManifest(t *testing.T) app.APIDefinition {
+func smallServedManifest(t *testing.T) sdkapi.GroupDefinition {
 	t.Helper()
 	var spec v1alpha2.AppManifestSpec
 	require.NoError(t, json.Unmarshal([]byte(`{
@@ -82,7 +82,7 @@ func smallServedManifest(t *testing.T) app.APIDefinition {
 	return manifest
 }
 
-func routesOnlyManifest(t *testing.T) app.APIDefinition {
+func routesOnlyManifest(t *testing.T) sdkapi.GroupDefinition {
 	t.Helper()
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
@@ -98,7 +98,7 @@ func routesOnlyManifest(t *testing.T) app.APIDefinition {
 	return manifest
 }
 
-func buildFocusedDocument(t *testing.T, manifest app.APIDefinition) *spec3.OpenAPI {
+func buildFocusedDocument(t *testing.T, manifest sdkapi.GroupDefinition) *spec3.OpenAPI {
 	t.Helper()
 	before, err := json.Marshal(manifest, json.Deterministic(true))
 	require.NoError(t, err)
@@ -132,7 +132,7 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			case "hybrid":
 				kind.Search.Hybrid = new(false)
 			case "keys":
-				kind.Storage = &app.ManifestVersionKindStorage{ListKeys: new(false)}
+				kind.Storage = &sdkapi.ManifestVersionKindStorage{ListKeys: new(false)}
 			}
 			doc := buildFocusedDocument(t, manifest)
 			root := "/apis/dashboard.grafana.app/v1/"
@@ -172,7 +172,7 @@ func TestBuildLegacyRoutes(t *testing.T) {
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
 	modern := routesOnlyManifest(t).Versions[0].OpenAPI
-	version.Routes = app.ManifestVersionRoutes{ //nolint:staticcheck // Exercise migration of deprecated routes.
+	version.Routes = sdkapi.ManifestVersionRoutes{ //nolint:staticcheck // Exercise migration of deprecated routes.
 		Cluster: map[string]spec3.PathProps{"hello": modern.Paths["/namespaces/{namespace}/hello"]},
 		Schemas: modern.Components.Schemas,
 	}
@@ -217,7 +217,7 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 			schemas["ThingV1"] = schemas["Widget"]
 			delete(schemas, "Widget")
 			var err error
-			kind.Schema, err = app.VersionSchemaFromMap(schemas, "ThingV1")
+			kind.Schema, err = sdkapi.VersionSchemaFromMap(schemas, "ThingV1")
 			require.NoError(t, err)
 			if schemaless {
 				kind.Schema = nil

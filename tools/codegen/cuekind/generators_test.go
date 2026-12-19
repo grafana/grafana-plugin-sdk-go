@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/groupdefinition/v1alpha1"
 )
 
 func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
@@ -51,10 +51,10 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 				assert.Equal(t, string(golden), string(files[0].Data))
 			}
 			var output struct {
-				Spec v1alpha1.APIDefinitionSpec `json:"spec"`
+				Spec v1alpha1.Spec `json:"spec"`
 			}
 			require.NoError(t, yaml.Unmarshal(files[0].Data, &output))
-			data, err := output.Spec.ToAPIDefinition()
+			data, err := output.Spec.ToGroupDefinition()
 			require.NoError(t, err)
 			require.Len(t, data.Versions, 1)
 			version := data.Versions[0]
@@ -302,14 +302,14 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 			require.Len(t, files, 1)
 
 			var manifest struct {
-				APIVersion string                     `json:"apiVersion"`
-				Spec       v1alpha1.APIDefinitionSpec `json:"spec"`
+				APIVersion string        `json:"apiVersion"`
+				Spec       v1alpha1.Spec `json:"spec"`
 			}
 			require.NoError(t, yaml.Unmarshal(files[0].Data, &manifest))
 			assert.Equal(t, v1alpha1.GroupVersion.String(), manifest.APIVersion)
-			data, err := manifest.Spec.ToAPIDefinition()
+			data, err := manifest.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			assert.Equal(t, map[string]app.ManifestResourceEmbed{"testkinds": {ReembedVersion: 1}}, data.Embed)
+			assert.Equal(t, map[string]sdkapi.ManifestResourceEmbed{"testkinds": {ReembedVersion: 1}}, data.Embed)
 			assert.Equal(t, 1, strings.Count(string(files[0].Data), "reembedVersion"))
 
 			foundEmbeddedKind := false
@@ -320,8 +320,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 					}
 					if version.Name != "v2" {
 						if version.Name == "v1" {
-							assert.Equal(t, &app.ManifestVersionKindEmbed{
-								Fields: []app.ManifestVersionKindEmbedField{{Name: "details", Path: "spec.stringField"}},
+							assert.Equal(t, &sdkapi.ManifestVersionKindEmbed{
+								Fields: []sdkapi.ManifestVersionKindEmbedField{{Name: "details", Path: "spec.stringField"}},
 							}, kind.Embed)
 						} else {
 							assert.Nil(t, kind.Embed)
@@ -333,8 +333,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 
 					foundEmbeddedKind = true
 					require.NotNil(t, kind.Embed)
-					assert.Equal(t, &app.ManifestVersionKindEmbed{
-						Fields: []app.ManifestVersionKindEmbedField{
+					assert.Equal(t, &sdkapi.ManifestVersionKindEmbed{
+						Fields: []sdkapi.ManifestVersionKindEmbedField{
 							{Name: "details", Path: "spec.unionNull.str"},
 						},
 					}, kind.Embed)
@@ -555,7 +555,7 @@ func TestManifestGoGenerator_RolesAreSorted(t *testing.T) {
 	require.NotEmpty(t, files)
 
 	manifest := string(files[0].Data)
-	idx := strings.Index(manifest, "Roles: map[string]app.ManifestRole{")
+	idx := strings.Index(manifest, "Roles: map[string]sdkapi.ManifestRole{")
 	if idx == -1 {
 		t.Skip("no Roles map found in generated manifest")
 	}

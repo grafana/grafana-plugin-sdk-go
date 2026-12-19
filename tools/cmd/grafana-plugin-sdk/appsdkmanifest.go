@@ -6,9 +6,11 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"os"
 	"path/filepath"
+
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // appSDKManifestFile is the AppManifest that Grafana reads from the plugin's files until it reads
@@ -24,7 +26,7 @@ func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
 	if err != nil {
 		return fmt.Errorf("reading the generated plugin.api.json: %w", err)
 	}
-	documents, err := manifest.ExportAppManifests()
+	documents, err := appcompat.ExportAppManifests(manifest)
 	if err != nil {
 		return err
 	}

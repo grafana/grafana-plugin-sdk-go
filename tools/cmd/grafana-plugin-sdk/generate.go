@@ -308,7 +308,7 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 	if err != nil {
 		return nil, err
 	}
-	generator, err := codegen.NewGenerator[codegen.APIDefinition](parser.PluginManifestParser())
+	generator, err := codegen.NewGenerator[codegen.GroupDefinition](parser.PluginManifestParser())
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +335,7 @@ func validateGeneratedPluginManifest(pluginDir string, files codejen.Files) erro
 			return err
 		}
 		defer legacy.Close() //nolint:errcheck
-		return manifest.ValidatePluginJSON(legacy)
+		return plugin.ValidatePluginJSON(manifest, legacy)
 	}
 	return fmt.Errorf("no generated PluginManifest for %s", target)
 }

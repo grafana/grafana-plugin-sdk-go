@@ -36,7 +36,7 @@ func TestEnsureCreatesAndPreserves(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, m.Server)
 	require.Len(t, m.APIs, 2)
-	require.NoError(t, m.ValidatePluginJSON(strings.NewReader(legacyJSON)))
+	require.NoError(t, plugin.ValidatePluginJSON(m, strings.NewReader(legacyJSON)))
 	// Extra inputs must not be read or merged once the modern file exists.
 	require.NoError(t, Ensure(dir, "missing-app-manifest.json"))
 	after, err := os.ReadFile(path) // #nosec G304 -- path is inside t.TempDir.
