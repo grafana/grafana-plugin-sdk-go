@@ -79,16 +79,17 @@ func TestCheckNoModule(t *testing.T) {
 
 func TestPackageRule(t *testing.T) {
 	for path, want := range map[string]Action{
-		"github.com/grafana/grafana-app-sdk/resource":          ActionMove,
-		"github.com/grafana/grafana-app-sdk/operator":          ActionDrop,
-		"github.com/grafana/grafana-app-sdk/operator/sub":      ActionDrop,
-		"github.com/grafana/grafana-app-sdk/k8s/cache":         ActionStay,
-		"github.com/grafana/grafana-app-sdk/plugin/client/v3":  ActionUnmapped,
-		"github.com/grafana/grafana-plugin-sdk-go/backend":     ActionManual,
-		"k8s.io/client-go/kubernetes":                          ActionStay,
-		"k8s.io/client-go/rest":                                ActionManual,
-		"github.com/grafana/grafana-plugin-sdk-go/v3/resource": "",
-		"k8s.io/apimachinery/pkg/runtime":                      "",
+		"github.com/grafana/grafana-app-sdk/app/appmanifest/v1alpha2": ActionManual,
+		"github.com/grafana/grafana-app-sdk/resource":                 ActionMove,
+		"github.com/grafana/grafana-app-sdk/operator":                 ActionDrop,
+		"github.com/grafana/grafana-app-sdk/operator/sub":             ActionDrop,
+		"github.com/grafana/grafana-app-sdk/k8s/cache":                ActionStay,
+		"github.com/grafana/grafana-app-sdk/plugin/client/v3":         ActionUnmapped,
+		"github.com/grafana/grafana-plugin-sdk-go/backend":            ActionManual,
+		"k8s.io/client-go/kubernetes":                                 ActionStay,
+		"k8s.io/client-go/rest":                                       ActionManual,
+		"github.com/grafana/grafana-plugin-sdk-go/v3/resource":        "",
+		"k8s.io/apimachinery/pkg/runtime":                             "",
 	} {
 		r, ok := appSDK.packageRule(path)
 		if !ok {

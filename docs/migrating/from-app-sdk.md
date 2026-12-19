@@ -286,16 +286,16 @@ import rejects populated `roleBindings.additional` instead of dropping it.
 Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
 matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
 
-`apis/appmanifest/v1alpha2` remains for temporary compatibility with app-sdk. Use
-`appold.ImportAppManifests` to append legacy documents to explicit plugin properties,
-and `ExportAppManifests` to export one AppManifest per API group. Export omits plugin-only
-properties, including runnables and legacy IAM grants; it is not a lossless round trip.
+Legacy AppManifest wire types remain in app-sdk. Use
+`grafana-plugin-sdk manifest --app-manifest old-manifest.json` to import legacy JSON
+into `src/plugin.api.json`. Add `--update` to replace groups in an existing native file.
+The tools module keeps a private compatibility snapshot; runtime plugins do not
+import it. For programmatic conversion use app-sdk's `app/pluginmanifest` package.
+Export produces one AppManifest per API group and omits plugin-only properties,
+including runnables and IAM grants; it is not a lossless round trip.
 
-The SDK no longer generates the legacy AppManifest resource registration from CUE. Its
-`apis/appmanifest/v1alpha2` Go types are a compatibility snapshot; app-sdk remains the
-owner of that schema. Replace imports of app-sdk’s `app/manifestdata` with your plugin’s
-generated `LocalPluginManifest()` where a plugin declaration is needed. App-sdk still needs
-the optional version `rewrite` target to consume manifests containing version aliases.
+Replace app-sdk’s `app/manifestdata` resource registration with your plugin’s
+generated `LocalPluginManifest()` where a plugin declaration is needed.
 
 Operator URLs, webhook deployment paths, and `dryRunKinds` are not part of native
 GroupDefinition. Remove `operator` and `operatorURL` from CUE; configure admission

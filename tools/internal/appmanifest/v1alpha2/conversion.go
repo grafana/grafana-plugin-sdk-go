@@ -14,8 +14,8 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/internal/manifestutil"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -315,33 +315,33 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 	}
 	// Permissions
 	if s.ExtraPermissions != nil && (s.ExtraPermissions.AccessKinds != nil || s.ExtraPermissions.DelegatedAccessKinds != nil) {
-		data.ExtraPermissions = &sdkapp.Permissions{
+		data.ExtraPermissions = &Permissions{
 			AccessKinds:          kindPermissionsToManifestData(s.ExtraPermissions.AccessKinds),
 			DelegatedAccessKinds: kindPermissionsToManifestData(s.ExtraPermissions.DelegatedAccessKinds),
 		}
 	}
 	// Roles and RoleBindings
 	if s.Roles != nil {
-		data.Roles = make(map[string]sdkapp.ManifestRole)
+		data.Roles = make(map[string]ManifestRole)
 		for k, v := range s.Roles {
-			converted := sdkapp.ManifestRole{
+			converted := ManifestRole{
 				Title:       v.Title,
 				Description: v.Description,
-				Kinds:       make([]sdkapp.ManifestRoleKind, len(v.Kinds)),
+				Kinds:       make([]ManifestRoleKind, len(v.Kinds)),
 				Routes:      make([]string, len(v.Routes)),
 			}
 			for idx, k2 := range v.Kinds {
 				switch knd := k2.(type) {
 				case AppManifestRoleKindWithPermissionSet:
 					perms := string(knd.PermissionSet)
-					converted.Kinds[idx] = sdkapp.ManifestRoleKind{
+					converted.Kinds[idx] = ManifestRoleKind{
 						Kind:          knd.Kind,
 						PermissionSet: &perms,
 					}
 				case AppManifestRoleKindWithVerbs:
 					verbs := make([]string, len(knd.Verbs))
 					copy(verbs, knd.Verbs)
-					converted.Kinds[idx] = sdkapp.ManifestRoleKind{
+					converted.Kinds[idx] = ManifestRoleKind{
 						Kind:  knd.Kind,
 						Verbs: verbs,
 					}
@@ -354,7 +354,7 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 					if !ok {
 						return ManifestData{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'kind' type string, got %v)", k, idx, reflect.TypeOf(kindVal))
 					}
-					roleKind := sdkapp.ManifestRoleKind{
+					roleKind := ManifestRoleKind{
 						Kind: kindStr,
 					}
 					if permSetVal, ok := knd["permissionSet"]; ok {

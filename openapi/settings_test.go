@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -13,11 +13,11 @@ import (
 
 func settingsManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
-	var object v1alpha2.AppManifestSpec
-	require.NoError(t, json.Unmarshal([]byte(`{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","health":{"endpoint":true},"plural":"Settings","resource":"app","scope":"Namespaced","schemas":{"Settings":{"type":"object","properties":{"spec":{"type":"object","required":["url"],"properties":{"url":{"type":"string","format":"uri"},"retries":{"type":"integer"}}}}}}}]}]}`), &object))
-	m, err := object.ToManifestData()
+	var object v1alpha1.Spec
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","plural":"Settings","resource":"app","namespaced":true,"userReadable":false,"schemas":{"Settings":{"type":"object","properties":{"spec":{"properties":{"url":{"format":"uri","type":"string"},"retries":{"type":"integer"}},"type":"object","required":["url"]}}}},"health":{"endpoint":true},"conversion":false}]}],"preferredVersion":"v1"}`), &object))
+	m, err := object.ToGroupDefinition()
 	require.NoError(t, err)
-	return m.GroupDefinition()
+	return m
 }
 
 func TestAppSettingsContract(t *testing.T) {

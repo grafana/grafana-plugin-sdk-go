@@ -35,7 +35,7 @@ func LoadPluginManifest(filename string, options ...ManifestLoadOption) (sdkapp.
 // ReadPluginManifest reads one versioned PluginManifest, including from an embedded
 // plugin.api.json. Each group is a versioned GroupDefinition document. Unsupported
 // PluginManifest and GroupDefinition versions are rejected independently.
-// Legacy AppManifests must first be converted with the temporary appold package.
+// Legacy AppManifests must first be converted with the migration CLI or app-sdk/app/pluginmanifest.
 // WithPartialRoutes permits route-local failures; fatal errors return no manifest.
 func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkapp.PluginManifest, error) {
 	opts, err := manifestOptions(options)

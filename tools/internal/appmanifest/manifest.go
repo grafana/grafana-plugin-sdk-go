@@ -1,4 +1,4 @@
-package appold
+package appmanifest
 
 import (
 	"encoding/json/jsontext"
@@ -8,10 +8,10 @@ import (
 	"io"
 	"slices"
 
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/internal/manifestutil"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 
-	appv1alpha2 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	appv1alpha2 "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/v1alpha2"
 )
 
 // ImportAppManifests appends legacy AppManifest documents to a copy of m.

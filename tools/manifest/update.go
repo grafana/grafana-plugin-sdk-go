@@ -9,8 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/appold"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )

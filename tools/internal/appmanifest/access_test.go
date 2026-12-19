@@ -1,4 +1,4 @@
-package appold
+package appmanifest
 
 import (
 	"bytes"
@@ -28,7 +28,11 @@ func TestAccessAcrossLegacyGroups(t *testing.T) {
 	for i, doc := range docs {
 		var envelope struct {
 			Spec struct {
-				Roles map[string]app.ManifestRole `json:"roles"`
+				Roles map[string]struct {
+					Kinds []struct {
+						Kind string `json:"kind"`
+					} `json:"kinds"`
+				} `json:"roles"`
 			} `json:"spec"`
 		}
 		require.NoError(t, json.Unmarshal(doc, &envelope))

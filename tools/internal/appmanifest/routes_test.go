@@ -1,4 +1,4 @@
-package appold
+package appmanifest
 
 import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
