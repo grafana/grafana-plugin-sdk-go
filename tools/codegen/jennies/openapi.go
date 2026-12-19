@@ -35,7 +35,7 @@ func (*OpenAPI) JennyName() string {
 	return "OpenAPI"
 }
 
-func (o *OpenAPI) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (o *OpenAPI) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	fs := codejen.NewFS()
 
 	// Group kinds by package name

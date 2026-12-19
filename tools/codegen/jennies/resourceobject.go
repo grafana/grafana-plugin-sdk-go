@@ -36,7 +36,7 @@ func (*ResourceObjectGenerator) JennyName() string {
 	return "ResourceObjectGenerator"
 }
 
-func (r *ResourceObjectGenerator) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (r *ResourceObjectGenerator) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
 		openAPIName := ""

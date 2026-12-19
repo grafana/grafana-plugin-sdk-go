@@ -10,7 +10,7 @@ import (
 // Any type parser should be able to parse a kind into this definition to supply
 // to various common Jennies in the codegen package.
 //
-// Deprecated: use AppManifest instead
+// Deprecated: use GroupDefinition instead
 type Kind interface {
 	Name() string
 	Properties() KindProperties
@@ -24,7 +24,7 @@ type KindProperties struct {
 	Kind string `json:"kind"`
 	// Group is the group the Kind is a part of
 	Group string `json:"group"`
-	// ManifestGroup is the group shortname used by the AppManifest this Kind belongs to
+	// ManifestGroup is the group shortname used by the GroupDefinition this Kind belongs to
 	ManifestGroup string `json:"manifestGroup"`
 	// MachineName is the machine version of the Kind, which follows the regex: /^[a-z]+[a-z0-9]*$/
 	MachineName string `json:"machineName"`
@@ -36,20 +36,15 @@ type KindProperties struct {
 	Resource string `json:"resource"`
 	// Current is the version string of the version considered to be "current".
 	// This does not have to be the latest, but determines preference when generating code.
-	Current                string                      `json:"current"`
-	Scope                  string                      `json:"scope"`
-	UserReadable           bool                        `json:"userReadable"`
-	FolderScoped           bool                        `json:"folderScoped"`
-	Validation             KindAdmissionCapability     `json:"validation"`
-	Mutation               KindAdmissionCapability     `json:"mutation"`
-	Conversion             bool                        `json:"conversion"`
-	ConversionWebhookProps ConversionWebhookProperties `json:"conversionWebhookProps"`
+	Current      string                  `json:"current"`
+	Scope        string                  `json:"scope"`
+	UserReadable bool                    `json:"userReadable"`
+	FolderScoped bool                    `json:"folderScoped"`
+	Validation   KindAdmissionCapability `json:"validation"`
+	Mutation     KindAdmissionCapability `json:"mutation"`
+	Conversion   bool                    `json:"conversion"`
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen KindCodegenProperties `json:"codegen"`
-}
-
-type ConversionWebhookProperties struct {
-	URL string `json:"url"`
 }
 
 type KindAdmissionCapabilityOperation string

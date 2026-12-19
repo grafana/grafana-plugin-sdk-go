@@ -93,7 +93,7 @@ these packages, including in generated code:
 | `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `LocalPluginManifest()`. API groups are `app.GroupDefinition` values in `app.PluginManifest.APIs`; there is no per-group loader or public local helper. |
 
 ## Background work and health
 
@@ -117,9 +117,9 @@ starts only gRPC. Runners must return when canceled. With named targets, `Run` r
 all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
-Authentication uses the environment and `RunOpts.Manifest`, a `plugin.Manifest` containing the plugin ID
-and owned groups. Load `plugin.api.json` with `plugin.LoadManifest`, or embed it and call
-`plugin.ReadManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
+Authentication uses the environment and `RunOpts.Manifest`, an `app.PluginManifest` containing the plugin ID
+and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
+`plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
@@ -269,9 +269,54 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 - **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
   It does not call v3 `CheckHealth` yet, so health checks report "not implemented".
 
+## API definitions and legacy manifests
+
+`app.ManifestData` becomes `app.GroupDefinition` in v3. A versioned PluginManifest contains one
+`GroupDefinition` (`app.grafana.app/v1alpha1`) per API group. Regenerate code and load the
+whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
+Move `roles` and `roleBindings` to `PluginManifest.Roles.Declare` and `.Bindings`
+(`plugin.roles.declare` and `.bindings` in CUE). Move `extraPermissions.accessKinds` and
+`extraPermissions.delegatedAccessKinds` to `PluginManifest.Access.Kinds` and `.Delegated`
+(`plugin.access.kinds` and `.delegated`). Kind role grants use explicit groups in JSON; generation can
+infer an omitted CUE group only from a unique owned group. External grants require a group.
+Access applies across every version, so grants have no version field. `app.TokenExchangeAudiences`
+now takes the whole PluginManifest. Temporary AppManifest import performs this promotion automatically.
+Only viewer, editor and admin bindings are supported. Additional bindings are deferred; legacy
+import rejects populated `roleBindings.additional` instead of dropping it.
+Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
+matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
+
+`apis/appmanifest/v1alpha2` remains for temporary compatibility with app-sdk. Use
+`appold.ImportAppManifests` to append legacy documents to explicit plugin properties,
+and `ExportAppManifests` to export one AppManifest per API group. Export omits plugin-only
+properties, including runnables and legacy IAM grants; it is not a lossless round trip.
+
+The SDK no longer generates the legacy AppManifest resource registration from CUE. Its
+`apis/appmanifest/v1alpha2` Go types are a compatibility snapshot; app-sdk remains the
+owner of that schema. Replace imports of app-sdk’s `app/manifestdata` with your plugin’s
+generated `LocalPluginManifest()` where a plugin declaration is needed. App-sdk still needs
+the optional version `rewrite` target to consume manifests containing version aliases.
+
+Operator URLs, webhook deployment paths, and `dryRunKinds` are not part of native
+GroupDefinition. Remove `operator` and `operatorURL` from CUE; configure admission
+and conversion through `RunOpts.Handlers`. Legacy imports omit operator metadata.
+
+Kinds use `namespaced: true` (the CUE default) or `namespaced: false` instead of
+string `scope` declarations. Generated native JSON requires the boolean explicitly.
+Legacy AppManifest imports and exports translate the string scope automatically.
+
+GroupDefinition no longer carries `AppName` or `AppDisplayName`; use the enclosing
+PluginManifest’s ID and name. Plugin IDs must end in `-app` or `-datasource`.
+Legacy export fills its app names from the supplied plugin properties.
+
+Version routes now live only in `ManifestVersion.OpenAPI`: paths in `.Paths` and
+reusable schemas in `.Components.Schemas`. CUE still supports `routes.namespaced`
+and `routes.cluster`; generation expands them into version-relative OpenAPI paths.
+Native JSON rejects version `routes`. Legacy AppManifest import translates it.
+
 ## Manifest type associations
 
-Generated manifests expose `LocalManifest()` without `GoTypeAssociator` or the
+Generated code exposes `LocalPluginManifest()` without per-group local helpers, `GoTypeAssociator`, or the
 `Manifest*Associator` lookup functions. These served the app-sdk Kubernetes
 API-server installer. Grafana Router uses manifest schemas and protobuf services;
 use generated kind helpers and route types directly in plugin code.

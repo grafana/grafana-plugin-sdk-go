@@ -9,7 +9,7 @@ import (
     "encoding/json/v2"
 jsonv1 "encoding/json"
 
-    "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+    sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
     "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
     "k8s.io/kube-openapi/pkg/spec3"
     "k8s.io/kube-openapi/pkg/validation/spec"
@@ -146,28 +146,26 @@ VendorExtensible: spec.VendorExtensible{
 {{- if .HasVersionSchemas }}
 var ({{ range .ManifestData.Versions }}{{$v:=.}}{{ range .Kinds }}{{ if .Schema }}
     rawSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Schema}})
-    versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
+    versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} sdkapp.VersionSchema
     _ = json.Unmarshal(rawSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
     rawHealthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Health.Details}})
-    healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} app.VersionSchema
+    healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} sdkapp.VersionSchema
     _ = json.Unmarshal(rawHealthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, &healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
 )
 {{- end }}
 
-var appManifestData{{.NameSuffix}} = app.ManifestData{
-    AppName: "{{.ManifestData.AppName}}",
-    AppDisplayName: "{{.ManifestData.AppDisplayName}}",
+var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
     Group: "{{.ManifestData.Group}}",
     PreferredVersion: "{{.ManifestData.PreferredVersion}}",{{ if .ManifestData.Embed }}
-    Embed: map[string]app.ManifestResourceEmbed{ {{ range $resource, $embed := .ManifestData.Embed }}
+    Embed: map[string]sdkapp.ManifestResourceEmbed{ {{ range $resource, $embed := .ManifestData.Embed }}
         {{ goString $resource }}: {ReembedVersion: {{ $embed.ReembedVersion }}},{{ end }}
     },{{ end }}
-    Versions: []app.ManifestVersion{ {{ range .ManifestData.Versions }}{{$v:=.}}
+    Versions: []sdkapp.ManifestVersion{ {{ range .ManifestData.Versions }}{{$v:=.}}
         {
             Name: "{{.Name}}",{{ if .Rewrite }}
             Rewrite: "{{.Rewrite}}",{{ end }}
             Served: {{.Served}},
-            Kinds: []app.ManifestVersionKind{ {{ range .Kinds }}
+            Kinds: []sdkapp.ManifestVersionKind{ {{ range .Kinds }}
             {
                 Kind: "{{.Kind}}",
                 Plural: "{{.Plural}}",
@@ -175,30 +173,30 @@ var appManifestData{{.NameSuffix}} = app.ManifestData{
                 Scope: "{{.Scope}}",
                 Conversion: {{.Conversion}}, {{ if .FolderScoped }}
                 FolderScoped: {{ goBoolPtr .FolderScoped }}, {{ end }}{{ if .Query }}
- Query: &app.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
- Health: &app.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}},{{ end }}},{{ end }}{{ if .Storage }}
-                Storage: &app.ManifestVersionKindStorage{
+ Query: &sdkapp.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
+ Health: &sdkapp.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}},{{ end }}},{{ end }}{{ if .Storage }}
+                Storage: &sdkapp.ManifestVersionKindStorage{
                     ListKeys: {{ goBoolPtr .Storage.ListKeys }},
                 }, {{ end }}{{ if .Search }}
-                Search: &app.ManifestVersionKindSearch{ {{ if .Search.Endpoint }}
+                Search: &sdkapp.ManifestVersionKindSearch{ {{ if .Search.Endpoint }}
                     Endpoint: {{ goBoolPtr .Search.Endpoint }},{{ end }}{{ if .Search.Trash }}
                     Trash: {{ goBoolPtr .Search.Trash }},{{ end }}{{ if .Search.Hybrid }}
                     Hybrid: {{ goBoolPtr .Search.Hybrid }},{{ end }}{{ if .Search.Global }}
                     Global: {{ goBoolPtr .Search.Global }},{{ end }}
                 }, {{ end }}{{ if .Embed }}
-                Embed: &app.ManifestVersionKindEmbed{
-                    Fields: []app.ManifestVersionKindEmbedField{ {{ range .Embed.Fields }}
+                Embed: &sdkapp.ManifestVersionKindEmbed{
+                    Fields: []sdkapp.ManifestVersionKindEmbedField{ {{ range .Embed.Fields }}
                         {
                             Name: {{ goString .Name }},
                             Path: {{ goString .Path }},
                         },{{ end }}
                     },
                 }, {{ end }}{{ if .Extensions }}
-                Extensions: &app.ManifestVersionKindExtensions{ {{ if .Extensions.Provisioning }}
-                    Provisioning: &app.ManifestVersionKindProvisioning{
+                Extensions: &sdkapp.ManifestVersionKindExtensions{ {{ if .Extensions.Provisioning }}
+                    Provisioning: &sdkapp.ManifestVersionKindProvisioning{
                         Enabled: {{ goBoolPtr .Extensions.Provisioning.Enabled }},
                     },{{ end }}{{ if .Extensions.UI }}
-                    UI: &app.ManifestVersionKindUI{ {{ if .Extensions.UI.Icon }}
+                    UI: &sdkapp.ManifestVersionKindUI{ {{ if .Extensions.UI.Icon }}
                         Icon: {{ goString .Extensions.UI.Icon }},{{ end }}{{ if .Extensions.UI.Route }}
                         Route: {{ goString .Extensions.UI.Route }},{{ end }}{{ if .Extensions.UI.CreateRoute }}
                         CreateRoute: {{ goString .Extensions.UI.CreateRoute }},{{ end }}{{ if .Extensions.UI.Label }}
@@ -206,15 +204,15 @@ var appManifestData{{.NameSuffix}} = app.ManifestData{
                         LabelPlural: {{ goString .Extensions.UI.LabelPlural }},{{ end }}
                     },{{ end }}
                 }, {{ end }}{{ if .Admission }}
-                Admission: &app.AdmissionCapabilities{
-                    {{ if .Admission.Validation }} Validation: &app.ValidationCapability{
-                        {{ if .Admission.Validation.Operations }} Operations: []app.AdmissionOperation{
-                        {{ range .Admission.Validation.Operations }}app.{{ $.ToAdmissionOperationName . }},
+                Admission: &sdkapp.AdmissionCapabilities{
+                    {{ if .Admission.Validation }} Validation: &sdkapp.ValidationCapability{
+                        {{ if .Admission.Validation.Operations }} Operations: []sdkapp.AdmissionOperation{
+                        {{ range .Admission.Validation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
                         {{ end }} }, {{ end }}
                     }, {{ end }}
-                    {{ if .Admission.Mutation }} Mutation: &app.MutationCapability{
-                        {{ if .Admission.Mutation.Operations }} Operations: []app.AdmissionOperation{
-                        {{ range .Admission.Mutation.Operations }}app.{{ $.ToAdmissionOperationName . }},
+                    {{ if .Admission.Mutation }} Mutation: &sdkapp.MutationCapability{
+                        {{ if .Admission.Mutation.Operations }} Operations: []sdkapp.AdmissionOperation{
+                        {{ range .Admission.Mutation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
                         {{ end }} }, {{ end }}
                     }, {{ end }}
                 }, {{ end }}{{ if .Schema }}
@@ -225,17 +223,17 @@ var appManifestData{{.NameSuffix}} = app.ManifestData{
                 FixedNames: []string{ {{ range .FixedNames }}
                     {{ goString . }},{{ end }}
                 },{{end}}{{ if .NamingStrategy }}
-                NamingStrategy: &app.ManifestKindNamingStrategy{
+                NamingStrategy: &sdkapp.ManifestKindNamingStrategy{
                     Mode: {{ goString .NamingStrategy.Mode }},{{ if .NamingStrategy.Owner }}
-                    Owner: &app.ManifestKindNamingStrategyOwner{
+                    Owner: &sdkapp.ManifestKindNamingStrategyOwner{
                         Owners: []resource.Owner{ {{ range .NamingStrategy.Owner.Owners }}{{ goString (printf "%s" .) }}, {{ end }} },{{ if .NamingStrategy.Owner.AllowOrgAdmin }}
                         AllowOrgAdmin: true,{{end}}
                     },{{end}}
                 },{{end}}{{ if .SecureValues }}
-                SecureValues: []app.ManifestVersionKindSecureValue{ {{ range .SecureValues }}
+                SecureValues: []sdkapp.ManifestVersionKindSecureValue{ {{ range .SecureValues }}
                     {Key: {{ goString .Key }}, Description: {{ goString .Description }}},{{ end }}
                 },{{end}}{{ if .SearchFields }}
-                SearchFields: []app.ManifestVersionKindSearchField{ {{ range .SearchFields }}
+                SearchFields: []sdkapp.ManifestVersionKindSearchField{ {{ range .SearchFields }}
                     {
                         Name: {{ goString .Name }},{{ if .Path }}
                         Path: {{ goString .Path }},{{ end }}
@@ -272,129 +270,14 @@ var appManifestData{{.NameSuffix}} = app.ManifestData{
                     },{{ end }}{{ end }}
                 },{{end}}{{end}}
             },
-            {{ end }} },{{ if not .Routes.IsZero }}
-            // nolint:staticcheck
-            Routes: {{ if index $.OpenAPIVersions .Name }}func() app.ManifestVersionRoutes {
-                var routes app.ManifestVersionRoutes
-                if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .Routes) }}), &routes, jsonv1.DefaultOptionsV1()); err != nil {
-                    panic(err)
-                }
-                return routes
-            }(),{{ else }}app.ManifestVersionRoutes{
-                Namespaced: map[string]spec3.PathProps{ {{ range $path, $props := .Routes.Namespaced }}{{ if $props }}
-                    "{{$path}}": { {{ if $props.Summary }}
-                        Summary: "{{$props.Summary}}",{{ end }}{{ if $props.Description }}
-                        Description: {{ goString $props.Description }},{{ end }}{{ if $props.Parameters }}
-                        Parameters: []spec3.Parameter{ {{ range $props.Parameters }}
-                            {{ template "parameter" . }}{{ end }}
-                        },{{ end }}{{ if $props.Get }}
-                        Get: &spec3.Operation{ {{ template "operation" $props.Get }}
-                        },{{ end }}{{ if $props.Post }}
-                        Post: &spec3.Operation{ {{ template "operation" $props.Post }}
-                        },{{ end }}{{ if $props.Put }}
-                        Put: &spec3.Operation{ {{ template "operation" $props.Put }}
-                        },{{ end }}{{ if $props.Delete }}
-                        Delete: &spec3.Operation{ {{ template "operation" $props.Delete }}
-                        },{{ end }}{{ if $props.Patch }}
-                        Patch: &spec3.Operation{ {{ template "operation" $props.Patch }}
-                        },{{ end }}
-                    },{{ end }}{{ end }}
-                },
-                Cluster: map[string]spec3.PathProps{ {{ range $path, $props := .Routes.Cluster }}{{ if $props }}
-                    "{{$path}}": { {{ if $props.Summary }}
-                        Summary: "{{$props.Summary}}",{{ end }}{{ if $props.Description }}
-                        Description: {{ goString $props.Description }},{{ end }}{{ if $props.Parameters }}
-                        Parameters: []spec3.Parameter{ {{ range $props.Parameters }}
-                            {{ template "parameter" . }}{{ end }}
-                        },{{ end }}{{ if $props.Get }}
-                        Get: &spec3.Operation{ {{ template "operation" $props.Get }}
-                        },{{ end }}{{ if $props.Post }}
-                        Post: &spec3.Operation{ {{ template "operation" $props.Post }}
-                        },{{ end }}{{ if $props.Put }}
-                        Put: &spec3.Operation{ {{ template "operation" $props.Put }}
-                        },{{ end }}{{ if $props.Delete }}
-                        Delete: &spec3.Operation{ {{ template "operation" $props.Delete }}
-                        },{{ end }}{{ if $props.Patch }}
-                        Patch: &spec3.Operation{ {{ template "operation" $props.Patch }}
-                        },{{ end }}
-                    },{{ end }}{{ end }}
-                },
-                Schemas: map[string]spec.Schema{ {{ range $refName, $schema := .Routes.Schemas }}
-                    "{{ $refName }}": { {{ template "schema" $schema }}
-                    },{{ end }}
-                },
-            },{{ end }}{{ end }}{{ if not .OpenAPI.IsZero }}
-            OpenAPI: func() app.ManifestVersionOpenAPI {
-                var openAPI app.ManifestVersionOpenAPI
+            {{ end }} },{{ if not .OpenAPI.IsZero }}
+            OpenAPI: func() sdkapp.ManifestVersionOpenAPI {
+                var openAPI sdkapp.ManifestVersionOpenAPI
                 if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .OpenAPI) }}), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
                     panic(err)
                 }
                 return openAPI
             }(),{{ end }}
         },
-        {{ end }} },{{ if .ManifestData.ExtraPermissions }}
-        ExtraPermissions: &app.Permissions{ {{ if .ManifestData.ExtraPermissions.AccessKinds }}
-            AccessKinds: []app.KindPermission{ {{ range .ManifestData.ExtraPermissions.AccessKinds }} 
-                {
-                    Group: "{{ .Group }}",
-                    Resource: "{{ .Resource }}",
-                    Actions: []app.KindPermissionAction{ {{ range .Actions }} 
-                        "{{ . }}",{{ end }}
-                    },
-                },{{ end }} 
-            },{{ end }}{{ if .ManifestData.ExtraPermissions.DelegatedAccessKinds }}
-            DelegatedAccessKinds: []app.KindPermission{ {{ range .ManifestData.ExtraPermissions.DelegatedAccessKinds }} 
-                {
-                    Group: "{{ .Group }}",
-                    Resource: "{{ .Resource }}",
-                    Actions: []app.KindPermissionAction{ {{ range .Actions }} 
-                        "{{ . }}",{{ end }}
-                    },
-                },{{ end }} 
-            },{{ end }}
-        },{{ end }}{{ if .ManifestData.Operator }}
-    Operator: &app.ManifestOperatorInfo{
-        URL: "{{.ManifestData.Operator.URL}}", {{ if .ManifestData.Operator.Webhooks }}
-        Webhooks: &app.ManifestOperatorWebhookProperties{
-            ConversionPath: "{{.ManifestData.Operator.Webhooks.ConversionPath}}",
-            ValidationPath: "{{.ManifestData.Operator.Webhooks.ValidationPath}}",
-            MutationPath: "{{.ManifestData.Operator.Webhooks.MutationPath}}",
-        },{{ end }}
-    },{{ end }}{{ if .ManifestData.Roles }}
-    Roles: map[string]app.ManifestRole{
-        {{ range $key := $.SortedRoleKeys }}{{ $val := index $.ManifestData.Roles $key }}"{{ $key }}": {
-            Title: {{ goString $val.Title }},
-            Description: {{ goString $val.Description }},
-            Kinds: []app.ManifestRoleKind{ {{ range $val.Kinds }}
-                {
-                    Kind: "{{ .Kind }}",{{ if .PermissionSet }}
-                    PermissionSet: new("{{ .PermissionSet }}"),{{ else }}
-                    Verbs: []string{ 
-                    {{ range .Verbs }}"{{ . }}",
-                    {{ end }} },{{ end }}
-                },{{ end }} 
-            },
-            Routes: []string{ {{ range $val.Routes }}
-                "{{ . }}",{{ end }} 
-            },
-        },
-    {{ end }} },{{ end }}{{ if .ManifestData.RoleBindings }}
-    RoleBindings: &app.ManifestRoleBindings{
-        Viewer: []string{ {{ if .ManifestData.RoleBindings.Viewer }}
-            {{ range .ManifestData.RoleBindings.Viewer }}"{{ . }}",
-        {{ end }}{{ end }} },
-        Editor: []string{ {{ if .ManifestData.RoleBindings.Editor }}
-            {{ range .ManifestData.RoleBindings.Editor }}"{{ . }}",
-        {{ end }}{{ end }} },
-        Admin: []string{ {{ if .ManifestData.RoleBindings.Admin }}
-            {{ range .ManifestData.RoleBindings.Admin }}"{{ . }}",
-        {{ end }}{{ end }} },{{ if .ManifestData.RoleBindings.Additional }}
-        Additional: map[string][]string{ {{ range $group, $roles := .ManifestData.RoleBindings.Additional }}
-            {{ goString $group }}: { {{ range $roles }}{{ goString . }},{{ end }} },
-        {{ end }} },{{ end }}
-    },{{ end }}
-}
-
-func LocalManifest{{.NameSuffix}}() app.Manifest {
-    return app.NewEmbeddedManifest(appManifestData{{.NameSuffix}}.DeepCopy())
+        {{ end }} },
 }

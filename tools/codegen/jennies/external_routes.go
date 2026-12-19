@@ -13,25 +13,25 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/internal/openapiutil"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // Keep external documents optional without extending the Version interface for
 // parsers that do not support them.
 type externalRouteVersion interface {
-	ExternalRoutes() app.ManifestVersionRoutes //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+	ExternalRoutes() codegen.ScopedRoutes
 }
 
-func externalRoutes(version codegen.Version) app.ManifestVersionRoutes { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func externalRoutes(version codegen.Version) codegen.ScopedRoutes {
 	if source, ok := version.(externalRouteVersion); ok {
 		return source.ExternalRoutes()
 	}
-	return app.ManifestVersionRoutes{} //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+	return codegen.ScopedRoutes{}
 }
 
 // Resource paths belong to the kind's routes, whose paths are relative to an
 // individual object. Other paths remain version-level custom routes.
-func externalKindRoutes(kind app.ManifestVersionKind, source app.ManifestVersionRoutes) map[string]spec3.PathProps { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func externalKindRoutes(kind sdkapp.ManifestVersionKind, source codegen.ScopedRoutes) map[string]spec3.PathProps {
 	paths := source.Namespaced
 	if kind.Scope == "Cluster" {
 		paths = source.Cluster
@@ -46,7 +46,7 @@ func externalKindRoutes(kind app.ManifestVersionKind, source app.ManifestVersion
 	return result
 }
 
-func mergeExternalVersionRoutes(version *app.ManifestVersion, source app.ManifestVersionRoutes) error { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func mergeExternalVersionRoutes(version *sdkapp.ManifestVersion, target *codegen.ScopedRoutes, source codegen.ScopedRoutes) error {
 	// Work on copies so repeated generation sees the same imported document.
 	source.Cluster = maps.Clone(source.Cluster)
 	source.Namespaced = maps.Clone(source.Namespaced)
@@ -90,7 +90,7 @@ func mergeExternalVersionRoutes(version *app.ManifestVersion, source app.Manifes
 				}
 				schemas[name] = schema
 			}
-			kind.Schema, err = app.VersionSchemaFromMap(map[string]any{
+			kind.Schema, err = sdkapp.VersionSchemaFromMap(map[string]any{
 				"components": map[string]any{"schemas": schemas},
 			}, kind.Kind)
 			if err != nil {
@@ -105,10 +105,10 @@ func mergeExternalVersionRoutes(version *app.ManifestVersion, source app.Manifes
 			delete(remaining, "/"+kind.Resource+"/{name}"+path)
 		}
 	}
-	return mergeExternalRoutes(&version.Routes, source) //nolint:staticcheck // Routes is deprecated but still emitted alongside OpenAPI
+	return mergeExternalRoutes(target, source)
 }
 
-func mergeExternalRoutes(target *app.ManifestVersionRoutes, source app.ManifestVersionRoutes) error { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func mergeExternalRoutes(target *codegen.ScopedRoutes, source codegen.ScopedRoutes) error {
 	var err error
 	target.Cluster, err = openapiutil.MergePaths(target.Cluster, source.Cluster)
 	if err != nil {

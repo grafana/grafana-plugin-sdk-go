@@ -90,7 +90,7 @@ invalidRouteMethod: {
 				routes: {
 					"/test": {
 						"INVALID": {
-							name: "getTest"
+							operationId: "getTest"
 							response: ok: bool
 						}
 					}
@@ -106,8 +106,8 @@ invalidScope: {
 	versions: {
 		"v1": {
 			kinds: [{
-				kind:  "ScopeKind"
-				scope: "BadScope"
+				kind:       "ScopeKind"
+				namespaced: "not-a-boolean"
 				schema: spec: field: string
 			}]
 		}
@@ -201,7 +201,7 @@ invalidExtensionKey: {
 				routes: {
 					"/ext": {
 						"GET": {
-							name: "getExt"
+							operationId: "getExt"
 							response: ok: bool
 							extensions: {
 								"not-x-prefixed": true
@@ -225,7 +225,7 @@ invalidRouteAuthzMissingResource: {
 				routes: {
 					"/authz": {
 						"GET": {
-							name: "getAuthz"
+							operationId: "getAuthz"
 							response: ok: bool
 							authz: {
 								verb: "get"
@@ -249,11 +249,11 @@ invalidRouteAuthzVerb: {
 				routes: {
 					"/authz": {
 						"GET": {
-							name: "getAuthz"
+							operationId: "getAuthz"
 							response: ok: bool
 							authz: {
 								resource: "authzkinds"
-								verb: "read"
+								verb:     "read"
 							}
 						}
 					}
@@ -281,7 +281,7 @@ invalidPrinterColumnMissingFields: {
 
 // Manifest with no versions (empty map triggers list.Sort on empty _allVersions)
 invalidEmptyVersions: {
-	appName:  "no-versions"
+	appName: "no-versions"
 	versions: {}
 }
 
@@ -319,7 +319,6 @@ invalidPluralName: {
 		}
 	}
 }
-
 
 // #RoleKind.kind must be a plain kind name, not a subresource
 invalidRoleKindSubresource: {

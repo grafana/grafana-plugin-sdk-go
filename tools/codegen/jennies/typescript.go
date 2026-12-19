@@ -21,7 +21,7 @@ type TypeScriptResourceTypes struct {
 
 func (*TypeScriptResourceTypes) JennyName() string { return "TypeScriptResourceTypes" }
 
-func (t *TypeScriptResourceTypes) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (t *TypeScriptResourceTypes) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	if t.GenerateOnlyCurrent {
 		for _, kind := range codegen.PreferredVersionKinds(appManifest) {
@@ -111,13 +111,13 @@ type TypeScriptTypes struct {
 	NamingDepth int
 }
 
-var _ codejen.OneToMany[codegen.AppManifest] = &TypeScriptTypes{}
+var _ codejen.OneToMany[codegen.GroupDefinition] = &TypeScriptTypes{}
 
 func (TypeScriptTypes) JennyName() string {
 	return "TypeScriptTypes"
 }
 
-func (j TypeScriptTypes) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (j TypeScriptTypes) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	if j.GenerateOnlyCurrent {
 		for version, kind := range codegen.PreferredVersionKinds(appManifest) {

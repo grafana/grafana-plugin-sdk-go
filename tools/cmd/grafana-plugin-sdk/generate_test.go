@@ -100,19 +100,6 @@ func TestGenerateKindsCueGoDisabled(t *testing.T) {
 	assert.Positive(t, defCount, "manifest files should still be generated when goEnabled is false")
 }
 
-// TestGenerateKindsCueManifestFileNameMultipleSelectors verifies that a fixed manifest filename
-// is rejected when more than one manifest would be generated, rather than silently having each
-// manifest clobber the previous one.
-func TestGenerateKindsCueManifestFileNameMultipleSelectors(t *testing.T) {
-	cfg := testConfig(true)
-	cfg.Definitions.ManifestFileName = "my-manifest.json" //nolint:staticcheck // Verify migration guidance for the legacy setting.
-	require.Len(t, cfg.ManifestSelectors, 2, "this test relies on more than one manifest selector")
-
-	_, err := generateKindsCue(testParser(t), cfg)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "manifestFileName")
-}
-
 func TestGenerateRequiresPluginRoot(t *testing.T) {
 	for _, output := range []bool{true, false} {
 		cfg := testConfig(false)
@@ -174,12 +161,14 @@ func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
 		require.NoError(t, err)
 		var found bool
 		for _, f := range files {
+			require.NotContains(t, string(f.Data), "func LocalManifest")
+			require.NotContains(t, string(f.Data), "func LocalGroupDefinition")
 			require.NotContains(t, filepath.ToSlash(f.RelativePath), "/testapp/v0alpha1/")
 			if strings.HasSuffix(f.RelativePath, "/plugin_manifest_gen.go") {
 				found = true
-				require.Contains(t, string(f.Data), "func LocalPluginManifest() plugin.Manifest")
+				require.Contains(t, string(f.Data), "func LocalPluginManifest() sdkapp.PluginManifest")
 				require.Contains(t, string(f.Data), "appManifestDataTestappApp.DeepCopy()")
-				require.NotContains(t, string(f.Data), "ReadManifest")
+				require.NotContains(t, string(f.Data), "ReadPluginManifest")
 				require.NotContains(t, string(f.Data), "localPluginManifestJSON")
 			}
 		}
@@ -189,9 +178,9 @@ func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
 
 func TestGenerateGroupsWithSameShortName(t *testing.T) {
 	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
- widget: {kind: "Widget", pluralName: "Widgets", scope: "Namespaced", schema: spec: {title: string}}
- plugin: {id: "sample", server: true, apis: {
-  "sample": {v1: kinds: [widget]}
+ widget: {kind: "Widget", pluralName: "Widgets", namespaced: true, schema: spec: {title: string}}
+ plugin: {id: "sample-app", server: true, apis: {
+  "sample-app": {appName:"sample", versions: v1: kinds: [widget]}
   "sample.ext.grafana.app": {v1: kinds: [widget]}
  }}
  `))
@@ -208,14 +197,14 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 		paths[file.RelativePath] = true
 	}
 	for _, path := range []string{
-		"sample/v1/widget_object_gen.go",
+		"sample_app/v1/widget_object_gen.go",
 		"sample_ext_grafana_app/v1/widget_object_gen.go",
-		"manifestdata/sample_manifest_gen.go",
+		"manifestdata/sample-app_manifest_gen.go",
 		"manifestdata/sample.ext.grafana.app_manifest_gen.go",
 	} {
 		require.True(t, paths[filepath.Join(cfg.Codegen.GoGenPath, path)], "missing %s", path)
 	}
-	for _, group := range []string{"sample", "sample.ext.grafana.app"} {
+	for _, group := range []string{"sample-app", "sample.ext.grafana.app"} {
 		for _, name := range []string{"types.spec.gen.ts", "types.status.gen.ts", "widget_object_gen.ts"} {
 			require.True(t, paths[filepath.Join(cfg.Codegen.TsGenPath, group, "widget", "v1", name)], "missing TypeScript output for %s: %s", group, name)
 		}
@@ -258,4 +247,28 @@ func TestValidateGeneratedPluginManifest(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"id":"wrong-app","type":"app"}`), 0600))
 	require.Error(t, validateGeneratedPluginManifest(dir, files))
 	require.Error(t, validateGeneratedPluginManifest(dir, nil))
+}
+
+func TestGenerateTypesOnly(t *testing.T) {
+	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: {id:"grafana-sdk-app", server:false, apis: "app.grafana.app": v1: kinds: [{kind:"Widget", schema: spec: title:string}]}`))
+	require.NoError(t, err)
+	parser, err := cuekind.NewParser(c, true)
+	require.NoError(t, err)
+	cfg := testConfig(true)
+	cfg.Codegen.TypesOnly = true
+	cfg.Definitions.GenManifest = false
+	cfg.ManifestSelectors = []string{"plugin"}
+	files, err := generateKindsCue(parser, cfg)
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	for _, file := range files {
+		require.NotContains(t, file.RelativePath, "manifestdata")
+		require.NotContains(t, file.RelativePath, "plugin.api.json")
+	}
+	cfg.Definitions.GenManifest = true
+	_, err = generateKindsCue(parser, cfg)
+	require.ErrorContains(t, err, "requires definitions.genManifest: false")
+	cfg.Codegen.TypesOnly = false
+	_, err = generateKindsCue(parser, cfg)
+	require.ErrorContains(t, err, "must match plugin ID")
 }

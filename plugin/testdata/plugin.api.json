@@ -1,37 +1,71 @@
 {
-  "apiVersion": "plugins.grafana.app/v1alpha1",
+  "apiVersion": "app.grafana.app/v1alpha1",
   "kind": "PluginManifest",
   "spec": {
     "id": "example-app",
     "server": true,
-    "runnable": [{"target":"sync","description":"Synchronize remote data."}],
-    "name": "Example",
+    "runnable": [
+      {
+        "target": "sync",
+        "description": "Synchronize remote data."
+      }
+    ],
+    "title": "Example",
+    "description": "An example plugin.",
     "version": "1.2.3",
     "apis": [
       {
-        "apiVersion": "apps.grafana.app/v1alpha2",
-        "kind": "AppManifest",
+        "apiVersion": "app.grafana.app/v1alpha1",
+        "kind": "GroupDefinition",
         "spec": {
           "appName": "example-app",
           "appDisplayName": "Example settings",
           "group": "example-app",
-          "versions": [{"name": "v1", "served": true, "kinds": []}]
+          "versions": [
+            {
+              "name": "v1",
+              "served": true,
+              "kinds": []
+            }
+          ]
         }
       },
       {
-        "apiVersion": "apps.grafana.app/v1alpha2",
-        "kind": "AppManifest",
+        "apiVersion": "app.grafana.app/v1alpha1",
+        "kind": "GroupDefinition",
         "spec": {
           "appName": "example-app",
           "appDisplayName": "Example APIs",
           "group": "example.ext.grafana.app",
-          "versions": [{"name": "v1", "served": true, "kinds": []}],
-          "extraPermissions": {
-            "accessKinds": [{"group": "folder.grafana.app", "resource": "folders", "actions": ["get"]}],
-            "delegatedAccessKinds": [{"group": "other.ext.grafana.app", "resource": "widgets", "actions": ["list"]}]
-          }
+          "versions": [
+            {
+              "name": "v1",
+              "served": true,
+              "kinds": []
+            }
+          ]
         }
       }
-    ]
+    ],
+    "access": {
+      "kinds": [
+        {
+          "group": "folder.grafana.app",
+          "resource": "folders",
+          "actions": [
+            "get"
+          ]
+        }
+      ],
+      "delegated": [
+        {
+          "group": "other.ext.grafana.app",
+          "resource": "widgets",
+          "actions": [
+            "list"
+          ]
+        }
+      ]
+    }
   }
 }

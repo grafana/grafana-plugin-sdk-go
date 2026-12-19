@@ -12,7 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // routeSchemaSet collects the route schemas of a version into the single
@@ -51,7 +51,7 @@ func (s *routeSchemaSet) add(owner, name string, schema spec.Schema) error {
 }
 
 // buildVersionOpenAPI collects custom routes at paths relative to the version root.
-func buildVersionOpenAPI(version *app.ManifestVersion, kindRouteSchemas *routeSchemaSet) error {
+func buildVersionOpenAPI(version *sdkapp.ManifestVersion, routes codegen.ScopedRoutes, kindRouteSchemas *routeSchemaSet) error {
 	paths := make(map[string]spec3.PathProps)
 	add := func(prefix string, routes map[string]spec3.PathProps) {
 		for path, props := range routes {
@@ -72,7 +72,6 @@ func buildVersionOpenAPI(version *app.ManifestVersion, kindRouteSchemas *routeSc
 			paths[fullPath] = props
 		}
 	}
-	routes := version.Routes //nolint:staticcheck // Routes is deprecated; this is where it is translated to OpenAPI paths
 	add("", routes.Cluster)
 	add("/namespaces/{namespace}", routes.Namespaced)
 	for _, kind := range version.Kinds {
@@ -87,9 +86,9 @@ func buildVersionOpenAPI(version *app.ManifestVersion, kindRouteSchemas *routeSc
 			return err
 		}
 	}
-	version.OpenAPI = app.ManifestVersionOpenAPI{
+	version.OpenAPI = sdkapp.ManifestVersionOpenAPI{
 		Paths:      paths,
-		Components: app.ManifestVersionOpenAPIComponents{Schemas: kindRouteSchemas.schemas},
+		Components: sdkapp.ManifestVersionOpenAPIComponents{Schemas: kindRouteSchemas.schemas},
 	}
 	return nil
 }

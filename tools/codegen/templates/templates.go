@@ -15,7 +15,7 @@ import (
 
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 //go:embed *.tmpl
@@ -193,20 +193,20 @@ type ManifestGoFileMetadata struct {
 	NameSuffix      string
 	OpenAPIVersions map[string]bool
 	Package         string
-	ManifestData    app.ManifestData
+	ManifestData    sdkapp.GroupDefinition
 }
 
-func (ManifestGoFileMetadata) ToAdmissionOperationName(input app.AdmissionOperation) string {
+func (ManifestGoFileMetadata) ToAdmissionOperationName(input sdkapp.AdmissionOperation) string {
 	switch strings.ToUpper(string(input)) {
-	case string(app.AdmissionOperationCreate):
+	case string(sdkapp.AdmissionOperationCreate):
 		return "AdmissionOperationCreate"
-	case string(app.AdmissionOperationUpdate):
+	case string(sdkapp.AdmissionOperationUpdate):
 		return "AdmissionOperationUpdate"
-	case string(app.AdmissionOperationDelete):
+	case string(sdkapp.AdmissionOperationDelete):
 		return "AdmissionOperationDelete"
-	case string(app.AdmissionOperationConnect):
+	case string(sdkapp.AdmissionOperationConnect):
 		return "AdmissionOperationConnect"
-	case string(app.AdmissionOperationAny):
+	case string(sdkapp.AdmissionOperationAny):
 		return "AdmissionOperationAny"
 	default:
 		return fmt.Sprintf("AdmissionOperation(\"%s\")", input)
@@ -238,14 +238,6 @@ func (m ManifestGoFileMetadata) HasVersionSchemas() bool {
 		}
 	}
 	return false
-}
-
-// SortedRoleKeys returns the keys of ManifestData.Roles in sorted order
-// so the template produces deterministic output.
-func (m ManifestGoFileMetadata) SortedRoleKeys() []string {
-	keys := slices.Collect(maps.Keys(m.ManifestData.Roles))
-	slices.Sort(keys)
-	return keys
 }
 
 func WriteManifestGoFile(metadata ManifestGoFileMetadata, out io.Writer) error {

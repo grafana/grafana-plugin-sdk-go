@@ -8,13 +8,15 @@ import (
 	"strings"
 	"sync"
 
+	"k8s.io/apimachinery/pkg/util/validation"
+
 	goplugin "github.com/hashicorp/go-plugin"
 	"google.golang.org/grpc"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
@@ -46,7 +48,7 @@ func Run(configure func() (RunOpts, error), options ...LaunchOption) error {
 
 // Run starts the configured handlers and runners. It uses
 // go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
-// is set, and standalone mode for debugging. Manifest is validated before startup.
+// is set, and standalone mode for debugging. The manifest is validated before startup.
 // It configures tracing, profiling, authentication and request metrics from the environment.
 // The default target, all, starts the declared server and runners. Named targets run only those
 // runners, without a gRPC server. The none target serves handlers without runners.
@@ -128,7 +130,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	}
 	ready := config.Ready
 	if serverMode {
-		ready = serverReadiness(config.Manifest.APIs, ready)
+		ready = serverReadiness(config.Manifest, ready)
 	}
 	return manage(serve.Options{
 		PluginID: config.Manifest.ID, Plugins: services, Authentication: authentication,
@@ -266,7 +268,7 @@ func checkRunners(ctx context.Context, runners []Runnable) error {
 
 // manifestGroups returns the API groups served by the supplied manifests.
 // Dependencies and outgoing token audiences do not describe services this plugin serves.
-func manifestGroups(manifests []app.ManifestData) []string {
+func manifestGroups(manifests []sdkapp.GroupDefinition) []string {
 	var groups []string
 	for _, manifest := range manifests {
 		group := manifest.Group
@@ -302,4 +304,8 @@ func (config RunOpts) validateManifestImplementations() error {
 		}
 	}
 	return nil
+}
+
+func validRunnerName(name string) bool {
+	return len(name) < 16 && len(validation.IsDNS1123Label(name)) == 0 && name != TargetAll && name != TargetNone
 }

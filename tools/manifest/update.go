@@ -9,13 +9,18 @@ import (
 	"os"
 	"path/filepath"
 
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/appold"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // Update writes the AppManifest files into plugin.api.json beside plugin.json. Without
 // plugin.api.json it creates the file as Ensure does. In an existing file, each AppManifest
 // replaces the API with the same group, or is added after the others; every other field and API,
-// such as the runnables and the settings API, is kept. The result must load and match plugin.json.
+// such as the runnables and the settings API, is kept. Role kind grants for each
+// updated group are replaced; root access remains the union of requested grants.
+// The result must load and match plugin.json.
 // The file is rewritten only when it changes, and never partially.
 func Update(pluginDir string, appManifestFiles ...string) error {
 	ensureMu.Lock()
@@ -47,24 +52,62 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 			return fmt.Errorf("%s: spec.apis: %w", target, err)
 		}
 	}
+	roles, access, err := readPluginPolicy(spec)
+	if err != nil {
+		return err
+	}
 	for _, name := range appManifestFiles {
 		raw, err := os.ReadFile(name) // #nosec G304 -- caller explicitly supplies the APIs.
 		if err != nil {
 			return err
 		}
-		group, err := appManifestGroup(raw)
+		group, err := apiDefinitionGroup(raw)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
+		var pluginID string
+		if err := json.Unmarshal(spec["id"], &pluginID); err != nil {
+			return err
+		}
+		imported, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: pluginID}, bytes.NewReader(raw))
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		access = sdkapp.MergeAccess(access, imported.Access)
+		roles, err = replaceGroupRoles(roles, imported.Roles, group)
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		var native bytes.Buffer
+		if err := plugin.WritePluginManifest(imported, &native); err != nil {
+			return err
+		}
+		var converted struct {
+			Spec struct {
+				APIs []jsontext.Value `json:"apis"`
+			} `json:"spec"`
+		}
+		if err := json.Unmarshal(native.Bytes(), &converted); err != nil {
+			return err
+		}
+		raw = converted.Spec.APIs[0]
 		replaced := false
 		for i, api := range apis {
-			if g, err := appManifestGroup(api); err == nil && g == group {
+			if g, err := apiDefinitionGroup(api); err == nil && g == group {
 				apis[i], replaced = raw, true
 				break
 			}
 		}
 		if !replaced {
 			apis = append(apis, raw)
+		}
+	}
+	if len(appManifestFiles) > 0 {
+		if spec["roles"], err = json.Marshal(roles); err != nil {
+			return err
+		}
+		if spec["access"], err = json.Marshal(access); err != nil {
+			return err
 		}
 	}
 	if spec["apis"], err = json.Marshal(apis); err != nil {
@@ -78,21 +121,38 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		return err
 	}
 	out = append(out, '\n')
-	if bytes.Equal(out, current) {
-		return nil
-	}
-	modern, err := plugin.ReadManifest(bytes.NewReader(out))
+	modern, err := plugin.ReadPluginManifest(bytes.NewReader(out))
 	if err != nil {
 		return err
 	}
-	if err := modern.ValidatePluginJSON(bytes.NewReader(legacy)); err != nil {
+	if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 		return fmt.Errorf("%s: %w", target, err)
+	}
+	if bytes.Equal(out, current) {
+		return nil
 	}
 	return replaceFile(pluginDir, target, out)
 }
 
-// appManifestGroup returns the API group of an AppManifest document.
-func appManifestGroup(raw []byte) (string, error) {
+// readPluginPolicy rejects obsolete fields before an update can rewrite them.
+func readPluginPolicy(spec map[string]jsontext.Value) (sdkapp.PluginRoles, sdkapp.PluginAccess, error) {
+	var roles sdkapp.PluginRoles
+	var access sdkapp.PluginAccess
+	if raw, ok := spec["roles"]; ok {
+		if err := json.Unmarshal(raw, &roles, json.RejectUnknownMembers(true)); err != nil {
+			return roles, access, fmt.Errorf("roles: %w", err)
+		}
+	}
+	if raw, ok := spec["access"]; ok {
+		if err := json.Unmarshal(raw, &access, json.RejectUnknownMembers(true)); err != nil {
+			return roles, access, fmt.Errorf("access: %w", err)
+		}
+	}
+	return roles, access, nil
+}
+
+// apiDefinitionGroup reads the group from a native definition or legacy AppManifest.
+func apiDefinitionGroup(raw []byte) (string, error) {
 	var m struct {
 		Kind string `json:"kind"`
 		Spec struct {
@@ -100,9 +160,9 @@ func appManifestGroup(raw []byte) (string, error) {
 		} `json:"spec"`
 	}
 	if err := json.Unmarshal(raw, &m); err != nil {
-		return "", fmt.Errorf("read AppManifest (plugin.api.json takes JSON AppManifests): %w", err)
+		return "", fmt.Errorf("read API definition: %w", err)
 	}
-	if m.Kind != "AppManifest" || m.Spec.Group == "" {
+	if (m.Kind != "AppManifest" && m.Kind != "GroupDefinition") || m.Spec.Group == "" {
 		return "", fmt.Errorf("expected an AppManifest with spec.group, got kind %q", m.Kind)
 	}
 	return m.Spec.Group, nil

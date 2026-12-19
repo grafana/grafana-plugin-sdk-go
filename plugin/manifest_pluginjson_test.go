@@ -4,22 +4,25 @@ import (
 	"strings"
 	"testing"
 
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
 )
 
 func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{
- "id":"example-app","type":"app","name":"Example","info":{"version":"1.2.3"},
+ "id":"example-app","type":"app","name":"Example","info":{"version":"1.2.3","description":"An example plugin."},
  "backend":true,
  "iam":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]},
  "routes":[{"path":"upstream/:id","method":"GET","url":"https://example.com/{{ .JsonData.host }}"}]
  }`))
 	require.NoError(t, err)
 	require.Equal(t, "example-app", manifest.ID)
-	require.Equal(t, "Example", manifest.Name)
+	require.Equal(t, "Example", manifest.Title)
+	require.Equal(t, "An example plugin.", manifest.Description)
 	require.Equal(t, "1.2.3", manifest.Version)
-	require.Equal(t, []Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
+	require.Equal(t, []sdkapp.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
 	require.Len(t, manifest.APIs, 1)
 	api := manifest.APIs[0]
 	require.Equal(t, manifest.ID, api.Group)
@@ -44,7 +47,7 @@ func TestDeriveManifestFromPluginJSONFrontend(t *testing.T) {
 	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app"}`))
 	require.NoError(t, err)
 	require.Empty(t, manifest.APIs[0].Versions[0].OpenAPI.Paths)
-	require.Empty(t, manifest.Permissions)
+	require.Empty(t, manifest.Access.Permissions)
 }
 
 func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
@@ -65,9 +68,9 @@ func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
 }
 
 func TestReadManifestLegacyPermissions(t *testing.T) {
-	manifest, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[],"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[],"access":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}}`))
 	require.NoError(t, err)
-	require.Equal(t, []Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
+	require.Equal(t, []sdkapp.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
 }
 
 func TestLegacyProxyFirstDeclarationWins(t *testing.T) {

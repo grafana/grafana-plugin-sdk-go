@@ -44,7 +44,7 @@ settings: {
     kind: "Settings"
     pluralName: "Settings"
     resource: "app"
-    scope: "Namespaced"
+    namespaced: true
     schema: spec: {
         endpoint: string
         retries?: int & >=0

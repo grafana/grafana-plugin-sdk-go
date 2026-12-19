@@ -33,7 +33,7 @@ integrationV1: {
 		routes: {
 			"/sub-kind-from-cue": {
 				"GET": {
-					name: "getDetails"
+					operationId: "getDetails"
 					response: {
 						spec: {
 							elements: int
@@ -59,8 +59,8 @@ integrationV1: {
 			}
 			#Routing: #DirectRoute | #TreeRoute
 			spec: {
-				title:    string
-				routing?: #Routing
+				title:     string
+				routing?:  #Routing
 				nullable?: #DirectRoute | null // Union with null should collapse to just optional in go
 			}
 		}
@@ -78,7 +78,7 @@ integrationV1: {
 		namespaced: {
 			"/foo-from-routes-namespaced-cue": {
 				"GET": {
-					name: "getFoo"
+					operationId: "getFoo"
 					response: {
 						foo: string
 					}
@@ -89,7 +89,7 @@ integrationV1: {
 		cluster: {
 			"/bar-from-routes-cluster-cue": {
 				"POST": {
-					name: "createBar"
+					operationId: "createBar"
 					response: {
 						bar: int
 					}

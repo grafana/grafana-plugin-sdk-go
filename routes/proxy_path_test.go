@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 func TestMatchProxyPathForwarding(t *testing.T) {
-	version := app.ManifestVersion{Name: "v1", OpenAPI: app.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
+	version := sdkapp.ManifestVersion{Name: "v1", OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
 		"/proxy/items/{path:*}": {Get: &spec3.Operation{}},
 	}}}
 	parsed, problems := Parse(version, Options{})

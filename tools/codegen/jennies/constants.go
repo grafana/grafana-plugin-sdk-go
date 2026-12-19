@@ -28,7 +28,7 @@ type constantsFileParams struct {
 	path    string
 }
 
-func (c *Constants) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (c *Constants) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	m := make(map[string]constantsFileParams)
 	for v, k := range codegen.VersionedKinds(appManifest) {
 		path := GetGeneratedGoTypePath(c.GroupByKind, appManifest.Properties().Group, v.Name(), k.MachineName)

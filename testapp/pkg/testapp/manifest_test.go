@@ -8,8 +8,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 )
 
@@ -48,7 +49,7 @@ func TestLegacyPluginManifest(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
 	require.NoError(t, err)
-	require.NoError(t, manifest.ValidatePluginJSON(bytes.NewReader(legacy)))
+	require.NoError(t, plugin.ValidatePluginJSON(manifest, bytes.NewReader(legacy)))
 	manifest.Runnables = config.Manifest.Runnables
 	config.Manifest = manifest
 	require.NoError(t, config.Manifest.Validate())
@@ -59,13 +60,13 @@ func TestLegacyPluginManifest(t *testing.T) {
 	require.Equal(t, "testapp-app", config.Manifest.APIs[0].Group)
 	require.Equal(t, "Settings", config.Manifest.APIs[0].Versions[0].Kinds[0].Kind)
 	require.Equal(t, "app", config.Manifest.APIs[0].Versions[0].Kinds[0].Resource)
-	require.Equal(t, "dashboards:read", config.Manifest.Permissions[0].Action)
+	require.Equal(t, "dashboards:read", config.Manifest.Access.Permissions[0].Action)
 }
 
 func TestLocalPluginManifest(t *testing.T) {
 	local := manifestdata.LocalPluginManifest()
 	require.NoError(t, local.Validate())
-	disk, err := plugin.LoadManifest("../plugin.api.json")
+	disk, err := plugin.LoadPluginManifest("../plugin.api.json")
 	require.NoError(t, err)
 	localJSON, err := json.Marshal(local)
 	require.NoError(t, err)
@@ -94,7 +95,7 @@ func TestLocalPluginManifest(t *testing.T) {
 	require.False(t, local.APIs[extension].Versions[0].Served)
 	local.APIs[extension].Versions[0].Rewrite = "changed"
 	local.Runnables[0].Description = "changed"
-	local.APIs[extension].Roles = map[string]app.ManifestRole{"changed": {}}
+	local.Roles.Declare = map[string]sdkapp.Role{"changed": {}}
 	for i := range local.APIs[extension].Versions {
 		version := &local.APIs[extension].Versions[i]
 		for _, path := range version.OpenAPI.Paths {
@@ -115,4 +116,57 @@ func TestLocalPluginManifest(t *testing.T) {
 	againJSON, err := json.Marshal(again)
 	require.NoError(t, err)
 	require.JSONEq(t, string(diskJSON), string(againJSON))
+}
+
+// Consumers such as search indexers can read capabilities without the full kind schema.
+func TestKindCapabilities(t *testing.T) {
+	manifest := manifestdata.LocalPluginManifest()
+	var kinds int
+	for _, group := range manifest.APIs {
+		for _, version := range group.Versions {
+			for _, kind := range version.Kinds {
+				kinds++
+				view := kind.Capabilities()
+				require.Equal(t, kind.SelectableFields, view.SelectableFields)
+				require.Equal(t, kind.SearchFields, view.SearchFields)
+				require.Equal(t, kind.Search, view.Search)
+				require.Equal(t, kind.Storage, view.Storage)
+				require.Equal(t, kind.Embed, view.Embed)
+				require.Equal(t, kind.Extensions, view.Extensions)
+			}
+		}
+	}
+	require.Positive(t, kinds)
+}
+
+// The host consumes route authz requirements; role grants name the same permission.
+func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
+	manifest := manifestdata.LocalPluginManifest()
+	reader := manifest.Roles.Declare["testapp-app:reader"]
+	require.Contains(t, reader.Kinds, sdkapp.RoleKind{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}})
+	var found bool
+	for _, group := range manifest.APIs {
+		if group.Group != "testapp-app" {
+			continue
+		}
+		for _, version := range group.Versions {
+			if version.Name != "v1" {
+				continue
+			}
+			parsed, problems := sdkroutes.Parse(version, sdkroutes.Options{})
+			require.Empty(t, problems)
+			for _, route := range parsed {
+				if route.Operations.Get == nil || route.Operations.Get.OperationId != "describeWidget" {
+					continue
+				}
+				check, ok := route.Authz["GET"]
+				require.True(t, ok)
+				require.Equal(t, "widgets", check.Resource)
+				require.Equal(t, "describe", check.Subresource)
+				require.Equal(t, "get", check.Verb)
+				found = true
+			}
+		}
+	}
+	require.True(t, found, "the declared route must carry the permission granted to the reader role")
 }

@@ -15,7 +15,10 @@ func appManifestJSON(group, version string) string {
 }
 
 func pluginManifestJSON(apis ...string) []byte {
-	return []byte(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + strings.Join(apis, ",") + `]}}`)
+	for i := range apis {
+		apis[i] = strings.ReplaceAll(strings.ReplaceAll(apis[i], "AppManifest", "GroupDefinition"), "apps.grafana.app/v1alpha2", "app.grafana.app/v1alpha1")
+	}
+	return []byte(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + strings.Join(apis, ",") + `]}}`)
 }
 
 func TestWriteAppSDKManifest(t *testing.T) {
@@ -27,8 +30,10 @@ func TestWriteAppSDKManifest(t *testing.T) {
 		return string(raw)
 	}
 
-	// Created from the plugin's one API, indented like plugin.api.json.
-	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(appManifestJSON("example.ext.grafana.app", "v1"))))
+	// A native GroupDefinition must be translated back to the temporary app-sdk format.
+	native := strings.ReplaceAll(appManifestJSON("example.ext.grafana.app", "v1"), "AppManifest", "GroupDefinition")
+	native = strings.ReplaceAll(native, "apps.grafana.app/v1alpha2", "app.grafana.app/v1alpha1")
+	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(native)))
 	written := read()
 	assert.Equal(t, "example.ext.grafana.app", appManifestGroup([]byte(written)))
 	assert.True(t, strings.HasPrefix(written, "{\n  \"apiVersion\": \"apps.grafana.app/v1alpha2\","), written)

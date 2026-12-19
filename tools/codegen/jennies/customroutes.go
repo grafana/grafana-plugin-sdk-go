@@ -49,7 +49,7 @@ func (*CustomRouteGoTypesJenny) JennyName() string {
 }
 
 //nolint:gocognit
-func (c *CustomRouteGoTypesJenny) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (c *CustomRouteGoTypesJenny) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for _, version := range appManifest.Versions() {
 		for _, kind := range version.Kinds() {

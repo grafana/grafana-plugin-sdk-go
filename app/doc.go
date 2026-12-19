@@ -1,3 +1,3 @@
-// Package app defines AppManifest models and audience helpers.
-// Plugins register their generated service handlers directly with plugin.Run.
+// Package app defines plugin declarations and the API groups they own.
+// File loading and serving belong to package plugin.
 package app

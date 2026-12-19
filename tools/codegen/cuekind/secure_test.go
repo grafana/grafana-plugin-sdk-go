@@ -12,7 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/validate"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	v1alpha2 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
@@ -38,11 +38,11 @@ func TestSecureValuesGeneration(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, files, 1)
 	var document struct {
-		Spec v1alpha2.AppManifestSpec `json:"spec"`
+		Spec v1alpha1.Spec `json:"spec"`
 	}
 	require.NoError(t, json.Unmarshal(files[0].Data, &document))
 	require.Len(t, document.Spec.Versions[0].Kinds[0].Secure, 2)
-	data, err := document.Spec.ToManifestData()
+	data, err := document.Spec.ToGroupDefinition()
 	require.NoError(t, err)
 	converted := data.Versions[0].Kinds[0]
 	openAPI, err := openapi.Components(converted.Schema)
@@ -113,7 +113,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	manifestFiles, err := goManifest.Generate(manifest)
 	require.NoError(t, err)
 	require.Len(t, manifestFiles, 1)
-	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []app.ManifestVersionKindSecureValue")
+	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []sdkapp.ManifestVersionKindSecureValue")
 	assert.Contains(t, string(manifestFiles[0].Data), `Key: "apiKey"`)
 }
 
@@ -146,10 +146,10 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, files, 1)
 			var document struct {
-				Spec v1alpha2.AppManifestSpec `json:"spec"`
+				Spec v1alpha1.Spec `json:"spec"`
 			}
 			require.NoError(t, json.Unmarshal(files[0].Data, &document))
-			data, err := document.Spec.ToManifestData()
+			data, err := document.Spec.ToGroupDefinition()
 			require.NoError(t, err)
 			converted := data.Versions[0].Kinds[0]
 			openAPI, err := openapi.Components(converted.Schema)

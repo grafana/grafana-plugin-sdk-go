@@ -32,11 +32,11 @@ func TestEnsureCreatesAndPreserves(t *testing.T) {
 	original, err := os.ReadFile(path) // #nosec G304 -- path is inside t.TempDir.
 	require.NoError(t, err)
 	require.Contains(t, string(original), "9007199254740993")
-	m, err := plugin.ReadManifest(bytes.NewReader(original))
+	m, err := plugin.ReadPluginManifest(bytes.NewReader(original))
 	require.NoError(t, err)
 	require.True(t, m.Server)
 	require.Len(t, m.APIs, 2)
-	require.NoError(t, m.ValidatePluginJSON(strings.NewReader(legacyJSON)))
+	require.NoError(t, plugin.ValidatePluginJSON(m, strings.NewReader(legacyJSON)))
 	// Extra inputs must not be read or merged once the modern file exists.
 	require.NoError(t, Ensure(dir, "missing-app-manifest.json"))
 	after, err := os.ReadFile(path) // #nosec G304 -- path is inside t.TempDir.
@@ -90,6 +90,6 @@ func TestEnsureConcurrent(t *testing.T) {
 	for err := range errors {
 		require.NoError(t, err)
 	}
-	_, err := plugin.LoadManifest(filepath.Join(dir, "plugin.api.json"))
+	_, err := plugin.LoadPluginManifest(filepath.Join(dir, "plugin.api.json"))
 	require.NoError(t, err)
 }

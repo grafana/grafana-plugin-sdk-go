@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/stretchr/testify/require"
 )
@@ -24,9 +24,9 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
 	require.True(t, manifest.Versions()[0].Kinds()[0].Health.Details.Exists())
 	files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", IncludeSchemas: true}).Generate(manifest)
 	require.NoError(t, err)
-	var output v1alpha2.AppManifest
+	var output v1alpha1.GroupDefinition
 	require.NoError(t, json.Unmarshal(files[0].Data, &output))
-	data, err := output.Spec.ToManifestData()
+	data, err := output.Spec.ToGroupDefinition()
 	require.NoError(t, err)
 	kind := data.Versions[0].Kinds[0]
 	require.NotNil(t, kind.Health.Details)
@@ -71,9 +71,9 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			require.Equal(t, endpoint, manifest.Versions()[0].Kinds()[0].Health.Endpoint)
 			files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", IncludeSchemas: true}).Generate(manifest)
 			require.NoError(t, err)
-			var output v1alpha2.AppManifest
+			var output v1alpha1.GroupDefinition
 			require.NoError(t, json.Unmarshal(files[0].Data, &output))
-			data, err := output.Spec.ToManifestData()
+			data, err := output.Spec.ToGroupDefinition()
 			require.NoError(t, err)
 			require.NotNil(t, data.Versions[0].Kinds[0].Health)
 			require.Equal(t, endpoint, *data.Versions[0].Kinds[0].Health.Endpoint)
@@ -85,7 +85,7 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			found := false
 			for _, file := range goFiles {
-				if strings.Contains(string(file.Data), "app.ManifestVersionKindHealth") {
+				if strings.Contains(string(file.Data), "sdkapp.ManifestVersionKindHealth") {
 					found = true
 					require.Contains(t, string(file.Data), "Endpoint: new("+fmt.Sprint(endpoint)+")")
 				}

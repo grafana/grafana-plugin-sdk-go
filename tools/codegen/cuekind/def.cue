@@ -39,16 +39,16 @@ _kubeObjectMetadata: {
 	// Legacy encoding setting; plugin.api.json is always JSON.
 	// Allowed values are "json" and "yaml"
 	encoding: *"json" | "yaml"
-	// Legacy setting retained for an actionable error; use pluginManifestPath.
-	manifestFileName: string | *""
 	// Output JSON path for a single PluginManifest. Empty uses <path>/plugin.api.json.
 	pluginManifestPath: string | *""
-	// Whether to include kind schemas in the generated app manifest.
+	// Whether to include kind schemas in the generated API definition.
 	// Set this to false to exclude schemas (for example, when working around recursive type limitations).
 	manifestSchemas: bool | *true
 }
 
 #CodegenConfig: {
+	// Generate resource types only, without a deployable manifest or ownership checks.
+	typesOnly: bool | *false
 	// Whether to generate go code.
 	// Set this to false for frontend-only apps which have no go module: when false, no go files
 	// are generated, and neither a go.mod nor the `go` binary is required to run codegen.
@@ -126,6 +126,7 @@ SchemaWithOperatorState: Schema & {
 #AdmissionCapability: {
 	operations: [...string]
 }
+
 // #CustomRouteParam is a parameter of a route, described as OpenAPI's parameter object describes it:
 // https://swagger.io/docs/specification/v3_0/describing-parameters/
 #CustomRouteParam: {
@@ -165,26 +166,23 @@ SchemaWithOperatorState: Schema & {
 	// operationId identifies the route. It is the operationId of the generated OpenAPI operation,
 	// so it must be unique among the routes of a version, and it names the generated Go types and
 	// client method, so it should say what the route does (for example, addStar). A route must
-	// declare it, or the deprecated name.
+	// declare operationId.
 	operationId?: =~"^[A-Za-z][A-Za-z0-9_]*$"
-	// name is the deprecated spelling of operationId, which wins when both are declared. It has to
-	// start with a Kubernetes verb, which operationId does not.
-	name?: =~"^(get|log|read|replace|patch|delete|deletecollection|watch|connect|proxy|list|create|patch)([A-Za-z0-9]+)$"
-	summary?: string
+	summary?:     string
 	description?: string
-	request:  #CustomRouteRequest
-	response: #CustomRouteResponse
+	request:      #CustomRouteRequest
+	response:     #CustomRouteResponse
 	// responseKind is the name of a kind in the same version whose resource the route returns, as the
 	// standard Kubernetes calls for that kind do: it references the kind's schema instead of defining
 	// a response, and the generated client returns the kind's Go type instead of a generated one. A
 	// route that declares it does not declare a response.
 	responseKind?: =~"^[A-Za-z][A-Za-z0-9]*$"
 	// responseMetadata allows codegen to include kubernetes metadata in the generated response object.
-	// It is also copied into the AppManifest responseMetadata for use in kube-OpenAPI generation.
+	// It is also copied into the APIDefinition responseMetadata for use in kube-OpenAPI generation.
 	responseMetadata: #CustomRouteResponseMetadata
 	// extensions are all openAPI extensions that you wish to apply to this route.
 	extensions: {
-		[=~"^x-(.+)$"]: _
+		[=~"^x-(.+)$"]:     _
 		"x-grafana-proxy"?: #ProxyTarget
 	}
 	// authz declares the authorization attributes which are checked for this route.
@@ -206,19 +204,19 @@ SchemaWithOperatorState: Schema & {
 }
 #ProxyTarget: {
 	// The path and method come from the operation, not the proxy target.
-	reqRole?: "" | "None" | "Viewer" | "Editor" | "Admin" | "none" | "viewer" | "editor" | "admin"
+	reqRole?:   "" | "None" | "Viewer" | "Editor" | "Admin" | "none" | "viewer" | "editor" | "admin"
 	reqAction?: string
 	// An omitted URL uses the data source URL. Templates are evaluated at runtime.
 	url?: string
 	urlParams?: [...#ProxyNameContent]
 	headers?: [...#ProxyNameContent]
-	authType?: "" | "azure" | "gce" | "jwt"
-	tokenAuth?: #ProxyTokenAuth
+	authType?:     "" | "azure" | "gce" | "jwt"
+	tokenAuth?:    #ProxyTokenAuth
 	jwtTokenAuth?: #ProxyTokenAuth
-	body?: _
+	body?:         _
 }
 #ProxyNameContent: {
-	name: string & strings.MinRunes(1)
+	name:    string & strings.MinRunes(1)
 	content: string
 }
 #ProxyTokenAuth: {
@@ -234,10 +232,11 @@ SchemaWithOperatorState: Schema & {
 	// verb is the verb the authz check is performed with, if it differs from the one implied by the route's method.
 	verb?: #CustomRouteAuthzVerb
 }
+
 // #CustomRouteAuthzVerb is the set of kubernetes verbs which an authz check can be performed with.
 #CustomRouteAuthzVerb: "get" | "list" | "watch" | "create" | "update" | "patch" | "delete" | "deletecollection"
-#CustomRoutePath:   string
-#CustomRouteMethod: "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "*"
+#CustomRoutePath:      string
+#CustomRouteMethod:    "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "*"
 #CustomRouteCapability: {
 	[#CustomRoutePath]: {
 		[#CustomRouteMethod]: #CustomRoute
@@ -269,6 +268,7 @@ SchemaWithOperatorState: Schema & {
 	// owner holds the settings of the "owner" strategy.
 	owner: #OwnerNamingStrategy
 }
+
 // #OwnerNamingStrategy is the naming strategy of a kind whose objects are named for their owner.
 #OwnerNamingStrategy: {
 	// owners are the kinds of owner a name can have: user-<id>, team-<id> or namespace.
@@ -276,6 +276,7 @@ SchemaWithOperatorState: Schema & {
 	// allowOrgAdmin lets an org admin do anything to the kind, whoever owns the object.
 	allowOrgAdmin: bool | *false
 }
+
 // #SearchField describes a field exposed for search indexing and querying.
 // The type and capabilities values, and which capabilities are valid on which
 // type, are defined by the searchfields package
@@ -401,14 +402,15 @@ Kind: S={
 	// manifestGroup is a group shortname used for package naming in codegen
 	// TODO: remove this when all jenny pipelines use the manifest, or keep around for convenience?
 	manifestGroup: string
-	// scope determines whether resources of this kind exist globally ("Cluster") or
-	// within Kubernetes namespaces.
-	scope: "Cluster" | *"Namespaced"
+	// namespaced determines whether resources belong to a namespace.
+	namespaced: bool | *true
+	// Use namespaced instead of the old string scope.
+	scope?: _|_
 	// userReadable controls whether end users can read cluster-scoped resources of this kind.
-	// Only meaningful when scope is "Cluster". Service identities are always allowed full access via normal authorization.
+	// Only meaningful when namespaced is false. Service identities are always allowed full access via normal authorization.
 	userReadable: bool | *false
 	// folderScoped controls whether resources of this kind are scoped to folders.
-	// Only meaningful when scope is "Namespaced"; for cluster-scoped kinds the field is ignored.
+	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
 	// Defaults to true (folder-scoped).
 	folderScoped: bool | *true
 	// validation determines whether there is code-based validation for this kind.
@@ -420,12 +422,7 @@ Kind: S={
 		operations: []
 	}
 	// conversion determines whether there is code-based conversion for this kind.
-	conversion: bool | *false
-	// conversionWebhookProps is a temporary way of specifying the service webhook information
-	// which will be migrated away from once manifests are used in the codegen pipeline
-	conversionWebhookProps: {
-		url: string | *""
-	}
+	conversion:        bool | *false
 	machineName:       strings.ToLower(strings.Replace(S.kind, "-", "_", -1))
 	pluralName:        =~"^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z])$" | *(S.kind + "s")
 	pluralMachineName: strings.ToLower(strings.Replace(S.pluralName, "-", "_", -1))
@@ -498,6 +495,7 @@ Kind: S={
 	if (S.kind == "Settings" && S.resource == "app") || (S.kind == "DataSource" && S.resource == "datasources") {
 		health!: #HealthCheck & {endpoint: true}
 	}
+
 	// enable the query endpoint
 	query?: #QueryData
 	if S.kind == "DataSource" && S.resource == "datasources" {
@@ -506,6 +504,7 @@ Kind: S={
 	if S.kind != "DataSource" || S.resource != "datasources" {
 		query?: null // Conflicts with #QueryData when present on other kinds.
 	}
+
 	// search controls which search endpoints are served for this kind.
 	// /search and /trash are served unless the kind opts out here; /search/hybrid
 	// is not served and the kind is not in the global index unless the kind opts in.
@@ -587,31 +586,6 @@ Version: S={
 	}
 }
 
-#AccessKind: {
-	group:    string
-	resource: string
-	actions: [...string]
-}
-
-#RoleKind: {
-	// kind is a kind name, or a kind and one of its custom routes ("Kind/route").
-	// The built-in status and scale subresources are not grantable.
-	kind: =~"^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z0-9])(/[^/]+)?$" & !~"(?i)/(status|scale)$"
-	// permissionSet is a permission set (viewer, editor, admin) to associate with the kind.
-	// It is mutually exclusive with verbs
-	permissionSet?: string
-	// verbs is a list of kubernetes verbs (get, list, watch, create, update, patch, delete, deletecollection).
-	// It is mutually exclusive with PermissionSet
-	verbs: [...string]
-}
-
-#Role: {
-	title:       string & !=""
-	description: string | *""
-	kinds: [...#RoleKind]
-	routes: [...string]
-}
-
 Manifest: S={
 	appName: =~"^([a-z][a-z0-9-]*[a-z0-9])$"
 	// embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
@@ -632,33 +606,6 @@ Manifest: S={
 	}
 	_allVersions: [for key, _ in S.versions {key}]
 	preferredVersion: string | *(list.Sort(S._allVersions, list.Descending)[0])
-	extraPermissions: {
-		// accessKinds are granted to the app's own identity, and delegated on tokens issued on behalf of a caller.
-		accessKinds: [...#AccessKind]
-		// delegatedAccessKinds are delegated on tokens issued on behalf of a caller only,
-		// where they narrow what the caller may do. They are never granted to the app's own identity.
-		delegatedAccessKinds: [...#AccessKind]
-	}
-
-	// operatorURL is the HTTPS URL of your operator, including port if non-standard (443).
-	// If you do not deploy an operator, or if your operator does not expose an HTTPS server for webhooks, this can be omitted.
-	// This is used to construct validation, mutations, or conversion webhooks for your deployment.
-	// Deprecated: use operator.url instead. If both are set, they must have the same value.
-	operatorURL?: string
-
-	// operator contains information about the app's operator deployment, used to construct webhook configurations.
-	operator?: {
-		// url is the HTTPS URL of the operator, including port if non-standard (443).
-		// If you do not deploy an operator, or if your operator does not expose an HTTPS server for webhooks, this can be omitted.
-		url?: string
-		// webhooks configures the paths the operator serves validation, mutation, and conversion webhooks on.
-		// Override these if your operator serves webhooks on non-default paths.
-		webhooks?: {
-			conversionPath: string & =~"^/" | *"/convert"
-			validationPath: string & =~"^/" | *"/validate"
-			mutationPath:   string & =~"^/" | *"/mutate"
-		}
-	}
 
 	// groupOverride is used to override the auto-generated group of "<group>.ext.grafana.app"
 	// if present, this value is used for the full group instead.
@@ -691,43 +638,22 @@ Manifest: S={
 		},
 	]
 
-	// Roles contains information for new user roles associated with this app.
-	// It is a map of the role name (e.g. "dashboard:reader") to the set of permissions on resources managed by this app.
-	// If unspecified, roles will be created for "reader", "editor", and "admin" automatically that include all kinds.
-	// A role name must begin with the app name and a colon before (e.g. "<myapp>:editor")
-	roles?: {
-		[string & =~"^\(S.appName):[a-z0-9]+$"]: #Role
-	}
-	// RoleBindings binds the roles specified in Roles to groups.
-	// Basic groups are "anonymous", "viewer", "editor", and "admin".
-	// Additional groups are specified under "additional".
-	// If left empty alongside empty roles, it will automatically assign the default generated roles to their appropriate groups
-	// (none for anonymous, "reader" for viewer, "editor" for editor, and "admin" for admin)
-	roleBindings?: {
-		viewer: [...string]
-		editor: [...string]
-		admin: [...string]
-		additional: {
-			[string]: [...string]
-		}
-	}
 }
 
-
 // PluginManifest is the authoring model. The generator adds the versioned wire
-// envelope and replaces each CUE API declaration with an AppManifest document.
+// envelope and replaces each CUE API declaration with a GroupDefinition document.
 PluginManifest: close({
-	id: string
-	name?: string
-	version?: string
-	server: bool
+	id:           string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & =~"-(app|datasource)$" & strings.MaxRunes(253)
+	title?:       string
+	description?: string
+	version?:     string
+	server:       bool
 	apis: {[string]: _}
 	runnable?: [...close({
-		target: string
+		target:       string
 		description?: string
 	})]
-	permissions?: [...close({
-		action: string
-		scope: string
-	})]
+	// Group inference and access validation happen during generation.
+	roles?:  _
+	access?: _
 })

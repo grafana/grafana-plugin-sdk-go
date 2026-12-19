@@ -161,7 +161,7 @@ func newAppSDKSource() *source {
 		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
-		manifestLoc = "Removed: `app.Manifest` holds only `ManifestData`. Use the generated `LocalManifest()` where manifest data is needed."
+		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated LocalPluginManifest(). API groups are app.GroupDefinition values in Manifest.APIs."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
 		noCRDs      = "CRDs are not in v3."
 		idToken     = "Removed: the caller is in the context (`types.AuthInfoFrom(ctx)`), and `grafanaclient` exchanges tokens for outgoing calls."
@@ -171,7 +171,7 @@ func newAppSDKSource() *source {
 		moved("/app", "/app", "#imports"),
 		rule(p+"/app/appmanifest/v1alpha1", ActionMissing, "AppManifest `v1alpha1` is not in v3. Use `v1alpha2`.", "#not-in-v3"),
 		moved("/app/appmanifest/v1alpha2", "/apis/appmanifest/v1alpha2", "#imports"),
-		moved("/app/manifestdata", "/apis/manifestdata", "#imports"),
+		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated LocalPluginManifest; appold provides temporary import/export helpers.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/codegen/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/cmd/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/health", ActionManual, "Set `RunOpts.Handlers.CheckHealth`, and give each runner a `HealthCheck`.", "#background-work-and-health"),
@@ -224,12 +224,20 @@ func newAppSDKSource() *source {
 		rule(p+"/operator.NewListerWatcher", ActionStay, noOperator, "#not-in-v3"),
 
 		// App wiring.
+		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use app.ManifestVersion.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestOperatorInfo", ActionStay, noOperator, "#not-in-v3"),
+		rule(p+"/app.ManifestOperatorWebhookProperties", ActionStay, noOperator, "#not-in-v3"),
+		rule(p+"/app.ManifestData", ActionManual, "Use app.GroupDefinition for API data; move roles and bindings into PluginManifest.Roles.Declare and .Bindings, and extra permissions into Access.Kinds and .Delegated with explicit groups.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestRole.Routes", ActionManual, "Declare route authz resource/subresource/verb requirements and grant matching kind permissions; role route lists are unsupported.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestRoleBindings.Additional", ActionManual, "Additional role bindings are deferred; only viewer, editor and admin bindings are supported.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.Manifest", ActionManual, manifestLoc, "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.NewEmbeddedManifest", ActionManual, manifestLoc, "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.Config", ActionManual, noApp, "#imports"),
 		rule(p+"/app.Provider", ActionManual, noApp, "#imports"),
 		rule(p+"/app.App", ActionManual, noApp, "#imports"),
-		rule(p+"/app.NewAPIServerManifest", ActionManual, "Removed: use the generated `LocalManifest()` where manifest data is needed.", "#imports"),
-		rule(p+"/app.NewOnDiskManifest", ActionManual, "Removed: use the generated `LocalManifest()` where manifest data is needed.", "#imports"),
-		rule(p+"/app.ManifestLocation", ActionManual, "Removed: `app.Manifest` holds only `ManifestData`.", "#imports"),
+		rule(p+"/app.NewAPIServerManifest", ActionManual, "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest.", "#imports"),
+		rule(p+"/app.NewOnDiskManifest", ActionManual, "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest.", "#imports"),
+		rule(p+"/app.ManifestLocation", ActionManual, "Load the whole PluginManifest; per-group manifest wrappers are removed.", "#imports"),
 		rule(p+"/app.SpecificConfig", ActionManual, noApp, "#imports"),
 		rule(p+"/app.ErrNotImplemented", ActionManual, "Removed: leave the handler unset in `RunOpts.Handlers`.", "#what-changes"),
 		rule(p+"/app.GetCRDOpenAPISchema", ActionMissing, noCRDs, "#not-in-v3"),
@@ -241,7 +249,7 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`plugin.Manifest`). Load plugin.api.json with `plugin.LoadManifest` or `plugin.ReadManifest`; owned groups must equal the ID or end in .ext.grafana.app.", "#background-work-and-health"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`app.PluginManifest`). Load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`; owned groups must equal the ID or end in .ext.grafana.app.", "#background-work-and-health"),
 		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error). Set RunOpts.Manifest to the plugin manifest (load with WithPartialRoutes(report) to omit invalid routes with diagnostics), with Server true for handlers and Runnables matching background tasks; use opts.Run() for an already-built configuration.", "#what-changes"),
 		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
@@ -308,8 +316,8 @@ func newAppSDKSource() *source {
 	symbols = append(symbols, []Rule{
 
 		// Generated app-sdk manifest type associations are not used by Grafana Router.
-		rule(p+"/app/manifestdata.GoTypeAssociator", ActionManual, "Regenerate manifests and use LocalManifest(); Grafana Router does not need Go type associations.", "#manifest-type-associations"),
-		rule(p+"/app/manifestdata.NewGoTypeAssociator", ActionManual, "Use LocalManifest() for registration and generated kind helpers directly.", "#manifest-type-associations"),
+		rule(p+"/app/manifestdata.GoTypeAssociator", ActionManual, "Regenerate manifests and use LocalPluginManifest(); Grafana Router does not need Go type associations.", "#manifest-type-associations"),
+		rule(p+"/app/manifestdata.NewGoTypeAssociator", ActionManual, "Use LocalPluginManifest() for registration and generated kind helpers directly.", "#manifest-type-associations"),
 
 		// Admission.
 		rule(p+"/resource.AdmissionRequest", ActionManual, noAdmission, "#imports"),

@@ -3,31 +3,51 @@
 package manifestdata
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // LocalPluginManifest constructs the generated plugin declaration with independent API data.
-func LocalPluginManifest() plugin.Manifest {
-	return plugin.Manifest{
-		ID: "testapp-app", Name: "SDK test app", Version: "", Server: true,
-		APIs: []app.ManifestData{
+func LocalPluginManifest() sdkapp.PluginManifest {
+	return sdkapp.PluginManifest{
+		ID: "testapp-app", Title: "Plugin SDK test app", Description: "Demonstrates the plugin SDK APIs and background tasks.", Version: "", Server: true,
+		APIs: []sdkapp.GroupDefinition{
 			localPluginAPI(appManifestDataTestappApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappExtGrafanaApp.DeepCopy()),
 		},
-		Runnables: []plugin.ManifestRunnable{
+		Runnables: []sdkapp.Runnable{
 			{Target: "watcher", Description: "watch system events and do stuff (dummy for now)"},
 			{Target: "reconciler", Description: "periodically check all items (dummy for now)"},
+		},
+		Roles: sdkapp.PluginRoles{
+			Declare: map[string]sdkapp.Role{
+				"testapp-app:admin": {Title: "Test app administrator", Description: "Administer widgets and app and datasource settings.", Kinds: []sdkapp.RoleKind{
+					{Group: "testapp-app", Kind: "Widget", Verbs: []string(nil), PermissionSet: new("admin")},
+					{Group: "testapp-app", Kind: "Settings", Verbs: []string(nil), PermissionSet: new("admin")},
+					{Group: "testapp-app.datasource.grafana.app", Kind: "DataSource", Verbs: []string(nil), PermissionSet: new("admin")},
+				}},
+				"testapp-app:editor": {Title: "Test app editor", Description: "Edit widgets and read app settings.", Kinds: []sdkapp.RoleKind{
+					{Group: "testapp-app", Kind: "Widget", Verbs: []string(nil), PermissionSet: new("editor")},
+					{Group: "testapp-app", Kind: "Settings", Verbs: []string{"get", "list"}},
+				}},
+				"testapp-app:reader": {Title: "Test app reader", Description: "Read widgets and datasource settings, and describe widgets.", Kinds: []sdkapp.RoleKind{
+					{Group: "testapp-app", Kind: "Widget", Verbs: []string(nil), PermissionSet: new("viewer")},
+					{Group: "testapp-app.datasource.grafana.app", Kind: "DataSource", Verbs: []string(nil), PermissionSet: new("viewer")},
+					{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}},
+				}},
+			},
+			Bindings: &sdkapp.ManifestRoleBindings{Viewer: []string{"testapp-app:reader"}, Editor: []string{"testapp-app:reader", "testapp-app:editor"}, Admin: []string{"testapp-app:reader", "testapp-app:editor", "testapp-app:admin"}},
+		},
+		Access: sdkapp.PluginAccess{
+			Kinds: []sdkapp.KindPermission{sdkapp.KindPermission{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkapp.KindPermissionAction{"get", "list"}}}, Delegated: []sdkapp.KindPermission{sdkapp.KindPermission{Group: "dashboard.grafana.app", Resource: "dashboards", Actions: []sdkapp.KindPermissionAction{"get", "list"}}}, Permissions: []sdkapp.Permission{sdkapp.Permission{Action: "dashboards:read", Scope: "dashboards:uid:*"}},
 		},
 	}
 }
 
 // localPluginAPI receives an independent copy. Its OpenAPI already includes all
 // generated routes, so discard the legacy copies just as the manifest loader does.
-func localPluginAPI(data app.ManifestData) app.ManifestData {
+func localPluginAPI(data sdkapp.GroupDefinition) sdkapp.GroupDefinition {
 	for i := range data.Versions {
-		data.Versions[i].Routes = app.ManifestVersionRoutes{} //nolint:staticcheck // Generated OpenAPI is authoritative.
 		for j := range data.Versions[i].Kinds {
 			data.Versions[i].Kinds[j].Routes = nil
 		}

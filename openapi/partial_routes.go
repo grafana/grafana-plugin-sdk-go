@@ -8,12 +8,13 @@ import (
 	"slices"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
-func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version app.ManifestVersion, report func(routes.Problem)) error {
+func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkapp.ManifestVersion, report func(routes.Problem)) error {
 	if report == nil {
 		return addCustomRoutes(doc, root, version)
 	}
@@ -76,7 +77,7 @@ func resolvePartialDocument(doc *spec3.OpenAPI) error {
 
 // Candidate changes are isolated: rejecting a path must not remove a built-in
 // resource route or alter proxy extensions used by a later attempt.
-func partialRouteCandidate(doc *spec3.OpenAPI, root string, version app.ManifestVersion) (*spec3.Paths, error) {
+func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkapp.ManifestVersion) (*spec3.Paths, error) {
 	raw, err := json.Marshal(version.OpenAPI.Paths)
 	if err != nil {
 		return nil, err
@@ -96,7 +97,7 @@ func partialRouteCandidate(doc *spec3.OpenAPI, root string, version app.Manifest
 	return candidate.Paths, nil
 }
 
-func normalizePartialManifest(manifest *app.ManifestData) *app.ManifestData {
+func normalizePartialManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefinition {
 	if manifest == nil {
 		return nil
 	}
@@ -104,7 +105,7 @@ func normalizePartialManifest(manifest *app.ManifestData) *app.ManifestData {
 	copy.Versions = slices.Clone(manifest.Versions)
 	for i := range copy.Versions {
 		copy.Versions[i].Kinds = slices.Clone(copy.Versions[i].Kinds)
-		migrateVersionRoutes(&copy.Versions[i])
+		manifestutil.NormalizeRoutes(&copy.Versions[i])
 	}
 	return &copy
 }

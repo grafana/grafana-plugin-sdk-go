@@ -99,6 +99,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2
 	AppManifeststatusApplyStatusManagedResource
 	AppManifeststatusOperatorState
 	GroupVersion
+	ManifestData
 	NewAppManifest	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifest
 	NewAppManifestAdditionalPrinterColumns	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdditionalPrinterColumns
 	NewAppManifestAdmissionCapabilities	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdmissionCapabilities
@@ -138,10 +139,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2
 	NewAppManifeststatusApplyStatus	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatus
 	NewAppManifeststatusApplyStatusManagedResource	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatusManagedResource
 	NewAppManifeststatusOperatorState	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusOperatorState
-	SpecFromManifestData	func(data github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec, error)
-github.com/grafana/grafana-plugin-sdk-go/v3/apis/manifestdata
-	LocalManifest	func() github.com/grafana/grafana-plugin-sdk-go/v3/app.Manifest
-	LocalPluginManifest	func() github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest
+	RoleBindings
+	SpecFromManifestData	func(data github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.ManifestData) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec, error)
 github.com/grafana/grafana-plugin-sdk-go/v3/app
 	AdmissionCapabilities
 	AdmissionOperation
@@ -150,17 +149,15 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	AdmissionOperationCreate
 	AdmissionOperationDelete
 	AdmissionOperationUpdate
+	GroupDefinition
+	KindCapabilities
 	KindPermission
 	KindPermissionAction
 	KubeOpenAPIReferenceReplacerFunc	func(pkgPrefix string, gvk k8s.io/apimachinery/pkg/runtime/schema.GroupVersionKind) func(string) string
-	Manifest
-	ManifestData
 	ManifestKind
 	ManifestKindNamingStrategy
 	ManifestKindNamingStrategyOwner
 	ManifestKindVersion
-	ManifestOperatorInfo
-	ManifestOperatorWebhookProperties
 	ManifestResourceEmbed
 	ManifestRole
 	ManifestRoleBindings
@@ -184,10 +181,10 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	ManifestVersionKindUI
 	ManifestVersionOpenAPI
 	ManifestVersionOpenAPIComponents
-	ManifestVersionRoutes
+	MergeAccess	func(a github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess, b github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess) github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess
+	MergeRoles	func(a github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, b github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, error)
 	MutationCapability
 	NamingStrategyModeOwner
-	NewEmbeddedManifest	func(manifestData github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData) github.com/grafana/grafana-plugin-sdk-go/v3/app.Manifest
 	OpenAPIExtensionAllowMissingParent
 	OpenAPIExtensionAuthzResource
 	OpenAPIExtensionAuthzSubresource
@@ -196,10 +193,17 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	OpenAPIExtensionProxy
 	OpenAPIExtensionUsesKubernetesListMeta
 	OpenAPIExtensionUsesKubernetesObjectMeta
+	Permission
 	Permissions
+	PluginAccess
+	PluginManifest
+	PluginRoles
+	Role
+	RoleKind
+	Runnable
 	SecureValuesOpenAPISchema	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue) k8s.io/kube-openapi/pkg/validation/spec.Schema
 	SecureValuesOpenAPISchemaWithReference	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue, ref k8s.io/kube-openapi/pkg/validation/spec.Ref) k8s.io/kube-openapi/pkg/validation/spec.Schema
-	TokenExchangeAudiences	func(manifestData github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData, additionalAudiences ...string) []string
+	TokenExchangeAudiences	func(manifest github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest) []string
 	ValidationCapability
 	VersionSchema
 	VersionSchemaFromMap	func(openAPISchema map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/app.VersionSchema, error)
@@ -734,30 +738,29 @@ github.com/grafana/grafana-plugin-sdk-go/v3/metrics
 github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CallRouteHandlerFunc
 	CheckHealthHandlerFunc
-	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
+	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	Handlers
 	Instance
 	InstanceFactoryFunc
 	InstanceOption
 	LaunchOption
-	LoadManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
-	Manifest
+	LoadPluginManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	ManifestLoadOption
 	ManifestRouteProblem
-	ManifestRunnable
-	Permission
 	QueryChunkedDataHandlerFunc
-	ReadManifest	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.Manifest, error)
+	ReadPluginManifest	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
 	RunOpts
 	Runnable
 	TargetAll
 	TargetNone
+	ValidatePluginJSON	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, r io.Reader) error
 	WithInstanceCacheCapacity	func(capacity int) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 	WithInstanceIdleTimeout	func(timeout time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 	WithInstanceTTL	func(ttl time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 	WithPartialRoutes	func(report func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestRouteProblem)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
 	WithTargets	func(names ...string) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption
+	WritePluginManifest	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, w io.Writer) error
 github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	Accessor	func(obj any) (github.com/grafana/grafana-plugin-sdk-go/v3/resource.Object, error)
 	AnnoKeyCreatedBy
@@ -917,7 +920,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	ProxyURLParam
 	RequestFromContext	func(ctx context.Context) *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.CallRouteRequest
 	Route
-	Validate	func(manifest *github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestData, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) error
+	Validate	func(manifest *github.com/grafana/grafana-plugin-sdk-go/v3/app.GroupDefinition, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) error
 github.com/grafana/grafana-plugin-sdk-go/v3/searchfields
 	CapabilityFacet
 	CapabilityFilter

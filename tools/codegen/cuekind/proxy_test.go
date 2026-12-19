@@ -10,8 +10,8 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -75,10 +75,10 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						require.NoError(t, err)
 						require.Len(t, files, 1)
 						var output struct {
-							Spec v1alpha2.AppManifestSpec `json:"spec"`
+							Spec v1alpha1.Spec `json:"spec"`
 						}
 						require.NoError(t, json.Unmarshal(files[0].Data, &output))
-						data, err := output.Spec.ToManifestData()
+						data, err := output.Spec.ToGroupDefinition()
 						require.NoError(t, err)
 						op := data.Versions[0].OpenAPI.Paths[source.path].Get
 						require.NotNil(t, op)
@@ -107,7 +107,7 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 			}
 		})
 	}
-	require.Equal(t, app.OpenAPIExtensionProxy, routes.ExtensionProxy)
+	require.Equal(t, sdkapp.OpenAPIExtensionProxy, routes.ExtensionProxy)
 }
 
 func TestParseOpenAPIRoutesPreservesLargeProxyIntegers(t *testing.T) {

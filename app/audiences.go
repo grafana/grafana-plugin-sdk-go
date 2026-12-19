@@ -2,36 +2,25 @@ package app
 
 const grafanaAudience = "grafana"
 
-// TokenExchangeAudiences returns the manifest's API-group audiences followed by
-// additional audiences, with duplicates removed. Empty additions are ignored;
-// manifest groups retain their existing behavior, including empty values.
-// The returned slice is independent of the inputs. Custom transports can use this
-// helper when constructing a Grafana API client.
-func TokenExchangeAudiences(manifestData ManifestData, additionalAudiences ...string) []string {
-	seen := map[string]bool{manifestData.Group: true}
-	audiences := []string{manifestData.Group}
-
-	// Always include grafana as an audience.
-	seen[grafanaAudience] = true
-	audiences = append(audiences, grafanaAudience)
-
-	if manifestData.ExtraPermissions != nil {
-		// Delegated access kinds need their groups as audiences too, for tokens on behalf of a caller.
-		for _, kinds := range [][]KindPermission{manifestData.ExtraPermissions.AccessKinds, manifestData.ExtraPermissions.DelegatedAccessKinds} {
-			for _, accessKind := range kinds {
-				if !seen[accessKind.Group] {
-					seen[accessKind.Group] = true
-					audiences = append(audiences, accessKind.Group)
-				}
-			}
+// TokenExchangeAudiences returns owned and requested API groups and Grafana,
+// without duplicates or empty values. The result is independent.
+func TokenExchangeAudiences(manifest PluginManifest) []string {
+	seen := map[string]bool{}
+	var audiences []string
+	add := func(group string) {
+		if group != "" && !seen[group] {
+			seen[group] = true
+			audiences = append(audiences, group)
 		}
 	}
-	for _, audience := range additionalAudiences {
-		if audience == "" || seen[audience] {
-			continue
+	for _, group := range manifest.APIs {
+		add(group.Group)
+	}
+	add(grafanaAudience)
+	for _, kinds := range [][]KindPermission{manifest.Access.Kinds, manifest.Access.Delegated} {
+		for _, kind := range kinds {
+			add(kind.Group)
 		}
-		seen[audience] = true
-		audiences = append(audiences, audience)
 	}
 	return audiences
 }

@@ -3,15 +3,14 @@ package manifest
 
 import (
 	"bytes"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 
-	appv1alpha2 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/appold"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -34,11 +33,11 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 	}
 	target := filepath.Join(pluginDir, "plugin.api.json")
 	validate := func() error {
-		modern, err := plugin.LoadManifest(target)
+		modern, err := plugin.LoadPluginManifest(target)
 		if err != nil {
 			return err
 		}
-		if err := modern.ValidatePluginJSON(bytes.NewReader(legacy)); err != nil {
+		if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 			return fmt.Errorf("%s: %w", target, err)
 		}
 		return nil
@@ -53,41 +52,26 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 	if err != nil {
 		return err
 	}
-	apis := make([]jsontext.Value, 0, len(derived.APIs)+len(appManifestFiles))
-	for _, api := range derived.APIs {
-		spec, err := appv1alpha2.SpecFromManifestData(api)
-		if err != nil {
-			return err
-		}
-		raw, err := json.Marshal(map[string]any{"apiVersion": "apps.grafana.app/v1alpha2", "kind": "AppManifest", "spec": spec})
-		if err != nil {
-			return err
-		}
-		apis = append(apis, raw)
-	}
 	for _, name := range appManifestFiles {
-		raw, err := os.ReadFile(name) // #nosec G304 -- caller explicitly supplies additional APIs.
+		raw, err := os.ReadFile(name) // #nosec G304 -- caller explicitly supplies legacy APIs.
 		if err != nil {
 			return err
 		}
-		apis = append(apis, raw)
+		derived, err = appcompat.ImportAppManifests(derived, bytes.NewReader(raw))
+		if err != nil {
+			return err
+		}
 	}
-	permissions := make([]map[string]string, 0, len(derived.Permissions))
-	for _, p := range derived.Permissions {
-		permissions = append(permissions, map[string]string{"action": p.Action, "scope": p.Scope})
+	var output bytes.Buffer
+	if err := plugin.WritePluginManifest(derived, &output); err != nil {
+		return err
 	}
-	raw, err := json.Marshal(map[string]any{
-		"apiVersion": "plugins.grafana.app/v1alpha1", "kind": "PluginManifest",
-		"spec": map[string]any{"id": derived.ID, "name": derived.Name, "version": derived.Version, "server": derived.Server, "apis": apis, "permissions": permissions},
-	}, json.Deterministic(true), jsontext.WithIndent("  "))
+	raw := output.Bytes()
+	modern, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}
-	modern, err := plugin.ReadManifest(bytes.NewReader(raw))
-	if err != nil {
-		return err
-	}
-	if err := modern.ValidatePluginJSON(bytes.NewReader(legacy)); err != nil {
+	if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 		return err
 	}
 	// Publish a complete file without ever replacing an existing manifest, even
@@ -101,7 +85,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 		_ = temp.Close()
 		return err
 	}
-	if _, err := temp.Write(append(raw, '\n')); err != nil {
+	if _, err := temp.Write(raw); err != nil {
 		_ = temp.Close()
 		return err
 	}

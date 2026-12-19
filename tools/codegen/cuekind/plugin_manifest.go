@@ -12,16 +12,17 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // PluginManifestParser accepts only PluginManifest roots and returns their API declarations.
-func (p *Parser) PluginManifestParser() codegen.Parser[codegen.AppManifest] {
-	return &parser[codegen.AppManifest]{parseFunc: func(selectors ...string) ([]codegen.AppManifest, error) {
+func (p *Parser) PluginManifestParser() codegen.Parser[codegen.GroupDefinition] {
+	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
 		if len(selectors) == 0 {
 			selectors = []string{DefaultManifestSelector}
 		}
-		var apis []codegen.AppManifest
+		var apis []codegen.GroupDefinition
 		for _, selector := range selectors {
 			document, parsed, err := p.parsePluginManifest(selector)
 			if err != nil {
@@ -37,7 +38,34 @@ func (p *Parser) PluginManifestParser() codegen.Parser[codegen.AppManifest] {
 	}}
 }
 
-// PluginManifestJSON generates a versioned PluginManifest containing versioned AppManifest documents.
+// PluginTypesParser reads a plugin root for resource-type generation only.
+// It validates the plugin ID but does not assert ownership of the declared groups.
+// Its output must not be used to emit a deployable PluginManifest.
+func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
+	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
+		if len(selectors) == 0 {
+			selectors = []string{DefaultManifestSelector}
+		}
+		var groups []codegen.GroupDefinition
+		for _, selector := range selectors {
+			document, apis, err := p.parsePluginManifest(selector)
+			if err != nil {
+				return nil, err
+			}
+			id, err := document.LookupPath(cue.MakePath(cue.Str("id"))).String()
+			if err != nil {
+				return nil, err
+			}
+			if err := (app.PluginManifest{ID: id}).Validate(); err != nil {
+				return nil, err
+			}
+			groups = append(groups, apis...)
+		}
+		return groups, nil
+	}}
+}
+
+// PluginManifestJSON generates a versioned PluginManifest containing versioned GroupDefinition documents.
 func (p *Parser) PluginManifestJSON(selector string, includeSchemas bool) ([]byte, error) {
 	document, apis, err := p.parsePluginManifest(selector)
 	if err != nil {
@@ -46,7 +74,7 @@ func (p *Parser) PluginManifestJSON(selector string, includeSchemas bool) ([]byt
 	return renderPluginManifest(document, apis, includeSchemas)
 }
 
-func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppManifest, error) {
+func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.GroupDefinition, error) {
 	document := p.root.LookupPath(cue.MakePath(cue.Str(selector)))
 	apiMap := document.LookupPath(cue.MakePath(cue.Str("apis")))
 	if apiMap.Kind() != cue.StructKind {
@@ -65,14 +93,19 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppM
 		groups = append(groups, iter.Selector().Unquoted())
 	}
 	slices.Sort(groups)
-	var apis []codegen.AppManifest
+	var apis []codegen.GroupDefinition
 	for _, group := range groups {
 		if problems := validation.IsDNS1123Subdomain(group); len(problems) > 0 {
 			return cue.Value{}, nil, fmt.Errorf("invalid API group %q: %s", group, strings.Join(problems, "; "))
 		}
 		value := apiMap.LookupPath(cue.MakePath(cue.Str(group)))
+		for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
+			if value.LookupPath(cue.MakePath(cue.Str(field))).Exists() {
+				return cue.Value{}, nil, fmt.Errorf("API %q: move %s to the plugin root", group, field)
+			}
+		}
 		// A group can contain versions directly, or an API declaration with
-		// versions and group-level options such as roles and preferredVersion.
+		// versions and group-level options such as embed and preferredVersion.
 		versions := value.LookupPath(cue.MakePath(cue.Str("versions")))
 		expanded := versions.Exists()
 		if !expanded {
@@ -118,7 +151,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppM
 	return document, apis, nil
 }
 
-func renderPluginManifest(document cue.Value, apis []codegen.AppManifest, includeSchemas bool) ([]byte, error) {
+func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, includeSchemas bool) ([]byte, error) {
 	apiDocuments := make([]jsontext.Value, 0, len(apis))
 	for _, api := range apis {
 		// The full group is the identity, even when app names are shared.
@@ -134,7 +167,15 @@ func renderPluginManifest(document cue.Value, apis []codegen.AppManifest, includ
 	if err != nil {
 		return nil, err
 	}
-	spec, err := pluginSpecJSON(document, apisJSON)
+	roles, err := resolvePluginRoles(document, apiDocuments)
+	if err != nil {
+		return nil, err
+	}
+	access, err := resolvePluginAccess(document)
+	if err != nil {
+		return nil, err
+	}
+	spec, err := pluginSpecJSON(document, apisJSON, access, roles)
 	if err != nil {
 		return nil, err
 	}
@@ -142,12 +183,12 @@ func renderPluginManifest(document cue.Value, apis []codegen.AppManifest, includ
 		APIVersion string         `json:"apiVersion"`
 		Kind       string         `json:"kind"`
 		Spec       jsontext.Value `json:"spec"`
-	}{"plugins.grafana.app/v1alpha1", "PluginManifest", spec}
+	}{"app.grafana.app/v1alpha1", "PluginManifest", spec}
 	raw, err := json.Marshal(envelope, jsontext.WithIndent("  "))
 	if err != nil {
 		return nil, err
 	}
-	if _, err := plugin.ReadManifest(bytes.NewReader(raw)); err != nil {
+	if _, err := plugin.ReadPluginManifest(bytes.NewReader(raw)); err != nil {
 		return nil, err
 	}
 	return append(raw, '\n'), nil
@@ -155,7 +196,7 @@ func renderPluginManifest(document cue.Value, apis []codegen.AppManifest, includ
 
 // pluginSpecJSON preserves CUE field order, replacing API declarations with their
 // generated documents because those declarations contain non-concrete CUE types.
-func pluginSpecJSON(value cue.Value, apis jsontext.Value) (jsontext.Value, error) {
+func pluginSpecJSON(value cue.Value, apis, access, roles jsontext.Value) (jsontext.Value, error) {
 	fields, err := value.Fields()
 	if err != nil {
 		return nil, err
@@ -165,10 +206,19 @@ func pluginSpecJSON(value cue.Value, apis jsontext.Value) (jsontext.Value, error
 	if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
 		return nil, err
 	}
+	wroteRoles := false
 	for fields.Next() {
 		name := fields.Selector().Unquoted()
-		raw := apis
-		if name != "apis" {
+		var raw jsontext.Value
+		switch name {
+		case "apis":
+			raw = apis
+		case "access":
+			raw = access
+		case "roles":
+			raw = roles
+			wroteRoles = true
+		default:
 			raw, err = fields.Value().MarshalJSON()
 			if err != nil {
 				return nil, err
@@ -178,6 +228,14 @@ func pluginSpecJSON(value cue.Value, apis jsontext.Value) (jsontext.Value, error
 			return nil, err
 		}
 		if err := encoder.WriteValue(raw); err != nil {
+			return nil, err
+		}
+	}
+	if !wroteRoles && string(roles) != "{}" {
+		if err := encoder.WriteToken(jsontext.String("roles")); err != nil {
+			return nil, err
+		}
+		if err := encoder.WriteValue(roles); err != nil {
 			return nil, err
 		}
 	}

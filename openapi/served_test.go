@@ -8,7 +8,8 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -28,7 +29,7 @@ func TestBuildMatchesGrafana(t *testing.T) {
 			if name == "testapp" {
 				version = "v1"
 			}
-			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local"})
+			doc, err := Build(new(data.GroupDefinition()), version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: data.AppName})
 			require.NoError(t, err)
 			got, err := json.Marshal(doc, json.Deterministic(true))
 			require.NoError(t, err)
@@ -67,7 +68,7 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 }
 
 // Small in-memory inputs cover variations that do not need a full Grafana snapshot.
-func smallServedManifest(t *testing.T) app.ManifestData {
+func smallServedManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
 	var spec v1alpha2.AppManifestSpec
 	require.NoError(t, json.Unmarshal([]byte(`{
@@ -79,10 +80,10 @@ func smallServedManifest(t *testing.T) app.ManifestData {
  }`), &spec))
 	manifest, err := spec.ToManifestData()
 	require.NoError(t, err)
-	return manifest
+	return manifest.GroupDefinition()
 }
 
-func routesOnlyManifest(t *testing.T) app.ManifestData {
+func routesOnlyManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
@@ -98,7 +99,7 @@ func routesOnlyManifest(t *testing.T) app.ManifestData {
 	return manifest
 }
 
-func buildFocusedDocument(t *testing.T, manifest app.ManifestData) *spec3.OpenAPI {
+func buildFocusedDocument(t *testing.T, manifest sdkapp.GroupDefinition) *spec3.OpenAPI {
 	t.Helper()
 	before, err := json.Marshal(manifest, json.Deterministic(true))
 	require.NoError(t, err)
@@ -132,9 +133,9 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			case "hybrid":
 				kind.Search.Hybrid = new(false)
 			case "keys":
-				kind.Storage = &app.ManifestVersionKindStorage{ListKeys: new(false)}
+				kind.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
 			}
-			doc := buildFocusedDocument(t, manifest)
+			doc := buildFocusedDocument(t, manifest.GroupDefinition())
 			root := "/apis/dashboard.grafana.app/v1/"
 			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid", "keys": "list-keys"} {
 				_, exists := doc.Paths.Paths[root+"namespaces/{namespace}/dashboards/"+path]
@@ -168,15 +169,16 @@ func TestBuildRoutesOnly(t *testing.T) {
 	require.Equal(t, []string{"string"}, []string(doc.Components.Schemas["Hello"].Properties["message"].Type))
 }
 
-func TestBuildLegacyRoutes(t *testing.T) {
+func TestBuildNormalizedLegacyRoutes(t *testing.T) {
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
 	modern := routesOnlyManifest(t).Versions[0].OpenAPI
-	version.Routes = app.ManifestVersionRoutes{ //nolint:staticcheck // Exercise migration of deprecated routes.
+	legacy := manifestutil.LegacyRoutes{
 		Cluster: map[string]spec3.PathProps{"hello": modern.Paths["/namespaces/{namespace}/hello"]},
 		Schemas: modern.Components.Schemas,
 	}
 	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &version.Kinds[0].Routes))
+	manifestutil.NormalizeLegacyRoutes(version, legacy)
 	doc := buildFocusedDocument(t, manifest)
 	root := "/apis/example.grafana.app/v1/"
 	require.Equal(t, "hello", doc.Paths.Paths[root+"hello"].Get.OperationId)
@@ -217,7 +219,7 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 			schemas["ThingV1"] = schemas["Widget"]
 			delete(schemas, "Widget")
 			var err error
-			kind.Schema, err = app.VersionSchemaFromMap(schemas, "ThingV1")
+			kind.Schema, err = sdkapp.VersionSchemaFromMap(schemas, "ThingV1")
 			require.NoError(t, err)
 			if schemaless {
 				kind.Schema = nil

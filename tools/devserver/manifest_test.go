@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
@@ -105,12 +105,12 @@ func TestManifestRefresh(t *testing.T) {
 }
 
 func TestManifestAdmissionWildcard(t *testing.T) {
-	api := app.ManifestData{Group: "test-app"}
-	version := app.ManifestVersion{Name: "v1", Served: true, Kinds: []app.ManifestVersionKind{{
+	api := sdkapp.GroupDefinition{Group: "test-app"}
+	version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: []sdkapp.ManifestVersionKind{{
 		Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced",
-		Admission: &app.AdmissionCapabilities{Validation: &app.ValidationCapability{Operations: []app.AdmissionOperation{app.AdmissionOperationAny}}},
+		Admission: &sdkapp.AdmissionCapabilities{Validation: &sdkapp.ValidationCapability{Operations: []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationAny}}},
 	}}}
-	api.Versions = []app.ManifestVersion{version}
+	api.Versions = []sdkapp.ManifestVersion{version}
 	view, err := describeManifestVersion(api, version)
 	require.NoError(t, err)
 	count := 0
@@ -148,7 +148,7 @@ func TestManifestProxyIsInformational(t *testing.T) {
 }
 
 func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
-	kind := app.ManifestVersionKind{Kind: "Settings", Resource: "app", Scope: "Namespaced"}
+	kind := sdkapp.ManifestVersionKind{Kind: "Settings", Resource: "app", Scope: "Namespaced"}
 	object := manifestObject("example-app", "v1", kind)
 	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
 }

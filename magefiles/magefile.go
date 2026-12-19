@@ -19,7 +19,7 @@ func Build() error {
 }
 
 // Kinds regenerates the code for the kinds in this repository: it runs the codegen CLI in tools/
-// on both configurations in kinds/ and on testapp/kinds/. It also writes
+// on kinds/ and testapp/kinds/. It also writes
 // the test app's embedded plugin.api.json. Each source contains its output configuration.
 func Kinds() error {
 	dir, err := os.MkdirTemp("", "grafana-plugin-sdk-")
@@ -33,7 +33,6 @@ func Kinds() error {
 	}
 	for _, target := range []struct{ source, config string }{
 		{"kinds", "config"},
-		{"kinds", "pluginManifestConfig"},
 		{"testapp/kinds", "config"},
 	} {
 		if err := sh.RunV(cli, "generate", "--source", target.source, "--config", target.config); err != nil {
