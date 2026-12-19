@@ -57,8 +57,8 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| Legacy manifest updates accumulated role kind grants | Updating a group replaces that group’s role grants and removes obsolete bindings. Grants for other groups are preserved. Root external access remains the process-wide union. | Pending |
-| Mixed native kind routes and OpenAPI paths | Both are retained; explicit OpenAPI paths override matching kind paths only. Partial loading reports and omits grants that depend on dropped routes, while retaining grants supported by another version. | Pending |
+| Legacy manifest updates accumulated role kind grants | Updating a group replaces that group’s role grants and removes obsolete bindings. Grants for other groups are preserved. Root external access remains the process-wide union. | `4be82a93` |
+| Mixed native kind routes and OpenAPI paths | Both are retained; explicit OpenAPI paths override matching kind paths only. Partial loading reports and omits grants that depend on dropped routes, while retaining grants supported by another version. | `4be82a93` |
 | CUE route `name` | Rejected, including when `operationId` is also present. Use `operationId`. | Pending |
 | `conversionWebhookProps` / `ConversionWebhookProperties` | Removed from CUE and codegen types. Use kind `conversion` and the plugin gRPC conversion handler. | Pending |
 | `DefinitionsConfig.ManifestFileName` | Removed. Use `PluginManifestPath` (`definitions.pluginManifestPath` in CUE). | Pending |
