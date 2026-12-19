@@ -170,8 +170,8 @@ func newAppSDKSource() *source {
 	packages := []Rule{
 		moved("/app", "/app", "#imports"),
 		rule(p+"/app/appmanifest/v1alpha1", ActionMissing, "AppManifest `v1alpha1` is not in v3. Use `v1alpha2`.", "#not-in-v3"),
-		moved("/app/appmanifest/v1alpha2", "/apis/appmanifest/v1alpha2", "#imports"),
-		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated LocalPluginManifest; appold provides temporary import/export helpers.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app/appmanifest/v1alpha2", ActionManual, "AppManifest wire types remain in app-sdk. Use manifest --app-manifest to import legacy JSON into plugin.api.json, or app-sdk/app/pluginmanifest for programmatic conversion.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated LocalPluginManifest; use manifest --app-manifest to import legacy JSON.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/codegen/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/cmd/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/health", ActionManual, "Set `RunOpts.Handlers.CheckHealth`, and give each runner a `HealthCheck`.", "#background-work-and-health"),
@@ -224,6 +224,9 @@ func newAppSDKSource() *source {
 		rule(p+"/operator.NewListerWatcher", ActionStay, noOperator, "#not-in-v3"),
 
 		// App wiring.
+		rule(p+"/app.Permissions", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestRole", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestRoleKind", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use app.ManifestVersion.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestOperatorInfo", ActionStay, noOperator, "#not-in-v3"),
 		rule(p+"/app.ManifestOperatorWebhookProperties", ActionStay, noOperator, "#not-in-v3"),

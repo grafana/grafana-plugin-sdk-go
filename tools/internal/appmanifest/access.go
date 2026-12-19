@@ -1,4 +1,4 @@
-package appold
+package appmanifest
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	legacy "github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	legacy "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
@@ -52,19 +52,19 @@ func legacyForGroup(manifest app.PluginManifest, group app.GroupDefinition) lega
 	access := manifest.Access.DeepCopy()
 	roles := manifest.Roles.DeepCopy()
 	if len(access.Kinds) > 0 || len(access.Delegated) > 0 {
-		data.ExtraPermissions = &app.Permissions{AccessKinds: access.Kinds, DelegatedAccessKinds: access.Delegated}
+		data.ExtraPermissions = &legacy.Permissions{AccessKinds: access.Kinds, DelegatedAccessKinds: access.Delegated}
 	}
 	for name, role := range roles.Declare {
-		old := app.ManifestRole{Title: role.Title, Description: role.Description}
+		old := legacy.ManifestRole{Title: role.Title, Description: role.Description}
 		for _, kind := range role.Kinds {
 			if kind.Group == group.Group {
-				old.Kinds = append(old.Kinds, app.ManifestRoleKind{Kind: kind.Kind, Verbs: kind.Verbs, PermissionSet: kind.PermissionSet})
+				old.Kinds = append(old.Kinds, legacy.ManifestRoleKind{Kind: kind.Kind, Verbs: kind.Verbs, PermissionSet: kind.PermissionSet})
 			}
 		}
 
 		if len(old.Kinds) > 0 || len(role.Kinds) == 0 {
 			if data.Roles == nil {
-				data.Roles = map[string]app.ManifestRole{}
+				data.Roles = map[string]legacy.ManifestRole{}
 			}
 			data.Roles[name] = old
 		}

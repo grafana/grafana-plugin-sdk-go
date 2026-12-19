@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/appold"
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )

@@ -1,13 +1,11 @@
 {
-  "apiVersion": "apps.grafana.app/v1alpha2",
-  "kind": "AppManifest",
+  "apiVersion": "app.grafana.app/v1alpha1",
+  "kind": "GroupDefinition",
   "metadata": {
     "name": "contract"
   },
   "spec": {
-    "appName": "contract",
     "group": "example.grafana.app",
-    "preferredVersion": "v2alpha1",
     "versions": [
       {
         "name": "v2alpha1",
@@ -17,16 +15,13 @@
             "kind": "Example",
             "plural": "Examples",
             "resource": "examples",
-            "scope": "Cluster",
-            "search": {
-              "hybrid": true
-            },
+            "namespaced": false,
+            "userReadable": false,
             "schemas": {
               "Example": {
                 "type": "object",
                 "properties": {
                   "spec": {
-                    "type": "object",
                     "properties": {
                       "title": {
                         "type": "string",
@@ -35,14 +30,20 @@
                     },
                     "required": [
                       "title"
-                    ]
+                    ],
+                    "type": "object"
                   }
                 }
               }
+            },
+            "conversion": false,
+            "search": {
+              "hybrid": true
             }
           }
         ]
       }
-    ]
+    ],
+    "preferredVersion": "v2alpha1"
   }
 }

@@ -122,7 +122,8 @@ func TestEnvLinksOnlyTheStandardLibrary(t *testing.T) {
 func TestNativeAPIsDoNotLinkAppManifestCompatibility(t *testing.T) {
 	for pkg, deps := range listDeps(t, module+"/app", module+"/plugin", module+"/apis/app/...") {
 		for _, dep := range deps {
-			if dep == module+"/appold" || strings.HasPrefix(dep, module+"/apis/appmanifest/") {
+			if strings.HasPrefix(dep, "github.com/grafana/grafana-app-sdk/") ||
+				strings.HasPrefix(dep, "github.com/grafana/grafana-plugin-sdk-go/tools/") {
 				t.Errorf("%s links temporary compatibility package %s", pkg, dep)
 			}
 		}

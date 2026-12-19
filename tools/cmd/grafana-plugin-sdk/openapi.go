@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/v1alpha2"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	sdkplugin "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -153,7 +153,11 @@ func readOpenAPIManifest(raw []byte, group string) (sdkapp.GroupDefinition, stri
 		}
 		return sdkapp.GroupDefinition{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
 	}
-	var manifest v1alpha2.AppManifest
+	var manifest struct {
+		APIVersion string                   `json:"apiVersion"`
+		Kind       string                   `json:"kind"`
+		Spec       v1alpha2.AppManifestSpec `json:"spec"`
+	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return sdkapp.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
 	}

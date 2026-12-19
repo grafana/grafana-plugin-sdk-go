@@ -242,11 +242,11 @@ func TestAppManifestSpec_ToManifestData(t *testing.T) {
 		md, err := spec.ToManifestData()
 		require.NoError(t, err)
 		permSet := string(roleKind1.PermissionSet)
-		assert.Equal(t, map[string]sdkapp.ManifestRole{
+		assert.Equal(t, map[string]ManifestRole{
 			"foo": {
 				Title:       "Foo",
 				Description: "Bar",
-				Kinds: []sdkapp.ManifestRoleKind{{
+				Kinds: []ManifestRoleKind{{
 					Kind:          roleKind1.Kind,
 					PermissionSet: &permSet,
 				}, {
@@ -652,24 +652,24 @@ func TestExtraPermissionsConversion(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		perms    *sdkapp.Permissions
+		perms    *Permissions
 		wantSpec bool
 	}{
 		{name: "nil", perms: nil},
-		{name: "empty lists", perms: &sdkapp.Permissions{}},
+		{name: "empty lists", perms: &Permissions{}},
 		{
 			name:     "access kinds only",
-			perms:    &sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{kind("foo.test", "foos", "get", "list")}},
+			perms:    &Permissions{AccessKinds: []sdkapp.KindPermission{kind("foo.test", "foos", "get", "list")}},
 			wantSpec: true,
 		},
 		{
 			name:     "delegated access kinds only",
-			perms:    &sdkapp.Permissions{DelegatedAccessKinds: []sdkapp.KindPermission{kind("bar.test", "bars", "create")}},
+			perms:    &Permissions{DelegatedAccessKinds: []sdkapp.KindPermission{kind("bar.test", "bars", "create")}},
 			wantSpec: true,
 		},
 		{
 			name: "both",
-			perms: &sdkapp.Permissions{
+			perms: &Permissions{
 				AccessKinds:          []sdkapp.KindPermission{kind("foo.test", "foos", "get")},
 				DelegatedAccessKinds: []sdkapp.KindPermission{kind("bar.test", "bars", "create", "update")},
 			},

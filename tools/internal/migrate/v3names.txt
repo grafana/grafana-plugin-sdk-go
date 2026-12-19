@@ -14,133 +14,6 @@ github.com/grafana/grafana-plugin-sdk-go/tools/v3/build
 	Test	func() error
 	TestRace	func() error
 	Watch	func() error
-github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2
-	APIGroup
-	APIVersion
-	AppManifest
-	AppManifestAdditionalPrinterColumns
-	AppManifestAdmissionCapabilities
-	AppManifestAdmissionOperation
-	AppManifestAdmissionOperationAll
-	AppManifestAdmissionOperationConnect
-	AppManifestAdmissionOperationCreate
-	AppManifestAdmissionOperationDelete
-	AppManifestAdmissionOperationUpdate
-	AppManifestClient
-	AppManifestKind	func() github.com/grafana/grafana-plugin-sdk-go/v3/resource.Kind
-	AppManifestKindPermission
-	AppManifestList
-	AppManifestManifestVersion
-	AppManifestManifestVersionKind
-	AppManifestManifestVersionKindEmbed
-	AppManifestManifestVersionKindEmbedField
-	AppManifestManifestVersionKindExtensions
-	AppManifestManifestVersionKindHealth
-	AppManifestManifestVersionKindNamingStrategy
-	AppManifestManifestVersionKindNamingStrategyOwner
-	AppManifestManifestVersionKindNamingStrategyOwnerOwners
-	AppManifestManifestVersionKindNamingStrategyOwnerOwnersNamespace
-	AppManifestManifestVersionKindNamingStrategyOwnerOwnersTeam
-	AppManifestManifestVersionKindNamingStrategyOwnerOwnersUser
-	AppManifestManifestVersionKindProvisioning
-	AppManifestManifestVersionKindQuery
-	AppManifestManifestVersionKindSchema
-	AppManifestManifestVersionKindScope
-	AppManifestManifestVersionKindScopeCluster
-	AppManifestManifestVersionKindScopeNamespaced
-	AppManifestManifestVersionKindSearch
-	AppManifestManifestVersionKindStorage
-	AppManifestManifestVersionKindUI
-	AppManifestManifestVersionOpenAPI
-	AppManifestManifestVersionRoutes
-	AppManifestMutationCapability
-	AppManifestOperatorInfo
-	AppManifestOperatorWebhookProperties
-	AppManifestResourceEmbed
-	AppManifestRole
-	AppManifestRoleKind
-	AppManifestRoleKindWithPermissionSet
-	AppManifestRoleKindWithPermissionSetPermissionSet
-	AppManifestRoleKindWithPermissionSetPermissionSetAdmin
-	AppManifestRoleKindWithPermissionSetPermissionSetEditor
-	AppManifestRoleKindWithPermissionSetPermissionSetViewer
-	AppManifestRoleKindWithVerbs
-	AppManifestSchema	func() *github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema
-	AppManifestSearchField
-	AppManifestSearchFieldCapabilities
-	AppManifestSearchFieldCapabilitiesFacet
-	AppManifestSearchFieldCapabilitiesFilter
-	AppManifestSearchFieldCapabilitiesPartial
-	AppManifestSearchFieldCapabilitiesRetrieve
-	AppManifestSearchFieldCapabilitiesSort
-	AppManifestSearchFieldCapabilitiesText
-	AppManifestSearchFieldCapabilitiesUnranked
-	AppManifestSearchFieldType
-	AppManifestSearchFieldTypeBoolean
-	AppManifestSearchFieldTypeDate
-	AppManifestSearchFieldTypeDouble
-	AppManifestSearchFieldTypeInt64
-	AppManifestSearchFieldTypeString
-	AppManifestSecureValue
-	AppManifestSpec
-	AppManifestStatus
-	AppManifestStatusApplyStatusStatus
-	AppManifestStatusApplyStatusStatusFailure
-	AppManifestStatusApplyStatusStatusSuccess
-	AppManifestStatusOperatorStateState
-	AppManifestStatusOperatorStateStateFailed
-	AppManifestStatusOperatorStateStateInProgress
-	AppManifestStatusOperatorStateStateSuccess
-	AppManifestV1alpha2ManifestVersionOpenAPIComponents
-	AppManifestV1alpha2SpecExtraPermissions
-	AppManifestV1alpha2SpecRoleBindings
-	AppManifestValidationCapability
-	AppManifeststatusApplyStatus
-	AppManifeststatusApplyStatusManagedResource
-	AppManifeststatusOperatorState
-	GroupVersion
-	ManifestData
-	NewAppManifest	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifest
-	NewAppManifestAdditionalPrinterColumns	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdditionalPrinterColumns
-	NewAppManifestAdmissionCapabilities	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdmissionCapabilities
-	NewAppManifestClient	func(client github.com/grafana/grafana-plugin-sdk-go/v3/resource.Client) *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestClient
-	NewAppManifestClientFromRegistry	func(registry *github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.ClientRegistry) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestClient, error)
-	NewAppManifestKindPermission	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestKindPermission
-	NewAppManifestManifestVersion	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersion
-	NewAppManifestManifestVersionKind	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKind
-	NewAppManifestManifestVersionKindEmbed	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindEmbed
-	NewAppManifestManifestVersionKindEmbedField	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindEmbedField
-	NewAppManifestManifestVersionKindExtensions	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindExtensions
-	NewAppManifestManifestVersionKindHealth	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindHealth
-	NewAppManifestManifestVersionKindNamingStrategy	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindNamingStrategy
-	NewAppManifestManifestVersionKindNamingStrategyOwner	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindNamingStrategyOwner
-	NewAppManifestManifestVersionKindProvisioning	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindProvisioning
-	NewAppManifestManifestVersionKindQuery	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindQuery
-	NewAppManifestManifestVersionKindSearch	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindSearch
-	NewAppManifestManifestVersionKindStorage	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindStorage
-	NewAppManifestManifestVersionKindUI	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionKindUI
-	NewAppManifestManifestVersionOpenAPI	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionOpenAPI
-	NewAppManifestManifestVersionRoutes	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestManifestVersionRoutes
-	NewAppManifestMutationCapability	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestMutationCapability
-	NewAppManifestOperatorInfo	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestOperatorInfo
-	NewAppManifestOperatorWebhookProperties	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestOperatorWebhookProperties
-	NewAppManifestResourceEmbed	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestResourceEmbed
-	NewAppManifestRole	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestRole
-	NewAppManifestRoleKindWithPermissionSet	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestRoleKindWithPermissionSet
-	NewAppManifestRoleKindWithVerbs	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestRoleKindWithVerbs
-	NewAppManifestSearchField	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSearchField
-	NewAppManifestSecureValue	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSecureValue
-	NewAppManifestSpec	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec
-	NewAppManifestStatus	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestStatus
-	NewAppManifestV1alpha2ManifestVersionOpenAPIComponents	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestV1alpha2ManifestVersionOpenAPIComponents
-	NewAppManifestV1alpha2SpecExtraPermissions	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestV1alpha2SpecExtraPermissions
-	NewAppManifestV1alpha2SpecRoleBindings	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestV1alpha2SpecRoleBindings
-	NewAppManifestValidationCapability	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestValidationCapability
-	NewAppManifeststatusApplyStatus	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatus
-	NewAppManifeststatusApplyStatusManagedResource	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatusManagedResource
-	NewAppManifeststatusOperatorState	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusOperatorState
-	RoleBindings
-	SpecFromManifestData	func(data github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.ManifestData) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec, error)
 github.com/grafana/grafana-plugin-sdk-go/v3/app
 	AdmissionCapabilities
 	AdmissionOperation
@@ -159,9 +32,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	ManifestKindNamingStrategyOwner
 	ManifestKindVersion
 	ManifestResourceEmbed
-	ManifestRole
 	ManifestRoleBindings
-	ManifestRoleKind
 	ManifestRolePermissionSetAdmin
 	ManifestRolePermissionSetEditor
 	ManifestRolePermissionSetViewer
@@ -194,7 +65,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	OpenAPIExtensionUsesKubernetesListMeta
 	OpenAPIExtensionUsesKubernetesObjectMeta
 	Permission
-	Permissions
 	PluginAccess
 	PluginManifest
 	PluginRoles
