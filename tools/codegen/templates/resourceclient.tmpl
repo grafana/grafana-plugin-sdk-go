@@ -96,7 +96,7 @@ type {{.TypeName}}Request struct { {{ if .PathParams }}
 }
 
 func (c *{{$.KindName}}Client) {{.TypeName}}(ctx context.Context, identifier resource.Identifier, request {{.TypeName}}Request) (*{{.ResponseType}}, error) { {{ if .HasParams }}
-	params, err := resourceclient.QueryValues(request.Params)
+	params, err := request.Params.queryValues()
 	if err != nil {
 		return nil, err
 	}{{ end }}{{ if .HasBody }}

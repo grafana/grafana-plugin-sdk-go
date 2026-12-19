@@ -39,7 +39,7 @@ type GetHelloRequest struct {
 }
 
 func (c *CustomRouteClient) GetHello(ctx context.Context, namespace string, request GetHelloRequest) (*GetHelloResponse, error) {
-	params, err := resourceclient.QueryValues(request.Params)
+	params, err := request.Params.queryValues()
 	if err != nil {
 		return nil, err
 	}

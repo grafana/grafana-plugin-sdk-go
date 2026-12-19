@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
@@ -34,7 +35,10 @@ const (
 // An invalid token returns a codes.Unauthenticated error. A failure of the
 // authenticator itself, such as fetching signing keys, returns codes.Internal.
 // Cancellation and timeouts return codes.Canceled and codes.DeadlineExceeded.
-func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authenticator, token string) (context.Context, error) {
+func AuthenticateAccessToken(ctx context.Context, authenticator authn.Authenticator, token string) (authenticated context.Context, err error) {
+	m := authenticationMetrics()
+	start := time.Now()
+	defer func() { m.observe(start, err) }()
 	if authenticator == nil {
 		return nil, status.Error(codes.FailedPrecondition, "plugin has no authenticator configured")
 	}

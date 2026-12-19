@@ -3,6 +3,8 @@ package resourceclient
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"testing"
@@ -348,4 +350,24 @@ func TestRawToListWithParserItemTypeMeta(t *testing.T) {
 	// Without a <Kind>List kind, items are parsed as they are.
 	err := rawToListWithParser([]byte(`{"kind":"Status","items":[{"metadata":{"name":"a"}}]}`), &resource.UntypedList{}, parse)
 	assert.ErrorContains(t, err, "error reading apiVersion")
+}
+
+func TestWithTypeMetaPreservesValues(t *testing.T) {
+	for _, tc := range []struct{ raw, want string }{
+		{`{}`, `{"apiVersion":"g/v1","kind":"Thing"}`},
+		{` { "apiVersion":null,"kind":"" } `, `{"apiVersion":null,"kind":""}`},
+		{`{"apiVersion":"other/v2","spec":{"kind":"Nested"}}`, `{"apiVersion":"other/v2","kind":"Thing","spec":{"kind":"Nested"}}`},
+		{`{"kind":"Other","spec":{"n":1234567890123456789}}`, `{"apiVersion":"g/v1","kind":"Other","spec":{"n":1234567890123456789}}`},
+	} {
+		got := withTypeMeta([]byte(tc.raw), "g/v1", "Thing")
+		// Compare JSON without converting large numbers to floating point.
+		var expected, actual map[string]jsontext.Value
+		require.NoError(t, jsonv2.Unmarshal([]byte(tc.want), &expected))
+		require.NoError(t, jsonv2.Unmarshal(got, &actual))
+		require.Equal(t, expected, actual)
+	}
+	for _, raw := range []string{`null`, `[]`, `{"kind":`, `{"kind":"A","kind":"B"}`} {
+		got := withTypeMeta([]byte(raw), "g/v1", "Thing")
+		require.Equal(t, raw, string(got))
+	}
 }

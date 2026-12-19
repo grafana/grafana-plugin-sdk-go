@@ -63,7 +63,17 @@ func (c *httpAPIClient) NewRequest(ctx context.Context, method, path string, bod
 		return nil, err
 	}
 	target.RawQuery = rel.RawQuery
-	return http.NewRequestWithContext(ctx, method, target.String(), body)
+	// Let net/http initialize body replay, content length, method and context without
+	// serializing and parsing the URL we already built.
+	req, err := http.NewRequestWithContext(ctx, method, "", body)
+	if err != nil {
+		return nil, err
+	}
+	// Match net/http's normalization of an explicitly empty port.
+	target.Host = strings.TrimSuffix(target.Host, ":")
+	req.URL = &target
+	req.Host = target.Host
+	return req, nil
 }
 
 func (c *httpAPIClient) Do(req *http.Request) (*http.Response, error) {

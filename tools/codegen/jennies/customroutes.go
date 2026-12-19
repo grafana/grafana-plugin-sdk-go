@@ -160,6 +160,10 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 		if err != nil {
 			return nil, err
 		}
+		requestQueryType, err = addQueryValues(requestQueryType, requestParamsTypeName)
+		if err != nil {
+			return nil, err
+		}
 		files = append(files, codejen.File{
 			Data:         requestQueryType,
 			RelativePath: fmt.Sprintf(path.Join(basePath, "%s%s_request_params_types_gen.go"), filenamePrefix, strings.ToLower(customRoute.Name)),

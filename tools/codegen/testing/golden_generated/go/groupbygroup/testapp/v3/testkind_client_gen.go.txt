@@ -112,7 +112,7 @@ type FetchTestKindFileRequest struct {
 }
 
 func (c *TestKindClient) FetchTestKindFile(ctx context.Context, identifier resource.Identifier, request FetchTestKindFileRequest) (*FetchTestKindFileResponse, error) {
-	params, err := resourceclient.QueryValues(request.Params)
+	params, err := request.Params.queryValues()
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ type GetTestKindSearchResultRequest struct {
 }
 
 func (c *TestKindClient) GetTestKindSearchResult(ctx context.Context, identifier resource.Identifier, request GetTestKindSearchResultRequest) (*GetTestKindSearchResultResponse, error) {
-	params, err := resourceclient.QueryValues(request.Params)
+	params, err := request.Params.queryValues()
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package resourceclient
 
 import (
+	"bytes"
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -30,13 +31,10 @@ func rawToListWithParser(raw []byte, into resource.ListObject, itemParser func([
 	}
 	// Attempt to parse all items in the list before setting the parsed metadata,
 	// as the parser could return an error, and we don't want to _partially_ unmarshal the list (just metadata) into `into`
-	items := make([]runtime.Object, 0)
+	items := make([]runtime.Object, 0, len(um.Items))
 	apiVersion, kind := listItemTypeMeta(um.TypeMeta)
 	for _, item := range um.Items {
-		item, err := withTypeMeta(item, apiVersion, kind)
-		if err != nil {
-			return err
-		}
+		item = withTypeMeta(item, apiVersion, kind)
 		parsed, err := itemParser(item)
 		if err != nil {
 			return err
@@ -65,27 +63,43 @@ func listItemTypeMeta(list metav1.TypeMeta) (apiVersion, kind string) {
 // withTypeMeta returns item with apiVersion and kind added where it has none. Kubernetes omits
 // them from the items of typed lists, and parsers such as resource.UntypedObject's need them, as
 // client-go's unstructured lists do.
-func withTypeMeta(item jsonv1.RawMessage, apiVersion, kind string) (jsonv1.RawMessage, error) {
+func withTypeMeta(item jsonv1.RawMessage, apiVersion, kind string) jsonv1.RawMessage {
 	if apiVersion == "" {
-		return item, nil
+		return item
 	}
-	var fields map[string]jsontext.Value
-	if err := json.Unmarshal(item, &fields); err != nil {
-		// Not an object: the parser reports it.
-		return item, nil //nolint:nilerr
+	item = bytes.TrimSpace(item)
+	if len(item) == 0 || item[0] != '{' {
+		return item
 	}
-	_, hasAPIVersion := fields["apiVersion"]
-	_, hasKind := fields["kind"]
-	if hasAPIVersion && hasKind {
-		return item, nil
+	var metadata struct {
+		APIVersion jsontext.Value `json:"apiVersion"`
+		Kind       jsontext.Value `json:"kind"`
 	}
-	if !hasAPIVersion {
-		fields["apiVersion"], _ = jsontext.AppendQuote(nil, apiVersion)
+	if err := json.Unmarshal(item, &metadata); err != nil {
+		// Leave malformed input to the item parser.
+		return item
 	}
-	if !hasKind {
-		fields["kind"], _ = jsontext.AppendQuote(nil, kind)
+	if len(metadata.APIVersion) != 0 && len(metadata.Kind) != 0 {
+		return item
 	}
-	return json.Marshal(fields, json.Deterministic(true))
+	// Keep the original fields, including their values and order. Only add missing fields.
+	result := make([]byte, 0, len(item)+len(apiVersion)+len(kind)+32)
+	result = append(result, '{')
+	if len(metadata.APIVersion) == 0 {
+		result = append(result, `"apiVersion":`...)
+		result, _ = jsontext.AppendQuote(result, apiVersion)
+	}
+	if len(metadata.Kind) == 0 {
+		if len(result) > 1 {
+			result = append(result, ',')
+		}
+		result = append(result, `"kind":`...)
+		result, _ = jsontext.AppendQuote(result, kind)
+	}
+	if len(bytes.TrimSpace(item[1:len(item)-1])) > 0 {
+		result = append(result, ',')
+	}
+	return append(result, item[1:]...)
 }
 
 var metaV1Fields = getV1ObjectMetaFields()
