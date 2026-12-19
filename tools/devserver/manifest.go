@@ -84,7 +84,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	report := func(problem plugin.ManifestRouteProblem) {
 		view.Problems = append(view.Problems, manifestProblemView{Group: problem.Group, Version: problem.Version, Path: problem.Path, Method: problem.Method, Reason: problem.Reason})
 	}
-	manifest, err := plugin.ReadManifest(bytes.NewReader(raw), plugin.WithPartialRoutes(report))
+	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw), plugin.WithPartialRoutes(report))
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
@@ -119,7 +119,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
-func describeManifestVersion(api app.ManifestData, version app.ManifestVersion, reports ...func(routes.Problem)) (manifestAPIView, error) {
+func describeManifestVersion(api app.APIDefinition, version app.ManifestVersion, reports ...func(routes.Problem)) (manifestAPIView, error) {
 	view := manifestAPIView{Group: api.Group, Version: version.Name, Rewrite: version.Rewrite, Served: version.Served, Kinds: []string{}, Endpoints: []manifestEndpoint{}}
 	for _, kind := range version.Kinds {
 		view.Kinds = append(view.Kinds, kind.Kind+" ("+kind.Resource+")")
@@ -249,7 +249,7 @@ func manifestItemPath(root string, kind app.ManifestVersionKind) string {
 	return root + "/" + kind.Resource + "/" + name
 }
 
-func manifestRPCEndpoints(api app.ManifestData, version app.ManifestVersion) []manifestEndpoint {
+func manifestRPCEndpoints(api app.APIDefinition, version app.ManifestVersion) []manifestEndpoint {
 	endpoints := []manifestEndpoint{}
 	for _, kind := range version.Kinds {
 		object := manifestObject(api.Group, version.Name, kind)

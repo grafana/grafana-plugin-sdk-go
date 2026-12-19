@@ -16,12 +16,12 @@ import (
 )
 
 // PluginManifestParser accepts only PluginManifest roots and returns their API declarations.
-func (p *Parser) PluginManifestParser() codegen.Parser[codegen.AppManifest] {
-	return &parser[codegen.AppManifest]{parseFunc: func(selectors ...string) ([]codegen.AppManifest, error) {
+func (p *Parser) PluginManifestParser() codegen.Parser[codegen.APIDefinition] {
+	return &parser[codegen.APIDefinition]{parseFunc: func(selectors ...string) ([]codegen.APIDefinition, error) {
 		if len(selectors) == 0 {
 			selectors = []string{DefaultManifestSelector}
 		}
-		var apis []codegen.AppManifest
+		var apis []codegen.APIDefinition
 		for _, selector := range selectors {
 			document, parsed, err := p.parsePluginManifest(selector)
 			if err != nil {
@@ -37,7 +37,7 @@ func (p *Parser) PluginManifestParser() codegen.Parser[codegen.AppManifest] {
 	}}
 }
 
-// PluginManifestJSON generates a versioned PluginManifest containing versioned AppManifest documents.
+// PluginManifestJSON generates a versioned PluginManifest containing versioned APIDefinition documents.
 func (p *Parser) PluginManifestJSON(selector string, includeSchemas bool) ([]byte, error) {
 	document, apis, err := p.parsePluginManifest(selector)
 	if err != nil {
@@ -46,7 +46,7 @@ func (p *Parser) PluginManifestJSON(selector string, includeSchemas bool) ([]byt
 	return renderPluginManifest(document, apis, includeSchemas)
 }
 
-func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppManifest, error) {
+func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.APIDefinition, error) {
 	document := p.root.LookupPath(cue.MakePath(cue.Str(selector)))
 	apiMap := document.LookupPath(cue.MakePath(cue.Str("apis")))
 	if apiMap.Kind() != cue.StructKind {
@@ -65,7 +65,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppM
 		groups = append(groups, iter.Selector().Unquoted())
 	}
 	slices.Sort(groups)
-	var apis []codegen.AppManifest
+	var apis []codegen.APIDefinition
 	for _, group := range groups {
 		if problems := validation.IsDNS1123Subdomain(group); len(problems) > 0 {
 			return cue.Value{}, nil, fmt.Errorf("invalid API group %q: %s", group, strings.Join(problems, "; "))
@@ -118,7 +118,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.AppM
 	return document, apis, nil
 }
 
-func renderPluginManifest(document cue.Value, apis []codegen.AppManifest, includeSchemas bool) ([]byte, error) {
+func renderPluginManifest(document cue.Value, apis []codegen.APIDefinition, includeSchemas bool) ([]byte, error) {
 	apiDocuments := make([]jsontext.Value, 0, len(apis))
 	for _, api := range apis {
 		// The full group is the identity, even when app names are shared.
@@ -147,7 +147,7 @@ func renderPluginManifest(document cue.Value, apis []codegen.AppManifest, includ
 	if err != nil {
 		return nil, err
 	}
-	if _, err := plugin.ReadManifest(bytes.NewReader(raw)); err != nil {
+	if _, err := plugin.ReadPluginManifest(bytes.NewReader(raw)); err != nil {
 		return nil, err
 	}
 	return append(raw, '\n'), nil

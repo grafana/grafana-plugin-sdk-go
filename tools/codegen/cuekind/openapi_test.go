@@ -16,7 +16,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -117,7 +117,7 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			baseManifest, err := baseParser.ParseManifest("manifest")
 			require.NoError(t, err)
 			// Compare actual generated files, not just the parser's CUE view.
-			for _, generator := range []*codejen.JennyList[codegen.AppManifest]{
+			for _, generator := range []*codejen.JennyList[codegen.APIDefinition]{
 				ResourceGenerator("example.com/test", "generated", true),
 				TypeScriptResourceGenerator(),
 			} {
@@ -146,10 +146,10 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 				generated, err := generator.Generate(manifest)
 				require.NoError(t, err)
 				var output struct {
-					Spec v1alpha2.AppManifestSpec `json:"spec"`
+					Spec v1alpha1.APIDefinitionSpec `json:"spec"`
 				}
 				require.NoError(t, yaml.Unmarshal(generated[0].Data, &output))
-				data, err := output.Spec.ToManifestData()
+				data, err := output.Spec.ToAPIDefinition()
 				require.NoError(t, err)
 				assertExternalRoutes(t, data.Versions[0].Routes)
 				assert.Empty(t, data.Versions[1].Routes)
@@ -189,10 +189,10 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	generated, err := generator.Generate(manifest)
 	require.NoError(t, err)
 	var output struct {
-		Spec v1alpha2.AppManifestSpec `json:"spec"`
+		Spec v1alpha1.APIDefinitionSpec `json:"spec"`
 	}
 	require.NoError(t, json.Unmarshal(generated[0].Data, &output))
-	data, err := output.Spec.ToManifestData()
+	data, err := output.Spec.ToAPIDefinition()
 	require.NoError(t, err)
 	assert.Equal(t, "A message", data.Versions[0].Routes.Schemas["Result"].Properties["message"].Description)
 	assert.Equal(t, "A v2 message", data.Versions[1].Routes.Schemas["Result"].Properties["message"].Description)
@@ -413,10 +413,10 @@ manifest: {
 				generated, err := generator.Generate(manifest)
 				require.NoError(t, err)
 				var output struct {
-					Spec v1alpha2.AppManifestSpec `json:"spec"`
+					Spec v1alpha1.APIDefinitionSpec `json:"spec"`
 				}
 				require.NoError(t, json.Unmarshal(generated[0].Data, &output))
-				data, err := output.Spec.ToManifestData()
+				data, err := output.Spec.ToAPIDefinition()
 				require.NoError(t, err)
 				doc := data.Versions[0].OpenAPI
 				require.NotNil(t, doc.Paths)
@@ -473,10 +473,10 @@ manifest: {
 	generated, err := generator.Generate(manifest)
 	require.NoError(t, err)
 	var output struct {
-		Spec v1alpha2.AppManifestSpec `json:"spec"`
+		Spec v1alpha1.APIDefinitionSpec `json:"spec"`
 	}
 	require.NoError(t, json.Unmarshal(generated[0].Data, &output))
-	data, err := output.Spec.ToManifestData()
+	data, err := output.Spec.ToAPIDefinition()
 	require.NoError(t, err)
 	for _, route := range []spec3.PathProps{data.Versions[0].Routes.Cluster["/query"], data.Versions[0].OpenAPI.Paths["/query"]} {
 		assert.Empty(t, route.Parameters)

@@ -174,12 +174,14 @@ func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
 		require.NoError(t, err)
 		var found bool
 		for _, f := range files {
+			require.NotContains(t, string(f.Data), "func LocalManifest")
+			require.NotContains(t, string(f.Data), "func LocalAPIDefinition")
 			require.NotContains(t, filepath.ToSlash(f.RelativePath), "/testapp/v0alpha1/")
 			if strings.HasSuffix(f.RelativePath, "/plugin_manifest_gen.go") {
 				found = true
 				require.Contains(t, string(f.Data), "func LocalPluginManifest() plugin.Manifest")
 				require.Contains(t, string(f.Data), "appManifestDataTestappApp.DeepCopy()")
-				require.NotContains(t, string(f.Data), "ReadManifest")
+				require.NotContains(t, string(f.Data), "ReadPluginManifest")
 				require.NotContains(t, string(f.Data), "localPluginManifestJSON")
 			}
 		}

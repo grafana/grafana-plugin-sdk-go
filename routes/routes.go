@@ -133,7 +133,7 @@ func (p Problem) Error() string {
 }
 
 // Validate reports every problem in every version of a manifest.
-func Validate(manifest *app.ManifestData, opts Options) error {
+func Validate(manifest *app.APIDefinition, opts Options) error {
 	if manifest == nil {
 		return nil
 	}

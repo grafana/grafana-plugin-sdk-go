@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
@@ -51,10 +51,10 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 				assert.Equal(t, string(golden), string(files[0].Data))
 			}
 			var output struct {
-				Spec v1alpha2.AppManifestSpec `json:"spec"`
+				Spec v1alpha1.APIDefinitionSpec `json:"spec"`
 			}
 			require.NoError(t, yaml.Unmarshal(files[0].Data, &output))
-			data, err := output.Spec.ToManifestData()
+			data, err := output.Spec.ToAPIDefinition()
 			require.NoError(t, err)
 			require.Len(t, data.Versions, 1)
 			version := data.Versions[0]
@@ -302,12 +302,12 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 			require.Len(t, files, 1)
 
 			var manifest struct {
-				APIVersion string                   `json:"apiVersion"`
-				Spec       v1alpha2.AppManifestSpec `json:"spec"`
+				APIVersion string                     `json:"apiVersion"`
+				Spec       v1alpha1.APIDefinitionSpec `json:"spec"`
 			}
 			require.NoError(t, yaml.Unmarshal(files[0].Data, &manifest))
-			assert.Equal(t, v1alpha2.GroupVersion.String(), manifest.APIVersion)
-			data, err := manifest.Spec.ToManifestData()
+			assert.Equal(t, v1alpha1.GroupVersion.String(), manifest.APIVersion)
+			data, err := manifest.Spec.ToAPIDefinition()
 			require.NoError(t, err)
 			assert.Equal(t, map[string]app.ManifestResourceEmbed{"testkinds": {ReembedVersion: 1}}, data.Embed)
 			assert.Equal(t, 1, strings.Count(string(files[0].Data), "reembedVersion"))

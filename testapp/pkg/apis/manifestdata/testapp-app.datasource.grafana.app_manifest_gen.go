@@ -21,7 +21,7 @@ var (
 	_                                                                = json.Unmarshal(rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestDataTestappAppDatasourceGrafanaApp = app.ManifestData{
+var appManifestDataTestappAppDatasourceGrafanaApp = app.APIDefinition{
 	AppName:          "testapp-app-datasource",
 	AppDisplayName:   "testapp-app-datasource",
 	Group:            "testapp-app.datasource.grafana.app",
@@ -90,8 +90,4 @@ var appManifestDataTestappAppDatasourceGrafanaApp = app.ManifestData{
 			"testapp-app-datasource:admin",
 		},
 	},
-}
-
-func LocalManifestTestappAppDatasourceGrafanaApp() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy())
 }

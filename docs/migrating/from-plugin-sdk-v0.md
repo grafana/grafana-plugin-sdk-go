@@ -57,7 +57,7 @@ dependencies and owns `RunOpts.Close`, including when configuration returns an e
 Return the partially built options with that error so their registered cleanup runs.
 Use `opts.Run()` when the configuration is already constructed.
 Set `RunOpts.Manifest` to a `plugin.Manifest` loaded explicitly from `plugin.api.json` with
-`plugin.LoadManifest` or `plugin.ReadManifest`. It supplies the required plugin ID and owned groups;
+`plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`. It supplies the required plugin ID and owned groups;
 groups must equal the ID or end in `.ext.grafana.app`. For an existing app plugin that does not yet ship `plugin.api.json`,
 `plugin.DeriveManifestFromPluginJSON(pluginReader)`
 converts its legacy definition. Append any additional AppManifest data to

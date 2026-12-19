@@ -12,7 +12,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
-var appManifestDataTestappExtGrafanaApp = app.ManifestData{
+var appManifestDataTestappExtGrafanaApp = app.APIDefinition{
 	AppName:          "testapp",
 	AppDisplayName:   "testapp",
 	Group:            "testapp.ext.grafana.app",
@@ -77,8 +77,4 @@ var appManifestDataTestappExtGrafanaApp = app.ManifestData{
 			"testapp:admin",
 		},
 	},
-}
-
-func LocalManifestTestappExtGrafanaApp() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestDataTestappExtGrafanaApp.DeepCopy())
 }

@@ -18,7 +18,7 @@ var (
 	_                                = json.Unmarshal(rawSchemaAppManifestv1alpha2, &versionSchemaAppManifestv1alpha2, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestData = app.ManifestData{
+var appManifestData = app.APIDefinition{
 	AppName:          "app-manifest",
 	AppDisplayName:   "app-manifest",
 	Group:            "apps.grafana.app",
@@ -63,8 +63,4 @@ var appManifestData = app.ManifestData{
 			"appmanifest:viewer",
 		},
 	},
-}
-
-func LocalManifest() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestData.DeepCopy())
 }

@@ -229,22 +229,34 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 			manifestPkg = filepath.Base(goModGenPath)
 		}
 
-		goManifestFiles, err = generatorForManifest.Generate(cuekind.ManifestGoGenerator(cuekind.ManifestGoGeneratorConfig{
-			Package:            manifestPkg,
-			UniqueNames:        len(apis) > 1,
-			IncludeSchemas:     cfg.Definitions.ManifestSchemas,
-			ProjectRepo:        goModule,
-			GoGenPath:          goModGenPath,
-			ManifestGoFilePath: manifestPath,
-			GroupKinds:         cfg.GroupKinds(),
-		}), cfg.ManifestSelectors...)
-		if err != nil {
-			return nil, err
+		selectors := cfg.ManifestSelectors
+		if len(selectors) == 0 {
+			selectors = []string{cuekind.DefaultManifestSelector}
 		}
-		for i, f := range goManifestFiles {
-			goManifestFiles[i].RelativePath = filepath.Join(cfg.Codegen.GoGenPath, f.RelativePath)
+		for _, selector := range selectors {
+			apiManifestPath := manifestPath
+			if len(selectors) > 1 {
+				apiManifestPath = filepath.Join(manifestPath, selector)
+			}
+			apiFiles, err := generatorForManifest.Generate(cuekind.ManifestGoGenerator(cuekind.ManifestGoGeneratorConfig{
+				Package:            manifestPkg,
+				UniqueNames:        len(apis) > 1,
+				IncludeSchemas:     cfg.Definitions.ManifestSchemas,
+				ProjectRepo:        goModule,
+				GoGenPath:          goModGenPath,
+				ManifestGoFilePath: apiManifestPath,
+				GroupKinds:         cfg.GroupKinds(),
+			}), selector)
+			if err != nil {
+				return nil, err
+			}
+			for i, f := range apiFiles {
+				apiFiles[i].RelativePath = filepath.Join(cfg.Codegen.GoGenPath, f.RelativePath)
+			}
+			goManifestFiles = append(goManifestFiles, apiFiles...)
 		}
-		pluginFiles, err := generatePluginManifestGo(parser, cfg, manifestPath, manifestPkg, goModule, goModGenPath, len(apis) > 1)
+
+		pluginFiles, err := generatePluginManifestGo(parser, cfg, manifestPath, manifestPkg, len(apis) > 1)
 		if err != nil {
 			return nil, err
 		}
@@ -296,7 +308,7 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 	if err != nil {
 		return nil, err
 	}
-	generator, err := codegen.NewGenerator[codegen.AppManifest](parser.PluginManifestParser())
+	generator, err := codegen.NewGenerator[codegen.APIDefinition](parser.PluginManifestParser())
 	if err != nil {
 		return nil, err
 	}
@@ -314,7 +326,7 @@ func validateGeneratedPluginManifest(pluginDir string, files codejen.Files) erro
 		if filepath.Clean(file.RelativePath) != filepath.Clean(target) {
 			continue
 		}
-		manifest, err := plugin.ReadManifest(bytes.NewReader(file.Data))
+		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(file.Data))
 		if err != nil {
 			return err
 		}

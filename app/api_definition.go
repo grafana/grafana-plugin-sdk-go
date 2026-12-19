@@ -45,21 +45,8 @@ const (
 	ManifestRolePermissionSetAdmin  = "admin"
 )
 
-// NewEmbeddedManifest returns a Manifest that holds manifestData, with each kind's resource
-// name defaulted from its kind name. Generated code calls it from LocalManifest.
-func NewEmbeddedManifest(manifestData ManifestData) Manifest {
-	manifestData.defaultKindResources()
-	return Manifest{ManifestData: &manifestData}
-}
-
-// Manifest holds an app's manifest data, which can be compiled into the plugin binary.
-type Manifest struct {
-	ManifestData *ManifestData
-}
-
-// ManifestData is the data in a Manifest, representing the Kinds and Capabilities of an App.
-// NOTE: ManifestData is still experimental and subject to change
-type ManifestData struct {
+// APIDefinition describes one API group, its versions, kinds, routes and access declarations.
+type APIDefinition struct {
 	// AppName is the unique identifier for the App
 	AppName string `json:"appName" yaml:"appName"`
 	// AppDisplayName is the human-readable display name of the app. Unlike the AppName, any printable characters are allowed in this field
@@ -99,14 +86,14 @@ type ManifestResourceEmbed struct {
 	ReembedVersion int `json:"reembedVersion" yaml:"reembedVersion"`
 }
 
-func (m *ManifestData) IsEmpty() bool {
+func (m *APIDefinition) IsEmpty() bool {
 	return m.AppName == "" && m.Group == "" && len(m.Versions) == 0 && len(m.Embed) == 0 && m.PreferredVersion == "" && m.ExtraPermissions == nil && m.Operator == nil
 }
 
-// Validate validates the ManifestData to ensure that the kind data across all Versions is consistent
+// Validate validates the APIDefinition to ensure that the kind data across all Versions is consistent
 //
 //nolint:gocognit,funlen,gocyclo
-func (m *ManifestData) Validate() error {
+func (m *APIDefinition) Validate() error {
 	type kindData struct {
 		kind         string
 		plural       string
@@ -254,7 +241,7 @@ func (m *ManifestData) Validate() error {
 	return multierror.Append(errs, m.validateKindRoutes(), m.validateRoles(), m.validateEmbed()).ErrorOrNil()
 }
 
-func (m *ManifestData) validateKindRoutes() error {
+func (m *APIDefinition) validateKindRoutes() error {
 	var errs error
 	for _, version := range m.Versions {
 		for _, kind := range version.Kinds {
@@ -269,7 +256,7 @@ func (m *ManifestData) validateKindRoutes() error {
 }
 
 // validateRoles checks that each role kind is either a kind, or a kind and the subresource one of its custom routes is authorized against.
-func (m *ManifestData) validateRoles() error {
+func (m *APIDefinition) validateRoles() error {
 	resources := make(map[string]string)
 	for _, version := range m.Versions {
 		for _, kind := range version.Kinds {
@@ -301,7 +288,7 @@ func (m *ManifestData) validateRoles() error {
 // routeSubresources returns, by resource, the subresources custom routes are authorized against:
 // the first path segment of each kind route, or the subresource a route's authz declares.
 // It reports declared resources and subresources that contain a slash, as neither can name a real check.
-func (m *ManifestData) routeSubresources() (map[string]map[string]bool, error) {
+func (m *APIDefinition) routeSubresources() (map[string]map[string]bool, error) {
 	var errs error
 	subresources := make(map[string]map[string]bool)
 	add := func(resource, sub string) {
@@ -371,7 +358,7 @@ func firstSegment(path string) string {
 	return segment
 }
 
-func (m *ManifestData) validateEmbed() error {
+func (m *APIDefinition) validateEmbed() error {
 	resources := make(map[string]struct{})
 	var errs error
 	for _, version := range m.Versions {
@@ -404,7 +391,7 @@ func (m *ManifestData) validateEmbed() error {
 // Kinds returns a list of ManifestKinds parsed from Versions, for compatibility with kind-centric usage
 //
 // Deprecated: this exists to support current workflows, and should not be used for new ones.
-func (m *ManifestData) Kinds() []ManifestKind {
+func (m *APIDefinition) Kinds() []ManifestKind {
 	kinds := make(map[string]ManifestKind)
 	for _, version := range m.Versions {
 		for _, kind := range version.Kinds {
@@ -438,7 +425,7 @@ func (m *ManifestData) Kinds() []ManifestKind {
 // ManifestKind is the manifest for a particular kind, including its Kind, Scope, and Versions.
 // The values for Kind, Plural, Scope, and Conversion are hoisted up from their namesakes in Versions entries
 //
-// Deprecated: this is used only for the deprecated method ManifestData.Kinds()
+// Deprecated: this is used only for the deprecated method APIDefinition.Kinds()
 type ManifestKind struct {
 	// Kind is the name of the kind
 	Kind string `json:"kind" yaml:"kind"`
@@ -461,7 +448,7 @@ type ManifestKind struct {
 
 // ManifestKindVersion is an extension on ManifestVersionKind that adds the version name
 //
-// Deprecated: this type if used only as part of the deprecated method ManifestData.Kinds()
+// Deprecated: this type if used only as part of the deprecated method APIDefinition.Kinds()
 type ManifestKindVersion struct {
 	ManifestVersionKind `json:",inline" yaml:",inline"`
 	VersionName         string `json:"versionName" yaml:"versionName"`
@@ -535,24 +522,6 @@ func defaultKindResource(plural string) string {
 	return strings.ToLower(plural)
 }
 
-// defaultKindResources fills in Resource with the lowercased Plural for every kind that has none.
-// The versions and kinds slices are copied before being modified, so callers' data is untouched.
-func (m *ManifestData) defaultKindResources() {
-	versions := make([]ManifestVersion, len(m.Versions))
-	copy(versions, m.Versions)
-	for i := range versions {
-		kinds := make([]ManifestVersionKind, len(versions[i].Kinds))
-		copy(kinds, versions[i].Kinds)
-		for j := range kinds {
-			if kinds[j].Resource == "" {
-				kinds[j].Resource = defaultKindResource(kinds[j].Plural)
-			}
-		}
-		versions[i].Kinds = kinds
-	}
-	m.Versions = versions
-}
-
 // UnmarshalJSON decodes a ManifestVersionKind, defaulting Resource to the lowercased Plural when it is absent
 // so that manifests written before Resource existed keep working.
 func (m *ManifestVersionKind) UnmarshalJSON(data []byte) error {
@@ -576,7 +545,7 @@ type ManifestVersionKind struct {
 	Plural string `json:"plural" yaml:"plural"`
 	// Resource is the all-lowercase plural used as the resource in the k8s GroupVersionResource URL (e.g. "issues").
 	// When loading from JSON or an embedded manifest, an empty Resource defaults to the lowercased Plural.
-	// Validate still requires it to be set, so a hand-built ManifestData must set it explicitly.
+	// Validate still requires it to be set, so a hand-built APIDefinition must set it explicitly.
 	Resource string `json:"resource" yaml:"resource"`
 	// Scope dictates the scope of the kind. This field must be the same for all versions of the kind.
 	// Different values will result in an error or undefined behavior.
@@ -958,7 +927,7 @@ type ManifestOperatorWebhookProperties struct {
 	MutationPath   string `json:"mutationPath" yaml:"mutationPath"`
 }
 
-// ManifestRole describes a role used in the ManifestData Roles map.
+// ManifestRole describes a role used in the APIDefinition Roles map.
 // A ManifestRole consists of a PermissionSet (such as "editor") and a set of versions with kinds to apply that permission set to.
 type ManifestRole struct {
 	Title       string             `json:"title" yaml:"title"`
@@ -981,8 +950,8 @@ type ManifestRoleKind struct {
 	PermissionSet *string `json:"permissionSet,omitempty" yaml:"permissionSet,omitempty"`
 }
 
-// ManifestRoleBindings is the set of RoleBindings for ManifestData.RoleBindings.
-// It binds a grafana group to one or more roles as described by ManifestData.Roles (or other role strings defined by other apps).
+// ManifestRoleBindings is the set of RoleBindings for APIDefinition.RoleBindings.
+// It binds a grafana group to one or more roles as described by APIDefinition.Roles (or other role strings defined by other apps).
 type ManifestRoleBindings struct {
 	// Viewer sets the role(s) granted to users in the "viewer" group
 	Viewer []string `json:"viewer" yaml:"viewer"`

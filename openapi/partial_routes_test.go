@@ -21,7 +21,7 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
  "/mixed":{"get":{"responses":{"200":{"description":"OK"}}},"post":{"x-grafana-declared-authz-verb":"invalid"}},
  "/proxy":{"get":{"x-grafana-proxy":{"url":"https://example.com"}}}
  }`), &paths))
-	m := app.ManifestData{AppName: "example", Group: "example", Versions: []app.ManifestVersion{{Name: "v1", Served: true, OpenAPI: app.ManifestVersionOpenAPI{Paths: paths}}}}
+	m := app.APIDefinition{AppName: "example", Group: "example", Versions: []app.ManifestVersion{{Name: "v1", Served: true, OpenAPI: app.ManifestVersionOpenAPI{Paths: paths}}}}
 	before, err := json.Marshal(m, json.Deterministic(true))
 	require.NoError(t, err)
 	_, err = Build(&m, "v1", BuildOptions{})
@@ -44,7 +44,7 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
 }
 
 func TestPartialOpenAPIStructuralErrors(t *testing.T) {
-	doc, err := Build(&app.ManifestData{Group: "INVALID"}, "", BuildOptions{ReportRouteProblem: func(routes.Problem) { t.Fatal("structural error reported as route error") }})
+	doc, err := Build(&app.APIDefinition{Group: "INVALID"}, "", BuildOptions{ReportRouteProblem: func(routes.Problem) { t.Fatal("structural error reported as route error") }})
 	require.Error(t, err)
 	require.Nil(t, doc)
 }

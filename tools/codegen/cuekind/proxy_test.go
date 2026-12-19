@@ -10,7 +10,7 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -75,10 +75,10 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						require.NoError(t, err)
 						require.Len(t, files, 1)
 						var output struct {
-							Spec v1alpha2.AppManifestSpec `json:"spec"`
+							Spec v1alpha1.APIDefinitionSpec `json:"spec"`
 						}
 						require.NoError(t, json.Unmarshal(files[0].Data, &output))
-						data, err := output.Spec.ToManifestData()
+						data, err := output.Spec.ToAPIDefinition()
 						require.NoError(t, err)
 						op := data.Versions[0].OpenAPI.Paths[source.path].Get
 						require.NotNil(t, op)

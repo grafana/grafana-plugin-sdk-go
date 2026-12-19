@@ -1,7 +1,7 @@
 package kinds
 
 manifestAPI: {
-	appName: "app-manifest"
+	appName:       "app-manifest"
 	groupOverride: "apps.grafana.app"
 	versions: {
 		"v1alpha2": {
@@ -11,13 +11,13 @@ manifestAPI: {
 	}
 	roles: {
 		"appmanifest:viewer": {
-			title: "AppManifest Viewer"
+			title:       "AppManifest Viewer"
 			description: "Get, List, and Watch AppManifests"
 			kinds: [{
-				kind: "AppManifest",
-				permissionSet: "viewer",
-			}],
-		},
+				kind:          "AppManifest"
+				permissionSet: "viewer"
+			}]
+		}
 	}
 	roleBindings: {
 		viewer: ["appmanifest:viewer"]
@@ -26,9 +26,9 @@ manifestAPI: {
 	}
 }
 
-// Keep AppManifest compatible with app-sdk while PluginManifest evolves independently.
+// Legacy AppManifest schema for temporary app-sdk import and export. Native APIs use APIDefinition.
 appManifestKind: {
-	kind: "AppManifest"
+	kind:  "AppManifest"
 	scope: "Cluster"
 	codegen: {
 		ts: enabled: false
@@ -36,7 +36,7 @@ appManifestKind: {
 }
 
 plugin: {
-	id: "apps.grafana.app"
+	id:     "apps.grafana.app"
 	server: false
 	apis: {"apps.grafana.app": manifestAPI}
 }

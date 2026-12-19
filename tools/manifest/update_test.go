@@ -19,7 +19,7 @@ func readManifest(t *testing.T, dir string) (plugin.Manifest, []byte) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, "plugin.api.json")) // #nosec G304 -- path is inside t.TempDir.
 	require.NoError(t, err)
-	m, err := plugin.ReadManifest(bytes.NewReader(raw))
+	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
 	return m, raw
 }
@@ -63,6 +63,8 @@ func TestUpdateReplacesTheSameGroupAndKeepsTheRest(t *testing.T) {
 	require.Equal(t, map[string]string{"example-app": "v0alpha1", "extra.ext.grafana.app": "v2", "other.ext.grafana.app": "v1"}, groupVersions(m))
 	require.Equal(t, []plugin.ManifestRunnable{{Target: "sync", Description: "Sync"}}, m.Runnables)
 	require.Contains(t, string(updated), "9007199254740993")
+	require.NotContains(t, string(updated), `"kind": "AppManifest"`)
+	require.Contains(t, string(updated), `"kind": "APIDefinition"`)
 
 	// Nothing changed: the file is not rewritten.
 	info, err := os.Stat(path)

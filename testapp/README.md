@@ -136,8 +136,8 @@ App Settings and [DataSource](kinds/datasource.cue) both declare
 with `application` and `features.rulerApiEnabled`; OpenAPI places these inside the
 standard HealthCheckResult envelope at each resource's `/health` subresource.
 
-`mage kinds` also writes `pkg/plugin.api.json`, wrapping the generated AppManifest.
-The test app embeds this file and loads it with `plugin.ReadManifest` into `RunOpts.Manifest`.
+`mage kinds` also writes `pkg/plugin.api.json`, containing the generated APIDefinitions.
+The test app embeds this file and loads it with `plugin.ReadPluginManifest` into `RunOpts.Manifest`.
 
 The plugin properties and runnable descriptions are declared in [kinds/plugin.cue](kinds/plugin.cue).
 Its APIs are defined in [kinds/apis.cue](kinds/apis.cue), and generation settings live in

@@ -278,11 +278,11 @@ func TestParseUnservedMethods(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	require.NoError(t, Validate(nil, Options{}))
-	require.NoError(t, Validate(&app.ManifestData{Versions: []app.ManifestVersion{testVersion(map[string]spec3.PathProps{
+	require.NoError(t, Validate(&app.APIDefinition{Versions: []app.ManifestVersion{testVersion(map[string]spec3.PathProps{
 		"/ok": get(),
 	})}}, Options{}))
 
-	manifest := &app.ManifestData{Versions: []app.ManifestVersion{
+	manifest := &app.APIDefinition{Versions: []app.ManifestVersion{
 		testVersion(map[string]spec3.PathProps{"/things": get()}),
 		{Name: "v2", OpenAPI: app.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
 			"/a/{x}": get(), "/a/{y}": get(),
@@ -669,7 +669,7 @@ func TestBuiltinReservationsMatchManifest(t *testing.T) {
 		t.Run(subresource, func(t *testing.T) {
 			version := testVersion(map[string]spec3.PathProps{"namespaces/{namespace}/things/{name}/" + subresource: get()})
 			version.Kinds[0].Routes = map[string]spec3.PathProps{subresource: get()}
-			manifest := app.ManifestData{Group: "example.grafana.app", Versions: []app.ManifestVersion{version}}
+			manifest := app.APIDefinition{Group: "example.grafana.app", Versions: []app.ManifestVersion{version}}
 			manifestErr := manifest.Validate()
 			_, problems := Parse(version, Options{})
 			if subresource == "describe" {

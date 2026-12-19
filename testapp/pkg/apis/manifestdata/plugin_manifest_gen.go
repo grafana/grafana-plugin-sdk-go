@@ -11,7 +11,7 @@ import (
 func LocalPluginManifest() plugin.Manifest {
 	return plugin.Manifest{
 		ID: "testapp-app", Name: "SDK test app", Version: "", Server: true,
-		APIs: []app.ManifestData{
+		APIs: []app.APIDefinition{
 			localPluginAPI(appManifestDataTestappApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappExtGrafanaApp.DeepCopy()),
@@ -25,7 +25,7 @@ func LocalPluginManifest() plugin.Manifest {
 
 // localPluginAPI receives an independent copy. Its OpenAPI already includes all
 // generated routes, so discard the legacy copies just as the manifest loader does.
-func localPluginAPI(data app.ManifestData) app.ManifestData {
+func localPluginAPI(data app.APIDefinition) app.APIDefinition {
 	for i := range data.Versions {
 		data.Versions[i].Routes = app.ManifestVersionRoutes{} //nolint:staticcheck // Generated OpenAPI is authoritative.
 		for j := range data.Versions[i].Kinds {

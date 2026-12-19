@@ -14,7 +14,7 @@ func TestManifestGoPreservesAdditionalBindings(t *testing.T) {
 	var out bytes.Buffer
 	err := WriteManifestGoFile(ManifestGoFileMetadata{
 		Package: "manifestdata",
-		ManifestData: app.ManifestData{
+		ManifestData: app.APIDefinition{
 			RoleBindings: &app.ManifestRoleBindings{
 				Additional: map[string][]string{"team": {"viewer", "editor"}},
 			},

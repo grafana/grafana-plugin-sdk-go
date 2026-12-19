@@ -21,7 +21,7 @@ var (
 	_                           = json.Unmarshal(rawSchemaCustomKindv1_0, &versionSchemaCustomKindv1_0, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestData = app.ManifestData{
+var appManifestData = app.APIDefinition{
 	AppName:          "custom-app",
 	AppDisplayName:   "custom-app",
 	Group:            "customapp.ext.grafana.app",
@@ -103,8 +103,4 @@ var appManifestData = app.ManifestData{
 			"custom-app:admin",
 		},
 	},
-}
-
-func LocalManifest() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestData.DeepCopy())
 }

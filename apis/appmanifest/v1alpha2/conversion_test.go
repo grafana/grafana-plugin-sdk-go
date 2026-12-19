@@ -28,7 +28,7 @@ func TestManifestVersionOpenAPIConversion(t *testing.T) {
 		t.Run(document, func(t *testing.T) {
 			var openAPI app.ManifestVersionOpenAPI
 			require.NoError(t, json.Unmarshal([]byte(document), &openAPI))
-			data := app.ManifestData{Versions: []app.ManifestVersion{{Name: "v1", OpenAPI: openAPI}}}
+			data := app.APIDefinition{Versions: []app.ManifestVersion{{Name: "v1", OpenAPI: openAPI}}}
 			converted, err := SpecFromManifestData(data)
 			require.NoError(t, err)
 			if openAPI.IsZero() {
@@ -45,7 +45,7 @@ func TestManifestVersionOpenAPIConversion(t *testing.T) {
 
 //nolint:staticcheck // Legacy route schemas must survive conversion.
 func TestManifestVersionRouteSchemasConversion(t *testing.T) {
-	data := app.ManifestData{Versions: []app.ManifestVersion{{
+	data := app.APIDefinition{Versions: []app.ManifestVersion{{
 		Name: "v1",
 		Routes: app.ManifestVersionRoutes{Schemas: map[string]spec.Schema{
 			"Result": {SchemaProps: spec.SchemaProps{Type: []string{"string"}}},
@@ -64,7 +64,7 @@ func TestSearchFieldsConversion(t *testing.T) {
 	ptr := func(s string) *string { return &s }
 	truePtr := func() *bool { b := true; return &b }
 
-	md := app.ManifestData{
+	md := app.APIDefinition{
 		AppName: "foo",
 		Versions: []app.ManifestVersion{{
 			Name:   "v1",
@@ -133,7 +133,7 @@ func TestFolderScopedConversion(t *testing.T) {
 		{name: "explicit false", value: boolPtr(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := app.ManifestData{
+			md := app.APIDefinition{
 				AppName: "foo",
 				Versions: []app.ManifestVersion{{
 					Name:   "v1",
@@ -161,13 +161,13 @@ func TestFolderScopedConversion(t *testing.T) {
 
 func TestAppManifestSpec_ToManifestData(t *testing.T) {
 	t.Run("successful conversion", func(t *testing.T) {
-		// For v1alpha2, app.ManifestData is essentially a subset of v1alpha2.AppManifestSpec,
+		// For v1alpha2, app.APIDefinition is essentially a subset of v1alpha2.AppManifestSpec,
 		// so we only need to check that the same JSON loaded for the AppManifestSpec and using ToManifestData()
-		// is identical to loading that JSON for app.ManifestData
+		// is identical to loading that JSON for app.APIDefinition
 		file, err := os.ReadFile(filepath.Join("testfiles", "spec-01.json"))
 		require.Nil(t, err)
 		v1alpha2 := AppManifestSpec{}
-		md := app.ManifestData{}
+		md := app.APIDefinition{}
 		err = json.Unmarshal(file, &v1alpha2)
 		require.Nil(t, err)
 		err = json.Unmarshal(file, &md)
@@ -206,7 +206,7 @@ func TestAppManifestSpec_ToManifestData(t *testing.T) {
 		}
 		md, err := v1alpha2.ToManifestData()
 		require.NoError(t, err)
-		assert.Equal(t, app.ManifestData{
+		assert.Equal(t, app.APIDefinition{
 			AppName:  "foo",
 			Versions: []app.ManifestVersion{},
 		}, md)
@@ -282,7 +282,7 @@ func TestSearchEndpointsConversion(t *testing.T) {
 		{name: "global explicit false", search: &app.ManifestVersionKindSearch{Global: boolPtr(false)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := app.ManifestData{
+			md := app.APIDefinition{
 				AppName: "foo",
 				Versions: []app.ManifestVersion{{
 					Name:   "v1",
@@ -343,7 +343,7 @@ func TestExtensionsConversion(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := app.ManifestData{
+			md := app.APIDefinition{
 				AppName: "foo",
 				Versions: []app.ManifestVersion{{
 					Name:   "v1",
@@ -419,7 +419,7 @@ func TestEmbedConversion(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := app.ManifestData{
+			md := app.APIDefinition{
 				AppName: "foo",
 				Versions: []app.ManifestVersion{{
 					Name:   "v1",
@@ -485,7 +485,7 @@ func TestEmbedConversion(t *testing.T) {
 }
 
 func TestEmbedConversion_SharedReembedVersion(t *testing.T) {
-	md := app.ManifestData{
+	md := app.APIDefinition{
 		AppName: "testapp",
 		Group:   "testapp.grafana.app",
 		Embed: map[string]app.ManifestResourceEmbed{
@@ -563,7 +563,7 @@ func TestListKeysConversion(t *testing.T) {
 		{name: "disabled", value: new(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := app.ManifestData{AppName: "foo", Versions: []app.ManifestVersion{{
+			data := app.APIDefinition{AppName: "foo", Versions: []app.ManifestVersion{{
 				Name: "v1", Served: true, Kinds: []app.ManifestVersionKind{{
 					Kind: "Foo", Scope: "Namespaced",
 				}},
@@ -594,7 +594,7 @@ func TestFixedNamesConversion(t *testing.T) {
 		{name: "several", fixed: []string{"a", "b"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := app.ManifestData{AppName: "foo", Versions: []app.ManifestVersion{{
+			data := app.APIDefinition{AppName: "foo", Versions: []app.ManifestVersion{{
 				Name: "v1", Served: true, Kinds: []app.ManifestVersionKind{{
 					Kind: "Foo", Scope: "Namespaced", FixedNames: tc.fixed,
 				}},
@@ -632,7 +632,7 @@ func TestNamingStrategyConversion(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := app.ManifestData{AppName: "foo", Versions: []app.ManifestVersion{{
+			data := app.APIDefinition{AppName: "foo", Versions: []app.ManifestVersion{{
 				Name: "v1", Served: true, Kinds: []app.ManifestVersionKind{{
 					Kind: "Foo", Scope: "Namespaced", NamingStrategy: tc.strategy,
 				}},
@@ -682,7 +682,7 @@ func TestExtraPermissionsConversion(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			data := app.ManifestData{AppName: "test", Group: "test.ext.grafana.app", ExtraPermissions: tt.perms}
+			data := app.APIDefinition{AppName: "test", Group: "test.ext.grafana.app", ExtraPermissions: tt.perms}
 			spec, err := SpecFromManifestData(data)
 			require.NoError(t, err)
 			if !tt.wantSpec {
@@ -708,7 +708,7 @@ func TestHealthDetailsConversion(t *testing.T) {
 		"Features":           map[string]any{"type": "object", "properties": map[string]any{"enabled": map[string]any{"type": "boolean"}}},
 	}, "HealthCheckDetails")
 	require.NoError(t, err)
-	data := app.ManifestData{Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "Widget", Health: &app.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}}
+	data := app.APIDefinition{Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "Widget", Health: &app.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}}
 	converted, err := SpecFromManifestData(data)
 	require.NoError(t, err)
 	encoded, err := json.Marshal(converted)
@@ -723,7 +723,7 @@ func TestHealthDetailsConversion(t *testing.T) {
 
 func TestQueryEndpointConversion(t *testing.T) {
 	for _, endpoint := range []*bool{nil, new(true), new(false)} {
-		data := app.ManifestData{Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "DataSource", Resource: "datasources", Health: &app.ManifestVersionKindHealth{}, Query: &app.ManifestVersionKindQuery{Endpoint: endpoint}}}}}}
+		data := app.APIDefinition{Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "DataSource", Resource: "datasources", Health: &app.ManifestVersionKindHealth{}, Query: &app.ManifestVersionKindQuery{Endpoint: endpoint}}}}}}
 		converted, err := SpecFromManifestData(data)
 		require.NoError(t, err)
 		restored, err := converted.ToManifestData()

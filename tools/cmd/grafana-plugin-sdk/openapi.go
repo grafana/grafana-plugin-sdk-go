@@ -120,41 +120,41 @@ func newOpenAPICmd() *cobra.Command {
 }
 
 // readOpenAPIManifest selects one API while retaining support for standalone AppManifest input.
-func readOpenAPIManifest(raw []byte, group string) (app.ManifestData, string, error) {
+func readOpenAPIManifest(raw []byte, group string) (app.APIDefinition, string, error) {
 	var header struct {
 		Kind string `json:"kind"`
 	}
 	if err := json.Unmarshal(raw, &header); err != nil {
-		return app.ManifestData{}, "", fmt.Errorf("read manifest: %w", err)
+		return app.APIDefinition{}, "", fmt.Errorf("read manifest: %w", err)
 	}
 	if header.Kind == "PluginManifest" {
-		manifest, err := sdkplugin.ReadManifest(bytes.NewReader(raw))
+		manifest, err := sdkplugin.ReadPluginManifest(bytes.NewReader(raw))
 		if err != nil {
-			return app.ManifestData{}, "", err
+			return app.APIDefinition{}, "", err
 		}
 		if group == "" && len(manifest.APIs) != 1 {
-			return app.ManifestData{}, "", fmt.Errorf("select an API with --group (plugin owns %d groups)", len(manifest.APIs))
+			return app.APIDefinition{}, "", fmt.Errorf("select an API with --group (plugin owns %d groups)", len(manifest.APIs))
 		}
 		for _, api := range manifest.APIs {
 			if group == "" || api.Group == group {
 				return api, manifest.ID, nil
 			}
 		}
-		return app.ManifestData{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
+		return app.APIDefinition{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
 	}
 	var manifest v1alpha2.AppManifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return app.ManifestData{}, "", fmt.Errorf("read manifest: %w", err)
+		return app.APIDefinition{}, "", fmt.Errorf("read manifest: %w", err)
 	}
 	if manifest.APIVersion != v1alpha2.GroupVersion.String() || manifest.Kind != "AppManifest" {
-		return app.ManifestData{}, "", fmt.Errorf("expected a PluginManifest or an AppManifest with apiVersion %s", v1alpha2.GroupVersion.String())
+		return app.APIDefinition{}, "", fmt.Errorf("expected a PluginManifest or an AppManifest with apiVersion %s", v1alpha2.GroupVersion.String())
 	}
 	data, err := manifest.Spec.ToManifestData()
 	if err != nil {
-		return app.ManifestData{}, "", err
+		return app.APIDefinition{}, "", err
 	}
 	if group != "" && group != data.Group {
-		return app.ManifestData{}, "", fmt.Errorf("manifest has no API group %q", group)
+		return app.APIDefinition{}, "", fmt.Errorf("manifest has no API group %q", group)
 	}
 	return data, "", nil
 }

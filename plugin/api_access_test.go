@@ -74,11 +74,11 @@ func agents(actions ...app.KindPermissionAction) app.KindPermission {
 	return app.KindPermission{Group: "agenthub.ext.grafana.app", Resource: "agents", Actions: actions}
 }
 
-func manifestWith(p *app.Permissions) app.ManifestData {
-	return app.ManifestData{AppName: "my-app", Group: "myapp.ext.grafana.app", ExtraPermissions: p}
+func manifestWith(p *app.Permissions) app.APIDefinition {
+	return app.APIDefinition{AppName: "my-app", Group: "myapp.ext.grafana.app", ExtraPermissions: p}
 }
 
-func testAPIAccessCheck(manifest app.ManifestData, exchanger authn.TokenExchanger) *apiAccessCheck {
+func testAPIAccessCheck(manifest app.APIDefinition, exchanger authn.TokenExchanger) *apiAccessCheck {
 	return &apiAccessCheck{manifest: manifest, audiences: app.TokenExchangeAudiences(manifest), exchanger: exchanger, now: time.Now}
 }
 
@@ -305,7 +305,7 @@ func TestRunCAPReadiness(t *testing.T) {
 			}
 			manifest := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("get")}})
 			require.NoError(t, RunOpts{
-				Manifest: Manifest{ID: "test", Server: true, APIs: []app.ManifestData{manifest}},
+				Manifest: Manifest{ID: "test", Server: true, APIs: []app.APIDefinition{manifest}},
 				Ready:    func(context.Context) error { readyCalls++; return nil },
 			}.Run())
 		})
@@ -334,15 +334,15 @@ func TestCAPReadinessExchange(t *testing.T) {
 	t.Setenv(env.APIAccessTokenExchangeURL, exchange.URL)
 	m := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("get", "list")}})
 	extra := errors.New("warming up")
-	check := serverReadiness([]app.ManifestData{m}, func(context.Context) error { return extra })
+	check := serverReadiness([]app.APIDefinition{m}, func(context.Context) error { return extra })
 	require.ErrorIs(t, check(t.Context()), extra)
 	require.ErrorIs(t, check(t.Context()), extra)
 	require.EqualValues(t, 1, calls.Load(), "successful token exchanges are cached")
 	// Every manifest is checked, including ones after a successful policy.
 	other := manifestWith(&app.Permissions{AccessKinds: []app.KindPermission{folders("create")}})
-	check = serverReadiness([]app.ManifestData{m, other}, nil)
+	check = serverReadiness([]app.APIDefinition{m, other}, nil)
 	require.ErrorContains(t, check(t.Context()), "folders:create")
-	require.Nil(t, serverReadiness([]app.ManifestData{manifestWith(nil)}, nil))
+	require.Nil(t, serverReadiness([]app.APIDefinition{manifestWith(nil)}, nil))
 }
 
 func TestAPIAccessCheckExpiredToken(t *testing.T) {

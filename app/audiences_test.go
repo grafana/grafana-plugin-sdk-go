@@ -6,7 +6,7 @@ import (
 )
 
 func TestTokenExchangeAudiences(t *testing.T) {
-	manifest := ManifestData{
+	manifest := APIDefinition{
 		Group: "example.test",
 		ExtraPermissions: &Permissions{
 			AccessKinds: []KindPermission{
@@ -21,7 +21,7 @@ func TestTokenExchangeAudiences(t *testing.T) {
 	}
 	tests := []struct {
 		name      string
-		manifest  ManifestData
+		manifest  APIDefinition
 		additions []string
 		want      []string
 	}{
@@ -62,7 +62,7 @@ func TestTokenExchangeAudiences(t *testing.T) {
 
 func TestTokenExchangeAudiences_CopiesAdditions(t *testing.T) {
 	additions := []string{"router.test"}
-	got := TokenExchangeAudiences(ManifestData{Group: "example.test"}, additions...)
+	got := TokenExchangeAudiences(APIDefinition{Group: "example.test"}, additions...)
 	additions[0] = "changed.test"
 	assert.Equal(t, []string{"example.test", "grafana", "router.test"}, got)
 }

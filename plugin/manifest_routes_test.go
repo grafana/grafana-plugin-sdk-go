@@ -32,7 +32,7 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
       ]
      }]}}]}}
    `
-			manifest, err := ReadManifest(strings.NewReader(input))
+			manifest, err := ReadPluginManifest(strings.NewReader(input))
 			require.NoError(t, err)
 			version := manifest.APIs[0].Versions[0]
 			require.Empty(t, version.Routes) //nolint:staticcheck // Verify legacy input is cleared.

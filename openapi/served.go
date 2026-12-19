@@ -44,7 +44,7 @@ type BuildOptions struct {
 }
 
 // ServedVersions lists served versions, with the preferred version first.
-func ServedVersions(manifest *app.ManifestData) []string {
+func ServedVersions(manifest *app.APIDefinition) []string {
 	if manifest == nil {
 		return nil
 	}
@@ -65,7 +65,7 @@ func ServedVersions(manifest *app.ManifestData) []string {
 // Grafana's offline exporter: eligible search, trash, hybrid and list-keys routes
 // are included regardless of deployment feature flags. No server is started.
 // The input manifest is not modified.
-func Build(manifest *app.ManifestData, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
+func Build(manifest *app.APIDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
 	if opts.ReportRouteProblem != nil {
 		manifest = normalizePartialManifest(manifest)
 	}
@@ -173,7 +173,7 @@ func Build(manifest *app.ManifestData, version string, opts BuildOptions) (*spec
 	return doc, nil
 }
 
-func validateServedManifest(manifest *app.ManifestData) error {
+func validateServedManifest(manifest *app.APIDefinition) error {
 	if manifest == nil {
 		return fmt.Errorf("manifest is required")
 	}

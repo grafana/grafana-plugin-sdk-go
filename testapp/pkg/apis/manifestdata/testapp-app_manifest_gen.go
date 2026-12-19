@@ -29,7 +29,7 @@ var (
 	_                                     = json.Unmarshal(rawSchemaTestappAppWidgetv1alpha1, &versionSchemaTestappAppWidgetv1alpha1, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestDataTestappApp = app.ManifestData{
+var appManifestDataTestappApp = app.APIDefinition{
 	AppName:          "testapp-app",
 	AppDisplayName:   "testapp-app",
 	Group:            "testapp-app",
@@ -343,8 +343,4 @@ var appManifestDataTestappApp = app.ManifestData{
 			"testapp-app:admin",
 		},
 	},
-}
-
-func LocalManifestTestappApp() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestDataTestappApp.DeepCopy())
 }

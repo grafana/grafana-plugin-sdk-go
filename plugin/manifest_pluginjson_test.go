@@ -65,7 +65,7 @@ func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
 }
 
 func TestReadManifestLegacyPermissions(t *testing.T) {
-	manifest, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[],"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[],"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}`))
 	require.NoError(t, err)
 	require.Equal(t, []Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Permissions)
 }

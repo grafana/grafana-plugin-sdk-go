@@ -266,7 +266,7 @@ func checkRunners(ctx context.Context, runners []Runnable) error {
 
 // manifestGroups returns the API groups served by the supplied manifests.
 // Dependencies and outgoing token audiences do not describe services this plugin serves.
-func manifestGroups(manifests []app.ManifestData) []string {
+func manifestGroups(manifests []app.APIDefinition) []string {
 	var groups []string
 	for _, manifest := range manifests {
 		group := manifest.Group

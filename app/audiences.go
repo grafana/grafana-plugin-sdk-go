@@ -7,7 +7,7 @@ const grafanaAudience = "grafana"
 // manifest groups retain their existing behavior, including empty values.
 // The returned slice is independent of the inputs. Custom transports can use this
 // helper when constructing a Grafana API client.
-func TokenExchangeAudiences(manifestData ManifestData, additionalAudiences ...string) []string {
+func TokenExchangeAudiences(manifestData APIDefinition, additionalAudiences ...string) []string {
 	seen := map[string]bool{manifestData.Group: true}
 	audiences := []string{manifestData.Group}
 

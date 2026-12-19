@@ -3,15 +3,12 @@ package manifest
 
 import (
 	"bytes"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 
-	appv1alpha2 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -34,7 +31,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 	}
 	target := filepath.Join(pluginDir, "plugin.api.json")
 	validate := func() error {
-		modern, err := plugin.LoadManifest(target)
+		modern, err := plugin.LoadPluginManifest(target)
 		if err != nil {
 			return err
 		}
@@ -53,37 +50,22 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 	if err != nil {
 		return err
 	}
-	apis := make([]jsontext.Value, 0, len(derived.APIs)+len(appManifestFiles))
-	for _, api := range derived.APIs {
-		spec, err := appv1alpha2.SpecFromManifestData(api)
-		if err != nil {
-			return err
-		}
-		raw, err := json.Marshal(map[string]any{"apiVersion": "apps.grafana.app/v1alpha2", "kind": "AppManifest", "spec": spec})
-		if err != nil {
-			return err
-		}
-		apis = append(apis, raw)
-	}
 	for _, name := range appManifestFiles {
-		raw, err := os.ReadFile(name) // #nosec G304 -- caller explicitly supplies additional APIs.
+		raw, err := os.ReadFile(name) // #nosec G304 -- caller explicitly supplies legacy APIs.
 		if err != nil {
 			return err
 		}
-		apis = append(apis, raw)
+		derived, err = derived.ImportAppManifests(bytes.NewReader(raw))
+		if err != nil {
+			return err
+		}
 	}
-	permissions := make([]map[string]string, 0, len(derived.Permissions))
-	for _, p := range derived.Permissions {
-		permissions = append(permissions, map[string]string{"action": p.Action, "scope": p.Scope})
-	}
-	raw, err := json.Marshal(map[string]any{
-		"apiVersion": "plugins.grafana.app/v1alpha1", "kind": "PluginManifest",
-		"spec": map[string]any{"id": derived.ID, "name": derived.Name, "version": derived.Version, "server": derived.Server, "apis": apis, "permissions": permissions},
-	}, json.Deterministic(true), jsontext.WithIndent("  "))
-	if err != nil {
+	var output bytes.Buffer
+	if err := derived.WritePluginManifest(&output); err != nil {
 		return err
 	}
-	modern, err := plugin.ReadManifest(bytes.NewReader(raw))
+	raw := output.Bytes()
+	modern, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}

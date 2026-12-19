@@ -52,13 +52,34 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		if err != nil {
 			return err
 		}
-		group, err := appManifestGroup(raw)
+		group, err := apiDefinitionGroup(raw)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
+		var pluginID string
+		if err := json.Unmarshal(spec["id"], &pluginID); err != nil {
+			return err
+		}
+		imported, err := (plugin.Manifest{ID: pluginID}).ImportAppManifests(bytes.NewReader(raw))
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		var native bytes.Buffer
+		if err := imported.WritePluginManifest(&native); err != nil {
+			return err
+		}
+		var converted struct {
+			Spec struct {
+				APIs []jsontext.Value `json:"apis"`
+			} `json:"spec"`
+		}
+		if err := json.Unmarshal(native.Bytes(), &converted); err != nil {
+			return err
+		}
+		raw = converted.Spec.APIs[0]
 		replaced := false
 		for i, api := range apis {
-			if g, err := appManifestGroup(api); err == nil && g == group {
+			if g, err := apiDefinitionGroup(api); err == nil && g == group {
 				apis[i], replaced = raw, true
 				break
 			}
@@ -81,7 +102,7 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 	if bytes.Equal(out, current) {
 		return nil
 	}
-	modern, err := plugin.ReadManifest(bytes.NewReader(out))
+	modern, err := plugin.ReadPluginManifest(bytes.NewReader(out))
 	if err != nil {
 		return err
 	}
@@ -91,8 +112,8 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 	return replaceFile(pluginDir, target, out)
 }
 
-// appManifestGroup returns the API group of an AppManifest document.
-func appManifestGroup(raw []byte) (string, error) {
+// apiDefinitionGroup reads the group from a native definition or legacy AppManifest.
+func apiDefinitionGroup(raw []byte) (string, error) {
 	var m struct {
 		Kind string `json:"kind"`
 		Spec struct {
@@ -100,9 +121,9 @@ func appManifestGroup(raw []byte) (string, error) {
 		} `json:"spec"`
 	}
 	if err := json.Unmarshal(raw, &m); err != nil {
-		return "", fmt.Errorf("read AppManifest (plugin.api.json takes JSON AppManifests): %w", err)
+		return "", fmt.Errorf("read API definition: %w", err)
 	}
-	if m.Kind != "AppManifest" || m.Spec.Group == "" {
+	if (m.Kind != "AppManifest" && m.Kind != "APIDefinition") || m.Spec.Group == "" {
 		return "", fmt.Errorf("expected an AppManifest with spec.group, got kind %q", m.Kind)
 	}
 	return m.Spec.Group, nil

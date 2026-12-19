@@ -43,7 +43,7 @@ _kubeObjectMetadata: {
 	manifestFileName: string | *""
 	// Output JSON path for a single PluginManifest. Empty uses <path>/plugin.api.json.
 	pluginManifestPath: string | *""
-	// Whether to include kind schemas in the generated app manifest.
+	// Whether to include kind schemas in the generated API definition.
 	// Set this to false to exclude schemas (for example, when working around recursive type limitations).
 	manifestSchemas: bool | *true
 }
@@ -180,7 +180,7 @@ SchemaWithOperatorState: Schema & {
 	// route that declares it does not declare a response.
 	responseKind?: =~"^[A-Za-z][A-Za-z0-9]*$"
 	// responseMetadata allows codegen to include kubernetes metadata in the generated response object.
-	// It is also copied into the AppManifest responseMetadata for use in kube-OpenAPI generation.
+	// It is also copied into the APIDefinition responseMetadata for use in kube-OpenAPI generation.
 	responseMetadata: #CustomRouteResponseMetadata
 	// extensions are all openAPI extensions that you wish to apply to this route.
 	extensions: {
@@ -715,7 +715,7 @@ Manifest: S={
 
 
 // PluginManifest is the authoring model. The generator adds the versioned wire
-// envelope and replaces each CUE API declaration with an AppManifest document.
+// envelope and replaces each CUE API declaration with an APIDefinition document.
 PluginManifest: close({
 	id: string
 	name?: string

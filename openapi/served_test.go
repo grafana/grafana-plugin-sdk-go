@@ -67,7 +67,7 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 }
 
 // Small in-memory inputs cover variations that do not need a full Grafana snapshot.
-func smallServedManifest(t *testing.T) app.ManifestData {
+func smallServedManifest(t *testing.T) app.APIDefinition {
 	t.Helper()
 	var spec v1alpha2.AppManifestSpec
 	require.NoError(t, json.Unmarshal([]byte(`{
@@ -82,7 +82,7 @@ func smallServedManifest(t *testing.T) app.ManifestData {
 	return manifest
 }
 
-func routesOnlyManifest(t *testing.T) app.ManifestData {
+func routesOnlyManifest(t *testing.T) app.APIDefinition {
 	t.Helper()
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
@@ -98,7 +98,7 @@ func routesOnlyManifest(t *testing.T) app.ManifestData {
 	return manifest
 }
 
-func buildFocusedDocument(t *testing.T, manifest app.ManifestData) *spec3.OpenAPI {
+func buildFocusedDocument(t *testing.T, manifest app.APIDefinition) *spec3.OpenAPI {
 	t.Helper()
 	before, err := json.Marshal(manifest, json.Deterministic(true))
 	require.NoError(t, err)

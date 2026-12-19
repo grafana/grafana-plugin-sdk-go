@@ -105,7 +105,7 @@ func TestManifestRefresh(t *testing.T) {
 }
 
 func TestManifestAdmissionWildcard(t *testing.T) {
-	api := app.ManifestData{Group: "test-app"}
+	api := app.APIDefinition{Group: "test-app"}
 	version := app.ManifestVersion{Name: "v1", Served: true, Kinds: []app.ManifestVersionKind{{
 		Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced",
 		Admission: &app.AdmissionCapabilities{Validation: &app.ValidationCapability{Operations: []app.AdmissionOperation{app.AdmissionOperationAny}}},

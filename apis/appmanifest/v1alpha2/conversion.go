@@ -19,10 +19,10 @@ import (
 )
 
 // ToManifestData is a function which converts this specific version of the AppManifestSpec (v1alpha2)
-// to the generic app.ManifestData type for usage with an app.Manifest.
+// to the generic app.APIDefinition type for temporary import into a plugin.Manifest.
 // nolint:gocognit,funlen,gocyclo
-func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
-	data := app.ManifestData{
+func (s *AppManifestSpec) ToManifestData() (app.APIDefinition, error) {
+	data := app.APIDefinition{
 		AppName:        s.AppName,
 		AppDisplayName: s.AppDisplayName,
 		Group:          s.Group,
@@ -43,10 +43,10 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 		}
 		if version.Rewrite != nil {
 			if version.Served != nil || len(version.Kinds) > 0 || version.Routes != nil || version.Openapi != nil {
-				return app.ManifestData{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
+				return app.APIDefinition{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
 			}
 			if *version.Rewrite == "" {
-				return app.ManifestData{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
+				return app.APIDefinition{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
 			}
 			data.Versions[idx] = app.ManifestVersion{Name: version.Name, Rewrite: *version.Rewrite}
 			continue
@@ -76,7 +76,7 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 					var err error
 					k.Health.Details, err = app.VersionSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
 					if err != nil {
-						return app.ManifestData{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
+						return app.APIDefinition{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
 					}
 				}
 			}
@@ -220,13 +220,13 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 				toParse := make(map[string]any)
 				maps.Copy(toParse, kind.Schemas)
 				if _, ok := toParse[kind.Kind]; !ok && len(toParse) > 0 {
-					return app.ManifestData{}, fmt.Errorf("schemas for %v must contain an entry named '%v'", kind.Kind, kind.Kind)
+					return app.APIDefinition{}, fmt.Errorf("schemas for %v must contain an entry named '%v'", kind.Kind, kind.Kind)
 				}
 
 				var err error
 				k.Schema, err = app.VersionSchemaFromMap(toParse, k.Kind)
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 			}
 			// Routes
@@ -234,11 +234,11 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 				k.Routes = make(map[string]spec3.PathProps)
 				marshaled, err := json.Marshal(kind.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &k.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 			}
 			v.Kinds[kidx] = k
@@ -251,33 +251,33 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 				routes.Namespaced = make(map[string]spec3.PathProps)
 				marshaled, err := json.Marshal(version.Routes.Namespaced, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &routes.Namespaced, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 			}
 			if len(version.Routes.Cluster) > 0 {
 				routes.Cluster = make(map[string]spec3.PathProps)
 				marshaled, err := json.Marshal(version.Routes.Cluster, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &routes.Cluster, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 			}
 			if len(version.Routes.Schemas) > 0 {
 				routes.Schemas = make(map[string]spec.Schema)
 				marshaled, err := json.Marshal(version.Routes.Schemas, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &routes.Schemas, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return app.ManifestData{}, err
+					return app.APIDefinition{}, err
 				}
 			}
 		}
@@ -285,10 +285,10 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 		if version.Openapi != nil {
 			raw, err := json.Marshal(version.Openapi, jsonv1.DefaultOptionsV1())
 			if err != nil {
-				return app.ManifestData{}, err
+				return app.APIDefinition{}, err
 			}
 			if err := json.Unmarshal(raw, &v.OpenAPI, jsonv1.DefaultOptionsV1()); err != nil {
-				return app.ManifestData{}, err
+				return app.APIDefinition{}, err
 			}
 			// paths is always serialized (it is required), so normalize an empty map back to nil
 			if len(v.OpenAPI.Paths) == 0 {
@@ -357,11 +357,11 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 				case map[string]any:
 					kindVal, ok := knd["kind"]
 					if !ok {
-						return app.ManifestData{}, fmt.Errorf("unable to parse roles: missing kind in role %s, kind index %d", k, idx)
+						return app.APIDefinition{}, fmt.Errorf("unable to parse roles: missing kind in role %s, kind index %d", k, idx)
 					}
 					kindStr, ok := kindVal.(string)
 					if !ok {
-						return app.ManifestData{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'kind' type string, got %v)", k, idx, reflect.TypeOf(kindVal))
+						return app.APIDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'kind' type string, got %v)", k, idx, reflect.TypeOf(kindVal))
 					}
 					roleKind := app.ManifestRoleKind{
 						Kind: kindStr,
@@ -369,26 +369,26 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 					if permSetVal, ok := knd["permissionSet"]; ok {
 						str, ok := permSetVal.(string)
 						if !ok {
-							return app.ManifestData{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'permissionSet' type string, got %v)", k, idx, reflect.TypeOf(permSetVal))
+							return app.APIDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'permissionSet' type string, got %v)", k, idx, reflect.TypeOf(permSetVal))
 						}
 						roleKind.PermissionSet = &str
 					} else if verbVals, ok := knd["verbs"]; ok {
 						verbs, ok := verbVals.([]any)
 						if !ok {
-							return app.ManifestData{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'verbs' type []any, got %v)", k, idx, reflect.TypeOf(verbVals))
+							return app.APIDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'verbs' type []any, got %v)", k, idx, reflect.TypeOf(verbVals))
 						}
 						roleKind.Verbs = make([]string, len(verbs))
 						for vidx, verb := range verbs {
 							v, ok := verb.(string)
 							if !ok {
-								return app.ManifestData{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d, verbs index %d (expected element type 'string', got %v)", k, idx, vidx, reflect.TypeOf(verb))
+								return app.APIDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d, verbs index %d (expected element type 'string', got %v)", k, idx, vidx, reflect.TypeOf(verb))
 							}
 							roleKind.Verbs[vidx] = v
 						}
 					}
 					converted.Kinds[idx] = roleKind
 				default:
-					return app.ManifestData{}, fmt.Errorf("unable to parse roles: invalid kind type %v for role %s, kind index %d", reflect.TypeOf(knd), k, idx)
+					return app.APIDefinition{}, fmt.Errorf("unable to parse roles: invalid kind type %v for role %s, kind index %d", reflect.TypeOf(knd), k, idx)
 				}
 			}
 			copy(converted.Routes, v.Routes)
@@ -406,10 +406,10 @@ func (s *AppManifestSpec) ToManifestData() (app.ManifestData, error) {
 	return data, data.Validate()
 }
 
-// SpecFromManifestData is a function which converts an instance of app.ManifestData
+// SpecFromManifestData is a function which converts an instance of app.APIDefinition
 // to this specific version of the AppManifestSpec (v1alpha2).
 // nolint:gocognit,funlen,gocyclo
-func SpecFromManifestData(data app.ManifestData) (*AppManifestSpec, error) {
+func SpecFromManifestData(data app.APIDefinition) (*AppManifestSpec, error) {
 	manifestSpec := AppManifestSpec{
 		AppName:        data.AppName,
 		AppDisplayName: data.AppDisplayName,

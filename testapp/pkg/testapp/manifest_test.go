@@ -65,7 +65,7 @@ func TestLegacyPluginManifest(t *testing.T) {
 func TestLocalPluginManifest(t *testing.T) {
 	local := manifestdata.LocalPluginManifest()
 	require.NoError(t, local.Validate())
-	disk, err := plugin.LoadManifest("../plugin.api.json")
+	disk, err := plugin.LoadPluginManifest("../plugin.api.json")
 	require.NoError(t, err)
 	localJSON, err := json.Marshal(local)
 	require.NoError(t, err)

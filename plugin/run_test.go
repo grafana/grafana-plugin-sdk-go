@@ -67,7 +67,7 @@ func TestRunDirectHandlers(t *testing.T) {
 		return want
 	}
 	err := RunOpts{
-		Manifest:  Manifest{ID: "example", Server: true, Runnables: []ManifestRunnable{{Target: "worker"}}, APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
+		Manifest:  Manifest{ID: "example", Server: true, Runnables: []ManifestRunnable{{Target: "worker"}}, APIs: []app.APIDefinition{{Group: "example.ext.grafana.app"}}},
 		Runnables: []Runnable{runner},
 	}.Run()
 
@@ -109,7 +109,7 @@ func TestRunRegisterServices(t *testing.T) {
 				return want
 			}
 			err := RunOpts{
-				Manifest: Manifest{ID: "example", Server: true, APIs: []app.ManifestData{{Group: "example.ext.grafana.app"}}},
+				Manifest: Manifest{ID: "example", Server: true, APIs: []app.APIDefinition{{Group: "example.ext.grafana.app"}}},
 				RegisterGRPCServices: func(server *grpc.Server, authentication auth.Settings) error {
 					got = authentication
 					healthpb.RegisterHealthServer(server, health.NewServer())
@@ -346,7 +346,7 @@ func TestRunnerHealthErrors(t *testing.T) {
 
 func TestManifestGroups(t *testing.T) {
 	require.Empty(t, manifestGroups(nil))
-	manifests := []app.ManifestData{
+	manifests := []app.APIDefinition{
 		{Group: "first.ext.grafana.app", ExtraPermissions: &app.Permissions{
 			AccessKinds:          []app.KindPermission{{Group: "shared.app"}},
 			DelegatedAccessKinds: []app.KindPermission{{Group: "delegated.app"}},

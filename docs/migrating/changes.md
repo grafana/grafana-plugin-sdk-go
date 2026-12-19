@@ -57,6 +57,10 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `app.ManifestData`, `app.Manifest`, `app.NewEmbeddedManifest`, generated `LocalManifest()` | Use `app.APIDefinition` in `plugin.Manifest.APIs`. Load the whole plugin manifest or use generated `LocalPluginManifest()`; per-group wrappers and public helpers are removed. | Pending |
+| `plugin.LoadManifest`, `plugin.ReadManifest` | `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`. | Pending |
+| PluginManifest APIs were AppManifest documents. | Regenerate to embed `APIDefinition` documents (`plugins.grafana.app/v1alpha1`). Old embedded AppManifests still load during migration. `ImportAppManifests` and `ExportAppManifests` provide temporary legacy translation. | Pending |
+| `codegen.AppManifest` and `codegen.AppManifestProperties*` | `codegen.APIDefinition` and `codegen.APIDefinitionProperties*`; `AppManifestKindPermission` becomes `APIDefinitionKindPermission`. | Pending |
 | TypeScript output from multiple API groups shared kind directories. | Regenerate and update imports to `<tsGenPath>/<full-group>/<kind>/<version>/`. Single-group output paths are unchanged. Remove obsolete generated files from the old locations. | `07991895` |
 | Multi-API Go manifest filenames used shortened group names. | Regenerate; filenames now retain the full API group. Remove the old generated manifest files. When short package names collide, package paths use the full group with punctuation replaced by underscores. | `07991895` |
 | Separate AppManifest JSON files from `generate` | Use `plugin.api.json`; API documents are embedded in it. Remove old generated AppManifest JSON files; `src/app-sdk-manifest.json` is still written (step 2). For OpenAPI export, pass `plugin.api.json --group <group>`. Replace `definitions.manifestFileName` with `definitions.pluginManifestPath`. | `07991895` |

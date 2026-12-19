@@ -9,7 +9,7 @@ import (
 )
 
 // DeriveManifestFromPluginJSON is a temporary migration helper for app plugins that
-// do not yet ship plugin.api.json. Callers must use ReadManifest whenever that
+// do not yet ship plugin.api.json. Callers must use ReadPluginManifest whenever that
 // document is available; readers provide no filesystem context to check for it.
 // Do not use this helper as a fallback for an invalid plugin.api.json.
 // Its API uses the plugin ID as its group and declares app/Settings at v0alpha1.
@@ -62,7 +62,7 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (Manifest, error) {
 
 	manifest := Manifest{
 		ID: legacy.ID, Name: legacy.Name, Version: legacy.Info.Version, Server: legacy.Backend,
-		APIs: []app.ManifestData{{
+		APIs: []app.APIDefinition{{
 			AppName: legacy.ID, AppDisplayName: legacy.Name, Group: legacy.ID,
 			PreferredVersion: version.Name, Versions: []app.ManifestVersion{version},
 		}},

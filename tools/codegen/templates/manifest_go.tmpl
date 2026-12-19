@@ -154,7 +154,7 @@ var ({{ range .ManifestData.Versions }}{{$v:=.}}{{ range .Kinds }}{{ if .Schema 
 )
 {{- end }}
 
-var appManifestData{{.NameSuffix}} = app.ManifestData{
+var appManifestData{{.NameSuffix}} = app.APIDefinition{
     AppName: "{{.ManifestData.AppName}}",
     AppDisplayName: "{{.ManifestData.AppDisplayName}}",
     Group: "{{.ManifestData.Group}}",
@@ -393,8 +393,4 @@ var appManifestData{{.NameSuffix}} = app.ManifestData{
             {{ goString $group }}: { {{ range $roles }}{{ goString . }},{{ end }} },
         {{ end }} },{{ end }}
     },{{ end }}
-}
-
-func LocalManifest{{.NameSuffix}}() app.Manifest {
-    return app.NewEmbeddedManifest(appManifestData{{.NameSuffix}}.DeepCopy())
 }

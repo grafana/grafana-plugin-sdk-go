@@ -2,7 +2,7 @@
 
 package v1alpha1
 
-// Each group is an independently versioned AppManifest document.
+// Each group is an independently versioned APIDefinition document.
 // +k8s:openapi-gen=true
 type PluginManifestAPI struct {
 	ApiVersion string                 `json:"apiVersion"`
@@ -15,7 +15,7 @@ type PluginManifestAPI struct {
 // NewPluginManifestAPI creates a new PluginManifestAPI object.
 func NewPluginManifestAPI() *PluginManifestAPI {
 	return &PluginManifestAPI{
-		Kind: "AppManifest",
+		Kind: "APIDefinition",
 		Spec: map[string]interface{}{},
 	}
 }

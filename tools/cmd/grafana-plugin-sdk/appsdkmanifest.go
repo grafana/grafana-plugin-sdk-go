@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"os"
 	"path/filepath"
 )
@@ -19,24 +20,25 @@ const appSDKManifestFile = "app-sdk-manifest.json"
 // writes only for a plugin with one API, and only notes it for a plugin with several. An existing
 // file for another API group is an error, not overwritten.
 func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
-	var manifest struct {
-		Spec struct {
-			APIs []jsontext.Value `json:"apis"`
-		} `json:"spec"`
-	}
-	if err := json.Unmarshal(pluginManifest, &manifest); err != nil {
+	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(pluginManifest))
+	if err != nil {
 		return fmt.Errorf("reading the generated plugin.api.json: %w", err)
 	}
+	documents, err := manifest.ExportAppManifests()
+	if err != nil {
+		return err
+	}
+
 	target := filepath.Join(pluginDir, appSDKManifestFile)
-	switch len(manifest.Spec.APIs) {
+	switch len(documents) {
 	case 0:
 		return nil
 	case 1:
 	default:
-		fmt.Printf(" * Not writing %s: it holds one AppManifest, and the plugin has %d APIs\n", target, len(manifest.Spec.APIs))
+		fmt.Printf(" * Not writing %s: it holds one AppManifest, and the plugin has %d APIs\n", target, len(documents))
 		return nil
 	}
-	data := manifest.Spec.APIs[0].Clone()
+	data := documents[0]
 	if err := data.Indent(jsontext.WithIndentPrefix(""), jsontext.WithIndent("  ")); err != nil {
 		return err
 	}

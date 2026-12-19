@@ -11,7 +11,7 @@ import (
 )
 
 func partialDocument(paths string) string {
-	return `{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":true,"apis":[{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"example","group":"example","versions":[{"name":"v1","served":true,"kinds":[],"openapi":{"paths":` + paths + `}}]}}]}}`
+	return `{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":true,"apis":[{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"APIDefinition","spec":{"appName":"example","group":"example","versions":[{"name":"v1","served":true,"kinds":[],"openapi":{"paths":` + paths + `}}]}}]}}`
 }
 
 func TestPartialManifestRoutes(t *testing.T) {
@@ -23,11 +23,11 @@ func TestPartialManifestRoutes(t *testing.T) {
 	} {
 		t.Run(bad, func(t *testing.T) {
 			raw := partialDocument(`{"/good":{"get":{}},` + bad + `}`)
-			strict, err := ReadManifest(strings.NewReader(raw))
+			strict, err := ReadPluginManifest(strings.NewReader(raw))
 			require.Error(t, err)
 			require.Empty(t, strict.ID)
 			var problems []ManifestRouteProblem
-			m, err := ReadManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
+			m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
 			require.NoError(t, err)
 			require.NotEmpty(t, problems)
 			require.Equal(t, "example", problems[0].Group)
@@ -44,7 +44,7 @@ func TestPartialManifestRoutes(t *testing.T) {
 func TestPartialManifestMethods(t *testing.T) {
 	raw := partialDocument(`{"/mixed":{"get":{},"post":{"x-grafana-declared-authz-verb":"bad"}}}`)
 	var problems []ManifestRouteProblem
-	m, err := ReadManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
+	m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
 	require.NoError(t, err)
 	require.Len(t, problems, 1)
 	require.Equal(t, "POST", problems[0].Method)
@@ -55,11 +55,11 @@ func TestPartialManifestMethods(t *testing.T) {
 
 func TestPartialManifestStillRejectsStructure(t *testing.T) {
 	for _, raw := range []string{`{`, strings.Replace(partialDocument(`{}`), `"id":"example"`, `"id":"INVALID"`, 1), strings.Replace(partialDocument(`{}`), `"group":"example"`, `"group":"foreign"`, 1)} {
-		m, err := ReadManifest(strings.NewReader(raw), WithPartialRoutes(func(ManifestRouteProblem) {}))
+		m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(ManifestRouteProblem) {}))
 		require.Error(t, err)
 		require.Empty(t, m.ID)
 	}
-	_, err := ReadManifest(strings.NewReader(partialDocument(`{}`)), WithPartialRoutes(nil))
+	_, err := ReadPluginManifest(strings.NewReader(partialDocument(`{}`)), WithPartialRoutes(nil))
 	require.ErrorContains(t, err, "diagnostic callback")
 }
 
@@ -80,7 +80,7 @@ func TestPartialLegacyRoutes(t *testing.T) {
 }
 
 func TestPartialManifestStartsValidServer(t *testing.T) {
-	m, err := ReadManifest(strings.NewReader(partialDocument(`{"/good":{"get":{}},"/bad/{":{"get":{}}}`)), WithPartialRoutes(func(ManifestRouteProblem) {}))
+	m, err := ReadPluginManifest(strings.NewReader(partialDocument(`{"/good":{"get":{}},"/bad/{":{"get":{}}}`)), WithPartialRoutes(func(ManifestRouteProblem) {}))
 	require.NoError(t, err)
 	old := manage
 	t.Cleanup(func() { manage = old })
@@ -103,7 +103,7 @@ func TestPartialModernPathsDoNotReviveLegacy(t *testing.T) {
 	v["routes"] = map[string]any{"cluster": map[string]any{"old": map[string]any{"get": map[string]any{}}}}
 	data, err := json.Marshal(raw)
 	require.NoError(t, err)
-	m, err := ReadManifest(strings.NewReader(string(data)), WithPartialRoutes(func(ManifestRouteProblem) {}))
+	m, err := ReadPluginManifest(strings.NewReader(string(data)), WithPartialRoutes(func(ManifestRouteProblem) {}))
 	require.NoError(t, err)
 	require.Empty(t, m.APIs[0].Versions[0].OpenAPI.Paths)
 }

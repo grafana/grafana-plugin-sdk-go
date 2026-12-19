@@ -96,7 +96,7 @@ func partialRouteCandidate(doc *spec3.OpenAPI, root string, version app.Manifest
 	return candidate.Paths, nil
 }
 
-func normalizePartialManifest(manifest *app.ManifestData) *app.ManifestData {
+func normalizePartialManifest(manifest *app.APIDefinition) *app.APIDefinition {
 	if manifest == nil {
 		return nil
 	}

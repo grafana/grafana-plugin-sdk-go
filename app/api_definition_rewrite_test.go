@@ -8,7 +8,7 @@ import (
 )
 
 func TestManifestVersionRewrite(t *testing.T) {
-	valid := ManifestData{
+	valid := APIDefinition{
 		AppName: "sample", Group: "sample.ext.grafana.app", PreferredVersion: "v1",
 		Versions: []ManifestVersion{{Name: "v0", Rewrite: "v1"}, {Name: "v1", Served: true}},
 	}
@@ -16,12 +16,12 @@ func TestManifestVersionRewrite(t *testing.T) {
 	raw, err := json.Marshal(valid.Versions[0])
 	require.NoError(t, err)
 	require.JSONEq(t, `{"name":"v0","rewrite":"v1"}`, string(raw))
-	for _, change := range []func(*ManifestData){
-		func(m *ManifestData) { m.Versions[0].Rewrite = "missing" },
-		func(m *ManifestData) { m.Versions[0].Rewrite = "v0" },
-		func(m *ManifestData) { m.Versions[1].Rewrite = "v0" },
-		func(m *ManifestData) { m.Versions[0].Served = true },
-		func(m *ManifestData) { m.PreferredVersion = "v0" },
+	for _, change := range []func(*APIDefinition){
+		func(m *APIDefinition) { m.Versions[0].Rewrite = "missing" },
+		func(m *APIDefinition) { m.Versions[0].Rewrite = "v0" },
+		func(m *APIDefinition) { m.Versions[1].Rewrite = "v0" },
+		func(m *APIDefinition) { m.Versions[0].Served = true },
+		func(m *APIDefinition) { m.PreferredVersion = "v0" },
 	} {
 		m := valid
 		m.Versions = append([]ManifestVersion(nil), valid.Versions...)

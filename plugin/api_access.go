@@ -45,7 +45,7 @@ const (
 // It exchanges the CAP token for a token of the app's own, as the app's
 // clients do, and reads the permissions the exchange signed into it.
 type apiAccessCheck struct {
-	manifest  app.ManifestData
+	manifest  app.APIDefinition
 	audiences []string
 	exchanger authn.TokenExchanger
 	// configErr is set when the check can never pass, such as without a CAP token.
@@ -60,7 +60,7 @@ type apiAccessCheck struct {
 // newAPIAccessCheck returns the check for manifest, reading the CAP token and
 // token exchange URL from the environment, or nil if the manifest requests no
 // permissions on kinds it does not own: then no CAP token is needed.
-func newAPIAccessCheck(manifest app.ManifestData) *apiAccessCheck {
+func newAPIAccessCheck(manifest app.APIDefinition) *apiAccessCheck {
 	if !requestsPermissions(manifest) {
 		return nil
 	}
@@ -88,7 +88,7 @@ func newAPIAccessCheck(manifest app.ManifestData) *apiAccessCheck {
 
 // requestsPermissions reports whether the manifest's ExtraPermissions request
 // any action.
-func requestsPermissions(manifest app.ManifestData) bool {
+func requestsPermissions(manifest app.APIDefinition) bool {
 	p := manifest.ExtraPermissions
 	if p == nil {
 		return false
@@ -210,7 +210,7 @@ func tokenGrants(permissions []string, group, resource, verb string) bool {
 }
 
 // serverReadiness combines policy checks for all manifests with the plugin's check.
-func serverReadiness(manifests []app.ManifestData, ready func(context.Context) error) func(context.Context) error {
+func serverReadiness(manifests []app.APIDefinition, ready func(context.Context) error) func(context.Context) error {
 	var checks []*apiAccessCheck
 	for _, manifest := range manifests {
 		if check := newAPIAccessCheck(manifest); check != nil {

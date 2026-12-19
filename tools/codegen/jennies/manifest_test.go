@@ -20,48 +20,48 @@ import (
 func TestResolveOperatorURL(t *testing.T) {
 	tests := []struct {
 		name    string
-		props   codegen.AppManifestProperties
+		props   codegen.APIDefinitionProperties
 		want    *string
 		wantErr string
 	}{
 		{
 			name:  "neither set",
-			props: codegen.AppManifestProperties{},
+			props: codegen.APIDefinitionProperties{},
 			want:  nil,
 		},
 		{
 			name:  "deprecated operatorURL only",
-			props: codegen.AppManifestProperties{OperatorURL: new("https://foo.bar:8443")},
+			props: codegen.APIDefinitionProperties{OperatorURL: new("https://foo.bar:8443")},
 			want:  new("https://foo.bar:8443"),
 		},
 		{
 			name: "structured operator.url only",
-			props: codegen.AppManifestProperties{
-				Operator: &codegen.AppManifestPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
+			props: codegen.APIDefinitionProperties{
+				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
 			},
 			want: new("https://foo.bar:8443"),
 		},
 		{
 			name: "both set to same value",
-			props: codegen.AppManifestProperties{
+			props: codegen.APIDefinitionProperties{
 				OperatorURL: new("https://foo.bar:8443"),
-				Operator:    &codegen.AppManifestPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
+				Operator:    &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
 			},
 			want: new("https://foo.bar:8443"),
 		},
 		{
 			name: "both set to different values errors",
-			props: codegen.AppManifestProperties{
+			props: codegen.APIDefinitionProperties{
 				OperatorURL: new("https://deprecated:8443"),
-				Operator:    &codegen.AppManifestPropertiesOperatorInfo{URL: new("https://structured:8443")},
+				Operator:    &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://structured:8443")},
 			},
 			wantErr: "both set but differ",
 		},
 		{
 			name: "operator set without url falls back to deprecated",
-			props: codegen.AppManifestProperties{
+			props: codegen.APIDefinitionProperties{
 				OperatorURL: new("https://foo.bar:8443"),
-				Operator:    &codegen.AppManifestPropertiesOperatorInfo{},
+				Operator:    &codegen.APIDefinitionPropertiesOperatorInfo{},
 			},
 			want: new("https://foo.bar:8443"),
 		},
@@ -83,20 +83,20 @@ func TestResolveOperatorURL(t *testing.T) {
 func TestOperatorWebhookPaths(t *testing.T) {
 	tests := []struct {
 		name                                    string
-		props                                   codegen.AppManifestProperties
+		props                                   codegen.APIDefinitionProperties
 		wantConversion, wantValidation, wantMut string
 	}{
 		{
 			name:           "no operator uses defaults",
-			props:          codegen.AppManifestProperties{},
+			props:          codegen.APIDefinitionProperties{},
 			wantConversion: "/convert",
 			wantValidation: "/validate",
 			wantMut:        "/mutate",
 		},
 		{
 			name: "operator without webhooks uses defaults",
-			props: codegen.AppManifestProperties{
-				Operator: &codegen.AppManifestPropertiesOperatorInfo{URL: new("https://foo.bar")},
+			props: codegen.APIDefinitionProperties{
+				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar")},
 			},
 			wantConversion: "/convert",
 			wantValidation: "/validate",
@@ -104,9 +104,9 @@ func TestOperatorWebhookPaths(t *testing.T) {
 		},
 		{
 			name: "custom paths override defaults",
-			props: codegen.AppManifestProperties{
-				Operator: &codegen.AppManifestPropertiesOperatorInfo{
-					Webhooks: &codegen.AppManifestPropertiesOperatorWebhookProperties{
+			props: codegen.APIDefinitionProperties{
+				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{
+					Webhooks: &codegen.APIDefinitionPropertiesOperatorWebhookProperties{
 						ConversionPath: "/custom/convert",
 						ValidationPath: "/custom/validate",
 						MutationPath:   "/custom/mutate",
@@ -119,9 +119,9 @@ func TestOperatorWebhookPaths(t *testing.T) {
 		},
 		{
 			name: "partial override keeps defaults for unset paths",
-			props: codegen.AppManifestProperties{
-				Operator: &codegen.AppManifestPropertiesOperatorInfo{
-					Webhooks: &codegen.AppManifestPropertiesOperatorWebhookProperties{
+			props: codegen.APIDefinitionProperties{
+				Operator: &codegen.APIDefinitionPropertiesOperatorInfo{
+					Webhooks: &codegen.APIDefinitionPropertiesOperatorWebhookProperties{
 						ValidationPath: "/custom/validate",
 					},
 				},

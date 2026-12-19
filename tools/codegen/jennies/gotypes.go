@@ -18,7 +18,7 @@ import (
 
 const GoTypesMaxDepth = 5
 
-// GoTypes is a Jenny for turning a codegen.AppManifest into go types according to its codegen settings.
+// GoTypes is a Jenny for turning a codegen.APIDefinition into go types according to its codegen settings.
 type GoTypes struct {
 	// GenerateOnlyCurrent should be set to true if you only want to generate code for the kind.Properties().Current version.
 	// This will affect the package and path(s) of the generated file(s).
@@ -85,7 +85,7 @@ func (*GoTypes) JennyName() string {
 	return "GoTypes"
 }
 
-func (g *GoTypes) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (g *GoTypes) Generate(appManifest codegen.APIDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
 		if g.GenerateOnlyCurrent && appManifest.Properties().PreferredVersion != version.Name() {

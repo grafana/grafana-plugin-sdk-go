@@ -78,41 +78,41 @@ func TestManifestVersionOpenAPI_OmitZero(t *testing.T) {
 func TestManifestData_Validate(t *testing.T) {
 	tests := []struct {
 		name        string
-		data        ManifestData
+		data        APIDefinition
 		expectedErr error
 	}{{
 		name: "valid (empty manifest)",
-		data: ManifestData{},
+		data: APIDefinition{},
 	}, {
 		name: "valid without preferred version",
-		data: ManifestData{Versions: []ManifestVersion{{Name: "v1"}}},
+		data: APIDefinition{Versions: []ManifestVersion{{Name: "v1"}}},
 	}, {
 		name: "valid preferred version",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions:         []ManifestVersion{{Name: "v1"}, {Name: "v2"}},
 			PreferredVersion: "v2",
 		},
 	}, {
 		name: "unknown preferred version",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions:         []ManifestVersion{{Name: "v1"}},
 			PreferredVersion: "v2",
 		},
 		expectedErr: multierror.Append(nil, errors.New(`unknown preferred version: "v2"`)),
 	}, {
 		name:        "preferred version without versions",
-		data:        ManifestData{PreferredVersion: "v1"},
+		data:        APIDefinition{PreferredVersion: "v1"},
 		expectedErr: multierror.Append(nil, errors.New(`unknown preferred version: "v1"`)),
 	}, {
 		name: "preferred version must match exactly",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions:         []ManifestVersion{{Name: "v1"}},
 			PreferredVersion: "V1",
 		},
 		expectedErr: multierror.Append(nil, errors.New(`unknown preferred version: "V1"`)),
 	}, {
 		name: "plural mismatch",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -132,7 +132,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("kind 'Foo' has a different resource in versions 'v1' and 'v2'")),
 	}, {
 		name: "missing plural and resource",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name:  "v1",
 				Kinds: []ManifestVersionKind{{Kind: "Foo"}},
@@ -143,7 +143,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("kind 'Foo' in version 'v1' has no resource")),
 	}, {
 		name: "invalid resource name",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name:  "v1",
 				Kinds: []ManifestVersionKind{{Kind: "Foo", Plural: "Foos", Resource: "Foos"}},
@@ -153,7 +153,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("kind 'Foo' in version 'v1' has an invalid resource 'Foos': a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')")),
 	}, {
 		name: "scope mismatch",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -173,7 +173,7 @@ func TestManifestData_Validate(t *testing.T) {
 		expectedErr: multierror.Append(nil, errors.New("kind 'Foo' has a different scope in versions 'v1' and 'v2'")),
 	}, {
 		name: "conversion mismatch",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -193,7 +193,7 @@ func TestManifestData_Validate(t *testing.T) {
 		expectedErr: multierror.Append(nil, errors.New("kind 'Foo' conversion does not match in versions 'v1' and 'v2'")),
 	}, {
 		name: "folderScoped mismatch (unset vs explicit false)",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -212,7 +212,7 @@ func TestManifestData_Validate(t *testing.T) {
 		expectedErr: multierror.Append(nil, errors.New("kind 'Foo' has a different folderScoped in versions 'v1' and 'v2'")),
 	}, {
 		name: "folderScoped consistent (unset vs explicit true)",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -230,7 +230,7 @@ func TestManifestData_Validate(t *testing.T) {
 		},
 	}, {
 		name: "plural, scope, and conversion mismatch",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -256,7 +256,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("kind 'Foo' conversion does not match in versions 'v1' and 'v2'")),
 	}, {
 		name: "conflicting routes and kinds",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -288,7 +288,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("cluster-scoped custom route '/foobars' conflicts with already-registered kind 'foobars'")),
 	}, {
 		name: "search and trash routes remain reserved after opt-out",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -323,7 +323,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("cluster-scoped custom route '/BARS/TRASH/' conflicts with reserved 'trash' route for kind 'bars'")),
 	}, {
 		name: "rolebindings for missing roles (no roles in manifest)",
-		data: ManifestData{
+		data: APIDefinition{
 			AppName: "myapp",
 			RoleBindings: &ManifestRoleBindings{
 				Viewer: []string{"viewer-role"},
@@ -341,7 +341,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("extra: cannot bind role 'extra-role' as no roles are present in the manifest")),
 	}, {
 		name: "rolebindings for missing roles (no matching role)",
-		data: ManifestData{
+		data: APIDefinition{
 			AppName: "myapp",
 			Versions: []ManifestVersion{{
 				Name:  "v1",
@@ -393,7 +393,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("extra: cannot bind role 'other-extra-role' as it is not present in manifest roles")),
 	}, {
 		name: "role kinds must be kinds or their custom routes",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -442,7 +442,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New(`invalid role b-role: kind "Baz" does not exist in manifest`)),
 	}, {
 		name: "declared authz resource and subresource cannot contain a slash",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -467,7 +467,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New(`version "v1" route "/namespaces/{namespace}/foos/{name}/preview": x-grafana-declared-authz-subresource must be a single path segment, not "preview/large"`)),
 	}, {
 		name: "kind routes conflicting with built-in subresources",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -490,7 +490,7 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New(`kind "Foo" version "v1": custom route "status" conflicts with the built-in "status" subresource`)),
 	}, {
 		name: "status and scale version routes are reserved",
-		data: ManifestData{
+		data: APIDefinition{
 			Versions: []ManifestVersion{{
 				Name: "v1",
 				Kinds: []ManifestVersionKind{{
@@ -534,7 +534,7 @@ func TestManifestData_ValidateHybridRoutes(t *testing.T) {
 		{name: "enabled", search: &ManifestVersionKindSearch{Hybrid: new(true)}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			manifest := ManifestData{
+			manifest := APIDefinition{
 				Versions: []ManifestVersion{{
 					Name: "v1",
 					Kinds: []ManifestVersionKind{{
@@ -706,7 +706,7 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			manifest := ManifestData{Embed: tt.embed}
+			manifest := APIDefinition{Embed: tt.embed}
 			for i, kind := range tt.kindVersions {
 				manifest.Versions = append(manifest.Versions, ManifestVersion{
 					Name:  fmt.Sprintf("v%d", i+1),
@@ -957,8 +957,8 @@ func TestManifestVersionKind_UnmarshalJSON_DefaultsResource(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo","plural":"Foos","resource":"fooz"}`), &k))
 		assert.Equal(t, "fooz", k.Resource)
 	})
-	t.Run("nested in ManifestData", func(t *testing.T) {
-		var m ManifestData
+	t.Run("nested in APIDefinition", func(t *testing.T) {
+		var m APIDefinition
 		require.NoError(t, json.Unmarshal([]byte(`{"appName":"a","group":"g.example.com","preferredVersion":"v1","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Foo","plural":"Foos","scope":"Namespaced"}]}]}`), &m))
 		assert.Equal(t, "foos", m.Versions[0].Kinds[0].Resource)
 	})
@@ -967,17 +967,6 @@ func TestManifestVersionKind_UnmarshalJSON_DefaultsResource(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo"}`), &k))
 		assert.Empty(t, k.Resource)
 	})
-}
-
-func TestNewEmbeddedManifest_DefaultsResource(t *testing.T) {
-	in := ManifestData{Versions: []ManifestVersion{{Name: "v1", Kinds: []ManifestVersionKind{
-		{Kind: "Foo", Plural: "Foos"},
-		{Kind: "Bar", Plural: "Bars", Resource: "barz"},
-	}}}}
-	m := NewEmbeddedManifest(in)
-	assert.Equal(t, "foos", m.ManifestData.Versions[0].Kinds[0].Resource)
-	assert.Equal(t, "barz", m.ManifestData.Versions[0].Kinds[1].Resource)
-	assert.Empty(t, in.Versions[0].Kinds[0].Resource, "caller's data must not be mutated")
 }
 
 func TestSettingsRequireHealth(t *testing.T) {
@@ -989,7 +978,7 @@ func TestSettingsRequireHealth(t *testing.T) {
 	} {
 		for _, health := range []*ManifestVersionKindHealth{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
 			t.Run(fmt.Sprintf("%s/%v", kind.name, health), func(t *testing.T) {
-				m := ManifestData{AppName: "test", Group: "test.grafana.app", Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: []ManifestVersionKind{{Kind: kind.name, Resource: kind.resource, Plural: kind.resource, Scope: "Namespaced", Health: health}}}}}
+				m := APIDefinition{AppName: "test", Group: "test.grafana.app", Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: []ManifestVersionKind{{Kind: kind.name, Resource: kind.resource, Plural: kind.resource, Scope: "Namespaced", Health: health}}}}}
 				err := m.Validate()
 				if kind.required && health == nil {
 					require.ErrorContains(t, err, "requires health")

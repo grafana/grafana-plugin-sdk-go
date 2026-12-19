@@ -93,7 +93,7 @@ these packages, including in generated code:
 | `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Removed. `app.Manifest` holds only `ManifestData`; use `LocalManifest()` where manifest data is needed. Serving does not require it. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `LocalPluginManifest()`. API groups are `app.APIDefinition` values in `plugin.Manifest.APIs`; there is no per-group loader or public local helper. |
 
 ## Background work and health
 
@@ -118,8 +118,8 @@ all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
 Authentication uses the environment and `RunOpts.Manifest`, a `plugin.Manifest` containing the plugin ID
-and owned groups. Load `plugin.api.json` with `plugin.LoadManifest`, or embed it and call
-`plugin.ReadManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
+and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
+`plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
@@ -269,9 +269,20 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 - **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
   It does not call v3 `CheckHealth` yet, so health checks report "not implemented".
 
+## API definitions and legacy manifests
+
+`app.ManifestData` becomes `app.APIDefinition`. A versioned PluginManifest contains one
+`APIDefinition` (`plugins.grafana.app/v1alpha1`) per API group. Regenerate code and load the
+whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
+
+`apis/appmanifest/v1alpha2` remains for temporary compatibility with app-sdk. Use
+`plugin.Manifest.ImportAppManifests` to append legacy documents to explicit plugin properties,
+and `ExportAppManifests` to export one AppManifest per API group. Export omits plugin-only
+properties, including runnables and legacy IAM grants; it is not a lossless round trip.
+
 ## Manifest type associations
 
-Generated manifests expose `LocalManifest()` without `GoTypeAssociator` or the
+Generated code exposes `LocalPluginManifest()` without per-group local helpers, `GoTypeAssociator`, or the
 `Manifest*Associator` lookup functions. These served the app-sdk Kubernetes
 API-server installer. Grafana Router uses manifest schemas and protobuf services;
 use generated kind helpers and route types directly in plugin code.

@@ -33,7 +33,7 @@ var (
 	_                        = json.Unmarshal(rawSchemaTestKindv4, &versionSchemaTestKindv4, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestData = app.ManifestData{
+var appManifestData = app.APIDefinition{
 	AppName:          "test-app",
 	AppDisplayName:   "test-app",
 	Group:            "testapp.ext.grafana.app",
@@ -1200,8 +1200,4 @@ var appManifestData = app.ManifestData{
 		Editor: []string{},
 		Admin:  []string{},
 	},
-}
-
-func LocalManifest() app.Manifest {
-	return app.NewEmbeddedManifest(appManifestData.DeepCopy())
 }

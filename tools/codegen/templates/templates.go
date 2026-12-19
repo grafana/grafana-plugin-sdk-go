@@ -193,7 +193,7 @@ type ManifestGoFileMetadata struct {
 	NameSuffix      string
 	OpenAPIVersions map[string]bool
 	Package         string
-	ManifestData    app.ManifestData
+	ManifestData    app.APIDefinition
 }
 
 func (ManifestGoFileMetadata) ToAdmissionOperationName(input app.AdmissionOperation) string {

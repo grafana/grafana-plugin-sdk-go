@@ -15,7 +15,7 @@ import (
 )
 
 func TestLoadManifest(t *testing.T) {
-	d, err := LoadManifest("testdata/plugin.api.json")
+	d, err := LoadPluginManifest("testdata/plugin.api.json")
 	require.NoError(t, err)
 	require.Equal(t, "example-app", d.ID)
 	require.Equal(t, "Example", d.Name)
@@ -28,26 +28,26 @@ func TestLoadManifest(t *testing.T) {
 
 	raw, err := os.ReadFile("testdata/plugin.api.json")
 	require.NoError(t, err)
-	fromReader, err := ReadManifest(bytes.NewReader(raw))
+	fromReader, err := ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Equal(t, d, fromReader)
 
-	_, err = LoadManifest(filepath.Join(t.TempDir(), "plugin.api.json"))
+	_, err = LoadPluginManifest(filepath.Join(t.TempDir(), "plugin.api.json"))
 	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
 func TestManifestValidation(t *testing.T) {
 	for _, group := range []string{"example-app", "example-app.datasource.grafana.app", "example.ext.grafana.app", "nested.example.ext.grafana.app"} {
-		require.NoError(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: group}}}).Validate())
+		require.NoError(t, (Manifest{ID: "example-app", APIs: []app.APIDefinition{{Group: group}}}).Validate())
 	}
 	for _, group := range []string{"", "other-app", "other-app.datasource.grafana.app", "nested.example-app.datasource.grafana.app", "example-app.datasource.grafana.app.evil", "example.grafana.app", "ext.grafana.app", ".ext.grafana.app", "*.ext.grafana.app", "UPPER.ext.grafana.app", "example.ext.grafana.app.evil", "a..ext.grafana.app"} {
 		t.Run(group, func(t *testing.T) {
-			require.Error(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: group}}}).Validate())
+			require.Error(t, (Manifest{ID: "example-app", APIs: []app.APIDefinition{{Group: group}}}).Validate())
 		})
 	}
 	require.Error(t, (Manifest{}).Validate())
-	require.ErrorContains(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: "example-app"}, {Group: "example-app"}}}).Validate(), "duplicate group")
-	require.Error(t, (Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: "example-app", PreferredVersion: "missing"}}}).Validate())
+	require.ErrorContains(t, (Manifest{ID: "example-app", APIs: []app.APIDefinition{{Group: "example-app"}, {Group: "example-app"}}}).Validate(), "duplicate group")
+	require.Error(t, (Manifest{ID: "example-app", APIs: []app.APIDefinition{{Group: "example-app", PreferredVersion: "missing"}}}).Validate())
 }
 
 func TestReadManifestErrors(t *testing.T) {
@@ -57,13 +57,13 @@ func TestReadManifestErrors(t *testing.T) {
 		{"plugin version", "plugins.grafana.app/v1alpha1", "plugins.grafana.app/v9", "unsupported PluginManifest apiVersion"},
 		{"manifest version", "apps.grafana.app/v1alpha2", "apps.grafana.app/v9", "unsupported AppManifest apiVersion"},
 		{"plugin kind", "PluginManifest", "SomethingElse", "expected PluginManifest"},
-		{"manifest kind", "AppManifest", "SomethingElse", "expected AppManifest"},
+		{"manifest kind", "AppManifest", "SomethingElse", "expected APIDefinition"},
 		{"ownership", "example.ext.grafana.app", "other.grafana.app", "must match plugin ID"},
 		{"duplicate group", "example.ext.grafana.app", "example-app", "duplicate group"},
 		{"bad property", `"name": "Example"`, `"name": 42`, "unmarshal"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			d, err := ReadManifest(strings.NewReader(strings.ReplaceAll(string(raw), tc.from, tc.to)))
+			d, err := ReadPluginManifest(strings.NewReader(strings.ReplaceAll(string(raw), tc.from, tc.to)))
 			require.ErrorContains(t, err, tc.message)
 			require.Equal(t, Manifest{}, d)
 		})
@@ -73,7 +73,7 @@ func TestReadManifestErrors(t *testing.T) {
 		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app"}}`,
 		`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[null]}}`,
 	} {
-		_, err := ReadManifest(strings.NewReader(input))
+		_, err := ReadPluginManifest(strings.NewReader(input))
 		require.Error(t, err, input)
 	}
 }
@@ -84,7 +84,7 @@ func TestRunRejectsManifestBeforeStartup(t *testing.T) {
 	setupTracer = func(string) (func(), error) { t.Fatal("invalid manifest reached startup"); return nil, nil }
 	closeErr := errors.New("cleanup")
 	err := (RunOpts{
-		Manifest: Manifest{ID: "example-app", APIs: []app.ManifestData{{Group: "foreign.grafana.app"}}},
+		Manifest: Manifest{ID: "example-app", APIs: []app.APIDefinition{{Group: "foreign.grafana.app"}}},
 		Close:    func() error { return closeErr },
 	}).Run()
 	require.ErrorContains(t, err, "must match plugin ID")
@@ -106,7 +106,7 @@ func TestReadManifestPreservesProxy(t *testing.T) {
 			}]}
 		}]}
 	}`
-	manifest, err := ReadManifest(strings.NewReader(input))
+	manifest, err := ReadPluginManifest(strings.NewReader(input))
 	require.NoError(t, err)
 	operation := manifest.APIs[0].Versions[0].OpenAPI.Paths["/proxy"].Post
 	target, found, err := routes.ProxyTargetFromOperation(operation)
@@ -137,23 +137,23 @@ func TestRunnableNames(t *testing.T) {
 }
 
 func TestReadManifestCapabilities(t *testing.T) {
-	m, err := LoadManifest("testdata/plugin.api.json")
+	m, err := LoadPluginManifest("testdata/plugin.api.json")
 	require.NoError(t, err)
 	require.True(t, m.Server)
 	require.Equal(t, []ManifestRunnable{{Target: "sync", Description: "Synchronize remote data."}}, m.Runnables)
 	for _, value := range []string{`"true"`, `1`, `{}`} {
-		_, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","apis":[],"server":` + value + `}}`))
+		_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","apis":[],"server":` + value + `}}`))
 		require.Error(t, err)
 	}
 }
 
 func TestRunnableTargetIsRequired(t *testing.T) {
-	_, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
+	_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
 	require.ErrorContains(t, err, "unknown object member")
 }
 
 func TestRunnableDescriptionOptional(t *testing.T) {
-	manifest, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
 	require.NoError(t, err)
 	require.Equal(t, []ManifestRunnable{{Target: "worker"}}, manifest.Runnables)
 }
@@ -171,13 +171,13 @@ func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 			if partial {
 				opts = append(opts, WithPartialRoutes(func(ManifestRouteProblem) { t.Error("structural errors must not be reported as skipped routes") }))
 			}
-			m, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":`+spec+`}`), opts...)
+			m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","spec":`+spec+`}`), opts...)
 			require.Error(t, err, spec)
 			require.Equal(t, Manifest{}, m)
 		}
 	}
 	for _, server := range []string{"false", "true"} {
-		m, err := ReadManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example","apis":[],"server":` + server + `}}`))
+		m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"plugins.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example","apis":[],"server":` + server + `}}`))
 		require.NoError(t, err)
 		require.Equal(t, server == "true", m.Server)
 	}

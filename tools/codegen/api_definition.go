@@ -13,32 +13,32 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
-type AppManifest interface {
+type APIDefinition interface {
 	Name() string
 	Kinds() []Kind
 	Versions() []Version
-	Properties() AppManifestProperties
+	Properties() APIDefinitionProperties
 }
 
-type AppManifestProperties struct {
+type APIDefinitionProperties struct {
 	// VersionRewrites are manifest-only aliases; no code is generated for them.
 	VersionRewrites map[string]string `json:"-"`
 	// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
 	// Custom embedding builders omit their entry and define their content version in Go.
-	Embed            map[string]ResourceEmbed              `json:"embed,omitempty"`
-	AppName          string                                `json:"appName"`
-	AppDisplayName   string                                `json:"appDisplayName"`
-	Group            string                                `json:"group"`
-	FullGroup        string                                `json:"fullGroup"`
-	ExtraPermissions AppManifestPropertiesExtraPermissions `json:"extraPermissions"`
+	Embed            map[string]ResourceEmbed                `json:"embed,omitempty"`
+	AppName          string                                  `json:"appName"`
+	AppDisplayName   string                                  `json:"appDisplayName"`
+	Group            string                                  `json:"group"`
+	FullGroup        string                                  `json:"fullGroup"`
+	ExtraPermissions APIDefinitionPropertiesExtraPermissions `json:"extraPermissions"`
 	// OperatorURL is the HTTPS URL of the app's operator.
 	//
 	// Deprecated: use Operator.URL instead. If both are set, they must have the same value.
-	OperatorURL      *string                              `json:"operatorURL,omitempty"`
-	Operator         *AppManifestPropertiesOperatorInfo   `json:"operator,omitempty"`
-	PreferredVersion string                               `json:"preferredVersion"`
-	Roles            map[string]AppManifestPropertiesRole `json:"roles"`
-	RoleBindings     *AppManifestPropertiesRoleBindings   `json:"roleBindings"`
+	OperatorURL      *string                                `json:"operatorURL,omitempty"`
+	Operator         *APIDefinitionPropertiesOperatorInfo   `json:"operator,omitempty"`
+	PreferredVersion string                                 `json:"preferredVersion"`
+	Roles            map[string]APIDefinitionPropertiesRole `json:"roles"`
+	RoleBindings     *APIDefinitionPropertiesRoleBindings   `json:"roleBindings"`
 }
 
 // ResourceEmbed configures declarative embeddings across all API versions of a resource.
@@ -46,49 +46,49 @@ type ResourceEmbed struct {
 	ReembedVersion int `json:"reembedVersion"`
 }
 
-// AppManifestPropertiesOperatorInfo contains information about the app's operator deployment,
+// APIDefinitionPropertiesOperatorInfo contains information about the app's operator deployment,
 // used to construct webhook configurations.
-type AppManifestPropertiesOperatorInfo struct {
-	URL      *string                                         `json:"url,omitempty"`
-	Webhooks *AppManifestPropertiesOperatorWebhookProperties `json:"webhooks,omitempty"`
+type APIDefinitionPropertiesOperatorInfo struct {
+	URL      *string                                           `json:"url,omitempty"`
+	Webhooks *APIDefinitionPropertiesOperatorWebhookProperties `json:"webhooks,omitempty"`
 }
 
-// AppManifestPropertiesOperatorWebhookProperties contains the paths the operator serves webhooks on.
-type AppManifestPropertiesOperatorWebhookProperties struct {
+// APIDefinitionPropertiesOperatorWebhookProperties contains the paths the operator serves webhooks on.
+type APIDefinitionPropertiesOperatorWebhookProperties struct {
 	ConversionPath string `json:"conversionPath"`
 	ValidationPath string `json:"validationPath"`
 	MutationPath   string `json:"mutationPath"`
 }
 
-type AppManifestPropertiesExtraPermissions struct {
-	AccessKinds          []AppManifestKindPermission `json:"accessKinds,omitempty"`
-	DelegatedAccessKinds []AppManifestKindPermission `json:"delegatedAccessKinds,omitempty"`
+type APIDefinitionPropertiesExtraPermissions struct {
+	AccessKinds          []APIDefinitionKindPermission `json:"accessKinds,omitempty"`
+	DelegatedAccessKinds []APIDefinitionKindPermission `json:"delegatedAccessKinds,omitempty"`
 }
 
-type AppManifestKindPermission struct {
+type APIDefinitionKindPermission struct {
 	Group    string   `json:"group"`
 	Resource string   `json:"resource"`
 	Actions  []string `json:"actions"`
 }
 
-type AppManifestPropertiesRole struct {
-	Title       string                          `json:"title"`
-	Description string                          `json:"description"`
-	Kinds       []AppManifestPropertiesRoleKind `json:"kinds"`
-	Routes      []string                        `json:"routes"`
+type APIDefinitionPropertiesRole struct {
+	Title       string                            `json:"title"`
+	Description string                            `json:"description"`
+	Kinds       []APIDefinitionPropertiesRoleKind `json:"kinds"`
+	Routes      []string                          `json:"routes"`
 }
 
-type AppManifestPropertiesRoleKind struct {
+type APIDefinitionPropertiesRoleKind struct {
 	Kind          string   `json:"kind"`
 	Verbs         []string `json:"verbs"`
 	PermissionSet *string  `json:"permissionSet"`
 }
 
-type AppManifestPropertiesRoleVersion struct {
+type APIDefinitionPropertiesRoleVersion struct {
 	Kinds []string `json:"kinds" yaml:"kinds"`
 }
 
-type AppManifestPropertiesRoleBindings struct {
+type APIDefinitionPropertiesRoleBindings struct {
 	// Viewer sets the role(s) granted to users in the "viewer" group
 	Viewer []string `json:"viewer" yaml:"viewer"`
 	// Editor sets the role(s) granted to users in the "editor" group
@@ -100,7 +100,7 @@ type AppManifestPropertiesRoleBindings struct {
 }
 
 type SimpleManifest struct {
-	AppManifestProperties
+	APIDefinitionProperties
 	AllVersions map[string]*SimpleVersion `json:"versions"`
 }
 
@@ -108,8 +108,8 @@ func (m *SimpleManifest) Name() string {
 	return m.AppName
 }
 
-func (m *SimpleManifest) Properties() AppManifestProperties {
-	return m.AppManifestProperties
+func (m *SimpleManifest) Properties() APIDefinitionProperties {
+	return m.APIDefinitionProperties
 }
 
 func (m *SimpleManifest) Kinds() []Kind {
@@ -304,7 +304,7 @@ type KindHealthCheck struct {
 //	for version, kind := range m.VersionedKinds() {
 //	    ...
 //	}
-func VersionedKinds(manifest AppManifest) iter.Seq2[Version, VersionedKind] {
+func VersionedKinds(manifest APIDefinition) iter.Seq2[Version, VersionedKind] {
 	return func(yield func(Version, VersionedKind) bool) {
 		for _, version := range manifest.Versions() {
 			for _, kind := range version.Kinds() {
@@ -322,7 +322,7 @@ func VersionedKinds(manifest AppManifest) iter.Seq2[Version, VersionedKind] {
 //	for version, kind := range m.PreferredVersionKinds() {
 //	    ...
 //	}
-func PreferredVersionKinds(manifest AppManifest) iter.Seq2[Version, VersionedKind] {
+func PreferredVersionKinds(manifest APIDefinition) iter.Seq2[Version, VersionedKind] {
 	return func(yield func(Version, VersionedKind) bool) {
 		for _, version := range manifest.Versions() {
 			if version.Name() != manifest.Properties().PreferredVersion {

@@ -30,7 +30,7 @@ func (*SchemaGenerator) JennyName() string {
 }
 
 // Generate creates one or more schema go files for the provided Kind
-func (s *SchemaGenerator) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (s *SchemaGenerator) Generate(appManifest codegen.APIDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
 		namespaced, err := kindNamespaced(kind.Scope)

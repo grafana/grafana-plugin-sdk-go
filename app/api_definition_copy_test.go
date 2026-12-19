@@ -11,7 +11,7 @@ import (
 
 func TestManifestDataDeepCopy(t *testing.T) {
 	schema := &VersionSchema{raw: map[string]any{"nested": map[string]any{"values": []any{"original", nil}}}}
-	original := ManifestData{
+	original := APIDefinition{
 		RoleBindings: &ManifestRoleBindings{Viewer: []string{"viewer"}},
 		Versions: []ManifestVersion{{
 			Name:  "v1",
@@ -36,5 +36,5 @@ func TestManifestDataDeepCopy(t *testing.T) {
 	after, err := json.Marshal(original)
 	require.NoError(t, err)
 	require.JSONEq(t, string(before), string(after))
-	require.Nil(t, (ManifestData{}).DeepCopy().Versions)
+	require.Nil(t, (APIDefinition{}).DeepCopy().Versions)
 }

@@ -23,7 +23,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/plugins/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
@@ -38,7 +38,7 @@ const (
 
 type ManifestOutputEncoder func(any) ([]byte, error)
 
-// ManifestGenerator generates a JSON/YAML App Manifest: an AppManifest v1alpha2 object, whose kind
+// ManifestGenerator generates a JSON/YAML App Manifest: an APIDefinition v1alpha1 object, whose kind
 // schemas are OpenAPI documents.
 type ManifestGenerator struct {
 	Encoder       ManifestOutputEncoder
@@ -55,7 +55,7 @@ func (*ManifestGenerator) JennyName() string {
 
 // Generate creates the manifest go file for the provided app manifest
 // nolint:dupl
-func (m *ManifestGenerator) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (m *ManifestGenerator) Generate(appManifest codegen.APIDefinition) (codejen.Files, error) {
 	manifestData, err := buildManifestData(appManifest, m.IncludeSchemas)
 	if err != nil {
 		return nil, err
@@ -70,15 +70,15 @@ func (m *ManifestGenerator) Generate(appManifest codegen.AppManifest) (codejen.F
 		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", manifestData.AppName)
 	}
 
-	manifestSpec, err := v1alpha2.SpecFromManifestData(*manifestData)
+	manifestSpec, err := v1alpha1.SpecFromAPIDefinition(*manifestData)
 	if err != nil {
 		return nil, err
 	}
 
 	// Make into kubernetes format
 	output := make(map[string]any)
-	output[keyAPIVersion] = v1alpha2.GroupVersion.String()
-	output[keyKind] = "AppManifest"
+	output[keyAPIVersion] = v1alpha1.GroupVersion.String()
+	output[keyKind] = "APIDefinition"
 	output[keyMetadata] = map[string]string{
 		"name": manifestData.AppName,
 	}
@@ -117,7 +117,7 @@ func (*ManifestGoGenerator) JennyName() string {
 	return "ManifestGoGenerator"
 }
 
-func (g *ManifestGoGenerator) Generate(appManifest codegen.AppManifest) (codejen.Files, error) {
+func (g *ManifestGoGenerator) Generate(appManifest codegen.APIDefinition) (codejen.Files, error) {
 	manifestData, err := buildManifestData(appManifest, g.IncludeSchemas)
 	if err != nil {
 		return nil, err
@@ -181,8 +181,8 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.AppManifest) (codejen
 }
 
 //nolint:revive,gocognit,funlen,gocyclo
-func buildManifestData(m codegen.AppManifest, includeSchemas bool) (*app.ManifestData, error) {
-	manifest := app.ManifestData{
+func buildManifestData(m codegen.APIDefinition, includeSchemas bool) (*app.APIDefinition, error) {
+	manifest := app.APIDefinition{
 		AppName:          m.Properties().AppName,
 		AppDisplayName:   m.Properties().AppDisplayName,
 		Group:            m.Properties().FullGroup,
@@ -328,7 +328,7 @@ func buildManifestData(m codegen.AppManifest, includeSchemas bool) (*app.Manifes
 	roles := m.Properties().Roles
 	bindings := m.Properties().RoleBindings
 	if m.Properties().Roles == nil {
-		var defaultBindings codegen.AppManifestPropertiesRoleBindings
+		var defaultBindings codegen.APIDefinitionPropertiesRoleBindings
 		roles, defaultBindings = buildDefaultManifestRolesAndBindings(m)
 		if bindings == nil {
 			bindings = &defaultBindings
@@ -371,7 +371,7 @@ func buildManifestData(m codegen.AppManifest, includeSchemas bool) (*app.Manifes
 // resolveOperatorURL determines the operator URL from the manifest properties.
 // The structured operator.url takes precedence over the deprecated operatorURL,
 // but if both are set they must have the same value. It returns nil if neither is set.
-func resolveOperatorURL(props codegen.AppManifestProperties) (*string, error) {
+func resolveOperatorURL(props codegen.APIDefinitionProperties) (*string, error) {
 	var structuredURL *string
 	if props.Operator != nil {
 		structuredURL = props.Operator.URL
@@ -389,7 +389,7 @@ func resolveOperatorURL(props codegen.AppManifestProperties) (*string, error) {
 
 // operatorWebhookPaths returns the conversion, validation, and mutation webhook paths
 // from the manifest properties, falling back to the default paths when not configured.
-func operatorWebhookPaths(props codegen.AppManifestProperties) (conversionPath, validationPath, mutationPath string) {
+func operatorWebhookPaths(props codegen.APIDefinitionProperties) (conversionPath, validationPath, mutationPath string) {
 	conversionPath = "/convert"
 	validationPath = "/validate"
 	mutationPath = "/mutate"
@@ -433,36 +433,36 @@ func joinKindNames(names []string) string {
 	return b.String()
 }
 
-func buildDefaultManifestRolesAndBindings(m codegen.AppManifest) (map[string]codegen.AppManifestPropertiesRole, codegen.AppManifestPropertiesRoleBindings) {
+func buildDefaultManifestRolesAndBindings(m codegen.APIDefinition) (map[string]codegen.APIDefinitionPropertiesRole, codegen.APIDefinitionPropertiesRoleBindings) {
 	viewer := app.ManifestRolePermissionSetViewer
 	editor := app.ManifestRolePermissionSetEditor
 	admin := app.ManifestRolePermissionSetAdmin
 	readerKinds := make(map[string]struct{})
 	editorKinds := make(map[string]struct{})
 	adminKinds := make(map[string]struct{})
-	readerRoleKinds := make([]codegen.AppManifestPropertiesRoleKind, 0)
-	editorRoleKinds := make([]codegen.AppManifestPropertiesRoleKind, 0)
-	adminRoleKinds := make([]codegen.AppManifestPropertiesRoleKind, 0)
+	readerRoleKinds := make([]codegen.APIDefinitionPropertiesRoleKind, 0)
+	editorRoleKinds := make([]codegen.APIDefinitionPropertiesRoleKind, 0)
+	adminRoleKinds := make([]codegen.APIDefinitionPropertiesRoleKind, 0)
 	kindListMap := make(map[string]struct{}, 0)
 	for _, v := range m.Versions() {
 		for _, k := range v.Kinds() {
 			if _, ok := readerKinds[k.Kind]; !ok {
 				readerKinds[k.Kind] = struct{}{}
-				readerRoleKinds = append(readerRoleKinds, codegen.AppManifestPropertiesRoleKind{
+				readerRoleKinds = append(readerRoleKinds, codegen.APIDefinitionPropertiesRoleKind{
 					Kind:          k.Kind,
 					PermissionSet: &viewer,
 				})
 			}
 			if _, ok := editorKinds[k.Kind]; !ok {
 				editorKinds[k.Kind] = struct{}{}
-				editorRoleKinds = append(editorRoleKinds, codegen.AppManifestPropertiesRoleKind{
+				editorRoleKinds = append(editorRoleKinds, codegen.APIDefinitionPropertiesRoleKind{
 					Kind:          k.Kind,
 					PermissionSet: &editor,
 				})
 			}
 			if _, ok := adminKinds[k.Kind]; !ok {
 				adminKinds[k.Kind] = struct{}{}
-				adminRoleKinds = append(adminRoleKinds, codegen.AppManifestPropertiesRoleKind{
+				adminRoleKinds = append(adminRoleKinds, codegen.APIDefinitionPropertiesRoleKind{
 					Kind:          k.Kind,
 					PermissionSet: &admin,
 				})
@@ -479,7 +479,7 @@ func buildDefaultManifestRolesAndBindings(m codegen.AppManifest) (map[string]cod
 	}
 	slices.Sort(kindList)
 	allKindsDesc := joinKindNames(kindList)
-	roles := map[string]codegen.AppManifestPropertiesRole{
+	roles := map[string]codegen.APIDefinitionPropertiesRole{
 		readerKey: {
 			Title:       fmt.Sprintf("%s Reader", m.Properties().AppDisplayName),
 			Description: fmt.Sprintf("Read %s", allKindsDesc),
@@ -497,7 +497,7 @@ func buildDefaultManifestRolesAndBindings(m codegen.AppManifest) (map[string]cod
 		},
 	}
 
-	bindings := codegen.AppManifestPropertiesRoleBindings{
+	bindings := codegen.APIDefinitionPropertiesRoleBindings{
 		Viewer: []string{readerKey},
 		Editor: []string{editorKey},
 		Admin:  []string{adminKey},
@@ -532,7 +532,7 @@ func getRouteNames(p *spec3.PathProps) []string {
 	return routes
 }
 
-func validateManifestRoles(manifest app.ManifestData) error {
+func validateManifestRoles(manifest app.APIDefinition) error {
 	routes := make(map[string]struct{})
 	for _, v := range manifest.Versions {
 		for _, k := range v.Kinds {
@@ -882,7 +882,7 @@ func sanitizeAdmissionOperations(operations []codegen.KindAdmissionCapabilityOpe
 	return sanitized, nil
 }
 
-func toKindPermissions(kinds []codegen.AppManifestKindPermission) []app.KindPermission {
+func toKindPermissions(kinds []codegen.APIDefinitionKindPermission) []app.KindPermission {
 	if len(kinds) == 0 {
 		return nil
 	}

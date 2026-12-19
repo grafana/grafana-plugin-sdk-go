@@ -1,6 +1,6 @@
 {
-    "apiVersion": "apps.grafana.app/v1alpha2",
-    "kind": "AppManifest",
+    "apiVersion": "plugins.grafana.app/v1alpha1",
+    "kind": "APIDefinition",
     "metadata": {
         "name": "integration"
     },

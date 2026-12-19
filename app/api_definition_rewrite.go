@@ -19,7 +19,7 @@ func (v ManifestVersion) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 
 //nolint:staticcheck // Rewrite declarations cannot carry deprecated route fields either.
-func (m *ManifestData) validateVersionRewrites() error {
+func (m *APIDefinition) validateVersionRewrites() error {
 	versions := make(map[string]ManifestVersion, len(m.Versions))
 	for _, v := range m.Versions {
 		if _, exists := versions[v.Name]; exists {

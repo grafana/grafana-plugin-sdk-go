@@ -7,8 +7,8 @@ import (
 )
 
 // DeepCopy copies the manifest, including its JSON-compatible schemas and extension values.
-func (m ManifestData) DeepCopy() ManifestData {
-	return copyManifestValue(reflect.ValueOf(m)).Interface().(ManifestData)
+func (m APIDefinition) DeepCopy() APIDefinition {
+	return copyManifestValue(reflect.ValueOf(m)).Interface().(APIDefinition)
 }
 
 var (
