@@ -9,7 +9,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -202,11 +202,11 @@ type SimpleVersion struct {
 	AllKinds     []VersionedKind      `json:"kinds"`
 	CustomRoutes *VersionCustomRoutes `json:"routes,omitempty"`
 	// ImportedRoutes contribute to manifests only, not source code generation.
-	ImportedRoutes sdkapi.ManifestVersionRoutes `json:"-"` //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+	ImportedRoutes sdkapp.ManifestVersionRoutes `json:"-"` //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
 }
 
 // ExternalRoutes returns routes and schemas loaded from a saved OpenAPI document.
-func (v *SimpleVersion) ExternalRoutes() sdkapi.ManifestVersionRoutes { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func (v *SimpleVersion) ExternalRoutes() sdkapp.ManifestVersionRoutes { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
 	return v.ImportedRoutes
 }
 
@@ -275,7 +275,7 @@ type VersionedKind struct {
 	Schema       cue.Value                               `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
 	Query        *KindQueryData                          `json:"query,omitempty"`
 	Health       *KindHealthCheck                        `json:"health,omitempty"`
-	SecureValues []sdkapi.ManifestVersionKindSecureValue `json:"secure,omitempty"`
+	SecureValues []sdkapp.ManifestVersionKindSecureValue `json:"secure,omitempty"`
 	Routes       map[string]map[string]CustomRoute       `json:"routes,omitempty"`
 }
 

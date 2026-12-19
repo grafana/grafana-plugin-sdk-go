@@ -9,46 +9,46 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 var (
 	rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1        = []byte(`{"DataSource":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"spec":{"additionalProperties":false,"properties":{"jsonData":{"additionalProperties":false,"properties":{"region":{"type":"string"}},"type":"object"},"title":{"type":"string"},"url":{"type":"string"}},"required":["title","url","jsonData"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkapi.VersionSchema
+	versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkapp.VersionSchema
 	_                                                                = json.Unmarshal(rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
 	rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1 = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false}}`)
-	healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkapi.VersionSchema
+	healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkapp.VersionSchema
 	_                                                                = json.Unmarshal(rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestDataTestappAppDatasourceGrafanaApp = sdkapi.GroupDefinition{
+var appManifestDataTestappAppDatasourceGrafanaApp = sdkapp.GroupDefinition{
 	AppName:          "testapp-app-datasource",
 	AppDisplayName:   "testapp-app-datasource",
 	Group:            "testapp-app.datasource.grafana.app",
 	PreferredVersion: "v0alpha1",
-	Versions: []sdkapi.ManifestVersion{
+	Versions: []sdkapp.ManifestVersion{
 		{
 			Name:   "v0alpha1",
 			Served: true,
-			Kinds: []sdkapi.ManifestVersionKind{
+			Kinds: []sdkapp.ManifestVersionKind{
 				{
 					Kind:       "DataSource",
 					Plural:     "DataSources",
 					Resource:   "datasources",
 					Scope:      "Namespaced",
 					Conversion: false,
-					Query:      &sdkapi.ManifestVersionKindQuery{Endpoint: new(true)},
-					Health:     &sdkapi.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
+					Query:      &sdkapp.ManifestVersionKindQuery{Endpoint: new(true)},
+					Health:     &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
 					Schema:     &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
 				},
 			},
 		},
 	},
-	Roles: map[string]sdkapi.ManifestRole{
+	Roles: map[string]sdkapp.ManifestRole{
 		"testapp-app-datasource:admin": {
 			Title:       "testapp-app-datasource Admin",
 			Description: "Allows all actions on DataSources",
-			Kinds: []sdkapi.ManifestRoleKind{
+			Kinds: []sdkapp.ManifestRoleKind{
 				{
 					Kind:          "DataSource",
 					PermissionSet: new("admin"),
@@ -59,7 +59,7 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkapi.GroupDefinition{
 		"testapp-app-datasource:editor": {
 			Title:       "testapp-app-datasource Editor",
 			Description: "Create, Read, Update, and Delete DataSources",
-			Kinds: []sdkapi.ManifestRoleKind{
+			Kinds: []sdkapp.ManifestRoleKind{
 				{
 					Kind:          "DataSource",
 					PermissionSet: new("editor"),
@@ -70,7 +70,7 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkapi.GroupDefinition{
 		"testapp-app-datasource:reader": {
 			Title:       "testapp-app-datasource Reader",
 			Description: "Read DataSources",
-			Kinds: []sdkapi.ManifestRoleKind{
+			Kinds: []sdkapp.ManifestRoleKind{
 				{
 					Kind:          "DataSource",
 					PermissionSet: new("viewer"),
@@ -79,7 +79,7 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkapi.GroupDefinition{
 			Routes: []string{},
 		},
 	},
-	RoleBindings: &sdkapi.ManifestRoleBindings{
+	RoleBindings: &sdkapp.ManifestRoleBindings{
 		Viewer: []string{
 			"testapp-app-datasource:reader",
 		},

@@ -17,7 +17,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/internal/openapiutil"
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
@@ -87,8 +87,8 @@ func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
 	return nil
 }
 
-func parseOpenAPIRoutes(data []byte, group, version string) (sdkapi.ManifestVersionRoutes, error) { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
-	routes := sdkapi.ManifestVersionRoutes{} //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func parseOpenAPIRoutes(data []byte, group, version string) (sdkapp.ManifestVersionRoutes, error) { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+	routes := sdkapp.ManifestVersionRoutes{} //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
 	// Decode numbers as json.Number so large integers (e.g. in proxy bodies)
 	// are not rounded through float64.
 	jsonData, err := yaml.YAMLToJSONStrict(data)
@@ -387,7 +387,7 @@ func restoreProxyExtensions(doc *spec3.OpenAPI, source any) error {
 			if op == nil || !ok {
 				continue
 			}
-			value, ok := sourceOp[sdkapi.OpenAPIExtensionProxy]
+			value, ok := sourceOp[sdkapp.OpenAPIExtensionProxy]
 			if !ok {
 				continue
 			}
@@ -398,7 +398,7 @@ func restoreProxyExtensions(doc *spec3.OpenAPI, source any) error {
 			if op.Extensions == nil {
 				op.Extensions = spec.Extensions{}
 			}
-			op.Extensions[sdkapi.OpenAPIExtensionProxy] = jsonv1.RawMessage(raw)
+			op.Extensions[sdkapp.OpenAPIExtensionProxy] = jsonv1.RawMessage(raw)
 		}
 	}
 	return nil

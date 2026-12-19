@@ -12,7 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/validate"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/groupdefinition/v1alpha1"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
@@ -113,7 +113,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	manifestFiles, err := goManifest.Generate(manifest)
 	require.NoError(t, err)
 	require.Len(t, manifestFiles, 1)
-	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []sdkapi.ManifestVersionKindSecureValue")
+	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []sdkapp.ManifestVersionKindSecureValue")
 	assert.Contains(t, string(manifestFiles[0].Data), `Key: "apiKey"`)
 }
 

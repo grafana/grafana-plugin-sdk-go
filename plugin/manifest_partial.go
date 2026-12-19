@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -58,7 +58,7 @@ func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) 
 	return result, nil
 }
 
-func (o manifestLoadOptions) filter(group string, version *sdkapi.ManifestVersion) error {
+func (o manifestLoadOptions) filter(group string, version *sdkapp.ManifestVersion) error {
 	accepted, problems := routes.Parse(*version, routes.Options{})
 	if len(problems) == 0 {
 		return nil
@@ -141,29 +141,29 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 	}
 }
 
-func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdkapi.PluginManifest, error) {
+func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdkapp.PluginManifest, error) {
 	var document map[string]jsontext.Value
 	if err := json.UnmarshalRead(reader, &document); err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
 	var declarations []jsontext.Value
 	if raw, ok := document["routes"]; ok {
 		if err := json.Unmarshal(raw, &declarations); err != nil {
-			return sdkapi.PluginManifest{}, fmt.Errorf("plugin.json routes: %w", err)
+			return sdkapp.PluginManifest{}, fmt.Errorf("plugin.json routes: %w", err)
 		}
 	}
 	delete(document, "routes")
 	raw, err := json.Marshal(document)
 	if err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
 	legacy, err := pluginjson.Read(bytes.NewReader(raw))
 	if err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
 	result, err := manifestFromPluginJSON(legacy)
 	if err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
 	for i, raw := range declarations {
 		var route *pluginjson.Route
@@ -178,7 +178,7 @@ func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdk
 		if err == nil {
 			candidate := *legacy
 			candidate.Routes = append(slices.Clone(legacy.Routes), route)
-			var next sdkapi.PluginManifest
+			var next sdkapp.PluginManifest
 			next, err = manifestFromPluginJSON(&candidate)
 			if err == nil {
 				legacy, result = &candidate, next

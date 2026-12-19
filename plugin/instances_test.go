@@ -3,7 +3,7 @@ package plugin
 import (
 	"context"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 
 	"errors"
 	"fmt"
@@ -841,7 +841,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 			return directErr
 		},
 	}
-	config := RunOpts{Manifest: sdkapi.PluginManifest{ID: "example", Server: true}, Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+	config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example", Server: true}, Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 		return nil, directErr
 	})}, Close: func() error { customClosed++; return closeErr }}
 	made, closed := map[string]int{}, map[string]int{}

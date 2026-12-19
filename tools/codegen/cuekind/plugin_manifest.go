@@ -142,7 +142,7 @@ func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, in
 		APIVersion string         `json:"apiVersion"`
 		Kind       string         `json:"kind"`
 		Spec       jsontext.Value `json:"spec"`
-	}{"api.grafana.app/v1alpha1", "PluginManifest", spec}
+	}{"app.grafana.app/v1alpha1", "PluginManifest", spec}
 	raw, err := json.Marshal(envelope, jsontext.WithIndent("  "))
 	if err != nil {
 		return nil, err

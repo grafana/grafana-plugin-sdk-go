@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -23,8 +23,8 @@ func TestLoadManifest(t *testing.T) {
 	require.Len(t, d.APIs, 2)
 	require.Equal(t, []string{"example-app", "example.ext.grafana.app"}, manifestGroups(d.APIs))
 	require.Equal(t, "v1", d.APIs[0].Versions[0].Name)
-	require.Equal(t, []sdkapi.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkapi.KindPermissionAction{"get"}}}, d.APIs[1].ExtraPermissions.AccessKinds)
-	require.Equal(t, []sdkapi.KindPermission{{Group: "other.ext.grafana.app", Resource: "widgets", Actions: []sdkapi.KindPermissionAction{"list"}}}, d.APIs[1].ExtraPermissions.DelegatedAccessKinds)
+	require.Equal(t, []sdkapp.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkapp.KindPermissionAction{"get"}}}, d.APIs[1].ExtraPermissions.AccessKinds)
+	require.Equal(t, []sdkapp.KindPermission{{Group: "other.ext.grafana.app", Resource: "widgets", Actions: []sdkapp.KindPermissionAction{"list"}}}, d.APIs[1].ExtraPermissions.DelegatedAccessKinds)
 
 	raw, err := os.ReadFile("testdata/plugin.api.json")
 	require.NoError(t, err)
@@ -38,23 +38,23 @@ func TestLoadManifest(t *testing.T) {
 
 func TestManifestValidation(t *testing.T) {
 	for _, group := range []string{"example-app", "example-app.datasource.grafana.app", "example.ext.grafana.app", "nested.example.ext.grafana.app"} {
-		require.NoError(t, (sdkapi.PluginManifest{ID: "example-app", APIs: []sdkapi.GroupDefinition{{Group: group}}}).Validate())
+		require.NoError(t, (sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{{Group: group}}}).Validate())
 	}
 	for _, group := range []string{"", "other-app", "other-app.datasource.grafana.app", "nested.example-app.datasource.grafana.app", "example-app.datasource.grafana.app.evil", "example.grafana.app", "ext.grafana.app", ".ext.grafana.app", "*.ext.grafana.app", "UPPER.ext.grafana.app", "example.ext.grafana.app.evil", "a..ext.grafana.app"} {
 		t.Run(group, func(t *testing.T) {
-			require.Error(t, (sdkapi.PluginManifest{ID: "example-app", APIs: []sdkapi.GroupDefinition{{Group: group}}}).Validate())
+			require.Error(t, (sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{{Group: group}}}).Validate())
 		})
 	}
-	require.Error(t, (sdkapi.PluginManifest{}).Validate())
-	require.ErrorContains(t, (sdkapi.PluginManifest{ID: "example-app", APIs: []sdkapi.GroupDefinition{{Group: "example-app"}, {Group: "example-app"}}}).Validate(), "duplicate group")
-	require.Error(t, (sdkapi.PluginManifest{ID: "example-app", APIs: []sdkapi.GroupDefinition{{Group: "example-app", PreferredVersion: "missing"}}}).Validate())
+	require.Error(t, (sdkapp.PluginManifest{}).Validate())
+	require.ErrorContains(t, (sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{{Group: "example-app"}, {Group: "example-app"}}}).Validate(), "duplicate group")
+	require.Error(t, (sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{{Group: "example-app", PreferredVersion: "missing"}}}).Validate())
 }
 
 func TestReadManifestErrors(t *testing.T) {
 	raw, err := os.ReadFile("testdata/plugin.api.json")
 	require.NoError(t, err)
 	for _, tc := range []struct{ name, from, to, message string }{
-		{"plugin version", "api.grafana.app/v1alpha1", "api.grafana.app/v9", "unsupported PluginManifest apiVersion"},
+		{"plugin version", "app.grafana.app/v1alpha1", "app.grafana.app/v9", "unsupported PluginManifest apiVersion"},
 
 		{"plugin kind", "PluginManifest", "SomethingElse", "expected PluginManifest"},
 		{"manifest kind", "GroupDefinition", "SomethingElse", "expected GroupDefinition"},
@@ -65,13 +65,13 @@ func TestReadManifestErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			d, err := ReadPluginManifest(strings.NewReader(strings.ReplaceAll(string(raw), tc.from, tc.to)))
 			require.ErrorContains(t, err, tc.message)
-			require.Equal(t, sdkapi.PluginManifest{}, d)
+			require.Equal(t, sdkapp.PluginManifest{}, d)
 		})
 	}
 	for _, input := range []string{"", "null", "[]", "{}", string(raw) + "{}",
-		`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":null}`,
-		`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app"}}`,
-		`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[null]}}`,
+		`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":null}`,
+		`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app"}}`,
+		`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[null]}}`,
 	} {
 		_, err := ReadPluginManifest(strings.NewReader(input))
 		require.Error(t, err, input)
@@ -84,7 +84,7 @@ func TestRunRejectsManifestBeforeStartup(t *testing.T) {
 	setupTracer = func(string) (func(), error) { t.Fatal("invalid manifest reached startup"); return nil, nil }
 	closeErr := errors.New("cleanup")
 	err := (RunOpts{
-		Manifest: sdkapi.PluginManifest{ID: "example-app", APIs: []sdkapi.GroupDefinition{{Group: "foreign.grafana.app"}}},
+		Manifest: sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{{Group: "foreign.grafana.app"}}},
 		Close:    func() error { return closeErr },
 	}).Run()
 	require.ErrorContains(t, err, "must match plugin ID")
@@ -93,9 +93,9 @@ func TestRunRejectsManifestBeforeStartup(t *testing.T) {
 
 func TestReadManifestPreservesProxy(t *testing.T) {
 	const input = `{
-		"apiVersion":"api.grafana.app/v1alpha1", "kind":"PluginManifest",
+		"apiVersion":"app.grafana.app/v1alpha1", "kind":"PluginManifest",
 		"spec":{"id":"example-app","server":true,"apis":[{
-			"apiVersion":"api.grafana.app/v1alpha1","kind":"GroupDefinition",
+			"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition",
 			"spec":{"appName":"example-app","group":"example-app","versions":[{
 				"name":"v1","kinds":[],"openapi":{"paths":{"/proxy":{"post":{
 					"operationId":"proxy","responses":{"200":{"description":"OK"}},
@@ -121,41 +121,41 @@ func TestReadManifestPreservesProxy(t *testing.T) {
 func TestRunnableNames(t *testing.T) {
 	for _, name := range []string{"a", "0", "sync", "sync-data", "abcdefghijklmno"} {
 		t.Run(name, func(t *testing.T) {
-			require.NoError(t, (sdkapi.PluginManifest{ID: "example", Runnables: []sdkapi.Runnable{{Target: name}}}).Validate())
+			require.NoError(t, (sdkapp.PluginManifest{ID: "example", Runnables: []sdkapp.Runnable{{Target: name}}}).Validate())
 			_, err := selectRunners([]Runnable{testRunner{name: name}}, nil)
 			require.NoError(t, err)
 		})
 	}
 	for _, name := range []string{"", "abcdefghijklmnop", "all", "none", ".", "..", "../sync", "sync/job", `sync\job`, "Sync", "sync_job", "sync.job", "sync job", "sync,job", "-sync", "sync-", "同步", "sync\x00"} {
 		t.Run(name, func(t *testing.T) {
-			require.ErrorContains(t, (sdkapi.PluginManifest{ID: "example", Runnables: []sdkapi.Runnable{{Target: name}}}).Validate(), "invalid runnable target")
+			require.ErrorContains(t, (sdkapp.PluginManifest{ID: "example", Runnables: []sdkapp.Runnable{{Target: name}}}).Validate(), "invalid runnable target")
 			_, err := selectRunners([]Runnable{testRunner{name: name}}, nil)
 			require.ErrorContains(t, err, "invalid runner name")
 		})
 	}
-	require.ErrorContains(t, (sdkapi.PluginManifest{ID: "example", Runnables: []sdkapi.Runnable{{Target: "sync"}, {Target: "sync"}}}).Validate(), "duplicate runnable")
+	require.ErrorContains(t, (sdkapp.PluginManifest{ID: "example", Runnables: []sdkapp.Runnable{{Target: "sync"}, {Target: "sync"}}}).Validate(), "duplicate runnable")
 }
 
 func TestReadManifestCapabilities(t *testing.T) {
 	m, err := LoadPluginManifest("testdata/plugin.api.json")
 	require.NoError(t, err)
 	require.True(t, m.Server)
-	require.Equal(t, []sdkapi.Runnable{{Target: "sync", Description: "Synchronize remote data."}}, m.Runnables)
+	require.Equal(t, []sdkapp.Runnable{{Target: "sync", Description: "Synchronize remote data."}}, m.Runnables)
 	for _, value := range []string{`"true"`, `1`, `{}`} {
-		_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","apis":[],"server":` + value + `}}`))
+		_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","apis":[],"server":` + value + `}}`))
 		require.Error(t, err)
 	}
 }
 
 func TestRunnableTargetIsRequired(t *testing.T) {
-	_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
+	_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
 	require.ErrorContains(t, err, "unknown object member")
 }
 
 func TestRunnableDescriptionOptional(t *testing.T) {
-	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
 	require.NoError(t, err)
-	require.Equal(t, []sdkapi.Runnable{{Target: "worker"}}, manifest.Runnables)
+	require.Equal(t, []sdkapp.Runnable{{Target: "worker"}}, manifest.Runnables)
 }
 
 func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
@@ -171,34 +171,36 @@ func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 			if partial {
 				opts = append(opts, WithPartialRoutes(func(ManifestRouteProblem) { t.Error("structural errors must not be reported as skipped routes") }))
 			}
-			m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":`+spec+`}`), opts...)
+			m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":`+spec+`}`), opts...)
 			require.Error(t, err, spec)
-			require.Equal(t, sdkapi.PluginManifest{}, m)
+			require.Equal(t, sdkapp.PluginManifest{}, m)
 		}
 	}
 	for _, server := range []string{"false", "true"} {
-		m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example","apis":[],"server":` + server + `}}`))
+		m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example","apis":[],"server":` + server + `}}`))
 		require.NoError(t, err)
 		require.Equal(t, server == "true", m.Server)
 	}
 }
 
 func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
-	const valid = `{"apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[{"apiVersion":"GROUP_VERSION","kind":"GROUP_KIND","spec":{"group":"example-app","versions":[]}}]}}`
+	const valid = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[{"apiVersion":"GROUP_VERSION","kind":"GROUP_KIND","spec":{"group":"example-app","versions":[]}}]}}`
 	for _, tc := range []struct{ name, version, kind, message string }{
 		{"legacy kind", "apps.grafana.app/v1alpha2", "AppManifest", "expected GroupDefinition"},
 		{"legacy version", "apps.grafana.app/v1alpha2", "GroupDefinition", "unsupported GroupDefinition apiVersion"},
-		{"unknown version", "api.grafana.app/v9", "GroupDefinition", "unsupported GroupDefinition apiVersion"},
+		{"unknown version", "app.grafana.app/v9", "GroupDefinition", "unsupported GroupDefinition apiVersion"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := strings.NewReplacer("GROUP_VERSION", tc.version, "GROUP_KIND", tc.kind).Replace(valid)
 			got, err := ReadPluginManifest(strings.NewReader(input))
 			require.ErrorContains(t, err, tc.message)
-			require.Equal(t, sdkapi.PluginManifest{}, got)
+			require.Equal(t, sdkapp.PluginManifest{}, got)
 		})
 	}
-	input := strings.ReplaceAll(valid, "api.grafana.app/v1alpha1", "plugins.grafana.app/v1alpha1")
-	got, err := ReadPluginManifest(strings.NewReader(input))
-	require.ErrorContains(t, err, "unsupported PluginManifest apiVersion")
-	require.Equal(t, sdkapi.PluginManifest{}, got)
+	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app"} {
+		input := strings.ReplaceAll(valid, "app.grafana.app/v1alpha1", oldGroup+"/v1alpha1")
+		got, err := ReadPluginManifest(strings.NewReader(input))
+		require.ErrorContains(t, err, "unsupported PluginManifest apiVersion")
+		require.Equal(t, sdkapp.PluginManifest{}, got)
+	}
 }

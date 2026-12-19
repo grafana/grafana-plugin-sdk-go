@@ -2,7 +2,7 @@ package kinds
 
 pluginManifestDefinitionAPI: {
 	appName:       "plugin-manifest"
-	groupOverride: "api.grafana.app"
+	groupOverride: "app.grafana.app"
 	versions: v1alpha1: {
 		codegen: ts: enabled: false
 		kinds: [pluginManifest, groupDefinition]
@@ -58,7 +58,7 @@ pluginManifest: {
 }
 
 pluginManifestDefinition: {
-	id:     "api.grafana.app"
+	id:     "app.grafana.app"
 	server: false
-	apis: {"api.grafana.app": pluginManifestDefinitionAPI}
+	apis: {"app.grafana.app": pluginManifestDefinitionAPI}
 }

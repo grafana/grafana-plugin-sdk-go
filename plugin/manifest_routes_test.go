@@ -15,9 +15,9 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
 				paths = `{"/current":{"get":{"operationId":"current"}}}`
 			}
 			input := `{
-    "apiVersion":"api.grafana.app/v1alpha1","kind":"PluginManifest",
+    "apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest",
     "spec":{"id":"example-app","server":true,"apis":[{
-     "apiVersion":"api.grafana.app/v1alpha1","kind":"GroupDefinition",
+     "apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition",
      "spec":{"appName":"example-app","group":"example-app","versions":[{
       "name":"v1","served":true,
       "routes":{

@@ -16,8 +16,8 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/groupdefinition/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -203,7 +203,7 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	assert.NotContains(t, string(goFiles[0].Data), `"example.com/test/generated/external/v2"`)
 }
 
-func assertExternalRoutes(t *testing.T, versionRoutes sdkapi.ManifestVersionRoutes) {
+func assertExternalRoutes(t *testing.T, versionRoutes sdkapp.ManifestVersionRoutes) {
 	t.Helper()
 	cluster := versionRoutes.Cluster["/query"]
 	require.NotNil(t, cluster.Get)

@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/groupdefinition/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
@@ -309,7 +309,7 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 			assert.Equal(t, v1alpha1.GroupVersion.String(), manifest.APIVersion)
 			data, err := manifest.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			assert.Equal(t, map[string]sdkapi.ManifestResourceEmbed{"testkinds": {ReembedVersion: 1}}, data.Embed)
+			assert.Equal(t, map[string]sdkapp.ManifestResourceEmbed{"testkinds": {ReembedVersion: 1}}, data.Embed)
 			assert.Equal(t, 1, strings.Count(string(files[0].Data), "reembedVersion"))
 
 			foundEmbeddedKind := false
@@ -320,8 +320,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 					}
 					if version.Name != "v2" {
 						if version.Name == "v1" {
-							assert.Equal(t, &sdkapi.ManifestVersionKindEmbed{
-								Fields: []sdkapi.ManifestVersionKindEmbedField{{Name: "details", Path: "spec.stringField"}},
+							assert.Equal(t, &sdkapp.ManifestVersionKindEmbed{
+								Fields: []sdkapp.ManifestVersionKindEmbedField{{Name: "details", Path: "spec.stringField"}},
 							}, kind.Embed)
 						} else {
 							assert.Nil(t, kind.Embed)
@@ -333,8 +333,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 
 					foundEmbeddedKind = true
 					require.NotNil(t, kind.Embed)
-					assert.Equal(t, &sdkapi.ManifestVersionKindEmbed{
-						Fields: []sdkapi.ManifestVersionKindEmbedField{
+					assert.Equal(t, &sdkapp.ManifestVersionKindEmbed{
+						Fields: []sdkapp.ManifestVersionKindEmbedField{
 							{Name: "details", Path: "spec.unionNull.str"},
 						},
 					}, kind.Embed)
@@ -555,7 +555,7 @@ func TestManifestGoGenerator_RolesAreSorted(t *testing.T) {
 	require.NotEmpty(t, files)
 
 	manifest := string(files[0].Data)
-	idx := strings.Index(manifest, "Roles: map[string]sdkapi.ManifestRole{")
+	idx := strings.Index(manifest, "Roles: map[string]sdkapp.ManifestRole{")
 	if idx == -1 {
 		t.Skip("no Roles map found in generated manifest")
 	}

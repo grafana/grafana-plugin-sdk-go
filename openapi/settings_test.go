@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
-func settingsManifest(t *testing.T) sdkapi.GroupDefinition {
+func settingsManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
 	var object v1alpha2.AppManifestSpec
 	require.NoError(t, json.Unmarshal([]byte(`{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","health":{"endpoint":true},"plural":"Settings","resource":"app","scope":"Namespaced","schemas":{"Settings":{"type":"object","properties":{"spec":{"type":"object","required":["url"],"properties":{"url":{"type":"string","format":"uri"},"retries":{"type":"integer"}}}}}}}]}]}`), &object))
@@ -101,7 +101,7 @@ func TestAppSettingsSecureValues(t *testing.T) {
 		if schemaLess {
 			kind.Schema = nil
 		}
-		kind.SecureValues = []sdkapi.ManifestVersionKindSecureValue{{Key: "token", Description: "API token"}}
+		kind.SecureValues = []sdkapp.ManifestVersionKindSecureValue{{Key: "token", Description: "API token"}}
 		doc, err := Build(&m, "", BuildOptions{})
 		require.NoError(t, err)
 		secure := doc.Components.Schemas[settingsModel].Properties["secure"]

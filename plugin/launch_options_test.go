@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
@@ -40,9 +40,9 @@ func TestLaunchTargets(t *testing.T) {
 			var mu sync.Mutex
 			var called []string
 			closed := false
-			config := RunOpts{Manifest: sdkapi.PluginManifest{ID: "example"}, Close: func() error { closed = true; return nil }}
+			config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example"}, Close: func() error { closed = true; return nil }}
 			for _, name := range []string{"one", "two"} {
-				config.Manifest.Runnables = append(config.Manifest.Runnables, sdkapi.Runnable{Target: name})
+				config.Manifest.Runnables = append(config.Manifest.Runnables, sdkapp.Runnable{Target: name})
 				config.Runnables = append(config.Runnables, testRunner{name, func(context.Context) error {
 					mu.Lock()
 					defer mu.Unlock()

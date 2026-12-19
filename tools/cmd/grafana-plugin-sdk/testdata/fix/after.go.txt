@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -43,4 +43,4 @@ func run() error {
 	return plugin.RunOpts{Handlers: plugin.Handlers{CheckHealth: health{}}}.Run()
 }
 
-var version api.ManifestVersion
+var version app.ManifestVersion

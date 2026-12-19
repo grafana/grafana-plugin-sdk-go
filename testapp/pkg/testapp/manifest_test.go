@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 )
@@ -94,7 +94,7 @@ func TestLocalPluginManifest(t *testing.T) {
 	require.False(t, local.APIs[extension].Versions[0].Served)
 	local.APIs[extension].Versions[0].Rewrite = "changed"
 	local.Runnables[0].Description = "changed"
-	local.APIs[extension].Roles = map[string]sdkapi.ManifestRole{"changed": {}}
+	local.APIs[extension].Roles = map[string]sdkapp.ManifestRole{"changed": {}}
 	for i := range local.APIs[extension].Versions {
 		version := &local.APIs[extension].Versions[i]
 		for _, path := range version.OpenAPI.Paths {

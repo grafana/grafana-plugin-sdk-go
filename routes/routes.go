@@ -17,7 +17,7 @@ import (
 	authlib "github.com/grafana/authlib/types"
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
 )
 
@@ -33,21 +33,21 @@ const (
 	// ExtensionAuthzResource, ExtensionAuthzSubresource and ExtensionAuthzVerb
 	// declare, on an operation, the access check a request must pass. They are
 	// written by app-sdk codegen from a route's authz section.
-	ExtensionAuthzResource    = sdkapi.OpenAPIExtensionAuthzResource
-	ExtensionAuthzSubresource = sdkapi.OpenAPIExtensionAuthzSubresource
+	ExtensionAuthzResource    = sdkapp.OpenAPIExtensionAuthzResource
+	ExtensionAuthzSubresource = sdkapp.OpenAPIExtensionAuthzSubresource
 	ExtensionAuthzVerb        = "x-grafana-declared-authz-verb"
 
 	// ExtensionAllowMissingParent declares, on an operation of a route of an object, that the route
 	// is served even when no object is stored under the name in its path.
-	ExtensionAllowMissingParent = sdkapi.OpenAPIExtensionAllowMissingParent
+	ExtensionAllowMissingParent = sdkapp.OpenAPIExtensionAllowMissingParent
 
 	// ExtensionLongRunning declares, on an operation, that its requests may last as long as a
 	// watch, so the host's request timeout does not end them. Use [IsLongRunning] to read it.
-	ExtensionLongRunning = sdkapi.OpenAPIExtensionLongRunning
+	ExtensionLongRunning = sdkapp.OpenAPIExtensionLongRunning
 
 	// ExtensionProxy declares a ProxyTarget on an operation. It contains settings
 	// templates and must be removed from the publicly served OpenAPI document.
-	ExtensionProxy = sdkapi.OpenAPIExtensionProxy
+	ExtensionProxy = sdkapp.OpenAPIExtensionProxy
 
 	// NamespacedPrefix is the version-relative path namespaced routes mount
 	// under.
@@ -82,7 +82,7 @@ type Route struct {
 
 	// Kind is set for a subresource route of a single object of that kind, and
 	// Subresource is the part of the path below {name}.
-	Kind *sdkapi.ManifestVersionKind
+	Kind *sdkapp.ManifestVersionKind
 
 	// Path under the declared kind (eg /count)
 	Subresource string
@@ -133,7 +133,7 @@ func (p Problem) Error() string {
 }
 
 // Validate reports every problem in every version of a manifest.
-func Validate(manifest *sdkapi.GroupDefinition, opts Options) error {
+func Validate(manifest *sdkapp.GroupDefinition, opts Options) error {
 	if manifest == nil {
 		return nil
 	}
@@ -150,12 +150,12 @@ func Validate(manifest *sdkapi.GroupDefinition, opts Options) error {
 // Parse resolves the paths in a version's OpenAPI section, in path order. A
 // path that cannot be served is reported and left out, and of two paths
 // matching the same requests the first is kept.
-func Parse(version sdkapi.ManifestVersion, opts Options) ([]Route, []Problem) {
+func Parse(version sdkapp.ManifestVersion, opts Options) ([]Route, []Problem) {
 	reserved := map[string]bool{}
 	for _, name := range opts.ReservedResources {
 		reserved[strings.ToLower(name)] = true
 	}
-	kinds := map[string]*sdkapi.ManifestVersionKind{}
+	kinds := map[string]*sdkapp.ManifestVersionKind{}
 	for i := range version.Kinds {
 		// Resource is the path segment the kind is served under, and may
 		// differ from the lowercased Plural. Fall back to Plural for manifests
@@ -381,7 +381,7 @@ func probeFor(routes []Route) *http.ServeMux {
 
 // resolve decides what the route mounts under, returning why it cannot be
 // served if it would shadow something the server serves.
-func (r *Route) resolve(kinds map[string]*sdkapi.ManifestVersionKind, reserved map[string]bool) error {
+func (r *Route) resolve(kinds map[string]*sdkapp.ManifestVersionKind, reserved map[string]bool) error {
 	root, below, _ := strings.Cut(r.Path, "/")
 	// ServeMux unescapes literal segments before matching. Use the same
 	// interpretation for reservations so escaped aliases cannot shadow them.

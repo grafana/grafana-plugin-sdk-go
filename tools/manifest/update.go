@@ -9,8 +9,8 @@ import (
 	"os"
 	"path/filepath"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
-	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/appold"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
@@ -63,7 +63,7 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		if err := json.Unmarshal(spec["id"], &pluginID); err != nil {
 			return err
 		}
-		imported, err := appcompat.ImportAppManifests(sdkapi.PluginManifest{ID: pluginID}, bytes.NewReader(raw))
+		imported, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: pluginID}, bytes.NewReader(raw))
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}

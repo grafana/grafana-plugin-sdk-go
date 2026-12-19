@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 func TestRouteSchemaSet(t *testing.T) {
@@ -34,7 +34,7 @@ func TestRouteSchemaSet(t *testing.T) {
 	t.Run("version route schemas collide with kind route schemas", func(t *testing.T) {
 		set := newRouteSchemaSet()
 		require.NoError(t, set.add("kind Foo", "Message", str))
-		version := sdkapi.ManifestVersion{Name: "v1"}
+		version := sdkapp.ManifestVersion{Name: "v1"}
 		version.Routes.Schemas = map[string]spec.Schema{"Message": num} //nolint:staticcheck
 		err := buildVersionOpenAPI(&version, set)
 		require.Error(t, err)

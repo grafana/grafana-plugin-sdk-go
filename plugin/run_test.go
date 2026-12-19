@@ -16,7 +16,7 @@ import (
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
@@ -67,7 +67,7 @@ func TestRunDirectHandlers(t *testing.T) {
 		return want
 	}
 	err := RunOpts{
-		Manifest:  sdkapi.PluginManifest{ID: "example", Server: true, Runnables: []sdkapi.Runnable{{Target: "worker"}}, APIs: []sdkapi.GroupDefinition{{Group: "example.ext.grafana.app"}}},
+		Manifest:  sdkapp.PluginManifest{ID: "example", Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}}, APIs: []sdkapp.GroupDefinition{{Group: "example.ext.grafana.app"}}},
 		Runnables: []Runnable{runner},
 	}.Run()
 
@@ -109,7 +109,7 @@ func TestRunRegisterServices(t *testing.T) {
 				return want
 			}
 			err := RunOpts{
-				Manifest: sdkapi.PluginManifest{ID: "example", Server: true, APIs: []sdkapi.GroupDefinition{{Group: "example.ext.grafana.app"}}},
+				Manifest: sdkapp.PluginManifest{ID: "example", Server: true, APIs: []sdkapp.GroupDefinition{{Group: "example.ext.grafana.app"}}},
 				RegisterGRPCServices: func(server *grpc.Server, authentication auth.Settings) error {
 					got = authentication
 					healthpb.RegisterHealthServer(server, health.NewServer())
@@ -139,7 +139,7 @@ func TestRunRegisterServicesError(t *testing.T) {
 		return err
 	}
 	err := RunOpts{
-		Manifest:             sdkapi.PluginManifest{ID: "example", Server: true},
+		Manifest:             sdkapp.PluginManifest{ID: "example", Server: true},
 		RegisterGRPCServices: func(*grpc.Server, auth.Settings) error { return want },
 	}.Run()
 
@@ -195,7 +195,7 @@ func TestRunServerLifecycle(t *testing.T) {
 	}
 	go func() {
 		serverDone <- RunOpts{
-			Manifest: sdkapi.PluginManifest{ID: "test", Server: true, Runnables: []sdkapi.Runnable{{Target: "worker"}}},
+			Manifest: sdkapp.PluginManifest{ID: "test", Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}}},
 			Handlers: Handlers{
 				CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 					return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum()}.Build(), nil
@@ -315,7 +315,7 @@ func TestRunRunnerHealth(t *testing.T) {
 					}
 					return nil
 				}
-				opts := RunOpts{Manifest: sdkapi.PluginManifest{ID: "test", Server: true, Runnables: []sdkapi.Runnable{{Target: "worker"}, {Target: "other"}}}, Runnables: runners}
+				opts := RunOpts{Manifest: sdkapp.PluginManifest{ID: "test", Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}, {Target: "other"}}}, Runnables: runners}
 				if !processHealthy {
 					opts.Healthy = func(ctx context.Context) error {
 						require.Same(t, t.Context(), ctx)
@@ -346,10 +346,10 @@ func TestRunnerHealthErrors(t *testing.T) {
 
 func TestManifestGroups(t *testing.T) {
 	require.Empty(t, manifestGroups(nil))
-	manifests := []sdkapi.GroupDefinition{
-		{Group: "first.ext.grafana.app", ExtraPermissions: &sdkapi.Permissions{
-			AccessKinds:          []sdkapi.KindPermission{{Group: "shared.app"}},
-			DelegatedAccessKinds: []sdkapi.KindPermission{{Group: "delegated.app"}},
+	manifests := []sdkapp.GroupDefinition{
+		{Group: "first.ext.grafana.app", ExtraPermissions: &sdkapp.Permissions{
+			AccessKinds:          []sdkapp.KindPermission{{Group: "shared.app"}},
+			DelegatedAccessKinds: []sdkapp.KindPermission{{Group: "delegated.app"}},
 		}},
 		{Group: "second.ext.grafana.app"},
 	}
@@ -372,7 +372,7 @@ func TestRunNamedTargets(t *testing.T) {
 				t.Setenv(string(env.AppTarget), TargetAll)
 			}
 			var called atomic.Int32
-			err := RunOpts{Manifest: sdkapi.PluginManifest{ID: "test", Server: true, Runnables: []sdkapi.Runnable{{Target: "worker"}, {Target: "other"}}}, Runnables: []Runnable{
+			err := RunOpts{Manifest: sdkapp.PluginManifest{ID: "test", Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}, {Target: "other"}}}, Runnables: []Runnable{
 				testRunner{"worker", func(context.Context) error { called.Add(1); return nil }},
 				testRunner{"other", func(context.Context) error { t.Error("unselected runner started"); return nil }},
 			}}.Run(options...)
@@ -443,7 +443,7 @@ func TestRunCleansUpTracingOnAuthenticationFailure(t *testing.T) {
 	setupTracer = func(string) (func(), error) {
 		return func() { cleaned = true }, nil
 	}
-	require.Error(t, RunOpts{Manifest: sdkapi.PluginManifest{ID: "test", Server: true}}.Run())
+	require.Error(t, RunOpts{Manifest: sdkapp.PluginManifest{ID: "test", Server: true}}.Run())
 	require.True(t, cleaned)
 }
 
@@ -470,15 +470,15 @@ func TestRunOwnsCleanup(t *testing.T) {
 				return runErr
 			}
 			run = func(f func(context.Context) error) error { return f(t.Context()) }
-			config := RunOpts{Manifest: sdkapi.PluginManifest{ID: "test", Server: true}, Close: func() error { events = append(events, "close"); return closeErr }}
+			config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "test", Server: true}, Close: func() error { events = append(events, "close"); return closeErr }}
 			var options []LaunchOption
 			switch mode {
 			case "server":
-				config.Manifest.Runnables = []sdkapi.Runnable{{Target: "worker"}}
+				config.Manifest.Runnables = []sdkapp.Runnable{{Target: "worker"}}
 				config.Runnables = []Runnable{testRunner{"worker", func(ctx context.Context) error { <-ctx.Done(); events = append(events, "runner"); return ctx.Err() }}}
 			case "runner":
 				options = []LaunchOption{WithTargets("worker")}
-				config.Manifest.Runnables = []sdkapi.Runnable{{Target: "worker"}}
+				config.Manifest.Runnables = []sdkapp.Runnable{{Target: "worker"}}
 				config.Runnables = []Runnable{testRunner{"worker", func(context.Context) error { events = append(events, "runner"); return runErr }}}
 			case "targets":
 				options = []LaunchOption{WithTargets("missing")}
@@ -537,7 +537,7 @@ func TestRunConfiguration(t *testing.T) {
 			err := Run(func() (RunOpts, error) {
 				calls++
 				return RunOpts{
-					Manifest:  sdkapi.PluginManifest{ID: "test", Server: true, Runnables: []sdkapi.Runnable{{Target: "worker"}}},
+					Manifest:  sdkapp.PluginManifest{ID: "test", Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}}},
 					Runnables: []Runnable{testRunner{"worker", func(context.Context) error { runs++; return nil }}},
 					Close:     func() error { closes++; return nil },
 				}, nil
@@ -616,7 +616,7 @@ func TestRunManifestImplementationMismatch(t *testing.T) {
 		{"conversion", RunOpts{Handlers: Handlers{Conversion: &pluginproto.UnimplementedConversionServiceServer{}}}, "manifest.server"},
 		{"extra services", RunOpts{RegisterGRPCServices: func(*grpc.Server, auth.Settings) error { return nil }}, "manifest.server"},
 		{"undeclared runner", RunOpts{Runnables: []Runnable{testRunner{name: "worker"}}}, "not declared"},
-		{"missing implementation", RunOpts{Manifest: sdkapi.PluginManifest{Runnables: []sdkapi.Runnable{{Target: "worker"}}}}, "no implementation"},
+		{"missing implementation", RunOpts{Manifest: sdkapp.PluginManifest{Runnables: []sdkapp.Runnable{{Target: "worker"}}}}, "no implementation"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(string(env.AppTarget), "all")
@@ -639,9 +639,9 @@ func TestRunWithoutServer(t *testing.T) {
 	t.Setenv(string(env.AppTarget), "all")
 	for _, withTask := range []bool{true, false} {
 		calls := 0
-		config := RunOpts{Manifest: sdkapi.PluginManifest{ID: "example"}}
+		config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example"}}
 		if withTask {
-			config.Manifest.Runnables = []sdkapi.Runnable{{Target: "worker", Description: "Do background work."}}
+			config.Manifest.Runnables = []sdkapp.Runnable{{Target: "worker", Description: "Do background work."}}
 			config.Runnables = []Runnable{testRunner{"worker", func(context.Context) error { calls++; return nil }}}
 		}
 		require.NoError(t, config.Run())
@@ -660,11 +660,11 @@ func TestRunChecksUnselectedRunnableTargets(t *testing.T) {
 	run = func(func(context.Context) error) error { t.Fatal("invalid configuration started runnable"); return nil }
 	for _, declaredOnly := range []bool{true, false} {
 		config := RunOpts{
-			Manifest:  sdkapi.PluginManifest{ID: "example", Runnables: []sdkapi.Runnable{{Target: "worker"}}},
+			Manifest:  sdkapp.PluginManifest{ID: "example", Runnables: []sdkapp.Runnable{{Target: "worker"}}},
 			Runnables: []Runnable{testRunner{name: "worker"}},
 		}
 		if declaredOnly {
-			config.Manifest.Runnables = append(config.Manifest.Runnables, sdkapi.Runnable{Target: "other"})
+			config.Manifest.Runnables = append(config.Manifest.Runnables, sdkapp.Runnable{Target: "other"})
 		} else {
 			config.Runnables = append(config.Runnables, testRunner{name: "other"})
 		}

@@ -161,14 +161,14 @@ func newAppSDKSource() *source {
 		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
-		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated LocalPluginManifest(). API groups are api.GroupDefinition values in Manifest.APIs."
+		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated LocalPluginManifest(). API groups are app.GroupDefinition values in Manifest.APIs."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
 		noCRDs      = "CRDs are not in v3."
 		idToken     = "Removed: the caller is in the context (`types.AuthInfoFrom(ctx)`), and `grafanaclient` exchanges tokens for outgoing calls."
 	)
 
 	packages := []Rule{
-		moved("/app", "/api", "#imports"),
+		moved("/app", "/app", "#imports"),
 		rule(p+"/app/appmanifest/v1alpha1", ActionMissing, "AppManifest `v1alpha1` is not in v3. Use `v1alpha2`.", "#not-in-v3"),
 		moved("/app/appmanifest/v1alpha2", "/apis/appmanifest/v1alpha2", "#imports"),
 		moved("/app/manifestdata", "/apis/manifestdata", "#imports"),
@@ -224,7 +224,7 @@ func newAppSDKSource() *source {
 		rule(p+"/operator.NewListerWatcher", ActionStay, noOperator, "#not-in-v3"),
 
 		// App wiring.
-		{Name: p + "/app.ManifestData", To: v3Path + "/api.GroupDefinition", Action: ActionMove, Guide: "#api-definitions-and-legacy-manifests"},
+		{Name: p + "/app.ManifestData", To: v3Path + "/app.GroupDefinition", Action: ActionMove, Guide: "#api-definitions-and-legacy-manifests"},
 		rule(p+"/app.Manifest", ActionManual, manifestLoc, "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.NewEmbeddedManifest", ActionManual, manifestLoc, "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.Config", ActionManual, noApp, "#imports"),
@@ -244,13 +244,13 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`api.PluginManifest`). Load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`; owned groups must equal the ID or end in .ext.grafana.app.", "#background-work-and-health"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`app.PluginManifest`). Load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`; owned groups must equal the ID or end in .ext.grafana.app.", "#background-work-and-health"),
 		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error). Set RunOpts.Manifest to the plugin manifest (load with WithPartialRoutes(report) to omit invalid routes with diagnostics), with Server true for handlers and Runnables matching background tasks; use opts.Run() for an already-built configuration.", "#what-changes"),
 		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
 		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by configure. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
 		rule(p+"/plugin.EnvVarTarget", ActionManual, "Pass `plugin.WithTargets(...)` to `plugin.Run` or `opts.Run`, or set `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
-		symbolMove("/plugin.TokenExchangeAudiences", "/api.TokenExchangeAudiences", "#imports"),
+		symbolMove("/plugin.TokenExchangeAudiences", "/app.TokenExchangeAudiences", "#imports"),
 		rule(p+"/plugin.NewLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),
 		rule(p+"/plugin.PluginLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),
 		rule(p+"/plugin.WithAppFunc", ActionManual, "Move the v2 handlers to routes and a v3 health check.", "#imports"),

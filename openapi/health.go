@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
@@ -13,7 +13,7 @@ import (
 
 // addKindHealth publishes the diagnostics response envelope with kind-specific
 // details. The host invokes CheckHealth; this is not a custom RouteHandler route.
-func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapi.ManifestVersionKind) error {
+func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ManifestVersionKind) error {
 	item := resourcePath(kind) + "/{name}"
 	if isAppSettings(kind) {
 		item = resourcePath(kind) + "/instance"
@@ -24,7 +24,7 @@ func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapi.
 	}
 	prefix := group + "." + version
 	gvk := schema.GroupVersionKind{Group: group, Version: version, Kind: kind.Kind}
-	detailsName := sdkapi.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)("HealthCheckDetails")
+	detailsName := sdkapp.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)("HealthCheckDetails")
 	declared := kind.Health != nil && kind.Health.Details != nil
 	if !declared && isPluginSettings(kind) {
 		// Keep Grafana's untyped health contract when no details schema is declared.
@@ -38,7 +38,7 @@ func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapi.
 		if _, ok := components.Schemas["HealthCheckDetails"]; !ok {
 			return fmt.Errorf("health.details for %s must contain HealthCheckDetails", kind.Kind)
 		}
-		refKey := sdkapi.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)
+		refKey := sdkapp.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)
 		healthRefKey := func(name string) string {
 			if name == "HealthCheckDetails" {
 				return detailsName

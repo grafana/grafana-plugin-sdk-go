@@ -57,6 +57,9 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `api`, `apis/api/groupdefinition/v1alpha1`, `apis/api/pluginmanifest/v1alpha1`, `apis/api/manifestdata` | **fix:** use `app` and the corresponding `apis/app/...` paths. Permanent declarations now live in `app`; regenerate code. | Pending |
+| `app.ImportAppManifests`, `app.ExportAppManifests` | Use `appold.ImportAppManifests` and `appold.ExportAppManifests`. These temporary helpers will move to app-sdk. Forwarders at `app` would create an import cycle with the permanent declarations. | Pending |
+| `api.grafana.app/v1alpha1` documents | Regenerate PluginManifest and GroupDefinition documents as `app.grafana.app/v1alpha1`. The file remains `plugin.api.json`; legacy AppManifest documents still use `apps.grafana.app/v1alpha2`. | Pending |
 | `app` declaration types and helpers | **fix:** use `api` for unchanged names, such as `ManifestVersion` and `TokenExchangeAudiences`. `app` now holds temporary AppManifest compatibility, planned to move to app-sdk. | `3f76e7a6` |
 | `app.APIDefinition`, `plugin.Manifest`, `plugin.ManifestRunnable`, `plugin.Permission` | `api.GroupDefinition`, `api.PluginManifest`, `api.Runnable`, `api.Permission`. Regenerate `LocalPluginManifest()`. | `3f76e7a6` |
 | Manifest conversion and writing methods | Use `app.ImportAppManifests(manifest, readers...)`, `app.ExportAppManifests(manifest)`, `plugin.WritePluginManifest(manifest, writer)`, and `plugin.ValidatePluginJSON(manifest, reader)`. | `3f76e7a6` |

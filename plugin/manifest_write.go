@@ -6,16 +6,16 @@ import (
 	"fmt"
 	"io"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
-	groupv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/groupdefinition/v1alpha1"
+	groupv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/api/pluginmanifest/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 )
 
 // WritePluginManifest writes m as a versioned PluginManifest containing GroupDefinitions.
 // Validate and convert the complete manifest before writing anything.
-func WritePluginManifest(m sdkapi.PluginManifest, w io.Writer) error {
+func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}

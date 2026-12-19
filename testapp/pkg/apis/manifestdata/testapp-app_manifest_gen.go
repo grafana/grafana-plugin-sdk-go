@@ -9,45 +9,45 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 )
 
 var (
 	rawSchemaTestappAppSettingsv1         = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Settings":{"properties":{"secure":{"type":"object","properties":{"apiToken":{"description":"API token used by Grafana Router for upstream requests.","allOf":[{"$ref":"#/components/schemas/com.github.grafana.grafana-app-sdk.resource.InlineSecureValue"}]}},"additionalProperties":false},"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"com.github.grafana.grafana-app-sdk.resource.InlineSecureValue":{"type":"object","oneOf":[{"required":["create"]},{"required":["name"]},{"required":["remove"]}],"not":{"required":["description"],"not":{"required":["create"]}},"properties":{"create":{"description":"Plaintext value to create in the secret service. Used only in create or update requests.","type":"string","maxLength":24576,"minLength":1},"description":{"description":"Optional description for a newly created secret. Only valid when create is set.","type":"string"},"name":{"description":"Reference to an existing value in the secret service.","type":"string","maxLength":253,"minLength":1},"remove":{"description":"Remove this entry from the secure value map, deleting the secret if it is owned by this resource.","type":"boolean"}},"additionalProperties":false},"spec":{"additionalProperties":false,"properties":{"endpoint":{"description":"The service the plugin connects to. These fields live directly in spec.","type":"string"},"retries":{"minimum":0,"type":"integer"}},"required":["endpoint"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaTestappAppSettingsv1     sdkapi.VersionSchema
+	versionSchemaTestappAppSettingsv1     sdkapp.VersionSchema
 	_                                     = json.Unmarshal(rawSchemaTestappAppSettingsv1, &versionSchemaTestappAppSettingsv1, jsonv1.DefaultOptionsV1())
 	rawHealthDetailsTestappAppSettingsv1  = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false}}`)
-	healthDetailsTestappAppSettingsv1     sdkapi.VersionSchema
+	healthDetailsTestappAppSettingsv1     sdkapp.VersionSchema
 	_                                     = json.Unmarshal(rawHealthDetailsTestappAppSettingsv1, &healthDetailsTestappAppSettingsv1, jsonv1.DefaultOptionsV1())
 	rawSchemaTestappAppWidgetv1           = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Widget":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"spec":{"additionalProperties":false,"properties":{"size":{"enum":["small","medium","large"],"type":"string"},"tags":{"items":{"type":"string"},"type":"array"},"title":{"type":"string"}},"required":["title","size"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"observedGeneration":{"description":"observedGeneration is the generation the app last saw.","type":"integer"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaTestappAppWidgetv1       sdkapi.VersionSchema
+	versionSchemaTestappAppWidgetv1       sdkapp.VersionSchema
 	_                                     = json.Unmarshal(rawSchemaTestappAppWidgetv1, &versionSchemaTestappAppWidgetv1, jsonv1.DefaultOptionsV1())
 	rawSchemaTestappAppWidgetv1alpha1     = []byte(`{"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"Widget":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"spec":{"additionalProperties":false,"properties":{"size":{"description":"size is in centimeters.","type":"integer"},"title":{"type":"string"}},"required":["title","size"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaTestappAppWidgetv1alpha1 sdkapi.VersionSchema
+	versionSchemaTestappAppWidgetv1alpha1 sdkapp.VersionSchema
 	_                                     = json.Unmarshal(rawSchemaTestappAppWidgetv1alpha1, &versionSchemaTestappAppWidgetv1alpha1, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestDataTestappApp = sdkapi.GroupDefinition{
+var appManifestDataTestappApp = sdkapp.GroupDefinition{
 	AppName:          "testapp-app",
 	AppDisplayName:   "testapp-app",
 	Group:            "testapp-app",
 	PreferredVersion: "v1",
-	Versions: []sdkapi.ManifestVersion{
+	Versions: []sdkapp.ManifestVersion{
 		{
 			Name:   "v1",
 			Served: true,
-			Kinds: []sdkapi.ManifestVersionKind{
+			Kinds: []sdkapp.ManifestVersionKind{
 				{
 					Kind:       "Settings",
 					Plural:     "Settings",
 					Resource:   "app",
 					Scope:      "Namespaced",
 					Conversion: false,
-					Health:     &sdkapi.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppSettingsv1},
+					Health:     &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppSettingsv1},
 					Schema:     &versionSchemaTestappAppSettingsv1,
-					SecureValues: []sdkapi.ManifestVersionKindSecureValue{
+					SecureValues: []sdkapp.ManifestVersionKindSecureValue{
 						{Key: "apiToken", Description: "API token used by Grafana Router for upstream requests."},
 					},
 					Routes: map[string]spec3.PathProps{
@@ -191,17 +191,17 @@ var appManifestDataTestappApp = sdkapi.GroupDefinition{
 					Resource:   "widgets",
 					Scope:      "Namespaced",
 					Conversion: true,
-					Admission: &sdkapi.AdmissionCapabilities{
-						Validation: &sdkapi.ValidationCapability{
-							Operations: []sdkapi.AdmissionOperation{
-								sdkapi.AdmissionOperationCreate,
-								sdkapi.AdmissionOperationUpdate,
+					Admission: &sdkapp.AdmissionCapabilities{
+						Validation: &sdkapp.ValidationCapability{
+							Operations: []sdkapp.AdmissionOperation{
+								sdkapp.AdmissionOperationCreate,
+								sdkapp.AdmissionOperationUpdate,
 							},
 						},
-						Mutation: &sdkapi.MutationCapability{
-							Operations: []sdkapi.AdmissionOperation{
-								sdkapi.AdmissionOperationCreate,
-								sdkapi.AdmissionOperationUpdate,
+						Mutation: &sdkapp.MutationCapability{
+							Operations: []sdkapp.AdmissionOperation{
+								sdkapp.AdmissionOperationCreate,
+								sdkapp.AdmissionOperationUpdate,
 							},
 						},
 					},
@@ -261,8 +261,8 @@ var appManifestDataTestappApp = sdkapi.GroupDefinition{
 					},
 				},
 			},
-			OpenAPI: func() sdkapi.ManifestVersionOpenAPI {
-				var openAPI sdkapi.ManifestVersionOpenAPI
+			OpenAPI: func() sdkapp.ManifestVersionOpenAPI {
+				var openAPI sdkapp.ManifestVersionOpenAPI
 				if err := json.Unmarshal([]byte("{\"paths\":{\"/namespaces/{namespace}/app/{name}/proxy/something\":{\"get\":{\"operationId\":\"proxySettingsGetSomething\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":true}}}}},\"x-grafana-proxy\":{\"headers\":[{\"content\":\"application/json\",\"name\":\"Accept\"},{\"content\":\"Bearer {{.SecureJsonData.apiToken}}\",\"name\":\"Authorization\"}],\"reqRole\":\"Viewer\",\"url\":\"{{.JsonData.endpoint}}/status\",\"urlParams\":[{\"content\":\"testapp\",\"name\":\"source\"}]}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test\":{\"get\":{\"operationId\":\"getSettingsResourceTest\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"url\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test/{path:*}\":{\"get\":{\"operationId\":\"getSettingsResourceTestWithPath\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/widgets/{name}/describe\":{\"get\":{\"summary\":\"Describes a widget in one sentence.\",\"operationId\":\"describeWidget\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"description\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"description\":{\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]}}}"), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
 					panic(err)
 				}
@@ -273,7 +273,7 @@ var appManifestDataTestappApp = sdkapi.GroupDefinition{
 		{
 			Name:   "v1alpha1",
 			Served: true,
-			Kinds: []sdkapi.ManifestVersionKind{
+			Kinds: []sdkapp.ManifestVersionKind{
 				{
 					Kind:       "Widget",
 					Plural:     "Widgets",
@@ -285,11 +285,11 @@ var appManifestDataTestappApp = sdkapi.GroupDefinition{
 			},
 		},
 	},
-	Roles: map[string]sdkapi.ManifestRole{
+	Roles: map[string]sdkapp.ManifestRole{
 		"testapp-app:admin": {
 			Title:       "testapp-app Admin",
 			Description: "Allows all actions on Settings and Widgets",
-			Kinds: []sdkapi.ManifestRoleKind{
+			Kinds: []sdkapp.ManifestRoleKind{
 				{
 					Kind:          "Settings",
 					PermissionSet: new("admin"),
@@ -304,7 +304,7 @@ var appManifestDataTestappApp = sdkapi.GroupDefinition{
 		"testapp-app:editor": {
 			Title:       "testapp-app Editor",
 			Description: "Create, Read, Update, and Delete Settings and Widgets",
-			Kinds: []sdkapi.ManifestRoleKind{
+			Kinds: []sdkapp.ManifestRoleKind{
 				{
 					Kind:          "Settings",
 					PermissionSet: new("editor"),
@@ -319,7 +319,7 @@ var appManifestDataTestappApp = sdkapi.GroupDefinition{
 		"testapp-app:reader": {
 			Title:       "testapp-app Reader",
 			Description: "Read Settings and Widgets",
-			Kinds: []sdkapi.ManifestRoleKind{
+			Kinds: []sdkapp.ManifestRoleKind{
 				{
 					Kind:          "Settings",
 					PermissionSet: new("viewer"),
@@ -332,7 +332,7 @@ var appManifestDataTestappApp = sdkapi.GroupDefinition{
 			Routes: []string{},
 		},
 	},
-	RoleBindings: &sdkapi.ManifestRoleBindings{
+	RoleBindings: &sdkapp.ManifestRoleBindings{
 		Viewer: []string{
 			"testapp-app:reader",
 		},

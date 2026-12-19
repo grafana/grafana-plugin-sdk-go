@@ -1,5 +1,5 @@
 {
-  "apiVersion": "api.grafana.app/v1alpha1",
+  "apiVersion": "app.grafana.app/v1alpha1",
   "kind": "PluginManifest",
   "spec": {
     "id": "example-app",
@@ -9,7 +9,7 @@
     "version": "1.2.3",
     "apis": [
       {
-        "apiVersion": "api.grafana.app/v1alpha1",
+        "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "spec": {
           "appName": "example-app",
@@ -19,7 +19,7 @@
         }
       },
       {
-        "apiVersion": "api.grafana.app/v1alpha1",
+        "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "spec": {
           "appName": "example-app",

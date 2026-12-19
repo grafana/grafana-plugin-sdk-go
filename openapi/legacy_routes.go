@@ -6,15 +6,15 @@ import (
 	"maps"
 	"strings"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
 const namespacedRoutePrefix = "/namespaces/{namespace}"
 
-func migrateVersionRoutes(version *sdkapi.ManifestVersion) {
+func migrateVersionRoutes(version *sdkapp.ManifestVersion) {
 	legacy := version.Routes                        //nolint:staticcheck // SA1019: this is where the deprecated routes are migrated.
-	version.Routes = sdkapi.ManifestVersionRoutes{} //nolint:staticcheck // SA1019: as above.
+	version.Routes = sdkapp.ManifestVersionRoutes{} //nolint:staticcheck // SA1019: as above.
 	kindRoutes := make([]map[string]spec3.PathProps, len(version.Kinds))
 	for i := range version.Kinds {
 		kindRoutes[i] = version.Kinds[i].Routes

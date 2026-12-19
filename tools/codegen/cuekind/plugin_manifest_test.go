@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 
 	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/require"
@@ -40,13 +40,13 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "sample", manifest.ID)
 	require.True(t, manifest.Server)
-	require.Equal(t, []sdkapi.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
+	require.Equal(t, []sdkapp.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
 	require.Len(t, manifest.APIs, 1)
 	require.Equal(t, "sample.ext.grafana.app", manifest.APIs[0].Group)
 	require.Contains(t, string(raw), `"kind": "PluginManifest"`)
-	require.Contains(t, string(raw), `"apiVersion": "api.grafana.app/v1alpha1"`)
+	require.Contains(t, string(raw), `"apiVersion": "app.grafana.app/v1alpha1"`)
 	require.Contains(t, string(raw), `"kind": "GroupDefinition"`)
-	require.Contains(t, string(raw), `"apiVersion": "api.grafana.app/v1alpha1"`)
+	require.Contains(t, string(raw), `"apiVersion": "app.grafana.app/v1alpha1"`)
 }
 
 func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
@@ -54,7 +54,7 @@ func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
 		"array":              strings.Replace(samplePlugin, `apis: {"sample.ext.grafana.app": {v1: kinds: []}}`, `apis: [{appName: "sample", versions: v1: kinds: []}]`, 1),
 		"group conflict":     strings.Replace(samplePlugin, `{v1: kinds: []}`, `{appName: "sample", groupOverride: "other.ext.grafana.app", versions: v1: kinds: []}`, 1),
 		"old root":           `plugin: {appName: "sample", versions: v1: kinds: []}`,
-		"wire envelope":      `plugin: {apiVersion: "api.grafana.app/v1alpha1", kind: "PluginManifest", spec: {id: "sample", server: true, apis: []}}`,
+		"wire envelope":      `plugin: {apiVersion: "app.grafana.app/v1alpha1", kind: "PluginManifest", spec: {id: "sample", server: true, apis: []}}`,
 		"missing server":     strings.Replace(samplePlugin, "server: true", "", 1),
 		"missing APIs":       strings.Replace(samplePlugin, `apis: {"sample.ext.grafana.app": {v1: kinds: []}}`, "", 1),
 		"unknown property":   strings.Replace(samplePlugin, "server: true", "server: true, typo: true", 1),

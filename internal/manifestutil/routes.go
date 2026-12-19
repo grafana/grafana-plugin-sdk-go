@@ -6,15 +6,15 @@ import (
 
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // NormalizeRoutes follows Grafana's deprecated-route migration:
 // existing OpenAPI paths are authoritative; otherwise move legacy routes and
 // schemas into OpenAPI, with existing component schemas taking precedence.
-func NormalizeRoutes(version *sdkapi.ManifestVersion) {
+func NormalizeRoutes(version *sdkapp.ManifestVersion) {
 	legacy := version.Routes                        //nolint:staticcheck // Normalize deprecated input at the loader boundary.
-	version.Routes = sdkapi.ManifestVersionRoutes{} //nolint:staticcheck // Clear deprecated input after conversion.
+	version.Routes = sdkapp.ManifestVersionRoutes{} //nolint:staticcheck // Clear deprecated input after conversion.
 	kindRoutes := make([]map[string]spec3.PathProps, len(version.Kinds))
 	for i := range version.Kinds {
 		kindRoutes[i] = version.Kinds[i].Routes

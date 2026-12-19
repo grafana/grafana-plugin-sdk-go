@@ -14,41 +14,41 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // ToManifestData is a function which converts this specific version of the AppManifestSpec (v1alpha2)
-// to the generic sdkapi.GroupDefinition type for temporary import into a sdkapi.PluginManifest.
+// to the generic sdkapp.GroupDefinition type for temporary import into a sdkapp.PluginManifest.
 // nolint:gocognit,funlen,gocyclo
-func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
-	data := sdkapi.GroupDefinition{
+func (s *AppManifestSpec) ToManifestData() (sdkapp.GroupDefinition, error) {
+	data := sdkapp.GroupDefinition{
 		AppName:        s.AppName,
 		AppDisplayName: s.AppDisplayName,
 		Group:          s.Group,
-		Versions:       make([]sdkapi.ManifestVersion, len(s.Versions)),
+		Versions:       make([]sdkapp.ManifestVersion, len(s.Versions)),
 	}
 	if s.Embed != nil {
-		data.Embed = make(map[string]sdkapi.ManifestResourceEmbed, len(s.Embed))
+		data.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(s.Embed))
 		for r, embed := range s.Embed {
-			data.Embed[r] = sdkapi.ManifestResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
+			data.Embed[r] = sdkapp.ManifestResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
 		}
 	}
 	// Versions
 	for idx, version := range s.Versions {
-		v := sdkapi.ManifestVersion{
+		v := sdkapp.ManifestVersion{
 			Name:   version.Name,
 			Served: true,
-			Kinds:  make([]sdkapi.ManifestVersionKind, len(version.Kinds)),
+			Kinds:  make([]sdkapp.ManifestVersionKind, len(version.Kinds)),
 		}
 		if version.Rewrite != nil {
 			if version.Served != nil || len(version.Kinds) > 0 || version.Routes != nil || version.Openapi != nil {
-				return sdkapi.GroupDefinition{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
+				return sdkapp.GroupDefinition{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
 			}
 			if *version.Rewrite == "" {
-				return sdkapi.GroupDefinition{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
+				return sdkapp.GroupDefinition{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
 			}
-			data.Versions[idx] = sdkapi.ManifestVersion{Name: version.Name, Rewrite: *version.Rewrite}
+			data.Versions[idx] = sdkapp.ManifestVersion{Name: version.Name, Rewrite: *version.Rewrite}
 			continue
 		}
 		if version.Served != nil {
@@ -56,7 +56,7 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 		}
 
 		for kidx, kind := range version.Kinds {
-			k := sdkapi.ManifestVersionKind{
+			k := sdkapp.ManifestVersionKind{
 				Kind:             kind.Kind,
 				Plural:           kind.Kind + "s",
 				Resource:         strings.ToLower(kind.Kind) + "s",
@@ -68,20 +68,20 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 			}
 			k.FolderScoped = kind.FolderScoped
 			if kind.Query != nil {
-				k.Query = &sdkapi.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
+				k.Query = &sdkapp.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
 			}
 			if kind.Health != nil {
-				k.Health = &sdkapi.ManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
+				k.Health = &sdkapp.ManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
 				if kind.Health.Details != nil {
 					var err error
-					k.Health.Details, err = sdkapi.VersionSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
+					k.Health.Details, err = sdkapp.VersionSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
 					if err != nil {
-						return sdkapi.GroupDefinition{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
+						return sdkapp.GroupDefinition{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
 					}
 				}
 			}
 			if kind.Storage != nil {
-				k.Storage = &sdkapi.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
+				k.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
 			}
 			k.FixedNames = slices.Clone(kind.FixedNames)
 			k.NamingStrategy = namingStrategyToManifestData(kind.NamingStrategy)
@@ -97,30 +97,30 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 			}
 			// Admission
 			if kind.Admission != nil {
-				adm := sdkapi.AdmissionCapabilities{}
+				adm := sdkapp.AdmissionCapabilities{}
 				if kind.Admission.Validation != nil {
-					adm.Validation = &sdkapi.ValidationCapability{
-						Operations: make([]sdkapi.AdmissionOperation, len(kind.Admission.Validation.Operations)),
+					adm.Validation = &sdkapp.ValidationCapability{
+						Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Validation.Operations)),
 					}
 					for oidx, op := range kind.Admission.Validation.Operations {
-						adm.Validation.Operations[oidx] = sdkapi.AdmissionOperation(op) // TODO: make this case-insensitive?
+						adm.Validation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
 					}
 				}
 				if kind.Admission.Mutation != nil {
-					adm.Mutation = &sdkapi.MutationCapability{
-						Operations: make([]sdkapi.AdmissionOperation, len(kind.Admission.Mutation.Operations)),
+					adm.Mutation = &sdkapp.MutationCapability{
+						Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Mutation.Operations)),
 					}
 					for oidx, op := range kind.Admission.Mutation.Operations {
-						adm.Mutation.Operations[oidx] = sdkapi.AdmissionOperation(op) // TODO: make this case-insensitive?
+						adm.Mutation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
 					}
 				}
 				k.Admission = &adm
 			}
 			// PrinterColumns
 			if kind.AdditionalPrinterColumns != nil {
-				k.AdditionalPrinterColumns = make([]sdkapi.ManifestVersionKindAdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
+				k.AdditionalPrinterColumns = make([]sdkapp.ManifestVersionKindAdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
 				for i, col := range kind.AdditionalPrinterColumns {
-					translated := sdkapi.ManifestVersionKindAdditionalPrinterColumn{
+					translated := sdkapp.ManifestVersionKindAdditionalPrinterColumn{
 						Name:     col.Name,
 						Type:     col.Type,
 						JSONPath: col.JsonPath,
@@ -139,7 +139,7 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 				}
 			}
 			for _, value := range kind.Secure {
-				entry := sdkapi.ManifestVersionKindSecureValue{Key: value.Key}
+				entry := sdkapp.ManifestVersionKindSecureValue{Key: value.Key}
 				if value.Description != nil {
 					entry.Description = *value.Description
 				}
@@ -147,9 +147,9 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 			}
 			// SearchFields
 			if len(kind.SearchFields) > 0 {
-				k.SearchFields = make([]sdkapi.ManifestVersionKindSearchField, len(kind.SearchFields))
+				k.SearchFields = make([]sdkapp.ManifestVersionKindSearchField, len(kind.SearchFields))
 				for i, sf := range kind.SearchFields {
-					translated := sdkapi.ManifestVersionKindSearchField{
+					translated := sdkapp.ManifestVersionKindSearchField{
 						Name:         sf.Name,
 						Type:         string(sf.Type),
 						Capabilities: make([]string, len(sf.Capabilities)),
@@ -174,7 +174,7 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 			}
 			// Search endpoints
 			if kind.Search != nil {
-				k.Search = &sdkapi.ManifestVersionKindSearch{
+				k.Search = &sdkapp.ManifestVersionKindSearch{
 					Endpoint: kind.Search.Endpoint,
 					Trash:    kind.Search.Trash,
 					Hybrid:   kind.Search.Hybrid,
@@ -182,9 +182,9 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 				}
 			}
 			if kind.Embed != nil {
-				k.Embed = &sdkapi.ManifestVersionKindEmbed{}
+				k.Embed = &sdkapp.ManifestVersionKindEmbed{}
 				if kind.Embed.Fields != nil {
-					k.Embed.Fields = make([]sdkapi.ManifestVersionKindEmbedField, len(kind.Embed.Fields))
+					k.Embed.Fields = make([]sdkapp.ManifestVersionKindEmbedField, len(kind.Embed.Fields))
 					for i, field := range kind.Embed.Fields {
 						k.Embed.Fields[i].Name = field.Name
 						k.Embed.Fields[i].Path = field.Path
@@ -192,12 +192,12 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 				}
 			}
 			if kind.Extensions != nil {
-				k.Extensions = &sdkapi.ManifestVersionKindExtensions{}
+				k.Extensions = &sdkapp.ManifestVersionKindExtensions{}
 				if kind.Extensions.Provisioning != nil {
-					k.Extensions.Provisioning = &sdkapi.ManifestVersionKindProvisioning{Enabled: kind.Extensions.Provisioning.Enabled}
+					k.Extensions.Provisioning = &sdkapp.ManifestVersionKindProvisioning{Enabled: kind.Extensions.Provisioning.Enabled}
 				}
 				if ui := kind.Extensions.Ui; ui != nil {
-					k.Extensions.UI = &sdkapi.ManifestVersionKindUI{}
+					k.Extensions.UI = &sdkapp.ManifestVersionKindUI{}
 					if ui.Icon != nil {
 						k.Extensions.UI.Icon = *ui.Icon
 					}
@@ -220,13 +220,13 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 				toParse := make(map[string]any)
 				maps.Copy(toParse, kind.Schemas)
 				if _, ok := toParse[kind.Kind]; !ok && len(toParse) > 0 {
-					return sdkapi.GroupDefinition{}, fmt.Errorf("schemas for %v must contain an entry named '%v'", kind.Kind, kind.Kind)
+					return sdkapp.GroupDefinition{}, fmt.Errorf("schemas for %v must contain an entry named '%v'", kind.Kind, kind.Kind)
 				}
 
 				var err error
-				k.Schema, err = sdkapi.VersionSchemaFromMap(toParse, k.Kind)
+				k.Schema, err = sdkapp.VersionSchemaFromMap(toParse, k.Kind)
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 			}
 			// Routes
@@ -234,11 +234,11 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 				k.Routes = make(map[string]spec3.PathProps)
 				marshaled, err := json.Marshal(kind.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &k.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 			}
 			v.Kinds[kidx] = k
@@ -251,33 +251,33 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 				routes.Namespaced = make(map[string]spec3.PathProps)
 				marshaled, err := json.Marshal(version.Routes.Namespaced, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &routes.Namespaced, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 			}
 			if len(version.Routes.Cluster) > 0 {
 				routes.Cluster = make(map[string]spec3.PathProps)
 				marshaled, err := json.Marshal(version.Routes.Cluster, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &routes.Cluster, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 			}
 			if len(version.Routes.Schemas) > 0 {
 				routes.Schemas = make(map[string]spec.Schema)
 				marshaled, err := json.Marshal(version.Routes.Schemas, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 				err = json.Unmarshal(marshaled, &routes.Schemas, jsonv1.DefaultOptionsV1())
 				if err != nil {
-					return sdkapi.GroupDefinition{}, err
+					return sdkapp.GroupDefinition{}, err
 				}
 			}
 		}
@@ -285,10 +285,10 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 		if version.Openapi != nil {
 			raw, err := json.Marshal(version.Openapi, jsonv1.DefaultOptionsV1())
 			if err != nil {
-				return sdkapi.GroupDefinition{}, err
+				return sdkapp.GroupDefinition{}, err
 			}
 			if err := json.Unmarshal(raw, &v.OpenAPI, jsonv1.DefaultOptionsV1()); err != nil {
-				return sdkapi.GroupDefinition{}, err
+				return sdkapp.GroupDefinition{}, err
 			}
 			// paths is always serialized (it is required), so normalize an empty map back to nil
 			if len(v.OpenAPI.Paths) == 0 {
@@ -304,19 +304,19 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 	}
 	// Permissions
 	if s.ExtraPermissions != nil && (s.ExtraPermissions.AccessKinds != nil || s.ExtraPermissions.DelegatedAccessKinds != nil) {
-		data.ExtraPermissions = &sdkapi.Permissions{
+		data.ExtraPermissions = &sdkapp.Permissions{
 			AccessKinds:          kindPermissionsToManifestData(s.ExtraPermissions.AccessKinds),
 			DelegatedAccessKinds: kindPermissionsToManifestData(s.ExtraPermissions.DelegatedAccessKinds),
 		}
 	}
 	// Operator Info
 	if s.Operator != nil {
-		data.Operator = &sdkapi.ManifestOperatorInfo{}
+		data.Operator = &sdkapp.ManifestOperatorInfo{}
 		if s.Operator.Url != nil {
 			data.Operator.URL = *s.Operator.Url
 		}
 		if s.Operator.Webhooks != nil {
-			webhooks := sdkapi.ManifestOperatorWebhookProperties{}
+			webhooks := sdkapp.ManifestOperatorWebhookProperties{}
 			if s.Operator.Webhooks.ConversionPath != nil {
 				webhooks.ConversionPath = *s.Operator.Webhooks.ConversionPath
 			}
@@ -331,64 +331,64 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 	}
 	// Roles and RoleBindings
 	if s.Roles != nil {
-		data.Roles = make(map[string]sdkapi.ManifestRole)
+		data.Roles = make(map[string]sdkapp.ManifestRole)
 		for k, v := range s.Roles {
-			converted := sdkapi.ManifestRole{
+			converted := sdkapp.ManifestRole{
 				Title:       v.Title,
 				Description: v.Description,
-				Kinds:       make([]sdkapi.ManifestRoleKind, len(v.Kinds)),
+				Kinds:       make([]sdkapp.ManifestRoleKind, len(v.Kinds)),
 				Routes:      make([]string, len(v.Routes)),
 			}
 			for idx, k2 := range v.Kinds {
 				switch knd := k2.(type) {
 				case AppManifestRoleKindWithPermissionSet:
 					perms := string(knd.PermissionSet)
-					converted.Kinds[idx] = sdkapi.ManifestRoleKind{
+					converted.Kinds[idx] = sdkapp.ManifestRoleKind{
 						Kind:          knd.Kind,
 						PermissionSet: &perms,
 					}
 				case AppManifestRoleKindWithVerbs:
 					verbs := make([]string, len(knd.Verbs))
 					copy(verbs, knd.Verbs)
-					converted.Kinds[idx] = sdkapi.ManifestRoleKind{
+					converted.Kinds[idx] = sdkapp.ManifestRoleKind{
 						Kind:  knd.Kind,
 						Verbs: verbs,
 					}
 				case map[string]any:
 					kindVal, ok := knd["kind"]
 					if !ok {
-						return sdkapi.GroupDefinition{}, fmt.Errorf("unable to parse roles: missing kind in role %s, kind index %d", k, idx)
+						return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: missing kind in role %s, kind index %d", k, idx)
 					}
 					kindStr, ok := kindVal.(string)
 					if !ok {
-						return sdkapi.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'kind' type string, got %v)", k, idx, reflect.TypeOf(kindVal))
+						return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'kind' type string, got %v)", k, idx, reflect.TypeOf(kindVal))
 					}
-					roleKind := sdkapi.ManifestRoleKind{
+					roleKind := sdkapp.ManifestRoleKind{
 						Kind: kindStr,
 					}
 					if permSetVal, ok := knd["permissionSet"]; ok {
 						str, ok := permSetVal.(string)
 						if !ok {
-							return sdkapi.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'permissionSet' type string, got %v)", k, idx, reflect.TypeOf(permSetVal))
+							return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'permissionSet' type string, got %v)", k, idx, reflect.TypeOf(permSetVal))
 						}
 						roleKind.PermissionSet = &str
 					} else if verbVals, ok := knd["verbs"]; ok {
 						verbs, ok := verbVals.([]any)
 						if !ok {
-							return sdkapi.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'verbs' type []any, got %v)", k, idx, reflect.TypeOf(verbVals))
+							return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'verbs' type []any, got %v)", k, idx, reflect.TypeOf(verbVals))
 						}
 						roleKind.Verbs = make([]string, len(verbs))
 						for vidx, verb := range verbs {
 							v, ok := verb.(string)
 							if !ok {
-								return sdkapi.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d, verbs index %d (expected element type 'string', got %v)", k, idx, vidx, reflect.TypeOf(verb))
+								return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d, verbs index %d (expected element type 'string', got %v)", k, idx, vidx, reflect.TypeOf(verb))
 							}
 							roleKind.Verbs[vidx] = v
 						}
 					}
 					converted.Kinds[idx] = roleKind
 				default:
-					return sdkapi.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind type %v for role %s, kind index %d", reflect.TypeOf(knd), k, idx)
+					return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind type %v for role %s, kind index %d", reflect.TypeOf(knd), k, idx)
 				}
 			}
 			copy(converted.Routes, v.Routes)
@@ -396,7 +396,7 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 		}
 	}
 	if s.RoleBindings != nil {
-		data.RoleBindings = &sdkapi.ManifestRoleBindings{
+		data.RoleBindings = &sdkapp.ManifestRoleBindings{
 			Viewer:     s.RoleBindings.Viewer,
 			Editor:     s.RoleBindings.Editor,
 			Admin:      s.RoleBindings.Admin,
@@ -406,10 +406,10 @@ func (s *AppManifestSpec) ToManifestData() (sdkapi.GroupDefinition, error) {
 	return data, data.Validate()
 }
 
-// SpecFromManifestData is a function which converts an instance of sdkapi.GroupDefinition
+// SpecFromManifestData is a function which converts an instance of sdkapp.GroupDefinition
 // to this specific version of the AppManifestSpec (v1alpha2).
 // nolint:gocognit,funlen,gocyclo
-func SpecFromManifestData(data sdkapi.GroupDefinition) (*AppManifestSpec, error) {
+func SpecFromManifestData(data sdkapp.GroupDefinition) (*AppManifestSpec, error) {
 	manifestSpec := AppManifestSpec{
 		AppName:        data.AppName,
 		AppDisplayName: data.AppDisplayName,
@@ -718,13 +718,13 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrategy) *sdkapi.ManifestKindNamingStrategy {
+func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrategy) *sdkapp.ManifestKindNamingStrategy {
 	if in == nil {
 		return nil
 	}
-	out := &sdkapi.ManifestKindNamingStrategy{Mode: in.Mode}
+	out := &sdkapp.ManifestKindNamingStrategy{Mode: in.Mode}
 	if in.Owner != nil {
-		out.Owner = &sdkapi.ManifestKindNamingStrategyOwner{
+		out.Owner = &sdkapp.ManifestKindNamingStrategyOwner{
 			Owners:        make([]resource.Owner, 0, len(in.Owner.Owners)),
 			AllowOrgAdmin: in.Owner.AllowOrgAdmin != nil && *in.Owner.AllowOrgAdmin,
 		}
@@ -735,7 +735,7 @@ func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrate
 	return out
 }
 
-func namingStrategyFromManifestData(in *sdkapi.ManifestKindNamingStrategy) *AppManifestManifestVersionKindNamingStrategy {
+func namingStrategyFromManifestData(in *sdkapp.ManifestKindNamingStrategy) *AppManifestManifestVersionKindNamingStrategy {
 	if in == nil {
 		return nil
 	}
@@ -754,28 +754,28 @@ func namingStrategyFromManifestData(in *sdkapi.ManifestKindNamingStrategy) *AppM
 	return out
 }
 
-// kindPermissionsToManifestData converts spec kind permissions to sdkapi.KindPermission, keeping a nil list nil.
-func kindPermissionsToManifestData(in []AppManifestKindPermission) []sdkapi.KindPermission {
+// kindPermissionsToManifestData converts spec kind permissions to sdkapp.KindPermission, keeping a nil list nil.
+func kindPermissionsToManifestData(in []AppManifestKindPermission) []sdkapp.KindPermission {
 	if in == nil {
 		return nil
 	}
-	out := make([]sdkapi.KindPermission, len(in))
+	out := make([]sdkapp.KindPermission, len(in))
 	for idx, access := range in {
-		perm := sdkapi.KindPermission{
+		perm := sdkapp.KindPermission{
 			Group:    access.Group,
 			Resource: access.Resource,
-			Actions:  make([]sdkapi.KindPermissionAction, len(access.Actions)),
+			Actions:  make([]sdkapp.KindPermissionAction, len(access.Actions)),
 		}
 		for aidx, action := range access.Actions {
-			perm.Actions[aidx] = sdkapi.KindPermissionAction(action)
+			perm.Actions[aidx] = sdkapp.KindPermissionAction(action)
 		}
 		out[idx] = perm
 	}
 	return out
 }
 
-// kindPermissionsFromManifestData converts sdkapi.KindPermission to spec kind permissions, keeping a nil list nil.
-func kindPermissionsFromManifestData(in []sdkapi.KindPermission) []AppManifestKindPermission {
+// kindPermissionsFromManifestData converts sdkapp.KindPermission to spec kind permissions, keeping a nil list nil.
+func kindPermissionsFromManifestData(in []sdkapp.KindPermission) []AppManifestKindPermission {
 	if in == nil {
 		return nil
 	}

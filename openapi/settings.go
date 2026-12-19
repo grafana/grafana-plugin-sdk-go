@@ -8,7 +8,7 @@ import (
 	"maps"
 	"strings"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
@@ -18,22 +18,22 @@ const settingsModel = "com.github.grafana.grafana.pkg.apis.appplugin.v0alpha1.Se
 
 const dataSourceModel = "com.github.grafana.grafana.pkg.apis.datasource.v0alpha1.DataSource"
 
-func isDataSource(kind sdkapi.ManifestVersionKind) bool {
+func isDataSource(kind sdkapp.ManifestVersionKind) bool {
 	return kind.Resource == "datasources" && kind.Kind == "DataSource"
 }
 
-func isPluginSettings(kind sdkapi.ManifestVersionKind) bool {
+func isPluginSettings(kind sdkapp.ManifestVersionKind) bool {
 	return isAppSettings(kind) || isDataSource(kind)
 }
 
-func isAppSettings(kind sdkapi.ManifestVersionKind) bool {
+func isAppSettings(kind sdkapp.ManifestVersionKind) bool {
 	return kind.Resource == "app" && kind.Kind == "Settings"
 }
 
 // addPluginSettings uses Grafana's app or datasource contract, replacing its spec with
 // the manifest's settings schema. The API version belongs to the manifest; the
 // model names remain Grafana's so existing clients see the same built-in types.
-func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdkapi.ManifestVersionKind) error {
+func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ManifestVersionKind) error {
 	contractFile, templateGroup, model, specName := "app-settings.json", "test-app-with-backend", settingsModel, "SettingsSpec"
 	if isDataSource(kind) {
 		contractFile, templateGroup, model, specName = "datasource-settings.json", "grafana-testdata-datasource.datasource.grafana.app", dataSourceModel, "DataSourceSpec"
@@ -81,7 +81,7 @@ func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdk
 		contract.Schemas[model].Example = nil
 	}
 	if len(kind.SecureValues) > 0 {
-		contract.Schemas[model].Properties["secure"] = sdkapi.SecureValuesOpenAPISchema(kind.SecureValues)
+		contract.Schemas[model].Properties["secure"] = sdkapp.SecureValuesOpenAPISchema(kind.SecureValues)
 	}
 	if isDataSource(kind) && (kind.Query == nil || (kind.Query.Endpoint != nil && !*kind.Query.Endpoint)) {
 		delete(contract.Paths, root+resourcePath(kind)+"/{name}/query")

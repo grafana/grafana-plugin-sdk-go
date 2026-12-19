@@ -1,5 +1,5 @@
 {
-    "apiVersion": "api.grafana.app/v1alpha1",
+    "apiVersion": "app.grafana.app/v1alpha1",
     "kind": "GroupDefinition",
     "metadata": {
         "name": "test-app"

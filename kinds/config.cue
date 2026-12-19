@@ -11,7 +11,7 @@ config: _sdkConfig & {
 	manifestSelectors: ["plugin"]
 }
 pluginManifestConfig: _sdkConfig & {
-	codegen: goGenPath: "apis/api"
+	codegen: goGenPath: "apis/app"
 	kinds: grouping:    "kind"
 	manifestSelectors: ["pluginManifestDefinition"]
 }

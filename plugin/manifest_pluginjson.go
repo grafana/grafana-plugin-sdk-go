@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
 )
 
@@ -13,28 +13,28 @@ import (
 // document is available; readers provide no filesystem context to check for it.
 // Do not use this helper as a fallback for an invalid plugin.api.json.
 // Its API uses the plugin ID as its group and declares app/Settings at v0alpha1.
-// Additional APIs can be appended to sdkapi.PluginManifest.APIs by the caller.
+// Additional APIs can be appended to sdkapp.PluginManifest.APIs by the caller.
 // WithPartialRoutes skips invalid legacy declarations and reports their original indexes.
-func DeriveManifestFromPluginJSON(r io.Reader, options ...ManifestLoadOption) (sdkapi.PluginManifest, error) {
+func DeriveManifestFromPluginJSON(r io.Reader, options ...ManifestLoadOption) (sdkapp.PluginManifest, error) {
 	opts, err := manifestOptions(options)
 	if err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
 	if opts.partial {
 		return derivePartialPluginJSON(r, opts)
 	}
 	legacy, err := pluginjson.Read(r)
 	if err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
 	return manifestFromPluginJSON(legacy)
 }
 
-func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapi.PluginManifest, error) {
+func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, error) {
 	if legacy.Type != "app" {
-		return sdkapi.PluginManifest{}, fmt.Errorf("plugin.json conversion supports only app plugins, got %q", legacy.Type)
+		return sdkapp.PluginManifest{}, fmt.Errorf("plugin.json conversion supports only app plugins, got %q", legacy.Type)
 	}
-	schema, err := sdkapi.VersionSchemaFromMap(map[string]any{
+	schema, err := sdkapp.VersionSchemaFromMap(map[string]any{
 		"Settings": map[string]any{
 			"type": "object", "required": []string{"spec"},
 			"properties": map[string]any{"spec": map[string]any{"$ref": "#/components/schemas/spec"}},
@@ -42,39 +42,39 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapi.PluginManifest, e
 		"spec": map[string]any{"type": "object", "additionalProperties": true},
 	}, "Settings")
 	if err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
-	version := sdkapi.ManifestVersion{
+	version := sdkapp.ManifestVersion{
 		Name: "v0alpha1", Served: true,
-		Kinds: []sdkapi.ManifestVersionKind{{
+		Kinds: []sdkapp.ManifestVersionKind{{
 			Kind: "Settings", Plural: "Settings", Resource: "app", Scope: "Namespaced",
 			Schema: schema, FolderScoped: new(false), FixedNames: []string{"instance"},
-			Search:       &sdkapi.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
-			Health:       &sdkapi.ManifestVersionKindHealth{Endpoint: new(true)},
-			SecureValues: []sdkapi.ManifestVersionKindSecureValue{{Key: "*"}},
+			Search:       &sdkapp.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
+			Health:       &sdkapp.ManifestVersionKindHealth{Endpoint: new(true)},
+			SecureValues: []sdkapp.ManifestVersionKindSecureValue{{Key: "*"}},
 		}},
 	}
 
 	version.OpenAPI.Paths, err = legacyAppRoutes(legacy)
 	if err != nil {
-		return sdkapi.PluginManifest{}, err
+		return sdkapp.PluginManifest{}, err
 	}
 
-	manifest := sdkapi.PluginManifest{
+	manifest := sdkapp.PluginManifest{
 		ID: legacy.ID, Name: legacy.Name, Version: legacy.Info.Version, Server: legacy.Backend,
-		APIs: []sdkapi.GroupDefinition{{
+		APIs: []sdkapp.GroupDefinition{{
 			AppName: legacy.ID, AppDisplayName: legacy.Name, Group: legacy.ID,
-			PreferredVersion: version.Name, Versions: []sdkapi.ManifestVersion{version},
+			PreferredVersion: version.Name, Versions: []sdkapp.ManifestVersion{version},
 		}},
 	}
 
 	if legacy.IAM != nil {
 		for _, permission := range legacy.IAM.Permissions {
-			manifest.Permissions = append(manifest.Permissions, sdkapi.Permission{Action: permission.Action, Scope: permission.Scope})
+			manifest.Permissions = append(manifest.Permissions, sdkapp.Permission{Action: permission.Action, Scope: permission.Scope})
 		}
 	}
 	if err := manifest.Validate(); err != nil {
-		return sdkapi.PluginManifest{}, fmt.Errorf("plugin.json: %w", err)
+		return sdkapp.PluginManifest{}, fmt.Errorf("plugin.json: %w", err)
 	}
 	return manifest, nil
 }

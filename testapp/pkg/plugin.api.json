@@ -1,12 +1,12 @@
 {
-  "apiVersion": "api.grafana.app/v1alpha1",
+  "apiVersion": "app.grafana.app/v1alpha1",
   "kind": "PluginManifest",
   "spec": {
     "id": "testapp-app",
     "name": "SDK test app",
     "apis": [
       {
-        "apiVersion": "api.grafana.app/v1alpha1",
+        "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "metadata": {
           "name": "testapp-app"
@@ -856,7 +856,7 @@
         }
       },
       {
-        "apiVersion": "api.grafana.app/v1alpha1",
+        "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "metadata": {
           "name": "testapp-app-datasource"
@@ -1053,7 +1053,7 @@
         }
       },
       {
-        "apiVersion": "api.grafana.app/v1alpha1",
+        "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "metadata": {
           "name": "testapp"

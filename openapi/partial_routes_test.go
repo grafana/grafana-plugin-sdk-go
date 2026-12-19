@@ -4,7 +4,7 @@ import (
 	"encoding/json/v2"
 	"testing"
 
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -21,7 +21,7 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
  "/mixed":{"get":{"responses":{"200":{"description":"OK"}}},"post":{"x-grafana-declared-authz-verb":"invalid"}},
  "/proxy":{"get":{"x-grafana-proxy":{"url":"https://example.com"}}}
  }`), &paths))
-	m := sdkapi.GroupDefinition{AppName: "example", Group: "example", Versions: []sdkapi.ManifestVersion{{Name: "v1", Served: true, OpenAPI: sdkapi.ManifestVersionOpenAPI{Paths: paths}}}}
+	m := sdkapp.GroupDefinition{AppName: "example", Group: "example", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true, OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: paths}}}}
 	before, err := json.Marshal(m, json.Deterministic(true))
 	require.NoError(t, err)
 	_, err = Build(&m, "v1", BuildOptions{})
@@ -44,7 +44,7 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
 }
 
 func TestPartialOpenAPIStructuralErrors(t *testing.T) {
-	doc, err := Build(&sdkapi.GroupDefinition{Group: "INVALID"}, "", BuildOptions{ReportRouteProblem: func(routes.Problem) { t.Fatal("structural error reported as route error") }})
+	doc, err := Build(&sdkapp.GroupDefinition{Group: "INVALID"}, "", BuildOptions{ReportRouteProblem: func(routes.Problem) { t.Fatal("structural error reported as route error") }})
 	require.Error(t, err)
 	require.Nil(t, doc)
 }

@@ -12,7 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	sdkapi "github.com/grafana/grafana-plugin-sdk-go/v3/api"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -185,7 +185,7 @@ func TestProcessKindVersion_Search(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		search   codegen.KindSearch
-		expected *sdkapi.ManifestVersionKindSearch
+		expected *sdkapp.ManifestVersionKindSearch
 	}{{
 		// Only a choice that differs from its default is written to the manifest,
 		// so all three at their defaults produce nothing at all.
@@ -195,29 +195,29 @@ func TestProcessKindVersion_Search(t *testing.T) {
 	}, {
 		name:     "search opt-out",
 		search:   codegen.KindSearch{Endpoint: false, Trash: true},
-		expected: &sdkapi.ManifestVersionKindSearch{Endpoint: new(false)},
+		expected: &sdkapp.ManifestVersionKindSearch{Endpoint: new(false)},
 	}, {
 		name:     "trash opt-out",
 		search:   codegen.KindSearch{Endpoint: true, Trash: false},
-		expected: &sdkapi.ManifestVersionKindSearch{Trash: new(false)},
+		expected: &sdkapp.ManifestVersionKindSearch{Trash: new(false)},
 	}, {
 		name:     "both opt-out",
 		search:   codegen.KindSearch{Endpoint: false, Trash: false},
-		expected: &sdkapi.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
+		expected: &sdkapp.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
 	}, {
 		// Hybrid defaults off, so unlike the other two it is written when true.
 		name:     "hybrid opt-in",
 		search:   codegen.KindSearch{Endpoint: true, Trash: true, Hybrid: true},
-		expected: &sdkapi.ManifestVersionKindSearch{Hybrid: new(true)},
+		expected: &sdkapp.ManifestVersionKindSearch{Hybrid: new(true)},
 	}, {
 		name:     "hybrid opt-in with trash opt-out",
 		search:   codegen.KindSearch{Endpoint: true, Trash: false, Hybrid: true},
-		expected: &sdkapi.ManifestVersionKindSearch{Trash: new(false), Hybrid: new(true)},
+		expected: &sdkapp.ManifestVersionKindSearch{Trash: new(false), Hybrid: new(true)},
 	}, {
 		// Global defaults off, so it is written only when true.
 		name:     "global opt-in",
 		search:   codegen.KindSearch{Endpoint: true, Trash: true, Global: true},
-		expected: &sdkapi.ManifestVersionKindSearch{Global: new(true)},
+		expected: &sdkapp.ManifestVersionKindSearch{Global: new(true)},
 	}} {
 		t.Run(tc.name, func(t *testing.T) {
 			mver, err := processKindVersion(codegen.VersionedKind{
@@ -237,7 +237,7 @@ func TestProcessKindVersion_Extensions(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		extensions *codegen.KindExtensions
-		expected   *sdkapi.ManifestVersionKindExtensions
+		expected   *sdkapp.ManifestVersionKindExtensions
 	}{
 		{name: "unset"},
 		{name: "empty", extensions: &codegen.KindExtensions{}},
@@ -248,8 +248,8 @@ func TestProcessKindVersion_Extensions(t *testing.T) {
 		{
 			name:       "provisioning disabled",
 			extensions: &codegen.KindExtensions{Provisioning: &codegen.KindProvisioning{}},
-			expected: &sdkapi.ManifestVersionKindExtensions{
-				Provisioning: &sdkapi.ManifestVersionKindProvisioning{Enabled: new(false)},
+			expected: &sdkapp.ManifestVersionKindExtensions{
+				Provisioning: &sdkapp.ManifestVersionKindProvisioning{Enabled: new(false)},
 			},
 		},
 	} {
@@ -271,7 +271,7 @@ func TestProcessKindVersion_UI(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		ui       *codegen.KindUI
-		expected *sdkapi.ManifestVersionKindUI
+		expected *sdkapp.ManifestVersionKindUI
 	}{
 		{name: "unset"},
 		{name: "empty", ui: &codegen.KindUI{}},
@@ -280,7 +280,7 @@ func TestProcessKindVersion_UI(t *testing.T) {
 			ui: &codegen.KindUI{
 				Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
 			},
-			expected: &sdkapi.ManifestVersionKindUI{
+			expected: &sdkapp.ManifestVersionKindUI{
 				Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
 			},
 		},
@@ -294,7 +294,7 @@ func TestProcessKindVersion_UI(t *testing.T) {
 				Extensions:   &codegen.KindExtensions{UI: tc.ui},
 			}, "v1", false)
 			require.NoError(t, err)
-			var ui *sdkapi.ManifestVersionKindUI
+			var ui *sdkapp.ManifestVersionKindUI
 			if mver.Extensions != nil {
 				ui = mver.Extensions.UI
 			}
@@ -307,7 +307,7 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		embed    *codegen.KindEmbed
-		expected *sdkapi.ManifestVersionKindEmbed
+		expected *sdkapp.ManifestVersionKindEmbed
 	}{
 		{name: "unset", embed: nil, expected: nil},
 		{
@@ -318,8 +318,8 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 					{Name: "title", Path: "spec.title"},
 				},
 			},
-			expected: &sdkapi.ManifestVersionKindEmbed{
-				Fields: []sdkapi.ManifestVersionKindEmbedField{
+			expected: &sdkapp.ManifestVersionKindEmbed{
+				Fields: []sdkapp.ManifestVersionKindEmbedField{
 					{Name: "summary", Path: "spec.summary"},
 					{Name: "title", Path: "spec.title"},
 				},
@@ -362,12 +362,12 @@ func TestProcessKindVersion_IndependentSearchAndEmbedFields(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, []sdkapi.ManifestVersionKindSearchField{
+	assert.Equal(t, []sdkapp.ManifestVersionKindSearchField{
 		{Name: "title", Path: "spec.title", Type: "string", Capabilities: []string{"text"}},
 		{Name: "count", Path: "spec.count", Type: "int64", Capabilities: []string{"filter"}},
 	}, mver.SearchFields)
 	require.NotNil(t, mver.Embed)
-	assert.Equal(t, []sdkapi.ManifestVersionKindEmbedField{
+	assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{
 		{Name: "summary", Path: "spec.summary"},
 	}, mver.Embed.Fields)
 }
@@ -427,14 +427,14 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, map[string]sdkapi.ManifestResourceEmbed{"foos": {ReembedVersion: 3}}, got.Embed)
+			assert.Equal(t, map[string]sdkapp.ManifestResourceEmbed{"foos": {ReembedVersion: 3}}, got.Embed)
 			require.Len(t, got.Versions, 2)
 			require.Len(t, got.Versions[0].Kinds, 1)
 			require.Len(t, got.Versions[1].Kinds, 1)
 			require.NotNil(t, got.Versions[0].Kinds[0].Embed)
 			require.NotNil(t, got.Versions[1].Kinds[0].Embed)
-			assert.Equal(t, []sdkapi.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Versions[0].Kinds[0].Embed.Fields)
-			assert.Equal(t, []sdkapi.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Versions[1].Kinds[0].Embed.Fields)
+			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Versions[0].Kinds[0].Embed.Fields)
+			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Versions[1].Kinds[0].Embed.Fields)
 		})
 	}
 }
@@ -454,7 +454,7 @@ func TestBuildManifestData_ValidateRoutes(t *testing.T) {
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: sdkapi.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						ImportedRoutes: sdkapp.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
 							Cluster: map[string]spec3.PathProps{tt.path: {Get: &spec3.Operation{}}},
 						},
 					},
@@ -489,7 +489,7 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: sdkapi.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						ImportedRoutes: sdkapp.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
 							Cluster: map[string]spec3.PathProps{"/stream": {Get: op}},
 						},
 					},
@@ -870,9 +870,9 @@ func TestProcessKindVersion_NamingStrategy(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, &sdkapi.ManifestKindNamingStrategy{
+	assert.Equal(t, &sdkapp.ManifestKindNamingStrategy{
 		Mode: "owner",
-		Owner: &sdkapi.ManifestKindNamingStrategyOwner{
+		Owner: &sdkapp.ManifestKindNamingStrategyOwner{
 			Owners:        []resource.Owner{resource.UserResourceOwner, resource.TeamResourceOwner},
 			AllowOrgAdmin: true,
 		},
