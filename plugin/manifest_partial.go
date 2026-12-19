@@ -19,7 +19,8 @@ import (
 
 // ManifestRouteProblem identifies a route or operation omitted during partial setup.
 // A nonempty Method means only that method was omitted. Path is version-relative;
-// legacy decoding errors may instead identify a plugin.json routes[index] entry.
+// Legacy decoding errors may instead identify a plugin.json routes[index] entry.
+// An omitted role grant uses its Kind/subresource as Path and names the role in Reason.
 type ManifestRouteProblem struct {
 	Group string
 	routes.Problem
@@ -37,7 +38,7 @@ type manifestLoadOptions struct {
 }
 
 // WithPartialRoutes allows valid routes to load when other routes are invalid.
-// report is required and receives every omitted route or method. Structural errors
+// report is required and receives every omitted route, method, or dependent role grant. Structural errors
 // still return an error and no manifest. Diagnostics may precede a fatal error.
 // Use strict loading (no option) for builds and compatibility checks.
 func WithPartialRoutes(report func(ManifestRouteProblem)) ManifestLoadOption {
@@ -107,22 +108,23 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 		}
 		openapi, _ := version["openapi"].(map[string]any)
 		paths, _ := openapi["paths"].(map[string]any)
-		// Normalize authoritative modern routes before checking deprecated fields.
-		modern := len(paths) > 0
+		// An explicit OpenAPI path overrides only the matching kind route.
+		modern := maps.Clone(paths)
 		filter(paths, "")
 		kinds, _ := version["kinds"].([]any)
 		for _, rawKind := range kinds {
 			kind, _ := rawKind.(map[string]any)
-			if modern {
-				delete(kind, "routes")
-				continue
-			}
 			resource, _ := kind["resource"].(string)
 			prefix := "/" + resource + "/{name}/"
 			if kind["namespaced"] != false {
 				prefix = "/namespaces/{namespace}" + prefix
 			}
 			old, _ := kind["routes"].(map[string]any)
+			for path := range old {
+				if _, exists := modern[prefix+strings.TrimPrefix(path, "/")]; exists {
+					delete(old, path)
+				}
+			}
 			filter(old, prefix)
 		}
 	}
@@ -177,4 +179,81 @@ func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdk
 		}
 	}
 	return result, nil
+}
+
+// declaredRolePaths snapshots route identities before partial filtering. It only
+// retains paths and authz targets, so an undecodable operation can still explain
+// why a previously valid role grant must be omitted.
+func declaredRolePaths(group map[string]any) []map[string]spec3.PathProps {
+	versions, _ := group["versions"].([]any)
+	result := make([]map[string]spec3.PathProps, len(versions))
+	for i, raw := range versions {
+		version, _ := raw.(map[string]any)
+		paths := make(map[string]spec3.PathProps)
+		add := func(rawPaths map[string]any, prefix string) {
+			for path, rawProps := range rawPaths {
+				path = prefix + strings.TrimPrefix(path, "/")
+				props, _ := rawProps.(map[string]any)
+				// Flatten authz targets into synthetic kind paths used only for validating
+				// role references. No synthetic paths are added to the loaded manifest.
+				paths[path] = spec3.PathProps{}
+				for _, method := range []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"} {
+					op, _ := props[method].(map[string]any)
+					resource, _ := op[sdkapp.OpenAPIExtensionAuthzResource].(string)
+					sub, explicitSub := op[sdkapp.OpenAPIExtensionAuthzSubresource].(string)
+					if !explicitSub {
+						if _, rest, ok := strings.Cut(path, "/{name}/"); ok {
+							sub, _, _ = strings.Cut(rest, "/")
+						}
+					}
+					if resource != "" && sub != "" && !strings.ContainsAny(resource+sub, "/") {
+						paths["/"+resource+"/{name}/"+sub] = spec3.PathProps{}
+					}
+				}
+			}
+		}
+		openapi, _ := version["openapi"].(map[string]any)
+		modern, _ := openapi["paths"].(map[string]any)
+		add(modern, "/")
+		kinds, _ := version["kinds"].([]any)
+		for _, rawKind := range kinds {
+			kind, _ := rawKind.(map[string]any)
+			resource, _ := kind["resource"].(string)
+			prefix := "/" + resource + "/{name}/"
+			if kind["namespaced"] != false {
+				prefix = "/namespaces/{namespace}" + prefix
+			}
+			kindPaths, _ := kind["routes"].(map[string]any)
+			for path, props := range kindPaths {
+				if _, exists := modern[prefix+strings.TrimPrefix(path, "/")]; !exists {
+					add(map[string]any{path: props}, prefix)
+				}
+			}
+		}
+		result[i] = paths
+	}
+	return result
+}
+
+func (o manifestLoadOptions) filterRoleGrants(manifest *sdkapp.PluginManifest, declared []sdkapp.GroupDefinition) error {
+	// Misspelled kinds, invalid permissions and genuinely undeclared routes are
+	// structural errors, even in partial mode.
+	if err := manifest.Roles.Validate(declared); err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(manifest.Roles.Declare)) {
+		role := manifest.Roles.Declare[name]
+		kept := make([]sdkapp.RoleKind, 0, len(role.Kinds))
+		for _, grant := range role.Kinds {
+			probe := sdkapp.PluginRoles{Declare: map[string]sdkapp.Role{name: {Kinds: []sdkapp.RoleKind{grant}}}}
+			if err := probe.Validate(manifest.APIs); err != nil {
+				o.report(ManifestRouteProblem{Group: grant.Group, Path: grant.Kind, Reason: fmt.Sprintf("omitted role %q grant after its routes were omitted", name)})
+				continue
+			}
+			kept = append(kept, grant)
+		}
+		role.Kinds = kept
+		manifest.Roles.Declare[name] = role
+	}
+	return nil
 }

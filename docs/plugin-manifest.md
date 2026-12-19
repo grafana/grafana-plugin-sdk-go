@@ -523,3 +523,12 @@ when omitted. Generation rejects conflicting values before producing JSON.
 `DataSource` must explicitly declare both `health` and `query`.
 `Settings` with resource `app` must be namespaced and explicitly declare `health`.
 Health cannot be disabled for either kind.
+
+Native loading combines kind-level routes and version OpenAPI paths. An explicit
+OpenAPI path overrides a kind declaration of the same path; unrelated kind routes
+remain. In partial mode, an invalid override is omitted without falling back to
+the kind declaration.
+
+Partial loading also reports and omits role grants whose declared subresources
+were lost when invalid routes were removed. A grant remains if another version
+still supplies that subresource. Undeclared role references remain errors.

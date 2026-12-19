@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 
+	"k8s.io/kube-openapi/pkg/spec3"
+
 	groupv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 
@@ -117,12 +119,29 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdka
 	manifest.Access = access.Access
 	manifest.Roles = access.Roles
 
+	var declaredGroups []sdkapp.GroupDefinition
 	for i, group := range spec.Apis {
+		var declaredPaths []map[string]spec3.PathProps
+		if options.partial {
+			declaredPaths = declaredRolePaths(group.Spec)
+		}
 		converted, err := readGroupDefinition(group, options)
 		if err != nil {
 			return sdkapp.PluginManifest{}, fmt.Errorf("apis[%d]: %w", i, err)
 		}
 		manifest.APIs = append(manifest.APIs, converted)
+		if options.partial {
+			declared := converted.DeepCopy()
+			for j := range declared.Versions {
+				declared.Versions[j].OpenAPI.Paths = declaredPaths[j]
+			}
+			declaredGroups = append(declaredGroups, declared)
+		}
+	}
+	if options.partial {
+		if err := options.filterRoleGrants(&manifest, declaredGroups); err != nil {
+			return sdkapp.PluginManifest{}, err
+		}
 	}
 	return manifest, nil
 }

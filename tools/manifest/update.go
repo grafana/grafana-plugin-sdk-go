@@ -18,7 +18,9 @@ import (
 // Update writes the AppManifest files into plugin.api.json beside plugin.json. Without
 // plugin.api.json it creates the file as Ensure does. In an existing file, each AppManifest
 // replaces the API with the same group, or is added after the others; every other field and API,
-// such as the runnables and the settings API, is kept. The result must load and match plugin.json.
+// such as the runnables and the settings API, is kept. Role kind grants for each
+// updated group are replaced; root access remains the union of requested grants.
+// The result must load and match plugin.json.
 // The file is rewritten only when it changes, and never partially.
 func Update(pluginDir string, appManifestFiles ...string) error {
 	ensureMu.Lock()
@@ -72,7 +74,7 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		access = sdkapp.MergeAccess(access, imported.Access)
-		roles, err = sdkapp.MergeRoles(roles, imported.Roles)
+		roles, err = replaceGroupRoles(roles, imported.Roles, group)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}

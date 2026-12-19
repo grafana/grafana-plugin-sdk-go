@@ -10,11 +10,28 @@ import (
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
-// NormalizeRoutes follows Grafana's deprecated-route migration:
-// existing OpenAPI paths are authoritative; otherwise move legacy routes and
-// schemas into OpenAPI, with existing component schemas taking precedence.
+// NormalizeRoutes folds native kind routes into OpenAPI. Explicit OpenAPI paths
+// override a kind declaration of the same path; unrelated kind routes are retained.
 func NormalizeRoutes(version *sdkapp.ManifestVersion) {
-	NormalizeLegacyRoutes(version, LegacyRoutes{})
+	paths := maps.Clone(version.OpenAPI.Paths)
+	for i := range version.Kinds {
+		kind := &version.Kinds[i]
+		prefix := "/" + kind.Resource + "/{name}/"
+		if kind.Scope != "Cluster" {
+			prefix = "/namespaces/{namespace}" + prefix
+		}
+		for path, props := range kind.Routes {
+			path = prefix + strings.TrimPrefix(path, "/")
+			if _, exists := paths[path]; !exists {
+				if paths == nil {
+					paths = make(map[string]spec3.PathProps)
+				}
+				paths[path] = props
+			}
+		}
+		kind.Routes = nil
+	}
+	version.OpenAPI.Paths = paths
 }
 
 // LegacyRoutes is used only while decoding old AppManifest documents.

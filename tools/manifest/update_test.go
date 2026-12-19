@@ -161,3 +161,35 @@ func TestUpdateRejectsOldAccessNamesWithoutRewriting(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, raw, after)
 }
+
+func legacyWithPolicy(action string) []byte {
+	raw := bytes.Replace(appManifest("extra.ext.grafana.app", "v1"), []byte(`"kinds":[]`), []byte(`"kinds":[{"kind":"Widget","plural":"Widgets","scope":"Namespaced"}]`), 1)
+	if action == "" {
+		return raw
+	}
+	policy := `"roles":{"reader":{"title":"Reader","description":"Read","kinds":[{"kind":"Widget","verbs":["` + action + `"]}]}},"roleBindings":{"viewer":["reader"]},"extraPermissions":{"accessKinds":[{"group":"folder.grafana.app","resource":"folders","actions":["` + action + `"]}],"delegatedAccessKinds":[{"group":"other.ext.grafana.app","resource":"widgets","actions":["` + action + `"]}]},"versions":`
+	return bytes.Replace(raw, []byte(`"versions":`), []byte(policy), 1)
+}
+
+func TestUpdateReplacesGroupRolesAndUnionsRootAccess(t *testing.T) {
+	dir := setupPlugin(t)
+	file := filepath.Join(dir, "app-sdk-manifest.json")
+	require.NoError(t, os.WriteFile(file, legacyWithPolicy("get"), 0600))
+	require.NoError(t, Ensure(dir, file))
+	require.NoError(t, os.WriteFile(file, legacyWithPolicy("list"), 0600))
+	require.NoError(t, Update(dir, file))
+	m, _ := readManifest(t, dir)
+	require.Equal(t, []sdkapp.RoleKind{{Group: "extra.ext.grafana.app", Kind: "Widget", Verbs: []string{"list"}}}, m.Roles.Declare["reader"].Kinds)
+	require.Len(t, m.Access.Kinds, 2)
+	require.Len(t, m.Access.Delegated, 2)
+	require.Equal(t, []sdkapp.KindPermissionAction{"get"}, m.Access.Kinds[0].Actions)
+	require.Equal(t, []sdkapp.KindPermissionAction{"list"}, m.Access.Kinds[1].Actions)
+	access := m.Access.DeepCopy()
+	require.NoError(t, os.WriteFile(file, legacyWithPolicy(""), 0600))
+	require.NoError(t, Update(dir, file))
+	m, _ = readManifest(t, dir)
+	require.Equal(t, access, m.Access, "root access is shared by the whole process")
+	require.NotContains(t, m.Roles.Declare, "reader")
+	require.Empty(t, m.Roles.Bindings.Viewer)
+	require.NoError(t, Update(dir, file))
+}
