@@ -7,7 +7,8 @@ plugin: {
 	id: "testapp-app"
 
 	// Description
-	name: "SDK test app"
+	title:       "Plugin SDK test app"
+	description: "Demonstrates the plugin SDK APIs and background tasks."
 
 	// declare each API group+version
 	apis: {
@@ -44,9 +45,65 @@ plugin: {
 	}, {
 		target:      "reconciler"
 		description: "periodically check all items (dummy for now)"
-	},
-		// TODO: Declare runnable access if different from the handler.
-	]
+	}]
 
-	// TODO: Declare the access permissions the token requires while running.
+	// Roles apply across versions. Generation infers a unique kind's group.
+	roles: {
+		// Short role names and binding references render as "<plugin ID>:<name>".
+		declare: {
+			reader: {
+				title:       "Test app reader"
+				description: "Read widgets and datasource settings, and describe widgets."
+				kinds: [
+					// Infer the group; Widget exists in two versions of the same group.
+					{kind: "Widget", permissionSet: "viewer"},
+					// Explicit groups also work, including the datasource group.
+					{group: "testapp-app.datasource.grafana.app", kind: "DataSource", permissionSet: "viewer"},
+					// Grant a custom subresource with explicit verbs instead of a permission set.
+					{kind: "Widget/describe", verbs: ["get"]},
+				]
+			}
+			editor: {
+				title:       "Test app editor"
+				description: "Edit widgets and read app settings."
+				kinds: [
+					{kind: "Widget", permissionSet: "editor"},
+					{group: "testapp-app", kind: "Settings", verbs: ["get", "list"]},
+				]
+			}
+			admin: {
+				title:       "Test app administrator"
+				description: "Administer widgets and app and datasource settings."
+				kinds: [
+					{kind: "Widget", permissionSet: "admin"},
+					{kind: "Settings", permissionSet: "admin"},
+					{kind: "DataSource", permissionSet: "admin"},
+				]
+			}
+		}
+		// Omitted bindings use the cumulative reader/editor/admin defaults.
+	}
+
+	// Access defines what permissions the plugin itself has, and what permissions it delegates to callers.
+	access: {
+		// Define the resources the plugin process needs to access as itself
+		kinds: [{
+			group:    "folder.grafana.app"
+			resource: "folders"
+			actions: ["get", "list"]
+		}]
+
+		// When delegating, the process can access these kinds on behalf of the caller
+		delegated: [{
+			group:    "dashboard.grafana.app"
+			resource: "dashboards"
+			actions: ["get", "list"]
+		}]
+
+		// Temporary legacy IAM action/scope grants; this representation may be replaced.
+		permissions: [{
+			action: "dashboards:read"
+			scope:  "dashboards:uid:*"
+		}]
+	}
 }

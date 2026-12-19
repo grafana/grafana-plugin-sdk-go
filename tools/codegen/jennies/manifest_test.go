@@ -17,170 +17,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-func TestResolveOperatorURL(t *testing.T) {
-	tests := []struct {
-		name    string
-		props   codegen.GroupDefinitionProperties
-		want    *string
-		wantErr string
-	}{
-		{
-			name:  "neither set",
-			props: codegen.GroupDefinitionProperties{},
-			want:  nil,
-		},
-		{
-			name:  "deprecated operatorURL only",
-			props: codegen.GroupDefinitionProperties{OperatorURL: new("https://foo.bar:8443")},
-			want:  new("https://foo.bar:8443"),
-		},
-		{
-			name: "structured operator.url only",
-			props: codegen.GroupDefinitionProperties{
-				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
-			},
-			want: new("https://foo.bar:8443"),
-		},
-		{
-			name: "both set to same value",
-			props: codegen.GroupDefinitionProperties{
-				OperatorURL: new("https://foo.bar:8443"),
-				Operator:    &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar:8443")},
-			},
-			want: new("https://foo.bar:8443"),
-		},
-		{
-			name: "both set to different values errors",
-			props: codegen.GroupDefinitionProperties{
-				OperatorURL: new("https://deprecated:8443"),
-				Operator:    &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://structured:8443")},
-			},
-			wantErr: "both set but differ",
-		},
-		{
-			name: "operator set without url falls back to deprecated",
-			props: codegen.GroupDefinitionProperties{
-				OperatorURL: new("https://foo.bar:8443"),
-				Operator:    &codegen.GroupDefinitionPropertiesOperatorInfo{},
-			},
-			want: new("https://foo.bar:8443"),
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := resolveOperatorURL(tt.props)
-			if tt.wantErr != "" {
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), tt.wantErr)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
-		})
-	}
-}
-
-func TestOperatorWebhookPaths(t *testing.T) {
-	tests := []struct {
-		name                                    string
-		props                                   codegen.GroupDefinitionProperties
-		wantConversion, wantValidation, wantMut string
-	}{
-		{
-			name:           "no operator uses defaults",
-			props:          codegen.GroupDefinitionProperties{},
-			wantConversion: "/convert",
-			wantValidation: "/validate",
-			wantMut:        "/mutate",
-		},
-		{
-			name: "operator without webhooks uses defaults",
-			props: codegen.GroupDefinitionProperties{
-				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{URL: new("https://foo.bar")},
-			},
-			wantConversion: "/convert",
-			wantValidation: "/validate",
-			wantMut:        "/mutate",
-		},
-		{
-			name: "custom paths override defaults",
-			props: codegen.GroupDefinitionProperties{
-				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{
-					Webhooks: &codegen.GroupDefinitionPropertiesOperatorWebhookProperties{
-						ConversionPath: "/custom/convert",
-						ValidationPath: "/custom/validate",
-						MutationPath:   "/custom/mutate",
-					},
-				},
-			},
-			wantConversion: "/custom/convert",
-			wantValidation: "/custom/validate",
-			wantMut:        "/custom/mutate",
-		},
-		{
-			name: "partial override keeps defaults for unset paths",
-			props: codegen.GroupDefinitionProperties{
-				Operator: &codegen.GroupDefinitionPropertiesOperatorInfo{
-					Webhooks: &codegen.GroupDefinitionPropertiesOperatorWebhookProperties{
-						ValidationPath: "/custom/validate",
-					},
-				},
-			},
-			wantConversion: "/convert",
-			wantValidation: "/custom/validate",
-			wantMut:        "/mutate",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			conversion, validation, mutation := operatorWebhookPaths(tt.props)
-			assert.Equal(t, tt.wantConversion, conversion)
-			assert.Equal(t, tt.wantValidation, validation)
-			assert.Equal(t, tt.wantMut, mutation)
-		})
-	}
-}
-
-func TestJoinKindNames(t *testing.T) {
-	tests := []struct {
-		name   string
-		input  []string
-		expect string
-	}{
-		{
-			name:   "empty",
-			input:  []string{},
-			expect: "",
-		},
-		{
-			name:   "single kind",
-			input:  []string{"Blueprints"},
-			expect: "Blueprints",
-		},
-		{
-			name:   "two kinds",
-			input:  []string{"Blueprints", "Timelines"},
-			expect: "Blueprints and Timelines",
-		},
-		{
-			name:   "three kinds with Oxford comma",
-			input:  []string{"Blueprints", "StepTypes", "Timelines"},
-			expect: "Blueprints, StepTypes, and Timelines",
-		},
-		{
-			name:   "four kinds",
-			input:  []string{"As", "Bs", "Cs", "Ds"},
-			expect: "As, Bs, Cs, and Ds",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := joinKindNames(tt.input)
-			assert.Equal(t, tt.expect, got)
-		})
-	}
-}
-
 func TestProcessKindVersion_Search(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -454,7 +290,7 @@ func TestBuildManifestData_ValidateRoutes(t *testing.T) {
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: sdkapp.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						ImportedRoutes: codegen.ScopedRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
 							Cluster: map[string]spec3.PathProps{tt.path: {Get: &spec3.Operation{}}},
 						},
 					},
@@ -489,7 +325,7 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: sdkapp.ManifestVersionRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						ImportedRoutes: codegen.ScopedRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
 							Cluster: map[string]spec3.PathProps{"/stream": {Get: op}},
 						},
 					},
@@ -528,7 +364,7 @@ func TestBuildManifestData_RejectsReservedKindRoutes(t *testing.T) {
 	}
 
 	_, err := buildManifestData(manifest, false)
-	require.ErrorContains(t, err, "custom route 'foos/search' conflicts with reserved 'search' route for kind 'foos'")
+	require.ErrorContains(t, err, "custom route '/foos/search' conflicts with reserved 'search' route for kind 'foos'")
 }
 
 func TestCustomRouteExtensions(t *testing.T) {

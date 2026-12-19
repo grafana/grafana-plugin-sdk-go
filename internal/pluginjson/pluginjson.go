@@ -36,7 +36,8 @@ type Plugin struct {
 
 // Info contains release metadata used by the plugin manifest.
 type Info struct {
-	Version string `json:"version"`
+	Version     string `json:"version"`
+	Description string `json:"description"`
 }
 
 // IAM declares permissions requested for the plugin's service account.

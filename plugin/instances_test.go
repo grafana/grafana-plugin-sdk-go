@@ -841,7 +841,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 			return directErr
 		},
 	}
-	config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example", Server: true}, Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+	config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example-app", Server: true}, Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 		return nil, directErr
 	})}, Close: func() error { customClosed++; return closeErr }}
 	made, closed := map[string]int{}, map[string]int{}
@@ -864,16 +864,16 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 	for _, name := range []string{"settings", "widgets"} {
 		require.NoError(t, config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: name}, factory))
 	}
-	require.Equal(t, "example", config.Manifest.ID)
+	require.Equal(t, "example-app", config.Manifest.ID)
 	before := config.Handlers
 	require.ErrorContains(t, config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory), "already registered")
 	require.Error(t, config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: "invalid"}, nil))
 	require.Same(t, before.CallRoute, config.Handlers.CallRoute)
-	for _, name := range []string{"settings", "widgets", "other"} {
+	for _, name := range []string{"settings", "widgets", "other-app"} {
 		parent := runtimeParent("same-name")
 		parent.SetResource(name)
 		want := name
-		if name == "other" {
+		if name == "other-app" {
 			want = "direct"
 		}
 		_, err := config.Handlers.CheckHealth.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())

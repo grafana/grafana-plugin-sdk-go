@@ -1,6 +1,7 @@
-package plugin
+package appold
 
 import (
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"strings"
 	"testing"
 
@@ -15,9 +16,7 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
 				paths = `{"/current":{"get":{"operationId":"current"}}}`
 			}
 			input := `{
-    "apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest",
-    "spec":{"id":"example-app","server":true,"apis":[{
-     "apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition",
+    "apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest",
      "spec":{"appName":"example-app","group":"example-app","versions":[{
       "name":"v1","served":true,
       "routes":{
@@ -30,12 +29,11 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
        {"kind":"Widget","plural":"widgets","resource":"widgets","scope":"Namespaced","routes":{"inspect":{"get":{"operationId":"widget"}}}},
        {"kind":"Global","plural":"globals","resource":"globals","scope":"Cluster","routes":{"/inspect":{"get":{"operationId":"global"}}}}
       ]
-     }]}}]}}
+     }]}}
    `
-			manifest, err := ReadPluginManifest(strings.NewReader(input))
+			manifest, err := ImportAppManifests(app.PluginManifest{ID: "example-app"}, strings.NewReader(input))
 			require.NoError(t, err)
 			version := manifest.APIs[0].Versions[0]
-			require.Empty(t, version.Routes) //nolint:staticcheck // Verify legacy input is cleared.
 			for _, kind := range version.Kinds {
 				require.Nil(t, kind.Routes)
 			}
@@ -62,4 +60,11 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLegacyKindRouteStillRejectsBuiltinSubresources(t *testing.T) {
+	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"example-app","group":"example-app","versions":[{"name":"v1","kinds":[{"kind":"Widget","resource":"widgets","scope":"Namespaced","routes":{"/status":{"get":{}}}}]}]}}`
+	manifest, err := ImportAppManifests(app.PluginManifest{ID: "example-app"}, strings.NewReader(raw))
+	require.ErrorContains(t, err, `built-in "status" subresource`)
+	require.Empty(t, manifest.APIs)
 }

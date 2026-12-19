@@ -24,7 +24,8 @@ func ImportAppManifests(m sdkapp.PluginManifest, readers ...io.Reader) (sdkapp.P
 		m.APIs[i] = m.APIs[i].DeepCopy()
 	}
 	m.Runnables = slices.Clone(m.Runnables)
-	m.Permissions = slices.Clone(m.Permissions)
+	m.Access = m.Access.DeepCopy()
+	m.Roles = m.Roles.DeepCopy()
 	for i, reader := range readers {
 		var document legacyDocument
 		if err := json.UnmarshalRead(reader, &document, manifestutil.JSONNumbers, json.RejectUnknownMembers(true)); err != nil {
@@ -34,7 +35,16 @@ func ImportAppManifests(m sdkapp.PluginManifest, readers ...io.Reader) (sdkapp.P
 		if err != nil {
 			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
 		}
-		m.APIs = append(m.APIs, api)
+		m.Access = sdkapp.MergeAccess(m.Access, legacyAccess(api))
+		roles, err := legacyRoles(api)
+		if err != nil {
+			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
+		}
+		m.Roles, err = sdkapp.MergeRoles(m.Roles, roles)
+		if err != nil {
+			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
+		}
+		m.APIs = append(m.APIs, api.GroupDefinition())
 	}
 	if err := m.Validate(); err != nil {
 		return sdkapp.PluginManifest{}, err
@@ -52,7 +62,7 @@ func ExportAppManifests(m sdkapp.PluginManifest) ([]jsontext.Value, error) {
 	}
 	documents := make([]jsontext.Value, 0, len(m.APIs))
 	for _, api := range m.APIs {
-		spec, err := appv1alpha2.SpecFromManifestData(api.DeepCopy())
+		spec, err := appv1alpha2.SpecFromManifestData(legacyForGroup(m, api))
 		if err != nil {
 			return nil, fmt.Errorf("group %q: %w", api.Group, err)
 		}
@@ -61,7 +71,7 @@ func ExportAppManifests(m sdkapp.PluginManifest) ([]jsontext.Value, error) {
 			Kind       string                       `json:"kind"`
 			Metadata   map[string]string            `json:"metadata"`
 			Spec       *appv1alpha2.AppManifestSpec `json:"spec"`
-		}{appv1alpha2.GroupVersion.String(), "AppManifest", map[string]string{"name": api.AppName}, spec})
+		}{appv1alpha2.GroupVersion.String(), "AppManifest", map[string]string{"name": api.Group}, spec})
 		if err != nil {
 			return nil, fmt.Errorf("group %q: %w", api.Group, err)
 		}
@@ -70,47 +80,30 @@ func ExportAppManifests(m sdkapp.PluginManifest) ([]jsontext.Value, error) {
 	return documents, nil
 }
 
-func readAppManifest(group legacyDocument) (sdkapp.GroupDefinition, error) {
+func readAppManifest(group legacyDocument) (appv1alpha2.ManifestData, error) {
 	if group.Kind != "AppManifest" {
-		return sdkapp.GroupDefinition{}, fmt.Errorf("expected AppManifest, got kind %q", group.Kind)
+		return appv1alpha2.ManifestData{}, fmt.Errorf("expected AppManifest, got kind %q", group.Kind)
 	}
 	if group.Spec == nil {
-		return sdkapp.GroupDefinition{}, errors.New("AppManifest spec is required")
+		return appv1alpha2.ManifestData{}, errors.New("AppManifest spec is required")
 	}
 	switch group.ApiVersion {
 	case appv1alpha2.GroupVersion.String():
 		data, err := json.Marshal(group.Spec)
 		if err != nil {
-			return sdkapp.GroupDefinition{}, err
+			return appv1alpha2.ManifestData{}, err
 		}
 		var spec appv1alpha2.AppManifestSpec
 		if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers); err != nil {
-			return sdkapp.GroupDefinition{}, err
+			return appv1alpha2.ManifestData{}, err
 		}
 		converted, err := spec.ToManifestData()
 		if err != nil {
-			return sdkapp.GroupDefinition{}, err
-		}
-		// kube-openapi's decoder represents extension numbers as float64.
-		// Keep the original declarations, including proxy bodies and templates.
-		for i, version := range spec.Versions {
-			if version.Openapi != nil {
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].OpenAPI.Paths, version.Openapi.Paths)
-			}
-			if version.Routes != nil {
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].Routes.Namespaced, version.Routes.Namespaced) //nolint:staticcheck // Legacy AppManifest routes still decode.
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].Routes.Cluster, version.Routes.Cluster)       //nolint:staticcheck // Legacy AppManifest routes still decode.
-			}
-			for j, kind := range version.Kinds {
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].Kinds[j].Routes, kind.Routes)
-			}
-		}
-		for i := range converted.Versions {
-			manifestutil.NormalizeRoutes(&converted.Versions[i])
+			return appv1alpha2.ManifestData{}, err
 		}
 		return converted, converted.Validate()
 	default:
-		return sdkapp.GroupDefinition{}, fmt.Errorf("unsupported AppManifest apiVersion %q", group.ApiVersion)
+		return appv1alpha2.ManifestData{}, fmt.Errorf("unsupported AppManifest apiVersion %q", group.ApiVersion)
 	}
 }
 

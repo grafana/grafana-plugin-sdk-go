@@ -99,6 +99,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2
 	AppManifeststatusApplyStatusManagedResource
 	AppManifeststatusOperatorState
 	GroupVersion
+	ManifestData
 	NewAppManifest	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifest
 	NewAppManifestAdditionalPrinterColumns	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdditionalPrinterColumns
 	NewAppManifestAdmissionCapabilities	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestAdmissionCapabilities
@@ -138,9 +139,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2
 	NewAppManifeststatusApplyStatus	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatus
 	NewAppManifeststatusApplyStatusManagedResource	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusApplyStatusManagedResource
 	NewAppManifeststatusOperatorState	func() *github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifeststatusOperatorState
-	SpecFromManifestData	func(data github.com/grafana/grafana-plugin-sdk-go/v3/app.GroupDefinition) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec, error)
-github.com/grafana/grafana-plugin-sdk-go/v3/apis/manifestdata
-	LocalPluginManifest	func() github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest
+	RoleBindings
+	SpecFromManifestData	func(data github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.ManifestData) (*github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2.AppManifestSpec, error)
 github.com/grafana/grafana-plugin-sdk-go/v3/app
 	AdmissionCapabilities
 	AdmissionOperation
@@ -158,8 +158,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	ManifestKindNamingStrategy
 	ManifestKindNamingStrategyOwner
 	ManifestKindVersion
-	ManifestOperatorInfo
-	ManifestOperatorWebhookProperties
 	ManifestResourceEmbed
 	ManifestRole
 	ManifestRoleBindings
@@ -183,7 +181,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	ManifestVersionKindUI
 	ManifestVersionOpenAPI
 	ManifestVersionOpenAPIComponents
-	ManifestVersionRoutes
+	MergeAccess	func(a github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess, b github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess) github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess
+	MergeRoles	func(a github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, b github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, error)
 	MutationCapability
 	NamingStrategyModeOwner
 	OpenAPIExtensionAllowMissingParent
@@ -196,11 +195,15 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	OpenAPIExtensionUsesKubernetesObjectMeta
 	Permission
 	Permissions
+	PluginAccess
 	PluginManifest
+	PluginRoles
+	Role
+	RoleKind
 	Runnable
 	SecureValuesOpenAPISchema	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue) k8s.io/kube-openapi/pkg/validation/spec.Schema
 	SecureValuesOpenAPISchemaWithReference	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue, ref k8s.io/kube-openapi/pkg/validation/spec.Ref) k8s.io/kube-openapi/pkg/validation/spec.Schema
-	TokenExchangeAudiences	func(manifestData github.com/grafana/grafana-plugin-sdk-go/v3/app.GroupDefinition, additionalAudiences ...string) []string
+	TokenExchangeAudiences	func(manifest github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest) []string
 	ValidationCapability
 	VersionSchema
 	VersionSchemaFromMap	func(openAPISchema map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/app.VersionSchema, error)

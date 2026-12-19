@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"k8s.io/kube-openapi/pkg/spec3"
+	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
@@ -13,8 +14,18 @@ import (
 // existing OpenAPI paths are authoritative; otherwise move legacy routes and
 // schemas into OpenAPI, with existing component schemas taking precedence.
 func NormalizeRoutes(version *sdkapp.ManifestVersion) {
-	legacy := version.Routes                        //nolint:staticcheck // Normalize deprecated input at the loader boundary.
-	version.Routes = sdkapp.ManifestVersionRoutes{} //nolint:staticcheck // Clear deprecated input after conversion.
+	NormalizeLegacyRoutes(version, LegacyRoutes{})
+}
+
+// LegacyRoutes is used only while decoding old AppManifest documents.
+type LegacyRoutes struct {
+	Namespaced map[string]spec3.PathProps
+	Cluster    map[string]spec3.PathProps
+	Schemas    map[string]spec.Schema
+}
+
+// NormalizeLegacyRoutes folds old wire routes into the runtime OpenAPI document.
+func NormalizeLegacyRoutes(version *sdkapp.ManifestVersion, legacy LegacyRoutes) {
 	kindRoutes := make([]map[string]spec3.PathProps, len(version.Kinds))
 	for i := range version.Kinds {
 		kindRoutes[i] = version.Kinds[i].Routes

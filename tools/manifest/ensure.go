@@ -85,7 +85,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 		_ = temp.Close()
 		return err
 	}
-	if _, err := temp.Write(append(raw, '\n')); err != nil {
+	if _, err := temp.Write(raw); err != nil {
 		_ = temp.Close()
 		return err
 	}

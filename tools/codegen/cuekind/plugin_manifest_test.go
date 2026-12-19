@@ -14,7 +14,9 @@ import (
 )
 
 const samplePlugin = `plugin: {
-	id: "sample"
+	id: "sample-app"
+ title: "Sample"
+ description: "Sample plugin description."
 	server: true
 	apis: {"sample.ext.grafana.app": {v1: kinds: []}}
 	runnable: [{target: "watcher", description: "Observe upstream changes."}]
@@ -38,7 +40,9 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Equal(t, "sample", manifest.ID)
+	require.Equal(t, "sample-app", manifest.ID)
+	require.Equal(t, "Sample", manifest.Title)
+	require.Equal(t, "Sample plugin description.", manifest.Description)
 	require.True(t, manifest.Server)
 	require.Equal(t, []sdkapp.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
 	require.Len(t, manifest.APIs, 1)
@@ -51,10 +55,10 @@ func TestPluginManifestGeneration(t *testing.T) {
 
 func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
 	tests := map[string]string{
-		"array":              strings.Replace(samplePlugin, `apis: {"sample.ext.grafana.app": {v1: kinds: []}}`, `apis: [{appName: "sample", versions: v1: kinds: []}]`, 1),
-		"group conflict":     strings.Replace(samplePlugin, `{v1: kinds: []}`, `{appName: "sample", groupOverride: "other.ext.grafana.app", versions: v1: kinds: []}`, 1),
-		"old root":           `plugin: {appName: "sample", versions: v1: kinds: []}`,
-		"wire envelope":      `plugin: {apiVersion: "app.grafana.app/v1alpha1", kind: "PluginManifest", spec: {id: "sample", server: true, apis: []}}`,
+		"array":              strings.Replace(samplePlugin, `apis: {"sample.ext.grafana.app": {v1: kinds: []}}`, `apis: [{appName: "sample-app", versions: v1: kinds: []}]`, 1),
+		"group conflict":     strings.Replace(samplePlugin, `{v1: kinds: []}`, `{appName: "sample-app", groupOverride: "other.ext.grafana.app", versions: v1: kinds: []}`, 1),
+		"old root":           `plugin: {appName: "sample-app", versions: v1: kinds: []}`,
+		"wire envelope":      `plugin: {apiVersion: "app.grafana.app/v1alpha1", kind: "PluginManifest", spec: {id: "sample-app", server: true, apis: []}}`,
 		"missing server":     strings.Replace(samplePlugin, "server: true", "", 1),
 		"missing APIs":       strings.Replace(samplePlugin, `apis: {"sample.ext.grafana.app": {v1: kinds: []}}`, "", 1),
 		"unknown property":   strings.Replace(samplePlugin, "server: true", "server: true, typo: true", 1),
@@ -75,11 +79,11 @@ func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
 }
 
 func TestPluginAPIMapOrdering(t *testing.T) {
-	first := `plugin: {id: "sample", server: true, apis: {
+	first := `plugin: {id: "sample-app", server: true, apis: {
 		"zulu.ext.grafana.app": {v1: kinds: []}
 		"alpha.ext.grafana.app": {v1: kinds: []}
 	}}`
-	second := `plugin: {id: "sample", server: true, apis: {
+	second := `plugin: {id: "sample-app", server: true, apis: {
 		"alpha.ext.grafana.app": {v1: kinds: []}
 		"zulu.ext.grafana.app": {v1: kinds: []}
 	}}`
@@ -96,12 +100,12 @@ func TestPluginAPIMapOrdering(t *testing.T) {
 }
 
 func TestPluginIDAPIMapKey(t *testing.T) {
-	p := pluginParser(t, strings.Replace(samplePlugin, "sample.ext.grafana.app", "sample", 1))
+	p := pluginParser(t, strings.Replace(samplePlugin, "sample.ext.grafana.app", "sample-app", 1))
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Equal(t, "sample", manifest.APIs[0].Group)
+	require.Equal(t, "sample-app", manifest.APIs[0].Group)
 }
 
 func TestPreferredVersionMarker(t *testing.T) {
@@ -116,7 +120,7 @@ func TestPreferredVersionMarker(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := `preferredVersion: {preferred: true}
-			plugin: {id: "sample", server: true, apis: {
+			plugin: {id: "sample-app", server: true, apis: {
 				"sample.ext.grafana.app": {` + tc.versions + `}
 			}}`
 			p := pluginParser(t, source)
@@ -141,7 +145,7 @@ func TestPreferredVersionMarker(t *testing.T) {
 
 func TestPreferredVersionMarkerScope(t *testing.T) {
 	p := pluginParser(t, `preferredVersion: {preferred: true}
-	plugin: {id: "sample", server: true, apis: {
+	plugin: {id: "sample-app", server: true, apis: {
 		"first.ext.grafana.app": {v1: {kinds: []} & preferredVersion}
 		"second.ext.grafana.app": {v2: {kinds: []} & preferredVersion}
 	}}`)
@@ -153,7 +157,7 @@ func TestPreferredVersionMarkerScope(t *testing.T) {
 
 func TestPreferredVersionMarkerConflict(t *testing.T) {
 	for _, explicit := range []string{"v1", "v2"} {
-		p := pluginParser(t, `plugin: {id: "sample", server: true, apis: {
+		p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
 			"sample.ext.grafana.app": {
 				preferredVersion: "`+explicit+`"
 				versions: {
@@ -173,7 +177,7 @@ func TestPreferredVersionMarkerConflict(t *testing.T) {
 
 func TestVersionRewrite(t *testing.T) {
 	for _, target := range []string{"v1alpha1", `"v1alpha1"`} {
-		p := pluginParser(t, `plugin: {id: "sample", server: true, apis: {
+		p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
 			"sample.ext.grafana.app": {
 				v1alpha1: {kinds: []}
 				v0alpha1: {rewrite: `+target+`}
@@ -203,7 +207,7 @@ func TestInvalidVersionRewrite(t *testing.T) {
 		`v1: {kinds: []}, v0: {rewrite: 123}`,
 	} {
 		t.Run(versions, func(t *testing.T) {
-			p := pluginParser(t, `plugin: {id: "sample", server: true, apis: {
+			p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
 				"sample.ext.grafana.app": {`+versions+`}
 			}}`)
 			_, err := p.PluginManifestParser().Parse()
@@ -213,8 +217,8 @@ func TestInvalidVersionRewrite(t *testing.T) {
 }
 
 func TestPluginAPISharedPrefix(t *testing.T) {
-	p := pluginParser(t, `plugin: {id: "sample", server: true, apis: {
-  "sample": {v1: kinds: []}
+	p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
+  "sample-app": {v1: kinds: []}
   "sample.extra.ext.grafana.app": {v1: kinds: []}
   "sample.more.ext.grafana.app": {v1: kinds: []}
  }}`)
@@ -233,8 +237,8 @@ func TestPluginAPISharedPrefix(t *testing.T) {
 
 func TestPluginManifestFieldOrder(t *testing.T) {
 	for _, fields := range []string{
-		`id: "sample", name: "Example", apis: {"sample": {v1: kinds: []}}, server: true, runnable: [{description: "Watch", target: "watcher"}]`,
-		`runnable: [{description: "Watch", target: "watcher"}], server: true, apis: {"sample": {v1: kinds: []}}, name: "Example", id: "sample"`,
+		`id: "sample-app", title: "Example", apis: {"sample-app": {v1: kinds: []}}, server: true, runnable: [{description: "Watch", target: "watcher"}]`,
+		`runnable: [{description: "Watch", target: "watcher"}], server: true, apis: {"sample-app": {v1: kinds: []}}, title: "Example", id: "sample-app"`,
 	} {
 		p := pluginParser(t, "plugin: {"+fields+"}")
 		raw, err := p.PluginManifestJSON("plugin", true)
@@ -242,9 +246,9 @@ func TestPluginManifestFieldOrder(t *testing.T) {
 		again, err := p.PluginManifestJSON("plugin", true)
 		require.NoError(t, err)
 		require.Equal(t, raw, again)
-		names := []string{"id", "name", "apis", "server", "runnable"}
+		names := []string{"id", "title", "apis", "server", "runnable"}
 		if strings.HasPrefix(fields, "runnable") {
-			names = []string{"runnable", "server", "apis", "name", "id"}
+			names = []string{"runnable", "server", "apis", "title", "id"}
 		}
 		previous := -1
 		for _, name := range names {
@@ -254,4 +258,103 @@ func TestPluginManifestFieldOrder(t *testing.T) {
 		}
 		require.Less(t, strings.Index(string(raw), `"description":`), strings.Index(string(raw), `"target":`))
 	}
+}
+
+func TestPluginIDSuffix(t *testing.T) {
+	for _, id := range []string{"example-app", "example-datasource", "org.example-app"} {
+		p := pluginParser(t, `plugin: {id:"`+id+`", server:false, apis:{}}`)
+		_, err := p.PluginManifestJSON("plugin", true)
+		require.NoError(t, err, id)
+	}
+	for _, id := range []string{"example", "example-panel", "app.grafana.app", "Example-app", "org..example-app"} {
+		p := pluginParser(t, `plugin: {id:"`+id+`", server:false, apis:{}}`)
+		_, err := p.PluginManifestJSON("plugin", true)
+		require.Error(t, err, id)
+	}
+}
+
+func TestDataSourceKindConstraints(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, fields, wantError string
+	}{
+		{name: "defaults", kind: "DataSource"},
+		{name: "explicit", kind: "DataSource", fields: `pluralName: "DataSources", resource: "datasources", namespaced: true`},
+		{name: "wrong plural", kind: "DataSource", fields: `pluralName: "Sources", resource: "datasources"`, wantError: `DataSource pluralName must be "DataSources"`},
+		{name: "wrong resource", kind: "DataSource", fields: `resource: "sources"`, wantError: `DataSource resource must be "datasources"`},
+		{name: "cluster scoped", kind: "DataSource", fields: `namespaced: false`, wantError: "DataSource namespaced must be true"},
+		{name: "other kind unaffected", kind: "Widget", fields: `pluralName: "Sources", resource: "sources", namespaced: false`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.kind == "DataSource" {
+				tc.fields += `, health: {}`
+				if tc.name != "wrong resource" {
+					tc.fields += `, query: {}`
+				}
+			}
+			p := pluginParser(t, `plugin: {
+				id: "sample-app", server: true,
+				apis: {"sample-app": {v1: kinds: [{kind: "`+tc.kind+`", schema: spec: title: string, `+strings.Trim(tc.fields, ", ")+`}]}}
+			}`)
+			raw, err := p.PluginManifestJSON("plugin", true)
+			if tc.wantError != "" {
+				require.ErrorContains(t, err, tc.wantError)
+				require.Empty(t, raw)
+				_, err = p.PluginManifestParser().Parse()
+				require.ErrorContains(t, err, tc.wantError)
+				return
+			}
+			require.NoError(t, err)
+			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+			require.NoError(t, err)
+			if tc.kind == "DataSource" {
+				kind := manifest.APIs[0].Versions[0].Kinds[0]
+				require.Equal(t, "DataSources", kind.Plural)
+				require.Equal(t, "datasources", kind.Resource)
+				require.Equal(t, "Namespaced", kind.Scope)
+			}
+		})
+	}
+}
+
+func TestSettingsAndDataSourceRequiredCapabilities(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind, resource, fields, wantError string
+	}{
+		{name: "settings default namespace", kind: "Settings", resource: "app", fields: `health: {}`},
+		{name: "settings explicit namespace", kind: "Settings", resource: "app", fields: `namespaced: true, health: {}`},
+		{name: "settings cluster scope", kind: "Settings", resource: "app", fields: `namespaced: false, health: {}`, wantError: "Settings with resource app namespaced must be true"},
+		{name: "settings missing health", kind: "Settings", resource: "app", wantError: "health: field is required"},
+		{name: "settings disabled health", kind: "Settings", resource: "app", fields: `health: {endpoint: false}`, wantError: "health.endpoint"},
+		{name: "other settings resource", kind: "Settings", resource: "settings", fields: `namespaced: false`},
+		{name: "datasource missing health", kind: "DataSource", resource: "datasources", fields: `query: {}`, wantError: "health: field is required"},
+		{name: "datasource missing query", kind: "DataSource", resource: "datasources", fields: `health: {}`, wantError: "query: field is required"},
+		{name: "datasource disabled health", kind: "DataSource", resource: "datasources", fields: `health: {endpoint: false}, query: {}`, wantError: "health.endpoint"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := pluginParser(t, `plugin: {
+				id: "sample-app", server: true,
+				apis: {"sample-app": {v1: kinds: [{kind: "`+tc.kind+`", resource: "`+tc.resource+`", schema: spec: title: string, `+tc.fields+`}]}}
+			}`)
+			raw, err := p.PluginManifestJSON("plugin", true)
+			if tc.wantError != "" {
+				require.ErrorContains(t, err, tc.wantError)
+				require.Empty(t, raw)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestPluginManifestRejectsConversionWebhookProps(t *testing.T) {
+	p := pluginParser(t, `plugin: {
+		id: "sample-app", server: true,
+		apis: {"sample-app": {v1: kinds: [{
+			kind: "Widget", schema: spec: title: string,
+			conversionWebhookProps: {url: "https://example.com/convert"}
+		}]}}
+	}`)
+	raw, err := p.PluginManifestJSON("plugin", true)
+	require.ErrorContains(t, err, "conversionWebhookProps is not supported; conversion uses the plugin gRPC handler")
+	require.Empty(t, raw)
 }

@@ -11,7 +11,7 @@ import (
 )
 
 func partialDocument(paths string) string {
-	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":true,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"example","group":"example","versions":[{"name":"v1","served":true,"kinds":[],"openapi":{"paths":` + paths + `}}]}}]}}`
+	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[],"openapi":{"paths":` + paths + `}}]}}]}}`
 }
 
 func TestPartialManifestRoutes(t *testing.T) {
@@ -30,7 +30,7 @@ func TestPartialManifestRoutes(t *testing.T) {
 			m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
 			require.NoError(t, err)
 			require.NotEmpty(t, problems)
-			require.Equal(t, "example", problems[0].Group)
+			require.Equal(t, "example-app", problems[0].Group)
 			require.Equal(t, "v1", problems[0].Version)
 			require.NoError(t, m.Validate())
 			paths := m.APIs[0].Versions[0].OpenAPI.Paths
@@ -54,7 +54,7 @@ func TestPartialManifestMethods(t *testing.T) {
 }
 
 func TestPartialManifestStillRejectsStructure(t *testing.T) {
-	for _, raw := range []string{`{`, strings.Replace(partialDocument(`{}`), `"id":"example"`, `"id":"INVALID"`, 1), strings.Replace(partialDocument(`{}`), `"group":"example"`, `"group":"foreign"`, 1)} {
+	for _, raw := range []string{`{`, strings.Replace(partialDocument(`{}`), `"id":"example-app"`, `"id":"INVALID"`, 1), strings.Replace(partialDocument(`{}`), `"group":"example-app"`, `"group":"foreign"`, 1)} {
 		m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(ManifestRouteProblem) {}))
 		require.Error(t, err)
 		require.Empty(t, m.ID)
@@ -64,7 +64,7 @@ func TestPartialManifestStillRejectsStructure(t *testing.T) {
 }
 
 func TestPartialLegacyRoutes(t *testing.T) {
-	raw := `{"type":"app","id":"example","backend":true,"routes":[{"path":"one","url":"https://one.example.com"},{"path":"broken","url":123},null,{"path":"bad","method":"BANANA","url":"https://bad.example.com"},{"path":"two","url":"https://two.example.com"}]}`
+	raw := `{"type":"app","id":"example-app","backend":true,"routes":[{"path":"one","url":"https://one.example.com"},{"path":"broken","url":123},null,{"path":"bad","method":"BANANA","url":"https://bad.example.com"},{"path":"two","url":"https://two.example.com"}]}`
 	_, err := DeriveManifestFromPluginJSON(strings.NewReader(raw))
 	require.Error(t, err)
 	var problems []ManifestRouteProblem
@@ -104,6 +104,6 @@ func TestPartialModernPathsDoNotReviveLegacy(t *testing.T) {
 	data, err := json.Marshal(raw)
 	require.NoError(t, err)
 	m, err := ReadPluginManifest(strings.NewReader(string(data)), WithPartialRoutes(func(ManifestRouteProblem) {}))
-	require.NoError(t, err)
-	require.Empty(t, m.APIs[0].Versions[0].OpenAPI.Paths)
+	require.ErrorContains(t, err, "routes is not supported in JSON")
+	require.Empty(t, m.APIs)
 }

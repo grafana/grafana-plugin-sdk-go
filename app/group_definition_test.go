@@ -32,7 +32,9 @@ func TestManifestVersionOpenAPI_OmitZero(t *testing.T) {
 		},
 		{
 			name: "paths only",
-			doc:  ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{"/test": {}}},
+			doc: ManifestVersionOpenAPI{
+				Paths: map[string]spec3.PathProps{
+					"/test": {}}},
 			want: `{"openapi":{"paths":{"/test":{}}}}`,
 		},
 		{
@@ -272,14 +274,11 @@ func TestManifestData_Validate(t *testing.T) {
 					Plural: "foobars", Resource: "foobars",
 					Scope: "Cluster",
 				}},
-				Routes: ManifestVersionRoutes{
-					Namespaced: map[string]spec3.PathProps{
-						"/foos": spec3.PathProps{},
-						"/bars": spec3.PathProps{},
-					},
-					Cluster: map[string]spec3.PathProps{
-						"/foobars": spec3.PathProps{},
-					},
+				OpenAPI: ManifestVersionOpenAPI{
+					Paths: map[string]spec3.PathProps{
+						"/namespaces/{namespace}/foos": {},
+						"/namespaces/{namespace}/bars": {},
+						"/foobars":                     {}},
 				},
 			}},
 		},
@@ -306,140 +305,18 @@ func TestManifestData_Validate(t *testing.T) {
 						Trash: new(false),
 					},
 				}},
-				Routes: ManifestVersionRoutes{
-					Namespaced: map[string]spec3.PathProps{
-						"/foos/search": {},
-						"/bars/search": {},
-					},
-					Cluster: map[string]spec3.PathProps{
-						"/BARS/TRASH/": {},
-						"/foos/trash":  {},
-					},
+				OpenAPI: ManifestVersionOpenAPI{
+					Paths: map[string]spec3.PathProps{
+						"/namespaces/{namespace}/foos/search": {},
+						"/namespaces/{namespace}/bars/search": {},
+						"/BARS/TRASH/":                        {},
+						"/foos/trash":                         {}},
 				},
 			}},
 		},
 		expectedErr: multierror.Append(nil,
 			errors.New("namespaced custom route '/foos/search' conflicts with reserved 'search' route for kind 'foos'"),
 			errors.New("cluster-scoped custom route '/BARS/TRASH/' conflicts with reserved 'trash' route for kind 'bars'")),
-	}, {
-		name: "rolebindings for missing roles (no roles in manifest)",
-		data: GroupDefinition{
-			AppName: "myapp",
-			RoleBindings: &ManifestRoleBindings{
-				Viewer: []string{"viewer-role"},
-				Editor: []string{"editor-role"},
-				Admin:  []string{"admin-role"},
-				Additional: map[string][]string{
-					"extra": []string{"extra-role"},
-				},
-			},
-		},
-		expectedErr: multierror.Append(nil,
-			errors.New("viewer: cannot bind role 'viewer-role' as no roles are present in the manifest"),
-			errors.New("editor: cannot bind role 'editor-role' as no roles are present in the manifest"),
-			errors.New("admin: cannot bind role 'admin-role' as no roles are present in the manifest"),
-			errors.New("extra: cannot bind role 'extra-role' as no roles are present in the manifest")),
-	}, {
-		name: "rolebindings for missing roles (no matching role)",
-		data: GroupDefinition{
-			AppName: "myapp",
-			Versions: []ManifestVersion{{
-				Name:  "v1",
-				Kinds: []ManifestVersionKind{{Kind: "Foo", Plural: "Foos", Resource: "foos"}},
-			}},
-			Roles: map[string]ManifestRole{
-				"viewer-role": {
-					Title: "Viewer Role",
-					Kinds: []ManifestRoleKind{{
-						Kind:  "Foo",
-						Verbs: []string{"get"},
-					}},
-				},
-				"editor-role": {
-					Title: "Editor Role",
-					Kinds: []ManifestRoleKind{{
-						Kind:  "Foo",
-						Verbs: []string{"get", "create"},
-					}},
-				},
-				"admin-role": {
-					Title: "Admin Role",
-					Kinds: []ManifestRoleKind{{
-						Kind:  "Foo",
-						Verbs: []string{"get", "create", "delete"},
-					}},
-				},
-				"extra-role": {
-					Title: "Viewer Role",
-					Kinds: []ManifestRoleKind{{
-						Kind:  "Foo",
-						Verbs: []string{"list"},
-					}},
-				},
-			},
-			RoleBindings: &ManifestRoleBindings{
-				Viewer: []string{"viewer-role", "other-viewer-role"},
-				Editor: []string{"editor-role", "other-editor-role"},
-				Admin:  []string{"admin-role", "other-admin-role"},
-				Additional: map[string][]string{
-					"extra": []string{"extra-role", "other-extra-role"},
-				},
-			},
-		},
-		expectedErr: multierror.Append(nil,
-			errors.New("viewer: cannot bind role 'other-viewer-role' as it is not present in manifest roles"),
-			errors.New("editor: cannot bind role 'other-editor-role' as it is not present in manifest roles"),
-			errors.New("admin: cannot bind role 'other-admin-role' as it is not present in manifest roles"),
-			errors.New("extra: cannot bind role 'other-extra-role' as it is not present in manifest roles")),
-	}, {
-		name: "role kinds must be kinds or their custom routes",
-		data: GroupDefinition{
-			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					Routes: map[string]spec3.PathProps{
-						"/render": {Get: &spec3.Operation{}},
-						"/approve-request": {Post: &spec3.Operation{Extensions: spec.Extensions{
-							OpenAPIExtensionAuthzResource:    "foos",
-							OpenAPIExtensionAuthzSubresource: "approve",
-						}}},
-					},
-				}, {
-					Kind:   "Bar",
-					Plural: "Bars", Resource: "bars",
-					Scope: "Cluster",
-				}},
-				Routes: ManifestVersionRoutes{
-					Namespaced: map[string]spec3.PathProps{
-						"/foos/bulk": {Post: &spec3.Operation{Extensions: spec.Extensions{
-							OpenAPIExtensionAuthzResource:    "foos",
-							OpenAPIExtensionAuthzSubresource: "bulk",
-						}}},
-					},
-				},
-				OpenAPI: ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
-					"/namespaces/{namespace}/foos/{name}/preview/{id}": {Get: &spec3.Operation{}},
-					"bars/{name}/count": {Get: &spec3.Operation{}},
-				}},
-			}},
-			Roles: map[string]ManifestRole{
-				"a-role": {
-					Kinds: []ManifestRoleKind{{Kind: "Foo"}, {Kind: "foo"}, {Kind: "Foo/render"}, {Kind: "Foo/preview"}, {Kind: "Foo/approve"}, {Kind: "Foo/bulk"}, {Kind: "Bar/count"}},
-				},
-				"b-role": {
-					Kinds: []ManifestRoleKind{{Kind: "Foo/status"}, {Kind: "Foo/Scale"}, {Kind: "Foo/missing"}, {Kind: "Foo/render/x"}, {Kind: "Foo/Render"}, {Kind: "Baz"}},
-				},
-			},
-		},
-		expectedErr: multierror.Append(nil,
-			errors.New(`invalid role b-role: kind "Foo/status" names the built-in "status" subresource, which is not grantable`),
-			errors.New(`invalid role b-role: kind "Foo/Scale" names the built-in "scale" subresource, which is not grantable`),
-			errors.New(`invalid role b-role: kind "Foo/missing" names "missing", which is not a custom route of Foo`),
-			errors.New(`invalid role b-role: kind "Foo/render/x" names "render/x", which is not a custom route of Foo`),
-			errors.New(`invalid role b-role: kind "Foo/Render" names "Render", which is not a custom route of Foo`),
-			errors.New(`invalid role b-role: kind "Baz" does not exist in manifest`)),
 	}, {
 		name: "declared authz resource and subresource cannot contain a slash",
 		data: GroupDefinition{
@@ -454,12 +331,14 @@ func TestManifestData_Validate(t *testing.T) {
 						}}},
 					},
 				}},
-				OpenAPI: ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
-					"/namespaces/{namespace}/foos/{name}/preview": {Get: &spec3.Operation{Extensions: spec.Extensions{
-						OpenAPIExtensionAuthzResource:    "foos",
-						OpenAPIExtensionAuthzSubresource: "preview/large",
-					}}},
-				}},
+				OpenAPI: ManifestVersionOpenAPI{
+					Paths: map[string]spec3.PathProps{
+
+						"/namespaces/{namespace}/foos/{name}/preview": {Get: &spec3.Operation{Extensions: spec.Extensions{
+							OpenAPIExtensionAuthzResource:    "foos",
+							OpenAPIExtensionAuthzSubresource: "preview/large",
+						}}},
+					}},
 			}},
 		},
 		expectedErr: multierror.Append(nil,
@@ -502,13 +381,11 @@ func TestManifestData_Validate(t *testing.T) {
 					Plural: "bars", Resource: "bars",
 					Scope: "Cluster",
 				}},
-				Routes: ManifestVersionRoutes{
-					Namespaced: map[string]spec3.PathProps{
-						"/foos/status": {},
-					},
-					Cluster: map[string]spec3.PathProps{
-						"bars/scale": {},
-					},
+				OpenAPI: ManifestVersionOpenAPI{
+					Paths: map[string]spec3.PathProps{
+						"/namespaces/{namespace}/foos/status": {},
+
+						"bars/scale": {}},
 				},
 			}},
 		},
@@ -548,18 +425,15 @@ func TestManifestData_ValidateHybridRoutes(t *testing.T) {
 						Scope:  "Cluster",
 						Search: tt.search,
 					}},
-					Routes: ManifestVersionRoutes{
-						Namespaced: map[string]spec3.PathProps{
-							"/foos/search/hybrid":       {},
-							"/bars/search/hybrid":       {},
-							"/foos/search/hybrid/stats": {},
-						},
-						Cluster: map[string]spec3.PathProps{
-							"/BARS/SEARCH/HYBRID/":      {},
-							"/foos/search/hybrid":       {},
-							"/other/search/hybrid":      {},
-							"/bars/search/hybrid/stats": {},
-						},
+					OpenAPI: ManifestVersionOpenAPI{
+						Paths: map[string]spec3.PathProps{
+							"/namespaces/{namespace}/foos/search/hybrid":       {},
+							"/namespaces/{namespace}/bars/search/hybrid":       {},
+							"/namespaces/{namespace}/foos/search/hybrid/stats": {},
+							"/BARS/SEARCH/HYBRID/":                             {},
+							"/foos/search/hybrid":                              {},
+							"/other/search/hybrid":                             {},
+							"/bars/search/hybrid/stats":                        {}},
 					},
 				}},
 			}
@@ -978,7 +852,7 @@ func TestSettingsRequireHealth(t *testing.T) {
 	} {
 		for _, health := range []*ManifestVersionKindHealth{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
 			t.Run(fmt.Sprintf("%s/%v", kind.name, health), func(t *testing.T) {
-				m := GroupDefinition{AppName: "test", Group: "test.grafana.app", Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: []ManifestVersionKind{{Kind: kind.name, Resource: kind.resource, Plural: kind.resource, Scope: "Namespaced", Health: health}}}}}
+				m := GroupDefinition{Group: "test.grafana.app", Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: []ManifestVersionKind{{Kind: kind.name, Resource: kind.resource, Plural: kind.resource, Scope: "Namespaced", Health: health}}}}}
 				err := m.Validate()
 				if kind.required && health == nil {
 					require.ErrorContains(t, err, "requires health")

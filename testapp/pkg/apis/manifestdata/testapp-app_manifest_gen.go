@@ -30,8 +30,6 @@ var (
 )
 
 var appManifestDataTestappApp = sdkapp.GroupDefinition{
-	AppName:          "testapp-app",
-	AppDisplayName:   "testapp-app",
 	Group:            "testapp-app",
 	PreferredVersion: "v1",
 	Versions: []sdkapp.ManifestVersion{
@@ -256,6 +254,13 @@ var appManifestDataTestappApp = sdkapp.GroupDefinition{
 											},
 										}},
 								},
+								VendorExtensible: spec.VendorExtensible{
+									Extensions: spec.Extensions{
+										"x-grafana-declared-authz-resource":    "widgets",
+										"x-grafana-declared-authz-subresource": "describe",
+										"x-grafana-declared-authz-verb":        "get",
+									},
+								},
 							},
 						},
 					},
@@ -263,7 +268,7 @@ var appManifestDataTestappApp = sdkapp.GroupDefinition{
 			},
 			OpenAPI: func() sdkapp.ManifestVersionOpenAPI {
 				var openAPI sdkapp.ManifestVersionOpenAPI
-				if err := json.Unmarshal([]byte("{\"paths\":{\"/namespaces/{namespace}/app/{name}/proxy/something\":{\"get\":{\"operationId\":\"proxySettingsGetSomething\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":true}}}}},\"x-grafana-proxy\":{\"headers\":[{\"content\":\"application/json\",\"name\":\"Accept\"},{\"content\":\"Bearer {{.SecureJsonData.apiToken}}\",\"name\":\"Authorization\"}],\"reqRole\":\"Viewer\",\"url\":\"{{.JsonData.endpoint}}/status\",\"urlParams\":[{\"content\":\"testapp\",\"name\":\"source\"}]}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test\":{\"get\":{\"operationId\":\"getSettingsResourceTest\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"url\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test/{path:*}\":{\"get\":{\"operationId\":\"getSettingsResourceTestWithPath\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/widgets/{name}/describe\":{\"get\":{\"summary\":\"Describes a widget in one sentence.\",\"operationId\":\"describeWidget\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"description\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"description\":{\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]}}}"), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
+				if err := json.Unmarshal([]byte("{\"paths\":{\"/namespaces/{namespace}/app/{name}/proxy/something\":{\"get\":{\"operationId\":\"proxySettingsGetSomething\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":true}}}}},\"x-grafana-proxy\":{\"headers\":[{\"content\":\"application/json\",\"name\":\"Accept\"},{\"content\":\"Bearer {{.SecureJsonData.apiToken}}\",\"name\":\"Authorization\"}],\"reqRole\":\"Viewer\",\"url\":\"{{.JsonData.endpoint}}/status\",\"urlParams\":[{\"content\":\"testapp\",\"name\":\"source\"}]}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test\":{\"get\":{\"operationId\":\"getSettingsResourceTest\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"url\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/app/{name}/resources/test/{path:*}\":{\"get\":{\"operationId\":\"getSettingsResourceTestWithPath\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]},\"/namespaces/{namespace}/widgets/{name}/describe\":{\"get\":{\"summary\":\"Describes a widget in one sentence.\",\"operationId\":\"describeWidget\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"description\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"description\":{\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"}},\"additionalProperties\":false}}}}},\"x-grafana-declared-authz-resource\":\"widgets\",\"x-grafana-declared-authz-subresource\":\"describe\",\"x-grafana-declared-authz-verb\":\"get\"},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}},{\"name\":\"name\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]}}}"), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
 					panic(err)
 				}
 				return openAPI
@@ -283,64 +288,6 @@ var appManifestDataTestappApp = sdkapp.GroupDefinition{
 					Schema:     &versionSchemaTestappAppWidgetv1alpha1,
 				},
 			},
-		},
-	},
-	Roles: map[string]sdkapp.ManifestRole{
-		"testapp-app:admin": {
-			Title:       "testapp-app Admin",
-			Description: "Allows all actions on Settings and Widgets",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "Settings",
-					PermissionSet: new("admin"),
-				},
-				{
-					Kind:          "Widget",
-					PermissionSet: new("admin"),
-				},
-			},
-			Routes: []string{},
-		},
-		"testapp-app:editor": {
-			Title:       "testapp-app Editor",
-			Description: "Create, Read, Update, and Delete Settings and Widgets",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "Settings",
-					PermissionSet: new("editor"),
-				},
-				{
-					Kind:          "Widget",
-					PermissionSet: new("editor"),
-				},
-			},
-			Routes: []string{},
-		},
-		"testapp-app:reader": {
-			Title:       "testapp-app Reader",
-			Description: "Read Settings and Widgets",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "Settings",
-					PermissionSet: new("viewer"),
-				},
-				{
-					Kind:          "Widget",
-					PermissionSet: new("viewer"),
-				},
-			},
-			Routes: []string{},
-		},
-	},
-	RoleBindings: &sdkapp.ManifestRoleBindings{
-		Viewer: []string{
-			"testapp-app:reader",
-		},
-		Editor: []string{
-			"testapp-app:editor",
-		},
-		Admin: []string{
-			"testapp-app:admin",
 		},
 	},
 }

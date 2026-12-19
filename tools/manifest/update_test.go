@@ -2,6 +2,8 @@ package manifest
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +14,35 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
+
+func TestUpdateValidatesUnchangedFile(t *testing.T) {
+	for name, invalidManifest := range map[string]bool{"legacy mismatch": false, "invalid manifest": true} {
+		t.Run(name, func(t *testing.T) {
+			dir := setupPlugin(t)
+			require.NoError(t, Ensure(dir))
+			require.NoError(t, Update(dir))
+			_, original := readManifest(t, dir)
+			if invalidManifest {
+				original = bytes.Replace(original, []byte(`"server": true`), []byte(`"server": null`), 1)
+				var doc any
+				require.NoError(t, json.Unmarshal(original, &doc))
+				var err error
+				original, err = json.Marshal(doc, json.Deterministic(true), jsontext.WithIndent("  "))
+				require.NoError(t, err)
+				original = append(original, '\n')
+			} else {
+				// Only plugin.json changed; the modern manifest must still be checked.
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"id":"different-app","type":"app"}`), 0600))
+			}
+			path := filepath.Join(dir, "plugin.api.json")
+			require.NoError(t, os.WriteFile(path, original, 0600))
+			require.Error(t, Update(dir))
+			after, err := os.ReadFile(path) // #nosec G304 -- fixed fixture path inside t.TempDir.
+			require.NoError(t, err)
+			require.Equal(t, original, after)
+		})
+	}
+}
 
 func appManifest(group, version string) []byte {
 	return []byte(`{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"extra","group":"` + group + `","versions":[{"name":"` + version + `","served":true,"kinds":[]}]}}`)
@@ -97,4 +128,36 @@ func TestUpdateRejectsAndKeepsTheFile(t *testing.T) {
 			require.Empty(t, matches)
 		})
 	}
+}
+
+func TestUpdatePromotesLegacyAccess(t *testing.T) {
+	dir := setupPlugin(t)
+	require.NoError(t, Ensure(dir))
+	extra := filepath.Join(dir, "app-sdk-manifest.json")
+	raw := bytes.Replace(appManifest("extra.ext.grafana.app", "v1"), []byte(`"versions":`), []byte(`"roles":{"extra:reader":{"title":"Reader","description":"Read"}},"roleBindings":{"viewer":["extra:reader"]},"extraPermissions":{"accessKinds":[{"group":"folder.grafana.app","resource":"folders","actions":["get"]}]},"versions":`), 1)
+	require.NoError(t, os.WriteFile(extra, raw, 0600))
+	require.NoError(t, Update(dir, extra))
+	m, _ := readManifest(t, dir)
+	require.Equal(t, []sdkapp.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkapp.KindPermissionAction{"get"}}}, m.Access.Kinds)
+	require.Contains(t, m.Roles.Declare, "extra:reader")
+	require.Equal(t, []string{"extra:reader"}, m.Roles.Bindings.Viewer)
+	require.NoError(t, Update(dir, extra))
+	again, _ := readManifest(t, dir)
+	require.Equal(t, m.Access, again.Access, "repeat updates deduplicate grants")
+	require.Equal(t, m.Roles, again.Roles)
+}
+
+func TestUpdateRejectsOldAccessNamesWithoutRewriting(t *testing.T) {
+	dir := setupPlugin(t)
+	require.NoError(t, Ensure(dir))
+	_, raw := readManifest(t, dir)
+	raw = bytes.Replace(raw, []byte(`"server": true`), []byte(`"server": true, "access": {"accessKinds": []}`), 1)
+	path := filepath.Join(dir, "plugin.api.json")
+	require.NoError(t, os.WriteFile(path, raw, 0600))
+	extra := filepath.Join(dir, "app-sdk-manifest.json")
+	require.NoError(t, os.WriteFile(extra, appManifest("extra.ext.grafana.app", "v1"), 0600))
+	require.ErrorContains(t, Update(dir, extra), "accessKinds")
+	after, err := os.ReadFile(path) // #nosec G304 -- fixed fixture path inside t.TempDir.
+	require.NoError(t, err)
+	require.Equal(t, raw, after)
 }

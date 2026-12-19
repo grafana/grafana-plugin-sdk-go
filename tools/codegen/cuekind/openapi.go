@@ -87,8 +87,8 @@ func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
 	return nil
 }
 
-func parseOpenAPIRoutes(data []byte, group, version string) (sdkapp.ManifestVersionRoutes, error) { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
-	routes := sdkapp.ManifestVersionRoutes{} //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func parseOpenAPIRoutes(data []byte, group, version string) (codegen.ScopedRoutes, error) {
+	routes := codegen.ScopedRoutes{}
 	// Decode numbers as json.Number so large integers (e.g. in proxy bodies)
 	// are not rounded through float64.
 	jsonData, err := yaml.YAMLToJSONStrict(data)

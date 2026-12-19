@@ -20,12 +20,12 @@ import (
 
 func migrationManifest() sdkapp.PluginManifest {
 	return sdkapp.PluginManifest{
-		ID: "test-app", Name: "Test", Version: "1.2.3", Server: true,
-		Runnables:   []sdkapp.Runnable{{Target: "watcher", Description: "Watch things"}},
-		Permissions: []sdkapp.Permission{{Action: "plugins.app:access", Scope: "plugins:id:test-app"}},
+		ID: "test-app", Title: "Test", Version: "1.2.3", Server: true,
+		Runnables: []sdkapp.Runnable{{Target: "watcher", Description: "Watch things"}},
+		Access:    sdkapp.PluginAccess{Permissions: []sdkapp.Permission{{Action: "plugins.app:access", Scope: "plugins:id:test-app"}}},
 		APIs: []sdkapp.GroupDefinition{
-			{AppName: "first", Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
-			{AppName: "second", Group: "second.ext.grafana.app", Versions: []sdkapp.ManifestVersion{{Name: "v2", Served: true}}},
+			{Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
+			{Group: "second.ext.grafana.app", Versions: []sdkapp.ManifestVersion{{Name: "v2", Served: true}}},
 		},
 	}
 }
@@ -43,7 +43,7 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, original.ID, loaded.ID)
 	require.Equal(t, original.Runnables, loaded.Runnables)
-	require.Equal(t, original.Permissions, loaded.Permissions)
+	require.Equal(t, original.Access.Permissions, loaded.Access.Permissions)
 	require.Equal(t, "v1", loaded.APIs[0].Versions[1].Rewrite)
 
 	legacy, err := appcompat.ExportAppManifests(loaded)
@@ -55,23 +55,27 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 			APIVersion string `json:"apiVersion"`
 			Kind       string `json:"kind"`
 			Spec       struct {
-				Group string `json:"group"`
+				Group          string `json:"group"`
+				AppName        string `json:"appName"`
+				AppDisplayName string `json:"appDisplayName"`
 			} `json:"spec"`
 		}
 		require.NoError(t, json.Unmarshal(document, &envelope))
 		require.Equal(t, "apps.grafana.app/v1alpha2", envelope.APIVersion)
 		require.Equal(t, "AppManifest", envelope.Kind)
 		require.Equal(t, original.APIs[i].Group, envelope.Spec.Group)
+		require.Equal(t, original.ID, envelope.Spec.AppName)
+		require.Equal(t, original.Title, envelope.Spec.AppDisplayName)
 		require.NotContains(t, string(document), "watcher")
 		require.NotContains(t, string(document), "plugins.app:access")
 	}
-	properties := sdkapp.PluginManifest{ID: original.ID, Server: true, Runnables: original.Runnables}
+	properties := sdkapp.PluginManifest{ID: original.ID, Title: original.Title, Server: true, Runnables: original.Runnables}
 	restored, err := appcompat.ImportAppManifests(properties, bytes.NewReader(legacy[0]), bytes.NewReader(legacy[1]))
 	require.NoError(t, err)
 	require.Empty(t, properties.APIs)
 	require.Len(t, restored.APIs, 2)
 	require.Equal(t, properties.Runnables, restored.Runnables)
-	require.Empty(t, restored.Permissions) // Plugin-only data is not encoded in AppManifest.
+	require.Empty(t, restored.Access.Permissions) // Plugin-only data is not encoded in AppManifest.
 	roundTrip, err := appcompat.ExportAppManifests(restored)
 	require.NoError(t, err)
 	require.Equal(t, legacy, roundTrip)

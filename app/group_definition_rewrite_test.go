@@ -9,7 +9,7 @@ import (
 
 func TestManifestVersionRewrite(t *testing.T) {
 	valid := GroupDefinition{
-		AppName: "sample", Group: "sample.ext.grafana.app", PreferredVersion: "v1",
+		Group: "sample.ext.grafana.app", PreferredVersion: "v1",
 		Versions: []ManifestVersion{{Name: "v0", Rewrite: "v1"}, {Name: "v1", Served: true}},
 	}
 	require.NoError(t, valid.Validate())

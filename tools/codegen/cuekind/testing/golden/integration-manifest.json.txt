@@ -2,11 +2,9 @@
     "apiVersion": "app.grafana.app/v1alpha1",
     "kind": "GroupDefinition",
     "metadata": {
-        "name": "integration"
+        "name": "integration.ext.grafana.app"
     },
     "spec": {
-        "appName": "integration",
-        "appDisplayName": "integration",
         "group": "integration.ext.grafana.app",
         "versions": [
             {
@@ -17,7 +15,7 @@
                         "kind": "Foo",
                         "plural": "Foos",
                         "resource": "foos",
-                        "scope": "Namespaced",
+                        "namespaced": true,
                         "userReadable": false,
                         "schemas": {
                             "Foo": {
@@ -293,7 +291,7 @@
                         "kind": "Notification",
                         "plural": "Notifications",
                         "resource": "notifications",
-                        "scope": "Namespaced",
+                        "namespaced": true,
                         "userReadable": false,
                         "schemas": {
                             "DirectRoute": {
@@ -453,148 +451,6 @@
                         ]
                     }
                 ],
-                "routes": {
-                    "namespaced": {
-                        "/bar-from-openapi-file": {
-                            "get": {
-                                "operationId": "getNamespacedReport",
-                                "parameters": [
-                                    {
-                                        "name": "namespace",
-                                        "in": "path",
-                                        "required": true,
-                                        "schema": {
-                                            "type": "string"
-                                        }
-                                    }
-                                ],
-                                "responses": {
-                                    "200": {
-                                        "description": "The generated report",
-                                        "content": {
-                                            "application/json": {
-                                                "schema": {
-                                                    "$ref": "#/components/schemas/Report"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "/foo-from-routes-namespaced-cue": {
-                            "get": {
-                                "operationId": "getFoo",
-                                "responses": {
-                                    "default": {
-                                        "description": "Default OK response",
-                                        "content": {
-                                            "application/json": {
-                                                "schema": {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "foo"
-                                                    ],
-                                                    "properties": {
-                                                        "foo": {
-                                                            "type": "string"
-                                                        }
-                                                    },
-                                                    "additionalProperties": false
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "cluster": {
-                        "/bar-from-routes-cluster-cue": {
-                            "post": {
-                                "operationId": "createBar",
-                                "responses": {
-                                    "default": {
-                                        "description": "Default OK response",
-                                        "content": {
-                                            "application/json": {
-                                                "schema": {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "bar",
-                                                        "apiVersion",
-                                                        "kind"
-                                                    ],
-                                                    "properties": {
-                                                        "apiVersion": {
-                                                            "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                                            "type": "string"
-                                                        },
-                                                        "bar": {
-                                                            "type": "integer"
-                                                        },
-                                                        "kind": {
-                                                            "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                                            "type": "string"
-                                                        }
-                                                    },
-                                                    "additionalProperties": false
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "/foo-from-inline-openapi-cue": {
-                            "get": {
-                                "operationId": "getFooFromCue",
-                                "responses": {
-                                    "200": {
-                                        "description": "OK"
-                                    }
-                                }
-                            }
-                        },
-                        "/foo-from-openapi-file": {
-                            "get": {
-                                "operationId": "getFooFromOpenAPI",
-                                "responses": {
-                                    "200": {
-                                        "description": "The generated report",
-                                        "content": {
-                                            "application/json": {
-                                                "schema": {
-                                                    "$ref": "#/components/schemas/Report"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "schemas": {
-                        "Report": {
-                            "description": "A response type supplied by OpenAPI rather than CUE.",
-                            "type": "object",
-                            "required": [
-                                "message",
-                                "count"
-                            ],
-                            "properties": {
-                                "count": {
-                                    "type": "integer",
-                                    "format": "int64",
-                                    "minimum": 0
-                                },
-                                "message": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
-                },
                 "openapi": {
                     "paths": {
                         "/bar-from-routes-cluster-cue": {
@@ -943,61 +799,6 @@
                 }
             }
         ],
-        "preferredVersion": "v1",
-        "roles": {
-            "integration:admin": {
-                "title": "integration Admin",
-                "description": "Allows all actions on Foos and Notifications",
-                "kinds": [
-                    {
-                        "kind": "Foo",
-                        "permissionSet": "admin"
-                    },
-                    {
-                        "kind": "Notification",
-                        "permissionSet": "admin"
-                    }
-                ]
-            },
-            "integration:editor": {
-                "title": "integration Editor",
-                "description": "Create, Read, Update, and Delete Foos and Notifications",
-                "kinds": [
-                    {
-                        "kind": "Foo",
-                        "permissionSet": "editor"
-                    },
-                    {
-                        "kind": "Notification",
-                        "permissionSet": "editor"
-                    }
-                ]
-            },
-            "integration:reader": {
-                "title": "integration Reader",
-                "description": "Read Foos and Notifications",
-                "kinds": [
-                    {
-                        "kind": "Foo",
-                        "permissionSet": "viewer"
-                    },
-                    {
-                        "kind": "Notification",
-                        "permissionSet": "viewer"
-                    }
-                ]
-            }
-        },
-        "roleBindings": {
-            "viewer": [
-                "integration:reader"
-            ],
-            "editor": [
-                "integration:editor"
-            ],
-            "admin": [
-                "integration:admin"
-            ]
-        }
+        "preferredVersion": "v1"
     }
 }

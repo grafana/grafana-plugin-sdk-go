@@ -274,11 +274,45 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 `app.ManifestData` becomes `app.GroupDefinition` in v3. A versioned PluginManifest contains one
 `GroupDefinition` (`app.grafana.app/v1alpha1`) per API group. Regenerate code and load the
 whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
+Move `roles` and `roleBindings` to `PluginManifest.Roles.Declare` and `.Bindings`
+(`plugin.roles.declare` and `.bindings` in CUE). Move `extraPermissions.accessKinds` and
+`extraPermissions.delegatedAccessKinds` to `PluginManifest.Access.Kinds` and `.Delegated`
+(`plugin.access.kinds` and `.delegated`). Kind role grants use explicit groups in JSON; generation can
+infer an omitted CUE group only from a unique owned group. External grants require a group.
+Access applies across every version, so grants have no version field. `app.TokenExchangeAudiences`
+now takes the whole PluginManifest. Temporary AppManifest import performs this promotion automatically.
+Only viewer, editor and admin bindings are supported. Additional bindings are deferred; legacy
+import rejects populated `roleBindings.additional` instead of dropping it.
+Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
+matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
 
 `apis/appmanifest/v1alpha2` remains for temporary compatibility with app-sdk. Use
 `appold.ImportAppManifests` to append legacy documents to explicit plugin properties,
 and `ExportAppManifests` to export one AppManifest per API group. Export omits plugin-only
 properties, including runnables and legacy IAM grants; it is not a lossless round trip.
+
+The SDK no longer generates the legacy AppManifest resource registration from CUE. Its
+`apis/appmanifest/v1alpha2` Go types are a compatibility snapshot; app-sdk remains the
+owner of that schema. Replace imports of app-sdk’s `app/manifestdata` with your plugin’s
+generated `LocalPluginManifest()` where a plugin declaration is needed. App-sdk still needs
+the optional version `rewrite` target to consume manifests containing version aliases.
+
+Operator URLs, webhook deployment paths, and `dryRunKinds` are not part of native
+GroupDefinition. Remove `operator` and `operatorURL` from CUE; configure admission
+and conversion through `RunOpts.Handlers`. Legacy imports omit operator metadata.
+
+Kinds use `namespaced: true` (the CUE default) or `namespaced: false` instead of
+string `scope` declarations. Generated native JSON requires the boolean explicitly.
+Legacy AppManifest imports and exports translate the string scope automatically.
+
+GroupDefinition no longer carries `AppName` or `AppDisplayName`; use the enclosing
+PluginManifest’s ID and name. Plugin IDs must end in `-app` or `-datasource`.
+Legacy export fills its app names from the supplied plugin properties.
+
+Version routes now live only in `ManifestVersion.OpenAPI`: paths in `.Paths` and
+reusable schemas in `.Components.Schemas`. CUE still supports `routes.namespaced`
+and `routes.cluster`; generation expands them into version-relative OpenAPI paths.
+Native JSON rejects version `routes`. Legacy AppManifest import translates it.
 
 ## Manifest type associations
 

@@ -57,23 +57,30 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 			data, err := output.Spec.ToGroupDefinition()
 			require.NoError(t, err)
 			require.Len(t, data.Versions, 1)
+			var wire struct {
+				Spec struct {
+					Versions []map[string]any `json:"versions"`
+				} `json:"spec"`
+			}
+			require.NoError(t, yaml.Unmarshal(files[0].Data, &wire))
+			require.NotContains(t, wire.Spec.Versions[0], "routes")
 			version := data.Versions[0]
 			// A new response type, not a new resource kind.
 			require.Len(t, version.Kinds, 2)
-			require.Contains(t, version.Routes.Schemas, "Report")
-			report := version.Routes.Schemas["Report"]
+			require.Contains(t, version.OpenAPI.Components.Schemas, "Report")
+			report := version.OpenAPI.Components.Schemas["Report"]
 			assert.Equal(t, []string{"message", "count"}, report.Required)
 			assert.Contains(t, report.Properties["message"].Type, "string")
 			assert.Equal(t, "int64", report.Properties["count"].Format)
 
-			cluster := version.Routes.Cluster["/foo-from-openapi-file"]
+			cluster := version.OpenAPI.Paths["/foo-from-openapi-file"]
 			require.NotNil(t, cluster.Get)
 			assert.Equal(t, "getFooFromOpenAPI", cluster.Get.OperationId)
-			namespaced := version.Routes.Namespaced["/bar-from-openapi-file"]
+			namespaced := version.OpenAPI.Paths["/namespaces/{namespace}/bar-from-openapi-file"]
 			require.NotNil(t, namespaced.Get)
 			assert.Equal(t, "getNamespacedReport", namespaced.Get.OperationId)
-			assert.Contains(t, version.Routes.Cluster, "/bar-from-routes-cluster-cue")
-			assert.Contains(t, version.Routes.Namespaced, "/foo-from-routes-namespaced-cue")
+			assert.Contains(t, version.OpenAPI.Paths, "/bar-from-routes-cluster-cue")
+			assert.Contains(t, version.OpenAPI.Paths, "/namespaces/{namespace}/foo-from-routes-namespaced-cue")
 
 			foo := version.Kinds[0]
 			require.Equal(t, "Foo", foo.Kind)
@@ -358,30 +365,30 @@ func TestManifestGenerator_RoleKinds(t *testing.T) {
 		{name: "kind route", roleKind: "Foo/reconcile"},
 		{name: "declared authz subresource", roleKind: "Foo/render"},
 		{name: "unknown route", roleKind: "Foo/missing", errContains: `kind "Foo/missing" names "missing", which is not a custom route of Foo`},
-		{name: "status", roleKind: "Foo/status", errContains: `invalid value "Foo/status"`},
-		{name: "scale", roleKind: "Foo/Scale", errContains: `invalid value "Foo/Scale"`},
+		{name: "status", roleKind: "Foo/status", errContains: `built-in "status"`},
+		{name: "scale", roleKind: "Foo/Scale", errContains: `built-in "scale"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
-				manifest: {
-					appName: "roles-app"
-					versions: v1: kinds: [{
+				plugin: { id: "roles-app", server: false
+ apis: "roles-app.ext.grafana.app": {versions: v1: kinds: [{
 						kind: "Foo"
 						schema: spec: title: string
 						routes: {
-							"/reconcile": POST: {name: "createReconcile", request: {}, response: {}}
-							"/preview": GET: {name: "getPreview", request: {}, response: {}, authz: {resource: "foos", subresource: "render"}}
+							"/reconcile": POST: {operationId: "createReconcile", request: {}, response: {}}
+							"/preview": GET: {operationId: "getPreview", request: {}, response: {}, authz: {resource: "foos", subresource: "render"}}
 						}
 					}]
-					roles: "roles-app:custom": {
+ }
+ roles: declare: "roles-app:custom": {
 						title: "Custom"
 						kinds: [{kind: %q, permissionSet: "viewer"}]
 					}
 				}`, tc.roleKind))
 			parser, err := NewParser(c, false)
 			require.NoError(t, err)
-			manifests, err := parser.ManifestParser().Parse("manifest")
+			manifests, err := parser.PluginManifestParser().Parse("plugin")
 			if err == nil {
 				_, err = ManifestGenerator(ManifestGeneratorConfig{Extension: "json"}).Generate(manifests...)
 			}
@@ -535,46 +542,6 @@ func TestManifestGoGenerator_Deterministic(t *testing.T) {
 			}
 		}
 	})
-}
-
-func TestManifestGoGenerator_RolesAreSorted(t *testing.T) {
-	parser, err := NewParser(testingCue(t), true)
-	require.NoError(t, err)
-
-	kinds, err := parser.ManifestParser().Parse("testManifest")
-	require.NoError(t, err)
-	files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
-		Package:            "manifestdata",
-		IncludeSchemas:     true,
-		ProjectRepo:        "codegen-tests",
-		GoGenPath:          "pkg/generated",
-		ManifestGoFilePath: "manifestdata",
-		GroupKinds:         true,
-	}).Generate(kinds...)
-	require.NoError(t, err)
-	require.NotEmpty(t, files)
-
-	manifest := string(files[0].Data)
-	idx := strings.Index(manifest, "Roles: map[string]sdkapp.ManifestRole{")
-	if idx == -1 {
-		t.Skip("no Roles map found in generated manifest")
-	}
-	rolesSection := manifest[idx:]
-
-	// Find all quoted role keys in order of appearance
-	var keys []string
-	for line := range strings.SplitSeq(rolesSection, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, `"`) && strings.Contains(trimmed, `": {`) {
-			key := strings.SplitN(trimmed, `"`, 3)[1]
-			keys = append(keys, key)
-		}
-		if trimmed == "}," && len(keys) > 0 {
-			break
-		}
-	}
-	require.NotEmpty(t, keys, "should find role keys in generated manifest")
-	assert.IsNonDecreasing(t, keys, "role keys should appear in sorted order")
 }
 
 func compareToGolden(t *testing.T, files codejen.Files, pathPrefix string) {

@@ -12,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -34,6 +35,33 @@ func (p *Parser) PluginManifestParser() codegen.Parser[codegen.GroupDefinition] 
 			apis = append(apis, parsed...)
 		}
 		return apis, nil
+	}}
+}
+
+// PluginTypesParser reads a plugin root for resource-type generation only.
+// It validates the plugin ID but does not assert ownership of the declared groups.
+// Its output must not be used to emit a deployable PluginManifest.
+func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
+	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
+		if len(selectors) == 0 {
+			selectors = []string{DefaultManifestSelector}
+		}
+		var groups []codegen.GroupDefinition
+		for _, selector := range selectors {
+			document, apis, err := p.parsePluginManifest(selector)
+			if err != nil {
+				return nil, err
+			}
+			id, err := document.LookupPath(cue.MakePath(cue.Str("id"))).String()
+			if err != nil {
+				return nil, err
+			}
+			if err := (app.PluginManifest{ID: id}).Validate(); err != nil {
+				return nil, err
+			}
+			groups = append(groups, apis...)
+		}
+		return groups, nil
 	}}
 }
 
@@ -71,8 +99,13 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 			return cue.Value{}, nil, fmt.Errorf("invalid API group %q: %s", group, strings.Join(problems, "; "))
 		}
 		value := apiMap.LookupPath(cue.MakePath(cue.Str(group)))
+		for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
+			if value.LookupPath(cue.MakePath(cue.Str(field))).Exists() {
+				return cue.Value{}, nil, fmt.Errorf("API %q: move %s to the plugin root", group, field)
+			}
+		}
 		// A group can contain versions directly, or an API declaration with
-		// versions and group-level options such as roles and preferredVersion.
+		// versions and group-level options such as embed and preferredVersion.
 		versions := value.LookupPath(cue.MakePath(cue.Str("versions")))
 		expanded := versions.Exists()
 		if !expanded {
@@ -134,7 +167,15 @@ func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, in
 	if err != nil {
 		return nil, err
 	}
-	spec, err := pluginSpecJSON(document, apisJSON)
+	roles, err := resolvePluginRoles(document, apiDocuments)
+	if err != nil {
+		return nil, err
+	}
+	access, err := resolvePluginAccess(document)
+	if err != nil {
+		return nil, err
+	}
+	spec, err := pluginSpecJSON(document, apisJSON, access, roles)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +196,7 @@ func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, in
 
 // pluginSpecJSON preserves CUE field order, replacing API declarations with their
 // generated documents because those declarations contain non-concrete CUE types.
-func pluginSpecJSON(value cue.Value, apis jsontext.Value) (jsontext.Value, error) {
+func pluginSpecJSON(value cue.Value, apis, access, roles jsontext.Value) (jsontext.Value, error) {
 	fields, err := value.Fields()
 	if err != nil {
 		return nil, err
@@ -165,10 +206,19 @@ func pluginSpecJSON(value cue.Value, apis jsontext.Value) (jsontext.Value, error
 	if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
 		return nil, err
 	}
+	wroteRoles := false
 	for fields.Next() {
 		name := fields.Selector().Unquoted()
-		raw := apis
-		if name != "apis" {
+		var raw jsontext.Value
+		switch name {
+		case "apis":
+			raw = apis
+		case "access":
+			raw = access
+		case "roles":
+			raw = roles
+			wroteRoles = true
+		default:
 			raw, err = fields.Value().MarshalJSON()
 			if err != nil {
 				return nil, err
@@ -178,6 +228,14 @@ func pluginSpecJSON(value cue.Value, apis jsontext.Value) (jsontext.Value, error
 			return nil, err
 		}
 		if err := encoder.WriteValue(raw); err != nil {
+			return nil, err
+		}
+	}
+	if !wroteRoles && string(roles) != "{}" {
+		if err := encoder.WriteToken(jsontext.String("roles")); err != nil {
+			return nil, err
+		}
+		if err := encoder.WriteValue(roles); err != nil {
 			return nil, err
 		}
 	}

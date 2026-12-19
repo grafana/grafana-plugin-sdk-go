@@ -21,7 +21,7 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
  "/mixed":{"get":{"responses":{"200":{"description":"OK"}}},"post":{"x-grafana-declared-authz-verb":"invalid"}},
  "/proxy":{"get":{"x-grafana-proxy":{"url":"https://example.com"}}}
  }`), &paths))
-	m := sdkapp.GroupDefinition{AppName: "example", Group: "example", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true, OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: paths}}}}
+	m := sdkapp.GroupDefinition{Group: "example", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true, OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: paths}}}}
 	before, err := json.Marshal(m, json.Deterministic(true))
 	require.NoError(t, err)
 	_, err = Build(&m, "v1", BuildOptions{})

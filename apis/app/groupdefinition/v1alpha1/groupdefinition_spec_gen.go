@@ -32,10 +32,6 @@ type ManifestVersion struct {
 	// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
 	// or newly added (and didn't exist for older versions).
 	Kinds []ManifestVersionKind `json:"kinds,omitempty"`
-	// Routes is a section defining version-level custom resource routes.
-	// These routes are registered at the same level as kinds, and thus should not conflict with existing kinds.
-	// Deprecated: routes are now exposed under the openapi property
-	Routes *ManifestVersionRoutes `json:"routes,omitempty"`
 	// Define custom routes (cluster, namespaced, and sub-resources) and additional schemas
 	Openapi *ManifestVersionOpenAPI `json:"openapi,omitempty"`
 }
@@ -61,14 +57,14 @@ type ManifestVersionKind struct {
 	// Resource is the lowercase plural used as the resource in the k8s GroupVersionResource URL.
 	// This is optional and defaults to the lowercase of plural if not present.
 	Resource *string `json:"resource,omitempty"`
-	// Scope dictates the scope of the kind. This field must be the same for all versions of the kind.
+	// Namespaced determines whether objects belong to a namespace. This field must be the same for all versions of the kind.
 	// Different values will result in an error or undefined behavior.
-	Scope ManifestVersionKindScope `json:"scope"`
+	Namespaced bool `json:"namespaced"`
 	// userReadable controls whether end users may get/list cluster-scoped resources of this kind.
-	// Only meaningful when scope is "Cluster"; for namespaced kinds the field is ignored.
+	// Only meaningful when namespaced is false; for namespaced kinds the field is ignored.
 	UserReadable *bool `json:"userReadable,omitempty"`
 	// folderScoped controls whether resources of this kind are scoped to folders.
-	// Only meaningful when scope is "Namespaced"; for cluster-scoped kinds the field is ignored.
+	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
 	// Defaults to true (folder-scoped).
 	FolderScoped *bool                  `json:"folderScoped,omitempty"`
 	Admission    *AdmissionCapabilities `json:"admission,omitempty"`
@@ -108,7 +104,6 @@ type ManifestVersionKind struct {
 	// Routes is a map of subresource route path to spec3.PathProps description of the route.
 	// Currently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.
 	// Invalid payloads will not be parsed correctly and may cause undefined behavior.
-	// Deprecated: routes now live in ManifestVersion#openapi
 	Routes map[string]interface{} `json:"routes,omitempty"`
 	// extensions declares how other Grafana features, such as provisioning, treat this kind.
 	Extensions *ManifestVersionKindExtensions `json:"extensions,omitempty"`
@@ -117,7 +112,7 @@ type ManifestVersionKind struct {
 // NewManifestVersionKind creates a new ManifestVersionKind object.
 func NewManifestVersionKind() *ManifestVersionKind {
 	return &ManifestVersionKind{
-		Scope:        ManifestVersionKindScopeNamespaced,
+		Namespaced:   true,
 		UserReadable: (func(input bool) *bool { return &input })(false),
 		FolderScoped: (func(input bool) *bool { return &input })(true),
 		Schemas:      map[string]interface{}{},
@@ -522,33 +517,6 @@ func (ManifestVersionKindUI) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindUI"
 }
 
-// Deprecated: custom routes are moved to the openapi section
-// +k8s:openapi-gen=true
-type ManifestVersionRoutes struct {
-	// Namespaced is a map of namespace-scoped route paths to spec3.PathProps description of the route.
-	// Currently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.
-	// Invalid payloads will not be parsed correctly and may cause undefined behavior.
-	Namespaced map[string]interface{} `json:"namespaced,omitempty"`
-	// Cluster is a map of cluster-scoped route paths to spec3.PathProps description of the route.
-	// Currently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.
-	// Invalid payloads will not be parsed correctly and may cause undefined behavior.
-	Cluster map[string]interface{} `json:"cluster,omitempty"`
-	// Schemas contains additional schemas referenced by requests/responses for namespaced and cluster routes.
-	// If route responses in the `namespaced` or `cluster` section reference a definition in '#/components/schemas',
-	// that schema definition must exist in this section.
-	Schemas map[string]interface{} `json:"schemas,omitempty"`
-}
-
-// NewManifestVersionRoutes creates a new ManifestVersionRoutes object.
-func NewManifestVersionRoutes() *ManifestVersionRoutes {
-	return &ManifestVersionRoutes{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionRoutes.
-func (ManifestVersionRoutes) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionRoutes"
-}
-
 // +k8s:openapi-gen=true
 type ManifestVersionOpenAPI struct {
 	// The path values are relative to the version root (eg, they do NOT include /apis/{group}/{version})
@@ -569,132 +537,8 @@ func (ManifestVersionOpenAPI) OpenAPIModelName() string {
 }
 
 // +k8s:openapi-gen=true
-type KindPermission struct {
-	Group    string   `json:"group"`
-	Resource string   `json:"resource"`
-	Actions  []string `json:"actions"`
-}
-
-// NewKindPermission creates a new KindPermission object.
-func NewKindPermission() *KindPermission {
-	return &KindPermission{
-		Actions: []string{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for KindPermission.
-func (KindPermission) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.KindPermission"
-}
-
-// +k8s:openapi-gen=true
-type OperatorInfo struct {
-	// URL is the URL of the operator's HTTPS endpoint, including port if non-standard (443).
-	// It should be a URL which the API server can access.
-	Url *string `json:"url,omitempty"`
-	// Webhooks contains information about the various webhook paths.
-	Webhooks *OperatorWebhookProperties `json:"webhooks,omitempty"`
-}
-
-// NewOperatorInfo creates a new OperatorInfo object.
-func NewOperatorInfo() *OperatorInfo {
-	return &OperatorInfo{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for OperatorInfo.
-func (OperatorInfo) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.OperatorInfo"
-}
-
-// +k8s:openapi-gen=true
-type OperatorWebhookProperties struct {
-	ConversionPath *string `json:"conversionPath,omitempty"`
-	ValidationPath *string `json:"validationPath,omitempty"`
-	MutationPath   *string `json:"mutationPath,omitempty"`
-}
-
-// NewOperatorWebhookProperties creates a new OperatorWebhookProperties object.
-func NewOperatorWebhookProperties() *OperatorWebhookProperties {
-	return &OperatorWebhookProperties{
-		ConversionPath: (func(input string) *string { return &input })("/convert"),
-		ValidationPath: (func(input string) *string { return &input })("/validate"),
-		MutationPath:   (func(input string) *string { return &input })("/mutate"),
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for OperatorWebhookProperties.
-func (OperatorWebhookProperties) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.OperatorWebhookProperties"
-}
-
-// +k8s:openapi-gen=true
-type Role struct {
-	// Title will be used as the role title in grafana
-	Title string `json:"title"`
-	// Description is used as the role description in grafana, displayed in the UI and API responses
-	Description string     `json:"description"`
-	Kinds       []RoleKind `json:"kinds,omitempty"`
-	// Routes is a list of route names to match.
-	// To match the same route in multiple versions, it should share the same name.
-	Routes []string `json:"routes,omitempty"`
-}
-
-// NewRole creates a new Role object.
-func NewRole() *Role {
-	return &Role{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for Role.
-func (Role) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.Role"
-}
-
-// +k8s:openapi-gen=true
-type RoleKind interface{}
-
-// +k8s:openapi-gen=true
-type RoleKindWithPermissionSet struct {
-	Kind          string                                 `json:"kind"`
-	PermissionSet RoleKindWithPermissionSetPermissionSet `json:"permissionSet"`
-}
-
-// NewRoleKindWithPermissionSet creates a new RoleKindWithPermissionSet object.
-func NewRoleKindWithPermissionSet() *RoleKindWithPermissionSet {
-	return &RoleKindWithPermissionSet{
-		PermissionSet: RoleKindWithPermissionSetPermissionSetViewer,
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for RoleKindWithPermissionSet.
-func (RoleKindWithPermissionSet) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.RoleKindWithPermissionSet"
-}
-
-// +k8s:openapi-gen=true
-type RoleKindWithVerbs struct {
-	Kind  string   `json:"kind"`
-	Verbs []string `json:"verbs"`
-}
-
-// NewRoleKindWithVerbs creates a new RoleKindWithVerbs object.
-func NewRoleKindWithVerbs() *RoleKindWithVerbs {
-	return &RoleKindWithVerbs{
-		Verbs: []string{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for RoleKindWithVerbs.
-func (RoleKindWithVerbs) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.RoleKindWithVerbs"
-}
-
-// +k8s:openapi-gen=true
 type Spec struct {
-	// AppName is the unique ID of the app
-	AppName string `json:"appName"`
-	// AppDisplayName is the display name of the app, which can contain any printable characters
-	AppDisplayName string `json:"appDisplayName"`
-	Group          string `json:"group"`
+	Group string `json:"group"`
 	// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
 	// Custom embedding builders omit their entry and define their content version in Go.
 	Embed map[string]ResourceEmbed `json:"embed,omitempty"`
@@ -702,32 +546,12 @@ type Spec struct {
 	Versions []ManifestVersion `json:"versions"`
 	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 	PreferredVersion *string `json:"preferredVersion,omitempty"`
-	// ExtraPermissions contains additional permissions needed for an app's backend component to operate.
-	// Apps implicitly have all permissions for kinds they managed (defined in `kinds`).
-	ExtraPermissions *V1alpha1SpecExtraPermissions `json:"extraPermissions,omitempty"`
-	// DryRunKinds is ignored. grafana-app-sdk's manifest operator read it to validate kinds without
-	// installing them as CustomResourceDefinitions; v3 does not install kinds, and keeps the field
-	// so that manifests written for grafana-app-sdk still decode.
-	DryRunKinds *bool `json:"dryRunKinds,omitempty"`
-	// Operator has information about the operator being run for the app, if there is one.
-	// When present, it can indicate to the API server the URL and paths for webhooks, if applicable.
-	// This is only required if you run your app as an operator and any of your kinds support webhooks for validation,
-	// mutation, or conversion.
-	Operator *OperatorInfo `json:"operator,omitempty"`
-	// Roles contains information for new user roles associated with this app.
-	// It is a map of the role name (e.g. "dashboard:reader") to the set of permissions on resources managed by this app.
-	Roles map[string]Role `json:"roles,omitempty"`
-	// RoleBindings binds the roles specified in Roles to groups.
-	// Basic groups are "anonymous", "viewer", "editor", and "admin".
-	// Additional groups are specified under "additional"
-	RoleBindings *V1alpha1SpecRoleBindings `json:"roleBindings,omitempty"`
 }
 
 // NewSpec creates a new Spec object.
 func NewSpec() *Spec {
 	return &Spec{
-		Versions:    []ManifestVersion{},
-		DryRunKinds: (func(input bool) *bool { return &input })(false),
+		Versions: []ManifestVersion{},
 	}
 }
 
@@ -751,59 +575,6 @@ func NewV1alpha1ManifestVersionOpenAPIComponents() *V1alpha1ManifestVersionOpenA
 // OpenAPIModelName returns the OpenAPI model name for V1alpha1ManifestVersionOpenAPIComponents.
 func (V1alpha1ManifestVersionOpenAPIComponents) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.V1alpha1ManifestVersionOpenAPIComponents"
-}
-
-// +k8s:openapi-gen=true
-type V1alpha1SpecExtraPermissions struct {
-	// accessKinds is a list of KindPermission objects for accessing additional kinds provided by other apps.
-	// They are granted to the app's own identity, and delegated on tokens issued on behalf of a caller.
-	AccessKinds []KindPermission `json:"accessKinds"`
-	// delegatedAccessKinds is a list of KindPermission objects delegated on tokens issued on behalf of a caller only,
-	// where they narrow what the caller may do. They are never granted to the app's own identity.
-	DelegatedAccessKinds []KindPermission `json:"delegatedAccessKinds,omitempty"`
-}
-
-// NewV1alpha1SpecExtraPermissions creates a new V1alpha1SpecExtraPermissions object.
-func NewV1alpha1SpecExtraPermissions() *V1alpha1SpecExtraPermissions {
-	return &V1alpha1SpecExtraPermissions{
-		AccessKinds: []KindPermission{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for V1alpha1SpecExtraPermissions.
-func (V1alpha1SpecExtraPermissions) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.V1alpha1SpecExtraPermissions"
-}
-
-// +k8s:openapi-gen=true
-type V1alpha1SpecRoleBindings struct {
-	Viewer     []string            `json:"viewer,omitempty"`
-	Editor     []string            `json:"editor,omitempty"`
-	Admin      []string            `json:"admin,omitempty"`
-	Additional map[string][]string `json:"additional,omitempty"`
-}
-
-// NewV1alpha1SpecRoleBindings creates a new V1alpha1SpecRoleBindings object.
-func NewV1alpha1SpecRoleBindings() *V1alpha1SpecRoleBindings {
-	return &V1alpha1SpecRoleBindings{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for V1alpha1SpecRoleBindings.
-func (V1alpha1SpecRoleBindings) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.V1alpha1SpecRoleBindings"
-}
-
-// +k8s:openapi-gen=true
-type ManifestVersionKindScope string
-
-const (
-	ManifestVersionKindScopeNamespaced ManifestVersionKindScope = "Namespaced"
-	ManifestVersionKindScopeCluster    ManifestVersionKindScope = "Cluster"
-)
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindScope.
-func (ManifestVersionKindScope) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindScope"
 }
 
 // +k8s:openapi-gen=true
@@ -852,18 +623,4 @@ const (
 // OpenAPIModelName returns the OpenAPI model name for SearchFieldCapabilities.
 func (SearchFieldCapabilities) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.SearchFieldCapabilities"
-}
-
-// +k8s:openapi-gen=true
-type RoleKindWithPermissionSetPermissionSet string
-
-const (
-	RoleKindWithPermissionSetPermissionSetViewer RoleKindWithPermissionSetPermissionSet = "viewer"
-	RoleKindWithPermissionSetPermissionSetEditor RoleKindWithPermissionSetPermissionSet = "editor"
-	RoleKindWithPermissionSetPermissionSetAdmin  RoleKindWithPermissionSetPermissionSet = "admin"
-)
-
-// OpenAPIModelName returns the OpenAPI model name for RoleKindWithPermissionSetPermissionSet.
-func (RoleKindWithPermissionSetPermissionSet) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.RoleKindWithPermissionSetPermissionSet"
 }

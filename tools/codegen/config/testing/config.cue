@@ -5,10 +5,10 @@ configA: {
 		grouping: "group"
 	}
 	definitions: {
-		manifestSchemas:  false
-		encoding:         "yaml"
-		path:             "custom/defs"
-		manifestFileName: "custom-manifest.yaml"
+		manifestSchemas:    false
+		encoding:           "yaml"
+		path:               "custom/defs"
+		pluginManifestPath: "src/plugin.api.json"
 	}
 	codegen: {
 		goEnabled:                      false

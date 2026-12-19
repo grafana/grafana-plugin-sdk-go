@@ -2,7 +2,7 @@
 
 `plugin.api.json` describes the plugin and the API groups it owns. Its kind is
 `PluginManifest`. Each group is a complete, independently versioned `GroupDefinition`
-document, including its kinds, routes, roles and permissions.
+document, including its kinds and routes. Plugin-wide role declarations and bindings live in `spec.roles`; requested permissions live in `spec.access`.
 
 ```json
 {
@@ -10,7 +10,8 @@ document, including its kinds, routes, roles and permissions.
   "kind": "PluginManifest",
   "spec": {
     "id": "example-app",
-    "name": "Example",
+    "title": "Example",
+    "description": "An example plugin.",
     "version": "1.0.0",
     "server": true,
     "runnable": [],
@@ -19,8 +20,6 @@ document, including its kinds, routes, roles and permissions.
         "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "spec": {
-          "appName": "example-app",
-          "appDisplayName": "Example API",
           "group": "example.ext.grafana.app",
           "versions": [{"name": "v1", "served": true, "kinds": []}]
         }
@@ -30,7 +29,8 @@ document, including its kinds, routes, roles and permissions.
 }
 ```
 
-The plugin ID is required. Name and plugin release version are optional.
+The plugin ID is required: a lowercase DNS-style name of at most 253 characters,
+ending in `-app` or `-datasource`. Title, description, and plugin release version are optional.
 `server` declares whether this plugin serves gRPC handlers. It must be true when
 `RunOpts.Handlers` or `RegisterGRPCServices` is configured. `server` must be set explicitly to a boolean. With false, `all` runs only the
 background tasks, without a gRPC server. With no tasks, the process completes.
@@ -159,15 +159,17 @@ path. This preserves legacy wildcard behavior, including ignoring one trailing
 slash and rejecting an empty tail. It does not perform the upstream request.
 
 Legacy `iam.permissions` action/scope grants are preserved in
-`app.PluginManifest.Permissions`. This representation is temporary and may be
+`app.PluginManifest.Access.Permissions`. This representation is temporary and may be
 replaced. Versioned PluginManifest files can declare the same grants in
-`spec.permissions`. These grants are declarations for Grafana; they do not
+`spec.access.permissions`. These grants are declarations for Grafana; they do not
 become API-group kind permissions or SDK readiness checks. The legacy AppManifest
 schema remains separate from the native GroupDefinition schema. Other legacy UI metadata and role definitions are not converted.
 
 
 When loading API definitions or legacy AppManifest documents, the loader moves deprecated
-version and kind routes into `OpenAPI.Paths` and clears the old route fields.
+version and kind routes into `OpenAPI.Paths`. The runtime has no version-level
+`Routes` field. CUE retains `routes.namespaced` and `routes.cluster` as authoring inputs;
+generation writes only OpenAPI for version routes. Native JSON rejects version `routes`.
 Existing OpenAPI paths are authoritative: when present, legacy routes and their
 schemas are discarded. Otherwise, legacy schemas move into components, with
 existing component schemas taking precedence. Legacy AppManifest types and their
@@ -280,7 +282,7 @@ plugin; kind-specific settings can further restrict generation.
 
 API map keys are quoted group names. Each value can list versions directly.
 For group-level options, use an explicit API declaration with `versions`,
-`appName`, `roles`, or `preferredVersion`. The map key sets the group; an explicit
+`appName` or `preferredVersion`. The map key sets the group; an explicit
 `groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`
 or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order. Multi-API Go manifest filenames use the full
 group name. If API groups share a short package name, their generated package
@@ -422,3 +424,102 @@ boolean; omission and `null` are errors. Unknown PluginManifest fields are error
 including misspelled runnable fields. Standard `metadata` and `status` are accepted.
 GroupDefinition specs use their own versioned decoder. Partial route
 loading does not relax these structural checks.
+
+## Plugin access
+
+Declare user roles under `plugin.roles` and requested permissions under `plugin.access`, across all API groups and versions:
+
+```cue
+roles: {
+ declare: reader: {
+  title: "Example reader"
+  description: "Read and describe widgets."
+  kinds: [{kind: "Widget", permissionSet: "viewer"}, {kind: "Widget/describe", verbs: ["get"]}]
+ }
+ bindings: viewer: ["reader"]
+}
+access: {
+ kinds: [{group: "folder.grafana.app", resource: "folders", actions: ["get", "list"]}]
+ delegated: [{group: "dashboard.grafana.app", resource: "dashboards", actions: ["get"]}]
+ permissions: [{action: "plugins.app:access", scope: "plugins:id:example"}]
+}
+```
+
+Role names and binding references without `:` are prefixed with the plugin ID during generation:
+`reader` becomes `example-app:reader` for plugin ID `example-app`. Names containing `:` stay
+unchanged. Declaring both `reader` and `example-app:reader` is an error, even if their grants match.
+This shorthand applies to CUE; generated JSON and Go use the qualified names.
+
+Generation resolves an omitted role grant's `group` only when its kind
+exists in exactly one owned group. Multiple versions of that group count as one match.
+An ambiguous or missing match fails generation; specify the group explicitly to disambiguate.
+An explicit group must be declared in `plugin.apis`, and the referenced kind must belong to that
+group. Generation reports the role, group, and kind when a reference is invalid.
+Generated JSON always includes groups. External `access.kinds` and `access.delegated` require
+an explicit group. Access has no version field. Use either `permissionSet` or `verbs` for a kind grant.
+
+When `roles.declare` is omitted, generation supplies plugin-wide reader, editor and admin roles for
+all declared kinds. When `bindings` is omitted, viewer receives reader, editor receives
+reader and editor, and admin receives reader, editor, and admin. Only declared plugin roles
+with those conventional names are included. Explicit bindings, including `{}`, are preserved.
+An explicit empty `roles: declare: {}` suppresses those defaults.
+
+Bindings currently support only `viewer`, `editor`, and `admin`. Additional binding groups
+are deferred until their host behavior is defined. Native manifests reject `bindings.additional`;
+legacy AppManifest import rejects populated `roleBindings.additional` rather than dropping it.
+
+`access.kinds` grants the plugin's identity access and delegates that access on caller tokens.
+`access.delegated` narrows caller tokens only. Token exchange audiences and CAP readiness use
+these plugin-wide declarations. Legacy IAM `permissions` remain action/scope declarations for
+Grafana and are not checked by SDK readiness.
+
+Temporary AppManifest import qualifies role grants with the document's group and merges roles
+and bindings. Matching role names must have compatible titles and descriptions. Export filters
+role grants and bindings for each group, repeats external kind permissions, and omits plugin-only IAM grants.
+
+## Route authorization
+
+Routes declare their permission requirements; roles grant the matching kind permissions.
+For example, on the Widget kind:
+
+```cue
+routes: "/describe": GET: {
+ operationId: "describeWidget"
+ authz: {resource: "widgets", subresource: "describe", verb: "get"}
+ request: {}
+ response: {description: string}
+}
+```
+
+A role grants that check with `{kind: "Widget/describe", verbs: ["get"]}` in its `kinds`
+list. The group is the route's API group; the referenced kind must belong to that group.
+The generator emits `x-grafana-declared-authz-resource`, `-subresource`, and `-verb` extensions.
+The Grafana host uses those declarations when authorizing requests. This does not add a new
+permission check inside the plugin's handler or make the local devserver an authorization server.
+
+`roles.declare.<name>.routes` is unsupported. Legacy AppManifest import rejects populated role
+route lists, since route names alone cannot be faithfully translated into permission grants.
+The test app's `Widget/describe` route demonstrates the matching declaration and grant;
+its standalone hello and echo routes retain their existing app-access checks.
+
+Kind declarations use `namespaced: true` (the CUE default) or `namespaced: false`
+for global resources. Native JSON always requires this boolean; missing or null values
+and the old kind `scope` field are rejected. Legacy AppManifest translation retains
+its string `scope` format.
+
+GroupDefinition identifies an API by `group`; plugin identity and display name
+belong to the enclosing PluginManifest. Legacy AppManifest export fills `appName`
+and `appDisplayName` from the plugin ID and name.
+
+`plugin.title` is the display name, and `plugin.description` describes the plugin.
+Both are optional. Legacy derivation maps `plugin.json` `name` to `title` and
+`info.description` to `description`; compatibility checks compare these fields when
+they are present in `plugin.json`.
+
+A CUE kind named `DataSource` must use `pluralName: "DataSources"`,
+`resource: "datasources"`, and `namespaced: true`. These are also the defaults
+when omitted. Generation rejects conflicting values before producing JSON.
+
+`DataSource` must explicitly declare both `health` and `query`.
+`Settings` with resource `app` must be namespaced and explicitly declare `health`.
+Health cannot be disabled for either kind.

@@ -110,19 +110,6 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 		// Normalize authoritative modern routes before checking deprecated fields.
 		modern := len(paths) > 0
 		filter(paths, "")
-		legacy, _ := version["routes"].(map[string]any)
-		if modern {
-			delete(version, "routes")
-		} else {
-			for _, scope := range []string{"cluster", "namespaced"} {
-				old, _ := legacy[scope].(map[string]any)
-				prefix := "/"
-				if scope == "namespaced" {
-					prefix = "/namespaces/{namespace}/"
-				}
-				filter(old, prefix)
-			}
-		}
 		kinds, _ := version["kinds"].([]any)
 		for _, rawKind := range kinds {
 			kind, _ := rawKind.(map[string]any)
@@ -132,7 +119,7 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 			}
 			resource, _ := kind["resource"].(string)
 			prefix := "/" + resource + "/{name}/"
-			if kind["scope"] != "Cluster" {
+			if kind["namespaced"] != false {
 				prefix = "/namespaces/{namespace}" + prefix
 			}
 			old, _ := kind["routes"].(map[string]any)

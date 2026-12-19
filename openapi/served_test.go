@@ -9,6 +9,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -28,7 +29,7 @@ func TestBuildMatchesGrafana(t *testing.T) {
 			if name == "testapp" {
 				version = "v1"
 			}
-			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local"})
+			doc, err := Build(new(data.GroupDefinition()), version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: data.AppName})
 			require.NoError(t, err)
 			got, err := json.Marshal(doc, json.Deterministic(true))
 			require.NoError(t, err)
@@ -79,7 +80,7 @@ func smallServedManifest(t *testing.T) sdkapp.GroupDefinition {
  }`), &spec))
 	manifest, err := spec.ToManifestData()
 	require.NoError(t, err)
-	return manifest
+	return manifest.GroupDefinition()
 }
 
 func routesOnlyManifest(t *testing.T) sdkapp.GroupDefinition {
@@ -134,7 +135,7 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			case "keys":
 				kind.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
 			}
-			doc := buildFocusedDocument(t, manifest)
+			doc := buildFocusedDocument(t, manifest.GroupDefinition())
 			root := "/apis/dashboard.grafana.app/v1/"
 			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid", "keys": "list-keys"} {
 				_, exists := doc.Paths.Paths[root+"namespaces/{namespace}/dashboards/"+path]
@@ -168,15 +169,16 @@ func TestBuildRoutesOnly(t *testing.T) {
 	require.Equal(t, []string{"string"}, []string(doc.Components.Schemas["Hello"].Properties["message"].Type))
 }
 
-func TestBuildLegacyRoutes(t *testing.T) {
+func TestBuildNormalizedLegacyRoutes(t *testing.T) {
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
 	modern := routesOnlyManifest(t).Versions[0].OpenAPI
-	version.Routes = sdkapp.ManifestVersionRoutes{ //nolint:staticcheck // Exercise migration of deprecated routes.
+	legacy := manifestutil.LegacyRoutes{
 		Cluster: map[string]spec3.PathProps{"hello": modern.Paths["/namespaces/{namespace}/hello"]},
 		Schemas: modern.Components.Schemas,
 	}
 	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &version.Kinds[0].Routes))
+	manifestutil.NormalizeLegacyRoutes(version, legacy)
 	doc := buildFocusedDocument(t, manifest)
 	root := "/apis/example.grafana.app/v1/"
 	require.Equal(t, "hello", doc.Paths.Paths[root+"hello"].Get.OperationId)

@@ -36,20 +36,15 @@ type KindProperties struct {
 	Resource string `json:"resource"`
 	// Current is the version string of the version considered to be "current".
 	// This does not have to be the latest, but determines preference when generating code.
-	Current                string                      `json:"current"`
-	Scope                  string                      `json:"scope"`
-	UserReadable           bool                        `json:"userReadable"`
-	FolderScoped           bool                        `json:"folderScoped"`
-	Validation             KindAdmissionCapability     `json:"validation"`
-	Mutation               KindAdmissionCapability     `json:"mutation"`
-	Conversion             bool                        `json:"conversion"`
-	ConversionWebhookProps ConversionWebhookProperties `json:"conversionWebhookProps"`
+	Current      string                  `json:"current"`
+	Scope        string                  `json:"scope"`
+	UserReadable bool                    `json:"userReadable"`
+	FolderScoped bool                    `json:"folderScoped"`
+	Validation   KindAdmissionCapability `json:"validation"`
+	Mutation     KindAdmissionCapability `json:"mutation"`
+	Conversion   bool                    `json:"conversion"`
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen KindCodegenProperties `json:"codegen"`
-}
-
-type ConversionWebhookProperties struct {
-	URL string `json:"url"`
 }
 
 type KindAdmissionCapabilityOperation string

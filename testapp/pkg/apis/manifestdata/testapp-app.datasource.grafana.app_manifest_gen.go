@@ -22,8 +22,6 @@ var (
 )
 
 var appManifestDataTestappAppDatasourceGrafanaApp = sdkapp.GroupDefinition{
-	AppName:          "testapp-app-datasource",
-	AppDisplayName:   "testapp-app-datasource",
 	Group:            "testapp-app.datasource.grafana.app",
 	PreferredVersion: "v0alpha1",
 	Versions: []sdkapp.ManifestVersion{
@@ -42,52 +40,6 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkapp.GroupDefinition{
 					Schema:     &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
 				},
 			},
-		},
-	},
-	Roles: map[string]sdkapp.ManifestRole{
-		"testapp-app-datasource:admin": {
-			Title:       "testapp-app-datasource Admin",
-			Description: "Allows all actions on DataSources",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "DataSource",
-					PermissionSet: new("admin"),
-				},
-			},
-			Routes: []string{},
-		},
-		"testapp-app-datasource:editor": {
-			Title:       "testapp-app-datasource Editor",
-			Description: "Create, Read, Update, and Delete DataSources",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "DataSource",
-					PermissionSet: new("editor"),
-				},
-			},
-			Routes: []string{},
-		},
-		"testapp-app-datasource:reader": {
-			Title:       "testapp-app-datasource Reader",
-			Description: "Read DataSources",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "DataSource",
-					PermissionSet: new("viewer"),
-				},
-			},
-			Routes: []string{},
-		},
-	},
-	RoleBindings: &sdkapp.ManifestRoleBindings{
-		Viewer: []string{
-			"testapp-app-datasource:reader",
-		},
-		Editor: []string{
-			"testapp-app-datasource:editor",
-		},
-		Admin: []string{
-			"testapp-app-datasource:admin",
 		},
 	},
 }

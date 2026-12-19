@@ -1,6 +1,7 @@
 package jennies
 
 import (
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,8 +36,8 @@ func TestRouteSchemaSet(t *testing.T) {
 		set := newRouteSchemaSet()
 		require.NoError(t, set.add("kind Foo", "Message", str))
 		version := sdkapp.ManifestVersion{Name: "v1"}
-		version.Routes.Schemas = map[string]spec.Schema{"Message": num} //nolint:staticcheck
-		err := buildVersionOpenAPI(&version, set)
+		scoped := codegen.ScopedRoutes{Schemas: map[string]spec.Schema{"Message": num}}
+		err := buildVersionOpenAPI(&version, scoped, set)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "kind Foo and version v1 routes")
 	})

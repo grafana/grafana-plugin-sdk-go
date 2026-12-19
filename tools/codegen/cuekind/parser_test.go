@@ -65,32 +65,7 @@ func TestParseManifestTestApp(t *testing.T) {
 	assert.Equal(t, "test-app", props.AppName)
 	assert.Equal(t, "v1", props.PreferredVersion)
 
-	require.NotNil(t, props.Operator)
-	require.NotNil(t, props.Operator.URL)
-	assert.Equal(t, "https://foo.bar:8443", *props.Operator.URL)
-	require.NotNil(t, props.Operator.Webhooks)
-	assert.Equal(t, "/validate/test-app.ext.grafana.app/v1", props.Operator.Webhooks.ValidationPath)
-	assert.Equal(t, "/convert", props.Operator.Webhooks.ConversionPath)
-	assert.Equal(t, "/mutate", props.Operator.Webhooks.MutationPath)
-
-	require.Len(t, props.ExtraPermissions.AccessKinds, 1)
-	assert.Equal(t, "foo.bar", props.ExtraPermissions.AccessKinds[0].Group)
-	assert.Equal(t, "foos", props.ExtraPermissions.AccessKinds[0].Resource)
-	assert.Equal(t, []string{"get", "list", "watch"}, props.ExtraPermissions.AccessKinds[0].Actions)
-	require.Len(t, props.ExtraPermissions.DelegatedAccessKinds, 1)
-	assert.Equal(t, "foo.bar", props.ExtraPermissions.DelegatedAccessKinds[0].Group)
-	assert.Equal(t, "bars", props.ExtraPermissions.DelegatedAccessKinds[0].Resource)
-	assert.Equal(t, []string{"create", "update"}, props.ExtraPermissions.DelegatedAccessKinds[0].Actions)
-
-	require.Contains(t, props.Roles, "test-app:reader")
-	role := props.Roles["test-app:reader"]
-	assert.Equal(t, "Test App Viewer", role.Title)
-	assert.Equal(t, "View Test App Resources", role.Description)
-	assert.Equal(t, []string{"createFoobar"}, role.Routes)
-
-	require.NotNil(t, props.RoleBindings)
 	assert.Equal(t, map[string]codegen.ResourceEmbed{"testkinds": {ReembedVersion: 1}}, props.Embed)
-	assert.Equal(t, []string{"test-app:reader"}, props.RoleBindings.Viewer)
 
 	versions := manifest.Versions()
 	require.Len(t, versions, 4)
@@ -127,7 +102,6 @@ func TestParseManifestKindProperties(t *testing.T) {
 	assert.Equal(t, "TestKind", testKind.Kind)
 	assert.Equal(t, "TestKinds", testKind.PluralName)
 	assert.True(t, testKind.Conversion)
-	assert.Equal(t, "http://foo.bar/convert", testKind.ConversionWebhookProps.URL)
 	assert.Equal(t, []codegen.KindAdmissionCapabilityOperation{"create", "update"}, testKind.Validation.Operations)
 
 	// v1 TestKind declares a single string search field with several capabilities.
@@ -224,7 +198,7 @@ func TestParseManifestRoutes(t *testing.T) {
 		assert.Nil(t, file.Request.Parameters[2].Required, "required is only set when it is declared")
 		download := file.Request.QuerySchema()
 		require.True(t, download.Exists(), "a query parameter defines the query schema")
-		assert.Empty(t, v3Kind.Routes["/search"]["GET"].OperationID, "a route may still declare the deprecated name instead")
+		assert.Equal(t, "getTestKindSearchResult", v3Kind.Routes["/search"]["GET"].OperationID)
 
 		// Route authz, fully and partially specified
 		require.NotNil(t, v3Kind.Routes["/reconcile"]["POST"].Authz)
@@ -337,9 +311,9 @@ func TestParseManifestInvalidCases(t *testing.T) {
 			errContains: `kinds.0.kind: invalid value "lowercasekind"`,
 		},
 		{
-			name:        "invalid scope",
+			name:        "invalid namespaced",
 			selector:    "invalidScope",
-			errContains: `kinds.0.scope`,
+			errContains: `kinds.0.namespaced`,
 		},
 		{
 			name:        "invalid pluralName",
@@ -355,7 +329,7 @@ func TestParseManifestInvalidCases(t *testing.T) {
 		{
 			name:        "kind route name bad prefix",
 			selector:    "invalidRouteNameBadPrefix",
-			errContains: `routes."/broken".GET.name: invalid value "badName"`,
+			errContains: `route name is not supported; use operationId`,
 		},
 		{
 			name:        "kind route invalid method",
@@ -382,22 +356,22 @@ func TestParseManifestInvalidCases(t *testing.T) {
 			selector:    "invalidPrinterColumnMissingFields",
 			errContains: `additionalPrinterColumns.0.type: cannot convert non-concrete value`,
 		},
-		// Role validation (CUE pattern constraints don't enforce #Role, validated in Go)
+		// Access declarations belong to the plugin.
 		{
 			name:        "role empty title",
 			selector:    "invalidRoleEmptyTitle",
-			errContains: `roles."role-app:reader".title: invalid value ""`,
+			errContains: `move roles to the plugin root`,
 		},
 		{
 			name:        "role kind subresource",
 			selector:    "invalidRoleKindSubresource",
-			errContains: `roles."role-app:writer".kinds.0.kind: invalid value "RoleKind/status"`,
+			errContains: `move roles to the plugin root`,
 		},
 		// Version-level route validation
 		{
 			name:        "version namespaced route bad name",
 			selector:    "invalidVersionRouteName",
-			errContains: `routes.namespaced."/bad".POST.name: invalid value "notAValidPrefix"`,
+			errContains: `route name is not supported; use operationId`,
 		},
 		{
 			name:        "version namespaced route missing operationId",
@@ -407,7 +381,7 @@ func TestParseManifestInvalidCases(t *testing.T) {
 		{
 			name:        "version cluster route bad name",
 			selector:    "invalidClusterRouteBadName",
-			errContains: `routes.cluster."/bad".POST.name: invalid value "invalidPrefix"`,
+			errContains: `route name is not supported; use operationId`,
 		},
 	}
 	for _, tt := range tests {
@@ -469,8 +443,9 @@ func TestParseManifestRouteOperationID(t *testing.T) {
 	}{
 		{name: "an operationId", routes: []string{route("/star/{id}", `operationId: "addStar"`)}, want: "addStar"},
 		{name: "with underscores and digits", routes: []string{route("/star/{id}", `operationId: "add_star2"`)}, want: "add_star2"},
-		{name: "the deprecated name", routes: []string{route("/star/{id}", `name: "createStar"`)}, want: "createStar"},
-		{name: "both, where the operationId wins", routes: []string{route("/star/{id}", `name: "createStar", operationId: "addStar"`)}, want: "addStar"},
+		{name: "empty old name", routes: []string{route("/star/{id}", `name: "", operationId: "addStar"`)}, err: "route name is not supported; use operationId"},
+		{name: "the deprecated name", routes: []string{route("/star/{id}", `name: "createStar"`)}, err: "route name is not supported; use operationId"},
+		{name: "both spellings", routes: []string{route("/star/{id}", `name: "createStar", operationId: "addStar"`)}, err: "route name is not supported; use operationId"},
 		{name: "neither", routes: []string{route("/star/{id}", ``)}, err: "must declare an operationId"},
 		{name: "with a space", routes: []string{route("/star/{id}", `operationId: "add star"`)}, err: "operationId"},
 		{name: "starting with a digit", routes: []string{route("/star/{id}", `operationId: "2star"`)}, err: "operationId"},
@@ -485,7 +460,7 @@ func TestParseManifestRouteOperationID(t *testing.T) {
 		{
 			name: "an operationId that is another route's name",
 			routes: []string{
-				route("/star/{id}", `name: "createStar"`),
+				route("/star/{id}", `operationId: "createStar"`),
 				route("/like/{id}", `operationId: "createStar"`),
 			},
 			err: `operationId "createStar" is declared by both`,

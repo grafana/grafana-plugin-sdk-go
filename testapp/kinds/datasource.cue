@@ -5,7 +5,7 @@ datasourcev1: {
 	kind:       "DataSource"
 	pluralName: "DataSources"
 	resource:   "datasources"
-	scope:      "Namespaced"
+	namespaced: true
 	schema: spec: {
 		title: string
 		url:   string

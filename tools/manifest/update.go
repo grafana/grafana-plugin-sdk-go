@@ -50,6 +50,10 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 			return fmt.Errorf("%s: spec.apis: %w", target, err)
 		}
 	}
+	roles, access, err := readPluginPolicy(spec)
+	if err != nil {
+		return err
+	}
 	for _, name := range appManifestFiles {
 		raw, err := os.ReadFile(name) // #nosec G304 -- caller explicitly supplies the APIs.
 		if err != nil {
@@ -64,6 +68,11 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 			return err
 		}
 		imported, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: pluginID}, bytes.NewReader(raw))
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		access = sdkapp.MergeAccess(access, imported.Access)
+		roles, err = sdkapp.MergeRoles(roles, imported.Roles)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
@@ -91,6 +100,14 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 			apis = append(apis, raw)
 		}
 	}
+	if len(appManifestFiles) > 0 {
+		if spec["roles"], err = json.Marshal(roles); err != nil {
+			return err
+		}
+		if spec["access"], err = json.Marshal(access); err != nil {
+			return err
+		}
+	}
 	if spec["apis"], err = json.Marshal(apis); err != nil {
 		return err
 	}
@@ -102,9 +119,6 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		return err
 	}
 	out = append(out, '\n')
-	if bytes.Equal(out, current) {
-		return nil
-	}
 	modern, err := plugin.ReadPluginManifest(bytes.NewReader(out))
 	if err != nil {
 		return err
@@ -112,7 +126,27 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 	if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 		return fmt.Errorf("%s: %w", target, err)
 	}
+	if bytes.Equal(out, current) {
+		return nil
+	}
 	return replaceFile(pluginDir, target, out)
+}
+
+// readPluginPolicy rejects obsolete fields before an update can rewrite them.
+func readPluginPolicy(spec map[string]jsontext.Value) (sdkapp.PluginRoles, sdkapp.PluginAccess, error) {
+	var roles sdkapp.PluginRoles
+	var access sdkapp.PluginAccess
+	if raw, ok := spec["roles"]; ok {
+		if err := json.Unmarshal(raw, &roles, json.RejectUnknownMembers(true)); err != nil {
+			return roles, access, fmt.Errorf("roles: %w", err)
+		}
+	}
+	if raw, ok := spec["access"]; ok {
+		if err := json.Unmarshal(raw, &access, json.RejectUnknownMembers(true)); err != nil {
+			return roles, access, fmt.Errorf("access: %w", err)
+		}
+	}
+	return roles, access, nil
 }
 
 // apiDefinitionGroup reads the group from a native definition or legacy AppManifest.

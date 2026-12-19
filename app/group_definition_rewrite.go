@@ -35,7 +35,7 @@ func (m *GroupDefinition) validateVersionRewrites() error {
 		if !exists || v.Rewrite == v.Name || target.Rewrite != "" {
 			return fmt.Errorf("rewrite version %q must target an existing concrete version, got %q", v.Name, v.Rewrite)
 		}
-		if v.Served || len(v.Kinds) > 0 || len(v.Routes.Namespaced) > 0 || len(v.Routes.Cluster) > 0 || len(v.Routes.Schemas) > 0 || !v.OpenAPI.IsZero() {
+		if v.Served || len(v.Kinds) > 0 || !v.OpenAPI.IsZero() {
 			return fmt.Errorf("rewrite version %q must only declare name and rewrite", v.Name)
 		}
 		if m.PreferredVersion == v.Name {

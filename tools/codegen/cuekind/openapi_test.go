@@ -28,13 +28,12 @@ manifest: {
         v1: {
             kinds: [{kind: "Widget", schema: spec: title: string}]
             routes: cluster: "/query": {
-                GET: {name: "getCueQuery", response: {original: string}}
-                POST: {name: "createCuePost", response: {retained: string}}
+                GET: {operationId: "getCueQuery", response: {original: string}}
+                POST: {operationId: "createCuePost", response: {retained: string}}
             }
         }
         v2: {kinds: []}
     }
-    roles: reader: {title: "Reader", routes: ["externalQuery"]}
 }`
 
 const externalOpenAPI = `openapi: 3.0.3
@@ -151,8 +150,8 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 				require.NoError(t, yaml.Unmarshal(generated[0].Data, &output))
 				data, err := output.Spec.ToGroupDefinition()
 				require.NoError(t, err)
-				assertExternalRoutes(t, data.Versions[0].Routes)
-				assert.Empty(t, data.Versions[1].Routes)
+				assertExternalRoutes(t, data.Versions[0].OpenAPI)
+				assert.Empty(t, data.Versions[1].OpenAPI)
 			}
 			goGenerator := &jennies.ManifestGoGenerator{Package: "manifestdata", ProjectRepo: "example.com/test", CodegenPath: "generated", IncludeSchemas: true, SkipImportsProcess: true}
 			generated, err := goGenerator.Generate(manifest)
@@ -194,8 +193,8 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	require.NoError(t, json.Unmarshal(generated[0].Data, &output))
 	data, err := output.Spec.ToGroupDefinition()
 	require.NoError(t, err)
-	assert.Equal(t, "A message", data.Versions[0].Routes.Schemas["Result"].Properties["message"].Description)
-	assert.Equal(t, "A v2 message", data.Versions[1].Routes.Schemas["Result"].Properties["message"].Description)
+	assert.Equal(t, "A message", data.Versions[0].OpenAPI.Components.Schemas["Result"].Properties["message"].Description)
+	assert.Equal(t, "A v2 message", data.Versions[1].OpenAPI.Components.Schemas["Result"].Properties["message"].Description)
 	goGenerator := &jennies.ManifestGoGenerator{Package: "manifestdata", ProjectRepo: "example.com/test", CodegenPath: "generated", SkipImportsProcess: true}
 	goFiles, err := goGenerator.Generate(manifest)
 	require.NoError(t, err)
@@ -203,9 +202,9 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	assert.NotContains(t, string(goFiles[0].Data), `"example.com/test/generated/external/v2"`)
 }
 
-func assertExternalRoutes(t *testing.T, versionRoutes sdkapp.ManifestVersionRoutes) {
+func assertExternalRoutes(t *testing.T, versionRoutes sdkapp.ManifestVersionOpenAPI) {
 	t.Helper()
-	cluster := versionRoutes.Cluster["/query"]
+	cluster := versionRoutes.Paths["/query"]
 	require.NotNil(t, cluster.Get)
 	assert.Equal(t, "externalQuery", cluster.Get.OperationId)
 	require.NotNil(t, cluster.Post)
@@ -214,11 +213,11 @@ func assertExternalRoutes(t *testing.T, versionRoutes sdkapp.ManifestVersionRout
 	require.Len(t, cluster.Get.Parameters, 1)
 	assert.Equal(t, "q", cluster.Get.Parameters[0].Name)
 	assert.Equal(t, "#/components/schemas/Result", cluster.Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
-	namespaced := versionRoutes.Namespaced["/query"]
+	namespaced := versionRoutes.Paths["/namespaces/{namespace}/query"]
 	require.NotNil(t, namespaced.Post)
 	require.NotNil(t, namespaced.Post.RequestBody)
 	assert.Equal(t, "#/components/schemas/Result", namespaced.Post.RequestBody.Content["application/json"].Schema.Ref.String())
-	schema := versionRoutes.Schemas["Result"]
+	schema := versionRoutes.Components.Schemas["Result"]
 	assert.Equal(t, []string{"message"}, schema.Required)
 	assert.Equal(t, "A message", schema.Properties["message"].Description)
 	assert.Equal(t, true, schema.Extensions["x-kubernetes-preserve-unknown-fields"])
@@ -384,8 +383,8 @@ func TestManifestInlineOpenAPI(t *testing.T) {
 manifest: {
  appName: "external"
  versions: v1: {
-  kinds: [{kind: "Widget", scope: "Cluster", schema: spec: title: string,
-   routes: "/details": GET: {name: "getDetails", response: {value: string}}}]
+  kinds: [{kind: "Widget", namespaced: false, schema: spec: title: string,
+   routes: "/details": GET: {operationId: "getDetails", response: {value: string}}}]
   openapi: {
    paths: "/query": {
     get: {operationId: "inlineGet", responses: "200": {$ref: "#/components/responses/Result"}}
@@ -478,7 +477,7 @@ manifest: {
 	require.NoError(t, json.Unmarshal(generated[0].Data, &output))
 	data, err := output.Spec.ToGroupDefinition()
 	require.NoError(t, err)
-	for _, route := range []spec3.PathProps{data.Versions[0].Routes.Cluster["/query"], data.Versions[0].OpenAPI.Paths["/query"]} {
+	for _, route := range []spec3.PathProps{data.Versions[0].OpenAPI.Paths["/query"]} {
 		assert.Empty(t, route.Parameters)
 		require.Len(t, route.Get.Parameters, 1)
 		assert.Equal(t, "limit", route.Get.Parameters[0].Name)

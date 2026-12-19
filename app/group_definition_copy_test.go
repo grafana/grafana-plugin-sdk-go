@@ -12,7 +12,6 @@ import (
 func TestManifestDataDeepCopy(t *testing.T) {
 	schema := &VersionSchema{raw: map[string]any{"nested": map[string]any{"values": []any{"original", nil}}}}
 	original := GroupDefinition{
-		RoleBindings: &ManifestRoleBindings{Viewer: []string{"viewer"}},
 		Versions: []ManifestVersion{{
 			Name:  "v1",
 			Kinds: []ManifestVersionKind{{Schema: schema, Health: &ManifestVersionKindHealth{Details: schema}}},
@@ -29,7 +28,6 @@ func TestManifestDataDeepCopy(t *testing.T) {
 	encoded, err := json.Marshal(copied)
 	require.NoError(t, err)
 	require.JSONEq(t, string(before), string(encoded))
-	copied.RoleBindings.Viewer[0] = "changed"
 	copied.Versions[0].Kinds[0].Schema.raw["nested"].(map[string]any)["values"].([]any)[0] = "changed"
 	copied.Versions[0].Kinds[0].Health.Details.raw["new"] = true
 	copied.Versions[0].OpenAPI.Components.Responses["shared"].Ref.GetURL().Fragment = "changed"

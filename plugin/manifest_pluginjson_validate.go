@@ -37,7 +37,7 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 		errs = append(errs, errors.New("plugin.json backend requires manifest.server to be true"))
 	}
 	for _, field := range []struct{ name, want, got string }{
-		{"id", legacy.ID, m.ID}, {"name", legacy.Name, m.Name}, {"info.version", legacy.Info.Version, m.Version},
+		{"id", legacy.ID, m.ID}, {"name", legacy.Name, m.Title}, {"info.description", legacy.Info.Description, m.Description}, {"info.version", legacy.Info.Version, m.Version},
 	} {
 		if field.want != "" && field.want != field.got {
 			errs = append(errs, fmt.Errorf("plugin.json %s: want %q, got %q", field.name, field.want, field.got))
@@ -45,7 +45,7 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 	}
 	if legacy.IAM != nil {
 		for _, p := range legacy.IAM.Permissions {
-			if !slices.Contains(m.Permissions, sdkapp.Permission{Action: p.Action, Scope: p.Scope}) {
+			if !slices.Contains(m.Access.Permissions, sdkapp.Permission{Action: p.Action, Scope: p.Scope}) {
 				errs = append(errs, fmt.Errorf("plugin.json iam: missing action %q scope %q", p.Action, p.Scope))
 			}
 		}

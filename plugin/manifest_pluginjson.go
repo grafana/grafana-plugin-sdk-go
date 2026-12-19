@@ -61,16 +61,16 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, e
 	}
 
 	manifest := sdkapp.PluginManifest{
-		ID: legacy.ID, Name: legacy.Name, Version: legacy.Info.Version, Server: legacy.Backend,
+		ID: legacy.ID, Title: legacy.Name, Description: legacy.Info.Description, Version: legacy.Info.Version, Server: legacy.Backend,
 		APIs: []sdkapp.GroupDefinition{{
-			AppName: legacy.ID, AppDisplayName: legacy.Name, Group: legacy.ID,
+			Group:            legacy.ID,
 			PreferredVersion: version.Name, Versions: []sdkapp.ManifestVersion{version},
 		}},
 	}
 
 	if legacy.IAM != nil {
 		for _, permission := range legacy.IAM.Permissions {
-			manifest.Permissions = append(manifest.Permissions, sdkapp.Permission{Action: permission.Action, Scope: permission.Scope})
+			manifest.Access.Permissions = append(manifest.Access.Permissions, sdkapp.Permission{Action: permission.Action, Scope: permission.Scope})
 		}
 	}
 	if err := manifest.Validate(); err != nil {

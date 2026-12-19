@@ -4,7 +4,7 @@ settingsv1: {
 	kind:       "Settings"
 	pluralName: "Settings"
 	resource:   "app"
-	scope:      "Namespaced"
+	namespaced: true
 
 	schema: spec: {
 		// The service the plugin connects to. These fields live directly in spec.
@@ -40,7 +40,7 @@ settingsv1: {
 
 			// x-grafana-proxy requests are handled the grafana host.  they are not passed to the backend
 			extensions: "x-grafana-proxy": {
-				url: "{{.JsonData.endpoint}}/status"
+				url:     "{{.JsonData.endpoint}}/status"
 				reqRole: "Viewer"
 				headers: [
 					{name: "Accept", content: "application/json"},

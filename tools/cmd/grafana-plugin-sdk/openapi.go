@@ -59,6 +59,17 @@ func newOpenAPICmd() *cobra.Command {
 					config.PluginID = plugin.ID
 				}
 			}
+			if config.PluginID == "" {
+				var legacy struct {
+					Spec struct {
+						AppName string `json:"appName"`
+					} `json:"spec"`
+				}
+				if err := json.Unmarshal(raw, &legacy); err != nil {
+					return err
+				}
+				config.PluginID = legacy.Spec.AppName
+			}
 			config.PluginVersion = plugin.Info.Version
 			config.PluginBuildTime = plugin.Info.Build.Time
 			config.Description = plugin.Info.Description
@@ -114,7 +125,7 @@ func newOpenAPICmd() *cobra.Command {
 	cmd.Flags().StringVarP(&output, "output", "o", "", "Output file for one version, or directory for all served versions")
 	cmd.Flags().StringVar(&group, "group", "", "Select an API group from a PluginManifest (required when it owns multiple groups)")
 	cmd.Flags().StringVar(&version, "api-version", "", "Select one served API version (default: all)")
-	cmd.Flags().StringVar(&opts.PluginID, "plugin-id", "", "Override the plugin ID (default: PluginManifest ID, plugin.json, then manifest appName)")
+	cmd.Flags().StringVar(&opts.PluginID, "plugin-id", "", "Override the plugin ID (default: PluginManifest ID, plugin.json, then legacy appName)")
 	cmd.Flags().StringVar(&opts.BuildVersion, "grafana-version", "", "Grafana build version to publish in info.version")
 	return cmd
 }
@@ -156,5 +167,5 @@ func readOpenAPIManifest(raw []byte, group string) (sdkapp.GroupDefinition, stri
 	if group != "" && group != data.Group {
 		return sdkapp.GroupDefinition{}, "", fmt.Errorf("manifest has no API group %q", group)
 	}
-	return data, "", nil
+	return data.GroupDefinition(), "", nil
 }

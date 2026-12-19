@@ -130,7 +130,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	}
 	ready := config.Ready
 	if serverMode {
-		ready = serverReadiness(config.Manifest.APIs, ready)
+		ready = serverReadiness(config.Manifest, ready)
 	}
 	return manage(serve.Options{
 		PluginID: config.Manifest.ID, Plugins: services, Authentication: authentication,

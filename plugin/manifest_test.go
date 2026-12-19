@@ -18,19 +18,26 @@ func TestLoadManifest(t *testing.T) {
 	d, err := LoadPluginManifest("testdata/plugin.api.json")
 	require.NoError(t, err)
 	require.Equal(t, "example-app", d.ID)
-	require.Equal(t, "Example", d.Name)
+	require.Equal(t, "Example", d.Title)
+	require.Equal(t, "An example plugin.", d.Description)
 	require.Equal(t, "1.2.3", d.Version)
 	require.Len(t, d.APIs, 2)
 	require.Equal(t, []string{"example-app", "example.ext.grafana.app"}, manifestGroups(d.APIs))
 	require.Equal(t, "v1", d.APIs[0].Versions[0].Name)
-	require.Equal(t, []sdkapp.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkapp.KindPermissionAction{"get"}}}, d.APIs[1].ExtraPermissions.AccessKinds)
-	require.Equal(t, []sdkapp.KindPermission{{Group: "other.ext.grafana.app", Resource: "widgets", Actions: []sdkapp.KindPermissionAction{"list"}}}, d.APIs[1].ExtraPermissions.DelegatedAccessKinds)
+	require.Equal(t, []sdkapp.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkapp.KindPermissionAction{"get"}}}, d.Access.Kinds)
+	require.Equal(t, []sdkapp.KindPermission{{Group: "other.ext.grafana.app", Resource: "widgets", Actions: []sdkapp.KindPermissionAction{"list"}}}, d.Access.Delegated)
 
 	raw, err := os.ReadFile("testdata/plugin.api.json")
 	require.NoError(t, err)
 	fromReader, err := ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Equal(t, d, fromReader)
+
+	var out bytes.Buffer
+	require.NoError(t, WritePluginManifest(d, &out))
+	roundTrip, err := ReadPluginManifest(&out)
+	require.NoError(t, err)
+	require.Equal(t, d, roundTrip)
 
 	_, err = LoadPluginManifest(filepath.Join(t.TempDir(), "plugin.api.json"))
 	require.ErrorIs(t, err, os.ErrNotExist)
@@ -60,7 +67,8 @@ func TestReadManifestErrors(t *testing.T) {
 		{"manifest kind", "GroupDefinition", "SomethingElse", "expected GroupDefinition"},
 		{"ownership", "example.ext.grafana.app", "other.grafana.app", "must match plugin ID"},
 		{"duplicate group", "example.ext.grafana.app", "example-app", "duplicate group"},
-		{"bad property", `"name": "Example"`, `"name": 42`, "unmarshal"},
+		{"old name", `"title": "Example"`, `"name": "Example"`, "name"},
+		{"bad property", `"title": "Example"`, `"title": 42`, "unmarshal"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, err := ReadPluginManifest(strings.NewReader(strings.ReplaceAll(string(raw), tc.from, tc.to)))
@@ -121,19 +129,19 @@ func TestReadManifestPreservesProxy(t *testing.T) {
 func TestRunnableNames(t *testing.T) {
 	for _, name := range []string{"a", "0", "sync", "sync-data", "abcdefghijklmno"} {
 		t.Run(name, func(t *testing.T) {
-			require.NoError(t, (sdkapp.PluginManifest{ID: "example", Runnables: []sdkapp.Runnable{{Target: name}}}).Validate())
+			require.NoError(t, (sdkapp.PluginManifest{ID: "example-app", Runnables: []sdkapp.Runnable{{Target: name}}}).Validate())
 			_, err := selectRunners([]Runnable{testRunner{name: name}}, nil)
 			require.NoError(t, err)
 		})
 	}
 	for _, name := range []string{"", "abcdefghijklmnop", "all", "none", ".", "..", "../sync", "sync/job", `sync\job`, "Sync", "sync_job", "sync.job", "sync job", "sync,job", "-sync", "sync-", "同步", "sync\x00"} {
 		t.Run(name, func(t *testing.T) {
-			require.ErrorContains(t, (sdkapp.PluginManifest{ID: "example", Runnables: []sdkapp.Runnable{{Target: name}}}).Validate(), "invalid runnable target")
+			require.ErrorContains(t, (sdkapp.PluginManifest{ID: "example-app", Runnables: []sdkapp.Runnable{{Target: name}}}).Validate(), "invalid runnable target")
 			_, err := selectRunners([]Runnable{testRunner{name: name}}, nil)
 			require.ErrorContains(t, err, "invalid runner name")
 		})
 	}
-	require.ErrorContains(t, (sdkapp.PluginManifest{ID: "example", Runnables: []sdkapp.Runnable{{Target: "sync"}, {Target: "sync"}}}).Validate(), "duplicate runnable")
+	require.ErrorContains(t, (sdkapp.PluginManifest{ID: "example-app", Runnables: []sdkapp.Runnable{{Target: "sync"}, {Target: "sync"}}}).Validate(), "duplicate runnable")
 }
 
 func TestReadManifestCapabilities(t *testing.T) {
@@ -142,29 +150,29 @@ func TestReadManifestCapabilities(t *testing.T) {
 	require.True(t, m.Server)
 	require.Equal(t, []sdkapp.Runnable{{Target: "sync", Description: "Synchronize remote data."}}, m.Runnables)
 	for _, value := range []string{`"true"`, `1`, `{}`} {
-		_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","apis":[],"server":` + value + `}}`))
+		_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","apis":[],"server":` + value + `}}`))
 		require.Error(t, err)
 	}
 }
 
 func TestRunnableTargetIsRequired(t *testing.T) {
-	_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
+	_, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
 	require.ErrorContains(t, err, "unknown object member")
 }
 
 func TestRunnableDescriptionOptional(t *testing.T) {
-	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
 	require.NoError(t, err)
 	require.Equal(t, []sdkapp.Runnable{{Target: "worker"}}, manifest.Runnables)
 }
 
 func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 	for _, spec := range []string{
-		`{"id":"example","apis":[]}`,
-		`{"id":"example","apis":[],"server":null}`,
-		`{"id":"example","apis":[],"server":"false"}`,
-		`{"id":"example","apis":[],"sever":true}`,
-		`{"id":"example","apis":[],"server":false,"runnables":[]}`,
+		`{"id":"example-app","apis":[]}`,
+		`{"id":"example-app","apis":[],"server":null}`,
+		`{"id":"example-app","apis":[],"server":"false"}`,
+		`{"id":"example-app","apis":[],"sever":true}`,
+		`{"id":"example-app","apis":[],"server":false,"runnables":[]}`,
 	} {
 		for _, partial := range []bool{false, true} {
 			var opts []ManifestLoadOption
@@ -177,7 +185,7 @@ func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 		}
 	}
 	for _, server := range []string{"false", "true"} {
-		m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example","apis":[],"server":` + server + `}}`))
+		m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example-app","apis":[],"server":` + server + `}}`))
 		require.NoError(t, err)
 		require.Equal(t, server == "true", m.Server)
 	}

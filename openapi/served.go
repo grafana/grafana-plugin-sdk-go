@@ -17,6 +17,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -98,7 +99,7 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if err = json.Unmarshal(raw, &v); err != nil {
 		return nil, err
 	}
-	migrateVersionRoutes(&v)
+	manifestutil.NormalizeRoutes(&v)
 	raw, err = servedContracts.ReadFile("contracts/contracts.json")
 	if err != nil {
 		return nil, err
@@ -107,11 +108,7 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if err = json.Unmarshal(raw, &contracts); err != nil {
 		return nil, err
 	}
-	pluginID := opts.PluginID
-	if pluginID == "" {
-		pluginID = manifest.AppName
-	}
-	info := map[string]any{"id": pluginID}
+	info := map[string]any{"id": opts.PluginID}
 	if opts.PluginVersion != "" {
 		info["version"] = opts.PluginVersion
 	}

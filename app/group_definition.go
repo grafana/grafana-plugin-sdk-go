@@ -45,14 +45,10 @@ const (
 	ManifestRolePermissionSetAdmin  = "admin"
 )
 
-// GroupDefinition describes one API group, its versions, kinds, routes and access declarations.
+// GroupDefinition describes one API group, its versions, kinds and routes.
 type GroupDefinition struct {
-	// AppName is the unique identifier for the App
-	AppName string `json:"appName" yaml:"appName"`
-	// AppDisplayName is the human-readable display name of the app. Unlike the AppName, any printable characters are allowed in this field
-	AppDisplayName string `json:"appDisplayName" yaml:"appDisplayName"`
 	// Group is the group used for all kinds maintained by this app.
-	// This is usually "<AppName>.ext.grafana.app"
+	// The containing PluginManifest owns this group.
 	Group string `json:"group" yaml:"group"`
 	// Embed configures declarative embeddings by resource name (the lowercase plural) within Group.
 	// Each resource has one re-embedding version shared by all of its API versions.
@@ -62,21 +58,6 @@ type GroupDefinition struct {
 	Versions []ManifestVersion `json:"versions" yaml:"versions"`
 	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 	PreferredVersion string `json:"preferredVersion" yaml:"preferredVersion"`
-	// ExtraPermissions is the extra permissions for non-owned kinds this app needs to operate its backend.
-	// It may be nil if no extra permissions are required.
-	ExtraPermissions *Permissions `json:"extraPermissions,omitempty" yaml:"extraPermissions,omitempty"`
-	// Operator has information about the operator being run for the app, if there is one.
-	// When present, it can indicate to the API server the URL and paths for webhooks, if applicable.
-	// This is only required if you run your app as an operator and any of your kinds support webhooks for validation,
-	// mutation, or conversion.
-	Operator *ManifestOperatorInfo `json:"operator,omitempty" yaml:"operator,omitempty"`
-	// Roles contains information for new user roles associated with this app.
-	// It is a map of the role name (e.g. "dashboard:reader") to the set of permissions on resources managed by this app.
-	Roles map[string]ManifestRole `json:"roles,omitempty" yaml:"roles,omitempty"`
-	// RoleBindings binds the roles specified in Roles to groups.
-	// Basic groups are "anonymous", "viewer", "editor", and "admin".
-	// At this time, only these are supported.
-	RoleBindings *ManifestRoleBindings `json:"roleBindings,omitempty" yaml:"roleBindings,omitempty"`
 }
 
 // ManifestResourceEmbed configures declarative embeddings across all API versions of a resource.
@@ -87,7 +68,7 @@ type ManifestResourceEmbed struct {
 }
 
 func (m *GroupDefinition) IsEmpty() bool {
-	return m.AppName == "" && m.Group == "" && len(m.Versions) == 0 && len(m.Embed) == 0 && m.PreferredVersion == "" && m.ExtraPermissions == nil && m.Operator == nil
+	return m.Group == "" && len(m.Versions) == 0 && len(m.Embed) == 0 && m.PreferredVersion == ""
 }
 
 // Validate validates the GroupDefinition to ensure that the kind data across all Versions is consistent
@@ -178,7 +159,16 @@ func (m *GroupDefinition) Validate() error {
 				}
 			}
 		}
-		for rpath := range version.Routes.Namespaced {
+		namespacedPaths := make(map[string]spec3.PathProps)
+		clusterPaths := make(map[string]spec3.PathProps)
+		for path, props := range version.OpenAPI.Paths {
+			if relative, ok := strings.CutPrefix(path, "/namespaces/{namespace}"); ok {
+				namespacedPaths[relative] = props
+			} else {
+				clusterPaths[path] = props
+			}
+		}
+		for _, rpath := range slices.Sorted(maps.Keys(namespacedPaths)) {
 			key := strings.Trim(strings.ToLower(rpath), "/")
 			if _, ok := namespacedRoutes[key]; ok {
 				errs = multierror.Append(errs, fmt.Errorf("namespaced custom route '%s' conflicts with already-registered kind '%s'", rpath, key))
@@ -189,7 +179,7 @@ func (m *GroupDefinition) Validate() error {
 				}
 			}
 		}
-		for rpath := range version.Routes.Cluster {
+		for _, rpath := range slices.Sorted(maps.Keys(clusterPaths)) {
 			key := strings.Trim(strings.ToLower(rpath), "/")
 			if _, ok := clusterRoutes[key]; ok {
 				errs = multierror.Append(errs, fmt.Errorf("cluster-scoped custom route '%s' conflicts with already-registered kind '%s'", rpath, key))
@@ -201,44 +191,11 @@ func (m *GroupDefinition) Validate() error {
 			}
 		}
 	}
-	// checkRoleBinding adds to `errs` if there are issues with a rolebinding
-	// it exists to avoid duplicating this code for each rolebinding
-	checkRoleBinding := func(rb string, boundRoles []string) {
-		for _, role := range boundRoles {
-			role = strings.Trim(role, " ")
-			if role == "" {
-				continue
-			}
-			if m.Roles == nil {
-				errs = multierror.Append(errs, fmt.Errorf("%s: cannot bind role '%s' as no roles are present in the manifest", rb, role))
-				continue
-			}
-
-			if _, ok := m.Roles[role]; !ok {
-				errs = multierror.Append(errs, fmt.Errorf("%s: cannot bind role '%s' as it is not present in manifest roles", rb, role))
-			}
-		}
-	}
-	if m.RoleBindings != nil {
-		if len(m.RoleBindings.Viewer) > 0 {
-			checkRoleBinding("viewer", m.RoleBindings.Viewer)
-		}
-		if len(m.RoleBindings.Editor) > 0 {
-			checkRoleBinding("editor", m.RoleBindings.Editor)
-		}
-		if len(m.RoleBindings.Admin) > 0 {
-			checkRoleBinding("admin", m.RoleBindings.Admin)
-		}
-		for k, v := range m.RoleBindings.Additional {
-			if len(v) > 0 {
-				checkRoleBinding(k, v)
-			}
-		}
-	}
 	if !hasPreferredVersion && m.PreferredVersion != "" {
 		errs = multierror.Append(errs, fmt.Errorf("unknown preferred version: %q", m.PreferredVersion))
 	}
-	return multierror.Append(errs, m.validateKindRoutes(), m.validateRoles(), m.validateEmbed()).ErrorOrNil()
+	_, routeErr := m.routeSubresources()
+	return multierror.Append(errs, m.validateKindRoutes(), routeErr, m.validateEmbed()).ErrorOrNil()
 }
 
 func (m *GroupDefinition) validateKindRoutes() error {
@@ -250,37 +207,46 @@ func (m *GroupDefinition) validateKindRoutes() error {
 					errs = multierror.Append(errs, fmt.Errorf("kind %q version %q: custom route %q conflicts with the built-in %q subresource", kind.Kind, version.Name, rpath, strings.ToLower(sub)))
 				}
 			}
+			prefix := "/" + kind.Resource + "/{name}/"
+			if kind.Scope != "Cluster" {
+				prefix = "/namespaces/{namespace}" + prefix
+			}
+			for _, path := range slices.Sorted(maps.Keys(version.OpenAPI.Paths)) {
+				if relative, ok := strings.CutPrefix("/"+strings.TrimPrefix(path, "/"), prefix); ok {
+					if sub := firstSegment(relative); routepolicy.IsBuiltinSubresource(sub) {
+						errs = multierror.Append(errs, fmt.Errorf("kind %q version %q: custom route %q conflicts with the built-in %q subresource", kind.Kind, version.Name, path, strings.ToLower(sub)))
+					}
+				}
+			}
 		}
 	}
 	return errs
 }
 
-// validateRoles checks that each role kind is either a kind, or a kind and the subresource one of its custom routes is authorized against.
-func (m *GroupDefinition) validateRoles() error {
+func (m *GroupDefinition) validateRoleKinds(name string, kinds []RoleKind) error {
 	resources := make(map[string]string)
 	for _, version := range m.Versions {
 		for _, kind := range version.Kinds {
 			resources[strings.ToLower(kind.Kind)] = kind.Resource
 		}
 	}
-	routeSubresources, errs := m.routeSubresources()
-	for _, name := range slices.Sorted(maps.Keys(m.Roles)) {
-		for _, k := range m.Roles[name].Kinds {
-			kind, sub, isSub := strings.Cut(k.Kind, "/")
-			resource, ok := resources[strings.ToLower(kind)]
-			var err error
-			switch {
-			case isSub && routepolicy.IsBuiltinSubresource(sub):
-				err = fmt.Errorf("invalid role %s: kind %q names the built-in %q subresource, which is not grantable", name, k.Kind, strings.ToLower(sub))
-			case !ok:
-				err = fmt.Errorf("invalid role %s: kind %q does not exist in manifest", name, kind)
-			case isSub && !routeSubresources[resource][sub]:
-				err = fmt.Errorf("invalid role %s: kind %q names %q, which is not a custom route of %s", name, k.Kind, sub, kind)
-			default:
-				continue
-			}
-			errs = multierror.Append(errs, err)
+	routeSubresources, _ := m.routeSubresources()
+	var errs error
+	for _, k := range kinds {
+		kind, sub, isSub := strings.Cut(k.Kind, "/")
+		resource, ok := resources[strings.ToLower(kind)]
+		var err error
+		switch {
+		case isSub && routepolicy.IsBuiltinSubresource(sub):
+			err = fmt.Errorf("invalid role %s: kind %q names the built-in %q subresource, which is not grantable", name, k.Kind, strings.ToLower(sub))
+		case !ok:
+			err = fmt.Errorf("invalid role %s: kind %q does not exist in manifest", name, kind)
+		case isSub && !routeSubresources[resource][sub]:
+			err = fmt.Errorf("invalid role %s: kind %q names %q, which is not a custom route of %s", name, k.Kind, sub, kind)
+		default:
+			continue
 		}
+		errs = multierror.Append(errs, err)
 	}
 	return errs
 }
@@ -331,12 +297,9 @@ func (m *GroupDefinition) routeSubresources() (map[string]map[string]bool, error
 				visit(fmt.Sprintf("kind %q version %q route %q", kind.Kind, version.Name, rpath), kind.Resource, firstSegment(rpath), kind.Routes[rpath])
 			}
 		}
-		routes := version.Routes //nolint:staticcheck // Routes is deprecated but older manifests still declare routes there
-		for _, paths := range []map[string]spec3.PathProps{version.OpenAPI.Paths, routes.Namespaced, routes.Cluster} {
-			for _, rpath := range slices.Sorted(maps.Keys(paths)) {
-				resource, sub := kindRouteSubresource(rpath)
-				visit(fmt.Sprintf("version %q route %q", version.Name, rpath), resource, sub, paths[rpath])
-			}
+		for _, rpath := range slices.Sorted(maps.Keys(version.OpenAPI.Paths)) {
+			resource, sub := kindRouteSubresource(rpath)
+			visit(fmt.Sprintf("version %q route %q", version.Name, rpath), resource, sub, version.OpenAPI.Paths[rpath])
 		}
 	}
 	return subresources, errs
@@ -466,11 +429,6 @@ type ManifestVersion struct {
 	// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
 	// or newly added (and didn't exist for older versions).
 	Kinds []ManifestVersionKind `json:"kinds" yaml:"kinds"`
-	// Routes is a map of path patterns to custom routes for this version.
-	// Routes should not conflict with the plural name of any kinds for this version.
-	//
-	// Deprecated: this information is also represented in the OpenAPI paths
-	Routes ManifestVersionRoutes `json:"routes,omitzero" yaml:"routes,omitzero"`
 	// Defines the non-kind CRUD routes and any additional required schemas
 	OpenAPI ManifestVersionOpenAPI `json:"openapi,omitzero" yaml:"openapi,omitzero"`
 }
@@ -502,19 +460,6 @@ func (o ManifestVersionOpenAPI) IsZero() bool {
 // IsZero reports whether there are no reusable schemas, responses, or examples.
 func (c ManifestVersionOpenAPIComponents) IsZero() bool {
 	return len(c.Schemas) == 0 && len(c.Responses) == 0 && len(c.Examples) == 0
-}
-
-// Deprecated: routes now live in ManifestVersion#openapi
-type ManifestVersionRoutes struct {
-	Namespaced map[string]spec3.PathProps `json:"namespaced,omitempty" yaml:"namespaced,omitempty"`
-	Cluster    map[string]spec3.PathProps `json:"cluster,omitempty" yaml:"cluster,omitempty"`
-	// Schemas is the map of #/components/schemas references used by requests and responses in Namespaced and Cluster.
-	Schemas map[string]spec.Schema `json:"schemas,omitempty" yaml:"schemas,omitempty"`
-}
-
-// IsZero reports whether there are no defined routes
-func (r ManifestVersionRoutes) IsZero() bool {
-	return len(r.Namespaced) == 0 && len(r.Cluster) == 0 && len(r.Schemas) == 0
 }
 
 // defaultKindResource returns the Resource used for manifests written before Resource was a required field.
@@ -913,21 +858,7 @@ type KindPermission struct {
 	Actions  []KindPermissionAction `json:"actions,omitempty" yaml:"actions,omitempty"`
 }
 
-// ManifestOperatorInfo contains information on the app's Operator deployment (if a deployment exists).
-// This is primarily used to specify the location of webhook endpoints for the app.
-type ManifestOperatorInfo struct {
-	URL      string                             `json:"url" yaml:"url"`
-	Webhooks *ManifestOperatorWebhookProperties `json:"webhooks,omitempty" yaml:"webhooks,omitempty"`
-}
-
-// ManifestOperatorWebhookProperties contains information on webhook paths for an app's operator deployment.
-type ManifestOperatorWebhookProperties struct {
-	ConversionPath string `json:"conversionPath" yaml:"conversionPath"`
-	ValidationPath string `json:"validationPath" yaml:"validationPath"`
-	MutationPath   string `json:"mutationPath" yaml:"mutationPath"`
-}
-
-// ManifestRole describes a role used in the GroupDefinition Roles map.
+// ManifestRole describes a role used by the temporary AppManifest compatibility format.
 // A ManifestRole consists of a PermissionSet (such as "editor") and a set of versions with kinds to apply that permission set to.
 type ManifestRole struct {
 	Title       string             `json:"title" yaml:"title"`
@@ -950,8 +881,8 @@ type ManifestRoleKind struct {
 	PermissionSet *string `json:"permissionSet,omitempty" yaml:"permissionSet,omitempty"`
 }
 
-// ManifestRoleBindings is the set of RoleBindings for GroupDefinition.RoleBindings.
-// It binds a grafana group to one or more roles as described by GroupDefinition.Roles (or other role strings defined by other apps).
+// ManifestRoleBindings assigns declared roles to Grafana's viewer, editor and admin groups.
+// TODO: Consider additional binding groups when host support is defined.
 type ManifestRoleBindings struct {
 	// Viewer sets the role(s) granted to users in the "viewer" group
 	Viewer []string `json:"viewer" yaml:"viewer"`
@@ -959,8 +890,6 @@ type ManifestRoleBindings struct {
 	Editor []string `json:"editor" yaml:"editor"`
 	// Admin sets the role(s) granted to users in the "admin" group
 	Admin []string `json:"admin" yaml:"admin"`
-	// Additional is a map of additional group strings to their associated roles
-	Additional map[string][]string `json:"additional,omitempty" yaml:"additional,omitempty"`
 }
 
 // VersionSchemaFromMap accepts an OpenAPI-shaped map[string]any, where the contents of the map are either a full openAPI document

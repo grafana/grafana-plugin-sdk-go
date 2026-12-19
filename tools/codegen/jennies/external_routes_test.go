@@ -1,6 +1,7 @@
 package jennies
 
 import (
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,14 +16,14 @@ func TestMergeExternalRoutes(t *testing.T) {
 	get := &spec3.Operation{OperationId: "getFromCue"}
 	post := &spec3.Operation{OperationId: "createFromCue"}
 	externalGet := &spec3.Operation{OperationId: "getFromOpenAPI"}
-	target := sdkapp.ManifestVersionRoutes{
+	target := codegen.ScopedRoutes{
 		Cluster: map[string]spec3.PathProps{"/query": {Get: get, Post: post}},
 		Schemas: map[string]spec.Schema{
 			"Result":  {SchemaProps: spec.SchemaProps{Type: []string{"string"}}},
 			"CueOnly": {SchemaProps: spec.SchemaProps{Type: []string{"boolean"}}},
 		},
 	}
-	external := sdkapp.ManifestVersionRoutes{
+	external := codegen.ScopedRoutes{
 		Cluster: map[string]spec3.PathProps{"/query": {Get: externalGet}},
 		Schemas: map[string]spec.Schema{
 			"Result": {SchemaProps: spec.SchemaProps{Type: []string{"integer"}}},
@@ -47,19 +48,20 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 				Kind: "Foo", Plural: "foos", Resource: "foos", Scope: scope,
 				Routes: map[string]spec3.PathProps{"/details": {Get: cueGet, Post: cuePost}},
 			}}}
-			source := sdkapp.ManifestVersionRoutes{
+			source := codegen.ScopedRoutes{
 				Cluster:    map[string]spec3.PathProps{"/foos/{name}/details": {Get: importedGet}},
 				Namespaced: map[string]spec3.PathProps{"/foos/{name}/details": {Get: importedGet}},
 			}
-			require.NoError(t, mergeExternalVersionRoutes(&version, source))
+			target := codegen.ScopedRoutes{}
+			require.NoError(t, mergeExternalVersionRoutes(&version, &target, source))
 			assert.Equal(t, "getExternalDetails", version.Kinds[0].Routes["/details"].Get.OperationId)
 			assert.Equal(t, "createCueDetails", version.Kinds[0].Routes["/details"].Post.OperationId)
 			if scope == "Cluster" {
-				assert.NotContains(t, version.Routes.Cluster, "/foos/{name}/details")
-				assert.Contains(t, version.Routes.Namespaced, "/foos/{name}/details")
+				assert.NotContains(t, target.Cluster, "/foos/{name}/details")
+				assert.Contains(t, target.Namespaced, "/foos/{name}/details")
 			} else {
-				assert.NotContains(t, version.Routes.Namespaced, "/foos/{name}/details")
-				assert.Contains(t, version.Routes.Cluster, "/foos/{name}/details")
+				assert.NotContains(t, target.Namespaced, "/foos/{name}/details")
+				assert.Contains(t, target.Cluster, "/foos/{name}/details")
 			}
 			// Extraction must not consume the source paths on a subsequent generation.
 			assert.Contains(t, source.Cluster, "/foos/{name}/details")
@@ -81,7 +83,7 @@ func TestMergeExternalVersionPreservesKindSchemas(t *testing.T) {
 			version := sdkapp.ManifestVersion{Kinds: []sdkapp.ManifestVersionKind{{
 				Kind: "Widget", Plural: "widgets", Resource: "widgets", Scope: "Cluster", Schema: schema,
 			}}}
-			err = mergeExternalVersionRoutes(&version, sdkapp.ManifestVersionRoutes{
+			err = mergeExternalVersionRoutes(&version, &codegen.ScopedRoutes{}, codegen.ScopedRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{name: {SchemaProps: spec.SchemaProps{Type: []string{"string"}}}},
 			})
@@ -107,7 +109,7 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 			version := sdkapp.ManifestVersion{Kinds: []sdkapp.ManifestVersionKind{{
 				Kind: "Widget", Plural: "widgets", Resource: "widgets", Scope: "Cluster", Schema: kindSchema,
 			}}}
-			source := sdkapp.ManifestVersionRoutes{
+			source := codegen.ScopedRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{
 					name:  {SchemaProps: spec.SchemaProps{Type: []string{"string"}, Description: "Shared schema"}},
@@ -116,7 +118,8 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 			}
 			// Repeated generation must also accept an existing schema stored as a struct.
 			for range 2 {
-				require.NoError(t, mergeExternalVersionRoutes(&version, source))
+				target := codegen.ScopedRoutes{}
+				require.NoError(t, mergeExternalVersionRoutes(&version, &target, source))
 				assert.Contains(t, version.Kinds[0].Schema.AsOpenAPI3SchemasMap(), "New")
 				assert.Equal(t, schemas["Widget"], version.Kinds[0].Schema.AsOpenAPI3SchemasMap()["Widget"])
 			}

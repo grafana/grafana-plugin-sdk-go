@@ -2,11 +2,9 @@
     "apiVersion": "app.grafana.app/v1alpha1",
     "kind": "GroupDefinition",
     "metadata": {
-        "name": "test-app"
+        "name": "testapp.ext.grafana.app"
     },
     "spec": {
-        "appName": "test-app",
-        "appDisplayName": "test-app",
         "group": "testapp.ext.grafana.app",
         "embed": {
             "testkinds": {
@@ -22,7 +20,7 @@
                         "kind": "TestKind",
                         "plural": "TestKinds",
                         "resource": "testkinds",
-                        "scope": "Namespaced",
+                        "namespaced": true,
                         "userReadable": false,
                         "admission": {
                             "validation": {
@@ -141,7 +139,7 @@
                         "kind": "TestKind2",
                         "plural": "TestKind2s",
                         "resource": "testkind2s",
-                        "scope": "Namespaced",
+                        "namespaced": true,
                         "userReadable": false,
                         "schemas": {
                             "OperatorState": {
@@ -263,7 +261,7 @@
                         "kind": "TestKind",
                         "plural": "TestKinds",
                         "resource": "testkinds",
-                        "scope": "Namespaced",
+                        "namespaced": true,
                         "userReadable": false,
                         "admission": {
                             "validation": {
@@ -553,7 +551,7 @@
                         "kind": "TestKind",
                         "plural": "TestKinds",
                         "resource": "testkinds",
-                        "scope": "Namespaced",
+                        "namespaced": true,
                         "userReadable": false,
                         "admission": {
                             "validation": {
@@ -970,326 +968,6 @@
                         }
                     }
                 ],
-                "routes": {
-                    "namespaced": {
-                        "/foobar": {
-                            "post": {
-                                "operationId": "createFoobar",
-                                "requestBody": {
-                                    "content": {
-                                        "application/json": {
-                                            "schema": {
-                                                "type": "object",
-                                                "required": [
-                                                    "keys"
-                                                ],
-                                                "properties": {
-                                                    "keys": {
-                                                        "type": "array",
-                                                        "items": {
-                                                            "$ref": "#/components/schemas/createFoobarKey"
-                                                        }
-                                                    }
-                                                },
-                                                "additionalProperties": false
-                                            }
-                                        }
-                                    },
-                                    "required": true
-                                },
-                                "responses": {
-                                    "default": {
-                                        "description": "Default OK response",
-                                        "content": {
-                                            "application/json": {
-                                                "schema": {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "altered",
-                                                        "apiVersion",
-                                                        "kind"
-                                                    ],
-                                                    "properties": {
-                                                        "altered": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/components/schemas/createFoobarKey"
-                                                            }
-                                                        },
-                                                        "apiVersion": {
-                                                            "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                                            "type": "string"
-                                                        },
-                                                        "kind": {
-                                                            "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                                            "type": "string"
-                                                        }
-                                                    },
-                                                    "additionalProperties": false
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        "/latest": {
-                            "get": {
-                                "operationId": "getLatestTestKind",
-                                "responses": {
-                                    "default": {
-                                        "description": "Default OK response",
-                                        "content": {
-                                            "application/json": {
-                                                "schema": {
-                                                    "$ref": "#/components/schemas/TestKind"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "schemas": {
-                        "TestKind": {
-                            "type": "object",
-                            "required": [
-                                "apiVersion",
-                                "kind",
-                                "metadata",
-                                "spec"
-                            ],
-                            "properties": {
-                                "apiVersion": {
-                                    "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                    "type": "string"
-                                },
-                                "kind": {
-                                    "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                    "type": "string"
-                                },
-                                "metadata": {
-                                    "type": "object",
-                                    "properties": {
-                                        "annotations": {
-                                            "type": "object",
-                                            "additionalProperties": {
-                                                "type": "string"
-                                            }
-                                        },
-                                        "creationTimestamp": {
-                                            "type": "string",
-                                            "format": "date-time"
-                                        },
-                                        "deletionGracePeriodSeconds": {
-                                            "type": "integer",
-                                            "format": "int64"
-                                        },
-                                        "deletionTimestamp": {
-                                            "type": "string",
-                                            "format": "date-time"
-                                        },
-                                        "finalizers": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "string"
-                                            }
-                                        },
-                                        "generateName": {
-                                            "type": "string"
-                                        },
-                                        "generation": {
-                                            "type": "integer",
-                                            "format": "int64"
-                                        },
-                                        "labels": {
-                                            "type": "object",
-                                            "additionalProperties": {
-                                                "type": "string"
-                                            }
-                                        },
-                                        "managedFields": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "apiVersion": {
-                                                        "type": "string"
-                                                    },
-                                                    "fieldsType": {
-                                                        "type": "string"
-                                                    },
-                                                    "fieldsV1": {
-                                                        "type": "object"
-                                                    },
-                                                    "manager": {
-                                                        "type": "string"
-                                                    },
-                                                    "operation": {
-                                                        "type": "string"
-                                                    },
-                                                    "subresource": {
-                                                        "type": "string"
-                                                    },
-                                                    "time": {
-                                                        "type": "string",
-                                                        "format": "date-time"
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        "name": {
-                                            "type": "string"
-                                        },
-                                        "namespace": {
-                                            "type": "string"
-                                        },
-                                        "ownerReferences": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "required": [
-                                                    "apiVersion",
-                                                    "kind",
-                                                    "name",
-                                                    "uid"
-                                                ],
-                                                "properties": {
-                                                    "apiVersion": {
-                                                        "type": "string"
-                                                    },
-                                                    "blockOwnerDeletion": {
-                                                        "type": "boolean"
-                                                    },
-                                                    "controller": {
-                                                        "type": "boolean"
-                                                    },
-                                                    "kind": {
-                                                        "type": "string"
-                                                    },
-                                                    "name": {
-                                                        "type": "string"
-                                                    },
-                                                    "uid": {
-                                                        "type": "string"
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        "resourceVersion": {
-                                            "type": "string"
-                                        },
-                                        "selfLink": {
-                                            "type": "string"
-                                        },
-                                        "uid": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "x-grafana-app-uses-kubernetes-object-metadata": true
-                                },
-                                "spec": {
-                                    "$ref": "#/components/schemas/TestKind.spec"
-                                },
-                                "status": {
-                                    "$ref": "#/components/schemas/TestKind.status"
-                                }
-                            }
-                        },
-                        "TestKind.OperatorState": {
-                            "type": "object",
-                            "required": [
-                                "lastEvaluation",
-                                "state"
-                            ],
-                            "properties": {
-                                "descriptiveState": {
-                                    "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                                    "type": "string"
-                                },
-                                "details": {
-                                    "description": "details contains any extra information that is operator-specific",
-                                    "type": "object",
-                                    "additionalProperties": true
-                                },
-                                "lastEvaluation": {
-                                    "description": "lastEvaluation is the ResourceVersion last evaluated",
-                                    "type": "string"
-                                },
-                                "state": {
-                                    "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                                    "type": "string",
-                                    "enum": [
-                                        "success",
-                                        "in_progress",
-                                        "failed"
-                                    ]
-                                }
-                            },
-                            "additionalProperties": false
-                        },
-                        "TestKind.spec": {
-                            "type": "object",
-                            "required": [
-                                "stringField",
-                                "intField",
-                                "timeField",
-                                "boolField"
-                            ],
-                            "properties": {
-                                "boolField": {
-                                    "type": "boolean"
-                                },
-                                "intField": {
-                                    "type": "integer"
-                                },
-                                "stringField": {
-                                    "type": "string"
-                                },
-                                "timeField": {
-                                    "type": "string",
-                                    "format": "date-time"
-                                }
-                            },
-                            "additionalProperties": false
-                        },
-                        "TestKind.status": {
-                            "type": "object",
-                            "properties": {
-                                "additionalFields": {
-                                    "description": "additionalFields is reserved for future use",
-                                    "type": "object",
-                                    "additionalProperties": true
-                                },
-                                "operatorStates": {
-                                    "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                                    "type": "object",
-                                    "additionalProperties": {
-                                        "$ref": "#/components/schemas/TestKind.OperatorState"
-                                    }
-                                }
-                            },
-                            "additionalProperties": false
-                        },
-                        "createFoobarKey": {
-                            "description": "Key identifies a foobar entry.\nIt is referenced by a custom route, so its multi-line\ndescription exercises the route schema codegen path.",
-                            "type": "object",
-                            "required": [
-                                "name"
-                            ],
-                            "properties": {
-                                "match": {
-                                    "type": "string"
-                                },
-                                "name": {
-                                    "type": "string"
-                                }
-                            },
-                            "additionalProperties": false
-                        }
-                    }
-                },
                 "openapi": {
                     "paths": {
                         "/namespaces/{namespace}/foobar": {
@@ -1980,7 +1658,7 @@
                         "kind": "TestKind",
                         "plural": "TestKinds",
                         "resource": "testkinds",
-                        "scope": "Namespaced",
+                        "namespaced": true,
                         "userReadable": false,
                         "admission": {
                             "validation": {
@@ -2138,57 +1816,6 @@
                 ]
             }
         ],
-        "preferredVersion": "v1",
-        "extraPermissions": {
-            "accessKinds": [
-                {
-                    "group": "foo.bar",
-                    "resource": "foos",
-                    "actions": [
-                        "get",
-                        "list",
-                        "watch"
-                    ]
-                }
-            ],
-            "delegatedAccessKinds": [
-                {
-                    "group": "foo.bar",
-                    "resource": "bars",
-                    "actions": [
-                        "create",
-                        "update"
-                    ]
-                }
-            ]
-        },
-        "operator": {
-            "url": "https://foo.bar:8443",
-            "webhooks": {
-                "conversionPath": "/convert",
-                "validationPath": "/validate/test-app.ext.grafana.app/v1",
-                "mutationPath": "/mutate"
-            }
-        },
-        "roles": {
-            "test-app:reader": {
-                "title": "Test App Viewer",
-                "description": "View Test App Resources",
-                "kinds": [
-                    {
-                        "kind": "TestKind",
-                        "permissionSet": "viewer"
-                    }
-                ],
-                "routes": [
-                    "createFoobar"
-                ]
-            }
-        },
-        "roleBindings": {
-            "viewer": [
-                "test-app:reader"
-            ]
-        }
+        "preferredVersion": "v1"
     }
 }

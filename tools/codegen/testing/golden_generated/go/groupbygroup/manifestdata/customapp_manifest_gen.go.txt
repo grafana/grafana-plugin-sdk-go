@@ -22,8 +22,6 @@ var (
 )
 
 var appManifestData = sdkapp.GroupDefinition{
-	AppName:          "custom-app",
-	AppDisplayName:   "custom-app",
 	Group:            "customapp.ext.grafana.app",
 	PreferredVersion: "v1-0",
 	Versions: []sdkapp.ManifestVersion{
@@ -55,52 +53,6 @@ var appManifestData = sdkapp.GroupDefinition{
 					Schema:     &versionSchemaCustomKindv1_0,
 				},
 			},
-		},
-	},
-	Roles: map[string]sdkapp.ManifestRole{
-		"custom-app:admin": {
-			Title:       "custom-app Admin",
-			Description: "Allows all actions on CustomKinds",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "CustomKind",
-					PermissionSet: new("admin"),
-				},
-			},
-			Routes: []string{},
-		},
-		"custom-app:editor": {
-			Title:       "custom-app Editor",
-			Description: "Create, Read, Update, and Delete CustomKinds",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "CustomKind",
-					PermissionSet: new("editor"),
-				},
-			},
-			Routes: []string{},
-		},
-		"custom-app:reader": {
-			Title:       "custom-app Reader",
-			Description: "Read CustomKinds",
-			Kinds: []sdkapp.ManifestRoleKind{
-				{
-					Kind:          "CustomKind",
-					PermissionSet: new("viewer"),
-				},
-			},
-			Routes: []string{},
-		},
-	},
-	RoleBindings: &sdkapp.ManifestRoleBindings{
-		Viewer: []string{
-			"custom-app:reader",
-		},
-		Editor: []string{
-			"custom-app:editor",
-		},
-		Admin: []string{
-			"custom-app:admin",
 		},
 	},
 }

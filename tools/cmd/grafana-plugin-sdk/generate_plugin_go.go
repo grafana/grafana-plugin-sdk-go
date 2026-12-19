@@ -3,13 +3,19 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
+	"maps"
 	"path/filepath"
+	"slices"
 
 	"github.com/grafana/codejen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -37,7 +43,7 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 			dir = filepath.Join(dir, selector)
 		}
 		source.WriteString(")\n\n// LocalPluginManifest constructs the generated plugin declaration with independent API data.\nfunc LocalPluginManifest() sdkapp.PluginManifest {\nreturn sdkapp.PluginManifest{\n")
-		fmt.Fprintf(&source, "ID: %q, Name: %q, Version: %q, Server: %t,\n", manifest.ID, manifest.Name, manifest.Version, manifest.Server)
+		fmt.Fprintf(&source, "ID: %q, Title: %q, Description: %q, Version: %q, Server: %t,\n", manifest.ID, manifest.Title, manifest.Description, manifest.Version, manifest.Server)
 		if manifest.APIs != nil {
 			source.WriteString("APIs: []sdkapp.GroupDefinition{\n")
 			for _, api := range manifest.APIs {
@@ -56,13 +62,7 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 			}
 			source.WriteString("},\n")
 		}
-		if manifest.Permissions != nil {
-			source.WriteString("Permissions: []sdkapp.Permission{\n")
-			for _, permission := range manifest.Permissions {
-				fmt.Fprintf(&source, "{Action: %q, Scope: %q},\n", permission.Action, permission.Scope)
-			}
-			source.WriteString("},\n")
-		}
+		writePluginPolicy(&source, manifest.Access, manifest.Roles)
 		source.WriteString(`}
 }
 
@@ -70,7 +70,6 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 // generated routes, so discard the legacy copies just as the manifest loader does.
 func localPluginAPI(data sdkapp.GroupDefinition) sdkapp.GroupDefinition {
 	for i := range data.Versions {
-		data.Versions[i].Routes = sdkapp.ManifestVersionRoutes{} //nolint:staticcheck // Generated OpenAPI is authoritative.
 		for j := range data.Versions[i].Kinds {
 			data.Versions[i].Kinds[j].Routes = nil
 		}
@@ -88,4 +87,50 @@ func localPluginAPI(data sdkapp.GroupDefinition) sdkapp.GroupDefinition {
 		})
 	}
 	return files, nil
+}
+
+// writePluginPolicy emits independent Go values, including permission-set pointers.
+func writePluginPolicy(out *bytes.Buffer, access app.PluginAccess, roles app.PluginRoles) {
+	literal := func(value any) string {
+		expr, err := parser.ParseExpr(fmt.Sprintf("%#v", value))
+		if err != nil {
+			panic(err)
+		}
+		ast.Inspect(expr, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok {
+				if id, ok := sel.X.(*ast.Ident); ok && id.Name == "app" {
+					id.Name = "sdkapp"
+				}
+			}
+			return true
+		})
+		var buf bytes.Buffer
+		if err := format.Node(&buf, token.NewFileSet(), expr); err != nil {
+			panic(err)
+		}
+		return buf.String()
+	}
+	out.WriteString("Roles: sdkapp.PluginRoles{\n")
+	if roles.Declare != nil {
+		out.WriteString("Declare: map[string]sdkapp.Role{\n")
+		for _, name := range slices.Sorted(maps.Keys(roles.Declare)) {
+			role := roles.Declare[name]
+			fmt.Fprintf(out, "%q: {Title: %q, Description: %q, Kinds: []sdkapp.RoleKind{\n", name, role.Title, role.Description)
+			for _, grant := range role.Kinds {
+				fmt.Fprintf(out, "{Group: %q, Kind: %q, Verbs: %#v,", grant.Group, grant.Kind, grant.Verbs)
+				if grant.PermissionSet != nil {
+					fmt.Fprintf(out, "PermissionSet: new(%q),", *grant.PermissionSet)
+				}
+				out.WriteString("},\n")
+			}
+			out.WriteString("}},\n")
+		}
+		out.WriteString("},\n")
+	}
+	if b := roles.Bindings; b != nil {
+		fmt.Fprintf(out, "Bindings: &sdkapp.ManifestRoleBindings{Viewer: %#v, Editor: %#v, Admin: %#v},\n", b.Viewer, b.Editor, b.Admin)
+	}
+	out.WriteString("},\n")
+	out.WriteString("Access: sdkapp.PluginAccess{\n")
+	fmt.Fprintf(out, "Kinds: %s, Delegated: %s, Permissions: %s,\n},\n", literal(access.Kinds), literal(access.Delegated), literal(access.Permissions))
 }

@@ -51,7 +51,7 @@ func (s *routeSchemaSet) add(owner, name string, schema spec.Schema) error {
 }
 
 // buildVersionOpenAPI collects custom routes at paths relative to the version root.
-func buildVersionOpenAPI(version *sdkapp.ManifestVersion, kindRouteSchemas *routeSchemaSet) error {
+func buildVersionOpenAPI(version *sdkapp.ManifestVersion, routes codegen.ScopedRoutes, kindRouteSchemas *routeSchemaSet) error {
 	paths := make(map[string]spec3.PathProps)
 	add := func(prefix string, routes map[string]spec3.PathProps) {
 		for path, props := range routes {
@@ -72,7 +72,6 @@ func buildVersionOpenAPI(version *sdkapp.ManifestVersion, kindRouteSchemas *rout
 			paths[fullPath] = props
 		}
 	}
-	routes := version.Routes //nolint:staticcheck // Routes is deprecated; this is where it is translated to OpenAPI paths
 	add("", routes.Cluster)
 	add("/namespaces/{namespace}", routes.Namespaced)
 	for _, kind := range version.Kinds {

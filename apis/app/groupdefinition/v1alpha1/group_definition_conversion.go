@@ -7,12 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 
 	"k8s.io/kube-openapi/pkg/spec3"
-	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -23,10 +21,8 @@ import (
 // nolint:gocognit,funlen,gocyclo
 func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 	data := sdkapp.GroupDefinition{
-		AppName:        s.AppName,
-		AppDisplayName: s.AppDisplayName,
-		Group:          s.Group,
-		Versions:       make([]sdkapp.ManifestVersion, len(s.Versions)),
+		Group:    s.Group,
+		Versions: make([]sdkapp.ManifestVersion, len(s.Versions)),
 	}
 	if s.Embed != nil {
 		data.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(s.Embed))
@@ -42,7 +38,7 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 			Kinds:  make([]sdkapp.ManifestVersionKind, len(version.Kinds)),
 		}
 		if version.Rewrite != nil {
-			if version.Served != nil || len(version.Kinds) > 0 || version.Routes != nil || version.Openapi != nil {
+			if version.Served != nil || len(version.Kinds) > 0 || version.Openapi != nil {
 				return sdkapp.GroupDefinition{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
 			}
 			if *version.Rewrite == "" {
@@ -61,7 +57,10 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 				Plural:           kind.Kind + "s",
 				Resource:         strings.ToLower(kind.Kind) + "s",
 				SelectableFields: kind.SelectableFields,
-				Scope:            string(kind.Scope),
+				Scope:            "Namespaced",
+			}
+			if !kind.Namespaced {
+				k.Scope = "Cluster"
 			}
 			if kind.UserReadable != nil {
 				k.UserReadable = *kind.UserReadable
@@ -244,44 +243,6 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 			v.Kinds[kidx] = k
 		}
 
-		// Routes
-		if version.Routes != nil {
-			routes := &v.Routes //nolint:staticcheck // Routes is deprecated but still populated for existing consumers
-			if len(version.Routes.Namespaced) > 0 {
-				routes.Namespaced = make(map[string]spec3.PathProps)
-				marshaled, err := json.Marshal(version.Routes.Namespaced, jsonv1.DefaultOptionsV1())
-				if err != nil {
-					return sdkapp.GroupDefinition{}, err
-				}
-				err = json.Unmarshal(marshaled, &routes.Namespaced, jsonv1.DefaultOptionsV1())
-				if err != nil {
-					return sdkapp.GroupDefinition{}, err
-				}
-			}
-			if len(version.Routes.Cluster) > 0 {
-				routes.Cluster = make(map[string]spec3.PathProps)
-				marshaled, err := json.Marshal(version.Routes.Cluster, jsonv1.DefaultOptionsV1())
-				if err != nil {
-					return sdkapp.GroupDefinition{}, err
-				}
-				err = json.Unmarshal(marshaled, &routes.Cluster, jsonv1.DefaultOptionsV1())
-				if err != nil {
-					return sdkapp.GroupDefinition{}, err
-				}
-			}
-			if len(version.Routes.Schemas) > 0 {
-				routes.Schemas = make(map[string]spec.Schema)
-				marshaled, err := json.Marshal(version.Routes.Schemas, jsonv1.DefaultOptionsV1())
-				if err != nil {
-					return sdkapp.GroupDefinition{}, err
-				}
-				err = json.Unmarshal(marshaled, &routes.Schemas, jsonv1.DefaultOptionsV1())
-				if err != nil {
-					return sdkapp.GroupDefinition{}, err
-				}
-			}
-		}
-
 		if version.Openapi != nil {
 			raw, err := json.Marshal(version.Openapi, jsonv1.DefaultOptionsV1())
 			if err != nil {
@@ -302,107 +263,6 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 	} else if len(s.Versions) > 0 {
 		data.PreferredVersion = s.Versions[len(s.Versions)-1].Name
 	}
-	// Permissions
-	if s.ExtraPermissions != nil && (s.ExtraPermissions.AccessKinds != nil || s.ExtraPermissions.DelegatedAccessKinds != nil) {
-		data.ExtraPermissions = &sdkapp.Permissions{
-			AccessKinds:          kindPermissionsToGroupDefinition(s.ExtraPermissions.AccessKinds),
-			DelegatedAccessKinds: kindPermissionsToGroupDefinition(s.ExtraPermissions.DelegatedAccessKinds),
-		}
-	}
-	// Operator Info
-	if s.Operator != nil {
-		data.Operator = &sdkapp.ManifestOperatorInfo{}
-		if s.Operator.Url != nil {
-			data.Operator.URL = *s.Operator.Url
-		}
-		if s.Operator.Webhooks != nil {
-			webhooks := sdkapp.ManifestOperatorWebhookProperties{}
-			if s.Operator.Webhooks.ConversionPath != nil {
-				webhooks.ConversionPath = *s.Operator.Webhooks.ConversionPath
-			}
-			if s.Operator.Webhooks.ValidationPath != nil {
-				webhooks.ValidationPath = *s.Operator.Webhooks.ValidationPath
-			}
-			if s.Operator.Webhooks.MutationPath != nil {
-				webhooks.MutationPath = *s.Operator.Webhooks.MutationPath
-			}
-			data.Operator.Webhooks = &webhooks
-		}
-	}
-	// Roles and RoleBindings
-	if s.Roles != nil {
-		data.Roles = make(map[string]sdkapp.ManifestRole)
-		for k, v := range s.Roles {
-			converted := sdkapp.ManifestRole{
-				Title:       v.Title,
-				Description: v.Description,
-				Kinds:       make([]sdkapp.ManifestRoleKind, len(v.Kinds)),
-				Routes:      make([]string, len(v.Routes)),
-			}
-			for idx, k2 := range v.Kinds {
-				switch knd := k2.(type) {
-				case RoleKindWithPermissionSet:
-					perms := string(knd.PermissionSet)
-					converted.Kinds[idx] = sdkapp.ManifestRoleKind{
-						Kind:          knd.Kind,
-						PermissionSet: &perms,
-					}
-				case RoleKindWithVerbs:
-					verbs := make([]string, len(knd.Verbs))
-					copy(verbs, knd.Verbs)
-					converted.Kinds[idx] = sdkapp.ManifestRoleKind{
-						Kind:  knd.Kind,
-						Verbs: verbs,
-					}
-				case map[string]any:
-					kindVal, ok := knd["kind"]
-					if !ok {
-						return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: missing kind in role %s, kind index %d", k, idx)
-					}
-					kindStr, ok := kindVal.(string)
-					if !ok {
-						return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'kind' type string, got %v)", k, idx, reflect.TypeOf(kindVal))
-					}
-					roleKind := sdkapp.ManifestRoleKind{
-						Kind: kindStr,
-					}
-					if permSetVal, ok := knd["permissionSet"]; ok {
-						str, ok := permSetVal.(string)
-						if !ok {
-							return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'permissionSet' type string, got %v)", k, idx, reflect.TypeOf(permSetVal))
-						}
-						roleKind.PermissionSet = &str
-					} else if verbVals, ok := knd["verbs"]; ok {
-						verbs, ok := verbVals.([]any)
-						if !ok {
-							return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d (expected 'verbs' type []any, got %v)", k, idx, reflect.TypeOf(verbVals))
-						}
-						roleKind.Verbs = make([]string, len(verbs))
-						for vidx, verb := range verbs {
-							v, ok := verb.(string)
-							if !ok {
-								return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind in role %s, kind index %d, verbs index %d (expected element type 'string', got %v)", k, idx, vidx, reflect.TypeOf(verb))
-							}
-							roleKind.Verbs[vidx] = v
-						}
-					}
-					converted.Kinds[idx] = roleKind
-				default:
-					return sdkapp.GroupDefinition{}, fmt.Errorf("unable to parse roles: invalid kind type %v for role %s, kind index %d", reflect.TypeOf(knd), k, idx)
-				}
-			}
-			copy(converted.Routes, v.Routes)
-			data.Roles[k] = converted
-		}
-	}
-	if s.RoleBindings != nil {
-		data.RoleBindings = &sdkapp.ManifestRoleBindings{
-			Viewer:     s.RoleBindings.Viewer,
-			Editor:     s.RoleBindings.Editor,
-			Admin:      s.RoleBindings.Admin,
-			Additional: s.RoleBindings.Additional,
-		}
-	}
 	return data, data.Validate()
 }
 
@@ -411,10 +271,8 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 // nolint:gocognit,funlen,gocyclo
 func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 	manifestSpec := Spec{
-		AppName:        data.AppName,
-		AppDisplayName: data.AppDisplayName,
-		Group:          data.Group,
-		Versions:       make([]ManifestVersion, 0),
+		Group:    data.Group,
+		Versions: make([]ManifestVersion, 0),
 	}
 	if data.Embed != nil {
 		manifestSpec.Embed = make(map[string]ResourceEmbed, len(data.Embed))
@@ -439,7 +297,7 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 		for _, kind := range version.Kinds {
 			k := ManifestVersionKind{
 				Kind:             kind.Kind,
-				Scope:            ManifestVersionKindScope(kind.Scope),
+				Namespaced:       kind.Scope != "Cluster",
 				SelectableFields: kind.SelectableFields,
 				Conversion:       &kind.Conversion,
 				UserReadable:     &kind.UserReadable,
@@ -621,92 +479,8 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 		}
 
 		// Routes
-		routes := version.Routes //nolint:staticcheck // Routes is deprecated but still serialized for existing manifests
-		if len(routes.Namespaced) > 0 || len(routes.Cluster) > 0 || len(routes.Schemas) > 0 {
-			ver.Routes = NewManifestVersionRoutes()
-			if len(routes.Namespaced) > 0 {
-				ver.Routes.Namespaced = make(map[string]any)
-				for path := range routes.Namespaced {
-					ver.Routes.Namespaced[path] = routes.Namespaced[path]
-				}
-			}
-			if len(routes.Cluster) > 0 {
-				ver.Routes.Cluster = make(map[string]any)
-				for path := range routes.Cluster {
-					ver.Routes.Cluster[path] = routes.Cluster[path]
-				}
-			}
-			if len(routes.Schemas) > 0 {
-				ver.Routes.Schemas = make(map[string]any)
-				for path := range routes.Schemas {
-					ver.Routes.Schemas[path] = routes.Schemas[path]
-				}
-			}
-		}
 		manifestSpec.Versions = append(manifestSpec.Versions, ver)
 	}
-	// Permissions
-	if data.ExtraPermissions != nil && (data.ExtraPermissions.AccessKinds != nil || data.ExtraPermissions.DelegatedAccessKinds != nil) {
-		manifestSpec.ExtraPermissions = &V1alpha1SpecExtraPermissions{
-			// accessKinds is required in the spec, so it is never null.
-			AccessKinds:          kindPermissionsFromGroupDefinition(data.ExtraPermissions.AccessKinds),
-			DelegatedAccessKinds: kindPermissionsFromGroupDefinition(data.ExtraPermissions.DelegatedAccessKinds),
-		}
-		if manifestSpec.ExtraPermissions.AccessKinds == nil {
-			manifestSpec.ExtraPermissions.AccessKinds = []KindPermission{}
-		}
-	}
-	// Operator Info
-	if data.Operator != nil {
-		manifestSpec.Operator = &OperatorInfo{
-			Url: &data.Operator.URL,
-		}
-		if data.Operator.Webhooks != nil {
-			manifestSpec.Operator.Webhooks = &OperatorWebhookProperties{
-				ConversionPath: &data.Operator.Webhooks.ConversionPath,
-				ValidationPath: &data.Operator.Webhooks.ValidationPath,
-				MutationPath:   &data.Operator.Webhooks.MutationPath,
-			}
-		}
-	}
-	// Roles and RoleBindings
-	if data.Roles != nil {
-		manifestSpec.Roles = make(map[string]Role)
-		for k, v := range data.Roles {
-			converted := Role{
-				Title:       v.Title,
-				Description: v.Description,
-				Kinds:       make([]RoleKind, len(v.Kinds)),
-				Routes:      make([]string, len(v.Routes)),
-			}
-			for idx, knd := range v.Kinds {
-				if knd.PermissionSet != nil {
-					converted.Kinds[idx] = RoleKindWithPermissionSet{
-						Kind:          knd.Kind,
-						PermissionSet: RoleKindWithPermissionSetPermissionSet(*knd.PermissionSet),
-					}
-					continue
-				}
-				verbs := make([]string, len(knd.Verbs))
-				copy(verbs, knd.Verbs)
-				converted.Kinds[idx] = RoleKindWithVerbs{
-					Kind:  knd.Kind,
-					Verbs: verbs,
-				}
-			}
-			copy(converted.Routes, v.Routes)
-			manifestSpec.Roles[k] = converted
-		}
-	}
-	if data.RoleBindings != nil {
-		manifestSpec.RoleBindings = &V1alpha1SpecRoleBindings{
-			Viewer:     data.RoleBindings.Viewer,
-			Editor:     data.RoleBindings.Editor,
-			Admin:      data.RoleBindings.Admin,
-			Additional: data.RoleBindings.Additional,
-		}
-	}
-
 	return &manifestSpec, nil
 }
 
@@ -755,41 +529,3 @@ func namingStrategyFromGroupDefinition(in *sdkapp.ManifestKindNamingStrategy) *M
 }
 
 // kindPermissionsToGroupDefinition converts spec kind permissions to sdkapp.KindPermission, keeping a nil list nil.
-func kindPermissionsToGroupDefinition(in []KindPermission) []sdkapp.KindPermission {
-	if in == nil {
-		return nil
-	}
-	out := make([]sdkapp.KindPermission, len(in))
-	for idx, access := range in {
-		perm := sdkapp.KindPermission{
-			Group:    access.Group,
-			Resource: access.Resource,
-			Actions:  make([]sdkapp.KindPermissionAction, len(access.Actions)),
-		}
-		for aidx, action := range access.Actions {
-			perm.Actions[aidx] = sdkapp.KindPermissionAction(action)
-		}
-		out[idx] = perm
-	}
-	return out
-}
-
-// kindPermissionsFromGroupDefinition converts sdkapp.KindPermission to spec kind permissions, keeping a nil list nil.
-func kindPermissionsFromGroupDefinition(in []sdkapp.KindPermission) []KindPermission {
-	if in == nil {
-		return nil
-	}
-	out := make([]KindPermission, len(in))
-	for idx, access := range in {
-		perm := KindPermission{
-			Group:    access.Group,
-			Resource: access.Resource,
-			Actions:  make([]string, len(access.Actions)),
-		}
-		for aidx, action := range access.Actions {
-			perm.Actions[aidx] = string(action)
-		}
-		out[idx] = perm
-	}
-	return out
-}

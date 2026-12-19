@@ -22,8 +22,11 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 	spec := pluginv1alpha1.Spec{
 		Id: m.ID, Server: m.Server, Apis: make([]pluginv1alpha1.API, 0, len(m.APIs)),
 	}
-	if m.Name != "" {
-		spec.Name = new(m.Name)
+	if m.Title != "" {
+		spec.Title = new(m.Title)
+	}
+	if m.Description != "" {
+		spec.Description = new(m.Description)
 	}
 	if m.Version != "" {
 		spec.Version = new(m.Version)
@@ -35,9 +38,26 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 		}
 		spec.Runnable = append(spec.Runnable, task)
 	}
-	for _, permission := range m.Permissions {
-		spec.Permissions = append(spec.Permissions, pluginv1alpha1.V1alpha1SpecPermissions{Action: permission.Action, Scope: permission.Scope})
+	rawAccess, err := json.Marshal(m.Access)
+	if err != nil {
+		return err
 	}
+	if string(rawAccess) != "{}" {
+		if err := json.Unmarshal(rawAccess, &spec.Access); err != nil {
+			return fmt.Errorf("write plugin access: %w", err)
+		}
+	}
+
+	rawRoles, err := json.Marshal(m.Roles)
+	if err != nil {
+		return err
+	}
+	if string(rawRoles) != "{}" {
+		if err := json.Unmarshal(rawRoles, &spec.Roles); err != nil {
+			return fmt.Errorf("write plugin roles: %w", err)
+		}
+	}
+
 	for _, api := range m.APIs {
 		apiSpec, err := groupv1alpha1.SpecFromGroupDefinition(api.DeepCopy())
 		if err != nil {
@@ -53,7 +73,7 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 		}
 		spec.Apis = append(spec.Apis, pluginv1alpha1.API{
 			ApiVersion: groupv1alpha1.GroupVersion.String(), Kind: "GroupDefinition",
-			Metadata: map[string]any{"name": api.AppName}, Spec: fields,
+			Metadata: map[string]any{"name": api.Group}, Spec: fields,
 		})
 	}
 	raw, err := json.Marshal(struct {

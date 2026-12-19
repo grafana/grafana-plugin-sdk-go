@@ -25,78 +25,17 @@ type GroupDefinitionProperties struct {
 	VersionRewrites map[string]string `json:"-"`
 	// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
 	// Custom embedding builders omit their entry and define their content version in Go.
-	Embed            map[string]ResourceEmbed                  `json:"embed,omitempty"`
-	AppName          string                                    `json:"appName"`
-	AppDisplayName   string                                    `json:"appDisplayName"`
-	Group            string                                    `json:"group"`
-	FullGroup        string                                    `json:"fullGroup"`
-	ExtraPermissions GroupDefinitionPropertiesExtraPermissions `json:"extraPermissions"`
-	// OperatorURL is the HTTPS URL of the app's operator.
-	//
-	// Deprecated: use Operator.URL instead. If both are set, they must have the same value.
-	OperatorURL      *string                                  `json:"operatorURL,omitempty"`
-	Operator         *GroupDefinitionPropertiesOperatorInfo   `json:"operator,omitempty"`
-	PreferredVersion string                                   `json:"preferredVersion"`
-	Roles            map[string]GroupDefinitionPropertiesRole `json:"roles"`
-	RoleBindings     *GroupDefinitionPropertiesRoleBindings   `json:"roleBindings"`
+	Embed            map[string]ResourceEmbed `json:"embed,omitempty"`
+	AppName          string                   `json:"appName"`
+	AppDisplayName   string                   `json:"appDisplayName"`
+	Group            string                   `json:"group"`
+	FullGroup        string                   `json:"fullGroup"`
+	PreferredVersion string                   `json:"preferredVersion"`
 }
 
 // ResourceEmbed configures declarative embeddings across all API versions of a resource.
 type ResourceEmbed struct {
 	ReembedVersion int `json:"reembedVersion"`
-}
-
-// GroupDefinitionPropertiesOperatorInfo contains information about the app's operator deployment,
-// used to construct webhook configurations.
-type GroupDefinitionPropertiesOperatorInfo struct {
-	URL      *string                                             `json:"url,omitempty"`
-	Webhooks *GroupDefinitionPropertiesOperatorWebhookProperties `json:"webhooks,omitempty"`
-}
-
-// GroupDefinitionPropertiesOperatorWebhookProperties contains the paths the operator serves webhooks on.
-type GroupDefinitionPropertiesOperatorWebhookProperties struct {
-	ConversionPath string `json:"conversionPath"`
-	ValidationPath string `json:"validationPath"`
-	MutationPath   string `json:"mutationPath"`
-}
-
-type GroupDefinitionPropertiesExtraPermissions struct {
-	AccessKinds          []GroupDefinitionKindPermission `json:"accessKinds,omitempty"`
-	DelegatedAccessKinds []GroupDefinitionKindPermission `json:"delegatedAccessKinds,omitempty"`
-}
-
-type GroupDefinitionKindPermission struct {
-	Group    string   `json:"group"`
-	Resource string   `json:"resource"`
-	Actions  []string `json:"actions"`
-}
-
-type GroupDefinitionPropertiesRole struct {
-	Title       string                              `json:"title"`
-	Description string                              `json:"description"`
-	Kinds       []GroupDefinitionPropertiesRoleKind `json:"kinds"`
-	Routes      []string                            `json:"routes"`
-}
-
-type GroupDefinitionPropertiesRoleKind struct {
-	Kind          string   `json:"kind"`
-	Verbs         []string `json:"verbs"`
-	PermissionSet *string  `json:"permissionSet"`
-}
-
-type GroupDefinitionPropertiesRoleVersion struct {
-	Kinds []string `json:"kinds" yaml:"kinds"`
-}
-
-type GroupDefinitionPropertiesRoleBindings struct {
-	// Viewer sets the role(s) granted to users in the "viewer" group
-	Viewer []string `json:"viewer" yaml:"viewer"`
-	// Editor sets the role(s) granted to users in the "editor" group
-	Editor []string `json:"editor" yaml:"editor"`
-	// Admin sets the role(s) granted to users in the "admin" group
-	Admin []string `json:"admin" yaml:"admin"`
-	// Additional is a map of additional group strings to their associated roles
-	Additional map[string][]string `json:"additional" yaml:"additional"`
 }
 
 type SimpleManifest struct {
@@ -120,22 +59,21 @@ func (m *SimpleManifest) Kinds() []Kind {
 			if !ok {
 				k = &AnyKind{
 					Props: KindProperties{
-						Kind:                   kind.Kind,
-						Group:                  m.FullGroup,
-						ManifestGroup:          m.Group,
-						MachineName:            kind.MachineName,
-						PluralMachineName:      kind.PluralMachineName,
-						PluralName:             kind.PluralName,
-						Resource:               kind.Resource,
-						Current:                m.PreferredVersion,
-						Scope:                  kind.Scope,
-						UserReadable:           kind.UserReadable,
-						FolderScoped:           kind.FolderScoped,
-						Validation:             kind.Validation,
-						Mutation:               kind.Mutation,
-						Conversion:             kind.Conversion,
-						ConversionWebhookProps: kind.ConversionWebhookProps,
-						Codegen:                kind.Codegen,
+						Kind:              kind.Kind,
+						Group:             m.FullGroup,
+						ManifestGroup:     m.Group,
+						MachineName:       kind.MachineName,
+						PluralMachineName: kind.PluralMachineName,
+						PluralName:        kind.PluralName,
+						Resource:          kind.Resource,
+						Current:           m.PreferredVersion,
+						Scope:             kind.Scope,
+						UserReadable:      kind.UserReadable,
+						FolderScoped:      kind.FolderScoped,
+						Validation:        kind.Validation,
+						Mutation:          kind.Mutation,
+						Conversion:        kind.Conversion,
+						Codegen:           kind.Codegen,
 					},
 					AllVersions: make([]KindVersion, 0),
 				}
@@ -202,11 +140,11 @@ type SimpleVersion struct {
 	AllKinds     []VersionedKind      `json:"kinds"`
 	CustomRoutes *VersionCustomRoutes `json:"routes,omitempty"`
 	// ImportedRoutes contribute to manifests only, not source code generation.
-	ImportedRoutes sdkapp.ManifestVersionRoutes `json:"-"` //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+	ImportedRoutes ScopedRoutes `json:"-"`
 }
 
 // ExternalRoutes returns routes and schemas loaded from a saved OpenAPI document.
-func (v *SimpleVersion) ExternalRoutes() sdkapp.ManifestVersionRoutes { //nolint:staticcheck // ManifestVersionRoutes is deprecated; imported routes still use it until manifests read openapi
+func (v *SimpleVersion) ExternalRoutes() ScopedRoutes {
 	return v.ImportedRoutes
 }
 
@@ -250,14 +188,14 @@ type VersionedKind struct {
 	// PluralMachineName is the plural of the MachineName
 	PluralMachineName string `json:"pluralMachineName"`
 	// PluralName is the plural of the Kind
-	PluralName             string                      `json:"pluralName"`
-	Scope                  string                      `json:"scope"`
-	UserReadable           bool                        `json:"userReadable"`
-	FolderScoped           bool                        `json:"folderScoped"`
-	Validation             KindAdmissionCapability     `json:"validation"`
-	Mutation               KindAdmissionCapability     `json:"mutation"`
-	Conversion             bool                        `json:"conversion"`
-	ConversionWebhookProps ConversionWebhookProperties `json:"conversionWebhookProps"`
+	PluralName   string                  `json:"pluralName"`
+	Scope        string                  `json:"-"`
+	Namespaced   bool                    `json:"namespaced"`
+	UserReadable bool                    `json:"userReadable"`
+	FolderScoped bool                    `json:"folderScoped"`
+	Validation   KindAdmissionCapability `json:"validation"`
+	Mutation     KindAdmissionCapability `json:"mutation"`
+	Conversion   bool                    `json:"conversion"`
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen                  KindCodegenProperties     `json:"codegen"`
 	Served                   bool                      `json:"served"`

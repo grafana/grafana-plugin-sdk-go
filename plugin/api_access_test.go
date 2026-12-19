@@ -75,30 +75,34 @@ func agents(actions ...sdkapp.KindPermissionAction) sdkapp.KindPermission {
 	return sdkapp.KindPermission{Group: "agenthub.ext.grafana.app", Resource: "agents", Actions: actions}
 }
 
-func manifestWith(p *sdkapp.Permissions) sdkapp.GroupDefinition {
-	return sdkapp.GroupDefinition{AppName: "my-app", Group: "myapp.ext.grafana.app", ExtraPermissions: p}
+func manifestWith(p *sdkapp.PluginAccess) sdkapp.PluginManifest {
+	m := sdkapp.PluginManifest{ID: "my-app", APIs: []sdkapp.GroupDefinition{{Group: "myapp.ext.grafana.app"}}}
+	if p != nil {
+		m.Access = *p
+	}
+	return m
 }
 
-func testAPIAccessCheck(manifest sdkapp.GroupDefinition, exchanger authn.TokenExchanger) *apiAccessCheck {
+func testAPIAccessCheck(manifest sdkapp.PluginManifest, exchanger authn.TokenExchanger) *apiAccessCheck {
 	return &apiAccessCheck{manifest: manifest, audiences: sdkapp.TokenExchangeAudiences(manifest), exchanger: exchanger, now: time.Now}
 }
 
 func TestNewAPIAccessCheckWithoutPermissions(t *testing.T) {
 	// No CAP token is needed for a manifest that requests nothing.
 	assert.Nil(t, newAPIAccessCheck(manifestWith(nil)))
-	assert.Nil(t, newAPIAccessCheck(manifestWith(&sdkapp.Permissions{})))
-	assert.Nil(t, newAPIAccessCheck(manifestWith(&sdkapp.Permissions{
-		AccessKinds:          []sdkapp.KindPermission{folders()},
-		DelegatedAccessKinds: []sdkapp.KindPermission{dashboards()},
+	assert.Nil(t, newAPIAccessCheck(manifestWith(&sdkapp.PluginAccess{})))
+	assert.Nil(t, newAPIAccessCheck(manifestWith(&sdkapp.PluginAccess{
+		Kinds:     []sdkapp.KindPermission{folders()},
+		Delegated: []sdkapp.KindPermission{dashboards()},
 	})), "kinds without actions request nothing")
-	assert.NotNil(t, newAPIAccessCheck(manifestWith(&sdkapp.Permissions{DelegatedAccessKinds: []sdkapp.KindPermission{dashboards("get")}})))
+	assert.NotNil(t, newAPIAccessCheck(manifestWith(&sdkapp.PluginAccess{Delegated: []sdkapp.KindPermission{dashboards("get")}})))
 }
 
 func TestNewAPIAccessCheckConfiguration(t *testing.T) {
 	for _, key := range []string{env.APIAccessCAPToken, env.APIAccessTokenExchangeURL, "API_ACCESS_CAP_TOKEN", "API_ACCESS_TOKEN_EXCHANGE_URL"} {
 		t.Setenv(key, "")
 	}
-	manifest := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}})
+	manifest := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}})
 
 	t.Run("no CAP token", func(t *testing.T) {
 		t.Setenv(env.APIAccessTokenExchangeURL, "https://exchange.example")
@@ -124,51 +128,51 @@ func TestNewAPIAccessCheckConfiguration(t *testing.T) {
 func TestAPIAccessCheck(t *testing.T) {
 	for _, tt := range []struct {
 		name        string
-		permissions *sdkapp.Permissions
+		permissions *sdkapp.PluginAccess
 		granted     []string
 		delegated   []string
 		wantErr     string
 	}{
 		{
 			name:        "every action granted",
-			permissions: &sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get", "list")}},
+			permissions: &sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get", "list")}},
 			granted:     []string{"folder.grafana.app/folders:get"},
 		},
 		{
 			name:        "the policy may grant more than requested",
-			permissions: &sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}},
+			permissions: &sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}},
 			granted:     []string{"folder.grafana.app/folders:get", "folder.grafana.app/folders:create", "dashboard.grafana.app:*"},
 		},
 		{
 			name:        "granted by wildcards",
-			permissions: &sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get", "create"), dashboards("delete")}},
+			permissions: &sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get", "create"), dashboards("delete")}},
 			granted:     []string{"folder.grafana.app/folders:*", "dashboard.grafana.app:*"},
 		},
 		{
 			name:        "missing actions",
-			permissions: &sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get", "create"), dashboards("get")}},
+			permissions: &sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get", "create"), dashboards("get")}},
 			granted:     []string{"folder.grafana.app/folders:get"},
 			wantErr:     "the access policy does not grant folder.grafana.app/folders:create, dashboard.grafana.app/dashboards:get",
 		},
 		{
 			name:        "delegation is not checked without delegated access kinds",
-			permissions: &sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}},
+			permissions: &sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}},
 			granted:     []string{"folder.grafana.app/folders:get"},
 		},
 		{
 			name: "delegates access kinds and delegated access kinds",
-			permissions: &sdkapp.Permissions{
-				AccessKinds:          []sdkapp.KindPermission{folders("get")},
-				DelegatedAccessKinds: []sdkapp.KindPermission{dashboards("get", "update")},
+			permissions: &sdkapp.PluginAccess{
+				Kinds:     []sdkapp.KindPermission{folders("get")},
+				Delegated: []sdkapp.KindPermission{dashboards("get", "update")},
 			},
 			granted:   []string{"folder.grafana.app/folders:get"},
 			delegated: []string{"folder.grafana.app/folders:get", "dashboard.grafana.app/dashboards:*"},
 		},
 		{
 			name: "delegation missing",
-			permissions: &sdkapp.Permissions{
-				AccessKinds:          []sdkapp.KindPermission{folders("get")},
-				DelegatedAccessKinds: []sdkapp.KindPermission{dashboards("get", "update")},
+			permissions: &sdkapp.PluginAccess{
+				Kinds:     []sdkapp.KindPermission{folders("get")},
+				Delegated: []sdkapp.KindPermission{dashboards("get", "update")},
 			},
 			granted:   []string{"folder.grafana.app/folders:get"},
 			delegated: []string{"dashboard.grafana.app/dashboards:get"},
@@ -176,46 +180,46 @@ func TestAPIAccessCheck(t *testing.T) {
 		},
 		{
 			name: "delegation into an app plugin's group needs app access",
-			permissions: &sdkapp.Permissions{
-				DelegatedAccessKinds: []sdkapp.KindPermission{agents("get")},
+			permissions: &sdkapp.PluginAccess{
+				Delegated: []sdkapp.KindPermission{agents("get")},
 			},
 			delegated: []string{"agenthub.ext.grafana.app/agents:get"},
 			wantErr:   "the access policy does not delegate plugins.app:access",
 		},
 		{
 			name: "delegated app access",
-			permissions: &sdkapp.Permissions{
-				AccessKinds:          []sdkapp.KindPermission{agents("get")},
-				DelegatedAccessKinds: []sdkapp.KindPermission{dashboards("get")},
+			permissions: &sdkapp.PluginAccess{
+				Kinds:     []sdkapp.KindPermission{agents("get")},
+				Delegated: []sdkapp.KindPermission{dashboards("get")},
 			},
 			granted:   []string{"agenthub.ext.grafana.app/agents:get"},
 			delegated: []string{"agenthub.ext.grafana.app:*", "dashboard.grafana.app/dashboards:*", "plugins.app:access", "folder.grafana.app/folders:get"},
 		},
 		{
 			name: "app access is matched exactly",
-			permissions: &sdkapp.Permissions{
-				DelegatedAccessKinds: []sdkapp.KindPermission{agents("get")},
+			permissions: &sdkapp.PluginAccess{
+				Delegated: []sdkapp.KindPermission{agents("get")},
 			},
 			delegated: []string{"agenthub.ext.grafana.app/agents:get", "plugins.app:*"},
 			wantErr:   "the access policy does not delegate plugins.app:access",
 		},
 		{
 			name:        "app access is not needed without delegation",
-			permissions: &sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{agents("get")}},
+			permissions: &sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{agents("get")}},
 			granted:     []string{"agenthub.ext.grafana.app/agents:get"},
 		},
 		{
 			name: "only delegated access kinds",
-			permissions: &sdkapp.Permissions{
-				DelegatedAccessKinds: []sdkapp.KindPermission{dashboards("get")},
+			permissions: &sdkapp.PluginAccess{
+				Delegated: []sdkapp.KindPermission{dashboards("get")},
 			},
 			wantErr: "the access policy does not delegate dashboard.grafana.app/dashboards:get",
 		},
 		{
 			name: "grant and delegation missing",
-			permissions: &sdkapp.Permissions{
-				AccessKinds:          []sdkapp.KindPermission{folders("get")},
-				DelegatedAccessKinds: []sdkapp.KindPermission{dashboards("get")},
+			permissions: &sdkapp.PluginAccess{
+				Kinds:     []sdkapp.KindPermission{folders("get")},
+				Delegated: []sdkapp.KindPermission{dashboards("get")},
 			},
 			wantErr: "the access policy does not grant folder.grafana.app/folders:get; the access policy does not delegate folder.grafana.app/folders:get, dashboard.grafana.app/dashboards:get",
 		},
@@ -236,7 +240,7 @@ func TestAPIAccessCheck(t *testing.T) {
 }
 
 func TestAPIAccessCheckExchangeFailure(t *testing.T) {
-	manifest := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}})
+	manifest := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}})
 	exchanger := &fakeExchanger{err: errors.New("audience not allowed")}
 	check := testAPIAccessCheck(manifest, exchanger)
 	now := time.Now()
@@ -256,7 +260,7 @@ func TestAPIAccessCheckExchangeFailure(t *testing.T) {
 }
 
 func TestAPIAccessCheckCanceledProbeIsNotCached(t *testing.T) {
-	manifest := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}})
+	manifest := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}})
 	exchanger := &fakeExchanger{err: context.Canceled}
 	check := testAPIAccessCheck(manifest, exchanger)
 
@@ -270,7 +274,7 @@ func TestAPIAccessCheckCanceledProbeIsNotCached(t *testing.T) {
 }
 
 func TestAPIAccessCheckInvalidToken(t *testing.T) {
-	manifest := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}})
+	manifest := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}})
 	err := testAPIAccessCheck(manifest, &fakeExchanger{token: "not-a-jwt"}).Check(context.Background())
 	assert.ErrorContains(t, err, "reading the exchanged access token")
 }
@@ -295,7 +299,7 @@ func TestRunCAPReadiness(t *testing.T) {
 				require.NotNil(t, opts.Ready)
 				err := opts.Ready(t.Context())
 				if mode == "server" {
-					require.ErrorContains(t, err, "api-access (myapp.ext.grafana.app)")
+					require.ErrorContains(t, err, "api-access (my-app)")
 					require.ErrorContains(t, err, env.APIAccessCAPToken)
 					require.Zero(t, readyCalls, "a user readiness check cannot bypass the policy check")
 				} else {
@@ -304,9 +308,10 @@ func TestRunCAPReadiness(t *testing.T) {
 				}
 				return nil
 			}
-			manifest := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}})
+			manifest := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}})
+			manifest.Server = true
 			require.NoError(t, RunOpts{
-				Manifest: sdkapp.PluginManifest{ID: "test", Server: true, APIs: []sdkapp.GroupDefinition{manifest}},
+				Manifest: manifest,
 				Ready:    func(context.Context) error { readyCalls++; return nil },
 			}.Run())
 		})
@@ -333,17 +338,17 @@ func TestCAPReadinessExchange(t *testing.T) {
 	defer exchange.Close()
 	t.Setenv(env.APIAccessCAPToken, "test-cap")
 	t.Setenv(env.APIAccessTokenExchangeURL, exchange.URL)
-	m := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get", "list")}})
+	m := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get", "list")}})
 	extra := errors.New("warming up")
-	check := serverReadiness([]sdkapp.GroupDefinition{m}, func(context.Context) error { return extra })
+	check := serverReadiness(m, func(context.Context) error { return extra })
 	require.ErrorIs(t, check(t.Context()), extra)
 	require.ErrorIs(t, check(t.Context()), extra)
 	require.EqualValues(t, 1, calls.Load(), "successful token exchanges are cached")
-	// Every manifest is checked, including ones after a successful policy.
-	other := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("create")}})
-	check = serverReadiness([]sdkapp.GroupDefinition{m, other}, nil)
+	// Every requested grant is checked.
+	other := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("create")}})
+	check = serverReadiness(other, nil)
 	require.ErrorContains(t, check(t.Context()), "folders:create")
-	require.Nil(t, serverReadiness([]sdkapp.GroupDefinition{manifestWith(nil)}, nil))
+	require.Nil(t, serverReadiness(manifestWith(nil), nil))
 }
 
 func TestAPIAccessCheckExpiredToken(t *testing.T) {
@@ -353,7 +358,7 @@ func TestAPIAccessCheckExpiredToken(t *testing.T) {
 	require.NoError(t, err)
 	token, err := jwt.Signed(signer).Claims(jwt.Claims{Subject: "access-policy:test", Expiry: jwt.NewNumericDate(time.Now().Add(-time.Hour))}).Claims(authn.AccessTokenClaims{Permissions: []string{"folder.grafana.app:*"}}).Serialize()
 	require.NoError(t, err)
-	manifest := manifestWith(&sdkapp.Permissions{AccessKinds: []sdkapp.KindPermission{folders("get")}})
+	manifest := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}})
 	require.ErrorContains(t, testAPIAccessCheck(manifest, &fakeExchanger{token: token}).Check(t.Context()), "reading the exchanged access token")
 	require.ErrorContains(t, testAPIAccessCheck(manifest, &fakeExchanger{}).Check(t.Context()), "no access token")
 }

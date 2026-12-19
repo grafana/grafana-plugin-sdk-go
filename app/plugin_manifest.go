@@ -12,17 +12,20 @@ const groupSuffix = ".ext.grafana.app"
 // PluginManifest declares a plugin's properties and the API groups it owns.
 // Load this declaration with plugin.LoadPluginManifest or plugin.ReadPluginManifest.
 type PluginManifest struct {
-	ID      string
-	Name    string
-	Version string
-	APIs    []GroupDefinition
+	ID          string
+	Title       string
+	Description string
+	Version     string
+	APIs        []GroupDefinition
+	// Roles declares user roles and their bindings.
+	Roles PluginRoles
+	// Access declares requested permissions.
+	Access PluginAccess
 	// Server declares that the plugin provides a gRPC server. It must be true
 	// when RunOpts configures handlers or additional gRPC services.
 	Server bool
 	// Runnables declares the targets implemented by RunOpts.Runnables.
 	Runnables []Runnable
-	// Permissions preserves legacy IAM grants temporarily and may be replaced.
-	Permissions []Permission
 }
 
 // Runnable describes a background task available as a named run target.
@@ -37,14 +40,17 @@ type Runnable struct {
 // Permission is a legacy IAM action/scope grant. This temporary representation
 // may be replaced as plugin permissions evolve.
 type Permission struct {
-	Action string
-	Scope  string
+	Action string `json:"action"`
+	Scope  string `json:"scope"`
 }
 
 // Validate checks the plugin identity, group ownership and manifest declarations.
 func (d PluginManifest) Validate() error {
 	if problems := validation.IsDNS1123Subdomain(d.ID); len(problems) > 0 {
 		return fmt.Errorf("invalid plugin ID %q: %s", d.ID, strings.Join(problems, "; "))
+	}
+	if !strings.HasSuffix(d.ID, "-app") && !strings.HasSuffix(d.ID, "-datasource") {
+		return fmt.Errorf("plugin ID %q must end in -app or -datasource", d.ID)
 	}
 	tasks := make(map[string]struct{}, len(d.Runnables))
 	for _, task := range d.Runnables {
@@ -75,7 +81,10 @@ func (d PluginManifest) Validate() error {
 			return fmt.Errorf("group %q: %w", group, err)
 		}
 	}
-	return nil
+	if err := d.Roles.Validate(d.APIs); err != nil {
+		return err
+	}
+	return d.Access.Validate()
 }
 
 func validRunnerName(name string) bool {

@@ -145,16 +145,28 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 	return nil
 }
 
+func generationManifestParser(parser *cuekind.Parser, cfg *config.Config) (codegen.Parser[codegen.GroupDefinition], error) {
+	if cfg.Codegen.TypesOnly && cfg.Definitions.GenManifest {
+		return nil, fmt.Errorf("codegen.typesOnly requires definitions.genManifest: false")
+	}
+	manifestParser := parser.PluginManifestParser()
+	if cfg.Codegen.TypesOnly {
+		manifestParser = parser.PluginTypesParser()
+	}
+	return manifestParser, nil
+}
+
 //nolint:funlen,goconst
 func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files, error) {
-	if cfg.Definitions.ManifestFileName != "" { //nolint:staticcheck // Reject the legacy setting with migration guidance.
-		return nil, fmt.Errorf("definitions.manifestFileName is no longer supported; use definitions.pluginManifestPath for plugin.api.json")
-	}
-	apis, err := parser.PluginManifestParser().Parse(cfg.ManifestSelectors...)
+	manifestParser, err := generationManifestParser(parser, cfg)
 	if err != nil {
 		return nil, err
 	}
-	generatorForManifest, err := codegen.NewGenerator(parser.PluginManifestParser())
+	apis, err := manifestParser.Parse(cfg.ManifestSelectors...)
+	if err != nil {
+		return nil, err
+	}
+	generatorForManifest, err := codegen.NewGenerator(manifestParser)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +229,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 
 	// Manifest
 	var goManifestFiles codejen.Files
-	if cfg.Codegen.GoEnabled {
+	if cfg.Codegen.GoEnabled && !cfg.Codegen.TypesOnly {
 		// Backwards-compatibility for manifests written to the base generated path
 		manifestPath := "manifestdata"
 		if hasManifestGoFile(goModGenPath) {
@@ -308,7 +320,11 @@ func postGenerateFilesCue(parser *cuekind.Parser, cfg *config.Config) (codejen.F
 	if err != nil {
 		return nil, err
 	}
-	generator, err := codegen.NewGenerator[codegen.GroupDefinition](parser.PluginManifestParser())
+	manifestParser := parser.PluginManifestParser()
+	if cfg.Codegen.TypesOnly {
+		manifestParser = parser.PluginTypesParser()
+	}
+	generator, err := codegen.NewGenerator[codegen.GroupDefinition](manifestParser)
 	if err != nil {
 		return nil, err
 	}

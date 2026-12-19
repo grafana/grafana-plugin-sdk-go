@@ -1,17 +1,13 @@
 package kinds
 
-// The SDK generates Go types, not a deployable plugin manifest.
-_sdkConfig: {
+// Only native SDK kinds are generated. Legacy AppManifest Go types are a compatibility snapshot.
+config: {
 	definitions: genManifest: false
-	codegen: tsEnabled:       false
-}
-config: _sdkConfig & {
-	kinds: grouping:    "group"
-	codegen: goGenPath: "apis"
-	manifestSelectors: ["plugin"]
-}
-pluginManifestConfig: _sdkConfig & {
-	codegen: goGenPath: "apis/app"
-	kinds: grouping:    "kind"
+	codegen: {
+		typesOnly: true
+		tsEnabled: false
+		goGenPath: "apis/app"
+	}
+	kinds: grouping: "kind"
 	manifestSelectors: ["pluginManifestDefinition"]
 }

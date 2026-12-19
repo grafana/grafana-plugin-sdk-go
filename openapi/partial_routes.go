@@ -9,6 +9,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -104,7 +105,7 @@ func normalizePartialManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDef
 	copy.Versions = slices.Clone(manifest.Versions)
 	for i := range copy.Versions {
 		copy.Versions[i].Kinds = slices.Clone(copy.Versions[i].Kinds)
-		migrateVersionRoutes(&copy.Versions[i])
+		manifestutil.NormalizeRoutes(&copy.Versions[i])
 	}
 	return &copy
 }

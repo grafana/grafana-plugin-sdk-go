@@ -96,7 +96,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 		view.Runnables = append(view.Runnables, manifestRunnableView{Target: task.Target, Description: task.Description})
 	}
 	view.Document = raw
-	view.ID, view.Name, view.Version = manifest.ID, manifest.Name, manifest.Version
+	view.ID, view.Name, view.Version = manifest.ID, manifest.Title, manifest.Version
 	for _, api := range manifest.APIs {
 		for _, version := range api.Versions {
 			entry, err := describeManifestVersion(api, version, func(problem routes.Problem) { report(plugin.ManifestRouteProblem{Group: api.Group, Problem: problem}) })

@@ -3,7 +3,8 @@
   "kind": "PluginManifest",
   "spec": {
     "id": "testapp-app",
-    "name": "SDK test app",
+    "title": "Plugin SDK test app",
+    "description": "Demonstrates the plugin SDK APIs and background tasks.",
     "apis": [
       {
         "apiVersion": "app.grafana.app/v1alpha1",
@@ -12,8 +13,6 @@
           "name": "testapp-app"
         },
         "spec": {
-          "appName": "testapp-app",
-          "appDisplayName": "testapp-app",
           "group": "testapp-app",
           "versions": [
             {
@@ -24,7 +23,7 @@
                   "kind": "Settings",
                   "plural": "Settings",
                   "resource": "app",
-                  "scope": "Namespaced",
+                  "namespaced": true,
                   "userReadable": false,
                   "schemas": {
                     "OperatorState": {
@@ -326,7 +325,7 @@
                   "kind": "Widget",
                   "plural": "Widgets",
                   "resource": "widgets",
-                  "scope": "Namespaced",
+                  "namespaced": true,
                   "userReadable": false,
                   "admission": {
                     "validation": {
@@ -474,7 +473,10 @@
                               }
                             }
                           }
-                        }
+                        },
+                        "x-grafana-declared-authz-resource": "widgets",
+                        "x-grafana-declared-authz-subresource": "describe",
+                        "x-grafana-declared-authz-verb": "get"
                       }
                     }
                   }
@@ -676,7 +678,10 @@
                           "description": "Default OK response"
                         }
                       },
-                      "summary": "Describes a widget in one sentence."
+                      "summary": "Describes a widget in one sentence.",
+                      "x-grafana-declared-authz-resource": "widgets",
+                      "x-grafana-declared-authz-subresource": "describe",
+                      "x-grafana-declared-authz-verb": "get"
                     },
                     "parameters": [
                       {
@@ -708,7 +713,7 @@
                   "kind": "Widget",
                   "plural": "Widgets",
                   "resource": "widgets",
-                  "scope": "Namespaced",
+                  "namespaced": true,
                   "userReadable": false,
                   "schemas": {
                     "OperatorState": {
@@ -797,73 +802,16 @@
               ]
             }
           ],
-          "preferredVersion": "v1",
-          "roles": {
-            "testapp-app:admin": {
-              "title": "testapp-app Admin",
-              "description": "Allows all actions on Settings and Widgets",
-              "kinds": [
-                {
-                  "kind": "Settings",
-                  "permissionSet": "admin"
-                },
-                {
-                  "kind": "Widget",
-                  "permissionSet": "admin"
-                }
-              ]
-            },
-            "testapp-app:editor": {
-              "title": "testapp-app Editor",
-              "description": "Create, Read, Update, and Delete Settings and Widgets",
-              "kinds": [
-                {
-                  "kind": "Settings",
-                  "permissionSet": "editor"
-                },
-                {
-                  "kind": "Widget",
-                  "permissionSet": "editor"
-                }
-              ]
-            },
-            "testapp-app:reader": {
-              "title": "testapp-app Reader",
-              "description": "Read Settings and Widgets",
-              "kinds": [
-                {
-                  "kind": "Settings",
-                  "permissionSet": "viewer"
-                },
-                {
-                  "kind": "Widget",
-                  "permissionSet": "viewer"
-                }
-              ]
-            }
-          },
-          "roleBindings": {
-            "viewer": [
-              "testapp-app:reader"
-            ],
-            "editor": [
-              "testapp-app:editor"
-            ],
-            "admin": [
-              "testapp-app:admin"
-            ]
-          }
+          "preferredVersion": "v1"
         }
       },
       {
         "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "metadata": {
-          "name": "testapp-app-datasource"
+          "name": "testapp-app.datasource.grafana.app"
         },
         "spec": {
-          "appName": "testapp-app-datasource",
-          "appDisplayName": "testapp-app-datasource",
           "group": "testapp-app.datasource.grafana.app",
           "versions": [
             {
@@ -874,7 +822,7 @@
                   "kind": "DataSource",
                   "plural": "DataSources",
                   "resource": "datasources",
-                  "scope": "Namespaced",
+                  "namespaced": true,
                   "userReadable": false,
                   "schemas": {
                     "DataSource": {
@@ -1006,61 +954,16 @@
               ]
             }
           ],
-          "preferredVersion": "v0alpha1",
-          "roles": {
-            "testapp-app-datasource:admin": {
-              "title": "testapp-app-datasource Admin",
-              "description": "Allows all actions on DataSources",
-              "kinds": [
-                {
-                  "kind": "DataSource",
-                  "permissionSet": "admin"
-                }
-              ]
-            },
-            "testapp-app-datasource:editor": {
-              "title": "testapp-app-datasource Editor",
-              "description": "Create, Read, Update, and Delete DataSources",
-              "kinds": [
-                {
-                  "kind": "DataSource",
-                  "permissionSet": "editor"
-                }
-              ]
-            },
-            "testapp-app-datasource:reader": {
-              "title": "testapp-app-datasource Reader",
-              "description": "Read DataSources",
-              "kinds": [
-                {
-                  "kind": "DataSource",
-                  "permissionSet": "viewer"
-                }
-              ]
-            }
-          },
-          "roleBindings": {
-            "viewer": [
-              "testapp-app-datasource:reader"
-            ],
-            "editor": [
-              "testapp-app-datasource:editor"
-            ],
-            "admin": [
-              "testapp-app-datasource:admin"
-            ]
-          }
+          "preferredVersion": "v0alpha1"
         }
       },
       {
         "apiVersion": "app.grafana.app/v1alpha1",
         "kind": "GroupDefinition",
         "metadata": {
-          "name": "testapp"
+          "name": "testapp.ext.grafana.app"
         },
         "spec": {
-          "appName": "testapp",
-          "appDisplayName": "testapp",
           "group": "testapp.ext.grafana.app",
           "versions": [
             {
@@ -1070,140 +973,6 @@
             {
               "name": "v1alpha1",
               "served": true,
-              "routes": {
-                "namespaced": {
-                  "/hello": {
-                    "get": {
-                      "summary": "Greets the caller, in the request's namespace.",
-                      "operationId": "getHello",
-                      "parameters": [
-                        {
-                          "name": "name",
-                          "in": "query",
-                          "description": "Who to greet. Defaults to the caller's name.",
-                          "schema": {
-                            "type": "string"
-                          }
-                        }
-                      ],
-                      "responses": {
-                        "default": {
-                          "description": "Default OK response",
-                          "content": {
-                            "application/json": {
-                              "schema": {
-                                "type": "object",
-                                "required": [
-                                  "message",
-                                  "namespace",
-                                  "user",
-                                  "apiVersion",
-                                  "kind"
-                                ],
-                                "properties": {
-                                  "apiVersion": {
-                                    "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                    "type": "string"
-                                  },
-                                  "kind": {
-                                    "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                    "type": "string"
-                                  },
-                                  "message": {
-                                    "type": "string"
-                                  },
-                                  "namespace": {
-                                    "type": "string"
-                                  },
-                                  "user": {
-                                    "description": "user is the caller's identity, from the access token.",
-                                    "type": "string"
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "cluster": {
-                  "/echo": {
-                    "post": {
-                      "summary": "Returns the message it is sent.",
-                      "operationId": "echo",
-                      "requestBody": {
-                        "content": {
-                          "application/json": {
-                            "schema": {
-                              "type": "object",
-                              "required": [
-                                "message"
-                              ],
-                              "properties": {
-                                "message": {
-                                  "type": "string"
-                                }
-                              },
-                              "additionalProperties": false
-                            }
-                          }
-                        },
-                        "required": true
-                      },
-                      "responses": {
-                        "default": {
-                          "description": "Default OK response",
-                          "content": {
-                            "application/json": {
-                              "schema": {
-                                "type": "object",
-                                "required": [
-                                  "message",
-                                  "length",
-                                  "apiVersion",
-                                  "kind"
-                                ],
-                                "properties": {
-                                  "apiVersion": {
-                                    "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                    "type": "string"
-                                  },
-                                  "kind": {
-                                    "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                    "type": "string"
-                                  },
-                                  "length": {
-                                    "type": "integer"
-                                  },
-                                  "message": {
-                                    "type": "string"
-                                  }
-                                },
-                                "additionalProperties": false
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "schemas": {
-                  "hello": {
-                    "required": [
-                      "lastRun"
-                    ],
-                    "properties": {
-                      "lastRun": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              },
               "openapi": {
                 "paths": {
                   "/echo": {
@@ -1351,32 +1120,7 @@
               "kinds": []
             }
           ],
-          "preferredVersion": "v1alpha1",
-          "roles": {
-            "testapp:admin": {
-              "title": "testapp Admin",
-              "description": "Allows all actions on "
-            },
-            "testapp:editor": {
-              "title": "testapp Editor",
-              "description": "Create, Read, Update, and Delete "
-            },
-            "testapp:reader": {
-              "title": "testapp Reader",
-              "description": "Read "
-            }
-          },
-          "roleBindings": {
-            "viewer": [
-              "testapp:reader"
-            ],
-            "editor": [
-              "testapp:editor"
-            ],
-            "admin": [
-              "testapp:admin"
-            ]
-          }
+          "preferredVersion": "v1alpha1"
         }
       }
     ],
@@ -1390,6 +1134,115 @@
         "target": "reconciler",
         "description": "periodically check all items (dummy for now)"
       }
-    ]
+    ],
+    "roles": {
+      "declare": {
+        "testapp-app:admin": {
+          "title": "Test app administrator",
+          "description": "Administer widgets and app and datasource settings.",
+          "kinds": [
+            {
+              "group": "testapp-app",
+              "kind": "Widget",
+              "permissionSet": "admin"
+            },
+            {
+              "group": "testapp-app",
+              "kind": "Settings",
+              "permissionSet": "admin"
+            },
+            {
+              "group": "testapp-app.datasource.grafana.app",
+              "kind": "DataSource",
+              "permissionSet": "admin"
+            }
+          ]
+        },
+        "testapp-app:editor": {
+          "title": "Test app editor",
+          "description": "Edit widgets and read app settings.",
+          "kinds": [
+            {
+              "group": "testapp-app",
+              "kind": "Widget",
+              "permissionSet": "editor"
+            },
+            {
+              "group": "testapp-app",
+              "kind": "Settings",
+              "verbs": [
+                "get",
+                "list"
+              ]
+            }
+          ]
+        },
+        "testapp-app:reader": {
+          "title": "Test app reader",
+          "description": "Read widgets and datasource settings, and describe widgets.",
+          "kinds": [
+            {
+              "group": "testapp-app",
+              "kind": "Widget",
+              "permissionSet": "viewer"
+            },
+            {
+              "group": "testapp-app.datasource.grafana.app",
+              "kind": "DataSource",
+              "permissionSet": "viewer"
+            },
+            {
+              "group": "testapp-app",
+              "kind": "Widget/describe",
+              "verbs": [
+                "get"
+              ]
+            }
+          ]
+        }
+      },
+      "bindings": {
+        "viewer": [
+          "testapp-app:reader"
+        ],
+        "editor": [
+          "testapp-app:reader",
+          "testapp-app:editor"
+        ],
+        "admin": [
+          "testapp-app:reader",
+          "testapp-app:editor",
+          "testapp-app:admin"
+        ]
+      }
+    },
+    "access": {
+      "kinds": [
+        {
+          "group": "folder.grafana.app",
+          "resource": "folders",
+          "actions": [
+            "get",
+            "list"
+          ]
+        }
+      ],
+      "delegated": [
+        {
+          "group": "dashboard.grafana.app",
+          "resource": "dashboards",
+          "actions": [
+            "get",
+            "list"
+          ]
+        }
+      ],
+      "permissions": [
+        {
+          "action": "dashboards:read",
+          "scope": "dashboards:uid:*"
+        }
+      ]
+    }
   }
 }

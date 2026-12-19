@@ -20,7 +20,7 @@ func TestParseConfigOverridesDefaults(t *testing.T) {
 	assert.False(t, cfg.Definitions.ManifestSchemas)
 	assert.Equal(t, "yaml", cfg.Definitions.Encoding)
 	assert.Equal(t, "custom/defs", cfg.Definitions.Path)
-	assert.Equal(t, "custom-manifest.yaml", cfg.Definitions.ManifestFileName)
+	assert.Equal(t, "src/plugin.api.json", cfg.Definitions.PluginManifestPath)
 
 	assert.False(t, cfg.Codegen.GoEnabled)
 	assert.Equal(t, "github.com/example/module", cfg.Codegen.GoModule)
@@ -42,7 +42,7 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	assert.True(t, cfg.Definitions.ManifestSchemas)
 	assert.Equal(t, "json", cfg.Definitions.Encoding)
 	assert.Equal(t, "definitions", cfg.Definitions.Path)
-	assert.Empty(t, cfg.Definitions.ManifestFileName)
+	assert.Empty(t, cfg.Definitions.PluginManifestPath)
 
 	assert.True(t, cfg.Codegen.GoEnabled)
 	assert.Equal(t, "pkg/apis/", cfg.Codegen.GoGenPath)
@@ -81,4 +81,12 @@ func TestPluginConfig(t *testing.T) {
 	require.True(t, cfg.Codegen.GoEnabled)
 	require.Equal(t, "testapp/pkg/plugin.api.json", cfg.Definitions.PluginManifestPath)
 	require.Equal(t, "group", cfg.Kinds.Grouping)
+}
+
+func TestRemovedManifestFileName(t *testing.T) {
+	val, err := cuekind.LoadCue(os.DirFS("testing"))
+	require.NoError(t, err)
+	val.Root = val.Root.Context().CompileString(`config: {definitions: {manifestFileName: "old.json"}}`)
+	_, err = Load(val, "config")
+	require.ErrorContains(t, err, "manifestFileName: field not allowed")
 }

@@ -91,8 +91,11 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdka
 		return sdkapp.PluginManifest{}, errors.New("PluginManifest spec.apis must be an array")
 	}
 	manifest := sdkapp.PluginManifest{ID: spec.Id, Server: spec.Server, APIs: make([]sdkapp.GroupDefinition, 0, len(spec.Apis))}
-	if spec.Name != nil {
-		manifest.Name = *spec.Name
+	if spec.Title != nil {
+		manifest.Title = *spec.Title
+	}
+	if spec.Description != nil {
+		manifest.Description = *spec.Description
 	}
 	if spec.Version != nil {
 		manifest.Version = *spec.Version
@@ -104,9 +107,16 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdka
 		}
 		manifest.Runnables = append(manifest.Runnables, task)
 	}
-	for _, permission := range spec.Permissions {
-		manifest.Permissions = append(manifest.Permissions, sdkapp.Permission{Action: permission.Action, Scope: permission.Scope})
+	var access struct {
+		Access sdkapp.PluginAccess `json:"access"`
+		Roles  sdkapp.PluginRoles  `json:"roles"`
 	}
+	if err := json.Unmarshal(raw, &access); err != nil {
+		return sdkapp.PluginManifest{}, fmt.Errorf("read plugin roles and access: %w", err)
+	}
+	manifest.Access = access.Access
+	manifest.Roles = access.Roles
+
 	for i, group := range spec.Apis {
 		converted, err := readGroupDefinition(group, options)
 		if err != nil {
@@ -123,6 +133,23 @@ func readGroupDefinition(group pluginv1alpha1.API, options manifestLoadOptions) 
 	}
 	if group.Spec == nil {
 		return sdkapp.GroupDefinition{}, errors.New("GroupDefinition spec is required")
+	}
+	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
+		if _, exists := group.Spec[field]; exists {
+			return sdkapp.GroupDefinition{}, fmt.Errorf("GroupDefinition.%s is not supported; plugins use gRPC handlers", field)
+		}
+	}
+	for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
+		if _, exists := group.Spec[field]; exists {
+			return sdkapp.GroupDefinition{}, fmt.Errorf("move GroupDefinition.%s to the plugin root", field)
+		}
+	}
+	versions, _ := group.Spec["versions"].([]any)
+	for i, raw := range versions {
+		version, _ := raw.(map[string]any)
+		if _, exists := version["routes"]; exists {
+			return sdkapp.GroupDefinition{}, fmt.Errorf("versions[%d].routes is not supported in JSON; use openapi.paths and openapi.components", i)
+		}
 	}
 	switch group.ApiVersion {
 	case groupv1alpha1.GroupVersion.String():
@@ -146,10 +173,6 @@ func readGroupDefinition(group pluginv1alpha1.API, options manifestLoadOptions) 
 		for i, version := range spec.Versions {
 			if version.Openapi != nil {
 				manifestutil.PreserveOperationExtensions(converted.Versions[i].OpenAPI.Paths, version.Openapi.Paths)
-			}
-			if version.Routes != nil {
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].Routes.Namespaced, version.Routes.Namespaced) //nolint:staticcheck // Legacy GroupDefinition routes still decode.
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].Routes.Cluster, version.Routes.Cluster)       //nolint:staticcheck // Legacy GroupDefinition routes still decode.
 			}
 			for j, kind := range version.Kinds {
 				manifestutil.PreserveOperationExtensions(converted.Versions[i].Kinds[j].Routes, kind.Routes)

@@ -12,7 +12,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-const compatibleLegacy = `{"id":"example-app","name":"Example","type":"app","info":{"version":"1.0"},"iam":{"permissions":[{"action":"dashboards:read","scope":"dashboards:*"}]},"routes":[{"path":"api/*","method":"GET","url":"https://upstream.example.com","reqRole":"Admin"}]}`
+const compatibleLegacy = `{"id":"example-app","name":"Example","type":"app","info":{"version":"1.0","description":"An example plugin."},"iam":{"permissions":[{"action":"dashboards:read","scope":"dashboards:*"}]},"routes":[{"path":"api/*","method":"GET","url":"https://upstream.example.com","reqRole":"Admin"}]}`
 
 func TestManifestValidatePluginJSON(t *testing.T) {
 	for _, tc := range []struct {
@@ -22,9 +22,10 @@ func TestManifestValidatePluginJSON(t *testing.T) {
 	}{
 		{"unchanged", func(*sdkapp.PluginManifest) {}, ""},
 		{"identity", func(m *sdkapp.PluginManifest) { m.ID = "other-app" }, "ID"},
-		{"name", func(m *sdkapp.PluginManifest) { m.Name = "Different" }, "name"},
+		{"description", func(m *sdkapp.PluginManifest) { m.Description = "Different" }, "info.description"},
+		{"name", func(m *sdkapp.PluginManifest) { m.Title = "Different" }, "name"},
 		{"version", func(m *sdkapp.PluginManifest) { m.Version = "2.0" }, "info.version"},
-		{"IAM", func(m *sdkapp.PluginManifest) { m.Permissions = nil }, "missing action"},
+		{"IAM", func(m *sdkapp.PluginManifest) { m.Access.Permissions = nil }, "missing action"},
 		{"missing API", func(m *sdkapp.PluginManifest) { m.APIs = nil }, "settings API"},
 		{"missing route", func(m *sdkapp.PluginManifest) { m.APIs[0].Versions[0].OpenAPI.Paths = nil }, "missing"},
 		{"changed target", func(m *sdkapp.PluginManifest) {

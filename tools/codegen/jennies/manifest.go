@@ -67,7 +67,7 @@ func (m *ManifestGenerator) Generate(appManifest codegen.GroupDefinition) (codej
 			return nil, errors.New("all APIResource kinds must have a non-empty group")
 		}
 		// No kinds, make an assumption for the group name
-		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", manifestData.AppName)
+		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", appManifest.Name())
 	}
 
 	manifestSpec, err := v1alpha1.SpecFromGroupDefinition(*manifestData)
@@ -80,7 +80,7 @@ func (m *ManifestGenerator) Generate(appManifest codegen.GroupDefinition) (codej
 	output[keyAPIVersion] = v1alpha1.GroupVersion.String()
 	output[keyKind] = "GroupDefinition"
 	output[keyMetadata] = map[string]string{
-		"name": manifestData.AppName,
+		"name": manifestData.Group,
 	}
 	output[keySpec] = manifestSpec
 
@@ -91,7 +91,7 @@ func (m *ManifestGenerator) Generate(appManifest codegen.GroupDefinition) (codej
 	}
 	fileName := m.FileName
 	if fileName == "" {
-		fileName = fmt.Sprintf("%s-manifest.%s", manifestData.AppName, m.FileExtension)
+		fileName = fmt.Sprintf("%s-manifest.%s", appManifest.Name(), m.FileExtension)
 	}
 	files = append(files, codejen.File{
 		RelativePath: fileName,
@@ -129,7 +129,7 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 			return nil, errors.New("all APIResource kinds must have a non-empty group")
 		}
 		// No kinds, make an assumption for the group name
-		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", manifestData.AppName)
+		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", appManifest.Name())
 	}
 
 	openAPIVersions := make(map[string]bool)
@@ -183,14 +183,11 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 //nolint:revive,gocognit,funlen,gocyclo
 func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.GroupDefinition, error) {
 	manifest := sdkapp.GroupDefinition{
-		AppName:          m.Properties().AppName,
-		AppDisplayName:   m.Properties().AppDisplayName,
 		Group:            m.Properties().FullGroup,
 		Versions:         make([]sdkapp.ManifestVersion, 0),
 		PreferredVersion: m.Properties().PreferredVersion,
 	}
 
-	manifest.AppName = m.Name()
 	manifest.Group = m.Properties().FullGroup
 	if m.Properties().Embed != nil {
 		manifest.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(m.Properties().Embed))
@@ -198,10 +195,6 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 			manifest.Embed[resource] = sdkapp.ManifestResourceEmbed{ReembedVersion: embed.ReembedVersion}
 		}
 	}
-
-	hasAnyValidation := false
-	hasAnyMutation := false
-	hasAnyConversion := false
 
 	for _, version := range m.Versions() {
 		ver := sdkapp.ManifestVersion{
@@ -211,25 +204,15 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 		}
 		kindRouteSchemas := newRouteSchemaSet()
 		for i, kind := range version.Kinds() {
-			if kind.Conversion {
-				hasAnyConversion = true
-			}
-
 			mvkind, err := processKindVersion(kind, version.Name(), includeSchemas, kindRouteSchemas)
 			if err != nil {
 				return nil, err
-			}
-			if len(kind.Validation.Operations) > 0 {
-				hasAnyValidation = true
-			}
-			if len(kind.Mutation.Operations) > 0 {
-				hasAnyMutation = true
 			}
 
 			ver.Kinds[i] = mvkind
 		}
 		// routes
-		routes := &ver.Routes //nolint:staticcheck // Routes is deprecated but still emitted alongside OpenAPI
+		routes := &codegen.ScopedRoutes{}
 		routesAdditionalSchemas := make(map[string]spec.SchemaProps)
 		// The resources of the kinds that routes return are components of the version
 		responseKinds, err := routeResponseKinds(version)
@@ -279,10 +262,10 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 				}
 			}
 		}
-		if err := mergeExternalVersionRoutes(&ver, externalRoutes(version)); err != nil {
+		if err := mergeExternalVersionRoutes(&ver, routes, externalRoutes(version)); err != nil {
 			return nil, fmt.Errorf("external routes for version %s: %w", version.Name(), err)
 		}
-		if err := buildVersionOpenAPI(&ver, kindRouteSchemas); err != nil {
+		if err := buildVersionOpenAPI(&ver, *routes, kindRouteSchemas); err != nil {
 			return nil, fmt.Errorf("version %s: %w", version.Name(), err)
 		}
 		manifest.Versions = append(manifest.Versions, ver)
@@ -293,119 +276,10 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 	}
 	slices.SortFunc(manifest.Versions, func(a, b sdkapp.ManifestVersion) int { return strings.Compare(a.Name, b.Name) })
 
-	if extra := m.Properties().ExtraPermissions; len(extra.AccessKinds) > 0 || len(extra.DelegatedAccessKinds) > 0 {
-		manifest.ExtraPermissions = &sdkapp.Permissions{
-			AccessKinds:          toKindPermissions(extra.AccessKinds),
-			DelegatedAccessKinds: toKindPermissions(extra.DelegatedAccessKinds),
-		}
-	}
-
-	operatorURL, err := resolveOperatorURL(m.Properties())
-	if err != nil {
-		return nil, err
-	}
-	if operatorURL != nil {
-		conversionPath, validationPath, mutationPath := operatorWebhookPaths(m.Properties())
-		webhooks := sdkapp.ManifestOperatorWebhookProperties{}
-		if hasAnyConversion {
-			webhooks.ConversionPath = conversionPath
-		}
-		if hasAnyValidation {
-			webhooks.ValidationPath = validationPath
-		}
-		if hasAnyMutation {
-			webhooks.MutationPath = mutationPath
-		}
-		manifest.Operator = &sdkapp.ManifestOperatorInfo{
-			URL:      *operatorURL,
-			Webhooks: &webhooks,
-		}
-	}
-
-	// Roles and RoleBindings
-	// Generate default Roles and RoleBindings if none were specified
-	// TODO: should this be in the jenny, or the parser?
-	roles := m.Properties().Roles
-	bindings := m.Properties().RoleBindings
-	if m.Properties().Roles == nil {
-		var defaultBindings codegen.GroupDefinitionPropertiesRoleBindings
-		roles, defaultBindings = buildDefaultManifestRolesAndBindings(m)
-		if bindings == nil {
-			bindings = &defaultBindings
-		}
-	}
-	manifest.Roles = make(map[string]sdkapp.ManifestRole)
-	for k, v := range roles {
-		converted := sdkapp.ManifestRole{
-			Title:       v.Title,
-			Description: v.Description,
-			Kinds:       make([]sdkapp.ManifestRoleKind, len(v.Kinds)),
-			Routes:      make([]string, len(v.Routes)),
-		}
-		for idx, kind := range v.Kinds {
-			converted.Kinds[idx] = sdkapp.ManifestRoleKind{
-				Kind:          kind.Kind,
-				PermissionSet: kind.PermissionSet,
-				Verbs:         kind.Verbs,
-			}
-		}
-		copy(converted.Routes, v.Routes)
-		manifest.Roles[k] = converted
-	}
-	if bindings != nil {
-		manifest.RoleBindings = &sdkapp.ManifestRoleBindings{
-			Viewer:     bindings.Viewer,
-			Editor:     bindings.Editor,
-			Admin:      bindings.Admin,
-			Additional: bindings.Additional,
-		}
-	}
-
 	return &manifest, errors.Join(
-		validateManifestRoles(manifest),
 		manifest.Validate(),
 		sdkroutes.Validate(&manifest, sdkroutes.Options{}),
 	)
-}
-
-// resolveOperatorURL determines the operator URL from the manifest properties.
-// The structured operator.url takes precedence over the deprecated operatorURL,
-// but if both are set they must have the same value. It returns nil if neither is set.
-func resolveOperatorURL(props codegen.GroupDefinitionProperties) (*string, error) {
-	var structuredURL *string
-	if props.Operator != nil {
-		structuredURL = props.Operator.URL
-	}
-	deprecatedURL := props.OperatorURL //nolint:staticcheck // fallback support for the deprecated field is the purpose of this function
-
-	if structuredURL != nil && deprecatedURL != nil && *structuredURL != *deprecatedURL {
-		return nil, fmt.Errorf("operatorURL (%q) and operator.url (%q) are both set but differ; set only operator.url", *deprecatedURL, *structuredURL)
-	}
-	if structuredURL != nil {
-		return structuredURL, nil
-	}
-	return deprecatedURL, nil
-}
-
-// operatorWebhookPaths returns the conversion, validation, and mutation webhook paths
-// from the manifest properties, falling back to the default paths when not configured.
-func operatorWebhookPaths(props codegen.GroupDefinitionProperties) (conversionPath, validationPath, mutationPath string) {
-	conversionPath = "/convert"
-	validationPath = "/validate"
-	mutationPath = "/mutate"
-	if props.Operator == nil || props.Operator.Webhooks == nil {
-		return conversionPath, validationPath, mutationPath
-	}
-	if props.Operator.Webhooks.ConversionPath != "" {
-		conversionPath = props.Operator.Webhooks.ConversionPath
-	}
-	if props.Operator.Webhooks.ValidationPath != "" {
-		validationPath = props.Operator.Webhooks.ValidationPath
-	}
-	if props.Operator.Webhooks.MutationPath != "" {
-		mutationPath = props.Operator.Webhooks.MutationPath
-	}
-	return conversionPath, validationPath, mutationPath
 }
 
 // joinKindNames joins a sorted list of kind plural names into a
@@ -415,160 +289,6 @@ func operatorWebhookPaths(props codegen.GroupDefinitionProperties) (conversionPa
 //	["As"]          -> "As"
 //	["As", "Bs"]    -> "As and Bs"
 //	["As","Bs","Cs"] -> "As, Bs, and Cs"
-func joinKindNames(names []string) string {
-	var b strings.Builder
-	for i, k := range names {
-		if i > 0 {
-			if len(names) > 2 {
-				_, _ = b.WriteString(",")
-			}
-			if i == len(names)-1 {
-				_, _ = b.WriteString(" and ")
-			} else {
-				_, _ = b.WriteString(" ")
-			}
-		}
-		_, _ = b.WriteString(k)
-	}
-	return b.String()
-}
-
-func buildDefaultManifestRolesAndBindings(m codegen.GroupDefinition) (map[string]codegen.GroupDefinitionPropertiesRole, codegen.GroupDefinitionPropertiesRoleBindings) {
-	viewer := sdkapp.ManifestRolePermissionSetViewer
-	editor := sdkapp.ManifestRolePermissionSetEditor
-	admin := sdkapp.ManifestRolePermissionSetAdmin
-	readerKinds := make(map[string]struct{})
-	editorKinds := make(map[string]struct{})
-	adminKinds := make(map[string]struct{})
-	readerRoleKinds := make([]codegen.GroupDefinitionPropertiesRoleKind, 0)
-	editorRoleKinds := make([]codegen.GroupDefinitionPropertiesRoleKind, 0)
-	adminRoleKinds := make([]codegen.GroupDefinitionPropertiesRoleKind, 0)
-	kindListMap := make(map[string]struct{}, 0)
-	for _, v := range m.Versions() {
-		for _, k := range v.Kinds() {
-			if _, ok := readerKinds[k.Kind]; !ok {
-				readerKinds[k.Kind] = struct{}{}
-				readerRoleKinds = append(readerRoleKinds, codegen.GroupDefinitionPropertiesRoleKind{
-					Kind:          k.Kind,
-					PermissionSet: &viewer,
-				})
-			}
-			if _, ok := editorKinds[k.Kind]; !ok {
-				editorKinds[k.Kind] = struct{}{}
-				editorRoleKinds = append(editorRoleKinds, codegen.GroupDefinitionPropertiesRoleKind{
-					Kind:          k.Kind,
-					PermissionSet: &editor,
-				})
-			}
-			if _, ok := adminKinds[k.Kind]; !ok {
-				adminKinds[k.Kind] = struct{}{}
-				adminRoleKinds = append(adminRoleKinds, codegen.GroupDefinitionPropertiesRoleKind{
-					Kind:          k.Kind,
-					PermissionSet: &admin,
-				})
-			}
-			kindListMap[k.PluralName] = struct{}{}
-		}
-	}
-	readerKey := fmt.Sprintf("%s:reader", strings.ToLower(m.Name()))
-	editorKey := fmt.Sprintf("%s:editor", strings.ToLower(m.Name()))
-	adminKey := fmt.Sprintf("%s:admin", strings.ToLower(m.Name()))
-	kindList := make([]string, 0, len(kindListMap))
-	for k := range kindListMap {
-		kindList = append(kindList, k)
-	}
-	slices.Sort(kindList)
-	allKindsDesc := joinKindNames(kindList)
-	roles := map[string]codegen.GroupDefinitionPropertiesRole{
-		readerKey: {
-			Title:       fmt.Sprintf("%s Reader", m.Properties().AppDisplayName),
-			Description: fmt.Sprintf("Read %s", allKindsDesc),
-			Kinds:       readerRoleKinds,
-		},
-		editorKey: {
-			Title:       fmt.Sprintf("%s Editor", m.Properties().AppDisplayName),
-			Description: fmt.Sprintf("Create, Read, Update, and Delete %s", allKindsDesc),
-			Kinds:       editorRoleKinds,
-		},
-		adminKey: {
-			Title:       fmt.Sprintf("%s Admin", m.Properties().AppDisplayName),
-			Description: fmt.Sprintf("Allows all actions on %s", allKindsDesc),
-			Kinds:       adminRoleKinds,
-		},
-	}
-
-	bindings := codegen.GroupDefinitionPropertiesRoleBindings{
-		Viewer: []string{readerKey},
-		Editor: []string{editorKey},
-		Admin:  []string{adminKey},
-	}
-
-	return roles, bindings
-}
-
-func getRouteNames(p *spec3.PathProps) []string {
-	routes := make([]string, 0)
-	if p.Get != nil {
-		routes = append(routes, p.Get.OperationId)
-	}
-	if p.Post != nil {
-		routes = append(routes, p.Post.OperationId)
-	}
-	if p.Put != nil {
-		routes = append(routes, p.Put.OperationId)
-	}
-	if p.Patch != nil {
-		routes = append(routes, p.Patch.OperationId)
-	}
-	if p.Delete != nil {
-		routes = append(routes, p.Delete.OperationId)
-	}
-	if p.Options != nil {
-		routes = append(routes, p.Options.OperationId)
-	}
-	if p.Head != nil {
-		routes = append(routes, p.Head.OperationId)
-	}
-	return routes
-}
-
-func validateManifestRoles(manifest sdkapp.GroupDefinition) error {
-	routes := make(map[string]struct{})
-	for _, v := range manifest.Versions {
-		for _, k := range v.Kinds {
-			for _, r := range k.Routes {
-				for _, rr := range getRouteNames(&r) {
-					routes[rr] = struct{}{}
-				}
-			}
-		}
-		versionRoutes := v.Routes //nolint:staticcheck // Routes is deprecated but still registers version-level handlers
-		for _, r := range versionRoutes.Namespaced {
-			for _, rr := range getRouteNames(&r) {
-				routes[rr] = struct{}{}
-			}
-		}
-		for _, r := range versionRoutes.Cluster {
-			for _, rr := range getRouteNames(&r) {
-				routes[rr] = struct{}{}
-			}
-		}
-	}
-	var errs error
-	for name, role := range manifest.Roles {
-		for _, r := range role.Routes {
-			if _, ok := routes[r]; !ok {
-				errs = errors.Join(errs, fmt.Errorf("invalid role %s: route %s does not exist in manifest", name, r))
-			}
-		}
-	}
-	return errs
-}
-
-// manifestKindSearch translates a kind's search endpoint choices into the manifest.
-// Only choices that differ from the endpoint's default are written out, keeping the
-// manifest data clean; a nil pointer is interpreted as the default downstream.
-// /search and /trash default to served, /search/hybrid and global index inclusion to off.
 func manifestKindSearch(search codegen.KindSearch) *sdkapp.ManifestVersionKindSearch {
 	if search.Endpoint && search.Trash && !search.Hybrid && !search.Global {
 		return nil
@@ -882,32 +602,6 @@ func sanitizeAdmissionOperations(operations []codegen.KindAdmissionCapabilityOpe
 	return sanitized, nil
 }
 
-func toKindPermissions(kinds []codegen.GroupDefinitionKindPermission) []sdkapp.KindPermission {
-	if len(kinds) == 0 {
-		return nil
-	}
-	perms := make([]sdkapp.KindPermission, len(kinds))
-	for i, p := range kinds {
-		perms[i] = sdkapp.KindPermission{
-			Group:    p.Group,
-			Resource: p.Resource,
-			Actions:  toKindPermissionActions(p.Actions),
-		}
-	}
-	return perms
-}
-
-func toKindPermissionActions(actions []string) []sdkapp.KindPermissionAction {
-	a := make([]sdkapp.KindPermissionAction, len(actions))
-	for i, action := range actions {
-		a[i] = sdkapp.KindPermissionAction(strings.ToLower(action))
-	}
-	return a
-}
-
-// customRouteExtensions returns the openAPI extensions for a custom route, which are the route's
-// explicitly-declared extensions plus any extensions derived from the route's authz section.
-// It returns nil if the route has no extensions.
 func customRouteExtensions(route codegen.CustomRoute) spec.Extensions {
 	if len(route.Extensions) == 0 && route.Authz == nil && !route.AllowMissingParent && !route.LongRunning {
 		return nil

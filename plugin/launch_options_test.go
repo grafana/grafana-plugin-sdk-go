@@ -40,7 +40,7 @@ func TestLaunchTargets(t *testing.T) {
 			var mu sync.Mutex
 			var called []string
 			closed := false
-			config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example"}, Close: func() error { closed = true; return nil }}
+			config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example-app"}, Close: func() error { closed = true; return nil }}
 			for _, name := range []string{"one", "two"} {
 				config.Manifest.Runnables = append(config.Manifest.Runnables, sdkapp.Runnable{Target: name})
 				config.Runnables = append(config.Runnables, testRunner{name, func(context.Context) error {
