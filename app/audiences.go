@@ -2,8 +2,8 @@ package app
 
 const grafanaAudience = "grafana"
 
-// TokenExchangeAudiences returns owned and requested API groups, Grafana, and
-// additional audiences, without duplicates or empty values. The result is independent.
+// TokenExchangeAudiences returns owned and requested API groups and Grafana,
+// without duplicates or empty values. The result is independent.
 func TokenExchangeAudiences(manifest PluginManifest) []string {
 	seen := map[string]bool{}
 	var audiences []string

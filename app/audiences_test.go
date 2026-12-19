@@ -21,10 +21,9 @@ func TestTokenExchangeAudiences(t *testing.T) {
 		},
 	}
 	tests := []struct {
-		name      string
-		manifest  PluginManifest
-		additions []string
-		want      []string
+		name     string
+		manifest PluginManifest
+		want     []string
 	}{
 		{
 			name:     "manifest audiences are preserved",
@@ -36,9 +35,12 @@ func TestTokenExchangeAudiences(t *testing.T) {
 			want: []string{"grafana"},
 		},
 		{
-			name:      "empty additions are ignored without groups",
-			additions: []string{"", "router.test"},
-			want:      []string{"grafana", "router.test"},
+			name: "empty groups are ignored",
+			manifest: PluginManifest{
+				APIs:   []GroupDefinition{{Group: ""}},
+				Access: PluginAccess{Kinds: []KindPermission{{Group: ""}, {Group: "router.test"}}, Delegated: []KindPermission{{Group: ""}}},
+			},
+			want: []string{"grafana", "router.test"},
 		},
 	}
 	for _, tt := range tests {
