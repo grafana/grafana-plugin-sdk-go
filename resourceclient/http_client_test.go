@@ -1,8 +1,12 @@
 package resourceclient
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/v2"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +18,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -224,4 +229,46 @@ func TestCustomRouteResponseSizeLimit(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRequestConstructionMatchesHTTP(t *testing.T) {
+	for _, base := range []string{"https://user:pass@example.com/base/", "https://example.com:/", "http://[::1]:/"} {
+		t.Run(base, func(t *testing.T) {
+			client, err := NewHTTPAPIClient(base, nil)
+			require.NoError(t, err)
+			for _, method := range []string{"", "POST", "bad method"} {
+				got, err := client.NewRequest(t.Context(), method, "/apis/g/v1/a%2Fb?q=a%20b", strings.NewReader("payload"))
+				want, wantErr := http.NewRequestWithContext(t.Context(), method, strings.TrimRight(base, "/")+"/apis/g/v1/a%2Fb?q=a%20b", strings.NewReader("payload"))
+				require.Equal(t, wantErr == nil, err == nil)
+				if err != nil {
+					continue
+				}
+				assert.Equal(t, want.URL.String(), got.URL.String())
+				assert.Equal(t, want.Host, got.Host)
+				assert.Equal(t, want.Method, got.Method)
+				assert.Equal(t, want.ContentLength, got.ContentLength)
+				require.NotNil(t, got.GetBody)
+				body, err := got.GetBody()
+				require.NoError(t, err)
+				data, err := io.ReadAll(body)
+				require.NoError(t, err)
+				require.NoError(t, body.Close())
+				assert.Equal(t, "payload", string(data))
+			}
+		})
+	}
+}
+
+func TestRequestURLLogValue(t *testing.T) {
+	var output bytes.Buffer
+	logger := logging.NewSLogLogger(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	u, err := url.Parse("https://example.com/a%2Fb?q=a%20b")
+	require.NoError(t, err)
+	logger.Debug("request", "url", (*logURL)(u))
+	var record struct {
+		URL string `json:"url"`
+	}
+	require.NoError(t, json.Unmarshal(output.Bytes(), &record))
+	require.Equal(t, u.String(), record.URL)
+	require.Equal(t, u.String(), fmt.Sprint((*logURL)(u)))
 }

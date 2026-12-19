@@ -2,6 +2,11 @@
 
 package v3
 
+import (
+	"net/url"
+	"strconv"
+)
+
 type FetchTestKindFileRequestParams struct {
 	Download *bool `json:"download,omitempty"`
 }
@@ -16,4 +21,12 @@ func NewFetchTestKindFileRequestParams() *FetchTestKindFileRequestParams {
 // OpenAPIModelName returns the OpenAPI model name for FetchTestKindFileRequestParams.
 func (FetchTestKindFileRequestParams) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v3.FetchTestKindFileRequestParams"
+}
+
+func (p FetchTestKindFileRequestParams) queryValues() (url.Values, error) {
+	values := url.Values{}
+	if p.Download != nil {
+		values.Add("download", strconv.FormatBool((*p.Download)))
+	}
+	return values, nil
 }

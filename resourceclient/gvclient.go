@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -156,19 +157,21 @@ func (g *groupVersionClient) do(ctx context.Context, spanName string, r request)
 	if subresource == "" {
 		subresource = "spec"
 	}
-	logger.Debug("executing resource request", "method", r.method, "url", req.URL.String())
+	logger.Debug("executing resource request", "method", r.method, "url", (*logURL)(req.URL))
 	start := time.Now()
 	sc := 0
 	raw, err := g.send(req, &sc)
 	g.logRequestDuration(time.Since(start), sc, r.verb, r.resource, subresource)
 	g.incRequestCounter(sc, r.verb, r.resource, subresource)
-	span.SetAttributes(
-		attribute.Int("http.response.status_code", sc),
-		attribute.String("http.request.method", r.method),
-		attribute.String("server.address", req.URL.Hostname()),
-		attribute.String("server.port", req.URL.Port()),
-		attribute.String("url.full", req.URL.String()),
-	)
+	if span.IsRecording() {
+		span.SetAttributes(
+			attribute.Int("http.response.status_code", sc),
+			attribute.String("http.request.method", r.method),
+			attribute.String("server.address", req.URL.Hostname()),
+			attribute.String("server.port", req.URL.Port()),
+			attribute.String("url.full", req.URL.String()),
+		)
+	}
 	if err != nil {
 		err = ParseAPIError(raw, sc, err)
 		span.SetStatus(codes.Error, err.Error())
@@ -176,6 +179,13 @@ func (g *groupVersionClient) do(ctx context.Context, spanName string, r request)
 	}
 	return raw, nil
 }
+
+// logURL formats the URL only when the logger emits the message. Keep the same
+// string value for both structured slog output and loggers using fmt.Stringer.
+type logURL url.URL
+
+func (u *logURL) String() string       { return (*url.URL)(u).String() }
+func (u *logURL) LogValue() slog.Value { return slog.StringValue(u.String()) }
 
 // send sends req, setting *statusCode to the response status. A non-2xx response returns the
 // body and an error.

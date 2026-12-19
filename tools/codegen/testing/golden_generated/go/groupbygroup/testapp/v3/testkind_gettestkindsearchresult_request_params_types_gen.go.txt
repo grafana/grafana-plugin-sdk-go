@@ -2,6 +2,13 @@
 
 package v3
 
+import (
+	"fmt"
+	"net/url"
+	"strconv"
+	"unicode/utf8"
+)
+
 // query is the schema of the query parameters, whose fields are the parameters.
 // Deprecated: declare them in parameters, with in: "query".
 type GetTestKindSearchResultRequestParams struct {
@@ -21,4 +28,19 @@ func NewGetTestKindSearchResultRequestParams() *GetTestKindSearchResultRequestPa
 // OpenAPIModelName returns the OpenAPI model name for GetTestKindSearchResultRequestParams.
 func (GetTestKindSearchResultRequestParams) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v3.GetTestKindSearchResultRequestParams"
+}
+
+func (p GetTestKindSearchResultRequestParams) queryValues() (url.Values, error) {
+	values := url.Values{}
+	if !utf8.ValidString(p.Q) {
+		return nil, fmt.Errorf("query parameter %q: invalid UTF-8", "q")
+	}
+	values.Add("q", p.Q)
+	if p.Limit != nil {
+		values.Add("limit", strconv.FormatInt(int64((*p.Limit)), 10))
+	}
+	if p.Offset != nil {
+		values.Add("offset", strconv.FormatInt(int64((*p.Offset)), 10))
+	}
+	return values, nil
 }

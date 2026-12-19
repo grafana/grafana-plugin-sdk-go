@@ -78,11 +78,18 @@ func newJWKSClient() *http.Client {
 }
 
 func (k *remoteKeys) Get(ctx context.Context, keyID string) (*jose.JSONWebKey, error) {
+	m := signingKeyMetrics()
 	key, next, err := k.lookup(keyID)
 	switch next {
 	case useKey:
+		if err != nil {
+			m.rejected.Inc()
+		} else {
+			m.hit.Inc()
+		}
 		return key, err
 	case refreshInBackground:
+		m.background.Inc()
 		// The request does not wait. DoChan joins a fetch already running.
 		k.group.DoChan("fetch", func() (any, error) {
 			return nil, k.refresh(context.WithoutCancel(ctx))
@@ -91,6 +98,7 @@ func (k *remoteKeys) Get(ctx context.Context, keyID string) (*jose.JSONWebKey, e
 	}
 	// One fetch serves every request waiting for it, so it does not end
 	// when the request that started it is canceled.
+	m.wait.Inc()
 	_, fetchErr, _ := k.group.Do("fetch", func() (any, error) {
 		return nil, k.refresh(context.WithoutCancel(ctx))
 	})
@@ -137,7 +145,14 @@ func (k *remoteKeys) lookup(keyID string) (key *jose.JSONWebKey, next int, err e
 }
 
 func (k *remoteKeys) refresh(ctx context.Context) error {
+	m := signingKeyMetrics()
+	start := time.Now()
 	keys, err := k.fetchKeys(ctx)
+	if err != nil {
+		m.failed.Observe(time.Since(start).Seconds())
+	} else {
+		m.success.Observe(time.Since(start).Seconds())
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if err != nil {
