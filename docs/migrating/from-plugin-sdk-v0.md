@@ -52,7 +52,7 @@ plugin SDK v0's services next to the v3 ones while app-sdk plugins move, and wil
 ## Startup and instance cleanup
 
 For both apps and datasources, call `plugin.Run(Configure)`, where `Configure`
-takes a [generated or hand-written config](../configuration.md) struct or `plugin.NoConfig` and
+takes a [generated or hand-written config](../configuration.md) struct or `plugin.StandardConfig` and
 returns `(plugin.RunOpts, error)`. The SDK handles version, build info, config
 checks and defaults before construction. It owns `RunOpts.Close`, including
 when `Configure` returns an error.
@@ -94,7 +94,7 @@ The query adapter requires the streaming `QueryChunkedData` signature; a v0 unar
 
 | v0 | v3 |
 | --- | --- |
-| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.Run(Configure)`, where `Configure` takes a [generated or hand-written config](../configuration.md) struct or `plugin.NoConfig` and returns `(plugin.RunOpts, error)` with explicit handlers. |
+| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.Run(Configure)`, where `Configure` takes a [generated or hand-written config](../configuration.md) struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)` with explicit handlers. |
 | `instancemgmt.InstanceDisposer.Dispose()` | Set `plugin.Instance.Close` explicitly in the factory. |
 | `backend/instancemgmt` | `plugin.RunOpts.ManageInstances`, keyed by parent identity and revision. |
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |

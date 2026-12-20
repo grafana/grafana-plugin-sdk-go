@@ -6,7 +6,7 @@ that resource. For example, routes can share a SQL connection pool constructed f
 the resource's connection settings. The SDK privately manages caching and lifetime.
 
 ```go
-func Configure(_ plugin.NoConfig) (plugin.RunOpts, error) {
+func Configure(_ plugin.StandardConfig) (plugin.RunOpts, error) {
     opts := plugin.RunOpts{
         Manifest: manifestdata.LocalPluginManifest(),
         InstanceDefaults: plugin.InstanceConfig{IdleTimeout: 10 * time.Minute},

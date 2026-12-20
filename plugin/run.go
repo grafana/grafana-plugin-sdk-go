@@ -27,8 +27,9 @@ import (
 	appconfig "github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 )
 
-// NoConfig is the constructor argument for a plugin without application env.
-type NoConfig struct{}
+// StandardConfig is the Configure argument for plugins that use only shared SDK
+// settings. Run applies those settings automatically before calling Configure.
+type StandardConfig struct{}
 
 // ConfigureDefaults constructs a plugin for in-process use without starting it.
 // It validates T using only field defaults and skips configure if validation fails.
@@ -49,7 +50,7 @@ func ConfigureDefaults[T any](configure func(T) (RunOpts, error)) (RunOpts, erro
 // Pass the function directly, as in plugin.Run(Configure). Its parameter type
 // selects the application fields. Generated configs also select plugin-specific
 // overrides for [app] and its subsections using ConfigPluginID.
-// T is a struct with exported fields, or NoConfig. Field names use snake_case.
+// T is a struct with exported fields, or StandardConfig. Field names use snake_case.
 // Use tags config:"name", default:"value" and required:"true" to customize them.
 // Run calls Validate() error on *T when implemented. Configuration errors and
 // --config-check or --config-defaults skip construction.
@@ -70,7 +71,7 @@ func Run[T any](configure func(T) (RunOpts, error), options ...LaunchOption) err
 		return pluginconfig.Defaults[T](os.Stdout)
 	}
 	// The manifest is constructed later. SDK builds also embed the ID for
-	// plugins with hand-written settings or NoConfig.
+	// plugins with hand-written settings or StandardConfig.
 	info, _ := buildinfo.GetBuildInfo()
 	app, common, err := pluginconfig.Load[T](pluginconfig.Sources{
 		PluginID: info.PluginID, File: flag.Lookup("config").Value.String(), Args: flag.Args(),

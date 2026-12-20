@@ -500,13 +500,13 @@ func TestRunOwnsCleanup(t *testing.T) {
 
 func TestRunConfiguration(t *testing.T) {
 	t.Run("nil constructor", func(t *testing.T) {
-		require.ErrorContains(t, Run[NoConfig](nil), "configuration function")
+		require.ErrorContains(t, Run[StandardConfig](nil), "configuration function")
 	})
 	t.Run("construction failure cleans partial config", func(t *testing.T) {
 		initErr, closeErr := errors.New("construction failed"), errors.New("cleanup failed")
 		for _, partial := range []bool{false, true} {
 			calls, closes := 0, 0
-			err := Run(func(NoConfig) (RunOpts, error) {
+			err := Run(func(StandardConfig) (RunOpts, error) {
 				calls++
 				config := RunOpts{}
 				if partial {
@@ -531,7 +531,7 @@ func TestRunConfiguration(t *testing.T) {
 		setupTracer = func(string) (func(), error) { return func() {}, nil }
 		for _, target := range []string{"worker", "missing"} {
 			calls, closes, runs := 0, 0, 0
-			err := Run(func(NoConfig) (RunOpts, error) {
+			err := Run(func(StandardConfig) (RunOpts, error) {
 				calls++
 				return RunOpts{
 					Manifest:  sdkapp.PluginManifest{ID: "test-app", APIs: []sdkapp.GroupDefinition{settingsAPI("test-app")}, Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}}},
@@ -571,7 +571,7 @@ func TestRunInfoSkipsConstruction(t *testing.T) {
 				}
 				return buildinfo.Info{Version: "test"}, nil
 			}
-			err := Run(func(NoConfig) (RunOpts, error) {
+			err := Run(func(StandardConfig) (RunOpts, error) {
 				t.Fatal("info mode called the constructor")
 				return RunOpts{}, nil
 			})
@@ -700,7 +700,7 @@ func TestConfigureDefaults(t *testing.T) {
 	require.Error(t, err)
 
 	setupErr, closeErr := errors.New("setup"), errors.New("close")
-	opts, err = ConfigureDefaults(func(NoConfig) (RunOpts, error) {
+	opts, err = ConfigureDefaults(func(StandardConfig) (RunOpts, error) {
 		return RunOpts{Close: func() error { return closeErr }}, setupErr
 	})
 	require.ErrorIs(t, err, setupErr)

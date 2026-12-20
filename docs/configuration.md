@@ -101,9 +101,9 @@ func Configure(cfg Config) (plugin.RunOpts, error) {
 The optional `ConfigPluginID` method selects settings for `weather-datasource`. Generated
 config types already provide it. Here `newHandlers` is an application helper
 that returns `plugin.Handlers`.
-For a plugin without application settings, use
-`func Configure(_ plugin.NoConfig) (plugin.RunOpts, error)`.
-Shared SDK settings still apply.
+For a plugin that uses only shared SDK settings, use
+`func Configure(_ plugin.StandardConfig) (plugin.RunOpts, error)`.
+The struct is empty because the SDK applies shared settings automatically.
 
 Process settings apply to all tenants and change on restart. Continue to use the
 request's resource for per-tenant app and datasource settings.

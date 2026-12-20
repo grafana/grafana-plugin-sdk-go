@@ -619,12 +619,12 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	LoadPluginManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	ManifestLoadOption
 	ManifestRouteProblem
-	NoConfig
 	QueryChunkedDataHandlerFunc
 	ReadPluginManifest	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	Run	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
 	RunOpts
 	Runnable
+	StandardConfig
 	TargetAll
 	TargetNone
 	ValidatePluginJSON	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, r io.Reader) error

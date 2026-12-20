@@ -911,7 +911,7 @@ capacity = 9
 	t.Setenv("GF_PLUGIN_INSTANCES_CAPACITY", "21")
 	t.Setenv("GF_PLUGIN_INSTANCES_WIDGETS_EXAMPLE_GRAFANA_APP_TTL", "3m")
 	t.Setenv("GF_PLUGIN_INSTANCES_WIDGETS_OTHER_APP_CAPACITY", "7")
-	_, snapshot, err := pluginconfig.Load[NoConfig](pluginconfig.Sources{File: file, Args: []string{"cfg:plugin.instances.widgets.example.grafana.app.ttl=2m"}})
+	_, snapshot, err := pluginconfig.Load[StandardConfig](pluginconfig.Sources{File: file, Args: []string{"cfg:plugin.instances.widgets.example.grafana.app.ttl=2m"}})
 	require.NoError(t, err)
 	release, err := settings.Install(snapshot)
 	require.NoError(t, err)

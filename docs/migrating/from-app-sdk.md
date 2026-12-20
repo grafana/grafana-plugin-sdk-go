@@ -39,7 +39,7 @@ Review the diff, then work through the `TODO(v3)` comments and the rest of the r
 ## What changes
 
 v3 serves explicitly registered handlers through `plugin.Run(Configure)`, where `Configure`
-takes a [generated or hand-written config](../configuration.md) struct or `plugin.NoConfig` and
+takes a [generated or hand-written config](../configuration.md) struct or `plugin.StandardConfig` and
 returns `(plugin.RunOpts, error)`. The SDK handles version, build info, config
 checks and defaults before construction. Return partially built options with
 any error so the SDK can run cleanup. Use `opts.Run()` for already-built options.

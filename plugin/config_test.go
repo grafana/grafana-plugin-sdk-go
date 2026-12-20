@@ -26,7 +26,7 @@ func TestRunBuildID(t *testing.T) {
 	t.Setenv("GF_PLUGIN_EXAMPLE_APP_LOG_LEVEL", "warn")
 	before := settings.DefaultLogLevel().Level()
 	stop := errors.New("configured")
-	err := Run(func(NoConfig) (RunOpts, error) {
+	err := Run(func(StandardConfig) (RunOpts, error) {
 		require.Equal(t, "warn", settings.Get(settings.LogLevel))
 		require.Equal(t, slog.LevelWarn, settings.DefaultLogLevel().Level())
 		return RunOpts{}, stop

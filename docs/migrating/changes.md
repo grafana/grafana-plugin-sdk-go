@@ -57,13 +57,14 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| Test app `interval_minutes` | Regenerate the Go config. Set `interval` on the watcher and reconciler with a Go duration such as `90s`. The watcher now defaults to `5m`. | Pending |
+| `plugin.NoConfig` | Change the parameter to `_ plugin.StandardConfig`. Shared SDK settings still apply. | Pending |
+| Test app `interval_minutes` | Regenerate the Go config. Set `interval` on the watcher and reconciler with a Go duration such as `90s`. The watcher now defaults to `5m`. | `d7a10bbf` |
 | `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | `42489da7` |
 | `env.Get`, `env.Lookup`, `env.LookupFunc` | Declare [application settings](../configuration.md) in CUE or Go and accept them in `Configure`. SDK clients load common settings. Hosts can use the constants in `env`. | `828990a5` |
 | Default logger level | Set `GF_PLUGIN_LOG_LEVEL` before starting the process or supply `plugin.log_level` at launch. The default logger no longer polls the environment on each call. | `1aedb381` |
 | Shared Grafana INI files | Regenerate `manifestdata.Config` to select [plugin-specific sections](../configuration.md#share-a-grafana-customini) before construction. Unrelated Grafana keys are ignored. | `1bdb7383` |
 | `testapp.New()` | Use `plugin.ConfigureDefaults(testapp.Configure)` for in-process tests. | `37898224` |
-| `plugin.Run` took a zero-argument constructor | Add an [application configuration](../configuration.md) struct argument or `_ plugin.NoConfig`. Pass the function to `plugin.Run(Configure)`. | `c2bdca15` |
+| `plugin.Run` took a zero-argument constructor | Add an [application configuration](../configuration.md) struct argument or `_ plugin.StandardConfig`. Pass the function to `plugin.Run(Configure)`. | `c2bdca15` |
 | Repeated legacy AppManifest generation | Exports now use stable JSON key ordering, so unchanged declarations produce identical `app-sdk-manifest.json` files. | `ae031245` |
 | Legacy manifest conversion with unknown fields or conflicting permissionSet/verbs | Import now reports an error instead of discarding these declarations. Fix them before migration. Rewrite aliases are skipped when defaulting the preferred version, and operation extension numbers retain their JSON type. | `ae031245` |
 | Public `appold`, `apis/appmanifest/v1alpha2`, and legacy `app.Permissions`, `ManifestRole`, `ManifestRoleKind` | Use the migration CLI for legacy JSON, or app-sdk `app/pluginmanifest` for public conversion. Native access and roles live on `app.PluginManifest`. | `ae031245` |

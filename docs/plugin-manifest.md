@@ -70,7 +70,7 @@ Use the generated manifest in `Configure`. This example assumes a server
 with no declared runners. Register handlers on the returned options.
 
 ```go
-func Configure(_ plugin.NoConfig) (plugin.RunOpts, error) {
+func Configure(_ plugin.StandardConfig) (plugin.RunOpts, error) {
     return plugin.RunOpts{Manifest: manifestdata.LocalPluginManifest()}, nil
 }
 ```

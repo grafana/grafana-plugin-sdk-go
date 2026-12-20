@@ -1,6 +1,6 @@
 // Package plugin runs generated v3 service handlers, health checks and named background
 // runners. Call plugin.Run(Configure) with a function that accepts the generated
-// manifestdata.Config, a Go config struct or plugin.NoConfig and returns (plugin.RunOpts, error).
+// manifestdata.Config, a Go config struct or plugin.StandardConfig and returns (plugin.RunOpts, error).
 // Run loads and validates the settings before calling Configure. RunOpts.Run
 // starts a plugin from options the caller has already built.
 // Both start gRPC and runners, or only the selected runners.
