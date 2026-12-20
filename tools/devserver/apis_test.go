@@ -310,6 +310,18 @@ func TestAPIsRoutes(t *testing.T) {
 		require.False(t, req.HasResource())
 	})
 
+	t.Run("trailing slash on a route", func(t *testing.T) {
+		code, _, _ := f.do(t, http.MethodGet, extPath+"/namespaces/default/hello/", "")
+		require.Equal(t, http.StatusNotFound, code, "only hello without a slash is declared")
+
+		path := settingsPath + "/instance/resources/test/a/?q=x"
+		code, _, _ = f.do(t, http.MethodGet, path, "")
+		require.Equal(t, http.StatusCreated, code)
+		req := <-f.route.requests
+		require.Equal(t, "resources/test/a/", req.GetPath())
+		require.Equal(t, path, req.GetUrl())
+	})
+
 	t.Run("cluster-scoped, with a body", func(t *testing.T) {
 		code, _, _ := f.do(t, http.MethodPost, extPath+"/echo", `{"message":"hi"}`)
 		require.Equal(t, 201, code)
@@ -326,6 +338,20 @@ func TestAPIsRoutes(t *testing.T) {
 		require.Equal(t, "v1alpha1", req.GetVersion(), "a rewrite version calls its target")
 		require.Equal(t, extPath+"/namespaces/default/hello", req.GetUrl())
 	})
+}
+
+func TestSavedKindMismatch(t *testing.T) {
+	f := newAPIFixture(t)
+	writeFiles(t, f.dir, map[string]string{
+		"testapp-app/namespaces/default/widgets/w1.json": `{"apiVersion":"testapp-app/v1","kind":"Settings"}`,
+	})
+	for _, path := range []string{widgetsPath + "/w1", widgetsPath, "/apis/testapp-app/v1alpha1/namespaces/default/widgets/w1"} {
+		code, _, body := f.do(t, http.MethodGet, path, "")
+		require.Equal(t, http.StatusInternalServerError, code, path)
+		require.Contains(t, string(body), "w1.json")
+		require.Contains(t, string(body), "expected kind")
+	}
+	require.Empty(t, f.conversion.requests, "reject the wrong kind before conversion")
 }
 
 func TestAPIsReadSaved(t *testing.T) {
@@ -508,6 +534,7 @@ func TestHTTPEvents(t *testing.T) {
 		require.Contains(t, string(events[1].Result.Response), `\"spec\":{\"endpoint\":\"https://edited.example.com\"}`)
 
 		for _, body := range []string{
+			`{"request": {"path": "` + settingsPath + `/instance/health", "resource": {"apiVersion": "testapp-app/v1", "kind": "Widget"}}}`,
 			`{"request": {"path": "` + settingsPath + `/instance/health", "resource": [1]}}`,
 			`{"request": {"path": "` + settingsPath + `/instance/health", "resource": {"apiVersion": "other/v1", "kind": "Settings"}}}`,
 			`{"request": {"path": "` + widgetsPath + `", "resource": {"apiVersion": "testapp-app/v1", "kind": "Widget"}}}`,
@@ -526,6 +553,21 @@ func TestHTTPEvents(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, code, body)
 		}
 	})
+}
+
+func TestSavedRevisionIncludesDecryptedTemplate(t *testing.T) {
+	read := func(value string) savedObject {
+		t.Helper()
+		raw := `{"apiVersion":"testapp-app/v1","kind":"Settings","secure":{"token":{"name":"token","__decrypted":"` + value + `"}}}`
+		obj, err := editedObject("testapp-app", "default", "app", "instance", []byte(raw))
+		require.NoError(t, err)
+		require.NotContains(t, string(obj.raw), "__decrypted")
+		require.NotContains(t, string(obj.raw), value)
+		return obj
+	}
+	first := read("${{ .Env.FIRST }}")
+	require.Equal(t, first.RV, read("${{ .Env.FIRST }}").RV)
+	require.NotEqual(t, first.RV, read("${{ .Env.SECOND }}").RV)
 }
 
 func TestSavedResources(t *testing.T) {
