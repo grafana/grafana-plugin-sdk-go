@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/tools/go/ast/astutil"
 	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/imports"
 )
 
 // RewriteResult is what Rewrite changed.
@@ -139,6 +140,9 @@ type fileRewriter struct {
 	registry map[types.Object]bool
 	// redirected are the uses of a generator that take the registry buildRegistries adds.
 	redirected map[*ast.Ident]bool
+	// errReturns are the edits that return the zero values of their function's results with
+	// an error, which rewriteAppWiring writes again when it changes the results.
+	errReturns []errReturn
 	// skip are the nodes another pass rewrote, which collect and markManual leave.
 	skip map[ast.Node]bool
 }
@@ -191,6 +195,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.inlineMetadata()
 	r.edits = append(r.edits, r.collect(file)...)
 	r.generatedNames(pkg.PkgPath, generated)
+	r.rewriteAppWiring(generated)
 	r.markManual()
 	if r.uses == 0 && len(r.todos) == 0 {
 		return 0, 0, nil
@@ -529,7 +534,7 @@ func (r *fileRewriter) markManual() {
 		if err != nil {
 			continue
 		}
-		if rule, ok := r.src.packageRule(p); ok {
+		if rule, ok := r.src.packageRule(p); ok && !r.allUsesGo(spec) {
 			note(spec.Pos(), p, rule)
 		}
 	}
@@ -651,12 +656,14 @@ func (r *fileRewriter) output() ([]byte, error) {
 			astutil.DeleteNamedImport(fset, file, name, is.path)
 		}
 	}
+	r.deleteUnusedImports(fset, file)
 	ast.SortImports(fset, file)
 	var buf bytes.Buffer
 	if err := format.Node(&buf, fset, file); err != nil {
 		return nil, err
 	}
-	return format.Source(buf.Bytes())
+	// goimports' formatting puts an added standard library import in its own group.
+	return imports.Process("", buf.Bytes(), &imports.Options{FormatOnly: true, Comments: true, TabIndent: true, TabWidth: 8})
 }
 
 // applyEdits applies edits, whose offsets start at base, to src. Edits must not overlap.
@@ -803,4 +810,68 @@ func generatedPrefix(module, goGenPath string) string {
 		return ""
 	}
 	return module + "/" + strings.Trim(goGenPath, "/")
+}
+
+// deleteUnusedImports deletes the imports whose name the rewritten file no longer uses, such
+// as those of the code rewriteAppWiring drops. Blank and dot imports stay.
+func (r *fileRewriter) deleteUnusedImports(fset *token.FileSet, file *ast.File) {
+	used := make(map[string]bool)
+	ast.Inspect(file, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			if id, ok := sel.X.(*ast.Ident); ok {
+				used[id.Name] = true
+			}
+		}
+		return true
+	})
+	for _, spec := range slices.Clone(file.Imports) {
+		p, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+		name := ""
+		if spec.Name != nil {
+			name = spec.Name.Name
+		} else if is, ok := r.imports[p]; ok {
+			name = is.name
+		} else if _, added := r.adds[p]; added {
+			name = packageName(p)
+		}
+		if name == "" || name == "_" || name == "." || used[name] {
+			continue
+		}
+		alias := ""
+		if spec.Name != nil {
+			alias = spec.Name.Name
+		}
+		astutil.DeleteNamedImport(fset, file, alias, p)
+	}
+}
+
+// errReturn is an edit, by its index in edits, that returns with an error at pos.
+type errReturn struct {
+	edit int
+	pos  token.Pos
+	text func(ret []string) string
+}
+
+// allUsesGo reports whether an edit removes or replaces each use of the import spec, which
+// the file then no longer imports. An import the file did not use stays.
+func (r *fileRewriter) allUsesGo(spec *ast.ImportSpec) bool {
+	pn := r.pkgName(spec)
+	if pn == nil {
+		return false
+	}
+	uses := 0
+	for id, obj := range r.info.Uses {
+		if obj != pn || !r.inFile(id) {
+			continue
+		}
+		uses++
+		at := r.offset(id.Pos())
+		if !slices.ContainsFunc(r.edits, func(e edit) bool { return at >= e.start && at < e.end }) {
+			return false
+		}
+	}
+	return uses > 0
 }

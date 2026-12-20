@@ -529,17 +529,22 @@ func (r *fileRewriter) buildRegistry(a *ast.AssignStmt, parents []ast.Node, regs
 	}
 	gc := r.ensureImport(v3Path + "/grafanaclient")
 	rc := r.ensureImport(v3Path + "/resourceclient")
-	text := client + ", err := " + gc + ".New()\n" +
-		"if err != nil {\n" +
-		"return " + strings.Join(append(ret, "err"), ", ") + "\n" +
-		"}\n" +
-		name + " := " + rc + ".NewClientRegistry(" + client + ", " + rc + ".DefaultClientConfig())"
+	build := func(ret []string) string {
+		return client + ", err := " + gc + ".New()\n" +
+			"if err != nil {\n" +
+			"return " + strings.Join(append(slices.Clone(ret), "err"), ", ") + "\n" +
+			"}\n" +
+			name + " := " + rc + ".NewClientRegistry(" + client + ", " + rc + ".DefaultClientConfig())"
+	}
+	text := build(ret)
+	r.errReturns = append(r.errReturns, errReturn{len(r.edits), a.Pos(), build})
 	if replace {
 		r.edits = append(r.edits, edit{r.offset(a.Pos()), r.offset(a.End()), text})
 		skip[a] = true
 		r.registry[x] = true
 		r.dropQualifier(call.Fun)
 	} else {
+		r.errReturns[len(r.errReturns)-1].text = func(ret []string) string { return "\n" + build(ret) }
 		r.edits = append(r.edits, edit{r.offset(a.End()), r.offset(a.End()), "\n" + text})
 		skip[call.Fun] = true
 		for _, id := range redirect {

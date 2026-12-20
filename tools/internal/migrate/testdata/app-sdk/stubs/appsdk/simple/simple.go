@@ -1,19 +1,57 @@
 // Package simple is a stub of grafana-app-sdk's simple package.
 package simple
 
-import "github.com/grafana/grafana-app-sdk/operator"
+import (
+	"github.com/grafana/grafana-app-sdk/app"
+	"github.com/grafana/grafana-app-sdk/operator"
+	"github.com/grafana/grafana-app-sdk/resource"
+)
+
+// KindValidator validates objects.
+type KindValidator interface{ Validate(any) error }
+
+// KindMutator mutates objects.
+type KindMutator interface{ Mutate(any) (any, error) }
+
+// Validator calls ValidateFunc.
+type Validator struct{ ValidateFunc func(any) error }
+
+// Validate calls ValidateFunc.
+func (v *Validator) Validate(o any) error { return v.ValidateFunc(o) }
+
+// AppCustomRouteHandlers are a kind's custom routes.
+type AppCustomRouteHandlers map[string]func()
+
+// AppVersionRouteHandlers are a version's custom routes.
+type AppVersionRouteHandlers map[string]func()
 
 // AppManagedKind is a kind an app manages.
 type AppManagedKind struct {
-	Kind    string
-	Watcher operator.ResourceWatcher
+	Kind         any
+	Watcher      operator.ResourceWatcher
+	Validator    KindValidator
+	Mutator      KindMutator
+	CustomRoutes AppCustomRouteHandlers
 }
 
 // AppConfig configures an App.
-type AppConfig struct{ ManagedKinds []AppManagedKind }
+type AppConfig struct {
+	Name                  string
+	KubeConfig            string
+	ClientGenerator       resource.ClientGenerator
+	ManagedKinds          []AppManagedKind
+	VersionedCustomRoutes map[string]AppVersionRouteHandlers
+	Handler               any
+}
 
 // App is an app-sdk app.
 type App struct{}
+
+// Runner returns the app's runner.
+func (*App) Runner() app.Runnable { return nil }
+
+// AddRunnable adds background work.
+func (*App) AddRunnable(app.Runnable) {}
 
 // NewApp returns an App.
 func NewApp(AppConfig) (*App, error) { return &App{}, nil }

@@ -209,6 +209,10 @@ func newAppSDKSource() *source {
 		moved("/routes", "/routes", "#imports"),
 		moved("/searchfields", "/searchfields", "#imports"),
 		rule(p+"/simple", ActionManual, noApp, "#what-changes"),
+		rule(p+"/simple.NewApp", ActionManual, "`migrate` rewrites a function with the results `(app.App, error)` that returns "+
+			"`simple.NewApp(simple.AppConfig{…})` to return `plugin.RunOpts`: validators and mutators go to `appadapter.NewKindAdmissionAdapter`, "+
+			"routes to `routes.NewHandler`, and runnables to `appadapter.Runnable`. Elsewhere, build the same `plugin.Handlers` by hand. "+
+			noApp, "#app-wiring"),
 		rule("k8s.io/client-go/...", ActionStay, "v3 has no Kubernetes client: calls to Grafana go through `resourceclient` over plain HTTP.", "#not-in-v3"),
 		rule("k8s.io/client-go/rest", ActionManual, restConfig, "#imports"),
 		rule("k8s.io/client-go/tools/clientcmd", ActionManual, restConfig, "#imports"),

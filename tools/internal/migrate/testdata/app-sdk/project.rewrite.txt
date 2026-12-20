@@ -1,4 +1,4 @@
-Rewrote 24 uses and marked 14 in 7 files.
+Rewrote 28 uses and marked 18 in 8 files.
 -- Magefile.go --
 //go:build mage
 
@@ -253,4 +253,63 @@ func TestCount(t *testing.T) {
 	if Count(plugin.BuildClientGenerator("kubeconfig")) > 1 {
 		t.Fatal("more than one generator")
 	}
+}
+-- pkg/wiring/wiring.go --
+// Package wiring builds an app-sdk app, which migrate rewrites to return plugin.RunOpts.
+package wiring
+
+import (
+	"net/http"
+
+	"github.com/grafana/grafana-app-sdk/app"
+	"github.com/grafana/grafana-app-sdk/plugin/appadapter"
+	"github.com/grafana/grafana-app-sdk/simple"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+
+	"example.com/project/pkg/generated/manifestdata"
+	widgetv1 "example.com/project/pkg/generated/widget/v1"
+)
+
+// TODO(v3): `manifestdata.LocalManifest`: The v3 generator writes `PluginManifest()`, an `app.PluginManifest` with the plugin ID and every API group. Use it for `RunOpts.Manifest`; there is no remote manifest. To read the group that `LocalManifest().ManifestData` held, find it in `APIs` by `Group`: the settings group, named by the plugin ID, comes first.
+
+// Manifest is the app's manifest.
+var Manifest = manifestdata.LocalManifest
+
+type jobs struct{}
+
+func (jobs) Run() error { return nil }
+
+type mutator struct{}
+
+func (mutator) Mutate(o any) (any, error) { return o, nil }
+
+func validate(any) error { return nil }
+
+// TODO(v3): `plugin/appadapter.Runnable`: Declare each target in the plugin manifest's runnables (`runnable` in plugin.cue), or rename it to one that is declared.
+// TODO(v3): `simple.NewApp`: Rewritten to return `plugin.RunOpts` with the app's handlers. Call this function from the configure function passed to v3's `plugin.Run`, in place of `simple.NewAppProvider` and app-sdk's `plugin.Run`.
+// TODO(v3): `app.Config`: Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`.
+
+// New builds the app. Its validator, mutator and routes become v3 handlers.
+func New(cfg app.Config) (pluginv3.RunOpts, error) {
+	grafana, err := grafanaclient.New()
+	if err != nil {
+		return pluginv3.RunOpts{}, err
+	}
+	registry := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+	if _, err := widgetv1.NewWidgetClientFromRegistry(registry); err != nil {
+		return pluginv3.RunOpts{}, err
+	}
+	mux := http.NewServeMux()
+	appadapter.HandleKindRoutes(mux, "Widget", simple.AppCustomRouteHandlers{"/spin": func() {}})
+	appadapter.HandleVersionedRoutes(mux, "Gadget".Group(), map[string]simple.AppVersionRouteHandlers{"v1": {"/report": func() {}}})
+	handlers := pluginv3.Handlers{
+		Admission: appadapter.NewKindAdmissionAdapter(
+			appadapter.KindAdmission{Kind: "Widget", ValidateFunc: validate, MutateFunc: mutator{}.Mutate},
+		),
+		CallRoute: routes.NewHandler(mux),
+	}
+	return pluginv3.RunOpts{Manifest: manifestdata.PluginManifest(), Handlers: handlers, Runnables: []pluginv3.Runnable{appadapter.Runnable("runner", jobs{})}}, nil
 }

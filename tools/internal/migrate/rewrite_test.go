@@ -20,7 +20,7 @@ func TestRewrite(t *testing.T) {
 	}
 	env := append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOPROXY=off")
 
-	for _, app := range []string{"ready", "project"} {
+	for _, app := range []string{"ready", "project", "decide"} {
 		t.Run(app, func(t *testing.T) {
 			opts := Options{From: "app-sdk", Dir: filepath.Join(dir, app), Env: env}
 			res, err := Rewrite(opts)
