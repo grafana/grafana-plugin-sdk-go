@@ -1,0 +1,43 @@
+Rewrote 2 uses and marked 6 in 1 files.
+-- pkg/app/app.go --
+// Package app is an app with a watcher.
+package app
+
+// TODO(v3): `operator`: Watchers and reconcilers: Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses.
+// TODO(v3): `simple`: Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`.
+// TODO(v3): `k8s.io/client-go/rest`: Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`.
+import (
+	"github.com/grafana/grafana-app-sdk/operator"
+	"github.com/grafana/grafana-app-sdk/plugin/appadapter"
+	"github.com/grafana/grafana-app-sdk/simple"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"k8s.io/client-go/rest"
+)
+
+// TODO(v3): `resource.Client.Watch`: The clients have no `Watch`. Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses.
+
+// New returns the app.
+func New(w operator.ResourceWatcher, c resource.Client, _ *rest.Config) (*simple.App, error) {
+	if err := c.Watch("default"); err != nil {
+		return nil, err
+	}
+	return simple.NewApp(simple.AppConfig{
+		ManagedKinds: []simple.AppManagedKind{{Kind: "Widget", Watcher: w}},
+	})
+}
+
+// TODO(v3): `simple.NewApp`: Rewritten to return `plugin.RunOpts` with the app's handlers. Call this function from the configure function passed to v3's `plugin.Run`, in place of `simple.NewAppProvider` and app-sdk's `plugin.Run`.
+// TODO(v3): `Watcher`: v3 has no watchers or reconcilers: the app-sdk ones are kept, unused, in `_ = []any{…}`. Move their work to admission, to a `plugin.Runnable` that lists the resources it needs, or to Grafana, then delete them.
+
+// NewApp builds the app with a validator and its watcher, which v3 does not run: migrate
+// keeps the watcher, unused, and serves the validator.
+func NewApp(w operator.ResourceWatcher) (plugin.RunOpts, error) {
+	_ = []any{w} // TODO(v3) above
+	handlers := plugin.Handlers{
+		Admission: appadapter.NewKindAdmissionAdapter(
+			appadapter.KindAdmission{Kind: "Widget", ValidateFunc: func(any) error { return nil }},
+		),
+	}
+	return plugin.RunOpts{Handlers: handlers}, nil
+}

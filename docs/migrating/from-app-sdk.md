@@ -233,6 +233,28 @@ A `ValidateFunc` denies the request by returning an error; a `resource.Admission
 status code and reason. To add a warning to the response, call `appadapter.Warn(ctx, message)`.
 `migrate` moves the request and response types and keeps the other admission and route names.
 
+### App wiring
+
+`migrate` writes these handlers for an app built with `simple.NewApp`. It rewrites a function with
+the results `(app.App, error)` that returns the app made by `simple.NewApp(simple.AppConfig{…})`:
+
+- Each managed kind's `Validator` and `Mutator` become an `appadapter.KindAdmission` in
+  `Handlers.Admission`. A `&simple.Validator{ValidateFunc: f}` gives `f`; another validator gives its
+  `Validate` method.
+- `VersionedCustomRoutes`, each kind's `CustomRoutes` and `Handler` go on an `http.ServeMux`, served
+  with `routes.NewHandler` as `Handlers.CallRoute`.
+- Each `AddRunnable(r)` becomes `appadapter.Runnable("<target>", r)` in `RunOpts.Runnables`, with a
+  target named after `r`. Declare it in the plugin manifest's `runnable`.
+- Watchers, reconcilers, unmanaged kinds and converters are kept, unused, in `_ = []any{…}`, since
+  v3 runs no watchers (see [Background work and health](#background-work-and-health)). Implement
+  `Handlers.Conversion` for the converters.
+- `Name`, `KubeConfig` and `ClientGenerator` go, with a variable that only they used.
+- The function returns `plugin.RunOpts`, with `Manifest` from the generated `manifestdata.PluginManifest()`.
+
+`var _ simple.KindValidator = …` and `var _ simple.KindMutator = …` go too: `KindAdmission` checks
+the signatures. The function's callers, `simple.NewAppProvider` and app-sdk's `plugin.Run`, stay
+for you to replace with v3's `plugin.Run(Configure)`, where `Configure` calls the function.
+
 ## Objects and metadata
 
 Typed objects, generated or hand-written, are passed as `runtime.Object`. Their metadata is read and

@@ -9,3 +9,12 @@ type CustomRouteRequest struct{ Path string }
 
 // CustomRouteResponseWriter writes a custom route response.
 type CustomRouteResponseWriter interface{ Write([]byte) (int, error) }
+
+// Runnable is background work.
+type Runnable interface{ Run() error }
+
+// App is an app.
+type App interface{ Runner() Runnable }
+
+// Config is an app's configuration.
+type Config struct{ KubeConfig string }
