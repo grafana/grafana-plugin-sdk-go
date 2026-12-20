@@ -1,4 +1,4 @@
-Rewrote 21 uses and marked 10 in 6 files.
+Rewrote 24 uses and marked 14 in 7 files.
 -- Magefile.go --
 //go:build mage
 
@@ -153,8 +153,10 @@ package widgets
 import (
 	"github.com/grafana/grafana-app-sdk/plugin"
 	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 
+	"example.com/project/pkg/copied"
 	widgetv1 "example.com/project/pkg/generated/widget/v1"
 )
 
@@ -173,12 +175,14 @@ func New(gen *resourceclient.ClientRegistry) (*Service, error) {
 	return &Service{gen: gen, widgets: widgets}, nil
 }
 
-// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
-
-// Run builds the service from the plugin's generator, which stays marked.
+// Run builds the service from the plugin's generator, which becomes a registry on grafanaclient.New.
 func Run() error {
-	gen := plugin.BuildClientGenerator("kubeconfig")
-	_, err := New(gen)
+	grafana, err := grafanaclient.New()
+	if err != nil {
+		return err
+	}
+	gen := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+	_, err = New(gen)
 	return err
 }
 
@@ -189,4 +193,64 @@ func Run() error {
 // Escapes hands its generator to app-sdk, so it keeps its type.
 func Escapes(gen resource.ClientGenerator) plugin.Option {
 	return plugin.WithClientGenerator(gen)
+}
+
+// TODO(v3): `plugin.Option`: Not in v3's `plugin` package. See the guide for what replaces it.
+// TODO(v3): `plugin.WithClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
+
+// Wire hands one generator to app-sdk and to the app's own code. The generator stays for the
+// option, the copied client and Count, and a registry built beside it goes to the service and
+// the generated client.
+func Wire() (plugin.Option, *Service, error) {
+	gen := plugin.BuildClientGenerator("kubeconfig")
+	grafana, err := grafanaclient.New()
+	if err != nil {
+		return nil, nil, err
+	}
+	registry := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+	svc, err := New(registry)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := widgetv1.NewWidgetClientFromRegistry(registry); err != nil {
+		return nil, nil, err
+	}
+	if _, err := copied.NewThingClientFromGenerator(gen); err != nil {
+		return nil, nil, err
+	}
+	_ = Count(gen)
+	return plugin.WithClientGenerator(gen), svc, nil
+}
+
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+
+// Background returns no error to report a failed client with, so its generator stays marked.
+func Background() {
+	gen := plugin.BuildClientGenerator("kubeconfig")
+	_, _ = New(gen)
+}
+
+// TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
+
+// Count is given an app-sdk generator by its test, so it keeps taking one.
+func Count(gen resource.ClientGenerator) int {
+	if gen == nil {
+		return 0
+	}
+	return 1
+}
+-- pkg/widgets/widgets_test.go --
+package widgets
+
+import (
+	"testing"
+
+	"github.com/grafana/grafana-app-sdk/plugin"
+)
+
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+func TestCount(t *testing.T) {
+	if Count(plugin.BuildClientGenerator("kubeconfig")) > 1 {
+		t.Fatal("more than one generator")
+	}
 }

@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
-In all: 6 uses with a one-to-one replacement, 28 uses to change by hand, and 2 generated packages to regenerate.
+In all: 7 uses with a one-to-one replacement, 34 uses to change by hand, and 3 generated packages to regenerate.
 
 ## Modules to replace
 
@@ -18,7 +18,7 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 | --- | --- | --- |
 | `github.com/grafana/grafana-plugin-sdk-go/backend` | v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:8 |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/auth` | Environment names are in `env`. Declare application settings in CUE or Go and receive them in `Configure`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:9 |
-| `github.com/grafana/grafana-app-sdk/plugin` | `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:5 |
+| `github.com/grafana/grafana-app-sdk/plugin` | `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:5, pkg/widgets/widgets_test.go:6 |
 | `github.com/grafana/grafana-app-sdk/resource` | `github.com/grafana/grafana-plugin-sdk-go/v3/resource` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:7, pkg/widgets/widgets.go:6 |
 | `github.com/grafana/grafana-plugin-sdk-go/build` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | Magefile.go:7 |
 
@@ -26,10 +26,10 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 
 | Name | In v3 | Used at |
 | --- | --- | --- |
-| `plugin.Option` | **Not in v3.** Not in v3's `plugin` package. See the guide for what replaces it. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:34 |
-| `plugin.BuildClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:28 |
-| `plugin.WithClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:35 |
-| `resource.ClientGenerator` | Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/widgets/widgets.go:13, pkg/widgets/widgets.go:18, pkg/widgets/widgets.go:34 |
+| `plugin.Option` | **Not in v3.** Not in v3's `plugin` package. See the guide for what replaces it. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:35, pkg/widgets/widgets.go:42 |
+| `plugin.BuildClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/widgets/widgets.go:29, pkg/widgets/widgets.go:43, pkg/widgets/widgets.go:60, pkg/widgets/widgets_test.go:10 |
+| `plugin.WithClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:36, pkg/widgets/widgets.go:55 |
+| `resource.ClientGenerator` | Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/widgets/widgets.go:14, pkg/widgets/widgets.go:19, pkg/widgets/widgets.go:35, pkg/widgets/widgets.go:65 |
 | `resource.ClusterScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22, pkg/main.go:23 |
 | `resource.NamespacedScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22 |
 | `resource.WithScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22, pkg/main.go:23 |
@@ -62,6 +62,7 @@ Regenerate these packages with `go tool grafana-plugin-sdk generate --source kin
 
 These packages are generated from kinds the plugin does not define: they are outside the codegen config's `goGenPath`. A plugin generates code only for the kinds it hosts: delete them, and until the hosting app publishes a shared client, call those APIs with `resourceclient.NewSchemalessClient` and `resource.UntypedObject`. Their uses of the source SDK are not listed.
 
+- pkg/copied
 - pkg/other/v1
 
 Delete these files after regenerating: v3 codegen does not write them. It writes `constants_gen.go` and `<app>_manifest_gen.go` in place of `constants.go` and `<app>_manifest.go`, and no codecs or `types.metadata.gen.ts`.

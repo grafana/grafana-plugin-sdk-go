@@ -32,7 +32,7 @@ func (r *fileRewriter) generatedNames(pkgPath, prefix string) {
 	quiet := make(map[*ast.SelectorExpr]bool)
 	ast.Inspect(r.file, func(n ast.Node) bool {
 		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) > 0 {
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && r.registry[r.argVar(call.Args[0])] {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (r.registry[r.argVar(call.Args[0])] || r.redirectedArg(call.Args[0])) {
 				quiet[sel] = true
 			}
 		}
@@ -74,6 +74,12 @@ func (r *fileRewriter) generatedNames(pkgPath, prefix string) {
 		}
 		return true
 	})
+}
+
+// redirectedArg reports whether e is a use of a generator that now names a registry.
+func (r *fileRewriter) redirectedArg(e ast.Expr) bool {
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	return ok && r.redirected[id]
 }
 
 // argVar returns the variable or field an argument names, or nil.

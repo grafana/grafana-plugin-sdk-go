@@ -171,9 +171,11 @@ func newAppSDKSource() *source {
 		keepAdmission = "`appadapter.AdmissionRequest` carries it."
 		keepRoute     = "Serve the handler with `appadapter.Route`, or add app-sdk's route maps to an `http.ServeMux` with " +
 			"`appadapter.HandleVersionedRoutes` and `appadapter.HandleKindRoutes`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`."
-		accessor    = "Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`."
-		tracer      = "Removed: `plugin.Run` sets up tracing. Use `otel.Tracer(name)`."
-		kubeConfig  = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
+		accessor   = "Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`."
+		tracer     = "Removed: `plugin.Run` sets up tracing. Use `otel.Tracer(name)`."
+		kubeConfig = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
+		buildGen   = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` " +
+			"in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's."
 		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
@@ -266,7 +268,7 @@ func newAppSDKSource() *source {
 		rule(p+"/app.ManifestLocationType", ActionManual, manifestLoc, "#imports"),
 		rule(p+"/plugin.WithKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.WithClientGenerator", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.BuildClientGenerator", ActionManual, kubeConfig, "#imports"),
+		rule(p+"/plugin.BuildClientGenerator", ActionManual, buildGen, "#resource-clients"),
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
