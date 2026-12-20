@@ -25,6 +25,12 @@ plugin: conversions: "one.ext.grafana.app": Widget: {
 }
 ```
 
+Generation requires a conversion path in **both directions** between every
+pair of concrete versions of a kind, including versions no longer served.
+A direct rule, a chain or a plugin default provides coverage. Rewrite aliases
+and versions that omit the kind do not participate. For a direction that
+only changes the version, declare `engine: "risor", script: "object"`.
+
 Run `grafana-plugin-sdk generate` to validate and emit the rules. In
 `plugin.api.json`, each GroupDefinition lists `spec.kinds` after `versions`.
 Both maps use the kind name as the key. Each version supplies its own schema
@@ -60,7 +66,7 @@ within that group and kind.
 2. Use the exact kind, source and target rule if present.
 3. Find the shortest chain of declared rules moving toward the target.
 4. Use the kind's plugin default if there is no such path.
-5. Otherwise change only `apiVersion`.
+5. For older objects outside the declared versions, the runtime fallback changes only `apiVersion`.
 
 For example, declaring `v0 → v1` and `v1 → v2` also covers `v0 → v2`.
 Downgrades need their own rules. A chain never changes direction, groups or

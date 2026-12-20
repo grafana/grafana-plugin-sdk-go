@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +29,34 @@ func compareVersions(a, b string) int {
 		return d
 	}
 	return kversion.CompareKubeAwareVersionStrings(a, b)
+}
+
+// ValidateCoverage reports missing conversion paths between concrete versions
+// of the same kind. Code generators call this after New. The runtime fallback
+// that changes only apiVersion does not count as a declared conversion.
+func (c *Converter) ValidateCoverage() error {
+	versions := make(map[string][]string)
+	for version, kinds := range c.targets {
+		for kind := range kinds {
+			versions[kind] = append(versions[kind], version)
+		}
+	}
+	var missing []string
+	for _, kind := range slices.Sorted(maps.Keys(versions)) {
+		names := versions[kind]
+		slices.SortFunc(names, compareVersions)
+		for _, source := range names {
+			for _, target := range names {
+				if source != target && c.lookup(kind, source, target) == nil && !c.usesPlugin(kind, source, target) {
+					missing = append(missing, fmt.Sprintf("%s %s to %s", kind, source, target))
+				}
+			}
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("missing conversion paths: %s", strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 // Each search traverses only declared edges. A default callback is a fallback,

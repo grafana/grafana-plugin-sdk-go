@@ -113,3 +113,20 @@ func TestMixedChain(t *testing.T) {
 	require.Equal(t, []string{"from v0"}, warnings)
 	require.Equal(t, []any{int64(9)}, out["spec"].(map[string]any)["values"])
 }
+
+func TestValidateCoverage(t *testing.T) {
+	g := group(t, "object")
+	g.Versions[0].Served = false
+	g.Versions = append(g.Versions, app.ManifestVersion{Name: "v3", Served: true, Kinds: g.Versions[1].Kinds})
+	d := g.Kinds["Thing"]
+	d.Conversions = append(d.Conversions, app.ObjectConversion{Engine: "plugin", Source: "v2", Target: "v3"}, script("v3", "v2", "object"))
+	g.Kinds["Thing"] = d
+	c, err := New(g, nil)
+	require.NoError(t, err)
+	require.EqualError(t, c.ValidateCoverage(), "missing conversion paths: Thing v2 to v1, Thing v3 to v1")
+	d.Conversions = append(d.Conversions, script("v2", "v1", "object"))
+	g.Kinds["Thing"] = d
+	c, err = New(g, nil)
+	require.NoError(t, err)
+	require.NoError(t, c.ValidateCoverage())
+}
