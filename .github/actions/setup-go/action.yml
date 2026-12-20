@@ -1,0 +1,45 @@
+name: Set up Go
+description: >-
+  Installs Go and restores the Go build and module caches for one job. Pushes to main and v3
+  save them; pull requests only restore, so the caches of the branches they target stay in the
+  repository's cache storage.
+inputs:
+  cache:
+    description: Name of the job's cache, such as lint or test-tools. Jobs that build differently keep separate caches.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install Go
+      id: go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: ./go.mod
+        cache: false
+
+    - name: Find the Go caches
+      id: paths
+      shell: bash
+      run: |
+        echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+        echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore and save the Go caches
+      if: github.event_name == 'push'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.paths.outputs.build }}
+          ${{ steps.paths.outputs.modules }}
+        key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ inputs.cache }}-${{ hashFiles('**/go.sum') }}
+        restore-keys: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ inputs.cache }}-
+
+    - name: Restore the Go caches
+      if: github.event_name != 'push'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.paths.outputs.build }}
+          ${{ steps.paths.outputs.modules }}
+        key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ inputs.cache }}-${{ hashFiles('**/go.sum') }}
+        restore-keys: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ inputs.cache }}-

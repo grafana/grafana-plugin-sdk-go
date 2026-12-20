@@ -4,14 +4,17 @@ on:
   push:
     branches:
       - main
+      - v3
   pull_request:
 
 permissions:
   contents: read
 
+# Lint and each module's tests run in parallel. Pushes to main and v3 save each job's Go caches,
+# which pull requests against those branches restore (see .github/actions/setup-go).
 jobs:
-  lint-build-test:
-    name: Lint, Build, and Test
+  lint-build:
+    name: Lint and build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -20,9 +23,9 @@ jobs:
           persist-credentials: false
 
       - name: Setup go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/setup-go
         with:
-          go-version-file: ./go.mod
+          cache: lint
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
@@ -30,7 +33,7 @@ jobs:
           version: v2.15.0
           args: |
             "./..." --timeout=7m
-          skip-cache: true
+          skip-save-cache: ${{ github.event_name != 'push' }}
           install-mode: binary
 
       - name: Run golangci-lint on the tools module
@@ -40,17 +43,12 @@ jobs:
           working-directory: tools
           args: |
             "./..." --timeout=7m
-          skip-cache: true
+          skip-save-cache: ${{ github.event_name != 'push' }}
           install-mode: binary
-
-      - name: Setup Mage
-        uses: magefile/mage-action@a662bd8c29d8106879588cfff83b2faf6e6f59db # v4
-        with:
-          install-only: true
 
       - name: Build
         run: |
-          mage -v build
+          go build ./...
 
       # The repository builds the tools module against the runtime module in it, through go.work.
       # Plugins get the runtime module at the version tools/go.mod requires: build and vet against that.
@@ -61,11 +59,61 @@ jobs:
           go -C tools build ./...
           go -C tools vet ./...
 
-      - name: Install test dependencies
+  test:
+    name: Test the runtime module
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup go
+        uses: ./.github/actions/setup-go
+        with:
+          cache: test
+
+      # -count=1 reruns every test: the cache keeps compiled packages, not test results.
+      - name: Test
+        env:
+          CGO_ENABLED: "1"
         run: |
-          sudo apt update
-          sudo apt install -y gcc
+          go test -race -count=1 ./...
+
+  test-tools:
+    name: Test the tools module
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup go
+        uses: ./.github/actions/setup-go
+        with:
+          cache: test-tools
 
       - name: Test
+        env:
+          CGO_ENABLED: "1"
         run: |
-          CGO_ENABLED=1 mage -v testRace
+          go -C tools test -race -count=1 ./...
+
+  # Branch rules require this check by name: it passes only when every job above passed.
+  lint-build-test:
+    name: Lint, Build, and Test
+    needs: [lint-build, test, test-tools]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "A job ended with: $result"
+              exit 1
+            fi
+          done
