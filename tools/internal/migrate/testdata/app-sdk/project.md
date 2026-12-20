@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
-In all: 6 uses with a one-to-one replacement, 28 uses to change by hand, and 2 generated packages to regenerate.
+In all: 6 uses with a one-to-one replacement, 32 uses to change by hand, and 2 generated packages to regenerate.
 
 ## Modules to replace
 
@@ -26,9 +26,9 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 
 | Name | In v3 | Used at |
 | --- | --- | --- |
-| `plugin.Option` | **Not in v3.** Not in v3's `plugin` package. See the guide for what replaces it. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:34 |
-| `plugin.BuildClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:28 |
-| `plugin.WithClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:35 |
+| `plugin.Option` | **Not in v3.** Not in v3's `plugin` package. See the guide for what replaces it. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:34, pkg/widgets/widgets.go:40 |
+| `plugin.BuildClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/widgets/widgets.go:28, pkg/widgets/widgets.go:41, pkg/widgets/widgets.go:54 |
+| `plugin.WithClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:35, pkg/widgets/widgets.go:49 |
 | `resource.ClientGenerator` | Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/widgets/widgets.go:13, pkg/widgets/widgets.go:18, pkg/widgets/widgets.go:34 |
 | `resource.ClusterScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22, pkg/main.go:23 |
 | `resource.NamespacedScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22 |

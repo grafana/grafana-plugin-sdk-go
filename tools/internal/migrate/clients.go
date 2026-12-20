@@ -22,46 +22,61 @@ func isClientGenerator(t types.Type) bool {
 	return ok && n.Obj().Pkg() != nil && n.Obj().Pkg().Path()+"."+n.Obj().Name() == clientGenerator
 }
 
-// registryVars returns the variables, parameters and fields of type resource.ClientGenerator in
-// pkg that can become *resourceclient.ClientRegistry, because each use hands the value on within
+// registries are the resource.ClientGenerator values that become client registries, by
+// position (see declKey).
+type registries struct {
+	// vars are the variables, parameters and fields whose type becomes
+	// *resourceclient.ClientRegistry.
+	vars map[string]bool
+	// direct are the uses of a generator variable that can take a registry in its place: an
+	// argument to a function of the app's own code or its generated clients in another package,
+	// or the receiver of ClientFor.
+	direct map[string]bool
+}
+
+// registryVars finds the variables, parameters and fields of type resource.ClientGenerator in
+// pkgs that can become *resourceclient.ClientRegistry, because each use hands the value on within
 // module: to a function or field of the app's own code or its generated clients that takes a
-// generator, or to ClientFor. Where the value comes from, such as plugin.BuildClientGenerator,
-// stays marked: building the registry is part of wiring the plugin.
+// generator, or to ClientFor. Where the value comes from stays marked, except for
+// plugin.BuildClientGenerator, which buildRegistries replaces.
 //
 // A file is in each variant of its package, such as the package and its test variant, so
 // the declarations are found by position, and a use in any variant counts.
-func registryVars(pkgs []*packages.Package) map[string]bool {
+func registryVars(pkgs []*packages.Package) registries {
 	used, bad := make(map[string]bool), make(map[string]bool)
+	regs := registries{vars: make(map[string]bool), direct: make(map[string]bool)}
 	for _, pkg := range pkgs {
 		if pkg.Module == nil || !pkg.Module.Main || pkg.TypesInfo == nil {
 			continue
 		}
-		u, b := registryUses(pkg, pkg.Module.Path)
+		u, b, d := registryUses(pkg, pkg.Module.Path)
 		for v := range u {
 			used[declKey(pkg.Fset, v)] = true
 		}
 		for v := range b {
 			bad[declKey(pkg.Fset, v)] = true
 		}
-	}
-	out := make(map[string]bool)
-	for k := range used {
-		if !bad[k] {
-			out[k] = true
+		for id := range d {
+			regs.direct[declKey(pkg.Fset, id)] = true
 		}
 	}
-	return out
+	for k := range used {
+		if !bad[k] {
+			regs.vars[k] = true
+		}
+	}
+	return regs
 }
 
 // declKey is where obj is declared, the same in each variant of its package.
-func declKey(fset *token.FileSet, obj types.Object) string {
+func declKey(fset *token.FileSet, obj interface{ Pos() token.Pos }) string {
 	p := fset.Position(obj.Pos())
 	return p.Filename + ":" + strconv.Itoa(p.Offset)
 }
 
-// registryUses returns the resource.ClientGenerator variables of pkg that are used, and those
-// that cannot change type.
-func registryUses(pkg *packages.Package, module string) (used, bad map[types.Object]bool) {
+// registryUses returns the resource.ClientGenerator variables of pkg that are used, those
+// that cannot change type, and the uses that can take a registry directly.
+func registryUses(pkg *packages.Package, module string) (used, bad map[types.Object]bool, direct map[*ast.Ident]bool) {
 	info := pkg.TypesInfo
 	vars := make(map[types.Object]bool)
 	for id, obj := range info.Defs {
@@ -69,17 +84,14 @@ func registryUses(pkg *packages.Package, module string) (used, bad map[types.Obj
 			vars[v] = true
 		}
 	}
-	used, bad = make(map[types.Object]bool), make(map[types.Object]bool)
+	used, bad, direct = make(map[types.Object]bool), make(map[types.Object]bool), make(map[*ast.Ident]bool)
 	if len(vars) == 0 {
-		return used, bad
+		return used, bad, direct
 	}
 	inModule := func(obj types.Object) bool {
 		return obj != nil && obj.Pkg() != nil &&
 			(obj.Pkg().Path() == module || strings.HasPrefix(obj.Pkg().Path(), module+"/"))
 	}
-	// passes are the uses that hand a value to another variable of the same type: a use is
-	// fine only if that variable becomes a registry too.
-	type pass struct{ from, to types.Object }
 	var passes []pass
 	for _, file := range pkg.Syntax {
 		var stack []ast.Node
@@ -102,26 +114,106 @@ func registryUses(pkg *packages.Package, module string) (used, bad map[types.Obj
 			to, ok := handsOn(info, pkg.Types, parent, expr, inModule)
 			if !ok {
 				bad[obj] = true
+			} else if to == nil && expr == ast.Expr(id) && takesRegistry(parent, expr) {
+				direct[id] = true
 			} else if _, tracked := vars[to]; tracked {
-				passes = append(passes, pass{obj, to})
+				p := pass{from: obj, to: to}
+				if expr == ast.Expr(id) {
+					p.id = id
+				}
+				passes = append(passes, p)
 			} else if to != nil {
 				bad[obj] = true // a field or variable of another type
 			}
 			return true
 		})
 	}
-	// A value handed to a variable that cannot change cannot change either, and the other
-	// way round.
+	spreadBad(passes, bad, direct, generatorSources(info, pkg.Syntax), pkg.Types)
+	return used, bad, direct
+}
+
+// pass is a use that hands a generator to another variable of the same type: the use is fine
+// only if that variable becomes a registry too.
+type pass struct {
+	from, to types.Object
+	id       *ast.Ident // the use, if it is the variable itself
+}
+
+// spreadBad marks the variables of local that cannot change type through passes: a value
+// handed to a variable that cannot change cannot change either, and the other way round,
+// except from a source: the variables it is handed to take the registry added beside it, so
+// those uses are direct.
+func spreadBad(passes []pass, bad map[types.Object]bool, direct map[*ast.Ident]bool, sources map[types.Object]bool, local *types.Package) {
 	for changed := true; changed; {
 		changed = false
 		for _, p := range passes {
-			if bad[p.from] != bad[p.to] && p.to.Pkg() == pkg.Types {
-				bad[p.from], bad[p.to] = true, true
-				changed = true
+			if bad[p.from] == bad[p.to] || p.to.Pkg() != local || (bad[p.from] && sources[p.from]) {
+				continue
 			}
+			bad[p.from], bad[p.to] = true, true
+			changed = true
 		}
 	}
-	return used, bad
+	for _, p := range passes {
+		if sources[p.from] && p.id != nil && !bad[p.to] {
+			direct[p.id] = true
+		}
+	}
+}
+
+// takesRegistry reports whether expr, which handsOn accepts without a variable to hand it to,
+// can be given a registry in place of the generator: an argument or the receiver of ClientFor.
+func takesRegistry(parent ast.Node, expr ast.Expr) bool {
+	switch p := parent.(type) {
+	case *ast.CallExpr:
+		return true
+	case *ast.SelectorExpr:
+		return p.X == expr
+	}
+	return false
+}
+
+// generatorSources returns the variables declared by x := plugin.BuildClientGenerator(…) in a
+// function that returns an error.
+func generatorSources(info *types.Info, files []*ast.File) map[types.Object]bool {
+	out := make(map[types.Object]bool)
+	for _, file := range files {
+		var stack []ast.Node
+		ast.Inspect(file, func(n ast.Node) bool {
+			if n == nil {
+				stack = stack[:len(stack)-1]
+				return true
+			}
+			stack = append(stack, n)
+			if obj := generatorSource(info, n); obj != nil {
+				if _, ok := errorReturn(info, stack); ok {
+					out[obj] = true
+				}
+			}
+			return true
+		})
+	}
+	return out
+}
+
+// generatorSource returns the variable n declares, if it is x := plugin.BuildClientGenerator(…).
+func generatorSource(info *types.Info, n ast.Node) types.Object {
+	a, ok := n.(*ast.AssignStmt)
+	if !ok || a.Tok != token.DEFINE || len(a.Lhs) != 1 || len(a.Rhs) != 1 {
+		return nil
+	}
+	call, ok := a.Rhs[0].(*ast.CallExpr)
+	if !ok {
+		return nil
+	}
+	if fn := typeutil.Callee(info, call); fn == nil || fn.Pkg() == nil || fn.Pkg().Path()+"."+fn.Name() != buildClientGenerator {
+		return nil
+	}
+	lhs, ok := a.Lhs[0].(*ast.Ident)
+	if !ok {
+		return nil
+	}
+	return info.Defs[lhs]
 }
 
 // useOf returns the expression a use of a variable is, the identifier or a selector x.field
@@ -280,4 +372,295 @@ func (r *fileRewriter) registryTypes(vars map[string]bool) map[ast.Node]bool {
 		return true
 	})
 	return done
+}
+
+// buildClientGenerator is app-sdk's constructor for a generator from a kubeconfig.
+const buildClientGenerator = appSDKPath + "/plugin.BuildClientGenerator"
+
+// buildRegistries replaces each x := plugin.BuildClientGenerator(…) in a function that returns
+// an error with a client registry built on grafanaclient.New:
+//
+//	grafana, err := grafanaclient.New()
+//	if err != nil {
+//		return nil, err
+//	}
+//	x := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+//
+// when every use of x can take a registry. When some must stay a generator, such as
+// simple.AppConfig's ClientGenerator, it keeps x, adds the registry after it as registry, and
+// passes that to the uses that take one. It adds the nodes it rewrote to skip, which collect
+// and markManual leave.
+func (r *fileRewriter) buildRegistries(regs registries, skip map[ast.Node]bool) {
+	var stack []ast.Node
+	ast.Inspect(r.file, func(n ast.Node) bool {
+		if n == nil {
+			stack = stack[:len(stack)-1]
+			return true
+		}
+		stack = append(stack, n)
+		if a, ok := n.(*ast.AssignStmt); ok {
+			r.buildRegistry(a, stack[:len(stack)-1], regs, skip)
+		}
+		return true
+	})
+}
+
+func (r *fileRewriter) buildRegistry(a *ast.AssignStmt, parents []ast.Node, regs registries, skip map[ast.Node]bool) {
+	x := generatorSource(r.info, a)
+	if x == nil || len(parents) == 0 {
+		return
+	}
+	block, ok := parents[len(parents)-1].(*ast.BlockStmt)
+	if !ok {
+		return
+	}
+	call := a.Rhs[0].(*ast.CallExpr)
+	lhs := a.Lhs[0].(*ast.Ident)
+	replace := regs.vars[declKey(r.fset, x)]
+	var redirect []*ast.Ident
+	if !replace {
+		for id, obj := range r.info.Uses {
+			if obj == x && regs.direct[declKey(r.fset, id)] {
+				redirect = append(redirect, id)
+			}
+		}
+		if len(redirect) == 0 {
+			return
+		}
+	}
+	scope := r.blockScope(block, parents)
+	if scope == nil {
+		return
+	}
+	ret, ok := errorReturn(r.info, parents)
+	if !ok {
+		return
+	}
+	errAssign, ok := r.laterErr(scope, block, a)
+	if !ok {
+		return
+	}
+	// What the call is given is dropped with it: it must not be the last use of a variable.
+	if replace && r.dropsVar(call, parents) {
+		return
+	}
+	client := r.freeName(scope, a.Pos(), "grafana")
+	name := lhs.Name
+	if !replace {
+		name = r.freeName(scope, a.Pos(), "registry")
+	}
+	gc := r.ensureImport(v3Path + "/grafanaclient")
+	rc := r.ensureImport(v3Path + "/resourceclient")
+	text := client + ", err := " + gc + ".New()\n" +
+		"if err != nil {\n" +
+		"return " + strings.Join(append(ret, "err"), ", ") + "\n" +
+		"}\n" +
+		name + " := " + rc + ".NewClientRegistry(" + client + ", " + rc + ".DefaultClientConfig())"
+	if replace {
+		r.edits = append(r.edits, edit{r.offset(a.Pos()), r.offset(a.End()), text})
+		skip[a] = true
+		r.registry[x] = true
+		r.dropQualifier(call.Fun)
+	} else {
+		r.edits = append(r.edits, edit{r.offset(a.End()), r.offset(a.End()), "\n" + text})
+		skip[call.Fun] = true
+		for _, id := range redirect {
+			r.edits = append(r.edits, edit{r.offset(id.Pos()), r.offset(id.End()), name})
+			r.redirected[id] = true
+		}
+	}
+	if errAssign != nil {
+		r.edits = append(r.edits, edit{r.offset(errAssign.TokPos), r.offset(errAssign.TokPos) + len(":="), "="})
+	}
+	r.uses++
+}
+
+// blockScope returns the scope of block, whose parents are given: a function's body has the
+// scope of its type.
+func (r *fileRewriter) blockScope(block *ast.BlockStmt, parents []ast.Node) *types.Scope {
+	if len(parents) > 1 {
+		switch f := parents[len(parents)-2].(type) {
+		case *ast.FuncDecl:
+			return r.info.Scopes[f.Type]
+		case *ast.FuncLit:
+			return r.info.Scopes[f.Type]
+		}
+	}
+	return r.info.Scopes[block]
+}
+
+// freeName returns base, or base with a number, so that it is a name that neither scope, its
+// outer scopes at pos, nor the file's imports use.
+func (r *fileRewriter) freeName(scope *types.Scope, pos token.Pos, base string) string {
+	name := base
+	for i := 2; ; i++ {
+		if scope.Lookup(name) == nil && !r.nameTaken(name) {
+			if _, obj := scope.LookupParent(name, pos); obj == nil {
+				return name
+			}
+		}
+		name = base + strconv.Itoa(i)
+	}
+}
+
+// laterErr checks the err that the client's line, before a, declares in block: a later line
+// of block that declares err as its only new variable must assign it instead, and it returns
+// that line. It reports false if err cannot be declared there.
+func (r *fileRewriter) laterErr(scope *types.Scope, block *ast.BlockStmt, a *ast.AssignStmt) (*ast.AssignStmt, bool) {
+	obj := scope.Lookup("err")
+	if obj == nil {
+		return nil, true
+	}
+	if !types.Identical(obj.Type(), types.Universe.Lookup("error").Type()) {
+		return nil, false
+	}
+	if obj.Pos() < a.Pos() {
+		return nil, true
+	}
+	def, only, ok := r.definingAssign(block, obj)
+	if !ok || !only {
+		return nil, ok
+	}
+	return def, true
+}
+
+// dropQualifier counts out the import that the qualified name fun uses.
+func (r *fileRewriter) dropQualifier(fun ast.Expr) {
+	sel, ok := fun.(*ast.SelectorExpr)
+	if !ok {
+		return
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return
+	}
+	if pn, ok := r.info.Uses[id].(*types.PkgName); ok {
+		if is := r.importOf(pn); is != nil {
+			is.refs--
+		}
+	}
+}
+
+// errorReturn returns the values that the innermost function in parents returns with an error,
+// zero for each other result, if its last result is an error.
+func errorReturn(info *types.Info, parents []ast.Node) ([]string, bool) {
+	var sig *types.Signature
+find:
+	for _, n := range slices.Backward(parents) {
+		switch f := n.(type) {
+		case *ast.FuncDecl:
+			if fn, ok := info.Defs[f.Name].(*types.Func); ok {
+				sig = fn.Signature()
+			}
+			break find
+		case *ast.FuncLit:
+			sig, _ = types.Unalias(info.TypeOf(f)).(*types.Signature)
+			break find
+		}
+	}
+	if sig == nil || sig.Results().Len() == 0 {
+		return nil, false
+	}
+	res := sig.Results()
+	if !types.Identical(res.At(res.Len()-1).Type(), types.Universe.Lookup("error").Type()) {
+		return nil, false
+	}
+	var out []string
+	for i := range res.Len() - 1 {
+		z, ok := zeroValue(res.At(i).Type())
+		if !ok {
+			return nil, false
+		}
+		out = append(out, z)
+	}
+	return out, true
+}
+
+// zeroValue returns the zero value of t as a literal, for the types that have one.
+func zeroValue(t types.Type) (string, bool) {
+	if _, ok := types.Unalias(t).(*types.TypeParam); ok {
+		return "", false
+	}
+	switch u := t.Underlying().(type) {
+	case *types.Pointer, *types.Interface, *types.Map, *types.Slice, *types.Chan, *types.Signature:
+		return "nil", true
+	case *types.Basic:
+		switch {
+		case u.Info()&types.IsBoolean != 0:
+			return "false", true
+		case u.Info()&types.IsString != 0:
+			return `""`, true
+		case u.Info()&types.IsNumeric != 0:
+			return "0", true
+		case u.Kind() == types.UnsafePointer:
+			return "nil", true
+		}
+	}
+	return "", false
+}
+
+// definingAssign returns the assignment of block that declares obj, and whether obj is its
+// only new variable. It reports false if a declaration of another kind declares obj.
+func (r *fileRewriter) definingAssign(block *ast.BlockStmt, obj types.Object) (def *ast.AssignStmt, only, ok bool) {
+	for _, s := range block.List {
+		a, ok := s.(*ast.AssignStmt)
+		if !ok || a.Tok != token.DEFINE {
+			continue
+		}
+		found, others := false, false
+		for _, l := range a.Lhs {
+			id, ok := l.(*ast.Ident)
+			if !ok || id.Name == "_" {
+				continue
+			}
+			switch def := r.info.Defs[id]; {
+			case def == obj:
+				found = true
+			case def != nil:
+				others = true
+			}
+		}
+		if found {
+			return a, !others, true
+		}
+	}
+	return nil, false, false
+}
+
+// dropsVar reports whether the arguments of call use a variable declared in the function's
+// body that has no other use.
+func (r *fileRewriter) dropsVar(call *ast.CallExpr, parents []ast.Node) bool {
+	var body *ast.BlockStmt
+	for i := len(parents) - 1; i >= 0 && body == nil; i-- { // the innermost function
+		switch f := parents[i].(type) {
+		case *ast.FuncDecl:
+			body = f.Body
+		case *ast.FuncLit:
+			body = f.Body
+		}
+	}
+	if body == nil {
+		return true
+	}
+	inCall := make(map[types.Object]int)
+	ast.Inspect(call, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			if v, ok := r.info.Uses[id].(*types.Var); ok && v.Pos() > body.Lbrace && v.Pos() < body.Rbrace {
+				inCall[v]++
+			}
+		}
+		return true
+	})
+	for v, n := range inCall {
+		total := 0
+		for _, obj := range r.info.Uses {
+			if obj == v {
+				total++
+			}
+		}
+		if total == n {
+			return true
+		}
+	}
+	return false
 }

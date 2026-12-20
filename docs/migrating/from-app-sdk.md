@@ -30,7 +30,8 @@ It rewrites the app's own files: import paths, names that move to another packag
 variable that is only read for its fields, `resource.WithScope` calls, and
 the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`), and the
 `resource.ClientGenerator` parameters and fields that only pass the value on to the app's own code
-and generated clients (they become `*resourceclient.ClientRegistry`). It
+and generated clients (they become `*resourceclient.ClientRegistry`), and the
+`plugin.BuildClientGenerator` call that made the value (see [Resource clients](#resource-clients)). It
 also changes the CUE sources as [Kinds and code generation](#kinds-and-code-generation) lists. A
 name that v3 does not have, or a function whose signature changes, keeps its old import. Above each declaration with uses to
 change by hand, it writes a `// TODO(v3):` comment that says what to do. It leaves generated files:
@@ -353,6 +354,13 @@ if err != nil {
 }
 widget, err := widgets.Get(ctx, resource.Identifier{Namespace: "stacks-1", Name: "example"})
 ```
+
+`migrate` writes these lines in place of `x := plugin.BuildClientGenerator(…)` in a function that
+returns an error, when every use of `x` can take a registry. When some uses must stay app-sdk's, such
+as `simple.AppConfig`'s `ClientGenerator` while the app is still wired through `simple`, it keeps `x`
+and adds the registry after it as `registry`, for the generated clients and the app's own functions.
+Calls made outside a request, such as a report runner's, then need a request namespace (see
+[Background work and health](#background-work-and-health)).
 
 Generated clients also accept a `resource.Client` directly for tests and custom implementations.
 Client options and identifiers remain in `resource`; it no longer implements client behavior.

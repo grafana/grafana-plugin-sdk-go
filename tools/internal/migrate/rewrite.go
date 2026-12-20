@@ -137,6 +137,8 @@ type fileRewriter struct {
 	declared map[string]bool
 	// registry are the resource.ClientGenerator variables that become client registries.
 	registry map[types.Object]bool
+	// redirected are the uses of a generator that take the registry buildRegistries adds.
+	redirected map[*ast.Ident]bool
 	// skip are the nodes another pass rewrote, which collect and markManual leave.
 	skip map[ast.Node]bool
 }
@@ -151,7 +153,7 @@ type importSpec struct {
 
 // rewriteFile rewrites a file in place, and returns the number of uses it replaced and of
 // TODO(v3) comments it wrote.
-func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, registry map[string]bool) (int, int, error) {
+func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, regs registries) (int, int, error) {
 	data, err := os.ReadFile(name) // #nosec G304 -- a file of the module being rewritten
 	if err != nil {
 		return 0, 0, err
@@ -170,6 +172,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		split:      make(map[*types.PkgName]string),
 		declared:   make(map[string]bool),
 		registry:   make(map[types.Object]bool),
+		redirected: make(map[*ast.Ident]bool),
 	}
 	if bytes.Contains(data, []byte(todoMarker)) {
 		return 0, 0, nil // rewritten before
@@ -183,7 +186,8 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	}
 	r.readImports()
 	r.moveImports()
-	r.skip = r.registryTypes(registry)
+	r.skip = r.registryTypes(regs.vars)
+	r.buildRegistries(regs, r.skip)
 	r.inlineMetadata()
 	r.edits = append(r.edits, r.collect(file)...)
 	r.generatedNames(pkg.PkgPath, generated)
