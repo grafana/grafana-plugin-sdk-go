@@ -29,6 +29,13 @@ var conversionPlugin = `plugin: {
    {...object, spec: {...rest, displayName: title}}
    """
  }
+ conversions: "one.ext.grafana.app": Widget: source: v2: target: v1: {
+  engine: "risor"
+  script: """
+   const {displayName, ...rest} = object.spec;
+   {...object, spec: {...rest, title: displayName}}
+   """
+ }
 }`
 
 func TestPluginConversions(t *testing.T) {
@@ -40,7 +47,7 @@ func TestPluginConversions(t *testing.T) {
 	require.Less(t, bytes.Index(raw, []byte(`"versions":`)), bytes.Index(raw, []byte(`"conversions":`)))
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, manifest.APIs[0].Kinds["Widget"].Conversions, 1)
+	require.Len(t, manifest.APIs[0].Kinds["Widget"].Conversions, 2)
 	rule := manifest.APIs[0].Kinds["Widget"].Conversions[0]
 	require.Contains(t, manifest.APIs[0].Kinds, "Widget")
 	require.Equal(t, "v1", rule.Source)
@@ -51,6 +58,27 @@ func TestPluginConversions(t *testing.T) {
 	require.Empty(t, manifest.APIs[1].Kinds["Settings"].Conversions)
 	_, err = p.PluginManifestJSON("plugin", false)
 	require.NoError(t, err)
+}
+
+func TestGenerationRequiresConversionPaths(t *testing.T) {
+	withoutRules, _, _ := strings.Cut(conversionPlugin, " conversions:")
+	forwardOnly, _, _ := strings.Cut(conversionPlugin, ` conversions: "one.ext.grafana.app": Widget: source: v2:`)
+	for _, tc := range []struct{ name, source, missing string }{
+		{"no rules", withoutRules + "}", "Widget v1 to v2, Widget v2 to v1"},
+		{"missing reverse", forwardOnly + "}", "Widget v2 to v1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := pluginParser(t, tc.source)
+			want := "group one.ext.grafana.app: missing conversion paths: " + tc.missing
+			_, err := p.PluginManifestParser().Parse()
+			require.ErrorContains(t, err, want)
+			// The rewrite alias v3 has no independent stored objects.
+			require.NotContains(t, err.Error(), "Widget v3")
+			raw, err := p.PluginManifestJSON("plugin", false)
+			require.ErrorContains(t, err, want)
+			require.Empty(t, raw)
+		})
+	}
 }
 
 func TestInvalidPluginConversions(t *testing.T) {

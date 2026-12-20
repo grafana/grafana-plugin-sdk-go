@@ -14,6 +14,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"sigs.k8s.io/yaml"
 
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
@@ -248,13 +249,27 @@ func TestTypeScriptResourceGenerator(t *testing.T) {
 	})
 }
 
+// Use the plugin fixture so the group includes the conversion rules declared
+// at the plugin root. The generator under test only needs the extension API.
+func extensionFixture(t *testing.T, p *Parser, selector string) []codegen.GroupDefinition {
+	t.Helper()
+	_, groups, err := p.parsePluginManifest(selector)
+	require.NoError(t, err)
+	for _, group := range groups {
+		if strings.HasSuffix(group.Properties().FullGroup, ".ext.grafana.app") {
+			return []codegen.GroupDefinition{group}
+		}
+	}
+	t.Fatalf("no extension API in %s", selector)
+	return nil
+}
+
 func TestManifestGenerator(t *testing.T) {
 	parser, err := NewParser(testingCue(t), true)
 	require.NoError(t, err)
 
 	t.Run("resource", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("testManifest")
-		require.NoError(t, err)
+		kinds := extensionFixture(t, parser, "testPlugin")
 		files, err := ManifestGenerator(ManifestGeneratorConfig{
 			Extension:      "json",
 			IncludeSchemas: true,
@@ -268,8 +283,7 @@ func TestManifestGenerator(t *testing.T) {
 	})
 
 	t.Run("filename override", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("testManifest")
-		require.NoError(t, err)
+		kinds := extensionFixture(t, parser, "testPlugin")
 		files, err := ManifestGenerator(ManifestGeneratorConfig{
 			Extension:      "json",
 			FileName:       "my-manifest.json",
@@ -281,8 +295,7 @@ func TestManifestGenerator(t *testing.T) {
 	})
 
 	t.Run("empty filename uses the default", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("testManifest")
-		require.NoError(t, err)
+		kinds := extensionFixture(t, parser, "testPlugin")
 		files, err := ManifestGenerator(ManifestGeneratorConfig{
 			Extension:      "yaml",
 			IncludeSchemas: true,
@@ -296,8 +309,7 @@ func TestManifestGenerator(t *testing.T) {
 func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 	parser, err := NewParser(testingCue(t), true)
 	require.NoError(t, err)
-	manifests, err := parser.ManifestParser().Parse("testManifest")
-	require.NoError(t, err)
+	manifests := extensionFixture(t, parser, "testPlugin")
 
 	for _, extension := range []string{"json", "yaml"} {
 		t.Run(extension, func(t *testing.T) {
@@ -407,8 +419,7 @@ func TestManifestGoGenerator(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("group by group", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("testManifest")
-		require.NoError(t, err)
+		kinds := extensionFixture(t, parser, "testPlugin")
 		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 			Package:            "manifestdata",
 			IncludeSchemas:     true,
@@ -431,8 +442,7 @@ func TestManifestGoGenerator(t *testing.T) {
 	})
 
 	t.Run("custom manifest grouped by group", func(t *testing.T) {
-		manifests, err := parser.ManifestParser().Parse("customManifest")
-		require.NoError(t, err)
+		manifests := extensionFixture(t, parser, "customPlugin")
 		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 			Package: "manifestdata", IncludeSchemas: true,
 			ProjectRepo: "codegen-tests", GoGenPath: "pkg/generated",
@@ -447,8 +457,7 @@ func TestManifestGoGenerator(t *testing.T) {
 	})
 
 	t.Run("group by kind", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("customManifest")
-		require.NoError(t, err)
+		kinds := extensionFixture(t, parser, "customPlugin")
 		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 			Package:            "manifestdata",
 			IncludeSchemas:     true,
@@ -470,8 +479,7 @@ func TestManifestGoGenerator(t *testing.T) {
 func TestCustomResourceClientsByGroup(t *testing.T) {
 	parser, err := NewParser(testingCue(t), true)
 	require.NoError(t, err)
-	kinds, err := parser.ManifestParser().Parse("customManifest")
-	require.NoError(t, err)
+	kinds := extensionFixture(t, parser, "customPlugin")
 	files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 		Package: "manifestdata", IncludeSchemas: true, ProjectRepo: "codegen-tests",
 		GoGenPath: "pkg/generated", ManifestGoFilePath: "manifestdata", GroupKinds: true,
@@ -492,8 +500,7 @@ func TestManifestGoGenerator_Deterministic(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("group by group", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("testManifest")
-		require.NoError(t, err)
+		kinds := extensionFixture(t, parser, "testPlugin")
 
 		var reference codejen.Files
 		for i := range 5 {
@@ -519,8 +526,7 @@ func TestManifestGoGenerator_Deterministic(t *testing.T) {
 	})
 
 	t.Run("group by kind", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("customManifest")
-		require.NoError(t, err)
+		kinds := extensionFixture(t, parser, "customPlugin")
 
 		var reference codejen.Files
 		for i := range 5 {

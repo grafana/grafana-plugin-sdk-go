@@ -226,9 +226,10 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := &codegen.SimpleManifest{
-				AppName:   "test",
-				FullGroup: "test.grafana.app",
-				Embed:     tt.embed,
+				AppName:     "test",
+				FullGroup:   "test.grafana.app",
+				Embed:       tt.embed,
+				Conversions: map[string][]sdkapp.ObjectConversion{"Foo": {{Engine: "plugin"}}},
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},

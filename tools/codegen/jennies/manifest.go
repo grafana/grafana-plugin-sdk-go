@@ -293,7 +293,11 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 		d.Conversions = conversions
 		manifest.Kinds[name] = d
 	}
-	if _, err := conversion.New(manifest, nil); err != nil {
+	converter, err := conversion.New(manifest, nil)
+	if err == nil {
+		err = converter.ValidateCoverage()
+	}
+	if err != nil {
 		return nil, fmt.Errorf("group %s: %w", manifest.Group, err)
 	}
 	return &manifest, sdkroutes.Validate(&manifest, sdkroutes.Options{})

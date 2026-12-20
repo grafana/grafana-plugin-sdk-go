@@ -22,9 +22,8 @@ var majorVersion = regexp.MustCompile(`^v[0-9]+$`)
 func TestGeneratedGoHasNoUnknownQualifiers(t *testing.T) {
 	p, err := NewParser(testingCue(t), true)
 	require.NoError(t, err)
-	for _, manifest := range []string{"testManifest", "customManifest"} {
-		kinds, err := p.ManifestParser().Parse(manifest)
-		require.NoError(t, err)
+	for _, manifest := range []string{"testPlugin", "customPlugin"} {
+		kinds := extensionFixture(t, p, manifest)
 		for _, groupKinds := range []bool{true, false} {
 			files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 				Package: "manifestdata", IncludeSchemas: true, ProjectRepo: "codegen-tests",

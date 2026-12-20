@@ -30,7 +30,9 @@ func TestConnectionConversions(t *testing.T) {
 	conversiontest.RoundTrip(t, c, alpha, stable)
 
 	next := conversiontest.Load(t, "testdata/conversions/v2.json")
-	conversiontest.Check(t, c, stable, next)
+	downgraded := conversiontest.Load(t, "testdata/conversions/v2.json")
+	downgraded["apiVersion"] = "example-app/v1"
+	conversiontest.Check(t, c, stable, next, downgraded)
 	conversiontest.Check(t, c, alpha, next)
 	// Zero is an explicit choice. Only an absent retry count gets a default.
 	stable["spec"].(map[string]any)["retries"] = int64(0)
