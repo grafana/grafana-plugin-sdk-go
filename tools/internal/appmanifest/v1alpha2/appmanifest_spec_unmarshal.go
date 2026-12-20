@@ -3,6 +3,7 @@ package v1alpha2
 import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
+	"fmt"
 )
 
 type appManifestRole struct {
@@ -21,7 +22,7 @@ type appManifestRoleKind struct {
 // UnmarshalJSON to unmarshal Kinds into the correct type
 func (r *AppManifestRole) UnmarshalJSON(data []byte) error {
 	m := appManifestRole{}
-	err := json.Unmarshal(data, &m, jsonv1.DefaultOptionsV1())
+	err := json.Unmarshal(data, &m, jsonv1.DefaultOptionsV1(), json.RejectUnknownMembers(true))
 	if err != nil {
 		return err
 	}
@@ -31,6 +32,9 @@ func (r *AppManifestRole) UnmarshalJSON(data []byte) error {
 	copy(r.Routes, m.Routes)
 	r.Kinds = make([]AppManifestRoleKind, len(m.Kinds))
 	for idx, k := range m.Kinds {
+		if k.PermissionSet != nil && len(k.Verbs) > 0 {
+			return fmt.Errorf("role kind %q must not declare both permissionSet and verbs", k.Kind)
+		}
 		if k.PermissionSet != nil {
 			r.Kinds[idx] = AppManifestRoleKindWithPermissionSet{
 				Kind:          k.Kind,

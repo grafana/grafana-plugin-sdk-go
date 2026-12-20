@@ -94,7 +94,7 @@ func readAppManifest(group legacyDocument) (appv1alpha2.ManifestData, error) {
 			return appv1alpha2.ManifestData{}, err
 		}
 		var spec appv1alpha2.AppManifestSpec
-		if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers); err != nil {
+		if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers, json.RejectUnknownMembers(true)); err != nil {
 			return appv1alpha2.ManifestData{}, err
 		}
 		converted, err := spec.ToManifestData()

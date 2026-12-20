@@ -59,7 +59,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 		}
 		derived, err = appcompat.ImportAppManifests(derived, bytes.NewReader(raw))
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
 	var output bytes.Buffer

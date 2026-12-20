@@ -1,6 +1,6 @@
 # Migration check: grafana-app-sdk to v3
 
-**Port only if the app can do without what v3 does not have yet** (see What the app loses). Otherwise stay on grafana-app-sdk.
+**Port only if the app can do without what v3 does not have yet** (see What the app loses). Alternatively retain the configured app-sdk watcher runner with `appadapter.Runnable` in `RunOpts.Runnables`; that compatibility path keeps app-sdk dependencies.
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
@@ -8,9 +8,9 @@ In all: 1 use with a one-to-one replacement, 4 uses to change by hand, and 0 gen
 
 ## What the app loses
 
-- `operator`: Watchers and reconcilers: v3 delivers no resource events yet. Port only if the app can do without it: leave it unwired with a `TODO(resourcebus)` comment, and say in the plan what the app loses. Used at pkg/app/app.go:5.
-- `resource.Client.Watch`: The clients have no `Watch`. v3 delivers no resource events yet. Port only if the app can do without it: leave it unwired with a `TODO(resourcebus)` comment, and say in the plan what the app loses. Used at pkg/app/app.go:13.
-- `simple.AppManagedKind.Watcher`: v3 delivers no resource events yet. Port only if the app can do without it: leave it unwired with a `TODO(resourcebus)` comment, and say in the plan what the app loses. Used at pkg/app/app.go:17.
+- `operator`: Watchers and reconcilers: Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses. Used at pkg/app/app.go:5.
+- `resource.Client.Watch`: The clients have no `Watch`. Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses. Used at pkg/app/app.go:13.
+- `simple.AppManagedKind.Watcher`: Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses. Used at pkg/app/app.go:17.
 
 ## Imports
 

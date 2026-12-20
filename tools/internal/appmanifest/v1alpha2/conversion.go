@@ -310,8 +310,13 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 	}
 	if s.PreferredVersion != nil {
 		data.PreferredVersion = *s.PreferredVersion
-	} else if len(s.Versions) > 0 {
-		data.PreferredVersion = s.Versions[len(s.Versions)-1].Name
+	} else {
+		// Preserve the legacy last-version default, but aliases cannot be preferred.
+		for _, version := range s.Versions {
+			if version.Rewrite == nil {
+				data.PreferredVersion = version.Name
+			}
+		}
 	}
 	// Permissions
 	if s.ExtraPermissions != nil && (s.ExtraPermissions.AccessKinds != nil || s.ExtraPermissions.DelegatedAccessKinds != nil) {
@@ -578,10 +583,11 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 			}
 			// Routes
 			if kind.Routes != nil {
-				k.Routes = make(map[string]any)
-				for path := range kind.Routes {
-					k.Routes[path] = kind.Routes[path]
+				routes, err := manifestutil.PathsToMap(kind.Routes)
+				if err != nil {
+					return nil, err
 				}
+				k.Routes = routes
 			}
 			ver.Kinds = append(ver.Kinds, k)
 		}
@@ -605,6 +611,7 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 				}))); err != nil {
 				return nil, err
 			}
+			manifestutil.RestoreOperationExtensions(ver.Openapi.Paths, version.OpenAPI.Paths)
 			// paths is required by the schema, so never serialize it as null
 			if ver.Openapi.Paths == nil {
 				ver.Openapi.Paths = map[string]any{}

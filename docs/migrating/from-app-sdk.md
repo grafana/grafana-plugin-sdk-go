@@ -16,7 +16,7 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
 `migrate` is not in `v3.0.0-alpha.1`: use a later tag, or a commit of the `v3` branch.
 
 Add `--json` for a report to process. Its verdict is `stay` (stay on grafana-app-sdk), `blocked` (a
-dependency has to move first), `decide` (the app loses its watchers and reconcilers) or `ready`.
+dependency has to move first), `decide` (choose whether to retain app-sdk watchers through an adapter or finish a native port) or `ready`.
 
 To start the port, run it without `--check`, on a clean working tree:
 
@@ -123,6 +123,41 @@ and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or em
 see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
+### Retaining app-sdk watchers during migration
+
+App-sdk's `plugin.Run(provider)` already runs the configured App runner, including its
+watchers and reconcilers, over the v3 plugin protocol. For a plugin assembling native
+`RunOpts`, use `github.com/grafana/grafana-app-sdk/plugin/appadapter.Runnable`:
+
+```go
+watchers := appadapter.Runnable("watchers", a.NamedRunners()[simple.RunnerNameInformers])
+manifest.Runnables = append(manifest.Runnables, app.Runnable{
+    Target: "watchers", Description: "Existing app-sdk watchers and reconcilers",
+})
+opts := plugin.RunOpts{
+    Manifest: manifest,
+    Handlers: appadapter.Handlers(a),
+    Runnables: []plugin.Runnable{watchers},
+}
+```
+
+Here `a` is the initialized app-sdk `simple.App`; `app` and `plugin` are the v3
+packages. Keep the original watcher definitions and app-sdk client configuration.
+Use `a.Runner()` instead to include all of its background work. Do not register
+both the whole runner and its named informers, which would start them twice.
+The adapter forwards cancellation, errors and health checks. Declare the same target
+in `plugin.cue` or `plugin.api.json`; the native SDK validates target names and matches
+manifest declarations to the configured runnables.
+
+Keep the adapted watcher implementation and its app-sdk resource types unchanged.
+Do not apply the native source rewriter to those packages; use explicit package
+patterns for the code being ported. Using app-sdk `plugin.Run` requires no native
+source rewrite of the existing App.
+
+This is an incremental migration path: it deliberately retains app-sdk and its
+watch dependencies. It does not add native watch support or leader election to the
+plugin SDK. Remove those dependencies only after replacing the adapted work.
+
 ## Objects and metadata
 
 Typed objects, generated or hand-written, are passed as `runtime.Object`. Their metadata is read and
@@ -158,8 +193,9 @@ the removed methods from generated code.
 Report anything below that the app depends on, with where it is used.
 
 - **Watchers, informers and reconcilers.** The clients have no `Watch`, and v3 does not deliver
-  resource events yet. Leave the `Watcher` and `Reconciler` unwired with a
-  `TODO(resourcebus)` comment, as the example apps do, and say in the plan what the app loses.
+  resource events yet. Use the [app-sdk runnable adapter](#retaining-app-sdk-watchers-during-migration)
+  to retain them, or explicitly leave them unwired with `TODO(resourcebus)` for a native
+  port and record what the app loses.
 - **`operator`**, `k8s/cache`, `k8s/apiserver` and `plugin/httpadapter`.
 - **CRD registration** (`resource.Manager`) and CRD output.
 - **AppManifest v1alpha1.** v1alpha2 is the only manifest version.

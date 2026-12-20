@@ -148,7 +148,7 @@ func newAppSDKSource() *source {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: guide}
 	}
 	const (
-		noEvents    = "v3 delivers no resource events yet. Port only if the app can do without it: leave it unwired with a `TODO(resourcebus)` comment, and say in the plan what the app loses."
+		noEvents    = "Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses."
 		noOperator  = "The app runs its own operator or informers, which v3 does not have."
 		restConfig  = "Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`."
 		noApp       = "There is no `app.App` in v3: construct the dependencies and handlers, then call `plugin.Run`."
@@ -181,7 +181,7 @@ func newAppSDKSource() *source {
 		moved("/metrics", "/metrics", "#imports"),
 		rule(p+"/operator/...", ActionDrop, "Watchers and reconcilers: "+noEvents, "#not-in-v3"),
 		moved("/plugin", "/plugin", "#imports"),
-		rule(p+"/plugin/appadapter", ActionManual, noApp, "#what-changes"),
+		rule(p+"/plugin/appadapter", ActionManual, "Keep app-sdk appadapter.Handlers and appadapter.Runnable for an incremental migration that retains the configured App. For a fully native port, construct native handlers and runnables instead.", "#retaining-app-sdk-watchers-during-migration"),
 		moved("/plugin/genproto/grafana/plugin/v3", "/genproto/v3/plugin", "#imports"),
 		rule(p+"/plugin/httpadapter", ActionMissing, "Serve the `http.Handler` as a route with `routes.NewHandler`.", "#not-in-v3"),
 		moved("/resource", "/resource", "#objects-and-metadata"),
