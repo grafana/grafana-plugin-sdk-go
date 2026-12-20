@@ -10,8 +10,8 @@ import (
 	"github.com/grafana/authlib/types"
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
@@ -42,7 +42,7 @@ func (c Config) Validate() error {
 
 // New constructs the app for in-process tests without launch inputs.
 func New() (plugin.RunOpts, error) {
-	cfg, _, err := pluginconfig.Load[Config](pluginconfig.Sources{Lookup: func(string) (string, bool) { return "", false }})
+	cfg, err := pluginconfig.Defaults[Config]()
 	if err != nil {
 		return plugin.RunOpts{}, err
 	}

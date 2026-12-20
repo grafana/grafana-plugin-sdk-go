@@ -34,6 +34,29 @@ has no settings. See the [test app](../testapp/pkg/testapp/app.go) for a complet
 Process settings apply to all tenants and change on restart. Continue to use the
 request's resource for per-tenant app and datasource settings.
 
+## Load settings outside plugin.Run
+
+Tests, tools and in-process hosts can import
+`github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig` and load the same struct
+before calling the constructor directly.
+
+```go
+cfg, err := pluginconfig.Load[Config](pluginconfig.Sources{
+    File: "custom.ini",
+    Args: []string{"cfg:app.cache.ttl=20m"},
+})
+if err != nil {
+    return plugin.RunOpts{}, err
+}
+return New(cfg)
+```
+
+Use `pluginconfig.Sources{}` for field defaults and environment overrides.
+Set `Sources.Lookup` to supply your own environment. For tests that need only
+field defaults, use `pluginconfig.Defaults[Config]()`. Both functions run validation,
+so required fields still need values. Loading checks shared SDK settings without
+installing them. Only `plugin.Run` applies them for the lifetime of the process.
+
 ## Set values
 
 Pass a plugin-specific INI file with `--config=custom.ini`. The SDK reads a file
