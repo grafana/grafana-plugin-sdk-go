@@ -609,6 +609,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/metrics
 github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CallRouteHandlerFunc
 	CheckHealthHandlerFunc
+	ConfigureDefaults	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)
 	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	Handlers
 	Instance
