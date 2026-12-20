@@ -57,7 +57,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| Installed app settings | Use `plugin.DeriveSettingsFromPluginJSON(reader, paths)` instead of `routes.FillLegacySettingsOperationIDs`. Regenerate clients for proxy routes whose positional parameters now use the names in `plugin.json`. | pending |
+| Installed app settings | Use `plugin.DeriveSettingsFromPluginJSON(reader, paths)` instead of `routes.FillLegacySettingsOperationIDs`. Regenerate clients for proxy routes whose positional parameters now use the names in `plugin.json`. | `8bef8a74` |
 | Settings conversion and schema collisions | Set operation IDs during manifest conversion and remove `BuildOptions.LegacyAppSettings`. Rename custom schemas that would shadow app settings schemas. | `ee34ea84` |
 | Generated resource and proxy IDs from `plugin.json` | Regenerate the manifest and any clients that use operation IDs. IDs now use the subresource, HTTP method and path, such as `resourcesGetPath`. | `1502c685` |
 | Custom operations without `operationId` | Set a nonempty `operationId` on each method. OpenAPI builds reject missing IDs or report and skip the method in partial builds. | `a64a0503` |
