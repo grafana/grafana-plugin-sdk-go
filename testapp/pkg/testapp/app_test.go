@@ -52,16 +52,16 @@ func serve(t *testing.T) clients {
 	return serveWithOptions(t, newConfig(t))
 }
 
-func newConfig(t *testing.T) plugin.RunOpts {
-	t.Helper()
+func newConfig(tb testing.TB) plugin.RunOpts {
+	tb.Helper()
 	config, err := plugin.ConfigureDefaults(Configure)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, config.Close()) })
+	require.NoError(tb, err)
+	tb.Cleanup(func() { require.NoError(tb, config.Close()) })
 	return config
 }
 
-func serveWithOptions(t *testing.T, setup plugin.RunOpts) clients {
-	t.Helper()
+func serveWithOptions(tb testing.TB, setup plugin.RunOpts) clients {
+	tb.Helper()
 
 	plugins := grpcplugin.NewPluginSet(setup.Handlers.Admission, setup.Handlers.Conversion, setup.Handlers.CallRoute, setup.Handlers.QueryChunkedData, grpcplugin.NewHealthHandler(setup.Handlers.CheckHealth.CheckHealth, setup.Healthy), grpcplugin.NewMetricsHandler(), auth.Settings{InsecureSkipAuthentication: true}, "")
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
@@ -70,21 +70,21 @@ func serveWithOptions(t *testing.T, setup plugin.RunOpts) clients {
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
 	)
 	for _, p := range plugins {
-		require.NoError(t, p.(goplugin.GRPCPlugin).GRPCServer(nil, server))
+		require.NoError(tb, p.(goplugin.GRPCPlugin).GRPCServer(nil, server))
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	go func() { _ = server.Serve(listener) }()
-	t.Cleanup(server.Stop)
+	tb.Cleanup(server.Stop)
 
 	conn, err := grpc.NewClient(listener.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
+	require.NoError(tb, err)
+	tb.Cleanup(func() { _ = conn.Close() })
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key}, (&jose.SignerOptions{}).WithType("at+jwt"))
-	require.NoError(t, err)
+	require.NoError(tb, err)
 
 	return clients{
 		admission:  pluginproto.NewAdmissionServiceClient(conn),

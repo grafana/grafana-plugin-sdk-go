@@ -154,6 +154,9 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 			api.(*codegen.SimpleManifest).Group = api.Properties().FullGroup
 		}
 	}
+	if err := attachConversions(document, apis); err != nil {
+		return cue.Value{}, nil, fmt.Errorf("plugin manifest %q conversions: %w", selector, err)
+	}
 	return document, apis, nil
 }
 
@@ -217,8 +220,8 @@ func pluginSpecJSON(value cue.Value, apis, access, roles jsontext.Value) (jsonte
 		name := fields.Selector().Unquoted()
 		var raw jsontext.Value
 		switch name {
-		case "config":
-			// A build-time declaration can contain non-concrete types and defaults.
+		case "config", "conversions":
+			// Settings generate Go config. Conversion rules live on the groups.
 			continue
 		case "apis":
 			raw = apis

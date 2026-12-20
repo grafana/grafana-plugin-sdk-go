@@ -1,0 +1,227 @@
+// Package conversion compiles declarative object conversions for Grafana and plugin tests.
+// Import it in tests to exercise the same rules without a running plugin.
+package conversion
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+)
+
+type pair struct{ kind, source, target string }
+type transform = func(context.Context, map[string]any) (map[string]any, error)
+
+// Converter holds the compiled rules for one group revision. It is safe for concurrent use.
+type Converter struct {
+	group   string
+	targets map[string]map[string]bool
+	rules   map[pair]transform
+	backend pluginproto.ConversionServiceServer
+}
+
+var _ pluginproto.ConversionServiceServer = (*Converter)(nil)
+
+// New compiles a group revision. The backend may be nil for local conversions.
+// A shared backend must support concurrent calls.
+func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer) (*Converter, error) {
+	if err := group.Validate(); err != nil {
+		return nil, err
+	}
+	c := &Converter{group: group.Group, backend: backend, rules: make(map[pair]transform), targets: make(map[string]map[string]bool)}
+	for _, v := range group.Versions {
+		if v.Rewrite != "" {
+			continue
+		}
+		c.targets[v.Name] = map[string]bool{}
+		for name := range v.Kinds {
+			c.targets[v.Name][name] = true
+		}
+	}
+	for name, k := range group.Kinds {
+		for _, rule := range k.Conversions {
+			key := pair{name, rule.Source, rule.Target}
+			if rule.Engine == "plugin" {
+				c.rules[key] = nil
+				continue
+			}
+			src := kindSchema(group, name, rule.Source)
+			dst := kindSchema(group, name, rule.Target)
+			fn, err := compileRisor(rule.Script, group.Group, key, src, dst)
+			if err != nil {
+				return nil, fmt.Errorf("conversion %s %s to %s: %w", name, rule.Source, rule.Target, err)
+			}
+			c.rules[key] = fn
+		}
+	}
+	return c, nil
+}
+
+func kindSchema(group app.GroupDefinition, kind, version string) *app.VersionSchema {
+	for _, v := range group.Versions {
+		if v.Name == version && v.Rewrite == "" {
+			return v.Kinds[kind].Schema
+		}
+	}
+	return nil
+}
+
+// lookup returns a local transform, or nil for backend and automatic conversions.
+func (c *Converter) lookup(kind, source, target string) transform {
+	return c.rules[pair{kind, source, target}]
+}
+
+// usesPlugin reports whether a pair selects a plugin callback. An exact rule
+// takes precedence over a kind default. Identical versions require no work.
+func (c *Converter) usesPlugin(kind, source, target string) bool {
+	if source == target || source == "" || target == "" {
+		return false
+	}
+	if fn, ok := c.rules[pair{kind, source, target}]; ok {
+		return fn == nil
+	}
+	_, ok := c.rules[pair{kind: kind}]
+	return ok
+}
+
+// ConvertObjects converts one kind to a single target version. It calls the
+// backend once for the subset that needs it and preserves request order.
+// The host is responsible for restoring stored metadata.
+func (c *Converter) ConvertObjects(ctx context.Context, req *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	target := req.GetTarget()
+	kind, version := target.GetKind(), target.GetVersion()
+	if target.GetGroup() != c.group || !c.targets[version][kind] {
+		return nil, fmt.Errorf("unknown conversion target %s/%s %s", target.GetGroup(), version, kind)
+	}
+	objects := req.GetObjects()
+	result := make([]*pluginproto.ConvertObjectsResponse_Object, len(objects))
+	var indices []int
+	var pending [][]byte
+	for i, raw := range objects {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var header struct {
+			APIVersion string `json:"apiVersion"`
+			Kind       string `json:"kind"`
+		}
+		if err := json.Unmarshal(raw, &header); err != nil {
+			return nil, fmt.Errorf("objects[%d]: %w", i, err)
+		}
+		group, source, ok := strings.Cut(header.APIVersion, "/")
+		if !ok || source == "" || strings.Contains(source, "/") || group != c.group || header.Kind != kind {
+			return nil, fmt.Errorf("objects[%d]: expected a version of %s/%s, got %q %q", i, c.group, kind, header.APIVersion, header.Kind)
+		}
+		if c.usesPlugin(kind, source, version) {
+			indices = append(indices, i)
+			pending = append(pending, raw)
+			continue
+		}
+		if source != version {
+			data, err := c.convertLocal(ctx, raw, pair{kind, source, version})
+			if err != nil {
+				return nil, fmt.Errorf("objects[%d]: convert %s from %s to %s: %w", i, kind, source, version, err)
+			}
+			raw = data
+		}
+		result[i] = pluginproto.ConvertObjectsResponse_Object_builder{Raw: raw}.Build()
+	}
+	response := pluginproto.ConvertObjectsResponse_builder{Uid: new(req.GetUid())}
+	if len(pending) == 0 {
+		response.Converted = result
+		return response.Build(), nil
+	}
+	return c.finishBatch(ctx, req, pending, indices, result)
+}
+
+func (c *Converter) finishBatch(ctx context.Context, req *pluginproto.ConvertObjectsRequest, pending [][]byte, indices []int, result []*pluginproto.ConvertObjectsResponse_Object) (*pluginproto.ConvertObjectsResponse, error) {
+	target := req.GetTarget()
+	response := pluginproto.ConvertObjectsResponse_builder{Uid: new(req.GetUid())}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	if c.backend == nil {
+		return nil, fmt.Errorf("conversion of %s to %s requires a plugin backend", target.GetKind(), target.GetVersion())
+	}
+	batch := pluginproto.ConvertObjectsRequest_builder{Target: target, Namespace: new(req.GetNamespace()), Uid: new(req.GetUid()), Objects: pending}.Build()
+	rsp, err := c.backend.ConvertObjects(ctx, batch)
+	if err != nil {
+		return nil, err
+	}
+	if rsp == nil {
+		return nil, fmt.Errorf("plugin returned no conversion response")
+	}
+	if status := rsp.GetError(); status != nil {
+		response.Error = status
+		return response.Build(), nil
+	}
+	converted := rsp.GetConverted()
+	if len(converted) != len(indices) {
+		return nil, fmt.Errorf("plugin returned %d converted objects for %d inputs", len(converted), len(indices))
+	}
+	for j, i := range indices {
+		if len(converted[j].GetRaw()) == 0 {
+			return nil, fmt.Errorf("objects[%d]: plugin returned an empty converted object", i)
+		}
+		result[i] = converted[j]
+	}
+	response.Converted = result
+	return response.Build(), nil
+}
+
+// Check numbers before passing them to Risor. Schema checks alone miss
+// integers in open fields such as metadata.
+var scriptNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(func(d *jsontext.Decoder, dst *any) error {
+	if d.PeekKind() != '0' {
+		return errors.ErrUnsupported
+	}
+	tok, err := d.ReadToken()
+	if err != nil {
+		return err
+	}
+	n, err := tok.Float()
+	if err != nil {
+		return err
+	}
+	if n >= 1<<53 || n <= -(1<<53) {
+		return fmt.Errorf("number %s is outside the safe integer range for Risor", tok)
+	}
+	*dst = n
+	return nil
+}))
+
+// Grafana's serializer already has decoded objects. An in-process path could
+// skip this JSON decode and the result encode for local transforms.
+func (c *Converter) convertLocal(ctx context.Context, raw []byte, key pair) ([]byte, error) {
+	if fn := c.lookup(key.kind, key.source, key.target); fn != nil {
+		var object map[string]any
+		if err := json.Unmarshal(raw, &object, scriptNumbers); err != nil {
+			return nil, err
+		}
+		out, err := fn(ctx, object)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(out)
+	}
+	// Preserve numeric precision when only the version changes.
+	var object map[string]jsontext.Value
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return nil, err
+	}
+	version, err := json.Marshal(c.group + "/" + key.target)
+	if err != nil {
+		return nil, err
+	}
+	object["apiVersion"] = version
+	return json.Marshal(object)
+}

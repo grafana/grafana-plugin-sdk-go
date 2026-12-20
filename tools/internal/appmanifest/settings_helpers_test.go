@@ -11,11 +11,8 @@ func settingsAPI(id string) app.GroupDefinition {
 	if err != nil {
 		panic(err)
 	}
-	return app.GroupDefinition{Group: id, PreferredVersion: "v0alpha1", Versions: []app.ManifestVersion{{
-		Name: "v0alpha1", Served: true, Kinds: []app.ManifestVersionKind{{
-			Kind: app.SettingsKind, Plural: "Settings", Resource: "app", Scope: "Namespaced", Schema: schema,
-			Health: &app.ManifestVersionKindHealth{Endpoint: new(true)},
-		}},
+	return app.GroupDefinition{Group: id, Kinds: map[string]app.KindDefinition{app.SettingsKind: {Plural: "Settings", Resource: "app", Namespaced: true}}, PreferredVersion: "v0alpha1", Versions: []app.ManifestVersion{{
+		Name: "v0alpha1", Served: true, Kinds: map[string]app.ManifestVersionKind{app.SettingsKind: {Schema: schema, Health: &app.ManifestVersionKindHealth{Endpoint: new(true)}}},
 	}}}
 }
 

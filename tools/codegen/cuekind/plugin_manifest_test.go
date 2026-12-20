@@ -322,10 +322,10 @@ func TestDataSourceKindConstraints(t *testing.T) {
 			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 			require.NoError(t, err)
 			if tc.kind == "DataSource" {
-				kind := manifest.APIs[0].Versions[0].Kinds[0]
+				kind := manifest.APIs[0].Kinds[tc.kind]
 				require.Equal(t, "DataSources", kind.Plural)
 				require.Equal(t, "datasources", kind.Resource)
-				require.Equal(t, "Namespaced", kind.Scope)
+				require.Equal(t, true, kind.Namespaced)
 			}
 		})
 	}
@@ -460,7 +460,7 @@ func TestDataSourceSpec(t *testing.T) {
 			require.NoError(t, err)
 			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 			require.NoError(t, err)
-			components, err := openapi.Components(manifest.APIs[0].Versions[0].Kinds[0].Schema)
+			components, err := openapi.Components(manifest.APIs[0].Versions[0].Kinds["DataSource"].Schema)
 			require.NoError(t, err)
 			spec := components.Schemas["spec"].Value
 			require.ElementsMatch(t, []string{"title", "jsonData"}, spec.Required)

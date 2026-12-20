@@ -58,6 +58,36 @@ groupDefinition: {
 		#ManifestVersionKindQuery: {
 			endpoint?: bool | *true
 		}
+		// Shared properties for every version of a kind.
+		#KindDefinition: {
+			plural:       string
+			resource:     string
+			namespaced:   bool
+			// userReadable controls whether end users may get/list cluster-scoped resources of this kind.
+			// Only meaningful when namespaced is false; for namespaced kinds the field is ignored.
+			userReadable?: bool | *false
+			// folderScoped controls whether resources of this kind are scoped to folders.
+			// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
+			// Defaults to true (folder-scoped).
+			folderScoped?: bool | *true
+			admission?:    #AdmissionCapabilities
+			// fixedNames are names of objects of this kind that are never stored: the app
+			// answers requests for them itself. A route at exactly <plural>/<name> is
+			// allowed for each.
+			fixedNames?: [...string]
+			// namingStrategy declares what the name of an object of this kind means, and that
+			// access to the object follows from it.
+			namingStrategy?: #ManifestVersionKindNamingStrategy
+			conversions?: [...#ObjectConversion]
+		}
+		// A plugin rule without source and target is the default for this kind.
+		#ObjectConversion: {
+			source?:      string
+			target?:      string
+			description?: string
+			engine:       string
+			script?:      string
+		}
 		#ManifestVersionKindHealth: {
 			endpoint?: bool | *true
 			// Details contains HealthCheckDetails and its referenced OpenAPI schemas.
@@ -101,54 +131,22 @@ groupDefinition: {
 			extensions?: #ManifestVersionKindExtensions
 		}
 
-		#ManifestVersionKind: S={
+		#ManifestVersionKind: {
 			#KindCapabilities
 
-			// Kind is the name of the kind. This should begin with a capital letter and be CamelCased
-			kind: string
-			// Plural is the human readable plural version of `kind`. This is optional and defaults to the kind + "s" if not present.
-			plural?: string
-			// Resource is the lowercase plural used as the resource in the k8s GroupVersionResource URL.
-			// This is optional and defaults to the lowercase of plural if not present.
-			resource?: string
-			// Namespaced determines whether objects belong to a namespace. This field must be the same for all versions of the kind.
-			// Different values will result in an error or undefined behavior.
-			namespaced: bool | *true
-			// userReadable controls whether end users may get/list cluster-scoped resources of this kind.
-			// Only meaningful when namespaced is false; for namespaced kinds the field is ignored.
-			userReadable?: bool | *false
-			// folderScoped controls whether resources of this kind are scoped to folders.
-			// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
-			// Defaults to true (folder-scoped).
-			folderScoped?: bool | *true
-			admission?:    #AdmissionCapabilities
 			// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
-			// It must contain a key named the same as the `kind` field of the Kind.
+			// It must contain an entry matching the kind name.
 			// Other fields may be present to be referenced by $ref tags in a schema,
 			// and references should lead with '#/components/schemas/' just as they would in a standard OpenAPI document.
 			// If route responses in the `routes` section reference a definition in '#/components/schemas',
 			// that schema definition must exist in this section.
-			schemas: #ManifestVersionKindSchema & {
-				// The schema must contain an object for the kind. All other top-level fields can be referenced by the kind schema
-				[S.kind]: _
-			}
+			schemas: #ManifestVersionKindSchema
 			// Health controls the health endpoint and its details schema.
 			health?: #ManifestVersionKindHealth
 			// Query enables the datasource query subresource.
 			query?: #ManifestVersionKindQuery
 			secure?: [...#SecureValue]
 			additionalPrinterColumns?: [...#AdditionalPrinterColumns]
-			// fixedNames are names of objects of this kind that are never stored: the app
-			// answers requests for them itself. A route at exactly <plural>/<name> is
-			// allowed for each.
-			fixedNames?: [...string]
-			// namingStrategy declares what the name of an object of this kind means, and that
-			// access to the object follows from it.
-			namingStrategy?: #ManifestVersionKindNamingStrategy
-			// Conversion indicates whether this kind supports custom conversion behavior exposed by the Convert method in the App.
-			// It may not prevent automatic conversion behavior between versions of the kind when set to false.
-			// This field should be the same for all versions of the kind. Different values will result in an error or undefined behavior.
-			conversion?: bool | *false
 			// Routes is a map of subresource route path to spec3.PathProps description of the route.
 			// Currently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.
 			// Invalid payloads will not be parsed correctly and may cause undefined behavior.
@@ -258,10 +256,10 @@ groupDefinition: {
 			// Served dictates whether this version is served by the API server.
 			// A version cannot be removed from a manifest until it is no longer served.
 			served?: bool | *true
-			// Kinds is a list of all the kinds served in this version.
+			// Kinds maps names to the capabilities served in this version.
 			// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
 			// or newly added (and didn't exist for older versions).
-			kinds?: [...#ManifestVersionKind]
+			kinds?: {[string]: #ManifestVersionKind}
 			// Define custom routes (cluster, namespaced, and sub-resources) and additional schemas
 			openapi?: #ManifestVersionOpenAPI
 		}
@@ -274,6 +272,8 @@ groupDefinition: {
 			}
 			// Versions is the list of versions for this manifest, in order.
 			versions: [...#ManifestVersion]
+			// Properties shared across all versions of each kind.
+			kinds?: {[string]: #KindDefinition}
 			// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 			preferredVersion?: string
 		}

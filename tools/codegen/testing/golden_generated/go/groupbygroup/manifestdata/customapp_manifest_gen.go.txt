@@ -28,14 +28,9 @@ var appManifestData = sdkapp.GroupDefinition{
 		{
 			Name:   "v0-0",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "CustomKind",
-					Plural:     "CustomKinds",
-					Resource:   "customkinds",
-					Scope:      "Namespaced",
-					Conversion: false,
-					Schema:     &versionSchemaCustomKindv0_0,
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"CustomKind": {
+					Schema: &versionSchemaCustomKindv0_0,
 				},
 			},
 		},
@@ -43,16 +38,18 @@ var appManifestData = sdkapp.GroupDefinition{
 		{
 			Name:   "v1-0",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "CustomKind",
-					Plural:     "CustomKinds",
-					Resource:   "customkinds",
-					Scope:      "Namespaced",
-					Conversion: false,
-					Schema:     &versionSchemaCustomKindv1_0,
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"CustomKind": {
+					Schema: &versionSchemaCustomKindv1_0,
 				},
 			},
+		},
+	},
+	Kinds: map[string]sdkapp.KindDefinition{
+		"CustomKind": {
+			Plural:     "CustomKinds",
+			Resource:   "customkinds",
+			Namespaced: true,
 		},
 	},
 }

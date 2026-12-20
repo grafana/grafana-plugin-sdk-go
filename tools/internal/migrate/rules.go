@@ -254,6 +254,8 @@ func newAppSDKSource() *source {
 		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use app.ManifestVersion.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestOperatorInfo", ActionStay, noOperator, "#not-in-v3"),
 		rule(p+"/app.ManifestOperatorWebhookProperties", ActionStay, noOperator, "#not-in-v3"),
+		rule(p+"/app.ManifestKind", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.ManifestVersionKind in ManifestVersion.Kinds. Both maps use the kind name as key.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestKindVersion", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.ManifestVersionKind in ManifestVersion.Kinds. Both maps use the kind name as key.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestData", ActionManual, "Use app.GroupDefinition for API data; move roles and bindings into PluginManifest.Roles.Declare and .Bindings, and extra permissions into Access.Kinds and .Delegated with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRole.Routes", ActionManual, "Declare route authz resource/subresource/verb requirements and grant matching kind permissions; role route lists are unsupported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRoleBindings.Additional", ActionManual, "Additional role bindings are deferred; only viewer, editor and admin bindings are supported.", "#api-definitions-and-legacy-manifests"),

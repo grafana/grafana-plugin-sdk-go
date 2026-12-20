@@ -24,6 +24,51 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 		Group:    s.Group,
 		Versions: make([]sdkapp.ManifestVersion, len(s.Versions)),
 	}
+	if len(s.Kinds) > 0 {
+		data.Kinds = make(map[string]sdkapp.KindDefinition, len(s.Kinds))
+	}
+	for name, kind := range s.Kinds {
+		d := sdkapp.KindDefinition{Plural: kind.Plural, Resource: kind.Resource, Namespaced: kind.Namespaced}
+		if d.Resource == "" {
+			d.Resource = strings.ToLower(d.Plural)
+		}
+		for _, rule := range kind.Conversions {
+			if (rule.Source == nil) != (rule.Target == nil) || (rule.Source != nil && (*rule.Source == "" || *rule.Target == "")) {
+				return sdkapp.GroupDefinition{}, fmt.Errorf("conversion %s requires both source and target or neither", name)
+			}
+			if rule.Engine == "plugin" && rule.Script != nil {
+				return sdkapp.GroupDefinition{}, fmt.Errorf("plugin conversion %s forbids script", name)
+			}
+			d.Conversions = append(d.Conversions, sdkapp.ObjectConversion{Source: stringValue(rule.Source), Target: stringValue(rule.Target), Engine: rule.Engine, Description: stringValue(rule.Description), Script: stringValue(rule.Script)})
+		}
+		if kind.UserReadable != nil {
+			d.UserReadable = *kind.UserReadable
+		}
+		d.FolderScoped = kind.FolderScoped
+		d.FixedNames = slices.Clone(kind.FixedNames)
+		d.NamingStrategy = namingStrategyToGroupDefinition(kind.NamingStrategy)
+		if kind.Admission != nil {
+			adm := sdkapp.AdmissionCapabilities{}
+			if kind.Admission.Validation != nil {
+				adm.Validation = &sdkapp.ValidationCapability{
+					Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Validation.Operations)),
+				}
+				for oidx, op := range kind.Admission.Validation.Operations {
+					adm.Validation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
+				}
+			}
+			if kind.Admission.Mutation != nil {
+				adm.Mutation = &sdkapp.MutationCapability{
+					Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Mutation.Operations)),
+				}
+				for oidx, op := range kind.Admission.Mutation.Operations {
+					adm.Mutation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
+				}
+			}
+			d.Admission = &adm
+		}
+		data.Kinds[name] = d
+	}
 	if s.Embed != nil {
 		data.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(s.Embed))
 		for r, embed := range s.Embed {
@@ -35,7 +80,7 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 		v := sdkapp.ManifestVersion{
 			Name:   version.Name,
 			Served: true,
-			Kinds:  make([]sdkapp.ManifestVersionKind, len(version.Kinds)),
+			Kinds:  make(map[string]sdkapp.ManifestVersionKind, len(version.Kinds)),
 		}
 		if version.Rewrite != nil {
 			if version.Served != nil || len(version.Kinds) > 0 || version.Openapi != nil {
@@ -51,21 +96,8 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 			v.Served = *version.Served
 		}
 
-		for kidx, kind := range version.Kinds {
-			k := sdkapp.ManifestVersionKind{
-				Kind:             kind.Kind,
-				Plural:           kind.Kind + "s",
-				Resource:         strings.ToLower(kind.Kind) + "s",
-				SelectableFields: kind.SelectableFields,
-				Scope:            "Namespaced",
-			}
-			if !kind.Namespaced {
-				k.Scope = "Cluster"
-			}
-			if kind.UserReadable != nil {
-				k.UserReadable = *kind.UserReadable
-			}
-			k.FolderScoped = kind.FolderScoped
+		for name, kind := range version.Kinds {
+			k := sdkapp.ManifestVersionKind{SelectableFields: kind.SelectableFields}
 			if kind.Query != nil {
 				k.Query = &sdkapp.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
 			}
@@ -75,45 +107,12 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 					var err error
 					k.Health.Details, err = sdkapp.VersionSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
 					if err != nil {
-						return sdkapp.GroupDefinition{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
+						return sdkapp.GroupDefinition{}, fmt.Errorf("health.details for %s: %w", name, err)
 					}
 				}
 			}
 			if kind.Storage != nil {
 				k.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
-			}
-			k.FixedNames = slices.Clone(kind.FixedNames)
-			k.NamingStrategy = namingStrategyToGroupDefinition(kind.NamingStrategy)
-			if kind.Plural != nil {
-				k.Plural = capitalize(*kind.Plural)
-				k.Resource = strings.ToLower(*kind.Plural)
-			}
-			if kind.Resource != nil {
-				k.Resource = *kind.Resource
-			}
-			if kind.Conversion != nil {
-				k.Conversion = *kind.Conversion
-			}
-			// Admission
-			if kind.Admission != nil {
-				adm := sdkapp.AdmissionCapabilities{}
-				if kind.Admission.Validation != nil {
-					adm.Validation = &sdkapp.ValidationCapability{
-						Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Validation.Operations)),
-					}
-					for oidx, op := range kind.Admission.Validation.Operations {
-						adm.Validation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
-					}
-				}
-				if kind.Admission.Mutation != nil {
-					adm.Mutation = &sdkapp.MutationCapability{
-						Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Mutation.Operations)),
-					}
-					for oidx, op := range kind.Admission.Mutation.Operations {
-						adm.Mutation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
-					}
-				}
-				k.Admission = &adm
 			}
 			// PrinterColumns
 			if kind.AdditionalPrinterColumns != nil {
@@ -218,12 +217,12 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 			if kind.Schemas != nil {
 				toParse := make(map[string]any)
 				maps.Copy(toParse, kind.Schemas)
-				if _, ok := toParse[kind.Kind]; !ok && len(toParse) > 0 {
-					return sdkapp.GroupDefinition{}, fmt.Errorf("schemas for %v must contain an entry named '%v'", kind.Kind, kind.Kind)
+				if _, ok := toParse[name]; !ok && len(toParse) > 0 {
+					return sdkapp.GroupDefinition{}, fmt.Errorf("schemas for %v must contain an entry named '%v'", name, name)
 				}
 
 				var err error
-				k.Schema, err = sdkapp.VersionSchemaFromMap(toParse, k.Kind)
+				k.Schema, err = sdkapp.VersionSchemaFromMap(toParse, name)
 				if err != nil {
 					return sdkapp.GroupDefinition{}, err
 				}
@@ -240,7 +239,7 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 					return sdkapp.GroupDefinition{}, err
 				}
 			}
-			v.Kinds[kidx] = k
+			v.Kinds[name] = k
 		}
 
 		if version.Openapi != nil {
@@ -274,6 +273,41 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 		Group:    data.Group,
 		Versions: make([]ManifestVersion, 0),
 	}
+	if len(data.Kinds) > 0 {
+		manifestSpec.Kinds = make(map[string]KindDefinition, len(data.Kinds))
+	}
+	for name, kind := range data.Kinds {
+		d := KindDefinition{Plural: kind.Plural, Resource: kind.Resource, Namespaced: kind.Namespaced}
+		for _, rule := range kind.Conversions {
+			d.Conversions = append(d.Conversions, ObjectConversion{Source: optionalString(rule.Source), Target: optionalString(rule.Target), Engine: rule.Engine, Description: optionalString(rule.Description), Script: optionalString(rule.Script)})
+		}
+		if kind.UserReadable {
+			d.UserReadable = new(true)
+		}
+		d.FolderScoped = kind.FolderScoped
+		d.FixedNames = slices.Clone(kind.FixedNames)
+		d.NamingStrategy = namingStrategyFromGroupDefinition(kind.NamingStrategy)
+		if kind.Admission != nil {
+			d.Admission = &AdmissionCapabilities{}
+			if kind.Admission.Mutation != nil {
+				d.Admission.Mutation = &MutationCapability{
+					Operations: make([]AdmissionOperation, len(kind.Admission.Mutation.Operations)),
+				}
+				for i := 0; i < len(kind.Admission.Mutation.Operations); i++ {
+					d.Admission.Mutation.Operations[i] = AdmissionOperation(kind.Admission.Mutation.Operations[i])
+				}
+			}
+			if kind.Admission.Validation != nil {
+				d.Admission.Validation = &ValidationCapability{
+					Operations: make([]AdmissionOperation, len(kind.Admission.Validation.Operations)),
+				}
+				for i := 0; i < len(kind.Admission.Validation.Operations); i++ {
+					d.Admission.Validation.Operations[i] = AdmissionOperation(kind.Admission.Validation.Operations[i])
+				}
+			}
+		}
+		manifestSpec.Kinds[name] = d
+	}
 	if data.Embed != nil {
 		manifestSpec.Embed = make(map[string]ResourceEmbed, len(data.Embed))
 		for r, embed := range data.Embed {
@@ -292,17 +326,10 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 		ver := ManifestVersion{
 			Name:   version.Name,
 			Served: &version.Served,
-			Kinds:  make([]ManifestVersionKind, 0),
+			Kinds:  make(map[string]ManifestVersionKind, len(version.Kinds)),
 		}
-		for _, kind := range version.Kinds {
-			k := ManifestVersionKind{
-				Kind:             kind.Kind,
-				Namespaced:       kind.Scope != "Cluster",
-				SelectableFields: kind.SelectableFields,
-				Conversion:       &kind.Conversion,
-				UserReadable:     &kind.UserReadable,
-				FolderScoped:     kind.FolderScoped,
-			}
+		for name, kind := range version.Kinds {
+			k := ManifestVersionKind{SelectableFields: kind.SelectableFields}
 			if kind.Query != nil {
 				endpoint := kind.Query.Endpoint
 				if endpoint == nil {
@@ -324,35 +351,8 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 			if kind.Storage != nil {
 				k.Storage = &ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
 			}
-			k.FixedNames = slices.Clone(kind.FixedNames)
-			k.NamingStrategy = namingStrategyFromGroupDefinition(kind.NamingStrategy)
 			if kind.Schema != nil {
 				k.Schemas = kind.Schema.AsOpenAPI3SchemasMap()
-			}
-			if kind.Plural != "" {
-				k.Plural = &kind.Plural
-			}
-			if kind.Resource != "" {
-				k.Resource = &kind.Resource
-			}
-			if kind.Admission != nil {
-				k.Admission = &AdmissionCapabilities{}
-				if kind.Admission.Mutation != nil {
-					k.Admission.Mutation = &MutationCapability{
-						Operations: make([]AdmissionOperation, len(kind.Admission.Mutation.Operations)),
-					}
-					for i := 0; i < len(kind.Admission.Mutation.Operations); i++ {
-						k.Admission.Mutation.Operations[i] = AdmissionOperation(kind.Admission.Mutation.Operations[i])
-					}
-				}
-				if kind.Admission.Validation != nil {
-					k.Admission.Validation = &ValidationCapability{
-						Operations: make([]AdmissionOperation, len(kind.Admission.Validation.Operations)),
-					}
-					for i := 0; i < len(kind.Admission.Validation.Operations); i++ {
-						k.Admission.Validation.Operations[i] = AdmissionOperation(kind.Admission.Validation.Operations[i])
-					}
-				}
 			}
 			if len(kind.AdditionalPrinterColumns) > 0 {
 				k.AdditionalPrinterColumns = make([]AdditionalPrinterColumns, len(kind.AdditionalPrinterColumns))
@@ -450,7 +450,7 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 					k.Routes[path] = kind.Routes[path]
 				}
 			}
-			ver.Kinds = append(ver.Kinds, k)
+			ver.Kinds[name] = k
 		}
 		if !version.OpenAPI.IsZero() {
 			raw, err := json.Marshal(version.OpenAPI, jsonv1.DefaultOptionsV1())
@@ -482,14 +482,6 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 		manifestSpec.Versions = append(manifestSpec.Versions, ver)
 	}
 	return &manifestSpec, nil
-}
-
-// capitalize upper-cases the first letter of s, as Plural is the capitalized form of the resource name
-func capitalize(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 func namingStrategyToGroupDefinition(in *ManifestVersionKindNamingStrategy) *sdkapp.ManifestKindNamingStrategy {
@@ -529,3 +521,16 @@ func namingStrategyFromGroupDefinition(in *sdkapp.ManifestKindNamingStrategy) *M
 }
 
 // kindPermissionsToGroupDefinition converts spec kind permissions to sdkapp.KindPermission, keeping a nil list nil.
+
+func optionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+func stringValue(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

@@ -144,13 +144,13 @@ VendorExtensible: spec.VendorExtensible{
 },{{ end }}{{ end }}
 
 {{- if .HasVersionSchemas }}
-var ({{ range .ManifestData.Versions }}{{$v:=.}}{{ range .Kinds }}{{ if .Schema }}
-    rawSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Schema}})
-    versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} sdkapp.VersionSchema
-    _ = json.Unmarshal(rawSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, &versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
-    rawHealthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Health.Details}})
-    healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}} sdkapp.VersionSchema
-    _ = json.Unmarshal(rawHealthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, &healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
+var ({{ range .ManifestData.Versions }}{{$v:=.}}{{ range $name, $kind := .Kinds }}{{ if .Schema }}
+    rawSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Schema}})
+    versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}} sdkapp.VersionSchema
+    _ = json.Unmarshal(rawSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}}, &versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
+    rawHealthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}} = []byte({{$.ToJSONBacktickString .Health.Details}})
+    healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}} sdkapp.VersionSchema
+    _ = json.Unmarshal(rawHealthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}}, &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
 )
 {{- end }}
 
@@ -165,16 +165,10 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
             Name: "{{.Name}}",{{ if .Rewrite }}
             Rewrite: "{{.Rewrite}}",{{ end }}
             Served: {{.Served}},
-            Kinds: []sdkapp.ManifestVersionKind{ {{ range .Kinds }}
-            {
-                Kind: "{{.Kind}}",
-                Plural: "{{.Plural}}",
-                Resource: "{{.Resource}}",
-                Scope: "{{.Scope}}",
-                Conversion: {{.Conversion}}, {{ if .FolderScoped }}
-                FolderScoped: {{ goBoolPtr .FolderScoped }}, {{ end }}{{ if .Query }}
+            Kinds: map[string]sdkapp.ManifestVersionKind{ {{ range $name, $kind := .Kinds }}
+            {{ goString $name }}: { {{ if .Query }}
  Query: &sdkapp.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
- Health: &sdkapp.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}},{{ end }}},{{ end }}{{ if .Storage }}
+ Health: &sdkapp.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}},{{ end }}},{{ end }}{{ if .Storage }}
                 Storage: &sdkapp.ManifestVersionKindStorage{
                     ListKeys: {{ goBoolPtr .Storage.ListKeys }},
                 }, {{ end }}{{ if .Search }}
@@ -203,32 +197,10 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
                         Label: {{ goString .Extensions.UI.Label }},{{ end }}{{ if .Extensions.UI.LabelPlural }}
                         LabelPlural: {{ goString .Extensions.UI.LabelPlural }},{{ end }}
                     },{{ end }}
-                }, {{ end }}{{ if .Admission }}
-                Admission: &sdkapp.AdmissionCapabilities{
-                    {{ if .Admission.Validation }} Validation: &sdkapp.ValidationCapability{
-                        {{ if .Admission.Validation.Operations }} Operations: []sdkapp.AdmissionOperation{
-                        {{ range .Admission.Validation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
-                        {{ end }} }, {{ end }}
-                    }, {{ end }}
-                    {{ if .Admission.Mutation }} Mutation: &sdkapp.MutationCapability{
-                        {{ if .Admission.Mutation.Operations }} Operations: []sdkapp.AdmissionOperation{
-                        {{ range .Admission.Mutation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
-                        {{ end }} }, {{ end }}
-                    }, {{ end }}
                 }, {{ end }}{{ if .Schema }}
-                Schema: &versionSchema{{$.NameSuffix}}{{.Kind}}{{$.ToPackageName $v.Name}},{{end}}{{ if .SelectableFields }}
+                Schema: &versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $v.Name}},{{end}}{{ if .SelectableFields }}
                 SelectableFields: []string{ {{ range .SelectableFields }}
                     "{{.}}",{{ end }}
-                },{{end}}{{ if .FixedNames }}
-                FixedNames: []string{ {{ range .FixedNames }}
-                    {{ goString . }},{{ end }}
-                },{{end}}{{ if .NamingStrategy }}
-                NamingStrategy: &sdkapp.ManifestKindNamingStrategy{
-                    Mode: {{ goString .NamingStrategy.Mode }},{{ if .NamingStrategy.Owner }}
-                    Owner: &sdkapp.ManifestKindNamingStrategyOwner{
-                        Owners: []resource.Owner{ {{ range .NamingStrategy.Owner.Owners }}{{ goString (printf "%s" .) }}, {{ end }} },{{ if .NamingStrategy.Owner.AllowOrgAdmin }}
-                        AllowOrgAdmin: true,{{end}}
-                    },{{end}}
                 },{{end}}{{ if .SecureValues }}
                 SecureValues: []sdkapp.ManifestVersionKindSecureValue{ {{ range .SecureValues }}
                     {Key: {{ goString .Key }}, Description: {{ goString .Description }}},{{ end }}
@@ -279,5 +251,45 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
                 return openAPI
             }(),{{ end }}
         },
-        {{ end }} },
+        {{ end }} },{{ if .ManifestData.Kinds }}
+    Kinds: map[string]sdkapp.KindDefinition{ {{ range $name, $kind := .ManifestData.Kinds }}
+        {{ goString $name }}: {
+            Plural: {{ goString .Plural }},
+            Resource: {{ goString .Resource }},
+            Namespaced: {{ .Namespaced }},{{ if .FolderScoped }}
+            FolderScoped: {{ goBoolPtr .FolderScoped }},{{ end }}{{ if .UserReadable }}
+            UserReadable: true,{{end}}{{ if .Admission }}
+                Admission: &sdkapp.AdmissionCapabilities{
+                    {{ if .Admission.Validation }} Validation: &sdkapp.ValidationCapability{
+                        {{ if .Admission.Validation.Operations }} Operations: []sdkapp.AdmissionOperation{
+                        {{ range .Admission.Validation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
+                        {{ end }} }, {{ end }}
+                    }, {{ end }}
+                    {{ if .Admission.Mutation }} Mutation: &sdkapp.MutationCapability{
+                        {{ if .Admission.Mutation.Operations }} Operations: []sdkapp.AdmissionOperation{
+                        {{ range .Admission.Mutation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
+                        {{ end }} }, {{ end }}
+                    }, {{ end }}
+                }, {{ end }}{{ if .FixedNames }}
+                FixedNames: []string{ {{ range .FixedNames }}
+                    {{ goString . }},{{ end }}
+                },{{end}}{{ if .NamingStrategy }}
+                NamingStrategy: &sdkapp.ManifestKindNamingStrategy{
+                    Mode: {{ goString .NamingStrategy.Mode }},{{ if .NamingStrategy.Owner }}
+                    Owner: &sdkapp.ManifestKindNamingStrategyOwner{
+                        Owners: []resource.Owner{ {{ range .NamingStrategy.Owner.Owners }}{{ goString (printf "%s" .) }}, {{ end }} },{{ if .NamingStrategy.Owner.AllowOrgAdmin }}
+                        AllowOrgAdmin: true,{{end}}
+                    },{{end}}
+                },{{end}}{{ if .Conversions }}
+            Conversions: []sdkapp.ObjectConversion{ {{ range .Conversions }}
+            { {{- if .Source }}
+                Source: {{ goString .Source }},
+                Target: {{ goString .Target }},{{ end }}{{ if .Description }}
+                Description: {{ goString .Description }},{{ end }}
+                Engine: {{ goString .Engine }},{{ if .Script }}
+                Script: {{ goString .Script }},{{ end }}
+            },{{ end }}
+            },{{ end }}
+        },{{ end }}
+    },{{ end }}
 }

@@ -167,9 +167,9 @@ func TestImportAppExamplesBookmark(t *testing.T) {
 	require.Len(t, manifest.APIs, 2)
 	api := manifest.APIs[1]
 	require.Equal(t, "examplebookmarkapp.ext.grafana.app", api.Group)
-	require.Equal(t, "Bookmark", api.Versions[0].Kinds[0].Kind)
-	require.Equal(t, "Namespaced", api.Versions[0].Kinds[0].Scope)
-	require.Equal(t, new(false), api.Versions[0].Kinds[0].FolderScoped)
+	require.Contains(t, api.Versions[0].Kinds, "Bookmark")
+	require.Equal(t, true, api.Kinds["Bookmark"].Namespaced)
+	require.Equal(t, new(false), api.Kinds["Bookmark"].FolderScoped)
 	require.Len(t, manifest.Roles.Declare, 3)
 	require.Equal(t, api.Group, manifest.Roles.Declare["example-bookmark-app:reader"].Kinds[0].Group)
 	documents, err := appcompat.ExportAppManifests(manifest)

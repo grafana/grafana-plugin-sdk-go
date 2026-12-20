@@ -162,6 +162,8 @@ func TestConversion(t *testing.T) {
 	t.Run("bad requests", func(t *testing.T) {
 		for _, body := range []string{
 			`{"request": {"target": {"version": "v2"}, "objects": []}}`,
+			`{"request": {"target": {"version": "v2"}, "objects": [{"apiVersion":"g/v1","kind":"A"},{"apiVersion":"g/v1","kind":"B"}]}}`,
+			`{"request": {"target": {"version": "v2","group":"other"}, "objects": [{"apiVersion":"g/v1","kind":"A"}]}}`,
 			`{"request": {"target": {}, "objects": [{"apiVersion": "g/v1", "kind": "K"}]}}`,
 			`{"request": {"target": {"version": "v2"}, "objects": [{"metadata": {}}]}}`,
 			`{"request": {"target": {"version": "v2"}, "objects": [null]}}`,

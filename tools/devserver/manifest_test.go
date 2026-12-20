@@ -128,10 +128,10 @@ func TestManifestRefresh(t *testing.T) {
 
 func TestManifestAdmissionWildcard(t *testing.T) {
 	api := sdkapp.GroupDefinition{Group: "test-app"}
-	version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: []sdkapp.ManifestVersionKind{{
-		Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced",
+	version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Widget": {}}}
+	api.Kinds = map[string]sdkapp.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Namespaced: true,
 		Admission: &sdkapp.AdmissionCapabilities{Validation: &sdkapp.ValidationCapability{Operations: []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationAny}}},
-	}}}
+	}}
 	api.Versions = []sdkapp.ManifestVersion{version}
 	view, err := describeManifestVersion(api, version, nil)
 	require.NoError(t, err)
@@ -171,7 +171,7 @@ func TestManifestProxyIsInformational(t *testing.T) {
 }
 
 func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
-	kind := sdkapp.ManifestVersionKind{Kind: "Settings", Resource: "app", Scope: "Namespaced"}
+	kind := sdkapp.ResolvedKind{Kind: "Settings", Resource: "app", Namespaced: true}
 	object := manifestObject("example-app", "v1", kind)
 	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
 }
@@ -179,9 +179,31 @@ func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
 func TestManifestWithoutServerHasNoTesters(t *testing.T) {
 	raw, err := os.ReadFile("../../testapp/pkg/plugin.api.json")
 	require.NoError(t, err)
-	require.Contains(t, string(raw), `"server": true`)
+	var document map[string]any
+	require.NoError(t, json.Unmarshal(raw, &document))
+	spec := document["spec"].(map[string]any)
+	spec["server"] = false
+	for _, api := range spec["apis"].([]any) {
+		group := api.(map[string]any)["spec"].(map[string]any)
+		kinds, _ := group["kinds"].(map[string]any)
+		for _, entry := range kinds {
+			definition := entry.(map[string]any)
+			rules, _ := definition["conversions"].([]any)
+			local := rules[:0]
+			for _, rule := range rules {
+				if rule.(map[string]any)["engine"] != "plugin" {
+					local = append(local, rule)
+				}
+			}
+			if len(rules) > 0 {
+				definition["conversions"] = local
+			}
+		}
+	}
+	raw, err = json.Marshal(document)
+	require.NoError(t, err)
 	filename := filepath.Join(t.TempDir(), "plugin.api.json")
-	require.NoError(t, os.WriteFile(filename, []byte(strings.Replace(string(raw), `"server": true`, `"server": false`, 1)), 0600)) // #nosec G703 -- fixture inside t.TempDir.
+	require.NoError(t, os.WriteFile(filename, raw, 0600)) // #nosec G703 -- fixture inside t.TempDir.
 	s, err := New("localhost:1", WithManifestFile(filename))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })

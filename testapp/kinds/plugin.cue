@@ -8,7 +8,6 @@ plugin: {
 	// This must match the id in plugin.json
 	id: "testapp-app"
 
-	// Description
 	title:       "Plugin SDK test app"
 	description: "Demonstrates the plugin SDK APIs and background tasks."
 
@@ -36,6 +35,9 @@ plugin: {
 			}
 		}
 	}
+
+	// Widget uses local scripts for specific version pairs and a plugin fallback.
+	conversions: "testapp-app": Widget: widgetConversions
 
 	// The plugin requires backend callbacks
 	server: true

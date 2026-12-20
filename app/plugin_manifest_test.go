@@ -10,15 +10,14 @@ import (
 // testSettingsKind is the minimal Settings kind an app plugin declares in its own group.
 func testSettingsKind() ManifestVersionKind {
 	return ManifestVersionKind{
-		Kind: SettingsKind, Plural: "Settings", Resource: "app", Scope: "Namespaced",
 		Health: &ManifestVersionKindHealth{Endpoint: new(true)},
 	}
 }
 
 // testSettingsAPI returns the group named group with the Settings kind.
 func testSettingsAPI(group string) GroupDefinition {
-	return GroupDefinition{Group: group, Versions: []ManifestVersion{{
-		Name: "v0alpha1", Served: true, Kinds: []ManifestVersionKind{testSettingsKind()},
+	return GroupDefinition{Kinds: map[string]KindDefinition{"Settings": {Plural: "Settings", Resource: "app", Namespaced: true}}, Group: group, Versions: []ManifestVersion{{
+		Name: "v0alpha1", Served: true, Kinds: map[string]ManifestVersionKind{"Settings": testSettingsKind()},
 	}}}
 }
 
@@ -53,7 +52,7 @@ func TestAppPluginRequiresSettings(t *testing.T) {
 		}, ""},
 		{"no APIs", func() PluginManifest { return PluginManifest{ID: id} }, missing},
 		{"own group without settings", func() PluginManifest {
-			return PluginManifest{ID: id, APIs: []GroupDefinition{{Group: id, Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: []ManifestVersionKind{{Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced"}}}}}}}
+			return PluginManifest{ID: id, APIs: []GroupDefinition{{Group: id, Kinds: map[string]KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Namespaced: true}}, Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: map[string]ManifestVersionKind{"Widget": {}}}}}}}
 		}, missing},
 		{"settings in another group", func() PluginManifest {
 			return PluginManifest{ID: id, APIs: []GroupDefinition{testSettingsAPI("example.ext.grafana.app")}}
@@ -63,12 +62,16 @@ func TestAppPluginRequiresSettings(t *testing.T) {
 		}, missing},
 		{"cluster-scoped settings", func() PluginManifest {
 			m := testPluginManifest(id)
-			m.APIs[0].Versions[0].Kinds[0].Scope = "Cluster"
+			d := m.APIs[0].Kinds["Settings"]
+			d.Namespaced = false
+			m.APIs[0].Kinds["Settings"] = d
 			return m
 		}, missing},
 		{"settings with another resource", func() PluginManifest {
 			m := testPluginManifest(id)
-			m.APIs[0].Versions[0].Kinds[0].Resource = "settings"
+			d := m.APIs[0].Kinds["Settings"]
+			d.Resource = "settings"
+			m.APIs[0].Kinds["Settings"] = d
 			return m
 		}, missing},
 	} {

@@ -87,6 +87,13 @@ func (d PluginManifest) Validate() error {
 			return fmt.Errorf("duplicate group %q", group)
 		}
 		seen[group] = struct{}{}
+		for name, k := range manifest.Kinds {
+			for _, rule := range k.Conversions {
+				if rule.Engine == "plugin" && !d.Server {
+					return fmt.Errorf("group %q: plugin conversion for %s requires server: true", group, name)
+				}
+			}
+		}
 		if err := manifest.Validate(); err != nil {
 			return fmt.Errorf("group %q: %w", group, err)
 		}
@@ -110,12 +117,8 @@ func (d PluginManifest) hasSettings() bool {
 		if api.Group != d.ID {
 			continue
 		}
-		for _, v := range api.Versions {
-			for _, k := range v.Kinds {
-				if k.Kind == SettingsKind && k.Resource == "app" && k.Scope != "Cluster" {
-					return true
-				}
-			}
+		if k, ok := api.Kinds[SettingsKind]; ok && k.Resource == "app" && k.Namespaced {
+			return true
 		}
 	}
 	return false

@@ -57,7 +57,7 @@ func TestConvertedProxyTrailingSlashes(t *testing.T) {
 			manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(fmt.Sprintf(
 				`{"id":"example-app","type":"app","routes":[{"path":%q,"method":"POST","url":"https://example.com"}]}`, path)))
 			require.NoError(t, err)
-			parsed, problems := routes.Parse(manifest.APIs[0].Versions[0], routes.Options{})
+			parsed, problems := routes.Parse(manifest.APIs[0].Versions[0], routes.Options{Kinds: manifest.APIs[0].Kinds})
 			require.Empty(t, problems)
 			mux := http.NewServeMux()
 			for _, route := range parsed {
@@ -96,7 +96,7 @@ func TestProxyCompatibilityDetectsMissingAlias(t *testing.T) {
 	require.NoError(t, err)
 	version := manifest.APIs[0].Versions[0]
 	delete(version.OpenAPI.Paths, legacySettingsRoot+"/proxy/foo/")
-	parsed, problems := routes.Parse(version, routes.Options{})
+	parsed, problems := routes.Parse(version, routes.Options{Kinds: manifest.APIs[0].Kinds})
 	require.Empty(t, problems)
 	require.ErrorContains(t, verifyLegacyProxyRoutes(legacy.Routes, parsed, map[*spec3.Operation]int{version.OpenAPI.Paths[legacySettingsRoot+"/proxy/foo"].Get: 0}), `GET "foo/" changes legacy matching`)
 }

@@ -85,11 +85,9 @@ func roleKindGroup(grant app.RoleKind, groups []app.GroupDefinition) (string, er
 			continue
 		}
 		groupDeclared = true
-		for _, version := range group.Versions {
-			for _, kind := range version.Kinds {
-				if strings.EqualFold(kind.Kind, base) {
-					candidates[group.Group] = true
-				}
+		for name := range group.Kinds {
+			if strings.EqualFold(name, base) {
+				candidates[group.Group] = true
 			}
 		}
 	}
@@ -145,16 +143,9 @@ func qualifyPluginRoles(roles *app.PluginRoles, pluginID string) error {
 
 func defaultPluginRoles(id, name string, groups []app.GroupDefinition) app.PluginRoles {
 	var kinds []app.RoleKind
-	seen := map[string]bool{}
 	for _, group := range groups {
-		for _, v := range group.Versions {
-			for _, kind := range v.Kinds {
-				key := group.Group + "/" + kind.Kind
-				if !seen[key] {
-					seen[key] = true
-					kinds = append(kinds, app.RoleKind{Group: group.Group, Kind: kind.Kind})
-				}
-			}
+		for _, kind := range slices.Sorted(maps.Keys(group.Kinds)) {
+			kinds = append(kinds, app.RoleKind{Group: group.Group, Kind: kind})
 		}
 	}
 	if len(kinds) == 0 {

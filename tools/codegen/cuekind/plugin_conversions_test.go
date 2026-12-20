@@ -1,0 +1,122 @@
+package cuekind
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+)
+
+var conversionPlugin = `plugin: {
+ id: "sample-app"
+ server: false
+ apis: {
+  "one.ext.grafana.app": {
+   v1: kinds: [{kind: "Widget", schema: spec: title: string}]
+   v2: kinds: [{kind: "Widget", schema: spec: displayName: string}]
+   v3: rewrite: v2
+  }
+  ` + settingsAPICue("sample-app") + `
+ }
+ conversions: "one.ext.grafana.app": Widget: source: v1: target: v2: {
+  description: "Rename title"
+  engine: "risor"
+  script: """
+   const {title, ...rest} = object.spec;
+   {...object, spec: {...rest, displayName: title}}
+   """
+ }
+}`
+
+func TestPluginConversions(t *testing.T) {
+	p := pluginParser(t, conversionPlugin)
+	raw, err := p.PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	require.Equal(t, 1, bytes.Count(raw, []byte(`"conversions"`)))
+	require.Equal(t, 1, bytes.Count(raw, []byte(`"widgets"`)))
+	require.Less(t, bytes.Index(raw, []byte(`"versions":`)), bytes.Index(raw, []byte(`"conversions":`)))
+	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	require.NoError(t, err)
+	require.Len(t, manifest.APIs[0].Kinds["Widget"].Conversions, 1)
+	rule := manifest.APIs[0].Kinds["Widget"].Conversions[0]
+	require.Contains(t, manifest.APIs[0].Kinds, "Widget")
+	require.Equal(t, "v1", rule.Source)
+	require.Equal(t, "v2", rule.Target)
+	require.Equal(t, "risor", rule.Engine)
+	require.Equal(t, "Rename title", rule.Description)
+	require.Equal(t, "const {title, ...rest} = object.spec;\n{...object, spec: {...rest, displayName: title}}", rule.Script)
+	require.Empty(t, manifest.APIs[1].Kinds["Settings"].Conversions)
+	_, err = p.PluginManifestJSON("plugin", false)
+	require.ErrorContains(t, err, "manifestSchemas")
+}
+
+func TestInvalidPluginConversions(t *testing.T) {
+	for _, tc := range []struct{ name, old, newValue, want string }{
+		{"group", `conversions: "one.ext.grafana.app"`, `conversions: "other.ext.grafana.app"`, "unknown source"},
+		{"kind", "Widget: source: v1: target", "Missing: source: v1: target", "unknown source"},
+		{"alias source", "Widget: source: v1: target", "Widget: source: v3: target", "unknown source"},
+		{"alias target", "target: v2:", "target: v3:", "concrete target"},
+		{"unknown target", "target: v2:", "target: v9:", "concrete target"},
+		{"self", "target: v2:", "target: v1:", "invalid conversion"},
+		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "plugin.conversions"},
+		{"plugin with script", `"risor"`, `"plugin"`, "script"},
+		{"engine", `"risor"`, `"other"`, "unsupported engine"},
+		{"missing engine", `engine: "risor"`, "", "engine"},
+		{"syntax", "const {title", "const {{{title", "Widget v1 to v2"},
+		{"schema", "displayName: title", "displayName: 42", "Widget v1 to v2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := pluginParser(t, strings.Replace(conversionPlugin, tc.old, tc.newValue, 1))
+			_, err := p.PluginManifestParser().Parse()
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
+}
+
+func TestPluginConversionDefault(t *testing.T) {
+	source := strings.Split(conversionPlugin, " conversions:")[0] + `
+ conversions: "one.ext.grafana.app": Widget: {
+  default: {engine: "plugin", description: "Other versions"}
+  source: v1: target: v2: engine: "plugin"
+ }
+}`
+	source = strings.Replace(source, "server: false", "server: true", 1)
+	raw, err := pluginParser(t, source).PluginManifestJSON("plugin", false)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), `"conversion":`)
+	require.NotContains(t, string(raw), `"script":`)
+	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	require.NoError(t, err)
+	rules := m.APIs[0].Kinds["Widget"].Conversions
+	require.Len(t, rules, 2)
+	require.Equal(t, "plugin", rules[0].Engine)
+	require.Empty(t, rules[0].Source)
+	require.Empty(t, rules[0].Target)
+	require.Equal(t, "v1", rules[1].Source)
+	require.Equal(t, "v2", rules[1].Target)
+
+	legacy := strings.NewReplacer(`"source":`, `"from":`, `"target":`, `"to":`).Replace(string(raw))
+	_, err = plugin.ReadPluginManifest(strings.NewReader(legacy))
+	require.ErrorContains(t, err, "unknown object member")
+}
+
+func TestSharedKindProperties(t *testing.T) {
+	for _, field := range []string{`pluralName: "Things"`, `resource: "things"`, `namespaced: false`, `folderScoped: false`, `fixedNames: ["current"]`, `validation: operations: ["CREATE"]`} {
+		t.Run(field, func(t *testing.T) {
+			source := strings.Replace(conversionPlugin, `kind: "Widget",`, `kind: "Widget", `+field+",", 1)
+			_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
+			require.ErrorContains(t, err, "kind Widget shared properties differ")
+		})
+	}
+}
+
+func TestEmptyConversionVersionsAreNotADefault(t *testing.T) {
+	source := strings.Replace(strings.Split(conversionPlugin, " conversions:")[0], "server: false", "server: true", 1) + `
+ conversions: "one.ext.grafana.app": Widget: source: "": target: "": engine: "plugin"
+}`
+	_, err := pluginParser(t, source).PluginManifestParser().Parse()
+	require.ErrorContains(t, err, "empty version")
+}

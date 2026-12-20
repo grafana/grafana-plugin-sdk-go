@@ -30,6 +30,12 @@
                                     "CREATE",
                                     "UPDATE"
                                 ]
+                            },
+                            "mutation": {
+                                "operations": [
+                                    "CREATE",
+                                    "UPDATE"
+                                ]
                             }
                         },
                         "schemas": {
@@ -1984,6 +1990,12 @@
                         "userReadable": false,
                         "admission": {
                             "validation": {
+                                "operations": [
+                                    "CREATE",
+                                    "UPDATE"
+                                ]
+                            },
+                            "mutation": {
                                 "operations": [
                                     "CREATE",
                                     "UPDATE"

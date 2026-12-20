@@ -84,6 +84,22 @@ desc = "featureflags is opt-in: only plugins import it."
 pkg = "github.com/open-feature"
 desc = "OpenFeature is linked only through featureflags."
 
+[linters.settings.depguard.rules.risor]
+list-mode = "lax"
+files = ["$all", "!$test", "!**/conversion/**"]
+
+[[linters.settings.depguard.rules.risor.deny]]
+pkg = "github.com/deepnoodle-ai/risor"
+desc = "Only conversion may link Risor."
+
+[linters.settings.depguard.rules.conversion]
+list-mode = "lax"
+files = ["$all", "!$test", "!**/codegen/jennies/manifest.go", "!**/devserver/apis.go"]
+
+[[linters.settings.depguard.rules.conversion.deny]]
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
+desc = "Import conversion in hosts, tests, the dev server and the CLI manifest generator."
+
 # The codegen tests (copied from grafana-app-sdk) cover deprecated manifest fields on purpose.
 # OpenAPI tooling belongs to build tools and the Grafana server, not a plugin's runtime.
 # kin-openapi and the heavier kube-openapi packages (builders, handlers, validation, schema

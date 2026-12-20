@@ -12,3 +12,4 @@ request as the change that makes it out of date: a ticked task, a decision, a ne
 | [Dev server](devserver.md) | In progress (HTTP requests on saved resources, plugin health, metrics, admission, conversion, request files) |
 | [Handler helpers](handler-helpers.md) | Proposed: typed admission, conversion and route helpers |
 | [Migration tool](migrate-tool.md) | Proposed: `grafana-plugin-sdk migrate` from grafana-app-sdk and plugin SDK v0 |
+| [Router conversions](router-conversions.md) | SDK and CLI available in the workspace. Grafana integration pending. |

@@ -50,8 +50,8 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	writeFiles(t, f.dir, map[string]string{
 		"testapp-app/namespaces/default/app/instance.json":                           `{"apiVersion":"testapp-app/v1","kind":"Settings","spec":{"endpoint":"https://example.com"}}`,
 		"testapp-app/namespaces/default/app/instance~invalid.json":                   `{"apiVersion":"testapp-app/v1","kind":"Settings","metadata":{"name":"instance","resourceVersion":"7"},"spec":{"endpoint":"https://example.com","retries":-1}}`,
-		"testapp-app/namespaces/default/widgets/w1.json":                             `{"apiVersion":"testapp-app/v1","kind":"Widget","metadata":{"resourceVersion":"3"},"spec":{"title":"one"}}`,
-		"testapp-app/namespaces/default/widgets/w2.json":                             `{"apiVersion":"testapp-app/v1alpha1","kind":"Widget","metadata":{"resourceVersion":"4"},"spec":{"title":"two"}}`,
+		"testapp-app/namespaces/default/widgets/w1.json":                             `{"apiVersion":"testapp-app/v1","kind":"Widget","metadata":{"resourceVersion":"3"},"spec":{"title":"one","size":"small"}}`,
+		"testapp-app/namespaces/default/widgets/w2.json":                             `{"apiVersion":"testapp-app/v1alpha1","kind":"Widget","metadata":{"resourceVersion":"4"},"spec":{"title":"two","size":42}}`,
 		"testapp-app/namespaces/default/widgets/w1~big.json":                         `{"apiVersion":"testapp-app/v1","kind":"Widget","spec":{"title":"big one"}}`,
 		"testapp-app/namespaces/other/widgets/w9.json":                               `{"apiVersion":"testapp-app/v1","kind":"Widget"}`,
 		"testapp-app.datasource.grafana.app/namespaces/default/datasources/ds1.json": `{"apiVersion":"testapp-app.datasource.grafana.app/v0alpha1","kind":"DataSource","spec":{"jsonData":{}}}`,
@@ -253,10 +253,7 @@ func TestAPIsRoutes(t *testing.T) {
 	t.Run("on an object saved at another version", func(t *testing.T) {
 		code, _, _ := f.do(t, http.MethodGet, widgetsPath+"/w2/describe", "")
 		require.Equal(t, 201, code)
-		conv := <-f.conversion.requests
-		require.Equal(t, "v1", conv.GetTarget().GetVersion())
-		require.Equal(t, "Widget", conv.GetTarget().GetKind())
-		require.Equal(t, "default", conv.GetNamespace())
+		require.Empty(t, f.conversion.requests)
 		req := <-f.route.requests
 		require.Contains(t, string(req.GetResource().GetRaw()), `"apiVersion":"testapp-app/v1"`)
 		require.Equal(t, "v1", req.GetResource().GetVersion())
@@ -359,12 +356,13 @@ func TestAPIsReadSaved(t *testing.T) {
 
 	code, _, body := f.do(t, http.MethodGet, widgetsPath+"/w1", "")
 	require.Equal(t, http.StatusOK, code, string(body))
-	require.JSONEq(t, `{"apiVersion":"testapp-app/v1","kind":"Widget","metadata":{"name":"w1","namespace":"default","resourceVersion":"3"},"spec":{"title":"one"}}`, string(body))
+	require.JSONEq(t, `{"apiVersion":"testapp-app/v1","kind":"Widget","metadata":{"name":"w1","namespace":"default","resourceVersion":"3"},"spec":{"title":"one","size":"small"}}`, string(body))
 
 	code, _, body = f.do(t, http.MethodGet, "/apis/testapp-app/v1alpha1/namespaces/default/widgets/w1", "")
 	require.Equal(t, http.StatusOK, code, string(body))
 	require.Contains(t, string(body), `"apiVersion":"testapp-app/v1alpha1"`, "converted to the version in the path")
-	require.Equal(t, "v1alpha1", (<-f.conversion.requests).GetTarget().GetVersion())
+	require.Empty(t, f.conversion.requests)
+	require.Contains(t, string(body), `"size":5`)
 
 	code, _, body = f.do(t, http.MethodGet, widgetsPath, "")
 	require.Equal(t, http.StatusOK, code, string(body))
@@ -385,8 +383,8 @@ func TestAPIsReadSaved(t *testing.T) {
 	require.Equal(t, "w1", list.Items[0].Metadata.Name)
 	require.Equal(t, "w2", list.Items[1].Metadata.Name)
 	require.Equal(t, "testapp-app/v1", list.Items[1].APIVersion)
-	conv := <-f.conversion.requests
-	require.Len(t, conv.GetObjects(), 1, "only the object at another version is converted")
+	require.Empty(t, f.conversion.requests)
+	require.Contains(t, string(body), `"size":"medium"`)
 
 	code, _, body = f.do(t, http.MethodGet, "/apis/testapp-app/v1/namespaces/empty/widgets", "")
 	require.Equal(t, http.StatusOK, code)
@@ -495,7 +493,7 @@ func TestHTTPEvents(t *testing.T) {
 
 	t.Run("list, converted", func(t *testing.T) {
 		events := postStream(t, f.hs.URL+"/api/http", `{"request": {"path": "`+widgetsPath+`"}}`)
-		<-f.conversion.requests
+		require.Empty(t, f.conversion.requests)
 		call := events[0].Call
 		require.Equal(t, "list", call.Call)
 		require.Len(t, call.Objects, 2)
@@ -681,4 +679,48 @@ func TestResourcesEndpoint(t *testing.T) {
 		"GET " + dsPath + "/ds1/health",
 		"POST " + dsPath + "/ds1/query",
 	}, requests["testapp-app.datasource.grafana.app/namespaces/default/datasources/ds1.json"])
+}
+
+func TestConversionDispatch(t *testing.T) {
+	fake := &fakeConversion{requests: make(chan *pluginproto.ConvertObjectsRequest, 1)}
+	s, err := New(startPluginWith(t, plugin.Handlers{Conversion: fake}, nil), WithManifestFile(testAppManifest))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	manifest, err := s.readManifest()
+	require.NoError(t, err)
+	api := manifest.APIs[0]
+	object := func(version, size string) savedObject {
+		o := savedObject{Name: "w", Group: api.Group, Namespace: "default", Resource: "widgets"}
+		require.NoError(t, o.read([]byte(`{"apiVersion":"testapp-app/`+version+`","kind":"Widget","spec":{"title":"example","size":`+size+`}}`)))
+		return o
+	}
+	old := object("v1alpha1", "42")
+	same := object("v1", `"large"`)
+	other := object("v0", "5")
+	batch := []savedObject{other, old, same}
+	out, _, err := s.atVersion(t.Context(), batch, api, "v1", "Widget", "default")
+	require.NoError(t, err)
+	require.Len(t, fake.requests, 1)
+	require.Equal(t, [][]byte{other.raw}, (<-fake.requests).GetObjects())
+	require.Contains(t, string(out[0]), `"size":5`)
+	require.Contains(t, string(out[1]), `"size":"medium"`)
+	require.Equal(t, same.raw, out[2])
+	_, _, err = s.atVersion(t.Context(), []savedObject{object("v1alpha1", `"bad"`)}, api, "v1", "Widget", "default")
+	require.Error(t, err)
+	require.Empty(t, fake.requests)
+	wrong := old
+	wrong.Kind = "Other"
+	_, _, err = s.atVersion(t.Context(), []savedObject{wrong}, api, "v1", "Widget", "default")
+	require.Error(t, err)
+	require.Empty(t, fake.requests)
+	for i := range api.Kinds {
+		d := api.Kinds[i]
+		d.Conversions = nil
+		api.Kinds[i] = d
+	}
+	out, _, err = s.atVersion(t.Context(), []savedObject{old}, api, "v1", "Widget", "default")
+	require.NoError(t, err)
+	require.Contains(t, string(out[0]), `"apiVersion":"testapp-app/v1"`)
+	require.Contains(t, string(out[0]), `"size":42`)
+	require.Empty(t, fake.requests)
 }

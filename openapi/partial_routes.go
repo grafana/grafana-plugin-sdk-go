@@ -12,15 +12,15 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
-func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkapp.ManifestVersion, report func(routes.Problem)) error {
+func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkapp.ManifestVersion, defs map[string]sdkapp.KindDefinition, report func(routes.Problem)) error {
 	if report == nil {
-		return addCustomRoutes(doc, root, version)
+		return addCustomRoutes(doc, root, version, defs)
 	}
 	// Errors in built-in kinds and shared schemas cannot be attributed to a route.
 	if err := resolvePartialDocument(doc); err != nil {
 		return err
 	}
-	accepted, problems := routes.Parse(version, routes.Options{ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
+	accepted, problems := routes.Parse(version, routes.Options{Kinds: defs, ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
 	for _, problem := range problems {
 		report(problem)
 	}
@@ -31,7 +31,7 @@ func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkapp.Mani
 	for _, route := range accepted {
 		filtered.OpenAPI.Paths[route.Declared] = route.Operations
 	}
-	if paths, err := partialRouteCandidate(doc, root, filtered); err == nil {
+	if paths, err := partialRouteCandidate(doc, root, filtered, defs); err == nil {
 		doc.Paths = paths
 		return nil
 	}
@@ -42,7 +42,7 @@ func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkapp.Mani
 		for _, route := range pending {
 			one := version
 			one.OpenAPI.Paths = map[string]spec3.PathProps{route.Declared: route.Operations}
-			paths, err := partialRouteCandidate(doc, root, one)
+			paths, err := partialRouteCandidate(doc, root, one, defs)
 			if err != nil {
 				deferred = append(deferred, route)
 				failures = append(failures, routes.Problem{Version: version.Name, Path: route.Declared, Reason: err.Error()})
@@ -75,7 +75,7 @@ func resolvePartialDocument(doc *spec3.OpenAPI) error {
 
 // Candidate changes are isolated: rejecting a path must not remove a built-in
 // resource route or alter proxy extensions used by a later attempt.
-func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkapp.ManifestVersion) (*spec3.Paths, error) {
+func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkapp.ManifestVersion, defs map[string]sdkapp.KindDefinition) (*spec3.Paths, error) {
 	raw, err := json.Marshal(version.OpenAPI.Paths)
 	if err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkapp.Manif
 	}
 	candidate := *doc
 	candidate.Paths = &spec3.Paths{Paths: maps.Clone(doc.Paths.Paths)}
-	if err := addCustomRoutes(&candidate, root, version); err != nil {
+	if err := addCustomRoutes(&candidate, root, version, defs); err != nil {
 		return nil, err
 	}
 	if err := resolvePartialDocument(&candidate); err != nil {

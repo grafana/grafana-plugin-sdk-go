@@ -41,10 +41,10 @@ func TestSecureValuesGeneration(t *testing.T) {
 		Spec v1alpha1.Spec `json:"spec"`
 	}
 	require.NoError(t, json.Unmarshal(files[0].Data, &document))
-	require.Len(t, document.Spec.Versions[0].Kinds[0].Secure, 2)
+	require.Len(t, document.Spec.Versions[0].Kinds["Connection"].Secure, 2)
 	data, err := document.Spec.ToGroupDefinition()
 	require.NoError(t, err)
-	converted := data.Versions[0].Kinds[0]
+	converted := data.ResolveKinds(data.Versions[0])[0]
 	openAPI, err := openapi.Components(converted.Schema)
 	require.NoError(t, err)
 	sharedName := resource.InlineSecureValue{}.OpenAPIModelName()
@@ -151,7 +151,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			require.NoError(t, json.Unmarshal(files[0].Data, &document))
 			data, err := document.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			converted := data.Versions[0].Kinds[0]
+			converted := data.ResolveKinds(data.Versions[0])[0]
 			openAPI, err := openapi.Components(converted.Schema)
 			require.NoError(t, err)
 			sharedName := resource.InlineSecureValue{}.OpenAPIModelName()

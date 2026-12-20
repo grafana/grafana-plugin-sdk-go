@@ -101,7 +101,6 @@ func TestParseManifestKindProperties(t *testing.T) {
 	}
 	assert.Equal(t, "TestKind", testKind.Kind)
 	assert.Equal(t, "TestKinds", testKind.PluralName)
-	assert.True(t, testKind.Conversion)
 	assert.Equal(t, []codegen.KindAdmissionCapabilityOperation{"create", "update"}, testKind.Validation.Operations)
 
 	// v1 TestKind declares a single string search field with several capabilities.

@@ -36,15 +36,10 @@ var appManifestDataTestappApp = sdkapp.GroupDefinition{
 		{
 			Name:   "v1",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "Settings",
-					Plural:     "Settings",
-					Resource:   "app",
-					Scope:      "Namespaced",
-					Conversion: false,
-					Health:     &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppSettingsv1},
-					Schema:     &versionSchemaTestappAppSettingsv1,
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"Settings": {
+					Health: &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppSettingsv1},
+					Schema: &versionSchemaTestappAppSettingsv1,
 					SecureValues: []sdkapp.ManifestVersionKindSecureValue{
 						{Key: "apiToken", Description: "API token used by Grafana Router for upstream requests."},
 					},
@@ -183,26 +178,7 @@ var appManifestDataTestappApp = sdkapp.GroupDefinition{
 					},
 				},
 
-				{
-					Kind:       "Widget",
-					Plural:     "Widgets",
-					Resource:   "widgets",
-					Scope:      "Namespaced",
-					Conversion: true,
-					Admission: &sdkapp.AdmissionCapabilities{
-						Validation: &sdkapp.ValidationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
-							},
-						},
-						Mutation: &sdkapp.MutationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
-							},
-						},
-					},
+				"Widget": {
 					Schema: &versionSchemaTestappAppWidgetv1,
 					Routes: map[string]spec3.PathProps{
 						"/describe": {
@@ -278,14 +254,55 @@ var appManifestDataTestappApp = sdkapp.GroupDefinition{
 		{
 			Name:   "v1alpha1",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"Widget": {
+					Schema: &versionSchemaTestappAppWidgetv1alpha1,
+				},
+			},
+		},
+	},
+	Kinds: map[string]sdkapp.KindDefinition{
+		"Settings": {
+			Plural:     "Settings",
+			Resource:   "app",
+			Namespaced: true,
+		},
+		"Widget": {
+			Plural:     "Widgets",
+			Resource:   "widgets",
+			Namespaced: true,
+			Admission: &sdkapp.AdmissionCapabilities{
+				Validation: &sdkapp.ValidationCapability{
+					Operations: []sdkapp.AdmissionOperation{
+						sdkapp.AdmissionOperationCreate,
+						sdkapp.AdmissionOperationUpdate,
+					},
+				},
+				Mutation: &sdkapp.MutationCapability{
+					Operations: []sdkapp.AdmissionOperation{
+						sdkapp.AdmissionOperationCreate,
+						sdkapp.AdmissionOperationUpdate,
+					},
+				},
+			},
+			Conversions: []sdkapp.ObjectConversion{
 				{
-					Kind:       "Widget",
-					Plural:     "Widgets",
-					Resource:   "widgets",
-					Scope:      "Namespaced",
-					Conversion: true,
-					Schema:     &versionSchemaTestappAppWidgetv1alpha1,
+					Description: "Call the plugin for other version pairs",
+					Engine:      "plugin",
+				},
+				{
+					Source:      "v1",
+					Target:      "v1alpha1",
+					Description: "Choose a representative size in centimeters and drop v1 status",
+					Engine:      "risor",
+					Script:      "const {status = {}, ...resource} = object;\n{\n    ...resource,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size == \"small\") {5}\n              else if (object.spec.size == \"medium\") {50}\n              else {500}\n    }\n}",
+				},
+				{
+					Source:      "v1alpha1",
+					Target:      "v1",
+					Description: "Classify the size in centimeters",
+					Engine:      "risor",
+					Script:      "{\n    ...object,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size <= 10) {\"small\"}\n              else if (object.spec.size <= 100) {\"medium\"}\n              else {\"large\"}\n    }\n}",
 				},
 			},
 		},

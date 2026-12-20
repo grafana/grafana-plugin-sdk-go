@@ -99,6 +99,7 @@ func routesOnlyManifest(t *testing.T) sdkapp.GroupDefinition {
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
 	version.Kinds = nil
+	manifest.Kinds = nil
 	require.NoError(t, json.Unmarshal([]byte(`{
   "paths":{"/namespaces/{namespace}/hello":{"get":{
    "operationId":"hello","responses":{"200":{"description":"OK","content":{
@@ -135,7 +136,7 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 		t.Run(endpoint, func(t *testing.T) {
 			manifest, err := object.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			kind := &manifest.Versions[0].Kinds[0]
+			kind := manifest.Versions[0].Kinds["Dashboard"]
 			switch endpoint {
 			case "search":
 				kind.Search.Endpoint = new(false)
@@ -146,6 +147,7 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			case "keys":
 				kind.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
 			}
+			manifest.Versions[0].Kinds["Dashboard"] = kind
 			doc := buildFocusedDocument(t, manifest)
 			root := "/apis/dashboard.grafana.app/v1/"
 			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid", "keys": "list-keys"} {
@@ -186,8 +188,10 @@ func TestBuildNormalizedKindRoutes(t *testing.T) {
 	modern := routesOnlyManifest(t).Versions[0].OpenAPI
 	version.OpenAPI.Paths = map[string]spec3.PathProps{"/hello": modern.Paths["/namespaces/{namespace}/hello"]}
 	version.OpenAPI.Components = modern.Components
-	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &version.Kinds[0].Routes))
-	manifestutil.NormalizeRoutes(version)
+	k := version.Kinds["Widget"]
+	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &k.Routes))
+	version.Kinds["Widget"] = k
+	manifestutil.NormalizeRoutes(version, manifest.Kinds)
 	doc := buildFocusedDocument(t, manifest)
 	root := "/apis/example.grafana.app/v1/"
 	require.Equal(t, "hello", doc.Paths.Paths[root+"hello"].Get.OperationId)
@@ -203,7 +207,7 @@ func TestBuildNormalizedKindRoutes(t *testing.T) {
 
 func TestBuildSchemaless(t *testing.T) {
 	manifest := smallServedManifest(t)
-	manifest.Versions[0].Kinds[0].Schema = nil
+	manifest.Versions[0].Kinds["Widget"] = sdkapp.ManifestVersionKind{}
 	doc := buildFocusedDocument(t, manifest)
 	const name = "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"
 	const ref = "#/components/schemas/k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
@@ -223,7 +227,7 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 			manifest := smallServedManifest(t)
 			manifest.Versions[0].Name = "v2alpha1"
 			manifest.PreferredVersion = "v2alpha1"
-			kind := &manifest.Versions[0].Kinds[0]
+			kind := manifest.ResolveKinds(manifest.Versions[0])[0]
 			schemas := kind.Schema.AsOpenAPI3SchemasMap()
 			schemas["ThingV1"] = schemas["Widget"]
 			delete(schemas, "Widget")
@@ -235,6 +239,7 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 			}
 			kind.Kind = "ThingV1"
 			kind.Resource = "things"
+			setTestKind(&manifest, kind)
 			doc, err := Build(&manifest, "v2alpha1", BuildOptions{})
 			require.NoError(t, err)
 			path := doc.Paths.Paths["/apis/example.grafana.app/v2alpha1/namespaces/{namespace}/things/{name}"]

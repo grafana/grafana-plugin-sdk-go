@@ -428,6 +428,12 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 
 ## API definitions and legacy manifests
 
+Both `GroupDefinition.Kinds` and `ManifestVersion.Kinds` use kind names as keys.
+Put plural, resource, scope, user readability, admission, fixed names, naming strategy
+and conversions in `app.KindDefinition`. Use `group.ResolveKinds(version)` to read
+them alongside each version's schema and capabilities. In CUE, share these values
+using a common declaration across versions. Regenerate the JSON and Go manifests.
+
 `app.ManifestData` becomes `app.GroupDefinition` in v3. A versioned PluginManifest contains one
 `GroupDefinition` (`app.grafana.app/v1alpha1`) per API group. Regenerate code and load the
 whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
@@ -444,6 +450,13 @@ Only viewer, editor and admin bindings are supported. Additional bindings are de
 import rejects populated `roleBindings.additional` instead of dropping it.
 Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
 matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
+
+Remove the kind-level `conversion` flag. For `true`, declare
+`plugin: conversions: "my-app": Widget: default: engine: "plugin"` once for
+the group and kind. Register the handler on `RunOpts.Handlers.Conversion`.
+A [Risor rule](../specs/router-conversions.md) can handle an individual
+version pair locally. Legacy JSON import promotes a true flag to a plugin
+default. Export requires a plugin default for any kind with conversion rules.
 
 Legacy AppManifest wire types remain in app-sdk. Use
 `grafana-plugin-sdk manifest --app-manifest old-manifest.json` to import legacy JSON

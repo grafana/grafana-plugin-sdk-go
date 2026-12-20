@@ -85,10 +85,10 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 		}
 	}
 	version := sdkapp.ManifestVersion{
-		Name: "v0alpha1", Kinds: []sdkapp.ManifestVersionKind{{Kind: "Settings", Resource: "app", Scope: "Namespaced"}},
+		Name: "v0alpha1", Kinds: map[string]sdkapp.ManifestVersionKind{"Settings": {}},
 		OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: paths},
 	}
-	parsed, problems := routes.Parse(version, routes.Options{})
+	parsed, problems := routes.Parse(version, routes.Options{Kinds: settingsDefinitions()})
 	if len(problems) > 0 {
 		return nil, fmt.Errorf("plugin.json routes: %w", problems[0])
 	}

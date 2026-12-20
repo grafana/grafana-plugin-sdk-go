@@ -16,13 +16,14 @@ import (
 
 func get() spec3.PathProps { return spec3.PathProps{Get: &spec3.Operation{}} }
 
+func testDefinitions(fixed ...string) map[string]sdkapp.KindDefinition {
+	return map[string]sdkapp.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Namespaced: true, FixedNames: fixed}, "Node": {Plural: "Nodes", Resource: "nodes", FixedNames: fixed}}
+}
+
 func testVersion(paths map[string]spec3.PathProps) sdkapp.ManifestVersion {
 	return sdkapp.ManifestVersion{
-		Name: "v1",
-		Kinds: []sdkapp.ManifestVersionKind{
-			{Kind: "Thing", Plural: "Things", Resource: "things", Scope: "Namespaced"},
-			{Kind: "Node", Plural: "Nodes", Resource: "nodes", Scope: "Cluster"},
-		},
+		Name:    "v1",
+		Kinds:   map[string]sdkapp.ManifestVersionKind{"Thing": {}, "Node": {}},
 		OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: paths},
 	}
 }
@@ -61,7 +62,7 @@ func TestParseResolvesWhereRoutesMount(t *testing.T) {
 		"/namespaces/{namespace}/foobar":          get(),
 		"/namespaces/{namespace}/things/{name}/a": get(),
 		"/nodes/{name}/rebuild":                   get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Empty(t, problems)
 
 	got := byDeclared(routes)
@@ -103,7 +104,7 @@ func TestParseReportsPathsThatCannotBeServed(t *testing.T) {
 		"/ids/{id:[0-9]+}":      get(),
 		"/files/{path:*}/more":  get(),
 		"/empty":                {},
-	}), Options{ReservedResources: []string{"app"}})
+	}), Options{Kinds: testDefinitions(), ReservedResources: []string{"app"}})
 	require.Equal(t, []string{"/ok"}, declaredPaths(routes))
 
 	require.Equal(t, map[string]string{
@@ -132,7 +133,7 @@ func TestParseRenamesParameters(t *testing.T) {
 		"/flags/{flag-key}/eval":              get(),
 		"/namespaces/{namespace}/a/{x}/b/{x}": get(),
 		"/dir/":                               get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Empty(t, problems)
 	got := byDeclared(routes)
 	require.Equal(t, "flags/{p1}/eval", got["/flags/{flag-key}/eval"].Pattern)
@@ -146,7 +147,7 @@ func TestParseRejectsMalformedParameterNames(t *testing.T) {
 		t.Run(segment, func(t *testing.T) {
 			accepted, problems := Parse(testVersion(map[string]spec3.PathProps{
 				"/files/" + segment: get(),
-			}), Options{})
+			}), Options{Kinds: testDefinitions()})
 			require.Empty(t, accepted)
 			require.Len(t, problems, 1)
 			require.Contains(t, problems[0].Reason, "a parameter must")
@@ -159,7 +160,7 @@ func TestParseRejectsMalformedParameterNames(t *testing.T) {
 func TestParseCatchAll(t *testing.T) {
 	for _, declared := range []string{"/files/{path}", "/files/{path:*}", "/files/{path...}", "/files/{path}/", "/files/{path:*}/", "/files/{path...}/", "/namespaces/{namespace}/things/{name}/files/{path}/"} {
 		t.Run(declared, func(t *testing.T) {
-			accepted, problems := Parse(testVersion(map[string]spec3.PathProps{declared: get()}), Options{})
+			accepted, problems := Parse(testVersion(map[string]spec3.PathProps{declared: get()}), Options{Kinds: testDefinitions()})
 			require.Empty(t, problems)
 			require.Len(t, accepted, 1)
 			route := accepted[0]
@@ -191,7 +192,7 @@ func TestParseTrailingSlash(t *testing.T) {
 		"/files/{id}/":         get(),
 		"/literal/":            get(),
 		"/middle/{path}/more/": get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Empty(t, problems)
 	got := byDeclared(accepted)
 	require.Equal(t, "files/{p1}", got["/files/{id}"].Pattern)
@@ -212,7 +213,7 @@ func TestParseConflicts(t *testing.T) {
 		"/items/{id}":       {Get: &spec3.Operation{}, Delete: &spec3.Operation{}},
 		"/items/search":     {Post: &spec3.Operation{}},
 		"/items/{id}/do":    {Put: &spec3.Operation{}},
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Len(t, routes, 4)
 	require.Equal(t, map[string]string{
 		"/flags/{id}": "differs from /flags/{flag-key} only in parameter names, which OpenAPI does not allow",
@@ -229,7 +230,7 @@ func TestParseRejectsEquivalentPaths(t *testing.T) {
 		"/files/{id}":         get(),
 		"/files/{path:*}":     {Put: &spec3.Operation{}},
 		"/items/{id}/history": get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.ElementsMatch(t, []string{"/files/{id}", "/items/{id}", "/items/{id}/history"}, declaredPaths(routes))
 	require.Equal(t, map[string]string{
 		"/files/{path:*}": "differs from /files/{id} only in parameter names, which OpenAPI does not allow",
@@ -247,7 +248,7 @@ func TestParseRollsBackRejectedRoutes(t *testing.T) {
 		"/x/a/{p}": {Post: &spec3.Operation{}},
 		"/x/{q}/b": {Get: &spec3.Operation{}, Post: &spec3.Operation{}},
 		"/x/~/{r}": get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Equal(t, map[string]string{
 		"/x/{q}/b": "matches the same POST requests as /x/a/{p}",
 	}, reasons(problems))
@@ -260,7 +261,7 @@ func TestParseUnservedMethods(t *testing.T) {
 		"/mixed":     {Get: op, Options: op, Trace: op},
 		"/traceonly": {Trace: op},
 	})
-	routes, problems := Parse(version, Options{UnservedMethods: []string{http.MethodTrace, http.MethodOptions}})
+	routes, problems := Parse(version, Options{Kinds: testDefinitions(), UnservedMethods: []string{http.MethodTrace, http.MethodOptions}})
 	require.Len(t, routes, 1)
 	require.Equal(t, spec3.PathProps{Get: op}, routes[0].Operations)
 	require.Equal(t, map[string]string{
@@ -271,24 +272,24 @@ func TestParseUnservedMethods(t *testing.T) {
 	}, reasons(problems))
 	require.NotNil(t, version.OpenAPI.Paths["/mixed"].Trace, "the manifest is not modified")
 
-	routes, problems = Parse(version, Options{})
+	routes, problems = Parse(version, Options{Kinds: testDefinitions()})
 	require.Len(t, routes, 2, "without options every method is served")
 	require.Empty(t, problems)
 }
 
 func TestValidate(t *testing.T) {
-	require.NoError(t, Validate(nil, Options{}))
-	require.NoError(t, Validate(&sdkapp.GroupDefinition{Versions: []sdkapp.ManifestVersion{testVersion(map[string]spec3.PathProps{
+	require.NoError(t, Validate(nil, Options{Kinds: testDefinitions()}))
+	require.NoError(t, Validate(&sdkapp.GroupDefinition{Kinds: testDefinitions(), Versions: []sdkapp.ManifestVersion{testVersion(map[string]spec3.PathProps{
 		"/ok": get(),
-	})}}, Options{}))
+	})}}, Options{Kinds: testDefinitions()}))
 
-	manifest := &sdkapp.GroupDefinition{Versions: []sdkapp.ManifestVersion{
+	manifest := &sdkapp.GroupDefinition{Kinds: testDefinitions(), Versions: []sdkapp.ManifestVersion{
 		testVersion(map[string]spec3.PathProps{"/things": get()}),
 		{Name: "v2", OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
 			"/a/{x}": get(), "/a/{y}": get(),
 		}}},
 	}}
-	err := Validate(manifest, Options{})
+	err := Validate(manifest, Options{Kinds: testDefinitions()})
 	require.EqualError(t, err, "v1 /things: shadows the things resource; a kind route must be below things/{name}/\n"+
 		"v2 /a/{y}: differs from /a/{x} only in parameter names, which OpenAPI does not allow")
 }
@@ -299,7 +300,7 @@ func TestParseKeepsDeclaredOperations(t *testing.T) {
 	op := &spec3.Operation{
 		Parameters: []*spec3.Parameter{{
 			Name: "flag-key", In: "path", Required: true, Schema: spec.StringProperty()}}}
-	routes, _ := Parse(testVersion(map[string]spec3.PathProps{"/flags/{flag-key}": {Get: op}}), Options{})
+	routes, _ := Parse(testVersion(map[string]spec3.PathProps{"/flags/{flag-key}": {Get: op}}), Options{Kinds: testDefinitions()})
 	require.Same(t, op, routes[0].Operations.Get)
 }
 
@@ -326,7 +327,7 @@ func TestParseAuthz(t *testing.T) {
 			Post:   op(map[string]any{ExtensionAuthzResource: 42}),
 		},
 		"/trace": {Options: op(map[string]any{ExtensionAuthzResource: "reports"})}, // OPTIONS implies no verb
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	got := byDeclared(routes)
 
 	require.Equal(t, map[string]authlib.CheckRequest{
@@ -365,7 +366,7 @@ func TestParseAuthzExtensionTypes(t *testing.T) {
 	_, problems := Parse(testVersion(map[string]spec3.PathProps{
 		"/a": op(map[string]any{ExtensionAuthzResource: "reports", ExtensionAuthzSubresource: 7}),
 		"/b": op(map[string]any{ExtensionAuthzResource: "reports", ExtensionAuthzVerb: ""}),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Equal(t, map[string]string{
 		"GET /a": "x-grafana-declared-authz-subresource must be a non-empty string",
 		"/a":     "no operation is served",
@@ -387,7 +388,7 @@ func TestParseAuthzRejectsSlashes(t *testing.T) {
 	_, problems := Parse(testVersion(map[string]spec3.PathProps{
 		"/namespaces/{namespace}/things/{name}/a": op(map[string]any{ExtensionAuthzResource: "things/a"}),
 		"/namespaces/{namespace}/things/{name}/b": op(map[string]any{ExtensionAuthzResource: "things", ExtensionAuthzSubresource: "b/c"}),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Equal(t, map[string]string{
 		"GET /namespaces/{namespace}/things/{name}/a": `x-grafana-declared-authz-resource must be a resource name, not "things/a"; declare the subresource in x-grafana-declared-authz-subresource`,
 		"/namespaces/{namespace}/things/{name}/a":     "no operation is served",
@@ -399,7 +400,7 @@ func TestParseAuthzRejectsSlashes(t *testing.T) {
 func TestParseKindRouteNeedsASubresource(t *testing.T) {
 	_, problems := Parse(testVersion(map[string]spec3.PathProps{
 		"/namespaces/{namespace}/things/{name}/": get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Equal(t, map[string]string{
 		"/namespaces/{namespace}/things/{name}/": "a kind route needs a subresource below things/{name}/",
 	}, reasons(problems))
@@ -416,7 +417,7 @@ func TestProblemError(t *testing.T) {
 func TestParseUnservedMethodsAnyMethod(t *testing.T) {
 	op := &spec3.Operation{}
 	all := spec3.PathProps{Get: op, Head: op, Post: op, Put: op, Patch: op, Delete: op, Options: op, Trace: op}
-	routes, problems := Parse(testVersion(map[string]spec3.PathProps{"/all": all}), Options{
+	routes, problems := Parse(testVersion(map[string]spec3.PathProps{"/all": all}), Options{Kinds: testDefinitions(),
 		UnservedMethods: []string{"get", "HEAD", "Post", "put", "patch", "delete", "options", "trace", "CONNECT"},
 	})
 	require.Empty(t, routes)
@@ -437,7 +438,7 @@ func TestParseRequiresALiteralFirstSegment(t *testing.T) {
 		"/nodes/{name}/{path...}":                         get(),
 		"/namespaces/{namespace}/things/{name}/files/{p}": get(),
 		"/namespaces/{namespace}/reports/{id}":            get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.ElementsMatch(t, []string{
 		"/namespaces/{namespace}/things/{name}/files/{p}",
 		"/namespaces/{namespace}/reports/{id}",
@@ -461,7 +462,7 @@ func TestParseMalformedHeadCheckDropsGet(t *testing.T) {
 	post := &spec3.Operation{}
 	routes, problems := Parse(testVersion(map[string]spec3.PathProps{
 		"/report": {Get: &spec3.Operation{}, Head: head, Post: post},
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Len(t, routes, 1)
 	require.Equal(t, spec3.PathProps{Post: post}, routes[0].Operations)
 	require.Equal(t, map[string]string{
@@ -480,7 +481,7 @@ func TestParseRejectsEscapedReservedPaths(t *testing.T) {
 		"/namespaces/{namespace}/%74hings/{name}/status",
 	} {
 		t.Run(path, func(t *testing.T) {
-			accepted, problems := Parse(testVersion(map[string]spec3.PathProps{path: get()}), Options{
+			accepted, problems := Parse(testVersion(map[string]spec3.PathProps{path: get()}), Options{Kinds: testDefinitions(),
 				ReservedResources: []string{"app"},
 			})
 			require.Empty(t, accepted)
@@ -492,7 +493,7 @@ func TestParseRejectsEscapedReservedPaths(t *testing.T) {
 func TestParseEscapedKindRoute(t *testing.T) {
 	accepted, problems := Parse(testVersion(map[string]spec3.PathProps{
 		"/namespaces/{namespace}/%74hings/{name}/%72ebuild": get(),
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Empty(t, problems)
 	require.Len(t, accepted, 1)
 	route := accepted[0]
@@ -515,7 +516,7 @@ func TestParseUnservedHeadDoesNotFallBackToGet(t *testing.T) {
 		version := testVersion(map[string]spec3.PathProps{
 			"/report": {Get: &spec3.Operation{}, Head: head, Post: &spec3.Operation{}},
 		})
-		accepted, problems := Parse(version, Options{UnservedMethods: []string{"head"}})
+		accepted, problems := Parse(version, Options{Kinds: testDefinitions(), UnservedMethods: []string{"head"}})
 		require.Len(t, accepted, 1)
 		require.Nil(t, accepted[0].Operations.Get)
 		require.Nil(t, accepted[0].Operations.Head)
@@ -531,17 +532,10 @@ func TestParseUnservedHeadDoesNotFallBackToGet(t *testing.T) {
 // A kind's fixed names are answered by the app, so a route at exactly one is
 // allowed where it would otherwise shadow the kind's resource.
 func TestParseFixedNames(t *testing.T) {
-	version := func(paths map[string]spec3.PathProps, fixed ...string) sdkapp.ManifestVersion {
-		v := testVersion(paths)
-		v.Kinds[0].FixedNames = fixed
-		v.Kinds[1].FixedNames = fixed
-		return v
-	}
-
 	t.Run("a route at a fixed name is a route of the version", func(t *testing.T) {
-		routes, problems := Parse(version(map[string]spec3.PathProps{
+		routes, problems := Parse(testVersion(map[string]spec3.PathProps{
 			"/namespaces/{namespace}/things/current": get(),
-		}, "current"), Options{})
+		}), Options{Kinds: testDefinitions("current")})
 		require.Empty(t, problems)
 		require.Len(t, routes, 1)
 		require.True(t, routes[0].Namespaced)
@@ -551,11 +545,11 @@ func TestParseFixedNames(t *testing.T) {
 	})
 
 	t.Run("only the kind's own fixed names are allowed", func(t *testing.T) {
-		_, problems := Parse(version(map[string]spec3.PathProps{
+		_, problems := Parse(testVersion(map[string]spec3.PathProps{
 			"/namespaces/{namespace}/things/other":         get(),
 			"/namespaces/{namespace}/things/current/extra": get(),
 			"/namespaces/{namespace}/things/{name}":        get(),
-		}, "current"), Options{})
+		}), Options{Kinds: testDefinitions("current")})
 		require.Equal(t, map[string]string{
 			"/namespaces/{namespace}/things/other":         "shadows the things resource; a kind route must be below things/{name}/",
 			"/namespaces/{namespace}/things/current/extra": "shadows the things resource; a kind route must be below things/{name}/",
@@ -565,18 +559,21 @@ func TestParseFixedNames(t *testing.T) {
 
 	t.Run("a fixed name does not make another kind's path available", func(t *testing.T) {
 		v := testVersion(map[string]spec3.PathProps{"/namespaces/{namespace}/nodes/current": get()})
-		v.Kinds[0].FixedNames = []string{"current"} // Thing, not Node
-		_, problems := Parse(v, Options{})
+		defs := testDefinitions()
+		d := defs["Thing"]
+		d.FixedNames = []string{"current"}
+		defs["Thing"] = d
+		_, problems := Parse(v, Options{Kinds: defs})
 		require.Equal(t, map[string]string{
 			"/namespaces/{namespace}/nodes/current": "shadows the nodes resource; a kind route must be below nodes/{name}/",
 		}, reasons(problems))
 	})
 
 	t.Run("the route is in the scope of the kind", func(t *testing.T) {
-		_, problems := Parse(version(map[string]spec3.PathProps{
+		_, problems := Parse(testVersion(map[string]spec3.PathProps{
 			"/things/current":                       get(),
 			"/namespaces/{namespace}/nodes/current": get(),
-		}, "current"), Options{})
+		}), Options{Kinds: testDefinitions("current")})
 		require.Equal(t, map[string]string{
 			"/things/current":                       "Thing is namespaced, so its routes must be under namespaces/{namespace}",
 			"/namespaces/{namespace}/nodes/current": "Node is cluster scoped, so its routes cannot be under namespaces/{namespace}",
@@ -584,18 +581,18 @@ func TestParseFixedNames(t *testing.T) {
 	})
 
 	t.Run("an escaped fixed name is the same name", func(t *testing.T) {
-		routes, problems := Parse(version(map[string]spec3.PathProps{
+		routes, problems := Parse(testVersion(map[string]spec3.PathProps{
 			"/namespaces/{namespace}/things/%63urrent": get(),
-		}, "current"), Options{})
+		}), Options{Kinds: testDefinitions("current")})
 		require.Empty(t, problems)
 		require.Len(t, routes, 1)
 	})
 
 	t.Run("a fixed name does not take away the kind's subresource routes", func(t *testing.T) {
-		routes, problems := Parse(version(map[string]spec3.PathProps{
+		routes, problems := Parse(testVersion(map[string]spec3.PathProps{
 			"/namespaces/{namespace}/things/{name}/sub": get(),
 			"/namespaces/{namespace}/things/current":    get(),
-		}, "current"), Options{})
+		}), Options{Kinds: testDefinitions("current")})
 		require.Empty(t, problems)
 		require.Len(t, routes, 2)
 	})
@@ -604,13 +601,13 @@ func TestParseFixedNames(t *testing.T) {
 func TestParseUsesKindResourceNotPlural(t *testing.T) {
 	version := sdkapp.ManifestVersion{
 		Name:  "v1",
-		Kinds: []sdkapp.ManifestVersionKind{{Kind: "Widget", Plural: "Widgets", Resource: "widgets-v2", Scope: "Namespaced"}},
+		Kinds: map[string]sdkapp.ManifestVersionKind{"Widget": {}},
 		OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
 			"/namespaces/{namespace}/widgets-v2/{name}/reload": get(),
 			"/namespaces/{namespace}/widgets/{name}/reload":    get(),
 		}},
 	}
-	routes, _ := Parse(version, Options{})
+	routes, _ := Parse(version, Options{Kinds: map[string]sdkapp.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets-v2", Namespaced: true}}})
 	got := byDeclared(routes)
 	kindRoute := got["/namespaces/{namespace}/widgets-v2/{name}/reload"]
 	require.NotNil(t, kindRoute.Kind)
@@ -636,7 +633,7 @@ func TestParseLongRunning(t *testing.T) {
 		"/text":   {Get: op("true")},
 		"/number": {Get: op(1), Post: &spec3.Operation{}},
 		"/tail":   {Get: &spec3.Operation{}, Head: op("yes")},
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 
 	byPath := byDeclared(routes)
 	require.Equal(t, spec3.PathProps{Get: long, Post: short}, byPath["/stream"].Operations)
@@ -668,10 +665,10 @@ func TestBuiltinReservationsMatchManifest(t *testing.T) {
 	for _, subresource := range []string{"status", "scale", "status/details", "scale/details", "STATUS", "SCALE", "describe"} {
 		t.Run(subresource, func(t *testing.T) {
 			version := testVersion(map[string]spec3.PathProps{"namespaces/{namespace}/things/{name}/" + subresource: get()})
-			version.Kinds[0].Routes = map[string]spec3.PathProps{subresource: get()}
-			manifest := sdkapp.GroupDefinition{Group: "example.grafana.app", Versions: []sdkapp.ManifestVersion{version}}
+			version.Kinds["Thing"] = sdkapp.ManifestVersionKind{Routes: map[string]spec3.PathProps{subresource: get()}}
+			manifest := sdkapp.GroupDefinition{Kinds: testDefinitions(), Group: "example.grafana.app", Versions: []sdkapp.ManifestVersion{version}}
 			manifestErr := manifest.Validate()
-			_, problems := Parse(version, Options{})
+			_, problems := Parse(version, Options{Kinds: testDefinitions()})
 			if subresource == "describe" {
 				require.NoError(t, manifestErr)
 				require.Empty(t, problems)
@@ -699,7 +696,7 @@ func TestParseAnyMethod(t *testing.T) {
 		"/checked":        {Get: checked},
 		"/verb":           {Get: verb},
 	})
-	routes, problems := Parse(version, Options{UnservedMethods: []string{http.MethodTrace}})
+	routes, problems := Parse(version, Options{Kinds: testDefinitions(), UnservedMethods: []string{http.MethodTrace}})
 	require.Empty(t, problems)
 	got := byDeclared(routes)
 
@@ -716,12 +713,12 @@ func TestParseAnyMethod(t *testing.T) {
 	for _, r := range routes {
 		again[r.Declared] = r.Operations
 	}
-	reparsed, problems := Parse(testVersion(again), Options{UnservedMethods: []string{http.MethodTrace}})
+	reparsed, problems := Parse(testVersion(again), Options{Kinds: testDefinitions(), UnservedMethods: []string{http.MethodTrace}})
 	require.Empty(t, problems)
 	require.Equal(t, routes, reparsed)
 
 	// Unserved methods are not added.
-	routes, problems = Parse(testVersion(map[string]spec3.PathProps{"/checked": {Get: verb}}), Options{UnservedMethods: []string{http.MethodOptions, http.MethodDelete}})
+	routes, problems = Parse(testVersion(map[string]spec3.PathProps{"/checked": {Get: verb}}), Options{Kinds: testDefinitions(), UnservedMethods: []string{http.MethodOptions, http.MethodDelete}})
 	require.Empty(t, problems)
 	require.Nil(t, routes[0].Operations.Options)
 	require.Nil(t, routes[0].Operations.Delete)
@@ -736,7 +733,7 @@ func TestParseAnyMethodOnlyOnGET(t *testing.T) {
 	routes, problems := Parse(testVersion(map[string]spec3.PathProps{
 		"/post": {Get: &spec3.Operation{}, Post: post},
 		"/text": {Get: notBool},
-	}), Options{})
+	}), Options{Kinds: testDefinitions()})
 	require.Equal(t, map[string]string{
 		"POST /post": ExtensionAnyMethod + " is only declared on a GET operation",
 		"GET /text":  ExtensionAnyMethod + " must be a boolean",
@@ -744,4 +741,22 @@ func TestParseAnyMethodOnlyOnGET(t *testing.T) {
 	}, reasons(problems))
 	require.Len(t, routes, 1)
 	require.Nil(t, routes[0].Operations.Post)
+}
+
+func TestParseRequiresUnambiguousKinds(t *testing.T) {
+	v := testVersion(map[string]spec3.PathProps{"/namespaces/{namespace}/things/{name}/preview": get()})
+	defs := testDefinitions()
+	defs["Node"] = defs["Thing"]
+	for _, tc := range []struct {
+		kinds map[string]sdkapp.KindDefinition
+		want  string
+	}{
+		{nil, "missing kind definition"},
+		{defs, "duplicate resource"},
+	} {
+		parsed, problems := Parse(v, Options{Kinds: tc.kinds})
+		require.Empty(t, parsed)
+		require.NotEmpty(t, problems)
+		require.Contains(t, problems[0].Reason, tc.want)
+	}
 }

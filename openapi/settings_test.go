@@ -79,18 +79,24 @@ func TestAppSettingsCustomRoutes(t *testing.T) {
 func TestAppSettingsValidation(t *testing.T) {
 	for _, tc := range []struct{ kind, scope string }{{"Other", "Namespaced"}, {"Settings", "Cluster"}} {
 		m := settingsManifest(t)
-		m.Versions[0].Kinds[0].Kind = tc.kind
-		m.Versions[0].Kinds[0].Scope = tc.scope
+		k := m.ResolveKinds(m.Versions[0])[0]
+		k.Kind = tc.kind
+		k.Namespaced = tc.scope == "Namespaced"
+		setTestKind(&m, k)
 		_, err := Build(&m, "", BuildOptions{})
 		require.ErrorContains(t, err, "resource app must declare namespaced kind Settings")
 	}
 	m := settingsManifest(t)
-	m.Versions[0].Kinds[0].Schema = nil
+	k := m.Versions[0].Kinds["Settings"]
+	k.Schema = nil
+	m.Versions[0].Kinds["Settings"] = k
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	require.True(t, doc.Components.Schemas["SettingsSpec"].AdditionalProperties.Allows)
 	// A Settings kind with a different resource remains an ordinary kind.
-	m.Versions[0].Kinds[0].Resource = "settings"
+	d := m.Kinds["Settings"]
+	d.Resource = "settings"
+	m.Kinds["Settings"] = d
 	doc, err = Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	require.Contains(t, doc.Paths.Paths, "/apis/example-app/v1/namespaces/{namespace}/settings/{name}")
@@ -99,11 +105,12 @@ func TestAppSettingsValidation(t *testing.T) {
 func TestAppSettingsSecureValues(t *testing.T) {
 	for _, schemaLess := range []bool{false, true} {
 		m := settingsManifest(t)
-		kind := &m.Versions[0].Kinds[0]
+		kind := m.Versions[0].Kinds["Settings"]
 		if schemaLess {
 			kind.Schema = nil
 		}
 		kind.SecureValues = []sdkapp.ManifestVersionKindSecureValue{{Key: "token", Description: "API token"}}
+		m.Versions[0].Kinds["Settings"] = kind
 		doc, err := Build(&m, "", BuildOptions{})
 		require.NoError(t, err)
 		secure := doc.Components.Schemas[settingsModel].Properties["secure"]
@@ -117,7 +124,9 @@ func TestAppSettingsUnmodifiedGrafanaContract(t *testing.T) {
 	m.Group = "test-app-with-backend"
 	m.Versions[0].Name = "v0alpha1"
 	m.PreferredVersion = "v0alpha1"
-	m.Versions[0].Kinds[0].Schema = nil
+	k := m.Versions[0].Kinds["Settings"]
+	k.Schema = nil
+	m.Versions[0].Kinds["Settings"] = k
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	raw, err := servedContracts.ReadFile("contracts/app-settings.json")
@@ -155,7 +164,7 @@ func TestDataSourceOnlyCustomizesJSONData(t *testing.T) {
 	m := settingsManifest(t)
 	ds := healthKind(t, "DataSource", "datasources", "Namespaced")
 	ds.Schema = nil
-	m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{ds}
+	setTestKind(&m, ds)
 	base, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	shared := base.Components.Schemas["DataSourceSpec"]
@@ -181,7 +190,8 @@ func TestDataSourceOnlyCustomizesJSONData(t *testing.T) {
 			schemas["spec"] = pluginSpec
 			props["spec"] = map[string]any{"$ref": "#/components/schemas/spec"}
 		}
-		m.Versions[0].Kinds[0].Schema, err = sdkapp.VersionSchemaFromMap(schemas, "DataSource")
+		ds.Schema, err = sdkapp.VersionSchemaFromMap(schemas, "DataSource")
+		setTestKind(&m, ds)
 		require.NoError(t, err)
 		doc, err := Build(&m, "", BuildOptions{})
 		require.NoError(t, err)

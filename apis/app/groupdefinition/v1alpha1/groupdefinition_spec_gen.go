@@ -28,10 +28,10 @@ type ManifestVersion struct {
 	// Served dictates whether this version is served by the API server.
 	// A version cannot be removed from a manifest until it is no longer served.
 	Served *bool `json:"served,omitempty"`
-	// Kinds is a list of all the kinds served in this version.
+	// Kinds maps names to the capabilities served in this version.
 	// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
 	// or newly added (and didn't exist for older versions).
-	Kinds []ManifestVersionKind `json:"kinds,omitempty"`
+	Kinds map[string]ManifestVersionKind `json:"kinds,omitempty"`
 	// Define custom routes (cluster, namespaced, and sub-resources) and additional schemas
 	Openapi *ManifestVersionOpenAPI `json:"openapi,omitempty"`
 }
@@ -50,50 +50,21 @@ func (ManifestVersion) OpenAPIModelName() string {
 
 // +k8s:openapi-gen=true
 type ManifestVersionKind struct {
-	// Kind is the name of the kind. This should begin with a capital letter and be CamelCased
-	Kind string `json:"kind"`
-	// Plural is the human readable plural version of `kind`. This is optional and defaults to the kind + "s" if not present.
-	Plural *string `json:"plural,omitempty"`
-	// Resource is the lowercase plural used as the resource in the k8s GroupVersionResource URL.
-	// This is optional and defaults to the lowercase of plural if not present.
-	Resource *string `json:"resource,omitempty"`
-	// Namespaced determines whether objects belong to a namespace. This field must be the same for all versions of the kind.
-	// Different values will result in an error or undefined behavior.
-	Namespaced bool `json:"namespaced"`
-	// userReadable controls whether end users may get/list cluster-scoped resources of this kind.
-	// Only meaningful when namespaced is false; for namespaced kinds the field is ignored.
-	UserReadable *bool `json:"userReadable,omitempty"`
-	// folderScoped controls whether resources of this kind are scoped to folders.
-	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
-	// Defaults to true (folder-scoped).
-	FolderScoped *bool                  `json:"folderScoped,omitempty"`
-	Admission    *AdmissionCapabilities `json:"admission,omitempty"`
 	// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
-	// It must contain a key named the same as the `kind` field of the Kind.
+	// It must contain an entry matching the kind name.
 	// Other fields may be present to be referenced by $ref tags in a schema,
 	// and references should lead with '#/components/schemas/' just as they would in a standard OpenAPI document.
 	// If route responses in the `routes` section reference a definition in '#/components/schemas',
 	// that schema definition must exist in this section.
-	Schemas map[string]interface{} `json:"schemas"`
+	Schemas ManifestVersionKindSchema `json:"schemas"`
 	// Health controls the health endpoint and its details schema.
 	Health *ManifestVersionKindHealth `json:"health,omitempty"`
 	// Query enables the datasource query subresource.
 	Query                    *ManifestVersionKindQuery  `json:"query,omitempty"`
 	Secure                   []SecureValue              `json:"secure,omitempty"`
 	AdditionalPrinterColumns []AdditionalPrinterColumns `json:"additionalPrinterColumns,omitempty"`
-	// fixedNames are names of objects of this kind that are never stored: the app
-	// answers requests for them itself. A route at exactly <plural>/<name> is
-	// allowed for each.
-	FixedNames []string `json:"fixedNames,omitempty"`
-	// namingStrategy declares what the name of an object of this kind means, and that
-	// access to the object follows from it.
-	NamingStrategy *ManifestVersionKindNamingStrategy `json:"namingStrategy,omitempty"`
-	// Conversion indicates whether this kind supports custom conversion behavior exposed by the Convert method in the App.
-	// It may not prevent automatic conversion behavior between versions of the kind when set to false.
-	// This field should be the same for all versions of the kind. Different values will result in an error or undefined behavior.
-	Conversion       *bool         `json:"conversion,omitempty"`
-	SelectableFields []string      `json:"selectableFields,omitempty"`
-	SearchFields     []SearchField `json:"searchFields,omitempty"`
+	SelectableFields         []string                   `json:"selectableFields,omitempty"`
+	SearchFields             []SearchField              `json:"searchFields,omitempty"`
 	// storage declares storage-related behavior for this kind.
 	Storage *ManifestVersionKindStorage `json:"storage,omitempty"`
 	// search declares which search endpoints are served for this kind.
@@ -111,13 +82,7 @@ type ManifestVersionKind struct {
 
 // NewManifestVersionKind creates a new ManifestVersionKind object.
 func NewManifestVersionKind() *ManifestVersionKind {
-	return &ManifestVersionKind{
-		Namespaced:   true,
-		UserReadable: (func(input bool) *bool { return &input })(false),
-		FolderScoped: (func(input bool) *bool { return &input })(true),
-		Schemas:      map[string]interface{}{},
-		Conversion:   (func(input bool) *bool { return &input })(false),
-	}
+	return &ManifestVersionKind{}
 }
 
 // OpenAPIModelName returns the OpenAPI model name for ManifestVersionKind.
@@ -126,69 +91,11 @@ func (ManifestVersionKind) OpenAPIModelName() string {
 }
 
 // +k8s:openapi-gen=true
-type AdmissionCapabilities struct {
-	Validation *ValidationCapability `json:"validation,omitempty"`
-	Mutation   *MutationCapability   `json:"mutation,omitempty"`
-}
+type ManifestVersionKindSchema map[string]interface{}
 
-// NewAdmissionCapabilities creates a new AdmissionCapabilities object.
-func NewAdmissionCapabilities() *AdmissionCapabilities {
-	return &AdmissionCapabilities{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for AdmissionCapabilities.
-func (AdmissionCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdmissionCapabilities"
-}
-
-// +k8s:openapi-gen=true
-type ValidationCapability struct {
-	Operations []AdmissionOperation `json:"operations"`
-}
-
-// NewValidationCapability creates a new ValidationCapability object.
-func NewValidationCapability() *ValidationCapability {
-	return &ValidationCapability{
-		Operations: []AdmissionOperation{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ValidationCapability.
-func (ValidationCapability) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ValidationCapability"
-}
-
-// +k8s:openapi-gen=true
-type AdmissionOperation string
-
-const (
-	AdmissionOperationCreate  AdmissionOperation = "CREATE"
-	AdmissionOperationUpdate  AdmissionOperation = "UPDATE"
-	AdmissionOperationDelete  AdmissionOperation = "DELETE"
-	AdmissionOperationConnect AdmissionOperation = "CONNECT"
-	AdmissionOperationAll     AdmissionOperation = "*"
-)
-
-// OpenAPIModelName returns the OpenAPI model name for AdmissionOperation.
-func (AdmissionOperation) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdmissionOperation"
-}
-
-// +k8s:openapi-gen=true
-type MutationCapability struct {
-	Operations []AdmissionOperation `json:"operations"`
-}
-
-// NewMutationCapability creates a new MutationCapability object.
-func NewMutationCapability() *MutationCapability {
-	return &MutationCapability{
-		Operations: []AdmissionOperation{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for MutationCapability.
-func (MutationCapability) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.MutationCapability"
+// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindSchema.
+func (ManifestVersionKindSchema) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindSchema"
 }
 
 // +k8s:openapi-gen=true
@@ -208,14 +115,6 @@ func NewManifestVersionKindHealth() *ManifestVersionKindHealth {
 // OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindHealth.
 func (ManifestVersionKindHealth) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindHealth"
-}
-
-// +k8s:openapi-gen=true
-type ManifestVersionKindSchema map[string]interface{}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindSchema.
-func (ManifestVersionKindSchema) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindSchema"
 }
 
 // +k8s:openapi-gen=true
@@ -285,47 +184,6 @@ func NewAdditionalPrinterColumns() *AdditionalPrinterColumns {
 // OpenAPIModelName returns the OpenAPI model name for AdditionalPrinterColumns.
 func (AdditionalPrinterColumns) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdditionalPrinterColumns"
-}
-
-// #ManifestVersionKindNamingStrategy declares what the name of an object of a kind means.
-// +k8s:openapi-gen=true
-type ManifestVersionKindNamingStrategy struct {
-	// mode is the strategy: "owner" names objects for their owner (user-<id>, team-<id> or namespace).
-	Mode string `json:"mode"`
-	// owner holds the settings of the "owner" strategy.
-	Owner *ManifestVersionKindNamingStrategyOwner `json:"owner,omitempty"`
-}
-
-// NewManifestVersionKindNamingStrategy creates a new ManifestVersionKindNamingStrategy object.
-func NewManifestVersionKindNamingStrategy() *ManifestVersionKindNamingStrategy {
-	return &ManifestVersionKindNamingStrategy{
-		Mode: "owner",
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindNamingStrategy.
-func (ManifestVersionKindNamingStrategy) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindNamingStrategy"
-}
-
-// +k8s:openapi-gen=true
-type ManifestVersionKindNamingStrategyOwner struct {
-	// owners are the kinds of owner a name can have.
-	Owners []ManifestVersionKindNamingStrategyOwnerOwners `json:"owners"`
-	// allowOrgAdmin lets an org admin do anything to the kind, whoever owns the object.
-	AllowOrgAdmin *bool `json:"allowOrgAdmin,omitempty"`
-}
-
-// NewManifestVersionKindNamingStrategyOwner creates a new ManifestVersionKindNamingStrategyOwner object.
-func NewManifestVersionKindNamingStrategyOwner() *ManifestVersionKindNamingStrategyOwner {
-	return &ManifestVersionKindNamingStrategyOwner{
-		Owners: []ManifestVersionKindNamingStrategyOwnerOwners{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindNamingStrategyOwner.
-func (ManifestVersionKindNamingStrategyOwner) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindNamingStrategyOwner"
 }
 
 // #SearchField describes a field exposed for search indexing and querying.
@@ -536,6 +394,170 @@ func (ManifestVersionOpenAPI) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionOpenAPI"
 }
 
+// Shared properties for every version of a kind.
+// +k8s:openapi-gen=true
+type KindDefinition struct {
+	Plural     string `json:"plural"`
+	Resource   string `json:"resource"`
+	Namespaced bool   `json:"namespaced"`
+	// userReadable controls whether end users may get/list cluster-scoped resources of this kind.
+	// Only meaningful when namespaced is false; for namespaced kinds the field is ignored.
+	UserReadable *bool `json:"userReadable,omitempty"`
+	// folderScoped controls whether resources of this kind are scoped to folders.
+	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
+	// Defaults to true (folder-scoped).
+	FolderScoped *bool                  `json:"folderScoped,omitempty"`
+	Admission    *AdmissionCapabilities `json:"admission,omitempty"`
+	// fixedNames are names of objects of this kind that are never stored: the app
+	// answers requests for them itself. A route at exactly <plural>/<name> is
+	// allowed for each.
+	FixedNames []string `json:"fixedNames,omitempty"`
+	// namingStrategy declares what the name of an object of this kind means, and that
+	// access to the object follows from it.
+	NamingStrategy *ManifestVersionKindNamingStrategy `json:"namingStrategy,omitempty"`
+	Conversions    []ObjectConversion                 `json:"conversions,omitempty"`
+}
+
+// NewKindDefinition creates a new KindDefinition object.
+func NewKindDefinition() *KindDefinition {
+	return &KindDefinition{
+		UserReadable: (func(input bool) *bool { return &input })(false),
+		FolderScoped: (func(input bool) *bool { return &input })(true),
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for KindDefinition.
+func (KindDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.KindDefinition"
+}
+
+// +k8s:openapi-gen=true
+type AdmissionCapabilities struct {
+	Validation *ValidationCapability `json:"validation,omitempty"`
+	Mutation   *MutationCapability   `json:"mutation,omitempty"`
+}
+
+// NewAdmissionCapabilities creates a new AdmissionCapabilities object.
+func NewAdmissionCapabilities() *AdmissionCapabilities {
+	return &AdmissionCapabilities{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for AdmissionCapabilities.
+func (AdmissionCapabilities) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdmissionCapabilities"
+}
+
+// +k8s:openapi-gen=true
+type ValidationCapability struct {
+	Operations []AdmissionOperation `json:"operations"`
+}
+
+// NewValidationCapability creates a new ValidationCapability object.
+func NewValidationCapability() *ValidationCapability {
+	return &ValidationCapability{
+		Operations: []AdmissionOperation{},
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ValidationCapability.
+func (ValidationCapability) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ValidationCapability"
+}
+
+// +k8s:openapi-gen=true
+type AdmissionOperation string
+
+const (
+	AdmissionOperationCreate  AdmissionOperation = "CREATE"
+	AdmissionOperationUpdate  AdmissionOperation = "UPDATE"
+	AdmissionOperationDelete  AdmissionOperation = "DELETE"
+	AdmissionOperationConnect AdmissionOperation = "CONNECT"
+	AdmissionOperationAll     AdmissionOperation = "*"
+)
+
+// OpenAPIModelName returns the OpenAPI model name for AdmissionOperation.
+func (AdmissionOperation) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdmissionOperation"
+}
+
+// +k8s:openapi-gen=true
+type MutationCapability struct {
+	Operations []AdmissionOperation `json:"operations"`
+}
+
+// NewMutationCapability creates a new MutationCapability object.
+func NewMutationCapability() *MutationCapability {
+	return &MutationCapability{
+		Operations: []AdmissionOperation{},
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for MutationCapability.
+func (MutationCapability) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.MutationCapability"
+}
+
+// #ManifestVersionKindNamingStrategy declares what the name of an object of a kind means.
+// +k8s:openapi-gen=true
+type ManifestVersionKindNamingStrategy struct {
+	// mode is the strategy: "owner" names objects for their owner (user-<id>, team-<id> or namespace).
+	Mode string `json:"mode"`
+	// owner holds the settings of the "owner" strategy.
+	Owner *ManifestVersionKindNamingStrategyOwner `json:"owner,omitempty"`
+}
+
+// NewManifestVersionKindNamingStrategy creates a new ManifestVersionKindNamingStrategy object.
+func NewManifestVersionKindNamingStrategy() *ManifestVersionKindNamingStrategy {
+	return &ManifestVersionKindNamingStrategy{
+		Mode: "owner",
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindNamingStrategy.
+func (ManifestVersionKindNamingStrategy) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindNamingStrategy"
+}
+
+// +k8s:openapi-gen=true
+type ManifestVersionKindNamingStrategyOwner struct {
+	// owners are the kinds of owner a name can have.
+	Owners []ManifestVersionKindNamingStrategyOwnerOwners `json:"owners"`
+	// allowOrgAdmin lets an org admin do anything to the kind, whoever owns the object.
+	AllowOrgAdmin *bool `json:"allowOrgAdmin,omitempty"`
+}
+
+// NewManifestVersionKindNamingStrategyOwner creates a new ManifestVersionKindNamingStrategyOwner object.
+func NewManifestVersionKindNamingStrategyOwner() *ManifestVersionKindNamingStrategyOwner {
+	return &ManifestVersionKindNamingStrategyOwner{
+		Owners: []ManifestVersionKindNamingStrategyOwnerOwners{},
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindNamingStrategyOwner.
+func (ManifestVersionKindNamingStrategyOwner) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindNamingStrategyOwner"
+}
+
+// A plugin rule without source and target is the default for this kind.
+// +k8s:openapi-gen=true
+type ObjectConversion struct {
+	Source      *string `json:"source,omitempty"`
+	Target      *string `json:"target,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Engine      string  `json:"engine"`
+	Script      *string `json:"script,omitempty"`
+}
+
+// NewObjectConversion creates a new ObjectConversion object.
+func NewObjectConversion() *ObjectConversion {
+	return &ObjectConversion{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ObjectConversion.
+func (ObjectConversion) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ObjectConversion"
+}
+
 // +k8s:openapi-gen=true
 type Spec struct {
 	Group string `json:"group"`
@@ -544,6 +566,8 @@ type Spec struct {
 	Embed map[string]ResourceEmbed `json:"embed,omitempty"`
 	// Versions is the list of versions for this manifest, in order.
 	Versions []ManifestVersion `json:"versions"`
+	// Properties shared across all versions of each kind.
+	Kinds map[string]KindDefinition `json:"kinds,omitempty"`
 	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 	PreferredVersion *string `json:"preferredVersion,omitempty"`
 }
@@ -578,20 +602,6 @@ func (V1alpha1ManifestVersionOpenAPIComponents) OpenAPIModelName() string {
 }
 
 // +k8s:openapi-gen=true
-type ManifestVersionKindNamingStrategyOwnerOwners string
-
-const (
-	ManifestVersionKindNamingStrategyOwnerOwnersUser      ManifestVersionKindNamingStrategyOwnerOwners = "user"
-	ManifestVersionKindNamingStrategyOwnerOwnersTeam      ManifestVersionKindNamingStrategyOwnerOwners = "team"
-	ManifestVersionKindNamingStrategyOwnerOwnersNamespace ManifestVersionKindNamingStrategyOwnerOwners = "namespace"
-)
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindNamingStrategyOwnerOwners.
-func (ManifestVersionKindNamingStrategyOwnerOwners) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindNamingStrategyOwnerOwners"
-}
-
-// +k8s:openapi-gen=true
 type SearchFieldType string
 
 const (
@@ -623,4 +633,18 @@ const (
 // OpenAPIModelName returns the OpenAPI model name for SearchFieldCapabilities.
 func (SearchFieldCapabilities) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.SearchFieldCapabilities"
+}
+
+// +k8s:openapi-gen=true
+type ManifestVersionKindNamingStrategyOwnerOwners string
+
+const (
+	ManifestVersionKindNamingStrategyOwnerOwnersUser      ManifestVersionKindNamingStrategyOwnerOwners = "user"
+	ManifestVersionKindNamingStrategyOwnerOwnersTeam      ManifestVersionKindNamingStrategyOwnerOwners = "team"
+	ManifestVersionKindNamingStrategyOwnerOwnersNamespace ManifestVersionKindNamingStrategyOwnerOwners = "namespace"
+)
+
+// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindNamingStrategyOwnerOwners.
+func (ManifestVersionKindNamingStrategyOwnerOwners) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindNamingStrategyOwnerOwners"
 }

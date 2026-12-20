@@ -82,8 +82,8 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 			assert.Contains(t, version.OpenAPI.Paths, "/bar-from-routes-cluster-cue")
 			assert.Contains(t, version.OpenAPI.Paths, "/namespaces/{namespace}/foo-from-routes-namespaced-cue")
 
-			foo := version.Kinds[0]
-			require.Equal(t, "Foo", foo.Kind)
+			foo := version.Kinds["Foo"]
+			require.Contains(t, version.Kinds, "Foo")
 			assert.Contains(t, foo.Routes, "/sub-kind-from-cue")
 			require.NotNil(t, version.OpenAPI.Paths)
 			// The output openapi section is the union of all custom route sources,
@@ -321,8 +321,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 
 			foundEmbeddedKind := false
 			for _, version := range data.Versions {
-				for _, kind := range version.Kinds {
-					if kind.Kind != "TestKind" {
+				for name, kind := range version.Kinds {
+					if name != "TestKind" {
 						continue
 					}
 					if version.Name != "v2" {

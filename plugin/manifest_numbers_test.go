@@ -18,13 +18,15 @@ func TestWriteManifestPreservesOperationExtensionNumbers(t *testing.T) {
 		"/number": {Get: &spec3.Operation{Extensions: spec.Extensions{"x-number": number}}},
 	}
 	for _, kindRoute := range []bool{false, true} {
-		version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: []sdkapp.ManifestVersionKind{settingsKind()}}
+		version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Settings": settingsKind()}}
+		defs := settingsAPI("sample-app").Kinds
 		if kindRoute {
-			version.Kinds = append(version.Kinds, sdkapp.ManifestVersionKind{Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced", Routes: paths})
+			defs["Widget"] = sdkapp.KindDefinition{Plural: "Widgets", Resource: "widgets", Namespaced: true}
+			version.Kinds["Widget"] = sdkapp.ManifestVersionKind{Routes: paths}
 		} else {
 			version.OpenAPI.Paths = paths
 		}
-		manifest := sdkapp.PluginManifest{ID: "sample-app", APIs: []sdkapp.GroupDefinition{{Group: "sample-app", Versions: []sdkapp.ManifestVersion{version}}}}
+		manifest := sdkapp.PluginManifest{ID: "sample-app", APIs: []sdkapp.GroupDefinition{{Group: "sample-app", Kinds: defs, Versions: []sdkapp.ManifestVersion{version}}}}
 		var out bytes.Buffer
 		require.NoError(t, WritePluginManifest(manifest, &out))
 		require.Contains(t, out.String(), `"x-number": 9007199254740993`)

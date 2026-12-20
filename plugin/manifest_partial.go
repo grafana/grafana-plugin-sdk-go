@@ -59,8 +59,9 @@ func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) 
 	return result, nil
 }
 
-func (o manifestLoadOptions) filter(group string, version *sdkapp.ManifestVersion) error {
-	accepted, problems := routes.Parse(*version, routes.Options{})
+func (o manifestLoadOptions) filter(api sdkapp.GroupDefinition, version *sdkapp.ManifestVersion) error {
+	group := api.Group
+	accepted, problems := routes.Parse(*version, routes.Options{Kinds: api.Kinds})
 	if len(problems) == 0 {
 		return nil
 	}
@@ -79,6 +80,37 @@ func (o manifestLoadOptions) filter(group string, version *sdkapp.ManifestVersio
 		version.OpenAPI.Paths[route.Declared] = route.Operations
 	}
 	return nil
+}
+
+// rawKinds pairs routes with the shared identity before partial route filtering.
+func rawKinds(spec, version map[string]any, yield func(kind map[string]any, prefix string)) {
+	definitions, _ := spec["kinds"].(map[string]any)
+	switch kinds := version["kinds"].(type) {
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(kinds)) {
+			kind, _ := kinds[name].(map[string]any)
+			def, _ := definitions[name].(map[string]any)
+			yield(kind, rawKindPrefix(def))
+		}
+	case []any:
+		for _, entry := range kinds {
+			kind, _ := entry.(map[string]any)
+			yield(kind, rawKindPrefix(kind))
+		}
+	}
+}
+
+func rawKindPrefix(identity map[string]any) string {
+	resource, _ := identity["resource"].(string)
+	if resource == "" {
+		plural, _ := identity["plural"].(string)
+		resource = strings.ToLower(plural)
+	}
+	prefix := "/" + resource + "/{name}/"
+	if identity["namespaced"] != false {
+		prefix = "/namespaces/{namespace}" + prefix
+	}
+	return prefix
 }
 
 // Check each raw path independently before the GroupDefinition decoder sees it. An
@@ -111,14 +143,7 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 		// An explicit OpenAPI path overrides only the matching kind route.
 		modern := maps.Clone(paths)
 		filter(paths, "")
-		kinds, _ := version["kinds"].([]any)
-		for _, rawKind := range kinds {
-			kind, _ := rawKind.(map[string]any)
-			resource, _ := kind["resource"].(string)
-			prefix := "/" + resource + "/{name}/"
-			if kind["namespaced"] != false {
-				prefix = "/namespaces/{namespace}" + prefix
-			}
+		rawKinds(spec, version, func(kind map[string]any, prefix string) {
 			old, _ := kind["routes"].(map[string]any)
 			for path := range old {
 				if _, exists := modern[prefix+strings.TrimPrefix(path, "/")]; exists {
@@ -126,7 +151,7 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 				}
 			}
 			filter(old, prefix)
-		}
+		})
 	}
 }
 
@@ -215,21 +240,14 @@ func declaredRolePaths(group map[string]any) []map[string]spec3.PathProps {
 		openapi, _ := version["openapi"].(map[string]any)
 		modern, _ := openapi["paths"].(map[string]any)
 		add(modern, "/")
-		kinds, _ := version["kinds"].([]any)
-		for _, rawKind := range kinds {
-			kind, _ := rawKind.(map[string]any)
-			resource, _ := kind["resource"].(string)
-			prefix := "/" + resource + "/{name}/"
-			if kind["namespaced"] != false {
-				prefix = "/namespaces/{namespace}" + prefix
-			}
+		rawKinds(group, version, func(kind map[string]any, prefix string) {
 			kindPaths, _ := kind["routes"].(map[string]any)
 			for path, props := range kindPaths {
 				if _, exists := modern[prefix+strings.TrimPrefix(path, "/")]; !exists {
 					add(map[string]any{path: props}, prefix)
 				}
 			}
-		}
+		})
 		result[i] = paths
 	}
 	return result

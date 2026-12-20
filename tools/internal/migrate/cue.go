@@ -61,6 +61,24 @@ func cueChanges(name string, data []byte) ([]cueChange, error) {
 	return changes, nil
 }
 
+func (c cueChange) guidance() string {
+	if len(c.edits) == 0 {
+		return c.note
+	}
+	return c.note + " migrate without --check does this."
+}
+
+func conversionChange(parents []string, value *ast.BasicLit, line int) (cueChange, bool) {
+	if value == nil || (value.Value != "true" && value.Value != "false") || slices.Contains(parents, "schema") || slices.Contains(parents, "config") {
+		return cueChange{}, false
+	}
+	note := "Remove the kind's conversion flag."
+	if value.Value == "true" {
+		note += " Declare `plugin: conversions: \"my-app\": Widget: default: engine: \"plugin\"` once for the kind."
+	}
+	return cueChange{line: line, name: "Kind `conversion`", note: note}, true
+}
+
 func cueFieldChange(data []byte, parents []string, label string, field *ast.Field) (cueChange, bool) {
 	line := field.Pos().Line()
 	value, _ := field.Value.(*ast.BasicLit)
@@ -73,6 +91,8 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 	}
 	inConfig := len(parents) == 2 && parents[0] == "config" && parents[1] == "definitions"
 	switch {
+	case label == "conversion":
+		return conversionChange(parents, value, line)
 	case label == "scope":
 		s, ok := str()
 		if !ok || (s != "Namespaced" && s != "Cluster") {
@@ -265,7 +285,11 @@ func rewriteCUE(root string, p *project) (int, []string, error) {
 		if err := os.WriteFile(file, out, 0o600); err != nil { // #nosec G703 -- a file of the project being migrated
 			return 0, nil, err
 		}
-		n += len(changes)
+		for _, c := range changes {
+			if len(c.edits) > 0 {
+				n++
+			}
+		}
 		files = append(files, rel)
 	}
 	written, err := writePluginCUE(root, p)
