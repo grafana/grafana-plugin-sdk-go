@@ -4,40 +4,49 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
-In all: 3 uses with a one-to-one replacement, 11 uses to change by hand, and 2 generated packages to regenerate.
+In all: 4 uses with a one-to-one replacement, 19 uses to change by hand, and 2 generated packages to regenerate.
 
 ## Modules to replace
 
 These modules import grafana-app-sdk or plugin SDK v0, and only the plugin imports them, so the plugin can do without them.
 
-- `github.com/grafana/grafana/apps/folder@v0.0.0`: It holds the kinds of Grafana's folder app. A plugin generates code only for the kinds it hosts: until the folder app publishes a shared v3 client, call its APIs with `resourceclient.NewSchemalessClient` and `resource.UntypedObject`, and drop the module. Used at pkg/main.go:9.
+- `github.com/grafana/grafana/apps/folder@v0.0.0`: It holds the kinds of Grafana's folder app. A plugin generates code only for the kinds it hosts: until the folder app publishes a shared v3 client, call its APIs with `resourceclient.NewSchemalessClient` and `resource.UntypedObject`, and drop the module. Used at pkg/main.go:10.
 
 ## Imports
 
 | Package | In v3 | Used at |
 | --- | --- | --- |
-| `github.com/grafana/grafana-plugin-sdk-go/backend` | v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:7 |
-| `github.com/grafana/grafana-plugin-sdk-go/backend/auth` | The environment variable names and `GetEnv` are in `env`; the rest is in `auth`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:8 |
+| `github.com/grafana/grafana-plugin-sdk-go/backend` | v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:8 |
+| `github.com/grafana/grafana-plugin-sdk-go/backend/auth` | The environment variable names and `GetEnv` are in `env`; the rest is in `auth`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:9 |
+| `github.com/grafana/grafana-app-sdk/resource` | `github.com/grafana/grafana-plugin-sdk-go/v3/resource` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:7 |
 | `github.com/grafana/grafana-plugin-sdk-go/build` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | Magefile.go:7 |
 
 ## Names
 
 | Name | In v3 | Used at |
 | --- | --- | --- |
-| `backend.CheckHealthResult` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:16 |
-| `backend.HealthStatusOk` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:16 |
-| `backend/auth.EnvVarAPIAccessRouterURL` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.APIAccessRouterURL` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:17 |
-| `backend/auth.GetEnv` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.Get` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:17 |
+| `resource.ClusterScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22 |
+| `resource.NamespacedScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22 |
+| `resource.WithScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22 |
+| `backend.CheckHealthResult` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:17 |
+| `backend.HealthStatusOk` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:17 |
+| `backend/auth.EnvVarAPIAccessRouterURL` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.APIAccessRouterURL` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:18 |
+| `backend/auth.GetEnv` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.Get` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:18 |
 
 ## Project files
 
 | File | In v3 | Used at |
 | --- | --- | --- |
 | Requirements in go.mod | Require `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3` at the same version. Once nothing imports these modules, `go mod tidy` drops them; then check that the binary links none of them. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/README.md#4-check-the-result)) | go.mod:6, go.mod:7 |
-| `manifestVersion` in the codegen config | Remove it: v3's codegen config is closed, so the field is an error. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:5 |
-| `genCRDs` in the codegen config | Remove it: v3's codegen config is closed, so the field is an error. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:7 |
+| `manifestVersion` in the codegen config | Remove it: v3's codegen config is closed, so the field is an error. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:5 |
+| `genCRDs` in the codegen config | Remove it: v3's codegen config is closed, so the field is an error. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:7 |
+| `manifestFileName` in the codegen config | Replace it with `pluginManifestPath`, the path of plugin.api.json. The generator also writes app-sdk-manifest.json for a single API group. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:8 |
+| `goGenPath` in the codegen config | Not set: v3 writes Go code to `pkg/apis/` by default, where grafana-app-sdk wrote to `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep the layout. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:10 |
+| Route `name` | Rename it to `operationId`. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/manifest.cue:20 |
+| `scope` in a kind | Replace it with `namespaced: true`. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/manifest.cue:29 |
 | The kinds script in package.json | It runs the grafana-app-sdk CLI, which writes app-sdk imports. Run `go tool grafana-plugin-sdk generate --source kinds` instead. Use plugin.cue with a plugin root: move the API declarations into an apis map keyed by group, add id and server, and keep generation settings in config.cue. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | package.json:5 |
-| `goGenPath` in the codegen config | Not set: v3 writes Go code to `pkg/apis/` by default, where grafana-app-sdk wrote to `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep the layout. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:9 |
+| Plugin API manifest | Legacy declarations can produce 1 API group. Run `grafana-plugin-sdk manifest --plugin-dir "src"` to create src/plugin.api.json, preserving the source files. This does not port Go handlers or CUE declarations. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#api-definitions-and-legacy-manifests)) | src/plugin.json:1 |
+| The `manifest` root in CUE | v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/plugin.cue:1 |
 
 ## Generated code
 

@@ -7,8 +7,12 @@
 package main
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"os"
 
+	cueerrors "cuelang.org/go/cue/errors"
 	"github.com/spf13/cobra"
 )
 
@@ -53,8 +57,20 @@ func main() {
 	rootCmd.AddCommand(newFixCmd())
 	rootCmd.AddCommand(newMigrateCmd())
 
-	err := rootCmd.Execute()
-	if err != nil {
+	rootCmd.SilenceErrors = true
+	if err := rootCmd.Execute(); err != nil {
+		printError(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// printError prints err, then each CUE error it wraps with its position, which
+// the error's own message leaves out after the first.
+func printError(w io.Writer, err error) {
+	_, _ = fmt.Fprintln(w, "Error:", err)
+	if _, ok := errors.AsType[cueerrors.Error](err); !ok {
+		return
+	}
+	cwd, _ := os.Getwd()
+	_, _ = fmt.Fprint(w, cueerrors.Details(err, &cueerrors.Config{Cwd: cwd}))
 }

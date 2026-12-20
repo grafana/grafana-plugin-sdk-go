@@ -7,7 +7,7 @@ Code already on v3 that moves to a newer commit is not a migration. It follows
 `//go:fix inline` aliases that v3's package moves keep (see the Renames decision in
 [the plan](v3-plan.md)).
 
-Status: in progress (`--from app-sdk`: check, rewrite and mark) · Last updated: 2026-12-17
+Status: in progress (`--from app-sdk`: check, rewrite and mark) · Last updated: 2026-12-20
 
 ## Why
 
@@ -91,7 +91,12 @@ to follow instead.
    `resource.IdentifierOf(obj)`. The edits are made on the source text, then the file is formatted.
    A name with a rule of its own that is not a move, a name the v3 package does not declare, and a
    function whose signature differs keep the old import; the file's other uses of that package
-   move to the new path. Generated files are left for regenerating.
+   move to the new path. Generated files are left for regenerating, but uses of generated names
+   in the app's own code follow the v3 generator: `New<X>ClientFromGenerator` becomes
+   `New<X>ClientFromRegistry`. The CUE sources are changed so that v3 codegen accepts them:
+   `scope` becomes `namespaced`, a route's `name` becomes `operationId`, the removed codegen
+   config fields go, `goGenPath` keeps app-sdk's layout, and `plugin.cue` is written beside an
+   app-sdk `manifest` root, referring to it. A file already canonical stays canonical.
 3. **Mark.** Where no mechanical rewrite exists, write `// TODO(v3): <names>: <what>` above the
    top-level declaration with the uses, one line for each note: `PluginContext`, `CallResource` to
    a route, `simple.App` wiring. A file with a `TODO(v3)` comment is not rewritten again.

@@ -2,9 +2,10 @@ package kinds
 
 config: {
 	definitions: {
-		manifestVersion: "v1alpha2"
-		path:            "src"
-		genCRDs:         false
+		manifestVersion:  "v1alpha2"
+		path:             "src"
+		genCRDs:          false
+		manifestFileName: "app-sdk-manifest.json"
 	}
 	codegen: {
 		goEnabled: true

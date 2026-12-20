@@ -25,9 +25,11 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
   migrate --from app-sdk ./...
 ```
 
-It rewrites the app's own files: import paths, names that move to another package, and
-`obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`. A name that v3 does not have,
-or a function whose signature changes, keeps its old import. Above each declaration with uses to
+It rewrites the app's own files: import paths, names that move to another package,
+`obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`, `resource.WithScope` calls, and
+the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`). It
+also changes the CUE sources as [Kinds and code generation](#kinds-and-code-generation) lists. A
+name that v3 does not have, or a function whose signature changes, keeps its old import. Above each declaration with uses to
 change by hand, it writes a `// TODO(v3):` comment that says what to do. It leaves generated files:
 regenerate them with the v3 CLI (see [Kinds and code generation](#kinds-and-code-generation)).
 Review the diff, then work through the `TODO(v3)` comments and the rest of the report.
@@ -225,7 +227,8 @@ Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the C
 [Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
 the generated files it no longer writes in each kind's directory.
 
-Change the CUE sources before you regenerate:
+Change the CUE sources before you regenerate. `migrate` without `--check` makes every change
+in this list except the last two, and the migration check reports each one it finds:
 
 - Use `plugin.cue` with a `plugin` root, the new default for `manifestSelectors`.
   Each selected root must declare a plugin. Move the old API
@@ -233,8 +236,16 @@ Change the CUE sources before you regenerate:
   `id`, `server`, and runnables directly on the root. Keep generation settings in
   `config.cue`. The generator supplies the versioned JSON envelope; the CUE source
   needs no `apiVersion`, `kind`, or `spec`. See [the CUE example](../plugin-manifest.md#cue-generation).
-- Remove `definitions.genCRDs` and `definitions.manifestVersion`. The config schema is closed, so they
-  are errors now.
+  `migrate` writes `plugin.cue` beside an app-sdk `manifest` root. It takes the plugin `id` and
+  `backend` from plugin.json, and the group from app-sdk-manifest.json, `groupOverride` or
+  `appName`, in that order. It refers to
+  `manifest.versions`, `manifest.extraPermissions` and `manifest.roles`, so each kind stays declared
+  once.
+- Remove `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
+  `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
+  `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.
+- A kind declares `namespaced: true` or `false`, not `scope: "Namespaced"` or `"Cluster"`.
+- A route operation names itself with `operationId`, not `name`.
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
   the old layout.
 - The `--crdmanifest` flag is gone.

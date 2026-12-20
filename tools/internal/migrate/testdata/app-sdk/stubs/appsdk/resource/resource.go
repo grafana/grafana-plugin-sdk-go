@@ -40,3 +40,21 @@ func NewTypedClient[T Object](c Client) *TypedClient[T] { return &TypedClient[T]
 
 // Store is an app-sdk store.
 type Store struct{}
+
+// SchemaScope is a kind's scope.
+type SchemaScope string
+
+// NamespacedScope and ClusterScope are the scopes.
+const (
+	NamespacedScope SchemaScope = "Namespaced"
+	ClusterScope    SchemaScope = "Cluster"
+)
+
+// SimpleSchema is a schema.
+type SimpleSchema struct{}
+
+// SimpleSchemaOption sets a schema option.
+type SimpleSchemaOption func(*SimpleSchema)
+
+// WithScope sets the scope.
+func WithScope(scope SchemaScope) SimpleSchemaOption { return nil }

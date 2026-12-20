@@ -1,0 +1,431 @@
+package migrate
+
+import (
+	"bytes"
+	"encoding/json/v2"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/format"
+	"cuelang.org/go/cue/parser"
+)
+
+// cueChange is one change that moves an app-sdk CUE declaration to v3.
+type cueChange struct {
+	line  int
+	name  string // what the report calls it
+	note  string
+	edits []edit // empty if the change is made by hand
+}
+
+// httpMethods are the operation keys of an OpenAPI path item.
+var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+
+// goGenPathChange is the report's name for a codegen config that does not set goGenPath.
+const goGenPathChange = "`goGenPath` in the codegen config"
+
+// removedDefinitions are the codegen config fields v3 does not have.
+var removedDefinitions = []string{"manifestVersion", "genCRDs", "crdEncoding", "crdPath"}
+
+// cueChanges finds the app-sdk declarations in a CUE file that v3 spells differently:
+// a kind's `scope`, a route operation's `name`, and the codegen config fields v3 removed.
+func cueChanges(name string, data []byte) ([]cueChange, error) {
+	f, err := parser.ParseFile(name, data, parser.ParseComments)
+	if err != nil {
+		return nil, err
+	}
+	var changes []cueChange
+	var labels []string
+	ast.Walk(f, func(n ast.Node) bool {
+		field, ok := n.(*ast.Field)
+		if !ok {
+			return true
+		}
+		label, _, _ := ast.LabelName(field.Label)
+		if c, ok := cueFieldChange(data, labels, label, field); ok {
+			changes = append(changes, c)
+		}
+		labels = append(labels, label)
+		return true
+	}, func(n ast.Node) {
+		if _, ok := n.(*ast.Field); ok {
+			labels = labels[:len(labels)-1]
+		}
+	})
+	return changes, nil
+}
+
+func cueFieldChange(data []byte, parents []string, label string, field *ast.Field) (cueChange, bool) {
+	line := field.Pos().Line()
+	value, _ := field.Value.(*ast.BasicLit)
+	str := func() (string, bool) {
+		if value == nil {
+			return "", false
+		}
+		s, err := strconv.Unquote(value.Value)
+		return s, err == nil
+	}
+	inConfig := len(parents) == 2 && parents[0] == "config" && parents[1] == "definitions"
+	switch {
+	case label == "scope":
+		s, ok := str()
+		if !ok || (s != "Namespaced" && s != "Cluster") {
+			return cueChange{}, false
+		}
+		return cueChange{line: line, name: "`scope` in a kind",
+			note: "Replace it with `namespaced: " + strconv.FormatBool(s == "Namespaced") + "`.",
+			edits: []edit{
+				{start: field.Label.Pos().Offset(), end: field.Label.End().Offset(), text: "namespaced"},
+				{start: value.Pos().Offset(), end: value.End().Offset(), text: strconv.FormatBool(s == "Namespaced")},
+			}}, true
+	case label == "name" && len(parents) > 1 && slices.Contains(parents, "routes") &&
+		slices.Contains(httpMethods, strings.ToLower(parents[len(parents)-1])):
+		if _, ok := str(); !ok {
+			return cueChange{}, false
+		}
+		return cueChange{line: line, name: "Route `name`", note: "Rename it to `operationId`.",
+			edits: []edit{{start: field.Label.Pos().Offset(), end: field.Label.End().Offset(), text: "operationId"}}}, true
+	case inConfig && slices.Contains(removedDefinitions, label) && value != nil:
+		start := field.Pos().Offset()
+		for _, cg := range ast.Comments(field) {
+			if cg.Doc && cg.Pos().Offset() < start {
+				start = cg.Pos().Offset()
+			}
+		}
+		start, end := lineSpan(data, start, field.End().Offset())
+		end = dropBlankLine(data, start, end)
+		return cueChange{line: line, name: "`" + label + "` in the codegen config",
+			note:  "Remove it: v3's codegen config is closed, so the field is an error.",
+			edits: []edit{{start: start, end: end}}}, true
+	case label == "codegen" && slices.Equal(parents, []string{"config"}):
+		st, ok := field.Value.(*ast.StructLit)
+		if !ok || !st.Lbrace.IsValid() || structHas(st, "goGenPath") || structIs(st, "goEnabled", "false") {
+			return cueChange{}, false
+		}
+		return cueChange{line: line, name: goGenPathChange,
+			note: "Not set: v3 writes Go code to `pkg/apis/` by default, where grafana-app-sdk wrote to `pkg/generated/`. " +
+				"Set `goGenPath: \"pkg/generated/\"` to keep the layout.",
+			edits: []edit{{start: st.Lbrace.Offset() + 1, end: st.Lbrace.Offset() + 1,
+				text: "\n" + fieldIndent(data, st) + "goGenPath: " + strconv.Quote(appSDKGoGenPath)}}}, true
+	case inConfig && label == "manifestFileName" && value != nil:
+		return cueChange{line: line, name: "`manifestFileName` in the codegen config",
+			note: "Replace it with `pluginManifestPath`, the path of plugin.api.json. The generator also writes app-sdk-manifest.json for a single API group.",
+			edits: []edit{{start: field.Label.Pos().Offset(), end: value.End().Offset(),
+				text: "pluginManifestPath: " + strconv.Quote(path.Join(configPath(data), "plugin.api.json"))}}}, true
+	}
+	return cueChange{}, false
+}
+
+// fieldIndent is the indentation of a struct's first field, or one tab more than its brace.
+func fieldIndent(data []byte, st *ast.StructLit) string {
+	indent := func(off int) string {
+		line := data[bytes.LastIndexByte(data[:off], '\n')+1 : off]
+		return string(line[:len(line)-len(bytes.TrimLeft(line, " \t"))])
+	}
+	if len(st.Elts) > 0 && st.Elts[0].Pos().IsValid() {
+		return indent(st.Elts[0].Pos().Offset())
+	}
+	return indent(st.Lbrace.Offset()) + "\t"
+}
+
+// structHas reports whether a struct declares the field label.
+func structHas(st *ast.StructLit, label string) bool {
+	for _, d := range st.Elts {
+		if f, ok := d.(*ast.Field); ok {
+			if l, _, _ := ast.LabelName(f.Label); l == label {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// structIs reports whether a struct sets the field label to the literal value.
+func structIs(st *ast.StructLit, label, value string) bool {
+	for _, d := range st.Elts {
+		if f, ok := d.(*ast.Field); ok {
+			if l, _, _ := ast.LabelName(f.Label); l == label {
+				lit, ok := f.Value.(*ast.BasicLit)
+				return ok && lit.Value == value
+			}
+		}
+	}
+	return false
+}
+
+// configPath is the codegen config's definitions.path, or "src", where create-plugin keeps
+// plugin.json.
+func configPath(data []byte) string {
+	f, err := parser.ParseFile("", data)
+	if err != nil {
+		return "src"
+	}
+	p := "src"
+	var labels []string
+	ast.Walk(f, func(n ast.Node) bool {
+		field, ok := n.(*ast.Field)
+		if !ok {
+			return true
+		}
+		label, _, _ := ast.LabelName(field.Label)
+		if lit, ok := field.Value.(*ast.BasicLit); ok && label == "path" && slices.Equal(labels, []string{"config", "definitions"}) {
+			if s, err := strconv.Unquote(lit.Value); err == nil {
+				p = s
+			}
+		}
+		labels = append(labels, label)
+		return true
+	}, func(n ast.Node) {
+		if _, ok := n.(*ast.Field); ok {
+			labels = labels[:len(labels)-1]
+		}
+	})
+	return p
+}
+
+// lineSpan widens [start, end) to whole lines when nothing else is on them.
+func lineSpan(data []byte, start, end int) (int, int) {
+	ls := bytes.LastIndexByte(data[:start], '\n') + 1
+	le := end
+	if i := bytes.IndexByte(data[end:], '\n'); i >= 0 {
+		le = end + i + 1
+	}
+	if strings.TrimSpace(string(data[ls:start])) != "" || strings.TrimSpace(string(data[end:le])) != "" {
+		return start, end
+	}
+	return ls, le
+}
+
+// dropBlankLine widens a deleted span of whole lines [start, end) over the blank line after it
+// when the deletion would leave that line after an opening brace or another blank line.
+func dropBlankLine(data []byte, start, end int) int {
+	if start == 0 || data[start-1] != '\n' || end >= len(data) || data[end] != '\n' {
+		return end
+	}
+	before := bytes.TrimRight(data[:start-1], " \t")
+	if prev := before[bytes.LastIndexByte(before, '\n')+1:]; len(bytes.TrimSpace(prev)) == 0 || bytes.HasSuffix(prev, []byte("{")) {
+		return end + 1
+	}
+	return end
+}
+
+// rewriteCUE applies the changes cueChanges finds to the CUE files, and writes plugin.cue
+// beside an app-sdk `manifest` root that has no v3 `plugin` root. It returns the number of
+// changes and the files it wrote.
+func rewriteCUE(root string, p *project) (int, []string, error) {
+	n := 0
+	var files []string
+	for _, rel := range p.cue {
+		file := filepath.Join(root, rel)
+		data, err := os.ReadFile(file) // #nosec G304 -- a CUE file of the project being migrated
+		if err != nil {
+			return 0, nil, err
+		}
+		changes, err := cueChanges(rel, data)
+		if err != nil {
+			continue // --check reports files that do not parse
+		}
+		var edits []edit
+		for _, c := range changes {
+			edits = append(edits, c.edits...)
+		}
+		if len(edits) == 0 {
+			continue
+		}
+		out := applyEdits(data, edits, 0)
+		// Keep the file canonical if it was: cue fmt realigns the fields the edits renamed.
+		if canonical, err := format.Source(data); err == nil && bytes.Equal(canonical, data) {
+			if formatted, err := format.Source(out); err == nil {
+				out = formatted
+			}
+		}
+		if err := os.WriteFile(file, out, 0o600); err != nil { // #nosec G703 -- a file of the project being migrated
+			return 0, nil, err
+		}
+		n += len(changes)
+		files = append(files, rel)
+	}
+	written, err := writePluginCUE(root, p)
+	if err != nil {
+		return 0, nil, err
+	}
+	if written != "" {
+		n++
+		files = append(files, written)
+	}
+	return n, files, nil
+}
+
+// appSDKManifest is what writePluginCUE needs to know about an app-sdk `manifest` root.
+type appSDKManifest struct {
+	pkg, dir string
+	fields   []string // its top-level fields
+	extra    []string // the fields of its extraPermissions
+	appName  string
+	group    string // groupOverride
+}
+
+// findAppSDKManifest returns the `manifest` root in the CUE package of the codegen config,
+// or ok false if there is none or the package already has a `plugin` root.
+func findAppSDKManifest(root string, p *project) (m appSDKManifest, ok bool) {
+	if p.config == nil {
+		return m, false
+	}
+	m.dir = path.Dir(p.config.File)
+	found := false
+	for _, rel := range p.cue {
+		if path.Dir(rel) != m.dir {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(root, rel)) // #nosec G304 -- a CUE file of the project being migrated
+		if err != nil {
+			continue
+		}
+		f, err := parser.ParseFile(rel, data)
+		if err != nil {
+			continue
+		}
+		m.pkg = f.PackageName()
+		for _, decl := range f.Decls {
+			field, ok := decl.(*ast.Field)
+			if !ok {
+				continue
+			}
+			label, _, _ := ast.LabelName(field.Label)
+			if label == "plugin" {
+				return m, false
+			}
+			st, ok := field.Value.(*ast.StructLit)
+			if label != "manifest" || !ok {
+				continue
+			}
+			found = true
+			for _, el := range st.Elts {
+				f, ok := el.(*ast.Field)
+				if !ok {
+					continue
+				}
+				name, _, _ := ast.LabelName(f.Label)
+				m.fields = append(m.fields, name)
+				lit, _ := f.Value.(*ast.BasicLit)
+				s := ""
+				if lit != nil {
+					s, _ = strconv.Unquote(lit.Value)
+				}
+				switch name {
+				case "appName":
+					m.appName = s
+				case "groupOverride":
+					m.group = s
+				case "extraPermissions":
+					if st, ok := f.Value.(*ast.StructLit); ok {
+						for _, el := range st.Elts {
+							if f, ok := el.(*ast.Field); ok {
+								name, _, _ := ast.LabelName(f.Label)
+								m.extra = append(m.extra, name)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return m, found
+}
+
+// writePluginCUE writes plugin.cue, the v3 root that generate reads, from an app-sdk
+// `manifest` root. The new root refers to the old one, so the kinds are declared once.
+func writePluginCUE(root string, p *project) (string, error) {
+	m, ok := findAppSDKManifest(root, p)
+	if !ok || p.pluginJSON == "" {
+		return "", nil
+	}
+	raw, err := os.ReadFile(filepath.Join(root, p.pluginJSON)) // #nosec G304 -- the project's plugin.json
+	if err != nil {
+		return "", err
+	}
+	var pj struct {
+		ID      string `json:"id"`
+		Backend *bool  `json:"backend"`
+	}
+	if err := json.Unmarshal(raw, &pj); err != nil || pj.ID == "" {
+		return "", nil
+	}
+	group := m.group
+	if appManifest, err := os.ReadFile(filepath.Join(root, path.Dir(p.pluginJSON), "app-sdk-manifest.json")); err == nil { // #nosec G304 -- beside plugin.json
+		var doc struct {
+			Spec struct {
+				Group string `json:"group"`
+			} `json:"spec"`
+		}
+		if json.Unmarshal(appManifest, &doc) == nil && doc.Spec.Group != "" {
+			group = doc.Spec.Group
+		}
+	}
+	if group == "" && m.appName != "" {
+		group = strings.ReplaceAll(m.appName, "-", "") + ".ext.grafana.app" // app-sdk's default
+	}
+	if group == "" {
+		return "", nil
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "package %s\n\n", m.pkg)
+	b.WriteString("// plugin is the root that the v3 CLI generates from. It refers to the app-sdk\n")
+	b.WriteString("// declarations in manifest, so each kind is declared once. Written by migrate.\n")
+	b.WriteString("plugin: {\n")
+	fmt.Fprintf(&b, "id: %s\n", strconv.Quote(pj.ID))
+	fmt.Fprintf(&b, "server: %t\n", pj.Backend == nil || *pj.Backend)
+	fmt.Fprintf(&b, "apis: %s: {\n", strconv.Quote(group))
+	for _, f := range []string{"appName", "versions", "preferredVersion"} {
+		if slices.Contains(m.fields, f) {
+			fmt.Fprintf(&b, "%s: manifest.%s\n", f, f)
+		}
+	}
+	b.WriteString("}\n")
+	if access := slices.DeleteFunc([]string{"accessKinds", "delegatedAccessKinds"}, func(f string) bool { return !slices.Contains(m.extra, f) }); len(access) > 0 {
+		b.WriteString("access: {\n")
+		for _, f := range access {
+			fmt.Fprintf(&b, "%s: manifest.extraPermissions.%s\n", map[string]string{"accessKinds": "kinds", "delegatedAccessKinds": "delegated"}[f], f)
+		}
+		b.WriteString("}\n")
+	}
+	if slices.Contains(m.fields, "roles") || slices.Contains(m.fields, "roleBindings") {
+		b.WriteString("roles: {\n")
+		if slices.Contains(m.fields, "roles") {
+			b.WriteString("declare: manifest.roles\n")
+		}
+		if slices.Contains(m.fields, "roleBindings") {
+			b.WriteString("bindings: manifest.roleBindings\n")
+		}
+		b.WriteString("}\n")
+	}
+	for _, f := range m.fields {
+		switch f {
+		case "appName", "versions", "preferredVersion", "groupOverride", "extraPermissions", "roles", "roleBindings":
+		case "operatorURL", "operator":
+			fmt.Fprintf(&b, "// manifest.%s is not used: v3 has no operator; admission and conversion are plugin handlers.\n", f)
+		default:
+			fmt.Fprintf(&b, "// TODO(v3): manifest.%s has no place here yet; see docs/plugin-manifest.md.\n", f)
+		}
+	}
+	b.WriteString("}\n")
+	out, err := format.Source([]byte(b.String()))
+	if err != nil {
+		return "", err
+	}
+	rel := path.Join(m.dir, "plugin.cue")
+	if _, err := os.Stat(filepath.Join(root, rel)); err == nil {
+		return "", nil // never overwrite a file
+	}
+	if err := os.WriteFile(filepath.Join(root, rel), out, 0o600); err != nil { // #nosec G703 -- in the project's CUE package
+		return "", err
+	}
+	return rel, nil
+}

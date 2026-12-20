@@ -76,14 +76,16 @@ type project struct {
 	goGenPath string
 	config    *Pos // the codegen config's codegen field, if found
 	findings  []Finding
-	stale     []string // generated TypeScript files that v3 no longer writes
-	mage      []string // Go files with the mage build tag, which packages.Load leaves out
+	cue       []string // CUE files outside cue.mod
+	// pluginJSON is the plugin.json in src/ or the module root, if there is one.
+	pluginJSON string
+	stale      []string // generated TypeScript files that v3 no longer writes
+	mage       []string // Go files with the mage build tag, which packages.Load leaves out
 }
 
 var (
-	removedConfigField = regexp.MustCompile(`^\s*(manifestVersion|manifestFileName|genCRDs|crdEncoding|crdPath)\s*:`)
-	goGenPathField     = regexp.MustCompile(`^\s*goGenPath\s*:\s*"([^"]*)"`)
-	codegenField       = regexp.MustCompile(`^\s*codegen\s*:`)
+	goGenPathField = regexp.MustCompile(`^\s*goGenPath\s*:\s*"([^"]*)"`)
+	codegenField   = regexp.MustCompile(`^\s*codegen\s*:`)
 )
 
 // scanProject walks the module root for the files the port changes besides Go code: mage
@@ -119,12 +121,18 @@ func scanProject(root string, guide string) (*project, error) {
 			if isMageFile(file) {
 				p.mage = append(p.mage, file)
 			}
-		case strings.HasSuffix(d.Name(), ".cue"):
-			return scanLines(file, func(n int, line string) {
-				if m := removedConfigField.FindStringSubmatch(line); m != nil {
-					add(rel, n, "`"+m[1]+"` in the codegen config",
-						removedConfigNote(m[1]), "#kinds-and-code-generation")
+		case strings.HasSuffix(d.Name(), ".cue") && !strings.HasPrefix(rel, "cue.mod/") && !strings.Contains(rel, "/cue.mod/"):
+			p.cue = append(p.cue, rel)
+			if data, err := os.ReadFile(file); err == nil { // #nosec G304 G122 -- a CUE file of the checked project
+				changes, _ := cueChanges(rel, data)
+				for _, c := range changes {
+					add(rel, c.line, c.name, c.note+" migrate without --check does this.", "#kinds-and-code-generation")
+					if c.name == goGenPathChange {
+						p.goGenPath = appSDKGoGenPath // what the rewrite sets
+					}
 				}
+			}
+			return scanLines(file, func(n int, line string) {
 				if m := goGenPathField.FindStringSubmatch(line); m != nil {
 					p.goGenPath = strings.TrimSuffix(strings.TrimPrefix(m[1], "./"), "/") + "/"
 				}
@@ -133,6 +141,9 @@ func scanProject(root string, guide string) (*project, error) {
 				}
 			})
 		case rel == "src/plugin.json" || rel == "plugin.json":
+			if p.pluginJSON == "" || rel == "src/plugin.json" {
+				p.pluginJSON = rel
+			}
 			finding := checkPluginManifest(root, rel, guide)
 			p.findings = append(p.findings, finding)
 		case rel == "package.json":
@@ -155,10 +166,15 @@ func scanProject(root string, guide string) (*project, error) {
 	}
 	// A codegen config with no goGenPath writes where app-sdk did not: v3 defaults to pkg/apis/.
 	if p.config != nil && p.goGenPath == "" {
-		add(p.config.File, p.config.Line, "`goGenPath` in the codegen config",
+		add(p.config.File, p.config.Line, goGenPathChange,
 			"Not set: v3 writes Go code to `pkg/apis/` by default, where grafana-app-sdk wrote to `pkg/generated/`. "+
 				"Set `goGenPath: \"pkg/generated/\"` to keep the layout.", "#kinds-and-code-generation")
 		p.goGenPath = appSDKGoGenPath
+	}
+	if m, ok := findAppSDKManifest(root, p); ok {
+		add(path.Join(m.dir, "plugin.cue"), 1, "The `manifest` root in CUE",
+			"v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access.",
+			"#kinds-and-code-generation")
 	}
 	return p, nil
 }
@@ -242,11 +258,4 @@ func scanLines(file string, fn func(n int, line string)) error {
 		fn(n, s.Text())
 	}
 	return s.Err()
-}
-
-func removedConfigNote(field string) string {
-	if field == "manifestFileName" {
-		return "Replace it with pluginManifestPath: \"src/plugin.api.json\". The generator also writes app-sdk-manifest.json for a single API group."
-	}
-	return "Remove it: v3's codegen config is closed, so the field is an error."
 }

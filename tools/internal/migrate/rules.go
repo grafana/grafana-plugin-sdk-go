@@ -297,7 +297,8 @@ func newAppSDKSource() *source {
 	symbols = append(symbols,
 		symbolMove("/resource.WithPlural", "/resource.WithResource", "#objects-and-metadata"))
 	symbols = append(symbols, each("resource", ActionManual,
-		"Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one.", "#objects-and-metadata",
+		"Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. "+
+			"migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`.", "#objects-and-metadata",
 		"WithScope", "SchemaScope", "NamespacedScope", "ClusterScope")...)
 	symbols = append(symbols, each("resource", ActionManual, "Use a slice of `resource.Kind`.", "#what-changes",
 		"SchemaGroup", "SimpleSchemaGroup", "NewSimpleSchemaGroup", "KindCollection")...)
