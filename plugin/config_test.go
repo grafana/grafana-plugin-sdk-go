@@ -12,8 +12,8 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 func TestRunBuildID(t *testing.T) {

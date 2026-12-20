@@ -13,7 +13,7 @@ import (
 	"github.com/grafana/authlib/authz"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
 const (

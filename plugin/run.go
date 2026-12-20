@@ -21,8 +21,8 @@ import (
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	appconfig "github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 )
