@@ -26,6 +26,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1alpha1"
@@ -507,16 +509,29 @@ func TestDeclaredHealthDetails(t *testing.T) {
 }
 
 func TestRunnerConfig(t *testing.T) {
-	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "2s")
+	defaults, err := pluginconfig.Defaults[manifestdata.Config]()
+	require.NoError(t, err)
+	require.Equal(t, 50, defaults.PropertyX)
+	require.Equal(t, 3, defaults.Watcher.IntervalMinutes)
+	require.Equal(t, 10, defaults.Reconciler.IntervalMinutes)
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL_MINUTES", "2")
 	stop := errors.New("stop before serving")
-	err := plugin.Run(func(cfg Config) (plugin.RunOpts, error) {
+	err = plugin.Run(func(cfg manifestdata.Config) (plugin.RunOpts, error) {
 		opts, err := Configure(cfg)
 		require.NoError(t, err)
-		require.Equal(t, 2*time.Second, opts.Runnables[0].(*ticker).interval)
-		require.Equal(t, 5*time.Minute, opts.Runnables[1].(*ticker).interval)
+		require.Equal(t, 2*time.Minute, opts.Runnables[0].(*ticker).interval)
+		require.Equal(t, 10*time.Minute, opts.Runnables[1].(*ticker).interval)
 		return opts, stop
 	})
 	require.ErrorIs(t, err, stop)
-	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "0")
-	require.ErrorContains(t, plugin.Run(Configure), "intervals must be positive")
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL_MINUTES", "0")
+	require.ErrorContains(t, plugin.Run(Configure), "intervalMinutes must be >= 1")
+	for _, value := range []int{0, 100} {
+		defaults.PropertyX = value
+		require.NoError(t, defaults.Validate())
+	}
+	for _, value := range []int{-1, 101} {
+		defaults.PropertyX = value
+		require.ErrorContains(t, defaults.Validate(), "propertyX")
+	}
 }

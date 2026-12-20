@@ -380,3 +380,13 @@ func TestPluginManifestRejectsConversionWebhookProps(t *testing.T) {
 	require.ErrorContains(t, err, "conversionWebhookProps is not supported; conversion uses the plugin gRPC handler")
 	require.Empty(t, raw)
 }
+
+func TestPluginConfigIsBuildOnly(t *testing.T) {
+	plain, err := pluginParser(t, samplePlugin).PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	p := pluginParser(t, samplePlugin+"\nplugin: config: {endpoint: string, propertyX: int & >=0 & <=100 | *50}")
+	configured, err := p.PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	require.Equal(t, plain, configured)
+	require.True(t, p.PluginConfig("plugin").Exists())
+}

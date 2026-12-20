@@ -151,10 +151,15 @@ runtime rewriting is not implemented yet.
 
 ## Process configuration
 
+The [plugin declaration](kinds/plugin.cue) defines the runner intervals in minutes.
+`mage kinds` generates `manifestdata.Config` with defaults of three minutes for
+the watcher and ten for the reconciler. Both intervals must be between 1 and 100.
+The example `propertyX` demonstrates a value that can be zero.
+
 From the repository root, print the [application defaults](../docs/configuration.md)
 or validate an override without starting the runners.
 
 ```sh
 go run ./testapp/pkg --config-defaults
-go run ./testapp/pkg --config-check cfg:app.watcher.interval=30s cfg:plugin.instances.capacity=64
+go run ./testapp/pkg --config-check cfg:app.watcher.interval_minutes=2 cfg:plugin.instances.capacity=64
 ```

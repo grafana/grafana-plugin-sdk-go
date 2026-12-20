@@ -18,27 +18,9 @@ import (
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
 
-// Config declares the process settings for the runners.
-type Config struct {
-	Watcher struct {
-		Interval time.Duration `default:"1m"`
-	}
-	Reconciler struct {
-		Interval time.Duration `default:"5m"`
-	}
-}
-
-// Validate checks intervals before a runner creates its ticker.
-func (c Config) Validate() error {
-	if c.Watcher.Interval <= 0 || c.Reconciler.Interval <= 0 {
-		return fmt.Errorf("watcher and reconciler intervals must be positive")
-	}
-	return nil
-}
-
 // New constructs the app for in-process tests without launch inputs.
 func New() (plugin.RunOpts, error) {
-	cfg, err := pluginconfig.Defaults[Config]()
+	cfg, err := pluginconfig.Defaults[manifestdata.Config]()
 	if err != nil {
 		return plugin.RunOpts{}, err
 	}
@@ -47,7 +29,7 @@ func New() (plugin.RunOpts, error) {
 
 // Configure registers handlers, probes and background work.
 // Pass Configure to plugin.Run, which owns the configuration and its cleanup.
-func Configure(cfg Config) (plugin.RunOpts, error) {
+func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
 	h := &handlers{}
 	config := plugin.RunOpts{
 		Manifest:         manifestdata.LocalPluginManifest(),
@@ -67,8 +49,8 @@ func Configure(cfg Config) (plugin.RunOpts, error) {
 		return plugin.RunOpts{}, err
 	}
 	config.Runnables = []plugin.Runnable{
-		newTicker("watcher", cfg.Watcher.Interval),
-		newTicker("reconciler", cfg.Reconciler.Interval),
+		newTicker("watcher", time.Duration(cfg.Watcher.IntervalMinutes)*time.Minute),
+		newTicker("reconciler", time.Duration(cfg.Reconciler.IntervalMinutes)*time.Minute),
 	}
 	return config, nil
 }

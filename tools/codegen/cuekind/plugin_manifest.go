@@ -16,6 +16,12 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
+// PluginConfig returns the process configuration schema for one plugin.
+// The value is absent when the plugin declares no configuration.
+func (p *Parser) PluginConfig(selector string) cue.Value {
+	return p.root.LookupPath(cue.MakePath(cue.Str(selector), cue.Str("config")))
+}
+
 // PluginManifestParser accepts only PluginManifest roots and returns their API declarations.
 func (p *Parser) PluginManifestParser() codegen.Parser[codegen.GroupDefinition] {
 	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
@@ -211,6 +217,9 @@ func pluginSpecJSON(value cue.Value, apis, access, roles jsontext.Value) (jsonte
 		name := fields.Selector().Unquoted()
 		var raw jsontext.Value
 		switch name {
+		case "config":
+			// A build-time declaration can contain non-concrete types and defaults.
+			continue
 		case "apis":
 			raw = apis
 		case "access":

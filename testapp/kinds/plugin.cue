@@ -38,6 +38,13 @@ plugin: {
 	// The plugin requires backend callbacks
 	server: true
 
+	// Process settings. Each ticker needs a positive interval.
+	config: {
+		propertyX: int & >=0 & <=100 | *50
+		watcher: intervalMinutes:    int & >=1 & <=100 | *3
+		reconciler: intervalMinutes: int & >=1 & <=100 | *10
+	}
+
 	// Background processes
 	runnable: [{
 		target:      "watcher"

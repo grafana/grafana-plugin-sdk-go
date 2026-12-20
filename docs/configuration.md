@@ -1,9 +1,51 @@
 # Plugin process configuration
 
-Declare a Go struct for the settings your application needs. Pass a constructor
-that takes that struct to `plugin.Run`. The SDK loads the values, calls an optional
+Declare settings in `plugin.config` in CUE or write a Go struct. Pass a constructor
+that takes the struct to `plugin.Run`. The SDK loads the values, calls an optional
 `Validate() error` method and then calls your constructor once. It configures the
 logger, server and SDK clients separately.
+
+## Generate the struct from CUE
+
+Add `config` under the `plugin` root in `plugin.cue`. For example, the
+[test app](../testapp/kinds/plugin.cue) declares a bounded integer and nested
+runner settings.
+
+```cue
+plugin: config: {
+    propertyX: int & >=0 & <=100 | *50
+    watcher: intervalMinutes: int & >=1 & <=100 | *3
+    reconciler: intervalMinutes: int & >=1 & <=100 | *10
+}
+```
+
+Run the usual Go manifest generation step (`mage kinds` in this repository).
+The generator writes `Config` in the same package as `LocalPluginManifest`.
+Use it as the constructor argument.
+
+```go
+func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
+    interval := time.Duration(cfg.Watcher.IntervalMinutes) * time.Minute
+    // Build the watcher with interval and return the plugin options.
+}
+```
+
+`watcher.intervalMinutes` becomes `interval_minutes` in `[app.watcher]`.
+Override it with `GF_PLUGIN_APP_WATCHER_INTERVAL_MINUTES=2` or
+`cfg:app.watcher.interval_minutes=2`. The generated `Validate` method checks
+the bounds after overrides. `--config-check` runs the same checks.
+
+Use named fields, nested structs and `int`, `string` or `bool` leaves. Integer
+bounds support `<`, `<=`, `>` and `>=`. Mark a scalar default with `*`. The
+default must satisfy the remaining constraints. A field without a default is
+required unless marked optional with `?`, which generates a pointer. Go
+generation rejects unsupported constraints. Use a hand-written struct for
+other types and custom validation.
+
+`plugin.config` only affects generated Go code. It is omitted from
+`plugin.api.json`. The top-level `config` in `config.cue` controls generation.
+
+## Declare the struct in Go
 
 ```go
 type Config struct {

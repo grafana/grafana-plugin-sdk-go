@@ -648,6 +648,8 @@ PluginManifest: close({
 	description?: string
 	version?:     string
 	server:       bool
+	// Process settings are compiled into Go at build time.
+	config?: {[string]: _}
 	apis: {[string]: _}
 	runnable?: [...close({
 		target:       string
