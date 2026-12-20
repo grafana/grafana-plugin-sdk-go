@@ -8,7 +8,7 @@ import (
 )
 
 // ObjectConversion selects an engine for two versions of the enclosing kind. Omit Source and Target
-// together for the plugin default. An exact version pair takes precedence.
+// together for the plugin default. An exact pair takes precedence over a chain, then the default.
 type ObjectConversion struct {
 	Source      string `json:"source,omitempty" yaml:"source,omitempty"`
 	Target      string `json:"target,omitempty" yaml:"target,omitempty"`

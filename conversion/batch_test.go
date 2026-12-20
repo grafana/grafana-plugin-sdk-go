@@ -68,7 +68,7 @@ func TestMixedBatch(t *testing.T) {
 	require.Equal(t, same, string(out[2].GetRaw()))
 	require.Equal(t, []string{"last"}, out[3].GetWarnings())
 	require.Len(t, req.GetObjects(), 4)
-	for _, bad := range []string{`{"kind":"Other","apiVersion":"example.test/v2"}`, `{"kind":"Thing","apiVersion":"other/v1"}`, `{"kind":"Thing","apiVersion":"example.test/v1","spec":{"values":["bad"]}}`, "{"} {
+	for _, bad := range []string{`{"kind":"Other","apiVersion":"example.test/v2"}`, `{"kind":"Thing","apiVersion":"other/v1"}`, `{"kind":"Thing","apiVersion":"example.test/v1","spec":{"values":[9007199254740993]}}`, "{"} {
 		_, err = c.ConvertObjects(t.Context(), request(first, bad))
 		require.Error(t, err)
 	}

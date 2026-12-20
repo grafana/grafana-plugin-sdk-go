@@ -22,6 +22,7 @@ type Converter struct {
 	group   string
 	targets map[string]map[string]bool
 	rules   map[pair]transform
+	via     map[pair]string
 	backend pluginproto.ConversionServiceServer
 }
 
@@ -33,7 +34,12 @@ func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer)
 	if err := group.Validate(); err != nil {
 		return nil, err
 	}
-	c := &Converter{group: group.Group, backend: backend, rules: make(map[pair]transform), targets: make(map[string]map[string]bool)}
+	c := &Converter{
+		group: group.Group, backend: backend,
+		rules:   make(map[pair]transform),
+		targets: make(map[string]map[string]bool),
+		via:     make(map[pair]string),
+	}
 	for _, v := range group.Versions {
 		if v.Rewrite != "" {
 			continue
@@ -50,25 +56,15 @@ func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer)
 				c.rules[key] = nil
 				continue
 			}
-			src := kindSchema(group, name, rule.Source)
-			dst := kindSchema(group, name, rule.Target)
-			fn, err := compileRisor(rule.Script, group.Group, key, src, dst)
+			fn, err := compileRisor(rule.Script, group.Group, key)
 			if err != nil {
 				return nil, fmt.Errorf("conversion %s %s to %s: %w", name, rule.Source, rule.Target, err)
 			}
 			c.rules[key] = fn
 		}
 	}
+	c.buildChains()
 	return c, nil
-}
-
-func kindSchema(group app.GroupDefinition, kind, version string) *app.VersionSchema {
-	for _, v := range group.Versions {
-		if v.Name == version && v.Rewrite == "" {
-			return v.Kinds[kind].Schema
-		}
-	}
-	return nil
 }
 
 // lookup returns a local transform, or nil for backend and automatic conversions.
@@ -82,6 +78,9 @@ func (c *Converter) usesPlugin(kind, source, target string) bool {
 	if source == target || source == "" || target == "" {
 		return false
 	}
+	if _, ok := c.via[pair{kind, source, target}]; ok {
+		return true
+	}
 	if fn, ok := c.rules[pair{kind, source, target}]; ok {
 		return fn == nil
 	}
@@ -90,7 +89,7 @@ func (c *Converter) usesPlugin(kind, source, target string) bool {
 }
 
 // ConvertObjects converts one kind to a single target version. It calls the
-// backend once for the subset that needs it and preserves request order.
+// backend in batches for each required step and preserves request order.
 // The host is responsible for restoring stored metadata.
 func (c *Converter) ConvertObjects(ctx context.Context, req *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
 	if err := ctx.Err(); err != nil {
@@ -105,6 +104,7 @@ func (c *Converter) ConvertObjects(ctx context.Context, req *pluginproto.Convert
 	result := make([]*pluginproto.ConvertObjectsResponse_Object, len(objects))
 	var indices []int
 	var pending [][]byte
+	var mixed map[string][]int
 	for i, raw := range objects {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -120,6 +120,13 @@ func (c *Converter) ConvertObjects(ctx context.Context, req *pluginproto.Convert
 		if !ok || source == "" || strings.Contains(source, "/") || group != c.group || header.Kind != kind {
 			return nil, fmt.Errorf("objects[%d]: expected a version of %s/%s, got %q %q", i, c.group, kind, header.APIVersion, header.Kind)
 		}
+		if _, ok := c.via[pair{kind, source, version}]; ok {
+			if mixed == nil {
+				mixed = make(map[string][]int)
+			}
+			mixed[source] = append(mixed[source], i)
+			continue
+		}
 		if c.usesPlugin(kind, source, version) {
 			indices = append(indices, i)
 			pending = append(pending, raw)
@@ -133,6 +140,11 @@ func (c *Converter) ConvertObjects(ctx context.Context, req *pluginproto.Convert
 			raw = data
 		}
 		result[i] = pluginproto.ConvertObjectsResponse_Object_builder{Raw: raw}.Build()
+	}
+	for source, indices := range mixed {
+		if failure, err := c.mixedBatch(ctx, req, source, indices, result); err != nil || failure != nil {
+			return failure, err
+		}
 	}
 	response := pluginproto.ConvertObjectsResponse_builder{Uid: new(req.GetUid())}
 	if len(pending) == 0 {
@@ -178,8 +190,7 @@ func (c *Converter) finishBatch(ctx context.Context, req *pluginproto.ConvertObj
 	return response.Build(), nil
 }
 
-// Check numbers before passing them to Risor. Schema checks alone miss
-// integers in open fields such as metadata.
+// Reject numbers Risor cannot represent exactly, including in metadata.
 var scriptNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(func(d *jsontext.Decoder, dst *any) error {
 	if d.PeekKind() != '0' {
 		return errors.ErrUnsupported
@@ -199,8 +210,7 @@ var scriptNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(func(d *jsontex
 	return nil
 }))
 
-// Grafana's serializer already has decoded objects. An in-process path could
-// skip this JSON decode and the result encode for local transforms.
+// Convert skips this JSON round trip for decoded objects.
 func (c *Converter) convertLocal(ctx context.Context, raw []byte, key pair) ([]byte, error) {
 	if fn := c.lookup(key.kind, key.source, key.target); fn != nil {
 		var object map[string]any

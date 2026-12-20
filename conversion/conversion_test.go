@@ -14,13 +14,7 @@ import (
 
 func group(t *testing.T, source string) app.GroupDefinition {
 	t.Helper()
-	var schema app.VersionSchema
-	require.NoError(t, json.Unmarshal([]byte(`{
- "Thing":{"required":["spec"],"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"type":"object","properties":{"count":{"type":"integer"}}}}},
- "spec":{"type":"object","additionalProperties":false,"required":["values"],
- "properties":{"values":{"type":"array","items":{"type":"integer"}}}}
- }`), &schema))
-	k := app.ManifestVersionKind{Schema: &schema}
+	k := app.ManifestVersionKind{}
 	g := app.GroupDefinition{Group: "example.test", Versions: []app.ManifestVersion{
 		{Name: "v1", Served: true, Kinds: map[string]app.ManifestVersionKind{"Thing": k}},
 		{Name: "v2", Served: true, Kinds: map[string]app.ManifestVersionKind{"Thing": k}},
@@ -92,10 +86,11 @@ func TestConversion(t *testing.T) {
 	cancel()
 	_, err = fn(ctx, in)
 	require.ErrorIs(t, err, context.Canceled)
-	for _, v := range []any{"bad", int64(1 << 53), 1.5} {
-		_, err = fn(t.Context(), thing(v))
-		require.Error(t, err, "%v", v)
-	}
+	// A pass-through script also works on fields the SDK knows nothing about.
+	in = thing("not a size")
+	out, err = fn(t.Context(), in)
+	require.NoError(t, err)
+	require.Equal(t, in["spec"], out["spec"])
 }
 
 func TestUnsupportedEngine(t *testing.T) {
@@ -106,7 +101,7 @@ func TestUnsupportedEngine(t *testing.T) {
 }
 
 func TestInvalidConversion(t *testing.T) {
-	for _, expr := range []string{"", "{", "object.spec.missing", "metadata", "{values: true}", "{...object, status: {count: false}}", strings.Repeat(" ", 17000) + "object"} {
+	for _, expr := range []string{"", "{", "metadata", "42", strings.Repeat(" ", 17000) + "object"} {
 		c, err := New(group(t, expr), nil)
 		require.ErrorContains(t, err, "Thing v1 to v2")
 		require.Nil(t, c)
@@ -125,10 +120,6 @@ func TestInvalidConversion(t *testing.T) {
 
 func TestGroupConversions(t *testing.T) {
 	g := group(t, "object")
-	for _, v := range g.Versions {
-		schemas := v.Kinds["Thing"].Schema.AsOpenAPI3SchemasMap()
-		schemas["Other"] = schemas["Thing"]
-	}
 	for i := range g.Versions {
 		v := &g.Versions[i]
 		v.Kinds["Other"] = v.Kinds["Thing"]
@@ -176,7 +167,7 @@ func TestPluginDefault(t *testing.T) {
 		require.Nil(t, c.lookup("Thing", "v2", "v1"))
 		fn := c.lookup("Thing", "v1", "v2")
 		require.NotNil(t, fn)
-		_, err = fn(t.Context(), thing("invalid"))
+		_, err = fn(t.Context(), map[string]any{"kind": "Other"})
 		require.Error(t, err)
 	}
 	g := group(t, "object")
