@@ -85,6 +85,9 @@ func localPluginAPI(data sdkapp.GroupDefinition) sdkapp.GroupDefinition {
 }
 `)
 		configType.writeTo(&source)
+		if configType.fields.Len() > 0 {
+			fmt.Fprintf(&source, "\n// ConfigPluginID selects this plugin's settings in a shared INI file.\nfunc (Config) ConfigPluginID() string { return %q }\n", manifest.ID)
+		}
 		formatted, err := format.Source(source.Bytes())
 		if err != nil {
 			return nil, err

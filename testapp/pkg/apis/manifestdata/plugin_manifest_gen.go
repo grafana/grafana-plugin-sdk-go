@@ -89,3 +89,6 @@ func (cfg Config) Validate() error {
 	}
 	return nil
 }
+
+// ConfigPluginID selects this plugin's settings in a shared INI file.
+func (Config) ConfigPluginID() string { return "testapp-app" }

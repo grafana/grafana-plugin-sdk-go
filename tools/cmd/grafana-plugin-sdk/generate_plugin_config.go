@@ -60,7 +60,7 @@ func (g *pluginConfigGo) section(v cue.Value, path string) error {
 			return fmt.Errorf("%s: expected an identifier", field.Path())
 		}
 		name := strings.ToUpper(key[:1]) + key[1:]
-		if !token.IsExported(name) || seen[name] || name == "Validate" {
+		if !token.IsExported(name) || seen[name] || name == "Validate" || path == "cfg" && name == "ConfigPluginID" {
 			return fmt.Errorf("%s: invalid or duplicate Go field %q", field.Path(), name)
 		}
 		seen[name] = true

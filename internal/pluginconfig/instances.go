@@ -15,7 +15,12 @@ const instancesSection = "plugin.instances"
 
 // A section names an optional plugin ID and an optional resource.group.
 // The group may itself contain dots.
-func instanceSection(section string) bool {
+func instanceSection(section, pluginID string) bool {
+	if pluginID != "" {
+		if rest, ok := strings.CutPrefix(section, "plugin."+pluginID+"."); ok {
+			section = "plugin." + rest
+		}
+	}
 	path, ok := strings.CutPrefix(section, "plugin.")
 	if !ok || strings.HasSuffix(section, ".") || strings.Contains(section, "..") {
 		return false
@@ -34,7 +39,7 @@ func instanceSection(section string) bool {
 func (l *loader) instances() map[string]settings.InstanceSettings {
 	sections := map[string]bool{instancesSection: true}
 	for key := range l.values {
-		if section, _, ok := strings.CutLast(key, "."); ok && instanceSection(section) {
+		if section, _, ok := strings.CutLast(key, "."); ok && instanceSection(section, l.pluginID) {
 			sections[section] = true
 		}
 	}
@@ -71,8 +76,8 @@ func (l *loader) instanceSettings(path string) settings.InstanceSettings {
 }
 
 // Instances also handles resources first named by ManageInstances. In that
-// case only the environment can supply overrides, since the loader already
-// collected every scope in the file and properties.
+// case Lookup also checks flat instance keys forwarded by Grafana or read
+// from the matching plugin section.
 func Instances(scope string) (settings.InstanceSettings, error) {
 	if limits, ok := settings.Instances(scope); ok {
 		return limits, nil

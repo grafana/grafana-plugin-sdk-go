@@ -113,8 +113,8 @@ installing them. Only `plugin.Run` applies them for the lifetime of the process.
 
 ## Set values
 
-Pass a plugin-specific INI file with `--config=custom.ini`. The SDK reads a file
-only when given a path. The file can contain both SDK and application sections.
+Pass `--config=custom.ini` to read an INI file. The file can contain Grafana,
+SDK and application sections. The SDK reads a file only when given a path.
 
 ```ini
 [plugin]
@@ -143,6 +143,8 @@ Here the TTL is 20 minutes. Environment names start with `GF_PLUGIN_APP_`.
 Uppercase the path after `app.` and replace dots and hyphens with underscores.
 The loader rejects two settings that map to the same variable.
 
+## Share a Grafana custom.ini
+
 When Grafana starts the plugin, use flat keys in Grafana's own INI file.
 For a plugin with ID `example-app`, Grafana forwards the following keys as
 `GF_PLUGIN_APP_ENDPOINT` and `GF_PLUGIN_APP_CACHE_TTL`.
@@ -152,6 +154,47 @@ For a plugin with ID `example-app`, Grafana forwards the following keys as
 app_endpoint = https://example.com
 app_cache_ttl = 15m
 ```
+
+The same flat keys work when the plugin reads this file directly. For example,
+`instances_capacity` sets the default cache capacity and `log_level` sets the
+plugin log level. Grafana forwards keys only from the exact plugin ID section.
+For a file read directly with `--config`, you can also add nested sections.
+
+```ini
+[server]
+http_port = 3000
+
+[plugin.example-app.app.cache]
+ttl = 20m
+
+[plugin.example-app.api_access]
+router_url = https://router.example.com
+
+[plugin.example-app.instances]
+capacity = 100
+```
+
+The SDK ignores the Grafana server section, unrelated keys in shared Grafana
+sections and other plugins' application sections. It reads literal INI values.
+Grafana's provider expressions such as `$__file{...}` require Grafana to resolve
+them. A plugin with file access can read the whole file. Use Grafana's forwarding
+when the file contains credentials the plugin should not receive.
+
+Generated `manifestdata.Config` supplies the ID through `ConfigPluginID() string`.
+For hand-written structs, implement that method or use the plugin ID embedded
+by the SDK build. Direct callers of `pluginconfig.Load` can set `Sources.PluginID`.
+The method takes precedence. With no ID, use the shared sections or the usual
+environment variables. Instance managers also use the manifest ID at registration.
+
+Within a source, a nested plugin setting wins over a flat plugin key, which wins
+over a shared default. For example, `GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL` wins
+over `GF_PLUGIN_APP_CACHE_TTL`. Both override the INI file. A command-line
+property such as `cfg:plugin.example-app.app.cache.ttl=30m` wins over both.
+[Instance limits](instances.md#cache-settings) keep their own resource scopes.
+
+Grafana also uses `GF_PLUGIN_APP_CLIENT_ID`, `GF_PLUGIN_APP_CLIENT_SECRET` and
+`GF_PLUGIN_APP_PRIVATE_KEY` for external service credentials. Avoid these names
+for unrelated fields. Use a nested section or a different `config` tag.
 
 ## Declare fields
 
@@ -166,7 +209,7 @@ app_cache_ttl = 15m
 - A `map[string]string` holds arbitrary keys. Declare keys in the file or with
   properties. Environment overrides apply to those keys. The SDK never enumerates
   unrelated environment variables.
-- Unknown file keys and properties fail startup. The SDK reports the key and
+- Unknown application section keys and unknown command-line properties fail startup. The SDK reports the key and
   source for conversion errors. Keep values out of validation errors.
 
 ## Common settings
@@ -183,11 +226,16 @@ The [binding table](../internal/pluginconfig/common.go) lists each mapping.
 | `profiling` | `enabled`, `port`, `block_rate`, `mutex_rate` |
 | `tracing` | `address`, `propagation`, `sampler_type`, `sampler_param`, `sampler_remote_url` |
 | `dataproxy` | `response_limit` |
-| `secure_socks_datasource_proxy` | Server, proxy and certificate settings |
+| `secure_socks_datasource_proxy` | Grafana’s `enabled` or the SDK’s `server_enabled`, proxy and certificate settings |
 
 `plugin.WithTargets` takes priority over `plugin.target`. The host still supplies
 plugin identity, development authentication bypass and feature flag configuration.
 Use `featureflags.New` to evaluate flags.
+
+The remaining environment inputs are the legacy profiler switches, plugin version,
+development authentication bypass, OpenFeature settings and the host toggle list.
+The SDK also constructs names for standalone addresses, application settings
+and instance limits. These prefixes do not cause an environment scan.
 
 One `plugin.Run` owns the common settings for the process through cleanup.
 The SDK leaves the OS environment unchanged. In-process hosts calling a constructor

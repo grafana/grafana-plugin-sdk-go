@@ -7,6 +7,9 @@ import internal "github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconf
 // Sources selects the inputs to Load. Its zero value uses field defaults and
 // the process environment.
 type Sources struct {
+	// PluginID selects [plugin.<id>] and its subsections for hand-written
+	// configs. A generated Config supplies its own ID via ConfigPluginID.
+	PluginID string
 	// File is an optional plugin INI file.
 	File string
 	// Args contains cfg:section.key=value and cfg:default.section.key=value

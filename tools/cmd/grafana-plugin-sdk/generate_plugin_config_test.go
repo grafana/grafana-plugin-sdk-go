@@ -47,6 +47,7 @@ func TestPluginConfigErrors(t *testing.T) {
 		"x: {[string]: string}",
 		"x: int, X: string",
 		"validate: bool",
+		"configPluginID: string",
 		"x: int | string",
 	} {
 		t.Run(src, func(t *testing.T) {

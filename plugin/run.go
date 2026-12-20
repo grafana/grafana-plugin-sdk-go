@@ -17,6 +17,7 @@ import (
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
@@ -65,7 +66,12 @@ func Run[T any](configure func(T) (RunOpts, error), options ...LaunchOption) err
 	if defaultsMode() {
 		return pluginconfig.Defaults[T](os.Stdout)
 	}
-	app, common, err := pluginconfig.Load[T](pluginconfig.Sources{File: flag.Lookup("config").Value.String(), Args: flag.Args()})
+	// The manifest is constructed later. SDK builds also embed the ID for
+	// plugins with hand-written settings or NoConfig.
+	info, _ := buildinfo.GetBuildInfo()
+	app, common, err := pluginconfig.Load[T](pluginconfig.Sources{
+		PluginID: info.PluginID, File: flag.Lookup("config").Value.String(), Args: flag.Args(),
+	})
 	if err != nil || checkMode() {
 		return err
 	}

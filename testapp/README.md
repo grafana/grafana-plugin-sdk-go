@@ -163,3 +163,14 @@ or validate an override without starting the runners.
 go run ./testapp/pkg --config-defaults
 go run ./testapp/pkg --config-check cfg:app.watcher.interval_minutes=2 cfg:plugin.instances.capacity=64
 ```
+
+A shared Grafana `custom.ini` can use the generated plugin ID. Grafana forwards
+the flat keys. Passing the file directly with `--config` also reads nested sections.
+
+```ini
+[plugin.testapp-app]
+app_property_x = 42
+
+[plugin.testapp-app.app.watcher]
+interval_minutes = 2
+```

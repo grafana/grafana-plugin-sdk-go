@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 type example struct {
@@ -123,4 +124,115 @@ func TestInstanceSettingsValidation(t *testing.T) {
 	}
 	_, _, err := Load[struct{}](inputs(t, "[plugin.instances.widgets.example.app]\nidle_timeout = -1s", nil))
 	require.ErrorContains(t, err, "plugin.instances.widgets.example.app.idle_timeout")
+}
+
+func TestGrafanaINI(t *testing.T) {
+	const file = `instance_name = grafana
+[server]
+http_port = 3000
+[database]
+password = unrelated
+[auth]
+disable_login_form = true
+[dataproxy]
+timeout = 30
+response_limit = 123
+[secure_socks_datasource_proxy]
+enabled = true
+show_ui = false
+[plugins]
+preinstall = something
+[plugin.other-app.app.cache]
+ttl = invalid
+[plugin.other-app.instances]
+capacity = invalid
+[plugin.example-app]
+path = /tmp/plugin
+id = other-app
+app_url = https://example.com
+app_cache_ttl = 10s
+log_level = warn
+instances_capacity = 10
+instances_widgets_example_app_capacity = 11
+insecure_skip_authentication = true
+[plugin.example-app.app.cache]
+max_entries = 19
+[plugin.example-app.app.headers]
+X-Test = header
+[plugin.example-app.api_access]
+router_url = https://router.example
+[plugin.example-app.instances]
+ttl = 1m
+[plugin]
+log_level = error
+[app.cache]
+ttl = 1h
+[api_access]
+router_url = https://shared.example
+`
+	s := inputs(t, file, nil)
+	s.PluginID = "example-app"
+	cfg, shared, err := Load[example](s)
+	require.NoError(t, err)
+	require.Equal(t, "https://example.com", cfg.Endpoint)
+	require.Equal(t, 10*time.Second, cfg.Cache.TTL)
+	require.Equal(t, uint16(19), cfg.Cache.MaxEntries)
+	require.Equal(t, map[string]string{"X-Test": "header"}, cfg.Headers)
+	require.Equal(t, "warn", *shared.Values[env.LogLevel])
+	require.Equal(t, "https://router.example", *shared.Values[env.APIAccessRouterURL])
+	require.Equal(t, "123", *shared.Values[env.DataProxyResponseLimit])
+	require.Equal(t, "true", *shared.Values[env.SecureSocksProxyEnabled])
+	require.NotContains(t, shared.Values, env.InsecureSkipAuthentication)
+	require.Equal(t, 10, *shared.Instances["plugin.instances"].Capacity)
+	require.Equal(t, time.Minute, *shared.Instances["plugin.example-app.instances"].TTL)
+	release, err := settings.Install(shared)
+	require.NoError(t, err)
+	defer release()
+	limits, err := Instances("plugin.instances.widgets.example.app")
+	require.NoError(t, err)
+	require.Equal(t, 11, *limits.Capacity)
+}
+
+func TestScopedPriority(t *testing.T) {
+	const file = `[plugin.example-app.app.cache]
+ttl = 4s
+[plugin.example-app]
+app_cache_ttl = 3s
+app_url = example
+[app.cache]
+ttl = 2s`
+	vars := map[string]string{}
+	s := inputs(t, file, vars, "cfg:default.plugin.example-app.app.cache.ttl=1s")
+	s.PluginID = "example-app"
+	check := func(seconds time.Duration) {
+		t.Helper()
+		cfg, _, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, seconds*time.Second, cfg.Cache.TTL)
+	}
+	check(4)
+	vars["GF_PLUGIN_APP_CACHE_TTL"] = "5s"
+	check(5)
+	vars["GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL"] = "6s"
+	check(6)
+	s.Args = append(s.Args, "cfg:app.cache.ttl=7s")
+	check(7)
+	s.Args = append(s.Args, "cfg:plugin.example-app.app.cache.ttl=8s")
+	check(8)
+}
+
+func TestSharedFileIsolation(t *testing.T) {
+	s := inputs(t, `[plugin.other-app]
+app_url = secret
+[plugin.example-app.app]
+typo = secret
+[auth]
+unknown = secret
+`, nil)
+	s.PluginID = "example-app"
+	_, _, err := Load[example](s)
+	require.ErrorContains(t, err, "app.url is required")
+	require.ErrorContains(t, err, "unknown setting app.typo")
+	require.NotContains(t, err.Error(), "secret")
+	require.NotContains(t, err.Error(), "auth.unknown")
 }

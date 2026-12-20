@@ -10,10 +10,26 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
+
+func TestRunBuildID(t *testing.T) {
+	previous := buildinfo.GetBuildInfo
+	t.Cleanup(func() { buildinfo.GetBuildInfo = previous })
+	buildinfo.GetBuildInfo = func() (buildinfo.Info, error) {
+		return buildinfo.Info{PluginID: "example-app"}, nil
+	}
+	t.Setenv("GF_PLUGIN_EXAMPLE_APP_LOG_LEVEL", "warn")
+	stop := errors.New("configured")
+	err := Run(func(NoConfig) (RunOpts, error) {
+		require.Equal(t, "warn", settings.Get(settings.LogLevel))
+		return RunOpts{}, stop
+	})
+	require.ErrorIs(t, err, stop)
+}
 
 func TestRunConfig(t *testing.T) {
 	registerInfoFlags()

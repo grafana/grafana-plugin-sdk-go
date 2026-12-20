@@ -508,6 +508,14 @@ func TestDeclaredHealthDetails(t *testing.T) {
 	}
 }
 
+func TestSharedConfig(t *testing.T) {
+	cfg, err := pluginconfig.Load[manifestdata.Config](pluginconfig.Sources{
+		Args: []string{"cfg:plugin.testapp-app.app.watcher.interval_minutes=9"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 9, cfg.Watcher.IntervalMinutes)
+}
+
 func TestRunnerConfig(t *testing.T) {
 	defaults, err := pluginconfig.Defaults[manifestdata.Config]()
 	require.NoError(t, err)
