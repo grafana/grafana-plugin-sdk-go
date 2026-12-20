@@ -34,7 +34,7 @@ func testProcess(out *syncBuffer, args ...string) PluginProcess {
 	return PluginProcess{
 		Package: "./testdata/plugin",
 		Args:    args,
-		Env:     PluginEnv("localhost:7701", "localhost:7702"),
+		Env:     PluginEnv("localhost:7701", "localhost:7702", ""),
 		Stdout:  out,
 		Stderr:  out,
 	}

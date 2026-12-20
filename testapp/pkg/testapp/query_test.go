@@ -7,11 +7,17 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
@@ -146,4 +152,73 @@ func TestQueryChunkedDataForEachParent(t *testing.T) {
 		require.NoError(t, err, parent.GetResource())
 		require.Equal(t, "A", chunk.GetRefId())
 	}
+}
+
+func TestQuerySpans(t *testing.T) {
+	spans := recordSpans(t)
+	w := backend.NewChunkedDataWriter(backend.DataFrameFormat_JSON, func(*pluginproto.QueryChunkedDataResponse) error { return nil })
+	q := pluginproto.DataQuery_builder{RefId: new("A"), Json: []byte(`{"chunks": 2, "rows": 3, "delayMs": 0, "spectrum": 64, "error": "boom"}`)}.Build()
+	require.NoError(t, runQuery(t.Context(), w, Settings{Amplitude: 1}, q))
+
+	require.Equal(t, []string{
+		"query A",
+		"  chunk 0", "    make frame", "    spectrum", "    write",
+		"  chunk 1", "    make frame", "    spectrum", "    write",
+	}, spanTree(spans.Ended()))
+	query := spans.Ended()[len(spans.Ended())-1]
+	require.Equal(t, codes.Error, query.Status().Code)
+	require.Equal(t, "boom", query.Status().Description)
+
+	t.Run("without a spectrum", func(t *testing.T) {
+		spans := recordSpans(t)
+		q := pluginproto.DataQuery_builder{RefId: new("B"), Json: []byte(`{"chunks": 1, "delayMs": 0, "spectrum": 0}`)}.Build()
+		require.NoError(t, runQuery(t.Context(), w, Settings{Amplitude: 1}, q))
+		require.Equal(t, []string{"query B", "  chunk 0", "    make frame", "    write"}, spanTree(spans.Ended()))
+	})
+}
+
+func TestSpectrum(t *testing.T) {
+	require.Equal(t, 5, spectrum(t.Context(), testSignal(256, 5, 2)), "the stronger of the two waves")
+}
+
+// recordSpans records the spans of the global tracer provider until the test ends.
+func recordSpans(t *testing.T) *tracetest.SpanRecorder {
+	t.Helper()
+	recorder := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	t.Cleanup(func() { otel.SetTracerProvider(previous) })
+	return recorder
+}
+
+// spanTree lists span names depth first, each indented under its parent, children by start time.
+func spanTree(spans []sdktrace.ReadOnlySpan) []string {
+	children := map[string][]sdktrace.ReadOnlySpan{}
+	ids := map[string]bool{}
+	for _, s := range spans {
+		ids[s.SpanContext().SpanID().String()] = true
+	}
+	var roots []sdktrace.ReadOnlySpan
+	for _, s := range spans {
+		parent := s.Parent().SpanID().String()
+		if s.Parent().IsValid() && ids[parent] {
+			children[parent] = append(children[parent], s)
+		} else {
+			roots = append(roots, s)
+		}
+	}
+	var out []string
+	var visit func(s sdktrace.ReadOnlySpan, indent string)
+	visit = func(s sdktrace.ReadOnlySpan, indent string) {
+		out = append(out, indent+s.Name())
+		kids := children[s.SpanContext().SpanID().String()]
+		slices.SortStableFunc(kids, func(a, b sdktrace.ReadOnlySpan) int { return a.StartTime().Compare(b.StartTime()) })
+		for _, k := range kids {
+			visit(k, indent+"  ")
+		}
+	}
+	for _, r := range roots {
+		visit(r, "")
+	}
+	return out
 }

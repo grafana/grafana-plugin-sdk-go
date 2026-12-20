@@ -119,6 +119,71 @@ export interface CallInfo {
   // The route, as the manifest declares it.
   route?: string;
   objects?: SavedRef[];
+  // The request's trace (see getTrace).
+  traceId?: string;
+}
+
+// TraceSpan is a span of a trace, from the dev server or the plugin. Times are Unix microseconds.
+export interface TraceSpan {
+  traceId: string;
+  spanId: string;
+  parentSpanId?: string;
+  name: string;
+  service: string;
+  kind?: string;
+  startUs: number;
+  endUs: number;
+  status?: 'ok' | 'error';
+  statusMessage?: string;
+  attributes?: Record<string, unknown>;
+  events?: { name: string; timeUs: number; attributes?: Record<string, unknown> }[];
+}
+
+export interface TraceSummary {
+  traceId: string;
+  name: string;
+  startUs: number;
+  durationUs: number;
+  spans: number;
+  services: string[];
+  error?: boolean;
+  // The request's CPU profile, without its flame graph.
+  profile?: TraceProfile;
+}
+
+// getTraces lists the traces of recent requests, newest first. receiving is where the dev server
+// receives the plugin's spans, if it does.
+export async function getTraces(): Promise<{ traces: TraceSummary[]; receiving?: string }> {
+  return readJSON(await fetch('/api/traces'));
+}
+
+// FlameNode is a function in a CPU profile's call tree, with the CPU time of the stacks through
+// it (total) and ending in it (self), in nanoseconds.
+export interface FlameNode {
+  name: string;
+  total: number;
+  self?: number;
+  children?: FlameNode[];
+}
+
+// TraceProfile is the plugin's CPU profile for a request. filtered is set when its samples are
+// those labeled with the request's trace.
+export interface TraceProfile {
+  state: 'pending' | 'ready' | 'unavailable';
+  message?: string;
+  filtered?: boolean;
+  cpuNs: number;
+  samples: number;
+  profiledMs: number;
+  root?: FlameNode;
+}
+
+export async function getTraceProfile(id: string): Promise<TraceProfile> {
+  return readJSON(await fetch(`/api/traces/${encodeURIComponent(id)}/profile`));
+}
+
+export async function getTrace(id: string): Promise<{ traceId: string; spans: TraceSpan[] }> {
+  return readJSON(await fetch(`/api/traces/${encodeURIComponent(id)}`));
 }
 
 // FrameJSON is a data frame in its JSON encoding. A later chunk of a frame has only data.

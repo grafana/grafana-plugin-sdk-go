@@ -19,6 +19,7 @@ const (
 	devAddressFlag            = "address"
 	devPluginAddressFlag      = "plugin-address"
 	devPluginAdminAddressFlag = "plugin-admin-address"
+	devTraceAddressFlag       = "trace-address"
 	devRunFlag                = "run"
 	devRequestsFlag           = "requests"
 	devResourcesFlag          = "resources"
@@ -53,6 +54,12 @@ dev reads the plugin's APIs from --manifest, relative to the same directory, and
 the capabilities panel lists them. The default is src/plugin.api.json, or, if
 that does not exist, plugin.api.json in the --run package.
 
+Each request dev makes on the plugin is a trace. The plugin sends its spans to
+dev at --trace-address over OTLP, with the environment dev prints, and the page
+draws each trace, with the plugin's CPU profile for the request, which dev
+records from /debug/pprof on the admin address. Set --trace-address to "" to
+keep the plugin's own tracing.
+
 dev listens on localhost only, and the plugin skips authentication: the access
 token is built from claims you edit in the page.`,
 	Example: `  grafana-plugin-sdk dev
@@ -74,6 +81,7 @@ func setupDevCmd() {
 	devCmd.Flags().String(devAddressFlag, devserver.DefaultAddress, "Address the dev server listens on (localhost only)")
 	devCmd.Flags().String(devPluginAddressFlag, devserver.DefaultPluginAddress, "The plugin's gRPC address, its GF_PLUGIN_SERVER_ADDRESS (localhost only)")
 	devCmd.Flags().String(devPluginAdminAddressFlag, devserver.DefaultPluginAdminAddress, "The plugin's admin address, its GF_PLUGIN_ADMIN_ADDRESS")
+	devCmd.Flags().String(devTraceAddressFlag, devserver.DefaultTraceAddress, "Address the dev server receives the plugin's traces on, its GF_INSTANCE_OTLP_ADDRESS (localhost only; empty for none)")
 	devCmd.Flags().String(devRunFlag, "", "Build and run this main package as the plugin, such as ./pkg")
 	devCmd.Flags().String(devRequestsFlag, devserver.DefaultRequestsDir, "Directory of request files for the page")
 	devCmd.Flags().String(devResourcesFlag, devserver.DefaultResourcesDir, "Directory of saved resources, the objects requests read")
@@ -89,6 +97,10 @@ func runDev(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	adminAddress, err := cmd.Flags().GetString(devPluginAdminAddressFlag)
+	if err != nil {
+		return err
+	}
+	traceAddress, err := cmd.Flags().GetString(devTraceAddressFlag)
 	if err != nil {
 		return err
 	}
@@ -123,7 +135,7 @@ func runDev(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	manifestFile = resolveManifest(dir, manifestFile, cmd.Flags().Changed(devManifestFlag), runPackage)
-	server, err := devserver.New(pluginAddress, devserver.WithPluginAdminAddress(adminAddress), devserver.WithRequestsDir(requestsDir), devserver.WithResourcesDir(resourcesDir), devserver.WithManifestFile(manifestFile))
+	server, err := devserver.New(pluginAddress, devserver.WithPluginAdminAddress(adminAddress), devserver.WithTraceAddress(traceAddress), devserver.WithRequestsDir(requestsDir), devserver.WithResourcesDir(resourcesDir), devserver.WithManifestFile(manifestFile))
 	if err != nil {
 		return err
 	}
@@ -134,12 +146,12 @@ func runDev(cmd *cobra.Command, args []string) error {
 
 	fmt.Printf("Plugin manifest: %s\nRequest files: %s\nSaved resources: %s\n",
 		describeManifest(manifestFile), describeRequestsDir(requestsDir), describeRequestsDir(resourcesDir))
+	env := devserver.PluginEnv(pluginAddress, adminAddress, traceAddress)
 	if runPackage == "" {
-		fmt.Print(devInstructions(address, pluginAddress, adminAddress))
+		fmt.Print(devInstructions(address, env))
 		return server.Run(ctx, address)
 	}
 
-	env := devserver.PluginEnv(pluginAddress, adminAddress)
 	fmt.Printf("Dev server: http://%s\n\nRunning %s in %s with:\n\n  %s\n\n", address, runPackage, dir, strings.Join(env, "\n  "))
 	plugin := devserver.PluginProcess{Package: runPackage, Dir: dir, Args: args, Env: env, Stdout: os.Stdout, Stderr: os.Stderr}
 	return runTogether(ctx, func(ctx context.Context) error { return server.Run(ctx, address) }, plugin.Run)
@@ -217,16 +229,23 @@ func runTogether(ctx context.Context, fns ...func(context.Context) error) error 
 	return first
 }
 
-// devInstructions tells the user how to start the plugin for the dev server.
-func devInstructions(address, pluginAddress, adminAddress string) string {
-	return fmt.Sprintf(`Dev server: http://%[1]s
+// devInstructions tells the user how to start the plugin, with env, for the dev server at address.
+func devInstructions(address string, env []string) string {
+	var lines, launch strings.Builder
+	for i, kv := range env {
+		name, value, _ := strings.Cut(kv, "=")
+		fmt.Fprintf(&lines, "  %s\n", kv)
+		comma := ","
+		if i == len(env)-1 {
+			comma = ""
+		}
+		fmt.Fprintf(&launch, "      %q: %q%s\n", name, value, comma)
+	}
+	return fmt.Sprintf(`Dev server: http://%s
 
 Start your plugin with:
 
-  GF_PLUGIN_SERVER_ADDRESS=%[2]s
-  GF_PLUGIN_ADMIN_ADDRESS=%[3]s
-  GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true
-
+%s
 In VS Code, add this to the "configurations" in .vscode/launch.json:
 
   {
@@ -236,11 +255,8 @@ In VS Code, add this to the "configurations" in .vscode/launch.json:
     "mode": "debug",
     "program": "${workspaceFolder}/pkg",
     "env": {
-      "GF_PLUGIN_SERVER_ADDRESS": "%[2]s",
-      "GF_PLUGIN_ADMIN_ADDRESS": "%[3]s",
-      "GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION": "true"
-    }
+%s    }
   }
 
-`, address, pluginAddress, adminAddress)
+`, address, lines.String(), launch.String())
 }

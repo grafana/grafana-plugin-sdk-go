@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Traces } from './Trace';
 import { setURLParam, urlParam } from './url';
 import { Capabilities } from './Capabilities';
 import { Admission } from './Admission';
@@ -12,9 +13,9 @@ import { ResultHead, Token, TokenHint, TokenSent, pretty, useCall, useStoredFlag
 const statusPollInterval = 2000;
 const metricsRefreshInterval = 5000;
 
-const tabs = ['api', 'handlers', 'token'] as const;
+const tabs = ['api', 'handlers', 'traces', 'token'] as const;
 type Tab = (typeof tabs)[number];
-const tabNames: Record<Tab, string> = { api: 'API', handlers: 'Handlers', token: 'Access token' };
+const tabNames: Record<Tab, string> = { api: 'API', handlers: 'Handlers', traces: 'Traces', token: 'Access token' };
 
 export function App() {
   const status = useStatus();
@@ -119,6 +120,9 @@ export function App() {
         <Conversion token={token} defaultRequest={start?.conversion} files={files.files?.files.conversion} />
         <Metrics token={token} />
         <RequestFiles files={files.files} error={files.error} onRefresh={files.refresh} />
+      </div>
+      <div id="panel-traces" role="tabpanel" aria-labelledby="tab-traces" hidden={tab !== 'traces'}>
+        <Traces active={tab === 'traces'} />
       </div>
       <div id="panel-token" role="tabpanel" aria-labelledby="tab-token" hidden={tab !== 'token'}>
         <section>

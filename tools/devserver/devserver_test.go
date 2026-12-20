@@ -63,13 +63,13 @@ func startPlugin(t *testing.T, diagnostics *fakeDiagnostics) string {
 }
 
 // startPluginWith serves handlers as startPlugin does.
-func startPluginWith(t *testing.T, handlers plugin.Handlers, diagnostics testDiagnosticsServer) string {
+func startPluginWith(t *testing.T, handlers plugin.Handlers, diagnostics testDiagnosticsServer, opts ...grpc.ServerOption) string {
 	t.Helper()
 	reqAuth := auth.NewRequestAuthenticator(auth.Settings{InsecureSkipAuthentication: true})
-	server := grpc.NewServer(
+	server := grpc.NewServer(append([]grpc.ServerOption{
 		grpc.ChainUnaryInterceptor(reqAuth.UnaryServerInterceptor()),
 		grpc.ChainStreamInterceptor(reqAuth.StreamServerInterceptor()),
-	)
+	}, opts...)...)
 	registerTestServices(server, handlers, diagnostics)
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus(healthService, healthpb.HealthCheckResponse_SERVING)

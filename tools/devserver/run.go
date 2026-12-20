@@ -19,13 +19,27 @@ var ErrPluginExited = errors.New("the plugin exited")
 const pluginStopTimeout = 10 * time.Second
 
 // PluginEnv returns the environment variables that run a plugin in server mode for the dev
-// server, as NAME=value.
-func PluginEnv(pluginAddress, adminAddress string) []string {
-	return []string{
+// server, as NAME=value. With a traceAddress, the plugin sends the spans of the dev server's
+// requests there (see WithTraceAddress).
+func PluginEnv(pluginAddress, adminAddress, traceAddress string) []string {
+	env := []string{
 		"GF_PLUGIN_SERVER_ADDRESS=" + pluginAddress,
 		"GF_PLUGIN_ADMIN_ADDRESS=" + adminAddress,
 		"GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true",
+		// Serve /debug/pprof on the admin address, for each request's CPU profile.
+		"GF_PLUGIN_ADMIN_PPROF=true",
 	}
+	if traceAddress != "" {
+		env = append(env,
+			"GF_INSTANCE_OTLP_ADDRESS="+traceAddress,
+			// Trace only the dev server's requests, which arrive sampled; not the plugin's own work.
+			"GF_INSTANCE_OTLP_SAMPLER_TYPE=const",
+			"GF_INSTANCE_OTLP_SAMPLER_PARAM=0",
+			// Send spans soon after they end, so a trace is complete when its request is.
+			"OTEL_BSP_SCHEDULE_DELAY=100",
+		)
+	}
+	return env
 }
 
 // PluginProcess builds and runs a plugin's main package for the dev server.

@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -52,11 +53,13 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	start := time.Now()
 	p, err := s.resolve(ctx, in, start)
+	markCall(ctx, in.method+" "+pathOnly(in.path), err)
 	if err != nil {
 		e := asAPIError(err)
 		writeJSON(w, e.Code, map[string]any{"error": e.Message, "status": e.status()})
 		return
 	}
+	p.info.TraceID = trace.SpanFromContext(ctx).SpanContext().TraceID().String()
 	events := newEventWriter(w, start)
 	if events.write(streamEvent{Call: &p.info}) != nil {
 		return
@@ -105,6 +108,9 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, errClientGone) {
 		return
 	}
+	if result.Code != "OK" {
+		markCall(ctx, "", fmt.Errorf("%s: %s", result.Code, result.Message))
+	}
 	result.DurationMS = since(start)
 	_ = events.write(streamEvent{Result: result})
 }
@@ -139,6 +145,7 @@ func (s *Server) handleAPIs(w http.ResponseWriter, r *http.Request) {
 		writeStatus(w, err)
 		return
 	}
+	markCall(ctx, p.info.Method+" "+pathOnly(p.info.Path), nil)
 	groupVersion := p.info.Group + "/" + p.info.Version
 	switch p.info.Call {
 	case "health":
@@ -183,6 +190,12 @@ func (s *Server) handleAPIs(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(list)
 	}
+}
+
+// pathOnly is a request path without its query.
+func pathOnly(path string) string {
+	p, _, _ := strings.Cut(path, "?")
+	return p
 }
 
 // writeRoute streams a route's response to w: the plugin's status and headers from the first
