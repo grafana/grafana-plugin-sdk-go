@@ -288,8 +288,8 @@ func value(t *testing.T, shared *settings.Snapshot, name string) string {
 
 type legacyConfig struct {
 	Gateway struct {
-		URL     string        `legacyEnv:"AI_GATEWAY_URL, OLD_GATEWAY_URL"`
-		Timeout time.Duration `default:"30s" legacyEnv:"AI_GATEWAY_TIMEOUT"`
+		URL     string        `legacyEnvVar:"AI_GATEWAY_URL, OLD_GATEWAY_URL"`
+		Timeout time.Duration `default:"30s" legacyEnvVar:"AI_GATEWAY_TIMEOUT"`
 	}
 }
 
@@ -318,23 +318,23 @@ func TestLegacyEnv(t *testing.T) {
 	})
 	t.Run("rejects names that collide or are not variable names", func(t *testing.T) {
 		type collide struct {
-			A string `legacyEnv:"SAME"`
-			B string `legacyEnv:"SAME"`
+			A string `legacyEnvVar:"SAME"`
+			B string `legacyEnvVar:"SAME"`
 		}
 		_, _, err := Load[collide](inputs(t, "", nil))
 		require.ErrorContains(t, err, "both map to SAME")
 		type sdk struct {
-			A string `legacyEnv:"GF_PLUGIN_LOG_LEVEL"`
+			A string `legacyEnvVar:"GF_PLUGIN_LOG_LEVEL"`
 		}
 		_, _, err = Load[sdk](inputs(t, "", nil))
 		require.ErrorContains(t, err, "invalid legacy variable")
 		type shared struct {
-			A string `legacyEnv:"GF_API_ACCESS_ROUTER_URL"`
+			A string `legacyEnvVar:"GF_API_ACCESS_ROUTER_URL"`
 		}
 		_, _, err = Load[shared](inputs(t, "", nil))
 		require.ErrorContains(t, err, "both map to GF_API_ACCESS_ROUTER_URL")
 		type bad struct {
-			A string `legacyEnv:"not-a-name"`
+			A string `legacyEnvVar:"not-a-name"`
 		}
 		_, _, err = Load[bad](inputs(t, "", nil))
 		require.ErrorContains(t, err, "invalid legacy variable")

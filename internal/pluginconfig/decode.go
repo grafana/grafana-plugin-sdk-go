@@ -114,7 +114,7 @@ func (l *loader) section(path string, v reflect.Value) {
 				if required {
 					notes = append(notes, "Required")
 				}
-				if names := field.Tag.Get("legacyEnv"); names != "" {
+				if names := field.Tag.Get("legacyEnvVar"); names != "" {
 					notes = append(notes, "Also read from "+names)
 				}
 				k.Comment = strings.Join(notes, ". ")
@@ -138,8 +138,8 @@ func (l *loader) dynamic(path string, dest reflect.Value) {
 
 func (l *loader) scalar(key string, dest reflect.Value, tag reflect.StructTag, required bool) {
 	p, ok := l.resolve(key, variable(key))
-	if names, found := tag.Lookup("legacyEnv"); found {
-		p, ok = l.legacyEnv(key, names, p, ok)
+	if names, found := tag.Lookup("legacyEnvVar"); found {
+		p, ok = l.legacyEnvVar(key, names, p, ok)
 	}
 	if !ok {
 		p.value, ok = tag.Lookup("default")
@@ -163,17 +163,17 @@ func (l *loader) scalar(key string, dest reflect.Value, tag reflect.StructTag, r
 	}
 }
 
-var legacyName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var legacyEnvVarName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// legacyEnv reads the legacy variables a field lists in its legacyEnv tag, such as
-// legacyEnv:"AI_GATEWAY_URL", for a plugin that read the field from them before.
+// legacyEnvVar reads the legacy variables a field lists in its legacyEnvVar tag, such as
+// legacyEnvVar:"AI_GATEWAY_URL", for a plugin that read the field from them before.
 // They rank as environment variables below the field's own names: they override
 // the file and command-line defaults, but not GF_PLUGIN_APP_ names or cfg: properties.
-func (l *loader) legacyEnv(key, names string, p property, ok bool) (property, bool) {
+func (l *loader) legacyEnvVar(key, names string, p property, ok bool) (property, bool) {
 	var legacy *property
 	for name := range strings.SplitSeq(names, ",") {
 		name = strings.TrimSpace(name)
-		if !legacyName.MatchString(name) || strings.HasPrefix(name, env.PluginPrefix) {
+		if !legacyEnvVarName.MatchString(name) || strings.HasPrefix(name, env.PluginPrefix) {
 			l.errs = append(l.errs, fmt.Errorf("%s: invalid legacy variable %q", key, name))
 			continue
 		}

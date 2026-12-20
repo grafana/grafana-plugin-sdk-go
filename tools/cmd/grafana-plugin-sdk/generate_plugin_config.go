@@ -81,7 +81,7 @@ func (g *pluginConfigGo) section(v cue.Value, path string) error {
 			g.fields.WriteString("}\n")
 			continue
 		}
-		legacy, err := legacyEnv(field)
+		legacy, err := legacyEnvVar(field)
 		if err != nil {
 			return fmt.Errorf("%s: %w", field.Path(), err)
 		}
@@ -185,7 +185,7 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool, legac
 		tag = `required:"true"`
 	}
 	if len(legacy) > 0 {
-		tag = strings.TrimSpace(tag + " legacyEnv:" + strconv.Quote(strings.Join(legacy, ",")))
+		tag = strings.TrimSpace(tag + " legacyEnvVar:" + strconv.Quote(strings.Join(legacy, ",")))
 	}
 	g.fields.WriteString(typ)
 	if tag != "" {
@@ -198,12 +198,12 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool, legac
 	return g.constraint(v, schema, target, optional && !hasDefault)
 }
 
-var legacyEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var legacyEnvVarName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// legacyEnv returns the names in a field's @legacyEnv("NAME", ...) attribute: variables the
+// legacyEnvVar returns the names in a field's @legacyEnvVar("NAME", ...) attribute: variables the
 // plugin read the setting from before, which the SDK still reads below its own names.
-func legacyEnv(v cue.Value) ([]string, error) {
-	attr := v.Attribute("legacyEnv")
+func legacyEnvVar(v cue.Value) ([]string, error) {
+	attr := v.Attribute("legacyEnvVar")
 	if attr.Err() != nil {
 		return nil, nil
 	}
@@ -213,13 +213,13 @@ func legacyEnv(v cue.Value) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !legacyEnvName.MatchString(name) {
-			return nil, fmt.Errorf("@legacyEnv: %q is not a variable name", name)
+		if !legacyEnvVarName.MatchString(name) {
+			return nil, fmt.Errorf("@legacyEnvVar: %q is not a variable name", name)
 		}
 		names = append(names, name)
 	}
 	if len(names) == 0 {
-		return nil, errors.New("@legacyEnv needs at least one variable name")
+		return nil, errors.New("@legacyEnvVar needs at least one variable name")
 	}
 	return names, nil
 }
