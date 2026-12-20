@@ -50,7 +50,7 @@ func TestPluginConversions(t *testing.T) {
 	require.Equal(t, "const {title, ...rest} = object.spec;\n{...object, spec: {...rest, displayName: title}}", rule.Script)
 	require.Empty(t, manifest.APIs[1].Kinds["Settings"].Conversions)
 	_, err = p.PluginManifestJSON("plugin", false)
-	require.ErrorContains(t, err, "manifestSchemas")
+	require.NoError(t, err)
 }
 
 func TestInvalidPluginConversions(t *testing.T) {
@@ -66,7 +66,7 @@ func TestInvalidPluginConversions(t *testing.T) {
 		{"engine", `"risor"`, `"other"`, "unsupported engine"},
 		{"missing engine", `engine: "risor"`, "", "engine"},
 		{"syntax", "const {title", "const {{{title", "Widget v1 to v2"},
-		{"schema", "displayName: title", "displayName: 42", "Widget v1 to v2"},
+		{"non-object", "{...object, spec: {...rest, displayName: title}}", "42", "Widget v1 to v2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := pluginParser(t, strings.Replace(conversionPlugin, tc.old, tc.newValue, 1))

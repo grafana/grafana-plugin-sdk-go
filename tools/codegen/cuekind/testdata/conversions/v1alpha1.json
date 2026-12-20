@@ -1,0 +1,21 @@
+{
+  "apiVersion": "example-app/v1alpha1",
+  "kind": "Connection",
+  "metadata": {
+    "name": "primary",
+    "labels": {
+      "owner": "team-a"
+    }
+  },
+  "spec": {
+    "title": "Primary"
+  },
+  "secure": {
+    "certificate": {
+      "name": "cert-ref"
+    },
+    "token": {
+      "name": "token-ref"
+    }
+  }
+}

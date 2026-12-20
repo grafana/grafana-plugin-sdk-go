@@ -1,0 +1,21 @@
+{
+  "apiVersion": "example-app/v2",
+  "kind": "Connection",
+  "metadata": {
+    "name": "primary",
+    "labels": {
+      "owner": "team-a",
+      "migrated": "true"
+    }
+  },
+  "spec": {
+    "displayName": "Primary",
+    "enabled": true,
+    "retries": 3
+  },
+  "secure": {
+    "certificate": {
+      "name": "cert-ref"
+    }
+  }
+}
