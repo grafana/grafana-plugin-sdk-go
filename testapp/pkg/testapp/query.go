@@ -10,6 +10,10 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
@@ -18,6 +22,10 @@ import (
 )
 
 var _ pluginproto.DataServiceServer = (*handlers)(nil)
+
+// tracerName is the test app's tracer. It makes a span for each query, so a trace of a request
+// shows its queries run at the same time.
+const tracerName = "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/testapp"
 
 // Query is the model of a data query, in DataQuery.json. Every field is optional.
 type Query struct {
@@ -69,10 +77,14 @@ func (a *handlers) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, st
 	return errors.Join(errs...)
 }
 
-// runQuery writes the chunks of one query. A bad query is the query's error, not the request's:
-// only a failed write, or a canceled request, fails the stream.
+// runQuery writes the chunks of one query, in a span with an event for each chunk. A bad query is
+// the query's error, not the request's: only a failed write, or a canceled request, fails the
+// stream.
 func runQuery(ctx context.Context, w backend.ChunkedDataWriter, settings Settings, q *pluginproto.DataQuery) error {
 	refID := q.GetRefId()
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "query "+refID, trace.WithAttributes(attribute.String("refId", refID)))
+	defer span.End()
+	w = tracedWriter{ChunkedDataWriter: w, span: span}
 	model := Query{Chunks: defaultChunks, Rows: defaultRows, DelayMS: defaultDelayMS}
 	if len(q.GetJson()) > 0 {
 		if err := json.Unmarshal(q.GetJson(), &model); err != nil {
@@ -118,6 +130,24 @@ func runQuery(ctx context.Context, w backend.ChunkedDataWriter, settings Setting
 		return w.WriteError(ctx, refID, http.StatusInternalServerError, errors.New(model.Error))
 	}
 	return nil
+}
+
+// tracedWriter records each frame chunk and error a query writes in its span.
+type tracedWriter struct {
+	backend.ChunkedDataWriter
+	span trace.Span
+}
+
+func (w tracedWriter) WriteFrame(ctx context.Context, refID, frameID string, frame *data.Frame) error {
+	w.span.AddEvent("chunk", trace.WithAttributes(attribute.Int("rows", frame.Rows())))
+	return w.ChunkedDataWriter.WriteFrame(ctx, refID, frameID, frame)
+}
+
+func (w tracedWriter) WriteError(ctx context.Context, refID string, status backend.Status, err error) error {
+	if err != nil {
+		w.span.SetStatus(codes.Error, err.Error())
+	}
+	return w.ChunkedDataWriter.WriteError(ctx, refID, status, err)
 }
 
 // timeRange returns the query's time range, or the last hour if it has none.

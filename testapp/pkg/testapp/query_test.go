@@ -11,7 +11,12 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
@@ -146,4 +151,23 @@ func TestQueryChunkedDataForEachParent(t *testing.T) {
 		require.NoError(t, err, parent.GetResource())
 		require.Equal(t, "A", chunk.GetRefId())
 	}
+}
+
+func TestQuerySpans(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	t.Cleanup(func() { otel.SetTracerProvider(previous) })
+
+	w := backend.NewChunkedDataWriter(backend.DataFrameFormat_JSON, func(*pluginproto.QueryChunkedDataResponse) error { return nil })
+	q := pluginproto.DataQuery_builder{RefId: new("A"), Json: []byte(`{"chunks": 2, "rows": 3, "delayMs": 0, "error": "boom"}`)}.Build()
+	require.NoError(t, runQuery(t.Context(), w, Settings{Amplitude: 1}, q))
+
+	spans := recorder.Ended()
+	require.Len(t, spans, 1)
+	require.Equal(t, "query A", spans[0].Name())
+	require.Len(t, spans[0].Events(), 2, "one event for each chunk")
+	require.Equal(t, "chunk", spans[0].Events()[0].Name)
+	require.Equal(t, codes.Error, spans[0].Status().Code)
+	require.Equal(t, "boom", spans[0].Status().Description)
 }

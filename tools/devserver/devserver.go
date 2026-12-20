@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -79,6 +80,9 @@ type Server struct {
 	resourcesDir   string
 	manifestFile   string
 	renderer       renderer
+	traces         *traceStore
+	tracerProvider *sdktrace.TracerProvider
+	traceAddress   string
 }
 
 // Option configures a Server.
@@ -102,7 +106,9 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 	if err := CheckLoopback(pluginAddress); err != nil {
 		return nil, fmt.Errorf("plugin address: %w", err)
 	}
-	conn, err := grpc.NewClient(pluginAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	traces := newTraceStore()
+	tp := newTracerProvider(traces)
+	conn, err := grpc.NewClient(pluginAddress, grpc.WithTransportCredentials(insecure.NewCredentials()), grpcTracing(tp))
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +135,8 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 		route:          pluginproto.NewRouteServiceClient(conn),
 		signer:         signer,
 		renderer:       renderer{environ: os.Environ},
+		traces:         traces,
+		tracerProvider: tp,
 	}
 	for _, o := range opts {
 		o(s)
@@ -145,6 +153,7 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 
 // Close closes the connection to the plugin.
 func (s *Server) Close() error {
+	_ = s.tracerProvider.Shutdown(context.Background())
 	return s.conn.Close()
 }
 
@@ -160,6 +169,7 @@ func (s *Server) Close() error {
 //	POST /api/metrics     calls MetricsService.CollectMetrics
 //	POST /api/admission   calls AdmissionService.AdmissionReview
 //	POST /api/conversion  calls ConversionService.ConvertObjects
+//	GET  /api/traces      the traces of recent requests (see DefaultTraceAddress)
 //	     /apis/…          the request Grafana would get, answered as Grafana would
 //
 // An HTTP request on a kind's object reads the object from the saved resources, and calls the
@@ -179,13 +189,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/files", s.handleFiles)
 	mux.HandleFunc("GET /api/manifest", s.handleManifest)
 	mux.HandleFunc("GET /api/resources", s.handleResources)
-	mux.HandleFunc("POST /api/http", s.handleHTTP)
-	mux.HandleFunc("POST /api/health", s.handleHealth)
-	mux.HandleFunc("POST /api/metrics", s.handleMetrics)
-	mux.HandleFunc("POST /api/admission", s.handleAdmission)
-	mux.HandleFunc("POST /api/conversion", s.handleConversion)
+	mux.HandleFunc("POST /api/http", s.traced(s.handleHTTP))
+	mux.HandleFunc("POST /api/health", s.traced(s.handleHealth))
+	mux.HandleFunc("POST /api/metrics", s.traced(s.handleMetrics))
+	mux.HandleFunc("POST /api/admission", s.traced(s.handleAdmission))
+	mux.HandleFunc("POST /api/conversion", s.traced(s.handleConversion))
+	mux.HandleFunc("GET /api/traces", s.handleTraces)
+	mux.HandleFunc("GET /api/traces/{id}", s.handleTrace)
+	apis := s.traced(s.handleAPIs)
 	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
-		mux.HandleFunc(method+" /apis/", s.handleAPIs)
+		mux.HandleFunc(method+" /apis/", apis)
 	}
 	ui, err := fs.Sub(uiFiles, "ui/dist")
 	if err != nil {
@@ -213,8 +226,17 @@ func (s *Server) Run(ctx context.Context, address string) error {
 		return err
 	}
 	server := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
-	serveErr := make(chan error, 1)
+	serveErr := make(chan error, 2)
 	go func() { serveErr <- server.Serve(listener) }()
+	if s.traceAddress != "" {
+		traceCtx, stopTraces := context.WithCancel(ctx)
+		defer stopTraces()
+		go func() {
+			if err := s.serveTraces(traceCtx); err != nil {
+				serveErr <- err
+			}
+		}()
+	}
 	select {
 	case err := <-serveErr:
 		return err
@@ -425,6 +447,7 @@ func callWith[Req, Res proto.Message](
 	defer cancel()
 	start := time.Now()
 	res, err := send(ctx, req)
+	markCall(ctx, "", err)
 	out := callResponse{DurationMS: since(start), AccessToken: token}
 	if err != nil {
 		out.setError(err)

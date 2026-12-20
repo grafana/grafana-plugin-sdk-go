@@ -43,7 +43,8 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Test where listed | The API tab tests each endpoint in its row, one open at a time: it shows the request and the saved object it names, picked per kind, and the result below. An edited object is sent with the request (`resource` in `POST /api/http`), never saved, so the files stay what tests and teammates read. The access token has a tab of its own, since every call sends it. |
 | Request files | A plugin keeps requests in files, in `testdata/requests` (`--requests`), one folder per kind: `token`, `http`, `admission`, `conversion`. A token, admission or conversion file holds what that editor holds, and the editor can load one; it starts with the file named `default`. An `http` file is an HTTP request on the plugin's API, as the API tab sends it; the page does not load them, and the test app's test sends each one. Saved resources are in `testdata/resources` (`--resources`). `testdata` because the go tool ignores it and tests can read it, which a later harness needs. |
 | Templates | JSON string values in a request or in the token claims are Go templates with `${{ }}` delimiters, filled from the dev server's environment: `${{ .Env.API_KEY }}`, or ``${{ env `NAME` `default` }}``. The delimiters leave Prometheus legend formats (`{{instance}}`) and Grafana variables (`${var}`) alone. The dev server renders them when it sends a request, whether it came from a file or was typed in the page, so secrets stay in the environment: not in the files, the browser or its `localStorage`. Only strings are templates, so a value is never JSON-escaped by hand, and numbers stay numbers. |
-| Default ports | `localhost:7700` for the dev server, `localhost:7701` for the plugin's gRPC address and `localhost:7702` for its admin address. |
+| Traces | Each request the dev server makes on the plugin is a trace, as Grafana's would be. The dev server starts a span for the request, a gRPC client span for the call, and sends the trace context in the call's metadata (W3C `traceparent`). The plugin, run with `GF_INSTANCE_OTLP_ADDRESS` at the dev server, sends its spans there over OTLP gRPC, as it would to Grafana's collector. The dev server keeps the last 200 traces in memory and draws them in the page; it is not a trace store, and nothing is forwarded. The plugin samples only requests that arrive sampled (`const` sampler, 0), so its own background work and the status polls are not traced. |
+| Default ports | `localhost:7700` for the dev server, `localhost:7701` for the plugin's gRPC address, `localhost:7702` for its admin address and `localhost:7703` for the traces it sends. |
 
 ## Non-goals
 
@@ -87,9 +88,16 @@ ten minutes, so a call can wait at a breakpoint.
 GF_PLUGIN_SERVER_ADDRESS=localhost:7701
 GF_PLUGIN_ADMIN_ADDRESS=localhost:7702
 GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true
+GF_INSTANCE_OTLP_ADDRESS=localhost:7703
+GF_INSTANCE_OTLP_SAMPLER_TYPE=const
+GF_INSTANCE_OTLP_SAMPLER_PARAM=0
+OTEL_BSP_SCHEDULE_DELAY=100
 ```
 
-Flags: `--address`, `--plugin-address` and `--plugin-admin-address`.
+The last four send the plugin's spans of the dev server's requests to the dev server, soon after
+each ends. `--trace-address ""` leaves them out, so a plugin can keep its own tracing setup.
+
+Flags: `--address`, `--plugin-address`, `--plugin-admin-address` and `--trace-address`.
 
 Or let `dev` start the plugin, when no debugger is needed. In this repository, the
 [test app](../../testapp/README.md) is the plugin to try it with:
@@ -134,6 +142,8 @@ The UI uses a JSON API, which also works with `curl`. Every response, the UI's f
 | `POST /api/metrics` | `MetricsService.CollectMetrics` |
 | `POST /api/admission` | `AdmissionService.AdmissionReview` |
 | `POST /api/conversion` | `ConversionService.ConvertObjects` |
+| `GET /api/traces` | The recent traces, newest first: each one's request, start, duration, span count and services, and where the dev server receives the plugin's spans |
+| `GET /api/traces/{id}` | A trace's spans, from the dev server and the plugin, ordered by start |
 | `/apis/…` | The request Grafana would get, answered as Grafana would (see [HTTP requests](#http-requests)) |
 
 The `POST` endpoints take `{"request": <the request message as protobuf JSON>, "accessToken": <claims>}`.
@@ -326,10 +336,10 @@ The default claims are shaped like a token from Grafana's token exchange for a u
 
 ### UI
 
-Three tabs share the plugin status, polled every two seconds: the plugin's address and health
+Four tabs share the plugin status, polled every two seconds: the plugin's address and health
 status, or NOT READY with the reason from its `/readyz`. Switching tabs keeps editor contents and
-results. The URL holds the tab (`?tab=`) and the open endpoint (`?endpoint=GET /apis/…`), so a
-reload or a link opens the same view.
+results. The URL holds the tab (`?tab=`), the open endpoint (`?endpoint=GET /apis/…`) and the
+picked trace (`?trace=`), so a reload or a link opens the same view.
 
 **API** lists the endpoints of the manifest that the plugin answers, and tests them where they are
 listed. CRUD, which the API server serves, and proxy routes, which Grafana runs, are left out, so
@@ -355,7 +365,10 @@ every endpoint listed can be opened and tested:
     they arrive;
   - a read: the object or the list.
 
-  Cancel stops a streaming call. Each result shows the token that was sent.
+  Cancel stops a streaming call. Each result shows the token that was sent, and the request's
+  trace as a waterfall: a row for each span, under its parent, with a bar for its time and a tick
+  for each event, the dev server's in grey and the plugin's in color. Click a span for its
+  attributes and events. The trace fills in as the plugin's spans arrive.
 - Admission and conversion endpoints open an editor for the request the test sends, and show the
   result below it.
 - **Saved resources** lists the files in `testdata/resources`, with each one's kind, version and
@@ -375,6 +388,11 @@ every endpoint listed can be opened and tested:
 - **Metrics:** collected once or every five seconds, with a filter on the lines and counts of
   metrics and lines.
 - **Request files:** the directories, how many files each folder has, and the files that fail.
+
+**Traces** lists the traces of recent requests, newest first, from the page or from `curl`, with
+each one's request, time, duration, span count and services. Picking one draws its waterfall.
+Admission, conversion, metrics and health checks are there too. Every traced response carries its
+trace ID in a `Trace-Id` header.
 
 **Access token** holds a JSON editor for the claims every call sends, from every tab, with a "Send
 a token" switch, a menu of the token files, and a reset to the default. "Check health" sends the
@@ -446,7 +464,9 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
   They showed that `appadapter` dropped the status code and reason of a `resource.AdmissionError`;
   it now sends them in the `StatusResult`.
 - [ ] Decode Arrow frames in the UI, or have the dev server convert them to JSON.
-- [ ] A call log in the UI.
+- [x] A call log in the UI: the Traces tab lists each request as a trace.
+- [x] Traces: a span for each request, propagated to the plugin, whose spans arrive over OTLP and
+  are drawn as a waterfall under each result and in the Traces tab.
 - [x] Load `plugin.api.json` to list capabilities and open request editors for plugin-owned endpoints.
 - [x] `dev --run ./pkg`, which builds and starts the plugin, and stops it with the dev server.
 - [ ] `dev --run ./pkg --dlv`, which starts it under `dlv --headless` for editors that attach.

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { TraceView } from './Trace';
 import { CallInfo, CallResult, QueryChunk, RouteChunk } from './api';
 import { parseJSON } from './JSONEditor';
 import { QueryResult } from './Query';
@@ -51,6 +52,7 @@ export function HTTPResult({
       )}
       {!call && busy && <StreamHead busy={busy} startedAt={startedAt} chunks={0} onCancel={onCancel} />}
       {result && <TokenSent result={result} />}
+      {call?.traceId && <TraceView id={call.traceId} running={busy} />}
     </div>
   );
 }

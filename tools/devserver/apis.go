@@ -156,6 +156,8 @@ type callInfo struct {
 	Route string `json:"route,omitempty"`
 	// Objects are the saved objects the call used.
 	Objects []savedRef `json:"objects,omitempty"`
+	// TraceID is the request's trace (see GET /api/traces/{id}).
+	TraceID string `json:"traceId,omitempty"`
 }
 
 // savedRef is a saved object that a call used.

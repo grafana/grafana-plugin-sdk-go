@@ -119,6 +119,44 @@ export interface CallInfo {
   // The route, as the manifest declares it.
   route?: string;
   objects?: SavedRef[];
+  // The request's trace (see getTrace).
+  traceId?: string;
+}
+
+// TraceSpan is a span of a trace, from the dev server or the plugin. Times are Unix microseconds.
+export interface TraceSpan {
+  traceId: string;
+  spanId: string;
+  parentSpanId?: string;
+  name: string;
+  service: string;
+  kind?: string;
+  startUs: number;
+  endUs: number;
+  status?: 'ok' | 'error';
+  statusMessage?: string;
+  attributes?: Record<string, unknown>;
+  events?: { name: string; timeUs: number; attributes?: Record<string, unknown> }[];
+}
+
+export interface TraceSummary {
+  traceId: string;
+  name: string;
+  startUs: number;
+  durationUs: number;
+  spans: number;
+  services: string[];
+  error?: boolean;
+}
+
+// getTraces lists the traces of recent requests, newest first. receiving is where the dev server
+// receives the plugin's spans, if it does.
+export async function getTraces(): Promise<{ traces: TraceSummary[]; receiving?: string }> {
+  return readJSON(await fetch('/api/traces'));
+}
+
+export async function getTrace(id: string): Promise<{ traceId: string; spans: TraceSpan[] }> {
+  return readJSON(await fetch(`/api/traces/${encodeURIComponent(id)}`));
 }
 
 // FrameJSON is a data frame in its JSON encoding. A later chunk of a frame has only data.
