@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"sync"
 
 	"google.golang.org/grpc"
@@ -18,19 +17,17 @@ import (
 
 // ManageInstances registers instances for one API group and resource across versions.
 // Call it once per resource type before serving. Each registration has its own
-// factory and cache options. Options override InstanceDefaults. Operator settings
-// override code defaults. Set Manifest.ID before registration to use settings
-// under [plugin.<id>.instances].
+// factory and cache. Operator settings override InstanceDefaults.
+// Set Manifest.ID before registration to use [plugin.<id>.instances].
 // Duplicate registrations return an error.
 // It wraps Handlers and Close, preserving direct handlers and existing cleanup.
 // Set direct handlers and custom cleanup before registering instances; do not
 // replace them afterward. On error, the config is unchanged.
-func (config *RunOpts) ManageInstances(resource schema.GroupResource, factory InstanceFactoryFunc, options ...InstanceOption) error {
+func (config *RunOpts) ManageInstances(resource schema.GroupResource, factory InstanceFactoryFunc) error {
 	if _, exists := config.managedResources[resource]; exists {
 		return fmt.Errorf("instances already registered for resource type %s", resource)
 	}
-	options = slices.Concat(config.InstanceDefaults, options)
-	manager, err := newInstanceManager(config.Manifest.ID, config.Handlers, resource, factory, options...)
+	manager, err := newInstanceManager(config.Manifest.ID, config.Handlers, resource, factory, config.InstanceDefaults)
 	if err != nil {
 		return err
 	}

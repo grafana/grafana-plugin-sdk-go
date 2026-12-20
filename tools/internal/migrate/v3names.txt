@@ -612,8 +612,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	Handlers
 	Instance
+	InstanceConfig
 	InstanceFactoryFunc
-	InstanceOption
 	LaunchOption
 	LoadPluginManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	ManifestLoadOption
@@ -627,9 +627,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	TargetAll
 	TargetNone
 	ValidatePluginJSON	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, r io.Reader) error
-	WithInstanceCacheCapacity	func(capacity int) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
-	WithInstanceIdleTimeout	func(timeout time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
-	WithInstanceTTL	func(ttl time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 	WithPartialRoutes	func(report func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestRouteProblem)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
 	WithTargets	func(names ...string) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption
 	WritePluginManifest	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, w io.Writer) error

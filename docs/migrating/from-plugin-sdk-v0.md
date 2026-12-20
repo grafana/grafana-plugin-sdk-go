@@ -43,7 +43,7 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
   no decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no
   `OrgID` and no `GrafanaConfig`; code that reads them has to change.
-- Move per-instance construction to a `plugin.InstanceFactoryFunc`. Return shared handlers and one cleanup function, and pass the factory to `plugin.RunOpts.ManageInstances`, which wires `RunOpts.Close`.
+- Move per-instance construction to a `plugin.InstanceFactoryFunc`. Return shared handlers and one cleanup function, and call `opts.ManageInstances(groupResource, factory)`, which wires `RunOpts.Close`. Set optional cache defaults on `opts.InstanceDefaults` with `plugin.InstanceConfig` before registration.
 
 Move every v2 handler: a ported plugin serves only v3 calls. The deprecated
 `RunOpts.RegisterGRPCServices` exists only for grafana-app-sdk's `plugin.WithAppFunc`, which serves

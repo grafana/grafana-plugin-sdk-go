@@ -22,7 +22,7 @@ func TestInstanceIdleTimeout(t *testing.T) {
 		var closed atomic.Int32
 		m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 			return Instance{Close: func() error { closed.Add(1); return nil }}, nil
-		}, WithInstanceIdleTimeout(time.Minute))
+		}, InstanceConfig{IdleTimeout: time.Minute})
 		require.NoError(t, err)
 		first, err := m.acquire(t.Context(), runtimeParent("a"))
 		require.NoError(t, err)
@@ -185,15 +185,15 @@ func TestInstanceMetrics(t *testing.T) {
 	require.Equal(t, cached, runtimeMetricValue(t, m.metrics.cached.WithLabelValues("example.grafana.app", "settings")))
 }
 
-func TestInstanceIdleOptions(t *testing.T) {
+func TestInstanceIdleDefaults(t *testing.T) {
 	factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{}, nil
 	}
-	_, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(-time.Second))
+	_, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, InstanceConfig{IdleTimeout: -time.Second})
 	require.Error(t, err)
-	m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(time.Minute), WithInstanceIdleTimeout(0))
+	m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, InstanceConfig{})
 	require.NoError(t, err)
-	require.Zero(t, m.idleTimeout)
+	require.Zero(t, m.limits.IdleTimeout)
 	require.NoError(t, m.close())
 }
 
@@ -212,7 +212,7 @@ func TestInstanceExpirationMetrics(t *testing.T) {
 		factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 			return Instance{}, nil
 		}
-		m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceIdleTimeout(time.Minute), WithInstanceTTL(2*time.Minute), WithInstanceCacheCapacity(1))
+		m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, InstanceConfig{IdleTimeout: time.Minute, TTL: 2 * time.Minute, Capacity: 1})
 		require.NoError(t, err)
 		count := func(reason string) float64 {
 			return runtimeMetricValue(t, m.metrics.evictions.WithLabelValues("example.grafana.app", "settings", reason))

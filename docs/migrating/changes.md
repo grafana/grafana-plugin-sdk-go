@@ -57,7 +57,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| Instance cache options set in code | [Operator settings](../instances.md#cache-settings) can override these defaults per plugin and resource. Set `Manifest.ID` before `ManageInstances`. | Pending |
+| `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | Pending |
 | `env.Get`, `env.Lookup`, `env.LookupFunc` | Declare application settings on the constructor. SDK clients load common settings. Hosts can use the constants in `env`. | Pending |
 | `plugin.Run` took a zero-argument constructor | Add an [application configuration](../configuration.md) struct argument or `_ plugin.NoConfig`. Keep `plugin.Run(New)`. | Pending |
 | Repeated legacy AppManifest generation | Exports now use stable JSON key ordering, so unchanged declarations produce identical `app-sdk-manifest.json` files. | `ae031245` |

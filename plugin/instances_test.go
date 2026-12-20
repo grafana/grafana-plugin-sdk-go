@@ -38,23 +38,23 @@ func runtimeParent(name string) *pluginproto.ResourceObject {
 
 func testInstance(t *testing.T, capacity int, factory InstanceFactoryFunc) *instanceManager {
 	t.Helper()
-	m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, WithInstanceCacheCapacity(capacity))
+	m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, InstanceConfig{Capacity: capacity})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.close()) })
 	return m
 }
 
 func TestInstanceConfig(t *testing.T) {
-	_, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, nil)
+	_, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, nil, InstanceConfig{})
 	require.ErrorContains(t, err, "factory")
 	_, err = newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{}, nil
-	}, WithInstanceCacheCapacity(-1))
+	}, InstanceConfig{Capacity: -1})
 	require.ErrorContains(t, err, "capacity")
 	m := testInstance(t, 0, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{}, nil
 	})
-	require.Equal(t, 128, m.capacity)
+	require.Equal(t, 128, m.limits.Capacity)
 }
 
 func TestInstanceKeyAndParentCopy(t *testing.T) {
@@ -290,7 +290,7 @@ func TestInstanceCloseCancelsFactoryAndWaitsForLeases(t *testing.T) {
 			close(canceled)
 		}
 		return Instance{Close: func() error { closed <- parent.GetName(); return nil }}, nil
-	})
+	}, InstanceConfig{})
 	require.NoError(t, err)
 	active, err := m.acquire(t.Context(), runtimeParent("active"))
 	require.NoError(t, err)
@@ -318,7 +318,7 @@ func TestInstanceCloseErrors(t *testing.T) {
 	want := errors.New("cleanup failed")
 	m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{Close: func() error { return want }}, nil
-	})
+	}, InstanceConfig{})
 	require.NoError(t, err)
 	entry, err := m.acquire(t.Context(), runtimeParent("a"))
 	require.NoError(t, err)
@@ -506,7 +506,7 @@ func TestInstanceLeavesProcessHealthDirect(t *testing.T) {
 func TestInstanceCleanupPanic(t *testing.T) {
 	m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 		return Instance{Close: func() error { panic("cleanup failure") }}, nil
-	})
+	}, InstanceConfig{})
 	require.NoError(t, err)
 	entry, err := m.acquire(t.Context(), runtimeParent("a"))
 	require.NoError(t, err)
@@ -540,7 +540,7 @@ func TestInstanceDirectComposition(t *testing.T) {
 			return Instance{}, factoryErr
 		}
 		return Instance{}, nil
-	}, WithInstanceCacheCapacity(1))
+	}, InstanceConfig{Capacity: 1})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.close()) })
 	config := m.config()
@@ -572,29 +572,18 @@ func TestInstanceDirectComposition(t *testing.T) {
 	}
 }
 
-func TestInstanceOptions(t *testing.T) {
-	factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
-		return Instance{}, nil
-	}
-	for _, options := range [][]InstanceOption{{nil}, {WithInstanceCacheCapacity(-1)}, {WithInstanceTTL(-time.Second)}} {
-		_, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, options...)
+func TestInstanceDefaults(t *testing.T) {
+	factory := func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }
+	resource := schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}
+	for _, defaults := range []InstanceConfig{{Capacity: -1}, {TTL: -time.Second}, {IdleTimeout: -time.Second}} {
+		_, err := newInstanceManager("", Handlers{}, resource, factory, defaults)
 		require.Error(t, err)
 	}
-	for _, tc := range []struct {
-		options  []InstanceOption
-		capacity int
-		ttl      time.Duration
-	}{
-		{nil, 128, 0},
-		{[]InstanceOption{WithInstanceCacheCapacity(5), WithInstanceTTL(time.Minute)}, 5, time.Minute},
-		{[]InstanceOption{WithInstanceCacheCapacity(5), WithInstanceCacheCapacity(0), WithInstanceTTL(time.Minute), WithInstanceTTL(0)}, 128, 0},
-	} {
-		m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, factory, tc.options...)
-		require.NoError(t, err)
-		require.Equal(t, tc.capacity, m.capacity)
-		require.Equal(t, tc.ttl, m.ttl)
-		require.NoError(t, m.close())
-	}
+	defaults := InstanceConfig{Capacity: 5, TTL: time.Minute, IdleTimeout: time.Second}
+	m, err := newInstanceManager("", Handlers{}, resource, factory, defaults)
+	require.NoError(t, err)
+	require.Equal(t, defaults, m.limits)
+	require.NoError(t, m.close())
 }
 
 func TestInstanceTTL(t *testing.T) {
@@ -604,7 +593,7 @@ func TestInstanceTTL(t *testing.T) {
 			made.Add(1)
 			time.Sleep(time.Minute) // Construction time does not count toward TTL.
 			return Instance{Close: func() error { closed.Add(1); return nil }}, nil
-		}, WithInstanceTTL(time.Minute))
+		}, InstanceConfig{TTL: time.Minute})
 		require.NoError(t, err)
 		first, err := m.acquire(t.Context(), runtimeParent("a"))
 		require.NoError(t, err)
@@ -643,7 +632,7 @@ func TestInstanceTTLTimerCancellation(t *testing.T) {
 		var closed atomic.Int32
 		m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) {
 			return Instance{Close: func() error { closed.Add(1); return nil }}, nil
-		}, WithInstanceCacheCapacity(1), WithInstanceTTL(time.Minute))
+		}, InstanceConfig{Capacity: 1, TTL: time.Minute})
 		require.NoError(t, err)
 		first, err := m.acquire(t.Context(), runtimeParent("a"))
 		require.NoError(t, err)
@@ -741,13 +730,13 @@ func TestManageInstances(t *testing.T) {
 	require.NoError(t, config.Close())
 	require.EqualValues(t, 1, closed.Load())
 	for _, tc := range []struct {
-		factory InstanceFactoryFunc
-		options []InstanceOption
+		factory  InstanceFactoryFunc
+		defaults InstanceConfig
 	}{
-		{nil, nil}, {factory, []InstanceOption{WithInstanceCacheCapacity(-1)}},
+		{nil, InstanceConfig{}}, {factory, InstanceConfig{Capacity: -1}},
 	} {
-		config := RunOpts{Handlers: direct}
-		err := config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, tc.factory, tc.options...)
+		config := RunOpts{Handlers: direct, InstanceDefaults: tc.defaults}
+		err := config.ManageInstances(schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, tc.factory)
 		require.Error(t, err)
 		require.Nil(t, config.Close)
 		require.Nil(t, config.Handlers.CallRoute)
@@ -904,6 +893,10 @@ idle_timeout = 10m
 idle_timeout = 0
 ttl = 4m
 
+[plugin.instances.widgets.reset-app]
+capacity = 0
+ttl = 0
+
 [plugin.first-app.instances]
 capacity = 8
 
@@ -923,26 +916,31 @@ capacity = 9
 	release, err := processenv.Install(settings)
 	require.NoError(t, err)
 	t.Cleanup(release)
-	opts := RunOpts{InstanceDefaults: []InstanceOption{WithInstanceTTL(time.Hour), WithInstanceCacheCapacity(5)}}
+	defaults := InstanceConfig{Capacity: 5, TTL: time.Hour, IdleTimeout: time.Second}
+	opts := RunOpts{InstanceDefaults: defaults}
 	t.Cleanup(func() { require.NoError(t, opts.Close()) })
-	register := func(group string, options ...InstanceOption) *instanceManager {
+	register := func(group string) *instanceManager {
 		t.Helper()
 		gr := schema.GroupResource{Resource: "widgets", Group: group}
-		require.NoError(t, opts.ManageInstances(gr, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }, options...))
+		require.NoError(t, opts.ManageInstances(gr, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }))
 		return opts.Handlers.CallRoute.(*instanceRouteHandler).manager
 	}
-	widgets := register("example.grafana.app", WithInstanceIdleTimeout(time.Second))
-	require.Equal(t, 21, widgets.capacity)
-	require.Equal(t, 2*time.Minute, widgets.ttl)
-	require.Zero(t, widgets.idleTimeout)
-	other := register("other-app", WithInstanceTTL(5*time.Minute))
-	require.Equal(t, 7, other.capacity)
-	require.Equal(t, 5*time.Minute, other.ttl)
-	require.Equal(t, 10*time.Minute, other.idleTimeout)
+	widgets := register("example.grafana.app")
+	require.Equal(t, 21, widgets.limits.Capacity)
+	require.Equal(t, 2*time.Minute, widgets.limits.TTL)
+	require.Zero(t, widgets.limits.IdleTimeout)
+	other := register("other-app")
+	require.Equal(t, 7, other.limits.Capacity)
+	require.Equal(t, time.Hour, other.limits.TTL)
+	require.Equal(t, 10*time.Minute, other.limits.IdleTimeout)
+	reset := register("reset-app")
+	require.Equal(t, 128, reset.limits.Capacity)
+	require.Zero(t, reset.limits.TTL)
+	require.Equal(t, defaults, opts.InstanceDefaults)
 	shared := register("third-app")
-	require.Equal(t, 21, shared.capacity)
-	require.Equal(t, time.Hour, shared.ttl)
-	require.Equal(t, 10*time.Minute, shared.idleTimeout)
+	require.Equal(t, 21, shared.limits.Capacity)
+	require.Equal(t, time.Hour, shared.limits.TTL)
+	require.Equal(t, 10*time.Minute, shared.limits.IdleTimeout)
 
 	for _, tc := range []struct {
 		id       string
@@ -957,9 +955,9 @@ capacity = 9
 		gr := schema.GroupResource{Resource: "widgets", Group: "example.grafana.app"}
 		require.NoError(t, scoped.ManageInstances(gr, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }))
 		m := scoped.Handlers.CallRoute.(*instanceRouteHandler).manager
-		require.Equal(t, tc.capacity, m.capacity)
-		require.Equal(t, tc.ttl, m.ttl)
-		require.Zero(t, m.idleTimeout)
+		require.Equal(t, tc.capacity, m.limits.Capacity)
+		require.Equal(t, tc.ttl, m.limits.TTL)
+		require.Zero(t, m.limits.IdleTimeout)
 		require.NoError(t, scoped.Close())
 	}
 }

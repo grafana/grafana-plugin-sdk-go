@@ -28,53 +28,51 @@ import (
 // needing cleanup, or release them before returning empty Instance.
 type InstanceFactoryFunc func(context.Context, *pluginproto.ResourceObject) (Instance, error)
 
-// InstanceOption configures an instance.
-type InstanceOption func(*instanceOptions) error
-
-type instanceOptions struct {
-	capacity    int
-	ttl         time.Duration
-	idleTimeout time.Duration
+// InstanceConfig sets the cache defaults for each manager registered with
+// RunOpts.ManageInstances. Process settings override individual fields.
+// The zero value allows 128 cached entries and disables expiration.
+type InstanceConfig struct {
+	// Capacity limits cached entries. Zero selects 128. Construction and
+	// evicted entries still serving requests can temporarily exceed the limit.
+	Capacity int
+	// TTL limits the lifetime since successful construction, even when the
+	// instance stays busy. Zero disables this limit.
+	TTL time.Duration
+	// IdleTimeout starts when the last active request finishes. A new request
+	// resets it. Zero disables idle expiration.
+	IdleTimeout time.Duration
 }
 
-// WithInstanceCacheCapacity sets the maximum number of cached entries. Zero uses
-// the default of 128. Construction and evicted entries still serving requests
-// can temporarily exceed this limit. Negative values are invalid.
-func WithInstanceCacheCapacity(capacity int) InstanceOption {
-	return func(opts *instanceOptions) error {
-		if capacity < 0 {
-			return errors.New("instance capacity must not be negative")
-		}
-		opts.capacity = capacity
-		return nil
+// resolve applies overrides to a copy so registrations never share mutations.
+func (c InstanceConfig) resolve(pluginID, resource string) (InstanceConfig, error) {
+	if c.Capacity < 0 {
+		return c, errors.New("instance capacity must not be negative")
 	}
-}
-
-// WithInstanceTTL expires entries after ttl, measured from successful
-// construction. Access does not extend the TTL. Zero disables expiration (the
-// default); negative values are invalid. Expiration removes an entry from
-// the cache automatically, but cleanup waits for active requests to finish.
-func WithInstanceTTL(ttl time.Duration) InstanceOption {
-	return func(opts *instanceOptions) error {
-		if ttl < 0 {
-			return errors.New("instance TTL must not be negative")
-		}
-		opts.ttl = ttl
-		return nil
+	if c.TTL < 0 {
+		return c, errors.New("instance TTL must not be negative")
 	}
-}
-
-// WithInstanceIdleTimeout closes entries after they have no active requests
-// for timeout. A new request resets the idle period. Zero disables idle expiration
-// (the default); negative values are invalid. TTL remains an independent limit.
-func WithInstanceIdleTimeout(timeout time.Duration) InstanceOption {
-	return func(opts *instanceOptions) error {
-		if timeout < 0 {
-			return errors.New("instance idle timeout must not be negative")
-		}
-		opts.idleTimeout = timeout
-		return nil
+	if c.IdleTimeout < 0 {
+		return c, errors.New("instance idle timeout must not be negative")
 	}
+	for _, scope := range pluginconfig.InstanceSections(pluginID, resource) {
+		settings, err := pluginconfig.Instances(scope)
+		if err != nil {
+			return c, err
+		}
+		if settings.Capacity != nil {
+			c.Capacity = *settings.Capacity
+		}
+		if settings.TTL != nil {
+			c.TTL = *settings.TTL
+		}
+		if settings.IdleTimeout != nil {
+			c.IdleTimeout = *settings.IdleTimeout
+		}
+	}
+	if c.Capacity == 0 {
+		c.Capacity = 128
+	}
+	return c, nil
 }
 
 // instanceManager caches handlers and shared dependencies by parent resource revision.
@@ -84,22 +82,20 @@ func WithInstanceIdleTimeout(timeout time.Duration) InstanceOption {
 // Existing requests finish before cleanup. Revisions follow arrival order.
 // ManageInstances wires cleanup into RunOpts.Close. Do not copy a manager.
 type instanceManager struct {
-	direct      Handlers
-	resource    schema.GroupResource
-	factory     InstanceFactoryFunc
-	capacity    int
-	ttl         time.Duration
-	idleTimeout time.Duration
-	mu          sync.Mutex
-	entries     map[instanceKey]*instanceEntry // Entries available for acquisition.
-	current     map[resourceIdentity]*instanceEntry
-	all         map[*instanceEntry]struct{} // Includes retired construction and cleanup.
-	metrics     instanceMetrics
-	lru         list.List
-	closed      bool
-	done        chan struct{}
-	live        sync.WaitGroup
-	closeErr    error
+	direct   Handlers
+	resource schema.GroupResource
+	factory  InstanceFactoryFunc
+	limits   InstanceConfig
+	mu       sync.Mutex
+	entries  map[instanceKey]*instanceEntry // Entries available for acquisition.
+	current  map[resourceIdentity]*instanceEntry
+	all      map[*instanceEntry]struct{} // Includes retired construction and cleanup.
+	metrics  instanceMetrics
+	lru      list.List
+	closed   bool
+	done     chan struct{}
+	live     sync.WaitGroup
+	closeErr error
 }
 
 type instanceKey struct {
@@ -134,54 +130,27 @@ type instanceEntry struct {
 
 // newInstanceManager constructs an empty cache. Factories run lazily, once per
 // concurrent miss for a key. Failed constructions are not cached.
-// Defaults are 128 cached entries and no expiration. Options apply in order;
-// the last value for each setting wins.
-func newInstanceManager(pluginID string, direct Handlers, resource schema.GroupResource, factory InstanceFactoryFunc, options ...InstanceOption) (*instanceManager, error) {
+func newInstanceManager(pluginID string, direct Handlers, resource schema.GroupResource, factory InstanceFactoryFunc, defaults InstanceConfig) (*instanceManager, error) {
 	if resource.Group == "" || resource.Resource == "" {
 		return nil, errors.New("instance requires group and resource")
 	}
 	if factory == nil {
 		return nil, errors.New("instance factory is required")
 	}
-	opts := instanceOptions{}
-	for _, option := range options {
-		if option == nil {
-			return nil, errors.New("instance option must not be nil")
-		}
-		if err := option(&opts); err != nil {
-			return nil, err
-		}
-	}
-	for _, scope := range pluginconfig.InstanceSections(pluginID, resource.String()) {
-		settings, err := pluginconfig.Instances(scope)
-		if err != nil {
-			return nil, err
-		}
-		if settings.Capacity != nil {
-			opts.capacity = *settings.Capacity
-		}
-		if settings.TTL != nil {
-			opts.ttl = *settings.TTL
-		}
-		if settings.IdleTimeout != nil {
-			opts.idleTimeout = *settings.IdleTimeout
-		}
-	}
-	if opts.capacity == 0 {
-		opts.capacity = 128
+	cfg, err := defaults.resolve(pluginID, resource.String())
+	if err != nil {
+		return nil, err
 	}
 	return &instanceManager{
-		direct:      direct,
-		resource:    resource,
-		factory:     factory,
-		capacity:    opts.capacity,
-		ttl:         opts.ttl,
-		idleTimeout: opts.idleTimeout,
-		metrics:     newInstanceMetrics(),
-		entries:     make(map[instanceKey]*instanceEntry),
-		current:     make(map[resourceIdentity]*instanceEntry),
-		all:         make(map[*instanceEntry]struct{}),
-		done:        make(chan struct{}),
+		direct:   direct,
+		resource: resource,
+		factory:  factory,
+		limits:   cfg,
+		metrics:  newInstanceMetrics(),
+		entries:  make(map[instanceKey]*instanceEntry),
+		current:  make(map[resourceIdentity]*instanceEntry),
+		all:      make(map[*instanceEntry]struct{}),
+		done:     make(chan struct{}),
 	}, nil
 }
 
@@ -304,16 +273,16 @@ func (r *instanceManager) construct(ctx context.Context, parent *pluginproto.Res
 		}
 		r.retireLocked(entry, reason)
 	} else {
-		if r.ttl > 0 {
-			entry.expiresAt = time.Now().Add(r.ttl)
-			entry.timer = time.AfterFunc(r.ttl, func() {
+		if r.limits.TTL > 0 {
+			entry.expiresAt = time.Now().Add(r.limits.TTL)
+			entry.timer = time.AfterFunc(r.limits.TTL, func() {
 				r.mu.Lock()
 				defer r.mu.Unlock()
 				r.retireLocked(entry, "ttl")
 			})
 		}
 		entry.element = r.lru.PushFront(entry)
-		for r.lru.Len() > r.capacity {
+		for r.lru.Len() > r.limits.Capacity {
 			r.retireLocked(r.lru.Back().Value.(*instanceEntry), "capacity")
 		}
 	}
@@ -339,12 +308,12 @@ func (r *instanceManager) release(entry *instanceEntry) {
 		entry.abandoned = true
 		entry.cancel()
 	}
-	if entry.refs == 0 && entry.built && !entry.retired && r.idleTimeout > 0 {
-		entry.idleDeadline = time.Now().Add(r.idleTimeout)
+	if entry.refs == 0 && entry.built && !entry.retired && r.limits.IdleTimeout > 0 {
+		entry.idleDeadline = time.Now().Add(r.limits.IdleTimeout)
 		if entry.idleTimer == nil {
-			entry.idleTimer = time.AfterFunc(r.idleTimeout, func() { r.expireIdle(entry) })
+			entry.idleTimer = time.AfterFunc(r.limits.IdleTimeout, func() { r.expireIdle(entry) })
 		} else {
-			entry.idleTimer.Reset(r.idleTimeout)
+			entry.idleTimer.Reset(r.limits.IdleTimeout)
 		}
 	}
 	r.disposeLocked(entry)

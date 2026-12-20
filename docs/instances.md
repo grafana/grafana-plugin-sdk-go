@@ -9,9 +9,7 @@ the resource's connection settings. The SDK privately manages caching and lifeti
 func run(direct plugin.Handlers, factory plugin.InstanceFactoryFunc) error {
     config := plugin.RunOpts{
         Handlers: direct,
-        InstanceDefaults: []plugin.InstanceOption{
-            plugin.WithInstanceIdleTimeout(10*time.Minute),
-        },
+        InstanceDefaults: plugin.InstanceConfig{IdleTimeout: 10 * time.Minute},
     }
     err := config.ManageInstances(
         schema.GroupResource{Group: "example.grafana.app", Resource: "databases"}, factory,
@@ -29,9 +27,9 @@ Registration enables routes, data queries and resource health together. A health
 check can initialize the instance, and subsequent routes and queries reuse it.
 If the instance does not supply a service, its direct handler is used when present;
 otherwise the request returns `Unimplemented`. Admission and conversion stay direct.
-Invalid scope, options or duplicate registrations return an error without changing the config.
+Invalid scope, negative limits or duplicate registrations return an error without changing the config.
 Call `config.ManageInstances` again for each additional kind, using its
-`Kind().GroupResource()`, factory and options. Set direct handlers and custom
+`Kind().GroupResource()` and factory. Set direct handlers and custom
 `Close` before registering instances: registration wraps both and preserves prior cleanup.
 If a later registration fails, close the existing config before returning.
 
@@ -108,7 +106,7 @@ and return empty `Instance`.
 
 Each manager starts with capacity 128 and expiration disabled. Set
 `RunOpts.InstanceDefaults` before registration to change the defaults for all
-managers. Options on a specific `ManageInstances` call override these defaults.
+managers. Each registration resolves a copy of the defaults for its resource.
 
 ### Grafana custom.ini
 
@@ -159,9 +157,9 @@ idle expiration for this plugin's widgets. Environment-only settings for section
 first identified at registration are checked then, after `--config-check`.
 
 Zero capacity selects 128. Zero TTL or idle timeout disables that expiration.
-Negative values are rejected. Repeated options use the last value.
+Negative values are rejected.
 
-`WithInstanceIdleTimeout` starts an idle timer when the last active request
+`IdleTimeout` starts an idle timer when the last active request
 releases an entry. A new request cancels that timer; the next idle period starts
 when all requests finish again. Long requests and streams are never idle. Expiration
 closes the entry automatically without needing another request. Zero disables idle

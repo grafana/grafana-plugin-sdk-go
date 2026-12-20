@@ -23,7 +23,7 @@ func v0Rules() (packages, symbols []Rule) {
 			"settings types or v2 handlers. The names below say where each use goes.", moved),
 		manual("/backend/app", "`app.Manage` becomes `plugin.Run(configure)`, and the v2 handlers become routes and a health check.", apps),
 		manual("/backend/datasource", "`datasource.Manage` becomes `plugin.Run(configure)`, with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
-		manual("/backend/instancemgmt", "Use `plugin.RunOpts.ManageInstances`, keyed by the parent object and its revision. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered.", moved),
+		manual("/backend/instancemgmt", "Call `opts.ManageInstances(groupResource, factory)` to cache handlers by parent revision. Set optional cache defaults with `opts.InstanceDefaults = plugin.InstanceConfig{...}`. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered.", moved),
 		manual("/backend/resource/httpadapter", "Serve the `http.Handler` as a route with `routes.NewHandler`.", apps),
 		manual("/backend/auth", "Environment names are in `env`. Declare application settings on the constructor passed to plugin.Run.", moved),
 		manual("/backend/tracing", "Use `otel.Tracer(\"<package path>\")`: `plugin.Run` sets up the provider.", moved),
