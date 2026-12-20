@@ -39,6 +39,7 @@ func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	op := version.OpenAPI.Paths[legacySettingsRoot+"/proxy/upstream/{id}"].Get
 	require.NotNil(t, op)
 	require.Equal(t, "proxyGetUpstreamId", op.OperationId)
+	require.Equal(t, "Forwarded by the plugin proxy", op.Description)
 	target, ok, err := routes.ProxyTargetFromOperation(op)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -117,4 +118,16 @@ func TestDeriveSettingsFromPluginJSON(t *testing.T) {
 	require.Equal(t, "test-app-with-backend", group.Group)
 	_, err = DeriveSettingsFromPluginJSON(strings.NewReader(old), map[string]spec3.PathProps{"resources/unscoped": {}})
 	require.ErrorContains(t, err, "unsupported settings path")
+}
+
+func TestLegacyProxyParameterNames(t *testing.T) {
+	const source = `{"id":"example-app","type":"app","routes":[{"path":"orgs/:name/:123/:id/:id/*","method":"GET","url":"https://example.com"}]}`
+	m, err := DeriveManifestFromPluginJSON(strings.NewReader(source))
+	require.NoError(t, err)
+	path := legacySettingsRoot + "/proxy/orgs/{name_}/{_123}/{id}/{id_4}/{path:*}"
+	op := m.APIs[0].Versions[0].OpenAPI.Paths[path].Get
+	require.NotNil(t, op)
+	for i, name := range []string{"name_", "_123", "id", "id_4", "path"} {
+		require.Equal(t, name, op.Parameters[i].Name)
+	}
 }

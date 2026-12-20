@@ -70,6 +70,7 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 				continue // plugin.json uses the first declaration for this path and method.
 			}
 			operation := legacyOperation("The proxied response")
+			operation.Description = "Forwarded by the plugin proxy"
 			declarations[operation] = i
 			operation.Parameters = parameters
 			operation.AddExtension(routes.ExtensionProxy, route.ProxyTarget)
@@ -134,6 +135,8 @@ func legacyProxyPath(path string) (string, []*spec3.Parameter, error) {
 			switch {
 			case segment == "*":
 				name = "segment_" + strconv.Itoa(i)
+			case name[0] >= '0' && name[0] <= '9':
+				name = "_" + name // ServeMux wildcard names must be Go identifiers.
 			case name == "name" || name == "namespace" || name == "path":
 				name += "_"
 			}
