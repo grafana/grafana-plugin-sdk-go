@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -204,12 +203,13 @@ func (s *Server) readManifest() (*sdkapp.PluginManifest, error) {
 // for the conversions a saved object at another version needs.
 func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan, error) {
 	rawPath, rawQuery, _ := strings.Cut(in.path, "?")
-	segments := strings.Split(strings.Trim(rawPath, "/"), "/")
+	segments := strings.Split(strings.TrimPrefix(rawPath, "/"), "/")
 	if len(segments) < 3 || segments[0] != "apis" || segments[1] == "" || segments[2] == "" {
 		return nil, badRequest("path %q: use /apis/{group}/{version}/…", rawPath)
 	}
-	for _, seg := range segments {
-		if seg == "" || seg == "." || seg == ".." {
+	// A final empty segment distinguishes routes like /hello and /hello/.
+	for i, seg := range segments {
+		if (seg == "" && i != len(segments)-1) || seg == "." || seg == ".." {
 			return nil, badRequest("path %q has an empty, . or .. segment", rawPath)
 		}
 	}
@@ -241,7 +241,7 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 		return nil, notFound("%s/%s is not served", group, version.Name)
 	}
 	namespace := ""
-	if len(rest) >= 2 && rest[0] == "namespaces" {
+	if len(rest) >= 2 && rest[0] == "namespaces" && rest[1] != "" {
 		namespace, rest = rest[1], rest[2:]
 	}
 	p.info.Namespace = namespace
@@ -339,6 +339,10 @@ func matchRoute(version sdkapp.ManifestVersion, method, namespace string, rest [
 func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version sdkapp.ManifestVersion, kind sdkapp.ManifestVersionKind, rest []string, rawQuery string, now time.Time) (*plan, error) {
 	p.info.Resource, p.info.Kind = kind.Resource, kind.Kind
 	group, namespace := p.info.Group, p.info.Namespace
+	// Lists and object reads accept a final slash. Keep it on custom routes.
+	if len(rest) <= 3 && rest[len(rest)-1] == "" {
+		rest = rest[:len(rest)-1]
+	}
 	if len(rest) == 1 {
 		return s.resolveList(ctx, p, in, version, kind)
 	}
@@ -350,19 +354,9 @@ func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version 
 	if len(kind.FixedNames) > 0 && !kind.HasFixedName(name) {
 		return nil, notFound("%s has only the names %s", kind.Kind, strings.Join(kind.FixedNames, ", "))
 	}
-	saved, err := readSaved(s.resourcesDir, group, namespace, kind.Resource, pathName)
-	if in.resource != nil {
-		saved, err = editedObject(group, namespace, kind.Resource, pathName, in.resource)
-		if err != nil {
-			return nil, badRequest("resource: %s", err)
-		}
-	}
-	if errors.Is(err, fs.ErrNotExist) {
-		file, _ := savedFile("", group, namespace, kind.Resource, pathName)
-		return nil, notFound("%s %q has no saved object: create %s in the resources directory", kind.Resource, pathName, filepath.ToSlash(file))
-	}
+	saved, err := loadParent(s.resourcesDir, group, namespace, pathName, kind, in.resource)
 	if err != nil {
-		return nil, &apiError{Code: http.StatusInternalServerError, Reason: "InternalError", Message: fmt.Sprintf("%s: %s", saved.File, err)}
+		return nil, err
 	}
 	raws, refs, err := s.atVersion(ctx, []savedObject{saved}, group, version.Name, kind.Kind, namespace)
 	if err != nil {
@@ -427,6 +421,11 @@ func (s *Server) resolveList(ctx context.Context, p *plan, in incoming, version 
 	if err != nil {
 		return nil, &apiError{Code: http.StatusInternalServerError, Reason: "InternalError", Message: err.Error()}
 	}
+	for _, object := range objects {
+		if err := object.checkKind(kind.Kind); err != nil {
+			return nil, fmt.Errorf("%s: %w", object.File, err)
+		}
+	}
 	raws, refs, err := s.atVersion(ctx, objects, group, version.Name, kind.Kind, namespace)
 	if err != nil {
 		return nil, err
@@ -456,6 +455,32 @@ func (s *Server) resourceObject(saved savedObject, version string, kind sdkapp.M
 		resource.SetDecryptedSecureValues(values)
 	}
 	return resource, nil
+}
+
+// loadParent checks a saved or edited object before conversion and dispatch.
+func loadParent(dir, group, namespace, pathName string, kind sdkapp.ManifestVersionKind, content []byte) (savedObject, error) {
+	resource := kind.Resource
+	var saved savedObject
+	var err error
+	if content != nil {
+		saved, err = editedObject(group, namespace, resource, pathName, content)
+	} else {
+		saved, err = readSaved(dir, group, namespace, resource, pathName)
+	}
+	if err == nil {
+		err = saved.checkKind(kind.Kind)
+	}
+	if err != nil && content != nil {
+		return savedObject{}, badRequest("resource: %s", err)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		file, _ := savedFile("", group, namespace, resource, pathName)
+		return savedObject{}, notFound("%s %q has no saved object: create %s in the resources directory", resource, pathName, filepath.ToSlash(file))
+	}
+	if err != nil {
+		return savedObject{}, &apiError{Code: http.StatusInternalServerError, Reason: "InternalError", Message: fmt.Sprintf("%s: %s", saved.File, err)}
+	}
+	return saved, nil
 }
 
 // editedObject reads content as the object at group, namespace, resource and name (with its
@@ -530,7 +555,7 @@ func routeCall(info callInfo, in incoming, sub, rawQuery string, parent *pluginp
 	if parent != nil {
 		u += "/" + parent.GetResource() + "/" + parent.GetName()
 	}
-	u = path.Join(u, sub)
+	u += "/" + sub
 	if rawQuery != "" {
 		u += "?" + rawQuery
 	}

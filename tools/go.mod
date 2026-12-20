@@ -9,7 +9,7 @@ require (
 	github.com/grafana/authlib/types v0.0.0-20261219071304-dc464b17feec
 	github.com/grafana/codejen v0.0.4
 	github.com/grafana/cog v0.2.4
-	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-alpha.3.0.20261220074556-0e463017fcdb
+	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-alpha.4.0.20261220134621-5d9d0ac21684
 	github.com/grafana/otel-profiling-go v0.7.0
 	github.com/magefile/mage v1.17.2
 	github.com/prometheus/client_golang v1.25.0
@@ -88,6 +88,7 @@ require (
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/jaegertracing/jaeger-idl v0.14.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
+	github.com/jszwedko/go-datemath v0.1.1-0.20260113213115-7f666eef0523 // indirect
 	github.com/klauspost/compress v1.20.4 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

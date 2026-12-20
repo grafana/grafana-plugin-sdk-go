@@ -202,14 +202,16 @@ the path, looks the version up in the plugin manifest, and makes the call Grafan
 | `GET …/{resource}/{name}` and `GET …/{resource}` | None, or `ConvertObjects` | The object, or a list of the objects in the namespace, without variants |
 | `POST`, `PUT`, `PATCH` or `DELETE` on a kind's objects | None | 405: the dev server does not store objects |
 
-A path the manifest does not declare is a 404, as in Grafana, and a route Grafana's proxy runs
+Custom routes keep their trailing slash when matched and forwarded. A path the manifest
+does not declare is a 404, as in Grafana, and a route Grafana's proxy runs
 (`x-grafana-proxy`) is a 501. A version declared as a `rewrite` of another is sent as its target.
 
-Saved objects are read when they are needed, so edits apply to the next request. A saved object
+Saved objects are read when they are needed, so edits apply to the next request. The object’s
+kind must match the resource in the request before conversion. A saved object
 at another version of its kind than the request's is converted first, with `ConvertObjects`, as the
 API server converts a stored object. The plugin gets the object's revision from
-`metadata.resourceVersion`, or, without one, a hash of the file. So editing a file changes the
-revision, and a plugin that keeps an instance for each revision builds a new one. The object it
+`metadata.resourceVersion`, or, without one, a hash of the file. Editing a `__decrypted` template
+also changes this hash, so a plugin that caches instances by revision builds a new one. The object it
 gets has the name, namespace and revision its file leaves to its path, as a stored object does.
 
 `/apis/…` answers as Grafana does: a health check with a `HealthCheckResult`, a query with a

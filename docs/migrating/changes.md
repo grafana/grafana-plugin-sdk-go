@@ -7,8 +7,8 @@ v3 is tagged as alphas, `v3.0.0-alpha.N`, starting with `v3.0.0-alpha.1` at `27d
 requires an alpha tag, or a commit of the `v3` branch for changes not tagged yet. This page lists the
 changes that break a plugin built on an earlier tag or commit: what to change in the plugin's code,
 and the commit that made the change. The newest changes are first. Every change listed up to
-`27ddd57` is in `v3.0.0-alpha.1`, up to `973668d8` in `v3.0.0-alpha.2`, and up to `9b89f5f9` in
-`v3.0.0-alpha.3`. The rest are not tagged yet.
+`27ddd57` is in `v3.0.0-alpha.1`, up to `973668d8` in `v3.0.0-alpha.2`, up to `9b89f5f9` in
+`v3.0.0-alpha.3`, and up to `ff77d30f` in `v3.0.0-alpha.4`. The rest are not tagged yet.
 
 The list starts after `c657b98` (16 December 2026). Changes before it are not listed.
 
@@ -58,6 +58,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Saved resources in `grafana-plugin-sdk dev` | Match the saved kind to the requested resource. Route paths now preserve trailing slashes. Editing a decrypted template updates the default revision. | `a8dcd22c` |
 | Default logging outside go-plugin | Direct launches now write slog text at info level. Set `GF_PLUGIN_LOG_LEVEL=debug` for debug logs. Use `logging.FormatPlugin` with `logging.InitializerDefaultLogger` if a consumer needs plugin JSON. | `1883d1af` |
 | Installed app settings | Use `plugin.DeriveSettingsFromPluginJSON(reader, paths)` instead of `routes.FillLegacySettingsOperationIDs`. Regenerate clients for proxy routes whose positional parameters now use the names in `plugin.json`. | `8bef8a74` |
 | Settings conversion and schema collisions | Set operation IDs during manifest conversion and remove `BuildOptions.LegacyAppSettings`. Rename custom schemas that would shadow app settings schemas. | `ee34ea84` |

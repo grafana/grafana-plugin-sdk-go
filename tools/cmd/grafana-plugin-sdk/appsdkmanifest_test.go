@@ -67,3 +67,19 @@ func TestWriteAppSDKManifest(t *testing.T) {
 	// A plugin.api.json that does not parse is an error.
 	require.Error(t, writeAppSDKManifest(pluginDir, []byte(`{`)))
 }
+
+func TestWriteAppSDKManifestKeepsCustomRoutes(t *testing.T) {
+	const paths = `"openapi":{"paths":{"/ping":{"get":{"operationId":"getPing"}}}},`
+	settings := strings.Replace(settingsGroupJSON(), `"kinds":`, paths+`"kinds":`, 1)
+	datasource := strings.Replace(appManifestJSON("example-datasource", "v1"), `"kinds":`, paths+`"kinds":`, 1)
+	for _, manifest := range [][]byte{
+		pluginManifestJSON(settings),
+		[]byte(strings.ReplaceAll(string(pluginManifestJSON(datasource)), "example-app", "example-datasource")),
+	} {
+		dir := t.TempDir()
+		require.NoError(t, writeAppSDKManifest(dir, manifest))
+		data, err := os.ReadFile(filepath.Join(dir, appSDKManifestFile)) // #nosec G304 -- file in t.TempDir()
+		require.NoError(t, err)
+		require.Contains(t, string(data), "getPing")
+	}
+}

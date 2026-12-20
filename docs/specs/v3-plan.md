@@ -1,6 +1,6 @@
 # Moving to v3
 
-Status: alpha (`v3.0.0-alpha.3`) · Last updated: 2026-12-19
+Status: alpha (`v3.0.0-alpha.4`) · Last updated: 2026-12-20
 
 v3 merges grafana-plugin-sdk-go and grafana-app-sdk into one SDK,
 `github.com/grafana/grafana-plugin-sdk-go/v3`, in which versioned APIs are the native way to build

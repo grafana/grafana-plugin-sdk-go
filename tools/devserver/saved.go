@@ -209,7 +209,8 @@ func (o *savedObject) read(content []byte) error {
 	o.APIVersion, o.Kind = meta.APIVersion, meta.Kind
 	o.RV = meta.Metadata.ResourceVersion
 	if o.RV == "" {
-		sum := sha256.Sum256(object)
+		// A change to a __decrypted template must retire the cached instance too.
+		sum := sha256.Sum256(content)
 		o.RV = "dev-" + hex.EncodeToString(sum[:6])
 	}
 	if meta.Metadata.Name == "" || (meta.Metadata.Namespace == "" && o.Namespace != "") || meta.Metadata.ResourceVersion == "" {
@@ -221,6 +222,13 @@ func (o *savedObject) read(content []byte) error {
 		}
 	}
 	o.raw = object
+	return nil
+}
+
+func (o savedObject) checkKind(kind string) error {
+	if o.Kind != kind {
+		return fmt.Errorf("expected kind %q, got %q", kind, o.Kind)
+	}
 	return nil
 }
 
