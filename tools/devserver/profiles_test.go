@@ -102,7 +102,8 @@ func TestProfiles(t *testing.T) {
 	require.Equal(t, "ready", view.State, view.Message)
 	require.True(t, view.Filtered, "the samples are those of the request's trace")
 	require.Positive(t, view.Samples)
-	require.Greater(t, view.CPUNS, int64(100*time.Millisecond), "most of the 300 ms the health check spent")
+	// The health check runs for 300 ms of wall time. CPU time depends on scheduling.
+	require.Positive(t, view.CPUNS)
 	require.GreaterOrEqual(t, view.ProfiledMS, 1000.0)
 	names := flameNames(view.Root)
 	require.True(t, containsSuffix(names, ".spendCPUInHealth"), "the request's work is in the profile")
@@ -132,9 +133,13 @@ func TestProfiles(t *testing.T) {
 		p, err := profile.Parse(bytes.NewReader(body))
 		require.NoError(t, err)
 		require.NotEmpty(t, p.Sample)
+		index := cpuIndex(p)
+		var cpuNS int64
 		for _, sample := range p.Sample {
+			cpuNS += sample.Value[index]
 			require.Equal(t, []string{id}, sample.Label[traceIDLabel])
 		}
+		require.Equal(t, cpuNS, view.CPUNS)
 	})
 
 	t.Run("unknown trace", func(t *testing.T) {
