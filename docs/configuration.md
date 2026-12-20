@@ -50,8 +50,8 @@ func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
 ```
 
 `watcher.intervalMinutes` becomes `interval_minutes` in `[app.watcher]`.
-For the test app, set `GF_PLUGIN_TESTAPP_APP_APP_WATCHER_INTERVAL_MINUTES=2`
-or pass `cfg:plugin.testapp-app.app.watcher.interval_minutes=2`. The generated `Validate` method checks
+When Grafana launches the test app, set `app_watcher_interval_minutes = 2`
+under `[plugin.testapp-app]`. The generated `Validate` method checks
 the bounds after overrides. `--config-check` runs the same checks.
 
 Use named fields, nested structs and `int`, `string` or `bool` leaves. Integer
@@ -66,27 +66,31 @@ other types and custom validation.
 
 ## Declare the struct in Go
 
+Suppose `weather-datasource` fetches a forecast from a weather service.
+The plugin author defines how often to refresh the forecast and how many
+days to request.
+
 ```go
 type Config struct {
     Endpoint string `required:"true"`
-    Cache struct {
-        TTL        time.Duration `default:"5m"`
-        MaxEntries int           `default:"1000"`
+    Forecast struct {
+        RefreshInterval time.Duration `default:"5m"`
+        MaxDays         int           `default:"7"`
     }
     Headers map[string]string
 }
 
-func (Config) ConfigPluginID() string { return "example-app" }
+func (Config) ConfigPluginID() string { return "weather-datasource" }
 
 func Configure(cfg Config) (plugin.RunOpts, error) {
     return plugin.RunOpts{
         Manifest: manifestdata.LocalPluginManifest(),
-        Handlers: newHandlers(cfg.Endpoint, cfg.Cache.TTL, cfg.Cache.MaxEntries, cfg.Headers),
+        Handlers: newHandlers(cfg.Endpoint, cfg.Forecast.RefreshInterval, cfg.Forecast.MaxDays, cfg.Headers),
     }, nil
 }
 ```
 
-The optional `ConfigPluginID` method selects settings for `example-app`. Generated
+The optional `ConfigPluginID` method selects settings for `weather-datasource`. Generated
 config types already provide it. Here `newHandlers` is an application helper
 that returns `plugin.Handlers`.
 For a plugin without application settings, use
@@ -113,12 +117,12 @@ if opts.Close != nil {
 For required settings or explicit overrides, import
 `github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig` and load the same struct
 before calling `Configure` directly. For the Go example, supply the required
-endpoint in the file or through `GF_PLUGIN_EXAMPLE_APP_APP_ENDPOINT`.
+endpoint in the file or through `GF_PLUGIN_WEATHER_DATASOURCE_APP_ENDPOINT`.
 
 ```go
 cfg, err := pluginconfig.Load[Config](pluginconfig.Sources{
     File: "custom.ini",
-    Args: []string{"cfg:plugin.example-app.app.cache.ttl=20m"},
+    Args: []string{"cfg:plugin.weather-datasource.app.forecast.refresh_interval=20m"},
 })
 if err != nil {
     return plugin.RunOpts{}, err
@@ -146,73 +150,74 @@ SDK and application sections. The SDK reads a file only when given a path.
 log_level = info
 
 [app]
-endpoint = https://example.com
+endpoint = https://weather.example.com
 
-[app.cache]
-ttl = 10m
+[app.forecast]
+refresh_interval = 10m
 
 [app.headers]
-X-Client-Name = example
+X-Client-Name = weather-datasource
 ```
 
 From lowest to highest priority, values come from Go defaults, `cfg:default.*`
 properties, the INI file, nonempty environment variables and `cfg:*` properties.
 The last repeated property wins. Put flags before properties.
 
-The Go example declares `Config.Cache.TTL`. This is an application field.
-The SDK's [instance cache](instances.md#cache-settings) has separate settings.
-For plugin ID `example-app`, these inputs all set the same application field.
+The following inputs all set `Config.Forecast.RefreshInterval`, a field
+declared by `weather-datasource`. The unscoped forms apply only to plugins
+that declare the same field path.
 
 | Input | Example |
 | --- | --- |
-| Plugin-specific INI | `ttl = 15m` under `[plugin.example-app.app.cache]` |
-| Plugin-specific environment | `GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL=15m` |
-| Plugin-specific command line | `cfg:plugin.example-app.app.cache.ttl=15m` |
-| Shared INI | `ttl = 15m` under `[app.cache]` |
-| Shared environment | `GF_PLUGIN_APP_CACHE_TTL=15m` |
-| Shared command line | `cfg:app.cache.ttl=15m` |
+| Plugin-specific INI | `refresh_interval = 15m` under `[plugin.weather-datasource.app.forecast]` |
+| Plugin-specific environment | `GF_PLUGIN_WEATHER_DATASOURCE_APP_FORECAST_REFRESH_INTERVAL=15m` |
+| Plugin-specific command line | `cfg:plugin.weather-datasource.app.forecast.refresh_interval=15m` |
+| Unscoped INI | `refresh_interval = 15m` under `[app.forecast]` |
+| Unscoped environment | `GF_PLUGIN_APP_FORECAST_REFRESH_INTERVAL=15m` |
+| Unscoped command line | `cfg:app.forecast.refresh_interval=15m` |
 
-The scoped name uses `GF_PLUGIN_`, the normalized plugin ID (`EXAMPLE_APP`),
-then the application path (`APP_CACHE_TTL`). Uppercase the path and replace
+The scoped name uses `GF_PLUGIN_`, the normalized plugin ID (`WEATHER_DATASOURCE`),
+then the application path (`APP_FORECAST_REFRESH_INTERVAL`). Uppercase the path and replace
 dots and hyphens with underscores. The loader rejects fields that map to
 the same environment name.
 
 ```sh
-GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL=15m ./my-plugin --config=custom.ini \
-  cfg:default.app.cache.max_entries=500 cfg:plugin.example-app.app.cache.ttl=20m
+GF_PLUGIN_WEATHER_DATASOURCE_APP_FORECAST_REFRESH_INTERVAL=15m ./my-plugin --config=custom.ini \
+  cfg:default.app.forecast.max_days=3 cfg:plugin.weather-datasource.app.forecast.refresh_interval=20m
 ```
 
-The final property sets the TTL to 20 minutes.
+The final property sets the forecast refresh interval to 20 minutes.
 
 ## Share a Grafana custom.ini
 
 When Grafana starts the plugin, use flat keys in Grafana's own INI file.
-Grafana selects the section for `example-app` before launching it, then forwards
-the following keys as `GF_PLUGIN_APP_ENDPOINT` and `GF_PLUGIN_APP_CACHE_TTL`
+Grafana selects the section for `weather-datasource` before launching it, then forwards
+the following keys as `GF_PLUGIN_APP_ENDPOINT` and `GF_PLUGIN_APP_FORECAST_REFRESH_INTERVAL`
 to that process. The forwarded names omit the plugin ID.
 
 ```ini
-[plugin.example-app]
-app_endpoint = https://example.com
-app_cache_ttl = 15m
+[plugin.weather-datasource]
+app_endpoint = https://weather.example.com
+app_forecast_refresh_interval = 15m
 ```
 
 The same flat keys work when the plugin reads this file directly. For example,
 `instances_capacity` sets the default cache capacity and `log_level` sets the
 plugin log level. Grafana forwards keys only from the exact plugin ID section.
-For a file read directly with `--config`, you can also add nested sections.
+When reading the file directly with `--config`, the plugin can also use nested
+sections. Add these to the previous example to override the refresh interval.
 
 ```ini
 [server]
 http_port = 3000
 
-[plugin.example-app.app.cache]
-ttl = 20m
+[plugin.weather-datasource.app.forecast]
+refresh_interval = 20m
 
-[plugin.example-app.api_access]
+[plugin.weather-datasource.api_access]
 router_url = https://router.example.com
 
-[plugin.example-app.instances]
+[plugin.weather-datasource.instances]
 capacity = 100
 ```
 
@@ -229,9 +234,9 @@ The method takes precedence. With no ID, use the shared sections or the usual
 environment variables. Instance managers also use the manifest ID at registration.
 
 Within a source, a nested plugin setting wins over a flat plugin key, which wins
-over a shared default. For example, `GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL` wins
-over `GF_PLUGIN_APP_CACHE_TTL`. Both override the INI file. A command-line
-property such as `cfg:plugin.example-app.app.cache.ttl=30m` wins over both.
+over a shared default. For example, `GF_PLUGIN_WEATHER_DATASOURCE_APP_FORECAST_REFRESH_INTERVAL` wins
+over `GF_PLUGIN_APP_FORECAST_REFRESH_INTERVAL`. Both override the INI file. A command-line
+property such as `cfg:plugin.weather-datasource.app.forecast.refresh_interval=30m` wins over both.
 [Instance limits](instances.md#cache-settings) keep their own resource scopes.
 
 Grafana also uses `GF_PLUGIN_APP_CLIENT_ID`, `GF_PLUGIN_APP_CLIENT_SECRET` and
@@ -240,7 +245,7 @@ for unrelated fields. Use a nested section or a different `config` tag.
 
 ## Declare fields
 
-- Exported fields use snake case. `MaxEntries` maps to `max_entries`. A nested
+- Exported fields use snake case. `MaxDays` maps to `max_days`. A nested
   struct defines a subsection. Use `config:"name"` to choose a stable key or
   section name and `config:"-"` to skip a field.
 - Scalars support strings, booleans, integers, floats, Go durations, comma-separated
