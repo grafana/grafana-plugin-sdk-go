@@ -251,7 +251,8 @@ dependencies join the module graph, not the binary. A Magefile that imports `too
 Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the CUE PluginManifest to
 `src/plugin.api.json` after checking compatibility with plugin.json; see
 [Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
-the generated files it no longer writes in each kind's directory.
+the generated files it no longer writes in each kind's directory, and the group manifests it no
+longer writes beside `plugin_manifest_gen.go`.
 
 Change the CUE sources before you regenerate. `migrate` without `--check` makes every change
 in this list except the last two, and the migration check reports each one it finds:
