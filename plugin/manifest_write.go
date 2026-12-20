@@ -59,7 +59,8 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 	}
 
 	for _, api := range m.APIs {
-		apiSpec, err := groupv1alpha1.SpecFromGroupDefinition(api.DeepCopy())
+		api = api.DeepCopy()
+		apiSpec, err := groupv1alpha1.SpecFromGroupDefinition(api)
 		if err != nil {
 			return fmt.Errorf("group %q: %w", api.Group, err)
 		}

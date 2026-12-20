@@ -127,27 +127,28 @@ see [Plugin manifests](../plugin-manifest.md).
 
 App-sdk's `plugin.Run(provider)` already runs the configured App runner, including its
 watchers and reconcilers, over the v3 plugin protocol. For a plugin assembling native
-`RunOpts`, use `github.com/grafana/grafana-app-sdk/plugin/appadapter.Runnable`:
+`RunOpts`, register the initialized `*simple.App` directly as an informer runnable:
 
 ```go
-watchers := appadapter.Runnable("watchers", a.NamedRunners()[simple.RunnerNameInformers])
+manifest.Server = true // The plugin serves the adapted handlers.
 manifest.Runnables = append(manifest.Runnables, app.Runnable{
-    Target: "watchers", Description: "Existing app-sdk watchers and reconcilers",
+    Target: a.Target(), Description: "Existing app-sdk watchers and reconcilers",
 })
 opts := plugin.RunOpts{
     Manifest: manifest,
     Handlers: appadapter.Handlers(a),
-    Runnables: []plugin.Runnable{watchers},
+    Runnables: []plugin.Runnable{a},
 }
 ```
 
-Here `a` is the initialized app-sdk `simple.App`; `app` and `plugin` are the v3
-packages. Keep the original watcher definitions and app-sdk client configuration.
-Use `a.Runner()` instead to include all of its background work. Do not register
-both the whole runner and its named informers, which would start them twice.
-The adapter forwards cancellation, errors and health checks. Declare the same target
-in `plugin.cue` or `plugin.api.json`; the native SDK validates target names and matches
-manifest declarations to the configured runnables.
+Here `a` is the initialized app-sdk `*simple.App`; `app` and `plugin` are the v3
+packages. Its target is `"informers"`. Direct `Run` and `HealthCheck` cover only
+informers and their watchers and reconcilers, not additional registered runners.
+Keep the original watcher definitions and app-sdk client configuration.
+`Runner().Run` still runs all background work. Use `appadapter.Runnable` to adapt
+other runners or choose a different target. Do not register both the whole runner
+and the informer runnable, which would start informers twice. Declare the same
+target in `plugin.cue` or `plugin.api.json`.
 
 Keep the adapted watcher implementation and its app-sdk resource types unchanged.
 Do not apply the native source rewriter to those packages; use explicit package
