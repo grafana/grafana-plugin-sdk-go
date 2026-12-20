@@ -22,7 +22,7 @@ var (
 	// import the package for its types keep their own flags.
 	registerInfoFlags = sync.OnceFunc(func() {
 		if flag.Lookup("config") == nil {
-			flag.String("config", "", "path to plugin INI file")
+			flag.String("config", "", "path to a plugin or shared Grafana INI file")
 		}
 		checkMode = cmdflag.Bool("config-check", "validate configuration and exit")
 		defaultsMode = cmdflag.Bool("config-defaults", "print the configuration template and exit")

@@ -39,8 +39,8 @@ type ServerSettings struct {
 	ShutdownTimeout time.Duration
 }
 
-// ServerSettingsFromEnv returns the server mode settings in the environment,
-// and whether server mode is enabled: it is when settings.ServerAddress is set.
+// ServerSettingsFromEnv reads the resolved server settings. A nonempty
+// plugin.server_address enables server mode.
 func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 	s := ServerSettings{
 		Address:         settings.Get(settings.ServerAddress),

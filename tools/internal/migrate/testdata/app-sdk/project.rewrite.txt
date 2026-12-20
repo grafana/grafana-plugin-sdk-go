@@ -103,7 +103,7 @@ plugin: {
 package main
 
 // TODO(v3): `backend` (v0): v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes.
-// TODO(v3): `backend/auth` (v0): Environment names are in `env`. Declare application settings on the constructor passed to plugin.Run.
+// TODO(v3): `backend/auth` (v0): Environment names are in `env`. Declare application settings in CUE or Go and receive them in `Configure`.
 import (
 	"fmt"
 
@@ -120,7 +120,7 @@ import (
 // TODO(v3): `widgetv1.NewWidgetClientFromGenerator`: The v3 generator names the constructor `…ClientFromRegistry`, and it takes a `*resourceclient.ClientRegistry`: build one with `resourceclient.NewClientRegistry` on the client from `grafanaclient.New`.
 // TODO(v3): `widgetv1.WidgetJSONCodec`: v3 generates no codecs: objects are JSON.
 // TODO(v3): `backend.CheckHealthResult` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
-// TODO(v3): `backend/auth.GetEnv` (v0): Declare application settings on the constructor passed to plugin.Run. SDK clients load shared settings automatically.
+// TODO(v3): `backend/auth.GetEnv` (v0): Declare application settings in CUE or Go and receive them in `Configure`. SDK clients load shared settings automatically.
 func main() {
 	_ = backend.CheckHealthResult{Status: backend.HealthStatusOk}
 	fmt.Println(auth.GetEnv(env.APIAccessRouterURL), folderv1.Folder{}, widgetv1.GroupVersion, otherv1.Thing{})

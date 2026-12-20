@@ -18,9 +18,10 @@ v3 starts from one process serving many tenants:
 
 - A request names its tenant by namespace. v3 requests have no `PluginContext` and no `OrgID`.
 - Plugin ID and version are known at startup, not sent with each call.
-- Process configuration comes from the environment, read in one package (`env`), not from
-  per-request config.
-- Settings are versioned objects passed with the request, and per-tenant state is keyed by
+- `plugin.Run(Configure)` loads [process settings](configuration.md) from defaults, INI,
+  environment variables and command-line properties. Declare application fields in CUE or Go.
+  The SDK applies shared settings automatically.
+- Per-tenant settings are versioned objects passed with the request, and per-tenant state is keyed by
   namespace and settings object.
 
 ## Versioned APIs are the native model

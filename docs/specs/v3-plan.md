@@ -121,7 +121,7 @@ These are settled. Changing one means updating this table.
 | Instances | `plugin.Instance` holds the handlers and cleanup for one parent object revision. `RunOpts.ManageInstances(groupResource, factory)` registers route, data and health adapters for one resource type, in a bounded LRU keyed by namespace, group, API version, resource, name and revision. A new revision retires the old instance after its requests drain. Cache settings apply per field in order from `RunOpts.InstanceDefaults` (a `plugin.InstanceConfig`), `[plugin.instances]`, `[plugin.instances.<resource>.<group>]`, `[plugin.<id>.instances]` and `[plugin.<id>.instances.<resource>.<group>]`. Grafana forwards flat `instances_*` keys from `[plugin.<id>]`. See [Instances](../instances.md). |
 | CAP readiness | In server mode, a manifest that asks for extra permissions needs a CAP token and exchange URL. Readiness checks the exchanged token's grants with authlib's permission matcher. `/readyz` and gRPC health share the polled result, which starts as not ready. |
 | Process modes | v3 keeps the go-plugin subprocess mode, alongside server mode. |
-| Launch targets | `GF_APP_TARGET` or `plugin.WithTargets` selects a process role. The default, `all`, starts the gRPC server and every runnable; `none` starts only the gRPC server; named targets run only those runnables, with no gRPC server. |
+| Launch targets | `plugin.WithTargets` overrides `plugin.target` (`GF_APP_TARGET`). The default, `all`, starts the gRPC server and every runnable; `none` starts only the gRPC server; named targets run only those runnables, with no gRPC server. |
 | Host package | `plugin/grpcplugin` is the host side: the v3 client, `NewRouteHTTPHandler`, `RegisterServices` and `NewInProcessClient`. It takes `plugin.Handlers`, so it links all of `plugin` (23.5 MB, against about 16.2 MB without it). It stays that way: every plugin links `plugin` to serve, and the only client-only process, Grafana, links `plugin` for its in-process core apps. |
 | Tenant and config | No `GrafanaConfig`, `UserAgent` or tenant fields. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from [INI, environment and properties](../configuration.md). Licensed plugins read `GF_MARKETPLACE_LICENSE_PATH` or `GF_MARKETPLACE_LICENSE_TEXT`. |
 | Settings | Settings are passed on each request as a `ResourceObject`. `httpsettings.Options`, `ProxyOptions` and `ProxyClient` read `spec.jsonData` and the decrypted secure values; no instance-settings types or numeric IDs. App settings are a namespaced `app`/`Settings` kind and datasources a `datasources`/`DataSource` kind, each with a declared health check (required), and for datasources a `query` endpoint. Their `resources` paths go to `CallRoute` with the settings as the parent; `proxy` paths are handled by Grafana's router. |
@@ -130,11 +130,11 @@ These are settled. Changing one means updating this table.
 | Default log level | A shared `slog.LevelVar` applies the launch level to the built-in logger and its children through cleanup. Log calls avoid parsing settings. |
 | Process configuration | `plugin.Run` infers T from the constructor. Application settings live under `[app]`. Tests can pass the same constructor to `plugin.ConfigureDefaults` and own cleanup on success. In-process callers use `pluginconfig.Load[T]` or `pluginconfig.Defaults[T]` to construct T without installing process settings. Common settings are shared by SDK clients during the process launch. Existing environment names continue to work. |
 | Environment | Package `env` names every environment variable the SDK reads, and imports only the standard library. Only `internal/pluginconfig/settings` reads the environment and handles legacy fallbacks. The accessor stays separate from the loader so logging and SDK clients can read settings without importing the INI parser. Its constants identify settings that also accept INI and command-line values. Environment-only inputs keep their `env` names. |
-| Tracing | `plugin.Run` sets up the global provider from the environment and shuts it down last. Packages use `otel.Tracer`; there are no tracer setters or provider options. |
+| Tracing | `plugin.Run` sets up the global provider from shared settings and shuts it down last. Packages use `otel.Tracer`; there are no tracer setters or provider options. |
 | Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON Grafana reads from a plugin's stderr. |
 | JSON | `encoding/json/v2` is the only codec; no json-iterator. Frames and responses implement `MarshalJSONTo` and `UnmarshalJSONFrom`. Objects of kinds are JSON only, through `resource.ReadJSON` and `WriteJSON`; kinds have no codecs or encodings. Other encodings, such as YAML, are the router's job. Route bodies are unchanged. Numbers use the form `encoding/json` writes (`1e-7`, not `1e-07`): regenerate golden files rather than match them. |
 | Arrow | Off by default. A plugin opts in by importing `…/v3/data/arrow`. |
-| Feature flags | `featureflags.New` returns an OpenFeature client from one source: OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL`, else the toggle list in `GF_INSTANCE_FEATURE_TOGGLES_ENABLE`, else Grafana's own `/ofrep/v1` under `GF_API_ACCESS_ROUTER_URL`. It fails at startup when the variables do not name one source. Evaluations target the request namespace. It is the only way to read toggles. |
+| Feature flags | `featureflags.New` returns an OpenFeature client from one source: OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL`, else the toggle list in `GF_INSTANCE_FEATURE_TOGGLES_ENABLE`, else Grafana's own `/ofrep/v1` under the configured API server URL (`api_access.router_url`). It fails at startup when the variables do not name one source. Evaluations target the request namespace. It is the only way to read toggles. |
 | Experimental packages | v3 has no `experimental` tree. Packages come back one at a time, when a ported plugin needs them. `grafanaclient` is top level, and error sources are public in `backend`. |
 | Opt-in packages | Only plugins that import `data/arrow` or `featureflags` link arrow-go or OpenFeature. No other package may import them (depguard and `internal/optionaldeps`). |
 | OpenAPI tooling | kin-openapi and package `openapi` are for build tools and Grafana, not a plugin's runtime. Runtime packages use only kube-openapi's `spec3`, `validation/spec` and `common` types. |
@@ -175,9 +175,10 @@ that uses `backend.HandlerMiddleware`. The migration tool and guides cover it.
 How `plugin.Run` serves a plugin. The code is in `plugin/run.go`, `plugin/run_opts.go` and
 `plugin/handlers.go`.
 
-- `plugin.Run(configure)` loads and validates an application struct T, then calls `func(T) (plugin.RunOpts, error)` once, after handling
-  `-version`, `-buildinfo` and v0's command-line flags; `opts.Run()` takes a built one. `Run` owns
-  `RunOpts.Close` on every exit, including startup failures.
+- `plugin.Run(Configure)` loads and validates the application config, then calls
+  `Configure` once. Version, build info, configuration checks and defaults skip
+  construction. `opts.Run()` uses already built options and skips configuration
+  loading. Both paths own `RunOpts.Close`, including on startup failure.
 - `RunOpts.Handlers` holds `CallRoute`, `Admission`, `Conversion`, `QueryChunkedData` and
   `CheckHealth`. Only the ones set are registered; the others return Unimplemented. A plugin without
   an admission handler does not register the service, and host clients allow its admission requests.
@@ -236,5 +237,5 @@ found and are cherry-picked to the other soon after. Pull requests for v3 target
   secure values change. Is that the right contract, or should the key include a secure-values revision?
 - `routes.NewHandler` links the protobuf package and gRPC into `routes` (10.0 → 17.5 MB). Keep it
   there, or move the adapter to a subpackage?
-- `grafanaclient.New` returns `ErrNoAPIServerURL` without `GF_API_ACCESS_ROUTER_URL`, and each plugin
+- `grafanaclient.New` returns `ErrNoAPIServerURL` without a configured API server URL, and each plugin
   decides what to do. Keep that, or let the manifest say a plugin needs API access?

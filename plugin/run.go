@@ -45,12 +45,15 @@ func ConfigureDefaults[T any](configure func(T) (RunOpts, error)) (RunOpts, erro
 	return construct(configure, cfg)
 }
 
-// Run loads T from [app] and its subsections and starts the configured plugin.
+// Run loads and validates T, calls configure and starts the configured plugin.
+// Pass the function directly, as in plugin.Run(Configure). Its parameter type
+// selects the application fields. Generated configs also select plugin-specific
+// overrides for [app] and its subsections using ConfigPluginID.
 // T is a struct with exported fields, or NoConfig. Field names use snake_case.
 // Use tags config:"name", default:"value" and required:"true" to customize them.
 // Run calls Validate() error on *T when implemented. Configuration errors and
 // --config-check or --config-defaults skip construction.
-// Launch options select targets independently of the plugin configuration.
+// WithTargets overrides plugin.target and GF_APP_TARGET.
 // Version and build-info requests return without calling configure. Otherwise,
 // configure is called once, before tracing and serving are initialized.
 // Run owns the returned RunOpts.Close, including when configure returns an error.
@@ -99,9 +102,10 @@ func construct[T any](configure func(T) (RunOpts, error), app T) (RunOpts, error
 }
 
 // Run starts the configured handlers and runners. It uses
-// go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
-// is set, and standalone mode for debugging. The manifest is validated before startup.
-// It configures tracing, profiling, authentication and request metrics from the environment.
+// go-plugin when Grafana starts the process, server mode when plugin.server_address
+// (GF_PLUGIN_SERVER_ADDRESS) is set, and standalone mode for debugging. The manifest is validated before startup.
+// It uses the settings installed by Run for tracing, profiling and authentication.
+// Calling RunOpts.Run directly skips configuration loading and uses the environment.
 // The default target, all, starts the declared server and runners. Named targets run only those
 // runners, without a gRPC server. The none target serves handlers without runners.
 // Run owns Close and calls it on every return, including info mode

@@ -53,7 +53,7 @@ func WithDomain(domain string) Option {
 	return func(o *options) { o.domain = domain }
 }
 
-// New reads the configuration from the environment, registers a provider for
+// New calls LoadConfig, registers a provider for
 // it under the OpenFeature domain Domain, and returns a client for that
 // domain. It does not touch OpenFeature's default provider, so it leaves a
 // plugin's own OpenFeature setup alone. Calling New again replaces the
@@ -61,8 +61,7 @@ func WithDomain(domain string) Option {
 //
 // The provider is chosen as LoadConfig describes: the OFREP provider for the
 // host's provider URL, the static provider of an explicit toggle list, or the
-// OFREP provider for the API server URL. When the
-// environment has no feature flag configuration at all, New still succeeds:
+// OFREP provider for the API server URL. When no source is configured, New still succeeds.
 // every flag evaluates to the caller's default.
 //
 // The client adds a hook that sets the evaluation context of every

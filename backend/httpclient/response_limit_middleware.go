@@ -24,8 +24,8 @@ type responseLimitOverrideKey struct{}
 // policy unchanged.
 //
 // The override is scoped to requests created with the returned context. It
-// takes precedence over Grafana configuration, the environment variable, and
-// the limit supplied to ResponseLimitMiddleware.
+// takes precedence over dataproxy.response_limit and the limit supplied to
+// ResponseLimitMiddleware.
 func WithResponseLimit(parent context.Context, limit int64) context.Context {
 	if limit <= 0 {
 		return parent
@@ -40,7 +40,7 @@ func WithResponseLimit(parent context.Context, limit int64) context.Context {
 //
 // The limit is resolved per-request in the following priority order:
 //  1. WithResponseLimit override from the request context
-//  2. GF_DATAPROXY_RESPONSE_LIMIT env var — read once at client construction
+//  2. dataproxy.response_limit (GF_DATAPROXY_RESPONSE_LIMIT) at client construction
 //  3. The limit argument, if > 0
 //
 // If none are set, limiting is disabled.
@@ -80,9 +80,7 @@ func ResponseLimitMiddleware(limit int64) Middleware {
 	)
 }
 
-// parseEnvResponseLimit reads GF_DATAPROXY_RESPONSE_LIMIT once at client construction time.
-// Changes to the env var after the client is built will not take effect until the client
-// is recreated.
+// parseEnvResponseLimit reads the resolved limit once per client.
 func parseEnvResponseLimit() int64 {
 	v, err := strconv.ParseInt(settings.Get(settings.DataProxyResponseLimit), 10, 64)
 	if err == nil && v > 0 {

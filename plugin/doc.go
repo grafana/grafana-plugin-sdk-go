@@ -1,5 +1,8 @@
 // Package plugin runs generated v3 service handlers, health checks and named background
-// runners. Run takes a function that builds the RunOpts; RunOpts.Run runs ones already built.
+// runners. Call plugin.Run(Configure) with a function that accepts the generated
+// manifestdata.Config, a Go config struct or plugin.NoConfig and returns (plugin.RunOpts, error).
+// Run loads and validates the settings before calling Configure. RunOpts.Run
+// starts a plugin from options the caller has already built.
 // Both start gRPC and runners, or only the selected runners.
 // gRPC runs as a Grafana subprocess, as a server, or standalone for debugging.
 // routes.NewHandler adapts a standard HTTP handler to CallRoute.

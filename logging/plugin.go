@@ -22,8 +22,8 @@ func newDefaultLogger() *SLogLogger {
 	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: settings.DefaultLogLevel()}))
 }
 
-// New returns a logger that writes FormatPlugin to stderr, at the level in env.LogLevel
-// (trace, debug, info, warn or error), or at debug when it is unset or unknown.
+// New returns a logger that writes FormatPlugin to stderr. It captures the current
+// launch level or, outside plugin.Run, GF_PLUGIN_LOG_LEVEL. The fallback is debug.
 func New() *SLogLogger {
 	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: settings.LoggerLevel()}))
 }

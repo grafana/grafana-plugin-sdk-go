@@ -151,7 +151,7 @@ func newAppSDKSource() *source {
 		noEvents    = "Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses."
 		noOperator  = "The app runs its own operator or informers, which v3 does not have."
 		restConfig  = "Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`."
-		noApp       = "There is no `app.App` in v3: construct the dependencies and handlers, then call `plugin.Run`."
+		noApp       = "Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`."
 		noCodec     = "Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`."
 		noStore     = "Use the generated `<Kind>Client` or `resourceclient.Client`."
 		noAdmission = "Implement `pluginproto.AdmissionServiceServer` with the generated requests and responses, and set `RunOpts.Handlers.Admission`."
@@ -252,11 +252,11 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`app.PluginManifest`). Load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`; owned groups must equal the ID or end in .ext.grafana.app.", "#background-work-and-health"),
-		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(configure)`, where configure takes an application config struct or plugin.NoConfig and returns (plugin.RunOpts, error). Set RunOpts.Manifest to the plugin manifest (load with WithPartialRoutes(report) to omit invalid routes with diagnostics), with Server true for handlers and Runnables matching background tasks; use opts.Run() for an already-built configuration.", "#what-changes"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`app.PluginManifest`). Use `manifestdata.LocalPluginManifest()` or load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`.", "#background-work-and-health"),
+		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.NoConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.LocalPluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.", "#what-changes"),
 		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
-		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by configure. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
+		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by `Configure`. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
 		rule(p+"/plugin.EnvVarTarget", ActionManual, "Pass `plugin.WithTargets(...)` to `plugin.Run` or `opts.Run`, or set `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
 		symbolMove("/plugin.TokenExchangeAudiences", "/app.TokenExchangeAudiences", "#imports"),
 		rule(p+"/plugin.NewLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),

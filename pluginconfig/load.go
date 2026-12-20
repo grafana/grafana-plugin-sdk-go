@@ -1,5 +1,6 @@
 // Package pluginconfig loads application settings for plugins constructed
-// directly by tests, tools or in-process hosts. plugin.Run does this automatically.
+// directly by tests, tools or in-process hosts. For normal startup, pass Configure
+// to plugin.Run. For tests using only defaults, use plugin.ConfigureDefaults.
 package pluginconfig
 
 import internal "github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
@@ -20,7 +21,8 @@ type Sources struct {
 }
 
 // Load decodes [app] and its subsections into a struct T and calls its
-// Validate() error method if present. In increasing priority, inputs are
+// Validate() error method if present. A ConfigPluginID() string method on T
+// selects the plugin section and overrides Sources.PluginID. In increasing priority, inputs are
 // field defaults, cfg:default properties, File, nonempty environment values
 // and cfg properties. Load checks shared SDK settings but leaves the running
 // process unchanged.

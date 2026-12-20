@@ -43,7 +43,7 @@ type Settings struct {
 	RequireAccessToken bool
 }
 
-// Resolve fills in s from the environment:
+// Resolve fills in s from the launch settings.
 //   - InsecureSkipAuthentication is set if env.InsecureSkipAuthentication is "true".
 //   - If Authenticator is nil, it is built with NewAuthenticatorFromEnv, for
 //     pluginID and s.Audiences. It stays nil if no signing keys are set.
@@ -76,14 +76,14 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 }
 
 // NewAuthenticatorFromEnv builds an access token authenticator from the
-// signing keys in exactly one of:
-//   - GF_JWKS_URL: an http or https URL that serves the keys (JWKS).
-//   - GF_JWKS: the keys themselves, as a JWKS JSON document. They must be public
+// signing keys in one of the following settings.
+//   - auth.jwks_url (GF_JWKS_URL) supplies an HTTP or HTTPS URL for the keys.
+//   - auth.jwks (GF_JWKS) supplies a JWKS JSON document. It must contain public
 //     signing keys, each with a key ID.
 //
 // Tokens must be signed by one of the keys, have one of audiences as an
 // audience, and have an expiry that has not passed. Empty audiences are
-// ignored; at least one non-empty audience is required. If neither variable is
+// ignored; at least one non-empty audience is required. If neither setting is
 // set, it returns ErrNoSigningKeys.
 //
 // Keys from GF_JWKS_URL are fetched again once they are 5 minutes old, in the

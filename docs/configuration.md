@@ -1,9 +1,22 @@
 # Plugin process configuration
 
-Declare settings in `plugin.config` in CUE or write a Go struct. Pass a constructor
-that takes the struct to `plugin.Run`. The SDK loads the values, calls an optional
-`Validate() error` method and then calls your constructor once. It configures the
-logger, server and SDK clients separately.
+Call `plugin.Run(Configure)` from `main`. Declare application settings in
+`plugin.config` in CUE or write a Go struct. The SDK infers the type from
+`Configure`, loads the settings and runs `Validate() error` if present. It then
+calls `Configure` once to build the handlers and runners. SDK clients read shared
+settings automatically.
+
+```go
+func main() {
+    if err := plugin.Run(Configure); err != nil {
+        logging.DefaultLogger.Error(err.Error())
+        os.Exit(1)
+    }
+}
+```
+
+`Configure` is a convention. When it lives in another package, pass the function
+directly, as in [`plugin.Run(testapp.Configure)`](../testapp/pkg/main.go).
 
 ## Generate the struct from CUE
 
@@ -21,18 +34,24 @@ plugin: config: {
 
 Run the usual Go manifest generation step (`mage kinds` in this repository).
 The generator writes `Config` in the same package as `LocalPluginManifest`.
-Use it as the constructor argument.
+This excerpt uses the [test app’s ticker](../testapp/pkg/testapp/ticker.go).
+See [Configure](../testapp/pkg/testapp/app.go) for the handlers and instance registration.
 
 ```go
 func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
-    interval := time.Duration(cfg.Watcher.IntervalMinutes) * time.Minute
-    // Build the watcher with interval and return the plugin options.
+    return plugin.RunOpts{
+        Manifest: manifestdata.LocalPluginManifest(),
+        Runnables: []plugin.Runnable{
+            newTicker("watcher", time.Duration(cfg.Watcher.IntervalMinutes)*time.Minute),
+            newTicker("reconciler", time.Duration(cfg.Reconciler.IntervalMinutes)*time.Minute),
+        },
+    }, nil
 }
 ```
 
 `watcher.intervalMinutes` becomes `interval_minutes` in `[app.watcher]`.
-Override it with `GF_PLUGIN_APP_WATCHER_INTERVAL_MINUTES=2` or
-`cfg:app.watcher.interval_minutes=2`. The generated `Validate` method checks
+For the test app, set `GF_PLUGIN_TESTAPP_APP_APP_WATCHER_INTERVAL_MINUTES=2`
+or pass `cfg:plugin.testapp-app.app.watcher.interval_minutes=2`. The generated `Validate` method checks
 the bounds after overrides. `--config-check` runs the same checks.
 
 Use named fields, nested structs and `int`, `string` or `bool` leaves. Integer
@@ -57,29 +76,30 @@ type Config struct {
     Headers map[string]string
 }
 
-func New(cfg Config) (plugin.RunOpts, error) {
-    // Use cfg.Endpoint, cfg.Cache.TTL and cfg.Headers to build your handlers.
-    // Return the manifest, handlers and runners in plugin.RunOpts.
-}
+func (Config) ConfigPluginID() string { return "example-app" }
 
-func main() {
-    if err := plugin.Run(New); err != nil {
-        logging.DefaultLogger.Error(err.Error())
-        os.Exit(1)
-    }
+func Configure(cfg Config) (plugin.RunOpts, error) {
+    return plugin.RunOpts{
+        Manifest: manifestdata.LocalPluginManifest(),
+        Handlers: newHandlers(cfg.Endpoint, cfg.Cache.TTL, cfg.Cache.MaxEntries, cfg.Headers),
+    }, nil
 }
 ```
 
-Use `func New(_ plugin.NoConfig) (plugin.RunOpts, error)` when the application
-has no settings. See the [test app](../testapp/pkg/testapp/app.go) for a complete example.
+The optional `ConfigPluginID` method selects settings for `example-app`. Generated
+config types already provide it. Here `newHandlers` is an application helper
+that returns `plugin.Handlers`.
+For a plugin without application settings, use
+`func Configure(_ plugin.NoConfig) (plugin.RunOpts, error)`.
+Shared SDK settings still apply.
 
 Process settings apply to all tenants and change on restart. Continue to use the
 request's resource for per-tenant app and datasource settings.
 
 ## Load settings outside plugin.Run
 
-For in-process tests, pass the same constructor to `plugin.ConfigureDefaults`.
-It infers the configuration type and validates field defaults without loading
+For in-process tests where defaults suffice, pass `Configure` to
+`plugin.ConfigureDefaults`. It infers the type and validates defaults without loading
 application overrides. The test owns cleanup on success.
 
 ```go
@@ -92,18 +112,23 @@ if opts.Close != nil {
 
 For required settings or explicit overrides, import
 `github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig` and load the same struct
-before calling the constructor directly.
+before calling `Configure` directly. For the Go example, supply the required
+endpoint in the file or through `GF_PLUGIN_EXAMPLE_APP_APP_ENDPOINT`.
 
 ```go
 cfg, err := pluginconfig.Load[Config](pluginconfig.Sources{
     File: "custom.ini",
-    Args: []string{"cfg:app.cache.ttl=20m"},
+    Args: []string{"cfg:plugin.example-app.app.cache.ttl=20m"},
 })
 if err != nil {
     return plugin.RunOpts{}, err
 }
-return New(cfg)
+return Configure(cfg)
 ```
+
+When calling `Configure` directly, the caller owns any returned `Close` function,
+including on error. With `plugin.Run`, return partially built options alongside
+the error so the SDK can run cleanup.
 
 Use `pluginconfig.Sources{}` for field defaults and environment overrides.
 Set `Sources.Lookup` to supply your own environment. For tests that need only
@@ -134,20 +159,37 @@ From lowest to highest priority, values come from Go defaults, `cfg:default.*`
 properties, the INI file, nonempty environment variables and `cfg:*` properties.
 The last repeated property wins. Put flags before properties.
 
+The Go example declares `Config.Cache.TTL`. This is an application field.
+The SDK's [instance cache](instances.md#cache-settings) has separate settings.
+For plugin ID `example-app`, these inputs all set the same application field.
+
+| Input | Example |
+| --- | --- |
+| Plugin-specific INI | `ttl = 15m` under `[plugin.example-app.app.cache]` |
+| Plugin-specific environment | `GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL=15m` |
+| Plugin-specific command line | `cfg:plugin.example-app.app.cache.ttl=15m` |
+| Shared INI | `ttl = 15m` under `[app.cache]` |
+| Shared environment | `GF_PLUGIN_APP_CACHE_TTL=15m` |
+| Shared command line | `cfg:app.cache.ttl=15m` |
+
+The scoped name uses `GF_PLUGIN_`, the normalized plugin ID (`EXAMPLE_APP`),
+then the application path (`APP_CACHE_TTL`). Uppercase the path and replace
+dots and hyphens with underscores. The loader rejects fields that map to
+the same environment name.
+
 ```sh
-GF_PLUGIN_APP_CACHE_TTL=15m ./my-plugin --config=custom.ini \
-  cfg:default.app.cache.max_entries=500 cfg:app.cache.ttl=20m
+GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL=15m ./my-plugin --config=custom.ini \
+  cfg:default.app.cache.max_entries=500 cfg:plugin.example-app.app.cache.ttl=20m
 ```
 
-Here the TTL is 20 minutes. Environment names start with `GF_PLUGIN_APP_`.
-Uppercase the path after `app.` and replace dots and hyphens with underscores.
-The loader rejects two settings that map to the same variable.
+The final property sets the TTL to 20 minutes.
 
 ## Share a Grafana custom.ini
 
 When Grafana starts the plugin, use flat keys in Grafana's own INI file.
-For a plugin with ID `example-app`, Grafana forwards the following keys as
-`GF_PLUGIN_APP_ENDPOINT` and `GF_PLUGIN_APP_CACHE_TTL`.
+Grafana selects the section for `example-app` before launching it, then forwards
+the following keys as `GF_PLUGIN_APP_ENDPOINT` and `GF_PLUGIN_APP_CACHE_TTL`
+to that process. The forwarded names omit the plugin ID.
 
 ```ini
 [plugin.example-app]
@@ -209,8 +251,8 @@ for unrelated fields. Use a nested section or a different `config` tag.
 - A `map[string]string` holds arbitrary keys. Declare keys in the file or with
   properties. Environment overrides apply to those keys. The SDK never enumerates
   unrelated environment variables.
-- Unknown application section keys and unknown command-line properties fail startup. The SDK reports the key and
-  source for conversion errors. Keep values out of validation errors.
+- Unknown application section keys and unknown command-line properties fail
+  startup. The SDK reports the key and source for conversion errors. Keep values out of validation errors.
 
 ## Common settings
 

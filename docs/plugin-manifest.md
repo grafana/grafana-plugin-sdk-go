@@ -9,7 +9,7 @@ document, including its kinds and routes. Plugin-wide role declarations and bind
   "apiVersion": "app.grafana.app/v1alpha1",
   "kind": "PluginManifest",
   "spec": {
-    "id": "example-app",
+    "id": "example-datasource",
     "title": "Example",
     "description": "An example plugin.",
     "version": "1.0.0",
@@ -46,47 +46,45 @@ match exactly one `RunOpts.Runnables` implementation's `Runnable.Target()`, and 
 implementation must be declared. Names must be 1–15 lowercase letters, digits or
 hyphens, starting and ending with a letter or digit. `all` and `none` are reserved.
 The names are safe as filenames and labels. Optional descriptions explain what each task does.
-`runnable` declares available tasks. Select tasks at launch, independently of configuration:
+`runnable` declares available tasks. Select tasks at launch with `plugin.WithTargets`.
 
 ```go
-plugin.Run(configure, plugin.WithTargets("sync"))
+plugin.Run(Configure, plugin.WithTargets("sync"))
 // Or, for an already constructed configuration:
 opts.Run(plugin.WithTargets("sync"))
 ```
 
-Without a launch option, `GF_APP_TARGET` selects targets and defaults to `all`.
-`WithTargets()` explicitly selects all, ignoring the environment; when passed more
-than once, the last selection wins.
+Without a launch option, `plugin.Run` resolves `plugin.target` (environment
+variable `GF_APP_TARGET`). The default is `all`. An explicit `WithTargets()`
+selects all. The last selection wins.
 
-`apis` is an array, which can be empty. Each group must equal the plugin ID
+The example uses a datasource plugin. An app plugin must declare the namespaced
+`Settings` kind with resource `app` in the group named by its plugin ID.
+`apis` is an array and can be empty for a datasource. Each group must equal the plugin ID
 (for its settings API), equal `<pluginID>.datasource.grafana.app`, or be a valid DNS
 subdomain ending in `.ext.grafana.app`.
 Group names must be unique. Dependency groups in a GroupDefinition's permissions
 are not owned groups and do not have this restriction.
 
-Load the file explicitly during configuration:
+Use the generated manifest in `Configure`. This example assumes a server
+with no declared runners. Register handlers on the returned options.
 
 ```go
-func configure(_ plugin.NoConfig) (plugin.RunOpts, error) {
-    manifest, err := plugin.LoadPluginManifest("plugin.api.json")
-    if err != nil {
-        return plugin.RunOpts{}, err
-    }
-    return plugin.RunOpts{Manifest: manifest}, nil // Add handlers and runners here.
+func Configure(_ plugin.NoConfig) (plugin.RunOpts, error) {
+    return plugin.RunOpts{Manifest: manifestdata.LocalPluginManifest()}, nil
 }
 ```
 
-For an embedded file, use `//go:embed plugin.api.json` on a `[]byte` variable,
-then call `plugin.ReadPluginManifest(bytes.NewReader(manifestJSON))`. The test app
-uses this approach; `mage kinds` regenerates its embedded file.
+The [test app](../testapp/pkg/testapp/app.go) takes `manifestdata.Config` and
+registers both handlers and runners. If you distribute the manifest as a file,
+call `plugin.LoadPluginManifest("plugin.api.json")` in `Configure`. For embedded
+JSON, call `plugin.ReadPluginManifest(bytes.NewReader(manifestJSON))`.
 
-Go code can construct `app.PluginManifest` directly. Its `APIs` is a slice of
-`app.GroupDefinition`; generated code exposes the whole declaration through
-`LocalPluginManifest()`. There is no public per-group local helper. `Run` validates either form before starting
-tracing, handlers or runners. It uses the ID and group names for authentication,
-and every group's extra permissions for server readiness checks. It does not
-load files implicitly or infer the ID from build info. Version and build-info
-requests still return before configuration is constructed.
+`plugin.Run` validates the returned manifest before starting tracing, handlers
+or runners. It uses the manifest ID and group names for authentication and
+checks requested permissions for server readiness. The build ID can select
+[configuration sections](configuration.md#share-a-grafana-customini) before
+construction. The manifest must still supply its own ID.
 
 The loader converts versioned files into the runtime `app.PluginManifest` type.
 Currently it accepts `app.grafana.app/v1alpha1` and embedded
@@ -248,7 +246,7 @@ The authoring model does not need `apiVersion`, `kind` or `spec`. In `plugin.cue
 package kinds
 
 plugin: {
-    id: "example-app"
+    id: "example-datasource"
     server: true
     apis: {
         "example.ext.grafana.app": {
@@ -343,7 +341,12 @@ extra alias properties fail generation. A quoted target name is also accepted.
 Rewrite versions cannot be preferred. Runtime request rewriting is not yet
 supported, so aliases expose no testable endpoints in the devserver.
 
-When Go generation is enabled, the manifest package also exports:
+Declare [application settings](configuration.md) in `plugin.config`. Go generation
+adds `Config` and its `ConfigPluginID` method to the manifest package. This
+declaration stays out of `plugin.api.json`. The separate `config.cue` controls
+generation.
+
+When Go generation is enabled, the manifest package also exports
 
 ```go
 func LocalPluginManifest() app.PluginManifest

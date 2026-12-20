@@ -8,11 +8,9 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
-// clientCfgFromEnv returns the secure socks proxy client configuration in the
-// GF_SECURE_SOCKS_DATASOURCE_PROXY_* variables (see package env), or nil if the
-// proxy is not enabled or a required value is missing. A certificate or key is
-// read from its *_VAL variable when that is set, and from the file it names
-// otherwise.
+// clientCfgFromEnv reads the resolved secure_socks_datasource_proxy settings.
+// It returns nil when the proxy is disabled or required settings are missing.
+// Inline certificates and keys take precedence over file paths.
 func clientCfgFromEnv() *ClientCfg {
 	if value, ok := settings.Lookup(settings.SecureSocksProxyEnabled); ok {
 		enabled, err := strconv.ParseBool(value)

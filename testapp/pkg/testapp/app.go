@@ -18,7 +18,7 @@ import (
 )
 
 // Configure registers handlers, probes and background work.
-// Pass Configure to plugin.Run, which owns the configuration and its cleanup.
+// plugin.Run loads the generated config before calling Configure and owns cleanup.
 func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
 	h := &handlers{}
 	config := plugin.RunOpts{

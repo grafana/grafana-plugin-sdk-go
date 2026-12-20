@@ -65,7 +65,7 @@ Three API groups: `testapp-app` for Settings and Widget,
 | Health checks | [app.go](pkg/testapp/app.go) | A `CheckHealth` function that checks the settings, and reports the namespace, the caller and the settings object it checked. |
 | Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. The settings' `amplitude` scales the wave and `unit` is the value field's unit; invalid settings are each query's error. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
-| Runnable | [ticker.go](pkg/testapp/ticker.go) | Two sample runnables, `watcher` and `reconciler`, each log every five minutes. The default target, `all`, starts both with gRPC. `GF_APP_TARGET=watcher` or `GF_APP_TARGET=reconciler` runs just that task; `GF_APP_TARGET=none` runs only gRPC. |
+| Runnable | [ticker.go](pkg/testapp/ticker.go) | By default, `watcher` logs every three minutes and `reconciler` every ten. See [Process configuration](#process-configuration). The default target, `all`, starts both with gRPC. `GF_APP_TARGET=watcher` or `GF_APP_TARGET=reconciler` runs just that task; `GF_APP_TARGET=none` runs only gRPC. |
 | Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Configure)`. |
 | Handler tests | [handlers_test.go](pkg/testapp/handlers_test.go) | `plugin/plugintest` calls the admission, conversion and route handlers without a gRPC server, with a caller from `plugintest.User`. |
@@ -104,9 +104,10 @@ Grafana and the dev server do. Keep them passing, and add to them with each new 
 
 ## Managed parent routes
 
-`Configure` returns the configuration and an error. `plugin.Run(testapp.Configure)` skips
-construction for version and build-info requests. Otherwise, it owns `RunOpts.Close`
-and calls it after serving and runners stop. `plugin.RunOpts.ManageInstances` supplies handlers and cleanup together for the widget
+`plugin.Run(testapp.Configure)` loads and validates `manifestdata.Config`.
+Version, build-info, configuration checks and defaults requests skip construction.
+`Configure` returns `plugin.RunOpts` and an error. The SDK calls `RunOpts.Close`
+after serving and runners stop or if startup fails. `plugin.RunOpts.ManageInstances` supplies handlers and cleanup together for the widget
 `schema.GroupResource`. Routes, data and resource health all use that registration;
 settings health stays direct because settings are outside the widget scope. The instance manager caches each widget by namespace, group, API version,
 resource, name and RV; the factory decodes the parent once. The describe-widget request
@@ -138,12 +139,12 @@ with `application` and `features.rulerApiEnabled`; OpenAPI places these inside t
 standard HealthCheckResult envelope at each resource's `/health` subresource.
 
 `mage kinds` also writes `pkg/plugin.api.json`, containing the generated GroupDefinitions.
-The test app embeds this file and loads it with `plugin.ReadPluginManifest` into `RunOpts.Manifest`.
+The test app uses the generated Go manifest at startup.
 
 The plugin properties and runnable descriptions are declared in [kinds/plugin.cue](kinds/plugin.cue).
 Its APIs are defined in [kinds/apis.cue](kinds/apis.cue), and generation settings live in
 [kinds/config.cue](kinds/config.cue). Run `mage kinds` from the repository root
-to regenerate the embedded `plugin.api.json` and kind code.
+to regenerate `plugin.api.json`, the Go manifest, configuration and kind code.
 
 The generated `manifestdata.LocalPluginManifest()` constructs the declaration used by app setup from Go data.
 The `v0alpha1` version declares a rewrite to `v1alpha1`, with no generated types;

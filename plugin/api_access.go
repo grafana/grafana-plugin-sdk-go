@@ -58,8 +58,8 @@ type apiAccessCheck struct {
 }
 
 // newAPIAccessCheck returns the check for manifest, reading the CAP token and
-// token exchange URL from the environment, or nil if the manifest requests no
-// permissions on kinds it does not own: then no CAP token is needed.
+// token exchange URL from the resolved API access settings. It returns nil if
+// the manifest requests no permissions on kinds it does not own.
 func newAPIAccessCheck(manifest sdkapp.PluginManifest) *apiAccessCheck {
 	if !requestsPermissions(manifest) {
 		return nil

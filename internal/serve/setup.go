@@ -26,12 +26,7 @@ const (
 	defaultRemoteSamplerServiceName = "grafana-plugin"
 )
 
-// SetupPluginEnvironment will read the environment variables and apply the
-// standard environment behavior.
-//
-// As the SDK evolves, this will likely change.
-//
-// Currently, this function enables and configures profiling with pprof.
+// SetupPluginEnvironment configures pprof from the resolved profiling settings.
 func SetupPluginEnvironment(pluginID string) {
 	setupProfiler(pluginID)
 }
@@ -191,7 +186,7 @@ func (c tracingConfig) isEnabled() bool {
 	return c.address != ""
 }
 
-// getTracingConfig returns a new tracingConfig based on the current environment variables.
+// getTracingConfig reads the resolved tracing settings.
 func getTracingConfig(buildInfoGetter buildinfo.Getter) tracingConfig {
 	var otelAddr, otelPropagation, samplerRemoteURL, samplerParamString string
 	var samplerType tracerprovider.SamplerType

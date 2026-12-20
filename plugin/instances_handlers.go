@@ -17,7 +17,7 @@ import (
 
 // ManageInstances registers instances for one API group and resource across versions.
 // Call it once per resource type before serving. Each registration has its own
-// factory and cache. Operator settings override InstanceDefaults.
+// factory and cache. Shared, plugin and resource settings override InstanceDefaults.
 // Set Manifest.ID before registration to use [plugin.<id>.instances].
 // Duplicate registrations return an error.
 // It wraps Handlers and Close, preserving direct handlers and existing cleanup.

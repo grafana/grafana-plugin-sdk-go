@@ -6,32 +6,31 @@ that resource. For example, routes can share a SQL connection pool constructed f
 the resource's connection settings. The SDK privately manages caching and lifetime.
 
 ```go
-func run(direct plugin.Handlers, factory plugin.InstanceFactoryFunc) error {
-    config := plugin.RunOpts{
-        Handlers: direct,
+func Configure(_ plugin.NoConfig) (plugin.RunOpts, error) {
+    opts := plugin.RunOpts{
+        Manifest: manifestdata.LocalPluginManifest(),
         InstanceDefaults: plugin.InstanceConfig{IdleTimeout: 10 * time.Minute},
     }
-    err := config.ManageInstances(
-        schema.GroupResource{Group: "example.grafana.app", Resource: "databases"}, factory,
+    err := opts.ManageInstances(
+        databasev1.DatabaseKind().GroupResource(), newDatabaseHandlers,
     )
-    if err != nil {
-        return err
-    }
-    return config.Run()
+    return opts, err
 }
 ```
 
-Import `time`, `k8s.io/apimachinery/pkg/runtime/schema` and
-`github.com/grafana/grafana-plugin-sdk-go/v3/plugin` for this example.
+Pass `Configure` to `plugin.Run`. This example uses the generated manifest and
+kind packages and an application factory named `newDatabaseHandlers`.
+See the [test app](../testapp/pkg/testapp/app.go) for a complete registration.
+
 Registration enables routes, data queries and resource health together. A health
 check can initialize the instance, and subsequent routes and queries reuse it.
 If the instance does not supply a service, its direct handler is used when present;
 otherwise the request returns `Unimplemented`. Admission and conversion stay direct.
 Invalid scope, negative limits or duplicate registrations return an error without changing the config.
-Call `config.ManageInstances` again for each additional kind, using its
+Call `opts.ManageInstances` again for each additional kind, using its
 `Kind().GroupResource()` and factory. Set direct handlers and custom
 `Close` before registering instances: registration wraps both and preserves prior cleanup.
-If a later registration fails, close the existing config before returning.
+If a registration fails, return `opts, err` so `plugin.Run` can close earlier registrations.
 
 The `schema.GroupResource` group and plural resource name are required and match exactly. Only parents
 with that group and resource use the factory. All API versions and namespaces of
@@ -40,8 +39,8 @@ identity and revision. Other resource types go directly to the supplied handlers
 without construction or instance-key validation. Without a direct handler, an
 unmatched resource returns `Unimplemented`.
 
-Set identity, runners and probes on the config. Custom hosts can use its
-`Handlers` directly and call `RunOpts.Close` after serving stops. The manager and its
+Set the manifest before registering instances so plugin-specific limits apply.
+Custom hosts can use `opts.Handlers` directly and call `RunOpts.Close` after serving stops. The manager and its
 individual adapters are private.
 
 A factory returns:
@@ -126,7 +125,7 @@ as the plugin ID, so keep these keys under `[plugin.testapp-app]`.
 
 ### Plugin process INI
 
-For files passed to `plugin.Run` with `--config`, use nested sections. The SDK
+Files passed to `plugin.Run` with `--config` also support nested sections. The SDK
 applies the following layers in order, overriding only the fields supplied.
 Set `RunOpts.Manifest.ID` before calling `ManageInstances`. Resources use the
 plural name followed by the full API group, across all versions and namespaces.
@@ -153,8 +152,8 @@ timeout. The last two sections apply only to `testapp-app`.
 Within each section the usual [source precedence](configuration.md) applies.
 For example, `GF_PLUGIN_INSTANCES_IDLE_TIMEOUT=10m` sets a shared timeout.
 `cfg:plugin.testapp-app.instances.widgets.testapp-app.idle_timeout=0` disables
-idle expiration for this plugin's widgets. Environment-only settings for sections
-first identified at registration are checked then, after `--config-check`.
+idle expiration for this plugin's widgets. Flat resource keys and environment overrides for scopes first identified
+at registration are checked then, after `--config-check`.
 
 Zero capacity selects 128. Zero TTL or idle timeout disables that expiration.
 Negative values are rejected.

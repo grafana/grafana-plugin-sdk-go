@@ -4,8 +4,8 @@
 //
 // Make one Client when the plugin starts, and pass each call the context of the
 // request it is made for: the request's caller is who the API server sees.
-// Background work without a caller uses the plugin's own identity. Grafana
-// provides the connection settings when it starts the plugin:
+// Background work without a caller uses the plugin's own identity. Create the
+// client in Configure so it uses the resolved launch settings.
 //
 //	client, err := grafanaclient.New()
 //
@@ -66,10 +66,7 @@ type options struct {
 	timeout            time.Duration
 }
 
-// envOptions are the options Grafana sets in the plugin's environment: the base
-// URL from env.APIAccessRouterURL, the CA file from
-// env.APIAccessCAFile, and skipping certificate checks if
-// env.APIAccessInsecureTLS is "true", for local development.
+// envOptions reads the resolved api_access settings for a new client.
 func envOptions() options {
 	return options{
 		baseURL:            settings.Get(settings.APIAccessRouterURL),
@@ -110,13 +107,9 @@ func WithAllNamespaces() Option {
 	return func(o *options) { o.allNamespaces = true }
 }
 
-// WithTokenExchanger exchanges each request's token with exchanger, instead
-// of the credentials in the environment, which are then not read. It is for a
-// host that runs the app in its own process, such as Grafana with its core
-// apps, and signs the app's tokens itself. Callers and namespaces are handled
-// as with the environment's exchange. exchanger is called for every request,
-// so it should cache tokens. Use WithBaseURL for the host's API server: the
-// CA and TLS settings still come from the environment.
+// WithTokenExchanger supplies the host's token exchanger and skips loading
+// credentials from api_access. It runs for each request and should cache tokens.
+// WithBaseURL selects the host's API server. The resolved CA and TLS settings apply.
 func WithTokenExchanger(exchanger authn.TokenExchanger) Option {
 	return func(o *options) { o.exchanger = exchanger }
 }
@@ -135,9 +128,8 @@ type Client struct {
 	allNamespaces bool
 }
 
-// New returns a client for the API server in env.APIAccessRouterURL,
-// with the CA and TLS settings Grafana sets in the plugin's environment, and
-// opts applied in order. Each call acts on behalf of the caller of the request
+// New uses the resolved api_access settings for the server URL, CA and TLS,
+// then applies opts in order. Each call acts on behalf of the caller of the request
 // its context belongs to, or as the plugin when there is no caller. New validates
 // the connection settings and requires outgoing API credentials.
 // Token exchange takes precedence. When no exchange is configured, the deprecated

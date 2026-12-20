@@ -1,5 +1,6 @@
 // Package env lists the environment names used to launch a plugin.
-// Application settings are declared on the constructor passed to plugin.Run.
+// The SDK resolves shared settings at launch. Declare application fields in
+// plugin.config in CUE or in the Go struct accepted by Configure.
 package env
 
 import "strings"
@@ -58,9 +59,9 @@ const (
 	// "-" replaced by "_", is the address of a plugin started on its own for
 	// debugging. See StandaloneAddress.
 	StandaloneAddressPrefix = "GF_PLUGIN_GRPC_ADDRESS_"
-	// AppTarget selects which named runners plugin.Run starts: a
-	// comma-separated list of names, "all", or "none". Unset, empty, or "all"
-	// runs gRPC and every runner. Named targets run without gRPC; "none" runs only gRPC.
+	// AppTarget overrides plugin.target. WithTargets takes precedence over both.
+	// The default, "all", starts the declared server and every runner. A comma-separated
+	// list of named targets runs without gRPC. "none" selects only the server.
 	AppTarget = "GF_APP_TARGET"
 	// PluginVersion is the plugin's version, used for tracing when the build
 	// info (buildinfo.GetBuildInfo) has none. Set the version in the build info
@@ -192,5 +193,6 @@ func StandaloneAddress(pluginID string) string {
 // Instance settings use GF_PLUGIN_INSTANCES_ or GF_PLUGIN_<ID>_INSTANCES_.
 const PluginPrefix = "GF_PLUGIN_"
 
-// AppConfigPrefix introduces keys declared by the plugin's application config.
+// AppConfigPrefix introduces application keys forwarded by Grafana. A scoped
+// override uses GF_PLUGIN_<ID>_APP_ followed by the normalized field path.
 const AppConfigPrefix = PluginPrefix + "APP_"

@@ -19,8 +19,8 @@ func Build() error {
 }
 
 // Kinds regenerates the code for the kinds in this repository: it runs the codegen CLI in tools/
-// on kinds/ and testapp/kinds/. It also writes
-// the test app's embedded plugin.api.json. Each source contains its output configuration.
+// on kinds/ and testapp/kinds/. It also writes the test app's plugin.api.json,
+// Go manifest and configuration type. Each source declares its outputs.
 func Kinds() error {
 	dir, err := os.MkdirTemp("", "grafana-plugin-sdk-")
 	if err != nil {
