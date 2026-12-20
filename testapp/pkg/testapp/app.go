@@ -25,7 +25,7 @@ func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
 	}
 	h := &handlers{}
 	config := plugin.RunOpts{
-		Manifest:         manifestdata.LocalPluginManifest(),
+		Manifest:         manifestdata.PluginManifest(),
 		InstanceDefaults: plugin.InstanceConfig{IdleTimeout: 5 * time.Minute},
 		Handlers: plugin.Handlers{
 			Admission:        h,

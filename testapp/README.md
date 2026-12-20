@@ -159,7 +159,7 @@ Its APIs are defined in [kinds/apis.cue](kinds/apis.cue), and generation setting
 [kinds/config.cue](kinds/config.cue). Run `mage kinds` from the repository root
 to regenerate `plugin.api.json`, the Go manifest, configuration and kind code.
 
-The generated `manifestdata.LocalPluginManifest()` constructs the declaration used by app setup from Go data.
+The generated `manifestdata.PluginManifest()` constructs the declaration used by app setup from Go data.
 The `v0alpha1` version declares a rewrite to `v1alpha1`, with no generated types;
 runtime rewriting is not implemented yet.
 

@@ -16,7 +16,7 @@ import (
 // Metrics are always collected from prometheus.DefaultGatherer.
 type RunOpts struct {
 	// Manifest declares the plugin identity and its owned API groups. Use the generated
-	// manifestdata.LocalPluginManifest() or load plugin.api.json with LoadPluginManifest
+	// manifestdata.PluginManifest() or load plugin.api.json with LoadPluginManifest
 	// or ReadPluginManifest.
 	// Group permissions must be covered by the CAP policy before server readiness.
 	Manifest sdkapp.PluginManifest

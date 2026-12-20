@@ -147,7 +147,7 @@ func TestGeneratePluginManifestOutputCollision(t *testing.T) {
 	require.Empty(t, files)
 }
 
-func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
+func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
 	require.NoError(t, err)
 	cfg, err := config.Load(c, "")
@@ -166,7 +166,9 @@ func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
 			require.NotContains(t, filepath.ToSlash(f.RelativePath), "/testapp/v0alpha1/")
 			if strings.HasSuffix(f.RelativePath, "/plugin_manifest_gen.go") {
 				found = true
-				require.Contains(t, string(f.Data), "func LocalPluginManifest() sdkapp.PluginManifest")
+				require.Contains(t, string(f.Data), "func PluginManifest() app.PluginManifest")
+				require.NotContains(t, string(f.Data), "sdkapp")
+				require.NotContains(t, string(f.Data), "LocalPluginManifest")
 				require.Contains(t, string(f.Data), "type Config struct")
 				require.Contains(t, string(f.Data), "func (cfg Config) Validate() error")
 				require.Contains(t, string(f.Data), "appManifestDataTestappApp.DeepCopy()")

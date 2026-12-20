@@ -147,7 +147,7 @@ func (r *Report) writeGenerated(b *strings.Builder) {
 func (r *Report) manualCount() int {
 	n := 0
 	for _, f := range slices.Concat(r.Imports, r.Symbols, r.Project) {
-		if f.Action != ActionMove && f.Action != ActionRewrite && f.Action != ActionDrop && f.Action != ActionStay {
+		if f.Action != ActionMove && f.Action != ActionRewrite && f.Action != ActionDrop && f.Action != ActionStay && f.Action != ActionKeep {
 			n += len(f.Uses)
 		}
 	}
@@ -237,6 +237,8 @@ func what(f Finding) string {
 		s = "`" + f.To + "`"
 	case ActionStay:
 		s = "**Stay.** " + f.Note
+	case ActionKeep:
+		s = "**Keep.** " + f.Note
 	case ActionDrop:
 		s = "**Lost.** " + f.Note
 	case ActionMissing:

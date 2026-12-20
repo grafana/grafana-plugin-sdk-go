@@ -38,7 +38,8 @@ const todoMarker = "// TODO(v3): "
 
 // Rewrite applies the one-to-one replacements that Check reports to the plugin's own files, and
 // writes them in place: import paths that move, names that move to another package, and
-// expressions such as obj.GetStaticMetadata().Name. Above each use to change by hand in a file
+// expressions such as obj.GetStaticMetadata().Name, also where a variable holds
+// obj.GetStaticMetadata() (see metadataVars). Above each use to change by hand in a file
 // it rewrites, it writes a TODO(v3) comment that says what to do. It leaves generated files,
 // which the v3 CLI regenerates.
 func Rewrite(opts Options) (*RewriteResult, error) {
@@ -136,7 +137,7 @@ type fileRewriter struct {
 	declared map[string]bool
 	// registry are the resource.ClientGenerator variables that become client registries.
 	registry map[types.Object]bool
-	// skip are the nodes another pass rewrote, which collect leaves.
+	// skip are the nodes another pass rewrote, which collect and markManual leave.
 	skip map[ast.Node]bool
 }
 
@@ -183,6 +184,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.readImports()
 	r.moveImports()
 	r.skip = r.registryTypes(registry)
+	r.inlineMetadata()
 	r.edits = append(r.edits, r.collect(file)...)
 	r.generatedNames(pkg.PkgPath, generated)
 	r.markManual()
@@ -316,6 +318,11 @@ func (r *fileRewriter) collect(n ast.Node) []edit {
 			r.uses++
 			return false
 		}
+		if e, ok := r.renameMember(x); ok {
+			edits = append(edits, e)
+			r.uses++
+			return true // the receiver can have uses to rewrite, too
+		}
 		id, ok := x.X.(*ast.Ident)
 		if !ok {
 			return true
@@ -349,6 +356,22 @@ func (r *fileRewriter) collect(n ast.Node) []edit {
 		return true
 	})
 	return edits
+}
+
+// renameMember renames a field or method of a source SDK type that v3 keeps under another
+// name, such as Schema.Plural, which is Resource in v3: a move rule for "<path>.<Type>.<Member>"
+// whose To is a plain name.
+func (r *fileRewriter) renameMember(x *ast.SelectorExpr) (edit, bool) {
+	if _, ok := r.info.Selections[x]; !ok {
+		return edit{}, false
+	}
+	for _, key := range r.symbolKeys(x) {
+		rule, ok := r.src.symbolRule(key, nil)
+		if ok && rule.Action == ActionMove && token.IsIdentifier(rule.To) {
+			return edit{r.offset(x.Sel.Pos()), r.offset(x.Sel.End()), rule.To}, true
+		}
+	}
+	return edit{}, false
 }
 
 // rewriteScope replaces resource.WithScope(resource.NamespacedScope) or ClusterScope with
@@ -456,14 +479,18 @@ func (r *fileRewriter) rewriteChain(x *ast.SelectorExpr) (e edit, ok, isCall boo
 		recv := recvs[len(recvs)-1-i]
 		// The receiver can use names that move, too.
 		recvText := applyEdits(r.data[r.offset(recv.Pos()):r.offset(recv.End())], r.collect(recv), r.offset(recv.Pos()))
-		text := rule.To
-		if strings.HasPrefix(text, "resource.") {
-			text = r.ensureImport(v3Path+"/resource") + strings.TrimPrefix(text, "resource")
-		}
-		text = receiver.ReplaceAllLiteralString(text, string(recvText))
-		return edit{r.offset(x.Pos()), r.offset(x.End()), text}, true, isCall
+		return edit{r.offset(x.Pos()), r.offset(x.End()), r.ruleText(rule.To, recvText)}, true, isCall
 	}
 	return edit{}, false, false
+}
+
+// ruleText returns the text of a rewrite rule's replacement, with recv for the receiver and
+// the file's name for v3's resource package.
+func (r *fileRewriter) ruleText(to string, recv []byte) string {
+	if strings.HasPrefix(to, "resource.") {
+		to = r.ensureImport(v3Path+"/resource") + strings.TrimPrefix(to, "resource")
+	}
+	return receiver.ReplaceAllLiteralString(to, string(recv))
 }
 
 // receiver is how rewrite rules write the receiver of the chain they replace.
@@ -503,6 +530,9 @@ func (r *fileRewriter) markManual() {
 		}
 	}
 	ast.Inspect(r.file, func(n ast.Node) bool {
+		if r.skip[n] {
+			return false
+		}
 		x, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true

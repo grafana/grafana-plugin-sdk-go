@@ -23,7 +23,7 @@ func TestPluginAccessGoPreservesBindingsAndValues(t *testing.T) {
 		Permissions: []app.Permission{{Action: "plugins.app:access", Scope: "plugins:id:app.example"}},
 	}
 	var out bytes.Buffer
-	out.WriteString("package example\n var manifest = sdkapp.PluginManifest{\n")
+	out.WriteString("package example\n var manifest = app.PluginManifest{\n")
 	writePluginPolicy(&out, access, roles)
 	out.WriteString("}\n")
 	formatted, err := format.Source(out.Bytes())
@@ -35,7 +35,7 @@ func TestPluginAccessGoPreservesBindingsAndValues(t *testing.T) {
 	require.Contains(t, source, `PermissionSet: new("viewer")`)
 	require.Less(t, strings.Index(source, `"a":`), strings.Index(source, `"z":`))
 	var again bytes.Buffer
-	again.WriteString("package example\n var manifest = sdkapp.PluginManifest{\n")
+	again.WriteString("package example\n var manifest = app.PluginManifest{\n")
 	writePluginPolicy(&again, access, roles)
 	again.WriteString("}\n")
 	require.Equal(t, out.String(), again.String())

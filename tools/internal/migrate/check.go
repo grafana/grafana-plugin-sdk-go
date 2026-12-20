@@ -208,7 +208,7 @@ func Check(opts Options) (*Report, error) {
 			c.errors[err.Error()] = true
 			continue
 		}
-		c.checkImports(fset, file, false)
+		c.checkImports(fset, nil, file, false)
 	}
 
 	deps, err := dependencies(dir, opts.Env, patterns)
@@ -251,7 +251,7 @@ func (c *checker) checkPackage(pkg *packages.Package) {
 	for _, file := range pkg.Syntax {
 		name := c.rel(pkg.Fset.Position(file.Package).Filename)
 		generated := gen[file]
-		usesSDK := c.checkImports(pkg.Fset, file, generated)
+		usesSDK := c.checkImports(pkg.Fset, pkg.TypesInfo, file, generated)
 		if generated {
 			switch {
 			case staleGenerated(name):
@@ -266,6 +266,16 @@ func (c *checker) checkPackage(pkg *packages.Package) {
 		}
 		if pkg.TypesInfo == nil {
 			continue
+		}
+		// A variable that holds obj.GetStaticMetadata() and is only read for fields with a
+		// rewrite rule is rewritten as those fields' reads.
+		for _, m := range metadataVars(c.src, pkg.TypesInfo, file) {
+			pos := pkg.Fset.Position(m.method.Sel.Pos())
+			c.chained[pos] = true
+			for _, read := range m.reads {
+				r, _ := metadataRule(c.src, read.Sel.Name)
+				c.add("symbol", r, pos)
+			}
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch x := n.(type) {
@@ -282,7 +292,7 @@ func (c *checker) checkPackage(pkg *packages.Package) {
 
 // checkImports records file's imports, and adds those the rules cover unless the file is
 // generated. It reports whether the file imports a package the rules cover.
-func (c *checker) checkImports(fset *token.FileSet, file *ast.File, generated bool) bool {
+func (c *checker) checkImports(fset *token.FileSet, info *types.Info, file *ast.File, generated bool) bool {
 	covered := false
 	for _, spec := range file.Imports {
 		path, err := strconv.Unquote(spec.Path.Value)
@@ -299,12 +309,46 @@ func (c *checker) checkImports(fset *token.FileSet, file *ast.File, generated bo
 			continue
 		}
 		covered = true
+		if r.Action == ActionMove && info != nil && !c.followsPackage(info, file, spec, path) {
+			// The import stays: each name the file uses from it is kept or moves to another
+			// package, and the names are listed on their own.
+			continue
+		}
 		if !generated {
 			r.Name = path
 			c.add("import", r, pos)
 		}
 	}
 	return covered
+}
+
+// followsPackage reports whether file uses a name from the import spec that is not kept or
+// moved on its own: one without a rule, or with a rule to change it by hand. It reports true
+// for an import with no uses it can see, such as a blank or dot import.
+func (c *checker) followsPackage(info *types.Info, file *ast.File, spec *ast.ImportSpec, path string) bool {
+	obj := info.Implicits[spec]
+	if spec.Name != nil {
+		obj = info.Defs[spec.Name]
+	}
+	pn, ok := obj.(*types.PkgName)
+	if !ok {
+		return true
+	}
+	used, follows := false, false
+	ast.Inspect(file, func(n ast.Node) bool {
+		x, ok := n.(*ast.SelectorExpr)
+		if !ok || follows {
+			return !follows
+		}
+		if id, ok := x.X.(*ast.Ident); ok && info.Uses[id] == pn {
+			used = true
+			if r, ok := c.src.symbolRule(path+"."+x.Sel.Name, info.Uses[x.Sel]); !ok || r.Action != ActionKeep && r.Action != ActionMove {
+				follows = true
+			}
+		}
+		return true
+	})
+	return follows || !used
 }
 
 // usesOf returns where the plugin imports packages of module.
@@ -519,7 +563,7 @@ func (c *checker) report(deps []Dependency) *Report {
 
 // actionOrder sorts findings with the most serious first.
 func actionOrder(a Action) int {
-	return slices.Index([]Action{ActionStay, ActionDrop, ActionMissing, ActionUnmapped, ActionManual, ActionRewrite, ActionMove}, a)
+	return slices.Index([]Action{ActionStay, ActionDrop, ActionMissing, ActionUnmapped, ActionManual, ActionRewrite, ActionMove, ActionKeep}, a)
 }
 
 func sortedKeys(m map[string]bool) []string {

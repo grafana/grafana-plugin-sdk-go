@@ -3,7 +3,7 @@
 A command in the tools module that moves a plugin to v3, from grafana-app-sdk or from plugin SDK v0.
 
 Code already on v3 that moves to a newer commit is not a migration. It follows
-[Changes between v3 commits](../migrating/changes.md), and `grafana-plugin-sdk fix` applies the
+[Changes between v3 versions](../migrating/changes.md), and `grafana-plugin-sdk fix` applies the
 `//go:fix inline` aliases that v3's package moves keep (see the Renames decision in
 [the plan](v3-plan.md)).
 
@@ -91,7 +91,9 @@ to follow instead.
    `resource.IdentifierOf(obj)`. The edits are made on the source text, then the file is formatted.
    A name with a rule of its own that is not a move, a name the v3 package does not declare, and a
    function whose signature differs keep the old import; the file's other uses of that package
-   move to the new path. Generated files are left for regenerating, but uses of generated names
+   move to the new path. A *keep* rule names code the source SDK serves on v3 through its
+   adapters, such as app-sdk's route handlers and admission types with `plugin/appadapter`:
+   the name keeps its import, and the report lists it without counting it as a change. Generated files are left for regenerating, but uses of generated names
    in the app's own code follow the v3 generator: `New<X>ClientFromGenerator` becomes
    `New<X>ClientFromRegistry`. The CUE sources are changed so that v3 codegen accepts them:
    `scope` becomes `namespaced`, a route's `name` becomes `operationId`, the removed codegen

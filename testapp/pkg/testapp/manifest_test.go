@@ -75,8 +75,8 @@ func TestLegacyPluginManifest(t *testing.T) {
 	require.Equal(t, "dashboards:read", config.Manifest.Access.Permissions[0].Action)
 }
 
-func TestLocalPluginManifest(t *testing.T) {
-	local := manifestdata.LocalPluginManifest()
+func TestPluginManifest(t *testing.T) {
+	local := manifestdata.PluginManifest()
 	require.NoError(t, local.Validate())
 	disk, err := plugin.LoadPluginManifest("../plugin.api.json")
 	require.NoError(t, err)
@@ -123,7 +123,7 @@ func TestLocalPluginManifest(t *testing.T) {
 		}
 	}
 
-	again := manifestdata.LocalPluginManifest()
+	again := manifestdata.PluginManifest()
 	require.Equal(t, "v1alpha1", again.APIs[extension].Versions[0].Rewrite)
 	againJSON, err := json.Marshal(again)
 	require.NoError(t, err)
@@ -132,7 +132,7 @@ func TestLocalPluginManifest(t *testing.T) {
 
 // Consumers such as search indexers can read capabilities without the full kind schema.
 func TestKindCapabilities(t *testing.T) {
-	manifest := manifestdata.LocalPluginManifest()
+	manifest := manifestdata.PluginManifest()
 	var kinds int
 	for _, group := range manifest.APIs {
 		for _, version := range group.Versions {
@@ -153,7 +153,7 @@ func TestKindCapabilities(t *testing.T) {
 
 // The host consumes route authz requirements; role grants name the same permission.
 func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
-	manifest := manifestdata.LocalPluginManifest()
+	manifest := manifestdata.PluginManifest()
 	reader := manifest.Roles.Declare["testapp-app:reader"]
 	require.Contains(t, reader.Kinds, sdkapp.RoleKind{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}})
 	var found bool

@@ -26,8 +26,14 @@ type KindEncoding string
 // KindEncodingJSON is JSON.
 const KindEncodingJSON KindEncoding = "application/json"
 
+// Schema describes a kind.
+type Schema interface {
+	// Plural returns the kind's plural name.
+	Plural() string
+}
+
 // Kind is an app-sdk kind.
-type Kind struct{}
+type Kind struct{ Schema }
 
 // Read reads an object.
 func (Kind) Read(encoding KindEncoding) (Object, error) { return nil, nil }
@@ -86,3 +92,18 @@ func NewSimpleSchema(group, version string, zeroVal Object, zeroList ListObject,
 
 // WithKind sets the kind.
 func WithKind(kind string) func(*SimpleSchema) { return nil }
+
+// AdmissionAction is an admission action.
+type AdmissionAction string
+
+// AdmissionActionCreate is a create.
+const AdmissionActionCreate AdmissionAction = "CREATE"
+
+// AdmissionRequest is an admission request.
+type AdmissionRequest struct {
+	Action AdmissionAction
+	Object Object
+}
+
+// MutatingResponse is a mutating admission response.
+type MutatingResponse struct{ UpdatedObject Object }

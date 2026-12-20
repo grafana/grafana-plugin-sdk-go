@@ -26,7 +26,8 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
 ```
 
 It rewrites the app's own files: import paths, names that move to another package,
-`obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`, `resource.WithScope` calls, and
+`obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`, a `meta := obj.GetStaticMetadata()`
+variable that is only read for its fields, `resource.WithScope` calls, and
 the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`), and the
 `resource.ClientGenerator` parameters and fields that only pass the value on to the app's own code
 and generated clients (they become `*resourceclient.ClientRegistry`). It
@@ -118,10 +119,11 @@ these packages, including in generated code:
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
 | `k8s.Converter`, `k8s.RawKind` | Implement `pluginproto.ConversionServiceServer` directly. |
 | Webhook servers for admission and conversion | Set `RunOpts.Handlers.Admission` and `RunOpts.Handlers.Conversion` to generated service implementations. |
-| `resource.AdmissionRequest`, validating/mutating admission controllers | Implement `pluginproto.AdmissionServiceServer` using generated requests and responses. |
+| `resource.AdmissionRequest`, validating/mutating admission controllers | Keep the functions with app-sdk's `appadapter.KindAdmission`, or implement `pluginproto.AdmissionServiceServer` (see [Routes and admission](#routes-and-admission)). |
+| `app.CustomRouteRequest` route handlers, `AppManagedKind.CustomRoutes`, `AppConfig.VersionedCustomRoutes` | Keep the handlers and serve them with app-sdk's `appadapter` (see [Routes and admission](#routes-and-admission)). |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `LocalPluginManifest()`. API groups are `app.GroupDefinition` values in `app.PluginManifest.APIs`; there is no per-group loader or public local helper. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `PluginManifest()`. API groups are `app.GroupDefinition` values in `app.PluginManifest.APIs`; there is no per-group loader or public local helper. |
 
 ## Background work and health
 
@@ -146,7 +148,7 @@ all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
 Authentication uses shared settings and `RunOpts.Manifest`, an `app.PluginManifest` containing the plugin ID
-and owned groups. Use `manifestdata.LocalPluginManifest()`, load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
+and owned groups. Use `manifestdata.PluginManifest()`, load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
 `plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID, equal
 `<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
@@ -176,7 +178,7 @@ plugin: {
 
 ```go
 opts := plugin.RunOpts{
-	Manifest:  apis.LocalPluginManifest(),
+	Manifest:  apis.PluginManifest(),
 	Handlers:  appadapter.Handlers(a),
 	Runnables: []plugin.Runnable{a},
 }
@@ -189,6 +191,47 @@ code, its app-sdk resource types and its client configuration as they are, and r
 package patterns that exclude those packages. The plugin keeps linking app-sdk and its watch
 clients until that work is ported.
 
+## Routes and admission
+
+A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
+and admission functions. app-sdk's `plugin/appadapter` serves them on v3.
+
+Route handlers keep their signature,
+`func(context.Context, app.CustomRouteResponseWriter, *app.CustomRouteRequest) error`. Add them to
+an `http.ServeMux` and serve it with `routes.NewHandler`:
+
+```go
+mux := http.NewServeMux()
+appadapter.HandleVersionedRoutes(mux, "example.ext.grafana.app", versionedRoutes) // AppConfig.VersionedCustomRoutes
+appadapter.HandleKindRoutes(mux, v1.FooKind(), fooRoutes)                         // AppManagedKind.CustomRoutes
+mux.Handle("GET /apis/example.ext.grafana.app/v1/namespaces/{namespace}/other", appadapter.Route(other))
+
+opts := plugin.RunOpts{
+	Handlers: plugin.Handlers{
+		CallRoute: routes.NewHandler(mux),
+		Admission: appadapter.NewKindAdmissionAdapter(appadapter.KindAdmission{
+			Kind:         v1.FooKind(),
+			ValidateFunc: validateFoo,
+			MutateFunc:   mutateFoo,
+		}),
+	},
+}
+```
+
+`appadapter.Route` fills the `CustomRouteRequest` from the call: its resource identifier, the
+parent resource of a subresource route and its decrypted secure values. It puts
+`resource.RouteRequestInfo` in the context, so `resource.RouteRequestInfoFrom(ctx)` keeps working.
+A returned error becomes a Kubernetes `Status` response, as in app-sdk.
+
+Admission functions take `appadapter.AdmissionRequest` and return `appadapter.MutatingResponse`
+in place of `resource.AdmissionRequest` and `resource.MutatingResponse`. They have the same
+fields, but the objects are an `appadapter.Object`: the metadata, `GetSpec` and `SetSpec` of
+app-sdk's `resource.Object`, which the v3 generated kinds implement. A type assertion such as
+`req.Object.(*v1.Foo)` names the generated Go type. `UserInfo` comes from the caller in the context.
+A `ValidateFunc` denies the request by returning an error; a `resource.AdmissionError` keeps its
+status code and reason. To add a warning to the response, call `appadapter.Warn(ctx, message)`.
+`migrate` moves the request and response types and keeps the other admission and route names.
+
 ## Objects and metadata
 
 Typed objects, generated or hand-written, are passed as `runtime.Object`. Their metadata is read and
@@ -199,6 +242,8 @@ annotation keys.
 | --- | --- |
 | `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status, subresources and the Grafana annotation helpers. |
 | `kind.Codec(resource.KindEncodingJSON)`, `resource.KindEncodingYAML`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. `resource.Kind` has only its `Schema`. A plugin reads and writes no other encoding: YAML and the rest belong to Grafana's router. |
+| `obj.GetStaticMetadata().Name` (`.Namespace`) | `obj.GetName()` (`GetNamespace()`). A variable `meta := obj.GetStaticMetadata()` that is only read for its fields becomes those fields' replacements, unless `obj` is used before the last read. |
+| `kind.Plural()`, `schema.Plural()` | `Resource()`: the lowercase resource name in the API path |
 | `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` |
 | `obj.GetStaticMetadata().FullIdentifier()` | `resource.FullIdentifierOf(obj)` |
 | `obj.GetStaticMetadata().Kind` (`.Group`, `.Version`) | `obj.GroupVersionKind().Kind` on a generated kind, or `GetGroupVersionKind()` on the accessor |
@@ -353,6 +398,8 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 `app.ManifestData` becomes `app.GroupDefinition` in v3. A versioned PluginManifest contains one
 `GroupDefinition` (`app.grafana.app/v1alpha1`) per API group. Regenerate code and load the
 whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
+Code that read one group from `LocalManifest().ManifestData` finds it in `PluginManifest().APIs`
+by `Group`. The settings group, named by the plugin ID, comes first, so do not pick a group by index.
 Move `roles` and `roleBindings` to `PluginManifest.Roles.Declare` and `.Bindings`
 (`plugin.roles.declare` and `.bindings` in CUE). Move `extraPermissions.accessKinds` and
 `extraPermissions.delegatedAccessKinds` to `PluginManifest.Access.Kinds` and `.Delegated`
@@ -374,7 +421,7 @@ Export produces one AppManifest per API group and omits plugin-only properties,
 including runnables and IAM grants; it is not a lossless round trip.
 
 Replace app-sdk’s `app/manifestdata` resource registration with your plugin’s
-generated `LocalPluginManifest()` where a plugin declaration is needed.
+generated `PluginManifest()` where a plugin declaration is needed.
 
 Operator URLs, webhook deployment paths, and `dryRunKinds` are not part of native
 GroupDefinition. Remove `operator` and `operatorURL` from CUE; configure admission
@@ -395,7 +442,7 @@ Native JSON rejects version `routes`. Legacy AppManifest import translates it.
 
 ## Manifest type associations
 
-Generated code exposes `LocalPluginManifest()` without per-group local helpers, `GoTypeAssociator`, or the
+Generated code exposes `PluginManifest()` without per-group local helpers, `GoTypeAssociator`, or the
 `Manifest*Associator` lookup functions. These served the app-sdk Kubernetes
 API-server installer. Grafana Router uses manifest schemas and protobuf services;
 use generated kind helpers and route types directly in plugin code.
