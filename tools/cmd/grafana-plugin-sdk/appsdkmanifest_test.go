@@ -14,6 +14,12 @@ func appManifestJSON(group, version string) string {
 	return `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"example","group":"` + group + `","versions":[{"name":"` + version + `","served":true,"kinds":[]}]}}`
 }
 
+// settingsGroupJSON returns the native group named by the plugin ID, with the Settings kind that
+// every app plugin declares.
+func settingsGroupJSON() string {
+	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","plural":"Settings","resource":"app","namespaced":true,"health":{"endpoint":true},"schemas":{"Settings":{"type":"object"}}}]}]}}`
+}
+
 func pluginManifestJSON(apis ...string) []byte {
 	for i := range apis {
 		apis[i] = strings.ReplaceAll(strings.ReplaceAll(apis[i], "AppManifest", "GroupDefinition"), "apps.grafana.app/v1alpha2", "app.grafana.app/v1alpha1")
@@ -30,28 +36,32 @@ func TestWriteAppSDKManifest(t *testing.T) {
 		return string(raw)
 	}
 
-	// A native GroupDefinition must be translated back to the temporary app-sdk format.
-	native := strings.ReplaceAll(appManifestJSON("example.ext.grafana.app", "v1"), "AppManifest", "GroupDefinition")
-	native = strings.ReplaceAll(native, "apps.grafana.app/v1alpha2", "app.grafana.app/v1alpha1")
-	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(native)))
+	// A native GroupDefinition must be translated back to the temporary app-sdk format. The
+	// settings group is left out: Grafana reads an app's settings from plugin.json.
+	settings := settingsGroupJSON()
+	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settings, appManifestJSON("example.ext.grafana.app", "v1"))))
 	written := read()
 	assert.Equal(t, "example.ext.grafana.app", appManifestGroup([]byte(written)))
 	assert.True(t, strings.HasPrefix(written, "{\n  \"apiVersion\": \"apps.grafana.app/v1alpha2\","), written)
 	assert.True(t, strings.HasSuffix(written, "}\n"), written)
 
 	// Replaced by a newer AppManifest of the same group.
-	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(appManifestJSON("example.ext.grafana.app", "v2"))))
+	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON(), appManifestJSON("example.ext.grafana.app", "v2"))))
 	assert.Contains(t, read(), `"name": "v2"`)
 
 	// Another group's file is kept.
 	other := appManifestJSON("other.ext.grafana.app", "v1")
 	require.NoError(t, os.WriteFile(target, []byte(other), 0o600))
-	require.ErrorContains(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(appManifestJSON("example.ext.grafana.app", "v1"))), "other.ext.grafana.app")
+	require.ErrorContains(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON(), appManifestJSON("example.ext.grafana.app", "v1"))), "other.ext.grafana.app")
 	assert.Equal(t, other, read())
 
-	// Nothing to write: no APIs, or several, since the file holds one AppManifest.
-	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON()))
-	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(appManifestJSON("example.ext.grafana.app", "v1"), appManifestJSON("second.ext.grafana.app", "v1"))))
+	// Nothing to write: only the settings group, no APIs, or several, since the file holds one
+	// AppManifest. Only a datasource plugin may declare no APIs.
+	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON())))
+	noAPIs := strings.Replace(string(pluginManifestJSON()), `"id":"example-app"`, `"id":"example-datasource"`, 1)
+	require.NoError(t, writeAppSDKManifest(pluginDir, []byte(noAPIs)))
+	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON(),
+		appManifestJSON("example.ext.grafana.app", "v1"), appManifestJSON("more.ext.grafana.app", "v1"))))
 	assert.Equal(t, other, read())
 
 	// A plugin.api.json that does not parse is an error.

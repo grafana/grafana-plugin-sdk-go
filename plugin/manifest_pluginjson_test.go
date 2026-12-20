@@ -68,7 +68,7 @@ func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
 }
 
 func TestReadManifestLegacyPermissions(t *testing.T) {
-	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[],"access":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + settingsAPIJSON("example-app") + `],"access":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}}`))
 	require.NoError(t, err)
 	require.Equal(t, []sdkapp.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
 }

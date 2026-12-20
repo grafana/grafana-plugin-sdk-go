@@ -16,7 +16,7 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 	}, Access: app.PluginAccess{
 		Kinds:       []app.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []app.KindPermissionAction{"get"}}},
 		Permissions: []app.Permission{{Action: "read", Scope: "all"}},
-	}, APIs: []app.GroupDefinition{{Group: "sample-app", Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced"}}}}}}}
+	}, APIs: []app.GroupDefinition{{Group: "sample-app", Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{settingsKind(), {Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced"}}}}}}}
 	var out bytes.Buffer
 	require.NoError(t, WritePluginManifest(m, &out))
 	loaded, err := ReadPluginManifest(bytes.NewReader(out.Bytes()))

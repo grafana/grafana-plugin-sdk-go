@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
@@ -69,7 +70,7 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		if err := json.Unmarshal(spec["id"], &pluginID); err != nil {
 			return err
 		}
-		imported, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: pluginID}, bytes.NewReader(raw))
+		imported, api, err := importGroup(pluginID, group, raw, legacy)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
@@ -78,19 +79,7 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		var native bytes.Buffer
-		if err := plugin.WritePluginManifest(imported, &native); err != nil {
-			return err
-		}
-		var converted struct {
-			Spec struct {
-				APIs []jsontext.Value `json:"apis"`
-			} `json:"spec"`
-		}
-		if err := json.Unmarshal(native.Bytes(), &converted); err != nil {
-			return err
-		}
-		raw = converted.Spec.APIs[0]
+		raw = api
 		replaced := false
 		for i, api := range apis {
 			if g, err := apiDefinitionGroup(api); err == nil && g == group {
@@ -188,4 +177,52 @@ func replaceFile(dir, target string, data []byte) error {
 		return err
 	}
 	return os.Rename(temp.Name(), target)
+}
+
+// importBase is the plugin that one AppManifest is imported into. An app plugin's manifest
+// must declare its Settings kind in the group named by its ID, which an AppManifest for
+// another group does not hold, so the import starts from the settings group plugin.json
+// derives. Only the imported group is taken from the result.
+func importBase(pluginID, group string, pluginJSON []byte) (sdkapp.PluginManifest, error) {
+	base := sdkapp.PluginManifest{ID: pluginID}
+	if group == pluginID || !strings.HasSuffix(pluginID, "-app") {
+		return base, nil
+	}
+	derived, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(pluginJSON))
+	if err != nil {
+		return base, fmt.Errorf("plugin.json: %w", err)
+	}
+	base.APIs = derived.APIs
+	return base, nil
+}
+
+// importGroup imports one AppManifest of group, and returns the plugin it imports into and the
+// group's native JSON.
+func importGroup(pluginID, group string, raw, pluginJSON []byte) (sdkapp.PluginManifest, jsontext.Value, error) {
+	base, err := importBase(pluginID, group, pluginJSON)
+	if err != nil {
+		return sdkapp.PluginManifest{}, nil, err
+	}
+	imported, err := appcompat.ImportAppManifests(base, bytes.NewReader(raw))
+	if err != nil {
+		return sdkapp.PluginManifest{}, nil, err
+	}
+	var native bytes.Buffer
+	if err := plugin.WritePluginManifest(imported, &native); err != nil {
+		return sdkapp.PluginManifest{}, nil, err
+	}
+	var converted struct {
+		Spec struct {
+			APIs []jsontext.Value `json:"apis"`
+		} `json:"spec"`
+	}
+	if err := json.Unmarshal(native.Bytes(), &converted); err != nil {
+		return sdkapp.PluginManifest{}, nil, err
+	}
+	for _, api := range converted.Spec.APIs {
+		if g, err := apiDefinitionGroup(api); err == nil && g == group {
+			return imported, api, nil
+		}
+	}
+	return sdkapp.PluginManifest{}, nil, fmt.Errorf("group %q was not imported", group)
 }

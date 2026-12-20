@@ -525,6 +525,10 @@ when omitted. Generation rejects conflicting values before producing JSON.
 `Settings` with resource `app` must be namespaced and explicitly declare `health`.
 Health cannot be disabled for either kind.
 
+Every app plugin, whose ID ends in `-app`, declares `Settings` with resource
+`app` in the API group named by its ID. Validation rejects an app manifest
+without it. Datasource plugins do not need it.
+
 Native loading combines kind-level routes and version OpenAPI paths. An explicit
 OpenAPI path overrides a kind declaration of the same path; unrelated kind routes
 remain. In partial mode, an invalid override is omitted without falling back to

@@ -18,14 +18,14 @@ func TestAccessAcrossLegacyGroups(t *testing.T) {
 	}, Access: app.PluginAccess{
 		Kinds:       []app.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []app.KindPermissionAction{"get"}}},
 		Permissions: []app.Permission{{Action: "plugins.app:access", Scope: "plugins:id:sample"}},
-	}}
+	}, APIs: []app.GroupDefinition{settingsAPI("sample-app")}}
 	for _, group := range []string{"one.ext.grafana.app", "two.ext.grafana.app"} {
 		m.APIs = append(m.APIs, app.GroupDefinition{Group: group, Versions: []app.ManifestVersion{{Name: "v1", Kinds: []app.ManifestVersionKind{{Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced"}}}}})
 	}
 	docs, err := ExportAppManifests(m)
 	require.NoError(t, err)
-	require.Len(t, docs, 2)
-	for i, doc := range docs {
+	require.Len(t, docs, 3)
+	for i, doc := range docs[1:] {
 		var envelope struct {
 			Spec struct {
 				Roles map[string]struct {
@@ -38,16 +38,16 @@ func TestAccessAcrossLegacyGroups(t *testing.T) {
 		require.NoError(t, json.Unmarshal(doc, &envelope))
 		require.Len(t, envelope.Spec.Roles["reader"].Kinds, 1)
 		require.NotContains(t, string(doc), `"permissions"`)
-		require.Contains(t, string(doc), m.APIs[i].Group)
+		require.Contains(t, string(doc), m.APIs[i+1].Group)
 	}
-	restored, err := ImportAppManifests(app.PluginManifest{ID: m.ID}, bytes.NewReader(docs[0]), bytes.NewReader(docs[1]))
+	restored, err := ImportAppManifests(app.PluginManifest{ID: m.ID}, bytes.NewReader(docs[0]), bytes.NewReader(docs[1]), bytes.NewReader(docs[2]))
 	require.NoError(t, err)
 	require.Equal(t, m.Roles.Declare, restored.Roles.Declare)
 	require.Equal(t, m.Roles.Bindings, restored.Roles.Bindings)
 	require.Equal(t, m.Access.Kinds, restored.Access.Kinds)
 	require.Empty(t, restored.Access.Permissions, "legacy AppManifest cannot represent IAM grants")
 	// Import preserves the supplied plugin's IAM declarations.
-	restored, err = ImportAppManifests(app.PluginManifest{ID: m.ID, Access: app.PluginAccess{Permissions: m.Access.Permissions}}, bytes.NewReader(docs[0]), bytes.NewReader(docs[1]))
+	restored, err = ImportAppManifests(app.PluginManifest{ID: m.ID, Access: app.PluginAccess{Permissions: m.Access.Permissions}}, bytes.NewReader(docs[0]), bytes.NewReader(docs[1]), bytes.NewReader(docs[2]))
 	require.NoError(t, err)
 	require.Equal(t, m.Access, restored.Access)
 }
@@ -68,7 +68,7 @@ func TestImportRejectsLegacyRoleRoutes(t *testing.T) {
 }
 
 func TestImportOmitsOperatorMetadata(t *testing.T) {
-	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"sample-app","group":"sample-app","versions":[],"operator":{"url":"https://operator.example","webhooks":{"conversionPath":"/convert"}},"dryRunKinds":true}}`
+	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"sample-app","group":"sample-app","versions":[{"name":"v0alpha1","served":true,"kinds":[` + legacySettingsKind + `]}],"operator":{"url":"https://operator.example","webhooks":{"conversionPath":"/convert"}},"dryRunKinds":true}}`
 	m, err := ImportAppManifests(app.PluginManifest{ID: "sample-app"}, bytes.NewReader([]byte(raw)))
 	require.NoError(t, err)
 	docs, err := ExportAppManifests(m)

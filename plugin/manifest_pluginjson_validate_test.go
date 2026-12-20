@@ -26,7 +26,9 @@ func TestManifestValidatePluginJSON(t *testing.T) {
 		{"name", func(m *sdkapp.PluginManifest) { m.Title = "Different" }, "name"},
 		{"version", func(m *sdkapp.PluginManifest) { m.Version = "2.0" }, "info.version"},
 		{"IAM", func(m *sdkapp.PluginManifest) { m.Access.Permissions = nil }, "missing action"},
-		{"missing API", func(m *sdkapp.PluginManifest) { m.APIs = nil }, "settings API"},
+		{"missing API", func(m *sdkapp.PluginManifest) { m.APIs = nil }, "must declare the Settings kind"},
+		{"unserved API", func(m *sdkapp.PluginManifest) { m.APIs[0].Versions[0].Served = false }, "settings API"},
+		{"settings without fixed name", func(m *sdkapp.PluginManifest) { m.APIs[0].Versions[0].Kinds[0].FixedNames = nil }, "fixed name instance"},
 		{"missing route", func(m *sdkapp.PluginManifest) { m.APIs[0].Versions[0].OpenAPI.Paths = nil }, "missing"},
 		{"changed target", func(m *sdkapp.PluginManifest) {
 			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/api/{path:*}"].Get.Extensions[routes.ExtensionProxy] = routes.ProxyTarget{URL: "https://other.example.com", ReqRole: "Admin"}

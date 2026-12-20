@@ -27,6 +27,7 @@ func migrationManifest() sdkapp.PluginManifest {
 		APIs: []sdkapp.GroupDefinition{
 			{Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
 			{Group: "second.ext.grafana.app", PreferredVersion: "v2", Versions: []sdkapp.ManifestVersion{{Name: "v2", Served: true}}},
+			appcompat.SettingsAPI("test-app"),
 		},
 	}
 }
@@ -39,7 +40,7 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 	var native bytes.Buffer
 	require.NoError(t, plugin.WritePluginManifest(original, &native))
 	require.NotContains(t, native.String(), `"kind": "AppManifest"`)
-	require.Equal(t, 2, strings.Count(native.String(), `"kind": "GroupDefinition"`))
+	require.Equal(t, 3, strings.Count(native.String(), `"kind": "GroupDefinition"`))
 	loaded, err := plugin.ReadPluginManifest(bytes.NewReader(native.Bytes()))
 	require.NoError(t, err)
 	require.Equal(t, original.ID, loaded.ID)
@@ -49,7 +50,7 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 
 	legacy, err := appcompat.ExportAppManifests(original)
 	require.NoError(t, err)
-	require.Len(t, legacy, 2)
+	require.Len(t, legacy, 3)
 	require.Contains(t, string(legacy[0]), `"x-number":9007199254740993`)
 	for i, document := range legacy {
 		var envelope struct {
@@ -71,11 +72,11 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 		require.NotContains(t, string(document), "plugins.app:access")
 	}
 	properties := sdkapp.PluginManifest{ID: original.ID, Title: original.Title, Server: true, Runnables: original.Runnables}
-	restored, err := appcompat.ImportAppManifests(properties, bytes.NewReader(legacy[0]), bytes.NewReader(legacy[1]))
+	restored, err := appcompat.ImportAppManifests(properties, bytes.NewReader(legacy[0]), bytes.NewReader(legacy[1]), bytes.NewReader(legacy[2]))
 	require.NoError(t, err)
 	require.Empty(t, properties.APIs)
 	require.Equal(t, jsonv1.Number("9007199254740993"), restored.APIs[0].Versions[0].OpenAPI.Paths["/large"].Get.Extensions["x-number"])
-	require.Len(t, restored.APIs, 2)
+	require.Len(t, restored.APIs, 3)
 	require.Equal(t, properties.Runnables, restored.Runnables)
 	require.Empty(t, restored.Access.Permissions) // Plugin-only data is not encoded in AppManifest.
 	roundTrip, err := appcompat.ExportAppManifests(restored)
@@ -101,11 +102,12 @@ func TestAppManifestImportIsAtomic(t *testing.T) {
 	}
 	_, err = appcompat.ImportAppManifests(original, bytes.NewReader(legacy[0]))
 	require.ErrorContains(t, err, "duplicate group")
-	require.Len(t, original.APIs, 2)
+	require.Len(t, original.APIs, 3)
 }
 
 func TestZeroAPIManifestExport(t *testing.T) {
-	manifest := sdkapp.PluginManifest{ID: "test-app", Runnables: []sdkapp.Runnable{{Target: "watcher"}}}
+	// An app plugin declares its Settings kind, so only a datasource plugin has no APIs.
+	manifest := sdkapp.PluginManifest{ID: "test-datasource", Runnables: []sdkapp.Runnable{{Target: "watcher"}}}
 	documents, err := appcompat.ExportAppManifests(manifest)
 	require.NoError(t, err)
 	require.Empty(t, documents)
@@ -129,7 +131,7 @@ func TestGroupDefinitionVersionSelection(t *testing.T) {
 }
 
 func TestImportDefaultsPreferredToConcreteVersion(t *testing.T) {
-	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[]},{"name":"v0alpha1","rewrite":"v1"}]}}`
+	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[` + appcompat.LegacySettingsKind + `]},{"name":"v0alpha1","rewrite":"v1"}]}}`
 	manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
 	require.NoError(t, err)
 	require.Equal(t, "v1", manifest.APIs[0].PreferredVersion)
@@ -151,13 +153,19 @@ func TestImportRejectsLossyDeclarations(t *testing.T) {
 	}
 }
 
+// bookmarkPlugin returns the plugin properties for testdata/bookmark.json, with the Settings
+// kind the AppManifest does not declare.
+func bookmarkPlugin() sdkapp.PluginManifest {
+	return sdkapp.PluginManifest{ID: "example-bookmark-app", APIs: []sdkapp.GroupDefinition{appcompat.SettingsAPI("example-bookmark-app")}}
+}
+
 func TestImportAppExamplesBookmark(t *testing.T) {
 	raw, err := os.ReadFile("testdata/bookmark.json")
 	require.NoError(t, err)
-	manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "example-bookmark-app"}, bytes.NewReader(raw))
+	manifest, err := appcompat.ImportAppManifests(bookmarkPlugin(), bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, manifest.APIs, 1)
-	api := manifest.APIs[0]
+	require.Len(t, manifest.APIs, 2)
+	api := manifest.APIs[1]
 	require.Equal(t, "examplebookmarkapp.ext.grafana.app", api.Group)
 	require.Equal(t, "Bookmark", api.Versions[0].Kinds[0].Kind)
 	require.Equal(t, "Namespaced", api.Versions[0].Kinds[0].Scope)
@@ -166,7 +174,8 @@ func TestImportAppExamplesBookmark(t *testing.T) {
 	require.Equal(t, api.Group, manifest.Roles.Declare["example-bookmark-app:reader"].Kinds[0].Group)
 	documents, err := appcompat.ExportAppManifests(manifest)
 	require.NoError(t, err)
-	restored, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: manifest.ID}, bytes.NewReader(documents[0]))
+	require.Len(t, documents, 2)
+	restored, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: manifest.ID}, bytes.NewReader(documents[0]), bytes.NewReader(documents[1]))
 	require.NoError(t, err)
 	require.Equal(t, manifest, restored)
 }
@@ -174,7 +183,7 @@ func TestImportAppExamplesBookmark(t *testing.T) {
 func TestExportIsDeterministic(t *testing.T) {
 	raw, err := os.ReadFile("testdata/bookmark.json")
 	require.NoError(t, err)
-	manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "example-bookmark-app"}, bytes.NewReader(raw))
+	manifest, err := appcompat.ImportAppManifests(bookmarkPlugin(), bytes.NewReader(raw))
 	require.NoError(t, err)
 	first, err := appcompat.ExportAppManifests(manifest)
 	require.NoError(t, err)

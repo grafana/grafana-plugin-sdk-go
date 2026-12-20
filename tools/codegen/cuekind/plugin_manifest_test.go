@@ -13,12 +13,15 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
-const samplePlugin = `plugin: {
+// sampleAPIs declares an external API group and the Settings kind in the plugin-ID group.
+var sampleAPIs = `apis: {"sample.ext.grafana.app": {v1: kinds: []}, ` + settingsAPICue("sample-app") + `}`
+
+var samplePlugin = `plugin: {
 	id: "sample-app"
  title: "Sample"
  description: "Sample plugin description."
 	server: true
-	apis: {"sample.ext.grafana.app": {v1: kinds: []}}
+	` + sampleAPIs + `
 	runnable: [{target: "watcher", description: "Observe upstream changes."}]
 }`
 
@@ -35,7 +38,7 @@ func TestPluginManifestGeneration(t *testing.T) {
 	p := pluginParser(t, samplePlugin)
 	apis, err := p.PluginManifestParser().Parse()
 	require.NoError(t, err)
-	require.Len(t, apis, 1)
+	require.Len(t, apis, 2)
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
@@ -45,8 +48,9 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.Equal(t, "Sample plugin description.", manifest.Description)
 	require.True(t, manifest.Server)
 	require.Equal(t, []sdkapp.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
-	require.Len(t, manifest.APIs, 1)
-	require.Equal(t, "sample.ext.grafana.app", manifest.APIs[0].Group)
+	require.Len(t, manifest.APIs, 2)
+	require.Equal(t, "sample-app", manifest.APIs[0].Group)
+	require.Equal(t, "sample.ext.grafana.app", manifest.APIs[1].Group)
 	require.Contains(t, string(raw), `"kind": "PluginManifest"`)
 	require.Contains(t, string(raw), `"apiVersion": "app.grafana.app/v1alpha1"`)
 	require.Contains(t, string(raw), `"kind": "GroupDefinition"`)
@@ -55,12 +59,12 @@ func TestPluginManifestGeneration(t *testing.T) {
 
 func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
 	tests := map[string]string{
-		"array":              strings.Replace(samplePlugin, `apis: {"sample.ext.grafana.app": {v1: kinds: []}}`, `apis: [{appName: "sample-app", versions: v1: kinds: []}]`, 1),
+		"array":              strings.Replace(samplePlugin, sampleAPIs, `apis: [{appName: "sample-app", versions: v1: kinds: []}]`, 1),
 		"group conflict":     strings.Replace(samplePlugin, `{v1: kinds: []}`, `{appName: "sample-app", groupOverride: "other.ext.grafana.app", versions: v1: kinds: []}`, 1),
 		"old root":           `plugin: {appName: "sample-app", versions: v1: kinds: []}`,
 		"wire envelope":      `plugin: {apiVersion: "app.grafana.app/v1alpha1", kind: "PluginManifest", spec: {id: "sample-app", server: true, apis: []}}`,
 		"missing server":     strings.Replace(samplePlugin, "server: true", "", 1),
-		"missing APIs":       strings.Replace(samplePlugin, `apis: {"sample.ext.grafana.app": {v1: kinds: []}}`, "", 1),
+		"missing APIs":       strings.Replace(samplePlugin, sampleAPIs, "", 1),
 		"unknown property":   strings.Replace(samplePlugin, "server: true", "server: true, typo: true", 1),
 		"invalid runnable":   strings.Replace(samplePlugin, "watcher", "../watcher", 1),
 		"duplicate runnable": strings.Replace(samplePlugin, `target: "watcher", description: "Observe upstream changes."`, `target: "watcher"}, {target: "watcher"`, 1),
@@ -82,8 +86,10 @@ func TestPluginAPIMapOrdering(t *testing.T) {
 	first := `plugin: {id: "sample-app", server: true, apis: {
 		"zulu.ext.grafana.app": {v1: kinds: []}
 		"alpha.ext.grafana.app": {v1: kinds: []}
+		` + settingsAPICue("sample-app") + `
 	}}`
 	second := `plugin: {id: "sample-app", server: true, apis: {
+		` + settingsAPICue("sample-app") + `
 		"alpha.ext.grafana.app": {v1: kinds: []}
 		"zulu.ext.grafana.app": {v1: kinds: []}
 	}}`
@@ -94,9 +100,10 @@ func TestPluginAPIMapOrdering(t *testing.T) {
 	require.Equal(t, string(raw), string(reordered))
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, manifest.APIs, 2)
+	require.Len(t, manifest.APIs, 3)
 	require.Equal(t, "alpha.ext.grafana.app", manifest.APIs[0].Group)
-	require.Equal(t, "zulu.ext.grafana.app", manifest.APIs[1].Group)
+	require.Equal(t, "sample-app", manifest.APIs[1].Group)
+	require.Equal(t, "zulu.ext.grafana.app", manifest.APIs[2].Group)
 }
 
 func TestPluginIDAPIMapKey(t *testing.T) {
@@ -122,6 +129,7 @@ func TestPreferredVersionMarker(t *testing.T) {
 			source := `preferredVersion: {preferred: true}
 			plugin: {id: "sample-app", server: true, apis: {
 				"sample.ext.grafana.app": {` + tc.versions + `}
+				` + settingsAPICue("sample-app") + `
 			}}`
 			p := pluginParser(t, source)
 			parsed, err := p.PluginManifestParser().Parse()
@@ -132,12 +140,12 @@ func TestPreferredVersionMarker(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			require.Equal(t, tc.want, parsed[0].Properties().PreferredVersion)
+			require.Equal(t, tc.want, parsed[1].Properties().PreferredVersion)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			require.NoError(t, err)
 			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 			require.NoError(t, err)
-			require.Equal(t, tc.want, manifest.APIs[0].PreferredVersion)
+			require.Equal(t, tc.want, manifest.APIs[1].PreferredVersion)
 			require.NotContains(t, string(raw), `"preferred":`)
 		})
 	}
@@ -148,11 +156,12 @@ func TestPreferredVersionMarkerScope(t *testing.T) {
 	plugin: {id: "sample-app", server: true, apis: {
 		"first.ext.grafana.app": {v1: {kinds: []} & preferredVersion}
 		"second.ext.grafana.app": {v2: {kinds: []} & preferredVersion}
+		`+settingsAPICue("sample-app")+`
 	}}`)
 	apis, err := p.PluginManifestParser().Parse()
 	require.NoError(t, err)
 	require.Equal(t, "v1", apis[0].Properties().PreferredVersion)
-	require.Equal(t, "v2", apis[1].Properties().PreferredVersion)
+	require.Equal(t, "v2", apis[2].Properties().PreferredVersion)
 }
 
 func TestPreferredVersionMarkerConflict(t *testing.T) {
@@ -165,6 +174,7 @@ func TestPreferredVersionMarkerConflict(t *testing.T) {
 					v2: {kinds: []}
 				}
 			}
+			`+settingsAPICue("sample-app")+`
 		}}`)
 		_, err := p.PluginManifestParser().Parse()
 		if explicit == "v1" {
@@ -182,17 +192,18 @@ func TestVersionRewrite(t *testing.T) {
 				v1alpha1: {kinds: []}
 				v0alpha1: {rewrite: `+target+`}
 			}
+			`+settingsAPICue("sample-app")+`
 		}}`)
 		parsed, err := p.PluginManifestParser().Parse()
 		require.NoError(t, err)
-		require.Len(t, parsed[0].Versions(), 1, "aliases must not reach type generators")
+		require.Len(t, parsed[1].Versions(), 1, "aliases must not reach type generators")
 		raw, err := p.PluginManifestJSON("plugin", true)
 		require.NoError(t, err)
 		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 		require.NoError(t, err)
-		require.Len(t, manifest.APIs[0].Versions, 2)
-		require.Equal(t, "v1alpha1", manifest.APIs[0].Versions[0].Rewrite)
-		require.False(t, manifest.APIs[0].Versions[0].Served)
+		require.Len(t, manifest.APIs[1].Versions, 2)
+		require.Equal(t, "v1alpha1", manifest.APIs[1].Versions[0].Rewrite)
+		require.False(t, manifest.APIs[1].Versions[0].Served)
 	}
 }
 
@@ -218,7 +229,7 @@ func TestInvalidVersionRewrite(t *testing.T) {
 
 func TestPluginAPISharedPrefix(t *testing.T) {
 	p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
-  "sample-app": {v1: kinds: []}
+  "sample-app": {v1: kinds: [`+settingsKindCue+`]}
   "sample.extra.ext.grafana.app": {v1: kinds: []}
   "sample.more.ext.grafana.app": {v1: kinds: []}
  }}`)
@@ -237,8 +248,8 @@ func TestPluginAPISharedPrefix(t *testing.T) {
 
 func TestPluginManifestFieldOrder(t *testing.T) {
 	for _, fields := range []string{
-		`id: "sample-app", title: "Example", apis: {"sample-app": {v1: kinds: []}}, server: true, runnable: [{description: "Watch", target: "watcher"}]`,
-		`runnable: [{description: "Watch", target: "watcher"}], server: true, apis: {"sample-app": {v1: kinds: []}}, title: "Example", id: "sample-app"`,
+		`id: "sample-app", title: "Example", apis: {"sample-app": {v1: kinds: [` + settingsKindCue + `]}}, server: true, runnable: [{description: "Watch", target: "watcher"}]`,
+		`runnable: [{description: "Watch", target: "watcher"}], server: true, apis: {"sample-app": {v1: kinds: [` + settingsKindCue + `]}}, title: "Example", id: "sample-app"`,
 	} {
 		p := pluginParser(t, "plugin: {"+fields+"}")
 		raw, err := p.PluginManifestJSON("plugin", true)
@@ -262,7 +273,11 @@ func TestPluginManifestFieldOrder(t *testing.T) {
 
 func TestPluginIDSuffix(t *testing.T) {
 	for _, id := range []string{"example-app", "example-datasource", "org.example-app"} {
-		p := pluginParser(t, `plugin: {id:"`+id+`", server:false, apis:{}}`)
+		apis := ""
+		if strings.HasSuffix(id, "-app") {
+			apis = settingsAPICue(id)
+		}
+		p := pluginParser(t, `plugin: {id:"`+id+`", server:false, apis:{`+apis+`}}`)
 		_, err := p.PluginManifestJSON("plugin", true)
 		require.NoError(t, err, id)
 	}
@@ -293,7 +308,7 @@ func TestDataSourceKindConstraints(t *testing.T) {
 			}
 			p := pluginParser(t, `plugin: {
 				id: "sample-app", server: true,
-				apis: {"sample-app": {v1: kinds: [{kind: "`+tc.kind+`", schema: spec: title: string, `+strings.Trim(tc.fields, ", ")+`}]}}
+				apis: {"sample-app": {v1: kinds: [{kind: "`+tc.kind+`", schema: spec: title: string, `+strings.Trim(tc.fields, ", ")+`}, `+settingsKindCue+`]}}
 			}`)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			if tc.wantError != "" {
@@ -331,9 +346,16 @@ func TestSettingsAndDataSourceRequiredCapabilities(t *testing.T) {
 		{name: "datasource disabled health", kind: "DataSource", resource: "datasources", fields: `health: {endpoint: false}, query: {}`, wantError: "health.endpoint"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// The app/Settings case is the plugin's own Settings kind. Other kinds go in an
+			// external group, beside the Settings kind every app plugin declares.
+			kind := `{kind: "` + tc.kind + `", resource: "` + tc.resource + `", schema: spec: title: string, ` + tc.fields + `}`
+			apis := `"sample-app": {v1: kinds: [` + kind + `]}`
+			if tc.kind != "Settings" || tc.resource != "app" {
+				apis = `"sample.ext.grafana.app": {v1: kinds: [` + kind + `]}, ` + settingsAPICue("sample-app")
+			}
 			p := pluginParser(t, `plugin: {
 				id: "sample-app", server: true,
-				apis: {"sample-app": {v1: kinds: [{kind: "`+tc.kind+`", resource: "`+tc.resource+`", schema: spec: title: string, `+tc.fields+`}]}}
+				apis: {`+apis+`}
 			}`)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			if tc.wantError != "" {

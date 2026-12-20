@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const accessPlugin = `plugin: {
+var accessPlugin = `plugin: {
  id: "sample-app"
  server: false
  apis: {
@@ -18,6 +18,7 @@ const accessPlugin = `plugin: {
    v2: kinds: [{kind: "Widget", schema: spec: title: string}]
   }
   "two.ext.grafana.app": {v1: kinds: [{kind: "Other", schema: spec: title: string}]}
+  ` + settingsAPICue("sample-app") + `
  }
  roles: {
   declare: reader: {title: "Reader", description: "Read both groups", kinds: [
@@ -89,7 +90,7 @@ func TestDefaultPluginAccessSpansGroups(t *testing.T) {
 	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Len(t, m.Roles.Declare, 3)
-	require.Len(t, m.Roles.Declare["sample-app:reader"].Kinds, 2)
+	require.Len(t, m.Roles.Declare["sample-app:reader"].Kinds, 3, "one.ext Widget, two.ext Other and the Settings kind")
 	require.Equal(t, []string{"sample-app:reader"}, m.Roles.Bindings.Viewer)
 	require.Equal(t, []string{"sample-app:reader", "sample-app:editor"}, m.Roles.Bindings.Editor)
 	require.Equal(t, []string{"sample-app:reader", "sample-app:editor", "sample-app:admin"}, m.Roles.Bindings.Admin)
@@ -113,7 +114,7 @@ func TestPluginRoleRoutesRejected(t *testing.T) {
 
 func TestPluginRoleNames(t *testing.T) {
 	source := `plugin: {
- id: "sample-app", server: false, apis: {}
+ id: "sample-app", server: false, apis: {` + settingsAPICue("sample-app") + `}
  roles: {
   declare: {
    reader: {title: "Reader"}
@@ -199,7 +200,7 @@ func TestDefaultRoleBindings(t *testing.T) {
 		{name: "explicit override", declared: `reader:{title:"Reader"}, editor:{title:"Editor"}`, bindings: `bindings:{admin:["editor"]}`, admin: []string{"sample-app:editor"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			source := `plugin:{id:"sample-app",server:false,apis:{},roles:{declare:{` + tc.declared + `},` + tc.bindings + `}}`
+			source := `plugin:{id:"sample-app",server:false,apis:{` + settingsAPICue("sample-app") + `},roles:{declare:{` + tc.declared + `},` + tc.bindings + `}}`
 			raw, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
 			require.NoError(t, err)
 			m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
