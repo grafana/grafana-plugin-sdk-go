@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"golang.org/x/tools/go/packages"
+
+	// TestV3Names loads gtime dynamically. Keep its dependencies in the standalone tools module.
+	_ "github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime"
 )
 
 // TestV3Names checks that v3names.txt lists the exported names of each v3 package that a rule

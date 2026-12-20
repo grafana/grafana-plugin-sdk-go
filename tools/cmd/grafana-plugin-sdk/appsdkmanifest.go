@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+	"k8s.io/kube-openapi/pkg/spec3"
 )
 
 // appSDKManifestFile is the AppManifest that Grafana reads from the plugin's files until it reads
@@ -35,7 +38,7 @@ func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
 	// The documents follow the order of the APIs.
 	var documents []jsontext.Value
 	for i, doc := range exported {
-		if api := manifest.APIs[i]; api.Group != manifest.ID || !onlySettings(api) {
+		if api := manifest.APIs[i]; !onlySettings(manifest.ID, api) {
 			documents = append(documents, doc)
 		}
 	}
@@ -85,14 +88,50 @@ func appManifestGroup(raw []byte) string {
 	return m.Spec.Group
 }
 
-// onlySettings reports whether every kind of the group is the app's Settings kind.
-func onlySettings(api sdkapp.GroupDefinition) bool {
-	for _, v := range api.Versions {
-		for _, k := range v.Kinds {
-			if k.Kind != sdkapp.SettingsKind || k.Resource != "app" {
+// onlySettings skips the app settings and legacy routes Grafana derives from plugin.json.
+func onlySettings(pluginID string, api sdkapp.GroupDefinition) bool {
+	if api.Group != pluginID || !strings.HasSuffix(pluginID, "-app") {
+		return false
+	}
+	found := false
+	for _, version := range api.Versions {
+		for _, kind := range version.Kinds {
+			if kind.Kind != sdkapp.SettingsKind || kind.Resource != "app" || kind.Scope == "Cluster" || len(kind.Routes) != 0 {
+				return false
+			}
+			found = true
+		}
+		const root = "/namespaces/{namespace}/app/{name}/"
+		for path, props := range version.OpenAPI.Paths {
+			relative, ok := strings.CutPrefix(path, root)
+			if !ok || !defaultSettingsRoute(relative, routes.Operations(&props)) {
 				return false
 			}
 		}
+	}
+	return found
+}
+
+// A backend gets seven resource methods from plugin.json. Keep custom overrides.
+func defaultSettingsRoute(path string, ops map[string]*spec3.Operation) bool {
+	switch {
+	case path == "resources", path == "resources/{path:*}":
+		if len(ops) != 7 {
+			return false
+		}
+		for _, op := range ops {
+			if !strings.HasPrefix(op.OperationId, "resources") {
+				return false
+			}
+		}
+	case strings.HasPrefix(path, "proxy/"):
+		for _, op := range ops {
+			if _, ok := op.Extensions[routes.ExtensionProxy]; !ok {
+				return false
+			}
+		}
+	default:
+		return false
 	}
 	return true
 }
