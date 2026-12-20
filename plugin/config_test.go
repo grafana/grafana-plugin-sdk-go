@@ -73,3 +73,16 @@ func TestRunConfig(t *testing.T) {
 	err = Run(func(Config) (RunOpts, error) { t.Fatal("constructed with bad input"); return RunOpts{}, nil })
 	require.ErrorContains(t, err, "app.period")
 }
+
+func TestConfigFlagKeepsProgramFlag(t *testing.T) {
+	own := flag.NewFlagSet("own", flag.ContinueOnError)
+	own.String("config", "", "the program's own config")
+	file := configFlag(own)
+	require.NoError(t, own.Parse([]string{"-config", "operator.yaml"}))
+	require.Empty(t, file(), "the SDK must not read the program's -config value as its file")
+
+	sdk := flag.NewFlagSet("sdk", flag.ContinueOnError)
+	file = configFlag(sdk)
+	require.NoError(t, sdk.Parse([]string{"-config", "custom.ini"}))
+	require.Equal(t, "custom.ini", file())
+}

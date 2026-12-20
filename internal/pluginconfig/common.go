@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
@@ -47,6 +48,21 @@ var bindings = map[string]string{
 	"secure_socks_datasource_proxy.client_cert_val":   settings.SecureSocksProxyClientCertContents,
 	"secure_socks_datasource_proxy.client_key_val":    settings.SecureSocksProxyClientKeyContents,
 	"secure_socks_datasource_proxy.root_ca_cert_vals": settings.SecureSocksProxyRootCACertContents,
+}
+
+// boundNames holds the variable name of each binding.
+var boundNames = func() map[string]bool {
+	names := make(map[string]bool, len(bindings))
+	for _, name := range bindings {
+		names[name] = true
+	}
+	return names
+}()
+
+// forwarded maps a setting to the variable Grafana forwards from the plugin's
+// [plugin.<id>] settings when that differs from the setting's own variable.
+var forwarded = map[string]string{
+	settings.AppTarget: env.PluginTarget,
 }
 
 func (l *loader) common() map[string]*string {

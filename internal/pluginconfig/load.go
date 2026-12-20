@@ -82,16 +82,13 @@ func (l *loader) add(section, name string, p property) {
 	key := section + "." + name
 	switch {
 	case l.pluginID != "" && section == scope:
-		// Grafana forwards flat plugin keys as GF_PLUGIN_<KEY>. Match
-		// these against declared fields without guessing word boundaries.
 		p.scoped = true
-		switch {
-		case strings.HasPrefix(name, "app_"), strings.HasPrefix(name, "instances_"):
-			key = env.PluginPrefix + strings.ToUpper(name)
-		case bindings["plugin."+name] != "":
-			key = "plugin." + name
-		case p.priority == fileValue:
+		flat, ok := flatKey(name)
+		if !ok && p.priority == fileValue {
 			return
+		}
+		if ok {
+			key = flat
 		}
 	case l.pluginID != "" && strings.HasPrefix(section, scope+"."):
 		p.scoped = true
@@ -118,6 +115,23 @@ func (l *loader) add(section, name string, p property) {
 	if !exists || p.priority > old.priority || (p.priority == old.priority && (p.scoped || !old.scoped)) {
 		l.values[key] = p
 	}
+}
+
+// flatKey returns the key of a flat setting under [plugin.<id>]. Grafana forwards such keys
+// as GF_PLUGIN_<KEY>, so they are matched against declared fields and bound settings without
+// guessing word boundaries.
+func flatKey(name string) (string, bool) {
+	forwarded := env.PluginPrefix + strings.ToUpper(name)
+	switch {
+	case strings.HasPrefix(name, "app_"), strings.HasPrefix(name, "instances_"):
+		return forwarded, true
+	case bindings["plugin."+name] != "":
+		return "plugin." + name, true
+	case boundNames[forwarded]:
+		// Such as GF_PLUGIN_PROFILING_ENABLED for profiling_enabled.
+		return forwarded, true
+	}
+	return "", false
 }
 
 func appSection(section string) bool {
@@ -156,6 +170,11 @@ func (l *loader) resolve(key, name string) (property, bool) {
 		}
 		if value, present := l.lookup(name); present && value != "" {
 			return property{value: value, source: name}, true
+		}
+		if alias := forwarded[name]; alias != "" {
+			if value, present := l.lookup(alias); present && value != "" {
+				return property{value: value, source: alias}, true
+			}
 		}
 	}
 	return p, ok

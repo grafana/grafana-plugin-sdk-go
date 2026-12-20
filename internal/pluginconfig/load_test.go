@@ -248,3 +248,40 @@ func BenchmarkLoad(b *testing.B) {
 		}
 	}
 }
+
+func TestForwardedPluginKeys(t *testing.T) {
+	t.Run("flat keys in a file bind like the variables Grafana forwards", func(t *testing.T) {
+		s := inputs(t, "[plugin.example-app]\napp_url = x\nprofiling_enabled = true\nprofiling_port = 7070\ntarget = worker\n", nil)
+		s.PluginID = "example-app"
+		_, shared, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "true", value(t, shared, env.ProfilingEnabled))
+		require.Equal(t, "7070", value(t, shared, env.ProfilingPort))
+		require.Equal(t, "worker", value(t, shared, env.AppTarget))
+	})
+	t.Run("flat keys in a file are checked", func(t *testing.T) {
+		s := inputs(t, "[plugin.example-app]\napp_url = x\nprofiling_enabled = bogus\n", nil)
+		s.PluginID = "example-app"
+		_, _, err := Load[example](s)
+		require.ErrorContains(t, err, "profiling.enabled")
+	})
+	t.Run("target forwarded by Grafana", func(t *testing.T) {
+		vars := map[string]string{env.AppConfigPrefix + "URL": "x", env.PluginTarget: "worker"}
+		s := inputs(t, "", vars)
+		_, shared, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "worker", value(t, shared, env.AppTarget))
+		vars[env.AppTarget] = "reconciler"
+		_, shared, err = Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "reconciler", value(t, shared, env.AppTarget))
+	})
+}
+
+// value returns the shared setting name, failing the test if it is unset.
+func value(t *testing.T, shared *settings.Snapshot, name string) string {
+	t.Helper()
+	v := shared.Values[name]
+	require.NotNil(t, v, name)
+	return *v
+}

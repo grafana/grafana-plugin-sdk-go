@@ -151,7 +151,8 @@ installing them. Only `plugin.Run` applies them for the lifetime of the process.
 ## Set values
 
 Pass `--config=custom.ini` to read an INI file. The file can contain Grafana,
-SDK and application sections. The SDK reads a file only when given a path.
+SDK and application sections. The SDK reads a file only when given a path. A program
+that defines its own `-config` flag keeps it, and the SDK then reads no file.
 
 ```ini
 [plugin]
@@ -211,7 +212,9 @@ app_forecast_refresh_interval = 15m
 
 The same flat keys work when the plugin reads this file directly. For example,
 `instances_capacity` sets the default cache capacity and `log_level` sets the
-plugin log level. Grafana forwards keys only from the exact plugin ID section.
+plugin log level. Grafana forwards each key as `GF_PLUGIN_<KEY>`: `target` arrives as
+`GF_PLUGIN_TARGET`, which `GF_APP_TARGET` overrides, and `profiling_enabled` as
+`GF_PLUGIN_PROFILING_ENABLED`. Grafana forwards keys only from the exact plugin ID section.
 When reading the file directly with `--config`, the plugin can also use nested
 sections. Add these to the previous example to override the refresh interval.
 
