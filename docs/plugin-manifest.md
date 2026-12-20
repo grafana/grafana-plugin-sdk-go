@@ -71,7 +71,7 @@ with no declared runners. Register handlers on the returned options.
 
 ```go
 func Configure(_ plugin.StandardConfig) (plugin.RunOpts, error) {
-    return plugin.RunOpts{Manifest: manifestdata.LocalPluginManifest()}, nil
+    return plugin.RunOpts{Manifest: manifestdata.PluginManifest()}, nil
 }
 ```
 
@@ -349,7 +349,7 @@ generation.
 When Go generation is enabled, the manifest package also exports
 
 ```go
-func LocalPluginManifest() app.PluginManifest
+func PluginManifest() app.PluginManifest
 ```
 
 It constructs a Go literal and copies the existing generated API data, without

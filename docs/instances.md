@@ -8,7 +8,7 @@ the resource's connection settings. The SDK privately manages caching and lifeti
 ```go
 func Configure(_ plugin.StandardConfig) (plugin.RunOpts, error) {
     opts := plugin.RunOpts{
-        Manifest: manifestdata.LocalPluginManifest(),
+        Manifest: manifestdata.PluginManifest(),
         InstanceDefaults: plugin.InstanceConfig{IdleTimeout: 10 * time.Minute},
     }
     err := opts.ManageInstances(

@@ -1,4 +1,4 @@
-Rewrote 7 uses and marked 6 in 2 files.
+Rewrote 18 uses and marked 9 in 4 files.
 -- pkg/app/app.go --
 // Package app is an app with a typed client.
 package app
@@ -14,7 +14,7 @@ import (
 // TODO(v3): `k8s.NewClientRegistry`: Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.
 // TODO(v3): `resource.Kind.Read`, `resource.KindEncodingJSON`: Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
-// TODO(v3): `plugin.Run`: Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.LocalPluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.
+// TODO(v3): `plugin.Run`: Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.PluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.
 // TODO(v3): `plugin.WithKubeConfig`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
 
 // Run reads an object and runs the plugin.
@@ -42,4 +42,80 @@ import (
 // TODO(v3): `resource.Store`: Use the generated `<Kind>Client` or `resourceclient.Client`.
 func TestStore(t *testing.T) {
 	var _ resource.Store
+}
+-- pkg/app/handlers.go --
+package app
+
+import (
+	"context"
+	"errors"
+
+	"github.com/grafana/grafana-app-sdk/app"
+	"github.com/grafana/grafana-app-sdk/plugin/appadapter"
+	"github.com/grafana/grafana-app-sdk/resource"
+)
+
+// Echo is a custom route handler.
+func Echo(ctx context.Context, w app.CustomRouteResponseWriter, r *app.CustomRouteRequest) error {
+	_, err := w.Write([]byte(r.Path))
+	return err
+}
+
+// Validate denies creating objects without a name.
+func Validate(ctx context.Context, req *appadapter.AdmissionRequest) error {
+	if req.Action == resource.AdmissionActionCreate && req.Object.GetName() == "" {
+		return errors.New("name is required")
+	}
+	return nil
+}
+
+// Mutate returns the object as it is.
+func Mutate(ctx context.Context, req *appadapter.AdmissionRequest) (*appadapter.MutatingResponse, error) {
+	return &appadapter.MutatingResponse{UpdatedObject: req.Object}, nil
+}
+-- pkg/app/meta.go --
+package app
+
+import "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+
+// Path reads the metadata through a variable, which the rewrite replaces with reads of obj.
+func Path(obj resource.Object) string {
+	return obj.GetNamespace() + "/" + obj.GetName()
+}
+
+type request struct{ Object resource.Object }
+
+// RequestName reads the metadata of an object in a field.
+func RequestName(req *request) string {
+	return req.Object.GetName()
+}
+
+// Resource reads the kind's resource name, which v3 calls Resource rather than Plural.
+func Resource(kind resource.Kind) string {
+	return "/" + kind.Resource()
+}
+
+// TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
+
+// Swap reads the metadata after obj changes: the variable stays.
+func Swap(obj, other resource.Object) string {
+	meta := obj.GetStaticMetadata()
+	obj = other
+	return meta.Name + obj.GetName()
+}
+
+// TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
+
+// Whole uses the metadata itself: the variable stays.
+func Whole(obj resource.Object) resource.Identifier {
+	meta := obj.GetStaticMetadata()
+	return meta.Identifier()
+}
+
+// TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
+
+// Later reads the metadata in a function literal: the variable stays.
+func Later(obj resource.Object) func() string {
+	meta := obj.GetStaticMetadata()
+	return func() string { return meta.Name }
 }

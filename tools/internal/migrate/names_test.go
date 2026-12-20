@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"go/token"
+	"go/types"
 	"os"
 	"slices"
 	"strings"
@@ -26,7 +27,7 @@ func TestV3Names(t *testing.T) {
 		}
 	}
 	for _, r := range appSDK.symbols {
-		if r.Action != ActionMove || strings.HasPrefix(r.Name, "*.") {
+		if r.Action != ActionMove || strings.HasPrefix(r.Name, "*.") || token.IsIdentifier(r.To) || isAppSDK(r.To) {
 			continue
 		}
 		if pkg := r.To[:strings.LastIndex(r.To, ".")]; !slices.Contains(targets, pkg) {
@@ -82,8 +83,8 @@ func TestV3Names(t *testing.T) {
 func TestSymbolMoves(t *testing.T) {
 	names := v3Names()
 	for _, r := range appSDK.symbols {
-		if r.Action != ActionMove || strings.HasPrefix(r.Name, "*.") {
-			continue
+		if r.Action != ActionMove || strings.HasPrefix(r.Name, "*.") || token.IsIdentifier(r.To) || isAppSDK(r.To) {
+			continue // member renames: see TestMemberRenames
 		}
 		i := strings.LastIndex(r.To, ".")
 		pkg, name := r.To[:i], r.To[i+1:]
@@ -94,6 +95,42 @@ func TestSymbolMoves(t *testing.T) {
 		}
 		if _, ok := declared[name]; !ok {
 			t.Errorf("%s moves to %s, which v3 does not declare", r.Name, r.To)
+		}
+	}
+}
+
+// TestMemberRenames checks that each rule that renames a field or method names one that the
+// type has in v3, in the package its own package moves to.
+func TestMemberRenames(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads and type-checks packages")
+	}
+	for _, r := range appSDK.symbols {
+		if r.Action != ActionMove || !token.IsIdentifier(r.To) {
+			continue
+		}
+		slash := strings.LastIndex(r.Name, "/")
+		parts := strings.Split(r.Name[slash+1:], ".")
+		if len(parts) != 3 {
+			t.Errorf("%s: a member rename is named <path>.<Type>.<Member>", r.Name)
+			continue
+		}
+		pr, ok := appSDK.packageRule(r.Name[:slash+1] + parts[0])
+		if !ok || pr.Action != ActionMove {
+			t.Errorf("%s: its package does not move to v3", r.Name)
+			continue
+		}
+		pkgs, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedTypes}, pr.To)
+		if err != nil || len(pkgs) != 1 || len(pkgs[0].Errors) > 0 {
+			t.Fatalf("load %s: %v", pr.To, err)
+		}
+		typ := pkgs[0].Types.Scope().Lookup(parts[1])
+		if typ == nil {
+			t.Errorf("%s: v3's %s has no type %s", r.Name, pr.To, parts[1])
+			continue
+		}
+		if obj, _, _ := types.LookupFieldOrMethod(typ.Type(), true, typ.Pkg(), r.To); obj == nil {
+			t.Errorf("%s renames to %s, which v3's %s does not have", r.Name, r.To, parts[1])
 		}
 	}
 }

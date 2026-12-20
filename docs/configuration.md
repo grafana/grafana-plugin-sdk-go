@@ -35,14 +35,14 @@ plugin: config: {
 ```
 
 Run the usual Go manifest generation step (`mage kinds` in this repository).
-The generator writes `Config` in the same package as `LocalPluginManifest`.
+The generator writes `Config` in the same package as `PluginManifest`.
 This excerpt uses the [test app’s ticker](../testapp/pkg/testapp/ticker.go).
 See [Configure](../testapp/pkg/testapp/app.go) for the handlers and instance registration.
 
 ```go
 func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
     return plugin.RunOpts{
-        Manifest: manifestdata.LocalPluginManifest(),
+        Manifest: manifestdata.PluginManifest(),
         Runnables: []plugin.Runnable{
             newTicker("watcher", cfg.Watcher.Interval),
             newTicker("reconciler", cfg.Reconciler.Interval),
@@ -92,7 +92,7 @@ func (Config) ConfigPluginID() string { return "weather-datasource" }
 
 func Configure(cfg Config) (plugin.RunOpts, error) {
     return plugin.RunOpts{
-        Manifest: manifestdata.LocalPluginManifest(),
+        Manifest: manifestdata.PluginManifest(),
         Handlers: newHandlers(cfg.Endpoint, cfg.Forecast.RefreshInterval, cfg.Forecast.MaxDays, cfg.Headers),
     }, nil
 }

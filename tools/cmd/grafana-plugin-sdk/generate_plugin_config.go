@@ -16,7 +16,7 @@ import (
 	cuetoken "cuelang.org/go/cue/token"
 )
 
-// Emit the type alongside LocalPluginManifest so removing plugin.config also
+// Emit the type alongside PluginManifest so removing plugin.config also
 // removes the type on the next generation. Only the generator depends on CUE.
 type pluginConfigGo struct {
 	fields, checks bytes.Buffer

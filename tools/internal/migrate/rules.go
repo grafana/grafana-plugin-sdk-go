@@ -24,6 +24,10 @@ const (
 	ActionDrop Action = "drop"
 	// ActionStay means the plugin should stay on the source SDK.
 	ActionStay Action = "stay"
+	// ActionKeep keeps a name of the source SDK that works with v3 through the source SDK's
+	// adapters, such as a custom route handler's request that app-sdk's plugin/appadapter
+	// serves. Nothing changes; the file keeps the source SDK's import for it.
+	ActionKeep Action = "keep"
 	// ActionUnmapped is a package of the source SDK that the rules do not cover.
 	ActionUnmapped Action = "unmapped"
 )
@@ -147,6 +151,14 @@ func newAppSDKSource() *source {
 	symbolMove := func(name, to, guide string) Rule {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: guide}
 	}
+	// memberRename is a field or method that v3 keeps under another name: To is the new name.
+	// adapted is a name that moves to app-sdk's plugin/appadapter, which serves it on v3.
+	adapted := func(name, to string) Rule {
+		return Rule{Name: p + name, To: p + to, Action: ActionMove, Guide: "#routes-and-admission"}
+	}
+	memberRename := func(name, to, guide string) Rule {
+		return Rule{Name: p + name, To: to, Action: ActionMove, Guide: guide}
+	}
 	const (
 		noEvents    = "Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses."
 		noOperator  = "The app runs its own operator or informers, which v3 does not have."
@@ -154,14 +166,18 @@ func newAppSDKSource() *source {
 		noApp       = "Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`."
 		noCodec     = "Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`."
 		noStore     = "Use the generated `<Kind>Client` or `resourceclient.Client`."
-		noAdmission = "Implement `pluginproto.AdmissionServiceServer` with the generated requests and responses, and set `RunOpts.Handlers.Admission`."
+		noAdmission = "Serve validators and mutators with `appadapter.NewKindAdmissionAdapter`, a `KindAdmission` per kind with its `ValidateFunc` and `MutateFunc`, " +
+			"in `RunOpts.Handlers.Admission`; or implement `pluginproto.AdmissionServiceServer` with the generated requests and responses."
+		keepAdmission = "`appadapter.AdmissionRequest` carries it."
+		keepRoute     = "Serve the handler with `appadapter.Route`, or add app-sdk's route maps to an `http.ServeMux` with " +
+			"`appadapter.HandleVersionedRoutes` and `appadapter.HandleKindRoutes`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`."
 		accessor    = "Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`."
 		tracer      = "Removed: `plugin.Run` sets up tracing. Use `otel.Tracer(name)`."
 		kubeConfig  = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
 		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
-		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated LocalPluginManifest(). API groups are app.GroupDefinition values in Manifest.APIs."
+		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated PluginManifest(). API groups are app.GroupDefinition values in Manifest.APIs."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
 		noCRDs      = "CRDs are not in v3."
 		idToken     = "Removed: the caller is in the context (`types.AuthInfoFrom(ctx)`), and `grafanaclient` exchanges tokens for outgoing calls."
@@ -171,7 +187,7 @@ func newAppSDKSource() *source {
 		moved("/app", "/app", "#imports"),
 		rule(p+"/app/appmanifest/v1alpha1", ActionMissing, "AppManifest `v1alpha1` is not in v3. Use `v1alpha2`.", "#not-in-v3"),
 		rule(p+"/app/appmanifest/v1alpha2", ActionManual, "AppManifest wire types remain in app-sdk. Use manifest --app-manifest to import legacy JSON into plugin.api.json, or app-sdk/app/pluginmanifest for programmatic conversion.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated LocalPluginManifest; use manifest --app-manifest to import legacy JSON.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated PluginManifest; use manifest --app-manifest to import legacy JSON.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/codegen/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/cmd/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/health", ActionManual, "Set `RunOpts.Handlers.CheckHealth`, and give each runner a `HealthCheck`.", "#background-work-and-health"),
@@ -181,7 +197,9 @@ func newAppSDKSource() *source {
 		moved("/metrics", "/metrics", "#imports"),
 		rule(p+"/operator/...", ActionDrop, "Watchers and reconcilers: "+noEvents, "#not-in-v3"),
 		moved("/plugin", "/plugin", "#imports"),
-		rule(p+"/plugin/appadapter", ActionManual, "Keep app-sdk appadapter.Handlers and appadapter.Runnable for an incremental migration that retains the configured App. For a fully native port, construct native handlers and runnables instead.", "#retaining-app-sdk-watchers-during-migration"),
+		rule(p+"/plugin/appadapter", ActionKeep, "app-sdk's adapters serve app-sdk code on v3: `Handlers` and `Runnable` for a configured App, "+
+			"`Route`, `HandleVersionedRoutes`, `HandleKindRoutes` and `NewKindAdmissionAdapter` for route handlers and admission functions. "+
+			"For a fully native port, write v3 handlers and runnables instead.", "#routes-and-admission"),
 		moved("/plugin/genproto/grafana/plugin/v3", "/genproto/v3/plugin", "#imports"),
 		rule(p+"/plugin/httpadapter", ActionMissing, "Serve the `http.Handler` as a route with `routes.NewHandler`.", "#not-in-v3"),
 		moved("/resource", "/resource", "#objects-and-metadata"),
@@ -252,8 +270,8 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`app.PluginManifest`). Use `manifestdata.LocalPluginManifest()` or load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`.", "#background-work-and-health"),
-		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.LocalPluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.", "#what-changes"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`app.PluginManifest`). Use `manifestdata.PluginManifest()` or load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`.", "#background-work-and-health"),
+		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.PluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.", "#what-changes"),
 		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
 		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by `Configure`. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
@@ -272,13 +290,19 @@ func newAppSDKSource() *source {
 	symbols = append(symbols, each("app", ActionManual, noConvert, "#imports", "ConversionRequest", "RawObject")...)
 
 	// Routes.
-	symbols = append(symbols, each("app", ActionManual, customRoute, "#what-changes",
-		"RouteHandlerProvider", "CustomRouteRequest", "CustomRouteResponseWriter")...)
+	symbols = append(symbols, rule(p+"/app.RouteHandlerProvider", ActionManual, customRoute, "#what-changes"))
+	symbols = append(symbols, each("app", ActionKeep, keepRoute, "#routes-and-admission",
+		"CustomRouteRequest", "CustomRouteResponseWriter")...)
+	symbols = append(symbols,
+		rule(p+"/simple.AppManagedKind.CustomRoutes", ActionManual,
+			"Add the map to an `http.ServeMux` with `appadapter.HandleKindRoutes(mux, kind, routes)`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`.", "#routes-and-admission"),
+		rule(p+"/simple.AppConfig.VersionedCustomRoutes", ActionManual,
+			"Add the map to an `http.ServeMux` with `appadapter.HandleVersionedRoutes(mux, group, routes)`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`.", "#routes-and-admission"))
 	symbols = append(symbols, each("k8s", ActionManual, customRoute, "#what-changes",
 		"CustomRouteHandler", "NewCustomRouteHandler", "CustomRouteHandlerConfig")...)
 	symbols = append(symbols, rule(p+"/k8s.CustomRouteCaller", ActionManual, "Use the generated client's route methods, or `resourceclient.CustomRouteClient`.", "#resource-clients"))
-	symbols = append(symbols, each("resource", ActionManual,
-		"Removed: read the call with `routes.RequestFromContext(ctx)`. Its `GetResource()` supplies the parent and secure values.", "#what-changes",
+	symbols = append(symbols, each("resource", ActionKeep,
+		"In a handler that `appadapter.Route` serves, which puts the request info in the context. Elsewhere, read the call with `routes.RequestFromContext(ctx)`.", "#routes-and-admission",
 		"RouteRequestInfo", "WithRouteRequestInfo", "RouteRequestInfoFrom")...)
 
 	// Runners.
@@ -296,6 +320,8 @@ func newAppSDKSource() *source {
 	// Schemas.
 	symbols = append(symbols,
 		symbolMove("/resource.WithPlural", "/resource.WithResource", "#objects-and-metadata"),
+		memberRename("/resource.Schema.Plural", "Resource", "#objects-and-metadata"),
+		memberRename("/resource.SimpleSchema.Plural", "Resource", "#objects-and-metadata"),
 		// v3 widens zeroVal from resource.Object to runtime.Object, which the generated types
 		// and resource.UntypedObject are, so a call moves with its arguments. An argument of
 		// the interface type resource.Object fails to build at the call.
@@ -324,21 +350,38 @@ func newAppSDKSource() *source {
 	symbols = append(symbols, []Rule{
 
 		// Generated app-sdk manifest type associations are not used by Grafana Router.
-		rule(p+"/app/manifestdata.GoTypeAssociator", ActionManual, "Regenerate manifests and use LocalPluginManifest(); Grafana Router does not need Go type associations.", "#manifest-type-associations"),
-		rule(p+"/app/manifestdata.NewGoTypeAssociator", ActionManual, "Use LocalPluginManifest() for registration and generated kind helpers directly.", "#manifest-type-associations"),
+		rule(p+"/app/manifestdata.GoTypeAssociator", ActionManual, "Regenerate manifests and use PluginManifest(); Grafana Router does not need Go type associations.", "#manifest-type-associations"),
+		rule(p+"/app/manifestdata.NewGoTypeAssociator", ActionManual, "Use PluginManifest() for registration and generated kind helpers directly.", "#manifest-type-associations"),
 
 		// Admission.
-		rule(p+"/resource.AdmissionRequest", ActionManual, noAdmission, "#imports"),
-		rule(p+"/resource.ValidatingAdmissionController", ActionManual, noAdmission, "#imports"),
-		rule(p+"/resource.MutatingAdmissionController", ActionManual, noAdmission, "#imports"),
-		rule(p+"/resource.SimpleValidatingAdmissionController", ActionManual, noAdmission, "#imports"),
-		rule(p+"/resource.SimpleMutatingAdmissionController", ActionManual, noAdmission, "#imports"),
+		adapted("/resource.AdmissionRequest", "/plugin/appadapter.AdmissionRequest"),
+		adapted("/resource.MutatingResponse", "/plugin/appadapter.MutatingResponse"),
+		adapted("/app.AdmissionRequest", "/plugin/appadapter.AdmissionRequest"),
+		adapted("/app.MutatingResponse", "/plugin/appadapter.MutatingResponse"),
+		rule(p+"/simple.AppManagedKind.Validator", ActionManual,
+			"Move its `ValidateFunc` to the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.AppManagedKind.Mutator", ActionManual,
+			"Move its `MutateFunc` to the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.Validator", ActionManual,
+			"Set its `ValidateFunc` in the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.Mutator", ActionManual,
+			"Set its `MutateFunc` in the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.KindValidator", ActionManual,
+			"Set the `Validate` method as the `ValidateFunc` of the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.KindMutator", ActionManual,
+			"Set the `Mutate` method as the `MutateFunc` of the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/resource.ValidatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
+		rule(p+"/resource.MutatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
+		rule(p+"/resource.SimpleValidatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
+		rule(p+"/resource.SimpleMutatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
 	}...)
-	symbols = append(symbols, each("resource", ActionManual, noAdmission, "#imports",
+	symbols = append(symbols, each("resource", ActionKeep, keepAdmission, "#routes-and-admission",
 		"AdmissionAction", "AdmissionActionCreate", "AdmissionActionUpdate", "AdmissionActionDelete", "AdmissionActionConnect",
-		"AdmissionUserInfo", "AdmissionError", "MutatingResponse")...)
-	symbols = append(symbols, each("app", ActionManual, noAdmission, "#imports",
-		"AdmissionRequest", "MutatingResponse", "ValidatingAdmissionController", "MutatingAdmissionController")...)
+		"AdmissionUserInfo")...)
+	symbols = append(symbols, rule(p+"/resource.AdmissionError", ActionKeep,
+		"The adapters deny the request with its status code and reason.", "#routes-and-admission"))
+	symbols = append(symbols, each("app", ActionManual, noAdmission, "#routes-and-admission",
+		"ValidatingAdmissionController", "MutatingAdmissionController")...)
 	symbols = append(symbols, each("k8s", ActionManual, noAdmission, "#imports",
 		"NewWebhookServer", "WebhookServer", "WebhookServerConfig", "WebhookHandler", "WebhookHandlerConfig", "ConfigureWebhookHandler",
 		"OpinionatedMutatingAdmissionController", "OpinionatedValidatingAdmissionController", "SimpleAdmissionError", "ManifestRequiresWebhooks")...)

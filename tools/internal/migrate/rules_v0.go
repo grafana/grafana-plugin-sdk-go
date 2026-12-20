@@ -70,7 +70,7 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.DataServiceServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.", moved,
 		"QueryDataHandler", "QueryDataHandlerFunc", "QueryDataRequest",
 		"QueryChunkedDataHandler", "QueryChunkedDataHandlerFunc", "QueryChunkedDataRequest")...)
-	symbols = append(symbols, backend("Use `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)` with Manifest and the handlers set. Use `manifestdata.LocalPluginManifest()` or load plugin.api.json with plugin.LoadPluginManifest or plugin.ReadPluginManifest. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
+	symbols = append(symbols, backend("Use `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)` with Manifest and the handlers set. Use `manifestdata.PluginManifest()` or load plugin.api.json with plugin.LoadPluginManifest or plugin.ReadPluginManifest. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
 		"Serve", "ServeOpts")...)
 	symbols = append(symbols, backend(config, moved, "GrafanaConfig", "GrafanaConfigFromContext", "UserAgent")...)
 	symbols = append(symbols,

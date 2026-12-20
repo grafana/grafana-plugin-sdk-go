@@ -136,5 +136,6 @@ regenerate:
   `UPDATE_GOLDEN=1` and add a rule for any name that went.
 - When a commit renames or removes a public API, or changes behavior a plugin relies on, add a row
   to `docs/migrating/changes.md` in the same commit. Name the commit in a follow-up if it is not
-  known yet.
+  known yet. The page lists only the changes since the latest alpha tag: when one is tagged,
+  remove the rows it includes.
 - Never commit secrets, `.env` files or `.claude/`.

@@ -58,7 +58,7 @@ checks and defaults before construction. It owns `RunOpts.Close`, including
 when `Configure` returns an error.
 Return the partially built options with that error so their registered cleanup runs.
 Use `opts.Run()` when the configuration is already constructed.
-Set `RunOpts.Manifest` to `manifestdata.LocalPluginManifest()` or load `plugin.api.json`
+Set `RunOpts.Manifest` to `manifestdata.PluginManifest()` or load `plugin.api.json`
 with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`. See the
 [manifest guide](../plugin-manifest.md) for plugin ID and group requirements. For an existing app plugin that does not yet ship `plugin.api.json`,
 `plugin.DeriveManifestFromPluginJSON(pluginReader)`
