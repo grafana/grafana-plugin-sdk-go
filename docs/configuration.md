@@ -306,9 +306,15 @@ development authentication bypass, OpenFeature settings and the host toggle list
 The SDK also constructs names for standalone addresses, application settings
 and instance limits. These prefixes do not cause an environment scan.
 
-The default logger reads its initial level at package initialization. Each
-`plugin.Run` applies the resolved level before construction and restores the
-previous level after cleanup. Custom loggers keep their own level.
+`logging.DefaultLogger` and `logging.New()` write to stderr. At startup, the
+SDK checks for Grafana's go-plugin handshake cookie. With the cookie, logs
+use the JSON format Grafana reads and default to debug level. Direct launches,
+including the dev server, use standard slog text and default to info level.
+
+Set `GF_PLUGIN_LOG_LEVEL` to override the initial level. Each `plugin.Run`
+applies the resolved `plugin.log_level` to the default logger and its children
+before construction and restores the previous level after cleanup.
+`logging.New()` captures the level when called. Custom loggers keep their own level.
 
 One `plugin.Run` owns the common settings for the process through cleanup.
 The SDK leaves the OS environment unchanged. In-process hosts calling a constructor

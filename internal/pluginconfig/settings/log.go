@@ -8,6 +8,17 @@ import (
 // LevelTrace is the level below debug used by the plugin log format.
 const LevelTrace = slog.LevelDebug - 4
 
+// Grafana uses the same go-plugin handshake for all plugin types.
+const (
+	GoPluginCookieKey   = "grafana_plugin_type"
+	GoPluginCookieValue = "datasource"
+)
+
+var launchedByGoPlugin = Get(GoPluginCookieKey) == GoPluginCookieValue
+
+// LaunchedByGoPlugin reports whether Grafana's handshake cookie was present at startup.
+func LaunchedByGoPlugin() bool { return launchedByGoPlugin }
+
 var defaultLevel = newDefaultLevel()
 
 func newDefaultLevel() *slog.LevelVar {
@@ -31,13 +42,17 @@ func parseLevel(value string) slog.Level {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "trace":
 		return LevelTrace
+	case "debug":
+		return slog.LevelDebug
 	case "info":
 		return slog.LevelInfo
 	case "warn":
 		return slog.LevelWarn
 	case "error":
 		return slog.LevelError
-	default:
+	}
+	if launchedByGoPlugin {
 		return slog.LevelDebug
 	}
+	return slog.LevelInfo
 }
