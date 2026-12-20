@@ -1,132 +1,85 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QueryChunk, RequestPreset, RequestFile } from './api';
-import { FilePicker } from './Files';
-import { JSONEditor, parseJSON } from './JSONEditor';
-import { StreamHead, Token, TokenHint, TokenSent, pretty, useStoredText, useStream } from './shared';
+import { useEffect, useMemo, useState } from 'react';
+import { CallResult, QueryChunk } from './api';
+import { StreamHead, pretty } from './shared';
 
 // maxRowsShown limits each frame's table. The row count is still the frame's whole length.
 const maxRowsShown = 500;
 
-export function Query({
-  token,
-  defaultRequest,
-  files,
-  preset,
+// QueryResult shows a query's chunks as the plugin sends them, and the frames they make.
+export function QueryResult({
+  chunks,
+  busy,
+  startedAt,
+  result,
+  onCancel,
 }: {
-  token: Token;
-  defaultRequest?: string;
-  files?: RequestFile[];
-  preset?: RequestPreset;
+  chunks: { elapsedMs: number; chunk: QueryChunk }[];
+  busy: boolean;
+  startedAt?: number;
+  result?: CallResult;
+  onCancel: () => void;
 }) {
-  const [request, setRequest] = useStoredText('query.request');
-  useEffect(() => {
-    if (preset) setRequest(preset.text);
-  }, [preset, setRequest]);
-  const { chunks, result, error, busy, startedAt, run, cancel } = useStream<QueryChunk>('/api/query');
   const [selected, setSelected] = useState<number>();
-
   useEffect(() => {
-    if (defaultRequest) {
-      setRequest((v) => v ?? defaultRequest);
-    }
-  }, [defaultRequest, setRequest]);
-
-  const parsed = useMemo(() => parseJSON(request ?? ''), [request]);
-  const canSend = parsed.ok && token.ok;
-  const send = useCallback(() => {
-    if (parsed.ok && token.ok) {
-      setSelected(undefined);
-      run(parsed.value, token.claims);
-    }
-  }, [parsed, token, run]);
-
+    if (busy) setSelected(undefined);
+  }, [busy]);
   const refs = useMemo(() => assemble(chunks.map((c) => c.chunk)), [chunks]);
-  const started = busy || result !== undefined || chunks.length > 0;
-
   return (
-    <section>
-      <h2>Query</h2>
-      <p className="muted">
-        Calls <code>DataService.QueryChunkedData</code>, and shows each chunk as the plugin sends it. Each query's{' '}
-        <code>json</code> is the query model. A time is epoch milliseconds, RFC 3339, or relative, such as{' '}
-        <code>now-1h</code>.
-      </p>
-      <JSONEditor
-        label="QueryChunkedDataRequest"
-        value={request ?? ''}
-        onChange={setRequest}
-        onSubmit={send}
-        onReset={defaultRequest ? () => setRequest(defaultRequest) : undefined}
-        extra={<FilePicker files={files} value={request} onLoad={(f) => setRequest(f.content)} />}
-      />
-      <div className="actions">
-        <button onClick={send} disabled={!canSend}>
-          {busy ? 'Run again' : 'Run query'}
-        </button>
-        <TokenHint token={token} />
+    <>
+      <StreamHead busy={busy} startedAt={startedAt} chunks={chunks.length} result={result} onCancel={onCancel}>
+        {refs.length > 0 && (
+          <span className="muted">
+            {refs.length === 1 ? '1 query' : `${refs.length} queries`},{' '}
+            {refs.reduce((n, r) => n + r.frames.length, 0)} frames
+          </span>
+        )}
+      </StreamHead>
+
+      <h3>Chunks</h3>
+      <div className="scroll">
+        <table className="chunks">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>at</th>
+              <th>refId</th>
+              <th>frameId</th>
+              <th>rows</th>
+              <th>status</th>
+              <th>size</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {chunks.map(({ elapsedMs, chunk }, i) => (
+              <tr
+                key={i}
+                className={['fresh', selected === i && 'selected'].filter(Boolean).join(' ')}
+                onClick={() => setSelected(selected === i ? undefined : i)}
+              >
+                <td>{i + 1}</td>
+                <td>{elapsedMs.toFixed(0)} ms</td>
+                <td>{chunk.refId}</td>
+                <td>{chunk.frameId}</td>
+                <td>{chunkRows(chunk)}</td>
+                <td className={chunk.error || (chunk.status ?? 200) >= 300 ? 'error' : undefined}>
+                  {chunk.status ?? ''} {chunk.error}
+                </td>
+                <td>{chunk.frameBytes ? `${chunk.frameBytes} B ${chunk.format ?? ''}` : ''}</td>
+                <td>
+                  <button className="link">{selected === i ? 'hide' : 'show'}</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      {error && <p className="error">{error}</p>}
-      {started && (
-        <div className="result">
-          <StreamHead busy={busy} startedAt={startedAt} chunks={chunks.length} result={result} onCancel={cancel}>
-            {refs.length > 0 && (
-              <span className="muted">
-                {refs.length === 1 ? '1 query' : `${refs.length} queries`},{' '}
-                {refs.reduce((n, r) => n + r.frames.length, 0)} frames
-              </span>
-            )}
-          </StreamHead>
+      {selected !== undefined && chunks[selected] && <pre className="chunk-json">{pretty(chunks[selected].chunk)}</pre>}
 
-          <h3>Chunks</h3>
-          <div className="scroll">
-            <table className="chunks">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>at</th>
-                  <th>refId</th>
-                  <th>frameId</th>
-                  <th>rows</th>
-                  <th>status</th>
-                  <th>size</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {chunks.map(({ elapsedMs, chunk }, i) => (
-                  <tr
-                    key={i}
-                    className={['fresh', selected === i && 'selected'].filter(Boolean).join(' ')}
-                    onClick={() => setSelected(selected === i ? undefined : i)}
-                  >
-                    <td>{i + 1}</td>
-                    <td>{elapsedMs.toFixed(0)} ms</td>
-                    <td>{chunk.refId}</td>
-                    <td>{chunk.frameId}</td>
-                    <td>{chunkRows(chunk)}</td>
-                    <td className={chunk.error || (chunk.status ?? 200) >= 300 ? 'error' : undefined}>
-                      {chunk.status ?? ''} {chunk.error}
-                    </td>
-                    <td>{chunk.frameBytes ? `${chunk.frameBytes} B ${chunk.format ?? ''}` : ''}</td>
-                    <td>
-                      <button className="link">{selected === i ? 'hide' : 'show'}</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {selected !== undefined && chunks[selected] && (
-            <pre className="chunk-json">{pretty(chunks[selected].chunk)}</pre>
-          )}
-
-          {refs.map((ref) => (
-            <RefView key={ref.refId} result={ref} />
-          ))}
-          {result && <TokenSent result={result} />}
-        </div>
-      )}
-    </section>
+      {refs.map((ref) => (
+        <RefView key={ref.refId} result={ref} />
+      ))}
+    </>
   );
 }
 
@@ -166,7 +119,7 @@ function FrameView({ frame }: { frame: AssembledFrame }) {
         {frame.continues && <span className="muted">continues {frame.continues}</span>}
       </div>
       {frame.undecoded ? (
-        <p className="muted">Arrow frames are not shown: send "format": "JSON".</p>
+        <p className="muted">Arrow frames are not shown.</p>
       ) : (
         <div className="scroll">
           <table className="frame-table">

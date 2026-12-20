@@ -9,15 +9,26 @@ With the dev server, from this directory, as a plugin runs it from its own:
 
 ```sh
 cd testapp
-go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/plugin.api.json
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg
 ```
 
 Then open http://localhost:7700. To debug the app instead, run `dev` without `--run`, and start
 `./pkg` from your editor with the environment `dev` prints. From the root of the repository, add
-`--run ./testapp/pkg --requests ./testapp/testdata/requests`.
+`--run ./testapp/pkg --requests ./testapp/testdata/requests --resources ./testapp/testdata/resources`.
 
 Queries go to `QueryChunkedData` in the direct handlers in [app.go](pkg/testapp/app.go), for
 any parent: widget instances serve only routes, so their queries reach the same handler.
+
+Requests run on the objects in [testdata/resources](testdata/resources/), saved as Grafana would
+store them:
+
+| File | Object |
+| --- | --- |
+| `testapp-app/namespaces/default/app/instance.json` | The app's settings: `endpoint` and `retries`, directly in `spec`, and the `apiToken` secure value, decrypted from `$TESTAPP_API_KEY` (default `dev-key`) with `__decrypted`. Its health says it got the token. |
+| `testapp-app/namespaces/default/app/instance~invalid.json` | The same settings object, `instance`, with `retries: -1`, which fails the check |
+| `testapp-app/namespaces/default/widgets/w1.json` | A v1 widget |
+| `testapp-app/namespaces/default/widgets/w2.json` | A v1alpha1 widget, converted to v1 when a v1 request reads it |
+| `testapp-app.datasource.grafana.app/namespaces/default/datasources/ds1.json` | A data source, with amplitude 10 in `spec.jsonData`, and `ds1~invalid`, with an amplitude below 0 |
 
 Each section of the page can load a request from [testdata/requests](testdata/requests/), one
 folder for each kind of request. Each section starts with its folder's `default`:
@@ -25,11 +36,15 @@ folder for each kind of request. Each section starts with its folder's `default`
 | Folder | Files |
 | --- | --- |
 | `token/` | `default`, an admin; `you`, with your `$USER` as the username; `other-tenant`, in namespace `stacks-2` |
-| `health/` | `default`, with the app's settings object as the resource; `invalid-settings`, whose amplitude fails the check |
-| `query/` | `default`, one wave, scaled by the settings; `slow-and-failing`, three queries whose chunks interleave, one failing and one invalid |
-| `route/` | `default`, hello to `$USER`; `describe-widget`, a route on a widget; `echo-secret`, which sends `$TESTAPP_API_KEY` |
+| `http/` | `default`, the settings' health; `invalid-settings`, the health of `instance~invalid`; `datasource-health`; `query`, one wave, scaled by the data source's settings; `slow-and-failing`, three queries whose chunks interleave, one failing and one invalid; `hello`, to `$USER`; `hello-v0alpha1`, through the rewrite version; `echo-secret`, which sends `$TESTAPP_API_KEY`; `describe-widget` and `describe-converted-widget`, routes on widgets; `settings-route`; `list-widgets`; `widget-v1alpha1`, a widget read at another version |
 | `admission/` | `default`, a create that mutation changes; `invalid-widget`, which validation rejects; `update-widget` |
 | `conversion/` | `default`, from v1alpha1 to v1, and `v1-to-v1alpha1` |
+
+The same paths work on the dev server itself, which answers as Grafana would:
+
+```sh
+curl localhost:7700/apis/testapp-app/v1/namespaces/default/app/instance/health
+```
 
 `echo-secret` shows how a request takes a secret from the environment, so it is never written in a
 file: run `TESTAPP_API_KEY=… go -C ../tools run …`, and the body has
@@ -60,8 +75,8 @@ Three API groups: `testapp-app` for Settings and Widget,
 | Managed route on a kind | [app.go](pkg/testapp/app.go), [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` uses a cached, decoded widget revision. |
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.ext.grafana.app/v1alpha1/echo` returns the message in the body. |
-| Settings | [settings.go](pkg/testapp/settings.go) | The app's settings, `spec.jsonData` of the settings object a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
-| Outbound HTTP | [settings.go](pkg/testapp/settings.go) | Set `spec.jsonData.url` to GET an upstream during a health check. `httpsettings.Options` configures the client from the resource, including basic auth, TLS and custom headers from its decrypted secure values. The integration test uses a local HTTP server. |
+| Settings | [settings.go](pkg/testapp/settings.go) | The app's settings object has its values directly in `spec`, as [settings.cue](kinds/settings.cue) declares: `endpoint`, which is required, and `retries`, 0 or more; a health check checks them. A data source's settings are its `spec.jsonData`, which a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
+| Outbound HTTP | [settings.go](pkg/testapp/settings.go) | Set a data source's `spec.jsonData.url` to GET an upstream during a health check. `httpsettings.Options` configures the client from the resource, including basic auth, TLS and custom headers from its decrypted secure values. The integration test uses a local HTTP server. |
 | Health checks | [app.go](pkg/testapp/app.go) | A `CheckHealth` function that checks the settings, and reports the namespace, the caller and the settings object it checked. |
 | Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. The settings' `amplitude` scales the wave and `unit` is the value field's unit; invalid settings are each query's error. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
@@ -73,7 +88,7 @@ Three API groups: `testapp-app` for Settings and Widget,
 Not in it yet, because v3 does not have them yet: streams (v3 has no stream service), settings objects,
 and resource events.
 
-In the dev server, load the request files to try each feature: for example `query/slow-and-failing`
+In the dev server, load the request files to try each feature: for example `http/slow-and-failing`
 to watch chunks arrive, `admission/default` to see the mutation as a diff, and
 `conversion/default`, then "Convert these back".
 
@@ -110,13 +125,10 @@ Version, build-info, configuration checks and defaults requests skip constructio
 after serving and runners stop or if startup fails. `plugin.RunOpts.ManageInstances` supplies handlers and cleanup together for the widget
 `schema.GroupResource`. Routes, data and resource health all use that registration;
 settings health stays direct because settings are outside the widget scope. The instance manager caches each widget by namespace, group, API version,
-resource, name and RV; the factory decodes the parent once. The describe-widget request
-includes `metadata.resourceVersion`, which the dev server passes through to the plugin.
+resource, name and RV; the factory decodes the parent once. The saved widgets have a
+`metadata.resourceVersion`, which the dev server passes through to the plugin.
 App-level hello and echo routes use the direct handler. Widget instances drain previous requests when their revision changes. Set `idle_timeout` in
 `[plugin.instances.widgets.testapp-app]` to override the five-minute default. See [Instances](../docs/instances.md).
-
-Health and query request files also supply `resourceType: "settings"`, so their
-parent identity is complete when using managed resource handlers.
 
 The v1 manifest also declares [app Settings](kinds/settings.cue). `write-openapi`
 uses Grafana's singleton `app/instance` contract with typed `endpoint` and `retries`

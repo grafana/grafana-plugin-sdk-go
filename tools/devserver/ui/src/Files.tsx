@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Files, RequestFile, RequestKind, getFiles } from './api';
 
-const kinds: RequestKind[] = ['token', 'health', 'query', 'route', 'admission', 'conversion'];
+const kinds: RequestKind[] = ['token', 'http', 'admission', 'conversion'];
 
 // useFiles reads the request files, again whenever the page gets focus, so edits on disk show.
 export function useFiles() {
@@ -110,7 +110,8 @@ export function RequestFiles({ files, error, onRefresh }: { files?: Files; error
                 <code>{k}/</code> ({files.files[k]?.length ?? 0})
               </span>
             ))}
-            . Each holds what that section's editor holds. In JSON strings, <code>{'${{ .Env.NAME }}'}</code> or{' '}
+            . Each holds what that section's editor holds; an <code>http/</code> file is an HTTP request, on the
+            saved resources. In JSON strings, <code>{'${{ .Env.NAME }}'}</code> or{' '}
             <code>{'${{ env `NAME` `default` }}'}</code> takes a value from the dev server's environment when the
             request is sent, so secrets stay out of the files and the browser.
           </p>

@@ -74,34 +74,6 @@ func (g gvk) proto() *pluginproto.GroupVersionKind {
 	return pluginproto.GroupVersionKind_builder{Group: new(g.Group), Version: new(g.Version), Kind: new(g.Kind)}.Build()
 }
 
-// resourceFrom returns the resource of a health check or a query, a Kubernetes object such as an
-// app's or a data source's settings, as the ResourceObject Grafana would send: its group, version
-// and kind from apiVersion and kind, and its namespace, name and resource version from metadata.
-// resourceType supplies the plural API resource name. No object, or null, is no resource.
-func resourceFrom(object jsontext.Value, resourceType string) (*pluginproto.ResourceObject, error) {
-	raw, meta, err := readObject(object)
-	if err != nil {
-		return nil, fmt.Errorf("resource: %w", err)
-	}
-	if raw == nil {
-		return nil, nil
-	}
-	kind := gvk{}.fill(meta)
-	result := pluginproto.ResourceObject_builder{
-		Group:     new(kind.Group),
-		Version:   new(kind.Version),
-		Kind:      new(kind.Kind),
-		Namespace: new(meta.Metadata.Namespace),
-		Name:      new(meta.Metadata.Name),
-		Rv:        new(meta.Metadata.ResourceVersion),
-		Raw:       raw,
-	}.Build()
-	if resourceType != "" {
-		result.SetResource(resourceType)
-	}
-	return result, nil
-}
-
 // rawJSON returns b as JSON: b itself if it is valid JSON, or else a JSON string of it.
 func rawJSON(b []byte) jsontext.Value {
 	if v := jsontext.Value(b); len(b) > 0 && v.IsValid() {

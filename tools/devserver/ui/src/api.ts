@@ -2,14 +2,16 @@
 
 export interface Status {
   pluginAddress: string;
-  // The plugin's gRPC health status, or UNREACHABLE.
+  // The plugin's gRPC health status, NOT_READY when its /readyz says why it is not serving, or
+  // UNREACHABLE.
   state: string;
   error?: string;
+  // Why the plugin is not ready, from its /readyz. It still serves calls.
+  notReady?: string;
 }
 
 export interface Defaults {
-  request: unknown;
-  query: unknown;
+  http: unknown;
   admission: unknown;
   conversion: unknown;
   accessToken: unknown;
@@ -45,14 +47,14 @@ export async function getDefaults(): Promise<Defaults> {
   return readJSON(await fetch('/api/defaults'));
 }
 
-// checkHealth calls the plugin's CheckHealth with request, a CheckHealthRequest
-// in protobuf JSON, and the claims of the access token to send. null sends no token.
-export async function checkHealth(request: unknown, accessToken: unknown | null): Promise<CallResult> {
+// checkHealth checks the plugin as a whole: CheckHealth with no resource, as Grafana calls it
+// without an HTTP request. accessToken is the claims of the token to send; null sends none.
+export async function checkHealth(accessToken: unknown | null): Promise<CallResult> {
   return readJSON(
     await fetch('/api/health', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ request, accessToken }),
+      body: JSON.stringify({ accessToken }),
     })
   );
 }
@@ -69,13 +71,54 @@ export async function collectMetrics(accessToken: unknown | null): Promise<CallR
   );
 }
 
-// StreamEvent is one line of a streaming call (POST /api/query and /api/route): a chunk the
-// plugin sent, or the result, which comes last.
+// StreamEvent is one line of POST /api/http: what the request called, which comes first, a
+// chunk the plugin sent, or the result, which comes last.
 export interface StreamEvent<C> {
   // The time since the call started, in milliseconds.
   elapsedMs: number;
+  call?: CallInfo;
   chunk?: C;
   result?: CallResult;
+}
+
+// HTTPRequest is an HTTP request as Grafana receives it, which the dev server turns into the
+// call Grafana would make. The path is /apis/{group}/{version}/…, with its query string.
+export interface HTTPRequest {
+  method?: string;
+  path: string;
+  headers?: Record<string, string[]>;
+  // A string is sent as it is; any other JSON value is sent encoded, as application/json.
+  body?: unknown;
+  // The object the path names, in place of its saved file: an edit that is not saved.
+  resource?: unknown;
+}
+
+// SavedRef is a saved object a request used.
+export interface SavedRef {
+  file: string;
+  name: string;
+  variant?: string;
+  resourceVersion: string;
+  // The version the object is saved at, when it was converted for the request.
+  convertedFrom?: string;
+}
+
+// CallInfo says what an HTTP request called.
+export interface CallInfo {
+  // health, query or route call the plugin; get and list read saved objects.
+  call: 'health' | 'query' | 'route' | 'get' | 'list';
+  method: string;
+  path: string;
+  group: string;
+  version: string;
+  // The version in the path, when it is a rewrite of version.
+  rewrittenFrom?: string;
+  namespace?: string;
+  resource?: string;
+  kind?: string;
+  // The route, as the manifest declares it.
+  route?: string;
+  objects?: SavedRef[];
 }
 
 // FrameJSON is a data frame in its JSON encoding. A later chunk of a frame has only data.
@@ -101,17 +144,6 @@ export interface QueryChunk {
   // The frame, for JSON frames.
   frame?: FrameJSON;
   frameBytes?: number;
-}
-
-// RouteRequest is what POST /api/route builds a CallRouteRequest from.
-// The path is /apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{route}[?{query}];
-// with a parent, the path names the resource after the namespace.
-export interface RouteRequest {
-  method?: string;
-  path: string;
-  headers?: Record<string, string[]>;
-  parent?: unknown;
-  body?: string;
 }
 
 // RouteChunk is a CallRouteResponse. Only the first chunk has a code and headers.
@@ -214,12 +246,12 @@ export async function call(path: string, request: unknown, accessToken: unknown 
 }
 
 // RequestKind is a subdirectory of the requests directory.
-export type RequestKind = 'token' | 'health' | 'query' | 'route' | 'admission' | 'conversion';
+export type RequestKind = 'token' | 'http' | 'admission' | 'conversion';
 
 // RequestFile is a request file, with its templates as written.
 export interface RequestFile {
   name: string;
-  // The path in the requests directory, such as query/slow.json.
+  // The path in the requests directory, such as http/slow.json.
   path: string;
   content: string;
   // Why the file is not a request of its kind.
@@ -238,18 +270,64 @@ export async function getFiles(): Promise<Files> {
   return readJSON(await fetch('/api/files'));
 }
 
-export type ManifestTester = 'health' | 'query' | 'route' | 'admission' | 'conversion';
+export type ManifestTester = 'http' | 'admission' | 'conversion';
 export interface RequestPreset { text: string; revision: number }
 export interface ManifestEndpoint {
   method: string; path: string; summary?: string; category: string;
   tester?: ManifestTester; reason?: string; request?: unknown;
+  // The resource of the kind the endpoint is on, and its path with {namespace} and {name} to fill in.
+  resource?: string; template?: string;
+}
+export interface ManifestKind {
+  kind: string; resource: string; namespaced: boolean;
+  // The only names its objects can have, such as an app's settings instance.
+  fixedNames?: string[];
 }
 export interface ManifestView {
   problems: { group: string; version: string; path: string; method?: string; reason: string }[];
   server: boolean; runnable: { target: string; description: string }[];
   file: string; exists: boolean; id?: string; name?: string; version?: string; document?: unknown;
-  apis: { group: string; version: string; served: boolean; kinds: string[]; endpoints: ManifestEndpoint[] }[];
+  apis: { group: string; version: string; served: boolean; kinds: ManifestKind[]; endpoints: ManifestEndpoint[] }[];
 }
 export async function getManifest(): Promise<ManifestView> {
   return readJSON(await fetch('/api/manifest'));
+}
+
+// SavedRequest is a request the manifest declares on a saved object.
+export interface SavedRequest {
+  method: string;
+  path: string;
+  // What the request does, such as health or describe.
+  label: string;
+  body?: unknown;
+}
+
+// SavedResource is a file in the resources directory: an object as Grafana would read it from
+// storage, at <group>/namespaces/<namespace>/<resource>/<name>[~variant].json.
+export interface SavedResource {
+  file: string;
+  group: string;
+  namespace?: string;
+  resource: string;
+  name: string;
+  variant?: string;
+  apiVersion?: string;
+  kind?: string;
+  resourceVersion?: string;
+  // Why the file cannot be read as an object.
+  error?: string;
+  requests?: SavedRequest[];
+  // The file as written, when it is valid JSON.
+  content?: unknown;
+}
+
+// Resources is the body of GET /api/resources.
+export interface Resources {
+  dir: string;
+  exists: boolean;
+  resources: SavedResource[];
+}
+
+export async function getResources(): Promise<Resources> {
+  return readJSON(await fetch('/api/resources'));
 }

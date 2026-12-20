@@ -75,7 +75,7 @@ type resourceRef struct {
 }
 
 // CheckHealth checks the settings and optional upstream endpoint, and reports them with the namespace and the caller, so a request's identity and
-// settings are visible from the dev server.
+// settings are visible from the dev server. It says whether the app's settings came with their decrypted apiToken, without showing it.
 func (a *handlers) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	user := "nobody (no access token)"
 	if info, ok := types.AuthInfoFrom(ctx); ok {
@@ -91,6 +91,9 @@ func (a *handlers) CheckHealth(ctx context.Context, req *pluginproto.CheckHealth
 	}
 	status := pluginproto.CheckHealthResponse_HEALTH_STATUS_OK
 	message := fmt.Sprintf("testapp is working, called by %s", user)
+	if _, ok := obj.GetDecryptedSecureValues()["apiToken"]; ok {
+		message += ", with an API token"
+	}
 	if settings, err := readSettings(obj); err != nil {
 		status, message = pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
 	} else {

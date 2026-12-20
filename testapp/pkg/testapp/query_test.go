@@ -104,7 +104,7 @@ func TestQuerySettings(t *testing.T) {
 	}
 
 	t.Run("scale and unit", func(t *testing.T) {
-		chunks := query(settingsObject(`{"amplitude": 10, "unit": "celsius"}`))
+		chunks := query(dataSourceObject(`{"amplitude": 10, "unit": "celsius"}`))
 		require.Len(t, chunks, 2)
 		var frame data.Frame
 		require.NoError(t, json.Unmarshal(chunks[0].GetFrame(), &frame))
@@ -118,7 +118,7 @@ func TestQuerySettings(t *testing.T) {
 	})
 
 	t.Run("invalid settings are each query's error", func(t *testing.T) {
-		chunks := query(settingsObject(`{"amplitude": -1}`))
+		chunks := query(dataSourceObject(`{"amplitude": -1}`))
 		require.Len(t, chunks, 2)
 		for _, chunk := range chunks {
 			require.EqualValues(t, http.StatusBadRequest, chunk.GetStatus())
@@ -127,8 +127,8 @@ func TestQuerySettings(t *testing.T) {
 	})
 }
 
-// New registers the query handler directly, so queries reach it for any parent: the
-// settings, and widgets, whose instances serve routes but not queries.
+// New registers the query handler directly, so queries reach it for any parent: a data
+// source, and widgets, whose instances serve routes but not queries.
 func TestQueryChunkedDataForEachParent(t *testing.T) {
 	c := serve(t)
 	widget := pluginproto.ResourceObject_builder{
@@ -136,7 +136,7 @@ func TestQueryChunkedDataForEachParent(t *testing.T) {
 		Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
 		Raw: []byte(`{"spec":{"title":"Gizmo","size":"large"}}`),
 	}.Build()
-	for _, parent := range []*pluginproto.ResourceObject{settingsObject(`{"amplitude": 2}`), widget} {
+	for _, parent := range []*pluginproto.ResourceObject{dataSourceObject(`{"amplitude": 2}`), widget} {
 		stream, err := c.data.QueryChunkedData(t.Context(), pluginproto.QueryChunkedDataRequest_builder{
 			Resource: parent,
 			Queries:  []*pluginproto.DataQuery{pluginproto.DataQuery_builder{RefId: new("A"), Json: []byte(`{"chunks": 1, "rows": 1}`)}.Build()},

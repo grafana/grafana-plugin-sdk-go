@@ -2,7 +2,7 @@
 
 Run a plugin from your editor, under a debugger, and send it requests without a Grafana.
 
-Status: in progress (health check, metrics, queries, routes, admission, conversion, request files) · Last updated: 2026-12-10
+Status: in progress (saved resources and HTTP requests, health check, metrics, queries, routes, admission, conversion, request files) · Last updated: 2026-12-20
 
 ## Goal
 
@@ -10,7 +10,8 @@ A plugin developer opens their plugin in an editor, presses "debug", and gets:
 
 - a breakpoint hit on the first request, in their own process, with no attach step;
 - a page in the browser that lists what the plugin serves (kinds, routes, health, metrics, queries)
-  and sends requests to it;
+  and sends it the HTTP requests Grafana would turn into calls to the plugin, against objects saved
+  as files;
 - an access token they write themselves, as JSON, to call the plugin as any identity in any
   namespace;
 - later, a log of every call, with the request, the response, the status and the time it took.
@@ -32,18 +33,25 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Authentication | Insecure. The plugin runs with `GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true`, so it reads a token's claims without checking its signature, audience or namespace. The UI edits the token's claims as JSON, and the dev server signs them as given with an ES256 key it creates at startup (the plugin still checks the JWT type and expiry). Sending no token is an option. |
 | Manifest discovery | Deferred. `DiscoveryService.ListManifests` comes later; until then the dev server needs no manifest. |
 | First features | The health check (`HealthService.CheckHealth`), then metrics (`CollectMetrics`), then queries (`DataService.QueryChunkedData`) and routes (`RouteService.CallRoute`), then admission (`AdmissionService.AdmissionReview`) and conversion (`ConversionService.ConvertObjects`). |
+| Requests are HTTP | Grafana calls a plugin's health check, queries and routes because of an HTTP request to `/apis/…`, and reads the object the request names from storage first. The dev server does the same: a request is the method, path, headers and body Grafana receives, and the object comes from a file in `testdata/resources`. It answers `/apis/…` itself, as Grafana would, and the page sends the same requests. Only metrics and the health check of the plugin as a whole have no HTTP request, and the page calls them directly. |
+| Saved resources | `testdata/resources/<group>/namespaces/<namespace>/<resource>/<name>.json`, or `<group>/<resource>/<name>.json` for a cluster-scoped kind: one object per file, as Grafana reads it from storage, at any served version. The dev server never writes them. A request that would store an object (create, update, patch, delete) answers that the dev server does not store objects. |
+| Variants | A name can end in `~<variant>`, in the file name and the path: `app/instance~invalid.json` is read for `…/app/instance~invalid/health`. No Kubernetes name contains `~`, and a URL path needs no escaping for it. The dev server removes the variant before it calls the plugin, which sees the name `instance`. So a kind with one fixed name, such as an app's `Settings`, can have several saved objects to try. |
+| Admission and conversion | Stay calls in the shape of their gRPC request, in `requests/admission` and `requests/conversion`. They carry their objects in the request, and name no stored parent. |
 | Streaming | Queries and routes stream their responses. The dev server writes each chunk to the browser as newline-delimited JSON as soon as it arrives, so the UI shows chunks as the plugin sends them. Closing the request cancels the call to the plugin. |
-| Friendly request shapes | Health checks, queries, routes, admission and conversion take JSON shaped for people, not raw protobuf JSON: objects and query models are JSON rather than base64, times can be relative (`now-1h`), a route is the method and URL path Grafana would pass, with the parent resource as JSON, and the dev server reads the group, version, namespace and resource from the path, kinds default to the objects' `apiVersion` and `kind`, and a health check's or query's resource is the object, whose identity the dev server reads from its metadata. |
+| Friendly request shapes | Admission and conversion take JSON shaped for people, not raw protobuf JSON: objects are JSON rather than base64, and kinds default to the objects' `apiVersion` and `kind`. HTTP requests take a body as a JSON value or a string, and a query's times can be relative (`now-1h`, `now-7d`). |
 | UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
-| Request files | A plugin keeps requests in files, in `testdata/requests` (`--requests`), one folder per kind: `token`, `health`, `query`, `route`, `admission`, `conversion`. A file holds what that section's editor holds, so it can be copied from the page, and each section can load one. A section starts with the file named `default`. `testdata` because the go tool ignores it and tests can read it, which a later harness needs. |
+| Test where listed | The API tab tests each endpoint in its row, one open at a time: it shows the request and the saved object it names, picked per kind, and the result below. An edited object is sent with the request (`resource` in `POST /api/http`), never saved, so the files stay what tests and teammates read. The access token has a tab of its own, since every call sends it. |
+| Request files | A plugin keeps requests in files, in `testdata/requests` (`--requests`), one folder per kind: `token`, `http`, `admission`, `conversion`. A token, admission or conversion file holds what that editor holds, and the editor can load one; it starts with the file named `default`. An `http` file is an HTTP request on the plugin's API, as the API tab sends it; the page does not load them, and the test app's test sends each one. Saved resources are in `testdata/resources` (`--resources`). `testdata` because the go tool ignores it and tests can read it, which a later harness needs. |
 | Templates | JSON string values in a request or in the token claims are Go templates with `${{ }}` delimiters, filled from the dev server's environment: `${{ .Env.API_KEY }}`, or ``${{ env `NAME` `default` }}``. The delimiters leave Prometheus legend formats (`{{instance}}`) and Grafana variables (`${var}`) alone. The dev server renders them when it sends a request, whether it came from a file or was typed in the page, so secrets stay in the environment: not in the files, the browser or its `localStorage`. Only strings are templates, so a value is never JSON-escaped by hand, and numbers stay numbers. |
 | Default ports | `localhost:7700` for the dev server, `localhost:7701` for the plugin's gRPC address and `localhost:7702` for its admin address. |
 
 ## Non-goals
 
-- **Not an API server.** The dev server does not serve `/apis` or store resources. A plugin whose
-  runnables call Grafana's APIs points at a real Grafana with the `GF_API_ACCESS_*` variables, as it
-  does in server mode today.
+- **Not an API server.** The dev server answers the `/apis` requests that Grafana passes to the
+  plugin, and reads objects from files, but it stores nothing and serves no API it does not pass to
+  the plugin: no create, update, patch, delete or watch. A plugin whose runnables call Grafana's
+  APIs points at a real Grafana with the `GF_API_ACCESS_*` variables, as it does in server mode
+  today.
 - **Not a frontend host.** It does not load the plugin's frontend.
 - **No hot reload of the plugin.** Restarting the plugin is the editor's job. The dev server
   reconnects when the plugin comes back.
@@ -88,7 +96,7 @@ Or let `dev` start the plugin, when no debugger is needed. In this repository, t
 
 ```sh
 cd testapp
-go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg --manifest ./pkg/plugin.api.json
+go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg
 ```
 
 In a plugin's own directory:
@@ -97,7 +105,7 @@ In a plugin's own directory:
 grafana-plugin-sdk dev --run ./pkg               # arguments after -- go to the plugin
 ```
 
-`--run`, `--manifest` and `--requests` are relative to the directory `dev` was started from. That is the shell's `PWD`, because
+`--run`, `--manifest`, `--requests` and `--resources` are relative to the directory `dev` was started from. That is the shell's `PWD`, because
 `go -C tools run …` changes the working directory before `dev` starts but leaves `PWD` as it was.
 
 `--run` builds the main package with `go build` into a temporary directory, and runs it with those
@@ -116,22 +124,24 @@ The UI uses a JSON API, which also works with `curl`. Every response, the UI's f
 
 | Method and path | Does |
 | --- | --- |
-| `GET /api/status` | Whether the plugin is reachable, and its gRPC health status |
+| `GET /api/status` | Whether the plugin is reachable, and its gRPC health status. When that is `NOT_SERVING`, the reason from the plugin's `/readyz` on its admin address, as `NOT_READY`: the plugin still serves calls, but Grafana would wait for it |
 | `GET /api/manifest` | The selected plugin.api.json and its capabilities, read on each request |
 | `GET /api/files` | The request files, by kind, each with its text and, if it is not a valid request of its kind, why |
-| `GET /api/defaults` | Sample requests for health, queries, admission and conversion, and access token claims |
-| `POST /api/health` | `HealthService.CheckHealth` |
+| `GET /api/resources` | The saved resources, each with its file, identity and revision, why it cannot be read, and the requests the manifest declares on it |
+| `GET /api/defaults` | Sample requests for HTTP, admission and conversion, and access token claims |
+| `POST /api/http` | An HTTP request, resolved as `/apis` resolves it, streamed with what it called |
+| `POST /api/health` | `HealthService.CheckHealth` for the plugin as a whole, with no resource |
 | `POST /api/metrics` | `MetricsService.CollectMetrics` |
 | `POST /api/admission` | `AdmissionService.AdmissionReview` |
 | `POST /api/conversion` | `ConversionService.ConvertObjects` |
-| `POST /api/query` | `DataService.QueryChunkedData`, streamed |
-| `POST /api/route` | `RouteService.CallRoute`, streamed |
+| `/apis/…` | The request Grafana would get, answered as Grafana would (see [HTTP requests](#http-requests)) |
 
 The `POST` endpoints take `{"request": <the request message as protobuf JSON>, "accessToken": <claims>}`.
 A missing `request` is the empty message, and a missing or `null` `accessToken` sends no token.
 They answer with the gRPC code and message, the duration and the token sent, plus:
 
 - health: the response as protobuf JSON, and `json_details` decoded when it is JSON;
+- HTTP: a stream (below), whose first line says what the request called;
 - metrics: the Prometheus text as `text`, rather than base64 bytes in the response;
 - admission and conversion: the response with its objects decoded, and the kind, target and
   namespace that were sent (see below).
@@ -161,36 +171,112 @@ warnings, or the error:
               "metadata": {"name": "w1", "namespace": "default"}, "spec": {"size": 42}}]}
 ```
 
+### HTTP requests
+
+A request is what Grafana receives: a method, a path with its query string, headers and a body.
+The body is a JSON value, sent encoded with `Content-Type: application/json` unless the headers
+set one, or a string, sent as it is. The dev server reads the group, version and namespace from
+the path, looks the version up in the plugin manifest, and makes the call Grafana would make:
+
+| Request | Call | Saved object |
+| --- | --- | --- |
+| `GET …/{resource}/{name}/health`, on a kind that declares `health` | `CheckHealth` | The object, as the request's resource |
+| `POST …/{resource}/{name}/query`, on a kind that declares `query` | `QueryChunkedData` | The object, such as a data source. The body is Grafana's query request, `{"from", "to", "queries": [{"refId", …the query model}]}` |
+| `…/{resource}/{name}/{route}` | `CallRoute` on a route the kind declares, or any path below `resources` of an app's or a data source's settings, which Grafana sends to the plugin as v0 sent `CallResource` | The object, as the route's parent |
+| `…/{route}` | `CallRoute` on a route the version declares | None |
+| `GET …/{resource}/{name}` and `GET …/{resource}` | None, or `ConvertObjects` | The object, or a list of the objects in the namespace, without variants |
+| `POST`, `PUT`, `PATCH` or `DELETE` on a kind's objects | None | 405: the dev server does not store objects |
+
+A path the manifest does not declare is a 404, as in Grafana, and a route Grafana's proxy runs
+(`x-grafana-proxy`) is a 501. A version declared as a `rewrite` of another is sent as its target.
+
+Saved objects are read when they are needed, so edits apply to the next request. A saved object
+at another version of its kind than the request's is converted first, with `ConvertObjects`, as the
+API server converts a stored object. The plugin gets the object's revision from
+`metadata.resourceVersion`, or, without one, a hash of the file. So editing a file changes the
+revision, and a plugin that keeps an instance for each revision builds a new one. The object it
+gets has the name, namespace and revision its file leaves to its path, as a stored object does.
+
+`/apis/…` answers as Grafana does: a health check with a `HealthCheckResult`, a query with a
+`QueryDataResponse` that joins the chunks of each frame, a route with the plugin's status, headers
+and body, streamed, an object or a list as JSON, and an error as a Kubernetes `Status`. It sends the
+access token in `token/default.json`, or the default claims. `curl` can call it:
+
+```sh
+curl localhost:7700/apis/testapp-app/v1/namespaces/default/app/instance/health
+```
+
+`POST /api/http` takes `{"request": <the request>, "accessToken": <claims>}`, as the other calls
+do, and answers with a stream. The request can also have a `resource`: the object the path names,
+in place of its saved file, which is how the page sends an edited object without saving it. Its first line says what the request called:
+`{"elapsedMs": …, "call": {"call": "health" | "query" | "route" | "get" | "list", …}}`, with the
+group, version, namespace, the saved object's file, name, variant and revision, and the version it
+was converted from. Then come the chunks of a query or a route, and a last line with the result,
+which for a health check or a read holds the response. A request that cannot be resolved is a 4xx
+or 5xx with the error and the `Status`.
+
 ### Plugin manifest
 
-`--manifest` defaults to `src/plugin.api.json`. The capabilities panel lists API groups, versions,
-kinds and published endpoints, plus the server flag and background task targets and descriptions,
-with the original document available below. Manifests with `server: false` have no endpoint Test buttons. Refresh reads the file
-again. A missing file or fatal manifest error is shown in the panel and does not prevent other debugging.
-Invalid individual routes are omitted and listed under Skipped routes; valid endpoints retain their testers.
-The dev server never derives or rewrites the manifest.
+`--manifest` defaults to `src/plugin.api.json`, or, if that does not exist, `plugin.api.json` in
+the `--run` package, as in a backend-only plugin such as the test app. The API tab lists API groups,
+versions and kinds, the endpoints the plugin answers, the server flag, and background task targets
+and descriptions, with the original document available below. Refresh reads the file again. A
+missing file or fatal manifest error is shown in the tab and does not prevent other debugging.
+Invalid individual routes are omitted and listed under Skipped routes; valid endpoints are still
+listed. The dev server never derives or rewrites the manifest.
 
-Test buttons open the health, query, route, admission or conversion editor with a sample request.
-Fill in the resource's spec and request parameters before sending. CRUD, search, access and proxy
-operations have no test button: they require the external API server or Grafana's proxy. CONNECT
-admission is also informational because the plugin protocol does not support it.
+`/api/manifest` describes every published endpoint, and marks the ones the dev server can call
+with a tester: health, query, custom and resource routes, reads of a kind's objects (from files),
+admission and conversion. The page lists only those. Writes, search, access and proxy operations
+need the external API server or Grafana's proxy, and CONNECT admission is not in the plugin
+protocol. A manifest with `server: false` has no testers, so the page lists no endpoints for it.
 
 ### Request files
 
 ```
-testdata/requests/
-  token/viewer.json         access token claims
-  health/default.json       the request of POST /api/health
-  query/slow.json           … of POST /api/query
-  route/default.json        … of POST /api/route
-  admission/create.json     … of POST /api/admission
-  conversion/to-v1.json     … of POST /api/conversion
+testdata/
+  resources/
+    example-app/namespaces/default/app/instance.json            an app's settings
+    example-app/namespaces/default/app/instance~invalid.json    the same name, another variant
+    example-app/namespaces/default/widgets/w1.json              an object of a kind
+  requests/
+    token/viewer.json         access token claims
+    http/default.json         the request of POST /api/http, and of /apis
+    admission/create.json     … of POST /api/admission
+    conversion/to-v1.json     … of POST /api/conversion
 ```
 
-`GET /api/files` reads them on each call, so edits show without a restart; the page reads them
-again when it gets focus. Each file is checked as its endpoint reads it (unknown fields are
-errors), without rendering its templates, and a file that fails is listed with the reason. The
-templates are served as written.
+`GET /api/files` and `GET /api/resources` read them on each call, so edits show without a
+restart; the page reads them again when it gets focus. Each request file is checked as its
+endpoint reads it (unknown fields are errors), without rendering its templates, and a file that
+fails is listed with the reason. The templates are served as written. A saved resource must be a
+JSON object whose `apiVersion` names its folder's group, with a `kind`. Its `metadata.name`, if set,
+is the file's name without the variant, and its `metadata.namespace`, if set, is its folder's.
+Saved resources are not templates, except for decrypted secure values.
+
+Grafana keeps an object's secure values in its secret store: the stored object names each one
+(`"secure": {"apiToken": {"name": "…"}}`), and Grafana sends the plugin the decrypted values with
+the calls that carry the object. A saved resource gives a secure value's decrypted value in a
+`__decrypted` field, a template, so a secret can come from the environment:
+
+```json
+"secure": {
+  "apiToken": {"name": "example-api-token", "__decrypted": "${{ env `EXAMPLE_API_TOKEN` `dev-token` }}"}
+}
+```
+
+The dev server removes `__decrypted` from the object, as storage has it, and sends the rendered
+values as the resource's `decrypted_secure_values` with health, query and route calls. Reads of
+the object (`GET`) answer without them. A template that names an unset variable without a default
+fails the call.
+
+An HTTP request file:
+
+```json
+{"method": "POST",
+ "path": "/apis/example-app.datasource.grafana.app/v0alpha1/namespaces/default/datasources/ds1/query",
+ "body": {"from": "now-1h", "to": "now", "queries": [{"refId": "A"}]}}
+```
 
 A template has `.Env.NAME`, which fails if `NAME` is not set, `env "NAME"` and `env "NAME"
 "default"`, and `base64`, for basic authentication:
@@ -203,54 +289,23 @@ A template has `.Env.NAME`, which fails if `NAME` is not set, `env "NAME"` and `
 
 A missing variable fails the call with a 400 that names it and the JSON path of the string,
 before anything is sent. Inside a JSON string, quote template strings with backquotes, or escape
-the double quotes. A route's `body` is one string, so a value rendered into a JSON body is not
-escaped for it.
+the double quotes. In a body given as a JSON value, each string is rendered on its own and stays a
+JSON string; a body given as a string is rendered as one string, so a value rendered into it is not
+escaped for JSON.
 
 The streaming endpoints answer with `application/x-ndjson`: one line per message from the plugin,
 `{"elapsedMs": …, "chunk": …}`, and a last line `{"elapsedMs": …, "result": …}` with the gRPC code,
 the number of chunks and the token sent.
 
-A query request has the fields of `QueryChunkedDataRequest` in protobuf JSON, with three changes.
-`resource` is the object itself (below). A query's `json` is the query model as JSON. Its `timeRange` is `{"from", "to"}`, each epoch
-milliseconds, RFC 3339, `now` or `now` plus or minus a Go duration. `format` is `JSON`, `ARROW` or
-empty. Each chunk is reported with its ref ID, frame ID, status, error and size, and its frame
-decoded when it is JSON:
+A query's `from` and `to` are epoch milliseconds, RFC 3339, `now`, or `now` plus or minus a
+number of seconds, minutes, hours, days or weeks (`now-30s`, `now-7d`), as Grafana's are; they
+default to the last six hours. A query can set its own `timeRange` with the same `from` and `to`.
+Each query is sent whole as the query model, with its `refId`, `queryType`, `maxDataPoints` and
+`intervalMs`. The dev server asks for JSON frames. Each chunk is reported with its ref ID, frame
+ID, status, error and size, and its frame.
 
-```json
-{"resource": {"metadata": {"namespace": "default"}}, "format": "JSON",
- "queries": [{"refId": "A", "timeRange": {"from": "now-1h", "to": "now"}, "json": {"chunks": 5}}]}
-```
-
-A health check request is `{"resource", "headers"}`. Without `resource` it checks the plugin as a
-whole.
-
-The `resource` of a health check or a query is a Kubernetes object, such as an app's or a data
-source's settings as Grafana reads them from storage. The dev server fills in the whole
-`ResourceObject` from it: the group, version and kind from `apiVersion` and `kind`, the namespace,
-name and resource version from `metadata`, and `raw` from the object itself. So
-`{"metadata": {"namespace": "default"}}` is the shortest:
-
-```json
-{"resource": {"apiVersion": "example.grafana.app/v1", "kind": "DataSource",
-              "metadata": {"name": "ds1", "namespace": "default", "resourceVersion": "7"},
-              "spec": {"jsonData": {"url": "http://localhost:9090"}}}}
-```
-
-A route request is the HTTP request Grafana would pass: the method, the path
-`/apis/{group}/{version}[/namespaces/{namespace}][/{resource}/{name}]/{route}[?{query}]`, headers
-and a body. The dev server reads the group, version and namespace from the path:
-
-```json
-{"method": "GET", "path": "/apis/testapp.ext.grafana.app/v1/namespaces/default/widgets/w1/describe",
- "parent": {"apiVersion": "testapp.ext.grafana.app/v1", "kind": "Widget", …},
- "headers": {"Accept": ["application/json"]}, "body": ""}
-```
-
-`parent` makes the call a route on a resource, which the path names after the namespace. It is the
-resource the host would pass, as Grafana reads it from storage; `{}` sends the resource's name
-without its object. Each chunk
-has the HTTP code and headers (first chunk only) and the body, as text or, if it is not UTF-8,
-base64.
+A route's chunks have the HTTP code and headers (first chunk only) and the body, as text or, if it
+is not UTF-8, base64.
 
 Metrics are process-wide. In Grafana, `CollectMetrics` needs a token for all namespaces
 (`"namespace": "*"`); with authentication skipped, any token or none works.
@@ -271,24 +326,43 @@ The default claims are shaped like a token from Grafana's token exchange for a u
 
 ### UI
 
-Two tabs share the plugin status: **API** lists manifest capabilities, and **Handlers** holds the
-access token, request editors, metrics and request files. API Test buttons switch to Handlers and
-focus the matching editor. Switching tabs preserves editor contents and results.
+Three tabs share the plugin status, polled every two seconds: the plugin's address and health
+status, or NOT READY with the reason from its `/readyz`. Switching tabs keeps editor contents and
+results. The URL holds the tab (`?tab=`) and the open endpoint (`?endpoint=GET /apis/…`), so a
+reload or a link opens the same view.
 
-The Handlers tab includes:
+**API** lists the endpoints of the manifest that the plugin answers, and tests them where they are
+listed. CRUD, which the API server serves, and proxy routes, which Grafana runs, are left out, so
+every endpoint listed can be opened and tested:
 
-- **Status:** the plugin's address and health status, polled every two seconds.
-- **Access token:** a JSON editor for the claims, used by every call, with a "Send a token" switch
-  and a reset to the defaults. Editors show parse errors as you type.
-- **Health check:** a JSON editor for the request; ⌘/Ctrl+Enter sends. The result shows the gRPC
-  code, the health status, the message, the details, the full response and the token that was sent.
-- **Query:** a JSON editor for the request. While the query runs, a table gets a row for each chunk
-  as it arrives (time, ref ID, frame ID, rows, status, size; click a row for its JSON), and each
-  frame's table grows as its chunks are joined, with the errors of each ref ID. Cancel stops the
-  call.
-- **Route:** a form for the method and the path with its query string, a "Parent" toggle with the
-  parent resource as JSON, headers and a body. The result has the HTTP code, headers and body
-  (pretty-printed when it is JSON), and the chunks as they arrive.
+- Endpoints are listed by group, then by resource, across the group's versions; routes on no
+  resource come last. Above each resource's endpoints, a menu picks the saved object they use,
+  such as `instance` or `instance~invalid` for an app's settings. It lists the resource's saved
+  objects at any version, and for a kind with fixed names only those names. Admission and
+  conversion are listed under their kind's resource.
+- Clicking an endpoint opens it, and closes the one open before: it shows what Send sends to
+  the row's path, with the picked object's namespace and name: the picked object, as its file
+  holds it; the headers; and the body, for POST. Each editor is as tall as its content. The object
+  and the headers can be edited. An edited object is sent with the request, in place of its file,
+  and is not saved. The result shows below it, without leaving the tab.
+- The result first says what the request called: the gRPC call, and the object's file, name,
+  variant, revision and the version it was converted from. Then it shows what that call returns:
+  - a health check: the gRPC code, the health status, the message, the details, the full response;
+  - a query: while it runs, a table gets a row for each chunk as it arrives (time, ref ID, frame
+    ID, rows, status, size; click a row for its JSON), and each frame's table grows as its chunks
+    are joined, with the errors of each ref ID;
+  - a route: the HTTP code, headers and body (pretty-printed when it is JSON), and the chunks as
+    they arrive;
+  - a read: the object or the list.
+
+  Cancel stops a streaming call. Each result shows the token that was sent.
+- Admission and conversion endpoints open an editor for the request the test sends, and show the
+  result below it.
+- **Saved resources** lists the files in `testdata/resources`, with each one's kind, version and
+  revision, and the files that cannot be read and why.
+
+**Handlers** calls the services that have no HTTP request:
+
 - **Admission:** a JSON editor for the request. The result shows whether the object is allowed, the
   kind sent, the warnings, the error with its causes, and a diff of the mutated object against the
   one sent. "Put it in the request" replaces the object with the mutated one.
@@ -298,18 +372,24 @@ The Handlers tab includes:
 
   Diffs compare the objects as JSON with sorted keys, so the order a plugin writes keys in does not
   show as a change.
-- **Metrics:** collects once or every five seconds, with a filter on the lines and counts of
+- **Metrics:** collected once or every five seconds, with a filter on the lines and counts of
   metrics and lines.
+- **Request files:** the directories, how many files each folder has, and the files that fail.
 
-Each section has a menu of its kind's request files, and the access token has one for the token
-files. The menu shows the file the editor holds, such as `query/default.json`, and marks it
-"(edited)" once the editor changes. A section starts with the file named `default` in its folder, if there is one,
-and "Reset" goes back to it; without one it starts with the dev server's default. Files that are not valid requests are listed but cannot be loaded. The route form
-fills in from a route file, and "Copy as JSON" copies the form as one. A "Request files" section
-shows the directory, how many files each folder has, and the files that fail.
+**Access token** holds a JSON editor for the claims every call sends, from every tab, with a "Send
+a token" switch, a menu of the token files, and a reset to the default. "Check health" sends the
+token with a health check of the plugin as a whole, and shows the result.
 
-The editors, the route form and the metrics filter are kept in `localStorage`, so a reload keeps
-them, and a kept value wins over the `default` file. They keep templates as written, never their values.
+The admission, conversion and token editors have a menu of their kind's request files. The menu
+shows the file the editor holds, such as `admission/default.json`, and marks it "(edited)" once the
+editor changes. An editor starts with the file named `default` in its folder, if there is one, and
+"Reset" goes back to it; without one it starts with the dev server's default. Files that are not
+valid requests are listed but cannot be loaded. Files in `http/` are not loaded by the page; they
+are examples of the requests the API tab sends, and the test app's test sends each one.
+
+The admission, conversion and token editors and the metrics filter are kept in `localStorage`, so a reload keeps
+them, and a kept value wins over the `default` file. They keep templates as written, never their
+values.
 
 Working on the UI:
 
@@ -357,9 +437,11 @@ configuration. Until then, standalone mode is the only way to debug a plugin ins
 - [x] The UI: status and health check.
 - [x] Metrics: `POST /api/metrics` and the Metrics section; the token editor is shared by all calls.
 - [ ] A CI check that `tools/devserver/ui/dist` matches the sources, and a mage target that builds it.
-- [x] Queries: `POST /api/query`, streamed, and the Query section, which shows chunks as they arrive.
+- [x] Queries, streamed, with chunks shown as they arrive.
   The SDK serves `QueryChunkedData` for an App that implements `pluginproto.DataServiceServer`.
-- [x] Routes: `POST /api/route`, streamed, and the Route section.
+- [x] Routes, streamed.
+- [x] HTTP requests against saved resources: `/apis/…` and `POST /api/http` in place of the
+  health, query and route editors, with `testdata/resources` and `~` variants.
 - [x] Admission and conversion: `POST /api/admission` and `POST /api/conversion`, and their sections.
   They showed that `appadapter` dropped the status code and reason of a `resource.AdmissionError`;
   it now sends them in the `StatusResult`.

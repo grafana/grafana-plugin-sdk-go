@@ -1,0 +1,6 @@
+{
+  "apiVersion": "testapp-app/v1",
+  "kind": "Widget",
+  "metadata": {"name": "w1", "namespace": "default", "resourceVersion": "1"},
+  "spec": {"title": "Gizmo", "size": "large", "tags": ["blue", "round"]}
+}

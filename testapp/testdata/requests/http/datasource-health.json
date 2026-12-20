@@ -1,0 +1,4 @@
+{
+  "method": "GET",
+  "path": "/apis/testapp-app.datasource.grafana.app/v0alpha1/namespaces/default/datasources/ds1/health"
+}

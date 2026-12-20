@@ -1,40 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { setURLParam, urlParam } from './url';
 import { Capabilities } from './Capabilities';
 import { Admission } from './Admission';
-import { CallResult, Defaults, ManifestEndpoint, ManifestTester, RequestPreset, RequestFile, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
+import { Defaults, Status, checkHealth, collectMetrics, getDefaults, getStatus } from './api';
 import { Conversion } from './Conversion';
 import { FilePicker, RequestFiles, defaultFile, useFiles } from './Files';
 import { JSONEditor, parseJSON } from './JSONEditor';
-import { Query } from './Query';
-import { Route } from './Route';
+import { HealthResult } from './HTTPResult';
 import { ResultHead, Token, TokenHint, TokenSent, pretty, useCall, useStoredFlag, useStoredText } from './shared';
 
 const statusPollInterval = 2000;
 const metricsRefreshInterval = 5000;
 
+const tabs = ['api', 'handlers', 'token'] as const;
+type Tab = (typeof tabs)[number];
+const tabNames: Record<Tab, string> = { api: 'API', handlers: 'Handlers', token: 'Access token' };
+
 export function App() {
   const status = useStatus();
-  const [tab, setTab] = useState<'api' | 'handlers'>('api');
-  const [selection, setSelection] = useState<{ tester: ManifestTester; preset: RequestPreset }>();
-  const selectCapability = (endpoint: ManifestEndpoint) => {
-    const tester = endpoint.tester;
-    if (!tester) return;
-    setTab('handlers');
-    setSelection((previous) => ({
-      tester,
-      preset: { text: pretty(endpoint.request), revision: (previous?.preset.revision ?? 0) + 1 },
-    }));
+  const [tab, setTabState] = useState<Tab>(() => {
+    const t = urlParam('tab');
+    return tabs.find((name) => name === t) ?? 'api';
+  });
+  const setTab = (name: Tab) => {
+    setTabState(name);
+    setURLParam('tab', name === 'api' ? undefined : name);
   };
-  useEffect(() => {
-    if (!selection) return;
-    const editor = document.getElementById(`tester-${selection.tester}`);
-    editor?.focus({ preventScroll: true });
-    editor?.scrollIntoView({ behavior: 'smooth' });
-  }, [selection]);
 
   const [defaults, setDefaults] = useState<{
-    request: string;
-    query: string;
     admission: string;
     conversion: string;
     accessToken: string;
@@ -48,8 +41,6 @@ export function App() {
     getDefaults()
       .then((d: Defaults) =>
         setDefaults({
-          request: pretty(d.request),
-          query: pretty(d.query),
           admission: pretty(d.admission),
           conversion: pretty(d.conversion),
           accessToken: pretty(d.accessToken),
@@ -67,9 +58,6 @@ export function App() {
     const f = files.files?.files;
     return {
       accessToken: defaultFile(f?.token) ?? defaults.accessToken,
-      request: defaultFile(f?.health) ?? defaults.request,
-      query: defaultFile(f?.query) ?? defaults.query,
-      route: defaultFile(f?.route) ?? null,
       admission: defaultFile(f?.admission) ?? defaults.admission,
       conversion: defaultFile(f?.conversion) ?? defaults.conversion,
     };
@@ -93,8 +81,9 @@ export function App() {
         <StatusBadge status={status} />
       </header>
       {status?.state === 'UNREACHABLE' && <StartHint status={status} />}
+      {status?.notReady && <NotReadyHint reason={status.notReady} />}
       <div className="tabs" role="tablist" aria-label="Dev server views">
-        {(['api', 'handlers'] as const).map((name) => (
+        {tabs.map((name, i) => (
           <button
             key={name}
             id={`tab-${name}`}
@@ -106,26 +95,38 @@ export function App() {
             onKeyDown={(event) => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
               event.preventDefault();
-              const next = event.key === 'Home' ? 'api' : event.key === 'End' ? 'handlers'
-                : name === 'api' ? 'handlers' : 'api';
+              const next =
+                event.key === 'Home'
+                  ? tabs[0]
+                  : event.key === 'End'
+                    ? tabs[tabs.length - 1]
+                    : tabs[(i + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
               setTab(next);
               document.getElementById(`tab-${next}`)?.focus();
             }}
           >
-            {name === 'api' ? 'API' : 'Handlers'}
+            {tabNames[name]}
+            {name === 'token' && !token.ok && <span className="error"> !</span>}
           </button>
         ))}
       </div>
+      {defaultsError && <p className="error">{defaultsError}</p>}
       <div id="panel-api" role="tabpanel" aria-labelledby="tab-api" hidden={tab !== 'api'}>
-        <Capabilities onTest={selectCapability} />
+        <Capabilities token={token} />
       </div>
       <div id="panel-handlers" role="tabpanel" aria-labelledby="tab-handlers" hidden={tab !== 'handlers'}>
-        {defaultsError && <p className="error">{defaultsError}</p>}
+        <Admission token={token} defaultRequest={start?.admission} files={files.files?.files.admission} />
+        <Conversion token={token} defaultRequest={start?.conversion} files={files.files?.files.conversion} />
+        <Metrics token={token} />
+        <RequestFiles files={files.files} error={files.error} onRefresh={files.refresh} />
+      </div>
+      <div id="panel-token" role="tabpanel" aria-labelledby="tab-token" hidden={tab !== 'token'}>
         <section>
           <h2>Access token</h2>
           <p className="muted">
-            Sent with every call. The plugin runs with authentication skipped, so it gets the identity these claims
-            describe. Strings can take values from the environment, as <code>{'${{ .Env.NAME }}'}</code>.
+            Sent with every call, from every tab. The plugin runs with authentication skipped, so it gets the identity
+            these claims describe. Strings can take values from the environment, as <code>{'${{ .Env.NAME }}'}</code>.
+            Opening a path on the dev server in the browser sends <code>token/default.json</code> instead.
           </p>
           <JSONEditor
             label="Claims"
@@ -143,49 +144,8 @@ export function App() {
               </>
             }
           />
+          <PluginHealth token={token} />
         </section>
-        <div id="tester-health" tabIndex={-1}>
-          <HealthCheck
-            preset={selection?.tester === 'health' ? selection.preset : undefined}
-            token={token}
-            defaultRequest={start?.request}
-            files={files.files?.files.health}
-          />
-        </div>
-        <div id="tester-query" tabIndex={-1}>
-          <Query
-            preset={selection?.tester === 'query' ? selection.preset : undefined}
-            token={token}
-            defaultRequest={start?.query}
-            files={files.files?.files.query}
-          />
-        </div>
-        <div id="tester-route" tabIndex={-1}>
-          <Route
-            preset={selection?.tester === 'route' ? selection.preset : undefined}
-            token={token}
-            defaultRequest={start?.route}
-            files={files.files?.files.route}
-          />
-        </div>
-        <div id="tester-admission" tabIndex={-1}>
-          <Admission
-            preset={selection?.tester === 'admission' ? selection.preset : undefined}
-            token={token}
-            defaultRequest={start?.admission}
-            files={files.files?.files.admission}
-          />
-        </div>
-        <div id="tester-conversion" tabIndex={-1}>
-          <Conversion
-            preset={selection?.tester === 'conversion' ? selection.preset : undefined}
-            token={token}
-            defaultRequest={start?.conversion}
-            files={files.files?.files.conversion}
-          />
-        </div>
-        <Metrics token={token} />
-        <RequestFiles files={files.files} error={files.error} onRefresh={files.refresh} />
       </div>
     </div>
   );
@@ -221,11 +181,24 @@ function StatusBadge({ status }: { status?: Status }) {
   if (!status) {
     return <span className="badge">connecting…</span>;
   }
-  const tone = status.state === 'SERVING' ? 'ok' : status.state === 'NOT_SERVING' ? 'warn' : 'error';
+  const tone = status.state === 'SERVING' ? 'ok' : status.state === 'NOT_SERVING' || status.state === 'NOT_READY' ? 'warn' : 'error';
   return (
-    <span className={`badge ${tone}`} title={status.error}>
-      {status.pluginAddress && <code>{status.pluginAddress}</code>} {status.state}
+    <span className={`badge ${tone}`} title={status.notReady ?? status.error}>
+      {status.pluginAddress && <code>{status.pluginAddress}</code>} {status.state.replace('_', ' ')}
     </span>
+  );
+}
+
+// NotReadyHint says why the plugin reports that it is not ready. Grafana would not send it
+// requests, but it serves the dev server's calls.
+function NotReadyHint({ reason }: { reason: string }) {
+  return (
+    <section className="hint">
+      <p>
+        The plugin is running but not ready: <code>{reason}</code>
+      </p>
+      <p className="muted small">Calls from this page still work. Grafana waits for the plugin to be ready.</p>
+    </section>
   );
 }
 
@@ -243,89 +216,35 @@ function StartHint({ status }: { status: Status }) {
   );
 }
 
-function HealthCheck({
-  token,
-  defaultRequest,
-  files,
-  preset,
-}: {
-  token: Token;
-  defaultRequest?: string;
-  files?: RequestFile[];
-  preset?: RequestPreset;
-}) {
-  const [request, setRequest] = useStoredText('health.request');
-  useEffect(() => {
-    if (preset) setRequest(preset.text);
-  }, [preset, setRequest]);
+// PluginHealth checks the plugin as a whole with the token: CheckHealth with no resource, which
+// Grafana calls without an HTTP request. It shows the identity the plugin got.
+function PluginHealth({ token }: { token: Token }) {
   const { result, error, busy, run } = useCall();
-
-  useEffect(() => {
-    if (defaultRequest) {
-      setRequest((v) => v ?? defaultRequest);
-    }
-  }, [defaultRequest, setRequest]);
-
-  const requestParsed = useMemo(() => parseJSON(request ?? ''), [request]);
-  const canSend = !busy && requestParsed.ok && token.ok;
-
   const send = useCallback(() => {
-    if (requestParsed.ok && token.ok) {
-      run(() => checkHealth(requestParsed.value, token.claims));
+    if (token.ok) {
+      run(() => checkHealth(token.claims));
     }
-  }, [requestParsed, token, run]);
-
+  }, [token, run]);
   return (
-    <section>
-      <h2>Health check</h2>
-      <p className="muted">
-        Calls <code>HealthService.CheckHealth</code>. Press ⌘/Ctrl+Enter in the editor to send.
-      </p>
-      <JSONEditor
-        label="CheckHealthRequest"
-        className="short"
-        value={request ?? ''}
-        onChange={setRequest}
-        onSubmit={send}
-        onReset={defaultRequest ? () => setRequest(defaultRequest) : undefined}
-        extra={<FilePicker files={files} value={request} onLoad={(f) => setRequest(f.content)} />}
-      />
+    <>
       <div className="actions">
-        <button onClick={send} disabled={!canSend}>
+        <button onClick={send} disabled={busy || !token.ok}>
           {busy ? 'Waiting for the plugin…' : 'Check health'}
         </button>
+        <span className="muted small">
+          Sends the token with <code>HealthService.CheckHealth</code>, with no resource, as Grafana checks the plugin as
+          a whole.
+        </span>
         <TokenHint token={token} />
       </div>
       {error && <p className="error">{error}</p>}
-      {result && <HealthResult result={result} />}
-    </section>
-  );
-}
-
-function HealthResult({ result }: { result: CallResult }) {
-  const response = result.response as { status?: string; message?: string; errorSource?: string } | undefined;
-  const health = response?.status?.replace('HEALTH_STATUS_', '');
-  return (
-    <div className="result">
-      <ResultHead result={result}>
-        {health && <span className={`badge ${health === 'OK' ? 'ok' : 'error'}`}>health {health}</span>}
-      </ResultHead>
-      {response?.message && <p>{response.message}</p>}
-      {response?.errorSource && <p className="muted">Error source: {response.errorSource}</p>}
-      {result.details !== undefined && (
-        <>
-          <h3>Details</h3>
-          <pre>{pretty(result.details)}</pre>
-        </>
+      {result && (
+        <div className="result">
+          <HealthResult result={result} />
+          <TokenSent result={result} />
+        </div>
       )}
-      {result.response !== undefined && (
-        <details>
-          <summary>Response</summary>
-          <pre>{pretty(result.response)}</pre>
-        </details>
-      )}
-      <TokenSent result={result} />
-    </div>
+    </>
   );
 }
 

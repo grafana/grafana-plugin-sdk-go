@@ -30,6 +30,23 @@ func TestInvocationDir(t *testing.T) {
 	})
 }
 
+func TestResolveManifest(t *testing.T) {
+	dir := t.TempDir()
+	pkgManifest := filepath.Join(dir, "pkg", "plugin.api.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(pkgManifest), 0o750))
+	require.NoError(t, os.WriteFile(pkgManifest, []byte(`{}`), 0o600))
+	srcManifest := filepath.Join(dir, "src", "plugin.api.json")
+
+	require.Equal(t, pkgManifest, resolveManifest(dir, "src/plugin.api.json", false, "./pkg"), "the --run package's manifest, without src/plugin.api.json")
+	require.Equal(t, srcManifest, resolveManifest(dir, "src/plugin.api.json", true, "./pkg"), "a --manifest that is set is kept")
+	require.Equal(t, srcManifest, resolveManifest(dir, "src/plugin.api.json", false, ""), "no --run package")
+	require.Equal(t, srcManifest, resolveManifest(dir, "src/plugin.api.json", false, "./other"), "no manifest in the --run package")
+
+	require.NoError(t, os.MkdirAll(filepath.Dir(srcManifest), 0o750))
+	require.NoError(t, os.WriteFile(srcManifest, []byte(`{}`), 0o600))
+	require.Equal(t, srcManifest, resolveManifest(dir, "src/plugin.api.json", false, "./pkg"), "src/plugin.api.json comes first")
+}
+
 func TestRunTogether(t *testing.T) {
 	waitForStop := func(ctx context.Context) error {
 		<-ctx.Done()

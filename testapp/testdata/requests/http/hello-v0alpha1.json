@@ -1,0 +1,4 @@
+{
+  "method": "GET",
+  "path": "/apis/testapp.ext.grafana.app/v0alpha1/namespaces/default/hello"
+}

@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,24 +140,52 @@ func TestCheckHealth(t *testing.T) {
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
 	require.JSONEq(t, `{"namespace":"default","user":"alice","amplitude":1}`, string(res.GetJsonDetails()))
 
-	t.Run("with a settings object", func(t *testing.T) {
+	t.Run("with a data source", func(t *testing.T) {
 		res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
-			Resource: settingsObject(`{"amplitude": 2.5}`),
+			Resource: dataSourceObject(`{"amplitude": 2.5}`),
 		}.Build())
 		require.NoError(t, err)
 		require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
-		require.JSONEq(t, `{"namespace":"default","user":"nobody (no access token)",
-			"resource":{"name":"instance","resourceVersion":"7"},"amplitude":2.5}`, string(res.GetJsonDetails()))
+		require.JSONEq(t, `{"application":"testapp","features":{"rulerApiEnabled":false}}`, string(res.GetJsonDetails()))
 	})
 
-	t.Run("invalid settings fail the check", func(t *testing.T) {
+	t.Run("invalid data source settings fail the check", func(t *testing.T) {
 		for _, jsonData := range []string{`{"amplitude": 0}`, `{"amplitude": "loud"}`} {
 			res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{
-				Resource: settingsObject(jsonData),
+				Resource: dataSourceObject(jsonData),
 			}.Build())
 			require.NoError(t, err)
 			require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus(), jsonData)
 			require.Contains(t, res.GetMessage(), "settings:", jsonData)
+		}
+	})
+
+	t.Run("app settings with a decrypted API token", func(t *testing.T) {
+		obj := appSettingsObject(`{"endpoint": "https://example.com"}`)
+		obj.SetDecryptedSecureValues(map[string]string{"apiToken": "dev-key"})
+		res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{Resource: obj}.Build())
+		require.NoError(t, err)
+		require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), res.GetMessage())
+		require.True(t, strings.HasSuffix(res.GetMessage(), ", with an API token"), res.GetMessage())
+		require.NotContains(t, res.GetMessage(), "dev-key")
+	})
+
+	t.Run("app settings", func(t *testing.T) {
+		for spec, message := range map[string]string{
+			`{"endpoint": "https://example.com", "retries": 3}`:  "",
+			`{"endpoint": "https://example.com"}`:                "",
+			`{"endpoint": "https://example.com", "retries": -1}`: "settings: retries must be 0 or more, not -1",
+			`{"retries": 1}`:  "settings: endpoint is required",
+			`{"endpoint": 1}`: "settings:",
+		} {
+			res, err := c.health.CheckHealth(ctx, pluginproto.CheckHealthRequest_builder{Resource: appSettingsObject(spec)}.Build())
+			require.NoError(t, err)
+			if message == "" {
+				require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, res.GetStatus(), spec+": "+res.GetMessage())
+				continue
+			}
+			require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, res.GetStatus(), spec)
+			require.Contains(t, res.GetMessage(), message, spec)
 		}
 	})
 }
@@ -179,7 +208,7 @@ func TestCheckHealthUpstream(t *testing.T) {
 				"url": upstream.URL, "basicAuth": true, "basicAuthUser": "testapp", "httpHeaderName1": "X-Api-Key",
 			})
 			require.NoError(t, err)
-			obj := settingsObject(string(data))
+			obj := dataSourceObject(string(data))
 			obj.SetDecryptedSecureValues(map[string]string{"basicAuthPassword": "upstream-password", "httpHeaderValue1": "upstream-key"})
 			res, err := c.health.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: obj}.Build())
 			require.NoError(t, err)
@@ -193,15 +222,34 @@ func TestCheckHealthUpstream(t *testing.T) {
 	}
 }
 
-// settingsObject is the app's settings object in the default namespace, with jsonData.
-func settingsObject(jsonData string) *pluginproto.ResourceObject {
-	raw := `{"apiVersion": "testapp-app/v0alpha1", "kind": "Settings",
-		"metadata": {"name": "instance", "namespace": "default", "resourceVersion": "7"},
-		"spec": {"enabled": true, "jsonData": ` + jsonData + `}}`
+// dataSourceObject is a data source in the default namespace, with jsonData.
+func dataSourceObject(jsonData string) *pluginproto.ResourceObject {
+	raw := `{"apiVersion": "testapp-app.datasource.grafana.app/v0alpha1", "kind": "DataSource",
+		"metadata": {"name": "ds1", "namespace": "default", "resourceVersion": "7"},
+		"spec": {"title": "Waves", "jsonData": ` + jsonData + `}}`
 	return pluginproto.ResourceObject_builder{
-		Group:     new("testapp-app"),
+		Group:     new("testapp-app.datasource.grafana.app"),
 		Version:   new("v0alpha1"),
+		Kind:      new("DataSource"),
+		Resource:  new("datasources"),
+		Namespace: new("default"),
+		Name:      new("ds1"),
+		Rv:        new("7"),
+		Raw:       []byte(raw),
+	}.Build()
+}
+
+// appSettingsObject is the app's settings object, instance, in the default namespace: its values
+// are directly in spec.
+func appSettingsObject(spec string) *pluginproto.ResourceObject {
+	raw := `{"apiVersion": "testapp-app/v1", "kind": "Settings",
+		"metadata": {"name": "instance", "namespace": "default", "resourceVersion": "7"},
+		"spec": ` + spec + `}`
+	return pluginproto.ResourceObject_builder{
+		Group:     new(testappv1.APIGroup),
+		Version:   new(testappv1.APIVersion),
 		Kind:      new("Settings"),
+		Resource:  new("app"),
 		Namespace: new("default"),
 		Name:      new("instance"),
 		Rv:        new("7"),

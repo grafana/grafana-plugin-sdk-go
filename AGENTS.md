@@ -45,7 +45,7 @@ A test that runs the go command on a module of its own sets `GOWORK=off`.
 - `proto/`: protobuf sources. `genproto/v3/plugin`: generated Go code.
 - `testapp/`: a backend-only app that uses each feature once, with its own kinds and generated
   code (`testapp/pkg/apis`). Run it from `testapp/` with `go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg`, which
-  also loads its request files (`testapp/testdata/requests`).
+  also loads its request files (`testapp/testdata/requests`) and saved resources (`testapp/testdata/resources`).
   When you add a feature apps use, add it to the test app and its test.
 - `internal/`: private packages. `docs/`: documentation and specs.
 

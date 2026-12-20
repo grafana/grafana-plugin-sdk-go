@@ -201,14 +201,13 @@ the adapter returns `Unimplemented`. A missing parent without a direct handler i
 `InvalidArgument`. Factory errors propagate without falling back.
 
 The [test app](../testapp/pkg/testapp/app.go) registers widget instances: it decodes
-each cached widget revision once, scoped to `testapp.ext.grafana.app/widgets`, while its app-level hello and echo routes remain direct.
+each cached widget revision once, scoped to `testapp-app/widgets`, while its app-level hello and echo routes remain direct.
 Its settings health handler stays direct and never invokes the widget factory.
 
-For dev-server health and query inputs, set `"resourceType": "settings"` (or the
-parent's actual plural resource name) alongside the `resource` JSON object.
-Include `apiVersion`, `metadata.name`, `metadata.namespace` and
-`metadata.resourceVersion` in that object. Parent-backed route inputs get the
-resource name from the URL and RV from the parent's metadata.
+In the dev server, the parent is a saved resource: the request's path names it, and the dev
+server sends its group, version, kind, resource, namespace and name, with
+`metadata.resourceVersion` as the RV, or a hash of the file without one. Change the file, or its
+resource version, to see a new instance.
 
 ## Lifecycle metrics
 

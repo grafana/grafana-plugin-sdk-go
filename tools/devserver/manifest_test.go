@@ -11,13 +11,13 @@ import (
 	"time"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
 )
 
 func TestManifestCapabilities(t *testing.T) {
-	s, err := New("localhost:1", WithManifestFile("../../testapp/pkg/plugin.api.json"))
+	s, err := New("localhost:1", WithManifestFile(testAppManifest), WithResourcesDir(testAppResources))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	response := httptest.NewRecorder()
@@ -48,18 +48,19 @@ func TestManifestCapabilities(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, checkRequest(endpoint.Tester, raw), endpoint.Path)
 			switch endpoint.Tester {
-			case "route":
-				var r routeRequest
+			case "http":
+				var r httpRequest
 				require.NoError(t, json.Unmarshal(raw, &r))
-				require.NoError(t, r.build(&pluginproto.CallRouteRequest{}), endpoint.Path)
-			case "health":
-				var r healthRequest
-				require.NoError(t, json.Unmarshal(raw, &r))
-				require.NoError(t, r.build(&pluginproto.CheckHealthRequest{}))
-			case "query":
-				var r queryRequest
-				require.NoError(t, json.Unmarshal(raw, &r))
-				require.NoError(t, r.build(&pluginproto.QueryChunkedDataRequest{}, time.Now()))
+				in, err := r.incoming()
+				require.NoError(t, err)
+				_, err = s.resolve(t.Context(), in, time.Now())
+				if err != nil {
+					// The plugin is not running, for conversions of objects saved at another version.
+					if e := asAPIError(err); e.Code == http.StatusServiceUnavailable {
+						err = nil
+					}
+				}
+				require.NoError(t, err, endpoint.Path)
 			case "admission":
 				var r admissionRequest
 				require.NoError(t, json.Unmarshal(raw, &r))
@@ -77,6 +78,27 @@ func TestManifestCapabilities(t *testing.T) {
 			require.NotEqual(t, "CRUD / API server", endpoint.Category)
 		}
 	}
+	templates := map[string]string{}
+	for _, api := range view.APIs {
+		for _, endpoint := range api.Endpoints {
+			if endpoint.Tester == "http" {
+				templates[endpoint.Method+" "+endpoint.Path] = endpoint.Resource + " " + endpoint.Template
+			}
+		}
+	}
+	require.Equal(t, "app /apis/testapp-app/v1/namespaces/{namespace}/app/{name}/health", templates["GET /apis/testapp-app/v1/namespaces/{namespace}/app/instance/health"])
+	require.Equal(t, "app /apis/testapp-app/v1/namespaces/{namespace}/app/{name}/resources/test/example", templates["GET /apis/testapp-app/v1/namespaces/{namespace}/app/instance/resources/test/{path}"])
+	require.Equal(t, " /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{namespace}/hello", templates["GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{namespace}/hello"])
+	var settings manifestKindView
+	for _, api := range view.APIs {
+		for _, kind := range api.Kinds {
+			if kind.Kind == "Settings" {
+				settings = kind
+			}
+		}
+	}
+	require.Equal(t, manifestKindView{Kind: "Settings", Resource: "app", Namespaced: true, FixedNames: []string{"instance"}}, settings)
+
 	for _, category := range []string{"CRUD / API server", "Custom route", "Health", "Query", "Admission", "Conversion"} {
 		require.True(t, seen[category], "missing category %s", category)
 	}
@@ -111,7 +133,7 @@ func TestManifestAdmissionWildcard(t *testing.T) {
 		Admission: &sdkapp.AdmissionCapabilities{Validation: &sdkapp.ValidationCapability{Operations: []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationAny}}},
 	}}}
 	api.Versions = []sdkapp.ManifestVersion{version}
-	view, err := describeManifestVersion(api, version)
+	view, err := describeManifestVersion(api, version, nil)
 	require.NoError(t, err)
 	count := 0
 	for _, endpoint := range view.Endpoints {
@@ -119,6 +141,7 @@ func TestManifestAdmissionWildcard(t *testing.T) {
 			continue
 		}
 		count++
+		require.Equal(t, "widgets", endpoint.Resource, "the page lists admission under its kind's resource")
 		if strings.HasSuffix(endpoint.Path, "CONNECT") {
 			require.Empty(t, endpoint.Tester)
 		} else {
@@ -132,7 +155,7 @@ func TestManifestProxyIsInformational(t *testing.T) {
 	manifest, err := plugin.DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","name":"Example","type":"app","info":{"version":"1.0.0"},"routes":[{"path":"upstream","url":"https://example.com","method":"GET"}]}`))
 	require.NoError(t, err)
 	api := manifest.APIs[0]
-	view, err := describeManifestVersion(api, api.Versions[0])
+	view, err := describeManifestVersion(api, api.Versions[0], nil)
 	require.NoError(t, err)
 	found := false
 	for _, endpoint := range view.Endpoints {

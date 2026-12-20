@@ -9,6 +9,6 @@ request as the change that makes it out of date: a ticked task, a decision, a ne
 | --- | --- |
 | [Moving to v3](v3-plan.md) | Alpha |
 | [Middleware madness](middleware-madness.md) | Motivation for the v3 interceptor rules |
-| [Dev server](devserver.md) | In progress (health check, metrics, queries, routes, admission, conversion, request files) |
+| [Dev server](devserver.md) | In progress (HTTP requests on saved resources, plugin health, metrics, admission, conversion, request files) |
 | [Handler helpers](handler-helpers.md) | Proposed: typed admission, conversion and route helpers |
 | [Migration tool](migrate-tool.md) | Proposed: `grafana-plugin-sdk migrate` from grafana-app-sdk and plugin SDK v0 |

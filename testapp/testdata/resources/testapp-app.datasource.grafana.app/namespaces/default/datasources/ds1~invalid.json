@@ -1,0 +1,6 @@
+{
+  "apiVersion": "testapp-app.datasource.grafana.app/v0alpha1",
+  "kind": "DataSource",
+  "metadata": {"name": "ds1", "namespace": "default", "resourceVersion": "2"},
+  "spec": {"title": "Waves", "jsonData": {"amplitude": -1}}
+}
