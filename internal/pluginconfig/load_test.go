@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,10 +98,99 @@ func TestErrors(t *testing.T) {
 	require.ErrorContains(t, err, "invalid INI")
 	require.NotContains(t, err.Error(), "sensitive")
 	_, _, err = Load[struct {
-		A string `config:"a-b"`
-		B string `config:"a_b"`
+		A  struct{ B string }
+		AB string `config:"a_b"`
 	}](inputs(t, "", nil))
 	require.ErrorContains(t, err, "both map to GF_PLUGIN_APP_A_B")
+}
+
+func TestConfigNames(t *testing.T) {
+	for _, name := range []string{"max-days", "MaxDays", "max.days", "1st"} {
+		t.Run(name, func(t *testing.T) {
+			field := reflect.StructField{Name: "F", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`config:"` + name + `"`)}
+			dst := reflect.New(reflect.StructOf([]reflect.StructField{field}))
+			l := loader{values: map[string]property{}, lookup: func(string) (string, bool) { return "", false }, names: map[string]string{}}
+			l.decode(dst.Interface())
+			require.ErrorContains(t, errors.Join(l.errs...), "app."+name+": a config name uses only lowercase letters, digits and underscores")
+		})
+	}
+}
+
+type embeddedRegion struct {
+	Region string `default:"us"`
+}
+
+type Shared struct {
+	Zone string
+}
+
+type embedding struct {
+	embeddedRegion
+	Shared
+	Named Shared `config:"named"`
+	Name  string
+}
+
+func TestEmbeddedStructs(t *testing.T) {
+	cfg, _, err := Load[embedding](inputs(t, "[app]\nregion = eu\nzone = a\nname = x\n[app.named]\nzone = b\n", nil))
+	require.NoError(t, err)
+	require.Equal(t, "eu", cfg.Region)
+	require.Equal(t, "a", cfg.Zone)
+	require.Equal(t, "b", cfg.Named.Zone)
+	require.Equal(t, "x", cfg.Name)
+
+	vars := map[string]string{"GF_PLUGIN_APP_REGION": "ap"}
+	cfg, _, err = Load[embedding](inputs(t, "", vars))
+	require.NoError(t, err)
+	require.Equal(t, "ap", cfg.Region)
+
+	_, _, err = Load[embedding](inputs(t, "[app.shared]\nzone = a\n", nil))
+	require.ErrorContains(t, err, "unknown setting app.shared.zone")
+
+	var b bytes.Buffer
+	require.NoError(t, Defaults[embedding](&b))
+	require.Contains(t, b.String(), "region = us")
+	require.NotContains(t, b.String(), "[app.shared]")
+
+	_, _, err = Load[struct {
+		Shared
+		Zone string
+	}](inputs(t, "", nil))
+	require.ErrorContains(t, err, "app.zone and app.zone both map to GF_PLUGIN_APP_ZONE")
+}
+
+func TestUnknownFlatKeys(t *testing.T) {
+	load := func(t *testing.T, file string) error {
+		t.Helper()
+		s := inputs(t, file, map[string]string{env.AppConfigPrefix + "URL": "x"})
+		s.PluginID = "example-app"
+		_, _, err := Load[example](s)
+		return err
+	}
+	for _, tc := range []struct{ file, err string }{
+		{"app_urll = sensitive", "unknown setting plugin.example-app.app_urll"},
+		{"app_max-days = 5", "unknown setting plugin.example-app.app_max-days"},
+		{"instances_capacty = 3", "unknown setting plugin.example-app.instances_capacty"},
+		{"instances_widgets_example_app_capacity = lots", "plugin.example-app.instances_widgets_example_app_capacity"},
+		{"instances_widgets_example_app_ttl = -1s", "plugin.example-app.instances_widgets_example_app_ttl"},
+		{"instances_widgets_example_app_idle_timeout = soon", "plugin.example-app.instances_widgets_example_app_idle_timeout"},
+		{"instances_ttl_capacity_typo = 1", "unknown setting plugin.example-app.instances_ttl_capacity_typo"},
+	} {
+		key, _, _ := strings.Cut(tc.file, " =")
+		t.Run(key, func(t *testing.T) {
+			err := load(t, "[plugin.example-app]\n"+tc.file+"\n")
+			require.ErrorContains(t, err, tc.err)
+			require.NotContains(t, err.Error(), "sensitive")
+		})
+	}
+	t.Run("resource keys are kept for ManageInstances", func(t *testing.T) {
+		s := inputs(t, "[plugin.example-app]\ninstances_widgets_example_app_idle_timeout = 2m\ninstances_widgets_example_app_capacity = 3\n", map[string]string{env.AppConfigPrefix + "URL": "x"})
+		s.PluginID = "example-app"
+		_, shared, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "2m", value(t, shared, env.PluginPrefix+"INSTANCES_WIDGETS_EXAMPLE_APP_IDLE_TIMEOUT"))
+		require.Equal(t, "3", value(t, shared, env.PluginPrefix+"INSTANCES_WIDGETS_EXAMPLE_APP_CAPACITY"))
+	})
 }
 
 func TestDefaults(t *testing.T) {

@@ -258,7 +258,12 @@ for unrelated fields. Use a nested section or a different `config` tag.
 
 - Exported fields use snake case. `MaxDays` maps to `max_days`. A nested
   struct defines a subsection. Use `config:"name"` to choose a stable key or
-  section name and `config:"-"` to skip a field.
+  section name and `config:"-"` to skip a field. A name uses only lowercase letters,
+  digits and underscores, so the INI key and the variable name agree.
+- An embedded struct's fields belong to the parent section, as in `encoding/json`:
+  embedding `Gateway` in `Config` reads `[app] url`, not `[app.gateway] url`. Name the
+  field, as in `Gateway Gateway`, or tag it `config:"gateway"` to keep a subsection.
+  Two fields with the same key fail startup.
 - Scalars support strings, booleans, integers, floats, Go durations, comma-separated
   `[]string` and types implementing `encoding.TextUnmarshaler`. A pointer to a
   scalar stays nil when absent.
@@ -273,8 +278,8 @@ for unrelated fields. Use a nested section or a different `config` tag.
   `cfg:` properties, and above the INI file. Each use logs a warning that names the
   field's own variable. In CUE, `url: string @legacyEnvVar("AI_GATEWAY_URL")` generates the
   tag. A legacy name must not be one the SDK or another field reads.
-- Unknown application section keys and unknown command-line properties fail
-  startup. The SDK reports the key and source for conversion errors. Keep values out of validation errors.
+- Unknown application section keys, unknown `app_` and `instances_` keys under
+  `[plugin.<id>]` and unknown command-line properties fail startup. The SDK reports the key and source for conversion errors. Keep values out of validation errors.
 
 ## Common settings
 

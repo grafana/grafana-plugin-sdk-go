@@ -30,6 +30,15 @@ type property struct {
 	scoped        bool
 	// env marks a value read from an environment variable.
 	env bool
+	// written is the key as the file or command line wrote it, for a flat key.
+	written string
+}
+
+func (p property) label(key string) string {
+	if p.written != "" {
+		return p.written
+	}
+	return key
 }
 
 // Sources describes the inputs to a single plugin launch.
@@ -91,7 +100,7 @@ func (l *loader) add(section, name string, p property) {
 			return
 		}
 		if ok {
-			key = flat
+			key, p.written = flat, key
 		}
 	case l.pluginID != "" && strings.HasPrefix(section, scope+"."):
 		p.scoped = true
@@ -206,15 +215,13 @@ func Load[T any](s Sources) (T, *settings.Snapshot, error) {
 		if p.scoped && strings.HasPrefix(key, env.PluginPrefix+"INSTANCES_") {
 			// A resource's flattened name is only known at registration.
 			if v, ok := l.lookup(key); ok && v != "" && p.priority != commandOverride {
-				p.value = v
+				p.value, p.source = v, key
 			}
+			l.instanceKey(key, p)
 			common.Values[key] = &p.value
 			continue
 		}
-		if p.scoped && p.priority == fileValue && strings.HasPrefix(key, env.AppConfigPrefix) {
-			continue
-		}
-		l.errs = append(l.errs, fmt.Errorf("unknown setting %s (%s)", key, p.source))
+		l.errs = append(l.errs, fmt.Errorf("unknown setting %s (%s)", p.label(key), p.source))
 	}
 	if err := errors.Join(l.errs...); err != nil {
 		return app, nil, err

@@ -38,6 +38,8 @@ func snake(name string) string {
 	return b.String()
 }
 
+var configName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
 var envKeyReplacer = strings.NewReplacer(".", "_", "-", "_")
 
 func variable(key string) string {
@@ -80,6 +82,12 @@ func (l *loader) section(path string, v reflect.Value) {
 	for i := range v.NumField() {
 		field := v.Type().Field(i)
 		name, opts, _ := strings.Cut(field.Tag.Get("config"), ",")
+		dest := v.Field(i)
+		if name == "" && field.Anonymous && dest.Kind() == reflect.Struct && !dest.Addr().Type().Implements(textType) {
+			// Promote the fields of an embedded struct, as encoding/json does.
+			l.section(path, dest)
+			continue
+		}
 		if !field.IsExported() || name == "-" {
 			continue
 		}
@@ -87,7 +95,11 @@ func (l *loader) section(path string, v reflect.Value) {
 			name = snake(field.Name)
 		}
 		key := path + "." + name
-		dest := v.Field(i)
+		if !configName.MatchString(name) {
+			// INI keys and variable names must agree, as in max_days and GF_PLUGIN_APP_MAX_DAYS.
+			l.errs = append(l.errs, fmt.Errorf("%s: a config name uses only lowercase letters, digits and underscores", key))
+			continue
+		}
 		switch {
 		case dest.Type() == sectionType:
 			if l.template != nil {
