@@ -338,8 +338,8 @@ The output version is `{"name":"v0alpha1","rewrite":"v1alpha1"}`. No types,
 clients, or schemas are generated for the alias. The target must be a concrete
 version in the same group; missing targets, self-references, rewrite chains, and
 extra alias properties fail generation. A quoted target name is also accepted.
-Rewrite versions cannot be preferred. Runtime request rewriting is not yet
-supported, so aliases expose no testable endpoints in the devserver.
+Rewrite versions cannot be preferred. Grafana does not rewrite requests yet. The
+devserver lists no endpoints for an alias, but sends a request to it as one to its target.
 
 Declare [application settings](configuration.md) in `plugin.config`. Go generation
 adds `Config` and its `ConfigPluginID` method to the manifest package. This

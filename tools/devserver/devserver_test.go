@@ -138,6 +138,37 @@ func TestStatus(t *testing.T) {
 		require.Equal(t, "SERVING", st.State)
 		require.Equal(t, addr, st.PluginAddress)
 	})
+	t.Run("not ready", func(t *testing.T) {
+		server := grpc.NewServer()
+		healthServer := health.NewServer()
+		healthServer.SetServingStatus(healthService, healthpb.HealthCheckResponse_NOT_SERVING)
+		healthpb.RegisterHealthServer(server, healthServer)
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		go func() { _ = server.Serve(listener) }()
+		t.Cleanup(server.Stop)
+
+		admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			require.Equal(t, "/readyz", r.URL.Path)
+			http.Error(w, "api-access (example-app): GF_API_ACCESS_CAP_TOKEN is not set", http.StatusServiceUnavailable)
+		}))
+		t.Cleanup(admin.Close)
+		hs := newTestServerWith(t, listener.Addr().String(), WithPluginAdminAddress(strings.TrimPrefix(admin.URL, "http://")))
+		st := get[statusResponse](t, hs.URL+"/api/status")
+		require.Equal(t, "NOT_READY", st.State)
+		require.Equal(t, "api-access (example-app): GF_API_ACCESS_CAP_TOKEN is not set", st.NotReady)
+
+		t.Run("without an admin address", func(t *testing.T) {
+			hs := newTestServer(t, listener.Addr().String())
+			st := get[statusResponse](t, hs.URL+"/api/status")
+			require.Equal(t, "NOT_SERVING", st.State)
+			require.Empty(t, st.NotReady)
+		})
+
+		_, err = New(listener.Addr().String(), WithPluginAdminAddress("192.168.1.2:7702"))
+		require.Error(t, err, "the admin address is a loopback address")
+	})
+
 	t.Run("unreachable", func(t *testing.T) {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
 		require.NoError(t, err)
@@ -155,14 +186,14 @@ func TestCheckHealth(t *testing.T) {
 	hs := newTestServer(t, startPlugin(t, diagnostics))
 	defaults := get[defaultsResponse](t, hs.URL+"/api/defaults")
 
-	t.Run("default request and token", func(t *testing.T) {
-		code, out := postHealth(t, hs.URL, `{"request":`+string(defaults.Request)+`,"accessToken":`+string(defaults.AccessToken)+`}`)
+	t.Run("default token", func(t *testing.T) {
+		code, out := postHealth(t, hs.URL, `{"accessToken":`+string(defaults.AccessToken)+`}`)
 		require.Equal(t, http.StatusOK, code)
 		require.Equal(t, "OK", out.Code, out.Message)
 		require.NotEmpty(t, out.AccessToken)
 		require.JSONEq(t, `{"checked":true}`, string(out.Details))
 		require.Contains(t, string(out.Response), `"HEALTH_STATUS_OK"`)
-		require.Contains(t, string(out.Response), `"ok in default: `)
+		require.Contains(t, string(out.Response), `"ok in : `, "the plugin as a whole: no resource")
 		require.NotContains(t, string(out.Response), "null", "unset fields are left out")
 
 		info := <-diagnostics.calls
@@ -173,24 +204,11 @@ func TestCheckHealth(t *testing.T) {
 
 	t.Run("edited claims", func(t *testing.T) {
 		claims := `{"sub":"access-policy:grafana","namespace":"stacks-9","act":{"sub":"user:42","identifier":"42","type":"user","username":"alice"}}`
-		_, out := postHealth(t, hs.URL, `{"request":{"resource":{"metadata":{"namespace":"stacks-9"}}},"accessToken":`+claims+`}`)
+		_, out := postHealth(t, hs.URL, `{"request":{},"accessToken":`+claims+`}`)
 		require.Equal(t, "OK", out.Code, out.Message)
 		info := <-diagnostics.calls
 		require.Equal(t, "alice", info.GetUsername())
 		require.Equal(t, "stacks-9", info.GetNamespace())
-	})
-
-	t.Run("resource from the object", func(t *testing.T) {
-		_, out := postHealth(t, hs.URL, `{"request":{"resource":
-			{"apiVersion":"example.grafana.app/v1","kind":"Widget","metadata":{"name":"w1","namespace":"default","resourceVersion":"7"}}}}`)
-		require.Equal(t, "OK", out.Code, out.Message)
-		<-diagnostics.calls
-		var res struct {
-			Message string `json:"message"`
-		}
-		require.NoError(t, json.Unmarshal(out.Response, &res))
-		require.Equal(t, `ok in default: example.grafana.app/v1 Widget w1 rv "7", `+
-			`{"apiVersion":"example.grafana.app/v1","kind":"Widget","metadata":{"name":"w1","namespace":"default","resourceVersion":"7"}}`, res.Message)
 	})
 
 	t.Run("no token", func(t *testing.T) {
@@ -212,6 +230,7 @@ func TestCheckHealth(t *testing.T) {
 			`{"accessToken":"a string"}`,
 			`{"request":{"unknownField":1}}`,
 			`{"request":{"resource":[1]}}`,
+			`{"request":{"resource":{"name":"instance"}}}`,
 			`not json`,
 		} {
 			code, _ := postHealth(t, hs.URL, body)

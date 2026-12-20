@@ -23,12 +23,12 @@ const DefaultRequestsDir = "testdata/requests"
 //
 //	testdata/requests/
 //	  token/viewer.json        access token claims
-//	  health/default.json      POST /api/health
-//	  query/slow.json          POST /api/query
-//	  route/default.json       POST /api/route
+//	  http/health.json         an HTTP request, for POST /api/http
 //	  admission/create.json    POST /api/admission
 //	  conversion/to-v1.json    POST /api/conversion
-var requestKinds = []string{"token", "health", "query", "route", "admission", "conversion"}
+//
+// The objects HTTP requests name are saved resources (see DefaultResourcesDir).
+var requestKinds = []string{"token", "http", "admission", "conversion"}
 
 // filesResponse is the body of GET /api/files.
 type filesResponse struct {
@@ -140,12 +140,16 @@ func checkRequest(kind string, content []byte) error {
 	}
 	strict := json.RejectUnknownMembers(true)
 	switch kind {
-	case "health":
-		return json.Unmarshal(content, &healthRequest{}, strict)
-	case "query":
-		return json.Unmarshal(content, &queryRequest{}, strict)
-	case "route":
-		return json.Unmarshal(content, &routeRequest{}, strict)
+	case "http":
+		var req httpRequest
+		if err := json.Unmarshal(content, &req, strict); err != nil {
+			return err
+		}
+		if !strings.HasPrefix(strings.TrimSpace(req.Path), "/apis/") {
+			return errors.New(`"path" starts with /apis/`)
+		}
+		_, err := req.incoming()
+		return err
 	case "admission":
 		return json.Unmarshal(content, &admissionRequest{}, strict)
 	case "conversion":

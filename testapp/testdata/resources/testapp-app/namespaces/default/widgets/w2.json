@@ -1,0 +1,6 @@
+{
+  "apiVersion": "testapp-app/v1alpha1",
+  "kind": "Widget",
+  "metadata": {"name": "w2"},
+  "spec": {"title": "Small", "size": 5}
+}

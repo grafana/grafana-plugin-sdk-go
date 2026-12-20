@@ -75,6 +75,20 @@ func (r renderer) render(raw jsontext.Value) (jsontext.Value, error) {
 	return bytes.TrimSpace(out.Bytes()), nil
 }
 
+// decrypted renders the __decrypted templates of a saved resource's secure values.
+func (r renderer) decrypted(templates map[string]string) (map[string]string, error) {
+	data := templateData{Env: r.env()}
+	values := make(map[string]string, len(templates))
+	for key, t := range templates {
+		value, err := renderString(t, data)
+		if err != nil {
+			return nil, fmt.Errorf("secure.%s.%s: %w", key, decryptedField, err)
+		}
+		values[key] = value
+	}
+	return values, nil
+}
+
 func (r renderer) env() map[string]string {
 	env := make(map[string]string)
 	for _, kv := range r.environ() {

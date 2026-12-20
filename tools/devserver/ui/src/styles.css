@@ -478,3 +478,57 @@ ul.warnings {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+.call-head {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+}
+
+.call-head p,
+.call-head ul {
+  margin: 4px 0;
+}
+
+.capability-resource {
+  margin: 12px 0 20px;
+}
+
+.resource-head {
+  margin: 0 0 6px;
+}
+
+.resource-head h4,
+.resource-name {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.kind-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.capability-table tr.expandable {
+  cursor: pointer;
+}
+
+.capability-table tr.expandable:hover > td {
+  background: var(--hover, rgba(127, 127, 127, 0.08));
+}
+
+.disclosure {
+  display: inline-block;
+  width: 1.2em;
+  color: var(--muted, #888);
+}
+
+.capability-table tr.tester-row > td {
+  padding: 8px 12px 16px 24px;
+  border-left: 3px solid var(--border);
+}
+
+.tester > p {
+  margin: 0 0 8px;
+}

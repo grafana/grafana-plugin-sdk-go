@@ -1,0 +1,4 @@
+{
+  "method": "GET",
+  "path": "/apis/testapp-app/v1/namespaces/default/widgets/w2/describe"
+}

@@ -1,0 +1,9 @@
+{
+  "apiVersion": "testapp-app/v1",
+  "kind": "Settings",
+  "metadata": {"name": "instance", "namespace": "default", "resourceVersion": "1"},
+  "spec": {"endpoint": "https://example.com", "retries": 3},
+  "secure": {
+    "apiToken": {"name": "testapp-api-token", "__decrypted": "${{ env `TESTAPP_API_KEY` `dev-key` }}"}
+  }
+}
