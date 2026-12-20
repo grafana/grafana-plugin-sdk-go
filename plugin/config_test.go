@@ -12,20 +12,24 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 func TestRunConfig(t *testing.T) {
 	registerInfoFlags()
 	file := filepath.Join(t.TempDir(), "custom.ini")
-	require.NoError(t, os.WriteFile(file, []byte("[plugin]\nserver_address=:1234\nserver_shutdown_timeout=8s\n[app]\nperiod=1m"), 0600))
+	require.NoError(t, os.WriteFile(file, []byte("[plugin]\nserver_address=:1234\nserver_shutdown_timeout=8s\n[api_access]\nrouter_url=https://router.example\n[app]\nperiod=1m"), 0600))
 	old := flag.Lookup("config").Value.String()
 	require.NoError(t, flag.Set("config", file))
 	t.Cleanup(func() { require.NoError(t, flag.Set("config", old)) })
 	t.Setenv(env.ServerAddress, "")
+	t.Setenv(env.APIAccessRouterURL, "")
+	t.Setenv("API_ACCESS_ROUTER_URL", "")
 	t.Setenv("GF_PLUGIN_APP_PERIOD", "2m")
 	type Config struct{ Period time.Duration }
 	stop := errors.New("stop")
 	check := func() {
+		require.Equal(t, "https://router.example", settings.Get(settings.APIAccessRouterURL))
 		settings, enabled, err := serve.ServerSettingsFromEnv()
 		require.NoError(t, err)
 		require.True(t, enabled)
@@ -41,6 +45,7 @@ func TestRunConfig(t *testing.T) {
 	})
 	require.ErrorIs(t, err, stop)
 	require.True(t, closed)
+	require.Empty(t, settings.Get(settings.APIAccessRouterURL))
 	_, enabled, err := serve.ServerSettingsFromEnv()
 	require.NoError(t, err)
 	require.False(t, enabled)

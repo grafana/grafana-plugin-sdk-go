@@ -1,6 +1,6 @@
-// Package env supplies the process settings for SDK clients created
+// Package settings supplies the process settings for SDK clients created
 // during plugin.Run. Outside a launch the SDK uses the environment directly.
-package env
+package settings
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	names "github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // InstanceSettings preserves the distinction between omitted limits and explicit zeroes.
@@ -58,20 +58,21 @@ func Lookup(name string) (string, bool) {
 	return lookup(name)
 }
 
-// Get returns the setting or the empty string.
+// Get returns the resolved launch setting or the empty string.
+// Outside plugin.Run it reads the environment.
 func Get(name string) string { v, _ := Lookup(name); return v }
 
 // legacy maps each variable to the older name it replaces, which is still read
 // when the new one is empty.
 var legacy = map[string]string{ //nolint:gosec // variable names, not credentials
-	names.APIAccessRouterURL:        "API_ACCESS_ROUTER_URL",
-	names.APIAccessCAFile:           "API_ACCESS_CA_FILE",
-	names.APIAccessInsecureTLS:      "API_ACCESS_INSECURE_TLS",
-	names.APIAccessCAPToken:         "API_ACCESS_CAP_TOKEN",
-	names.APIAccessTokenExchangeURL: "API_ACCESS_TOKEN_EXCHANGE_URL",
-	names.APIAccessBearerToken:      "API_ACCESS_BEARER_TOKEN",
-	names.JWKSURL:                   "GRAFANA_JWKS_URL",
-	names.JWKS:                      "GRAFANA_JWKS",
+	env.APIAccessRouterURL:        "API_ACCESS_ROUTER_URL",
+	env.APIAccessCAFile:           "API_ACCESS_CA_FILE",
+	env.APIAccessInsecureTLS:      "API_ACCESS_INSECURE_TLS",
+	env.APIAccessCAPToken:         "API_ACCESS_CAP_TOKEN",
+	env.APIAccessTokenExchangeURL: "API_ACCESS_TOKEN_EXCHANGE_URL",
+	env.APIAccessBearerToken:      "API_ACCESS_BEARER_TOKEN",
+	env.JWKSURL:                   "GRAFANA_JWKS_URL",
+	env.JWKS:                      "GRAFANA_JWKS",
 }
 
 // lookup returns the value of the variable name and whether it is set, like

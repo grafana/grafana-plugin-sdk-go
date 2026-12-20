@@ -7,46 +7,46 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 // Bind SDK settings explicitly. Host-owned identity, authentication bypass,
 // feature toggles and launch handshakes remain environment-only.
 var bindings = map[string]string{
-	"plugin.server_address":                           env.ServerAddress,
-	"plugin.admin_address":                            env.AdminAddress,
-	"plugin.admin_pprof":                              env.AdminPprof,
-	"plugin.server_shutdown_timeout":                  env.ServerShutdownTimeout,
-	"plugin.log_level":                                env.LogLevel,
-	"plugin.target":                                   env.AppTarget,
-	"api_access.router_url":                           env.APIAccessRouterURL,
-	"api_access.ca_file":                              env.APIAccessCAFile,
-	"api_access.insecure_tls":                         env.APIAccessInsecureTLS,
-	"api_access.cap_token":                            env.APIAccessCAPToken,
-	"api_access.token_exchange_url":                   env.APIAccessTokenExchangeURL,
-	"api_access.bearer_token":                         env.APIAccessBearerToken,
-	"auth.jwks_url":                                   env.JWKSURL,
-	"auth.jwks":                                       env.JWKS,
-	"profiling.enabled":                               env.ProfilingEnabled,
-	"profiling.port":                                  env.ProfilingPort,
-	"profiling.block_rate":                            env.ProfilingBlockRate,
-	"profiling.mutex_rate":                            env.ProfilingMutexRate,
-	"tracing.address":                                 env.OTLPAddress,
-	"tracing.propagation":                             env.OTLPPropagation,
-	"tracing.sampler_type":                            env.OTLPSamplerType,
-	"tracing.sampler_param":                           env.OTLPSamplerParam,
-	"tracing.sampler_remote_url":                      env.OTLPSamplerRemoteURL,
-	"dataproxy.response_limit":                        env.DataProxyResponseLimit,
-	"secure_socks_datasource_proxy.server_enabled":    env.SecureSocksProxyEnabled,
-	"secure_socks_datasource_proxy.proxy_address":     env.SecureSocksProxyAddress,
-	"secure_socks_datasource_proxy.server_name":       env.SecureSocksProxyServerName,
-	"secure_socks_datasource_proxy.allow_insecure":    env.SecureSocksProxyAllowInsecure,
-	"secure_socks_datasource_proxy.client_cert":       env.SecureSocksProxyClientCert,
-	"secure_socks_datasource_proxy.client_key":        env.SecureSocksProxyClientKey,
-	"secure_socks_datasource_proxy.root_ca_cert":      env.SecureSocksProxyRootCACert,
-	"secure_socks_datasource_proxy.client_cert_val":   env.SecureSocksProxyClientCertContents,
-	"secure_socks_datasource_proxy.client_key_val":    env.SecureSocksProxyClientKeyContents,
-	"secure_socks_datasource_proxy.root_ca_cert_vals": env.SecureSocksProxyRootCACertContents,
+	"plugin.server_address":                           settings.ServerAddress,
+	"plugin.admin_address":                            settings.AdminAddress,
+	"plugin.admin_pprof":                              settings.AdminPprof,
+	"plugin.server_shutdown_timeout":                  settings.ServerShutdownTimeout,
+	"plugin.log_level":                                settings.LogLevel,
+	"plugin.target":                                   settings.AppTarget,
+	"api_access.router_url":                           settings.APIAccessRouterURL,
+	"api_access.ca_file":                              settings.APIAccessCAFile,
+	"api_access.insecure_tls":                         settings.APIAccessInsecureTLS,
+	"api_access.cap_token":                            settings.APIAccessCAPToken,
+	"api_access.token_exchange_url":                   settings.APIAccessTokenExchangeURL,
+	"api_access.bearer_token":                         settings.APIAccessBearerToken,
+	"auth.jwks_url":                                   settings.JWKSURL,
+	"auth.jwks":                                       settings.JWKS,
+	"profiling.enabled":                               settings.ProfilingEnabled,
+	"profiling.port":                                  settings.ProfilingPort,
+	"profiling.block_rate":                            settings.ProfilingBlockRate,
+	"profiling.mutex_rate":                            settings.ProfilingMutexRate,
+	"tracing.address":                                 settings.OTLPAddress,
+	"tracing.propagation":                             settings.OTLPPropagation,
+	"tracing.sampler_type":                            settings.OTLPSamplerType,
+	"tracing.sampler_param":                           settings.OTLPSamplerParam,
+	"tracing.sampler_remote_url":                      settings.OTLPSamplerRemoteURL,
+	"dataproxy.response_limit":                        settings.DataProxyResponseLimit,
+	"secure_socks_datasource_proxy.server_enabled":    settings.SecureSocksProxyEnabled,
+	"secure_socks_datasource_proxy.proxy_address":     settings.SecureSocksProxyAddress,
+	"secure_socks_datasource_proxy.server_name":       settings.SecureSocksProxyServerName,
+	"secure_socks_datasource_proxy.allow_insecure":    settings.SecureSocksProxyAllowInsecure,
+	"secure_socks_datasource_proxy.client_cert":       settings.SecureSocksProxyClientCert,
+	"secure_socks_datasource_proxy.client_key":        settings.SecureSocksProxyClientKey,
+	"secure_socks_datasource_proxy.root_ca_cert":      settings.SecureSocksProxyRootCACert,
+	"secure_socks_datasource_proxy.client_cert_val":   settings.SecureSocksProxyClientCertContents,
+	"secure_socks_datasource_proxy.client_key_val":    settings.SecureSocksProxyClientKeyContents,
+	"secure_socks_datasource_proxy.root_ca_cert_vals": settings.SecureSocksProxyRootCACertContents,
 }
 
 func (l *loader) common() map[string]*string {
@@ -70,19 +70,19 @@ func (l *loader) common() map[string]*string {
 
 func normalize(name, value string) (string, error) {
 	switch name {
-	case env.AdminPprof, env.APIAccessInsecureTLS, env.ProfilingEnabled, env.SecureSocksProxyEnabled, env.SecureSocksProxyAllowInsecure:
+	case settings.AdminPprof, settings.APIAccessInsecureTLS, settings.ProfilingEnabled, settings.SecureSocksProxyEnabled, settings.SecureSocksProxyAllowInsecure:
 		b, err := strconv.ParseBool(value)
 		return strconv.FormatBool(b), err
-	case env.ProfilingPort:
+	case settings.ProfilingPort:
 		_, err := strconv.ParseUint(value, 10, 16)
 		return value, err
-	case env.ProfilingBlockRate, env.ProfilingMutexRate, env.DataProxyResponseLimit:
+	case settings.ProfilingBlockRate, settings.ProfilingMutexRate, settings.DataProxyResponseLimit:
 		_, err := strconv.ParseInt(value, 10, 64)
 		return value, err
-	case env.ServerShutdownTimeout:
+	case settings.ServerShutdownTimeout:
 		_, err := time.ParseDuration(value)
 		return value, err
-	case env.OTLPSamplerParam:
+	case settings.OTLPSamplerParam:
 		_, err := strconv.ParseFloat(value, 64)
 		return value, err
 	}

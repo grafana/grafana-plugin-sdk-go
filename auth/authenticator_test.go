@@ -20,7 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 func TestNewAuthenticatorFromEnvVerifiesSignedAccessTokens(t *testing.T) {
@@ -221,13 +221,13 @@ func TestSettingsResolve(t *testing.T) {
 func TestGetEnv(t *testing.T) {
 	t.Setenv(env.APIAccessRouterURL, "")
 	t.Setenv("API_ACCESS_ROUTER_URL", "https://legacy")
-	require.Equal(t, "https://legacy", processenv.Get(env.APIAccessRouterURL))
+	require.Equal(t, "https://legacy", settings.Get(settings.APIAccessRouterURL))
 
 	t.Setenv(env.APIAccessRouterURL, "https://current")
-	require.Equal(t, "https://current", processenv.Get(env.APIAccessRouterURL))
+	require.Equal(t, "https://current", settings.Get(settings.APIAccessRouterURL))
 
 	t.Setenv("GF_SOME_OTHER_VAR", "value")
-	require.Equal(t, "value", processenv.Get("GF_SOME_OTHER_VAR"))
+	require.Equal(t, "value", settings.Get("GF_SOME_OTHER_VAR"))
 }
 
 func testJWKS(t *testing.T, keys ...jose.JSONWebKey) string {

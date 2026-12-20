@@ -17,17 +17,16 @@ import (
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	appconfig "github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 )
 
-// NoConfig is the constructor argument for a plugin without application settings.
+// NoConfig is the constructor argument for a plugin without application env.
 type NoConfig struct{}
 
 // ConfigureDefaults constructs a plugin for in-process use without starting it.
@@ -70,7 +69,7 @@ func Run[T any](configure func(T) (RunOpts, error), options ...LaunchOption) err
 	if err != nil || checkMode() {
 		return err
 	}
-	release, err := processenv.Install(common)
+	release, err := settings.Install(common)
 	if err != nil {
 		return err
 	}
@@ -127,7 +126,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	}
 	targets := launch.targets
 	if !launch.targetsSet {
-		targets = parseTargets(processenv.Get(env.AppTarget))
+		targets = parseTargets(settings.Get(settings.AppTarget))
 	}
 	runners, err := selectRunners(config.Runnables, targets)
 	if err != nil {
@@ -147,8 +146,8 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	if !config.Manifest.Server || (len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone) {
 		return run(func(ctx context.Context) error { return runRunners(ctx, runners) })
 	}
-	settings := auth.Settings{Audiences: manifestGroups(config.Manifest.APIs)}
-	authentication, err := settings.Resolve(config.Manifest.ID)
+	authSettings := auth.Settings{Audiences: manifestGroups(config.Manifest.APIs)}
+	authentication, err := authSettings.Resolve(config.Manifest.ID)
 	if err != nil {
 		return err
 	}
@@ -167,7 +166,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.CallRoute, config.Handlers.QueryChunkedData,
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.Manifest.ID,
 	)
-	serverMode := processenv.Get(env.ServerAddress) != ""
+	serverMode := settings.Get(settings.ServerAddress) != ""
 	if config.RegisterGRPCServices != nil {
 		extra := authentication
 		extra.RequireAccessToken = extra.RequireAccessToken || serverMode

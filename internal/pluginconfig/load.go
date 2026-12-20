@@ -11,7 +11,7 @@ import (
 
 	"gopkg.in/ini.v1"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 type property struct {
@@ -91,17 +91,17 @@ func (l *loader) resolve(key, name string) (property, bool) {
 
 // Load decodes T and resolves SDK settings separately. No input values are
 // included in parse errors, since any application field may carry a secret.
-func Load[T any](s Sources) (T, *env.Snapshot, error) {
+func Load[T any](s Sources) (T, *settings.Snapshot, error) {
 	var app T
 	values, err := s.properties()
 	if err != nil {
 		return app, nil, err
 	}
 	if s.Lookup == nil {
-		s.Lookup = env.Lookup
+		s.Lookup = settings.Lookup
 	}
 	l := loader{values: values, lookup: s.Lookup, names: map[string]string{}}
-	common := &env.Snapshot{Values: l.common(), Instances: l.instances()}
+	common := &settings.Snapshot{Values: l.common(), Instances: l.instances()}
 	l.decode(&app)
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		p := values[key]

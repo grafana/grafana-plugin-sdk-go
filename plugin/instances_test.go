@@ -24,9 +24,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 func runtimeParent(name string) *pluginproto.ResourceObject {
@@ -911,9 +911,9 @@ capacity = 9
 	t.Setenv("GF_PLUGIN_INSTANCES_CAPACITY", "21")
 	t.Setenv("GF_PLUGIN_INSTANCES_WIDGETS_EXAMPLE_GRAFANA_APP_TTL", "3m")
 	t.Setenv("GF_PLUGIN_INSTANCES_WIDGETS_OTHER_APP_CAPACITY", "7")
-	_, settings, err := pluginconfig.Load[NoConfig](pluginconfig.Sources{File: file, Args: []string{"cfg:plugin.instances.widgets.example.grafana.app.ttl=2m"}})
+	_, snapshot, err := pluginconfig.Load[NoConfig](pluginconfig.Sources{File: file, Args: []string{"cfg:plugin.instances.widgets.example.grafana.app.ttl=2m"}})
 	require.NoError(t, err)
-	release, err := processenv.Install(settings)
+	release, err := settings.Install(snapshot)
 	require.NoError(t, err)
 	t.Cleanup(release)
 	defaults := InstanceConfig{Capacity: 5, TTL: time.Hour, IdleTimeout: time.Second}

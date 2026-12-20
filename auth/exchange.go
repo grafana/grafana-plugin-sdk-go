@@ -8,14 +8,13 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 var (
 	// ErrNoCredentials means Grafana has not configured outgoing API access.
-	ErrNoCredentials = errors.New("no token exchange credentials: set " + env.APIAccessCAPToken + " and " + env.APIAccessTokenExchangeURL)
+	ErrNoCredentials = errors.New("no token exchange credentials: set " + settings.APIAccessCAPToken + " and " + settings.APIAccessTokenExchangeURL)
 	// ErrNoCaller means a caller is required but no usable identity is available.
 	ErrNoCaller = errors.New("the request has no caller")
 	// ErrNamespace means the request's namespace is missing or not covered by its caller.
@@ -30,15 +29,15 @@ type tokenExchanger struct {
 // newExchangerFromEnv returns ErrNoCredentials if neither the CAP token nor the
 // exchange URL is set, and an error if only one is.
 func newExchangerFromEnv() (*tokenExchanger, error) {
-	token := processenv.Get(env.APIAccessCAPToken)
-	url := processenv.Get(env.APIAccessTokenExchangeURL)
+	token := settings.Get(settings.APIAccessCAPToken)
+	url := settings.Get(settings.APIAccessTokenExchangeURL)
 	switch {
 	case token == "" && url == "":
 		return nil, ErrNoCredentials
 	case token == "":
-		return nil, fmt.Errorf("token exchange: %s is set but %s is not", env.APIAccessTokenExchangeURL, env.APIAccessCAPToken)
+		return nil, fmt.Errorf("token exchange: %s is set but %s is not", settings.APIAccessTokenExchangeURL, settings.APIAccessCAPToken)
 	case url == "":
-		return nil, fmt.Errorf("token exchange: %s is set but %s is not", env.APIAccessCAPToken, env.APIAccessTokenExchangeURL)
+		return nil, fmt.Errorf("token exchange: %s is set but %s is not", settings.APIAccessCAPToken, settings.APIAccessTokenExchangeURL)
 	}
 	client, err := authn.NewTokenExchangeClient(authn.TokenExchangeConfig{Token: token, TokenExchangeURL: url})
 	if err != nil {

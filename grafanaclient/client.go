@@ -45,13 +45,12 @@ import (
 	"github.com/grafana/authlib/authn"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 // ErrNoAPIServerURL means New has no base URL: env.APIAccessRouterURL
 // is not set, and WithBaseURL was not used.
-var ErrNoAPIServerURL = errors.New("no API server URL: set " + env.APIAccessRouterURL + ", or use WithBaseURL")
+var ErrNoAPIServerURL = errors.New("no API server URL: set " + settings.APIAccessRouterURL + ", or use WithBaseURL")
 
 // Option configures New, overriding what the environment sets.
 type Option func(*options)
@@ -73,10 +72,10 @@ type options struct {
 // env.APIAccessInsecureTLS is "true", for local development.
 func envOptions() options {
 	return options{
-		baseURL:            processenv.Get(env.APIAccessRouterURL),
+		baseURL:            settings.Get(settings.APIAccessRouterURL),
 		timeout:            30 * time.Second,
-		caFile:             processenv.Get(env.APIAccessCAFile),
-		insecureSkipVerify: processenv.Get(env.APIAccessInsecureTLS) == "true",
+		caFile:             settings.Get(settings.APIAccessCAFile),
+		insecureSkipVerify: settings.Get(settings.APIAccessInsecureTLS) == "true",
 	}
 }
 

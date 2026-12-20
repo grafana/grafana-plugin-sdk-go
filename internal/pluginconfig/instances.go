@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 const instancesSection = "plugin.instances"
@@ -31,18 +31,18 @@ func instanceSection(section string) bool {
 	return rest == "" || strings.Contains(rest, ".")
 }
 
-func (l *loader) instances() map[string]env.InstanceSettings {
+func (l *loader) instances() map[string]settings.InstanceSettings {
 	sections := map[string]bool{instancesSection: true}
 	for key := range l.values {
 		if section, _, ok := strings.CutLast(key, "."); ok && instanceSection(section) {
 			sections[section] = true
 		}
 	}
-	settings := make(map[string]env.InstanceSettings, len(sections))
+	limits := make(map[string]settings.InstanceSettings, len(sections))
 	for _, path := range slices.Sorted(maps.Keys(sections)) {
-		settings[path] = l.instanceSettings(path)
+		limits[path] = l.instanceSettings(path)
 	}
-	return settings
+	return limits
 }
 
 // InstanceSections returns sections from least to most specific.
@@ -55,29 +55,29 @@ func InstanceSections(pluginID, resource string) []string {
 	return paths
 }
 
-func (l *loader) instanceSettings(path string) env.InstanceSettings {
-	var settings env.InstanceSettings
-	l.section(path, reflect.ValueOf(&settings).Elem())
-	if settings.Capacity != nil && *settings.Capacity < 0 {
+func (l *loader) instanceSettings(path string) settings.InstanceSettings {
+	var limits settings.InstanceSettings
+	l.section(path, reflect.ValueOf(&limits).Elem())
+	if limits.Capacity != nil && *limits.Capacity < 0 {
 		l.errs = append(l.errs, fmt.Errorf("%s.capacity must not be negative", path))
 	}
-	if settings.TTL != nil && *settings.TTL < 0 {
+	if limits.TTL != nil && *limits.TTL < 0 {
 		l.errs = append(l.errs, fmt.Errorf("%s.ttl must not be negative", path))
 	}
-	if settings.IdleTimeout != nil && *settings.IdleTimeout < 0 {
+	if limits.IdleTimeout != nil && *limits.IdleTimeout < 0 {
 		l.errs = append(l.errs, fmt.Errorf("%s.idle_timeout must not be negative", path))
 	}
-	return settings
+	return limits
 }
 
 // Instances also handles resources first named by ManageInstances. In that
 // case only the environment can supply overrides, since the loader already
 // collected every scope in the file and properties.
-func Instances(scope string) (env.InstanceSettings, error) {
-	if settings, ok := env.Instances(scope); ok {
-		return settings, nil
+func Instances(scope string) (settings.InstanceSettings, error) {
+	if limits, ok := settings.Instances(scope); ok {
+		return limits, nil
 	}
-	l := loader{lookup: env.Lookup, names: map[string]string{}}
-	settings := l.instanceSettings(scope)
-	return settings, errors.Join(l.errs...)
+	l := loader{lookup: settings.Lookup, names: map[string]string{}}
+	limits := l.instanceSettings(scope)
+	return limits, errors.Join(l.errs...)
 }

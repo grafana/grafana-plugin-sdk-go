@@ -6,8 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 // FormatPlugin is the JSON format that Grafana reads from a plugin process's stderr.
@@ -84,7 +83,7 @@ func levelName(level Level) string {
 }
 
 func levelFromEnv() Level {
-	switch strings.ToLower(strings.TrimSpace(processenv.Get(env.LogLevel))) {
+	switch strings.ToLower(strings.TrimSpace(settings.Get(settings.LogLevel))) {
 	case "trace":
 		return LevelTrace
 	case "info":

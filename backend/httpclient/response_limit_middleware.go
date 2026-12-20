@@ -8,8 +8,7 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -85,7 +84,7 @@ func ResponseLimitMiddleware(limit int64) Middleware {
 // Changes to the env var after the client is built will not take effect until the client
 // is recreated.
 func parseEnvResponseLimit() int64 {
-	v, err := strconv.ParseInt(processenv.Get(env.DataProxyResponseLimit), 10, 64)
+	v, err := strconv.ParseInt(settings.Get(settings.DataProxyResponseLimit), 10, 64)
 	if err == nil && v > 0 {
 		return v
 	}

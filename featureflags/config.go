@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
-	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/settings"
 )
 
 // ErrNotConfigured is returned by LoadConfig when the environment sets none of
@@ -70,7 +70,7 @@ type LookupFunc func(key string) (string, bool)
 // error for malformed values, such as a cache TTL that is not a number.
 func LoadConfig(lookup LookupFunc) (Config, error) {
 	if lookup == nil {
-		lookup = processenv.Lookup
+		lookup = settings.Lookup
 	}
 
 	var cfg Config
@@ -102,13 +102,13 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 	case providerURL != "":
 		cfg.URL = providerURL
 	case !hasToggles:
-		if apiURL, _ := lookup(env.APIAccessRouterURL); apiURL != "" {
+		if apiURL, _ := lookup(settings.APIAccessRouterURL); apiURL != "" {
 			cfg.URL, fromAPIServer = apiURL, true
 			found = true
 		}
 	}
 	if !found {
-		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_*, %s nor %s is set", ErrNotConfigured, env.FeatureTogglesEnable, env.APIAccessRouterURL)
+		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_*, %s nor %s is set", ErrNotConfigured, env.FeatureTogglesEnable, settings.APIAccessRouterURL)
 	}
 
 	var err error
@@ -117,8 +117,8 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 	}
 
 	if fromAPIServer {
-		caFile, _ := lookup(env.APIAccessCAFile)
-		insecure, _ := lookup(env.APIAccessInsecureTLS)
+		caFile, _ := lookup(settings.APIAccessCAFile)
+		insecure, _ := lookup(settings.APIAccessInsecureTLS)
 		if cfg.TLS, err = apiServerTLS(caFile, insecure == "true"); err != nil {
 			return Config{}, err
 		}
@@ -145,14 +145,14 @@ func apiServerTLS(caFile string, insecureSkipVerify bool) (*tls.Config, error) {
 	if caFile != "" {
 		pem, err := os.ReadFile(caFile) //nolint:gosec // set by the deployment
 		if err != nil {
-			return nil, fmt.Errorf("featureflags: reading %s: %w", env.APIAccessCAFile, err)
+			return nil, fmt.Errorf("featureflags: reading %s: %w", settings.APIAccessCAFile, err)
 		}
 		pool, err := x509.SystemCertPool()
 		if err != nil || pool == nil {
 			pool = x509.NewCertPool()
 		}
 		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("featureflags: %s %s has no certificates", env.APIAccessCAFile, caFile)
+			return nil, fmt.Errorf("featureflags: %s %s has no certificates", settings.APIAccessCAFile, caFile)
 		}
 		tlsConfig.RootCAs = pool
 	}
