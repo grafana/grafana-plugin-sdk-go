@@ -2,7 +2,6 @@ package openapi
 
 import (
 	"embed"
-	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -69,9 +68,7 @@ func ServedVersions(manifest *sdkapp.GroupDefinition) []string {
 // are included regardless of deployment feature flags. No server is started.
 // The input manifest is not modified.
 func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
-	if opts.ReportRouteProblem != nil {
-		manifest = normalizePartialManifest(manifest)
-	}
+	manifest = normalizeServedManifest(manifest)
 	if err := validateServedManifest(manifest); err != nil {
 		return nil, err
 	}
@@ -92,9 +89,11 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 			break
 		}
 	}
-	// Copy the version before changing paths, operation parameters or schema extensions.
-	// A non-nil operation may encode as {} and still declare a method.
-	raw, err := json.Marshal(v, jsonv1.OmitEmptyWithLegacySemantics(true))
+	// Check IDs before the JSON copy can omit an empty operation.
+	if err := checkOperationIDs(&v, opts.ReportRouteProblem); err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(v)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +101,6 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if err = json.Unmarshal(raw, &v); err != nil {
 		return nil, err
 	}
-	manifestutil.NormalizeRoutes(&v)
 	raw, err = servedContracts.ReadFile("contracts/contracts.json")
 	if err != nil {
 		return nil, err
@@ -171,6 +169,57 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
 	}
 	return doc, nil
+}
+
+func normalizeServedManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefinition {
+	if manifest == nil {
+		return nil
+	}
+	copy := *manifest
+	copy.Versions = slices.Clone(manifest.Versions)
+	for i := range copy.Versions {
+		copy.Versions[i].Kinds = slices.Clone(copy.Versions[i].Kinds)
+		manifestutil.NormalizeRoutes(&copy.Versions[i])
+	}
+	return &copy
+}
+
+// NormalizeRoutes gives the selected version its own path map. Only update
+// the method pointers on the copied path, since operations are still shared.
+func checkOperationIDs(v *sdkapp.ManifestVersion, report func(routes.Problem)) error {
+	for _, path := range slices.Sorted(maps.Keys(v.OpenAPI.Paths)) {
+		props := v.OpenAPI.Paths[path]
+		changed := false
+		for _, method := range []struct {
+			name string
+			op   **spec3.Operation
+		}{
+			{http.MethodGet, &props.Get}, {http.MethodHead, &props.Head},
+			{http.MethodPost, &props.Post}, {http.MethodPut, &props.Put},
+			{http.MethodPatch, &props.Patch}, {http.MethodDelete, &props.Delete},
+			{http.MethodOptions, &props.Options}, {http.MethodTrace, &props.Trace},
+		} {
+			if op := *method.op; op == nil || strings.TrimSpace(op.OperationId) != "" {
+				continue
+			}
+			problem := routes.Problem{Version: v.Name, Path: path, Method: method.name, Reason: "custom route must declare an operationId"}
+			if report == nil {
+				return problem
+			}
+			report(problem)
+			*method.op = nil
+			changed = true
+		}
+		if !changed {
+			continue
+		}
+		if len(routes.Operations(&props)) == 0 {
+			delete(v.OpenAPI.Paths, path)
+		} else {
+			v.OpenAPI.Paths[path] = props
+		}
+	}
+	return nil
 }
 
 func validateServedManifest(manifest *sdkapp.GroupDefinition) error {

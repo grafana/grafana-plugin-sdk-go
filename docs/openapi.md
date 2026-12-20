@@ -19,6 +19,11 @@ ID defaults to the manifest's `appName`. `--plugin-id` overrides that ID.
 `--grafana-version` fills `info.version`; it is a label, not a selector for a
 different API contract.
 
+Each custom operation must declare a nonempty `operationId`. For example,
+`{"get": {}}` is invalid. By default, `openapi.Build` returns an error.
+With `ReportRouteProblem` set, it reports and skips the invalid method and
+keeps valid methods on the same path.
+
 The document includes:
 
 - Resource CRUD, list and status operations, with their query parameters, media

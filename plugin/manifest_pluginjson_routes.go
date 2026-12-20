@@ -27,7 +27,9 @@ func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, err
 			props := spec3.PathProps{}
 			for _, method := range legacyMethods {
 				operation := legacyOperation("The plugin's resource response")
+				operation.OperationId = "legacyResources" + method
 				if strings.Contains(suffix, "{") {
+					operation.OperationId += "ByPath"
 					operation.Parameters = []*spec3.Parameter{legacyPathParameter("path")}
 				}
 				*legacyOperationSlot(&props, method) = operation
