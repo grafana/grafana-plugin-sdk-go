@@ -1,4 +1,4 @@
-Rewrote 24 uses and marked 12 in 6 files.
+Rewrote 24 uses and marked 14 in 7 files.
 -- Magefile.go --
 //go:build mage
 
@@ -140,6 +140,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 
+	"example.com/project/pkg/copied"
 	widgetv1 "example.com/project/pkg/generated/widget/v1"
 )
 
@@ -182,7 +183,8 @@ func Escapes(gen resource.ClientGenerator) plugin.Option {
 // TODO(v3): `plugin.WithClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
 
 // Wire hands one generator to app-sdk and to the app's own code. The generator stays for the
-// option, and a registry built beside it goes to the service and the generated client.
+// option, the copied client and Count, and a registry built beside it goes to the service and
+// the generated client.
 func Wire() (plugin.Option, *Service, error) {
 	gen := plugin.BuildClientGenerator("kubeconfig")
 	grafana, err := grafanaclient.New()
@@ -197,6 +199,10 @@ func Wire() (plugin.Option, *Service, error) {
 	if _, err := widgetv1.NewWidgetClientFromRegistry(registry); err != nil {
 		return nil, nil, err
 	}
+	if _, err := copied.NewThingClientFromGenerator(gen); err != nil {
+		return nil, nil, err
+	}
+	_ = Count(gen)
 	return plugin.WithClientGenerator(gen), svc, nil
 }
 
@@ -206,4 +212,29 @@ func Wire() (plugin.Option, *Service, error) {
 func Background() {
 	gen := plugin.BuildClientGenerator("kubeconfig")
 	_, _ = New(gen)
+}
+
+// TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
+
+// Count is given an app-sdk generator by its test, so it keeps taking one.
+func Count(gen resource.ClientGenerator) int {
+	if gen == nil {
+		return 0
+	}
+	return 1
+}
+-- pkg/widgets/widgets_test.go --
+package widgets
+
+import (
+	"testing"
+
+	"github.com/grafana/grafana-app-sdk/plugin"
+)
+
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+func TestCount(t *testing.T) {
+	if Count(plugin.BuildClientGenerator("kubeconfig")) > 1 {
+		t.Fatal("more than one generator")
+	}
 }

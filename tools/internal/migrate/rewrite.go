@@ -54,7 +54,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	res := &RewriteResult{Files: []string{}}
 	errs := make(map[string]bool)
 	done := make(map[string]bool)
-	registry := registryVars(l.pkgs)
+	registry := registryVars(l.pkgs, proj.goGenPath)
 	for _, pkg := range l.pkgs {
 		for _, e := range pkg.Errors {
 			errs[e.Error()] = true

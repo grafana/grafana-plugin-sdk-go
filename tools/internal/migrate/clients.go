@@ -40,24 +40,45 @@ type registries struct {
 // generator, or to ClientFor. Where the value comes from stays marked, except for
 // plugin.BuildClientGenerator, which buildRegistries replaces.
 //
+// Generated code outside goGenPath, such as a client copied from another app, is neither
+// rewritten nor regenerated, so what it declares keeps taking a generator.
+//
 // A file is in each variant of its package, such as the package and its test variant, so
-// the declarations are found by position, and a use in any variant counts.
-func registryVars(pkgs []*packages.Package) registries {
+// the declarations are found by position, and a use in any variant counts: a use is direct
+// only if it is in each variant that has it.
+func registryVars(pkgs []*packages.Package, goGenPath string) registries {
 	used, bad := make(map[string]bool), make(map[string]bool)
 	regs := registries{vars: make(map[string]bool), direct: make(map[string]bool)}
+	kept := keptGenerated(pkgs, goGenPath)
+	seen, direct := make(map[string]int), make(map[string]int)
 	for _, pkg := range pkgs {
 		if pkg.Module == nil || !pkg.Module.Main || pkg.TypesInfo == nil {
 			continue
 		}
-		u, b, d := registryUses(pkg, pkg.Module.Path)
+		inModule := func(obj types.Object) bool {
+			if obj == nil || obj.Pkg() == nil || kept[pkg.Fset.Position(obj.Pos()).Filename] {
+				return false
+			}
+			p, m := obj.Pkg().Path(), pkg.Module.Path
+			return p == m || strings.HasPrefix(p, m+"/")
+		}
+		u, b, d, all := registryUses(pkg, inModule)
 		for v := range u {
 			used[declKey(pkg.Fset, v)] = true
 		}
 		for v := range b {
 			bad[declKey(pkg.Fset, v)] = true
 		}
+		for id := range all {
+			seen[declKey(pkg.Fset, id)]++
+		}
 		for id := range d {
-			regs.direct[declKey(pkg.Fset, id)] = true
+			direct[declKey(pkg.Fset, id)]++
+		}
+	}
+	for k, n := range direct {
+		if n == seen[k] {
+			regs.direct[k] = true
 		}
 	}
 	for k := range used {
@@ -74,9 +95,29 @@ func declKey(fset *token.FileSet, obj interface{ Pos() token.Pos }) string {
 	return p.Filename + ":" + strconv.Itoa(p.Offset)
 }
 
+// keptGenerated returns the generated files of the main module that are outside goGenPath,
+// by name.
+func keptGenerated(pkgs []*packages.Package, goGenPath string) map[string]bool {
+	kept := make(map[string]bool)
+	for _, pkg := range pkgs {
+		if pkg.Module == nil || !pkg.Module.Main {
+			continue
+		}
+		prefix := generatedPrefix(pkg.Module.Path, goGenPath)
+		if prefix == "" || pkg.PkgPath == prefix || strings.HasPrefix(pkg.PkgPath, prefix+"/") {
+			continue // without goGenPath, which generated code stays is not known
+		}
+		for file := range generatedFiles(pkg) {
+			kept[pkg.Fset.Position(file.Package).Filename] = true
+		}
+	}
+	return kept
+}
+
 // registryUses returns the resource.ClientGenerator variables of pkg that are used, those
-// that cannot change type, and the uses that can take a registry directly.
-func registryUses(pkg *packages.Package, module string) (used, bad map[types.Object]bool, direct map[*ast.Ident]bool) {
+// that cannot change type, the uses that can take a registry directly, and every use.
+// inModule reports whether a function or field can change to take a registry.
+func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used, bad map[types.Object]bool, direct, all map[*ast.Ident]bool) {
 	info := pkg.TypesInfo
 	vars := make(map[types.Object]bool)
 	for id, obj := range info.Defs {
@@ -84,13 +125,10 @@ func registryUses(pkg *packages.Package, module string) (used, bad map[types.Obj
 			vars[v] = true
 		}
 	}
-	used, bad, direct = make(map[types.Object]bool), make(map[types.Object]bool), make(map[*ast.Ident]bool)
+	used, bad = make(map[types.Object]bool), make(map[types.Object]bool)
+	direct, all = make(map[*ast.Ident]bool), make(map[*ast.Ident]bool)
 	if len(vars) == 0 {
-		return used, bad, direct
-	}
-	inModule := func(obj types.Object) bool {
-		return obj != nil && obj.Pkg() != nil &&
-			(obj.Pkg().Path() == module || strings.HasPrefix(obj.Pkg().Path(), module+"/"))
+		return used, bad, direct, all
 	}
 	var passes []pass
 	for _, file := range pkg.Syntax {
@@ -110,6 +148,7 @@ func registryUses(pkg *packages.Package, module string) (used, bad map[types.Obj
 				return true
 			}
 			used[obj] = true
+			all[id] = true
 			expr, parent := useOf(stack[:len(stack)-1], id)
 			to, ok := handsOn(info, pkg.Types, parent, expr, inModule)
 			if !ok {
@@ -128,8 +167,47 @@ func registryUses(pkg *packages.Package, module string) (used, bad map[types.Obj
 			return true
 		})
 	}
+	for v := range givenGenerators(info, pkg.Syntax, vars) {
+		bad[v] = true
+	}
 	spreadBad(passes, bad, direct, generatorSources(info, pkg.Syntax), pkg.Types)
-	return used, bad, direct
+	return used, bad, direct, all
+}
+
+// givenGenerators returns the parameters and fields that are given a generator other than one
+// of vars, such as the result of a call: they keep taking a generator.
+func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]bool) map[types.Object]bool {
+	out := make(map[types.Object]bool)
+	other := func(e ast.Expr) bool {
+		if !isClientGenerator(info.TypeOf(e)) || isNil(info, e) {
+			return false
+		}
+		switch e := ast.Unparen(e).(type) {
+		case *ast.Ident:
+			return !vars[info.Uses[e]]
+		case *ast.SelectorExpr: // a field
+			return !vars[info.Uses[e.Sel]]
+		}
+		return true
+	}
+	for _, file := range files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				for _, arg := range n.Args {
+					if p, ok := paramFor(info, n, arg); ok && other(arg) {
+						out[p] = true
+					}
+				}
+			case *ast.KeyValueExpr:
+				if key, ok := n.Key.(*ast.Ident); ok && info.Uses[key] != nil && other(n.Value) {
+					out[info.Uses[key]] = true
+				}
+			}
+			return true
+		})
+	}
+	return out
 }
 
 // pass is a use that hands a generator to another variable of the same type: the use is fine

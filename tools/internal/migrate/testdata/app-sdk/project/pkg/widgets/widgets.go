@@ -5,6 +5,7 @@ import (
 	"github.com/grafana/grafana-app-sdk/plugin"
 	"github.com/grafana/grafana-app-sdk/resource"
 
+	"example.com/project/pkg/copied"
 	widgetv1 "example.com/project/pkg/generated/widget/v1"
 )
 
@@ -36,7 +37,8 @@ func Escapes(gen resource.ClientGenerator) plugin.Option {
 }
 
 // Wire hands one generator to app-sdk and to the app's own code. The generator stays for the
-// option, and a registry built beside it goes to the service and the generated client.
+// option, the copied client and Count, and a registry built beside it goes to the service and
+// the generated client.
 func Wire() (plugin.Option, *Service, error) {
 	gen := plugin.BuildClientGenerator("kubeconfig")
 	svc, err := New(gen)
@@ -46,6 +48,10 @@ func Wire() (plugin.Option, *Service, error) {
 	if _, err := widgetv1.NewWidgetClientFromGenerator(gen); err != nil {
 		return nil, nil, err
 	}
+	if _, err := copied.NewThingClientFromGenerator(gen); err != nil {
+		return nil, nil, err
+	}
+	_ = Count(gen)
 	return plugin.WithClientGenerator(gen), svc, nil
 }
 
@@ -53,4 +59,12 @@ func Wire() (plugin.Option, *Service, error) {
 func Background() {
 	gen := plugin.BuildClientGenerator("kubeconfig")
 	_, _ = New(gen)
+}
+
+// Count is given an app-sdk generator by its test, so it keeps taking one.
+func Count(gen resource.ClientGenerator) int {
+	if gen == nil {
+		return 0
+	}
+	return 1
 }
