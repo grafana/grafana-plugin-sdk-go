@@ -4,7 +4,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
@@ -14,24 +13,19 @@ import (
 const FormatPlugin Format = "plugin"
 
 // LevelTrace is the level below slog.LevelDebug. FormatPlugin writes it as "trace".
-const LevelTrace Level = slog.LevelDebug - 4
+const LevelTrace Level = settings.LevelTrace
 
 // pluginTimeFormat is the only @timestamp layout go-plugin parses: it logs a line with any other layout as raw text, at debug.
 const pluginTimeFormat = "2006-01-02T15:04:05.000000Z07:00"
 
-// The default logger is created before Run resolves the log level.
-type processLevel struct{}
-
-func (processLevel) Level() slog.Level { return levelFromEnv() }
-
 func newDefaultLogger() *SLogLogger {
-	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: processLevel{}}))
+	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: settings.DefaultLogLevel()}))
 }
 
 // New returns a logger that writes FormatPlugin to stderr, at the level in env.LogLevel
 // (trace, debug, info, warn or error), or at debug when it is unset or unknown.
 func New() *SLogLogger {
-	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: levelFromEnv()}))
+	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: settings.LoggerLevel()}))
 }
 
 // NewPluginHandler returns a slog.Handler that writes FormatPlugin to w.
@@ -79,20 +73,5 @@ func levelName(level Level) string {
 		return "warn"
 	default:
 		return "error"
-	}
-}
-
-func levelFromEnv() Level {
-	switch strings.ToLower(strings.TrimSpace(settings.Get(settings.LogLevel))) {
-	case "trace":
-		return LevelTrace
-	case "info":
-		return slog.LevelInfo
-	case "warn":
-		return slog.LevelWarn
-	case "error":
-		return slog.LevelError
-	default:
-		return slog.LevelDebug
 	}
 }

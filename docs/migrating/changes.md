@@ -59,6 +59,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 | --- | --- | --- |
 | `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | Pending |
 | `env.Get`, `env.Lookup`, `env.LookupFunc` | Declare application settings on the constructor. SDK clients load common settings. Hosts can use the constants in `env`. | Pending |
+| Default logger level | Set `GF_PLUGIN_LOG_LEVEL` before starting the process or supply `plugin.log_level` at launch. The default logger no longer polls the environment on each call. | Pending |
 | Shared Grafana INI files | Regenerate `manifestdata.Config` to select [plugin-specific sections](../configuration.md#share-a-grafana-customini) before construction. Unrelated Grafana keys are ignored. | Pending |
 | `testapp.New()` | Use `plugin.ConfigureDefaults(testapp.Configure)` for in-process tests. | Pending |
 | `plugin.Run` took a zero-argument constructor | Add an [application configuration](../configuration.md) struct argument or `_ plugin.NoConfig`. Keep `plugin.Run(New)`. | Pending |

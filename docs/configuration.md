@@ -237,6 +237,10 @@ development authentication bypass, OpenFeature settings and the host toggle list
 The SDK also constructs names for standalone addresses, application settings
 and instance limits. These prefixes do not cause an environment scan.
 
+The default logger reads its initial level at package initialization. Each
+`plugin.Run` applies the resolved level before construction and restores the
+previous level after cleanup. Custom loggers keep their own level.
+
 One `plugin.Run` owns the common settings for the process through cleanup.
 The SDK leaves the OS environment unchanged. In-process hosts calling a constructor
 directly supply their own values. Calling `opts.Run()` on built options skips

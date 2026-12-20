@@ -236,3 +236,15 @@ unknown = secret
 	require.NotContains(t, err.Error(), "secret")
 	require.NotContains(t, err.Error(), "auth.unknown")
 }
+
+func BenchmarkLoad(b *testing.B) {
+	s := Sources{PluginID: "example-app", Lookup: func(name string) (string, bool) {
+		return "example", name == "GF_PLUGIN_APP_URL"
+	}}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, _, err := Load[example](s); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

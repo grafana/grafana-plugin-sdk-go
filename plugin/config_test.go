@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 	"flag"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,12 +24,15 @@ func TestRunBuildID(t *testing.T) {
 		return buildinfo.Info{PluginID: "example-app"}, nil
 	}
 	t.Setenv("GF_PLUGIN_EXAMPLE_APP_LOG_LEVEL", "warn")
+	before := settings.DefaultLogLevel().Level()
 	stop := errors.New("configured")
 	err := Run(func(NoConfig) (RunOpts, error) {
 		require.Equal(t, "warn", settings.Get(settings.LogLevel))
+		require.Equal(t, slog.LevelWarn, settings.DefaultLogLevel().Level())
 		return RunOpts{}, stop
 	})
 	require.ErrorIs(t, err, stop)
+	require.Equal(t, before, settings.DefaultLogLevel().Level())
 }
 
 func TestRunConfig(t *testing.T) {

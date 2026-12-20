@@ -37,6 +37,8 @@ func snake(name string) string {
 	return b.String()
 }
 
+var envKeyReplacer = strings.NewReplacer(".", "_", "-", "_")
+
 func variable(key string) string {
 	prefix := env.AppConfigPrefix
 	if setting, ok := strings.CutPrefix(key, "plugin."); ok {
@@ -45,7 +47,7 @@ func variable(key string) string {
 	} else {
 		key = strings.TrimPrefix(key, "app.")
 	}
-	return prefix + strings.ToUpper(strings.NewReplacer(".", "_", "-", "_").Replace(key))
+	return prefix + strings.ToUpper(envKeyReplacer.Replace(key))
 }
 
 func (l *loader) decode(dst any) {

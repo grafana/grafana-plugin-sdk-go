@@ -5,6 +5,7 @@ package settings
 import (
 	"errors"
 	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -39,10 +40,19 @@ func Instances(section string) (InstanceSettings, bool) {
 // Install takes ownership of an immutable snapshot until cleanup finishes.
 // A process can serve only one plugin.Run at a time.
 func Install(settings *Snapshot) (func(), error) {
+	if settings == nil {
+		return nil, errors.New("missing plugin settings")
+	}
 	if !active.CompareAndSwap(nil, settings) {
 		return nil, errors.New("plugin.Run already active")
 	}
-	return func() { active.CompareAndSwap(settings, nil) }, nil
+	previous := defaultLevel.Level()
+	defaultLevel.Set(parseLevel(Get(LogLevel)))
+	return sync.OnceFunc(func() {
+		// Restore the level before allowing another launch to take ownership.
+		defaultLevel.Set(previous)
+		active.Store(nil)
+	}), nil
 }
 
 // Lookup reads settings bound to the launch, including absent keys.
