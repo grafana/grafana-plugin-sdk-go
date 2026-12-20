@@ -57,7 +57,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| OpenAPI export could skip a preferred version in the middle of the list or omit methods declared with `{}` | Regenerate the OpenAPI documents to include every served version and declared method. | pending |
+| OpenAPI export could skip a preferred version in the middle of the list or omit methods declared with `{}` | Regenerate the OpenAPI documents to include every served version and declared method. | `311035de` |
 | `spec.metadata` on any kind | Generation rejects the field. Use top-level resource metadata or rename the application field. | `e146ea3b` |
 | Plugin-defined `DataSource` spec | Keep only `jsonData` under `schema.spec`. The SDK requires both `title` and `jsonData`. Move custom fields into that object and remove declarations of shared fields such as `title` and `url`. Regenerate the kinds. Optional fields such as `url` now generate pointers in Go. | `e146ea3b` |
 | `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | `1789dd97` |
