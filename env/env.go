@@ -188,5 +188,9 @@ func StandaloneAddress(pluginID string) string {
 	return StandaloneAddressPrefix + strings.ReplaceAll(strings.ToUpper(pluginID), "-", "_")
 }
 
+// PluginPrefix introduces settings forwarded by Grafana from [plugin.<id>].
+// Instance settings use GF_PLUGIN_INSTANCES_ or GF_PLUGIN_<ID>_INSTANCES_.
+const PluginPrefix = "GF_PLUGIN_"
+
 // AppConfigPrefix introduces keys declared by the plugin's application config.
-const AppConfigPrefix = "GF_PLUGIN_APP_"
+const AppConfigPrefix = PluginPrefix + "APP_"

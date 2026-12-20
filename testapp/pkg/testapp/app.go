@@ -18,12 +18,8 @@ import (
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
 
-// Config declares the process settings for the instance cache and runners.
+// Config declares the process settings for the runners.
 type Config struct {
-	Instances struct {
-		Capacity    int           `default:"128"`
-		IdleTimeout time.Duration `default:"5m"`
-	}
 	Watcher struct {
 		Interval time.Duration `default:"1m"`
 	}
@@ -54,7 +50,8 @@ func New() (plugin.RunOpts, error) {
 func Configure(cfg Config) (plugin.RunOpts, error) {
 	h := &handlers{}
 	config := plugin.RunOpts{
-		Manifest: manifestdata.LocalPluginManifest(),
+		Manifest:         manifestdata.LocalPluginManifest(),
+		InstanceDefaults: []plugin.InstanceOption{plugin.WithInstanceIdleTimeout(5 * time.Minute)},
 		Handlers: plugin.Handlers{
 			Admission:        h,
 			Conversion:       h,
@@ -66,8 +63,6 @@ func Configure(cfg Config) (plugin.RunOpts, error) {
 	if err := config.ManageInstances(
 		testappv1.WidgetKind().GroupResource(),
 		newWidgetHandlers, // Called each time a new instance is referenced
-		plugin.WithInstanceCacheCapacity(cfg.Instances.Capacity),
-		plugin.WithInstanceIdleTimeout(cfg.Instances.IdleTimeout),
 	); err != nil {
 		return plugin.RunOpts{}, err
 	}

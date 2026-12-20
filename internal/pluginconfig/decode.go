@@ -38,8 +38,14 @@ func snake(name string) string {
 }
 
 func variable(key string) string {
-	key = strings.TrimPrefix(key, "app.")
-	return env.AppConfigPrefix + strings.ToUpper(strings.NewReplacer(".", "_", "-", "_").Replace(key))
+	prefix := env.AppConfigPrefix
+	if setting, ok := strings.CutPrefix(key, "plugin."); ok {
+		prefix = env.PluginPrefix
+		key = setting
+	} else {
+		key = strings.TrimPrefix(key, "app.")
+	}
+	return prefix + strings.ToUpper(strings.NewReplacer(".", "_", "-", "_").Replace(key))
 }
 
 func (l *loader) decode(dst any) {
@@ -51,11 +57,12 @@ func (l *loader) decode(dst any) {
 	l.section("app", v)
 }
 
-// Defaults writes the application template without looking at process inputs.
+// Defaults writes the application and instance template without looking at process inputs.
 func Defaults[T any](w io.Writer) error {
 	var app T
 	l := loader{template: ini.Empty()}
 	l.decode(&app)
+	l.instanceSettings(instancesSection)
 	if err := errors.Join(l.errs...); err != nil {
 		return err
 	}

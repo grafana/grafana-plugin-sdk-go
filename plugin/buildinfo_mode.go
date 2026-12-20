@@ -25,7 +25,7 @@ var (
 			flag.String("config", "", "path to plugin INI file")
 		}
 		checkMode = cmdflag.Bool("config-check", "validate configuration and exit")
-		defaultsMode = cmdflag.Bool("config-defaults", "print application configuration defaults and exit")
+		defaultsMode = cmdflag.Bool("config-defaults", "print the configuration template and exit")
 		buildInfoMode = cmdflag.Bool("buildinfo", "print build info and exit")
 		versionMode = cmdflag.Bool("version", "print version and exit")
 	})

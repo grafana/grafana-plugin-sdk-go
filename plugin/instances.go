@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -45,9 +46,6 @@ func WithInstanceCacheCapacity(capacity int) InstanceOption {
 			return errors.New("instance capacity must not be negative")
 		}
 		opts.capacity = capacity
-		if opts.capacity == 0 {
-			opts.capacity = 128
-		}
 		return nil
 	}
 }
@@ -138,14 +136,14 @@ type instanceEntry struct {
 // concurrent miss for a key. Failed constructions are not cached.
 // Defaults are 128 cached entries and no expiration. Options apply in order;
 // the last value for each setting wins.
-func newInstanceManager(direct Handlers, resource schema.GroupResource, factory InstanceFactoryFunc, options ...InstanceOption) (*instanceManager, error) {
+func newInstanceManager(pluginID string, direct Handlers, resource schema.GroupResource, factory InstanceFactoryFunc, options ...InstanceOption) (*instanceManager, error) {
 	if resource.Group == "" || resource.Resource == "" {
 		return nil, errors.New("instance requires group and resource")
 	}
 	if factory == nil {
 		return nil, errors.New("instance factory is required")
 	}
-	opts := instanceOptions{capacity: 128}
+	opts := instanceOptions{}
 	for _, option := range options {
 		if option == nil {
 			return nil, errors.New("instance option must not be nil")
@@ -153,6 +151,24 @@ func newInstanceManager(direct Handlers, resource schema.GroupResource, factory 
 		if err := option(&opts); err != nil {
 			return nil, err
 		}
+	}
+	for _, scope := range pluginconfig.InstanceSections(pluginID, resource.String()) {
+		settings, err := pluginconfig.Instances(scope)
+		if err != nil {
+			return nil, err
+		}
+		if settings.Capacity != nil {
+			opts.capacity = *settings.Capacity
+		}
+		if settings.TTL != nil {
+			opts.ttl = *settings.TTL
+		}
+		if settings.IdleTimeout != nil {
+			opts.idleTimeout = *settings.IdleTimeout
+		}
+	}
+	if opts.capacity == 0 {
+		opts.capacity = 128
 	}
 	return &instanceManager{
 		direct:      direct,

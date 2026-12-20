@@ -123,6 +123,7 @@ The [binding table](../internal/pluginconfig/common.go) lists each mapping.
 | Section | Keys |
 | --- | --- |
 | `plugin` | `log_level`, `server_address`, `admin_address`, `admin_pprof`, `server_shutdown_timeout`, `target` |
+| `plugin.instances`, `plugin.<id>.instances` | [Instance cache](instances.md#cache-settings) `capacity`, `ttl`, `idle_timeout`. Append `.<resource>.<group>` to either section to target one manager. |
 | `api_access` | `router_url`, `ca_file`, `insecure_tls`, `cap_token`, `token_exchange_url`, `bearer_token` |
 | `auth` | `jwks_url`, `jwks` |
 | `profiling` | `enabled`, `port`, `block_rate`, `mutex_rate` |
@@ -146,6 +147,7 @@ application loading and uses the environment for common settings.
 ./my-plugin --config-check --config=custom.ini
 ```
 
-The first command prints an application INI template from field tags. The second
+The first command prints an INI template with application defaults and commented
+instance settings. Code defaults supplied during registration stay in effect. The second
 checks loading and application validation. Neither constructs the plugin or
 starts services. Client connections and serving checks happen at startup.

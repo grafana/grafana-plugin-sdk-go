@@ -91,7 +91,7 @@ func (l *loader) resolve(key, name string) (property, bool) {
 
 // Load decodes T and resolves SDK settings separately. No input values are
 // included in parse errors, since any application field may carry a secret.
-func Load[T any](s Sources) (T, map[string]*string, error) {
+func Load[T any](s Sources) (T, *env.Snapshot, error) {
 	var app T
 	values, err := s.properties()
 	if err != nil {
@@ -101,7 +101,7 @@ func Load[T any](s Sources) (T, map[string]*string, error) {
 		s.Lookup = env.Lookup
 	}
 	l := loader{values: values, lookup: s.Lookup, names: map[string]string{}}
-	common := l.common()
+	common := &env.Snapshot{Values: l.common(), Instances: l.instances()}
 	l.decode(&app)
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		p := values[key]

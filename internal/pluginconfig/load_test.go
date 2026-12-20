@@ -70,7 +70,7 @@ X-Test = file
 	require.Equal(t, []string{"one", "two"}, c.Tags)
 	require.Equal(t, netip.MustParseAddr("127.0.0.1"), c.IPAddress)
 	require.Equal(t, new(false), c.Enabled)
-	require.Equal(t, "warn", *common[env.LogLevel])
+	require.Equal(t, "warn", *common.Values[env.LogLevel])
 }
 
 func TestEnvironmentOnly(t *testing.T) {
@@ -106,6 +106,7 @@ func TestDefaults(t *testing.T) {
 	var b bytes.Buffer
 	require.NoError(t, Defaults[example](&b))
 	require.Contains(t, b.String(), "[app.cache]")
+	require.Contains(t, b.String(), "[plugin.instances]")
 	require.Contains(t, b.String(), "5m")
 	require.Contains(t, b.String(), "Required")
 	require.NotContains(t, b.String(), "sensitive")
@@ -113,4 +114,13 @@ func TestDefaults(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, cfg.Enabled)
 	require.Equal(t, 5*time.Minute, cfg.Cache.TTL)
+}
+
+func TestInstanceSettingsValidation(t *testing.T) {
+	for _, key := range []string{"plugin.instances.capacity", "plugin.instances.idle_timeout", "plugin.instances.widgets.example.app.ttl", "plugin.instances.widgets.capacity", "plugin.instances.widgets.example.app.typo"} {
+		_, _, err := Load[struct{}](inputs(t, "", nil, "cfg:"+key+"=-1"))
+		require.ErrorContains(t, err, key)
+	}
+	_, _, err := Load[struct{}](inputs(t, "[plugin.instances.widgets.example.app]\nidle_timeout = -1s", nil))
+	require.ErrorContains(t, err, "plugin.instances.widgets.example.app.idle_timeout")
 }

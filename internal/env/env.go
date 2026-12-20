@@ -6,25 +6,49 @@ import (
 	"errors"
 	"os"
 	"sync/atomic"
+	"time"
 
 	names "github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
-var active atomic.Pointer[map[string]*string]
+// InstanceSettings preserves the distinction between omitted limits and explicit zeroes.
+type InstanceSettings struct {
+	Capacity    *int
+	TTL         *time.Duration
+	IdleTimeout *time.Duration
+}
+
+// Snapshot is the SDK configuration for one launch. Instance settings are
+// keyed by the full section name.
+type Snapshot struct {
+	Values    map[string]*string
+	Instances map[string]InstanceSettings
+}
+
+var active atomic.Pointer[Snapshot]
+
+// Instances returns the settings resolved at launch for a section.
+func Instances(section string) (InstanceSettings, bool) {
+	if settings := active.Load(); settings != nil {
+		v, ok := settings.Instances[section]
+		return v, ok
+	}
+	return InstanceSettings{}, false
+}
 
 // Install takes ownership of an immutable snapshot until cleanup finishes.
 // A process can serve only one plugin.Run at a time.
-func Install(settings map[string]*string) (func(), error) {
-	if !active.CompareAndSwap(nil, &settings) {
+func Install(settings *Snapshot) (func(), error) {
+	if !active.CompareAndSwap(nil, settings) {
 		return nil, errors.New("plugin.Run already active")
 	}
-	return func() { active.CompareAndSwap(&settings, nil) }, nil
+	return func() { active.CompareAndSwap(settings, nil) }, nil
 }
 
 // Lookup reads settings bound to the launch, including absent keys.
 func Lookup(name string) (string, bool) {
 	if settings := active.Load(); settings != nil {
-		if v, ok := (*settings)[name]; ok {
+		if v, ok := settings.Values[name]; ok {
 			if v == nil {
 				return "", false
 			}

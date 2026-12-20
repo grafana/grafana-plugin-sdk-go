@@ -56,6 +56,11 @@ type RunOpts struct {
 	// error with the run error. Nil means no cleanup is needed.
 	Close func() error
 
+	// InstanceDefaults supplies code defaults for every subsequent ManageInstances
+	// registration. Registration options can specialize them for one resource.
+	// Process settings override both.
+	InstanceDefaults []InstanceOption
+
 	// managedResources tracks resource types registered with ManageInstances.
 	managedResources map[schema.GroupResource]struct{}
 }

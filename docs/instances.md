@@ -7,11 +7,14 @@ the resource's connection settings. The SDK privately manages caching and lifeti
 
 ```go
 func run(direct plugin.Handlers, factory plugin.InstanceFactoryFunc) error {
-    config := plugin.RunOpts{Handlers: direct}
+    config := plugin.RunOpts{
+        Handlers: direct,
+        InstanceDefaults: []plugin.InstanceOption{
+            plugin.WithInstanceIdleTimeout(10*time.Minute),
+        },
+    }
     err := config.ManageInstances(
         schema.GroupResource{Group: "example.grafana.app", Resource: "databases"}, factory,
-        plugin.WithInstanceCacheCapacity(128),
-        plugin.WithInstanceIdleTimeout(10*time.Minute),
     )
     if err != nil {
         return err
@@ -101,9 +104,62 @@ constructions are not cached. A returned instance's cleanup runs even when the
 factory also returns an error; alternatively, release partial resources yourself
 and return empty `Instance`.
 
-Options are optional: capacity defaults to 128; TTL and idle timeout default to zero (disabled).
-`WithInstanceCacheCapacity(0)` selects the default capacity; `WithInstanceTTL(0)` disables
-expiration. Negative values are rejected. Repeated options use the last value.
+## Cache settings
+
+Each manager starts with capacity 128 and expiration disabled. Set
+`RunOpts.InstanceDefaults` before registration to change the defaults for all
+managers. Options on a specific `ManageInstances` call override these defaults.
+
+### Grafana custom.ini
+
+When Grafana launches a plugin, set flat keys under its existing plugin section.
+Grafana forwards them to that plugin with the `GF_PLUGIN_` prefix.
+
+```ini
+[plugin.testapp-app]
+instances_capacity = 256
+instances_idle_timeout = 5m
+instances_widgets_testapp_app_capacity = 32
+```
+
+The widget manager gets 32 entries. Other managers in this plugin get 256 each.
+All inherit the five-minute idle timeout. Grafana treats the whole section suffix
+as the plugin ID, so keep these keys under `[plugin.testapp-app]`.
+
+### Plugin process INI
+
+For files passed to `plugin.Run` with `--config`, use nested sections. The SDK
+applies the following layers in order, overriding only the fields supplied.
+Set `RunOpts.Manifest.ID` before calling `ManageInstances`. Resources use the
+plural name followed by the full API group, across all versions and namespaces.
+
+```ini
+[plugin.instances]
+capacity = 256
+idle_timeout = 5m
+
+[plugin.instances.widgets.testapp-app]
+ttl = 1h
+
+[plugin.testapp-app.instances]
+capacity = 64
+
+[plugin.testapp-app.instances.widgets.testapp-app]
+capacity = 32
+```
+
+The widget manager in `testapp-app` gets 32 entries, a five-minute idle timeout
+and a one-hour TTL. Its other managers get 64 entries each and inherit the idle
+timeout. The last two sections apply only to `testapp-app`.
+
+Within each section the usual [source precedence](configuration.md) applies.
+For example, `GF_PLUGIN_INSTANCES_IDLE_TIMEOUT=10m` sets a shared timeout.
+`cfg:plugin.testapp-app.instances.widgets.testapp-app.idle_timeout=0` disables
+idle expiration for this plugin's widgets. Environment-only settings for sections
+first identified at registration are checked then, after `--config-check`.
+
+Zero capacity selects 128. Zero TTL or idle timeout disables that expiration.
+Negative values are rejected. Repeated options use the last value.
 
 `WithInstanceIdleTimeout` starts an idle timer when the last active request
 releases an entry. A new request cancels that timer; the next idle period starts

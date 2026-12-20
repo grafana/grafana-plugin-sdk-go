@@ -111,7 +111,8 @@ and calls it after serving and runners stop. `plugin.RunOpts.ManageInstances` su
 settings health stays direct because settings are outside the widget scope. The instance manager caches each widget by namespace, group, API version,
 resource, name and RV; the factory decodes the parent once. The describe-widget request
 includes `metadata.resourceVersion`, which the dev server passes through to the plugin.
-App-level hello and echo routes use the direct handler. Widget instances expire after five idle minutes and drain previous requests when their revision changes. See [Instances](../docs/instances.md).
+App-level hello and echo routes use the direct handler. Widget instances drain previous requests when their revision changes. Set `idle_timeout` in
+`[plugin.instances.widgets.testapp-app]` to override the five-minute default. See [Instances](../docs/instances.md).
 
 Health and query request files also supply `resourceType: "settings"`, so their
 parent identity is complete when using managed resource handlers.
@@ -155,5 +156,5 @@ or validate an override without starting the runners.
 
 ```sh
 go run ./testapp/pkg --config-defaults
-go run ./testapp/pkg --config-check cfg:app.watcher.interval=30s
+go run ./testapp/pkg --config-check cfg:app.watcher.interval=30s cfg:plugin.instances.capacity=64
 ```
