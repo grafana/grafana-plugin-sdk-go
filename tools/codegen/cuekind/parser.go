@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
@@ -75,7 +76,7 @@ func (p *Parser) ParseManifest(manifestSelector string) (codegen.GroupDefinition
 }
 
 func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
-	if err := validateRemovedCUEFields(val); err != nil {
+	if err := validateCUEFields(val); err != nil {
 		return nil, err
 	}
 	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
@@ -140,8 +141,8 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 	return manifest, nil
 }
 
-// validateRemovedCUEFields reports migration guidance before schema unification.
-func validateRemovedCUEFields(api cue.Value) error {
+// validateCUEFields checks plugin declarations before schema unification.
+func validateCUEFields(api cue.Value) error {
 	checkRoutes := func(routes cue.Value) error {
 		paths, _ := routes.Fields()
 		for paths != nil && paths.Next() {
@@ -166,6 +167,9 @@ func validateRemovedCUEFields(api cue.Value) error {
 		kinds, _ := version.LookupPath(cue.MakePath(cue.Str("kinds"))).List()
 		for kinds.Next() {
 			kind := kinds.Value()
+			if err := validateKindSpec(kind); err != nil {
+				return err
+			}
 			webhook := kind.LookupPath(cue.MakePath(cue.Str("conversionWebhookProps")))
 			if webhook.Exists() {
 				return fmt.Errorf("%s is not supported; conversion uses the plugin gRPC handler", webhook.Path())
@@ -176,6 +180,58 @@ func validateRemovedCUEFields(api cue.Value) error {
 		}
 	}
 	return nil
+}
+
+// Check declarations before unification so even compatible redeclarations
+// of shared DataSource fields are rejected.
+func validateKindSpec(kind cue.Value) error {
+	spec := kind.LookupPath(cue.ParsePath("schema.spec").Optional())
+	if !spec.Exists() {
+		return nil
+	}
+	name, _ := kind.LookupPath(cue.MakePath(cue.Str("kind"))).String()
+	if name == "DataSource" && hasFieldPattern(spec) {
+		return fmt.Errorf("%s: declare DataSource map fields only under schema.spec.jsonData", spec.Path())
+	}
+	fields, err := spec.Fields(cue.Optional(true))
+	if err != nil {
+		return err
+	}
+	for fields.Next() {
+		field := fields.Selector().Unquoted()
+		if field == "metadata" {
+			return fmt.Errorf("%s: spec.metadata is not allowed, resource metadata belongs at the top level", fields.Value().Path())
+		}
+		if name != "DataSource" {
+			continue
+		}
+		if field != "jsonData" {
+			return fmt.Errorf("%s: DataSource only allows custom spec fields under schema.spec.jsonData", fields.Value().Path())
+		}
+		if fields.Value().IncompleteKind()&cue.StructKind == 0 {
+			return fmt.Errorf("%s: DataSource schema.spec.jsonData must be an object", fields.Value().Path())
+		}
+	}
+	return nil
+}
+
+// Fields omits patterns such as [=~"^url$"], which can constrain shared
+// properties. Inspect just this level so jsonData can contain its own patterns.
+func hasFieldPattern(v cue.Value) bool {
+	obj, ok := v.Syntax(cue.Optional(true)).(*ast.StructLit)
+	if !ok {
+		return false
+	}
+	for _, decl := range obj.Elts {
+		field, ok := decl.(*ast.Field)
+		if !ok {
+			continue
+		}
+		if _, pattern := field.Label.(*ast.ListLit); pattern {
+			return true
+		}
+	}
+	return false
 }
 
 // applyPreferredVersion resolves version markers before applying the fallback preference.

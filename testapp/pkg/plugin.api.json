@@ -873,8 +873,24 @@
                     "spec": {
                       "additionalProperties": false,
                       "properties": {
+                        "access": {
+                          "enum": [
+                            "direct",
+                            "proxy"
+                          ],
+                          "type": "string"
+                        },
+                        "basicAuth": {
+                          "type": "boolean"
+                        },
+                        "basicAuthUser": {
+                          "type": "string"
+                        },
+                        "database": {
+                          "type": "string"
+                        },
                         "jsonData": {
-                          "additionalProperties": false,
+                          "additionalProperties": true,
                           "properties": {
                             "region": {
                               "type": "string"
@@ -882,16 +898,24 @@
                           },
                           "type": "object"
                         },
+                        "readOnly": {
+                          "type": "boolean"
+                        },
                         "title": {
                           "type": "string"
                         },
                         "url": {
                           "type": "string"
+                        },
+                        "user": {
+                          "type": "string"
+                        },
+                        "withCredentials": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "title",
-                        "url",
                         "jsonData"
                       ],
                       "type": "object"

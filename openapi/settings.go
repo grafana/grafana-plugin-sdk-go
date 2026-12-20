@@ -30,9 +30,8 @@ func isAppSettings(kind sdkapp.ManifestVersionKind) bool {
 	return kind.Resource == "app" && kind.Kind == "Settings"
 }
 
-// addPluginSettings uses Grafana's app or datasource contract, replacing its spec with
-// the manifest's settings schema. The API version belongs to the manifest; the
-// model names remain Grafana's so existing clients see the same built-in types.
+// App plugins supply the entire settings spec. DataSource plugins supply only
+// spec.jsonData. Grafana owns the surrounding schema in each contract.
 func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ManifestVersionKind) error {
 	contractFile, templateGroup, model, specName := "app-settings.json", "test-app-with-backend", settingsModel, "SettingsSpec"
 	if isDataSource(kind) {
@@ -66,7 +65,23 @@ func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdk
 		if !ok {
 			return fmt.Errorf("plugin settings schema requires a spec property")
 		}
-		contract.Schemas[specName] = &settingsSpec
+		if isDataSource(kind) {
+			// Generated manifests reference a separate spec component. Handwritten
+			// manifests can also declare the spec inline.
+			if ref := settingsSpec.Ref.String(); ref != "" {
+				def, ok := defs[strings.TrimPrefix(ref, "#/components/schemas/")]
+				if !ok {
+					return fmt.Errorf("DataSource spec references unknown schema %q", ref)
+				}
+				settingsSpec = def.Schema
+			}
+			shared := contract.Schemas[specName]
+			if jsonData, ok := settingsSpec.Properties["jsonData"]; ok {
+				shared.Properties["jsonData"] = jsonData
+			}
+		} else {
+			contract.Schemas[specName] = &settingsSpec
+		}
 		source := map[string]*spec.Schema{}
 		for n, def := range defs {
 			s := def.Schema
@@ -74,7 +89,7 @@ func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdk
 		}
 		source[name] = spec.RefSchema("#/components/schemas/" + model)
 		source[name+"List"] = spec.RefSchema("#/components/schemas/" + model + "List")
-		if err := addReferencedSchemas(settingsSpec, source, contract.Schemas); err != nil {
+		if err := addReferencedSchemas(contract.Schemas[specName], source, contract.Schemas); err != nil {
 			return err
 		}
 		// A generic empty example is misleading when spec has required fields.

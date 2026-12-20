@@ -57,6 +57,8 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `spec.metadata` on any kind | Generation rejects the field. Use top-level resource metadata or rename the application field. | Pending |
+| Plugin-defined `DataSource` spec | Keep only `jsonData` under `schema.spec`. The SDK requires both `title` and `jsonData`. Move custom fields into that object and remove declarations of shared fields such as `title` and `url`. Regenerate the kinds. Optional fields such as `url` now generate pointers in Go. | Pending |
 | `plugin.NoConfig` | Change the parameter to `_ plugin.StandardConfig`. Shared SDK settings still apply. | Pending |
 | Test app `interval_minutes` | Regenerate the Go config. Set `interval` on the watcher and reconciler with a Go duration such as `90s`. The watcher now defaults to `5m`. | `d7a10bbf` |
 | `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | `42489da7` |

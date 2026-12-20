@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-
 	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/require"
 
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -308,7 +308,7 @@ func TestDataSourceKindConstraints(t *testing.T) {
 			}
 			p := pluginParser(t, `plugin: {
 				id: "sample-app", server: true,
-				apis: {"sample-app": {v1: kinds: [{kind: "`+tc.kind+`", schema: spec: title: string, `+strings.Trim(tc.fields, ", ")+`}, `+settingsKindCue+`]}}
+				apis: {"sample-app": {v1: kinds: [{kind: "`+tc.kind+`", schema: spec: {}, `+strings.Trim(tc.fields, ", ")+`}, `+settingsKindCue+`]}}
 			}`)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			if tc.wantError != "" {
@@ -348,7 +348,7 @@ func TestSettingsAndDataSourceRequiredCapabilities(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// The app/Settings case is the plugin's own Settings kind. Other kinds go in an
 			// external group, beside the Settings kind every app plugin declares.
-			kind := `{kind: "` + tc.kind + `", resource: "` + tc.resource + `", schema: spec: title: string, ` + tc.fields + `}`
+			kind := `{kind: "` + tc.kind + `", resource: "` + tc.resource + `", schema: spec: {}, ` + tc.fields + `}`
 			apis := `"sample-app": {v1: kinds: [` + kind + `]}`
 			if tc.kind != "Settings" || tc.resource != "app" {
 				apis = `"sample.ext.grafana.app": {v1: kinds: [` + kind + `]}, ` + settingsAPICue("sample-app")
@@ -389,4 +389,100 @@ func TestPluginConfigIsBuildOnly(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, plain, configured)
 	require.True(t, p.PluginConfig("plugin").Exists())
+}
+
+func TestSpecMetadataIsReserved(t *testing.T) {
+	for _, field := range []string{"metadata: {name: string}", "metadata?: string"} {
+		p := pluginParser(t, `plugin: {
+			id: "sample-app", server: true,
+			apis: "sample-app": v1: kinds: [{
+				kind: "Widget", schema: spec: {`+field+`}
+			}, `+settingsKindCue+`]
+		}`)
+		_, err := p.PluginManifestParser().Parse()
+		require.ErrorContains(t, err, "spec.metadata is not allowed")
+	}
+}
+
+func dataSourceParser(t *testing.T, declaration string) *Parser {
+	t.Helper()
+	return pluginParser(t, `plugin: {
+		id: "sample-datasource", server: true,
+		apis: "sample-datasource.datasource.grafana.app": v1: kinds: [{
+			kind: "DataSource", health: {}, query: {}
+			`+declaration+`
+		}]
+	}`)
+}
+
+func TestInvalidDataSourceSpec(t *testing.T) {
+	for _, tc := range []struct {
+		spec, wantError string
+	}{
+		{"schema: spec: jsonData: string", "jsonData"},
+		{"schema: spec: jsonData?: string", "jsonData"},
+		{"schema: spec: [string]: string", "schema.spec.jsonData"},
+		{"schema: spec: metadata: {name: string}", "spec.metadata is not allowed"},
+		{"schema: spec: someproperty: string", "schema.spec.jsonData"},
+		{"schema: spec: title: string", "schema.spec.jsonData"},
+		{"schema: spec: {jsonData: {}, url?: string}", "schema.spec.jsonData"},
+		{"schema: spec: url: string", "schema.spec.jsonData"},
+		{"schema: spec?: {url: string}", "schema.spec.jsonData"},
+		{`schema: spec: [=~"^url$"]: int`, "schema.spec.jsonData"},
+		{"schema: spec: access?: \"proxy\"", "schema.spec.jsonData"},
+		{"schema: spec: title: \"fixed\"", "schema.spec.jsonData"},
+	} {
+		t.Run(tc.spec, func(t *testing.T) {
+			p := dataSourceParser(t, tc.spec)
+			_, err := p.PluginManifestJSON("plugin", true)
+			require.ErrorContains(t, err, tc.wantError)
+			_, err = p.PluginTypesParser().Parse()
+			require.ErrorContains(t, err, tc.wantError)
+		})
+	}
+}
+
+func TestDataSourceSpec(t *testing.T) {
+	for _, tc := range []struct {
+		name, declaration string
+		open              bool
+	}{
+		{"default", "", true},
+		{"typed", "schema: spec: jsonData: {region?: string}", false},
+		{"open", "schema: spec: jsonData: {region?: string, [string]: _}", true},
+		{"optional", "schema: spec: jsonData?: {region: string}", false},
+		{"reference", "#Config: {region?: string, [string]: _}, schema: spec: jsonData: #Config", true},
+		{"status and nested url", "schema: {status: state: string, spec: jsonData: {region?: string, url?: string}}", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := dataSourceParser(t, tc.declaration)
+			raw, err := p.PluginManifestJSON("plugin", true)
+			require.NoError(t, err)
+			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+			require.NoError(t, err)
+			components, err := openapi.Components(manifest.APIs[0].Versions[0].Kinds[0].Schema)
+			require.NoError(t, err)
+			spec := components.Schemas["spec"].Value
+			require.ElementsMatch(t, []string{"title", "jsonData"}, spec.Required)
+			require.Len(t, spec.Properties, 10)
+			require.Equal(t, []any{"direct", "proxy"}, spec.Properties["access"].Value.Enum)
+			for _, name := range []string{"title", "url", "user", "database", "basicAuthUser"} {
+				require.True(t, spec.Properties[name].Value.Type.Is("string"), name)
+			}
+			for _, name := range []string{"basicAuth", "readOnly", "withCredentials"} {
+				require.True(t, spec.Properties[name].Value.Type.Is("boolean"), name)
+			}
+			data := spec.Properties["jsonData"].Value
+			require.True(t, data.Type.Is("object"))
+			if tc.declaration != "" {
+				require.Error(t, data.VisitJSON(map[string]any{"region": true}))
+			}
+			err = data.VisitJSON(map[string]any{"region": "west", "other": []any{true, "x"}})
+			if tc.open {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+		})
+	}
 }
