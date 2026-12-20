@@ -57,7 +57,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| Custom operations without `operationId` | Set a nonempty `operationId` on each method. OpenAPI builds reject missing IDs or report and skip the method in partial builds. | pending |
+| Custom operations without `operationId` | Set a nonempty `operationId` on each method. OpenAPI builds reject missing IDs or report and skip the method in partial builds. | `a64a0503` |
 | OpenAPI export could skip a preferred version in the middle of the list | Regenerate the OpenAPI documents to include every served version. | `311035de` |
 | `spec.metadata` on any kind | Generation rejects the field. Use top-level resource metadata or rename the application field. | `e146ea3b` |
 | Plugin-defined `DataSource` spec | Keep only `jsonData` under `schema.spec`. The SDK requires both `title` and `jsonData`. Move custom fields into that object and remove declarations of shared fields such as `title` and `url`. Regenerate the kinds. Optional fields such as `url` now generate pointers in Go. | `e146ea3b` |
