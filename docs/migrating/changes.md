@@ -57,6 +57,9 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Repeated legacy AppManifest generation | Exports now use stable JSON key ordering, so unchanged declarations produce identical `app-sdk-manifest.json` files. | Pending |
+| Legacy manifest conversion with unknown fields or conflicting permissionSet/verbs | Import now reports an error instead of discarding these declarations. Fix them before migration. Rewrite aliases are skipped when defaulting the preferred version, and operation extension numbers retain their JSON type. | Pending |
+| Public `appold`, `apis/appmanifest/v1alpha2`, and legacy `app.Permissions`, `ManifestRole`, `ManifestRoleKind` | Use the migration CLI for legacy JSON, or app-sdk `app/pluginmanifest` for public conversion. Native access and roles live on `app.PluginManifest`. | Pending |
 | Legacy manifest updates accumulated role kind grants | Updating a group replaces that group’s role grants and removes obsolete bindings. Grants for other groups are preserved. Root external access remains the process-wide union. | `4be82a93` |
 | Mixed native kind routes and OpenAPI paths | Both are retained; explicit OpenAPI paths override matching kind paths only. Partial loading reports and omits grants that depend on dropped routes, while retaining grants supported by another version. | `4be82a93` |
 | CUE route `name` | Rejected, including when `operationId` is also present. Use `operationId`. | Pending |

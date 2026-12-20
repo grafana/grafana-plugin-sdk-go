@@ -31,7 +31,7 @@ func (r *Report) writeVerdict(b *strings.Builder) {
 			"Port it only if it can do without them.\n", r.Title)
 	case VerdictDecide:
 		b.WriteString("**Port only if the app can do without what v3 does not have yet** (see What the app loses). " +
-			"Otherwise stay on grafana-app-sdk.\n")
+			"Alternatively retain the configured app-sdk watcher runner with `appadapter.Runnable` in `RunOpts.Runnables`; that compatibility path keeps app-sdk dependencies.\n")
 	case VerdictBlocked:
 		b.WriteString("**Blocked.** Modules the plugin depends on still use grafana-app-sdk or plugin SDK v0, " +
 			"and have to move to v3 first (see Blockers).\n")

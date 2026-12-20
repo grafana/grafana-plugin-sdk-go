@@ -1,0 +1,106 @@
+{
+    "apiVersion": "apps.grafana.app/v1alpha2",
+    "kind": "AppManifest",
+    "metadata": {
+        "name": "example-bookmark-app"
+    },
+    "spec": {
+        "appName": "example-bookmark-app",
+        "appDisplayName": "example-bookmark-app",
+        "group": "examplebookmarkapp.ext.grafana.app",
+        "versions": [
+            {
+                "name": "v1alpha1",
+                "served": true,
+                "kinds": [
+                    {
+                        "kind": "Bookmark",
+                        "plural": "Bookmarks",
+                        "resource": "bookmarks",
+                        "scope": "Namespaced",
+                        "userReadable": false,
+                        "folderScoped": false,
+                        "schemas": {
+                            "Bookmark": {
+                                "properties": {
+                                    "spec": {
+                                        "$ref": "#/components/schemas/spec"
+                                    }
+                                },
+                                "required": [
+                                    "spec"
+                                ]
+                            },
+                            "spec": {
+                                "additionalProperties": false,
+                                "properties": {
+                                    "description": {
+                                        "description": "An optional field, to show how one is declared: `?` makes it optional in the schema\nand in the generated TypeScript. Nothing in this example sets it.",
+                                        "type": "string"
+                                    },
+                                    "title": {
+                                        "type": "string"
+                                    },
+                                    "url": {
+                                        "description": "A path relative to the Grafana root, e.g. \"/d/abc/my-dashboard?from=now-6h\", so a\nBookmark does not pin itself to the instance it was created on.",
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "title",
+                                    "url"
+                                ],
+                                "type": "object"
+                            }
+                        },
+                        "conversion": false
+                    }
+                ]
+            }
+        ],
+        "preferredVersion": "v1alpha1",
+        "roles": {
+            "example-bookmark-app:admin": {
+                "title": "example-bookmark-app Admin",
+                "description": "Allows all actions on Bookmarks",
+                "kinds": [
+                    {
+                        "kind": "Bookmark",
+                        "permissionSet": "admin"
+                    }
+                ]
+            },
+            "example-bookmark-app:editor": {
+                "title": "example-bookmark-app Editor",
+                "description": "Create, Read, Update, and Delete Bookmarks",
+                "kinds": [
+                    {
+                        "kind": "Bookmark",
+                        "permissionSet": "editor"
+                    }
+                ]
+            },
+            "example-bookmark-app:reader": {
+                "title": "example-bookmark-app Reader",
+                "description": "Read Bookmarks",
+                "kinds": [
+                    {
+                        "kind": "Bookmark",
+                        "permissionSet": "viewer"
+                    }
+                ]
+            }
+        },
+        "roleBindings": {
+            "viewer": [
+                "example-bookmark-app:reader"
+            ],
+            "editor": [
+                "example-bookmark-app:editor"
+            ],
+            "admin": [
+                "example-bookmark-app:admin"
+            ]
+        }
+    }
+}

@@ -81,7 +81,7 @@ type project struct {
 }
 
 var (
-	removedConfigField = regexp.MustCompile(`^\s*(manifestVersion|genCRDs|crdEncoding|crdPath)\s*:`)
+	removedConfigField = regexp.MustCompile(`^\s*(manifestVersion|manifestFileName|genCRDs|crdEncoding|crdPath)\s*:`)
 	goGenPathField     = regexp.MustCompile(`^\s*goGenPath\s*:\s*"([^"]*)"`)
 	codegenField       = regexp.MustCompile(`^\s*codegen\s*:`)
 )
@@ -123,7 +123,7 @@ func scanProject(root string, guide string) (*project, error) {
 			return scanLines(file, func(n int, line string) {
 				if m := removedConfigField.FindStringSubmatch(line); m != nil {
 					add(rel, n, "`"+m[1]+"` in the codegen config",
-						"Remove it: v3's codegen config is closed, so the field is an error.", "#kinds-and-code-generation")
+						removedConfigNote(m[1]), "#kinds-and-code-generation")
 				}
 				if m := goGenPathField.FindStringSubmatch(line); m != nil {
 					p.goGenPath = strings.TrimSuffix(strings.TrimPrefix(m[1], "./"), "/") + "/"
@@ -132,6 +132,9 @@ func scanProject(root string, guide string) (*project, error) {
 					p.config = &Pos{File: rel, Line: n}
 				}
 			})
+		case rel == "src/plugin.json" || rel == "plugin.json":
+			finding := checkPluginManifest(root, rel, guide)
+			p.findings = append(p.findings, finding)
 		case rel == "package.json":
 			return scanLines(file, func(n int, line string) {
 				if strings.Contains(line, "generate-kinds.mjs") || strings.Contains(line, "grafana-app-sdk generate") {
@@ -239,4 +242,11 @@ func scanLines(file string, fn func(n int, line string)) error {
 		fn(n, s.Text())
 	}
 	return s.Err()
+}
+
+func removedConfigNote(field string) string {
+	if field == "manifestFileName" {
+		return "Replace it with pluginManifestPath: \"src/plugin.api.json\". The generator also writes app-sdk-manifest.json for a single API group."
+	}
+	return "Remove it: v3's codegen config is closed, so the field is an error."
 }

@@ -148,7 +148,7 @@ func newAppSDKSource() *source {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: guide}
 	}
 	const (
-		noEvents    = "v3 delivers no resource events yet. Port only if the app can do without it: leave it unwired with a `TODO(resourcebus)` comment, and say in the plan what the app loses."
+		noEvents    = "Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses."
 		noOperator  = "The app runs its own operator or informers, which v3 does not have."
 		restConfig  = "Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`."
 		noApp       = "There is no `app.App` in v3: construct the dependencies and handlers, then call `plugin.Run`."
@@ -170,8 +170,8 @@ func newAppSDKSource() *source {
 	packages := []Rule{
 		moved("/app", "/app", "#imports"),
 		rule(p+"/app/appmanifest/v1alpha1", ActionMissing, "AppManifest `v1alpha1` is not in v3. Use `v1alpha2`.", "#not-in-v3"),
-		moved("/app/appmanifest/v1alpha2", "/apis/appmanifest/v1alpha2", "#imports"),
-		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated LocalPluginManifest; appold provides temporary import/export helpers.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app/appmanifest/v1alpha2", ActionManual, "AppManifest wire types remain in app-sdk. Use manifest --app-manifest to import legacy JSON into plugin.api.json, or app-sdk/app/pluginmanifest for programmatic conversion.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated LocalPluginManifest; use manifest --app-manifest to import legacy JSON.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/codegen/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/cmd/...", ActionManual, "Generate code with the v3 CLI, `github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk`.", "#kinds-and-code-generation"),
 		rule(p+"/health", ActionManual, "Set `RunOpts.Handlers.CheckHealth`, and give each runner a `HealthCheck`.", "#background-work-and-health"),
@@ -181,7 +181,7 @@ func newAppSDKSource() *source {
 		moved("/metrics", "/metrics", "#imports"),
 		rule(p+"/operator/...", ActionDrop, "Watchers and reconcilers: "+noEvents, "#not-in-v3"),
 		moved("/plugin", "/plugin", "#imports"),
-		rule(p+"/plugin/appadapter", ActionManual, noApp, "#what-changes"),
+		rule(p+"/plugin/appadapter", ActionManual, "Keep app-sdk appadapter.Handlers and appadapter.Runnable for an incremental migration that retains the configured App. For a fully native port, construct native handlers and runnables instead.", "#retaining-app-sdk-watchers-during-migration"),
 		moved("/plugin/genproto/grafana/plugin/v3", "/genproto/v3/plugin", "#imports"),
 		rule(p+"/plugin/httpadapter", ActionMissing, "Serve the `http.Handler` as a route with `routes.NewHandler`.", "#not-in-v3"),
 		moved("/resource", "/resource", "#objects-and-metadata"),
@@ -224,6 +224,9 @@ func newAppSDKSource() *source {
 		rule(p+"/operator.NewListerWatcher", ActionStay, noOperator, "#not-in-v3"),
 
 		// App wiring.
+		rule(p+"/app.Permissions", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestRole", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestRoleKind", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use app.ManifestVersion.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestOperatorInfo", ActionStay, noOperator, "#not-in-v3"),
 		rule(p+"/app.ManifestOperatorWebhookProperties", ActionStay, noOperator, "#not-in-v3"),

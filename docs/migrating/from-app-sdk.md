@@ -16,7 +16,7 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
 `migrate` is not in `v3.0.0-alpha.1`: use a later tag, or a commit of the `v3` branch.
 
 Add `--json` for a report to process. Its verdict is `stay` (stay on grafana-app-sdk), `blocked` (a
-dependency has to move first), `decide` (the app loses its watchers and reconcilers) or `ready`.
+dependency has to move first), `decide` (choose whether to retain app-sdk watchers through an adapter or finish a native port) or `ready`.
 
 To start the port, run it without `--check`, on a clean working tree:
 
@@ -123,6 +123,42 @@ and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or em
 see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
+### Retaining app-sdk watchers during migration
+
+App-sdk's `plugin.Run(provider)` already runs the configured App runner, including its
+watchers and reconcilers, over the v3 plugin protocol. For a plugin assembling native
+`RunOpts`, register the initialized `*simple.App` directly as an informer runnable:
+
+```go
+manifest.Server = true // The plugin serves the adapted handlers.
+manifest.Runnables = append(manifest.Runnables, app.Runnable{
+    Target: a.Target(), Description: "Existing app-sdk watchers and reconcilers",
+})
+opts := plugin.RunOpts{
+    Manifest: manifest,
+    Handlers: appadapter.Handlers(a),
+    Runnables: []plugin.Runnable{a},
+}
+```
+
+Here `a` is the initialized app-sdk `*simple.App`; `app` and `plugin` are the v3
+packages. Its target is `"informers"`. Direct `Run` and `HealthCheck` cover only
+informers and their watchers and reconcilers, not additional registered runners.
+Keep the original watcher definitions and app-sdk client configuration.
+`Runner().Run` still runs all background work. Use `appadapter.Runnable` to adapt
+other runners or choose a different target. Do not register both the whole runner
+and the informer runnable, which would start informers twice. Declare the same
+target in `plugin.cue` or `plugin.api.json`.
+
+Keep the adapted watcher implementation and its app-sdk resource types unchanged.
+Do not apply the native source rewriter to those packages; use explicit package
+patterns for the code being ported. Using app-sdk `plugin.Run` requires no native
+source rewrite of the existing App.
+
+This is an incremental migration path: it deliberately retains app-sdk and its
+watch dependencies. It does not add native watch support or leader election to the
+plugin SDK. Remove those dependencies only after replacing the adapted work.
+
 ## Objects and metadata
 
 Typed objects, generated or hand-written, are passed as `runtime.Object`. Their metadata is read and
@@ -158,8 +194,9 @@ the removed methods from generated code.
 Report anything below that the app depends on, with where it is used.
 
 - **Watchers, informers and reconcilers.** The clients have no `Watch`, and v3 does not deliver
-  resource events yet. Leave the `Watcher` and `Reconciler` unwired with a
-  `TODO(resourcebus)` comment, as the example apps do, and say in the plan what the app loses.
+  resource events yet. Use the [app-sdk runnable adapter](#retaining-app-sdk-watchers-during-migration)
+  to retain them, or explicitly leave them unwired with `TODO(resourcebus)` for a native
+  port and record what the app loses.
 - **`operator`**, `k8s/cache`, `k8s/apiserver` and `plugin/httpadapter`.
 - **CRD registration** (`resource.Manager`) and CRD output.
 - **AppManifest v1alpha1.** v1alpha2 is the only manifest version.
@@ -286,16 +323,16 @@ import rejects populated `roleBindings.additional` instead of dropping it.
 Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
 matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
 
-`apis/appmanifest/v1alpha2` remains for temporary compatibility with app-sdk. Use
-`appold.ImportAppManifests` to append legacy documents to explicit plugin properties,
-and `ExportAppManifests` to export one AppManifest per API group. Export omits plugin-only
-properties, including runnables and legacy IAM grants; it is not a lossless round trip.
+Legacy AppManifest wire types remain in app-sdk. Use
+`grafana-plugin-sdk manifest --app-manifest old-manifest.json` to import legacy JSON
+into `src/plugin.api.json`. Add `--update` to replace groups in an existing native file.
+The tools module keeps a private compatibility snapshot; runtime plugins do not
+import it. For programmatic conversion use app-sdk's `app/pluginmanifest` package.
+Export produces one AppManifest per API group and omits plugin-only properties,
+including runnables and IAM grants; it is not a lossless round trip.
 
-The SDK no longer generates the legacy AppManifest resource registration from CUE. Its
-`apis/appmanifest/v1alpha2` Go types are a compatibility snapshot; app-sdk remains the
-owner of that schema. Replace imports of app-sdk’s `app/manifestdata` with your plugin’s
-generated `LocalPluginManifest()` where a plugin declaration is needed. App-sdk still needs
-the optional version `rewrite` target to consume manifests containing version aliases.
+Replace app-sdk’s `app/manifestdata` resource registration with your plugin’s
+generated `LocalPluginManifest()` where a plugin declaration is needed.
 
 Operator URLs, webhook deployment paths, and `dryRunKinds` are not part of native
 GroupDefinition. Remove `operator` and `operatorURL` from CUE; configure admission

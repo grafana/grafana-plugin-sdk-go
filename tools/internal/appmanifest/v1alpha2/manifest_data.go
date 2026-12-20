@@ -10,8 +10,8 @@ type ManifestData struct {
 	Embed            map[string]app.ManifestResourceEmbed `json:"embed,omitempty"`
 	Versions         []app.ManifestVersion                `json:"versions"`
 	PreferredVersion string                               `json:"preferredVersion"`
-	ExtraPermissions *app.Permissions                     `json:"extraPermissions,omitempty"`
-	Roles            map[string]app.ManifestRole          `json:"roles,omitempty"`
+	ExtraPermissions *Permissions                         `json:"extraPermissions,omitempty"`
+	Roles            map[string]ManifestRole              `json:"roles,omitempty"`
 	RoleBindings     *RoleBindings                        `json:"roleBindings,omitempty"`
 }
 

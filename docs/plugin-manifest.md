@@ -93,7 +93,7 @@ Currently it accepts `app.grafana.app/v1alpha1` and embedded
 `app.grafana.app/v1alpha1` documents. Unsupported versions fail explicitly.
 Future PluginManifest versions get their own CUE schema, generated types and
 conversion; GroupDefinition versions evolve independently. Embedded AppManifest documents are rejected. Convert them explicitly with
-`appold.ImportAppManifests` before writing a native PluginManifest. The plugin's release
+`pluginmanifest.ImportAppManifests` before writing a native PluginManifest. The plugin's release
 `spec.version` and each group's served API versions are separate from these
 document format versions.
 
@@ -109,15 +109,16 @@ It is not a saved resource and has no API envelope, schema, routes, or resource 
 
 ## Temporary AppManifest compatibility
 
-The `appold` package holds these conversions temporarily; they will move to grafana-app-sdk.
+Public conversions live in `github.com/grafana/grafana-app-sdk/app/pluginmanifest`.
+The migration CLI reads legacy JSON through a private compatibility snapshot in its tools module.
 Permanent declarations live in `app`; loading and serving live in `plugin`.
 
-`appold.ExportAppManifests(manifest)` returns one legacy AppManifest v1alpha2 JSON document per
+`pluginmanifest.ExportAppManifests(manifest)` returns one legacy AppManifest v1alpha2 JSON document per
 API group, in API order. A plugin with no APIs returns an empty slice. This is a temporary
 projection for older Grafana loaders: plugin ID, release properties, server configuration,
 runnables and legacy IAM grants are not represented in the exported documents.
 
-`appold.ImportAppManifests(manifest, readers...)` appends legacy documents to a copy of the supplied
+`pluginmanifest.ImportAppManifests(manifest, readers...)` appends legacy documents to a copy of the supplied
 plugin manifest, preserving its plugin properties. Duplicate or unowned groups and invalid
 documents fail without returning partial results. Neither helper mutates its input.
 There is no lossless round-trip promise, bundle, or metadata annotation.

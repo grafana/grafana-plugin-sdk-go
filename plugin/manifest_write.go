@@ -59,9 +59,25 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 	}
 
 	for _, api := range m.APIs {
-		apiSpec, err := groupv1alpha1.SpecFromGroupDefinition(api.DeepCopy())
+		api = api.DeepCopy()
+		apiSpec, err := groupv1alpha1.SpecFromGroupDefinition(api)
 		if err != nil {
 			return fmt.Errorf("group %q: %w", api.Group, err)
+		}
+
+		for i, version := range api.Versions {
+			if apiSpec.Versions[i].Openapi != nil {
+				manifestutil.RestoreOperationExtensions(apiSpec.Versions[i].Openapi.Paths, version.OpenAPI.Paths)
+			}
+			for j, kind := range version.Kinds {
+				if len(kind.Routes) > 0 {
+					paths, err := manifestutil.PathsToMap(kind.Routes)
+					if err != nil {
+						return err
+					}
+					apiSpec.Versions[i].Kinds[j].Routes = paths
+				}
+			}
 		}
 		raw, err := json.Marshal(apiSpec)
 		if err != nil {

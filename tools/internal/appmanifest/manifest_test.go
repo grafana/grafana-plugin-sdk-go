@@ -1,14 +1,15 @@
-package appold_test
+package appmanifest_test
 
 import (
 	"bytes"
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"os"
 	"strings"
 	"testing"
 
-	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/appold"
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,7 @@ func migrationManifest() sdkapp.PluginManifest {
 		Access:    sdkapp.PluginAccess{Permissions: []sdkapp.Permission{{Action: "plugins.app:access", Scope: "plugins:id:test-app"}}},
 		APIs: []sdkapp.GroupDefinition{
 			{Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
-			{Group: "second.ext.grafana.app", Versions: []sdkapp.ManifestVersion{{Name: "v2", Served: true}}},
+			{Group: "second.ext.grafana.app", PreferredVersion: "v2", Versions: []sdkapp.ManifestVersion{{Name: "v2", Served: true}}},
 		},
 	}
 }
@@ -46,10 +47,10 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 	require.Equal(t, original.Access.Permissions, loaded.Access.Permissions)
 	require.Equal(t, "v1", loaded.APIs[0].Versions[1].Rewrite)
 
-	legacy, err := appcompat.ExportAppManifests(loaded)
+	legacy, err := appcompat.ExportAppManifests(original)
 	require.NoError(t, err)
 	require.Len(t, legacy, 2)
-	require.Contains(t, string(legacy[0]), "9007199254740993")
+	require.Contains(t, string(legacy[0]), `"x-number":9007199254740993`)
 	for i, document := range legacy {
 		var envelope struct {
 			APIVersion string `json:"apiVersion"`
@@ -73,6 +74,7 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 	restored, err := appcompat.ImportAppManifests(properties, bytes.NewReader(legacy[0]), bytes.NewReader(legacy[1]))
 	require.NoError(t, err)
 	require.Empty(t, properties.APIs)
+	require.Equal(t, jsonv1.Number("9007199254740993"), restored.APIs[0].Versions[0].OpenAPI.Paths["/large"].Get.Extensions["x-number"])
 	require.Len(t, restored.APIs, 2)
 	require.Equal(t, properties.Runnables, restored.Runnables)
 	require.Empty(t, restored.Access.Permissions) // Plugin-only data is not encoded in AppManifest.
@@ -124,4 +126,74 @@ func TestGroupDefinitionVersionSelection(t *testing.T) {
 	raw = strings.Replace(raw, `"apiVersion": "app.grafana.app/v99"`, `"apiVersion": "app.grafana.app/v1alpha1"`, 1)
 	_, err := plugin.ReadPluginManifest(strings.NewReader(raw))
 	require.ErrorContains(t, err, `unsupported GroupDefinition apiVersion "app.grafana.app/v99"`)
+}
+
+func TestImportDefaultsPreferredToConcreteVersion(t *testing.T) {
+	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[]},{"name":"v0alpha1","rewrite":"v1"}]}}`
+	manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
+	require.NoError(t, err)
+	require.Equal(t, "v1", manifest.APIs[0].PreferredVersion)
+	require.Equal(t, "v1", manifest.APIs[0].Versions[1].Rewrite)
+}
+
+func TestImportRejectsLossyDeclarations(t *testing.T) {
+	for name, spec := range map[string]string{
+		"unknown role field": `"roles":{"reader":{"title":"Reader","description":"Read","unknownGrant":true}}`,
+		"unknown field":      `"unknownCapability":true`,
+		"conflicting grant":  `"roles":{"reader":{"title":"Reader","description":"Read","kinds":[{"kind":"Widget","permissionSet":"viewer","verbs":["delete"]}]}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[],` + spec + `}}`
+			manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
+			require.Error(t, err)
+			require.Empty(t, manifest.ID)
+		})
+	}
+}
+
+func TestImportAppExamplesBookmark(t *testing.T) {
+	raw, err := os.ReadFile("testdata/bookmark.json")
+	require.NoError(t, err)
+	manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "example-bookmark-app"}, bytes.NewReader(raw))
+	require.NoError(t, err)
+	require.Len(t, manifest.APIs, 1)
+	api := manifest.APIs[0]
+	require.Equal(t, "examplebookmarkapp.ext.grafana.app", api.Group)
+	require.Equal(t, "Bookmark", api.Versions[0].Kinds[0].Kind)
+	require.Equal(t, "Namespaced", api.Versions[0].Kinds[0].Scope)
+	require.Equal(t, new(false), api.Versions[0].Kinds[0].FolderScoped)
+	require.Len(t, manifest.Roles.Declare, 3)
+	require.Equal(t, api.Group, manifest.Roles.Declare["example-bookmark-app:reader"].Kinds[0].Group)
+	documents, err := appcompat.ExportAppManifests(manifest)
+	require.NoError(t, err)
+	restored, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: manifest.ID}, bytes.NewReader(documents[0]))
+	require.NoError(t, err)
+	require.Equal(t, manifest, restored)
+}
+
+func TestExportIsDeterministic(t *testing.T) {
+	raw, err := os.ReadFile("testdata/bookmark.json")
+	require.NoError(t, err)
+	manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "example-bookmark-app"}, bytes.NewReader(raw))
+	require.NoError(t, err)
+	first, err := appcompat.ExportAppManifests(manifest)
+	require.NoError(t, err)
+	for range 32 {
+		next, err := appcompat.ExportAppManifests(manifest)
+		require.NoError(t, err)
+		require.Len(t, next, len(first))
+		for i := range first {
+			require.Equal(t, string(first[i]), string(next[i]), "unchanged declarations must produce identical generated files")
+		}
+	}
+}
+
+func TestImportRejectsNilReader(t *testing.T) {
+	documents, err := appcompat.ExportAppManifests(migrationManifest())
+	require.NoError(t, err)
+	properties := sdkapp.PluginManifest{ID: "test-app"}
+	result, err := appcompat.ImportAppManifests(properties, bytes.NewReader(documents[0]), nil)
+	require.ErrorContains(t, err, "AppManifest[1]: reader is nil")
+	require.Equal(t, sdkapp.PluginManifest{}, result)
+	require.Empty(t, properties.APIs)
 }

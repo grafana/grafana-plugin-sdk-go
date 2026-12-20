@@ -15,7 +15,7 @@ In all: 0 uses with a one-to-one replacement, 2 uses to change by hand, and 1 ge
 
 ## What the app loses
 
-- `operator`: Watchers and reconcilers: v3 delivers no resource events yet. Port only if the app can do without it: leave it unwired with a `TODO(resourcebus)` comment, and say in the plan what the app loses. Used at pkg/app/app.go:7.
+- `operator`: Watchers and reconcilers: Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses. Used at pkg/app/app.go:7.
 
 ## Project files
 

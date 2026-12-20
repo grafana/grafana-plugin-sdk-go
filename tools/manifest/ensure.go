@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	appcompat "github.com/grafana/grafana-plugin-sdk-go/v3/appold"
+	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
@@ -59,7 +59,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 		}
 		derived, err = appcompat.ImportAppManifests(derived, bytes.NewReader(raw))
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
 	var output bytes.Buffer

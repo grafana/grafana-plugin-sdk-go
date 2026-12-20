@@ -13,7 +13,7 @@ import (
 )
 
 func TestOpenAPICommand(t *testing.T) {
-	manifest := filepath.Join("..", "..", "..", "openapi", "testdata", "served", "testapp-manifest.json")
+	manifest := filepath.Join("testdata", "appmanifest", "testapp.json")
 	t.Run("stdout", func(t *testing.T) {
 		cmd := newOpenAPICmd()
 		var out, logs bytes.Buffer
@@ -21,7 +21,7 @@ func TestOpenAPICommand(t *testing.T) {
 		cmd.SetErr(&logs)
 		cmd.SetArgs([]string{manifest, "--api-version", "v1", "--grafana-version", "13.4.0-local"})
 		require.NoError(t, cmd.Execute())
-		expected, err := os.ReadFile(filepath.Join(filepath.Dir(manifest), "testapp-v1.json"))
+		expected, err := os.ReadFile(filepath.Join("..", "..", "..", "openapi", "testdata", "served", "testapp-v1.json"))
 		require.NoError(t, err)
 		require.JSONEq(t, string(expected), out.String())
 		require.Empty(t, logs.String())

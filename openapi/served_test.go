@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/appmanifest/v1alpha2"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/stretchr/testify/require"
@@ -19,9 +19,9 @@ func TestBuildMatchesGrafana(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			raw, err := os.ReadFile("testdata/served/" + name + "-manifest.json") // #nosec G304 -- fixed fixture names above
 			require.NoError(t, err)
-			var manifest v1alpha2.AppManifest
+			var manifest v1alpha1.GroupDefinition
 			require.NoError(t, json.Unmarshal(raw, &manifest))
-			data, err := manifest.Spec.ToManifestData()
+			data, err := manifest.Spec.ToGroupDefinition()
 			require.NoError(t, err)
 			before, err := json.Marshal(data, json.Deterministic(true))
 			require.NoError(t, err)
@@ -29,7 +29,7 @@ func TestBuildMatchesGrafana(t *testing.T) {
 			if name == "testapp" {
 				version = "v1"
 			}
-			doc, err := Build(new(data.GroupDefinition()), version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: data.AppName})
+			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: manifest.GetName()})
 			require.NoError(t, err)
 			got, err := json.Marshal(doc, json.Deterministic(true))
 			require.NoError(t, err)
@@ -70,17 +70,11 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 // Small in-memory inputs cover variations that do not need a full Grafana snapshot.
 func smallServedManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
-	var spec v1alpha2.AppManifestSpec
-	require.NoError(t, json.Unmarshal([]byte(`{
-  "appName":"example","group":"example.grafana.app",
-  "versions":[{"name":"v1","served":true,"kinds":[{
-   "kind":"Widget","plural":"Widgets","resource":"widgets","scope":"Namespaced",
-   "schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}
-  }]}]
- }`), &spec))
-	manifest, err := spec.ToManifestData()
+	var spec v1alpha1.Spec
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Widget","plural":"Widgets","resource":"widgets","namespaced":true,"userReadable":false,"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}},"conversion":false}]}],"preferredVersion":"v1"}`), &spec))
+	manifest, err := spec.ToGroupDefinition()
 	require.NoError(t, err)
-	return manifest.GroupDefinition()
+	return manifest
 }
 
 func routesOnlyManifest(t *testing.T) sdkapp.GroupDefinition {
@@ -118,11 +112,11 @@ func buildFocusedDocument(t *testing.T, manifest sdkapp.GroupDefinition) *spec3.
 func TestBuildEndpointOptOuts(t *testing.T) {
 	raw, err := os.ReadFile("testdata/served/dashboard-manifest.json")
 	require.NoError(t, err)
-	var object v1alpha2.AppManifest
+	var object v1alpha1.GroupDefinition
 	require.NoError(t, json.Unmarshal(raw, &object))
 	for _, endpoint := range []string{"search", "trash", "hybrid", "keys"} {
 		t.Run(endpoint, func(t *testing.T) {
-			manifest, err := object.Spec.ToManifestData()
+			manifest, err := object.Spec.ToGroupDefinition()
 			require.NoError(t, err)
 			kind := &manifest.Versions[0].Kinds[0]
 			switch endpoint {
@@ -135,7 +129,7 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			case "keys":
 				kind.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
 			}
-			doc := buildFocusedDocument(t, manifest.GroupDefinition())
+			doc := buildFocusedDocument(t, manifest)
 			root := "/apis/dashboard.grafana.app/v1/"
 			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid", "keys": "list-keys"} {
 				_, exists := doc.Paths.Paths[root+"namespaces/{namespace}/dashboards/"+path]
@@ -169,16 +163,14 @@ func TestBuildRoutesOnly(t *testing.T) {
 	require.Equal(t, []string{"string"}, []string(doc.Components.Schemas["Hello"].Properties["message"].Type))
 }
 
-func TestBuildNormalizedLegacyRoutes(t *testing.T) {
+func TestBuildNormalizedKindRoutes(t *testing.T) {
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
 	modern := routesOnlyManifest(t).Versions[0].OpenAPI
-	legacy := manifestutil.LegacyRoutes{
-		Cluster: map[string]spec3.PathProps{"hello": modern.Paths["/namespaces/{namespace}/hello"]},
-		Schemas: modern.Components.Schemas,
-	}
+	version.OpenAPI.Paths = map[string]spec3.PathProps{"/hello": modern.Paths["/namespaces/{namespace}/hello"]}
+	version.OpenAPI.Components = modern.Components
 	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &version.Kinds[0].Routes))
-	manifestutil.NormalizeLegacyRoutes(version, legacy)
+	manifestutil.NormalizeRoutes(version)
 	doc := buildFocusedDocument(t, manifest)
 	root := "/apis/example.grafana.app/v1/"
 	require.Equal(t, "hello", doc.Paths.Paths[root+"hello"].Get.OperationId)
