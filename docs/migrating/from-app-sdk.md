@@ -86,8 +86,9 @@ environment, applies defaults and `Validate() error`, and calls `Configure` only
 
 The variable names follow the field path. A field `gateway.url` reads `GF_PLUGIN_APP_GATEWAY_URL`,
 or `GF_PLUGIN_<PLUGIN_ID>_APP_GATEWAY_URL` for one plugin, and `app_gateway_url` under
-`[plugin.<id>]` in Grafana's configuration. A variable such as `AI_GATEWAY_URL` is not read
-under its old name: rename it in deployments.
+`[plugin.<id>]` in Grafana's configuration. To keep reading a variable such as `AI_GATEWAY_URL` while
+deployments move, list it on the field: `legacyEnv:"AI_GATEWAY_URL"` in Go, or
+`@legacyEnv("AI_GATEWAY_URL")` in `plugin.config`. The SDK logs a warning each time it reads one.
 
 An app that keeps app-sdk can load the same struct with app-sdk's `plugin.RunWithConfig`, which
 passes it to the provider, for example as `app.SpecificConfig`.

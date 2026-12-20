@@ -13,6 +13,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 type priority int
@@ -27,6 +28,8 @@ type property struct {
 	value, source string
 	priority      priority
 	scoped        bool
+	// env marks a value read from an environment variable.
+	env bool
 }
 
 // Sources describes the inputs to a single plugin launch.
@@ -139,6 +142,8 @@ func appSection(section string) bool {
 }
 
 type loader struct {
+	// legacy holds the legacy variables that set a field, with the field's key.
+	legacy   [][2]string
 	pluginID string
 	template *ini.File
 	values   map[string]property
@@ -165,15 +170,15 @@ func (l *loader) resolve(key, name string) (property, bool) {
 			path := strings.TrimPrefix(key, "plugin.")
 			scoped := variable("plugin." + l.pluginID + "." + path)
 			if value, present := l.lookup(scoped); present && value != "" {
-				return property{value: value, source: scoped}, true
+				return property{value: value, source: scoped, env: true}, true
 			}
 		}
 		if value, present := l.lookup(name); present && value != "" {
-			return property{value: value, source: name}, true
+			return property{value: value, source: name, env: true}, true
 		}
 		if alias := forwarded[name]; alias != "" {
 			if value, present := l.lookup(alias); present && value != "" {
-				return property{value: value, source: alias}, true
+				return property{value: value, source: alias, env: true}, true
 			}
 		}
 	}
@@ -213,6 +218,9 @@ func Load[T any](s Sources) (T, *settings.Snapshot, error) {
 	}
 	if err := errors.Join(l.errs...); err != nil {
 		return app, nil, err
+	}
+	for _, use := range l.legacy {
+		logging.DefaultLogger.Warn("Deprecated variable sets an application setting", "variable", use[0], "setting", use[1], "use", variable(use[1]))
 	}
 	if v, ok := any(&app).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {

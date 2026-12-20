@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"go/token"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -79,7 +81,11 @@ func (g *pluginConfigGo) section(v cue.Value, path string) error {
 			g.fields.WriteString("}\n")
 			continue
 		}
-		if err := g.scalar(field, target, iter.IsOptional()); err != nil {
+		legacy, err := legacyEnv(field)
+		if err != nil {
+			return fmt.Errorf("%s: %w", field.Path(), err)
+		}
+		if err := g.scalar(field, target, iter.IsOptional(), legacy); err != nil {
 			return fmt.Errorf("%s: %w", field.Path(), err)
 		}
 	}
@@ -124,7 +130,7 @@ func isDuration(expr ast.Expr) bool {
 
 // Use the resolved schema to support referenced constraints. Reject expressions
 // we cannot enforce in Go instead of silently dropping part of the schema.
-func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error {
+func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool, legacy []string) error {
 	kind := v.IncompleteKind()
 	if kind != cue.IntKind && kind != cue.StringKind && kind != cue.BoolKind {
 		return fmt.Errorf("unsupported type %s", kind)
@@ -178,6 +184,9 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error
 	default:
 		tag = `required:"true"`
 	}
+	if len(legacy) > 0 {
+		tag = strings.TrimSpace(tag + " legacyEnv:" + strconv.Quote(strings.Join(legacy, ",")))
+	}
 	g.fields.WriteString(typ)
 	if tag != "" {
 		fmt.Fprintf(&g.fields, " `%s`", strings.ReplaceAll(tag, "`", "\\x60"))
@@ -187,6 +196,32 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error
 		return nil
 	}
 	return g.constraint(v, schema, target, optional && !hasDefault)
+}
+
+var legacyEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// legacyEnv returns the names in a field's @legacyEnv("NAME", ...) attribute: variables the
+// plugin read the setting from before, which the SDK still reads below its own names.
+func legacyEnv(v cue.Value) ([]string, error) {
+	attr := v.Attribute("legacyEnv")
+	if attr.Err() != nil {
+		return nil, nil
+	}
+	names := make([]string, 0, attr.NumArgs())
+	for i := range attr.NumArgs() {
+		name, err := attr.String(i)
+		if err != nil {
+			return nil, err
+		}
+		if !legacyEnvName.MatchString(name) {
+			return nil, fmt.Errorf("@legacyEnv: %q is not a variable name", name)
+		}
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return nil, errors.New("@legacyEnv needs at least one variable name")
+	}
+	return names, nil
 }
 
 func configDefault(def cue.Value, kind cue.Kind) (string, error) {

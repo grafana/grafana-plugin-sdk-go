@@ -267,6 +267,12 @@ for unrelated fields. Use a nested section or a different `config` tag.
 - A `map[string]string` holds arbitrary keys. Declare keys in the file or with
   properties. Environment overrides apply to those keys. The SDK never enumerates
   unrelated environment variables.
+- Use `legacyEnv:"AI_GATEWAY_URL"` for a field the plugin read from another variable
+  before, such as an app-sdk app's `os.Getenv("AI_GATEWAY_URL")`. List several names
+  with commas; the first one set wins. They rank below the field's own variables and
+  `cfg:` properties, and above the INI file. Each use logs a warning that names the
+  field's own variable. In CUE, `url: string @legacyEnv("AI_GATEWAY_URL")` generates the
+  tag. A legacy name must not be one the SDK or another field reads.
 - Unknown application section keys and unknown command-line properties fail
   startup. The SDK reports the key and source for conversion errors. Keep values out of validation errors.
 

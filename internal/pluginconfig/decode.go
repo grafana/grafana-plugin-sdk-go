@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -107,9 +108,16 @@ func (l *loader) section(path string, v reflect.Value) {
 				k, err := l.template.Section(path).NewKey(name, value)
 				if err != nil {
 					l.errs = append(l.errs, err)
-				} else if required {
-					k.Comment = "Required"
+					continue
 				}
+				var notes []string
+				if required {
+					notes = append(notes, "Required")
+				}
+				if names := field.Tag.Get("legacyEnv"); names != "" {
+					notes = append(notes, "Also read from "+names)
+				}
+				k.Comment = strings.Join(notes, ". ")
 				continue
 			}
 			l.scalar(key, dest, field.Tag, required)
@@ -130,6 +138,9 @@ func (l *loader) dynamic(path string, dest reflect.Value) {
 
 func (l *loader) scalar(key string, dest reflect.Value, tag reflect.StructTag, required bool) {
 	p, ok := l.resolve(key, variable(key))
+	if names, found := tag.Lookup("legacyEnv"); found {
+		p, ok = l.legacyEnv(key, names, p, ok)
+	}
 	if !ok {
 		p.value, ok = tag.Lookup("default")
 		p.source = "default"
@@ -150,6 +161,39 @@ func (l *loader) scalar(key string, dest reflect.Value, tag reflect.StructTag, r
 	} else if ok && !assign(dest, p.value) {
 		l.errs = append(l.errs, fmt.Errorf("%s (%s): expected %s", key, p.source, dest.Type()))
 	}
+}
+
+var legacyName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// legacyEnv reads the legacy variables a field lists in its legacyEnv tag, such as
+// legacyEnv:"AI_GATEWAY_URL", for a plugin that read the field from them before.
+// They rank as environment variables below the field's own names: they override
+// the file and command-line defaults, but not GF_PLUGIN_APP_ names or cfg: properties.
+func (l *loader) legacyEnv(key, names string, p property, ok bool) (property, bool) {
+	var legacy *property
+	for name := range strings.SplitSeq(names, ",") {
+		name = strings.TrimSpace(name)
+		if !legacyName.MatchString(name) || strings.HasPrefix(name, env.PluginPrefix) {
+			l.errs = append(l.errs, fmt.Errorf("%s: invalid legacy variable %q", key, name))
+			continue
+		}
+		if other, taken := l.names[name]; taken {
+			l.errs = append(l.errs, fmt.Errorf("%s and %s both map to %s", other, key, name))
+			continue
+		}
+		l.names[name] = key
+		if legacy != nil || ok && (p.env || p.priority == commandOverride) {
+			continue
+		}
+		if value, present := l.lookup(name); present && value != "" {
+			legacy = &property{value: value, source: name, env: true}
+			l.legacy = append(l.legacy, [2]string{name, key})
+		}
+	}
+	if legacy != nil {
+		return *legacy, true
+	}
+	return p, ok
 }
 
 func supported(v reflect.Value) bool {
