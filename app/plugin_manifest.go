@@ -44,13 +44,23 @@ type Permission struct {
 	Scope  string `json:"scope"`
 }
 
-// Validate checks the plugin identity, group ownership and manifest declarations.
-func (d PluginManifest) Validate() error {
-	if problems := validation.IsDNS1123Subdomain(d.ID); len(problems) > 0 {
-		return fmt.Errorf("invalid plugin ID %q: %s", d.ID, strings.Join(problems, "; "))
+// ValidatePluginID checks that id is a DNS subdomain that ends in -app or -datasource.
+func ValidatePluginID(id string) error {
+	if problems := validation.IsDNS1123Subdomain(id); len(problems) > 0 {
+		return fmt.Errorf("invalid plugin ID %q: %s", id, strings.Join(problems, "; "))
 	}
-	if !strings.HasSuffix(d.ID, "-app") && !strings.HasSuffix(d.ID, "-datasource") {
-		return fmt.Errorf("plugin ID %q must end in -app or -datasource", d.ID)
+	if !strings.HasSuffix(id, "-app") && !strings.HasSuffix(id, "-datasource") {
+		return fmt.Errorf("plugin ID %q must end in -app or -datasource", id)
+	}
+	return nil
+}
+
+// Validate checks the plugin identity, group ownership and manifest declarations. An app
+// plugin, whose ID ends in -app, declares the namespaced app/Settings kind in the group named
+// by its ID.
+func (d PluginManifest) Validate() error {
+	if err := ValidatePluginID(d.ID); err != nil {
+		return err
 	}
 	tasks := make(map[string]struct{}, len(d.Runnables))
 	for _, task := range d.Runnables {
@@ -81,10 +91,34 @@ func (d PluginManifest) Validate() error {
 			return fmt.Errorf("group %q: %w", group, err)
 		}
 	}
+	if strings.HasSuffix(d.ID, "-app") && !d.hasSettings() {
+		return fmt.Errorf("app plugin %q must declare the Settings kind (resource app, namespaced) in group %q", d.ID, d.ID)
+	}
 	if err := d.Roles.Validate(d.APIs); err != nil {
 		return err
 	}
 	return d.Access.Validate()
+}
+
+// SettingsKind is the kind that holds an app plugin's settings, in the API group named by the
+// plugin ID. Every app plugin declares it.
+const SettingsKind = "Settings"
+
+// hasSettings reports whether the plugin's own group declares the namespaced app/Settings kind.
+func (d PluginManifest) hasSettings() bool {
+	for _, api := range d.APIs {
+		if api.Group != d.ID {
+			continue
+		}
+		for _, v := range api.Versions {
+			for _, k := range v.Kinds {
+				if k.Kind == SettingsKind && k.Resource == "app" && k.Scope != "Cluster" {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func validRunnerName(name string) bool {

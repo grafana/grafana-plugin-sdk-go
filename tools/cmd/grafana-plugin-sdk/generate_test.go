@@ -179,8 +179,9 @@ func TestGenerateRewriteAndLocalPluginManifest(t *testing.T) {
 func TestGenerateGroupsWithSameShortName(t *testing.T) {
 	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
  widget: {kind: "Widget", pluralName: "Widgets", namespaced: true, schema: spec: {title: string}}
+ settings: {kind: "Settings", resource: "app", health: {}, schema: spec: {title: string}}
  plugin: {id: "sample-app", server: true, apis: {
-  "sample-app": {appName:"sample", versions: v1: kinds: [widget]}
+  "sample-app": {appName:"sample", versions: v1: kinds: [settings, widget]}
   "sample.ext.grafana.app": {v1: kinds: [widget]}
  }}
  `))
@@ -212,11 +213,22 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 }
 
 func TestGenerateSingleGroupTypeScriptPaths(t *testing.T) {
-	cfg := testConfig(false)
-	cfg.ManifestSelectors = []string{"testPlugin"}
-	files, err := generateKindsCue(testParser(t), cfg)
+	// An app plugin always declares its settings group, so its only group is the plugin ID.
+	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
+ widget: {kind: "Widget", pluralName: "Widgets", namespaced: true, schema: spec: {title: string}}
+ settings: {kind: "Settings", resource: "app", health: {}, schema: spec: {title: string}}
+ plugin: {id: "sample-app", server: true, apis: {
+  "sample-app": {appName:"sample", versions: v1: kinds: [settings, widget]}
+ }}
+ `))
 	require.NoError(t, err)
-	apis, err := testParser(t).PluginManifestParser().Parse("testPlugin")
+	parser, err := cuekind.NewParser(c, true)
+	require.NoError(t, err)
+	cfg := testConfig(false)
+	cfg.ManifestSelectors = []string{"plugin"}
+	files, err := generateKindsCue(parser, cfg)
+	require.NoError(t, err)
+	apis, err := parser.PluginManifestParser().Parse("plugin")
 	require.NoError(t, err)
 	require.Len(t, apis, 1)
 	expected, err := cuekind.TypeScriptResourceGenerator().Generate(apis...)

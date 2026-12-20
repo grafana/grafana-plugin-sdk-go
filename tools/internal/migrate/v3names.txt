@@ -73,7 +73,9 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	Runnable
 	SecureValuesOpenAPISchema	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue) k8s.io/kube-openapi/pkg/validation/spec.Schema
 	SecureValuesOpenAPISchemaWithReference	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/app.ManifestVersionKindSecureValue, ref k8s.io/kube-openapi/pkg/validation/spec.Ref) k8s.io/kube-openapi/pkg/validation/spec.Schema
+	SettingsKind
 	TokenExchangeAudiences	func(manifest github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest) []string
+	ValidatePluginID	func(id string) error
 	ValidationCapability
 	VersionSchema
 	VersionSchemaFromMap	func(openAPISchema map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/app.VersionSchema, error)

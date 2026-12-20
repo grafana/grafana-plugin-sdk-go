@@ -73,7 +73,7 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 				if len(kind.Routes) > 0 {
 					paths, err := manifestutil.PathsToMap(kind.Routes)
 					if err != nil {
-						return err
+						return fmt.Errorf("group %q version %q kind %q routes: %w", api.Group, version.Name, kind.Kind, err)
 					}
 					apiSpec.Versions[i].Kinds[j].Routes = paths
 				}

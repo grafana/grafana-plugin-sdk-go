@@ -45,11 +45,15 @@ func TestLoadManifest(t *testing.T) {
 
 func TestManifestValidation(t *testing.T) {
 	for _, group := range []string{"example-app", "example-app.datasource.grafana.app", "example.ext.grafana.app", "nested.example.ext.grafana.app"} {
-		require.NoError(t, (sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{{Group: group}}}).Validate())
+		m := appManifest("example-app")
+		if group != m.ID {
+			m.APIs = append(m.APIs, sdkapp.GroupDefinition{Group: group})
+		}
+		require.NoError(t, m.Validate())
 	}
 	for _, group := range []string{"", "other-app", "other-app.datasource.grafana.app", "nested.example-app.datasource.grafana.app", "example-app.datasource.grafana.app.evil", "example.grafana.app", "ext.grafana.app", ".ext.grafana.app", "*.ext.grafana.app", "UPPER.ext.grafana.app", "example.ext.grafana.app.evil", "a..ext.grafana.app"} {
 		t.Run(group, func(t *testing.T) {
-			require.Error(t, (sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{{Group: group}}}).Validate())
+			require.Error(t, (sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{settingsAPI("example-app"), {Group: group}}}).Validate())
 		})
 	}
 	require.Error(t, (sdkapp.PluginManifest{}).Validate())
@@ -105,7 +109,7 @@ func TestReadManifestPreservesProxy(t *testing.T) {
 		"spec":{"id":"example-app","server":true,"apis":[{
 			"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition",
 			"spec":{"appName":"example-app","group":"example-app","versions":[{
-				"name":"v1","kinds":[],"openapi":{"paths":{"/proxy":{"post":{
+				"name":"v1","kinds":[` + settingsKindJSON + `],"openapi":{"paths":{"/proxy":{"post":{
 					"operationId":"proxy","responses":{"200":{"description":"OK"}},
 					"x-grafana-proxy":{"url":"https://example.com","reqAction":"example:read",
 						"headers":[{"name":"X-Key","content":"{{ .SecureJsonData.key }}"}],
@@ -129,7 +133,9 @@ func TestReadManifestPreservesProxy(t *testing.T) {
 func TestRunnableNames(t *testing.T) {
 	for _, name := range []string{"a", "0", "sync", "sync-data", "abcdefghijklmno"} {
 		t.Run(name, func(t *testing.T) {
-			require.NoError(t, (sdkapp.PluginManifest{ID: "example-app", Runnables: []sdkapp.Runnable{{Target: name}}}).Validate())
+			m := appManifest("example-app")
+			m.Runnables = []sdkapp.Runnable{{Target: name}}
+			require.NoError(t, m.Validate())
 			_, err := selectRunners([]Runnable{testRunner{name: name}}, nil)
 			require.NoError(t, err)
 		})
@@ -161,7 +167,7 @@ func TestRunnableTargetIsRequired(t *testing.T) {
 }
 
 func TestRunnableDescriptionOptional(t *testing.T) {
-	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[],"runnable":[{"target":"worker"}]}}`))
+	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[` + settingsAPIJSON("example-app") + `],"runnable":[{"target":"worker"}]}}`))
 	require.NoError(t, err)
 	require.Equal(t, []sdkapp.Runnable{{Target: "worker"}}, manifest.Runnables)
 }
@@ -174,6 +180,8 @@ func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 		`{"id":"example-app","apis":[],"sever":true}`,
 		`{"id":"example-app","apis":[],"server":false,"runnables":[]}`,
 	} {
+		// Each document is otherwise a valid app plugin, so the structural error is the one reported.
+		spec = strings.Replace(spec, `"apis":[]`, `"apis":[`+settingsAPIJSON("example-app")+`]`, 1)
 		for _, partial := range []bool{false, true} {
 			var opts []ManifestLoadOption
 			if partial {
@@ -185,7 +193,7 @@ func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 		}
 	}
 	for _, server := range []string{"false", "true"} {
-		m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example-app","apis":[],"server":` + server + `}}`))
+		m, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example-app","apis":[` + settingsAPIJSON("example-app") + `],"server":` + server + `}}`))
 		require.NoError(t, err)
 		require.Equal(t, server == "true", m.Server)
 	}

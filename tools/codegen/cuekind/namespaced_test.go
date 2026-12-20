@@ -15,7 +15,7 @@ func TestNamespacedGeneration(t *testing.T) {
 		{"false", "namespaced: false,", "Cluster", `"namespaced": false`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := pluginParser(t, `plugin: {id:"sample-app", server:false, apis: "sample-app": v1: kinds: [{kind:"Widget", `+tc.field+` schema: spec: title:string}]}`)
+			p := pluginParser(t, `plugin: {id:"sample-app", server:false, apis: "sample-app": v1: kinds: [{kind:"Widget", `+tc.field+` schema: spec: title:string}, `+settingsKindCue+`]}`)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			require.NoError(t, err)
 			require.Contains(t, string(raw), tc.json)

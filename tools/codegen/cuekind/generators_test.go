@@ -372,7 +372,7 @@ func TestManifestGenerator_RoleKinds(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				plugin: { id: "roles-app", server: false
- apis: "roles-app.ext.grafana.app": {versions: v1: kinds: [{
+ apis: "roles.ext.grafana.app": {versions: v1: kinds: [{
 						kind: "Foo"
 						schema: spec: title: string
 						routes: {
@@ -381,6 +381,7 @@ func TestManifestGenerator_RoleKinds(t *testing.T) {
 						}
 					}]
  }
+ apis: `+settingsAPICue("roles-app")+`
  roles: declare: "roles-app:custom": {
 						title: "Custom"
 						kinds: [{kind: %q, permissionSet: "viewer"}]

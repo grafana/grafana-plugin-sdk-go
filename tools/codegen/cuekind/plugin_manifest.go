@@ -56,7 +56,7 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 			if err != nil {
 				return nil, err
 			}
-			if err := (app.PluginManifest{ID: id}).Validate(); err != nil {
+			if err := app.ValidatePluginID(id); err != nil {
 				return nil, err
 			}
 			groups = append(groups, apis...)

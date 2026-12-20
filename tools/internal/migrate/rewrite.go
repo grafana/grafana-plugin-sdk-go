@@ -46,9 +46,14 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	proj, err := scanProject(l.root, l.src.guide)
+	if err != nil {
+		return nil, err
+	}
 	res := &RewriteResult{Files: []string{}}
 	errs := make(map[string]bool)
 	done := make(map[string]bool)
+	registry := registryVars(l.pkgs)
 	for _, pkg := range l.pkgs {
 		for _, e := range pkg.Errors {
 			errs[e.Error()] = true
@@ -63,7 +68,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 				continue
 			}
 			done[name] = true
-			uses, marked, err := rewriteFile(l.src, pkg, file, name)
+			uses, marked, err := rewriteFile(l.src, pkg, file, name, generatedPrefix(pkg.Module.Path, proj.goGenPath), registry)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", relPath(l.root, name), err)
 			}
@@ -75,10 +80,6 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 		}
 	}
 	// Mage files are not type-checked: move only the imports whose package keeps its name.
-	proj, err := scanProject(l.root, l.src.guide)
-	if err != nil {
-		return nil, err
-	}
 	for _, name := range proj.mage {
 		n, err := rewriteMageFile(l.src, name)
 		if err != nil {
@@ -89,6 +90,12 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 			res.Files = append(res.Files, relPath(l.root, name))
 		}
 	}
+	n, cueFiles, err := rewriteCUE(l.root, proj)
+	if err != nil {
+		return nil, err
+	}
+	res.Uses += n
+	res.Files = append(res.Files, cueFiles...)
 	slices.Sort(res.Files)
 	res.LoadErrors = sortedKeys(errs)
 	return res, nil
@@ -127,6 +134,10 @@ type fileRewriter struct {
 	split map[*types.PkgName]string
 	// declared are the names the file declares, which a new import must not take.
 	declared map[string]bool
+	// registry are the resource.ClientGenerator variables that become client registries.
+	registry map[types.Object]bool
+	// skip are the nodes another pass rewrote, which collect leaves.
+	skip map[ast.Node]bool
 }
 
 type importSpec struct {
@@ -139,7 +150,7 @@ type importSpec struct {
 
 // rewriteFile rewrites a file in place, and returns the number of uses it replaced and of
 // TODO(v3) comments it wrote.
-func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name string) (int, int, error) {
+func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, registry map[string]bool) (int, int, error) {
 	data, err := os.ReadFile(name) // #nosec G304 -- a file of the module being rewritten
 	if err != nil {
 		return 0, 0, err
@@ -157,6 +168,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name string
 		qualifiers: make(map[*types.PkgName]string),
 		split:      make(map[*types.PkgName]string),
 		declared:   make(map[string]bool),
+		registry:   make(map[types.Object]bool),
 	}
 	if bytes.Contains(data, []byte(todoMarker)) {
 		return 0, 0, nil // rewritten before
@@ -170,7 +182,9 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name string
 	}
 	r.readImports()
 	r.moveImports()
+	r.skip = r.registryTypes(registry)
 	r.edits = append(r.edits, r.collect(file)...)
+	r.generatedNames(pkg.PkgPath, generated)
 	r.markManual()
 	if r.uses == 0 && len(r.todos) == 0 {
 		return 0, 0, nil
@@ -270,8 +284,18 @@ func (r *fileRewriter) moveImports() {
 func (r *fileRewriter) collect(n ast.Node) []edit {
 	var edits []edit
 	ast.Inspect(n, func(n ast.Node) bool {
+		if r.skip[n] {
+			return false
+		}
 		// A rule for a chain that ends in a call, such as obj.GetStaticMetadata().Identifier(),
 		// replaces the call.
+		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 1 {
+			if e, ok := r.rewriteScope(call); ok {
+				edits = append(edits, e)
+				r.uses++
+				return false
+			}
+		}
 		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 0 {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 				if e, ok, isCall := r.rewriteChain(sel); ok && isCall {
@@ -325,6 +349,54 @@ func (r *fileRewriter) collect(n ast.Node) []edit {
 		return true
 	})
 	return edits
+}
+
+// rewriteScope replaces resource.WithScope(resource.NamespacedScope) or ClusterScope with
+// resource.WithNamespaced(true) or false, keeping the file's name for the package.
+func (r *fileRewriter) rewriteScope(call *ast.CallExpr) (edit, bool) {
+	fun, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || r.qualifiedName(fun) != appSDKPath+"/resource.WithScope" {
+		return edit{}, false
+	}
+	arg, ok := call.Args[0].(*ast.SelectorExpr)
+	if !ok {
+		return edit{}, false
+	}
+	var namespaced string
+	switch r.qualifiedName(arg) {
+	case appSDKPath + "/resource.NamespacedScope":
+		namespaced = "true"
+	case appSDKPath + "/resource.ClusterScope":
+		namespaced = "false"
+	default:
+		return edit{}, false
+	}
+	id := fun.X.(*ast.Ident) // qualifiedName checked it
+	pn := r.info.Uses[id].(*types.PkgName)
+	qual := id.Name
+	if name, ok := r.qualifiers[pn]; ok {
+		qual = name
+	}
+	if to, ok := r.split[pn]; ok {
+		qual = r.ensureImport(to)
+		if is := r.importOf(pn); is != nil {
+			is.refs -= 2 // the function and its argument
+		}
+	}
+	return edit{r.offset(call.Pos()), r.offset(call.End()), qual + ".WithNamespaced(" + namespaced + ")"}, true
+}
+
+// qualifiedName returns the import path and name of a package-qualified identifier, or "".
+func (r *fileRewriter) qualifiedName(x *ast.SelectorExpr) string {
+	id, ok := x.X.(*ast.Ident)
+	if !ok {
+		return ""
+	}
+	pn, ok := r.info.Uses[id].(*types.PkgName)
+	if !ok {
+		return ""
+	}
+	return pn.Imported().Path() + "." + x.Sel.Name
 }
 
 // stays reports whether a rule says the name sel, from package pn, does not move with its
@@ -419,18 +491,7 @@ func (r *fileRewriter) markManual() {
 				return
 			}
 		}
-		line := r.declStart(pos)
-		name = shortName(name)
-		todos := r.todos[line]
-		for i, t := range todos {
-			if t.note == rule.Note {
-				if !slices.Contains(t.names, name) {
-					todos[i].names = append(todos[i].names, name)
-				}
-				return
-			}
-		}
-		r.todos[line] = append(todos, todo{[]string{name}, rule.Note})
+		r.addTodo(pos, name, rule.Note)
 	}
 	for _, spec := range r.file.Imports {
 		p, err := strconv.Unquote(spec.Path.Value)
@@ -454,6 +515,23 @@ func (r *fileRewriter) markManual() {
 		}
 		return true
 	})
+}
+
+// addTodo writes a TODO(v3) note for the use of name at pos, above its top-level declaration.
+// Names with the same note on one declaration share the comment.
+func (r *fileRewriter) addTodo(pos token.Pos, name, note string) {
+	line := r.declStart(pos)
+	name = shortName(name)
+	todos := r.todos[line]
+	for i, t := range todos {
+		if t.note == note {
+			if !slices.Contains(t.names, name) {
+				todos[i].names = append(todos[i].names, name)
+			}
+			return
+		}
+	}
+	r.todos[line] = append(todos, todo{[]string{name}, note})
 }
 
 // declStart returns the offset to write the TODO(v3) comments for a use at pos: the start of
@@ -682,4 +760,13 @@ func mapKeys[V any](m map[int]V) func(yield func(int) bool) {
 			}
 		}
 	}
+}
+
+// generatedPrefix is the import path of the packages generated under goGenPath, or empty if
+// the codegen config was not found.
+func generatedPrefix(module, goGenPath string) string {
+	if goGenPath == "" {
+		return ""
+	}
+	return module + "/" + strings.Trim(goGenPath, "/")
 }

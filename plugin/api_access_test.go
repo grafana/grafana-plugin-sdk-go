@@ -309,6 +309,7 @@ func TestRunCAPReadiness(t *testing.T) {
 				return nil
 			}
 			manifest := manifestWith(&sdkapp.PluginAccess{Kinds: []sdkapp.KindPermission{folders("get")}})
+			manifest.APIs = append(manifest.APIs, settingsAPI(manifest.ID))
 			manifest.Server = true
 			require.NoError(t, RunOpts{
 				Manifest: manifest,

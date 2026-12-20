@@ -64,5 +64,9 @@ func inspectPluginManifest(root, file string) (string, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	return fmt.Sprintf("Legacy declarations can produce %d API groups. Run `%s` to create %s, preserving the source files. This does not port Go handlers or CUE declarations.", len(manifest.APIs), command, filepath.ToSlash(native)), nil
+	groups := fmt.Sprintf("%d API groups", len(manifest.APIs))
+	if len(manifest.APIs) == 1 {
+		groups = "1 API group"
+	}
+	return fmt.Sprintf("Legacy declarations can produce %s. Run `%s` to create %s, preserving the source files. This does not port Go handlers or CUE declarations.", groups, command, filepath.ToSlash(native)), nil
 }

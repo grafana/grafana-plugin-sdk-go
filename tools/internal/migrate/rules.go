@@ -295,9 +295,14 @@ func newAppSDKSource() *source {
 
 	// Schemas.
 	symbols = append(symbols,
-		symbolMove("/resource.WithPlural", "/resource.WithResource", "#objects-and-metadata"))
+		symbolMove("/resource.WithPlural", "/resource.WithResource", "#objects-and-metadata"),
+		// v3 widens zeroVal from resource.Object to runtime.Object, which the generated types
+		// and resource.UntypedObject are, so a call moves with its arguments. An argument of
+		// the interface type resource.Object fails to build at the call.
+		symbolMove("/resource.NewSimpleSchema", "/resource.NewSimpleSchema", "#objects-and-metadata"))
 	symbols = append(symbols, each("resource", ActionManual,
-		"Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one.", "#objects-and-metadata",
+		"Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. "+
+			"migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`.", "#objects-and-metadata",
 		"WithScope", "SchemaScope", "NamespacedScope", "ClusterScope")...)
 	symbols = append(symbols, each("resource", ActionManual, "Use a slice of `resource.Kind`.", "#what-changes",
 		"SchemaGroup", "SimpleSchemaGroup", "NewSimpleSchemaGroup", "KindCollection")...)

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -26,9 +27,17 @@ func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
 	if err != nil {
 		return fmt.Errorf("reading the generated plugin.api.json: %w", err)
 	}
-	documents, err := appcompat.ExportAppManifests(manifest)
+	exported, err := appcompat.ExportAppManifests(manifest)
 	if err != nil {
 		return err
+	}
+	// Grafana reads an app's settings from plugin.json: the AppManifest is for the other API.
+	// The documents follow the order of the APIs.
+	var documents []jsontext.Value
+	for i, doc := range exported {
+		if api := manifest.APIs[i]; api.Group != manifest.ID || !onlySettings(api) {
+			documents = append(documents, doc)
+		}
 	}
 
 	target := filepath.Join(pluginDir, appSDKManifestFile)
@@ -74,4 +83,16 @@ func appManifestGroup(raw []byte) string {
 		return ""
 	}
 	return m.Spec.Group
+}
+
+// onlySettings reports whether every kind of the group is the app's Settings kind.
+func onlySettings(api sdkapp.GroupDefinition) bool {
+	for _, v := range api.Versions {
+		for _, k := range v.Kinds {
+			if k.Kind != sdkapp.SettingsKind || k.Resource != "app" {
+				return false
+			}
+		}
+	}
+	return true
 }

@@ -25,9 +25,13 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
   migrate --from app-sdk ./...
 ```
 
-It rewrites the app's own files: import paths, names that move to another package, and
-`obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`. A name that v3 does not have,
-or a function whose signature changes, keeps its old import. Above each declaration with uses to
+It rewrites the app's own files: import paths, names that move to another package,
+`obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`, `resource.WithScope` calls, and
+the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`), and the
+`resource.ClientGenerator` parameters and fields that only pass the value on to the app's own code
+and generated clients (they become `*resourceclient.ClientRegistry`). It
+also changes the CUE sources as [Kinds and code generation](#kinds-and-code-generation) lists. A
+name that v3 does not have, or a function whose signature changes, keeps its old import. Above each declaration with uses to
 change by hand, it writes a `// TODO(v3):` comment that says what to do. It leaves generated files:
 regenerate them with the v3 CLI (see [Kinds and code generation](#kinds-and-code-generation)).
 Review the diff, then work through the `TODO(v3)` comments and the rest of the report.
@@ -119,45 +123,47 @@ When gRPC is running, selected runners contribute to `/healthz` through `HealthC
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
 Authentication uses the environment and `RunOpts.Manifest`, an `app.PluginManifest` containing the plugin ID
 and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
-`plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
+`plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID, equal
+`<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ### Retaining app-sdk watchers during migration
 
-App-sdk's `plugin.Run(provider)` already runs the configured App runner, including its
-watchers and reconcilers, over the v3 plugin protocol. For a plugin assembling native
-`RunOpts`, register the initialized `*simple.App` directly as an informer runnable:
+Native v3 delivers no resource events yet. An app that needs its watchers and reconcilers can keep
+them on app-sdk while the rest moves:
 
-```go
-manifest.Server = true // The plugin serves the adapted handlers.
-manifest.Runnables = append(manifest.Runnables, app.Runnable{
-    Target: a.Target(), Description: "Existing app-sdk watchers and reconcilers",
-})
-opts := plugin.RunOpts{
-    Manifest: manifest,
-    Handlers: appadapter.Handlers(a),
-    Runnables: []plugin.Runnable{a},
+- app-sdk's `plugin.Run(provider)` serves the App over the v3 protocol and runs its runner, with
+  no source changes.
+- A plugin that builds its own `RunOpts` registers the initialized app-sdk `*simple.App` as a
+  runnable. Its target is `informers`; its `Run` and `HealthCheck` cover only the informers and
+  their watchers and reconcilers, not runners added with `AddRunnable`. Use app-sdk's
+  `appadapter.Runnable(target, runner)` to run another app-sdk runner, such as `a.Runner()`, or to
+  choose another target.
+
+Declare the target with the plugin's other runnables:
+
+```cue
+plugin: {
+	server: true // the plugin serves the adapted handlers
+	runnable: [{target: "informers", description: "app-sdk watchers and reconcilers"}]
 }
 ```
 
-Here `a` is the initialized app-sdk `*simple.App`; `app` and `plugin` are the v3
-packages. Its target is `"informers"`. Direct `Run` and `HealthCheck` cover only
-informers and their watchers and reconcilers, not additional registered runners.
-Keep the original watcher definitions and app-sdk client configuration.
-`Runner().Run` still runs all background work. Use `appadapter.Runnable` to adapt
-other runners or choose a different target. Do not register both the whole runner
-and the informer runnable, which would start informers twice. Declare the same
-target in `plugin.cue` or `plugin.api.json`.
+```go
+opts := plugin.RunOpts{
+	Manifest:  apis.LocalPluginManifest(),
+	Handlers:  appadapter.Handlers(a),
+	Runnables: []plugin.Runnable{a},
+}
+```
 
-Keep the adapted watcher implementation and its app-sdk resource types unchanged.
-Do not apply the native source rewriter to those packages; use explicit package
-patterns for the code being ported. Using app-sdk `plugin.Run` requires no native
-source rewrite of the existing App.
-
-This is an incremental migration path: it deliberately retains app-sdk and its
-watch dependencies. It does not add native watch support or leader election to the
-plugin SDK. Remove those dependencies only after replacing the adapted work.
+`a` is the initialized `*simple.App`, `apis` the plugin's generated package and `appadapter`
+app-sdk's `plugin/appadapter`. Register only one runnable that starts the informers: `a` and
+`a.Runner()` both do. Leave the watcher
+code, its app-sdk resource types and its client configuration as they are, and run `migrate` with
+package patterns that exclude those packages. The plugin keeps linking app-sdk and its watch
+clients until that work is ported.
 
 ## Objects and metadata
 
@@ -223,7 +229,8 @@ Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the C
 [Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
 the generated files it no longer writes in each kind's directory.
 
-Change the CUE sources before you regenerate:
+Change the CUE sources before you regenerate. `migrate` without `--check` makes every change
+in this list except the last two, and the migration check reports each one it finds:
 
 - Use `plugin.cue` with a `plugin` root, the new default for `manifestSelectors`.
   Each selected root must declare a plugin. Move the old API
@@ -231,8 +238,18 @@ Change the CUE sources before you regenerate:
   `id`, `server`, and runnables directly on the root. Keep generation settings in
   `config.cue`. The generator supplies the versioned JSON envelope; the CUE source
   needs no `apiVersion`, `kind`, or `spec`. See [the CUE example](../plugin-manifest.md#cue-generation).
-- Remove `definitions.genCRDs` and `definitions.manifestVersion`. The config schema is closed, so they
-  are errors now.
+  `migrate` writes `plugin.cue` beside an app-sdk `manifest` root. It takes the plugin `id` and
+  `backend` from plugin.json, and the group from app-sdk-manifest.json, `groupOverride` or
+  `appName`, in that order. It refers to
+  `manifest.versions`, `manifest.extraPermissions` and `manifest.roles`, so each kind stays declared
+  once. Every app declares a `Settings` kind in the group named by its plugin ID, which
+  app-sdk took from plugin.json; `plugin.cue` declares it with an open `spec`. Describe the
+  app's settings there.
+- Remove `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
+  `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
+  `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.
+- A kind declares `namespaced: true` or `false`, not `scope: "Namespaced"` or `"Cluster"`.
+- A route operation names itself with `operationId`, not `name`.
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
   the old layout.
 - The `--crdmanifest` flag is gone.

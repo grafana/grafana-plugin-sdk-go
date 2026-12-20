@@ -1,0 +1,1 @@
+{"id":"project-app","type":"app","name":"Project","backend":true,"info":{"description":"Tracks projects.","version":"%VERSION%"}}

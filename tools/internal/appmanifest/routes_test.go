@@ -26,6 +26,7 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
       },
       "openapi":{"paths":` + paths + `,"components":{"schemas":{"Shared":{"type":"integer"},"Modern":{"type":"boolean"}}}},
       "kinds":[
+       ` + legacySettingsKind + `,
        {"kind":"Widget","plural":"widgets","resource":"widgets","scope":"Namespaced","routes":{"inspect":{"get":{"operationId":"widget"}}}},
        {"kind":"Global","plural":"globals","resource":"globals","scope":"Cluster","routes":{"/inspect":{"get":{"operationId":"global"}}}}
       ]

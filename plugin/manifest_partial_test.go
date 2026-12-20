@@ -11,7 +11,7 @@ import (
 )
 
 func partialDocument(paths string) string {
-	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[],"openapi":{"paths":` + paths + `}}]}}]}}`
+	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[` + settingsKindJSON + `],"openapi":{"paths":` + paths + `}}]}}]}}`
 }
 
 func TestPartialManifestRoutes(t *testing.T) {

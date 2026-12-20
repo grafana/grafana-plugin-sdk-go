@@ -35,10 +35,15 @@ func TestRemoveLegacyGeneratedFiles(t *testing.T) {
 	write("v2/constants.go", []byte("package v2\n\n// hand-written\n"))
 	// A file with the old name of a file that was never renamed: kept.
 	write("v1/foo_object.go", []byte("// Code generated. DO NOT EDIT.\npackage v1\n"))
+	// app-sdk's manifest, named after the app, beside v3's per-group files: removed. A
+	// hand-written file with the same kind of name is kept.
+	write("manifestdata/otherapp_manifest.go", manifest)
+	write("manifestdata/notes_manifest.go", []byte("package manifestdata\n\n// hand-written\n"))
 
 	files := codejen.Files{
 		{RelativePath: filepath.Join(dir, "v1", "constants_gen.go"), Data: constants},
 		{RelativePath: filepath.Join(dir, "manifestdata", "myapp_manifest_gen.go"), Data: manifest},
+		{RelativePath: filepath.Join(dir, "manifestdata", "plugin_manifest_gen.go"), Data: []byte("package manifestdata\n")},
 		{RelativePath: filepath.Join(dir, "v2", "constants_gen.go"), Data: []byte("package v2\n")},
 		{RelativePath: filepath.Join(dir, "v1", "foo_object_gen.go"), Data: []byte("package v1\n")},
 		// No old file next to it: nothing to do.
@@ -50,6 +55,8 @@ func TestRemoveLegacyGeneratedFiles(t *testing.T) {
 	assert.NoFileExists(t, filepath.Join(dir, "manifestdata", "myapp_manifest.go"))
 	assert.FileExists(t, filepath.Join(dir, "v2", "constants.go"))
 	assert.FileExists(t, filepath.Join(dir, "v1", "foo_object.go"))
+	assert.NoFileExists(t, filepath.Join(dir, "manifestdata", "otherapp_manifest.go"))
+	assert.FileExists(t, filepath.Join(dir, "manifestdata", "notes_manifest.go"))
 }
 
 func TestHasManifestGoFile(t *testing.T) {

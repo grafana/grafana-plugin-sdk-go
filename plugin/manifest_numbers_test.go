@@ -18,9 +18,9 @@ func TestWriteManifestPreservesOperationExtensionNumbers(t *testing.T) {
 		"/number": {Get: &spec3.Operation{Extensions: spec.Extensions{"x-number": number}}},
 	}
 	for _, kindRoute := range []bool{false, true} {
-		version := sdkapp.ManifestVersion{Name: "v1", Served: true}
+		version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: []sdkapp.ManifestVersionKind{settingsKind()}}
 		if kindRoute {
-			version.Kinds = []sdkapp.ManifestVersionKind{{Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced", Routes: paths}}
+			version.Kinds = append(version.Kinds, sdkapp.ManifestVersionKind{Kind: "Widget", Plural: "Widgets", Resource: "widgets", Scope: "Namespaced", Routes: paths})
 		} else {
 			version.OpenAPI.Paths = paths
 		}
