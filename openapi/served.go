@@ -2,6 +2,7 @@ package openapi
 
 import (
 	"embed"
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -56,7 +57,8 @@ func ServedVersions(manifest *sdkapp.GroupDefinition) []string {
 		}
 	}
 	if i := slices.Index(versions, manifest.PreferredVersion); i > 0 {
-		versions = append([]string{versions[i]}, append(versions[:i], versions[i+1:]...)...)
+		copy(versions[1:i+1], versions[:i])
+		versions[0] = manifest.PreferredVersion
 	}
 	return versions
 }
@@ -91,7 +93,8 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 		}
 	}
 	// Copy the version before changing paths, operation parameters or schema extensions.
-	raw, err := json.Marshal(v)
+	// A non-nil operation may encode as {} and still declare a method.
+	raw, err := json.Marshal(v, jsonv1.OmitEmptyWithLegacySemantics(true))
 	if err != nil {
 		return nil, err
 	}

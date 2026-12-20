@@ -13,6 +13,7 @@ import (
 func TestPartialOpenAPIRoutes(t *testing.T) {
 	var paths map[string]spec3.PathProps
 	require.NoError(t, json.Unmarshal([]byte(`{
+ "/empty":{"get":{}},
  "/good":{"get":{"responses":{"200":{"description":"OK"}}}},
  "/a-forward":{"get":{"responses":{"200":{"$ref":"#/paths/~1apis~1example~1v1~1z-target/get/responses/200"}}}},
  "/z-target":{"get":{"responses":{"200":{"description":"Target"}}}},
@@ -29,6 +30,8 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
 	var problems []routes.Problem
 	doc, err := Build(&m, "v1", BuildOptions{ReportRouteProblem: func(p routes.Problem) { problems = append(problems, p) }})
 	require.NoError(t, err)
+	require.Contains(t, doc.Paths.Paths, "/apis/example/v1/empty")
+	require.NotNil(t, doc.Paths.Paths["/apis/example/v1/empty"].Get)
 	require.Contains(t, doc.Paths.Paths, "/apis/example/v1/good")
 	require.Contains(t, doc.Paths.Paths, "/apis/example/v1/a-forward")
 	require.Contains(t, doc.Paths.Paths, "/apis/example/v1/z-target")

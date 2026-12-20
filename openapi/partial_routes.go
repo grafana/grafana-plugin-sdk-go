@@ -1,6 +1,7 @@
 package openapi
 
 import (
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -78,7 +79,7 @@ func resolvePartialDocument(doc *spec3.OpenAPI) error {
 // Candidate changes are isolated: rejecting a path must not remove a built-in
 // resource route or alter proxy extensions used by a later attempt.
 func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkapp.ManifestVersion) (*spec3.Paths, error) {
-	raw, err := json.Marshal(version.OpenAPI.Paths)
+	raw, err := json.Marshal(version.OpenAPI.Paths, jsonv1.OmitEmptyWithLegacySemantics(true))
 	if err != nil {
 		return nil, err
 	}
