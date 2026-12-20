@@ -30,10 +30,10 @@ source is the only way to automate the mechanical part.
 The guides and the tool describe v3 as it is now, never its history. A plugin coming from app-sdk or
 v0 never reads `changes.md`.
 
-For a fully native port, an app that runs its own operator or informers, or uses client-go
-clientsets, controller-runtime or CRDs, stays on grafana-app-sdk. An incremental migration
-can retain that configured runner through app-sdk appadapter.Runnable in v3 RunOpts. An app with watchers or reconcilers can move only if it can do
-without them: v3 delivers no resource events yet. The check says which, and changes nothing.
+An app that runs its own operator, or uses client-go clientsets, controller-runtime or CRDs, stays
+on grafana-app-sdk. Native v3 delivers no resource events yet, so an app with watchers, informers or
+reconcilers either keeps them on its app-sdk runner through `appadapter.Runnable`, still linking
+app-sdk, or ports without them. The check says which, and changes nothing.
 
 ## Command
 
@@ -118,6 +118,10 @@ The tool does not build the plugin for you after step 4. The report ends with th
   package declares it with the same signature, once the moved import paths are mapped. When a v3
   package changes, `TestV3Names` fails: rerun it with `UPDATE_GOLDEN=1`, and add a rule for a name
   that goes.
+- **Manifests.** The check reads `plugin.json` (in `src/` or the module root) and an
+  `app-sdk-manifest.json` beside it with the converter the `manifest` command uses. It writes
+  nothing, and reports the command to run or the conversion error. An existing `plugin.api.json`
+  is checked against `plugin.json` and never replaced from the legacy files.
 - **Golden tests.** Each app in `testdata/<source>` has its report (`<app>.md`) and, for the apps
   the rewrite covers, the files it writes (`<app>.rewrite.txt`).
 
@@ -152,30 +156,3 @@ a checked-in expectation, so the gap only shrinks.
 
 - Does the report need a stable JSON schema for agents, or is Markdown enough?
 
-## App-examples review (20 December 2026)
-
-Tested against `grafana/app-examples` commit `9adcc48763bf12b8c58462bdc3a472bf6aef6f1c`
-(app-sdk v0.68.0), using an isolated checkout and `GOWORK=off`.
-
-| Example | Go check | Source rewrite | Manifest conversion |
-| --- | --- | --- | --- |
-| AI SDK | ready, no load errors | 70 moves, 62 manual markers, 19 files | passes |
-| AppSDK test | ready, no load errors | 45 moves, 57 manual markers, 17 files | passes |
-| OKR | decide: watchers | 30 moves, 46 manual markers, 15 files | passes |
-| Todo | decide: watchers | 40 moves, 32 manual markers, 12 files | passes |
-| Bookmark | frontend only; no Go module | not applicable | passes |
-
-All five manifests also pass the public app-sdk typed import/export round trip,
-including group schemas and role grants. The private converter keeps a pinned,
-unedited Bookmark fixture as regression coverage. Native manifests contain both
-the derived settings group and the imported API group.
-
-These are migration trials, not completed ports: CUE roots, generated code and Go
-handler wiring still require finishing. Watchers can remain functional through
-app-sdk `plugin.Run` or `appadapter.Runnable` while migrating incrementally; that
-path retains app-sdk dependencies. The `decide` verdict concerns a fully native port.
-
-The project scan now flags `manifestFileName` and checks the conventional
-`src/plugin.json` / `src/app-sdk-manifest.json` pair (or files at the module root).
-It reports the exact manifest command or the conversion error without writing files.
-An existing `plugin.api.json` is validated and never replaced from legacy inputs.

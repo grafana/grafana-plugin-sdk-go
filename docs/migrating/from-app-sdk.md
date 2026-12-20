@@ -119,45 +119,47 @@ When gRPC is running, selected runners contribute to `/healthz` through `HealthC
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
 Authentication uses the environment and `RunOpts.Manifest`, an `app.PluginManifest` containing the plugin ID
 and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
-`plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID or end in `.ext.grafana.app`;
+`plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID, equal
+`<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
 `app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ### Retaining app-sdk watchers during migration
 
-App-sdk's `plugin.Run(provider)` already runs the configured App runner, including its
-watchers and reconcilers, over the v3 plugin protocol. For a plugin assembling native
-`RunOpts`, register the initialized `*simple.App` directly as an informer runnable:
+Native v3 delivers no resource events yet. An app that needs its watchers and reconcilers can keep
+them on app-sdk while the rest moves:
 
-```go
-manifest.Server = true // The plugin serves the adapted handlers.
-manifest.Runnables = append(manifest.Runnables, app.Runnable{
-    Target: a.Target(), Description: "Existing app-sdk watchers and reconcilers",
-})
-opts := plugin.RunOpts{
-    Manifest: manifest,
-    Handlers: appadapter.Handlers(a),
-    Runnables: []plugin.Runnable{a},
+- app-sdk's `plugin.Run(provider)` serves the App over the v3 protocol and runs its runner, with
+  no source changes.
+- A plugin that builds its own `RunOpts` registers the initialized app-sdk `*simple.App` as a
+  runnable. Its target is `informers`; its `Run` and `HealthCheck` cover only the informers and
+  their watchers and reconcilers, not runners added with `AddRunnable`. Use app-sdk's
+  `appadapter.Runnable(target, runner)` to run another app-sdk runner, such as `a.Runner()`, or to
+  choose another target.
+
+Declare the target with the plugin's other runnables:
+
+```cue
+plugin: {
+	server: true // the plugin serves the adapted handlers
+	runnable: [{target: "informers", description: "app-sdk watchers and reconcilers"}]
 }
 ```
 
-Here `a` is the initialized app-sdk `*simple.App`; `app` and `plugin` are the v3
-packages. Its target is `"informers"`. Direct `Run` and `HealthCheck` cover only
-informers and their watchers and reconcilers, not additional registered runners.
-Keep the original watcher definitions and app-sdk client configuration.
-`Runner().Run` still runs all background work. Use `appadapter.Runnable` to adapt
-other runners or choose a different target. Do not register both the whole runner
-and the informer runnable, which would start informers twice. Declare the same
-target in `plugin.cue` or `plugin.api.json`.
+```go
+opts := plugin.RunOpts{
+	Manifest:  apis.LocalPluginManifest(),
+	Handlers:  appadapter.Handlers(a),
+	Runnables: []plugin.Runnable{a},
+}
+```
 
-Keep the adapted watcher implementation and its app-sdk resource types unchanged.
-Do not apply the native source rewriter to those packages; use explicit package
-patterns for the code being ported. Using app-sdk `plugin.Run` requires no native
-source rewrite of the existing App.
-
-This is an incremental migration path: it deliberately retains app-sdk and its
-watch dependencies. It does not add native watch support or leader election to the
-plugin SDK. Remove those dependencies only after replacing the adapted work.
+`a` is the initialized `*simple.App`, `apis` the plugin's generated package and `appadapter`
+app-sdk's `plugin/appadapter`. Register only one runnable that starts the informers: `a` and
+`a.Runner()` both do. Leave the watcher
+code, its app-sdk resource types and its client configuration as they are, and run `migrate` with
+package patterns that exclude those packages. The plugin keeps linking app-sdk and its watch
+clients until that work is ported.
 
 ## Objects and metadata
 
