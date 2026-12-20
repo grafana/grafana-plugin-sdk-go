@@ -7,7 +7,7 @@ import (
 	"os"
 	"sync/atomic"
 
-	names "github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	names "github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 var active atomic.Pointer[map[string]*string]

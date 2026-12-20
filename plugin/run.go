@@ -17,7 +17,7 @@ import (
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"

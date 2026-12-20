@@ -7,7 +7,7 @@ import (
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/stretchr/testify/require"
 )

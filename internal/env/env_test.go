@@ -3,7 +3,7 @@ package env
 import (
 	"testing"
 
-	names "github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	names "github.com/grafana/grafana-plugin-sdk-go/v3/env"
 
 	"github.com/stretchr/testify/require"
 )

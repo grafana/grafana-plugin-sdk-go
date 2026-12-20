@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 // Bind SDK settings explicitly. Host-owned identity, authentication bypass,

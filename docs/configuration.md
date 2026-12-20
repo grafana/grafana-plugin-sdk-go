@@ -94,7 +94,7 @@ app_cache_ttl = 15m
 
 ## Common settings
 
-The SDK maps the following sections to [existing environment names](../config/env/env.go).
+The SDK maps the following sections to [existing environment names](../env/env.go).
 The [binding table](../internal/pluginconfig/common.go) lists each mapping.
 
 | Section | Keys |

@@ -158,53 +158,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo
 	Getter
 	GetterFunc
 	Info
-github.com/grafana/grafana-plugin-sdk-go/v3/config/env
-	APIAccessBearerToken
-	APIAccessCAFile
-	APIAccessCAPToken
-	APIAccessInsecureTLS
-	APIAccessRouterURL
-	APIAccessTokenExchangeURL
-	AdminAddress
-	AdminPprof
-	AppConfigPrefix
-	AppTarget
-	DataProxyResponseLimit
-	FeatureTogglesEnable
-	InsecureSkipAuthentication
-	JWKS
-	JWKSURL
-	LogLevel
-	OTLPAddress
-	OTLPPropagation
-	OTLPSamplerParam
-	OTLPSamplerRemoteURL
-	OTLPSamplerType
-	OpenFeatureCacheTTL
-	OpenFeatureContext
-	OpenFeatureProviderType
-	OpenFeatureProviderURL
-	PluginVersion
-	ProfilerDeprecated
-	ProfilerPortDeprecated
-	ProfilingBlockRate
-	ProfilingEnabled
-	ProfilingMutexRate
-	ProfilingPort
-	SecureSocksProxyAddress
-	SecureSocksProxyAllowInsecure
-	SecureSocksProxyClientCert
-	SecureSocksProxyClientCertContents
-	SecureSocksProxyClientKey
-	SecureSocksProxyClientKeyContents
-	SecureSocksProxyEnabled
-	SecureSocksProxyRootCACert
-	SecureSocksProxyRootCACertContents
-	SecureSocksProxyServerName
-	ServerAddress
-	ServerShutdownTimeout
-	StandaloneAddress	func(pluginID string) string
-	StandaloneAddressPrefix
 github.com/grafana/grafana-plugin-sdk-go/v3/data
 	AppendJSONData	func(frame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, data []byte) error
 	ConfFloat64
@@ -456,6 +409,53 @@ github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/maputil
 	GetMapOptional	func(obj map[string]any, key string) (map[string]any, error)
 	GetString	func(obj map[string]any, key string) (string, error)
 	GetStringOptional	func(obj map[string]any, key string) (string, error)
+github.com/grafana/grafana-plugin-sdk-go/v3/env
+	APIAccessBearerToken
+	APIAccessCAFile
+	APIAccessCAPToken
+	APIAccessInsecureTLS
+	APIAccessRouterURL
+	APIAccessTokenExchangeURL
+	AdminAddress
+	AdminPprof
+	AppConfigPrefix
+	AppTarget
+	DataProxyResponseLimit
+	FeatureTogglesEnable
+	InsecureSkipAuthentication
+	JWKS
+	JWKSURL
+	LogLevel
+	OTLPAddress
+	OTLPPropagation
+	OTLPSamplerParam
+	OTLPSamplerRemoteURL
+	OTLPSamplerType
+	OpenFeatureCacheTTL
+	OpenFeatureContext
+	OpenFeatureProviderType
+	OpenFeatureProviderURL
+	PluginVersion
+	ProfilerDeprecated
+	ProfilerPortDeprecated
+	ProfilingBlockRate
+	ProfilingEnabled
+	ProfilingMutexRate
+	ProfilingPort
+	SecureSocksProxyAddress
+	SecureSocksProxyAllowInsecure
+	SecureSocksProxyClientCert
+	SecureSocksProxyClientCertContents
+	SecureSocksProxyClientKey
+	SecureSocksProxyClientKeyContents
+	SecureSocksProxyEnabled
+	SecureSocksProxyRootCACert
+	SecureSocksProxyRootCACertContents
+	SecureSocksProxyServerName
+	ServerAddress
+	ServerShutdownTimeout
+	StandaloneAddress	func(pluginID string) string
+	StandaloneAddressPrefix
 github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin
 	AdmissionReviewRequest
 	AdmissionReviewRequest_OPERATION_CREATE

@@ -34,7 +34,7 @@ enable = [
 [linters.settings.modernize]
 disable = ["omitzero"]
 
-# Environment variables: package config/env lists every variable and internal/env
+# Environment variables: package env lists every variable and internal/env
 # reads them (env.Get, env.Lookup). Tests, tools and magefiles may read the
 # environment directly.
 [linters.settings.forbidigo]
@@ -42,7 +42,7 @@ analyze-types = true
 
 [[linters.settings.forbidigo.forbid]]
 pattern = '^os\.(Getenv|LookupEnv|Environ)$'
-msg = "read environment variables through internal/env, and add names to config/env."
+msg = "read environment variables through internal/env, and add names to env."
 
 # RawMessage, Number and compatibility options may still come from encoding/json.
 # All actual encoding and decoding must use v2, including generated code.

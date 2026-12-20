@@ -19,7 +19,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/grafana/authlib/authn"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 

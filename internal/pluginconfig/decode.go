@@ -15,7 +15,7 @@ import (
 
 	"gopkg.in/ini.v1"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 )
 
 var (

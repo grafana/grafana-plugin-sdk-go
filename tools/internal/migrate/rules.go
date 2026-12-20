@@ -257,7 +257,7 @@ func newAppSDKSource() *source {
 		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
 		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by configure. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
-		rule(p+"/plugin.EnvVarTarget", ActionManual, "Pass `plugin.WithTargets(...)` to `plugin.Run` or `opts.Run`, or set `GF_APP_TARGET` (`env.AppTarget` from `config/env`).", "#background-work-and-health"),
+		rule(p+"/plugin.EnvVarTarget", ActionManual, "Pass `plugin.WithTargets(...)` to `plugin.Run` or `opts.Run`, or set `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
 		symbolMove("/plugin.TokenExchangeAudiences", "/app.TokenExchangeAudiences", "#imports"),
 		rule(p+"/plugin.NewLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),
 		rule(p+"/plugin.PluginLogger", ActionManual, "Removed: the default logger writes the plugin log format.", "#imports"),

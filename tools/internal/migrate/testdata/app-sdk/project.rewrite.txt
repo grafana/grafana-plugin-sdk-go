@@ -103,13 +103,13 @@ plugin: {
 package main
 
 // TODO(v3): `backend` (v0): v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes.
-// TODO(v3): `backend/auth` (v0): Environment names are in `config/env`. Declare application settings on the constructor passed to plugin.Run.
+// TODO(v3): `backend/auth` (v0): Environment names are in `env`. Declare application settings on the constructor passed to plugin.Run.
 import (
 	"fmt"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	folderv1 "github.com/grafana/grafana/apps/folder/pkg/apis/folder/v1"
 

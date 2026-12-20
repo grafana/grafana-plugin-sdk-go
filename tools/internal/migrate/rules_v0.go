@@ -9,7 +9,7 @@ func v0Rules() (packages, symbols []Rule) {
 		apps   = v0Guide + "#apps-move-the-v2-handlers"
 		route  = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature."
 		health = "Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function."
-		config = "Declare application settings on the constructor passed to plugin.Run. Launch variable names are in `config/env`."
+		config = "Declare application settings on the constructor passed to plugin.Run. Launch variable names are in `env`."
 	)
 	move := func(name, to string) Rule {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: moved}
@@ -25,7 +25,7 @@ func v0Rules() (packages, symbols []Rule) {
 		manual("/backend/datasource", "`datasource.Manage` becomes `plugin.Run(configure)`, with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
 		manual("/backend/instancemgmt", "Use `plugin.RunOpts.ManageInstances`, keyed by the parent object and its revision. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered.", moved),
 		manual("/backend/resource/httpadapter", "Serve the `http.Handler` as a route with `routes.NewHandler`.", apps),
-		manual("/backend/auth", "Environment names are in `config/env`. Declare application settings on the constructor passed to plugin.Run.", moved),
+		manual("/backend/auth", "Environment names are in `env`. Declare application settings on the constructor passed to plugin.Run.", moved),
 		manual("/backend/tracing", "Use `otel.Tracer(\"<package path>\")`: `plugin.Run` sets up the provider.", moved),
 		manual("/backend/useragent", config, moved),
 		move("/backend/log", "/logging"),
@@ -55,7 +55,7 @@ func v0Rules() (packages, symbols []Rule) {
 		return rules
 	}
 	env := func(from, to string) Rule {
-		return Rule{Name: p + "/backend/auth." + from, To: v3Path + "/config/env." + to, Action: ActionMove, Guide: moved}
+		return Rule{Name: p + "/backend/auth." + from, To: v3Path + "/env." + to, Action: ActionMove, Guide: moved}
 	}
 	symbols = append(symbols, backend("Removed: the request carries the namespace and the settings object.", moved,
 		"PluginContext", "PluginConfigFromContext", "WithPluginContext")...)

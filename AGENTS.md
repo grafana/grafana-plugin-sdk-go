@@ -38,7 +38,7 @@ A test that runs the go command on a module of its own sets `GOWORK=off`.
 
 - `app`, `resource`, `routes`, `resourceclient`, `grafanaclient`, `plugin`: versioned APIs and plugin serving.
 - `backend`, `backend/*`: the plugin protocol handlers, data responses, HTTP client (`backend/httpclient`, `backend/httpsettings`).
-- `data`, `logging`, `metrics`, `auth`, `buildinfo`, `config/env`: core packages.
+- `data`, `logging`, `metrics`, `auth`, `buildinfo`, `env`: core packages.
 - `data/arrow`, `featureflags`: opt-in packages (see below).
 - `openapi`: OpenAPI conversion for build tools and the Grafana server.
 - `kinds/`: CUE sources for the kinds the SDK owns. `apis/`: code generated from them.
@@ -63,7 +63,7 @@ A test that runs the go command on a module of its own sets `GOWORK=off`.
   package-level tracer setters.
 - **Metrics:** register on `prometheus.DefaultRegisterer` through `metrics.Register`.
 - **Environment variables:** use `Get` or `Lookup` from `internal/env`. Add launch variable names to
-  `config/env`, which imports only the standard library.
+  `env`, which imports only the standard library.
 - **The user is in the context.** Handlers get the caller with `types.AuthInfoFrom(ctx)`, set by
   the auth interceptor. Never read a user or identity token from request headers.
 - **Feature toggles:** read them only through the OpenFeature client from `featureflags.New`.
