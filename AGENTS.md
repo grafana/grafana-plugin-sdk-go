@@ -63,7 +63,8 @@ A test that runs the go command on a module of its own sets `GOWORK=off`.
   package-level tracer setters.
 - **Metrics:** register on `prometheus.DefaultRegisterer` through `metrics.Register`.
 - **Environment variables:** use `Get` or `Lookup` from `internal/pluginconfig/settings`. Add launch variable names to
-  `env`, which imports only the standard library.
+  `env`, which imports only the standard library. Keep the go-plugin handshake key and value in
+  `internal/pluginconfig/settings`.
 - **The user is in the context.** Handlers get the caller with `types.AuthInfoFrom(ctx)`, set by
   the auth interceptor. Never read a user or identity token from request headers.
 - **Feature toggles:** read them only through the OpenFeature client from `featureflags.New`.

@@ -1,11 +1,15 @@
 package logging
 
-import "context"
+import (
+	"context"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
+)
 
 var (
 	// DefaultLogger is the default Logger for all SDK logging, if one hasn't been provided in the context.
-	// It writes FormatPlugin to stderr, at the launch log level or the initial environment level.
-	DefaultLogger Logger = newDefaultLogger()
+	// It writes to stderr using FormatPlugin under go-plugin and FormatText otherwise.
+	DefaultLogger Logger = newStderrLogger(settings.DefaultLogLevel())
 
 	contextKey = loggerContextKey{}
 )

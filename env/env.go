@@ -75,7 +75,7 @@ const (
 // Logging.
 const (
 	// LogLevel is the level of the default logger: trace, debug, info, warn
-	// or error. It defaults to debug.
+	// or error. It defaults to debug under go-plugin and info otherwise.
 	LogLevel = "GF_PLUGIN_LOG_LEVEL"
 )
 
