@@ -14,8 +14,7 @@ import (
 
 // NameSettingsOperations fills missing IDs on legacy app settings routes.
 // Callers own the path map, but the operations may belong to a shared manifest.
-// proxyNames retains plugin.json parameter names when paths use positional placeholders.
-func NameSettingsOperations(paths map[string]spec3.PathProps, proxyNames map[string]string) {
+func NameSettingsOperations(paths map[string]spec3.PathProps) {
 	used := map[string]bool{}
 	for _, props := range paths {
 		for _, slot := range OperationSlots(&props) {
@@ -31,9 +30,6 @@ func NameSettingsOperations(paths map[string]spec3.PathProps, proxyNames map[str
 		subresource, tail, _ := strings.Cut(relative, "/")
 		if !ok || (subresource != "resources" && subresource != "proxy") {
 			continue
-		}
-		if name, ok := proxyNames[path]; ok {
-			tail = name
 		}
 		props := paths[path]
 		for method, slot := range OperationSlots(&props) {

@@ -7,7 +7,7 @@ import (
 
 	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
@@ -209,7 +209,10 @@ func TestLegacySettingsOperationIDs(t *testing.T) {
 	m.Versions[0].OpenAPI.Paths = paths
 	_, err := Build(&m, "", BuildOptions{})
 	require.ErrorContains(t, err, "operationId")
-	routes.FillLegacySettingsOperationIDs(paths)
+	group, err := plugin.DeriveSettingsFromPluginJSON(strings.NewReader(`{"id":"old-plugin","type":"app"}`), paths)
+	require.NoError(t, err)
+	require.Equal(t, "old-plugin", group.Group)
+	m.Versions[0].OpenAPI.Paths = group.Versions[0].OpenAPI.Paths
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	const item = "/apis/example-app/v1/namespaces/{namespace}/app/instance/"

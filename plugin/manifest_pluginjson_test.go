@@ -8,6 +8,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
+	"k8s.io/kube-openapi/pkg/spec3"
 )
 
 func TestDeriveManifestFromPluginJSON(t *testing.T) {
@@ -35,7 +36,7 @@ func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	require.False(t, *kind.FolderScoped)
 	require.NotNil(t, kind.Schema)
 	require.Contains(t, version.OpenAPI.Paths, legacySettingsRoot+"/resources/{path:*}")
-	op := version.OpenAPI.Paths[legacySettingsRoot+"/proxy/upstream/{param1}"].Get
+	op := version.OpenAPI.Paths[legacySettingsRoot+"/proxy/upstream/{id}"].Get
 	require.NotNil(t, op)
 	require.Equal(t, "proxyGetUpstreamId", op.OperationId)
 	target, ok, err := routes.ProxyTargetFromOperation(op)
@@ -80,7 +81,7 @@ func TestLegacyProxyFirstDeclarationWins(t *testing.T) {
  {"path":"foo/:other","method":"HEAD","url":"https://second.example.com"},
  {"path":"foo/:id","method":"POST","url":"https://post.example.com"}]}`))
 	require.NoError(t, err)
-	props := manifest.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/foo/{param1}"]
+	props := manifest.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/foo/{id}"]
 	require.Equal(t, "proxyHeadFooId", props.Head.OperationId)
 	target, _, err := routes.ProxyTargetFromOperation(props.Head)
 	require.NoError(t, err)
@@ -88,4 +89,32 @@ func TestLegacyProxyFirstDeclarationWins(t *testing.T) {
 	target, _, err = routes.ProxyTargetFromOperation(props.Post)
 	require.NoError(t, err)
 	require.Equal(t, "https://post.example.com", target.URL)
+}
+
+func TestDeriveSettingsFromPluginJSON(t *testing.T) {
+	const source = `{"id":"example-app","type":"app","backend":true,"routes":[{"path":"items/:id","method":"GET","url":"https://example.com"}]}`
+	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(source))
+	require.NoError(t, err)
+	group, err := DeriveSettingsFromPluginJSON(strings.NewReader(source), nil)
+	require.NoError(t, err)
+	require.Equal(t, manifest.APIs[0], group)
+
+	const resource = legacySettingsRoot + "/resources/list"
+	declared := map[string]spec3.PathProps{resource: {Get: &spec3.Operation{OperationId: "proxyGetItemsId"}}}
+	group, err = DeriveSettingsFromPluginJSON(strings.NewReader(source), declared)
+	require.NoError(t, err)
+	paths := group.Versions[0].OpenAPI.Paths
+	require.NotContains(t, paths, legacySettingsRoot+"/resources/{path:*}")
+	require.Equal(t, "proxyGetItemsId", paths[resource].Get.OperationId)
+	require.Equal(t, "proxyGetItemsId2", paths[legacySettingsRoot+"/proxy/items/{id}"].Get.OperationId)
+	require.Len(t, declared, 1)
+
+	const old = `{"id":"test-app-with-backend","type":"app"}`
+	_, err = DeriveManifestFromPluginJSON(strings.NewReader(old))
+	require.Error(t, err)
+	group, err = DeriveSettingsFromPluginJSON(strings.NewReader(old), nil)
+	require.NoError(t, err)
+	require.Equal(t, "test-app-with-backend", group.Group)
+	_, err = DeriveSettingsFromPluginJSON(strings.NewReader(old), map[string]spec3.PathProps{"resources/unscoped": {}})
+	require.ErrorContains(t, err, "unsupported settings path")
 }

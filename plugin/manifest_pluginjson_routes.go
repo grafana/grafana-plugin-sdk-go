@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -21,10 +22,14 @@ const legacySettingsRoot = "/namespaces/{namespace}/app/{name}"
 
 var legacyMethods = []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
 
-func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, error) {
+func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathProps) (map[string]spec3.PathProps, error) {
 	paths := make(map[string]spec3.PathProps)
 	declarations := make(map[*spec3.Operation]int)
-	proxyNames := make(map[string]string)
+	type proxyPath struct {
+		path       string
+		parameters []*spec3.Parameter
+	}
+	byShape := make(map[string]proxyPath)
 	if legacy.Backend {
 		for _, suffix := range []string{"/resources", "/resources/{path:*}"} {
 			props := spec3.PathProps{}
@@ -50,21 +55,14 @@ func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, err
 		if err != nil {
 			return nil, fmt.Errorf("plugin.json routes[%d]: %w", i, err)
 		}
-		key := legacySettingsRoot + "/proxy" + path
-		// Routes of the same shape share the first declaration's parameter
-		// names in Grafana, even when later declarations add other methods.
-		if _, exists := proxyNames[key]; !exists {
-			segments := strings.Split(strings.Trim(route.Path, "/"), "/")
-			for n, segment := range segments {
-				if segment == "*" {
-					segments[n] = "segment_" + strconv.Itoa(n)
-					if n == len(segments)-1 {
-						segments[n] = "path"
-					}
-				}
-			}
-			proxyNames[key] = strings.Join(segments, "/")
+		// Routes with the same shape share the first declaration's names.
+		shape := routeShape(path)
+		if first, ok := byShape[shape]; ok {
+			path, parameters = first.path, first.parameters
+		} else {
+			byShape[shape] = proxyPath{path, parameters}
 		}
+		key := legacySettingsRoot + "/proxy" + path
 		props := paths[key]
 		for _, method := range methods {
 			slot := manifestutil.OperationSlots(&props)[method]
@@ -85,7 +83,6 @@ func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, err
 		paths[key] = props
 		if !strings.HasSuffix(path, "{path:*}") {
 			paths[key+"/"] = props
-			proxyNames[key+"/"] = proxyNames[key] + "/"
 		}
 	}
 	version := sdkapp.ManifestVersion{
@@ -99,7 +96,8 @@ func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, err
 	if err := verifyLegacyProxyRoutes(legacy.Routes, parsed, declarations); err != nil {
 		return nil, err
 	}
-	manifestutil.NameSettingsOperations(paths, proxyNames)
+	maps.Copy(paths, declared)
+	manifestutil.NameSettingsOperations(paths)
 	return paths, nil
 }
 
@@ -118,7 +116,7 @@ func legacyPathParameter(name string) *spec3.Parameter {
 }
 
 // legacyProxyPath accepts literal segments, :parameters and wildcards. Names
-// are positional so equivalent patterns merge and cannot shadow namespace/name.
+// follow the declaration unless reserved by the settings path or already used.
 func legacyProxyPath(path string) (string, []*spec3.Parameter, error) {
 	path = strings.TrimSuffix(strings.TrimPrefix(path, "/"), "/")
 	if path == "" {
@@ -132,7 +130,19 @@ func legacyProxyPath(path string) (string, []*spec3.Parameter, error) {
 			if segment != "*" && !legacyParameterName(segment[1:]) {
 				return "", nil, fmt.Errorf("unsupported proxy parameter %q", segment)
 			}
-			name := "param" + strconv.Itoa(i)
+			name := segment[1:]
+			switch {
+			case segment == "*":
+				name = "segment_" + strconv.Itoa(i)
+			case name == "name" || name == "namespace" || name == "path":
+				name += "_"
+			}
+			for _, p := range parameters {
+				if p.Name == name {
+					name += "_" + strconv.Itoa(i)
+					break
+				}
+			}
 			segments[i] = "{" + name + "}"
 			if segment == "*" && i == len(segments)-1 {
 				name, segments[i] = "path", "{path:*}"

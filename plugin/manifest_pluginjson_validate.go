@@ -75,7 +75,7 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 	if !settings {
 		errs = append(errs, errors.New("plugin.json settings API requires namespaced app/Settings with fixed name instance"))
 	}
-	expectedPaths, err := legacyAppRoutes(legacy)
+	expectedPaths, err := legacyAppRoutes(legacy, nil)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}
@@ -151,7 +151,7 @@ func routeShape(pattern string) string {
 	parts := strings.Split(pattern, "/")
 	for i, part := range parts {
 		if strings.HasPrefix(part, "{") && part != "{$}" {
-			if strings.HasSuffix(part, "...}") {
+			if strings.HasSuffix(part, "...}") || strings.HasSuffix(part, ":*}") {
 				parts[i] = "{...}"
 			} else {
 				parts[i] = "{}"
