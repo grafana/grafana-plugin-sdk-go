@@ -3,6 +3,10 @@ package plugin
 import (
 	"fmt"
 	"io"
+	"strings"
+
+	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/kube-openapi/pkg/spec3"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
@@ -30,9 +34,39 @@ func DeriveManifestFromPluginJSON(r io.Reader, options ...ManifestLoadOption) (s
 	return manifestFromPluginJSON(legacy)
 }
 
-func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, error) {
+// DeriveSettingsFromPluginJSON returns the settings group for an installed app.
+// Older app IDs need not end in -app. The host can supply version-relative
+// resource and proxy paths from a legacy schema or app manifest. Each set of
+// supplied paths replaces the corresponding plugin.json defaults.
+func DeriveSettingsFromPluginJSON(r io.Reader, paths map[string]spec3.PathProps) (sdkapp.GroupDefinition, error) {
+	legacy, err := pluginjson.Read(r)
+	if err != nil {
+		return sdkapp.GroupDefinition{}, err
+	}
+	if problems := validation.IsDNS1123Label(legacy.ID); len(problems) != 0 {
+		return sdkapp.GroupDefinition{}, fmt.Errorf("invalid settings group %q: %s", legacy.ID, strings.Join(problems, "; "))
+	}
+	for path := range paths {
+		relative, ok := strings.CutPrefix(path, legacySettingsRoot+"/")
+		if !ok {
+			return sdkapp.GroupDefinition{}, fmt.Errorf("unsupported settings path %q", path)
+		}
+		subresource, _, _ := strings.Cut(relative, "/")
+		switch subresource {
+		case "resources":
+			legacy.Backend = false
+		case "proxy":
+			legacy.Routes = nil
+		default:
+			return sdkapp.GroupDefinition{}, fmt.Errorf("unsupported settings path %q", path)
+		}
+	}
+	return settingsFromPluginJSON(legacy, paths)
+}
+
+func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.PathProps) (sdkapp.GroupDefinition, error) {
 	if legacy.Type != "app" {
-		return sdkapp.PluginManifest{}, fmt.Errorf("plugin.json conversion supports only app plugins, got %q", legacy.Type)
+		return sdkapp.GroupDefinition{}, fmt.Errorf("plugin.json conversion supports only app plugins, got %q", legacy.Type)
 	}
 	schema, err := sdkapp.VersionSchemaFromMap(map[string]any{
 		"Settings": map[string]any{
@@ -42,7 +76,7 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, e
 		"spec": map[string]any{"type": "object", "additionalProperties": true},
 	}, "Settings")
 	if err != nil {
-		return sdkapp.PluginManifest{}, err
+		return sdkapp.GroupDefinition{}, err
 	}
 	version := sdkapp.ManifestVersion{
 		Name: "v0alpha1", Served: true,
@@ -55,17 +89,23 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, e
 		}},
 	}
 
-	version.OpenAPI.Paths, err = legacyAppRoutes(legacy)
+	version.OpenAPI.Paths, err = legacyAppRoutes(legacy, paths)
+	if err != nil {
+		return sdkapp.GroupDefinition{}, err
+	}
+	return sdkapp.GroupDefinition{
+		Group: legacy.ID, PreferredVersion: version.Name, Versions: []sdkapp.ManifestVersion{version},
+	}, nil
+}
+
+func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, error) {
+	group, err := settingsFromPluginJSON(legacy, nil)
 	if err != nil {
 		return sdkapp.PluginManifest{}, err
 	}
-
 	manifest := sdkapp.PluginManifest{
 		ID: legacy.ID, Title: legacy.Name, Description: legacy.Info.Description, Version: legacy.Info.Version, Server: legacy.Backend,
-		APIs: []sdkapp.GroupDefinition{{
-			Group:            legacy.ID,
-			PreferredVersion: version.Name, Versions: []sdkapp.ManifestVersion{version},
-		}},
+		APIs: []sdkapp.GroupDefinition{group},
 	}
 
 	if legacy.IAM != nil {

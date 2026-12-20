@@ -19,6 +19,11 @@ ID defaults to the manifest's `appName`. `--plugin-id` overrides that ID.
 `--grafana-version` fills `info.version`; it is a label, not a selector for a
 different API contract.
 
+Each custom operation must declare a nonempty `operationId`. For example,
+`{"get": {}}` is invalid. By default, `openapi.Build` returns an error.
+With `ReportRouteProblem` set, it reports and skips the invalid method and
+keeps valid methods on the same path.
+
 The document includes:
 
 - Resource CRUD, list and status operations, with their query parameters, media
@@ -32,6 +37,15 @@ The document includes:
 This describes one plugin API group/version. It does not include unrelated
 Grafana API groups or legacy HTTP endpoints. A kind declared with resource `app`
 and kind `Settings` includes the plugin instance settings API described below.
+
+Every custom method must have an `operationId` before rendering. The app
+settings contract takes precedence over route components with the same name.
+
+When converting legacy app settings, `plugin.DeriveManifestFromPluginJSON`
+and `plugin.DeriveSettingsFromPluginJSON` derive missing resource and
+proxy IDs from the subresource, method and path. For example, `GET /resources/{path:*}` becomes `resourcesGetPath`.
+Declared IDs take precedence. Trailing slash aliases receive a `TrailingSlash`
+suffix and name collisions receive a numeric suffix in path order.
 
 ## App instance settings
 

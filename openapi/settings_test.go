@@ -7,8 +7,10 @@ import (
 
 	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
+	"k8s.io/kube-openapi/pkg/validation/spec"
 )
 
 func settingsManifest(t *testing.T) sdkapp.GroupDefinition {
@@ -191,4 +193,51 @@ func TestDataSourceOnlyCustomizesJSONData(t *testing.T) {
 		got.Properties["jsonData"] = shared.Properties["jsonData"]
 		require.Equal(t, shared, got)
 	}
+}
+
+func TestLegacySettingsOperationIDs(t *testing.T) {
+	m := settingsManifest(t)
+	const root = "/namespaces/{namespace}/app/{name}/"
+	unnamed := &spec3.Operation{}
+	paths := map[string]spec3.PathProps{
+		root + "proxy/fleet-management-api/set-k8s-instrumentation": {Post: unnamed},
+		root + "resources/things/{id}/{path:*}":                     {Get: unnamed},
+		root + "resources/a-b":                                      {Get: unnamed},
+		root + "resources/a_b":                                      {Get: unnamed},
+		root + "resources/custom":                                   {Get: &spec3.Operation{OperationId: "resourcesGetAB"}},
+	}
+	m.Versions[0].OpenAPI.Paths = paths
+	_, err := Build(&m, "", BuildOptions{})
+	require.ErrorContains(t, err, "operationId")
+	group, err := plugin.DeriveSettingsFromPluginJSON(strings.NewReader(`{"id":"old-plugin","type":"app"}`), paths)
+	require.NoError(t, err)
+	require.Equal(t, "old-plugin", group.Group)
+	m.Versions[0].OpenAPI.Paths = group.Versions[0].OpenAPI.Paths
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	const item = "/apis/example-app/v1/namespaces/{namespace}/app/instance/"
+	get := func(path string) *spec3.Path {
+		t.Helper()
+		require.Contains(t, doc.Paths.Paths, item+path)
+		return doc.Paths.Paths[item+path]
+	}
+	require.Equal(t, "proxyPostFleetManagementApiSetK8sInstrumentation", get("proxy/fleet-management-api/set-k8s-instrumentation").Post.OperationId)
+	route := get("resources/things/{id}/{path}")
+	require.Equal(t, "resourcesGetThingsIdPath", route.Get.OperationId)
+	require.Len(t, route.Parameters, 2)
+	require.Equal(t, "resourcesGetAB", get("resources/custom").Get.OperationId)
+	require.Equal(t, "resourcesGetAB2", get("resources/a-b").Get.OperationId)
+	require.Equal(t, "resourcesGetAB3", get("resources/a_b").Get.OperationId)
+	require.Empty(t, unnamed.OperationId)
+}
+
+func TestSettingsGeneratedSchemaPrecedence(t *testing.T) {
+	m := settingsManifest(t)
+	m.Versions[0].OpenAPI.Components.Schemas = map[string]spec.Schema{
+		"SettingsSpec": *spec.StringProperty(), "Custom": *spec.StringProperty(),
+	}
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	require.Contains(t, doc.Components.Schemas["SettingsSpec"].Properties, "url")
+	require.Equal(t, spec.StringProperty(), doc.Components.Schemas["Custom"])
 }

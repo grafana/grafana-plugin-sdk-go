@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
@@ -114,4 +115,30 @@ func withoutNameParameter(params []*spec3.Parameter) []*spec3.Parameter {
 		}
 	}
 	return out
+}
+
+// A legacy route may declare parameters only in its path template.
+func addSettingsPathParameters(path string, props *spec3.PathProps) {
+	declared := map[string]bool{"namespace": true}
+	record := func(params []*spec3.Parameter) {
+		for _, p := range params {
+			if p != nil && p.In == "path" {
+				declared[p.Name] = true
+			}
+		}
+	}
+	record(props.Parameters)
+	for _, op := range routes.Operations(props) {
+		record(op.Parameters)
+	}
+	for segment := range strings.SplitSeq(path, "/") {
+		if !strings.HasPrefix(segment, "{") || !strings.HasSuffix(segment, "}") {
+			continue
+		}
+		name := segment[1 : len(segment)-1]
+		if !declared[name] {
+			props.Parameters = append(props.Parameters, &spec3.Parameter{Name: name, In: "path", Required: true, Schema: spec.StringProperty()})
+			declared[name] = true
+		}
+	}
 }

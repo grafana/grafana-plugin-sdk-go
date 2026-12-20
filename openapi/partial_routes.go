@@ -5,11 +5,9 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"slices"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -95,17 +93,4 @@ func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkapp.Manif
 		return nil, err
 	}
 	return candidate.Paths, nil
-}
-
-func normalizePartialManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefinition {
-	if manifest == nil {
-		return nil
-	}
-	copy := *manifest
-	copy.Versions = slices.Clone(manifest.Versions)
-	for i := range copy.Versions {
-		copy.Versions[i].Kinds = slices.Clone(copy.Versions[i].Kinds)
-		manifestutil.NormalizeRoutes(&copy.Versions[i])
-	}
-	return &copy
 }

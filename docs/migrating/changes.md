@@ -57,6 +57,11 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Installed app settings | Use `plugin.DeriveSettingsFromPluginJSON(reader, paths)` instead of `routes.FillLegacySettingsOperationIDs`. Regenerate clients for proxy routes whose positional parameters now use the names in `plugin.json`. | `8bef8a74` |
+| Settings conversion and schema collisions | Set operation IDs during manifest conversion and remove `BuildOptions.LegacyAppSettings`. Rename custom schemas that would shadow app settings schemas. | `ee34ea84` |
+| Generated resource and proxy IDs from `plugin.json` | Regenerate the manifest and any clients that use operation IDs. IDs now use the subresource, HTTP method and path, such as `resourcesGetPath`. | `1502c685` |
+| Custom operations without `operationId` | Set a nonempty `operationId` on each method. OpenAPI builds reject missing IDs or report and skip the method in partial builds. | `a64a0503` |
+| OpenAPI export could skip a preferred version in the middle of the list | Regenerate the OpenAPI documents to include every served version. | `311035de` |
 | `spec.metadata` on any kind | Generation rejects the field. Use top-level resource metadata or rename the application field. | `e146ea3b` |
 | Plugin-defined `DataSource` spec | Keep only `jsonData` under `schema.spec`. The SDK requires both `title` and `jsonData`. Move custom fields into that object and remove declarations of shared fields such as `title` and `url`. Regenerate the kinds. Optional fields such as `url` now generate pointers in Go. | `e146ea3b` |
 | `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | `1789dd97` |

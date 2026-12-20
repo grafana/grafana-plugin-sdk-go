@@ -612,6 +612,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CheckHealthHandlerFunc
 	ConfigureDefaults	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)
 	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
+	DeriveSettingsFromPluginJSON	func(r io.Reader, paths map[string]k8s.io/kube-openapi/pkg/spec3.PathProps) (github.com/grafana/grafana-plugin-sdk-go/v3/app.GroupDefinition, error)
 	Handlers
 	Instance
 	InstanceConfig
