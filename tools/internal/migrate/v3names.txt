@@ -771,6 +771,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	ExtensionAuthzVerb
 	ExtensionLongRunning
 	ExtensionProxy
+	FillLegacySettingsOperationIDs	func(paths map[string]k8s.io/kube-openapi/pkg/spec3.PathProps)
 	IsLongRunning	func(op *k8s.io/kube-openapi/pkg/spec3.Operation) bool
 	MatchProxyPath	func(route github.com/grafana/grafana-plugin-sdk-go/v3/routes.Route, escapedPath string) (suffix string, matched bool)
 	NameParameter

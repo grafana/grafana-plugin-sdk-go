@@ -7,8 +7,10 @@ import (
 
 	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
+	"k8s.io/kube-openapi/pkg/validation/spec"
 )
 
 func settingsManifest(t *testing.T) sdkapp.GroupDefinition {
@@ -207,7 +209,8 @@ func TestLegacySettingsOperationIDs(t *testing.T) {
 	m.Versions[0].OpenAPI.Paths = paths
 	_, err := Build(&m, "", BuildOptions{})
 	require.ErrorContains(t, err, "operationId")
-	doc, err := Build(&m, "", BuildOptions{LegacyAppSettings: true})
+	routes.FillLegacySettingsOperationIDs(paths)
+	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	const item = "/apis/example-app/v1/namespaces/{namespace}/app/instance/"
 	get := func(path string) *spec3.Path {
@@ -223,4 +226,15 @@ func TestLegacySettingsOperationIDs(t *testing.T) {
 	require.Equal(t, "resourcesGetAB2", get("resources/a-b").Get.OperationId)
 	require.Equal(t, "resourcesGetAB3", get("resources/a_b").Get.OperationId)
 	require.Empty(t, unnamed.OperationId)
+}
+
+func TestSettingsGeneratedSchemaPrecedence(t *testing.T) {
+	m := settingsManifest(t)
+	m.Versions[0].OpenAPI.Components.Schemas = map[string]spec.Schema{
+		"SettingsSpec": *spec.StringProperty(), "Custom": *spec.StringProperty(),
+	}
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	require.Contains(t, doc.Components.Schemas["SettingsSpec"].Properties, "url")
+	require.Equal(t, spec.StringProperty(), doc.Components.Schemas["Custom"])
 }

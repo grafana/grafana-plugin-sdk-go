@@ -57,6 +57,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Settings conversion and schema collisions | Replace `BuildOptions.LegacyAppSettings` with `routes.FillLegacySettingsOperationIDs(paths)` during legacy manifest conversion. Rename custom schemas that would shadow app settings schemas. | pending |
 | Generated resource and proxy IDs from `plugin.json` | Regenerate the manifest and any clients that use operation IDs. IDs now use the subresource, HTTP method and path, such as `resourcesGetPath`. | `1502c685` |
 | Custom operations without `operationId` | Set a nonempty `operationId` on each method. OpenAPI builds reject missing IDs or report and skip the method in partial builds. | `a64a0503` |
 | OpenAPI export could skip a preferred version in the middle of the list | Regenerate the OpenAPI documents to include every served version. | `311035de` |

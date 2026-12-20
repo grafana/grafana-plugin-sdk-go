@@ -33,9 +33,6 @@ type routeContract struct {
 // BuildOptions describes the host and plugin metadata published in a served document.
 // BuildVersion is Grafana's version, not the plugin's API version.
 type BuildOptions struct {
-	// LegacyAppSettings accepts unnamed resource and proxy operations from
-	// Grafana's legacy settings manifest. Explicit IDs take precedence.
-	LegacyAppSettings bool
 	// ReportRouteProblem enables partial route setup. Invalid custom routes or
 	// methods are omitted and reported. Nil keeps strict, all-or-nothing builds.
 	// Invalid kind schemas or shared components remain fatal.
@@ -92,9 +89,6 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 			break
 		}
 	}
-	if opts.LegacyAppSettings && slices.ContainsFunc(v.Kinds, isAppSettings) {
-		manifestutil.NameSettingsOperations(v.OpenAPI.Paths, nil)
-	}
 	// Check IDs before the JSON copy can omit an empty operation.
 	if err := checkOperationIDs(&v, opts.ReportRouteProblem); err != nil {
 		return nil, err
@@ -132,7 +126,10 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 		doc.Paths.Paths[root+"/"] = contracts["cluster"].Paths["/"]
 	}
 	for _, kind := range v.Kinds {
-		if isPluginSettings(kind) {
+		if isAppSettings(kind) {
+			continue
+		}
+		if isDataSource(kind) {
 			if err := addPluginSettings(doc, root, manifest.Group, version, kind); err != nil {
 				return nil, err
 			}
@@ -145,8 +142,19 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	}
 
 	for name, s := range v.OpenAPI.Components.Schemas {
-		if !opts.LegacyAppSettings || doc.Components.Schemas[name] == nil {
-			doc.Components.Schemas[name] = &s
+		doc.Components.Schemas[name] = &s
+	}
+	// Route components can override kind schemas. The app settings contract
+	// owns its schemas, so apply it after the route components.
+	for _, kind := range v.Kinds {
+		if !isAppSettings(kind) {
+			continue
+		}
+		if err := addPluginSettings(doc, root, manifest.Group, version, kind); err != nil {
+			return nil, err
+		}
+		if err := addKindHealth(doc, root, manifest.Group, version, kind); err != nil {
+			return nil, err
 		}
 	}
 	doc.Components.Responses = v.OpenAPI.Components.Responses

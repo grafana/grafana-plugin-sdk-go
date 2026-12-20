@@ -18,6 +18,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
 )
 
@@ -601,4 +602,11 @@ func withoutMethods(props spec3.PathProps, methods []string, removed func(method
 		}
 	}
 	return props
+}
+
+// FillLegacySettingsOperationIDs fills missing resource and proxy IDs while
+// converting legacy app settings into a manifest. It updates the path map
+// without modifying the original operations. Native routes must declare IDs.
+func FillLegacySettingsOperationIDs(paths map[string]spec3.PathProps) {
+	manifestutil.NameSettingsOperations(paths, nil)
 }
