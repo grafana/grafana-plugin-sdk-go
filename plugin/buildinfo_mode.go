@@ -14,11 +14,18 @@ import (
 var (
 	buildInfoMode func() bool
 	versionMode   func() bool
+	checkMode     func() bool
+	defaultsMode  func() bool
 
-	// registerInfoFlags adds -buildinfo and -version to the command line when
+	// registerInfoFlags adds information and configuration flags when
 	// the plugin is served, not when the package is imported, so hosts that
 	// import the package for its types keep their own flags.
 	registerInfoFlags = sync.OnceFunc(func() {
+		if flag.Lookup("config") == nil {
+			flag.String("config", "", "path to plugin INI file")
+		}
+		checkMode = cmdflag.Bool("config-check", "validate configuration and exit")
+		defaultsMode = cmdflag.Bool("config-defaults", "print application configuration defaults and exit")
 		buildInfoMode = cmdflag.Bool("buildinfo", "print build info and exit")
 		versionMode = cmdflag.Bool("version", "print version and exit")
 	})

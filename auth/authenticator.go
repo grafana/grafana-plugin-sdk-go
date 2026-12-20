@@ -13,7 +13,8 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 )
 
 // ErrNoSigningKeys means neither env.JWKSURL nor env.JWKS is set.
@@ -49,7 +50,7 @@ type Settings struct {
 //
 // Invalid signing keys return an error.
 func (s Settings) Resolve(pluginID string) (Settings, error) {
-	if env.Get(env.InsecureSkipAuthentication) == "true" {
+	if processenv.Get(env.InsecureSkipAuthentication) == "true" {
 		s.InsecureSkipAuthentication = true
 	}
 	if s.Authenticator != nil {
@@ -93,8 +94,8 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 // in the set fetches them too, at most once a minute. The fetch follows
 // redirects only within the URL's origin.
 func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
-	keysURL := env.Get(env.JWKSURL)
-	keysJSON := env.Get(env.JWKS)
+	keysURL := processenv.Get(env.JWKSURL)
+	keysJSON := processenv.Get(env.JWKS)
 	if keysURL == "" && keysJSON == "" {
 		return nil, ErrNoSigningKeys
 	}

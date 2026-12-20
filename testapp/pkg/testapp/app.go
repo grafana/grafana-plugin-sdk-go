@@ -10,6 +10,7 @@ import (
 	"github.com/grafana/authlib/types"
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
@@ -17,9 +18,40 @@ import (
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
 
-// New registers handlers, probes and background work.
-// Pass New to plugin.Run, which owns the configuration and its cleanup.
+// Config declares the process settings for the instance cache and runners.
+type Config struct {
+	Instances struct {
+		Capacity    int           `default:"128"`
+		IdleTimeout time.Duration `default:"5m"`
+	}
+	Watcher struct {
+		Interval time.Duration `default:"1m"`
+	}
+	Reconciler struct {
+		Interval time.Duration `default:"5m"`
+	}
+}
+
+// Validate checks intervals before a runner creates its ticker.
+func (c Config) Validate() error {
+	if c.Watcher.Interval <= 0 || c.Reconciler.Interval <= 0 {
+		return fmt.Errorf("watcher and reconciler intervals must be positive")
+	}
+	return nil
+}
+
+// New constructs the app for in-process tests without launch inputs.
 func New() (plugin.RunOpts, error) {
+	cfg, _, err := pluginconfig.Load[Config](pluginconfig.Sources{Lookup: func(string) (string, bool) { return "", false }})
+	if err != nil {
+		return plugin.RunOpts{}, err
+	}
+	return Configure(cfg)
+}
+
+// Configure registers handlers, probes and background work.
+// Pass Configure to plugin.Run, which owns the configuration and its cleanup.
+func Configure(cfg Config) (plugin.RunOpts, error) {
 	h := &handlers{}
 	config := plugin.RunOpts{
 		Manifest: manifestdata.LocalPluginManifest(),
@@ -34,14 +66,14 @@ func New() (plugin.RunOpts, error) {
 	if err := config.ManageInstances(
 		testappv1.WidgetKind().GroupResource(),
 		newWidgetHandlers, // Called each time a new instance is referenced
-		plugin.WithInstanceCacheCapacity(128),
-		plugin.WithInstanceIdleTimeout(5*time.Minute),
+		plugin.WithInstanceCacheCapacity(cfg.Instances.Capacity),
+		plugin.WithInstanceIdleTimeout(cfg.Instances.IdleTimeout),
 	); err != nil {
 		return plugin.RunOpts{}, err
 	}
 	config.Runnables = []plugin.Runnable{
-		newTicker("watcher", 1*time.Minute),
-		newTicker("reconciler", 5*time.Minute),
+		newTicker("watcher", cfg.Watcher.Interval),
+		newTicker("reconciler", cfg.Reconciler.Interval),
 	}
 	return config, nil
 }

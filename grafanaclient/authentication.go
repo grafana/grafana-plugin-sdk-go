@@ -6,7 +6,8 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
@@ -15,11 +16,11 @@ func authenticationTransport(o options) (func(http.RoundTripper) http.RoundTripp
 	if o.exchanger != nil {
 		return auth.NewTransportWrapper(auth.TransportConfig{Audiences: o.audiences, RequireCaller: o.requireCaller, Exchanger: o.exchanger})
 	}
-	bearer := env.Get(env.APIAccessBearerToken) //nolint:staticcheck // Legacy credentials remain supported.
+	bearer := processenv.Get(env.APIAccessBearerToken) //nolint:staticcheck // Legacy credentials remain supported.
 	if bearer != "" {
 		logging.DefaultLogger.Warn(env.APIAccessBearerToken + " is deprecated: set " + env.APIAccessTokenExchangeURL + " and " + env.APIAccessCAPToken + " instead") //nolint:staticcheck // Legacy credentials remain supported.
 	}
-	if env.Get(env.APIAccessTokenExchangeURL) != "" || env.Get(env.APIAccessCAPToken) != "" || bearer == "" {
+	if processenv.Get(env.APIAccessTokenExchangeURL) != "" || processenv.Get(env.APIAccessCAPToken) != "" || bearer == "" {
 		return auth.NewTransportWrapper(auth.TransportConfig{Audiences: o.audiences, RequireCaller: o.requireCaller})
 	}
 	if o.requireCaller {

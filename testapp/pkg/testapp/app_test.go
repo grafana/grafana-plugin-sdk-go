@@ -505,3 +505,18 @@ func TestDeclaredHealthDetails(t *testing.T) {
 		})
 	}
 }
+
+func TestRunnerConfig(t *testing.T) {
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "2s")
+	stop := errors.New("stop before serving")
+	err := plugin.Run(func(cfg Config) (plugin.RunOpts, error) {
+		opts, err := Configure(cfg)
+		require.NoError(t, err)
+		require.Equal(t, 2*time.Second, opts.Runnables[0].(*ticker).interval)
+		require.Equal(t, 5*time.Minute, opts.Runnables[1].(*ticker).interval)
+		return opts, stop
+	})
+	require.ErrorIs(t, err, stop)
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "0")
+	require.ErrorContains(t, plugin.Run(Configure), "intervals must be positive")
+}

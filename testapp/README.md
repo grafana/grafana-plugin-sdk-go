@@ -67,7 +67,7 @@ Three API groups: `testapp-app` for Settings and Widget,
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
 | Runnable | [ticker.go](pkg/testapp/ticker.go) | Two sample runnables, `watcher` and `reconciler`, each log every five minutes. The default target, `all`, starts both with gRPC. `GF_APP_TARGET=watcher` or `GF_APP_TARGET=reconciler` runs just that task; `GF_APP_TARGET=none` runs only gRPC. |
 | Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
-| Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.New)`. |
+| Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Configure)`. |
 | Handler tests | [handlers_test.go](pkg/testapp/handlers_test.go) | `plugin/plugintest` calls the admission, conversion and route handlers without a gRPC server, with a caller from `plugintest.User`. |
 
 Not in it yet, because v3 does not have them yet: streams (v3 has no stream service), settings objects,
@@ -104,7 +104,7 @@ Grafana and the dev server do. Keep them passing, and add to them with each new 
 
 ## Managed parent routes
 
-`New` returns the configuration and an error. `plugin.Run(testapp.New)` skips
+`Configure` returns the configuration and an error. `plugin.Run(testapp.Configure)` skips
 construction for version and build-info requests. Otherwise, it owns `RunOpts.Close`
 and calls it after serving and runners stop. `plugin.RunOpts.ManageInstances` supplies handlers and cleanup together for the widget
 `schema.GroupResource`. Routes, data and resource health all use that registration;
@@ -147,3 +147,13 @@ to regenerate the embedded `plugin.api.json` and kind code.
 The generated `manifestdata.LocalPluginManifest()` constructs the declaration used by app setup from Go data.
 The `v0alpha1` version declares a rewrite to `v1alpha1`, with no generated types;
 runtime rewriting is not implemented yet.
+
+## Process configuration
+
+From the repository root, print the [application defaults](../docs/configuration.md)
+or validate an override without starting the runners.
+
+```sh
+go run ./testapp/pkg --config-defaults
+go run ./testapp/pkg --config-check cfg:app.watcher.interval=30s
+```

@@ -1,0 +1,50 @@
+package plugin
+
+import (
+	"errors"
+	"flag"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
+)
+
+func TestRunConfig(t *testing.T) {
+	registerInfoFlags()
+	file := filepath.Join(t.TempDir(), "custom.ini")
+	require.NoError(t, os.WriteFile(file, []byte("[plugin]\nserver_address=:1234\nserver_shutdown_timeout=8s\n[app]\nperiod=1m"), 0600))
+	old := flag.Lookup("config").Value.String()
+	require.NoError(t, flag.Set("config", file))
+	t.Cleanup(func() { require.NoError(t, flag.Set("config", old)) })
+	t.Setenv(env.ServerAddress, "")
+	t.Setenv("GF_PLUGIN_APP_PERIOD", "2m")
+	type Config struct{ Period time.Duration }
+	stop := errors.New("stop")
+	check := func() {
+		settings, enabled, err := serve.ServerSettingsFromEnv()
+		require.NoError(t, err)
+		require.True(t, enabled)
+		require.Equal(t, ":1234", settings.Address)
+		require.Equal(t, 8*time.Second, settings.ShutdownTimeout)
+		require.Empty(t, os.Getenv(env.ServerAddress))
+	}
+	closed := false
+	err := Run(func(cfg Config) (RunOpts, error) {
+		require.Equal(t, 2*time.Minute, cfg.Period)
+		check()
+		return RunOpts{Close: func() error { closed = true; check(); return nil }}, stop
+	})
+	require.ErrorIs(t, err, stop)
+	require.True(t, closed)
+	_, enabled, err := serve.ServerSettingsFromEnv()
+	require.NoError(t, err)
+	require.False(t, enabled)
+	t.Setenv("GF_PLUGIN_APP_PERIOD", "invalid")
+	err = Run(func(Config) (RunOpts, error) { t.Fatal("constructed with bad input"); return RunOpts{}, nil })
+	require.ErrorContains(t, err, "app.period")
+}

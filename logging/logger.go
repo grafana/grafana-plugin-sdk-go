@@ -5,7 +5,7 @@ import "context"
 var (
 	// DefaultLogger is the default Logger for all SDK logging, if one hasn't been provided in the context.
 	// It writes FormatPlugin to stderr, at the level in env.LogLevel (see New).
-	DefaultLogger Logger = New()
+	DefaultLogger Logger = newDefaultLogger()
 
 	contextKey = loggerContextKey{}
 )

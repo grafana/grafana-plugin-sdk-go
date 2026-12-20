@@ -8,7 +8,8 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/types"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 )
 
@@ -29,8 +30,8 @@ type tokenExchanger struct {
 // newExchangerFromEnv returns ErrNoCredentials if neither the CAP token nor the
 // exchange URL is set, and an error if only one is.
 func newExchangerFromEnv() (*tokenExchanger, error) {
-	token := env.Get(env.APIAccessCAPToken)
-	url := env.Get(env.APIAccessTokenExchangeURL)
+	token := processenv.Get(env.APIAccessCAPToken)
+	url := processenv.Get(env.APIAccessTokenExchangeURL)
 	switch {
 	case token == "" && url == "":
 		return nil, ErrNoCredentials

@@ -71,7 +71,7 @@ chunks. Grafana does not call `v3-data` yet.
 - [ ] Resource events for apps, run as `RunOpts.Runnables`. They replace the watchers and reconcilers
   that ported apps leave as `TODO(resourcebus)`.
 - [ ] grafana-app-sdk's `plugin.Run` gives launch targets v3's meaning (see Launch targets).
-- [ ] Read the environment once in `plugin.Run` and pass the values down.
+- [ ] Pass the resolved common settings explicitly to remaining clients that use the process snapshot.
 - [ ] One error model on the wire: a gRPC status with the error source as a detail, and one set of
   constructors. Grafana's `pkg/apimachinery/errutil` is approved for copying under Apache-2.0.
 - [ ] One generic resource client and one typed client per kind.
@@ -123,10 +123,11 @@ These are settled. Changing one means updating this table.
 | Process modes | v3 keeps the go-plugin subprocess mode, alongside server mode. |
 | Launch targets | `GF_APP_TARGET` or `plugin.WithTargets` selects a process role. The default, `all`, starts the gRPC server and every runnable; `none` starts only the gRPC server; named targets run only those runnables, with no gRPC server. |
 | Host package | `plugin/grpcplugin` is the host side: the v3 client, `NewRouteHTTPHandler`, `RegisterServices` and `NewInProcessClient`. It takes `plugin.Handlers`, so it links all of `plugin` (23.5 MB, against about 16.2 MB without it). It stays that way: every plugin links `plugin` to serve, and the only client-only process, Grafana, links `plugin` for its in-process core apps. |
-| Tenant and config | No `GrafanaConfig`, `UserAgent` or tenant fields. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from environment variables; licensed plugins read `GF_MARKETPLACE_LICENSE_PATH` or `GF_MARKETPLACE_LICENSE_TEXT`. |
+| Tenant and config | No `GrafanaConfig`, `UserAgent` or tenant fields. Plugins get the namespace and must not depend on the Grafana version. Process configuration comes from [INI, environment and properties](../configuration.md). Licensed plugins read `GF_MARKETPLACE_LICENSE_PATH` or `GF_MARKETPLACE_LICENSE_TEXT`. |
 | Settings | Settings are passed on each request as a `ResourceObject`. `httpsettings.Options`, `ProxyOptions` and `ProxyClient` read `spec.jsonData` and the decrypted secure values; no instance-settings types or numeric IDs. App settings are a namespaced `app`/`Settings` kind and datasources a `datasources`/`DataSource` kind, each with a declared health check (required), and for datasources a `query` endpoint. Their `resources` paths go to `CallRoute` with the settings as the parent; `proxy` paths are handled by Grafana's router. |
 | Access tokens | `auth.NewAuthenticatorFromEnv` accepts only signed tokens with an expiry that has not passed. The SDK fetches the keys at `GF_JWKS_URL` itself: keys over five minutes old are refreshed in the background on the next request, keys over ten minutes old are not used, and redirects stay within the URL's origin. |
-| Environment | Package `env` names every environment variable the SDK reads, and reads them, with fallback to legacy names. It imports only the standard library, and lint stops other packages reading the environment. |
+| Process configuration | `plugin.Run` infers T from the constructor. Application settings live under `[app]`. Common settings are shared by SDK clients during the process launch. Existing environment names continue to work. |
+| Environment | Package `config/env` names every environment variable the SDK reads, and imports only the standard library. Only `internal/env` reads the environment and handles legacy fallbacks. The lint exemption moves there. |
 | Tracing | `plugin.Run` sets up the global provider from the environment and shuts it down last. Packages use `otel.Tracer`; there are no tracer setters or provider options. |
 | Logging | One package, `…/v3/logging`, based on app-sdk's. Its default logger writes the hclog-style JSON Grafana reads from a plugin's stderr. |
 | JSON | `encoding/json/v2` is the only codec; no json-iterator. Frames and responses implement `MarshalJSONTo` and `UnmarshalJSONFrom`. Objects of kinds are JSON only, through `resource.ReadJSON` and `WriteJSON`; kinds have no codecs or encodings. Other encodings, such as YAML, are the router's job. Route bodies are unchanged. Numbers use the form `encoding/json` writes (`1e-7`, not `1e-07`): regenerate golden files rather than match them. |
@@ -172,7 +173,7 @@ that uses `backend.HandlerMiddleware`. The migration tool and guides cover it.
 How `plugin.Run` serves a plugin. The code is in `plugin/run.go`, `plugin/run_opts.go` and
 `plugin/handlers.go`.
 
-- `plugin.Run(configure)` calls a plain `func() (plugin.RunOpts, error)` once, after handling
+- `plugin.Run(configure)` loads and validates an application struct T, then calls `func(T) (plugin.RunOpts, error)` once, after handling
   `-version`, `-buildinfo` and v0's command-line flags; `opts.Run()` takes a built one. `Run` owns
   `RunOpts.Close` on every exit, including startup failures.
 - `RunOpts.Handlers` holds `CallRoute`, `Admission`, `Conversion`, `QueryChunkedData` and

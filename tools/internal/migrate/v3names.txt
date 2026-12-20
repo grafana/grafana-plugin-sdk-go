@@ -158,6 +158,53 @@ github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo
 	Getter
 	GetterFunc
 	Info
+github.com/grafana/grafana-plugin-sdk-go/v3/config/env
+	APIAccessBearerToken
+	APIAccessCAFile
+	APIAccessCAPToken
+	APIAccessInsecureTLS
+	APIAccessRouterURL
+	APIAccessTokenExchangeURL
+	AdminAddress
+	AdminPprof
+	AppConfigPrefix
+	AppTarget
+	DataProxyResponseLimit
+	FeatureTogglesEnable
+	InsecureSkipAuthentication
+	JWKS
+	JWKSURL
+	LogLevel
+	OTLPAddress
+	OTLPPropagation
+	OTLPSamplerParam
+	OTLPSamplerRemoteURL
+	OTLPSamplerType
+	OpenFeatureCacheTTL
+	OpenFeatureContext
+	OpenFeatureProviderType
+	OpenFeatureProviderURL
+	PluginVersion
+	ProfilerDeprecated
+	ProfilerPortDeprecated
+	ProfilingBlockRate
+	ProfilingEnabled
+	ProfilingMutexRate
+	ProfilingPort
+	SecureSocksProxyAddress
+	SecureSocksProxyAllowInsecure
+	SecureSocksProxyClientCert
+	SecureSocksProxyClientCertContents
+	SecureSocksProxyClientKey
+	SecureSocksProxyClientKeyContents
+	SecureSocksProxyEnabled
+	SecureSocksProxyRootCACert
+	SecureSocksProxyRootCACertContents
+	SecureSocksProxyServerName
+	ServerAddress
+	ServerShutdownTimeout
+	StandaloneAddress	func(pluginID string) string
+	StandaloneAddressPrefix
 github.com/grafana/grafana-plugin-sdk-go/v3/data
 	AppendJSONData	func(frame *github.com/grafana/grafana-plugin-sdk-go/v3/data.Frame, data []byte) error
 	ConfFloat64
@@ -409,55 +456,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/data/utils/maputil
 	GetMapOptional	func(obj map[string]any, key string) (map[string]any, error)
 	GetString	func(obj map[string]any, key string) (string, error)
 	GetStringOptional	func(obj map[string]any, key string) (string, error)
-github.com/grafana/grafana-plugin-sdk-go/v3/env
-	APIAccessBearerToken
-	APIAccessCAFile
-	APIAccessCAPToken
-	APIAccessInsecureTLS
-	APIAccessRouterURL
-	APIAccessTokenExchangeURL
-	AdminAddress
-	AdminPprof
-	AppTarget
-	DataProxyResponseLimit
-	FeatureTogglesEnable
-	Get	func(name string) string
-	InsecureSkipAuthentication
-	JWKS
-	JWKSURL
-	LogLevel
-	Lookup	func(name string) (string, bool)
-	LookupFunc
-	OTLPAddress
-	OTLPPropagation
-	OTLPSamplerParam
-	OTLPSamplerRemoteURL
-	OTLPSamplerType
-	OpenFeatureCacheTTL
-	OpenFeatureContext
-	OpenFeatureProviderType
-	OpenFeatureProviderURL
-	PluginVersion
-	ProfilerDeprecated
-	ProfilerPortDeprecated
-	ProfilingBlockRate
-	ProfilingEnabled
-	ProfilingMutexRate
-	ProfilingPort
-	SecureSocksProxyAddress
-	SecureSocksProxyAllowInsecure
-	SecureSocksProxyClientCert
-	SecureSocksProxyClientCertContents
-	SecureSocksProxyClientKey
-	SecureSocksProxyClientKeyContents
-	SecureSocksProxyEnabled
-	SecureSocksProxyRootCACert
-	SecureSocksProxyRootCACertContents
-	SecureSocksProxyServerName
-	ServerAddress
-	ServerShutdownTimeout
-	StandaloneAddress	func(pluginID string) string
-	StandaloneAddressPrefix
 github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin
 	AdmissionReviewRequest
 	AdmissionReviewRequest_OPERATION_CREATE
@@ -619,9 +617,10 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	LoadPluginManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	ManifestLoadOption
 	ManifestRouteProblem
+	NoConfig
 	QueryChunkedDataHandlerFunc
 	ReadPluginManifest	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
-	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
+	Run	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
 	RunOpts
 	Runnable
 	TargetAll

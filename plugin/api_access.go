@@ -13,7 +13,8 @@ import (
 	"github.com/grafana/authlib/authz"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 )
 
 const (
@@ -69,8 +70,8 @@ func newAPIAccessCheck(manifest sdkapp.PluginManifest) *apiAccessCheck {
 		audiences: sdkapp.TokenExchangeAudiences(manifest),
 		now:       time.Now,
 	}
-	capToken := env.Get(env.APIAccessCAPToken)
-	exchangeURL := env.Get(env.APIAccessTokenExchangeURL)
+	capToken := processenv.Get(env.APIAccessCAPToken)
+	exchangeURL := processenv.Get(env.APIAccessTokenExchangeURL)
 	switch {
 	case capToken == "":
 		check.configErr = fmt.Errorf("the manifest requests permissions on kinds the app does not own, but %s is not set", env.APIAccessCAPToken)

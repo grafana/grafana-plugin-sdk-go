@@ -67,7 +67,7 @@ are not owned groups and do not have this restriction.
 Load the file explicitly during configuration:
 
 ```go
-func configure() (plugin.RunOpts, error) {
+func configure(_ plugin.NoConfig) (plugin.RunOpts, error) {
     manifest, err := plugin.LoadPluginManifest("plugin.api.json")
     if err != nil {
         return plugin.RunOpts{}, err

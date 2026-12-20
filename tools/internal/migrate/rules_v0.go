@@ -9,7 +9,7 @@ func v0Rules() (packages, symbols []Rule) {
 		apps   = v0Guide + "#apps-move-the-v2-handlers"
 		route  = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature."
 		health = "Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function."
-		config = "Removed: process settings come from the environment, through `env`."
+		config = "Declare application settings on the constructor passed to plugin.Run. Launch variable names are in `config/env`."
 	)
 	move := func(name, to string) Rule {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: moved}
@@ -25,7 +25,7 @@ func v0Rules() (packages, symbols []Rule) {
 		manual("/backend/datasource", "`datasource.Manage` becomes `plugin.Run(configure)`, with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
 		manual("/backend/instancemgmt", "Use `plugin.RunOpts.ManageInstances`, keyed by the parent object and its revision. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered.", moved),
 		manual("/backend/resource/httpadapter", "Serve the `http.Handler` as a route with `routes.NewHandler`.", apps),
-		manual("/backend/auth", "The environment variable names and `GetEnv` are in `env`; the rest is in `auth`.", moved),
+		manual("/backend/auth", "Environment names are in `config/env`. Declare application settings on the constructor passed to plugin.Run.", moved),
 		manual("/backend/tracing", "Use `otel.Tracer(\"<package path>\")`: `plugin.Run` sets up the provider.", moved),
 		manual("/backend/useragent", config, moved),
 		move("/backend/log", "/logging"),
@@ -55,7 +55,7 @@ func v0Rules() (packages, symbols []Rule) {
 		return rules
 	}
 	env := func(from, to string) Rule {
-		return Rule{Name: p + "/backend/auth." + from, To: v3Path + "/env." + to, Action: ActionMove, Guide: moved}
+		return Rule{Name: p + "/backend/auth." + from, To: v3Path + "/config/env." + to, Action: ActionMove, Guide: moved}
 	}
 	symbols = append(symbols, backend("Removed: the request carries the namespace and the settings object.", moved,
 		"PluginContext", "PluginConfigFromContext", "WithPluginContext")...)
@@ -70,14 +70,14 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.DataServiceServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.", moved,
 		"QueryDataHandler", "QueryDataHandlerFunc", "QueryDataRequest",
 		"QueryChunkedDataHandler", "QueryChunkedDataHandlerFunc", "QueryChunkedDataRequest")...)
-	symbols = append(symbols, backend("Use `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error) with Manifest and the handlers set. Load plugin.api.json with plugin.LoadPluginManifest or plugin.ReadPluginManifest. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
+	symbols = append(symbols, backend("Use `plugin.Run(configure)`, where configure takes an application config struct or plugin.NoConfig and returns (plugin.RunOpts, error) with Manifest and the handlers set. Load plugin.api.json with plugin.LoadPluginManifest or plugin.ReadPluginManifest. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
 		"Serve", "ServeOpts")...)
 	symbols = append(symbols, backend(config, moved, "GrafanaConfig", "GrafanaConfigFromContext", "UserAgent")...)
 	symbols = append(symbols,
 		manual("/backend/instancemgmt.InstanceDisposer", "Set `plugin.Instance.Close` explicitly; wrap Dispose() in a func() error that returns nil.", v0Guide+"#startup-and-instance-cleanup"),
 		manual("/backend/app.Manage", "Use `plugin.Run(configure)`.", apps),
 		manual("/backend/datasource.Manage", "Use `plugin.Run(configure)` with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
-		Rule{Name: p + "/backend/auth.GetEnv", To: v3Path + "/env.Get", Action: ActionMove, Guide: moved},
+		manual("/backend/auth.GetEnv", "Declare application settings on the constructor passed to plugin.Run. SDK clients load shared settings automatically.", moved),
 		env("EnvVarAPIAccessRouterURL", "APIAccessRouterURL"),
 		env("EnvVarAPIAccessCAFile", "APIAccessCAFile"),
 		env("EnvVarAPIAccessInsecureTLS", "APIAccessInsecureTLS"),

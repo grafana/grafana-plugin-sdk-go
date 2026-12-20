@@ -39,6 +39,7 @@ Review the diff, then work through the `TODO(v3)` comments and the rest of the r
 ## What changes
 
 v3 serves explicitly registered handlers through `plugin.Run(configure)`, where `configure`
+takes an [application config](../configuration.md) struct or `plugin.NoConfig` and
 returns `(plugin.RunOpts, error)`. This skips construction for version and build-info requests
 and owns cleanup on configuration failure. Use `opts.Run()` for an already-built configuration.
 Admission, conversion and data handlers implement the generated `genproto/v3/plugin` services.

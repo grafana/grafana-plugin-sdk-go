@@ -5,7 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 )
 
 // clientCfgFromEnv returns the secure socks proxy client configuration in the
@@ -14,7 +15,7 @@ import (
 // read from its *_VAL variable when that is set, and from the file it names
 // otherwise.
 func clientCfgFromEnv() *ClientCfg {
-	if value, ok := env.Lookup(env.SecureSocksProxyEnabled); ok {
+	if value, ok := processenv.Lookup(env.SecureSocksProxyEnabled); ok {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil || !enabled {
 			return nil
@@ -22,14 +23,14 @@ func clientCfgFromEnv() *ClientCfg {
 	}
 
 	proxyAddress := ""
-	if value, ok := env.Lookup(env.SecureSocksProxyAddress); ok {
+	if value, ok := processenv.Lookup(env.SecureSocksProxyAddress); ok {
 		proxyAddress = value
 	} else {
 		return nil
 	}
 
 	allowInsecure := false
-	if value, ok := env.Lookup(env.SecureSocksProxyAllowInsecure); ok {
+	if value, ok := processenv.Lookup(env.SecureSocksProxyAllowInsecure); ok {
 		allowInsecure, _ = strconv.ParseBool(value)
 	}
 
@@ -55,7 +56,7 @@ func clientCfgFromEnv() *ClientCfg {
 	}
 
 	serverName := ""
-	if value, ok := env.Lookup(env.SecureSocksProxyServerName); ok {
+	if value, ok := processenv.Lookup(env.SecureSocksProxyServerName); ok {
 		serverName = value
 	} else {
 		return nil
@@ -74,10 +75,10 @@ func clientCfgFromEnv() *ClientCfg {
 // pemFromEnv returns the PEM in the variable contents, or else the contents of the file named by
 // the variable path. It reports false if neither is set or the file cannot be read.
 func pemFromEnv(contents, path string) (string, bool) {
-	if value := env.Get(contents); value != "" {
+	if value := processenv.Get(contents); value != "" {
 		return value, true
 	}
-	name, ok := env.Lookup(path)
+	name, ok := processenv.Lookup(path)
 	if !ok {
 		return "", false
 	}
@@ -91,10 +92,10 @@ func pemFromEnv(contents, path string) (string, bool) {
 // rootCAsFromEnv returns the root CA certificates in SecureSocksProxyRootCACertContents
 // (comma-separated), or else in the files SecureSocksProxyRootCACert names (space-separated).
 func rootCAsFromEnv() ([]string, bool) {
-	if value := env.Get(env.SecureSocksProxyRootCACertContents); value != "" {
+	if value := processenv.Get(env.SecureSocksProxyRootCACertContents); value != "" {
 		return strings.Split(value, ","), true
 	}
-	value, ok := env.Lookup(env.SecureSocksProxyRootCACert)
+	value, ok := processenv.Lookup(env.SecureSocksProxyRootCACert)
 	if !ok {
 		return nil, false
 	}

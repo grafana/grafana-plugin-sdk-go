@@ -51,8 +51,9 @@ plugin SDK v0's services next to the v3 ones while app-sdk plugins move, and wil
 
 ## Startup and instance cleanup
 
-For both apps and datasources, call `plugin.Run(configure)`, where `configure` returns
-`(plugin.RunOpts, error)`. It handles version and build-info requests before constructing
+For both apps and datasources, call `plugin.Run(configure)`, where `configure`
+takes an [application config](../configuration.md) struct or `plugin.NoConfig` and
+returns `(plugin.RunOpts, error)`. It handles version and build-info requests before constructing
 dependencies and owns `RunOpts.Close`, including when configuration returns an error.
 Return the partially built options with that error so their registered cleanup runs.
 Use `opts.Run()` when the configuration is already constructed.
@@ -92,7 +93,7 @@ The query adapter requires the streaming `QueryChunkedData` signature; a v0 unar
 
 | v0 | v3 |
 | --- | --- |
-| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.Run(configure)`, where `configure` returns `(plugin.RunOpts, error)` with explicit handlers. |
+| `backend.Serve`, `app.Manage`, `datasource.Manage` | `plugin.Run(configure)`, where `configure` takes an [application config](../configuration.md) struct or `plugin.NoConfig` and returns `(plugin.RunOpts, error)` with explicit handlers. |
 | `instancemgmt.InstanceDisposer.Dispose()` | Set `plugin.Instance.Close` explicitly in the factory. |
 | `backend/instancemgmt` | `plugin.RunOpts.ManageInstances`, keyed by parent identity and revision. |
 | `backend.PluginContext` | Removed. The request carries the namespace and the settings object. |
@@ -109,8 +110,8 @@ The query adapter requires the streaming `QueryChunkedData` signature; a v0 unar
 | `settings.HTTPClientOptions(ctx)`, `ProxyOptions` | `backend/httpsettings`: `Options(req.GetResource())`, `ProxyOptions(resource)`, `ProxyClient(resource)`. HTTP settings, including `basicAuth` and `basicAuthUser`, live in `spec.jsonData`; passwords, TLS material and custom header values come from `ResourceObject.decrypted_secure_values`. The secure socks proxy client configuration comes from the `GF_SECURE_SOCKS_DATASOURCE_PROXY_*` variables, including the `_VAL` ones that hold the certificates themselves. |
 | `backend/auth` | `auth` |
 | `backend.GrafanaConfig`, `backend.UserAgent`, `backend/useragent` | Removed. The response limit is `GF_DATAPROXY_RESPONSE_LIMIT`, the proxy settings are `GF_SECURE_SOCKS_DATASOURCE_PROXY_*`, and outbound requests send `Grafana <plugin>/<version>` as their user agent. Report any other value the plugin reads (such as the SQL row limit), so it gets an environment variable. |
-| `GrafanaCfg.OpenFeature()`, `GrafanaCfg.FeatureToggles()`, `experimental/featuretoggles` | `featureflags.New()`, an OpenFeature client configured from the environment. It evaluates over OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL`, else from an explicit `GF_INSTANCE_FEATURE_TOGGLES_ENABLE` list, else over OFREP at Grafana's `/ofrep/v1` under the API server URL. Call it at startup: it fails when the variables name more than one source, or an incomplete one. It is the only way to read feature toggles. The variable names are in `env` (`env.OpenFeatureProviderURL`, …, `env.FeatureTogglesEnable`). |
-| Environment variable names (`backend/proxy`, `logging.PluginLogLevelEnv`, …) | `env`, which lists every variable the SDK reads. Read them with `env.Get` and `env.Lookup`. |
+| `GrafanaCfg.OpenFeature()`, `GrafanaCfg.FeatureToggles()`, `experimental/featuretoggles` | `featureflags.New()`, an OpenFeature client configured from the environment. It evaluates over OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL`, else from an explicit `GF_INSTANCE_FEATURE_TOGGLES_ENABLE` list, else over OFREP at Grafana's `/ofrep/v1` under the API server URL. Call it at startup: it fails when the variables name more than one source, or an incomplete one. It is the only way to read feature toggles. The variable names are in `config/env` (`env.OpenFeatureProviderURL`, …, `env.FeatureTogglesEnable`). |
+| Environment variable names (`backend/proxy`, `logging.PluginLogLevelEnv`, …) | `config/env`, which lists every variable the SDK reads. Declare application settings on the constructor passed to `plugin.Run`. SDK clients load shared settings automatically. |
 | `httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13` | Removed. Report it if the plugin needs TLS 1.3 only; it would come back as an environment variable. |
 | `data` | `data`. Arrow is opt-in: import `data/arrow` only if the plugin needs it. |
 | `build/buildinfo` | `buildinfo` |

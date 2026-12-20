@@ -3,7 +3,9 @@ package plugin
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -15,28 +17,49 @@ import (
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// Run constructs the plugin configuration and starts it with RunOpts.Run.
+// NoConfig is the constructor argument for a plugin without application settings.
+type NoConfig struct{}
+
+// Run loads T from [app] and its subsections and starts the configured plugin.
+// T is a struct with exported fields, or NoConfig. Field names use snake_case.
+// Use tags config:"name", default:"value" and required:"true" to customize them.
+// Run calls Validate() error on *T when implemented. Configuration errors and
+// --config-check or --config-defaults skip construction.
 // Launch options select targets independently of the plugin configuration.
 // Version and build-info requests return without calling configure. Otherwise,
 // configure is called once, before tracing and serving are initialized.
 // Run owns the returned RunOpts.Close, including when configure returns an error.
 // On failure, configure may return Close to release partial resources, or clean
 // them up itself and return an empty RunOpts.
-func Run(configure func() (RunOpts, error), options ...LaunchOption) error {
+func Run[T any](configure func(T) (RunOpts, error), options ...LaunchOption) error {
 	if infoModeEnabled() {
 		return runInfoMode()
 	}
 	if configure == nil {
 		return errors.New("plugin configuration function is required")
 	}
-	config, err := configure()
+	if defaultsMode() {
+		return pluginconfig.Defaults[T](os.Stdout)
+	}
+	app, common, err := pluginconfig.Load[T](pluginconfig.Sources{File: flag.Lookup("config").Value.String(), Args: flag.Args()})
+	if err != nil || checkMode() {
+		return err
+	}
+	release, err := processenv.Install(common)
+	if err != nil {
+		return err
+	}
+	defer release()
+	config, err := configure(app)
 	if err != nil {
 		if config.Close != nil {
 			err = errors.Join(err, config.Close())
@@ -80,7 +103,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	}
 	targets := launch.targets
 	if !launch.targetsSet {
-		targets = parseTargets(env.Get(env.AppTarget))
+		targets = parseTargets(processenv.Get(env.AppTarget))
 	}
 	runners, err := selectRunners(config.Runnables, targets)
 	if err != nil {
@@ -120,7 +143,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.CallRoute, config.Handlers.QueryChunkedData,
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.Manifest.ID,
 	)
-	serverMode := env.Get(env.ServerAddress) != ""
+	serverMode := processenv.Get(env.ServerAddress) != ""
 	if config.RegisterGRPCServices != nil {
 		extra := authentication
 		extra.RequireAccessToken = extra.RequireAccessToken || serverMode

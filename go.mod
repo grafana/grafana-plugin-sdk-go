@@ -36,6 +36,7 @@ require (
 	golang.org/x/sync v0.25.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
+	gopkg.in/ini.v1 v1.67.2
 	gopkg.in/yaml.v3 v3.0.1
 	k8s.io/apimachinery v0.37.4
 	k8s.io/klog/v2 v2.140.0

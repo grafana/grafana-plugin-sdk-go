@@ -109,7 +109,7 @@ func hasAnyPrefix(s string, prefixes []string) bool {
 // TestEnvLinksOnlyTheStandardLibrary keeps package env importable from every package, logging
 // included, without cycles or extra weight.
 func TestEnvLinksOnlyTheStandardLibrary(t *testing.T) {
-	for pkg, deps := range listDeps(t, module+"/env") {
+	for pkg, deps := range listDeps(t, module+"/config/env") {
 		for _, dep := range deps {
 			if first, _, _ := strings.Cut(dep, "/"); strings.Contains(first, ".") {
 				t.Errorf("%s links %s", pkg, dep)

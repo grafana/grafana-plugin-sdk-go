@@ -19,7 +19,7 @@ import (
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 )
@@ -500,13 +500,13 @@ func TestRunOwnsCleanup(t *testing.T) {
 
 func TestRunConfiguration(t *testing.T) {
 	t.Run("nil constructor", func(t *testing.T) {
-		require.ErrorContains(t, Run(nil), "configuration function")
+		require.ErrorContains(t, Run[NoConfig](nil), "configuration function")
 	})
 	t.Run("construction failure cleans partial config", func(t *testing.T) {
 		initErr, closeErr := errors.New("construction failed"), errors.New("cleanup failed")
 		for _, partial := range []bool{false, true} {
 			calls, closes := 0, 0
-			err := Run(func() (RunOpts, error) {
+			err := Run(func(NoConfig) (RunOpts, error) {
 				calls++
 				config := RunOpts{}
 				if partial {
@@ -531,7 +531,7 @@ func TestRunConfiguration(t *testing.T) {
 		setupTracer = func(string) (func(), error) { return func() {}, nil }
 		for _, target := range []string{"worker", "missing"} {
 			calls, closes, runs := 0, 0, 0
-			err := Run(func() (RunOpts, error) {
+			err := Run(func(NoConfig) (RunOpts, error) {
 				calls++
 				return RunOpts{
 					Manifest:  sdkapp.PluginManifest{ID: "test-app", APIs: []sdkapp.GroupDefinition{settingsAPI("test-app")}, Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}}},
@@ -571,7 +571,7 @@ func TestRunInfoSkipsConstruction(t *testing.T) {
 				}
 				return buildinfo.Info{Version: "test"}, nil
 			}
-			err := Run(func() (RunOpts, error) {
+			err := Run(func(NoConfig) (RunOpts, error) {
 				t.Fatal("info mode called the constructor")
 				return RunOpts{}, nil
 			})

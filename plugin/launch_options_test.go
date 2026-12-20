@@ -7,7 +7,7 @@ import (
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/stretchr/testify/require"
 )
@@ -50,7 +50,7 @@ func TestLaunchTargets(t *testing.T) {
 					return nil
 				}})
 			}
-			err := Run(func() (RunOpts, error) { return config, nil }, tc.options...)
+			err := Run(func(NoConfig) (RunOpts, error) { return config, nil }, tc.options...)
 			if tc.error != "" {
 				require.ErrorContains(t, err, tc.error)
 			} else {

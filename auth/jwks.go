@@ -15,7 +15,7 @@ import (
 	"github.com/grafana/authlib/authn"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
 )
 
 const (

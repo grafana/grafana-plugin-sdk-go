@@ -13,7 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 )
 
 // ErrNotConfigured is returned by LoadConfig when the environment sets none of
@@ -49,11 +50,11 @@ type Config struct {
 	EnabledToggles []string
 }
 
-// LookupFunc looks up an environment variable, like env.Lookup.
+// LookupFunc looks up an environment variable, like the SDK lookup.
 type LookupFunc func(key string) (string, bool)
 
 // LoadConfig reads the feature flag configuration from the environment
-// variables above, using lookup, or env.Lookup if lookup is nil. It picks one
+// variables above, using lookup, or the SDK lookup if lookup is nil. It picks one
 // source of flags:
 //
 //   - the OFREP endpoint in env.OpenFeatureProviderURL, which needs
@@ -69,7 +70,7 @@ type LookupFunc func(key string) (string, bool)
 // error for malformed values, such as a cache TTL that is not a number.
 func LoadConfig(lookup LookupFunc) (Config, error) {
 	if lookup == nil {
-		lookup = env.Lookup
+		lookup = processenv.Lookup
 	}
 
 	var cfg Config

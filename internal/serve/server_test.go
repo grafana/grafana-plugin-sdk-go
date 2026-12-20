@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
 	"net"
 	"net/http"
 	"net/http/httptest"

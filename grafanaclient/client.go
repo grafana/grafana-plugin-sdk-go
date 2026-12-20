@@ -45,7 +45,8 @@ import (
 	"github.com/grafana/authlib/authn"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/config/env"
+	processenv "github.com/grafana/grafana-plugin-sdk-go/v3/internal/env"
 )
 
 // ErrNoAPIServerURL means New has no base URL: env.APIAccessRouterURL
@@ -72,10 +73,10 @@ type options struct {
 // env.APIAccessInsecureTLS is "true", for local development.
 func envOptions() options {
 	return options{
-		baseURL:            env.Get(env.APIAccessRouterURL),
+		baseURL:            processenv.Get(env.APIAccessRouterURL),
 		timeout:            30 * time.Second,
-		caFile:             env.Get(env.APIAccessCAFile),
-		insecureSkipVerify: env.Get(env.APIAccessInsecureTLS) == "true",
+		caFile:             processenv.Get(env.APIAccessCAFile),
+		insecureSkipVerify: processenv.Get(env.APIAccessInsecureTLS) == "true",
 	}
 }
 
