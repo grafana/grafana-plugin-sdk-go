@@ -125,6 +125,9 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 			}
 		}
 	}
+	if err := manifest.ResolveAnyMethodRoutes(); err != nil {
+		return nil, err
+	}
 	if err := manifest.ResolveRouteIDs(); err != nil {
 		return nil, err
 	}

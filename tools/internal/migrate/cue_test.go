@@ -4,7 +4,8 @@ import "testing"
 
 // TestCUEChangesNotCanonical checks the edits on a CUE file that is not formatted, which
 // rewriteCUE writes without formatting: removed fields take their doc comments with them, and
-// leave no blank line after an opening brace.
+// leave no blank line after an opening brace, and renamed fields keep their values aligned
+// with the fields around them.
 func TestCUEChangesNotCanonical(t *testing.T) {
 	in := `package kinds
 
@@ -27,6 +28,17 @@ widget: {
 	kind:  "Widget"
 	scope: "Cluster"
 }
+
+gadget: {
+	kind:       "Gadget"
+	pluralName: "Gadgets"
+	scope:      "Namespaced"
+	folderScoped: false
+	routes: namespaced: "/count": GET: {
+		name:        "getCount"
+		description: "Counts the gadgets."
+	}
+}
 `
 	want := `package kinds
 
@@ -45,6 +57,17 @@ config: {
 widget: {
 	kind:  "Widget"
 	namespaced: false
+}
+
+gadget: {
+	kind:       "Gadget"
+	pluralName: "Gadgets"
+	namespaced: true
+	folderScoped: false
+	routes: namespaced: "/count": GET: {
+		operationId: "getCount"
+		description: "Counts the gadgets."
+	}
 }
 `
 	changes, err := cueChanges("config.cue", []byte(in))

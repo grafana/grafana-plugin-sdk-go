@@ -140,7 +140,9 @@ Only app plugins are supported.
 Conversion declares the plugin ID as an API group with a `v0alpha1`
 namespaced `app` resource of kind `Settings`. Its fixed name is `instance`,
 its spec accepts arbitrary settings, and it supports secure values and health.
-Backend plugins also get resource routes. Proxy routes retain their targets,
+Backend plugins also get resource routes: `/resources` and `/resources/{path:*}`, each
+a GET operation that answers every method (see [Routes for every method](#routes-for-every-method)).
+Proxy routes retain their targets,
 templates and method declarations. Unsupported path patterns and overlapping
 patterns whose forwarding behavior cannot be preserved return errors.
 Literal paths, named parameters and intermediate wildcards get explicit
@@ -480,6 +482,27 @@ Grafana and are not checked by SDK readiness.
 Temporary AppManifest import qualifies role grants with the document's group and merges roles
 and bindings. Matching role names must have compatible titles and descriptions. Export filters
 role grants and bindings for each group, repeats external kind permissions, and omits plugin-only IAM grants.
+
+## Routes for every method
+
+A route declared with the method `"*"` answers every method: a backend that serves its
+own paths below `/resources`, as plugin.json apps do, declares them this way.
+
+```cue
+routes: "/resources/{path:*}": "*": {
+ operationId: "resourcesGetPath"
+ responseMetadata: typeMeta: false
+ request: {}
+ response: {[string]: _}
+}
+```
+
+The generator writes it as a GET operation with `x-grafana-any-method: true`, and the
+Go types and client are a GET route's. `routes.Parse` serves that operation for HEAD,
+POST, PUT, PATCH, DELETE and OPTIONS too, unless the path declares an operation for the
+method. OPTIONS implies no access check verb, so a route whose `authz` names no verb does
+not answer OPTIONS. A published OpenAPI document has the GET operation only. A path that
+declares `"*"` cannot also declare GET.
 
 ## Route authorization
 

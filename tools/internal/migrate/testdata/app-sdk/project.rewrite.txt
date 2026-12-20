@@ -87,6 +87,22 @@ plugin: {
 			secure: [{key: "*"}]
 			// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
 			schema: spec: {...}
+			// The backend serves every method below resources, as plugin.json declares it.
+			// Declare the routes it serves in their place once they are known.
+			routes: {
+				"/resources": "*": {
+					operationId: "resourcesGet"
+					responseMetadata: typeMeta: false
+					request: {}
+					response: {[string]: _}
+				}
+				"/resources/{path:*}": "*": {
+					operationId: "resourcesGetPath"
+					responseMetadata: typeMeta: false
+					request: {}
+					response: {[string]: _}
+				}
+			}
 		}]
 		"project.ext.grafana.app": {
 			appName:  manifest.appName

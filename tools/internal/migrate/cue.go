@@ -81,7 +81,7 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 		return cueChange{line: line, name: "`scope` in a kind",
 			note: "Replace it with `namespaced: " + strconv.FormatBool(s == "Namespaced") + "`.",
 			edits: []edit{
-				{start: field.Label.Pos().Offset(), end: field.Label.End().Offset(), text: "namespaced"},
+				relabel(data, field, "namespaced"),
 				{start: value.Pos().Offset(), end: value.End().Offset(), text: strconv.FormatBool(s == "Namespaced")},
 			}}, true
 	case label == "name" && len(parents) > 1 && slices.Contains(parents, "routes") &&
@@ -90,7 +90,7 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 			return cueChange{}, false
 		}
 		return cueChange{line: line, name: "Route `name`", note: "Rename it to `operationId`.",
-			edits: []edit{{start: field.Label.Pos().Offset(), end: field.Label.End().Offset(), text: "operationId"}}}, true
+			edits: []edit{relabel(data, field, "operationId")}}, true
 	case inConfig && slices.Contains(removedDefinitions, label) && value != nil:
 		start := field.Pos().Offset()
 		for _, cg := range ast.Comments(field) {
@@ -120,6 +120,23 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 				text: "pluginManifestPath: " + strconv.Quote(path.Join(configPath(data), "plugin.api.json"))}}}, true
 	}
 	return cueChange{}, false
+}
+
+// relabel renames a field. When only a colon and spaces separate the label from the value,
+// it rewrites the padding too, so the value stays in its column, aligned with the fields
+// around it, as long as the new label fits.
+func relabel(data []byte, field *ast.Field, label string) edit {
+	start, end := field.Label.Pos().Offset(), field.Label.End().Offset()
+	if field.Value == nil || !field.Value.Pos().IsValid() {
+		return edit{start: start, end: end, text: label}
+	}
+	value := field.Value.Pos().Offset()
+	sep := data[end:value]
+	if len(sep) == 0 || sep[0] != ':' || strings.Trim(string(sep[1:]), " ") != "" {
+		return edit{start: start, end: end, text: label}
+	}
+	pad := max(1, value-start-len(label)-1)
+	return edit{start: start, end: value, text: label + ":" + strings.Repeat(" ", pad)}
 }
 
 // fieldIndent is the indentation of a struct's first field, or one tab more than its brace.
@@ -264,7 +281,28 @@ func rewriteCUE(root string, p *project) (int, []string, error) {
 
 // settingsCUE declares the Settings kind that every app plugin has, in the group named by
 // its ID: the settings Grafana stores for the app, as plugin.json conversion declares them.
-func settingsCUE(id string) string {
+// The Settings of an app with a backend has its resources routes, which answer every method.
+func settingsCUE(id string, backend bool) string {
+	routes := ""
+	if backend {
+		routes = `
+	// The backend serves every method below resources, as plugin.json declares it.
+	// Declare the routes it serves in their place once they are known.
+	routes: {
+		"/resources": "*": {
+			operationId: "resourcesGet"
+			responseMetadata: typeMeta: false
+			request: {}
+			response: {[string]: _}
+		}
+		"/resources/{path:*}": "*": {
+			operationId: "resourcesGetPath"
+			responseMetadata: typeMeta: false
+			request: {}
+			response: {[string]: _}
+		}
+	}`
+	}
 	return strconv.Quote(id) + `: v0alpha1: kinds: [{
 	// Settings are the app's settings in Grafana, one object named instance per namespace.
 	kind:         "Settings"
@@ -277,7 +315,7 @@ func settingsCUE(id string) string {
 	health: endpoint: true
 	secure: [{key: "*"}]
 	// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
-	schema: spec: {...}
+	schema: spec: {...}` + routes + `
 }]
 `
 }
@@ -421,7 +459,8 @@ func writePluginCUE(root string, p *project) (string, error) {
 	fmt.Fprintf(&b, "server: %t\n", pj.Backend == nil || *pj.Backend)
 	b.WriteString("apis: {\n")
 	if strings.HasSuffix(pj.ID, "-app") && group != pj.ID {
-		b.WriteString(settingsCUE(pj.ID))
+		// Grafana serves resources only for a plugin.json that says it has a backend.
+		b.WriteString(settingsCUE(pj.ID, pj.Backend != nil && *pj.Backend))
 	}
 	fmt.Fprintf(&b, "%s: {\n", strconv.Quote(group))
 	for _, f := range []string{"appName", "versions", "preferredVersion"} {
