@@ -24,10 +24,26 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	appconfig "github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 )
 
 // NoConfig is the constructor argument for a plugin without application settings.
 type NoConfig struct{}
+
+// ConfigureDefaults constructs a plugin for in-process use without starting it.
+// It validates T using only field defaults and skips configure if validation fails.
+// On success the caller owns RunOpts.Close. On failure ConfigureDefaults calls
+// Close if configure returned one.
+func ConfigureDefaults[T any](configure func(T) (RunOpts, error)) (RunOpts, error) {
+	if configure == nil {
+		return RunOpts{}, errors.New("plugin configuration function is required")
+	}
+	cfg, err := appconfig.Defaults[T]()
+	if err != nil {
+		return RunOpts{}, err
+	}
+	return construct(configure, cfg)
+}
 
 // Run loads T from [app] and its subsections and starts the configured plugin.
 // T is a struct with exported fields, or NoConfig. Field names use snake_case.
@@ -59,14 +75,22 @@ func Run[T any](configure func(T) (RunOpts, error), options ...LaunchOption) err
 		return err
 	}
 	defer release()
+	config, err := construct(configure, app)
+	if err != nil {
+		return err
+	}
+	return config.Run(options...)
+}
+
+func construct[T any](configure func(T) (RunOpts, error), app T) (RunOpts, error) {
 	config, err := configure(app)
 	if err != nil {
 		if config.Close != nil {
 			err = errors.Join(err, config.Close())
 		}
-		return err
+		return RunOpts{}, err
 	}
-	return config.Run(options...)
+	return config, nil
 }
 
 // Run starts the configured handlers and runners. It uses

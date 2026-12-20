@@ -78,7 +78,19 @@ request's resource for per-tenant app and datasource settings.
 
 ## Load settings outside plugin.Run
 
-Tests, tools and in-process hosts can import
+For in-process tests, pass the same constructor to `plugin.ConfigureDefaults`.
+It infers the configuration type and validates field defaults without loading
+application overrides. The test owns cleanup on success.
+
+```go
+opts, err := plugin.ConfigureDefaults(Configure)
+require.NoError(t, err)
+if opts.Close != nil {
+    t.Cleanup(func() { require.NoError(t, opts.Close()) })
+}
+```
+
+For required settings or explicit overrides, import
 `github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig` and load the same struct
 before calling the constructor directly.
 

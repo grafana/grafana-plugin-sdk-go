@@ -674,3 +674,36 @@ func TestRunChecksUnselectedRunnableTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigureDefaults(t *testing.T) {
+	type config struct {
+		Count int `default:"3"`
+	}
+	t.Setenv("GF_PLUGIN_APP_COUNT", "7")
+	closed := false
+	opts, err := ConfigureDefaults(func(cfg config) (RunOpts, error) {
+		require.Equal(t, 3, cfg.Count)
+		return RunOpts{Close: func() error { closed = true; return nil }}, nil
+	})
+	require.NoError(t, err)
+	require.False(t, closed)
+	require.NoError(t, opts.Close())
+	require.True(t, closed)
+
+	type required struct {
+		Name string `required:"true"`
+	}
+	_, err = ConfigureDefaults(func(required) (RunOpts, error) {
+		t.Fatal("called constructor without a required setting")
+		return RunOpts{}, nil
+	})
+	require.Error(t, err)
+
+	setupErr, closeErr := errors.New("setup"), errors.New("close")
+	opts, err = ConfigureDefaults(func(NoConfig) (RunOpts, error) {
+		return RunOpts{Close: func() error { return closeErr }}, setupErr
+	})
+	require.ErrorIs(t, err, setupErr)
+	require.ErrorIs(t, err, closeErr)
+	require.Nil(t, opts.Close)
+}
