@@ -58,6 +58,12 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Default logging outside go-plugin | Direct launches now write slog text at info level. Set `GF_PLUGIN_LOG_LEVEL=debug` for debug logs. Use `logging.FormatPlugin` with `logging.InitializerDefaultLogger` if a consumer needs plugin JSON. | `1883d1af` |
+| Installed app settings | Use `plugin.DeriveSettingsFromPluginJSON(reader, paths)` instead of `routes.FillLegacySettingsOperationIDs`. Regenerate clients for proxy routes whose positional parameters now use the names in `plugin.json`. | `8bef8a74` |
+| Settings conversion and schema collisions | Set operation IDs during manifest conversion and remove `BuildOptions.LegacyAppSettings`. Rename custom schemas that would shadow app settings schemas. | `ee34ea84` |
+| Generated resource and proxy IDs from `plugin.json` | Regenerate the manifest and any clients that use operation IDs. IDs now use the subresource, HTTP method and path, such as `resourcesGetPath`. | `1502c685` |
+| Custom operations without `operationId` | Set a nonempty `operationId` on each method. OpenAPI builds reject missing IDs or report and skip the method in partial builds. | `a64a0503` |
+| OpenAPI export could skip a preferred version in the middle of the list | Regenerate the OpenAPI documents to include every served version. | `311035de` |
 | `spec.metadata` on any kind | Generation rejects the field. Use top-level resource metadata or rename the application field. | `e146ea3b` |
 | Plugin-defined `DataSource` spec | Keep only `jsonData` under `schema.spec`. The SDK requires both `title` and `jsonData`. Move custom fields into that object and remove declarations of shared fields such as `title` and `url`. Regenerate the kinds. Optional fields such as `url` now generate pointers in Go. | `e146ea3b` |
 | `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | `1789dd97` |
@@ -167,6 +173,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Change | What to do | Commit |
 | --- | --- | --- |
+| The dev server runs requests as Grafana's HTTP API does: a file in `testdata/requests/http` is an HTTP request on `/apis/…`, and the objects it names are files in `testdata/resources` (`--resources`). `/apis` on the dev server answers as Grafana would. The `health`, `query` and `route` request folders, and `POST /api/query` and `/api/route`, are gone; `POST /api/health` checks the plugin as a whole, with no resource. `admission` and `conversion` files are unchanged. | Save each object a request used as `testdata/resources/<group>/namespaces/<namespace>/<resource>/<name>.json`, with `~<variant>` before `.json` for another version of the same object, and rewrite each request as `{"method", "path", "body"}`. A query's body is Grafana's, `{"from", "to", "queries": [{"refId", …model}]}`. Give a secure value's decrypted value as `"__decrypted"` in the object's `secure` map. | Pending |
 | `plugin.Run` stops at startup when a shared setting does not parse, such as `GF_PLUGIN_ADMIN_PPROF=yes`, `GF_PLUGIN_PROFILING_PORT=abc`, `GF_INSTANCE_OTLP_SAMPLER_PARAM=x` or `GF_DATAPROXY_RESPONSE_LIMIT=10MB`. These were read as false, or logged and ignored. | Use `true` or `false`, integers and Go durations. `--config-check` reports each setting that does not parse. | `1789dd97` |
 | Only one `plugin.Run` runs in a process at a time. Another call returns "plugin.Run already active" until the first returns. | Run one plugin per process. | `1789dd97` |
 | `[plugin.instances]`, `[plugin.<id>.instances]` and their variables override `RunOpts.InstanceDefaults`, one field at a time. The `WithInstance…` options they replace could not be overridden. | Nothing, unless deployments set these and the code relied on its own values. | `1789dd97` |

@@ -16,10 +16,12 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -62,6 +64,8 @@ var uiFiles embed.FS
 // Server sends requests to one plugin.
 type Server struct {
 	pluginAddress  string
+	adminAddress   string
+	adminClient    *http.Client
 	conn           *grpc.ClientConn
 	health         healthpb.HealthClient
 	resourceHealth pluginproto.HealthServiceClient
@@ -72,6 +76,7 @@ type Server struct {
 	route          pluginproto.RouteServiceClient
 	signer         jose.Signer
 	requestsDir    string
+	resourcesDir   string
 	manifestFile   string
 	renderer       renderer
 }
@@ -83,6 +88,12 @@ type Option func(*Server)
 // DefaultRequestsDir). The directory need not exist.
 func WithRequestsDir(dir string) Option {
 	return func(s *Server) { s.requestsDir = dir }
+}
+
+// WithPluginAdminAddress reads the plugin's readiness from /readyz at address, its
+// GF_PLUGIN_ADMIN_ADDRESS, to say why the plugin is not ready. address must be a loopback address.
+func WithPluginAdminAddress(address string) Option {
+	return func(s *Server) { s.adminAddress = address }
 }
 
 // New returns a Server for the plugin at pluginAddress, which must be a loopback address. It
@@ -122,6 +133,13 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 	for _, o := range opts {
 		o(s)
 	}
+	if s.adminAddress != "" {
+		if err := CheckLoopback(s.adminAddress); err != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("plugin admin address: %w", err)
+		}
+		s.adminClient = &http.Client{Timeout: 2 * time.Second}
+	}
 	return s, nil
 }
 
@@ -130,24 +148,28 @@ func (s *Server) Close() error {
 	return s.conn.Close()
 }
 
-// Handler serves the UI and the JSON API:
+// Handler serves the UI, the JSON API and the plugin's HTTP API:
 //
 //	GET  /api/status      whether the plugin is reachable and serving
 //	GET  /api/defaults    sample requests, and access token claims
 //	GET  /api/manifest    the plugin manifest and capabilities (see WithManifestFile)
 //	GET  /api/files       the request files (see WithRequestsDir)
-//	POST /api/health      calls HealthService.CheckHealth
+//	GET  /api/resources   the saved resources (see WithResourcesDir)
+//	POST /api/http        resolves an HTTP request as /apis does, and streams what it called
+//	POST /api/health      calls HealthService.CheckHealth for the plugin as a whole
 //	POST /api/metrics     calls MetricsService.CollectMetrics
 //	POST /api/admission   calls AdmissionService.AdmissionReview
 //	POST /api/conversion  calls ConversionService.ConvertObjects
-//	POST /api/query       calls DataService.QueryChunkedData, and streams the chunks
-//	POST /api/route       calls RouteService.CallRoute, and streams the chunks
+//	     /apis/…          the request Grafana would get, answered as Grafana would
+//
+// An HTTP request on a kind's object reads the object from the saved resources, and calls the
+// plugin's health check, query or route with it (see resolve).
 //
 // The JSON string values of each request and of the access token claims are rendered as
 // templates before the call (see templateStart).
 //
-// The streaming endpoints answer with newline-delimited JSON, one line per chunk as it arrives
-// and a last line with the result (see streamEvent).
+// POST /api/http answers with newline-delimited JSON, one line per chunk as it arrives and a last
+// line with the result (see streamEvent).
 //
 // No response is cached, so the browser loads a rebuilt UI and edited request files on reload.
 func (s *Server) Handler() http.Handler {
@@ -156,12 +178,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/defaults", handleDefaults)
 	mux.HandleFunc("GET /api/files", s.handleFiles)
 	mux.HandleFunc("GET /api/manifest", s.handleManifest)
+	mux.HandleFunc("GET /api/resources", s.handleResources)
+	mux.HandleFunc("POST /api/http", s.handleHTTP)
 	mux.HandleFunc("POST /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/metrics", s.handleMetrics)
 	mux.HandleFunc("POST /api/admission", s.handleAdmission)
 	mux.HandleFunc("POST /api/conversion", s.handleConversion)
-	mux.HandleFunc("POST /api/query", s.handleQuery)
-	mux.HandleFunc("POST /api/route", s.handleRoute)
+	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		mux.HandleFunc(method+" /apis/", s.handleAPIs)
+	}
 	ui, err := fs.Sub(uiFiles, "ui/dist")
 	if err != nil {
 		panic(err) // the embedded directory always exists
@@ -219,10 +244,12 @@ func CheckLoopback(address string) error {
 // statusResponse is the body of GET /api/status.
 type statusResponse struct {
 	PluginAddress string `json:"pluginAddress"`
-	// State is the plugin's gRPC health status (SERVING, NOT_SERVING, …), or
-	// UNREACHABLE when it cannot be called.
+	// State is the plugin's gRPC health status (SERVING, NOT_SERVING, …), NOT_READY when it is
+	// NOT_SERVING and its /readyz says why, or UNREACHABLE when it cannot be called.
 	State string `json:"state"`
 	Error string `json:"error,omitempty"`
+	// NotReady is why the plugin is not ready, from its /readyz. The plugin still serves calls.
+	NotReady string `json:"notReady,omitempty"`
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -235,42 +262,53 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		resp.Error = status.Convert(err).Message()
 	} else {
 		resp.State = res.GetStatus().String()
+		if res.GetStatus() == healthpb.HealthCheckResponse_NOT_SERVING {
+			if reason := s.notReady(ctx); reason != "" {
+				resp.State, resp.NotReady = "NOT_READY", reason
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// maxReadyzBody bounds the reason read from /readyz.
+const maxReadyzBody = 4 << 10
+
+// notReady returns why the plugin is not ready, from GET /readyz on its admin address: the body
+// of a 503. It is empty without an admin address, or when /readyz does not answer with one.
+func (s *Server) notReady(ctx context.Context) string {
+	if s.adminClient == nil {
+		return ""
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+s.adminAddress+"/readyz", nil)
+	if err != nil {
+		return ""
+	}
+	res, err := s.adminClient.Do(req) // #nosec G704 -- a loopback address, checked in New.
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close() //nolint:errcheck
+	if res.StatusCode != http.StatusServiceUnavailable {
+		return ""
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxReadyzBody))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(body))
+}
+
 // defaultsResponse is the body of GET /api/defaults.
 type defaultsResponse struct {
-	Request     jsontext.Value `json:"request"`
-	Query       jsontext.Value `json:"query"`
+	HTTP        jsontext.Value `json:"http"`
 	Admission   jsontext.Value `json:"admission"`
 	Conversion  jsontext.Value `json:"conversion"`
 	AccessToken jsontext.Value `json:"accessToken"`
 }
 
-// healthRequest is the request of POST /api/health: a CheckHealthRequest in the shape of its
-// protobuf JSON, except that the resource is the object itself (see resourceFrom). No resource
-// checks the plugin as a whole.
-type healthRequest struct {
-	// ResourceType is the plural API resource name, required by managed handlers.
-	ResourceType string              `json:"resourceType,omitempty"`
-	Resource     jsontext.Value      `json:"resource,omitzero"`
-	Headers      map[string][]string `json:"headers,omitempty"`
-}
-
-// build fills in req from h.
-func (h healthRequest) build(req *pluginproto.CheckHealthRequest) error {
-	resource, err := resourceFrom(h.Resource, h.ResourceType)
-	if err != nil {
-		return err
-	}
-	req.SetResource(resource)
-	req.SetHeaders(stringLists(h.Headers))
-	return nil
-}
-
-// defaultRequest is a health check in the default namespace.
-const defaultRequest = `{"resource": {"metadata": {"namespace": "default"}}}`
+// defaultHTTP starts the request form, with the path to fill in.
+const defaultHTTP = `{"method": "GET", "path": "/apis/"}`
 
 // defaultClaims are access token claims shaped like the ones Grafana's token exchange mints for
 // a user's call: Grafana's access policy as the subject, acting for the user in "act".
@@ -293,8 +331,7 @@ const defaultClaims = `{
 
 func handleDefaults(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, defaultsResponse{
-		Request:     jsontext.Value(defaultRequest),
-		Query:       jsontext.Value(defaultQuery),
+		HTTP:        jsontext.Value(defaultHTTP),
 		Admission:   jsontext.Value(defaultAdmission),
 		Conversion:  jsontext.Value(defaultConversion),
 		AccessToken: jsontext.Value(defaultClaims),
@@ -330,14 +367,18 @@ type callResponse struct {
 	AccessToken string `json:"accessToken,omitempty"`
 }
 
+// handleHealth checks the plugin as a whole: CheckHealth with no resource, which Grafana calls
+// without an HTTP request. A health check of an object is an HTTP request (see handleHTTP).
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	req := &pluginproto.CheckHealthRequest{}
 	parse := func(raw jsontext.Value) error {
-		var in healthRequest
-		if err := json.Unmarshal(raw, &in, json.RejectUnknownMembers(true)); err != nil {
+		if err := protojson.Unmarshal(raw, req); err != nil {
 			return err
 		}
-		return in.build(req)
+		if req.HasResource() {
+			return errors.New("a health check of an object is an HTTP request: GET /apis/…/{name}/health (requests/http)")
+		}
+		return nil
 	}
 	callWith(s, w, r, req, parse, s.resourceHealth.CheckHealth,
 		func(res *pluginproto.CheckHealthResponse, out *callResponse) error {

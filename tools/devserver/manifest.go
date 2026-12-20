@@ -53,8 +53,18 @@ type manifestAPIView struct {
 	Group     string             `json:"group"`
 	Version   string             `json:"version"`
 	Served    bool               `json:"served"`
-	Kinds     []string           `json:"kinds"`
+	Kinds     []manifestKindView `json:"kinds"`
 	Endpoints []manifestEndpoint `json:"endpoints"`
+}
+
+// manifestKindView is a kind of a version, for the page to pick a saved object of.
+type manifestKindView struct {
+	Kind       string `json:"kind"`
+	Resource   string `json:"resource"`
+	Namespaced bool   `json:"namespaced"`
+	// FixedNames are the only names the kind's objects can have, such as an app's settings
+	// instance. Saved objects with other names are left out of its list.
+	FixedNames []string `json:"fixedNames,omitempty"`
 }
 type manifestEndpoint struct {
 	Method   string `json:"method"`
@@ -64,6 +74,10 @@ type manifestEndpoint struct {
 	Tester   string `json:"tester,omitempty"`
 	Reason   string `json:"reason,omitempty"`
 	Request  any    `json:"request,omitempty"`
+	// Resource is the resource of the kind whose objects the endpoint is on, and Template the
+	// path with {namespace} and, for one object, {name}, for the page to fill in.
+	Resource string `json:"resource,omitempty"`
+	Template string `json:"template,omitempty"`
 }
 
 func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
@@ -97,9 +111,10 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	}
 	view.Document = raw
 	view.ID, view.Name, view.Version = manifest.ID, manifest.Title, manifest.Version
+	names := savedNames(s.resourcesDir)
 	for _, api := range manifest.APIs {
 		for _, version := range api.Versions {
-			entry, err := describeManifestVersion(api, version, func(problem routes.Problem) { report(plugin.ManifestRouteProblem{Group: api.Group, Problem: problem}) })
+			entry, err := describeManifestVersion(api, version, names, func(problem routes.Problem) { report(plugin.ManifestRouteProblem{Group: api.Group, Problem: problem}) })
 			if err != nil {
 				writeError(w, http.StatusUnprocessableEntity, err)
 				return
@@ -119,10 +134,35 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
-func describeManifestVersion(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion, reports ...func(routes.Problem)) (manifestAPIView, error) {
-	view := manifestAPIView{Group: api.Group, Version: version.Name, Rewrite: version.Rewrite, Served: version.Served, Kinds: []string{}, Endpoints: []manifestEndpoint{}}
+// savedNames returns the name of the first saved object of each group and resource in the default
+// namespace, or with none there, in any namespace, for the Test buttons' paths.
+func savedNames(dir string) map[[2]string]string {
+	names := map[[2]string]string{}
+	saved, err := readSavedResources(dir)
+	if err != nil {
+		return names
+	}
+	inDefault := map[[2]string]bool{}
+	for _, o := range saved.Resources {
+		key := [2]string{o.Group, o.Resource}
+		if o.Error != "" || o.Variant != "" || inDefault[key] {
+			continue
+		}
+		if _, ok := names[key]; !ok || o.Namespace == "default" {
+			names[key], inDefault[key] = o.Name, o.Namespace == "default"
+		}
+	}
+	return names
+}
+
+func describeManifestVersion(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion, names map[[2]string]string, reports ...func(routes.Problem)) (manifestAPIView, error) {
+	view := manifestAPIView{Group: api.Group, Version: version.Name, Rewrite: version.Rewrite, Served: version.Served, Kinds: []manifestKindView{}, Endpoints: []manifestEndpoint{}}
 	for _, kind := range version.Kinds {
-		view.Kinds = append(view.Kinds, kind.Kind+" ("+kind.Resource+")")
+		fixed := kind.FixedNames
+		if isPluginSettings(kind) && kind.Kind == "Settings" {
+			fixed = []string{"instance"}
+		}
+		view.Kinds = append(view.Kinds, manifestKindView{Kind: kind.Kind, Resource: kind.Resource, Namespaced: kind.Scope != "Cluster", FixedNames: fixed})
 	}
 	if !version.Served {
 		return view, nil
@@ -156,6 +196,7 @@ func describeManifestVersion(api sdkapp.GroupDefinition, version sdkapp.Manifest
 			op := routes.Operations(&props.PathProps)[method]
 			endpoint := manifestEndpoint{Method: method, Path: path, Summary: op.Summary, Category: "API server", Reason: "Requires the external API server."}
 			kind := manifestPathKind(root, path, version.Kinds)
+			endpoint.Resource, endpoint.Template = endpointTemplate(root, path, kind)
 			if route, ok := custom[method+" "+path]; ok {
 				source := routes.Operations(&route.Operations)[method]
 				_, proxy, err := routes.ProxyTargetFromOperation(source)
@@ -166,21 +207,22 @@ func describeManifestVersion(api sdkapp.GroupDefinition, version sdkapp.Manifest
 					endpoint.Category = "Proxy"
 					endpoint.Reason = "Executed by Grafana's proxy, not the plugin's gRPC server."
 				} else {
-					endpoint.Category, endpoint.Tester, endpoint.Reason = "Custom route", "route", ""
-					endpoint.Request = routePreset(method, path, api.Group, version.Name, route.Kind)
+					endpoint.Category, endpoint.Tester, endpoint.Reason = "Custom route", "http", ""
+					endpoint.Request = httpPreset(method, path, route.Kind, names[[2]string{api.Group, kindResource(route.Kind)}], nil)
 				}
 			} else if kind != nil {
-				object := manifestObject(api.Group, version.Name, *kind)
-				switch {
-				case path == manifestItemPath(root, *kind)+"/health":
-					endpoint.Category, endpoint.Tester, endpoint.Reason = "Health", "health", ""
-					endpoint.Request = map[string]any{"resourceType": kind.Resource, "resource": object}
-				case path == manifestItemPath(root, *kind)+"/query":
-					endpoint.Category, endpoint.Tester, endpoint.Reason = "Query", "query", ""
-					endpoint.Request = map[string]any{"resourceType": kind.Resource, "resource": object, "queries": []any{map[string]any{"refId": "A", "json": map[string]any{}, "timeRange": map[string]string{"from": "now-1h", "to": "now"}}}}
-				case path == manifestItemPath(root, *kind)+"/resources":
-					endpoint.Category, endpoint.Tester, endpoint.Reason = "Resource route", "route", ""
-					endpoint.Request = routePreset(method, path, api.Group, version.Name, kind)
+				name := names[[2]string{api.Group, kind.Resource}]
+				item := manifestItemPath(root, *kind)
+				switch path {
+				case item + "/health":
+					endpoint.Category, endpoint.Tester, endpoint.Reason = "Health", "http", ""
+					endpoint.Request = httpPreset(method, path, kind, name, nil)
+				case item + "/query":
+					endpoint.Category, endpoint.Tester, endpoint.Reason = "Query", "http", ""
+					endpoint.Request = httpPreset(method, path, kind, name, sampleQueryBody())
+				case item + "/resources":
+					endpoint.Category, endpoint.Tester, endpoint.Reason = "Resource route", "http", ""
+					endpoint.Request = httpPreset(method, path, kind, name, nil)
 				default:
 					endpoint.Category = "CRUD / API server"
 				}
@@ -219,34 +261,87 @@ func manifestPathKind(root, path string, kinds []sdkapp.ManifestVersionKind) *sd
 	}
 	return nil
 }
-func routePreset(method, path, group, version string, kind *sdkapp.ManifestVersionKind) map[string]any {
+
+// endpointTemplate returns the resource of the kind an endpoint is on, and the endpoint's path
+// with {namespace} and the object's {name} left for the page to fill in, and sample values for
+// other parameters.
+func endpointTemplate(root, path string, kind *sdkapp.ManifestVersionKind) (string, string) {
 	parts := strings.Split(path, "/")
-	for i, part := range parts {
-		if part == "{namespace}" {
-			parts[i] = "default"
-		} else if strings.HasPrefix(part, "{") {
-			parts[i] = "example"
-			if part == "{name}" && kind != nil && len(kind.FixedNames) > 0 {
-				parts[i] = kind.FixedNames[0]
-			}
+	name := -1
+	resource := ""
+	if kind != nil {
+		resource = kind.Resource
+		base := root
+		if kind.Scope != "Cluster" {
+			base += "/namespaces/{namespace}"
+		}
+		base += "/" + kind.Resource
+		if strings.HasPrefix(path, base+"/") {
+			name = len(strings.Split(base, "/"))
 		}
 	}
-	request := map[string]any{"method": method, "path": strings.Join(parts, "/"), "headers": map[string]any{}, "body": ""}
-	if kind != nil {
-		request["parent"] = manifestObject(group, version, *kind)
+	for i, part := range parts {
+		switch {
+		case i == name:
+			parts[i] = "{name}"
+		case part == "{namespace}":
+		case strings.HasPrefix(part, "{"):
+			parts[i] = "example"
+		}
+	}
+	return resource, strings.Join(parts, "/")
+}
+
+// httpPreset is the request a Test button opens: the endpoint's path, with the default namespace,
+// a saved object's name or the kind's fixed name, and sample values for other parameters.
+func httpPreset(method, path string, kind *sdkapp.ManifestVersionKind, saved string, body any) map[string]any {
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		switch {
+		case part == "{namespace}":
+			parts[i] = "default"
+		case part == "{name}":
+			parts[i] = "example"
+			if kind != nil && itemName(*kind) != "{name}" {
+				parts[i] = itemName(*kind)
+			} else if saved != "" {
+				parts[i] = saved
+			}
+		case strings.HasPrefix(part, "{"):
+			parts[i] = "example"
+		}
+	}
+	request := map[string]any{"method": method, "path": strings.Join(parts, "/")}
+	if body != nil {
+		request["body"] = body
 	}
 	return request
+}
+
+// itemName is the name in a kind's item path: the app settings' instance, the kind's first fixed
+// name, or {name}.
+func itemName(kind sdkapp.ManifestVersionKind) string {
+	switch {
+	case kind.Resource == "app" && kind.Kind == "Settings":
+		return "instance"
+	case len(kind.FixedNames) > 0:
+		return kind.FixedNames[0]
+	}
+	return "{name}"
+}
+
+func kindResource(kind *sdkapp.ManifestVersionKind) string {
+	if kind == nil {
+		return ""
+	}
+	return kind.Resource
 }
 
 func manifestItemPath(root string, kind sdkapp.ManifestVersionKind) string {
 	if kind.Scope != "Cluster" {
 		root += "/namespaces/{namespace}"
 	}
-	name := "{name}"
-	if kind.Resource == "app" && kind.Kind == "Settings" {
-		name = "instance"
-	}
-	return root + "/" + kind.Resource + "/" + name
+	return root + "/" + kind.Resource + "/" + itemName(kind)
 }
 
 func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion) []manifestEndpoint {
@@ -265,7 +360,7 @@ func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.ManifestVer
 				operations = []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationCreate, sdkapp.AdmissionOperationUpdate, sdkapp.AdmissionOperationDelete, sdkapp.AdmissionOperationConnect}
 			}
 			for _, operation := range slices.Compact(slices.Sorted(slices.Values(operations))) {
-				endpoint := manifestEndpoint{Method: "RPC", Path: kind.Kind + " · " + string(operation), Category: "Admission"}
+				endpoint := manifestEndpoint{Method: "RPC", Path: kind.Kind + " · " + string(operation), Category: "Admission", Resource: kind.Resource}
 				if operation == sdkapp.AdmissionOperationConnect {
 					endpoint.Reason = "CONNECT admission is not supported by the plugin protocol."
 				} else {
@@ -290,7 +385,7 @@ func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.ManifestVer
 				}
 			}
 			object := manifestObject(api.Group, sourceVersion, kind)
-			endpoints = append(endpoints, manifestEndpoint{Method: "RPC", Path: kind.Kind + " → " + version.Name, Category: "Conversion", Tester: "conversion", Request: map[string]any{"target": gvk{Group: api.Group, Version: version.Name, Kind: kind.Kind}, "objects": []any{object}}})
+			endpoints = append(endpoints, manifestEndpoint{Method: "RPC", Path: kind.Kind + " → " + version.Name, Category: "Conversion", Resource: kind.Resource, Tester: "conversion", Request: map[string]any{"target": gvk{Group: api.Group, Version: version.Name, Kind: kind.Kind}, "objects": []any{object}}})
 		}
 	}
 	return endpoints

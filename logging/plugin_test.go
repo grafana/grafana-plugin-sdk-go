@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"os"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,20 +19,70 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
+// Run a fresh process so the handshake and environment are in place before
+// package initialization, including for loggers created before plugin.Run.
+func TestStderrDefaults(t *testing.T) {
+	if os.Args[len(os.Args)-1] == "log-child" {
+		DefaultLogger.Debug("early")
+		New().Debug("new")
+		DefaultLogger.Info("ready", "pluginId", "example")
+		New().Info("started")
+		return
+	}
+
+	exe, err := os.Executable()
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		name, cookie, level string
+		plugin, debug       bool
+	}{
+		{"direct", "", "", false, false},
+		{"wrong cookie", "other", "", false, false},
+		{"go-plugin", "datasource", "", true, true},
+		{"direct debug", "", "debug", false, true},
+		{"go-plugin info", "datasource", "info", true, false},
+		{"direct invalid level", "", "off", false, false},
+		{"go-plugin invalid level", "datasource", "off", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stderr bytes.Buffer
+			cmd := exec.Command(exe, "-test.run=^TestStderrDefaults$", "--", "log-child")
+			cmd.Env = append(cmd.Environ(), settings.GoPluginCookieKey+"="+tc.cookie, env.LogLevel+"="+tc.level)
+			cmd.Stderr = &stderr
+			require.NoError(t, cmd.Run(), stderr.String())
+			lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+			messages := []string{"ready", "started"}
+			if tc.debug {
+				messages = append([]string{"early", "new"}, messages...)
+			}
+			require.Len(t, lines, len(messages))
+			for i, msg := range messages {
+				if tc.plugin {
+					var record map[string]any
+					require.NoError(t, json.Unmarshal([]byte(lines[i]), &record))
+					require.Equal(t, msg, record["@message"])
+					require.Contains(t, record, "@level")
+					require.Contains(t, record, "@timestamp")
+				} else {
+					require.Contains(t, lines[i], " msg="+msg)
+					require.Contains(t, lines[i], " level=")
+				}
+			}
+		})
+	}
+}
+
 func TestLevelFromEnv(t *testing.T) {
 	tests := []struct {
 		env  string
 		want Level
 	}{
-		{env: "", want: slog.LevelDebug},
 		{env: "trace", want: LevelTrace},
 		{env: "debug", want: slog.LevelDebug},
 		{env: "info", want: slog.LevelInfo},
 		{env: "warn", want: slog.LevelWarn},
 		{env: " WARN ", want: slog.LevelWarn},
 		{env: "error", want: slog.LevelError},
-		{env: "off", want: slog.LevelDebug},
-		{env: "verbose", want: slog.LevelDebug},
 	}
 	for _, tc := range tests {
 		t.Run("env="+tc.env, func(t *testing.T) {

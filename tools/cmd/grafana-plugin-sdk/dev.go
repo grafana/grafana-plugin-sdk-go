@@ -21,6 +21,7 @@ const (
 	devPluginAdminAddressFlag = "plugin-admin-address"
 	devRunFlag                = "run"
 	devRequestsFlag           = "requests"
+	devResourcesFlag          = "resources"
 	devManifestFlag           = "manifest"
 )
 
@@ -36,14 +37,21 @@ and starts it with that environment, and stops it on exit. Arguments after --
 are passed to the plugin. --run is relative to the directory dev was started
 from, also under go -C.
 
-The page can load requests from files in --requests, one subdirectory for
-each kind: token, health, query, route, admission and conversion. Their JSON
-string values can use the environment, as ${{ .Env.API_KEY }}, which dev fills
-in when it sends the request. --requests is relative to the same directory.
+dev answers the HTTP requests Grafana would pass to the plugin, at
+/apis/{group}/{version}/…, as Grafana would: a health check, a query or a
+route on an object reads the object from --resources, one JSON file for each,
+at <group>/namespaces/<namespace>/<resource>/<name>.json. A name can end in
+~<variant>, so a kind with one fixed name can have several objects to try; the
+plugin gets the name without it. dev never stores objects.
 
-The capabilities panel reads --manifest (src/plugin.api.json by default), relative
-to the same directory. It opens request editors for plugin endpoints; CRUD requires
-an external API server.
+The page can load requests from files in --requests, one subdirectory for
+each kind: token, http, admission and conversion. Their JSON string values can
+use the environment, as ${{ .Env.API_KEY }}, which dev fills in when it sends
+the request. --requests and --resources are relative to the same directory.
+
+dev reads the plugin's APIs from --manifest, relative to the same directory, and
+the capabilities panel lists them. The default is src/plugin.api.json, or, if
+that does not exist, plugin.api.json in the --run package.
 
 dev listens on localhost only, and the plugin skips authentication: the access
 token is built from claims you edit in the page.`,
@@ -62,12 +70,13 @@ token is built from claims you edit in the page.`,
 }
 
 func setupDevCmd() {
-	devCmd.Flags().String(devManifestFlag, "src/plugin.api.json", "Plugin manifest displayed in the capabilities UI")
+	devCmd.Flags().String(devManifestFlag, "src/plugin.api.json", "Plugin manifest, the plugin's APIs. Without it, src/plugin.api.json, or plugin.api.json in the --run package")
 	devCmd.Flags().String(devAddressFlag, devserver.DefaultAddress, "Address the dev server listens on (localhost only)")
 	devCmd.Flags().String(devPluginAddressFlag, devserver.DefaultPluginAddress, "The plugin's gRPC address, its GF_PLUGIN_SERVER_ADDRESS (localhost only)")
 	devCmd.Flags().String(devPluginAdminAddressFlag, devserver.DefaultPluginAdminAddress, "The plugin's admin address, its GF_PLUGIN_ADMIN_ADDRESS")
 	devCmd.Flags().String(devRunFlag, "", "Build and run this main package as the plugin, such as ./pkg")
 	devCmd.Flags().String(devRequestsFlag, devserver.DefaultRequestsDir, "Directory of request files for the page")
+	devCmd.Flags().String(devResourcesFlag, devserver.DefaultResourcesDir, "Directory of saved resources, the objects requests read")
 }
 
 func runDev(cmd *cobra.Command, args []string) error {
@@ -101,15 +110,20 @@ func runDev(cmd *cobra.Command, args []string) error {
 	if !filepath.IsAbs(requestsDir) {
 		requestsDir = filepath.Join(dir, requestsDir)
 	}
+	resourcesDir, err := cmd.Flags().GetString(devResourcesFlag)
+	if err != nil {
+		return err
+	}
+	if !filepath.IsAbs(resourcesDir) {
+		resourcesDir = filepath.Join(dir, resourcesDir)
+	}
 
 	manifestFile, err := cmd.Flags().GetString(devManifestFlag)
 	if err != nil {
 		return err
 	}
-	if !filepath.IsAbs(manifestFile) {
-		manifestFile = filepath.Join(dir, manifestFile)
-	}
-	server, err := devserver.New(pluginAddress, devserver.WithRequestsDir(requestsDir), devserver.WithManifestFile(manifestFile))
+	manifestFile = resolveManifest(dir, manifestFile, cmd.Flags().Changed(devManifestFlag), runPackage)
+	server, err := devserver.New(pluginAddress, devserver.WithPluginAdminAddress(adminAddress), devserver.WithRequestsDir(requestsDir), devserver.WithResourcesDir(resourcesDir), devserver.WithManifestFile(manifestFile))
 	if err != nil {
 		return err
 	}
@@ -118,7 +132,8 @@ func runDev(cmd *cobra.Command, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	fmt.Printf("Request files: %s\n", describeRequestsDir(requestsDir))
+	fmt.Printf("Plugin manifest: %s\nRequest files: %s\nSaved resources: %s\n",
+		describeManifest(manifestFile), describeRequestsDir(requestsDir), describeRequestsDir(resourcesDir))
 	if runPackage == "" {
 		fmt.Print(devInstructions(address, pluginAddress, adminAddress))
 		return server.Run(ctx, address)
@@ -128,6 +143,39 @@ func runDev(cmd *cobra.Command, args []string) error {
 	fmt.Printf("Dev server: http://%s\n\nRunning %s in %s with:\n\n  %s\n\n", address, runPackage, dir, strings.Join(env, "\n  "))
 	plugin := devserver.PluginProcess{Package: runPackage, Dir: dir, Args: args, Env: env, Stdout: os.Stdout, Stderr: os.Stderr}
 	return runTogether(ctx, func(ctx context.Context) error { return server.Run(ctx, address) }, plugin.Run)
+}
+
+// resolveManifest returns the plugin manifest to read, as an absolute path. A relative file is
+// relative to dir. When --manifest is not set and its default, src/plugin.api.json, does not
+// exist, it is plugin.api.json in the --run package, if that exists, as in a backend-only plugin.
+func resolveManifest(dir, file string, set bool, runPackage string) string {
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(dir, file)
+	}
+	if set || runPackage == "" || fileExists(file) {
+		return file
+	}
+	pkg := runPackage
+	if !filepath.IsAbs(pkg) {
+		pkg = filepath.Join(dir, pkg)
+	}
+	if candidate := filepath.Join(pkg, "plugin.api.json"); fileExists(candidate) {
+		return candidate
+	}
+	return file
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// describeManifest names file, and says if it does not exist.
+func describeManifest(file string) string {
+	if !fileExists(file) {
+		return file + " (none: set --manifest)"
+	}
+	return file
 }
 
 // describeRequestsDir names dir, and says if it does not exist.

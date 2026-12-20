@@ -111,7 +111,7 @@ these packages, including in generated code:
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers in `Configure`, then call `plugin.Run(Configure)`. |
 | `app.SpecificConfig`, settings read with `os.Getenv` | The config struct `Configure` takes (see [Process settings](#process-settings)). |
 | `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
-| `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
+| `plugin.NewLogger` | Removed. The default logger writes plugin JSON under go-plugin and slog text otherwise. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
 | `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from shared settings. Use `otel.Tracer(name)`. |
 | `k8s.SetTracer`, `operator.SetTracer` | Removed. Use `otel.Tracer(name)`. |

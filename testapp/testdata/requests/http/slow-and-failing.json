@@ -1,0 +1,13 @@
+{
+  "method": "POST",
+  "path": "/apis/testapp-app.datasource.grafana.app/v0alpha1/namespaces/default/datasources/ds1/query",
+  "body": {
+    "from": "now-6h",
+    "to": "now",
+    "queries": [
+      {"refId": "slow", "chunks": 8, "rows": 5, "delayMs": 600},
+      {"refId": "fails", "chunks": 3, "rows": 2, "delayMs": 700, "error": "the upstream timed out"},
+      {"refId": "invalid", "chunks": 0}
+    ]
+  }
+}

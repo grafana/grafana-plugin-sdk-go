@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { CallResult, streamCall } from './api';
+import { CallInfo, CallResult, streamCall } from './api';
 
 // Token is the access token to send with each call: its claims, or null to send
 // none. ok is false while the claims do not parse.
@@ -29,6 +29,7 @@ export function useCall() {
 // result once the call ends. A new call, or cancel, stops the one before.
 export function useStream<C>(path: string) {
   const [chunks, setChunks] = useState<{ elapsedMs: number; chunk: C }[]>([]);
+  const [call, setCall] = useState<CallInfo>();
   const [result, setResult] = useState<CallResult>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,7 @@ export function useStream<C>(path: string) {
       const ctl = new AbortController();
       current.current = ctl;
       setChunks([]);
+      setCall(undefined);
       setResult(undefined);
       setError(undefined);
       setBusy(true);
@@ -54,7 +56,9 @@ export function useStream<C>(path: string) {
             if (ctl.signal.aborted) {
               return;
             }
-            if (e.result) {
+            if (e.call) {
+              setCall(e.call);
+            } else if (e.result) {
               setResult(e.result);
             } else if (e.chunk !== undefined) {
               const chunk = e.chunk;
@@ -77,7 +81,7 @@ export function useStream<C>(path: string) {
   );
   const cancel = useCallback(() => current.current?.abort(), []);
   useEffect(() => () => current.current?.abort(), []);
-  return { chunks, result, error, busy, startedAt, run, cancel };
+  return { chunks, call, result, error, busy, startedAt, run, cancel };
 }
 
 // Elapsed shows the time since start, updated while it runs.

@@ -14,6 +14,23 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
+func TestServedVersionsPreferredInMiddle(t *testing.T) {
+	manifest := &sdkapp.GroupDefinition{
+		Group:            "example.ext.grafana.app",
+		PreferredVersion: "v2",
+		Versions: []sdkapp.ManifestVersion{
+			{Name: "v1", Served: true},
+			{Name: "v2", Served: true},
+			{Name: "v3", Served: true},
+			{Name: "v4"},
+		},
+	}
+	require.Equal(t, []string{"v2", "v1", "v3"}, ServedVersions(manifest))
+	doc, err := Build(manifest, "", BuildOptions{})
+	require.NoError(t, err)
+	require.Equal(t, "example.ext.grafana.app/v2", doc.Info.Title)
+}
+
 func TestBuildMatchesGrafana(t *testing.T) {
 	for _, name := range []string{"testapp", "cluster", "dashboard"} {
 		t.Run(name, func(t *testing.T) {

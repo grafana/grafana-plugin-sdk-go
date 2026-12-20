@@ -1,0 +1,6 @@
+{
+  "apiVersion": "testapp-app/v1",
+  "kind": "Settings",
+  "metadata": {"name": "instance", "namespace": "default", "resourceVersion": "2"},
+  "spec": {"endpoint": "https://example.com", "retries": -1}
+}

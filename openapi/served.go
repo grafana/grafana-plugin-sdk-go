@@ -56,7 +56,8 @@ func ServedVersions(manifest *sdkapp.GroupDefinition) []string {
 		}
 	}
 	if i := slices.Index(versions, manifest.PreferredVersion); i > 0 {
-		versions = append([]string{versions[i]}, append(versions[:i], versions[i+1:]...)...)
+		copy(versions[1:i+1], versions[:i])
+		versions[0] = manifest.PreferredVersion
 	}
 	return versions
 }
@@ -67,9 +68,7 @@ func ServedVersions(manifest *sdkapp.GroupDefinition) []string {
 // are included regardless of deployment feature flags. No server is started.
 // The input manifest is not modified.
 func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
-	if opts.ReportRouteProblem != nil {
-		manifest = normalizePartialManifest(manifest)
-	}
+	manifest = normalizeServedManifest(manifest)
 	if err := validateServedManifest(manifest); err != nil {
 		return nil, err
 	}
@@ -90,7 +89,10 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 			break
 		}
 	}
-	// Copy the version before changing paths, operation parameters or schema extensions.
+	// Check IDs before the JSON copy can omit an empty operation.
+	if err := checkOperationIDs(&v, opts.ReportRouteProblem); err != nil {
+		return nil, err
+	}
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return nil, err
@@ -99,7 +101,6 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if err = json.Unmarshal(raw, &v); err != nil {
 		return nil, err
 	}
-	manifestutil.NormalizeRoutes(&v)
 	raw, err = servedContracts.ReadFile("contracts/contracts.json")
 	if err != nil {
 		return nil, err
@@ -125,7 +126,10 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 		doc.Paths.Paths[root+"/"] = contracts["cluster"].Paths["/"]
 	}
 	for _, kind := range v.Kinds {
-		if isPluginSettings(kind) {
+		if isAppSettings(kind) {
+			continue
+		}
+		if isDataSource(kind) {
 			if err := addPluginSettings(doc, root, manifest.Group, version, kind); err != nil {
 				return nil, err
 			}
@@ -140,11 +144,36 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	for name, s := range v.OpenAPI.Components.Schemas {
 		doc.Components.Schemas[name] = &s
 	}
+	// Route components can override kind schemas. The app settings contract
+	// owns its schemas, so apply it after the route components.
+	for _, kind := range v.Kinds {
+		if !isAppSettings(kind) {
+			continue
+		}
+		if err := addPluginSettings(doc, root, manifest.Group, version, kind); err != nil {
+			return nil, err
+		}
+		if err := addKindHealth(doc, root, manifest.Group, version, kind); err != nil {
+			return nil, err
+		}
+	}
 	doc.Components.Responses = v.OpenAPI.Components.Responses
 	doc.Components.Examples = v.OpenAPI.Components.Examples
 	if err := addCustomRoutesPartial(doc, root, v, opts.ReportRouteProblem); err != nil {
 		return nil, err
 	}
+	addGenericModelKinds(doc, manifest)
+	raw, err = json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = openapi3.NewLoader().LoadFromData(raw); err != nil {
+		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
+	}
+	return doc, nil
+}
+
+func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkapp.GroupDefinition) {
 	// Generic models carry the GVKs of every served version, as in Grafana's scheme.
 	for _, suffix := range []string{"", "List"} {
 		if generic := doc.Components.Schemas["k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"+suffix]; generic != nil {
@@ -160,14 +189,50 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 			generic.AddExtension("x-kubernetes-group-version-kind", gvks)
 		}
 	}
-	raw, err = json.Marshal(doc)
-	if err != nil {
-		return nil, err
+}
+
+func normalizeServedManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefinition {
+	if manifest == nil {
+		return nil
 	}
-	if _, err = openapi3.NewLoader().LoadFromData(raw); err != nil {
-		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
+	copy := *manifest
+	copy.Versions = slices.Clone(manifest.Versions)
+	for i := range copy.Versions {
+		copy.Versions[i].Kinds = slices.Clone(copy.Versions[i].Kinds)
+		manifestutil.NormalizeRoutes(&copy.Versions[i])
 	}
-	return doc, nil
+	return &copy
+}
+
+// NormalizeRoutes gives the selected version its own path map. Only update
+// the method pointers on the copied path, since operations are still shared.
+func checkOperationIDs(v *sdkapp.ManifestVersion, report func(routes.Problem)) error {
+	for _, path := range slices.Sorted(maps.Keys(v.OpenAPI.Paths)) {
+		props := v.OpenAPI.Paths[path]
+		changed := false
+		slots := manifestutil.OperationSlots(&props)
+		for _, method := range slices.Sorted(maps.Keys(slots)) {
+			if op := *slots[method]; op == nil || strings.TrimSpace(op.OperationId) != "" {
+				continue
+			}
+			problem := routes.Problem{Version: v.Name, Path: path, Method: method, Reason: "custom route must declare an operationId"}
+			if report == nil {
+				return problem
+			}
+			report(problem)
+			*slots[method] = nil
+			changed = true
+		}
+		if !changed {
+			continue
+		}
+		if len(routes.Operations(&props)) == 0 {
+			delete(v.OpenAPI.Paths, path)
+		} else {
+			v.OpenAPI.Paths[path] = props
+		}
+	}
+	return nil
 }
 
 func validateServedManifest(manifest *sdkapp.GroupDefinition) error {
@@ -401,8 +466,13 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.ManifestVersion) 
 		if settings {
 			route.SpecPath = strings.Replace(route.SpecPath, "app/{name}/", "app/instance/", 1)
 			props.Parameters = withoutNameParameter(props.Parameters)
+			addSettingsPathParameters(route.SpecPath, &props)
 			if strings.HasPrefix(route.Subresource, "resources/") {
-				delete(doc.Paths.Paths, root+"/namespaces/{namespace}/app/instance/resources")
+				// A backend can declare both /resources and a catch-all under it.
+				base := root + "/namespaces/{namespace}/app/instance/resources"
+				if p := doc.Paths.Paths[base]; p != nil && p.Get != nil && p.Get.OperationId == "getSettingsResources" {
+					delete(doc.Paths.Paths, base)
+				}
 			}
 		}
 		if route.Kind != nil && route.Subresource == "health" && (route.Kind.Health != nil || doc.Paths.Paths[root+"/"+route.SpecPath] != nil) {

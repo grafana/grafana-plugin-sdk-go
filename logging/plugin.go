@@ -18,14 +18,18 @@ const LevelTrace Level = settings.LevelTrace
 // pluginTimeFormat is the only @timestamp layout go-plugin parses: it logs a line with any other layout as raw text, at debug.
 const pluginTimeFormat = "2006-01-02T15:04:05.000000Z07:00"
 
-func newDefaultLogger() *SLogLogger {
-	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: settings.DefaultLogLevel()}))
+func newStderrLogger(level slog.Leveler) *SLogLogger {
+	opts := &slog.HandlerOptions{Level: level}
+	if settings.LaunchedByGoPlugin() {
+		return NewSLogLogger(NewPluginHandler(os.Stderr, opts))
+	}
+	return NewSLogLogger(slog.NewTextHandler(os.Stderr, opts))
 }
 
-// New returns a logger that writes FormatPlugin to stderr. It captures the current
-// launch level or, outside plugin.Run, GF_PLUGIN_LOG_LEVEL. The fallback is debug.
+// New returns a stderr logger with the same format as the built-in logger.
+// It captures the current launch level or, outside plugin.Run, GF_PLUGIN_LOG_LEVEL.
 func New() *SLogLogger {
-	return NewSLogLogger(NewPluginHandler(os.Stderr, &slog.HandlerOptions{Level: settings.LoggerLevel()}))
+	return newStderrLogger(settings.LoggerLevel())
 }
 
 // NewPluginHandler returns a slog.Handler that writes FormatPlugin to w.
