@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
@@ -73,6 +74,28 @@ func (l *loader) instanceSettings(path string) settings.InstanceSettings {
 		l.errs = append(l.errs, fmt.Errorf("%s.idle_timeout must not be negative", path))
 	}
 	return limits
+}
+
+// instanceKey checks a flat key for a resource that ManageInstances names later, such as
+// GF_PLUGIN_INSTANCES_TODOS_TODO_EXT_GRAFANA_APP_CAPACITY. The resource cannot be split
+// from the key before then, so only the setting it ends with and its value are checked.
+func (l *loader) instanceKey(key string, p property) {
+	rest := strings.TrimPrefix(key, env.PluginPrefix+"INSTANCES_")
+	for field := range reflect.TypeFor[settings.InstanceSettings]().Fields() {
+		resource, ok := strings.CutSuffix(rest, "_"+strings.ToUpper(snake(field.Name)))
+		if !ok || resource == "" {
+			continue
+		}
+		v := reflect.New(field.Type.Elem()).Elem()
+		switch {
+		case !assign(v, p.value):
+			l.errs = append(l.errs, fmt.Errorf("%s (%s): expected %s", p.label(key), p.source, v.Type()))
+		case v.CanInt() && v.Int() < 0:
+			l.errs = append(l.errs, fmt.Errorf("%s (%s) must not be negative", p.label(key), p.source))
+		}
+		return
+	}
+	l.errs = append(l.errs, fmt.Errorf("unknown setting %s (%s)", p.label(key), p.source))
 }
 
 // Instances also handles resources first named by ManageInstances. In that

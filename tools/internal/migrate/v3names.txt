@@ -436,6 +436,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/env
 	OpenFeatureProviderType
 	OpenFeatureProviderURL
 	PluginPrefix
+	PluginTarget
 	PluginVersion
 	ProfilerDeprecated
 	ProfilerPortDeprecated

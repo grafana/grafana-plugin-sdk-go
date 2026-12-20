@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +37,8 @@ func snake(name string) string {
 	}
 	return b.String()
 }
+
+var configName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 var envKeyReplacer = strings.NewReplacer(".", "_", "-", "_")
 
@@ -79,6 +82,12 @@ func (l *loader) section(path string, v reflect.Value) {
 	for i := range v.NumField() {
 		field := v.Type().Field(i)
 		name, opts, _ := strings.Cut(field.Tag.Get("config"), ",")
+		dest := v.Field(i)
+		if name == "" && field.Anonymous && dest.Kind() == reflect.Struct && !dest.Addr().Type().Implements(textType) {
+			// Promote the fields of an embedded struct, as encoding/json does.
+			l.section(path, dest)
+			continue
+		}
 		if !field.IsExported() || name == "-" {
 			continue
 		}
@@ -86,7 +95,11 @@ func (l *loader) section(path string, v reflect.Value) {
 			name = snake(field.Name)
 		}
 		key := path + "." + name
-		dest := v.Field(i)
+		if !configName.MatchString(name) {
+			// INI keys and variable names must agree, as in max_days and GF_PLUGIN_APP_MAX_DAYS.
+			l.errs = append(l.errs, fmt.Errorf("%s: a config name uses only lowercase letters, digits and underscores", key))
+			continue
+		}
 		switch {
 		case dest.Type() == sectionType:
 			if l.template != nil {
@@ -107,9 +120,16 @@ func (l *loader) section(path string, v reflect.Value) {
 				k, err := l.template.Section(path).NewKey(name, value)
 				if err != nil {
 					l.errs = append(l.errs, err)
-				} else if required {
-					k.Comment = "Required"
+					continue
 				}
+				var notes []string
+				if required {
+					notes = append(notes, "Required")
+				}
+				if names := field.Tag.Get("legacyEnvVar"); names != "" {
+					notes = append(notes, "Also read from "+names)
+				}
+				k.Comment = strings.Join(notes, ". ")
 				continue
 			}
 			l.scalar(key, dest, field.Tag, required)
@@ -130,6 +150,9 @@ func (l *loader) dynamic(path string, dest reflect.Value) {
 
 func (l *loader) scalar(key string, dest reflect.Value, tag reflect.StructTag, required bool) {
 	p, ok := l.resolve(key, variable(key))
+	if names, found := tag.Lookup("legacyEnvVar"); found {
+		p, ok = l.legacyEnvVar(key, names, p, ok)
+	}
 	if !ok {
 		p.value, ok = tag.Lookup("default")
 		p.source = "default"
@@ -150,6 +173,39 @@ func (l *loader) scalar(key string, dest reflect.Value, tag reflect.StructTag, r
 	} else if ok && !assign(dest, p.value) {
 		l.errs = append(l.errs, fmt.Errorf("%s (%s): expected %s", key, p.source, dest.Type()))
 	}
+}
+
+var legacyEnvVarName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// legacyEnvVar reads the legacy variables a field lists in its legacyEnvVar tag, such as
+// legacyEnvVar:"AI_GATEWAY_URL", for a plugin that read the field from them before.
+// They rank as environment variables below the field's own names: they override
+// the file and command-line defaults, but not GF_PLUGIN_APP_ names or cfg: properties.
+func (l *loader) legacyEnvVar(key, names string, p property, ok bool) (property, bool) {
+	var legacy *property
+	for name := range strings.SplitSeq(names, ",") {
+		name = strings.TrimSpace(name)
+		if !legacyEnvVarName.MatchString(name) || strings.HasPrefix(name, env.PluginPrefix) {
+			l.errs = append(l.errs, fmt.Errorf("%s: invalid legacy variable %q", key, name))
+			continue
+		}
+		if other, taken := l.names[name]; taken {
+			l.errs = append(l.errs, fmt.Errorf("%s and %s both map to %s", other, key, name))
+			continue
+		}
+		l.names[name] = key
+		if legacy != nil || ok && (p.env || p.priority == commandOverride) {
+			continue
+		}
+		if value, present := l.lookup(name); present && value != "" {
+			legacy = &property{value: value, source: name, env: true}
+			l.legacy = append(l.legacy, [2]string{name, key})
+		}
+	}
+	if legacy != nil {
+		return *legacy, true
+	}
+	return p, ok
 }
 
 func supported(v reflect.Value) bool {

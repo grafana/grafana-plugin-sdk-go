@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -96,10 +98,99 @@ func TestErrors(t *testing.T) {
 	require.ErrorContains(t, err, "invalid INI")
 	require.NotContains(t, err.Error(), "sensitive")
 	_, _, err = Load[struct {
-		A string `config:"a-b"`
-		B string `config:"a_b"`
+		A  struct{ B string }
+		AB string `config:"a_b"`
 	}](inputs(t, "", nil))
 	require.ErrorContains(t, err, "both map to GF_PLUGIN_APP_A_B")
+}
+
+func TestConfigNames(t *testing.T) {
+	for _, name := range []string{"max-days", "MaxDays", "max.days", "1st"} {
+		t.Run(name, func(t *testing.T) {
+			field := reflect.StructField{Name: "F", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`config:"` + name + `"`)}
+			dst := reflect.New(reflect.StructOf([]reflect.StructField{field}))
+			l := loader{values: map[string]property{}, lookup: func(string) (string, bool) { return "", false }, names: map[string]string{}}
+			l.decode(dst.Interface())
+			require.ErrorContains(t, errors.Join(l.errs...), "app."+name+": a config name uses only lowercase letters, digits and underscores")
+		})
+	}
+}
+
+type embeddedRegion struct {
+	Region string `default:"us"`
+}
+
+type Shared struct {
+	Zone string
+}
+
+type embedding struct {
+	embeddedRegion
+	Shared
+	Named Shared `config:"named"`
+	Name  string
+}
+
+func TestEmbeddedStructs(t *testing.T) {
+	cfg, _, err := Load[embedding](inputs(t, "[app]\nregion = eu\nzone = a\nname = x\n[app.named]\nzone = b\n", nil))
+	require.NoError(t, err)
+	require.Equal(t, "eu", cfg.Region)
+	require.Equal(t, "a", cfg.Zone)
+	require.Equal(t, "b", cfg.Named.Zone)
+	require.Equal(t, "x", cfg.Name)
+
+	vars := map[string]string{"GF_PLUGIN_APP_REGION": "ap"}
+	cfg, _, err = Load[embedding](inputs(t, "", vars))
+	require.NoError(t, err)
+	require.Equal(t, "ap", cfg.Region)
+
+	_, _, err = Load[embedding](inputs(t, "[app.shared]\nzone = a\n", nil))
+	require.ErrorContains(t, err, "unknown setting app.shared.zone")
+
+	var b bytes.Buffer
+	require.NoError(t, Defaults[embedding](&b))
+	require.Contains(t, b.String(), "region = us")
+	require.NotContains(t, b.String(), "[app.shared]")
+
+	_, _, err = Load[struct {
+		Shared
+		Zone string
+	}](inputs(t, "", nil))
+	require.ErrorContains(t, err, "app.zone and app.zone both map to GF_PLUGIN_APP_ZONE")
+}
+
+func TestUnknownFlatKeys(t *testing.T) {
+	load := func(t *testing.T, file string) error {
+		t.Helper()
+		s := inputs(t, file, map[string]string{env.AppConfigPrefix + "URL": "x"})
+		s.PluginID = "example-app"
+		_, _, err := Load[example](s)
+		return err
+	}
+	for _, tc := range []struct{ file, err string }{
+		{"app_urll = sensitive", "unknown setting plugin.example-app.app_urll"},
+		{"app_max-days = 5", "unknown setting plugin.example-app.app_max-days"},
+		{"instances_capacty = 3", "unknown setting plugin.example-app.instances_capacty"},
+		{"instances_widgets_example_app_capacity = lots", "plugin.example-app.instances_widgets_example_app_capacity"},
+		{"instances_widgets_example_app_ttl = -1s", "plugin.example-app.instances_widgets_example_app_ttl"},
+		{"instances_widgets_example_app_idle_timeout = soon", "plugin.example-app.instances_widgets_example_app_idle_timeout"},
+		{"instances_ttl_capacity_typo = 1", "unknown setting plugin.example-app.instances_ttl_capacity_typo"},
+	} {
+		key, _, _ := strings.Cut(tc.file, " =")
+		t.Run(key, func(t *testing.T) {
+			err := load(t, "[plugin.example-app]\n"+tc.file+"\n")
+			require.ErrorContains(t, err, tc.err)
+			require.NotContains(t, err.Error(), "sensitive")
+		})
+	}
+	t.Run("resource keys are kept for ManageInstances", func(t *testing.T) {
+		s := inputs(t, "[plugin.example-app]\ninstances_widgets_example_app_idle_timeout = 2m\ninstances_widgets_example_app_capacity = 3\n", map[string]string{env.AppConfigPrefix + "URL": "x"})
+		s.PluginID = "example-app"
+		_, shared, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "2m", value(t, shared, env.PluginPrefix+"INSTANCES_WIDGETS_EXAMPLE_APP_IDLE_TIMEOUT"))
+		require.Equal(t, "3", value(t, shared, env.PluginPrefix+"INSTANCES_WIDGETS_EXAMPLE_APP_CAPACITY"))
+	})
 }
 
 func TestDefaults(t *testing.T) {
@@ -247,4 +338,101 @@ func BenchmarkLoad(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+func TestForwardedPluginKeys(t *testing.T) {
+	t.Run("flat keys in a file bind like the variables Grafana forwards", func(t *testing.T) {
+		s := inputs(t, "[plugin.example-app]\napp_url = x\nprofiling_enabled = true\nprofiling_port = 7070\ntarget = worker\n", nil)
+		s.PluginID = "example-app"
+		_, shared, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "true", value(t, shared, env.ProfilingEnabled))
+		require.Equal(t, "7070", value(t, shared, env.ProfilingPort))
+		require.Equal(t, "worker", value(t, shared, env.AppTarget))
+	})
+	t.Run("flat keys in a file are checked", func(t *testing.T) {
+		s := inputs(t, "[plugin.example-app]\napp_url = x\nprofiling_enabled = bogus\n", nil)
+		s.PluginID = "example-app"
+		_, _, err := Load[example](s)
+		require.ErrorContains(t, err, "profiling.enabled")
+	})
+	t.Run("target forwarded by Grafana", func(t *testing.T) {
+		vars := map[string]string{env.AppConfigPrefix + "URL": "x", env.PluginTarget: "worker"}
+		s := inputs(t, "", vars)
+		_, shared, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "worker", value(t, shared, env.AppTarget))
+		vars[env.AppTarget] = "reconciler"
+		_, shared, err = Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, "reconciler", value(t, shared, env.AppTarget))
+	})
+}
+
+// value returns the shared setting name, failing the test if it is unset.
+func value(t *testing.T, shared *settings.Snapshot, name string) string {
+	t.Helper()
+	v := shared.Values[name]
+	require.NotNil(t, v, name)
+	return *v
+}
+
+type legacyConfig struct {
+	Gateway struct {
+		URL     string        `legacyEnvVar:"AI_GATEWAY_URL, OLD_GATEWAY_URL"`
+		Timeout time.Duration `default:"30s" legacyEnvVar:"AI_GATEWAY_TIMEOUT"`
+	}
+}
+
+func TestLegacyEnv(t *testing.T) {
+	load := func(t *testing.T, ini string, vars map[string]string, args ...string) legacyConfig {
+		t.Helper()
+		cfg, _, err := Load[legacyConfig](inputs(t, ini, vars, args...))
+		require.NoError(t, err)
+		return cfg
+	}
+	t.Run("reads the legacy names in order", func(t *testing.T) {
+		cfg := load(t, "", map[string]string{"OLD_GATEWAY_URL": "old", "AI_GATEWAY_TIMEOUT": "5s"})
+		require.Equal(t, "old", cfg.Gateway.URL)
+		require.Equal(t, 5*time.Second, cfg.Gateway.Timeout)
+		cfg = load(t, "", map[string]string{"OLD_GATEWAY_URL": "old", "AI_GATEWAY_URL": "ai"})
+		require.Equal(t, "ai", cfg.Gateway.URL)
+	})
+	t.Run("ranks below the field's own variable and cfg properties, above the file", func(t *testing.T) {
+		vars := map[string]string{"AI_GATEWAY_URL": "legacy"}
+		require.Equal(t, "legacy", load(t, "[app.gateway]\nurl = file\n", vars).Gateway.URL)
+		vars["GF_PLUGIN_APP_GATEWAY_URL"] = "current"
+		require.Equal(t, "current", load(t, "", vars).Gateway.URL)
+		delete(vars, "GF_PLUGIN_APP_GATEWAY_URL")
+		require.Equal(t, "flag", load(t, "", vars, "cfg:app.gateway.url=flag").Gateway.URL)
+		require.Equal(t, "legacy", load(t, "", vars, "cfg:default.app.gateway.url=low").Gateway.URL)
+	})
+	t.Run("rejects names that collide or are not variable names", func(t *testing.T) {
+		type collide struct {
+			A string `legacyEnvVar:"SAME"`
+			B string `legacyEnvVar:"SAME"`
+		}
+		_, _, err := Load[collide](inputs(t, "", nil))
+		require.ErrorContains(t, err, "both map to SAME")
+		type sdk struct {
+			A string `legacyEnvVar:"GF_PLUGIN_LOG_LEVEL"`
+		}
+		_, _, err = Load[sdk](inputs(t, "", nil))
+		require.ErrorContains(t, err, "invalid legacy variable")
+		type shared struct {
+			A string `legacyEnvVar:"GF_API_ACCESS_ROUTER_URL"`
+		}
+		_, _, err = Load[shared](inputs(t, "", nil))
+		require.ErrorContains(t, err, "both map to GF_API_ACCESS_ROUTER_URL")
+		type bad struct {
+			A string `legacyEnvVar:"not-a-name"`
+		}
+		_, _, err = Load[bad](inputs(t, "", nil))
+		require.ErrorContains(t, err, "invalid legacy variable")
+	})
+	t.Run("the template names them", func(t *testing.T) {
+		var out bytes.Buffer
+		require.NoError(t, Defaults[legacyConfig](&out))
+		require.Contains(t, out.String(), "Also read from AI_GATEWAY_URL, OLD_GATEWAY_URL")
+	})
 }

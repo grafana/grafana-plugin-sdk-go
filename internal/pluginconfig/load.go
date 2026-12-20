@@ -13,6 +13,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
 type priority int
@@ -27,6 +28,17 @@ type property struct {
 	value, source string
 	priority      priority
 	scoped        bool
+	// env marks a value read from an environment variable.
+	env bool
+	// written is the key as the file or command line wrote it, for a flat key.
+	written string
+}
+
+func (p property) label(key string) string {
+	if p.written != "" {
+		return p.written
+	}
+	return key
 }
 
 // Sources describes the inputs to a single plugin launch.
@@ -82,16 +94,13 @@ func (l *loader) add(section, name string, p property) {
 	key := section + "." + name
 	switch {
 	case l.pluginID != "" && section == scope:
-		// Grafana forwards flat plugin keys as GF_PLUGIN_<KEY>. Match
-		// these against declared fields without guessing word boundaries.
 		p.scoped = true
-		switch {
-		case strings.HasPrefix(name, "app_"), strings.HasPrefix(name, "instances_"):
-			key = env.PluginPrefix + strings.ToUpper(name)
-		case bindings["plugin."+name] != "":
-			key = "plugin." + name
-		case p.priority == fileValue:
+		flat, ok := flatKey(name)
+		if !ok && p.priority == fileValue {
 			return
+		}
+		if ok {
+			key, p.written = flat, key
 		}
 	case l.pluginID != "" && strings.HasPrefix(section, scope+"."):
 		p.scoped = true
@@ -120,11 +129,30 @@ func (l *loader) add(section, name string, p property) {
 	}
 }
 
+// flatKey returns the key of a flat setting under [plugin.<id>]. Grafana forwards such keys
+// as GF_PLUGIN_<KEY>, so they are matched against declared fields and bound settings without
+// guessing word boundaries.
+func flatKey(name string) (string, bool) {
+	forwarded := env.PluginPrefix + strings.ToUpper(name)
+	switch {
+	case strings.HasPrefix(name, "app_"), strings.HasPrefix(name, "instances_"):
+		return forwarded, true
+	case bindings["plugin."+name] != "":
+		return "plugin." + name, true
+	case boundNames[forwarded]:
+		// Such as GF_PLUGIN_PROFILING_ENABLED for profiling_enabled.
+		return forwarded, true
+	}
+	return "", false
+}
+
 func appSection(section string) bool {
 	return section == "app" || strings.HasPrefix(section, "app.")
 }
 
 type loader struct {
+	// legacy holds the legacy variables that set a field, with the field's key.
+	legacy   [][2]string
 	pluginID string
 	template *ini.File
 	values   map[string]property
@@ -151,11 +179,16 @@ func (l *loader) resolve(key, name string) (property, bool) {
 			path := strings.TrimPrefix(key, "plugin.")
 			scoped := variable("plugin." + l.pluginID + "." + path)
 			if value, present := l.lookup(scoped); present && value != "" {
-				return property{value: value, source: scoped}, true
+				return property{value: value, source: scoped, env: true}, true
 			}
 		}
 		if value, present := l.lookup(name); present && value != "" {
-			return property{value: value, source: name}, true
+			return property{value: value, source: name, env: true}, true
+		}
+		if alias := forwarded[name]; alias != "" {
+			if value, present := l.lookup(alias); present && value != "" {
+				return property{value: value, source: alias, env: true}, true
+			}
 		}
 	}
 	return p, ok
@@ -182,18 +215,19 @@ func Load[T any](s Sources) (T, *settings.Snapshot, error) {
 		if p.scoped && strings.HasPrefix(key, env.PluginPrefix+"INSTANCES_") {
 			// A resource's flattened name is only known at registration.
 			if v, ok := l.lookup(key); ok && v != "" && p.priority != commandOverride {
-				p.value = v
+				p.value, p.source = v, key
 			}
+			l.instanceKey(key, p)
 			common.Values[key] = &p.value
 			continue
 		}
-		if p.scoped && p.priority == fileValue && strings.HasPrefix(key, env.AppConfigPrefix) {
-			continue
-		}
-		l.errs = append(l.errs, fmt.Errorf("unknown setting %s (%s)", key, p.source))
+		l.errs = append(l.errs, fmt.Errorf("unknown setting %s (%s)", p.label(key), p.source))
 	}
 	if err := errors.Join(l.errs...); err != nil {
 		return app, nil, err
+	}
+	for _, use := range l.legacy {
+		logging.DefaultLogger.Warn("Deprecated variable sets an application setting", "variable", use[0], "setting", use[1], "use", variable(use[1]))
 	}
 	if v, ok := any(&app).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {

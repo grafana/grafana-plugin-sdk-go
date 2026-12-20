@@ -5,10 +5,10 @@ go 1.27.5
 require (
 	cuelang.org/go v0.11.2
 	github.com/go-jose/go-jose/v4 v4.1.9
-	github.com/grafana/authlib/types v0.0.0-20261211011153-4b874a68d322
+	github.com/grafana/authlib/types v0.0.0-20261219071304-dc464b17feec
 	github.com/grafana/codejen v0.0.4
 	github.com/grafana/cog v0.2.4
-	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-alpha.3.0.20261220054759-29660cfe00ee
+	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-alpha.3.0.20261220064313-1789dd979717
 	github.com/magefile/mage v1.17.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
@@ -65,7 +65,7 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/grafana/authlib v0.0.0-20261211011153-4b874a68d322 // indirect
+	github.com/grafana/authlib v0.0.0-20261219071304-dc464b17feec // indirect
 	github.com/grafana/dskit v0.0.0-20260108123158-1a1acfb6ef2e // indirect
 	github.com/grafana/otel-profiling-go v0.7.0 // indirect
 	github.com/grafana/pyroscope-go/godeltaprof v0.1.12 // indirect

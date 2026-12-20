@@ -241,7 +241,7 @@ func newAppSDKSource() *source {
 		rule(p+"/app.NewAPIServerManifest", ActionManual, "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest.", "#imports"),
 		rule(p+"/app.NewOnDiskManifest", ActionManual, "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest.", "#imports"),
 		rule(p+"/app.ManifestLocation", ActionManual, "Load the whole PluginManifest; per-group manifest wrappers are removed.", "#imports"),
-		rule(p+"/app.SpecificConfig", ActionManual, noApp, "#imports"),
+		rule(p+"/app.SpecificConfig", ActionManual, "Declare the app's process settings in `plugin.config` in plugin.cue, or as a Go struct, and take that type in `Configure`: `plugin.Run(Configure)` loads and validates them first. Settings read with `os.Getenv` move there too, under `GF_PLUGIN_APP_<FIELD_PATH>` names; list the old variable in the field's `legacyEnvVar` tag to keep reading it.", "#process-settings"),
 		rule(p+"/app.ErrNotImplemented", ActionManual, "Removed: leave the handler unset in `RunOpts.Handlers`.", "#what-changes"),
 		rule(p+"/app.GetCRDOpenAPISchema", ActionMissing, noCRDs, "#not-in-v3"),
 		rule(p+"/app.ManifestLocationFilePath", ActionManual, manifestLoc, "#imports"),

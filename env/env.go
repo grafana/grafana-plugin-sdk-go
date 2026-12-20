@@ -63,6 +63,9 @@ const (
 	// The default, "all", starts the declared server and every runner. A comma-separated
 	// list of named targets runs without gRPC. "none" selects only the server.
 	AppTarget = "GF_APP_TARGET"
+	// PluginTarget is plugin.target as Grafana forwards it from target in the
+	// plugin's [plugin.<id>] settings. AppTarget takes precedence.
+	PluginTarget = "GF_PLUGIN_TARGET"
 	// PluginVersion is the plugin's version, used for tracing when the build
 	// info (buildinfo.GetBuildInfo) has none. Set the version in the build info
 	// instead.

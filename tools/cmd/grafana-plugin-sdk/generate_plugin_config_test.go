@@ -96,3 +96,29 @@ func TestPluginConfigInvalidDuration(t *testing.T) {
 		require.Error(t, err)
 	}
 }
+
+func TestPluginConfigLegacyEnv(t *testing.T) {
+	ctx := cuecontext.New()
+	v := ctx.CompileString(`
+ gateway: url: string @legacyEnvVar("AI_GATEWAY_URL", "OLD_GATEWAY_URL")
+ gateway: model: *"small" | string @legacyEnvVar("JOKE_MODEL")
+ retry?: int @legacyEnvVar("RETRY")
+ `)
+	require.NoError(t, v.Err())
+	g, err := generatePluginConfig(v)
+	require.NoError(t, err)
+	var out bytes.Buffer
+	g.writeTo(&out)
+	for _, want := range []string{
+		"Url string `required:\"true\" legacyEnvVar:\"AI_GATEWAY_URL,OLD_GATEWAY_URL\"`",
+		"Model string `default:\"small\" legacyEnvVar:\"JOKE_MODEL\"`",
+		"Retry *int `legacyEnvVar:\"RETRY\"`",
+	} {
+		require.Contains(t, out.String(), want)
+	}
+
+	for _, src := range []string{`url: string @legacyEnvVar()`, `url: string @legacyEnvVar("not-a-name")`} {
+		_, err := generatePluginConfig(ctx.CompileString(src))
+		require.ErrorContains(t, err, "@legacyEnvVar", src)
+	}
+}

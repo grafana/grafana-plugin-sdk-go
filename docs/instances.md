@@ -152,8 +152,10 @@ timeout. The last two sections apply only to `testapp-app`.
 Within each section the usual [source precedence](configuration.md) applies.
 For example, `GF_PLUGIN_INSTANCES_IDLE_TIMEOUT=10m` sets a shared timeout.
 `cfg:plugin.testapp-app.instances.widgets.testapp-app.idle_timeout=0` disables
-idle expiration for this plugin's widgets. Flat resource keys and environment overrides for scopes first identified
-at registration are checked then, after `--config-check`.
+idle expiration for this plugin's widgets. `--config-check` checks that each flat key in
+the file ends in `capacity`, `ttl` or `idle_timeout` and that its value parses. Which
+resource a flat key names, and environment overrides for one resource, are checked
+when `ManageInstances` registers it.
 
 Zero capacity selects 128. Zero TTL or idle timeout disables that expiration.
 Negative values are rejected.

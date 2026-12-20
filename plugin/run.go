@@ -74,7 +74,7 @@ func Run[T any](configure func(T) (RunOpts, error), options ...LaunchOption) err
 	// plugins with hand-written settings or StandardConfig.
 	info, _ := buildinfo.GetBuildInfo()
 	app, common, err := pluginconfig.Load[T](pluginconfig.Sources{
-		PluginID: info.PluginID, File: flag.Lookup("config").Value.String(), Args: flag.Args(),
+		PluginID: info.PluginID, File: configFile(), Args: flag.Args(),
 	})
 	if err != nil || checkMode() {
 		return err

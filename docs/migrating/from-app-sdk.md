@@ -75,6 +75,27 @@ Each app's `PLUGIN_SDK_V3.md` lists every change and names the `v3` commit it bu
 The SDK's [test app](../../testapp) uses each feature of `plugin.Run` once, and always matches
 the current API.
 
+### Process settings
+
+app-sdk apps pass their own settings to the app factory through `app.SpecificConfig`, and often
+read more with `os.Getenv`. In v3 these are the plugin's [process configuration](../configuration.md):
+declare them in `plugin.config` in `plugin.cue`, or as a Go struct, and take that type in
+`Configure`. `plugin.Run` loads them from the `--config` file, `cfg:` properties and the
+environment, applies defaults and `Validate() error`, and calls `Configure` only when they are valid.
+`--config-check` checks them without starting the plugin.
+
+The variable names follow the field path. A field `gateway.url` reads `GF_PLUGIN_APP_GATEWAY_URL`,
+or `GF_PLUGIN_<PLUGIN_ID>_APP_GATEWAY_URL` for one plugin, and `app_gateway_url` under
+`[plugin.<id>]` in Grafana's configuration. To keep reading a variable such as `AI_GATEWAY_URL` while
+deployments move, list it on the field: `legacyEnvVar:"AI_GATEWAY_URL"` in Go, or
+`@legacyEnvVar("AI_GATEWAY_URL")` in `plugin.config`. The SDK logs a warning each time it reads one.
+
+An app that keeps app-sdk can load the same struct with app-sdk's `plugin.RunWithConfig`, which
+passes it to the provider, for example as `app.SpecificConfig`.
+
+Settings that differ per app instance, such as plugin.json `jsonData` read from
+`backend.AppInstanceSettings`, stay in the app's settings resource.
+
 ## Imports
 
 Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v3/` for
@@ -87,7 +108,8 @@ these packages, including in generated code:
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `resourceclient` |
 | `k8s.ParseKubernetesError` | `resourceclient.ParseAPIError` |
-| `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers directly, then call `plugin.Run`. |
+| `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers in `Configure`, then call `plugin.Run(Configure)`. |
+| `app.SpecificConfig`, settings read with `os.Getenv` | The config struct `Configure` takes (see [Process settings](#process-settings)). |
 | `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
