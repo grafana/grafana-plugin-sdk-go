@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/plugintest"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 )
@@ -82,7 +83,7 @@ func TestWidgetRuntimeIdleExpiration(t *testing.T) {
 				t.Setenv(tc.variable, "2s")
 			}
 			synctest.Test(t, func(t *testing.T) {
-				config, err := New()
+				config, err := plugin.ConfigureDefaults(Configure)
 				require.NoError(t, err)
 				before := counterValue(t, "plugins_instance_evictions_total")
 				req := pluginproto.CallRouteRequest_builder{
@@ -110,7 +111,7 @@ func TestWidgetRuntimeIdleExpiration(t *testing.T) {
 }
 
 func TestSettingsBypassWidgetRuntime(t *testing.T) {
-	config, err := New()
+	config, err := plugin.ConfigureDefaults(Configure)
 	require.NoError(t, err)
 	before := counterValue(t, "plugins_instance_evictions_total")
 	req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp-app/v1/namespaces/default/app/instance/resources/test", nil,

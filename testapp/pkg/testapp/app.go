@@ -11,21 +11,11 @@ import (
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
-
-// New constructs the app for in-process tests without launch inputs.
-func New() (plugin.RunOpts, error) {
-	cfg, err := pluginconfig.Defaults[manifestdata.Config]()
-	if err != nil {
-		return plugin.RunOpts{}, err
-	}
-	return Configure(cfg)
-}
 
 // Configure registers handlers, probes and background work.
 // Pass Configure to plugin.Run, which owns the configuration and its cleanup.

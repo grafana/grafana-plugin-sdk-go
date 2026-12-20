@@ -53,7 +53,7 @@ func serve(t *testing.T) clients {
 
 func newConfig(t *testing.T) plugin.RunOpts {
 	t.Helper()
-	config, err := New()
+	config, err := plugin.ConfigureDefaults(Configure)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, config.Close()) })
 	return config
