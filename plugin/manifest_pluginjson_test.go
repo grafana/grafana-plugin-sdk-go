@@ -37,6 +37,7 @@ func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	require.Contains(t, version.OpenAPI.Paths, legacySettingsRoot+"/resources/{path:*}")
 	op := version.OpenAPI.Paths[legacySettingsRoot+"/proxy/upstream/{param1}"].Get
 	require.NotNil(t, op)
+	require.Equal(t, "proxyGetUpstreamId", op.OperationId)
 	target, ok, err := routes.ProxyTargetFromOperation(op)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -80,6 +81,7 @@ func TestLegacyProxyFirstDeclarationWins(t *testing.T) {
  {"path":"foo/:id","method":"POST","url":"https://post.example.com"}]}`))
 	require.NoError(t, err)
 	props := manifest.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/foo/{param1}"]
+	require.Equal(t, "proxyHeadFooId", props.Head.OperationId)
 	target, _, err := routes.ProxyTargetFromOperation(props.Head)
 	require.NoError(t, err)
 	require.Equal(t, "https://second.example.com", target.URL)

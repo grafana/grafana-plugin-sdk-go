@@ -38,6 +38,12 @@ This describes one plugin API group/version. It does not include unrelated
 Grafana API groups or legacy HTTP endpoints. A kind declared with resource `app`
 and kind `Settings` includes the plugin instance settings API described below.
 
+Grafana uses `BuildOptions.LegacyAppSettings` for legacy app settings.
+The SDK fills missing resource and proxy IDs from the subresource, method and
+path. For example, `GET /resources/{path:*}` becomes `resourcesGetPath`.
+Declared IDs take precedence. Trailing slash aliases receive a `TrailingSlash`
+suffix and name collisions receive a numeric suffix in path order.
+
 ## App instance settings
 
 Declare a namespaced kind with **resource `app` and kind `Settings`** to describe

@@ -12,6 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -22,17 +23,17 @@ var legacyMethods = []string{http.MethodGet, http.MethodHead, http.MethodPost, h
 
 func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, error) {
 	paths := make(map[string]spec3.PathProps)
+	declarations := make(map[*spec3.Operation]int)
+	proxyNames := make(map[string]string)
 	if legacy.Backend {
 		for _, suffix := range []string{"/resources", "/resources/{path:*}"} {
 			props := spec3.PathProps{}
 			for _, method := range legacyMethods {
 				operation := legacyOperation("The plugin's resource response")
-				operation.OperationId = "legacyResources" + method
 				if strings.Contains(suffix, "{") {
-					operation.OperationId += "ByPath"
 					operation.Parameters = []*spec3.Parameter{legacyPathParameter("path")}
 				}
-				*legacyOperationSlot(&props, method) = operation
+				*manifestutil.OperationSlots(&props)[method] = operation
 			}
 			paths[legacySettingsRoot+suffix] = props
 		}
@@ -50,14 +51,28 @@ func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, err
 			return nil, fmt.Errorf("plugin.json routes[%d]: %w", i, err)
 		}
 		key := legacySettingsRoot + "/proxy" + path
+		// Routes of the same shape share the first declaration's parameter
+		// names in Grafana, even when later declarations add other methods.
+		if _, exists := proxyNames[key]; !exists {
+			segments := strings.Split(strings.Trim(route.Path, "/"), "/")
+			for n, segment := range segments {
+				if segment == "*" {
+					segments[n] = "segment_" + strconv.Itoa(n)
+					if n == len(segments)-1 {
+						segments[n] = "path"
+					}
+				}
+			}
+			proxyNames[key] = strings.Join(segments, "/")
+		}
 		props := paths[key]
 		for _, method := range methods {
-			slot := legacyOperationSlot(&props, method)
+			slot := manifestutil.OperationSlots(&props)[method]
 			if *slot != nil {
 				continue // plugin.json uses the first declaration for this path and method.
 			}
 			operation := legacyOperation("The proxied response")
-			operation.OperationId = "legacyProxy" + strconv.Itoa(i) + method
+			declarations[operation] = i
 			operation.Parameters = parameters
 			operation.AddExtension(routes.ExtensionProxy, route.ProxyTarget)
 			target, _, err := routes.ProxyTargetFromOperation(operation)
@@ -69,13 +84,8 @@ func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, err
 		}
 		paths[key] = props
 		if !strings.HasSuffix(path, "{path:*}") {
-			alias := props
-			for method, op := range routes.Operations(&props) {
-				copy := *op
-				copy.OperationId += "TrailingSlash"
-				*legacyOperationSlot(&alias, method) = &copy
-			}
-			paths[key+"/"] = alias
+			paths[key+"/"] = props
+			proxyNames[key+"/"] = proxyNames[key] + "/"
 		}
 	}
 	version := sdkapp.ManifestVersion{
@@ -86,9 +96,10 @@ func legacyAppRoutes(legacy *pluginjson.Plugin) (map[string]spec3.PathProps, err
 	if len(problems) > 0 {
 		return nil, fmt.Errorf("plugin.json routes: %w", problems[0])
 	}
-	if err := verifyLegacyProxyRoutes(legacy.Routes, parsed); err != nil {
+	if err := verifyLegacyProxyRoutes(legacy.Routes, parsed, declarations); err != nil {
 		return nil, err
 	}
+	manifestutil.NameSettingsOperations(paths, proxyNames)
 	return paths, nil
 }
 
@@ -157,12 +168,4 @@ func legacyProxyMethods(method string) ([]string, error) {
 		return []string{method}, nil
 	}
 	return nil, fmt.Errorf("unsupported proxy method %q", method)
-}
-
-func legacyOperationSlot(props *spec3.PathProps, method string) **spec3.Operation {
-	return map[string]**spec3.Operation{
-		http.MethodGet: &props.Get, http.MethodHead: &props.Head, http.MethodPost: &props.Post,
-		http.MethodPut: &props.Put, http.MethodPatch: &props.Patch, http.MethodDelete: &props.Delete,
-		http.MethodOptions: &props.Options,
-	}[method]
 }

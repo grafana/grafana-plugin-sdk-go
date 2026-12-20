@@ -33,6 +33,9 @@ type routeContract struct {
 // BuildOptions describes the host and plugin metadata published in a served document.
 // BuildVersion is Grafana's version, not the plugin's API version.
 type BuildOptions struct {
+	// LegacyAppSettings accepts unnamed resource and proxy operations from
+	// Grafana's legacy settings manifest. Explicit IDs take precedence.
+	LegacyAppSettings bool
 	// ReportRouteProblem enables partial route setup. Invalid custom routes or
 	// methods are omitted and reported. Nil keeps strict, all-or-nothing builds.
 	// Invalid kind schemas or shared components remain fatal.
@@ -89,6 +92,9 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 			break
 		}
 	}
+	if opts.LegacyAppSettings && slices.ContainsFunc(v.Kinds, isAppSettings) {
+		manifestutil.NameSettingsOperations(v.OpenAPI.Paths, nil)
+	}
 	// Check IDs before the JSON copy can omit an empty operation.
 	if err := checkOperationIDs(&v, opts.ReportRouteProblem); err != nil {
 		return nil, err
@@ -139,13 +145,27 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	}
 
 	for name, s := range v.OpenAPI.Components.Schemas {
-		doc.Components.Schemas[name] = &s
+		if !opts.LegacyAppSettings || doc.Components.Schemas[name] == nil {
+			doc.Components.Schemas[name] = &s
+		}
 	}
 	doc.Components.Responses = v.OpenAPI.Components.Responses
 	doc.Components.Examples = v.OpenAPI.Components.Examples
 	if err := addCustomRoutesPartial(doc, root, v, opts.ReportRouteProblem); err != nil {
 		return nil, err
 	}
+	addGenericModelKinds(doc, manifest)
+	raw, err = json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = openapi3.NewLoader().LoadFromData(raw); err != nil {
+		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
+	}
+	return doc, nil
+}
+
+func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkapp.GroupDefinition) {
 	// Generic models carry the GVKs of every served version, as in Grafana's scheme.
 	for _, suffix := range []string{"", "List"} {
 		if generic := doc.Components.Schemas["k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"+suffix]; generic != nil {
@@ -161,14 +181,6 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 			generic.AddExtension("x-kubernetes-group-version-kind", gvks)
 		}
 	}
-	raw, err = json.Marshal(doc)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = openapi3.NewLoader().LoadFromData(raw); err != nil {
-		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
-	}
-	return doc, nil
 }
 
 func normalizeServedManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefinition {
@@ -190,24 +202,17 @@ func checkOperationIDs(v *sdkapp.ManifestVersion, report func(routes.Problem)) e
 	for _, path := range slices.Sorted(maps.Keys(v.OpenAPI.Paths)) {
 		props := v.OpenAPI.Paths[path]
 		changed := false
-		for _, method := range []struct {
-			name string
-			op   **spec3.Operation
-		}{
-			{http.MethodGet, &props.Get}, {http.MethodHead, &props.Head},
-			{http.MethodPost, &props.Post}, {http.MethodPut, &props.Put},
-			{http.MethodPatch, &props.Patch}, {http.MethodDelete, &props.Delete},
-			{http.MethodOptions, &props.Options}, {http.MethodTrace, &props.Trace},
-		} {
-			if op := *method.op; op == nil || strings.TrimSpace(op.OperationId) != "" {
+		slots := manifestutil.OperationSlots(&props)
+		for _, method := range slices.Sorted(maps.Keys(slots)) {
+			if op := *slots[method]; op == nil || strings.TrimSpace(op.OperationId) != "" {
 				continue
 			}
-			problem := routes.Problem{Version: v.Name, Path: path, Method: method.name, Reason: "custom route must declare an operationId"}
+			problem := routes.Problem{Version: v.Name, Path: path, Method: method, Reason: "custom route must declare an operationId"}
 			if report == nil {
 				return problem
 			}
 			report(problem)
-			*method.op = nil
+			*slots[method] = nil
 			changed = true
 		}
 		if !changed {
@@ -453,8 +458,13 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.ManifestVersion) 
 		if settings {
 			route.SpecPath = strings.Replace(route.SpecPath, "app/{name}/", "app/instance/", 1)
 			props.Parameters = withoutNameParameter(props.Parameters)
+			addSettingsPathParameters(route.SpecPath, &props)
 			if strings.HasPrefix(route.Subresource, "resources/") {
-				delete(doc.Paths.Paths, root+"/namespaces/{namespace}/app/instance/resources")
+				// A backend can declare both /resources and a catch-all under it.
+				base := root + "/namespaces/{namespace}/app/instance/resources"
+				if p := doc.Paths.Paths[base]; p != nil && p.Get != nil && p.Get.OperationId == "getSettingsResources" {
+					delete(doc.Paths.Paths, base)
+				}
 			}
 		}
 		if route.Kind != nil && route.Subresource == "health" && (route.Kind.Health != nil || doc.Paths.Paths[root+"/"+route.SpecPath] != nil) {

@@ -44,3 +44,21 @@ func TestProxyOverlapCompatibility(t *testing.T) {
 		})
 	}
 }
+
+func TestLegacySettingsOperationIDs(t *testing.T) {
+	const foo = `{"path":"set-k8s/*","method":"POST","url":"https://example.com"}`
+	const bar = `{"path":"health","method":"GET","url":"https://example.com"}`
+	for _, declarations := range []string{foo + "," + bar, bar + "," + foo} {
+		manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","backend":true,"routes":[` + declarations + `]}`))
+		require.NoError(t, err)
+		doc, err := openapi.Build(&manifest.APIs[0], "", openapi.BuildOptions{})
+		require.NoError(t, err)
+		const root = "/apis/example-app/v0alpha1/namespaces/{namespace}/app/instance/"
+		paths := doc.Paths.Paths
+		require.Equal(t, "resourcesGet", paths[root+"resources"].Get.OperationId)
+		require.Equal(t, "resourcesPostPath", paths[root+"resources/{path}"].Post.OperationId)
+		require.Equal(t, "proxyPostSetK8sPath", paths[root+"proxy/set-k8s/{path}"].Post.OperationId)
+		require.Equal(t, "proxyGetHealth", paths[root+"proxy/health"].Get.OperationId)
+		require.Equal(t, "proxyGetHealthTrailingSlash", paths[root+"proxy/health/"].Get.OperationId)
+	}
+}

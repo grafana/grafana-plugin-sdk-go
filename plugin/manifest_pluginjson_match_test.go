@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"k8s.io/kube-openapi/pkg/spec3"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
@@ -97,5 +98,5 @@ func TestProxyCompatibilityDetectsMissingAlias(t *testing.T) {
 	delete(version.OpenAPI.Paths, legacySettingsRoot+"/proxy/foo/")
 	parsed, problems := routes.Parse(version, routes.Options{})
 	require.Empty(t, problems)
-	require.ErrorContains(t, verifyLegacyProxyRoutes(legacy.Routes, parsed), `GET "foo/" changes legacy matching`)
+	require.ErrorContains(t, verifyLegacyProxyRoutes(legacy.Routes, parsed, map[*spec3.Operation]int{version.OpenAPI.Paths[legacySettingsRoot+"/proxy/foo"].Get: 0}), `GET "foo/" changes legacy matching`)
 }

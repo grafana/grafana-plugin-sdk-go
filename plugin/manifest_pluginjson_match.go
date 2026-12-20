@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 
+	"k8s.io/kube-openapi/pkg/spec3"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -60,7 +62,7 @@ func (legacyProxyProbeHandler) ServeHTTP(http.ResponseWriter, *http.Request) {}
 // verifyLegacyProxyRoutes checks representative requests through the actual
 // ServeMux patterns and the proxy forwarding adapter. Probes cover route
 // precedence, empty wildcard tails, redirects and trailing slash behavior.
-func verifyLegacyProxyRoutes(declarations []*pluginjson.Route, parsed []routes.Route) error {
+func verifyLegacyProxyRoutes(declarations []*pluginjson.Route, parsed []routes.Route, indices map[*spec3.Operation]int) error {
 	if len(declarations) == 0 {
 		return nil
 	}
@@ -71,9 +73,9 @@ func verifyLegacyProxyRoutes(declarations []*pluginjson.Route, parsed []routes.R
 			continue
 		}
 		for method, op := range routes.Operations(&route.Operations) {
-			var index int
-			if _, err := fmt.Sscanf(op.OperationId, "legacyProxy%d", &index); err != nil {
-				return err
+			index, ok := indices[op]
+			if !ok {
+				return fmt.Errorf("no plugin.json declaration for %s %s", method, route.Declared)
 			}
 			mux.Handle(method+" /"+route.Pattern, legacyProxyProbeHandler{index, route})
 		}
