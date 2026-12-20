@@ -314,7 +314,10 @@ in this list except the last two, and the migration check reports each one it fi
   `manifest.versions`, `manifest.extraPermissions` and `manifest.roles`, so each kind stays declared
   once. Every app declares a `Settings` kind in the group named by its plugin ID, which
   app-sdk took from plugin.json; `plugin.cue` declares it with an open `spec`. Describe the
-  app's settings there.
+  app's settings there. For a plugin.json with `"backend": true`, the Settings kind also declares
+  `/resources` and `/resources/{path:*}` with the method `"*"`, which answer every method, as
+  Grafana serves them for plugin.json apps (see
+  [Routes for every method](../plugin-manifest.md#routes-for-every-method)).
 - Remove `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
   `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
   `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.

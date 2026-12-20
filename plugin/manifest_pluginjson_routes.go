@@ -31,16 +31,14 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 	}
 	byShape := make(map[string]proxyPath)
 	if legacy.Backend {
+		// A backend serves its resources for every method: one GET operation answers them all.
 		for _, suffix := range []string{"/resources", "/resources/{path:*}"} {
-			props := spec3.PathProps{}
-			for _, method := range legacyMethods {
-				operation := legacyOperation("The plugin's resource response")
-				if strings.Contains(suffix, "{") {
-					operation.Parameters = []*spec3.Parameter{legacyPathParameter("path")}
-				}
-				*manifestutil.OperationSlots(&props)[method] = operation
+			operation := legacyOperation("The plugin's resource response")
+			operation.AddExtension(routes.ExtensionAnyMethod, true)
+			if strings.Contains(suffix, "{") {
+				operation.Parameters = []*spec3.Parameter{legacyPathParameter("path")}
 			}
-			paths[legacySettingsRoot+suffix] = props
+			paths[legacySettingsRoot+suffix] = spec3.PathProps{Get: operation}
 		}
 	}
 	for i, route := range legacy.Routes {

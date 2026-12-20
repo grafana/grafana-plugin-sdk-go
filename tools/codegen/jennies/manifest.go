@@ -616,8 +616,12 @@ func sanitizeAdmissionOperations(operations []codegen.KindAdmissionCapabilityOpe
 	return sanitized, nil
 }
 
+// extensionAnyMethod is routes.ExtensionAnyMethod, which the runtime version tools/go.mod
+// requires does not declare yet.
+const extensionAnyMethod = "x-grafana-any-method"
+
 func customRouteExtensions(route codegen.CustomRoute) spec.Extensions {
-	if len(route.Extensions) == 0 && route.Authz == nil && !route.AllowMissingParent && !route.LongRunning {
+	if len(route.Extensions) == 0 && route.Authz == nil && !route.AllowMissingParent && !route.LongRunning && !route.AnyMethod {
 		return nil
 	}
 	extensions := make(spec.Extensions, len(route.Extensions))
@@ -633,6 +637,9 @@ func customRouteExtensions(route codegen.CustomRoute) spec.Extensions {
 	}
 	if route.AllowMissingParent {
 		extensions[sdkroutes.ExtensionAllowMissingParent] = true
+	}
+	if route.AnyMethod {
+		extensions[extensionAnyMethod] = true
 	}
 	if route.LongRunning {
 		extensions[sdkroutes.ExtensionLongRunning] = true

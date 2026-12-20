@@ -49,6 +49,11 @@ const (
 	// templates and must be removed from the publicly served OpenAPI document.
 	ExtensionProxy = sdkapp.OpenAPIExtensionProxy
 
+	// ExtensionAnyMethod declares, on a GET operation, that the route answers every method
+	// its path declares no operation for. [Parse] serves the GET operation for each of them;
+	// a published OpenAPI document keeps only GET. Use [IsAnyMethod] to read it.
+	ExtensionAnyMethod = sdkapp.OpenAPIExtensionAnyMethod
+
 	// NamespacedPrefix is the version-relative path namespaced routes mount
 	// under.
 	NamespacedPrefix = "namespaces/{" + NamespaceParameter + "}"
@@ -95,7 +100,9 @@ type Route struct {
 	// version. A catch-all is published as an ordinary parameter.
 	SpecPath string
 
-	// Operations are the declared operations, without unserved methods.
+	// Operations are the declared operations, without unserved methods. When the GET
+	// operation declares ExtensionAnyMethod, it is also the operation of each method the
+	// path declares no operation for.
 	Operations spec3.PathProps
 
 	// Authz holds the access check each operation declares, by method. Group,
@@ -185,7 +192,10 @@ func Parse(version sdkapp.ManifestVersion, opts Options) ([]Route, []Problem) {
 		return strings.EqualFold(method, http.MethodHead)
 	})
 	for _, full := range slices.Sorted(maps.Keys(declared)) {
-		ops := withoutMethods(declared[full], opts.UnservedMethods, func(method string) {
+		expanded := anyMethod(declared[full], opts.UnservedMethods, func(method, reason string) {
+			report(full, method, reason)
+		})
+		ops := withoutMethods(expanded, opts.UnservedMethods, func(method string) {
 			report(full, method, "the method is not served")
 		})
 		if withoutHead && ops.Get != nil {
@@ -342,6 +352,62 @@ func IsLongRunning(op *spec3.Operation) bool {
 	}
 	long, ok := op.Extensions[ExtensionLongRunning].(bool)
 	return ok && long
+}
+
+// IsAnyMethod reports whether an operation declares [ExtensionAnyMethod]: it is a GET operation
+// that also answers the methods its path declares no operation for.
+func IsAnyMethod(op *spec3.Operation) bool {
+	if op == nil {
+		return false
+	}
+	anyMethod, ok := op.Extensions[ExtensionAnyMethod].(bool)
+	return ok && anyMethod
+}
+
+// anyMethods are the methods a GET operation that declares ExtensionAnyMethod also answers.
+var anyMethods = []string{http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
+
+// anyMethod returns a copy of props in which a GET operation that declares
+// ExtensionAnyMethod is also the operation of every other method the path does not
+// declare and the server serves. An operation of another method that declares the extension
+// is reported and left out, unless it is the same as GET's, as in routes that Parse returned.
+// A method that implies no access check verb is left out when the operation declares a check
+// without a verb.
+func anyMethod(props spec3.PathProps, unserved []string, report func(method, reason string)) spec3.PathProps {
+	for method, op := range Operations(&props) {
+		value, ok := op.Extensions[ExtensionAnyMethod]
+		if !ok {
+			continue
+		}
+		if _, isBool := value.(bool); !isBool {
+			report(method, ExtensionAnyMethod+" must be a boolean")
+			props = withoutMethods(props, []string{method}, func(string) {})
+			continue
+		}
+		if method != http.MethodGet && IsAnyMethod(op) && !IsAnyMethod(props.Get) {
+			report(method, ExtensionAnyMethod+" is only declared on a GET operation")
+			props = withoutMethods(props, []string{method}, func(string) {})
+		}
+	}
+	if !IsAnyMethod(props.Get) {
+		return props
+	}
+	_, hasCheck := props.Get.Extensions[ExtensionAuthzResource]
+	_, hasVerb := props.Get.Extensions[ExtensionAuthzVerb]
+	slots := map[string]**spec3.Operation{
+		http.MethodHead: &props.Head, http.MethodPost: &props.Post, http.MethodPut: &props.Put,
+		http.MethodPatch: &props.Patch, http.MethodDelete: &props.Delete, http.MethodOptions: &props.Options,
+	}
+	for _, method := range anyMethods {
+		if *slots[method] != nil || slices.ContainsFunc(unserved, func(m string) bool { return strings.EqualFold(m, method) }) {
+			continue
+		}
+		if hasCheck && !hasVerb && impliedVerbs[method] == "" {
+			continue
+		}
+		*slots[method] = props.Get
+	}
+	return props
 }
 
 // stringExtension returns an extension that must be a non-empty string when set.

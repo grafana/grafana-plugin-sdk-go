@@ -83,3 +83,18 @@ func TestWriteAppSDKManifestKeepsCustomRoutes(t *testing.T) {
 		require.Contains(t, string(data), "getPing")
 	}
 }
+
+// The resources routes of a backend, declared as one GET operation that answers every method,
+// are the settings group's defaults: the group is left out.
+func TestWriteAppSDKManifestSkipsAnyMethodResources(t *testing.T) {
+	const op = `{"operationId":"%s","x-grafana-any-method":true,"responses":{"default":{"description":"ok"}}}`
+	paths := `"openapi":{"paths":{` +
+		`"/namespaces/{namespace}/app/{name}/resources":{"get":` + strings.Replace(op, "%s", "resourcesGet", 1) + `},` +
+		`"/namespaces/{namespace}/app/{name}/resources/{path:*}":{"get":` + strings.Replace(op, "%s", "resourcesGetPath", 1) + `}}},`
+	settings := strings.Replace(settingsGroupJSON(), `"kinds":`, paths+`"kinds":`, 1)
+	dir := t.TempDir()
+	require.NoError(t, writeAppSDKManifest(dir, pluginManifestJSON(settings, appManifestJSON("example.ext.grafana.app", "v1"))))
+	data, err := os.ReadFile(filepath.Join(dir, appSDKManifestFile)) // #nosec G304 -- file in t.TempDir()
+	require.NoError(t, err)
+	assert.Equal(t, "example.ext.grafana.app", appManifestGroup(data))
+}

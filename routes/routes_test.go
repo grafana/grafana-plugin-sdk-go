@@ -682,3 +682,66 @@ func TestBuiltinReservationsMatchManifest(t *testing.T) {
 		})
 	}
 }
+
+func TestParseAnyMethod(t *testing.T) {
+	anyGet := func(ext map[string]any) *spec3.Operation {
+		op := &spec3.Operation{}
+		op.AddExtension(ExtensionAnyMethod, true)
+		for k, v := range ext {
+			op.AddExtension(k, v)
+		}
+		return op
+	}
+	post := &spec3.Operation{}
+	open, checked, verb := anyGet(nil), anyGet(map[string]any{ExtensionAuthzResource: "reports"}), anyGet(map[string]any{ExtensionAuthzResource: "reports", ExtensionAuthzVerb: "get"})
+	version := testVersion(map[string]spec3.PathProps{
+		"/open/{path...}": {Get: open, Post: post},
+		"/checked":        {Get: checked},
+		"/verb":           {Get: verb},
+	})
+	routes, problems := Parse(version, Options{UnservedMethods: []string{http.MethodTrace}})
+	require.Empty(t, problems)
+	got := byDeclared(routes)
+
+	require.Equal(t, spec3.PathProps{Get: open, Head: open, Post: post, Put: open, Patch: open, Delete: open, Options: open},
+		got["/open/{path...}"].Operations, "a declared operation is kept, and GET answers the rest")
+	require.Equal(t, spec3.PathProps{Get: checked, Head: checked, Post: checked, Put: checked, Patch: checked, Delete: checked},
+		got["/checked"].Operations, "OPTIONS implies no verb for the declared check")
+	require.Equal(t, "create", got["/checked"].Authz[http.MethodPost].Verb, "the check follows the request's method")
+	require.NotNil(t, got["/verb"].Operations.Options, "a declared verb serves OPTIONS too")
+	require.Nil(t, version.OpenAPI.Paths["/checked"].Post, "the manifest is not modified")
+
+	// Parsing the routes Parse returned gives the same routes.
+	again := map[string]spec3.PathProps{}
+	for _, r := range routes {
+		again[r.Declared] = r.Operations
+	}
+	reparsed, problems := Parse(testVersion(again), Options{UnservedMethods: []string{http.MethodTrace}})
+	require.Empty(t, problems)
+	require.Equal(t, routes, reparsed)
+
+	// Unserved methods are not added.
+	routes, problems = Parse(testVersion(map[string]spec3.PathProps{"/checked": {Get: verb}}), Options{UnservedMethods: []string{http.MethodOptions, http.MethodDelete}})
+	require.Empty(t, problems)
+	require.Nil(t, routes[0].Operations.Options)
+	require.Nil(t, routes[0].Operations.Delete)
+	require.NotNil(t, routes[0].Operations.Put)
+}
+
+func TestParseAnyMethodOnlyOnGET(t *testing.T) {
+	post := &spec3.Operation{}
+	post.AddExtension(ExtensionAnyMethod, true)
+	notBool := &spec3.Operation{}
+	notBool.AddExtension(ExtensionAnyMethod, "yes")
+	routes, problems := Parse(testVersion(map[string]spec3.PathProps{
+		"/post": {Get: &spec3.Operation{}, Post: post},
+		"/text": {Get: notBool},
+	}), Options{})
+	require.Equal(t, map[string]string{
+		"POST /post": ExtensionAnyMethod + " is only declared on a GET operation",
+		"GET /text":  ExtensionAnyMethod + " must be a boolean",
+		"/text":      "no operation is served",
+	}, reasons(problems))
+	require.Len(t, routes, 1)
+	require.Nil(t, routes[0].Operations.Post)
+}

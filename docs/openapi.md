@@ -78,6 +78,7 @@ Without a schema, `spec` remains an open object.
 Kind routes declared below `app/{name}/...` are published below
 `app/instance/...`. Declared resource routes replace the generic `/resources`
 placeholder. `resources` paths use `Handlers.CallRoute`, with settings as the request parent.
+A route that answers every method (`x-grafana-any-method`) is published as its GET operation.
 `proxy` paths are handled by Grafana Router and never forwarded to the plugin
 backend. Their OpenAPI entries describe the Grafana Router contract; upstream
 `x-grafana-proxy` configuration is omitted from the published document.

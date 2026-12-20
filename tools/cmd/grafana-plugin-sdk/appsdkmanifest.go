@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -112,11 +113,20 @@ func onlySettings(pluginID string, api sdkapp.GroupDefinition) bool {
 	return found
 }
 
-// A backend gets seven resource methods from plugin.json. Keep custom overrides.
+// extensionAnyMethod is routes.ExtensionAnyMethod, which the runtime version tools/go.mod
+// requires does not declare yet.
+const extensionAnyMethod = "x-grafana-any-method"
+
+// A backend gets its resource routes from plugin.json: a GET operation that answers every
+// method, or, from earlier versions, seven operations. Keep custom overrides.
 func defaultSettingsRoute(path string, ops map[string]*spec3.Operation) bool {
 	switch {
 	case path == "resources", path == "resources/{path:*}":
-		if len(ops) != 7 {
+		if get := ops[http.MethodGet]; len(ops) == 1 && get != nil {
+			if anyMethod, _ := get.Extensions[extensionAnyMethod].(bool); !anyMethod {
+				return false
+			}
+		} else if len(ops) != 7 {
 			return false
 		}
 		for _, op := range ops {

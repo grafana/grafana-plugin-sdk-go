@@ -278,7 +278,7 @@ func PreferredVersionKinds(manifest GroupDefinition) iter.Seq2[Version, Versione
 // eachRoute visits every custom route of the manifest, on the kinds and on the versions, in a fixed
 // order, and keeps the changes the visit makes to the route.
 func (m *SimpleManifest) eachRoute(visit func(version, scope, path, method string, route *CustomRoute) error) error {
-	each := func(version, scope string, routes map[string]map[string]CustomRoute) error {
+	return m.eachRouteMap(func(version, scope string, routes map[string]map[string]CustomRoute) error {
 		for _, path := range slices.Sorted(maps.Keys(routes)) {
 			for _, method := range slices.Sorted(maps.Keys(routes[path])) {
 				route := routes[path][method]
@@ -289,7 +289,35 @@ func (m *SimpleManifest) eachRoute(visit func(version, scope, path, method strin
 			}
 		}
 		return nil
-	}
+	})
+}
+
+// ResolveAnyMethodRoutes makes each route declared with the method "*" the GET route of its path,
+// marked AnyMethod: it answers every method, and is published as GET. A path that also declares
+// GET is an error.
+func (m *SimpleManifest) ResolveAnyMethodRoutes() error {
+	return m.eachRouteMap(func(version, scope string, routes map[string]map[string]CustomRoute) error {
+		for _, path := range slices.Sorted(maps.Keys(routes)) {
+			route, ok := routes[path]["*"]
+			if !ok {
+				continue
+			}
+			for method := range routes[path] {
+				if strings.EqualFold(method, "GET") {
+					return fmt.Errorf("custom route %s of %s in version %s declares both * and GET: * is served as GET", path, scope, version)
+				}
+			}
+			route.AnyMethod = true
+			delete(routes[path], "*")
+			routes[path]["GET"] = route
+		}
+		return nil
+	})
+}
+
+// eachRouteMap visits the custom routes of each kind and of each version, by path and method, in
+// a fixed order.
+func (m *SimpleManifest) eachRouteMap(each func(version, scope string, routes map[string]map[string]CustomRoute) error) error {
 	for _, name := range slices.Sorted(maps.Keys(m.AllVersions)) {
 		version := m.AllVersions[name]
 		for i := range version.AllKinds {
