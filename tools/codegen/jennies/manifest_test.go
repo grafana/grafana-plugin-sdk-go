@@ -267,10 +267,10 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 			require.Len(t, got.Versions, 2)
 			require.Len(t, got.Versions[0].Kinds, 1)
 			require.Len(t, got.Versions[1].Kinds, 1)
-			require.NotNil(t, got.Versions[0].Kinds[0].Embed)
-			require.NotNil(t, got.Versions[1].Kinds[0].Embed)
-			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Versions[0].Kinds[0].Embed.Fields)
-			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Versions[1].Kinds[0].Embed.Fields)
+			require.NotNil(t, got.Versions[0].Kinds["Foo"].Embed)
+			require.NotNil(t, got.Versions[1].Kinds["Foo"].Embed)
+			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Versions[0].Kinds["Foo"].Embed.Fields)
+			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Versions[1].Kinds["Foo"].Embed.Fields)
 		})
 	}
 }

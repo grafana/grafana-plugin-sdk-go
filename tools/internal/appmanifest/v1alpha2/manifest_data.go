@@ -9,6 +9,7 @@ type ManifestData struct {
 	Group            string                               `json:"group"`
 	Embed            map[string]app.ManifestResourceEmbed `json:"embed,omitempty"`
 	Versions         []app.ManifestVersion                `json:"versions"`
+	Kinds            map[string]app.KindDefinition        `json:"kinds,omitempty"`
 	PreferredVersion string                               `json:"preferredVersion"`
 	ExtraPermissions *Permissions                         `json:"extraPermissions,omitempty"`
 	Roles            map[string]ManifestRole              `json:"roles,omitempty"`
@@ -17,7 +18,7 @@ type ManifestData struct {
 
 // GroupDefinition returns only the API declaration, excluding plugin access.
 func (m ManifestData) GroupDefinition() app.GroupDefinition {
-	return app.GroupDefinition{Group: m.Group, Embed: m.Embed, Versions: m.Versions, PreferredVersion: m.PreferredVersion}
+	return app.GroupDefinition{Group: m.Group, Embed: m.Embed, Versions: m.Versions, Kinds: m.Kinds, PreferredVersion: m.PreferredVersion}
 }
 
 // Validate checks the API declaration. ImportAppManifests validates promoted access.

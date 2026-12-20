@@ -4,9 +4,12 @@ widgetKind: {
 	kind:       "Widget"
 	namespaced: true
 	pluralName: "Widgets"
-
-	// Widgets are stored as v1 and converted to and from v1alpha1.
-	conversion: true
+	validation: {
+		operations: ["CREATE", "UPDATE"]
+	}
+	mutation: {
+		operations: ["CREATE", "UPDATE"]
+	}
 }
 
 widgetv1alpha1: widgetKind & {
@@ -30,12 +33,6 @@ widgetv1: widgetKind & {
 			// observedGeneration is the generation the app last saw.
 			observedGeneration?: int
 		}
-	}
-	validation: {
-		operations: ["CREATE", "UPDATE"]
-	}
-	mutation: {
-		operations: ["CREATE", "UPDATE"]
 	}
 	routes: {
 		"/describe": {

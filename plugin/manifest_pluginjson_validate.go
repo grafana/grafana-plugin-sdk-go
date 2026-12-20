@@ -50,6 +50,7 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 			}
 		}
 	}
+	var defs map[string]sdkapp.KindDefinition
 	var version *sdkapp.ManifestVersion
 	for _, api := range m.APIs {
 		if api.Group != legacy.ID {
@@ -59,6 +60,7 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 			if v.Name == "v0alpha1" && v.Served {
 				copy := v
 				version = &copy
+				defs = api.Kinds
 				break
 			}
 		}
@@ -66,13 +68,8 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 	if version == nil {
 		return errors.Join(append(errs, errors.New("plugin.json settings API requires a served v0alpha1 version in the plugin-ID group"))...)
 	}
-	settings := false
-	for _, kind := range version.Kinds {
-		if kind.Kind == "Settings" && kind.Resource == "app" && kind.Scope == "Namespaced" && slices.Contains(kind.FixedNames, "instance") {
-			settings = true
-		}
-	}
-	if !settings {
+	kind := defs["Settings"]
+	if _, ok := version.Kinds["Settings"]; !ok || kind.Resource != "app" || !kind.Namespaced || !kind.HasFixedName("instance") {
 		errs = append(errs, errors.New("plugin.json settings API requires namespaced app/Settings with fixed name instance"))
 	}
 	expectedPaths, err := legacyAppRoutes(legacy, nil)
@@ -81,11 +78,11 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 	}
 	expected := *version
 	expected.OpenAPI.Paths = expectedPaths
-	want, problems := routes.Parse(expected, routes.Options{})
+	want, problems := routes.Parse(expected, routes.Options{Kinds: defs})
 	for _, p := range problems {
 		errs = append(errs, p)
 	}
-	got, problems := routes.Parse(*version, routes.Options{})
+	got, problems := routes.Parse(*version, routes.Options{Kinds: defs})
 	for _, p := range problems {
 		errs = append(errs, p)
 	}

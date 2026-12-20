@@ -173,6 +173,9 @@ func validateCUEFields(api cue.Value) error {
 			if err := validateKindSpec(kind); err != nil {
 				return err
 			}
+			if old := kind.LookupPath(cue.MakePath(cue.Str("conversion"))); old.Exists() {
+				return fmt.Errorf("%s: remove conversion and declare plugin.conversions for plugin callbacks", old.Path())
+			}
 			webhook := kind.LookupPath(cue.MakePath(cue.Str("conversionWebhookProps")))
 			if webhook.Exists() {
 				return fmt.Errorf("%s is not supported; conversion uses the plugin gRPC handler", webhook.Path())

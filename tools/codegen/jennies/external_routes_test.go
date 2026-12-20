@@ -44,8 +44,7 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 			cueGet := &spec3.Operation{OperationId: "getCueDetails"}
 			cuePost := &spec3.Operation{OperationId: "createCueDetails"}
 			importedGet := &spec3.Operation{OperationId: "getExternalDetails"}
-			version := sdkapp.ManifestVersion{Kinds: []sdkapp.ManifestVersionKind{{
-				Kind: "Foo", Plural: "foos", Resource: "foos", Scope: scope,
+			version := sdkapp.ManifestVersion{Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {
 				Routes: map[string]spec3.PathProps{"/details": {Get: cueGet, Post: cuePost}},
 			}}}
 			source := codegen.ScopedRoutes{
@@ -53,9 +52,9 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 				Namespaced: map[string]spec3.PathProps{"/foos/{name}/details": {Get: importedGet}},
 			}
 			target := codegen.ScopedRoutes{}
-			require.NoError(t, mergeExternalVersionRoutes(&version, &target, source))
-			assert.Equal(t, "getExternalDetails", version.Kinds[0].Routes["/details"].Get.OperationId)
-			assert.Equal(t, "createCueDetails", version.Kinds[0].Routes["/details"].Post.OperationId)
+			require.NoError(t, mergeExternalVersionRoutes(&version, map[string]sdkapp.KindDefinition{"Foo": {Resource: "foos", Namespaced: scope != "Cluster"}}, &target, source))
+			assert.Equal(t, "getExternalDetails", version.Kinds["Foo"].Routes["/details"].Get.OperationId)
+			assert.Equal(t, "createCueDetails", version.Kinds["Foo"].Routes["/details"].Post.OperationId)
 			if scope == "Cluster" {
 				assert.NotContains(t, target.Cluster, "/foos/{name}/details")
 				assert.Contains(t, target.Namespaced, "/foos/{name}/details")
@@ -80,15 +79,13 @@ func TestMergeExternalVersionPreservesKindSchemas(t *testing.T) {
 				"spec": map[string]any{"type": "object"},
 			}, "Widget")
 			require.NoError(t, err)
-			version := sdkapp.ManifestVersion{Kinds: []sdkapp.ManifestVersionKind{{
-				Kind: "Widget", Plural: "widgets", Resource: "widgets", Scope: "Cluster", Schema: schema,
-			}}}
-			err = mergeExternalVersionRoutes(&version, &codegen.ScopedRoutes{}, codegen.ScopedRoutes{
+			version := sdkapp.ManifestVersion{Kinds: map[string]sdkapp.ManifestVersionKind{"Widget": {Schema: schema}}}
+			err = mergeExternalVersionRoutes(&version, map[string]sdkapp.KindDefinition{"Widget": {Resource: "widgets"}}, &codegen.ScopedRoutes{}, codegen.ScopedRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{name: {SchemaProps: spec.SchemaProps{Type: []string{"string"}}}},
 			})
 			require.ErrorContains(t, err, "conflicts with schema")
-			assert.Same(t, schema, version.Kinds[0].Schema)
+			assert.Same(t, schema, version.Kinds["Widget"].Schema)
 		})
 	}
 }
@@ -106,9 +103,7 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 				"components": map[string]any{"schemas": schemas},
 			}, "Widget")
 			require.NoError(t, err)
-			version := sdkapp.ManifestVersion{Kinds: []sdkapp.ManifestVersionKind{{
-				Kind: "Widget", Plural: "widgets", Resource: "widgets", Scope: "Cluster", Schema: kindSchema,
-			}}}
+			version := sdkapp.ManifestVersion{Kinds: map[string]sdkapp.ManifestVersionKind{"Widget": {Schema: kindSchema}}}
 			source := codegen.ScopedRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{
@@ -119,9 +114,9 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 			// Repeated generation must also accept an existing schema stored as a struct.
 			for range 2 {
 				target := codegen.ScopedRoutes{}
-				require.NoError(t, mergeExternalVersionRoutes(&version, &target, source))
-				assert.Contains(t, version.Kinds[0].Schema.AsOpenAPI3SchemasMap(), "New")
-				assert.Equal(t, schemas["Widget"], version.Kinds[0].Schema.AsOpenAPI3SchemasMap()["Widget"])
+				require.NoError(t, mergeExternalVersionRoutes(&version, map[string]sdkapp.KindDefinition{"Widget": {Resource: "widgets"}}, &target, source))
+				assert.Contains(t, version.Kinds["Widget"].Schema.AsOpenAPI3SchemasMap(), "New")
+				assert.Equal(t, schemas["Widget"], version.Kinds["Widget"].Schema.AsOpenAPI3SchemasMap()["Widget"])
 			}
 			assert.NotContains(t, kindSchema.AsOpenAPI3SchemasMap(), "New")
 		})

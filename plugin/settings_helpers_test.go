@@ -7,15 +7,14 @@ import (
 // settingsKind is the minimal Settings kind an app plugin declares in its own group.
 func settingsKind() sdkapp.ManifestVersionKind {
 	return sdkapp.ManifestVersionKind{
-		Kind: sdkapp.SettingsKind, Plural: "Settings", Resource: "app", Scope: "Namespaced",
 		Health: &sdkapp.ManifestVersionKindHealth{Endpoint: new(true)},
 	}
 }
 
 // settingsAPI returns the group named by the plugin ID, with the Settings kind.
 func settingsAPI(id string) sdkapp.GroupDefinition {
-	return sdkapp.GroupDefinition{Group: id, Versions: []sdkapp.ManifestVersion{{
-		Name: "v0alpha1", Served: true, Kinds: []sdkapp.ManifestVersionKind{settingsKind()},
+	return sdkapp.GroupDefinition{Kinds: map[string]sdkapp.KindDefinition{"Settings": {Plural: "Settings", Resource: "app", Namespaced: true}}, Group: id, Versions: []sdkapp.ManifestVersion{{
+		Name: "v0alpha1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Settings": settingsKind()},
 	}}}
 }
 

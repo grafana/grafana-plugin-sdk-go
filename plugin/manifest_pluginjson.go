@@ -80,9 +80,7 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 	}
 	version := sdkapp.ManifestVersion{
 		Name: "v0alpha1", Served: true,
-		Kinds: []sdkapp.ManifestVersionKind{{
-			Kind: "Settings", Plural: "Settings", Resource: "app", Scope: "Namespaced",
-			Schema: schema, FolderScoped: new(false), FixedNames: []string{"instance"},
+		Kinds: map[string]sdkapp.ManifestVersionKind{"Settings": {Schema: schema,
 			Search:       &sdkapp.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
 			Health:       &sdkapp.ManifestVersionKindHealth{Endpoint: new(true)},
 			SecureValues: []sdkapp.ManifestVersionKindSecureValue{{Key: "*"}},
@@ -94,7 +92,7 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 		return sdkapp.GroupDefinition{}, err
 	}
 	return sdkapp.GroupDefinition{
-		Group: legacy.ID, PreferredVersion: version.Name, Versions: []sdkapp.ManifestVersion{version},
+		Group: legacy.ID, Kinds: settingsDefinitions(), PreferredVersion: version.Name, Versions: []sdkapp.ManifestVersion{version},
 	}, nil
 }
 
@@ -117,4 +115,8 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, e
 		return sdkapp.PluginManifest{}, fmt.Errorf("plugin.json: %w", err)
 	}
 	return manifest, nil
+}
+
+func settingsDefinitions() map[string]sdkapp.KindDefinition {
+	return map[string]sdkapp.KindDefinition{"Settings": {Plural: "Settings", Resource: "app", Namespaced: true, FolderScoped: new(false), FixedNames: []string{"instance"}}}
 }

@@ -148,7 +148,7 @@ func TestParseRejectsInvalidProxyOperations(t *testing.T) {
 	version := testVersion(map[string]spec3.PathProps{
 		"/proxy": {Get: &spec3.Operation{}, Head: invalid, Post: &spec3.Operation{}},
 	})
-	routes, problems := Parse(version, Options{})
+	routes, problems := Parse(version, Options{Kinds: testDefinitions()})
 	require.Len(t, routes, 1)
 	require.Nil(t, routes[0].Operations.Get)
 	require.Nil(t, routes[0].Operations.Head)

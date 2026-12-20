@@ -296,6 +296,10 @@ func (c conversionRequest) build(req *pluginproto.ConvertObjectsRequest) (conver
 		} else if c.Namespace == "" && namespace != meta.Metadata.Namespace {
 			namespace = ""
 		}
+		source := (gvk{}).fill(meta)
+		if source.Group != target.Group || source.Kind != target.Kind {
+			return conversionResult{}, fmt.Errorf("objects[%d]: conversion requires the target group and kind %s/%s", i, target.Group, target.Kind)
+		}
 	}
 	if target.Version == "" || target.Group == "" || target.Kind == "" {
 		return conversionResult{}, errors.New(`the target needs a version, and a group and kind from it or the first object`)

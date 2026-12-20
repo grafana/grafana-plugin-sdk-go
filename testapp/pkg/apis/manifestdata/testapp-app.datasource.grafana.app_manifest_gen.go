@@ -28,18 +28,20 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkapp.GroupDefinition{
 		{
 			Name:   "v0alpha1",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "DataSource",
-					Plural:     "DataSources",
-					Resource:   "datasources",
-					Scope:      "Namespaced",
-					Conversion: false,
-					Query:      &sdkapp.ManifestVersionKindQuery{Endpoint: new(true)},
-					Health:     &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
-					Schema:     &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"DataSource": {
+					Query:  &sdkapp.ManifestVersionKindQuery{Endpoint: new(true)},
+					Health: &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
+					Schema: &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
 				},
 			},
+		},
+	},
+	Kinds: map[string]sdkapp.KindDefinition{
+		"DataSource": {
+			Plural:     "DataSources",
+			Resource:   "datasources",
+			Namespaced: true,
 		},
 	},
 }

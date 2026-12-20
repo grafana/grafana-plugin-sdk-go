@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func healthKind(t *testing.T, kind, resource, scope string) sdkapp.ManifestVersionKind {
+func healthKind(t *testing.T, kind, resource, scope string) sdkapp.ResolvedKind {
 	t.Helper()
 	s, err := sdkapp.VersionSchemaFromMap(map[string]any{
 		kind: map[string]any{"type": "object", "properties": map[string]any{"spec": map[string]any{"type": "object", "properties": map[string]any{"endpoint": map[string]any{"type": "string"}}}}},
@@ -23,7 +23,16 @@ func healthKind(t *testing.T, kind, resource, scope string) sdkapp.ManifestVersi
 		"Features": map[string]any{"type": "object", "properties": map[string]any{"rulerApiEnabled": map[string]any{"type": "boolean"}}},
 	}, "HealthCheckDetails")
 	require.NoError(t, err)
-	return sdkapp.ManifestVersionKind{Kind: kind, Plural: kind + "s", Resource: resource, Scope: scope, Schema: s, Health: &sdkapp.ManifestVersionKindHealth{Details: details}}
+	return sdkapp.ResolvedKind{
+		Kind:   kind,
+		Plural: kind + "s", Resource: resource, Namespaced: scope != "Cluster",
+		Schema: s, Health: &sdkapp.ManifestVersionKindHealth{Details: details},
+	}
+}
+
+func setTestKind(m *sdkapp.GroupDefinition, k sdkapp.ResolvedKind) {
+	m.Kinds = map[string]sdkapp.KindDefinition{k.Kind: k.KindDefinition}
+	m.Versions[0].Kinds = map[string]sdkapp.ManifestVersionKind{k.Kind: k.ManifestVersionKind}
 }
 
 func TestTypedKindHealth(t *testing.T) {
@@ -35,7 +44,7 @@ func TestTypedKindHealth(t *testing.T) {
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			m := settingsManifest(t)
-			m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{healthKind(t, tc.kind, tc.resource, tc.scope)}
+			setTestKind(&m, healthKind(t, tc.kind, tc.resource, tc.scope))
 			before, err := json.Marshal(m, json.Deterministic(true))
 			require.NoError(t, err)
 			doc, err := Build(&m, "", BuildOptions{})
@@ -66,7 +75,8 @@ func TestDataSourceSettingsContract(t *testing.T) {
 	m := settingsManifest(t)
 	datasource := healthKind(t, "DataSource", "datasources", "Namespaced")
 	datasource.Query = &sdkapp.ManifestVersionKindQuery{}
-	m.Versions[0].Kinds = append(m.Versions[0].Kinds, datasource)
+	m.Kinds[datasource.Kind] = datasource.KindDefinition
+	m.Versions[0].Kinds[datasource.Kind] = datasource.ManifestVersionKind
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	root := "/apis/example-app/v1/namespaces/{namespace}/datasources"
@@ -96,7 +106,7 @@ func TestKindHealthConfiguration(t *testing.T) {
 				kind := healthKind(t, tc.kind, tc.resource, "Namespaced")
 				kind.Schema = nil // An endpoint endpoint does not require a details schema.
 				kind.Health = &sdkapp.ManifestVersionKindHealth{Endpoint: new(endpoint)}
-				m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{kind}
+				setTestKind(&m, kind)
 				doc, err := Build(&m, "", BuildOptions{})
 				if !endpoint && tc.resource != "widgets" {
 					require.ErrorContains(t, err, "requires health.endpoint to be true")
@@ -132,7 +142,7 @@ func TestHealthDetailsWithoutResourceSchema(t *testing.T) {
 	m := settingsManifest(t)
 	kind := healthKind(t, "Settings", "app", "Namespaced")
 	kind.Schema = nil
-	m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{kind}
+	setTestKind(&m, kind)
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	require.Contains(t, doc.Components.Schemas["example-app.v1.SettingsHealthCheckDetails"].Properties, "features")
@@ -143,14 +153,14 @@ func TestHealthDetailsRequireRootSchema(t *testing.T) {
 	m := settingsManifest(t)
 	kind := healthKind(t, "Settings", "app", "Namespaced")
 	delete(kind.Health.Details.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
-	m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{kind}
+	setTestKind(&m, kind)
 	_, err := Build(&m, "", BuildOptions{})
 	require.ErrorContains(t, err, "must contain HealthCheckDetails")
 }
 
 func TestDatasourceWithoutQueryDeclaration(t *testing.T) {
 	m := settingsManifest(t)
-	m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{healthKind(t, "DataSource", "datasources", "Namespaced")}
+	setTestKind(&m, healthKind(t, "DataSource", "datasources", "Namespaced"))
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	root := "/apis/example-app/v1/namespaces/{namespace}/datasources/{name}"
@@ -165,7 +175,7 @@ func TestQueryRejectsOtherKinds(t *testing.T) {
 			m := settingsManifest(t)
 			k := healthKind(t, kind.name, kind.resource, "Namespaced")
 			k.Query = &sdkapp.ManifestVersionKindQuery{}
-			m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{k}
+			setTestKind(&m, k)
 			_, err := Build(&m, "", BuildOptions{})
 			require.ErrorContains(t, err, "query is only supported for datasources/DataSource")
 		})

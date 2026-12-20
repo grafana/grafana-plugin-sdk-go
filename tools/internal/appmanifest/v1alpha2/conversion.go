@@ -35,12 +35,13 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			data.Embed[r] = sdkapp.ManifestResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
 		}
 	}
+	callbacks := make(map[string]bool)
 	// Versions
 	for idx, version := range s.Versions {
 		v := sdkapp.ManifestVersion{
 			Name:   version.Name,
 			Served: true,
-			Kinds:  make([]sdkapp.ManifestVersionKind, len(version.Kinds)),
+			Kinds:  make(map[string]sdkapp.ManifestVersionKind, len(version.Kinds)),
 		}
 		if version.Rewrite != nil {
 			if version.Served != nil || len(version.Kinds) > 0 || version.Routes != nil || version.Openapi != nil {
@@ -56,13 +57,14 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			v.Served = *version.Served
 		}
 
-		for kidx, kind := range version.Kinds {
-			k := sdkapp.ManifestVersionKind{
-				Kind:             kind.Kind,
-				Plural:           kind.Kind + "s",
-				Resource:         strings.ToLower(kind.Kind) + "s",
+		for _, kind := range version.Kinds {
+			if _, exists := v.Kinds[kind.Kind]; exists {
+				return ManifestData{}, fmt.Errorf("duplicate kind %q in version %q", kind.Kind, version.Name)
+			}
+			k := sdkapp.ResolvedKind{
+				Kind:   kind.Kind,
+				Plural: kind.Kind + "s", Resource: strings.ToLower(kind.Kind) + "s", Namespaced: kind.Scope != "Cluster",
 				SelectableFields: kind.SelectableFields,
-				Scope:            string(kind.Scope),
 			}
 			if kind.UserReadable != nil {
 				k.UserReadable = *kind.UserReadable
@@ -93,9 +95,14 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			if kind.Resource != nil {
 				k.Resource = *kind.Resource
 			}
-			if kind.Conversion != nil {
-				k.Conversion = *kind.Conversion
+			enabled := kind.Conversion != nil && *kind.Conversion
+			if previous, exists := callbacks[kind.Kind]; exists && previous != enabled {
+				return ManifestData{}, fmt.Errorf("kind %s conversion does not match across versions", kind.Kind)
 			}
+			if enabled {
+				k.Conversions = []sdkapp.ObjectConversion{{Engine: "plugin"}}
+			}
+			callbacks[kind.Kind] = enabled
 			// Admission
 			if kind.Admission != nil {
 				adm := sdkapp.AdmissionCapabilities{}
@@ -242,7 +249,14 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 					return ManifestData{}, err
 				}
 			}
-			v.Kinds[kidx] = k
+			if data.Kinds == nil {
+				data.Kinds = map[string]sdkapp.KindDefinition{}
+			}
+			if prev, ok := data.Kinds[kind.Kind]; ok && !reflect.DeepEqual(prev, k.KindDefinition) {
+				return ManifestData{}, fmt.Errorf("kind %s shared properties do not match across versions", kind.Kind)
+			}
+			data.Kinds[kind.Kind] = k.KindDefinition
+			v.Kinds[kind.Kind] = k.ManifestVersionKind
 		}
 
 		routes := manifestutil.LegacyRoutes{}
@@ -302,10 +316,10 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			manifestutil.PreserveOperationExtensions(routes.Namespaced, version.Routes.Namespaced)
 			manifestutil.PreserveOperationExtensions(routes.Cluster, version.Routes.Cluster)
 		}
-		for i, kind := range version.Kinds {
-			manifestutil.PreserveOperationExtensions(v.Kinds[i].Routes, kind.Routes)
+		for _, kind := range version.Kinds {
+			manifestutil.PreserveOperationExtensions(v.Kinds[kind.Kind].Routes, kind.Routes)
 		}
-		manifestutil.NormalizeLegacyRoutes(&v, routes)
+		manifestutil.NormalizeLegacyRoutes(&v, routes, data.Kinds)
 		data.Versions[idx] = v
 	}
 	if s.PreferredVersion != nil {
@@ -406,6 +420,18 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 // to this specific version of the AppManifestSpec (v1alpha2).
 // nolint:gocognit,funlen,gocyclo
 func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
+	// Legacy AppManifest can express only a kind-wide plugin callback.
+	callbacks := make(map[string]bool)
+	for name, kind := range data.Kinds {
+		for _, r := range kind.Conversions {
+			if r.Engine == "plugin" && r.Source == "" && r.Target == "" {
+				callbacks[name] = true
+			}
+		}
+		if len(kind.Conversions) > 0 && !callbacks[name] {
+			return nil, fmt.Errorf("legacy AppManifest cannot represent %s conversion without a plugin default", name)
+		}
+	}
 	manifestSpec := AppManifestSpec{
 		AppName:        data.AppName,
 		AppDisplayName: data.AppDisplayName,
@@ -432,12 +458,16 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 			Served: &version.Served,
 			Kinds:  make([]AppManifestManifestVersionKind, 0),
 		}
-		for _, kind := range version.Kinds {
+		for _, kind := range data.GroupDefinition().ResolveKinds(version) {
+			scope := "Cluster"
+			if kind.Namespaced {
+				scope = "Namespaced"
+			}
 			k := AppManifestManifestVersionKind{
 				Kind:             kind.Kind,
-				Scope:            AppManifestManifestVersionKindScope(kind.Scope),
+				Scope:            AppManifestManifestVersionKindScope(scope),
 				SelectableFields: kind.SelectableFields,
-				Conversion:       &kind.Conversion,
+				Conversion:       new(callbacks[kind.Kind]),
 				UserReadable:     &kind.UserReadable,
 				FolderScoped:     kind.FolderScoped,
 			}

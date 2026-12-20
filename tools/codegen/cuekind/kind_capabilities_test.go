@@ -24,7 +24,6 @@ func TestKindCapabilitiesSchema(t *testing.T) {
 	schema := root.LookupPath(cue.ParsePath("#KindCapabilities"))
 	require.NoError(t, schema.Err())
 	kind := app.ManifestVersionKind{
-		Kind: "Widget", Resource: "widgets", Scope: "Namespaced",
 		Search:           &app.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(true), Global: new(true), Hybrid: new(false)},
 		SelectableFields: []string{"spec.title"},
 		SearchFields:     []app.ManifestVersionKindSearchField{{Name: "title", Path: "spec.title", Type: "string", Capabilities: []string{"text", "retrieve"}}},
@@ -40,7 +39,7 @@ func TestKindCapabilitiesSchema(t *testing.T) {
 	require.NoError(t, schema.Unify(value).Validate(cue.Concrete(true)))
 	// The full kind accepts the same fields, but the view rejects resource wrappers and other kind metadata.
 	full := root.LookupPath(cue.ParsePath("groupDefinition.schema.#ManifestVersionKind"))
-	require.NoError(t, full.Unify(value).Unify(ctx.CompileString(`{kind:"Widget",schemas:{Widget:{}}}`)).Validate(cue.Concrete(true)))
+	require.NoError(t, full.Unify(value).Unify(ctx.CompileString(`{schemas:{Widget:{}}}`)).Validate(cue.Concrete(true)))
 	for _, invalid := range []string{
 		`{kind:"Widget"}`, `{apiVersion:"app.grafana.app/v1alpha1"}`, `{metadata:{}}`, `{spec:{}}`, `{status:{}}`, `{routes:{}}`, `{schemas:{}}`,
 		`{search:{endpoint:"yes"}}`, `{searchFields:[{name:"x",type:"unknown",capabilities:[]}]}`, `{selectableFields:[1]}`, `{storage:{listKeys:"yes"}}`, `{embed:{fields:[{name:"x",path:""}]}}`,

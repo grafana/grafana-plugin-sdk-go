@@ -10,6 +10,7 @@ import (
 	"go/format"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -186,7 +188,8 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 		PreferredVersion: m.Properties().PreferredVersion,
 	}
 
-	manifest.Group = m.Properties().FullGroup
+	rules := m.Properties().Conversions
+	manifest.Kinds = map[string]sdkapp.KindDefinition{}
 	if m.Properties().Embed != nil {
 		manifest.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(m.Properties().Embed))
 		for resource, embed := range m.Properties().Embed {
@@ -198,16 +201,23 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 		ver := sdkapp.ManifestVersion{
 			Name:   version.Name(),
 			Served: version.Properties().Served,
-			Kinds:  make([]sdkapp.ManifestVersionKind, len(version.Kinds())),
+			Kinds:  make(map[string]sdkapp.ManifestVersionKind, len(version.Kinds())),
 		}
 		kindRouteSchemas := newRouteSchemaSet()
-		for i, kind := range version.Kinds() {
+		for _, kind := range version.Kinds() {
 			mvkind, err := processKindVersion(kind, version.Name(), includeSchemas, kindRouteSchemas)
 			if err != nil {
 				return nil, err
 			}
 
-			ver.Kinds[i] = mvkind
+			if _, ok := ver.Kinds[mvkind.Kind]; ok {
+				return nil, fmt.Errorf("duplicate kind %s in version %s", mvkind.Kind, ver.Name)
+			}
+			ver.Kinds[mvkind.Kind] = mvkind.ManifestVersionKind
+			if prev, ok := manifest.Kinds[mvkind.Kind]; ok && !reflect.DeepEqual(prev, mvkind.KindDefinition) {
+				return nil, fmt.Errorf("kind %s shared properties differ in version %s", mvkind.Kind, ver.Name)
+			}
+			manifest.Kinds[mvkind.Kind] = mvkind.KindDefinition
 		}
 		// routes
 		routes := &codegen.ScopedRoutes{}
@@ -260,10 +270,10 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 				}
 			}
 		}
-		if err := mergeExternalVersionRoutes(&ver, routes, externalRoutes(version)); err != nil {
+		if err := mergeExternalVersionRoutes(&ver, manifest.Kinds, routes, externalRoutes(version)); err != nil {
 			return nil, fmt.Errorf("external routes for version %s: %w", version.Name(), err)
 		}
-		if err := buildVersionOpenAPI(&ver, *routes, kindRouteSchemas); err != nil {
+		if err := buildVersionOpenAPI(&ver, manifest.Kinds, *routes, kindRouteSchemas); err != nil {
 			return nil, fmt.Errorf("version %s: %w", version.Name(), err)
 		}
 		manifest.Versions = append(manifest.Versions, ver)
@@ -274,10 +284,24 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 	}
 	slices.SortFunc(manifest.Versions, func(a, b sdkapp.ManifestVersion) int { return strings.Compare(a.Name, b.Name) })
 
-	return &manifest, errors.Join(
-		manifest.Validate(),
-		sdkroutes.Validate(&manifest, sdkroutes.Options{}),
-	)
+	for _, name := range slices.Sorted(maps.Keys(rules)) {
+		conversions := rules[name]
+		d, ok := manifest.Kinds[name]
+		if !ok {
+			return nil, fmt.Errorf("unknown source kind %s/%s", manifest.Group, name)
+		}
+		for _, rule := range conversions {
+			if rule.Engine == "risor" && !includeSchemas {
+				return nil, fmt.Errorf("group %s Risor conversions require definitions.manifestSchemas: true", manifest.Group)
+			}
+		}
+		d.Conversions = conversions
+		manifest.Kinds[name] = d
+	}
+	if _, err := conversion.New(manifest, nil); err != nil {
+		return nil, fmt.Errorf("group %s: %w", manifest.Group, err)
+	}
+	return &manifest, sdkroutes.Validate(&manifest, sdkroutes.Options{})
 }
 
 // joinKindNames joins a sorted list of kind plural names into a
@@ -358,21 +382,17 @@ type simpleOpenAPIDoc[T any] struct {
 }
 
 //nolint:revive,funlen,unparam,gocognit,gocyclo
-func processKindVersion(vk codegen.VersionedKind, version string, includeSchema bool, routeSchemas ...*routeSchemaSet) (sdkapp.ManifestVersionKind, error) {
+func processKindVersion(vk codegen.VersionedKind, version string, includeSchema bool, routeSchemas ...*routeSchemaSet) (sdkapp.ResolvedKind, error) {
 	if err := validateSearchFields(vk, version); err != nil {
-		return sdkapp.ManifestVersionKind{}, err
+		return sdkapp.ResolvedKind{}, err
 	}
 	if err := validateEmbedFields(vk, version); err != nil {
-		return sdkapp.ManifestVersionKind{}, err
+		return sdkapp.ResolvedKind{}, err
 	}
-	mver := sdkapp.ManifestVersionKind{
-		Kind:         vk.Kind,
+	mver := sdkapp.ResolvedKind{
+		Kind:   vk.Kind,
+		Plural: vk.PluralName, Resource: kindResource(vk), Namespaced: vk.Scope != "Cluster", UserReadable: vk.UserReadable,
 		SecureValues: vk.SecureValues,
-		Plural:       vk.PluralName,
-		Resource:     kindResource(vk),
-		Scope:        vk.Scope,
-		UserReadable: vk.UserReadable,
-		Conversion:   vk.Conversion,
 	}
 	if vk.Query != nil {
 		mver.Query = &sdkapp.ManifestVersionKindQuery{Endpoint: new(vk.Query.Endpoint)}
@@ -395,7 +415,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 	if len(vk.Mutation.Operations) > 0 {
 		operations, err := sanitizeAdmissionOperations(vk.Mutation.Operations)
 		if err != nil {
-			return sdkapp.ManifestVersionKind{}, fmt.Errorf("mutation operations error: %w", err)
+			return sdkapp.ResolvedKind{}, fmt.Errorf("mutation operations error: %w", err)
 		}
 		mver.Admission = &sdkapp.AdmissionCapabilities{
 			Mutation: &sdkapp.MutationCapability{
@@ -409,7 +429,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		}
 		operations, err := sanitizeAdmissionOperations(vk.Validation.Operations)
 		if err != nil {
-			return sdkapp.ManifestVersionKind{}, fmt.Errorf("validation operations error: %w", err)
+			return sdkapp.ResolvedKind{}, fmt.Errorf("validation operations error: %w", err)
 		}
 		mver.Admission.Validation = &sdkapp.ValidationCapability{
 			Operations: operations,
@@ -421,7 +441,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		for sourcePath, sourceMethodsMap := range vk.Routes {
 			targetPathProps, newAdditionalSchemas, err := buildPathPropsFromMethods(sourcePath, sourceMethodsMap)
 			if err != nil {
-				return sdkapp.ManifestVersionKind{}, fmt.Errorf("custom routes error for path '%s': %w", sourcePath, err)
+				return sdkapp.ResolvedKind{}, fmt.Errorf("custom routes error for path '%s': %w", sourcePath, err)
 			}
 			mver.Routes[sourcePath] = targetPathProps
 			maps.Copy(additionalSchemas, newAdditionalSchemas)
@@ -430,7 +450,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 	for _, schemas := range routeSchemas {
 		for name, props := range additionalSchemas {
 			if err := schemas.add("kind "+vk.Kind, name, spec.Schema{SchemaProps: props}); err != nil {
-				return sdkapp.ManifestVersionKind{}, err
+				return sdkapp.ResolvedKind{}, err
 			}
 		}
 	}
@@ -444,7 +464,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		if vk.Health != nil && vk.Health.Endpoint && vk.Health.Details.Exists() && vk.Health.Details.IncompleteKind() != cue.TopKind {
 			health, additional, err := cueSchemaToSpecSchemaProps(vk.Health.Details, "HealthCheckDetails")
 			if err != nil {
-				return sdkapp.ManifestVersionKind{}, fmt.Errorf("health.details for %s: %w", vk.Kind, err)
+				return sdkapp.ResolvedKind{}, fmt.Errorf("health.details for %s: %w", vk.Kind, err)
 			}
 			healthSchemas := map[string]any{"HealthCheckDetails": spec.Schema{SchemaProps: health}}
 			for name, props := range additional {
@@ -452,11 +472,11 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 			}
 			mver.Health.Details, err = sdkapp.VersionSchemaFromMap(healthSchemas, "HealthCheckDetails")
 			if err != nil {
-				return sdkapp.ManifestVersionKind{}, err
+				return sdkapp.ResolvedKind{}, err
 			}
 		}
 		if err := kindOpenAPISchemas(vk, schemas); err != nil {
-			return sdkapp.ManifestVersionKind{}, err
+			return sdkapp.ResolvedKind{}, err
 		}
 		var err error
 		mver.Schema, err = sdkapp.VersionSchemaFromMap(map[string]any{
@@ -465,7 +485,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 			},
 		}, vk.Kind)
 		if err != nil {
-			return sdkapp.ManifestVersionKind{}, fmt.Errorf("version schema error: %w", err)
+			return sdkapp.ResolvedKind{}, fmt.Errorf("version schema error: %w", err)
 		}
 	}
 	mver.SelectableFields = vk.SelectableFields

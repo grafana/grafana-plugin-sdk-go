@@ -37,7 +37,7 @@ func TestRouteSchemaSet(t *testing.T) {
 		require.NoError(t, set.add("kind Foo", "Message", str))
 		version := sdkapp.ManifestVersion{Name: "v1"}
 		scoped := codegen.ScopedRoutes{Schemas: map[string]spec.Schema{"Message": num}}
-		err := buildVersionOpenAPI(&version, scoped, set)
+		err := buildVersionOpenAPI(&version, nil, scoped, set)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "kind Foo and version v1 routes")
 	})

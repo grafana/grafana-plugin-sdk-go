@@ -22,7 +22,7 @@ func TestNamespacedGeneration(t *testing.T) {
 			require.NotContains(t, string(raw), `"scope"`)
 			m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 			require.NoError(t, err)
-			require.Equal(t, tc.scope, m.APIs[0].Versions[0].Kinds[0].Scope)
+			require.Equal(t, tc.scope == "Namespaced", m.APIs[0].Kinds["Widget"].Namespaced)
 		})
 	}
 }

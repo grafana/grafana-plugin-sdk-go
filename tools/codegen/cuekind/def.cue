@@ -424,8 +424,6 @@ Kind: S={
 	mutation: #AdmissionCapability | *{
 		operations: []
 	}
-	// conversion determines whether there is code-based conversion for this kind.
-	conversion:        bool | *false
 	machineName:       strings.ToLower(strings.Replace(S.kind, "-", "_", -1))
 	pluralName:        =~"^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z])$" | *(S.kind + "s")
 	pluralMachineName: strings.ToLower(strings.Replace(S.pluralName, "-", "_", -1))
@@ -667,6 +665,22 @@ PluginManifest: close({
 	// Process settings are compiled into Go at build time.
 	config?: {[string]: _}
 	apis: {[string]: _}
+	// Group and kind select the default and the direct version pairs.
+	conversions?: [string]: [string]: close({
+		default?: close({
+			engine:       string
+			description?: string
+		})
+		source?: [string]: close({
+			target: struct.MinFields(1) & {
+				[string]: close({
+					description?: string
+					engine:       string
+					script?:      string & !=""
+				})
+			}
+		})
+	})
 	runnable?: [...close({
 		target:       string
 		description?: string

@@ -24,13 +24,12 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	AdmissionOperationUpdate
 	GroupDefinition
 	KindCapabilities
+	KindDefinition
 	KindPermission
 	KindPermissionAction
 	KubeOpenAPIReferenceReplacerFunc	func(pkgPrefix string, gvk k8s.io/apimachinery/pkg/runtime/schema.GroupVersionKind) func(string) string
-	ManifestKind
 	ManifestKindNamingStrategy
 	ManifestKindNamingStrategyOwner
-	ManifestKindVersion
 	ManifestResourceEmbed
 	ManifestRoleBindings
 	ManifestRolePermissionSetAdmin
@@ -56,6 +55,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	MergeRoles	func(a github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, b github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, error)
 	MutationCapability
 	NamingStrategyModeOwner
+	ObjectConversion
 	OpenAPIExtensionAllowMissingParent
 	OpenAPIExtensionAnyMethod
 	OpenAPIExtensionAuthzResource
@@ -69,6 +69,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	PluginAccess
 	PluginManifest
 	PluginRoles
+	ResolvedKind
 	Role
 	RoleKind
 	Runnable

@@ -51,8 +51,9 @@ func PluginManifest() app.PluginManifest {
 // generated routes, so discard the legacy copies just as the manifest loader does.
 func localPluginAPI(data app.GroupDefinition) app.GroupDefinition {
 	for i := range data.Versions {
-		for j := range data.Versions[i].Kinds {
-			data.Versions[i].Kinds[j].Routes = nil
+		for name, kind := range data.Versions[i].Kinds {
+			kind.Routes = nil
+			data.Versions[i].Kinds[name] = kind
 		}
 	}
 	return data

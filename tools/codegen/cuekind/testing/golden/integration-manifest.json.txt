@@ -10,13 +10,8 @@
             {
                 "name": "v1",
                 "served": true,
-                "kinds": [
-                    {
-                        "kind": "Foo",
-                        "plural": "Foos",
-                        "resource": "foos",
-                        "namespaced": true,
-                        "userReadable": false,
+                "kinds": {
+                    "Foo": {
                         "schemas": {
                             "Foo": {
                                 "properties": {
@@ -117,7 +112,6 @@
                                 "type": "object"
                             }
                         },
-                        "conversion": false,
                         "routes": {
                             "/sub-kind-from-cue": {
                                 "get": {
@@ -287,12 +281,7 @@
                             }
                         }
                     },
-                    {
-                        "kind": "Notification",
-                        "plural": "Notifications",
-                        "resource": "notifications",
-                        "namespaced": true,
-                        "userReadable": false,
+                    "Notification": {
                         "schemas": {
                             "DirectRoute": {
                                 "additionalProperties": false,
@@ -441,7 +430,6 @@
                                 "type": "object"
                             }
                         },
-                        "conversion": false,
                         "selectableFields": [
                             ".spec.title",
                             ".spec.routing.type",
@@ -450,7 +438,7 @@
                             ".spec.nullable.target"
                         ]
                     }
-                ],
+                },
                 "openapi": {
                     "paths": {
                         "/bar-from-routes-cluster-cue": {
@@ -799,6 +787,18 @@
                 }
             }
         ],
+        "kinds": {
+            "Foo": {
+                "plural": "Foos",
+                "resource": "foos",
+                "namespaced": true
+            },
+            "Notification": {
+                "plural": "Notifications",
+                "resource": "notifications",
+                "namespaced": true
+            }
+        },
         "preferredVersion": "v1"
     }
 }

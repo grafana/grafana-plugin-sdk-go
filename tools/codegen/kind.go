@@ -42,7 +42,7 @@ type KindProperties struct {
 	FolderScoped bool                    `json:"folderScoped"`
 	Validation   KindAdmissionCapability `json:"validation"`
 	Mutation     KindAdmissionCapability `json:"mutation"`
-	Conversion   bool                    `json:"conversion"`
+
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen KindCodegenProperties `json:"codegen"`
 }

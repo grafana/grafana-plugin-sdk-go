@@ -61,7 +61,7 @@ var (
 	templateGoVersionedRouteClient, _ = template.ParseFS(templates, "client.tmpl")
 	templateRuntimeObject, _          = template.ParseFS(templates, "runtimeobject.tmpl")
 
-	templateManifestGoFile, _ = template.New("manifest_go.tmpl").Funcs(funcMap).ParseFS(templates, "manifest_go.tmpl")
+	templateManifestGoFile = template.Must(template.New("manifest_go.tmpl").Funcs(funcMap).ParseFS(templates, "manifest_go.tmpl"))
 )
 
 // ResourceObjectTemplateMetadata is the metadata required by the Resource Object template

@@ -38,7 +38,7 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 			require.NoError(t, json.Unmarshal(files[0].Data, &output))
 			data, err := output.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			require.Equal(t, tc.endpoint, *data.Versions[0].Kinds[0].Query.Endpoint)
+			require.Equal(t, tc.endpoint, *data.Versions[0].Kinds["DataSource"].Query.Endpoint)
 			doc, err := openapi.Build(&data, "v1", openapi.BuildOptions{})
 			require.NoError(t, err)
 			path, exists := doc.Paths.Paths["/apis/"+data.Group+"/v1/namespaces/{namespace}/datasources/{name}/query"]

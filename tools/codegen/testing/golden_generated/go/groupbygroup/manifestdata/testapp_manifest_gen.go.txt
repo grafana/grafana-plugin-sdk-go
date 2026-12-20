@@ -43,26 +43,13 @@ var appManifestData = sdkapp.GroupDefinition{
 		{
 			Name:   "v1",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "TestKind",
-					Plural:     "TestKinds",
-					Resource:   "testkinds",
-					Scope:      "Namespaced",
-					Conversion: true,
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"TestKind": {
 					Embed: &sdkapp.ManifestVersionKindEmbed{
 						Fields: []sdkapp.ManifestVersionKindEmbedField{
 							{
 								Name: "details",
 								Path: "spec.stringField",
-							},
-						},
-					},
-					Admission: &sdkapp.AdmissionCapabilities{
-						Validation: &sdkapp.ValidationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
 							},
 						},
 					},
@@ -81,12 +68,7 @@ var appManifestData = sdkapp.GroupDefinition{
 					},
 				},
 
-				{
-					Kind:       "TestKind2",
-					Plural:     "TestKind2s",
-					Resource:   "testkind2s",
-					Scope:      "Namespaced",
-					Conversion: false,
+				"TestKind2": {
 					Storage: &sdkapp.ManifestVersionKindStorage{
 						ListKeys: new(false),
 					},
@@ -106,16 +88,6 @@ var appManifestData = sdkapp.GroupDefinition{
 						},
 					},
 					Schema: &versionSchemaTestKind2v1,
-					FixedNames: []string{
-						"current",
-					},
-					NamingStrategy: &sdkapp.ManifestKindNamingStrategy{
-						Mode: "owner",
-						Owner: &sdkapp.ManifestKindNamingStrategyOwner{
-							Owners:        []resource.Owner{"namespace", "user"},
-							AllowOrgAdmin: true,
-						},
-					},
 				},
 			},
 		},
@@ -123,13 +95,8 @@ var appManifestData = sdkapp.GroupDefinition{
 		{
 			Name:   "v2",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "TestKind",
-					Plural:     "TestKinds",
-					Resource:   "testkinds",
-					Scope:      "Namespaced",
-					Conversion: true,
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"TestKind": {
 					Search: &sdkapp.ManifestVersionKindSearch{
 						Hybrid: new(true),
 						Global: new(true),
@@ -139,20 +106,6 @@ var appManifestData = sdkapp.GroupDefinition{
 							{
 								Name: "details",
 								Path: "spec.unionNull.str",
-							},
-						},
-					},
-					Admission: &sdkapp.AdmissionCapabilities{
-						Validation: &sdkapp.ValidationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
-							},
-						},
-						Mutation: &sdkapp.MutationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
 							},
 						},
 					},
@@ -190,27 +143,8 @@ var appManifestData = sdkapp.GroupDefinition{
 		{
 			Name:   "v3",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "TestKind",
-					Plural:     "TestKinds",
-					Resource:   "testkinds",
-					Scope:      "Namespaced",
-					Conversion: true,
-					Admission: &sdkapp.AdmissionCapabilities{
-						Validation: &sdkapp.ValidationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
-							},
-						},
-						Mutation: &sdkapp.MutationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
-							},
-						},
-					},
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"TestKind": {
 					Schema: &versionSchemaTestKindv3,
 					SelectableFields: []string{
 						".spec.stringField",
@@ -635,25 +569,48 @@ var appManifestData = sdkapp.GroupDefinition{
 		{
 			Name:   "v4",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{
-				{
-					Kind:       "TestKind",
-					Plural:     "TestKinds",
-					Resource:   "testkinds",
-					Scope:      "Namespaced",
-					Conversion: true,
-					Admission: &sdkapp.AdmissionCapabilities{
-						Validation: &sdkapp.ValidationCapability{
-							Operations: []sdkapp.AdmissionOperation{
-								sdkapp.AdmissionOperationCreate,
-								sdkapp.AdmissionOperationUpdate,
-							},
-						},
-					},
+			Kinds: map[string]sdkapp.ManifestVersionKind{
+				"TestKind": {
 					Schema: &versionSchemaTestKindv4,
 					SelectableFields: []string{
 						".spec.union.spec.name",
 					},
+				},
+			},
+		},
+	},
+	Kinds: map[string]sdkapp.KindDefinition{
+		"TestKind": {
+			Plural:     "TestKinds",
+			Resource:   "testkinds",
+			Namespaced: true,
+			Admission: &sdkapp.AdmissionCapabilities{
+				Validation: &sdkapp.ValidationCapability{
+					Operations: []sdkapp.AdmissionOperation{
+						sdkapp.AdmissionOperationCreate,
+						sdkapp.AdmissionOperationUpdate,
+					},
+				},
+				Mutation: &sdkapp.MutationCapability{
+					Operations: []sdkapp.AdmissionOperation{
+						sdkapp.AdmissionOperationCreate,
+						sdkapp.AdmissionOperationUpdate,
+					},
+				},
+			},
+		},
+		"TestKind2": {
+			Plural:     "TestKind2s",
+			Resource:   "testkind2s",
+			Namespaced: true,
+			FixedNames: []string{
+				"current",
+			},
+			NamingStrategy: &sdkapp.ManifestKindNamingStrategy{
+				Mode: "owner",
+				Owner: &sdkapp.ManifestKindNamingStrategyOwner{
+					Owners:        []resource.Owner{"namespace", "user"},
+					AllowOrgAdmin: true,
 				},
 			},
 		},

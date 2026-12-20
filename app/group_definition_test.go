@@ -113,31 +113,11 @@ func TestManifestData_Validate(t *testing.T) {
 		},
 		expectedErr: multierror.Append(nil, errors.New(`unknown preferred version: "V1"`)),
 	}, {
-		name: "plural mismatch",
-		data: GroupDefinition{
-			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
-				}},
-			}, {
-				Name: "v2",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "bars", Resource: "bars",
-				}},
-			}},
-		},
-		expectedErr: multierror.Append(nil,
-			errors.New("kind 'Foo' has a different plural in versions 'v1' and 'v2'"),
-			errors.New("kind 'Foo' has a different resource in versions 'v1' and 'v2'")),
-	}, {
 		name: "missing plural and resource",
-		data: GroupDefinition{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Namespaced: true}},
 			Versions: []ManifestVersion{{
 				Name:  "v1",
-				Kinds: []ManifestVersionKind{{Kind: "Foo"}},
+				Kinds: map[string]ManifestVersionKind{"Foo": {}},
 			}},
 		},
 		expectedErr: multierror.Append(nil,
@@ -145,135 +125,20 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("kind 'Foo' in version 'v1' has no resource")),
 	}, {
 		name: "invalid resource name",
-		data: GroupDefinition{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "Foos", Resource: "Foos", Namespaced: true}},
 			Versions: []ManifestVersion{{
 				Name:  "v1",
-				Kinds: []ManifestVersionKind{{Kind: "Foo", Plural: "Foos", Resource: "Foos"}},
+				Kinds: map[string]ManifestVersionKind{"Foo": {}},
 			}},
 		},
 		expectedErr: multierror.Append(nil,
 			errors.New("kind 'Foo' in version 'v1' has an invalid resource 'Foos': a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')")),
 	}, {
-		name: "scope mismatch",
-		data: GroupDefinition{
-			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					Scope: "Namespaced",
-				}},
-			}, {
-				Name: "v2",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					Scope: "Cluster",
-				}},
-			}},
-		},
-		expectedErr: multierror.Append(nil, errors.New("kind 'Foo' has a different scope in versions 'v1' and 'v2'")),
-	}, {
-		name: "conversion mismatch",
-		data: GroupDefinition{
-			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					Conversion: true,
-				}},
-			}, {
-				Name: "v2",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					Conversion: false,
-				}},
-			}},
-		},
-		expectedErr: multierror.Append(nil, errors.New("kind 'Foo' conversion does not match in versions 'v1' and 'v2'")),
-	}, {
-		name: "folderScoped mismatch (unset vs explicit false)",
-		data: GroupDefinition{
-			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-				}},
-			}, {
-				Name: "v2",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					FolderScoped: new(false),
-				}},
-			}},
-		},
-		expectedErr: multierror.Append(nil, errors.New("kind 'Foo' has a different folderScoped in versions 'v1' and 'v2'")),
-	}, {
-		name: "folderScoped consistent (unset vs explicit true)",
-		data: GroupDefinition{
-			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-				}},
-			}, {
-				Name: "v2",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					FolderScoped: new(true),
-				}},
-			}},
-		},
-	}, {
-		name: "plural, scope, and conversion mismatch",
-		data: GroupDefinition{
-			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
-					Scope:      "Namespaced",
-					Conversion: true,
-				}},
-			}, {
-				Name: "v2",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "bars", Resource: "bars",
-					Scope:      "Cluster",
-					Conversion: false,
-				}},
-			}},
-		},
-		expectedErr: multierror.Append(nil,
-			errors.New("kind 'Foo' has a different plural in versions 'v1' and 'v2'"),
-			errors.New("kind 'Foo' has a different resource in versions 'v1' and 'v2'"),
-			errors.New("kind 'Foo' has a different scope in versions 'v1' and 'v2'"),
-			errors.New("kind 'Foo' conversion does not match in versions 'v1' and 'v2'")),
-	}, {
 		name: "conflicting routes and kinds",
-		data: GroupDefinition{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "foos", Resource: "foos", Namespaced: true}, "Bar": {Plural: "bars", Resource: "bars", Namespaced: false}, "Foobar": {Plural: "foobars", Resource: "foobars", Namespaced: false}},
 			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
-					Scope: "Namespaced",
-				}, {
-					Kind:   "Bar",
-					Plural: "bars", Resource: "bars",
-					Scope: "Cluster",
-				}, {
-					Kind:   "Foobar",
-					Plural: "foobars", Resource: "foobars",
-					Scope: "Cluster",
-				}},
+				Name:  "v1",
+				Kinds: map[string]ManifestVersionKind{"Foo": {}, "Bar": {}, "Foobar": {}},
 				OpenAPI: ManifestVersionOpenAPI{
 					Paths: map[string]spec3.PathProps{
 						"/namespaces/{namespace}/foos": {},
@@ -287,24 +152,14 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("cluster-scoped custom route '/foobars' conflicts with already-registered kind 'foobars'")),
 	}, {
 		name: "search and trash routes remain reserved after opt-out",
-		data: GroupDefinition{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "foos", Resource: "foos", Namespaced: true}, "Bar": {Plural: "bars", Resource: "bars", Namespaced: false}},
 			Versions: []ManifestVersion{{
 				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
-					Scope: "Namespaced",
-					Search: &ManifestVersionKindSearch{
-						Endpoint: new(false),
-					},
-				}, {
-					Kind:   "Bar",
-					Plural: "bars", Resource: "bars",
-					Scope: "Cluster",
-					Search: &ManifestVersionKindSearch{
-						Trash: new(false),
-					},
-				}},
+				Kinds: map[string]ManifestVersionKind{"Foo": {Search: &ManifestVersionKindSearch{
+					Endpoint: new(false),
+				}}, "Bar": {Search: &ManifestVersionKindSearch{
+					Trash: new(false),
+				}}},
 				OpenAPI: ManifestVersionOpenAPI{
 					Paths: map[string]spec3.PathProps{
 						"/namespaces/{namespace}/foos/search": {},
@@ -319,18 +174,14 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New("cluster-scoped custom route '/BARS/TRASH/' conflicts with reserved 'trash' route for kind 'bars'")),
 	}, {
 		name: "declared authz resource and subresource cannot contain a slash",
-		data: GroupDefinition{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "Foos", Resource: "foos", Namespaced: true}},
 			Versions: []ManifestVersion{{
 				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					Routes: map[string]spec3.PathProps{
-						"/render": {Get: &spec3.Operation{Extensions: spec.Extensions{
-							OpenAPIExtensionAuthzResource: "foos/render",
-						}}},
-					},
-				}},
+				Kinds: map[string]ManifestVersionKind{"Foo": {Routes: map[string]spec3.PathProps{
+					"/render": {Get: &spec3.Operation{Extensions: spec.Extensions{
+						OpenAPIExtensionAuthzResource: "foos/render",
+					}}},
+				}}},
 				OpenAPI: ManifestVersionOpenAPI{
 					Paths: map[string]spec3.PathProps{
 
@@ -346,20 +197,16 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New(`version "v1" route "/namespaces/{namespace}/foos/{name}/preview": x-grafana-declared-authz-subresource must be a single path segment, not "preview/large"`)),
 	}, {
 		name: "kind routes conflicting with built-in subresources",
-		data: GroupDefinition{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "Foos", Resource: "foos", Namespaced: true}},
 			Versions: []ManifestVersion{{
 				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "Foos", Resource: "foos",
-					Routes: map[string]spec3.PathProps{
-						"/status":       {},
-						"status":        {},
-						"/status/foo":   {},
-						"/SCALE":        {},
-						"/statusreport": {},
-					},
-				}},
+				Kinds: map[string]ManifestVersionKind{"Foo": {Routes: map[string]spec3.PathProps{
+					"/status":       {},
+					"status":        {},
+					"/status/foo":   {},
+					"/SCALE":        {},
+					"/statusreport": {},
+				}}},
 			}},
 		},
 		expectedErr: multierror.Append(nil,
@@ -369,18 +216,10 @@ func TestManifestData_Validate(t *testing.T) {
 			errors.New(`kind "Foo" version "v1": custom route "status" conflicts with the built-in "status" subresource`)),
 	}, {
 		name: "status and scale version routes are reserved",
-		data: GroupDefinition{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "foos", Resource: "foos", Namespaced: true}, "Bar": {Plural: "bars", Resource: "bars", Namespaced: false}},
 			Versions: []ManifestVersion{{
-				Name: "v1",
-				Kinds: []ManifestVersionKind{{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
-					Scope: "Namespaced",
-				}, {
-					Kind:   "Bar",
-					Plural: "bars", Resource: "bars",
-					Scope: "Cluster",
-				}},
+				Name:  "v1",
+				Kinds: map[string]ManifestVersionKind{"Foo": {}, "Bar": {}},
 				OpenAPI: ManifestVersionOpenAPI{
 					Paths: map[string]spec3.PathProps{
 						"/namespaces/{namespace}/foos/status": {},
@@ -411,20 +250,10 @@ func TestManifestData_ValidateHybridRoutes(t *testing.T) {
 		{name: "enabled", search: &ManifestVersionKindSearch{Hybrid: new(true)}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			manifest := GroupDefinition{
+			manifest := GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "Foos", Resource: "foos", Namespaced: true}, "Bar": {Plural: "Bars", Resource: "bars", Namespaced: false}},
 				Versions: []ManifestVersion{{
-					Name: "v1",
-					Kinds: []ManifestVersionKind{{
-						Kind:   "Foo",
-						Plural: "Foos", Resource: "foos",
-						Scope:  "Namespaced",
-						Search: tt.search,
-					}, {
-						Kind:   "Bar",
-						Plural: "Bars", Resource: "bars",
-						Scope:  "Cluster",
-						Search: tt.search,
-					}},
+					Name:  "v1",
+					Kinds: map[string]ManifestVersionKind{"Foo": {Search: tt.search}, "Bar": {Search: tt.search}},
 					OpenAPI: ManifestVersionOpenAPI{
 						Paths: map[string]spec3.PathProps{
 							"/namespaces/{namespace}/foos/search/hybrid":       {},
@@ -454,19 +283,17 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 	}{
 		{
 			name:         "custom builder omits embedding declarations",
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 		},
 		{
 			name:         "empty configuration remains optional",
 			embed:        map[string]ManifestResourceEmbed{},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 		},
 		{
 			name:  "positive revision with versioned fields",
 			embed: map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 1}},
 			kindVersions: []ManifestVersionKind{{
-				Kind:   "Foo",
-				Plural: "foos", Resource: "foos",
 				Embed: &ManifestVersionKindEmbed{
 					Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
 				},
@@ -476,8 +303,6 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 			name:  "declared field requires a path",
 			embed: map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 1}},
 			kindVersions: []ManifestVersionKind{{
-				Kind:   "Foo",
-				Plural: "Foos", Resource: "foos",
 				Embed: &ManifestVersionKindEmbed{
 					Fields: []ManifestVersionKindEmbedField{{Name: "title"}},
 				},
@@ -487,31 +312,29 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 		{
 			name:         "resource revision without versioned fields",
 			embed:        map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 2}},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 		},
 		{
 			name:         "zero revision",
 			embed:        map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 0}},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 			wantErr:      "reembedVersion",
 		},
 		{
 			name:         "negative revision",
 			embed:        map[string]ManifestResourceEmbed{"foos": {ReembedVersion: -1}},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 			wantErr:      "reembedVersion",
 		},
 		{
 			name:         "unknown resource",
 			embed:        map[string]ManifestResourceEmbed{"missing": {ReembedVersion: 1}},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 			wantErr:      "missing",
 		},
 		{
 			name: "versioned fields require a resource revision",
 			kindVersions: []ManifestVersionKind{{
-				Kind:   "Foo",
-				Plural: "foos", Resource: "foos",
 				Embed: &ManifestVersionKindEmbed{
 					Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
 				},
@@ -520,38 +343,36 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 		},
 		{
 			name:         "empty versioned embed still requires a resource revision",
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos", Embed: &ManifestVersionKindEmbed{}}},
+			kindVersions: []ManifestVersionKind{{Embed: &ManifestVersionKindEmbed{}}},
 			wantErr:      "foos",
 		},
 		{
 			name:         "resource key uses lowercase plural",
 			embed:        map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 1}},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "Foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 		},
 		{
 			name:         "resource key cannot use kind name",
 			embed:        map[string]ManifestResourceEmbed{"Foo": {ReembedVersion: 1}},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 			wantErr:      "Foo",
 		},
 		{
 			name:         "resource key uses inferred plural",
 			embed:        map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 1}},
-			kindVersions: []ManifestVersionKind{{Kind: "Foo", Plural: "Foos", Resource: "foos"}},
+			kindVersions: []ManifestVersionKind{{}},
 		},
 		{
 			name:         "resource key supports explicit irregular plural",
 			embed:        map[string]ManifestResourceEmbed{"people": {ReembedVersion: 1}},
-			kindVersions: []ManifestVersionKind{{Kind: "Person", Plural: "people", Resource: "people"}},
+			kindVersions: []ManifestVersionKind{{}},
 		},
 		{
 			name:  "only some API versions declare fields",
 			embed: map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 1}},
 			kindVersions: []ManifestVersionKind{
-				{Kind: "Foo", Plural: "foos", Resource: "foos"},
+				{},
 				{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
 					Embed: &ManifestVersionKindEmbed{
 						Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
 					},
@@ -563,15 +384,11 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 			embed: map[string]ManifestResourceEmbed{"foos": {ReembedVersion: 3}},
 			kindVersions: []ManifestVersionKind{
 				{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
 					Embed: &ManifestVersionKindEmbed{
 						Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
 					},
 				},
 				{
-					Kind:   "Foo",
-					Plural: "foos", Resource: "foos",
 					Embed: &ManifestVersionKindEmbed{
 						Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}},
 					},
@@ -580,11 +397,16 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			manifest := GroupDefinition{Embed: tt.embed}
+			manifest := GroupDefinition{Embed: tt.embed, Kinds: map[string]KindDefinition{"Foo": {Plural: "foos", Resource: "foos", Namespaced: true}}}
+			name := "Foo"
+			if _, ok := tt.embed["people"]; ok {
+				name = "Person"
+				manifest.Kinds = map[string]KindDefinition{name: {Plural: "People", Resource: "people", Namespaced: true}}
+			}
 			for i, kind := range tt.kindVersions {
 				manifest.Versions = append(manifest.Versions, ManifestVersion{
 					Name:  fmt.Sprintf("v%d", i+1),
-					Kinds: []ManifestVersionKind{kind},
+					Kinds: map[string]ManifestVersionKind{name: kind},
 				})
 			}
 			err := manifest.Validate()
@@ -603,46 +425,40 @@ func TestManifestVersionKind_Subresources(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		kind     ManifestVersionKind
+		kind     ResolvedKind
 		expected []string
 	}{{
 		name:     "empty kind",
 		expected: []string{},
 	}, {
 		name: "empty schema",
-		kind: ManifestVersionKind{
-			Kind:   "Foo",
-			Plural: "Foos", Resource: "foos",
-			Schema: &VersionSchema{
+		kind: ResolvedKind{
+			Kind: "Foo",
+			ManifestVersionKind: ManifestVersionKind{Schema: &VersionSchema{
 				raw: map[string]any{},
 			},
-		},
+			}},
 		expected: []string{},
 	}, {
 		name: "invalid schema",
-		kind: ManifestVersionKind{
-			Kind:   "Foo",
-			Plural: "Foos", Resource: "foos",
-			Schema: &VersionSchema{
+		kind: ResolvedKind{
+			Kind: "Foo",
+			ManifestVersionKind: ManifestVersionKind{Schema: &VersionSchema{
 				raw: jsonToMap([]byte(`{"spec":{"properties":{"foo":{"type":"string"}}}}`)),
 			},
-		},
+			}},
 		expected: []string{},
 	}, {
 		name: "no subresources",
-		kind: ManifestVersionKind{
-			Kind:   "Foo",
-			Plural: "Foos", Resource: "foos",
-			Schema: sch1,
-		},
+		kind: ResolvedKind{
+			Kind:                "Foo",
+			ManifestVersionKind: ManifestVersionKind{Schema: sch1}},
 		expected: []string{},
 	}, {
 		name: "status subresource",
-		kind: ManifestVersionKind{
-			Kind:   "Foo",
-			Plural: "Foos", Resource: "foos",
-			Schema: sch2,
-		},
+		kind: ResolvedKind{
+			Kind:                "Foo",
+			ManifestVersionKind: ManifestVersionKind{Schema: sch2}},
 		expected: []string{"status"},
 	}}
 	for _, test := range tests {
@@ -743,7 +559,7 @@ func TestManifestVersionKind_SearchEndpoints(t *testing.T) {
 		{name: "global explicit false", search: &ManifestVersionKindSearch{Global: new(false)}, expectedSearch: true, expectedTrash: true, expectedGlobal: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			kind := ManifestVersionKind{Kind: "Foo", Search: tc.search}
+			kind := ManifestVersionKind{Search: tc.search}
 			assert.Equal(t, tc.expectedSearch, kind.HasSearchEndpoint())
 			assert.Equal(t, tc.expectedTrash, kind.HasTrashEndpoint())
 			assert.Equal(t, tc.expectedHybrid, kind.HasHybridEndpoint())
@@ -765,7 +581,7 @@ func TestManifestVersionKind_IsProvisionable(t *testing.T) {
 		{name: "enabled", extensions: &ManifestVersionKindExtensions{Provisioning: &ManifestVersionKindProvisioning{Enabled: new(true)}}, want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			kind := ManifestVersionKind{Kind: "Foo", Extensions: tc.extensions}
+			kind := ManifestVersionKind{Extensions: tc.extensions}
 			assert.Equal(t, tc.want, kind.IsProvisionable())
 		})
 	}
@@ -795,7 +611,7 @@ func TestManifestVersionKind_ListKeysEndpoint(t *testing.T) {
 	}
 }
 
-func TestManifestVersionKind_FixedNames(t *testing.T) {
+func TestKindDefinition_FixedNames(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		fixed []string
@@ -806,38 +622,38 @@ func TestManifestVersionKind_FixedNames(t *testing.T) {
 		{name: "several", fixed: []string{"a", "b"}, has: map[string]bool{"a": true, "b": true, "c": false}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			kind := ManifestVersionKind{FixedNames: tc.fixed}
+			kind := KindDefinition{FixedNames: tc.fixed}
 			for name, want := range tc.has {
 				assert.Equal(t, want, kind.HasFixedName(name), name)
 			}
 			data, err := json.Marshal(kind)
 			require.NoError(t, err)
-			var decoded ManifestVersionKind
+			var decoded KindDefinition
 			require.NoError(t, json.Unmarshal(data, &decoded))
 			assert.Equal(t, kind.FixedNames, decoded.FixedNames)
 		})
 	}
 }
 
-func TestManifestVersionKind_UnmarshalJSON_DefaultsResource(t *testing.T) {
+func TestKindDefinition_UnmarshalJSON_DefaultsResource(t *testing.T) {
 	t.Run("defaults to lowercased plural", func(t *testing.T) {
-		var k ManifestVersionKind
+		var k KindDefinition
 		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo","plural":"Foos","scope":"Namespaced"}`), &k))
 		assert.Equal(t, "foos", k.Resource)
 		assert.Equal(t, "Foos", k.Plural)
 	})
 	t.Run("keeps explicit resource", func(t *testing.T) {
-		var k ManifestVersionKind
+		var k KindDefinition
 		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo","plural":"Foos","resource":"fooz"}`), &k))
 		assert.Equal(t, "fooz", k.Resource)
 	})
 	t.Run("nested in GroupDefinition", func(t *testing.T) {
 		var m GroupDefinition
-		require.NoError(t, json.Unmarshal([]byte(`{"appName":"a","group":"g.example.com","preferredVersion":"v1","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Foo","plural":"Foos","scope":"Namespaced"}]}]}`), &m))
-		assert.Equal(t, "foos", m.Versions[0].Kinds[0].Resource)
+		require.NoError(t, json.Unmarshal([]byte(`{"appName":"a","group":"g.example.com","preferredVersion":"v1","kinds":{"Foo":{"plural":"Foos","namespaced":true}}}`), &m))
+		assert.Equal(t, "foos", m.Kinds["Foo"].Resource)
 	})
 	t.Run("empty plural stays empty and fails validation", func(t *testing.T) {
-		var k ManifestVersionKind
+		var k KindDefinition
 		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo"}`), &k))
 		assert.Empty(t, k.Resource)
 	})
@@ -852,7 +668,7 @@ func TestSettingsRequireHealth(t *testing.T) {
 	} {
 		for _, health := range []*ManifestVersionKindHealth{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
 			t.Run(fmt.Sprintf("%s/%v", kind.name, health), func(t *testing.T) {
-				m := GroupDefinition{Group: "test.grafana.app", Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: []ManifestVersionKind{{Kind: kind.name, Resource: kind.resource, Plural: kind.resource, Scope: "Namespaced", Health: health}}}}}
+				m := GroupDefinition{Kinds: map[string]KindDefinition{kind.name: {Resource: kind.resource, Plural: kind.resource, Namespaced: true}}, Group: "test.grafana.app", Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: map[string]ManifestVersionKind{kind.name: {Health: health}}}}}
 				err := m.Validate()
 				if kind.required && health == nil {
 					require.ErrorContains(t, err, "requires health")
@@ -866,4 +682,11 @@ func TestSettingsRequireHealth(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestDuplicateKindResource(t *testing.T) {
+	g := GroupDefinition{Group: "example.test", Kinds: map[string]KindDefinition{
+		"Thing": {Plural: "Things", Resource: "things"}, "Other": {Plural: "Others", Resource: "things"},
+	}, Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: map[string]ManifestVersionKind{"Thing": {}, "Other": {}}}}}
+	require.ErrorContains(t, g.Validate(), "duplicate resource")
 }

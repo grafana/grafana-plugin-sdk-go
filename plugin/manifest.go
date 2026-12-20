@@ -163,9 +163,19 @@ func readGroupDefinition(group pluginv1alpha1.API, options manifestLoadOptions) 
 			return sdkapp.GroupDefinition{}, fmt.Errorf("move GroupDefinition.%s to the plugin root", field)
 		}
 	}
+	if _, old := group.Spec["conversions"]; old {
+		return sdkapp.GroupDefinition{}, errors.New("move group conversions to their kind definitions")
+	}
 	versions, _ := group.Spec["versions"].([]any)
 	for i, raw := range versions {
 		version, _ := raw.(map[string]any)
+		kinds, _ := version["kinds"].([]any)
+		for j, entry := range kinds {
+			k, _ := entry.(map[string]any)
+			if _, old := k["conversion"]; old {
+				return sdkapp.GroupDefinition{}, fmt.Errorf("versions[%d].kinds[%d].conversion is no longer supported, regenerate with kind definitions", i, j)
+			}
+		}
 		if _, exists := version["routes"]; exists {
 			return sdkapp.GroupDefinition{}, fmt.Errorf("versions[%d].routes is not supported in JSON; use openapi.paths and openapi.components", i)
 		}
@@ -198,8 +208,8 @@ func readGroupDefinition(group pluginv1alpha1.API, options manifestLoadOptions) 
 			}
 		}
 		for i := range converted.Versions {
-			manifestutil.NormalizeRoutes(&converted.Versions[i])
-			if err := options.filter(converted.Group, &converted.Versions[i]); err != nil {
+			manifestutil.NormalizeRoutes(&converted.Versions[i], converted.Kinds)
+			if err := options.filter(converted, &converted.Versions[i]); err != nil {
 				return sdkapp.GroupDefinition{}, err
 			}
 		}

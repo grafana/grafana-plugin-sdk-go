@@ -15,21 +15,8 @@
             {
                 "name": "v1",
                 "served": true,
-                "kinds": [
-                    {
-                        "kind": "TestKind",
-                        "plural": "TestKinds",
-                        "resource": "testkinds",
-                        "namespaced": true,
-                        "userReadable": false,
-                        "admission": {
-                            "validation": {
-                                "operations": [
-                                    "CREATE",
-                                    "UPDATE"
-                                ]
-                            }
-                        },
+                "kinds": {
+                    "TestKind": {
                         "schemas": {
                             "OperatorState": {
                                 "additionalProperties": false,
@@ -108,7 +95,6 @@
                                 "type": "object"
                             }
                         },
-                        "conversion": true,
                         "selectableFields": [
                             ".spec.stringField"
                         ],
@@ -135,12 +121,7 @@
                             ]
                         }
                     },
-                    {
-                        "kind": "TestKind2",
-                        "plural": "TestKind2s",
-                        "resource": "testkind2s",
-                        "namespaced": true,
-                        "userReadable": false,
+                    "TestKind2": {
                         "schemas": {
                             "OperatorState": {
                                 "additionalProperties": false,
@@ -218,20 +199,6 @@
                                 "type": "object"
                             }
                         },
-                        "fixedNames": [
-                            "current"
-                        ],
-                        "namingStrategy": {
-                            "mode": "owner",
-                            "owner": {
-                                "owners": [
-                                    "namespace",
-                                    "user"
-                                ],
-                                "allowOrgAdmin": true
-                            }
-                        },
-                        "conversion": false,
                         "storage": {
                             "listKeys": false
                         },
@@ -251,32 +218,13 @@
                             }
                         }
                     }
-                ]
+                }
             },
             {
                 "name": "v2",
                 "served": true,
-                "kinds": [
-                    {
-                        "kind": "TestKind",
-                        "plural": "TestKinds",
-                        "resource": "testkinds",
-                        "namespaced": true,
-                        "userReadable": false,
-                        "admission": {
-                            "validation": {
-                                "operations": [
-                                    "CREATE",
-                                    "UPDATE"
-                                ]
-                            },
-                            "mutation": {
-                                "operations": [
-                                    "CREATE",
-                                    "UPDATE"
-                                ]
-                            }
-                        },
+                "kinds": {
+                    "TestKind": {
                         "schemas": {
                             "Def": {
                                 "additionalProperties": false,
@@ -497,7 +445,6 @@
                                 "key": "token"
                             }
                         ],
-                        "conversion": true,
                         "selectableFields": [
                             ".spec.stringField",
                             ".spec.intField",
@@ -541,32 +488,13 @@
                             ]
                         }
                     }
-                ]
+                }
             },
             {
                 "name": "v3",
                 "served": true,
-                "kinds": [
-                    {
-                        "kind": "TestKind",
-                        "plural": "TestKinds",
-                        "resource": "testkinds",
-                        "namespaced": true,
-                        "userReadable": false,
-                        "admission": {
-                            "validation": {
-                                "operations": [
-                                    "CREATE",
-                                    "UPDATE"
-                                ]
-                            },
-                            "mutation": {
-                                "operations": [
-                                    "CREATE",
-                                    "UPDATE"
-                                ]
-                            }
-                        },
+                "kinds": {
+                    "TestKind": {
                         "schemas": {
                             "OperatorState": {
                                 "additionalProperties": false,
@@ -657,7 +585,6 @@
                                 "type": "object"
                             }
                         },
-                        "conversion": true,
                         "selectableFields": [
                             ".spec.stringField",
                             ".spec.intField",
@@ -967,7 +894,7 @@
                             }
                         }
                     }
-                ],
+                },
                 "openapi": {
                     "paths": {
                         "/namespaces/{namespace}/foobar": {
@@ -1653,21 +1580,8 @@
             {
                 "name": "v4",
                 "served": true,
-                "kinds": [
-                    {
-                        "kind": "TestKind",
-                        "plural": "TestKinds",
-                        "resource": "testkinds",
-                        "namespaced": true,
-                        "userReadable": false,
-                        "admission": {
-                            "validation": {
-                                "operations": [
-                                    "CREATE",
-                                    "UPDATE"
-                                ]
-                            }
-                        },
+                "kinds": {
+                    "TestKind": {
                         "schemas": {
                             "OperatorState": {
                                 "additionalProperties": false,
@@ -1808,14 +1722,52 @@
                                 "type": "object"
                             }
                         },
-                        "conversion": true,
                         "selectableFields": [
                             ".spec.union.spec.name"
                         ]
                     }
-                ]
+                }
             }
         ],
+        "kinds": {
+            "TestKind": {
+                "plural": "TestKinds",
+                "resource": "testkinds",
+                "namespaced": true,
+                "admission": {
+                    "validation": {
+                        "operations": [
+                            "CREATE",
+                            "UPDATE"
+                        ]
+                    },
+                    "mutation": {
+                        "operations": [
+                            "CREATE",
+                            "UPDATE"
+                        ]
+                    }
+                }
+            },
+            "TestKind2": {
+                "plural": "TestKind2s",
+                "resource": "testkind2s",
+                "namespaced": true,
+                "fixedNames": [
+                    "current"
+                ],
+                "namingStrategy": {
+                    "mode": "owner",
+                    "owner": {
+                        "owners": [
+                            "namespace",
+                            "user"
+                        ],
+                        "allowOrgAdmin": true
+                    }
+                }
+            }
+        },
         "preferredVersion": "v1"
     }
 }

@@ -208,8 +208,9 @@ does not declare is a 404, as in Grafana, and a route Grafana's proxy runs
 
 Saved objects are read when they are needed, so edits apply to the next request. The object’s
 kind must match the resource in the request before conversion. A saved object
-at another version of its kind than the request's is converted first, with `ConvertObjects`, as the
-API server converts a stored object. The plugin gets the object's revision from
+at another version uses the kind's [conversion rules](router-conversions.md).
+The dev server runs Risor locally, batches plugin pairs in `ConvertObjects`
+and changes only `apiVersion` for automatic conversion. The plugin gets the object's revision from
 `metadata.resourceVersion`, or, without one, a hash of the file. Editing a `__decrypted` template
 also changes this hash, so a plugin that caches instances by revision builds a new one. The object it
 gets has the name, namespace and revision its file leaves to its path, as a stored object does.

@@ -67,8 +67,8 @@ testManifestV4: {
 testKind: {
 	kind:   "TestKind"
 	plural: "testkinds"
+	mutation: operations: ["create", "update"]
 	validation: operations: ["create", "update"]
-	conversion: true
 	versions: {
 		"v1": {
 			embed: fields: [{name: "details", path: "spec.stringField"}]
@@ -137,7 +137,6 @@ testKind: {
 					{name: "details", path: "spec.unionNull.str"},
 				]
 			}
-			mutation: operations: ["create", "update"]
 			additionalPrinterColumns: [
 				{
 					jsonPath: ".spec.stringField"
@@ -179,8 +178,6 @@ testKind: {
 					emitZeroIfAbsent: true
 				},
 			]
-			mutation: operations: ["create", "update"]
-			validation: operations: ["create", "update"]
 			routes: {
 				"/emptyresp": {
 					POST: {
@@ -283,7 +280,6 @@ testKind: {
 				}
 			}
 			selectableFields: [".spec.union.spec.name"]
-			validation: operations: ["create", "update"]
 		}
 	}
 }

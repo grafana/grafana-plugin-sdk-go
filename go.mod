@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/apache/arrow-go/v18 v18.9.0
+	github.com/deepnoodle-ai/risor/go/v3 v3.0.1-0.20261210173208-6826b6a9a615
 	github.com/emicklei/go-restful/v3 v3.14.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-jose/go-jose/v4 v4.1.9

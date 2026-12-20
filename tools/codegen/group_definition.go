@@ -21,6 +21,8 @@ type GroupDefinition interface {
 }
 
 type GroupDefinitionProperties struct {
+	// Conversions come from the plugin root, sorted by kind, source and target version.
+	Conversions map[string][]sdkapp.ObjectConversion `json:"-"`
 	// VersionRewrites are manifest-only aliases; no code is generated for them.
 	VersionRewrites map[string]string `json:"-"`
 	// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
@@ -72,7 +74,6 @@ func (m *SimpleManifest) Kinds() []Kind {
 						FolderScoped:      kind.FolderScoped,
 						Validation:        kind.Validation,
 						Mutation:          kind.Mutation,
-						Conversion:        kind.Conversion,
 						Codegen:           kind.Codegen,
 					},
 					AllVersions: make([]KindVersion, 0),
@@ -195,7 +196,7 @@ type VersionedKind struct {
 	FolderScoped bool                    `json:"folderScoped"`
 	Validation   KindAdmissionCapability `json:"validation"`
 	Mutation     KindAdmissionCapability `json:"mutation"`
-	Conversion   bool                    `json:"conversion"`
+
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen                  KindCodegenProperties     `json:"codegen"`
 	Served                   bool                      `json:"served"`

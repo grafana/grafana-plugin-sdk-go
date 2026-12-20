@@ -82,3 +82,12 @@ gadget: {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestConversionMigration(t *testing.T) {
+	changes, err := cueChanges("widget.cue", []byte(`package kinds
+ widget: {kind: "Widget", conversion: true, schema: spec: conversion: false}
+ `))
+	if err != nil || len(changes) != 1 || changes[0].name != "Kind `conversion`" || len(changes[0].edits) != 0 {
+		t.Fatalf("expected one manual conversion declaration, got %v, %v", changes, err)
+	}
+}

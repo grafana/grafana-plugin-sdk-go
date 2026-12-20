@@ -57,13 +57,13 @@ const (
 	// NamespacedPrefix is the version-relative path namespaced routes mount
 	// under.
 	NamespacedPrefix = "namespaces/{" + NamespaceParameter + "}"
-
-	// The root cluster scope
-	clusterScope = "Cluster"
 )
 
 // Options adapt the rules to the server hosting the routes.
 type Options struct {
+	// Kinds supplies the shared definitions for Parse. Validate uses the manifest.
+	Kinds map[string]sdkapp.KindDefinition
+
 	// ReservedResources are path roots the server serves itself in every
 	// version, in addition to the version's own kinds.
 	ReservedResources []string
@@ -87,7 +87,7 @@ type Route struct {
 
 	// Kind is set for a subresource route of a single object of that kind, and
 	// Subresource is the part of the path below {name}.
-	Kind *sdkapp.ManifestVersionKind
+	Kind *sdkapp.ResolvedKind
 
 	// Path under the declared kind (eg /count)
 	Subresource string
@@ -144,6 +144,7 @@ func Validate(manifest *sdkapp.GroupDefinition, opts Options) error {
 	if manifest == nil {
 		return nil
 	}
+	opts.Kinds = manifest.Kinds
 	var errs []error
 	for _, version := range manifest.Versions {
 		_, problems := Parse(version, opts)
@@ -162,20 +163,22 @@ func Parse(version sdkapp.ManifestVersion, opts Options) ([]Route, []Problem) {
 	for _, name := range opts.ReservedResources {
 		reserved[strings.ToLower(name)] = true
 	}
-	kinds := map[string]*sdkapp.ManifestVersionKind{}
-	for i := range version.Kinds {
-		// Resource is the path segment the kind is served under, and may
-		// differ from the lowercased Plural. Fall back to Plural for manifests
-		// that do not set it.
-		resource := version.Kinds[i].Resource
+	kinds := map[string]*sdkapp.ResolvedKind{}
+	for _, kind := range (sdkapp.GroupDefinition{Kinds: opts.Kinds}).ResolveKinds(version) {
+		if _, ok := opts.Kinds[kind.Kind]; !ok {
+			return nil, []Problem{{Version: version.Name, Reason: fmt.Sprintf("missing kind definition for %s", kind.Kind)}}
+		}
+		resource := kind.Resource
 		if resource == "" {
-			resource = strings.ToLower(version.Kinds[i].Plural)
+			resource = strings.ToLower(kind.Plural)
 		}
 		if resource != "" {
-			kinds[resource] = &version.Kinds[i]
+			if other := kinds[resource]; other != nil {
+				return nil, []Problem{{Version: version.Name, Reason: fmt.Sprintf("duplicate resource %q for kinds %s and %s", resource, other.Kind, kind.Kind)}}
+			}
+			kinds[resource] = &kind
 		}
 	}
-
 	var problems []Problem
 	report := func(path, method, reason string) {
 		problems = append(problems, Problem{Version: version.Name, Path: path, Method: method, Reason: reason})
@@ -447,7 +450,7 @@ func probeFor(routes []Route) *http.ServeMux {
 
 // resolve decides what the route mounts under, returning why it cannot be
 // served if it would shadow something the server serves.
-func (r *Route) resolve(kinds map[string]*sdkapp.ManifestVersionKind, reserved map[string]bool) error {
+func (r *Route) resolve(kinds map[string]*sdkapp.ResolvedKind, reserved map[string]bool) error {
 	root, below, _ := strings.Cut(r.Path, "/")
 	// ServeMux unescapes literal segments before matching. Use the same
 	// interpretation for reservations so escaped aliases cannot shadow them.
@@ -460,7 +463,7 @@ func (r *Route) resolve(kinds map[string]*sdkapp.ManifestVersionKind, reserved m
 		// stored object. It stays a route of the version, as it is not one of an
 		// object of the kind.
 		if literalName, err := url.PathUnescape(below); err == nil && kind.HasFixedName(literalName) {
-			if r.Namespaced == (kind.Scope == clusterScope) {
+			if r.Namespaced != kind.Namespaced {
 				if r.Namespaced {
 					return errors.New(kind.Kind + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
 				}
@@ -477,7 +480,7 @@ func (r *Route) resolve(kinds map[string]*sdkapp.ManifestVersionKind, reserved m
 		switch {
 		case !ok:
 			return errors.New("shadows the " + root + " resource; a kind route must be below " + root + "/{" + NameParameter + "}/")
-		case r.Namespaced == (kind.Scope == clusterScope):
+		case r.Namespaced != kind.Namespaced:
 			if r.Namespaced {
 				return errors.New(kind.Kind + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
 			}

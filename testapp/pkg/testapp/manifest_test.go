@@ -70,8 +70,8 @@ func TestLegacyPluginManifest(t *testing.T) {
 		require.Equal(t, config.Manifest.Runnables[i].Target, runner.Target())
 	}
 	require.Equal(t, "testapp-app", config.Manifest.APIs[0].Group)
-	require.Equal(t, "Settings", config.Manifest.APIs[0].Versions[0].Kinds[0].Kind)
-	require.Equal(t, "app", config.Manifest.APIs[0].Versions[0].Kinds[0].Resource)
+	require.Contains(t, config.Manifest.APIs[0].Versions[0].Kinds, "Settings")
+	require.Equal(t, "app", config.Manifest.APIs[0].Kinds["Settings"].Resource)
 	require.Equal(t, "dashboards:read", config.Manifest.Access.Permissions[0].Action)
 }
 
@@ -115,8 +115,7 @@ func TestPluginManifest(t *testing.T) {
 				path.Get.Summary = "changed"
 			}
 		}
-		for j := range version.Kinds {
-			kind := &version.Kinds[j]
+		for _, kind := range version.Kinds {
 			if kind.Schema != nil {
 				kind.Schema.AsOpenAPI3SchemasMap()["changed"] = true
 			}
@@ -165,7 +164,7 @@ func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
 			if version.Name != "v1" {
 				continue
 			}
-			parsed, problems := sdkroutes.Parse(version, sdkroutes.Options{})
+			parsed, problems := sdkroutes.Parse(version, sdkroutes.Options{Kinds: group.Kinds})
 			require.Empty(t, problems)
 			for _, route := range parsed {
 				if route.Operations.Get == nil || route.Operations.Get.OperationId != "describeWidget" {

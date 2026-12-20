@@ -60,31 +60,27 @@ func TestSearchFieldsConversion(t *testing.T) {
 	ptr := func(s string) *string { return &s }
 	truePtr := func() *bool { b := true; return &b }
 
-	md := ManifestData{
+	md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Namespaced: true}},
 		AppName: "foo",
 		Versions: []sdkapp.ManifestVersion{{
 			Name:   "v1",
 			Served: true,
-			Kinds: []sdkapp.ManifestVersionKind{{
-				Kind:  "Foo",
-				Scope: "Namespaced",
-				SearchFields: []sdkapp.ManifestVersionKindSearchField{
-					{
-						Name:         "email",
-						Path:         "spec.email",
-						Type:         "string",
-						Capabilities: []string{"filter", "text", "retrieve"},
-						Description:  "User email",
-					},
-					{
-						Name:             "labels",
-						Type:             "int64",
-						Array:            true,
-						Capabilities:     []string{"filter", "retrieve"},
-						EmitZeroIfAbsent: true,
-					},
+			Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {SearchFields: []sdkapp.ManifestVersionKindSearchField{
+				{
+					Name:         "email",
+					Path:         "spec.email",
+					Type:         "string",
+					Capabilities: []string{"filter", "text", "retrieve"},
+					Description:  "User email",
 				},
-			}},
+				{
+					Name:             "labels",
+					Type:             "int64",
+					Array:            true,
+					Capabilities:     []string{"filter", "retrieve"},
+					EmitZeroIfAbsent: true,
+				},
+			}}},
 		}},
 	}
 
@@ -114,7 +110,7 @@ func TestSearchFieldsConversion(t *testing.T) {
 	// spec -> manifest: the set pointers are dereferenced back, unset ones stay zero.
 	roundTripped, err := spec.ToManifestData()
 	require.NoError(t, err)
-	assert.Equal(t, md.Versions[0].Kinds[0].SearchFields, roundTripped.Versions[0].Kinds[0].SearchFields)
+	assert.Equal(t, md.Versions[0].Kinds["Foo"].SearchFields, roundTripped.Versions[0].Kinds["Foo"].SearchFields)
 }
 
 func TestFolderScopedConversion(t *testing.T) {
@@ -129,16 +125,12 @@ func TestFolderScopedConversion(t *testing.T) {
 		{name: "explicit false", value: boolPtr(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{
+			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {FolderScoped: tc.value, Namespaced: true}},
 				AppName: "foo",
 				Versions: []sdkapp.ManifestVersion{{
 					Name:   "v1",
 					Served: true,
-					Kinds: []sdkapp.ManifestVersionKind{{
-						Kind:         "Foo",
-						Scope:        "Namespaced",
-						FolderScoped: tc.value,
-					}},
+					Kinds:  map[string]sdkapp.ManifestVersionKind{"Foo": {}},
 				}},
 			}
 
@@ -150,32 +142,32 @@ func TestFolderScopedConversion(t *testing.T) {
 			// spec -> manifest: the pointer is copied back verbatim, preserving unset vs explicit.
 			roundTripped, err := spec.ToManifestData()
 			require.NoError(t, err)
-			assert.Equal(t, tc.value, roundTripped.Versions[0].Kinds[0].FolderScoped)
+			assert.Equal(t, tc.value, roundTripped.Kinds["Foo"].FolderScoped)
 		})
 	}
 }
 
 func TestAppManifestSpec_ToManifestData(t *testing.T) {
 	t.Run("successful conversion", func(t *testing.T) {
-		// For v1alpha2, ManifestData is essentially a subset of v1alpha2.AppManifestSpec,
-		// so we only need to check that the same JSON loaded for the AppManifestSpec and using ToManifestData()
-		// is identical to loading that JSON for ManifestData
+		// Legacy version arrays become separate shared and version-specific maps.
 		file, err := os.ReadFile(filepath.Join("testfiles", "spec-01.json"))
 		require.Nil(t, err)
 		v1alpha2 := AppManifestSpec{}
-		md := ManifestData{}
-		err = json.Unmarshal(file, &v1alpha2)
-		require.Nil(t, err)
-		err = json.Unmarshal(file, &md)
-		require.Nil(t, err)
+		require.NoError(t, json.Unmarshal(file, &v1alpha2))
 		schFile, err := os.ReadFile(filepath.Join("testfiles", "schema-01.json"))
 		require.Nil(t, err)
 		m := make(map[string]any)
 		err = json.Unmarshal(schFile, &m)
 		require.Nil(t, err)
-		md.Versions[0].Kinds[0].Schema, err = sdkapp.VersionSchemaFromMap(m, md.Versions[0].Kinds[0].Kind)
-		require.Nil(t, err)
-		require.Nil(t, err)
+		schema, err := sdkapp.VersionSchemaFromMap(m, "Issue")
+		require.NoError(t, err)
+		md := ManifestData{
+			AppName:          "issue-tracker-project",
+			Group:            "issuetrackerproject.ext.grafana.com",
+			PreferredVersion: "v1",
+			Kinds:            map[string]sdkapp.KindDefinition{"Issue": {Plural: "Issues", Resource: "issues", Namespaced: true}},
+			Versions:         []sdkapp.ManifestVersion{{Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Issue": {Schema: schema}}}},
+		}
 		v1md, err := v1alpha2.ToManifestData()
 		require.Nil(t, err)
 		assert.Equal(t, md, v1md)
@@ -278,16 +270,12 @@ func TestSearchEndpointsConversion(t *testing.T) {
 		{name: "global explicit false", search: &sdkapp.ManifestVersionKindSearch{Global: boolPtr(false)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{
+			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Namespaced: true}},
 				AppName: "foo",
 				Versions: []sdkapp.ManifestVersion{{
 					Name:   "v1",
 					Served: true,
-					Kinds: []sdkapp.ManifestVersionKind{{
-						Kind:   "Foo",
-						Scope:  "Namespaced",
-						Search: tc.search,
-					}},
+					Kinds:  map[string]sdkapp.ManifestVersionKind{"Foo": {Search: tc.search}},
 				}},
 			}
 
@@ -297,7 +285,7 @@ func TestSearchEndpointsConversion(t *testing.T) {
 			// spec -> manifest: unset vs explicit is preserved in both directions.
 			roundTripped, err := spec.ToManifestData()
 			require.NoError(t, err)
-			assert.Equal(t, tc.search, roundTripped.Versions[0].Kinds[0].Search)
+			assert.Equal(t, tc.search, roundTripped.Versions[0].Kinds["Foo"].Search)
 		})
 	}
 }
@@ -339,16 +327,12 @@ func TestExtensionsConversion(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{
+			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Namespaced: true}},
 				AppName: "foo",
 				Versions: []sdkapp.ManifestVersion{{
 					Name:   "v1",
 					Served: true,
-					Kinds: []sdkapp.ManifestVersionKind{{
-						Kind:       "Foo",
-						Scope:      "Namespaced",
-						Extensions: tc.extensions,
-					}},
+					Kinds:  map[string]sdkapp.ManifestVersionKind{"Foo": {Extensions: tc.extensions}},
 				}},
 			}
 
@@ -357,7 +341,7 @@ func TestExtensionsConversion(t *testing.T) {
 
 			roundTripped, err := spec.ToManifestData()
 			require.NoError(t, err)
-			assert.Equal(t, tc.extensions, roundTripped.Versions[0].Kinds[0].Extensions)
+			assert.Equal(t, tc.extensions, roundTripped.Versions[0].Kinds["Foo"].Extensions)
 		})
 	}
 }
@@ -415,24 +399,17 @@ func TestEmbedConversion(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{
+			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Plural: "Foos", Resource: "foos", Namespaced: true}},
 				AppName: "foo",
 				Versions: []sdkapp.ManifestVersion{{
 					Name:   "v1",
 					Served: true,
-					Kinds: []sdkapp.ManifestVersionKind{{
-						Kind:     "Foo",
-						Plural:   "Foos",
-						Resource: "foos",
-						Scope:    "Namespaced",
-						Embed:    tc.embed,
-						SearchFields: []sdkapp.ManifestVersionKindSearchField{{
-							Name:         "category",
-							Path:         "spec.category",
-							Type:         "string",
-							Capabilities: []string{"filter"},
-						}},
-					}},
+					Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {Embed: tc.embed, SearchFields: []sdkapp.ManifestVersionKindSearchField{{
+						Name:         "category",
+						Path:         "spec.category",
+						Type:         "string",
+						Capabilities: []string{"filter"},
+					}}}},
 				}},
 			}
 			if tc.reembedVersion != 0 {
@@ -474,14 +451,14 @@ func TestEmbedConversion(t *testing.T) {
 			if wantRoundTrip == nil {
 				wantRoundTrip = tc.embed
 			}
-			assert.Equal(t, wantRoundTrip, roundTripped.Versions[0].Kinds[0].Embed)
-			assert.Equal(t, md.Versions[0].Kinds[0].SearchFields, roundTripped.Versions[0].Kinds[0].SearchFields)
+			assert.Equal(t, wantRoundTrip, roundTripped.Versions[0].Kinds["Foo"].Embed)
+			assert.Equal(t, md.Versions[0].Kinds["Foo"].SearchFields, roundTripped.Versions[0].Kinds["Foo"].SearchFields)
 		})
 	}
 }
 
 func TestEmbedConversion_SharedReembedVersion(t *testing.T) {
-	md := ManifestData{
+	md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Namespaced: true}, "Child": {Plural: "children", Resource: "children", Namespaced: true}},
 		AppName: "testapp",
 		Group:   "testapp.grafana.app",
 		Embed: map[string]sdkapp.ManifestResourceEmbed{
@@ -492,38 +469,16 @@ func TestEmbedConversion_SharedReembedVersion(t *testing.T) {
 			{
 				Name:   "v1",
 				Served: true,
-				Kinds: []sdkapp.ManifestVersionKind{
-					{
-						Kind:  "Foo",
-						Scope: "Namespaced",
-						Embed: &sdkapp.ManifestVersionKindEmbed{Fields: []sdkapp.ManifestVersionKindEmbedField{
-							{Name: "title", Path: "spec.title"},
-						}},
-					},
-					{
-						Kind:   "Child",
-						Plural: "children", Resource: "children",
-						Scope: "Namespaced",
-					},
-				},
+				Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {Embed: &sdkapp.ManifestVersionKindEmbed{Fields: []sdkapp.ManifestVersionKindEmbedField{
+					{Name: "title", Path: "spec.title"},
+				}}}, "Child": {}},
 			},
 			{
 				Name:   "v2",
 				Served: true,
-				Kinds: []sdkapp.ManifestVersionKind{
-					{
-						Kind:  "Foo",
-						Scope: "Namespaced",
-						Embed: &sdkapp.ManifestVersionKindEmbed{Fields: []sdkapp.ManifestVersionKindEmbedField{
-							{Name: "title", Path: "spec.details.title"},
-						}},
-					},
-					{
-						Kind:   "Child",
-						Plural: "children", Resource: "children",
-						Scope: "Namespaced",
-					},
-				},
+				Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {Embed: &sdkapp.ManifestVersionKindEmbed{Fields: []sdkapp.ManifestVersionKindEmbedField{
+					{Name: "title", Path: "spec.details.title"},
+				}}}, "Child": {}},
 			},
 		},
 	}
@@ -559,13 +514,11 @@ func TestListKeysConversion(t *testing.T) {
 		{name: "disabled", value: new(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := ManifestData{AppName: "foo", Versions: []sdkapp.ManifestVersion{{
-				Name: "v1", Served: true, Kinds: []sdkapp.ManifestVersionKind{{
-					Kind: "Foo", Scope: "Namespaced",
-				}},
+			data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Namespaced: true}}, AppName: "foo", Versions: []sdkapp.ManifestVersion{{
+				Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {}},
 			}}}
 			if tc.value != nil {
-				data.Versions[0].Kinds[0].Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: tc.value}
+				data.Versions[0].Kinds["Foo"] = sdkapp.ManifestVersionKind{Storage: &sdkapp.ManifestVersionKindStorage{ListKeys: tc.value}}
 			}
 			spec, err := SpecFromManifestData(data)
 			require.NoError(t, err)
@@ -575,7 +528,7 @@ func TestListKeysConversion(t *testing.T) {
 			require.NoError(t, json.Unmarshal(encoded, &decoded))
 			roundTrip, err := decoded.ToManifestData()
 			require.NoError(t, err)
-			assert.Equal(t, data.Versions[0].Kinds[0].Storage, roundTrip.Versions[0].Kinds[0].Storage)
+			assert.Equal(t, data.Versions[0].Kinds["Foo"].Storage, roundTrip.Versions[0].Kinds["Foo"].Storage)
 		})
 	}
 }
@@ -590,10 +543,8 @@ func TestFixedNamesConversion(t *testing.T) {
 		{name: "several", fixed: []string{"a", "b"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := ManifestData{AppName: "foo", Versions: []sdkapp.ManifestVersion{{
-				Name: "v1", Served: true, Kinds: []sdkapp.ManifestVersionKind{{
-					Kind: "Foo", Scope: "Namespaced", FixedNames: tc.fixed,
-				}},
+			data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {FixedNames: tc.fixed, Namespaced: true}}, AppName: "foo", Versions: []sdkapp.ManifestVersion{{
+				Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {}},
 			}}}
 			spec, err := SpecFromManifestData(data)
 			require.NoError(t, err)
@@ -603,7 +554,7 @@ func TestFixedNamesConversion(t *testing.T) {
 			require.NoError(t, json.Unmarshal(encoded, &decoded))
 			roundTrip, err := decoded.ToManifestData()
 			require.NoError(t, err)
-			assert.Equal(t, tc.fixed, roundTrip.Versions[0].Kinds[0].FixedNames)
+			assert.Equal(t, tc.fixed, roundTrip.Kinds["Foo"].FixedNames)
 		})
 	}
 }
@@ -628,10 +579,8 @@ func TestNamingStrategyConversion(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := ManifestData{AppName: "foo", Versions: []sdkapp.ManifestVersion{{
-				Name: "v1", Served: true, Kinds: []sdkapp.ManifestVersionKind{{
-					Kind: "Foo", Scope: "Namespaced", NamingStrategy: tc.strategy,
-				}},
+			data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {NamingStrategy: tc.strategy, Namespaced: true}}, AppName: "foo", Versions: []sdkapp.ManifestVersion{{
+				Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Foo": {}},
 			}}}
 			spec, err := SpecFromManifestData(data)
 			require.NoError(t, err)
@@ -641,7 +590,7 @@ func TestNamingStrategyConversion(t *testing.T) {
 			require.NoError(t, json.Unmarshal(encoded, &decoded))
 			roundTrip, err := decoded.ToManifestData()
 			require.NoError(t, err)
-			assert.Equal(t, tc.strategy, roundTrip.Versions[0].Kinds[0].NamingStrategy)
+			assert.Equal(t, tc.strategy, roundTrip.Kinds["Foo"].NamingStrategy)
 		})
 	}
 }
@@ -704,7 +653,7 @@ func TestHealthDetailsConversion(t *testing.T) {
 		"Features":           map[string]any{"type": "object", "properties": map[string]any{"enabled": map[string]any{"type": "boolean"}}},
 	}, "HealthCheckDetails")
 	require.NoError(t, err)
-	data := ManifestData{Versions: []sdkapp.ManifestVersion{{Name: "v1", Kinds: []sdkapp.ManifestVersionKind{{Kind: "Widget", Health: &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}}
+	data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Widget": {Namespaced: true}}, Versions: []sdkapp.ManifestVersion{{Name: "v1", Kinds: map[string]sdkapp.ManifestVersionKind{"Widget": {Health: &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}}
 	converted, err := SpecFromManifestData(data)
 	require.NoError(t, err)
 	encoded, err := json.Marshal(converted)
@@ -713,18 +662,48 @@ func TestHealthDetailsConversion(t *testing.T) {
 	require.NoError(t, json.Unmarshal(encoded, &decoded))
 	restored, err := decoded.ToManifestData()
 	require.NoError(t, err)
-	require.Equal(t, data.Versions[0].Kinds[0].Health, restored.Versions[0].Kinds[0].Health)
-	require.Nil(t, restored.Versions[0].Kinds[0].Schema)
+	require.Equal(t, data.Versions[0].Kinds["Widget"].Health, restored.Versions[0].Kinds["Widget"].Health)
+	require.Nil(t, restored.Versions[0].Kinds["Widget"].Schema)
 }
 
 func TestQueryEndpointConversion(t *testing.T) {
 	for _, endpoint := range []*bool{nil, new(true), new(false)} {
-		data := ManifestData{Versions: []sdkapp.ManifestVersion{{Name: "v1", Kinds: []sdkapp.ManifestVersionKind{{Kind: "DataSource", Resource: "datasources", Health: &sdkapp.ManifestVersionKindHealth{}, Query: &sdkapp.ManifestVersionKindQuery{Endpoint: endpoint}}}}}}
+		data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"DataSource": {Resource: "datasources", Namespaced: true}}, Versions: []sdkapp.ManifestVersion{{Name: "v1", Kinds: map[string]sdkapp.ManifestVersionKind{"DataSource": {Health: &sdkapp.ManifestVersionKindHealth{}, Query: &sdkapp.ManifestVersionKindQuery{Endpoint: endpoint}}}}}}
 		converted, err := SpecFromManifestData(data)
 		require.NoError(t, err)
 		restored, err := converted.ToManifestData()
 		require.NoError(t, err)
-		require.NotNil(t, restored.Versions[0].Kinds[0].Query)
-		require.Equal(t, endpoint == nil || *endpoint, *restored.Versions[0].Kinds[0].Query.Endpoint)
+		require.NotNil(t, restored.Versions[0].Kinds["DataSource"].Query)
+		require.Equal(t, endpoint == nil || *endpoint, *restored.Versions[0].Kinds["DataSource"].Query.Endpoint)
 	}
+}
+
+func TestLegacyConversionDefault(t *testing.T) {
+	data := ManifestData{Group: "example.test", Kinds: map[string]sdkapp.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Namespaced: true, Conversions: []sdkapp.ObjectConversion{{Engine: "plugin"}}}}}
+	for _, v := range []string{"v1", "v2"} {
+		data.Versions = append(data.Versions, sdkapp.ManifestVersion{Name: v, Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Thing": {}}})
+	}
+	spec, err := SpecFromManifestData(data)
+	require.NoError(t, err)
+	for _, v := range spec.Versions {
+		require.Equal(t, new(true), v.Kinds[0].Conversion)
+	}
+	restored, err := spec.ToManifestData()
+	require.NoError(t, err)
+	require.Equal(t, data.Kinds, restored.GroupDefinition().Kinds)
+	spec.Versions[1].Kinds[0].Conversion = new(false)
+	_, err = spec.ToManifestData()
+	require.ErrorContains(t, err, "does not match")
+	d := data.Kinds["Thing"]
+	d.Conversions = []sdkapp.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: "object"}}
+	data.Kinds["Thing"] = d
+	_, err = SpecFromManifestData(data)
+	require.ErrorContains(t, err, "cannot represent")
+}
+
+func TestDuplicateKindInVersion(t *testing.T) {
+	var spec AppManifestSpec
+	require.NoError(t, json.Unmarshal([]byte(`{"versions":[{"name":"v1","kinds":[{"kind":"Thing"},{"kind":"Thing"}]}]}`), &spec))
+	_, err := spec.ToManifestData()
+	require.ErrorContains(t, err, "duplicate kind")
 }

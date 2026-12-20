@@ -13,7 +13,7 @@ import (
 
 // addKindHealth publishes the diagnostics response envelope with kind-specific
 // details. The host invokes CheckHealth; this is not a custom RouteHandler route.
-func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ManifestVersionKind) error {
+func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ResolvedKind) error {
 	item := resourcePath(kind) + "/{name}"
 	if isAppSettings(kind) {
 		item = resourcePath(kind) + "/instance"
@@ -80,7 +80,7 @@ func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.
 	resultName := prefix + "." + kind.Kind + "HealthCheckResult"
 	doc.Components.Schemas[resultName] = result
 	var params []*spec3.Parameter
-	if kind.Scope != "Cluster" {
+	if kind.Namespaced {
 		params = append(params, &spec3.Parameter{Name: "namespace", In: "path", Required: true, Schema: spec.StringProperty()})
 	}
 	if !isAppSettings(kind) {

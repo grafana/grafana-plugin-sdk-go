@@ -55,14 +55,61 @@ type GroupDefinition struct {
 	// Group is the group used for all kinds maintained by this app.
 	// The containing PluginManifest owns this group.
 	Group string `json:"group" yaml:"group"`
+
+	// Versions is a list of versions supported by this App
+	Versions []ManifestVersion `json:"versions" yaml:"versions"`
+
+	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
+	PreferredVersion string `json:"preferredVersion" yaml:"preferredVersion"`
+
+	// Kinds maps each kind name to the properties shared by all its versions.
+	Kinds map[string]KindDefinition `json:"kinds,omitempty" yaml:"kinds,omitempty"`
+
 	// Embed configures declarative embeddings by resource name (the lowercase plural) within Group.
 	// Each resource has one re-embedding version shared by all of its API versions.
 	// Custom embedding builders omit their entry and define their content version in Go.
 	Embed map[string]ManifestResourceEmbed `json:"embed,omitempty" yaml:"embed,omitempty"`
-	// Versions is a list of versions supported by this App
-	Versions []ManifestVersion `json:"versions" yaml:"versions"`
-	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
-	PreferredVersion string `json:"preferredVersion" yaml:"preferredVersion"`
+}
+
+// KindDefinition describes a single kind across all versions of a group.
+type KindDefinition struct {
+	// Plural is the capitalized, human readable plural version of `kind` (e.g. "Issues"). Plural is required.
+	Plural string `json:"plural" yaml:"plural"`
+
+	// Resource is the all-lowercase plural used as the resource in the k8s GroupVersionResource URL (e.g. "issues").
+	// When loading from JSON or an embedded manifest, an empty Resource defaults to the lowercased Plural.
+	// Validate still requires it to be set, so a hand-built GroupDefinition must set it explicitly.
+	Resource string `json:"resource" yaml:"resource"`
+
+	// Namespaced is true for namespaced resources.
+	Namespaced bool `json:"namespaced" yaml:"namespaced"`
+
+	// UserReadable declares that end users may get/list this kind when it is cluster-scoped.
+	// Ignored for namespaced kinds.
+	UserReadable bool `json:"userReadable,omitempty" yaml:"userReadable,omitempty"`
+
+	// FolderScoped declares whether resources of this kind are scoped to folders.
+	// It is only meaningful for namespaced kinds and is ignored for cluster-scoped kinds.
+	// A nil value defaults to true (folder-scoped). Set it to a pointer to false to opt out
+	// of folder support.
+	FolderScoped *bool `json:"folderScoped,omitempty" yaml:"folderScoped,omitempty"`
+
+	// Admission applies to every version of this kind.
+	// If nil, the kind has no admission capabilities.
+	Admission *AdmissionCapabilities `json:"admission,omitempty" yaml:"admission,omitempty"`
+
+	// FixedNames are names of objects of this kind that are never stored: the app
+	// answers requests for them itself. A route at exactly <plural>/<name> is
+	// allowed for each, which would otherwise be rejected for shadowing the
+	// kind's own resource.
+	FixedNames []string `json:"fixedNames,omitempty" yaml:"fixedNames,omitempty"`
+
+	// NamingStrategy declares what the name of an object of this kind means, and that access to
+	// the object follows from it. A nil value means access does not follow from the name.
+	NamingStrategy *ManifestKindNamingStrategy `json:"namingStrategy,omitempty" yaml:"namingStrategy,omitempty"`
+
+	// Conversions declares per-kind defaults and rules for specific version pairs.
+	Conversions []ObjectConversion `json:"conversions,omitempty" yaml:"conversions,omitempty"`
 }
 
 // ManifestResourceEmbed configures declarative embeddings across all API versions of a resource.
@@ -73,36 +120,25 @@ type ManifestResourceEmbed struct {
 }
 
 func (m *GroupDefinition) IsEmpty() bool {
-	return m.Group == "" && len(m.Versions) == 0 && len(m.Embed) == 0 && m.PreferredVersion == ""
+	return m.Group == "" && len(m.Versions) == 0 && len(m.Kinds) == 0 && len(m.Embed) == 0 && m.PreferredVersion == ""
 }
 
 // Validate validates the GroupDefinition to ensure that the kind data across all Versions is consistent
 //
 //nolint:gocognit,funlen,gocyclo
 func (m *GroupDefinition) Validate() error {
-	type kindData struct {
-		kind         string
-		plural       string
-		resource     string
-		scope        string
-		conversion   bool
-		userReadable bool
-		folderScoped bool
-		version      string
-	}
 	if err := m.validateVersionRewrites(); err != nil {
 		return err
 	}
 	hasPreferredVersion := false
 	var errs error
-	kinds := make(map[string]kindData)
 	for _, version := range m.Versions {
 		namespacedRoutes := make(map[string]struct{})
 		clusterRoutes := make(map[string]struct{})
 		if version.Name == m.PreferredVersion {
 			hasPreferredVersion = true
 		}
-		for _, kind := range version.Kinds {
+		for _, kind := range m.ResolveKinds(version) {
 			if kind.Query != nil && (kind.Kind != "DataSource" || kind.Resource != "datasources") {
 				errs = multierror.Append(errs, fmt.Errorf("query is only supported for datasources/DataSource, got %s/%s in version %s", kind.Resource, kind.Kind, version.Name))
 			}
@@ -126,42 +162,10 @@ func (m *GroupDefinition) Validate() error {
 					errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has an invalid resource '%s': %s", kind.Kind, version.Name, kind.Resource, strings.Join(msgs, "; ")))
 				}
 			}
-			if kind.Scope == "Cluster" {
+			if !kind.Namespaced {
 				clusterRoutes[kind.Resource] = struct{}{}
 			} else {
 				namespacedRoutes[kind.Resource] = struct{}{}
-			}
-			if k, ok := kinds[kind.Kind]; !ok {
-				k = kindData{
-					kind:         kind.Kind,
-					plural:       kind.Plural,
-					resource:     kind.Resource,
-					scope:        kind.Scope,
-					conversion:   kind.Conversion,
-					userReadable: kind.UserReadable,
-					folderScoped: isFolderScoped(kind.FolderScoped),
-					version:      version.Name,
-				}
-				kinds[kind.Kind] = k
-			} else {
-				if k.plural != kind.Plural {
-					errs = multierror.Append(errs, fmt.Errorf("kind '%s' has a different plural in versions '%s' and '%s'", kind.Kind, k.version, version.Name))
-				}
-				if k.resource != kind.Resource {
-					errs = multierror.Append(errs, fmt.Errorf("kind '%s' has a different resource in versions '%s' and '%s'", kind.Kind, k.version, version.Name))
-				}
-				if k.scope != kind.Scope {
-					errs = multierror.Append(errs, fmt.Errorf("kind '%s' has a different scope in versions '%s' and '%s'", kind.Kind, k.version, version.Name))
-				}
-				if k.conversion != kind.Conversion {
-					errs = multierror.Append(errs, fmt.Errorf("kind '%s' conversion does not match in versions '%s' and '%s'", kind.Kind, k.version, version.Name))
-				}
-				if k.userReadable != kind.UserReadable {
-					errs = multierror.Append(errs, fmt.Errorf("kind '%s' has a different userReadable in versions '%s' and '%s'", kind.Kind, k.version, version.Name))
-				}
-				if k.folderScoped != isFolderScoped(kind.FolderScoped) {
-					errs = multierror.Append(errs, fmt.Errorf("kind '%s' has a different folderScoped in versions '%s' and '%s'", kind.Kind, k.version, version.Name))
-				}
 			}
 		}
 		namespacedPaths := make(map[string]spec3.PathProps)
@@ -200,20 +204,20 @@ func (m *GroupDefinition) Validate() error {
 		errs = multierror.Append(errs, fmt.Errorf("unknown preferred version: %q", m.PreferredVersion))
 	}
 	_, routeErr := m.routeSubresources()
-	return multierror.Append(errs, m.validateKindRoutes(), routeErr, m.validateEmbed()).ErrorOrNil()
+	return multierror.Append(errs, m.validateKindRoutes(), routeErr, m.validateEmbed(), m.validateKindDefinitions()).ErrorOrNil()
 }
 
 func (m *GroupDefinition) validateKindRoutes() error {
 	var errs error
 	for _, version := range m.Versions {
-		for _, kind := range version.Kinds {
+		for _, kind := range m.ResolveKinds(version) {
 			for _, rpath := range slices.Sorted(maps.Keys(kind.Routes)) {
 				if sub := firstSegment(rpath); routepolicy.IsBuiltinSubresource(sub) {
 					errs = multierror.Append(errs, fmt.Errorf("kind %q version %q: custom route %q conflicts with the built-in %q subresource", kind.Kind, version.Name, rpath, strings.ToLower(sub)))
 				}
 			}
 			prefix := "/" + kind.Resource + "/{name}/"
-			if kind.Scope != "Cluster" {
+			if kind.Namespaced {
 				prefix = "/namespaces/{namespace}" + prefix
 			}
 			for _, path := range slices.Sorted(maps.Keys(version.OpenAPI.Paths)) {
@@ -229,11 +233,9 @@ func (m *GroupDefinition) validateKindRoutes() error {
 }
 
 func (m *GroupDefinition) validateRoleKinds(name string, kinds []RoleKind) error {
-	resources := make(map[string]string)
-	for _, version := range m.Versions {
-		for _, kind := range version.Kinds {
-			resources[strings.ToLower(kind.Kind)] = kind.Resource
-		}
+	resources := make(map[string]string, len(m.Kinds))
+	for name, kind := range m.Kinds {
+		resources[strings.ToLower(name)] = kind.Resource
 	}
 	routeSubresources, _ := m.routeSubresources()
 	var errs error
@@ -297,7 +299,7 @@ func (m *GroupDefinition) routeSubresources() (map[string]map[string]bool, error
 		}
 	}
 	for _, version := range m.Versions {
-		for _, kind := range version.Kinds {
+		for _, kind := range m.ResolveKinds(version) {
 			for _, rpath := range slices.Sorted(maps.Keys(kind.Routes)) {
 				visit(fmt.Sprintf("kind %q version %q route %q", kind.Kind, version.Name, rpath), kind.Resource, firstSegment(rpath), kind.Routes[rpath])
 			}
@@ -330,7 +332,7 @@ func (m *GroupDefinition) validateEmbed() error {
 	resources := make(map[string]struct{})
 	var errs error
 	for _, version := range m.Versions {
-		for _, kind := range version.Kinds {
+		for _, kind := range m.ResolveKinds(version) {
 			resource := kind.Resource
 			resources[resource] = struct{}{}
 			if _, ok := m.Embed[resource]; kind.Embed != nil && !ok {
@@ -356,70 +358,21 @@ func (m *GroupDefinition) validateEmbed() error {
 	return errs
 }
 
-// Kinds returns a list of ManifestKinds parsed from Versions, for compatibility with kind-centric usage
-//
-// Deprecated: this exists to support current workflows, and should not be used for new ones.
-func (m *GroupDefinition) Kinds() []ManifestKind {
-	kinds := make(map[string]ManifestKind)
-	for _, version := range m.Versions {
-		for _, kind := range version.Kinds {
-			k, ok := kinds[kind.Kind]
-			if !ok {
-				k = ManifestKind{
-					Kind:         kind.Kind,
-					Plural:       kind.Plural,
-					Resource:     kind.Resource,
-					Scope:        kind.Scope,
-					Conversion:   kind.Conversion,
-					UserReadable: kind.UserReadable,
-					FolderScoped: kind.FolderScoped,
-					Versions:     make([]ManifestKindVersion, 0),
-				}
-			}
-			k.Versions = append(k.Versions, ManifestKindVersion{
-				ManifestVersionKind: kind,
-				VersionName:         version.Name,
-			})
-			kinds[kind.Kind] = k
-		}
-	}
-	k := make([]ManifestKind, 0, len(kinds))
-	for _, kind := range kinds {
-		k = append(k, kind)
-	}
-	return k
+// ResolvedKind pairs a version's capabilities with its shared definition.
+type ResolvedKind struct {
+	Kind string
+	KindDefinition
+	ManifestVersionKind
 }
 
-// ManifestKind is the manifest for a particular kind, including its Kind, Scope, and Versions.
-// The values for Kind, Plural, Scope, and Conversion are hoisted up from their namesakes in Versions entries
-//
-// Deprecated: this is used only for the deprecated method GroupDefinition.Kinds()
-type ManifestKind struct {
-	// Kind is the name of the kind
-	Kind string `json:"kind" yaml:"kind"`
-	// Scope if the scope of the kind, typically restricted to "Namespaced" or "Cluster"
-	Scope string `json:"scope" yaml:"scope"`
-	// Plural is the capitalized, human readable plural of the kind
-	Plural string `json:"plural" yaml:"plural"`
-	// Resource is the lowercase plural used in the k8s GroupVersionResource URL
-	Resource string `json:"resource" yaml:"resource"`
-	// Versions is the set of versions for the kind. This list should be ordered as a series of progressively later versions.
-	Versions []ManifestKindVersion `json:"versions" yaml:"versions"`
-	// Conversion is true if the app has a conversion capability for this kind
-	Conversion bool `json:"conversion" yaml:"conversion"`
-	// UserReadable is true when end users may get/list this cluster-scoped kind.
-	UserReadable bool `json:"userReadable" yaml:"userReadable"`
-	// FolderScoped declares whether resources of this namespaced kind are scoped to folders.
-	// A nil value defaults to true (folder-scoped). Ignored for cluster-scoped kinds.
-	FolderScoped *bool `json:"folderScoped,omitempty" yaml:"folderScoped,omitempty"`
-}
-
-// ManifestKindVersion is an extension on ManifestVersionKind that adds the version name
-//
-// Deprecated: this type if used only as part of the deprecated method GroupDefinition.Kinds()
-type ManifestKindVersion struct {
-	ManifestVersionKind `json:",inline" yaml:",inline"`
-	VersionName         string `json:"versionName" yaml:"versionName"`
+// ResolveKinds returns the kinds in a version in name order.
+// The values share nested maps, slices and pointers with the group.
+func (m GroupDefinition) ResolveKinds(v ManifestVersion) []ResolvedKind {
+	out := make([]ResolvedKind, 0, len(v.Kinds))
+	for _, name := range slices.Sorted(maps.Keys(v.Kinds)) {
+		out = append(out, ResolvedKind{Kind: name, KindDefinition: m.Kinds[name], ManifestVersionKind: v.Kinds[name]})
+	}
+	return out
 }
 
 type ManifestVersion struct {
@@ -430,10 +383,11 @@ type ManifestVersion struct {
 	// Served dictates whether this version is served by the API server.
 	// A version cannot be removed from a manifest until it is no longer served.
 	Served bool `json:"served" yaml:"served"`
-	// Kinds is a list of all the kinds served in this version.
+	// Kinds maps kind names to their version-specific capabilities.
 	// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
 	// or newly added (and didn't exist for older versions).
-	Kinds []ManifestVersionKind `json:"kinds" yaml:"kinds"`
+	Kinds map[string]ManifestVersionKind `json:"kinds" yaml:"kinds"`
+
 	// Defines the non-kind CRUD routes and any additional required schemas
 	OpenAPI ManifestVersionOpenAPI `json:"openapi,omitzero" yaml:"openapi,omitzero"`
 }
@@ -472,10 +426,10 @@ func defaultKindResource(plural string) string {
 	return strings.ToLower(plural)
 }
 
-// UnmarshalJSON decodes a ManifestVersionKind, defaulting Resource to the lowercased Plural when it is absent
+// UnmarshalJSON decodes a KindDefinition, defaulting Resource to the lowercased Plural when it is absent
 // so that manifests written before Resource existed keep working.
-func (m *ManifestVersionKind) UnmarshalJSON(data []byte) error {
-	type plain ManifestVersionKind
+func (m *KindDefinition) UnmarshalJSON(data []byte) error {
+	type plain KindDefinition
 	var p plain
 	if err := json.Unmarshal(data, &p, jsonv1.DefaultOptionsV1()); err != nil {
 		return err
@@ -483,34 +437,12 @@ func (m *ManifestVersionKind) UnmarshalJSON(data []byte) error {
 	if p.Resource == "" {
 		p.Resource = defaultKindResource(p.Plural)
 	}
-	*m = ManifestVersionKind(p)
+	*m = KindDefinition(p)
 	return nil
 }
 
 // ManifestVersionKind contains details for a version of a kind in a Manifest
 type ManifestVersionKind struct {
-	// Kind is the name of the kind. This should begin with a capital letter and be CamelCased
-	Kind string `json:"kind" yaml:"kind"`
-	// Plural is the capitalized, human readable plural version of `kind` (e.g. "Issues"). Plural is required.
-	Plural string `json:"plural" yaml:"plural"`
-	// Resource is the all-lowercase plural used as the resource in the k8s GroupVersionResource URL (e.g. "issues").
-	// When loading from JSON or an embedded manifest, an empty Resource defaults to the lowercased Plural.
-	// Validate still requires it to be set, so a hand-built GroupDefinition must set it explicitly.
-	Resource string `json:"resource" yaml:"resource"`
-	// Scope dictates the scope of the kind. This field must be the same for all versions of the kind.
-	// Different values will result in an error or undefined behavior.
-	Scope string `json:"scope" yaml:"scope"`
-	// UserReadable declares that end users may get/list this kind when it is cluster-scoped.
-	// Ignored for namespaced kinds. Must match across all versions of the same kind.
-	UserReadable bool `json:"userReadable,omitempty" yaml:"userReadable,omitempty"`
-	// FolderScoped declares whether resources of this kind are scoped to folders.
-	// It is only meaningful for namespaced kinds and is ignored for cluster-scoped kinds.
-	// A nil value defaults to true (folder-scoped). Set it to a pointer to false to opt out
-	// of folder support. Must match across all versions of the same kind.
-	FolderScoped *bool `json:"folderScoped,omitempty" yaml:"folderScoped,omitempty"`
-	// Admission is the collection of admission capabilities for this version.
-	// If nil, no admission capabilities exist for the version.
-	Admission *AdmissionCapabilities `json:"admission,omitempty" yaml:"admission,omitempty"`
 	// Schema is the schema of this version, as an OpenAPI document.
 	// This is currently an `any` type as implementation is incomplete.
 	Schema *VersionSchema `json:"schema,omitempty" yaml:"schema,omitempty"`
@@ -524,24 +456,12 @@ type ManifestVersionKind struct {
 	SelectableFields []string `json:"selectableFields,omitempty" yaml:"selectableFields,omitempty"`
 	// Routes is a map of path patterns to custom routes for this kind to be used as custom subresource routes.
 	Routes map[string]spec3.PathProps `json:"routes,omitempty" yaml:"routes,omitempty"`
-	// Conversion indicates whether this kind supports custom conversion behavior exposed by the Convert method in the App.
-	// It may not prevent automatic conversion behavior between versions of the kind when set to false.
-	// This field should be the same for all versions of the kind. Different values will result in an error or undefined behavior.
-	Conversion bool `json:"conversion" yaml:"conversion"`
-
+	// AdditionalPrinterColumns are the columns to be displayed in the list view for this kind.
 	AdditionalPrinterColumns []ManifestVersionKindAdditionalPrinterColumn `json:"additionalPrinterColumns,omitempty" yaml:"additionalPrinterColumns,omitempty"`
 	// SearchFields are the fields exposed for search indexing and querying.
 	SearchFields []ManifestVersionKindSearchField `json:"searchFields,omitempty" yaml:"searchFields,omitempty"`
 	// Storage declares storage-related behavior for this kind.
 	Storage *ManifestVersionKindStorage `json:"storage,omitempty" yaml:"storage,omitempty"`
-	// FixedNames are names of objects of this kind that are never stored: the app
-	// answers requests for them itself. A route at exactly <plural>/<name> is
-	// allowed for each, which would otherwise be rejected for shadowing the
-	// kind's own resource.
-	FixedNames []string `json:"fixedNames,omitempty" yaml:"fixedNames,omitempty"`
-	// NamingStrategy declares what the name of an object of this kind means, and that access to
-	// the object follows from it. A nil value means access does not follow from the name.
-	NamingStrategy *ManifestKindNamingStrategy `json:"namingStrategy,omitempty" yaml:"namingStrategy,omitempty"`
 	// Search declares which search endpoints are served for this kind.
 	// A nil value, or a nil field within it, means the endpoint takes its default.
 	Search *ManifestVersionKindSearch `json:"search,omitempty" yaml:"search,omitempty"`
@@ -668,7 +588,7 @@ type ManifestKindNamingStrategyOwner struct {
 }
 
 // HasFixedName reports whether name is one of the kind's fixed names.
-func (m *ManifestVersionKind) HasFixedName(name string) bool {
+func (m KindDefinition) HasFixedName(name string) bool {
 	return slices.Contains(m.FixedNames, name)
 }
 
@@ -710,18 +630,12 @@ func (m *ManifestVersionKind) IsProvisionable() bool {
 		m.Extensions.Provisioning.Enabled == nil || *m.Extensions.Provisioning.Enabled
 }
 
-// isFolderScoped returns the effective folderScoped value for a kind, treating a nil pointer
-// as the default of true (folder-scoped).
-func isFolderScoped(folderScoped *bool) bool {
-	return folderScoped == nil || *folderScoped
-}
-
 // Subresources returns a list of all (stored) subresources for the kind.
 // The list of subresources will not include "spec", "secure" or "metadata" as they are not subresources.
 // Routes for the kind (subresource routes) will also not be included, as they are not stored.
 //
 //nolint:goconst
-func (m *ManifestVersionKind) Subresources() []string {
+func (m ResolvedKind) Subresources() []string {
 	if m.Schema == nil {
 		return []string{}
 	}

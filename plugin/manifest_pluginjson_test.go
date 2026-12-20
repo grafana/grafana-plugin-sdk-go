@@ -29,7 +29,7 @@ func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	require.Equal(t, manifest.ID, api.Group)
 	require.Equal(t, "v0alpha1", api.PreferredVersion)
 	version := api.Versions[0]
-	kind := version.Kinds[0]
+	kind := manifest.APIs[0].ResolveKinds(version)[0]
 	require.Equal(t, "Settings", kind.Kind)
 	require.Equal(t, "app", kind.Resource)
 	require.Equal(t, []string{"instance"}, kind.FixedNames)

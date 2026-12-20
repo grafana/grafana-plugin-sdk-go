@@ -11,6 +11,7 @@ const module = "github.com/grafana/grafana-plugin-sdk-go/v3"
 
 // optIn maps each opt-in package to the module path prefixes that only it may link.
 var optIn = map[string][]string{
+	module + "/conversion":   {"github.com/deepnoodle-ai/risor/"},
 	module + "/data/arrow":   {"github.com/apache/arrow-go/"},
 	module + "/featureflags": {"github.com/open-feature/"},
 }

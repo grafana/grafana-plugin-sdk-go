@@ -18,11 +18,13 @@ type LegacyRoutes struct {
 }
 
 // NormalizeLegacyRoutes folds old wire routes into the runtime OpenAPI document.
-func NormalizeLegacyRoutes(version *sdkapp.ManifestVersion, legacy LegacyRoutes) {
-	kindRoutes := make([]map[string]spec3.PathProps, len(version.Kinds))
+func NormalizeLegacyRoutes(version *sdkapp.ManifestVersion, legacy LegacyRoutes, defs map[string]sdkapp.KindDefinition) {
+	kindRoutes := make(map[string]map[string]spec3.PathProps, len(version.Kinds))
 	for i := range version.Kinds {
 		kindRoutes[i] = version.Kinds[i].Routes
-		version.Kinds[i].Routes = nil
+		k := version.Kinds[i]
+		k.Routes = nil
+		version.Kinds[i] = k
 	}
 	if len(version.OpenAPI.Paths) > 0 {
 		return
@@ -35,9 +37,10 @@ func NormalizeLegacyRoutes(version *sdkapp.ManifestVersion, legacy LegacyRoutes)
 	}
 	add("", legacy.Cluster)
 	add("/namespaces/{namespace}", legacy.Namespaced)
-	for i, kind := range version.Kinds {
+	for i := range version.Kinds {
+		kind := defs[i]
 		prefix := "/" + kind.Resource + "/{name}"
-		if kind.Scope != "Cluster" {
+		if kind.Namespaced {
 			prefix = "/namespaces/{namespace}" + prefix
 		}
 		add(prefix, kindRoutes[i])

@@ -19,21 +19,21 @@ const settingsModel = "com.github.grafana.grafana.pkg.apis.appplugin.v0alpha1.Se
 
 const dataSourceModel = "com.github.grafana.grafana.pkg.apis.datasource.v0alpha1.DataSource"
 
-func isDataSource(kind sdkapp.ManifestVersionKind) bool {
+func isDataSource(kind sdkapp.ResolvedKind) bool {
 	return kind.Resource == "datasources" && kind.Kind == "DataSource"
 }
 
-func isPluginSettings(kind sdkapp.ManifestVersionKind) bool {
+func isPluginSettings(kind sdkapp.ResolvedKind) bool {
 	return isAppSettings(kind) || isDataSource(kind)
 }
 
-func isAppSettings(kind sdkapp.ManifestVersionKind) bool {
+func isAppSettings(kind sdkapp.ResolvedKind) bool {
 	return kind.Resource == "app" && kind.Kind == "Settings"
 }
 
 // App plugins supply the entire settings spec. DataSource plugins supply only
 // spec.jsonData. Grafana owns the surrounding schema in each contract.
-func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ManifestVersionKind) error {
+func addPluginSettings(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ResolvedKind) error {
 	contractFile, templateGroup, model, specName := "app-settings.json", "test-app-with-backend", settingsModel, "SettingsSpec"
 	if isDataSource(kind) {
 		contractFile, templateGroup, model, specName = "datasource-settings.json", "grafana-testdata-datasource.datasource.grafana.app", dataSourceModel, "DataSourceSpec"

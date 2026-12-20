@@ -8,8 +8,6 @@ import (
 
 func TestKindCapabilitiesProjection(t *testing.T) {
 	kind := ManifestVersionKind{
-		Kind: "Widget", Resource: "widgets", Scope: "Namespaced",
-		FixedNames:       []string{"instance"},
 		Search:           &ManifestVersionKindSearch{Endpoint: new(false), Global: new(true)},
 		SelectableFields: []string{"spec.title"},
 		SearchFields:     []ManifestVersionKindSearchField{{Name: "title", Path: "spec.title", Type: "string", Capabilities: []string{"text", "retrieve"}}},

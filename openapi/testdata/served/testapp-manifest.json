@@ -322,6 +322,20 @@
         "kinds": [
           {
             "kind": "Widget",
+            "admission": {
+              "validation": {
+                "operations": [
+                  "CREATE",
+                  "UPDATE"
+                ]
+              },
+              "mutation": {
+                "operations": [
+                  "CREATE",
+                  "UPDATE"
+                ]
+              }
+            },
             "plural": "Widgets",
             "resource": "widgets",
             "namespaced": true,

@@ -13,6 +13,6 @@ func (v ManifestVersion) MarshalJSONTo(enc *jsontext.Encoder) error {
 	}
 	return json.MarshalEncode(enc, struct {
 		plain
-		Kinds []ManifestVersionKind `json:"kinds"`
+		Kinds map[string]ManifestVersionKind `json:"kinds"`
 	}{plain(v), v.Kinds})
 }
