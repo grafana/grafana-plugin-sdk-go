@@ -27,6 +27,9 @@ func ImportAppManifests(m sdkapp.PluginManifest, readers ...io.Reader) (sdkapp.P
 	m.Access = m.Access.DeepCopy()
 	m.Roles = m.Roles.DeepCopy()
 	for i, reader := range readers {
+		if reader == nil {
+			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: reader is nil", i)
+		}
 		var document legacyDocument
 		if err := json.UnmarshalRead(reader, &document, manifestutil.JSONNumbers, json.RejectUnknownMembers(true)); err != nil {
 			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
@@ -55,7 +58,8 @@ func ImportAppManifests(m sdkapp.PluginManifest, readers ...io.Reader) (sdkapp.P
 // ExportAppManifests returns one legacy AppManifest document per API, in API order.
 // This temporary compatibility projection omits plugin properties, runnables and
 // legacy IAM grants. It is not a lossless round trip. A plugin with no APIs exports
-// an empty slice. New consumers should use the PluginManifest instead.
+// an empty slice. Output is deterministic for unchanged declarations.
+// New consumers should use the PluginManifest instead.
 func ExportAppManifests(m sdkapp.PluginManifest) ([]jsontext.Value, error) {
 	if err := m.Validate(); err != nil {
 		return nil, err
@@ -71,7 +75,7 @@ func ExportAppManifests(m sdkapp.PluginManifest) ([]jsontext.Value, error) {
 			Kind       string                       `json:"kind"`
 			Metadata   map[string]string            `json:"metadata"`
 			Spec       *appv1alpha2.AppManifestSpec `json:"spec"`
-		}{appv1alpha2.GroupVersion.String(), "AppManifest", map[string]string{"name": api.Group}, spec})
+		}{appv1alpha2.GroupVersion.String(), "AppManifest", map[string]string{"name": api.Group}, spec}, json.Deterministic(true))
 		if err != nil {
 			return nil, fmt.Errorf("group %q: %w", api.Group, err)
 		}
