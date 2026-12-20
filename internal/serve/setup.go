@@ -15,6 +15,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/tracerprovider"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
@@ -25,12 +26,7 @@ const (
 	defaultRemoteSamplerServiceName = "grafana-plugin"
 )
 
-// SetupPluginEnvironment will read the environment variables and apply the
-// standard environment behavior.
-//
-// As the SDK evolves, this will likely change.
-//
-// Currently, this function enables and configures profiling with pprof.
+// SetupPluginEnvironment configures pprof from the resolved profiling settings.
 func SetupPluginEnvironment(pluginID string) {
 	setupProfiler(pluginID)
 }
@@ -38,13 +34,13 @@ func SetupPluginEnvironment(pluginID string) {
 func setupProfiler(pluginID string) {
 	// Enable profiler
 	profilerEnabled := false
-	if value, ok := env.Lookup(env.ProfilerDeprecated); ok {
+	if value, ok := settings.Lookup(env.ProfilerDeprecated); ok {
 		// compare value to plugin name
 		if value == pluginID {
 			profilerEnabled = true
 			logging.DefaultLogger.Warn("Use of GF_PLUGINS_PROFILER environment variable is deprecated and won't be supported in the future. Please use GF_PLUGIN_PROFILING_ENABLED instead.")
 		}
-	} else if value, ok = env.Lookup(env.ProfilingEnabled); ok {
+	} else if value, ok = settings.Lookup(settings.ProfilingEnabled); ok {
 		if value == "true" {
 			profilerEnabled = true
 		}
@@ -52,8 +48,8 @@ func setupProfiler(pluginID string) {
 
 	if profilerEnabled {
 		profilerPort := "6060"
-		for _, name := range []string{env.ProfilerPortDeprecated, env.ProfilingPort} {
-			if value, ok := env.Lookup(name); ok {
+		for _, name := range []string{env.ProfilerPortDeprecated, settings.ProfilingPort} {
+			if value, ok := settings.Lookup(name); ok {
 				profilerPort = value
 
 				if name == env.ProfilerPortDeprecated {
@@ -65,23 +61,23 @@ func setupProfiler(pluginID string) {
 		}
 
 		blockProfileRate := 0
-		if value, ok := env.Lookup(env.ProfilingBlockRate); ok {
+		if value, ok := settings.Lookup(settings.ProfilingBlockRate); ok {
 			if value != "" {
 				var innerErr error
 				blockProfileRate, innerErr = strconv.Atoi(value)
 				if innerErr != nil {
-					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", env.ProfilingBlockRate, "error", innerErr)
+					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", settings.ProfilingBlockRate, "error", innerErr)
 				}
 			}
 		}
 
 		mutexProfileRate := 0
-		if value, ok := env.Lookup(env.ProfilingMutexRate); ok {
+		if value, ok := settings.Lookup(settings.ProfilingMutexRate); ok {
 			if value != "" {
 				var innerErr error
 				mutexProfileRate, innerErr = strconv.Atoi(value)
 				if innerErr != nil {
-					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", env.ProfilingMutexRate, "error", innerErr)
+					logging.DefaultLogger.Error("Failed to parse environment variable as integer", "envVar", settings.ProfilingMutexRate, "error", innerErr)
 				}
 			}
 		}
@@ -127,7 +123,7 @@ func getTracerCustomAttributes(pluginID string) []attribute.KeyValue {
 		pluginVersion = buildInfo.Version
 	}
 	if pluginVersion == "" {
-		if pv, ok := env.Lookup(env.PluginVersion); ok {
+		if pv, ok := settings.Lookup(env.PluginVersion); ok {
 			pluginVersion = pv
 		}
 	}
@@ -190,20 +186,20 @@ func (c tracingConfig) isEnabled() bool {
 	return c.address != ""
 }
 
-// getTracingConfig returns a new tracingConfig based on the current environment variables.
+// getTracingConfig reads the resolved tracing settings.
 func getTracingConfig(buildInfoGetter buildinfo.Getter) tracingConfig {
 	var otelAddr, otelPropagation, samplerRemoteURL, samplerParamString string
 	var samplerType tracerprovider.SamplerType
 	var samplerParam float64
-	otelAddr, ok := env.Lookup(env.OTLPAddress)
+	otelAddr, ok := settings.Lookup(settings.OTLPAddress)
 	if ok {
 		// Additional OTEL config
-		otelPropagation = env.Get(env.OTLPPropagation)
+		otelPropagation = settings.Get(settings.OTLPPropagation)
 
 		// Sampling config
-		samplerType = tracerprovider.SamplerType(env.Get(env.OTLPSamplerType))
-		samplerRemoteURL = env.Get(env.OTLPSamplerRemoteURL)
-		samplerParamString = env.Get(env.OTLPSamplerParam)
+		samplerType = tracerprovider.SamplerType(settings.Get(settings.OTLPSamplerType))
+		samplerRemoteURL = settings.Get(settings.OTLPSamplerRemoteURL)
+		samplerParamString = settings.Get(settings.OTLPSamplerParam)
 		var err error
 		samplerParam, err = strconv.ParseFloat(samplerParamString, 64)
 		if err != nil {

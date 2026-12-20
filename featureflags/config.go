@@ -14,16 +14,14 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
-// ErrNotConfigured is returned by LoadConfig when the environment sets none of
-// the env.OpenFeature* variables or env.FeatureTogglesEnable: the process was not started by a Grafana that passes
-// feature flag configuration, or one that has nothing to pass. A more recent
-// version of Grafana may be required. New does not fail in this case.
+// ErrNotConfigured means there is no host provider URL, toggle list or
+// API server URL. New still returns a client that uses caller defaults.
 var ErrNotConfigured = errors.New("featureflags: no feature flag configuration in the environment")
 
-// Config is the feature flag configuration that the Grafana instance hosting
-// the plugin passes in the process environment.
+// Config describes the host feature flag provider or the API server fallback.
 type Config struct {
 	// ProviderType is the kind of endpoint URL points at, such as "static",
 	// "features-service" or "ofrep". Unknown values are kept as they are. It
@@ -49,18 +47,17 @@ type Config struct {
 	EnabledToggles []string
 }
 
-// LookupFunc looks up an environment variable, like env.Lookup.
+// LookupFunc looks up an environment variable, like the SDK lookup.
 type LookupFunc func(key string) (string, bool)
 
-// LoadConfig reads the feature flag configuration from the environment
-// variables above, using lookup, or env.Lookup if lookup is nil. It picks one
-// source of flags:
+// LoadConfig reads host feature flag variables and the API server fallback.
+// A nil lookup uses the SDK launch settings. It picks one source of flags.
 //
 //   - the OFREP endpoint in env.OpenFeatureProviderURL, which needs
 //     env.OpenFeatureProviderType;
 //   - otherwise the toggle list in env.FeatureTogglesEnable, when it is set,
 //     even to an empty list;
-//   - otherwise Grafana's own OFREP endpoint at env.APIAccessRouterURL.
+//   - otherwise Grafana's OFREP endpoint at api_access.router_url (env.APIAccessRouterURL).
 //
 // It returns an error wrapping ErrNotConfigured, and a zero Config, when none
 // of them is set. It returns another error when the variables do not name one
@@ -69,7 +66,7 @@ type LookupFunc func(key string) (string, bool)
 // error for malformed values, such as a cache TTL that is not a number.
 func LoadConfig(lookup LookupFunc) (Config, error) {
 	if lookup == nil {
-		lookup = env.Lookup
+		lookup = settings.Lookup
 	}
 
 	var cfg Config
@@ -101,13 +98,13 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 	case providerURL != "":
 		cfg.URL = providerURL
 	case !hasToggles:
-		if apiURL, _ := lookup(env.APIAccessRouterURL); apiURL != "" {
+		if apiURL, _ := lookup(settings.APIAccessRouterURL); apiURL != "" {
 			cfg.URL, fromAPIServer = apiURL, true
 			found = true
 		}
 	}
 	if !found {
-		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_*, %s nor %s is set", ErrNotConfigured, env.FeatureTogglesEnable, env.APIAccessRouterURL)
+		return Config{}, fmt.Errorf("%w: neither GF_INSTANCE_OPENFEATURE_*, %s nor %s is set", ErrNotConfigured, env.FeatureTogglesEnable, settings.APIAccessRouterURL)
 	}
 
 	var err error
@@ -116,8 +113,8 @@ func LoadConfig(lookup LookupFunc) (Config, error) {
 	}
 
 	if fromAPIServer {
-		caFile, _ := lookup(env.APIAccessCAFile)
-		insecure, _ := lookup(env.APIAccessInsecureTLS)
+		caFile, _ := lookup(settings.APIAccessCAFile)
+		insecure, _ := lookup(settings.APIAccessInsecureTLS)
 		if cfg.TLS, err = apiServerTLS(caFile, insecure == "true"); err != nil {
 			return Config{}, err
 		}
@@ -144,14 +141,14 @@ func apiServerTLS(caFile string, insecureSkipVerify bool) (*tls.Config, error) {
 	if caFile != "" {
 		pem, err := os.ReadFile(caFile) //nolint:gosec // set by the deployment
 		if err != nil {
-			return nil, fmt.Errorf("featureflags: reading %s: %w", env.APIAccessCAFile, err)
+			return nil, fmt.Errorf("featureflags: reading %s: %w", settings.APIAccessCAFile, err)
 		}
 		pool, err := x509.SystemCertPool()
 		if err != nil || pool == nil {
 			pool = x509.NewCertPool()
 		}
 		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("featureflags: %s %s has no certificates", env.APIAccessCAFile, caFile)
+			return nil, fmt.Errorf("featureflags: %s %s has no certificates", settings.APIAccessCAFile, caFile)
 		}
 		tlsConfig.RootCAs = pool
 	}

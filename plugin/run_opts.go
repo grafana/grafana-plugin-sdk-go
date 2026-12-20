@@ -15,8 +15,9 @@ import (
 // Only configured services are registered.
 // Metrics are always collected from prometheus.DefaultGatherer.
 type RunOpts struct {
-	// Manifest declares the plugin identity and its owned API groups. Load it
-	// from plugin.api.json with LoadPluginManifest or ReadPluginManifest, or construct it in Go.
+	// Manifest declares the plugin identity and its owned API groups. Use the generated
+	// manifestdata.LocalPluginManifest() or load plugin.api.json with LoadPluginManifest
+	// or ReadPluginManifest.
 	// Group permissions must be covered by the CAP policy before server readiness.
 	Manifest sdkapp.PluginManifest
 
@@ -25,7 +26,7 @@ type RunOpts struct {
 
 	// RegisterGRPCServices registers more gRPC services on the plugin's server, next to the
 	// grafana.plugin.v3 services, in every serve mode. authentication is the setting
-	// Run resolved from the environment; in server mode it requires an access token.
+	// Run resolved at launch. Server mode requires an access token.
 	// The server traces, measures and recovers every call, but checks access tokens only on
 	// grafana.plugin.v3 calls, so these services check their own. Named targets serve no
 	// gRPC and do not call RegisterGRPCServices.
@@ -36,7 +37,7 @@ type RunOpts struct {
 	RegisterGRPCServices func(server *grpc.Server, authentication auth.Settings) error
 
 	// Runnables implement Manifest.Runnables, with exactly one implementation per target.
-	// They are selected by launch options or GF_APP_TARGET and are canceled and joined on shutdown.
+	// WithTargets overrides plugin.target (GF_APP_TARGET). Shutdown cancels and joins the runners.
 	// TODO: Allow each runnable to declare required permissions. Without a
 	// per-runnable declaration, it inherits the global CAP token.
 	Runnables []Runnable
@@ -55,6 +56,10 @@ type RunOpts struct {
 	// Run calls it once on every exit, including startup failures, and joins its
 	// error with the run error. Nil means no cleanup is needed.
 	Close func() error
+
+	// InstanceDefaults supplies cache defaults for every ManageInstances
+	// registration. Set it before registering resources.
+	InstanceDefaults InstanceConfig
 
 	// managedResources tracks resource types registered with ManageInstances.
 	managedResources map[schema.GroupResource]struct{}

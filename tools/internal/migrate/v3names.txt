@@ -418,16 +418,14 @@ github.com/grafana/grafana-plugin-sdk-go/v3/env
 	APIAccessTokenExchangeURL
 	AdminAddress
 	AdminPprof
+	AppConfigPrefix
 	AppTarget
 	DataProxyResponseLimit
 	FeatureTogglesEnable
-	Get	func(name string) string
 	InsecureSkipAuthentication
 	JWKS
 	JWKSURL
 	LogLevel
-	Lookup	func(name string) (string, bool)
-	LookupFunc
 	OTLPAddress
 	OTLPPropagation
 	OTLPSamplerParam
@@ -437,6 +435,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/env
 	OpenFeatureContext
 	OpenFeatureProviderType
 	OpenFeatureProviderURL
+	PluginPrefix
 	PluginVersion
 	ProfilerDeprecated
 	ProfilerPortDeprecated
@@ -610,26 +609,25 @@ github.com/grafana/grafana-plugin-sdk-go/v3/metrics
 github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CallRouteHandlerFunc
 	CheckHealthHandlerFunc
+	ConfigureDefaults	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)
 	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	Handlers
 	Instance
+	InstanceConfig
 	InstanceFactoryFunc
-	InstanceOption
 	LaunchOption
 	LoadPluginManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
 	ManifestLoadOption
 	ManifestRouteProblem
 	QueryChunkedDataHandlerFunc
 	ReadPluginManifest	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, error)
-	Run	func(configure func() (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
+	Run	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
 	RunOpts
 	Runnable
+	StandardConfig
 	TargetAll
 	TargetNone
 	ValidatePluginJSON	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, r io.Reader) error
-	WithInstanceCacheCapacity	func(capacity int) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
-	WithInstanceIdleTimeout	func(timeout time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
-	WithInstanceTTL	func(ttl time.Duration) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.InstanceOption
 	WithPartialRoutes	func(report func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestRouteProblem)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
 	WithTargets	func(names ...string) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption
 	WritePluginManifest	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, w io.Writer) error

@@ -14,7 +14,7 @@ import (
 // TODO(v3): `k8s.NewClientRegistry`: Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.
 // TODO(v3): `resource.Kind.Read`, `resource.KindEncodingJSON`: Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
-// TODO(v3): `plugin.Run`: Call `plugin.Run(configure)`, where configure returns (plugin.RunOpts, error). Set RunOpts.Manifest to the plugin manifest (load with WithPartialRoutes(report) to omit invalid routes with diagnostics), with Server true for handlers and Runnables matching background tasks; use opts.Run() for an already-built configuration.
+// TODO(v3): `plugin.Run`: Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.LocalPluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.
 // TODO(v3): `plugin.WithKubeConfig`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
 
 // Run reads an object and runs the plugin.

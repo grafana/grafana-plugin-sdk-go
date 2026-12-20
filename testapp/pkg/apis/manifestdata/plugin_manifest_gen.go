@@ -3,7 +3,9 @@
 package manifestdata
 
 import (
+	"errors"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"time"
 )
 
 // LocalPluginManifest constructs the generated plugin declaration with independent API data.
@@ -54,3 +56,28 @@ func localPluginAPI(data sdkapp.GroupDefinition) sdkapp.GroupDefinition {
 	}
 	return data
 }
+
+// Config holds the plugin's process settings.
+type Config struct {
+	PropertyX int `default:"50"`
+	Watcher   struct {
+		Interval time.Duration `default:"5m"`
+	}
+	Reconciler struct {
+		Interval time.Duration `default:"10m"`
+	}
+}
+
+// Validate checks the declared configuration bounds.
+func (cfg Config) Validate() error {
+	if cfg.PropertyX < 0 {
+		return errors.New("plugin.config.propertyX must be >= 0")
+	}
+	if cfg.PropertyX > 100 {
+		return errors.New("plugin.config.propertyX must be <= 100")
+	}
+	return nil
+}
+
+// ConfigPluginID selects this plugin's settings in a shared INI file.
+func (Config) ConfigPluginID() string { return "testapp-app" }

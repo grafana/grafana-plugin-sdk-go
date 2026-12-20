@@ -13,6 +13,6 @@
 // WithAllNamespaces to request every namespace the plugin's credentials permit.
 //
 // Settings configure incoming authentication. plugin.Run resolves them
-// from the environment. Outgoing clients read their own connection settings
+// from shared settings and host inputs. Outgoing clients read their connection settings
 // and credentials when constructed.
 package auth

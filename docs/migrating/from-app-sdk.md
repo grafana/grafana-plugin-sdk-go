@@ -38,9 +38,11 @@ Review the diff, then work through the `TODO(v3)` comments and the rest of the r
 
 ## What changes
 
-v3 serves explicitly registered handlers through `plugin.Run(configure)`, where `configure`
-returns `(plugin.RunOpts, error)`. This skips construction for version and build-info requests
-and owns cleanup on configuration failure. Use `opts.Run()` for an already-built configuration.
+v3 serves explicitly registered handlers through `plugin.Run(Configure)`, where `Configure`
+takes a [generated or hand-written config](../configuration.md) struct or `plugin.StandardConfig` and
+returns `(plugin.RunOpts, error)`. The SDK handles version, build info, config
+checks and defaults before construction. Return partially built options with
+any error so the SDK can run cleanup. Use `opts.Run()` for already-built options.
 Admission, conversion and data handlers implement the generated `genproto/v3/plugin` services.
 Routes can use `routes.NewHandler(http.Handler)`. A health check goes in
 `RunOpts.Handlers.CheckHealth`; `plugin.CheckHealthHandlerFunc` adapts a function.
@@ -48,7 +50,7 @@ Set data handlers implementing `pluginproto.DataServiceServer` in
 `RunOpts.Handlers.QueryChunkedData`. Functions can use
 `plugin.QueryChunkedDataHandlerFunc` or `plugin.CallRouteHandlerFunc` to implement the
 generated streaming services.
-Construct dependencies in your entry point and pass them to the handlers that need them.
+Construct dependencies in `Configure` and pass them to the handlers that need them.
 HTTP route handlers use `routes.RequestFromContext(ctx)` to read the original
 `pluginproto.CallRouteRequest`; its `GetResource()` supplies the parent and secure values.
 Treat that request as read-only. `resource.RouteRequestInfo` and its context helpers
@@ -89,7 +91,7 @@ these packages, including in generated code:
 | `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger already writes the plugin log format. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
-| `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from Grafana's environment. Use `otel.Tracer(name)`. |
+| `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from shared settings. Use `otel.Tracer(name)`. |
 | `k8s.SetTracer`, `operator.SetTracer` | Removed. Use `otel.Tracer(name)`. |
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
 | `k8s.Converter`, `k8s.RawKind` | Implement `pluginproto.ConversionServiceServer` directly. |
@@ -110,7 +112,7 @@ returns an error. `WithRequireCaller()` requires token exchange.
 
 Register `plugin.Runnable` values in `RunOpts.Runnables`. Each has `Target()`, `Run(ctx)` and `HealthCheck(ctx)`.
 `plugin.WithTargets(...)` passed to `plugin.Run` or `opts.Run` selects the launch targets.
-Without that option, `GF_APP_TARGET` defaults to `all`, starting the declared server and every runner.
+Without that option, `plugin.target` (`GF_APP_TARGET`) defaults to `all`, starting the declared server and every runner.
 This changes what `GF_APP_TARGET` means. app-sdk's `plugin.Run` always served the API and read the
 variable as the App's runnables to start beside it: `GF_APP_TARGET=informers` served the API and
 ran the informers. In v3 a target is a whole process role, and a named target does not serve the
@@ -121,8 +123,8 @@ starts only gRPC. Runners must return when canceled. With named targets, `Run` r
 all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
-Authentication uses the environment and `RunOpts.Manifest`, an `app.PluginManifest` containing the plugin ID
-and owned groups. Load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
+Authentication uses shared settings and `RunOpts.Manifest`, an `app.PluginManifest` containing the plugin ID
+and owned groups. Use `manifestdata.LocalPluginManifest()`, load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
 `plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID, equal
 `<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).

@@ -500,13 +500,13 @@ func TestRunOwnsCleanup(t *testing.T) {
 
 func TestRunConfiguration(t *testing.T) {
 	t.Run("nil constructor", func(t *testing.T) {
-		require.ErrorContains(t, Run(nil), "configuration function")
+		require.ErrorContains(t, Run[StandardConfig](nil), "configuration function")
 	})
 	t.Run("construction failure cleans partial config", func(t *testing.T) {
 		initErr, closeErr := errors.New("construction failed"), errors.New("cleanup failed")
 		for _, partial := range []bool{false, true} {
 			calls, closes := 0, 0
-			err := Run(func() (RunOpts, error) {
+			err := Run(func(StandardConfig) (RunOpts, error) {
 				calls++
 				config := RunOpts{}
 				if partial {
@@ -531,7 +531,7 @@ func TestRunConfiguration(t *testing.T) {
 		setupTracer = func(string) (func(), error) { return func() {}, nil }
 		for _, target := range []string{"worker", "missing"} {
 			calls, closes, runs := 0, 0, 0
-			err := Run(func() (RunOpts, error) {
+			err := Run(func(StandardConfig) (RunOpts, error) {
 				calls++
 				return RunOpts{
 					Manifest:  sdkapp.PluginManifest{ID: "test-app", APIs: []sdkapp.GroupDefinition{settingsAPI("test-app")}, Server: true, Runnables: []sdkapp.Runnable{{Target: "worker"}}},
@@ -571,7 +571,7 @@ func TestRunInfoSkipsConstruction(t *testing.T) {
 				}
 				return buildinfo.Info{Version: "test"}, nil
 			}
-			err := Run(func() (RunOpts, error) {
+			err := Run(func(StandardConfig) (RunOpts, error) {
 				t.Fatal("info mode called the constructor")
 				return RunOpts{}, nil
 			})
@@ -673,4 +673,37 @@ func TestRunChecksUnselectedRunnableTargets(t *testing.T) {
 			require.ErrorContains(t, err, `runner "other-app" is not declared`)
 		}
 	}
+}
+
+func TestConfigureDefaults(t *testing.T) {
+	type config struct {
+		Count int `default:"3"`
+	}
+	t.Setenv("GF_PLUGIN_APP_COUNT", "7")
+	closed := false
+	opts, err := ConfigureDefaults(func(cfg config) (RunOpts, error) {
+		require.Equal(t, 3, cfg.Count)
+		return RunOpts{Close: func() error { closed = true; return nil }}, nil
+	})
+	require.NoError(t, err)
+	require.False(t, closed)
+	require.NoError(t, opts.Close())
+	require.True(t, closed)
+
+	type required struct {
+		Name string `required:"true"`
+	}
+	_, err = ConfigureDefaults(func(required) (RunOpts, error) {
+		t.Fatal("called constructor without a required setting")
+		return RunOpts{}, nil
+	})
+	require.Error(t, err)
+
+	setupErr, closeErr := errors.New("setup"), errors.New("close")
+	opts, err = ConfigureDefaults(func(StandardConfig) (RunOpts, error) {
+		return RunOpts{Close: func() error { return closeErr }}, setupErr
+	})
+	require.ErrorIs(t, err, setupErr)
+	require.ErrorIs(t, err, closeErr)
+	require.Nil(t, opts.Close)
 }

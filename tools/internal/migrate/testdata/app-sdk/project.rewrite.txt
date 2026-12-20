@@ -1,4 +1,4 @@
-Rewrote 22 uses and marked 9 in 6 files.
+Rewrote 21 uses and marked 10 in 6 files.
 -- Magefile.go --
 //go:build mage
 
@@ -103,11 +103,12 @@ plugin: {
 package main
 
 // TODO(v3): `backend` (v0): v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes.
-// TODO(v3): `backend/auth` (v0): The environment variable names and `GetEnv` are in `env`; the rest is in `auth`.
+// TODO(v3): `backend/auth` (v0): Environment names are in `env`. Declare application settings in CUE or Go and receive them in `Configure`.
 import (
 	"fmt"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	folderv1 "github.com/grafana/grafana/apps/folder/pkg/apis/folder/v1"
@@ -119,9 +120,10 @@ import (
 // TODO(v3): `widgetv1.NewWidgetClientFromGenerator`: The v3 generator names the constructor `…ClientFromRegistry`, and it takes a `*resourceclient.ClientRegistry`: build one with `resourceclient.NewClientRegistry` on the client from `grafanaclient.New`.
 // TODO(v3): `widgetv1.WidgetJSONCodec`: v3 generates no codecs: objects are JSON.
 // TODO(v3): `backend.CheckHealthResult` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
+// TODO(v3): `backend/auth.GetEnv` (v0): Declare application settings in CUE or Go and receive them in `Configure`. SDK clients load shared settings automatically.
 func main() {
 	_ = backend.CheckHealthResult{Status: backend.HealthStatusOk}
-	fmt.Println(env.Get(env.APIAccessRouterURL), folderv1.Folder{}, widgetv1.GroupVersion, otherv1.Thing{})
+	fmt.Println(auth.GetEnv(env.APIAccessRouterURL), folderv1.Folder{}, widgetv1.GroupVersion, otherv1.Thing{})
 	_ = widgetv1.WidgetClient{}
 	_, _ = widgetv1.NewWidgetClientFromRegistry(nil)
 	_ = widgetv1.WidgetJSONCodec{}

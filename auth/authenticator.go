@@ -14,10 +14,11 @@ import (
 	"github.com/grafana/authlib/types"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
 // ErrNoSigningKeys means neither env.JWKSURL nor env.JWKS is set.
-var ErrNoSigningKeys = errors.New("no signing keys provided: set " + env.JWKSURL + " or " + env.JWKS)
+var ErrNoSigningKeys = errors.New("no signing keys provided: set " + settings.JWKSURL + " or " + settings.JWKS)
 
 // Settings configure how a plugin checks access tokens.
 type Settings struct {
@@ -42,14 +43,14 @@ type Settings struct {
 	RequireAccessToken bool
 }
 
-// Resolve fills in s from the environment:
+// Resolve fills in s from the launch settings.
 //   - InsecureSkipAuthentication is set if env.InsecureSkipAuthentication is "true".
 //   - If Authenticator is nil, it is built with NewAuthenticatorFromEnv, for
 //     pluginID and s.Audiences. It stays nil if no signing keys are set.
 //
 // Invalid signing keys return an error.
 func (s Settings) Resolve(pluginID string) (Settings, error) {
-	if env.Get(env.InsecureSkipAuthentication) == "true" {
+	if settings.Get(env.InsecureSkipAuthentication) == "true" {
 		s.InsecureSkipAuthentication = true
 	}
 	if s.Authenticator != nil {
@@ -75,14 +76,14 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 }
 
 // NewAuthenticatorFromEnv builds an access token authenticator from the
-// signing keys in exactly one of:
-//   - GF_JWKS_URL: an http or https URL that serves the keys (JWKS).
-//   - GF_JWKS: the keys themselves, as a JWKS JSON document. They must be public
+// signing keys in one of the following settings.
+//   - auth.jwks_url (GF_JWKS_URL) supplies an HTTP or HTTPS URL for the keys.
+//   - auth.jwks (GF_JWKS) supplies a JWKS JSON document. It must contain public
 //     signing keys, each with a key ID.
 //
 // Tokens must be signed by one of the keys, have one of audiences as an
 // audience, and have an expiry that has not passed. Empty audiences are
-// ignored; at least one non-empty audience is required. If neither variable is
+// ignored; at least one non-empty audience is required. If neither setting is
 // set, it returns ErrNoSigningKeys.
 //
 // Keys from GF_JWKS_URL are fetched again once they are 5 minutes old, in the
@@ -93,13 +94,13 @@ func (s Settings) Resolve(pluginID string) (Settings, error) {
 // in the set fetches them too, at most once a minute. The fetch follows
 // redirects only within the URL's origin.
 func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
-	keysURL := env.Get(env.JWKSURL)
-	keysJSON := env.Get(env.JWKS)
+	keysURL := settings.Get(settings.JWKSURL)
+	keysJSON := settings.Get(settings.JWKS)
 	if keysURL == "" && keysJSON == "" {
 		return nil, ErrNoSigningKeys
 	}
 	if keysURL != "" && keysJSON != "" {
-		return nil, fmt.Errorf("set only one of %s and %s", env.JWKSURL, env.JWKS)
+		return nil, fmt.Errorf("set only one of %s and %s", settings.JWKSURL, settings.JWKS)
 	}
 	// Copy the accepted audiences so callers cannot change the verifier's policy
 	// by reusing their slice. Empty entries do not identify a plugin or API group.
@@ -117,13 +118,13 @@ func NewAuthenticatorFromEnv(audiences ...string) (authn.Authenticator, error) {
 	var keys authn.KeyRetriever
 	if keysURL != "" {
 		if err := validateSigningKeysURL(keysURL); err != nil {
-			return nil, fmt.Errorf("invalid %s: %w", env.JWKSURL, err)
+			return nil, fmt.Errorf("invalid %s: %w", settings.JWKSURL, err)
 		}
 		keys = newRemoteKeys(keysURL)
 	} else {
 		static, err := parseSigningKeys(keysJSON)
 		if err != nil {
-			return nil, fmt.Errorf("invalid %s: %w", env.JWKS, err)
+			return nil, fmt.Errorf("invalid %s: %w", settings.JWKS, err)
 		}
 		keys = static
 	}

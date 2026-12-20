@@ -1,5 +1,7 @@
 package kinds
 
+import "time"
+
 // The plugin's properties, APIs and background tasks.
 // Generation adds the versioned PluginManifest envelope to plugin.api.json.
 plugin: {
@@ -37,6 +39,13 @@ plugin: {
 
 	// The plugin requires backend callbacks
 	server: true
+
+	// Process settings. Each ticker needs a positive interval.
+	config: {
+		propertyX: int & >=0 & <=100 | *50
+		watcher: interval:    time.Duration | *"5m"
+		reconciler: interval: time.Duration | *"10m"
+	}
 
 	// Background processes
 	runnable: [{

@@ -3,7 +3,9 @@ package plugin
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -15,41 +17,96 @@ import (
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	appconfig "github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 )
 
-// Run constructs the plugin configuration and starts it with RunOpts.Run.
-// Launch options select targets independently of the plugin configuration.
+// StandardConfig is the Configure argument for plugins that use only shared SDK
+// settings. Run applies those settings automatically before calling Configure.
+type StandardConfig struct{}
+
+// ConfigureDefaults constructs a plugin for in-process use without starting it.
+// It validates T using only field defaults and skips configure if validation fails.
+// On success the caller owns RunOpts.Close. On failure ConfigureDefaults calls
+// Close if configure returned one.
+func ConfigureDefaults[T any](configure func(T) (RunOpts, error)) (RunOpts, error) {
+	if configure == nil {
+		return RunOpts{}, errors.New("plugin configuration function is required")
+	}
+	cfg, err := appconfig.Defaults[T]()
+	if err != nil {
+		return RunOpts{}, err
+	}
+	return construct(configure, cfg)
+}
+
+// Run loads and validates T, calls configure and starts the configured plugin.
+// Pass the function directly, as in plugin.Run(Configure). Its parameter type
+// selects the application fields. Generated configs also select plugin-specific
+// overrides for [app] and its subsections using ConfigPluginID.
+// T is a struct with exported fields, or StandardConfig. Field names use snake_case.
+// Use tags config:"name", default:"value" and required:"true" to customize them.
+// Run calls Validate() error on *T when implemented. Configuration errors and
+// --config-check or --config-defaults skip construction.
+// WithTargets overrides plugin.target and GF_APP_TARGET.
 // Version and build-info requests return without calling configure. Otherwise,
 // configure is called once, before tracing and serving are initialized.
 // Run owns the returned RunOpts.Close, including when configure returns an error.
 // On failure, configure may return Close to release partial resources, or clean
 // them up itself and return an empty RunOpts.
-func Run(configure func() (RunOpts, error), options ...LaunchOption) error {
+func Run[T any](configure func(T) (RunOpts, error), options ...LaunchOption) error {
 	if infoModeEnabled() {
 		return runInfoMode()
 	}
 	if configure == nil {
 		return errors.New("plugin configuration function is required")
 	}
-	config, err := configure()
+	if defaultsMode() {
+		return pluginconfig.Defaults[T](os.Stdout)
+	}
+	// The manifest is constructed later. SDK builds also embed the ID for
+	// plugins with hand-written settings or StandardConfig.
+	info, _ := buildinfo.GetBuildInfo()
+	app, common, err := pluginconfig.Load[T](pluginconfig.Sources{
+		PluginID: info.PluginID, File: flag.Lookup("config").Value.String(), Args: flag.Args(),
+	})
+	if err != nil || checkMode() {
+		return err
+	}
+	release, err := settings.Install(common)
 	if err != nil {
-		if config.Close != nil {
-			err = errors.Join(err, config.Close())
-		}
+		return err
+	}
+	defer release()
+	config, err := construct(configure, app)
+	if err != nil {
 		return err
 	}
 	return config.Run(options...)
 }
 
+func construct[T any](configure func(T) (RunOpts, error), app T) (RunOpts, error) {
+	config, err := configure(app)
+	if err != nil {
+		if config.Close != nil {
+			err = errors.Join(err, config.Close())
+		}
+		return RunOpts{}, err
+	}
+	return config, nil
+}
+
 // Run starts the configured handlers and runners. It uses
-// go-plugin when Grafana starts the process, server mode when GF_PLUGIN_SERVER_ADDRESS
-// is set, and standalone mode for debugging. The manifest is validated before startup.
-// It configures tracing, profiling, authentication and request metrics from the environment.
+// go-plugin when Grafana starts the process, server mode when plugin.server_address
+// (GF_PLUGIN_SERVER_ADDRESS) is set, and standalone mode for debugging. The manifest is validated before startup.
+// It uses the settings installed by Run for tracing, profiling and authentication.
+// Calling RunOpts.Run directly skips configuration loading and uses the environment.
 // The default target, all, starts the declared server and runners. Named targets run only those
 // runners, without a gRPC server. The none target serves handlers without runners.
 // Run owns Close and calls it on every return, including info mode
@@ -80,7 +137,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	}
 	targets := launch.targets
 	if !launch.targetsSet {
-		targets = parseTargets(env.Get(env.AppTarget))
+		targets = parseTargets(settings.Get(settings.AppTarget))
 	}
 	runners, err := selectRunners(config.Runnables, targets)
 	if err != nil {
@@ -100,8 +157,8 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	if !config.Manifest.Server || (len(targets) > 0 && targets[0] != TargetAll && targets[0] != TargetNone) {
 		return run(func(ctx context.Context) error { return runRunners(ctx, runners) })
 	}
-	settings := auth.Settings{Audiences: manifestGroups(config.Manifest.APIs)}
-	authentication, err := settings.Resolve(config.Manifest.ID)
+	authSettings := auth.Settings{Audiences: manifestGroups(config.Manifest.APIs)}
+	authentication, err := authSettings.Resolve(config.Manifest.ID)
 	if err != nil {
 		return err
 	}
@@ -120,7 +177,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 		config.Handlers.Admission, config.Handlers.Conversion, config.Handlers.CallRoute, config.Handlers.QueryChunkedData,
 		grpcplugin.NewHealthHandler(checkHealth, healthy), grpcplugin.NewMetricsHandler(), authentication, config.Manifest.ID,
 	)
-	serverMode := env.Get(env.ServerAddress) != ""
+	serverMode := settings.Get(settings.ServerAddress) != ""
 	if config.RegisterGRPCServices != nil {
 		extra := authentication
 		extra.RequireAccessToken = extra.RequireAccessToken || serverMode

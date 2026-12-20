@@ -1,17 +1,9 @@
-// Package env lists the environment variables the SDK reads, and reads them.
-//
-// Grafana sets most of them when it starts a plugin. Every package in the SDK
-// reads the environment through Get or Lookup, so this file is the full list.
-// It imports only the standard library, so any package can use it.
-//
-// Variables that replace an older name fall back to it when they are empty
-// (see Get).
+// Package env lists the environment names used to launch a plugin.
+// The SDK resolves shared settings at launch. Declare application fields in
+// plugin.config in CUE or in the Go struct accepted by Configure.
 package env
 
-import (
-	"os"
-	"strings"
-)
+import "strings"
 
 // API access: the plugin's clients for Grafana's /apis (see grafanaclient and grafanaclient.New).
 const (
@@ -67,9 +59,9 @@ const (
 	// "-" replaced by "_", is the address of a plugin started on its own for
 	// debugging. See StandaloneAddress.
 	StandaloneAddressPrefix = "GF_PLUGIN_GRPC_ADDRESS_"
-	// AppTarget selects which named runners plugin.Run starts: a
-	// comma-separated list of names, "all", or "none". Unset, empty, or "all"
-	// runs gRPC and every runner. Named targets run without gRPC; "none" runs only gRPC.
+	// AppTarget overrides plugin.target. WithTargets takes precedence over both.
+	// The default, "all", starts the declared server and every runner. A comma-separated
+	// list of named targets runs without gRPC. "none" selects only the server.
 	AppTarget = "GF_APP_TARGET"
 	// PluginVersion is the plugin's version, used for tracing when the build
 	// info (buildinfo.GetBuildInfo) has none. Set the version in the build info
@@ -191,48 +183,16 @@ const (
 	SecureSocksProxyRootCACertContents = "GF_SECURE_SOCKS_DATASOURCE_PROXY_ROOT_CA_CERT_VALS"
 )
 
-// legacy maps each variable to the older name it replaces, which is still read
-// when the new one is empty.
-var legacy = map[string]string{ //nolint:gosec // variable names, not credentials
-	APIAccessRouterURL:        "API_ACCESS_ROUTER_URL",
-	APIAccessCAFile:           "API_ACCESS_CA_FILE",
-	APIAccessInsecureTLS:      "API_ACCESS_INSECURE_TLS",
-	APIAccessCAPToken:         "API_ACCESS_CAP_TOKEN",
-	APIAccessTokenExchangeURL: "API_ACCESS_TOKEN_EXCHANGE_URL",
-	APIAccessBearerToken:      "API_ACCESS_BEARER_TOKEN",
-	JWKSURL:                   "GRAFANA_JWKS_URL",
-	JWKS:                      "GRAFANA_JWKS",
-}
-
-// LookupFunc looks up an environment variable, like os.LookupEnv. Packages
-// that take one let tests supply the environment.
-type LookupFunc func(name string) (string, bool)
-
-// Get returns the value of the variable name, or of the older name it
-// replaces if it is empty. It returns "" if neither is set.
-func Get(name string) string {
-	v, _ := Lookup(name)
-	return v
-}
-
-// Lookup returns the value of the variable name and whether it is set, like
-// os.LookupEnv. If name is empty or unset and it replaces an older name that is
-// set, Lookup returns the older name's value.
-func Lookup(name string) (string, bool) {
-	v, ok := os.LookupEnv(name)
-	if v != "" {
-		return v, true
-	}
-	if old, isLegacy := legacy[name]; isLegacy {
-		if lv, lok := os.LookupEnv(old); lok {
-			return lv, true
-		}
-	}
-	return v, ok
-}
-
 // StandaloneAddress returns the name of the variable that holds the address of
 // pluginID when it is started on its own for debugging.
 func StandaloneAddress(pluginID string) string {
 	return StandaloneAddressPrefix + strings.ReplaceAll(strings.ToUpper(pluginID), "-", "_")
 }
+
+// PluginPrefix introduces settings forwarded by Grafana from [plugin.<id>].
+// Instance settings use GF_PLUGIN_INSTANCES_ or GF_PLUGIN_<ID>_INSTANCES_.
+const PluginPrefix = "GF_PLUGIN_"
+
+// AppConfigPrefix introduces application keys forwarded by Grafana. A scoped
+// override uses GF_PLUGIN_<ID>_APP_ followed by the normalized field path.
+const AppConfigPrefix = PluginPrefix + "APP_"

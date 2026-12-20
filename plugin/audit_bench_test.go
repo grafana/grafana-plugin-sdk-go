@@ -16,7 +16,7 @@ func BenchmarkAuditInstance(b *testing.B) {
 				name = "parallel"
 			}
 			b.Run(idle.String()+"/"+name, func(b *testing.B) {
-				m, err := newInstanceManager(Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }, WithInstanceIdleTimeout(idle))
+				m, err := newInstanceManager("", Handlers{}, schema.GroupResource{Group: "example.grafana.app", Resource: "settings"}, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }, InstanceConfig{IdleTimeout: idle})
 				if err != nil {
 					b.Fatal(err)
 				}

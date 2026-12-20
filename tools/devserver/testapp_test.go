@@ -18,7 +18,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
-
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/testapp"
 )
 
@@ -39,7 +39,7 @@ func TestTestAppRequestFiles(t *testing.T) {
 		}
 	}
 
-	setup, err := testapp.New()
+	setup, err := plugin.ConfigureDefaults(testapp.Configure)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, setup.Close()) })
 

@@ -1,0 +1,250 @@
+package pluginconfig
+
+import (
+	"bytes"
+	"errors"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
+)
+
+type example struct {
+	Endpoint string `config:"url,required"`
+	Cache    struct {
+		TTL        time.Duration `default:"5m"`
+		MaxEntries uint16        `default:"100"`
+	}
+	Headers   map[string]string
+	IPAddress netip.Addr
+	Enabled   *bool
+	Tags      []string
+	Ignore    string `config:"-"`
+}
+
+func (e *example) Validate() error {
+	if e.Cache.TTL <= 0 {
+		return errors.New("cache TTL must be positive")
+	}
+	return nil
+}
+
+func inputs(t *testing.T, ini string, vars map[string]string, args ...string) Sources {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "custom.ini")
+	require.NoError(t, os.WriteFile(file, []byte(ini), 0600))
+	return Sources{File: file, Args: args, Lookup: func(k string) (string, bool) { v, ok := vars[k]; return v, ok }}
+}
+
+func TestOverrides(t *testing.T) {
+	s := inputs(t, `[plugin]
+log_level = info
+[app]
+url = "https://example.com/?key=value"
+enabled = false
+tags = one, two
+ip_address = 127.0.0.1
+[app.cache]
+ttl = 20s
+max_entries = 300
+[app.headers]
+X-Test = file
+`, map[string]string{
+		env.LogLevel:                      "error",
+		"GF_PLUGIN_APP_CACHE_TTL":         "30s",
+		"GF_PLUGIN_APP_CACHE_MAX_ENTRIES": "400",
+		"GF_PLUGIN_APP_HEADERS_X_TEST":    "env",
+		"GF_PLUGIN_APP_URL":               "",
+	}, "cfg:default.app.url=default", "cfg:app.cache.ttl=1m", "cfg:app.cache.ttl=2m", "cfg:app.headers.Other=x=y", "cfg:plugin.log_level=warn")
+	c, common, err := Load[example](s)
+	require.NoError(t, err)
+	require.Equal(t, "https://example.com/?key=value", c.Endpoint)
+	require.Equal(t, 2*time.Minute, c.Cache.TTL)
+	require.Equal(t, uint16(400), c.Cache.MaxEntries)
+	require.Equal(t, map[string]string{"X-Test": "env", "Other": "x=y"}, c.Headers)
+	require.Equal(t, []string{"one", "two"}, c.Tags)
+	require.Equal(t, netip.MustParseAddr("127.0.0.1"), c.IPAddress)
+	require.Equal(t, new(false), c.Enabled)
+	require.Equal(t, "warn", *common.Values[env.LogLevel])
+}
+
+func TestEnvironmentOnly(t *testing.T) {
+	s := Sources{Lookup: func(name string) (string, bool) { return "example", name == "GF_PLUGIN_APP_URL" }, Args: []string{"cfg:default.app.cache.max_entries=10"}}
+	c, _, err := Load[example](s)
+	require.NoError(t, err)
+	require.Nil(t, c.Enabled)
+	require.Equal(t, "example", c.Endpoint)
+	require.Equal(t, 5*time.Minute, c.Cache.TTL)
+	require.Equal(t, uint16(10), c.Cache.MaxEntries)
+}
+
+func TestErrors(t *testing.T) {
+	_, _, err := Load[example](inputs(t, "[app.cache]\nmax_entries = 65536", map[string]string{"GF_PLUGIN_APP_CACHE_TTL": "sensitive"}, "cfg:plugin.admin_pprof=bad", "cfg:app.typo=sensitive"))
+	for _, part := range []string{"app.url is required", "app.cache.max_entries", "GF_PLUGIN_APP_CACHE_TTL", "plugin.admin_pprof", "app.typo"} {
+		require.ErrorContains(t, err, part)
+	}
+	require.NotContains(t, err.Error(), "sensitive")
+	_, _, err = Load[example](inputs(t, "[app]\nurl=x", nil, "cfg:app.cache.ttl=0s"))
+	require.ErrorContains(t, err, "cache TTL must be positive")
+	_, _, err = Load[example](inputs(t, "[malformed sensitive", nil))
+	require.ErrorContains(t, err, "invalid INI")
+	require.NotContains(t, err.Error(), "sensitive")
+	_, _, err = Load[struct {
+		A string `config:"a-b"`
+		B string `config:"a_b"`
+	}](inputs(t, "", nil))
+	require.ErrorContains(t, err, "both map to GF_PLUGIN_APP_A_B")
+}
+
+func TestDefaults(t *testing.T) {
+	t.Setenv("GF_PLUGIN_APP_URL", "sensitive")
+	var b bytes.Buffer
+	require.NoError(t, Defaults[example](&b))
+	require.Contains(t, b.String(), "[app.cache]")
+	require.Contains(t, b.String(), "[plugin.instances]")
+	require.Contains(t, b.String(), "5m")
+	require.Contains(t, b.String(), "Required")
+	require.NotContains(t, b.String(), "sensitive")
+	cfg, _, err := Load[example](inputs(t, b.String(), nil, "cfg:app.url=example"))
+	require.NoError(t, err)
+	require.Nil(t, cfg.Enabled)
+	require.Equal(t, 5*time.Minute, cfg.Cache.TTL)
+}
+
+func TestInstanceSettingsValidation(t *testing.T) {
+	for _, key := range []string{"plugin.instances.capacity", "plugin.instances.idle_timeout", "plugin.instances.widgets.example.app.ttl", "plugin.instances.widgets.capacity", "plugin.instances.widgets.example.app.typo"} {
+		_, _, err := Load[struct{}](inputs(t, "", nil, "cfg:"+key+"=-1"))
+		require.ErrorContains(t, err, key)
+	}
+	_, _, err := Load[struct{}](inputs(t, "[plugin.instances.widgets.example.app]\nidle_timeout = -1s", nil))
+	require.ErrorContains(t, err, "plugin.instances.widgets.example.app.idle_timeout")
+}
+
+func TestGrafanaINI(t *testing.T) {
+	const file = `instance_name = grafana
+[server]
+http_port = 3000
+[database]
+password = unrelated
+[auth]
+disable_login_form = true
+[dataproxy]
+timeout = 30
+response_limit = 123
+[secure_socks_datasource_proxy]
+enabled = true
+show_ui = false
+[plugins]
+preinstall = something
+[plugin.other-app.app.cache]
+ttl = invalid
+[plugin.other-app.instances]
+capacity = invalid
+[plugin.example-app]
+path = /tmp/plugin
+id = other-app
+app_url = https://example.com
+app_cache_ttl = 10s
+log_level = warn
+instances_capacity = 10
+instances_widgets_example_app_capacity = 11
+insecure_skip_authentication = true
+[plugin.example-app.app.cache]
+max_entries = 19
+[plugin.example-app.app.headers]
+X-Test = header
+[plugin.example-app.api_access]
+router_url = https://router.example
+[plugin.example-app.instances]
+ttl = 1m
+[plugin]
+log_level = error
+[app.cache]
+ttl = 1h
+[api_access]
+router_url = https://shared.example
+`
+	s := inputs(t, file, nil)
+	s.PluginID = "example-app"
+	cfg, shared, err := Load[example](s)
+	require.NoError(t, err)
+	require.Equal(t, "https://example.com", cfg.Endpoint)
+	require.Equal(t, 10*time.Second, cfg.Cache.TTL)
+	require.Equal(t, uint16(19), cfg.Cache.MaxEntries)
+	require.Equal(t, map[string]string{"X-Test": "header"}, cfg.Headers)
+	require.Equal(t, "warn", *shared.Values[env.LogLevel])
+	require.Equal(t, "https://router.example", *shared.Values[env.APIAccessRouterURL])
+	require.Equal(t, "123", *shared.Values[env.DataProxyResponseLimit])
+	require.Equal(t, "true", *shared.Values[env.SecureSocksProxyEnabled])
+	require.NotContains(t, shared.Values, env.InsecureSkipAuthentication)
+	require.Equal(t, 10, *shared.Instances["plugin.instances"].Capacity)
+	require.Equal(t, time.Minute, *shared.Instances["plugin.example-app.instances"].TTL)
+	release, err := settings.Install(shared)
+	require.NoError(t, err)
+	defer release()
+	limits, err := Instances("plugin.instances.widgets.example.app")
+	require.NoError(t, err)
+	require.Equal(t, 11, *limits.Capacity)
+}
+
+func TestScopedPriority(t *testing.T) {
+	const file = `[plugin.example-app.app.cache]
+ttl = 4s
+[plugin.example-app]
+app_cache_ttl = 3s
+app_url = example
+[app.cache]
+ttl = 2s`
+	vars := map[string]string{}
+	s := inputs(t, file, vars, "cfg:default.plugin.example-app.app.cache.ttl=1s")
+	s.PluginID = "example-app"
+	check := func(seconds time.Duration) {
+		t.Helper()
+		cfg, _, err := Load[example](s)
+		require.NoError(t, err)
+		require.Equal(t, seconds*time.Second, cfg.Cache.TTL)
+	}
+	check(4)
+	vars["GF_PLUGIN_APP_CACHE_TTL"] = "5s"
+	check(5)
+	vars["GF_PLUGIN_EXAMPLE_APP_APP_CACHE_TTL"] = "6s"
+	check(6)
+	s.Args = append(s.Args, "cfg:app.cache.ttl=7s")
+	check(7)
+	s.Args = append(s.Args, "cfg:plugin.example-app.app.cache.ttl=8s")
+	check(8)
+}
+
+func TestSharedFileIsolation(t *testing.T) {
+	s := inputs(t, `[plugin.other-app]
+app_url = secret
+[plugin.example-app.app]
+typo = secret
+[auth]
+unknown = secret
+`, nil)
+	s.PluginID = "example-app"
+	_, _, err := Load[example](s)
+	require.ErrorContains(t, err, "app.url is required")
+	require.ErrorContains(t, err, "unknown setting app.typo")
+	require.NotContains(t, err.Error(), "secret")
+	require.NotContains(t, err.Error(), "auth.unknown")
+}
+
+func BenchmarkLoad(b *testing.B) {
+	s := Sources{PluginID: "example-app", Lookup: func(name string) (string, bool) {
+		return "example", name == "GF_PLUGIN_APP_URL"
+	}}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, _, err := Load[example](s); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

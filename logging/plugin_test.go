@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
 func TestLevelFromEnv(t *testing.T) {
@@ -33,7 +34,7 @@ func TestLevelFromEnv(t *testing.T) {
 	for _, tc := range tests {
 		t.Run("env="+tc.env, func(t *testing.T) {
 			t.Setenv(env.LogLevel, tc.env)
-			assert.Equal(t, tc.want, levelFromEnv())
+			assert.Equal(t, tc.want, settings.LoggerLevel())
 		})
 	}
 }
@@ -95,4 +96,32 @@ func TestFromContext(t *testing.T) {
 		got.Info("hello")
 		assert.Contains(t, buf.String(), `"pluginId":"example"`)
 	})
+}
+
+func TestLaunchLogLevel(t *testing.T) {
+	logger := DefaultLogger.(*SLogLogger).Logger.With("component", "test")
+	before := settings.DefaultLogLevel().Level()
+	for _, value := range []string{" WARN ", "trace"} {
+		release, err := settings.Install(&settings.Snapshot{Values: map[string]*string{env.LogLevel: &value}})
+		require.NoError(t, err)
+		t.Cleanup(release)
+		enabled := value == "trace"
+		require.Equal(t, enabled, logger.Enabled(t.Context(), slog.LevelDebug))
+		require.Equal(t, enabled, New().Logger.Enabled(t.Context(), slog.LevelDebug))
+		_, err = settings.Install(&settings.Snapshot{})
+		require.Error(t, err)
+		require.Equal(t, enabled, logger.Enabled(t.Context(), slog.LevelDebug))
+		release()
+		require.Equal(t, before, settings.DefaultLogLevel().Level())
+	}
+}
+
+func BenchmarkDisabledDebug(b *testing.B) {
+	release, err := settings.Install(&settings.Snapshot{Values: map[string]*string{env.LogLevel: new("INFO")}})
+	require.NoError(b, err)
+	b.Cleanup(release)
+	b.ReportAllocs()
+	for b.Loop() {
+		DefaultLogger.Debug("disabled")
+	}
 }

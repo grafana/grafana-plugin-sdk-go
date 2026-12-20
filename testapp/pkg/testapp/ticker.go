@@ -9,7 +9,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 )
 
-// ticker demonstrates background work by logging every five minutes.
+// ticker demonstrates background work by logging at the configured interval.
 // The watcher and reconciler samples do not watch or reconcile resources.
 type ticker struct {
 	target   string

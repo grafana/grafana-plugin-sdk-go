@@ -26,6 +26,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1alpha1"
@@ -51,7 +53,7 @@ func serve(t *testing.T) clients {
 
 func newConfig(t *testing.T) plugin.RunOpts {
 	t.Helper()
-	config, err := New()
+	config, err := plugin.ConfigureDefaults(Configure)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, config.Close()) })
 	return config
@@ -503,5 +505,45 @@ func TestDeclaredHealthDetails(t *testing.T) {
 			require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_OK, response.GetStatus())
 			require.JSONEq(t, `{"application":"testapp","features":{"rulerApiEnabled":false}}`, string(response.GetJsonDetails()))
 		})
+	}
+}
+
+func TestSharedConfig(t *testing.T) {
+	cfg, err := pluginconfig.Load[manifestdata.Config](pluginconfig.Sources{
+		Args: []string{"cfg:plugin.testapp-app.app.watcher.interval=90s"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 90*time.Second, cfg.Watcher.Interval)
+}
+
+func TestRunnerConfig(t *testing.T) {
+	defaults, err := pluginconfig.Defaults[manifestdata.Config]()
+	require.NoError(t, err)
+	require.Equal(t, 50, defaults.PropertyX)
+	require.Equal(t, 5*time.Minute, defaults.Watcher.Interval)
+	require.Equal(t, 10*time.Minute, defaults.Reconciler.Interval)
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "2m")
+	stop := errors.New("stop before serving")
+	err = plugin.Run(func(cfg manifestdata.Config) (plugin.RunOpts, error) {
+		opts, err := Configure(cfg)
+		require.NoError(t, err)
+		require.Equal(t, 2*time.Minute, opts.Runnables[0].(*ticker).interval)
+		require.Equal(t, 10*time.Minute, opts.Runnables[1].(*ticker).interval)
+		return opts, stop
+	})
+	require.ErrorIs(t, err, stop)
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "5min")
+	require.ErrorContains(t, plugin.Run(Configure), "app.watcher.interval")
+	for _, value := range []string{"0s", "-1m"} {
+		t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", value)
+		require.ErrorContains(t, plugin.Run(Configure), "intervals must be positive")
+	}
+	for _, value := range []int{0, 100} {
+		defaults.PropertyX = value
+		require.NoError(t, defaults.Validate())
+	}
+	for _, value := range []int{-1, 101} {
+		defaults.PropertyX = value
+		require.ErrorContains(t, defaults.Validate(), "propertyX")
 	}
 }

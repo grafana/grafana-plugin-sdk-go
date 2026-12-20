@@ -11,11 +11,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
 const (
-	// DefaultAdminAddress is the admin address when env.AdminAddress is unset.
+	// DefaultAdminAddress is the admin address when settings.AdminAddress is unset.
 	DefaultAdminAddress          = ":9090"
 	defaultServerShutdownTimeout = 10 * time.Second
 
@@ -39,13 +39,13 @@ type ServerSettings struct {
 	ShutdownTimeout time.Duration
 }
 
-// ServerSettingsFromEnv returns the server mode settings in the environment,
-// and whether server mode is enabled: it is when env.ServerAddress is set.
+// ServerSettingsFromEnv reads the resolved server settings. A nonempty
+// plugin.server_address enables server mode.
 func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 	s := ServerSettings{
-		Address:         env.Get(env.ServerAddress),
-		AdminAddress:    env.Get(env.AdminAddress),
-		Pprof:           env.Get(env.AdminPprof) == "true",
+		Address:         settings.Get(settings.ServerAddress),
+		AdminAddress:    settings.Get(settings.AdminAddress),
+		Pprof:           settings.Get(settings.AdminPprof) == "true",
 		ShutdownTimeout: defaultServerShutdownTimeout,
 	}
 	if s.Address == "" {
@@ -54,10 +54,10 @@ func ServerSettingsFromEnv() (ServerSettings, bool, error) {
 	if s.AdminAddress == "" {
 		s.AdminAddress = DefaultAdminAddress
 	}
-	if v := env.Get(env.ServerShutdownTimeout); v != "" {
+	if v := settings.Get(settings.ServerShutdownTimeout); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			return s, true, fmt.Errorf("%s: %w", env.ServerShutdownTimeout, err)
+			return s, true, fmt.Errorf("%s: %w", settings.ServerShutdownTimeout, err)
 		}
 		s.ShutdownTimeout = d
 	}

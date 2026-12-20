@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
-In all: 7 uses with a one-to-one replacement, 27 uses to change by hand, and 2 generated packages to regenerate.
+In all: 6 uses with a one-to-one replacement, 28 uses to change by hand, and 2 generated packages to regenerate.
 
 ## Modules to replace
 
@@ -17,7 +17,7 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 | Package | In v3 | Used at |
 | --- | --- | --- |
 | `github.com/grafana/grafana-plugin-sdk-go/backend` | v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:8 |
-| `github.com/grafana/grafana-plugin-sdk-go/backend/auth` | The environment variable names and `GetEnv` are in `env`; the rest is in `auth`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:9 |
+| `github.com/grafana/grafana-plugin-sdk-go/backend/auth` | Environment names are in `env`. Declare application settings in CUE or Go and receive them in `Configure`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:9 |
 | `github.com/grafana/grafana-app-sdk/plugin` | `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/widgets/widgets.go:5 |
 | `github.com/grafana/grafana-app-sdk/resource` | `github.com/grafana/grafana-plugin-sdk-go/v3/resource` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:7, pkg/widgets/widgets.go:6 |
 | `github.com/grafana/grafana-plugin-sdk-go/build` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | Magefile.go:7 |
@@ -35,9 +35,9 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 | `resource.WithScope` | Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:22, pkg/main.go:23 |
 | `backend.CheckHealthResult` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:17 |
 | `backend.HealthStatusOk` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:17 |
+| `backend/auth.GetEnv` (v0) | Declare application settings in CUE or Go and receive them in `Configure`. SDK clients load shared settings automatically. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:18 |
 | `resource.NewSimpleSchema` | `github.com/grafana/grafana-plugin-sdk-go/v3/resource.NewSimpleSchema` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/main.go:23 |
 | `backend/auth.EnvVarAPIAccessRouterURL` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.APIAccessRouterURL` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:18 |
-| `backend/auth.GetEnv` (v0) | `github.com/grafana/grafana-plugin-sdk-go/v3/env.Get` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:18 |
 
 ## Project files
 

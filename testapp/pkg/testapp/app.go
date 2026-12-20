@@ -17,12 +17,16 @@ import (
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
 
-// New registers handlers, probes and background work.
-// Pass New to plugin.Run, which owns the configuration and its cleanup.
-func New() (plugin.RunOpts, error) {
+// Configure registers handlers, probes and background work.
+// plugin.Run loads the generated config before calling Configure and owns cleanup.
+func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
+	if cfg.Watcher.Interval <= 0 || cfg.Reconciler.Interval <= 0 {
+		return plugin.RunOpts{}, fmt.Errorf("watcher and reconciler intervals must be positive")
+	}
 	h := &handlers{}
 	config := plugin.RunOpts{
-		Manifest: manifestdata.LocalPluginManifest(),
+		Manifest:         manifestdata.LocalPluginManifest(),
+		InstanceDefaults: plugin.InstanceConfig{IdleTimeout: 5 * time.Minute},
 		Handlers: plugin.Handlers{
 			Admission:        h,
 			Conversion:       h,
@@ -34,14 +38,12 @@ func New() (plugin.RunOpts, error) {
 	if err := config.ManageInstances(
 		testappv1.WidgetKind().GroupResource(),
 		newWidgetHandlers, // Called each time a new instance is referenced
-		plugin.WithInstanceCacheCapacity(128),
-		plugin.WithInstanceIdleTimeout(5*time.Minute),
 	); err != nil {
 		return plugin.RunOpts{}, err
 	}
 	config.Runnables = []plugin.Runnable{
-		newTicker("watcher", 1*time.Minute),
-		newTicker("reconciler", 5*time.Minute),
+		newTicker("watcher", cfg.Watcher.Interval),
+		newTicker("reconciler", cfg.Reconciler.Interval),
 	}
 	return config, nil
 }

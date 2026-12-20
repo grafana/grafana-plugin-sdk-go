@@ -20,6 +20,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/cmdflag"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
 var (
@@ -231,7 +232,7 @@ func createStandaloneAddress(pluginID string) (string, error) {
 }
 
 func standaloneAddressFromEnv(pluginID string) (string, bool) {
-	if v, ok := env.Lookup(env.StandaloneAddress(pluginID)); ok {
+	if v, ok := settings.Lookup(env.StandaloneAddress(pluginID)); ok {
 		return v, true
 	}
 	return "", false

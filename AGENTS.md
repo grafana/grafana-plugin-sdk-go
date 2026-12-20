@@ -62,8 +62,8 @@ A test that runs the go command on a module of its own sets `GOWORK=off`.
 - **Tracing:** take tracers from the global provider with `otel.Tracer("<package path>")`. No
   package-level tracer setters.
 - **Metrics:** register on `prometheus.DefaultRegisterer` through `metrics.Register`.
-- **Environment variables:** read them with `env.Get` or `env.Lookup`, and add new names to
-  package `env`, which lists every variable the SDK reads. `env` imports only the standard library.
+- **Environment variables:** use `Get` or `Lookup` from `internal/pluginconfig/settings`. Add launch variable names to
+  `env`, which imports only the standard library.
 - **The user is in the context.** Handlers get the caller with `types.AuthInfoFrom(ctx)`, set by
   the auth interceptor. Never read a user or identity token from request headers.
 - **Feature toggles:** read them only through the OpenFeature client from `featureflags.New`.

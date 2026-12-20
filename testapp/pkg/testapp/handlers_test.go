@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/plugintest"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 )
@@ -68,34 +69,49 @@ func TestHandlers(t *testing.T) {
 }
 
 func TestWidgetRuntimeIdleExpiration(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		config, err := New()
-		require.NoError(t, err)
-		before := counterValue(t, "plugins_instance_evictions_total")
-		req := pluginproto.CallRouteRequest_builder{
-			Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
-			Resource: pluginproto.ResourceObject_builder{
-				Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
-				Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
-				Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge),
-			}.Build(),
-			Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp-app/v1/namespaces/default/widgets/w1/describe"),
-		}.Build()
-		for range 2 {
-			rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.CallRoute, req)
-			require.NoError(t, err)
-			require.Equal(t, http.StatusOK, rsp.Code)
-			require.Contains(t, string(rsp.Body), "Gizmo")
-			time.Sleep(5 * time.Minute)
-			synctest.Wait()
-		}
-		require.Equal(t, before+2, counterValue(t, "plugins_instance_evictions_total"))
-		require.NoError(t, config.Close())
-	})
+	for _, tc := range []struct {
+		name     string
+		variable string
+		timeout  time.Duration
+	}{
+		{"code default", "", 5 * time.Minute},
+		{"Grafana forwards flat keys", "GF_PLUGIN_INSTANCES_WIDGETS_TESTAPP_APP_IDLE_TIMEOUT", 2 * time.Second},
+		{"plugin and resource", "GF_PLUGIN_TESTAPP_APP_INSTANCES_WIDGETS_TESTAPP_APP_IDLE_TIMEOUT", 2 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.variable != "" {
+				t.Setenv(tc.variable, "2s")
+			}
+			synctest.Test(t, func(t *testing.T) {
+				config, err := plugin.ConfigureDefaults(Configure)
+				require.NoError(t, err)
+				before := counterValue(t, "plugins_instance_evictions_total")
+				req := pluginproto.CallRouteRequest_builder{
+					Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
+					Resource: pluginproto.ResourceObject_builder{
+						Group: new(testappv1.APIGroup), Version: new("v1"), Namespace: new("default"),
+						Resource: new("widgets"), Name: new("w1"), Rv: new("1"),
+						Raw: widgetV1(t, "Gizmo", testappv1.WidgetSpecSizeLarge),
+					}.Build(),
+					Path: new("describe"), Method: new("GET"), Url: new("/apis/testapp-app/v1/namespaces/default/widgets/w1/describe"),
+				}.Build()
+				for range 2 {
+					rsp, err := plugintest.CallRoute(t.Context(), config.Handlers.CallRoute, req)
+					require.NoError(t, err)
+					require.Equal(t, http.StatusOK, rsp.Code)
+					require.Contains(t, string(rsp.Body), "Gizmo")
+					time.Sleep(tc.timeout)
+					synctest.Wait()
+				}
+				require.Equal(t, before+2, counterValue(t, "plugins_instance_evictions_total"))
+				require.NoError(t, config.Close())
+			})
+		})
+	}
 }
 
 func TestSettingsBypassWidgetRuntime(t *testing.T) {
-	config, err := New()
+	config, err := plugin.ConfigureDefaults(Configure)
 	require.NoError(t, err)
 	before := counterValue(t, "plugins_instance_evictions_total")
 	req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp-app/v1/namespaces/default/app/instance/resources/test", nil,

@@ -50,7 +50,7 @@ func TestLaunchTargets(t *testing.T) {
 					return nil
 				}})
 			}
-			err := Run(func() (RunOpts, error) { return config, nil }, tc.options...)
+			err := Run(func(StandardConfig) (RunOpts, error) { return config, nil }, tc.options...)
 			if tc.error != "" {
 				require.ErrorContains(t, err, tc.error)
 			} else {

@@ -13,7 +13,7 @@ import (
 	"github.com/grafana/authlib/authz"
 
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 )
 
 const (
@@ -58,8 +58,8 @@ type apiAccessCheck struct {
 }
 
 // newAPIAccessCheck returns the check for manifest, reading the CAP token and
-// token exchange URL from the environment, or nil if the manifest requests no
-// permissions on kinds it does not own: then no CAP token is needed.
+// token exchange URL from the resolved API access settings. It returns nil if
+// the manifest requests no permissions on kinds it does not own.
 func newAPIAccessCheck(manifest sdkapp.PluginManifest) *apiAccessCheck {
 	if !requestsPermissions(manifest) {
 		return nil
@@ -69,13 +69,13 @@ func newAPIAccessCheck(manifest sdkapp.PluginManifest) *apiAccessCheck {
 		audiences: sdkapp.TokenExchangeAudiences(manifest),
 		now:       time.Now,
 	}
-	capToken := env.Get(env.APIAccessCAPToken)
-	exchangeURL := env.Get(env.APIAccessTokenExchangeURL)
+	capToken := settings.Get(settings.APIAccessCAPToken)
+	exchangeURL := settings.Get(settings.APIAccessTokenExchangeURL)
 	switch {
 	case capToken == "":
-		check.configErr = fmt.Errorf("the manifest requests permissions on kinds the app does not own, but %s is not set", env.APIAccessCAPToken)
+		check.configErr = fmt.Errorf("the manifest requests permissions on kinds the app does not own, but %s is not set", settings.APIAccessCAPToken)
 	case exchangeURL == "":
-		check.configErr = fmt.Errorf("the manifest requests permissions on kinds the app does not own, but %s is not set", env.APIAccessTokenExchangeURL)
+		check.configErr = fmt.Errorf("the manifest requests permissions on kinds the app does not own, but %s is not set", settings.APIAccessTokenExchangeURL)
 	default:
 		exchanger, err := authn.NewTokenExchangeClient(authn.TokenExchangeConfig{Token: capToken, TokenExchangeURL: exchangeURL})
 		if err != nil {
@@ -154,7 +154,7 @@ func (c *apiAccessCheck) exchange(ctx context.Context) (*authn.Claims[authn.Acce
 func (c *apiAccessCheck) exchangeOnce(ctx context.Context) (*authn.Claims[authn.AccessTokenClaims], error) {
 	resp, err := c.exchanger.Exchange(ctx, authn.TokenExchangeRequest{Namespace: "*", Audiences: c.audiences})
 	if err != nil {
-		return nil, fmt.Errorf("exchanging the %s for audiences %s: %w", env.APIAccessCAPToken, strings.Join(c.audiences, ", "), err)
+		return nil, fmt.Errorf("exchanging the %s for audiences %s: %w", settings.APIAccessCAPToken, strings.Join(c.audiences, ", "), err)
 	}
 	if resp == nil || resp.Token == "" {
 		return nil, errors.New("token exchange returned no access token")
