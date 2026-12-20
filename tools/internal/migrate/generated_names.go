@@ -27,6 +27,16 @@ func (r *fileRewriter) generatedNames(pkgPath, prefix string) {
 	if prefix == "" || pkgPath == prefix || strings.HasPrefix(pkgPath, prefix+"/") {
 		return
 	}
+	// A constructor that is given a variable that becomes a registry needs no note.
+	quiet := make(map[*ast.SelectorExpr]bool)
+	ast.Inspect(r.file, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) > 0 {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && r.registry[r.argVar(call.Args[0])] {
+				quiet[sel] = true
+			}
+		}
+		return true
+	})
 	ast.Inspect(r.file, func(n ast.Node) bool {
 		x, ok := n.(*ast.SelectorExpr)
 		if !ok {
@@ -51,7 +61,9 @@ func (r *fileRewriter) generatedNames(pkgPath, prefix string) {
 				text: fromGenerator.ReplaceAllString(obj.Name(), "New${1}ClientFromRegistry"),
 			})
 			r.uses++
-			r.addTodo(x.Sel.Pos(), name, noteFromRegistry)
+			if !quiet[x] {
+				r.addTodo(x.Sel.Pos(), name, noteFromRegistry)
+			}
 		case isFunc && (obj.Name() == "LocalManifest" || obj.Name() == "RemoteManifest"):
 			r.addTodo(x.Sel.Pos(), name, noteLocalManifest)
 		case strings.HasSuffix(obj.Name(), "Associator"):
@@ -61,4 +73,15 @@ func (r *fileRewriter) generatedNames(pkgPath, prefix string) {
 		}
 		return true
 	})
+}
+
+// argVar returns the variable or field an argument names, or nil.
+func (r *fileRewriter) argVar(e ast.Expr) types.Object {
+	switch e := ast.Unparen(e).(type) {
+	case *ast.Ident:
+		return r.info.Uses[e]
+	case *ast.SelectorExpr:
+		return r.info.Uses[e.Sel]
+	}
+	return nil
 }

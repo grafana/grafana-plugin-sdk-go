@@ -20,4 +20,5 @@ func main() {
 	_, _ = widgetv1.NewWidgetClientFromGenerator(nil)
 	_ = widgetv1.WidgetJSONCodec{}
 	_ = []sdkres.SimpleSchemaOption{sdkres.WithScope(sdkres.NamespacedScope), sdkres.WithScope(sdkres.ClusterScope)}
+	_ = sdkres.NewSimpleSchema("widget.example.app", "v1", &sdkres.UntypedObject{}, &sdkres.UntypedList{}, sdkres.WithKind("Widget"), sdkres.WithScope(sdkres.ClusterScope))
 }

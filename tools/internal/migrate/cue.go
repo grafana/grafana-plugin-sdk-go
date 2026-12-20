@@ -262,6 +262,26 @@ func rewriteCUE(root string, p *project) (int, []string, error) {
 	return n, files, nil
 }
 
+// settingsCUE declares the Settings kind that every app plugin has, in the group named by
+// its ID: the settings Grafana stores for the app, as plugin.json conversion declares them.
+func settingsCUE(id string) string {
+	return strconv.Quote(id) + `: v0alpha1: kinds: [{
+	// Settings are the app's settings in Grafana, one object named instance per namespace.
+	kind:         "Settings"
+	pluralName:   "Settings"
+	resource:     "app"
+	namespaced:   true
+	folderScoped: false
+	fixedNames: ["instance"]
+	search: {endpoint: false, trash: false}
+	health: endpoint: true
+	secure: [{key: "*"}]
+	// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
+	schema: spec: {...}
+}]
+`
+}
+
 // appSDKManifest is what writePluginCUE needs to know about an app-sdk `manifest` root.
 type appSDKManifest struct {
 	pkg, dir string
@@ -339,6 +359,25 @@ func findAppSDKManifest(root string, p *project) (m appSDKManifest, ok bool) {
 	return m, found
 }
 
+// manifestGroup is the API group of the app-sdk manifest: from app-sdk-manifest.json beside
+// plugin.json, then the manifest's groupOverride, then app-sdk's default for its appName.
+func manifestGroup(root string, p *project, m appSDKManifest) string {
+	if appManifest, err := os.ReadFile(filepath.Join(root, path.Dir(p.pluginJSON), "app-sdk-manifest.json")); err == nil { // #nosec G304 -- beside plugin.json
+		var doc struct {
+			Spec struct {
+				Group string `json:"group"`
+			} `json:"spec"`
+		}
+		if json.Unmarshal(appManifest, &doc) == nil && doc.Spec.Group != "" {
+			return doc.Spec.Group
+		}
+	}
+	if m.group == "" && m.appName != "" {
+		return strings.ReplaceAll(m.appName, "-", "") + ".ext.grafana.app" // app-sdk's default
+	}
+	return m.group
+}
+
 // writePluginCUE writes plugin.cue, the v3 root that generate reads, from an app-sdk
 // `manifest` root. The new root refers to the old one, so the kinds are declared once.
 func writePluginCUE(root string, p *project) (string, error) {
@@ -352,25 +391,17 @@ func writePluginCUE(root string, p *project) (string, error) {
 	}
 	var pj struct {
 		ID      string `json:"id"`
+		Name    string `json:"name"`
 		Backend *bool  `json:"backend"`
+		Info    struct {
+			Description string `json:"description"`
+			Version     string `json:"version"`
+		} `json:"info"`
 	}
 	if err := json.Unmarshal(raw, &pj); err != nil || pj.ID == "" {
 		return "", nil
 	}
-	group := m.group
-	if appManifest, err := os.ReadFile(filepath.Join(root, path.Dir(p.pluginJSON), "app-sdk-manifest.json")); err == nil { // #nosec G304 -- beside plugin.json
-		var doc struct {
-			Spec struct {
-				Group string `json:"group"`
-			} `json:"spec"`
-		}
-		if json.Unmarshal(appManifest, &doc) == nil && doc.Spec.Group != "" {
-			group = doc.Spec.Group
-		}
-	}
-	if group == "" && m.appName != "" {
-		group = strings.ReplaceAll(m.appName, "-", "") + ".ext.grafana.app" // app-sdk's default
-	}
+	group := manifestGroup(root, p, m)
 	if group == "" {
 		return "", nil
 	}
@@ -381,14 +412,24 @@ func writePluginCUE(root string, p *project) (string, error) {
 	b.WriteString("// declarations in manifest, so each kind is declared once. Written by migrate.\n")
 	b.WriteString("plugin: {\n")
 	fmt.Fprintf(&b, "id: %s\n", strconv.Quote(pj.ID))
+	// generate --plugin-dir checks these against plugin.json.
+	for _, f := range []struct{ name, value string }{{"title", pj.Name}, {"description", pj.Info.Description}, {"version", pj.Info.Version}} {
+		if f.value != "" {
+			fmt.Fprintf(&b, "%s: %s\n", f.name, strconv.Quote(f.value))
+		}
+	}
 	fmt.Fprintf(&b, "server: %t\n", pj.Backend == nil || *pj.Backend)
-	fmt.Fprintf(&b, "apis: %s: {\n", strconv.Quote(group))
+	b.WriteString("apis: {\n")
+	if strings.HasSuffix(pj.ID, "-app") && group != pj.ID {
+		b.WriteString(settingsCUE(pj.ID))
+	}
+	fmt.Fprintf(&b, "%s: {\n", strconv.Quote(group))
 	for _, f := range []string{"appName", "versions", "preferredVersion"} {
 		if slices.Contains(m.fields, f) {
 			fmt.Fprintf(&b, "%s: manifest.%s\n", f, f)
 		}
 	}
-	b.WriteString("}\n")
+	b.WriteString("}\n}\n")
 	if access := slices.DeleteFunc([]string{"accessKinds", "delegatedAccessKinds"}, func(f string) bool { return !slices.Contains(m.extra, f) }); len(access) > 0 {
 		b.WriteString("access: {\n")
 		for _, f := range access {

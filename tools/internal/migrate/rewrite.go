@@ -53,6 +53,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	res := &RewriteResult{Files: []string{}}
 	errs := make(map[string]bool)
 	done := make(map[string]bool)
+	registry := registryVars(l.pkgs)
 	for _, pkg := range l.pkgs {
 		for _, e := range pkg.Errors {
 			errs[e.Error()] = true
@@ -67,7 +68,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 				continue
 			}
 			done[name] = true
-			uses, marked, err := rewriteFile(l.src, pkg, file, name, generatedPrefix(pkg.Module.Path, proj.goGenPath))
+			uses, marked, err := rewriteFile(l.src, pkg, file, name, generatedPrefix(pkg.Module.Path, proj.goGenPath), registry)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", relPath(l.root, name), err)
 			}
@@ -133,6 +134,10 @@ type fileRewriter struct {
 	split map[*types.PkgName]string
 	// declared are the names the file declares, which a new import must not take.
 	declared map[string]bool
+	// registry are the resource.ClientGenerator variables that become client registries.
+	registry map[types.Object]bool
+	// skip are the nodes another pass rewrote, which collect leaves.
+	skip map[ast.Node]bool
 }
 
 type importSpec struct {
@@ -145,7 +150,7 @@ type importSpec struct {
 
 // rewriteFile rewrites a file in place, and returns the number of uses it replaced and of
 // TODO(v3) comments it wrote.
-func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string) (int, int, error) {
+func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, registry map[string]bool) (int, int, error) {
 	data, err := os.ReadFile(name) // #nosec G304 -- a file of the module being rewritten
 	if err != nil {
 		return 0, 0, err
@@ -163,6 +168,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		qualifiers: make(map[*types.PkgName]string),
 		split:      make(map[*types.PkgName]string),
 		declared:   make(map[string]bool),
+		registry:   make(map[types.Object]bool),
 	}
 	if bytes.Contains(data, []byte(todoMarker)) {
 		return 0, 0, nil // rewritten before
@@ -176,6 +182,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	}
 	r.readImports()
 	r.moveImports()
+	r.skip = r.registryTypes(registry)
 	r.edits = append(r.edits, r.collect(file)...)
 	r.generatedNames(pkg.PkgPath, generated)
 	r.markManual()
@@ -277,6 +284,9 @@ func (r *fileRewriter) moveImports() {
 func (r *fileRewriter) collect(n ast.Node) []edit {
 	var edits []edit
 	ast.Inspect(n, func(n ast.Node) bool {
+		if r.skip[n] {
+			return false
+		}
 		// A rule for a chain that ends in a call, such as obj.GetStaticMetadata().Identifier(),
 		// replaces the call.
 		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 1 {

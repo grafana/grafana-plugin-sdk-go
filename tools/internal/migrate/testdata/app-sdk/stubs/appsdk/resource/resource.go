@@ -57,4 +57,32 @@ type SimpleSchema struct{}
 type SimpleSchemaOption func(*SimpleSchema)
 
 // WithScope sets the scope.
-func WithScope(scope SchemaScope) SimpleSchemaOption { return nil }
+func WithScope(scope SchemaScope) func(*SimpleSchema) { return nil }
+
+// ClientGenerator builds clients for kinds.
+type ClientGenerator interface {
+	ClientFor(kind Kind) (Client, error)
+}
+
+// ListObject is a list of objects.
+type ListObject interface{ GetItems() []Object }
+
+// UntypedObject is an object of any kind.
+type UntypedObject struct{ StaticMetadata }
+
+// GetStaticMetadata returns the object's metadata.
+func (o *UntypedObject) GetStaticMetadata() StaticMetadata { return o.StaticMetadata }
+
+// UntypedList is a list of untyped objects.
+type UntypedList struct{}
+
+// GetItems returns the items.
+func (*UntypedList) GetItems() []Object { return nil }
+
+// NewSimpleSchema returns a schema.
+func NewSimpleSchema(group, version string, zeroVal Object, zeroList ListObject, opts ...SimpleSchemaOption) *SimpleSchema {
+	return &SimpleSchema{}
+}
+
+// WithKind sets the kind.
+func WithKind(kind string) func(*SimpleSchema) { return nil }

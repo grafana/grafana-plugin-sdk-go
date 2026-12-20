@@ -8,6 +8,6 @@ type WidgetClient struct {
 }
 
 // NewWidgetClientFromGenerator returns a client for widgets.
-func NewWidgetClientFromGenerator(generator resource.Client) (*WidgetClient, error) {
+func NewWidgetClientFromGenerator(generator resource.ClientGenerator) (*WidgetClient, error) {
 	return &WidgetClient{}, nil
 }

@@ -1,4 +1,4 @@
-Rewrote 14 uses and marked 5 in 5 files.
+Rewrote 22 uses and marked 9 in 6 files.
 -- Magefile.go --
 //go:build mage
 
@@ -68,11 +68,30 @@ package kinds
 // plugin is the root that the v3 CLI generates from. It refers to the app-sdk
 // declarations in manifest, so each kind is declared once. Written by migrate.
 plugin: {
-	id:     "project-app"
-	server: true
-	apis: "project.ext.grafana.app": {
-		appName:  manifest.appName
-		versions: manifest.versions
+	id:          "project-app"
+	title:       "Project"
+	description: "Tracks projects."
+	version:     "%VERSION%"
+	server:      true
+	apis: {
+		"project-app": v0alpha1: kinds: [{
+			// Settings are the app's settings in Grafana, one object named instance per namespace.
+			kind:         "Settings"
+			pluralName:   "Settings"
+			resource:     "app"
+			namespaced:   true
+			folderScoped: false
+			fixedNames: ["instance"]
+			search: {endpoint: false, trash: false}
+			health: endpoint: true
+			secure: [{key: "*"}]
+			// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
+			schema: spec: {...}
+		}]
+		"project.ext.grafana.app": {
+			appName:  manifest.appName
+			versions: manifest.versions
+		}
 	}
 	access: {
 		kinds: manifest.extraPermissions.accessKinds
@@ -107,4 +126,49 @@ func main() {
 	_, _ = widgetv1.NewWidgetClientFromRegistry(nil)
 	_ = widgetv1.WidgetJSONCodec{}
 	_ = []resource.SimpleSchemaOption{resource.WithNamespaced(true), resource.WithNamespaced(false)}
+	_ = resource.NewSimpleSchema("widget.example.app", "v1", &resource.UntypedObject{}, &resource.UntypedList{}, resource.WithKind("Widget"), resource.WithNamespaced(false))
+}
+-- pkg/widgets/widgets.go --
+// Package widgets lists widgets with the generated client.
+package widgets
+
+import (
+	"github.com/grafana/grafana-app-sdk/plugin"
+	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+
+	widgetv1 "example.com/project/pkg/generated/widget/v1"
+)
+
+// Service lists widgets.
+type Service struct {
+	gen     *resourceclient.ClientRegistry
+	widgets *widgetv1.WidgetClient
+}
+
+// New returns a Service. Its generator only reaches generated clients, so it becomes a registry.
+func New(gen *resourceclient.ClientRegistry) (*Service, error) {
+	widgets, err := widgetv1.NewWidgetClientFromRegistry(gen)
+	if err != nil {
+		return nil, err
+	}
+	return &Service{gen: gen, widgets: widgets}, nil
+}
+
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
+
+// Run builds the service from the plugin's generator, which stays marked.
+func Run() error {
+	gen := plugin.BuildClientGenerator("kubeconfig")
+	_, err := New(gen)
+	return err
+}
+
+// TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
+// TODO(v3): `plugin.Option`: Not in v3's `plugin` package. See the guide for what replaces it.
+// TODO(v3): `plugin.WithClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
+
+// Escapes hands its generator to app-sdk, so it keeps its type.
+func Escapes(gen resource.ClientGenerator) plugin.Option {
+	return plugin.WithClientGenerator(gen)
 }

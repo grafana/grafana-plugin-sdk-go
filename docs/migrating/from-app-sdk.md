@@ -27,7 +27,9 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
 
 It rewrites the app's own files: import paths, names that move to another package,
 `obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`, `resource.WithScope` calls, and
-the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`). It
+the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`), and the
+`resource.ClientGenerator` parameters and fields that only pass the value on to the app's own code
+and generated clients (they become `*resourceclient.ClientRegistry`). It
 also changes the CUE sources as [Kinds and code generation](#kinds-and-code-generation) lists. A
 name that v3 does not have, or a function whose signature changes, keeps its old import. Above each declaration with uses to
 change by hand, it writes a `// TODO(v3):` comment that says what to do. It leaves generated files:
@@ -240,7 +242,9 @@ in this list except the last two, and the migration check reports each one it fi
   `backend` from plugin.json, and the group from app-sdk-manifest.json, `groupOverride` or
   `appName`, in that order. It refers to
   `manifest.versions`, `manifest.extraPermissions` and `manifest.roles`, so each kind stays declared
-  once.
+  once. Every app declares a `Settings` kind in the group named by its plugin ID, which
+  app-sdk took from plugin.json; `plugin.cue` declares it with an open `spec`. Describe the
+  app's settings there.
 - Remove `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
   `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
   `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.
