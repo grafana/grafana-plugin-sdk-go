@@ -35,7 +35,8 @@ import (
 //	GET /api/traces        the recent traces, newest first
 //	GET /api/traces/{id}   a trace's spans
 //
-// Responses to /apis and /api/… calls carry the trace ID in a Trace-Id header.
+// Responses to /apis and /api/… calls carry the trace ID in a Trace-Id header. Each trace has a
+// CPU profile of the plugin (see cpuProfiler).
 
 // DefaultTraceAddress is where the dev server receives the plugin's traces over OTLP gRPC.
 const DefaultTraceAddress = "localhost:7703"
@@ -96,6 +97,8 @@ type traceSummary struct {
 	Spans      int      `json:"spans"`
 	Services   []string `json:"services"`
 	Error      bool     `json:"error,omitempty"`
+	// Profile is the request's CPU profile, without its flame graph.
+	Profile *profileView `json:"profile,omitempty"`
 }
 
 // storedTrace is a trace the dev server started.
@@ -103,7 +106,17 @@ type storedTrace struct {
 	id    string
 	name  string
 	start time.Time
+	// end is when the dev server's request ended, or zero while it runs.
+	end   time.Time
 	spans []traceSpan
+	// profile is the request's CPU profile, once it is made (see Server.traceProfile).
+	profile *cachedProfile
+}
+
+// cachedProfile is a request's CPU profile, encoded for go tool pprof, and its view.
+type cachedProfile struct {
+	pprof []byte
+	view  profileView
 }
 
 // traceStore keeps the spans of the traces the dev server started. Spans of other traces, such as
@@ -142,10 +155,68 @@ func (t *traceStore) add(spans ...traceSpan) {
 		if tr, ok := t.traces[span.TraceID]; ok && len(tr.spans) < maxTraceSpans {
 			if span.ParentSpanID == "" {
 				tr.name = span.Name
+				if span.Service == devServerService {
+					tr.end = time.UnixMicro(span.EndUS)
+				}
 			}
 			tr.spans = append(tr.spans, span)
 		}
 	}
+}
+
+// window returns when the dev server's request of trace id started and ended. end is zero while
+// it runs.
+func (t *traceStore) window(id string) (start, end time.Time, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	tr, ok := t.traces[id]
+	if !ok {
+		return time.Time{}, time.Time{}, false
+	}
+	return tr.start, tr.end, true
+}
+
+// cachedProfile returns the CPU profile kept for trace id.
+func (t *traceStore) cachedProfile(id string) (*cachedProfile, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	tr, ok := t.traces[id]
+	if !ok || tr.profile == nil {
+		return nil, false
+	}
+	return tr.profile, true
+}
+
+// cacheProfile keeps the CPU profile of trace id.
+func (t *traceStore) cacheProfile(id string, pprof []byte, view profileView) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if tr, ok := t.traces[id]; ok {
+		tr.profile = &cachedProfile{pprof: pprof, view: view}
+	}
+}
+
+// hasPluginSpans reports whether trace id has a span from the plugin.
+func (t *traceStore) hasPluginSpans(id string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	tr, ok := t.traces[id]
+	return ok && slices.ContainsFunc(tr.spans, func(span traceSpan) bool { return span.Service != devServerService })
+}
+
+// profiled reports whether a span of trace id from the plugin has the profile ID attribute: the
+// plugin labels the CPU samples of the call with its trace ID.
+func (t *traceStore) profiled(id string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	tr, ok := t.traces[id]
+	if !ok {
+		return false
+	}
+	return slices.ContainsFunc(tr.spans, func(span traceSpan) bool {
+		_, ok := span.Attributes[profileIDAttribute]
+		return ok && span.Service != devServerService
+	})
 }
 
 // get returns the spans of trace id, ordered by start time.
@@ -382,6 +453,10 @@ func (s *Server) receiveTraces(ctx context.Context, listener net.Listener) error
 func (s *Server) traced(next http.HandlerFunc) http.HandlerFunc {
 	tracer := s.tracerProvider.Tracer(devServerTracer)
 	return func(w http.ResponseWriter, r *http.Request) {
+		if s.profiler != nil {
+			// Record the plugin's CPU from before the request's span starts to after it ends.
+			defer s.profiler.begin()()
+		}
 		ctx, span := tracer.Start(r.Context(), r.Method+" "+r.URL.Path, trace.WithSpanKind(trace.SpanKindServer),
 			trace.WithAttributes(semconv.HTTPRequestMethodKey.String(r.Method), semconv.URLPath(r.URL.Path)))
 		defer span.End()
@@ -428,7 +503,14 @@ func markCall(ctx context.Context, name string, err error) {
 }
 
 func (s *Server) handleTraces(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"traces": s.traces.list(), "receiving": s.traceAddress})
+	traces := s.traces.list()
+	if s.profiler != nil {
+		for i := range traces {
+			_, view, _ := s.traceProfile(traces[i].TraceID)
+			traces[i].Profile = view.summary()
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"traces": traces, "receiving": s.traceAddress})
 }
 
 func (s *Server) handleTrace(w http.ResponseWriter, r *http.Request) {

@@ -56,7 +56,9 @@ that does not exist, plugin.api.json in the --run package.
 
 Each request dev makes on the plugin is a trace. The plugin sends its spans to
 dev at --trace-address over OTLP, with the environment dev prints, and the page
-draws each trace. Set --trace-address to "" to keep the plugin's own tracing.
+draws each trace, with the plugin's CPU profile for the request, which dev
+records from /debug/pprof on the admin address. Set --trace-address to "" to
+keep the plugin's own tracing.
 
 dev listens on localhost only, and the plugin skips authentication: the access
 token is built from claims you edit in the page.`,

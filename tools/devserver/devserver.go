@@ -83,6 +83,8 @@ type Server struct {
 	traces         *traceStore
 	tracerProvider *sdktrace.TracerProvider
 	traceAddress   string
+	profiler       *cpuProfiler
+	stop           context.CancelFunc
 }
 
 // Option configures a Server.
@@ -147,12 +149,17 @@ func New(pluginAddress string, opts ...Option) (*Server, error) {
 			return nil, fmt.Errorf("plugin admin address: %w", err)
 		}
 		s.adminClient = &http.Client{Timeout: 2 * time.Second}
+		ctx, stop := context.WithCancel(context.Background())
+		s.profiler, s.stop = newCPUProfiler(ctx, s.adminAddress), stop
 	}
 	return s, nil
 }
 
 // Close closes the connection to the plugin.
 func (s *Server) Close() error {
+	if s.stop != nil {
+		s.stop()
+	}
 	_ = s.tracerProvider.Shutdown(context.Background())
 	return s.conn.Close()
 }
@@ -169,7 +176,8 @@ func (s *Server) Close() error {
 //	POST /api/metrics     calls MetricsService.CollectMetrics
 //	POST /api/admission   calls AdmissionService.AdmissionReview
 //	POST /api/conversion  calls ConversionService.ConvertObjects
-//	GET  /api/traces      the traces of recent requests (see DefaultTraceAddress)
+//	GET  /api/traces      the traces of recent requests (see DefaultTraceAddress), and each
+//	                      one's CPU profile of the plugin (see cpuProfiler)
 //	     /apis/…          the request Grafana would get, answered as Grafana would
 //
 // An HTTP request on a kind's object reads the object from the saved resources, and calls the
@@ -196,6 +204,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/conversion", s.traced(s.handleConversion))
 	mux.HandleFunc("GET /api/traces", s.handleTraces)
 	mux.HandleFunc("GET /api/traces/{id}", s.handleTrace)
+	mux.HandleFunc("GET /api/traces/{id}/profile", s.handleProfile)
+	mux.HandleFunc("GET /api/traces/{id}/pprof", s.handlePprof)
 	apis := s.traced(s.handleAPIs)
 	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
 		mux.HandleFunc(method+" /apis/", apis)

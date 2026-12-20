@@ -26,6 +26,8 @@ func PluginEnv(pluginAddress, adminAddress, traceAddress string) []string {
 		"GF_PLUGIN_SERVER_ADDRESS=" + pluginAddress,
 		"GF_PLUGIN_ADMIN_ADDRESS=" + adminAddress,
 		"GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION=true",
+		// Serve /debug/pprof on the admin address, for each request's CPU profile.
+		"GF_PLUGIN_ADMIN_PPROF=true",
 	}
 	if traceAddress != "" {
 		env = append(env,

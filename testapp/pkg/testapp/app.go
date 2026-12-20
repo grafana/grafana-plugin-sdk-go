@@ -76,6 +76,8 @@ type resourceRef struct {
 
 // CheckHealth checks the settings and optional upstream endpoint, and reports them with the namespace and the caller, so a request's identity and
 // settings are visible from the dev server. It says whether the app's settings came with their decrypted apiToken, without showing it.
+// With valid settings it runs a self test (see selfTest), which spends about 140 ms of CPU, so a trace and a CPU profile of a
+// health check have something to show.
 func (a *handlers) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	user := "nobody (no access token)"
 	if info, ok := types.AuthInfoFrom(ctx); ok {
@@ -94,10 +96,14 @@ func (a *handlers) CheckHealth(ctx context.Context, req *pluginproto.CheckHealth
 	if _, ok := obj.GetDecryptedSecureValues()["apiToken"]; ok {
 		message += ", with an API token"
 	}
-	if settings, err := readSettings(obj); err != nil {
+	_, span := tracer().Start(ctx, "read settings")
+	settings, err := readSettings(obj)
+	endSpan(span, err)
+	if err != nil {
 		status, message = pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
 	} else {
 		details.Amplitude = settings.Amplitude
+		selfTest(ctx)
 		if err := checkUpstream(ctx, obj, settings.URL); err != nil {
 			status, message = pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, err.Error()
 		}

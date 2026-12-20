@@ -644,3 +644,44 @@ ul.warnings {
 .trace-list tr.selected {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
+
+.profile {
+  margin-top: 12px;
+}
+
+.flame {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 0.75rem;
+}
+
+.flame-bar {
+  position: absolute;
+  height: 17px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 3px;
+  border: none;
+  border-right: 1px solid var(--bg);
+  border-radius: 0;
+  background: var(--border);
+  color: #1b1f24;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.flame-bar.ancestor {
+  opacity: 0.6;
+}
+
+.flame-bar:hover {
+  filter: brightness(1.1);
+  outline: 1px solid var(--text);
+  z-index: 1;
+}

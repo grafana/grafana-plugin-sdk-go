@@ -147,12 +147,39 @@ export interface TraceSummary {
   spans: number;
   services: string[];
   error?: boolean;
+  // The request's CPU profile, without its flame graph.
+  profile?: TraceProfile;
 }
 
 // getTraces lists the traces of recent requests, newest first. receiving is where the dev server
 // receives the plugin's spans, if it does.
 export async function getTraces(): Promise<{ traces: TraceSummary[]; receiving?: string }> {
   return readJSON(await fetch('/api/traces'));
+}
+
+// FlameNode is a function in a CPU profile's call tree, with the CPU time of the stacks through
+// it (total) and ending in it (self), in nanoseconds.
+export interface FlameNode {
+  name: string;
+  total: number;
+  self?: number;
+  children?: FlameNode[];
+}
+
+// TraceProfile is the plugin's CPU profile for a request. filtered is set when its samples are
+// those labeled with the request's trace.
+export interface TraceProfile {
+  state: 'pending' | 'ready' | 'unavailable';
+  message?: string;
+  filtered?: boolean;
+  cpuNs: number;
+  samples: number;
+  profiledMs: number;
+  root?: FlameNode;
+}
+
+export async function getTraceProfile(id: string): Promise<TraceProfile> {
+  return readJSON(await fetch(`/api/traces/${encodeURIComponent(id)}/profile`));
 }
 
 export async function getTrace(id: string): Promise<{ traceId: string; spans: TraceSpan[] }> {

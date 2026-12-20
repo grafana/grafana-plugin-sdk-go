@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { TraceSpan, TraceSummary, getTrace, getTraces } from './api';
+import { TraceProfile, TraceSpan, TraceSummary, getTrace, getTraces } from './api';
+import { ProfileView } from './Profile';
 import { pretty } from './shared';
 import { setURLParam, urlParam } from './url';
 
@@ -119,6 +120,7 @@ export function TraceView({ id, running = false, title = 'Trace' }: { id: string
           );
         })}
       </div>
+      <ProfileView id={id} running={running} />
     </div>
   );
 }
@@ -171,6 +173,35 @@ function SpanDetails({ span, start }: { span: TraceSpan; start: number }) {
         </>
       )}
     </div>
+  );
+}
+
+// ProfileCell shows a request's CPU time in the list of traces: the plugin's CPU for the request,
+// or all of the plugin's CPU while it ran when the samples are not labeled.
+function ProfileCell({ profile }: { profile?: TraceProfile }) {
+  if (!profile) return null;
+  switch (profile.state) {
+    case 'pending':
+      return <span className="muted">recording…</span>;
+    case 'unavailable':
+      return (
+        <span className="muted" title={profile.message}>
+          —
+        </span>
+      );
+  }
+  if (profile.samples === 0) {
+    return (
+      <span className="muted" title={profile.message}>
+        &lt; 10 ms
+      </span>
+    );
+  }
+  return (
+    <span title={profile.message ?? `${profile.samples} samples`}>
+      {ms(profile.cpuNs / 1000)}
+      {!profile.filtered && <span className="muted"> (all)</span>}
+    </span>
   );
 }
 
@@ -233,6 +264,7 @@ export function Traces({ active }: { active: boolean }) {
                 <th>Request</th>
                 <th>Duration</th>
                 <th>Spans</th>
+                <th>CPU</th>
                 <th>Services</th>
               </tr>
             </thead>
@@ -249,6 +281,9 @@ export function Traces({ active }: { active: boolean }) {
                   </td>
                   <td>{ms(t.durationUs)}</td>
                   <td>{t.spans}</td>
+                  <td>
+                    <ProfileCell profile={t.profile} />
+                  </td>
                   <td className="muted">{t.services.join(', ')}</td>
                 </tr>
               ))}
