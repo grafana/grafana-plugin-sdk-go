@@ -9,7 +9,6 @@ import (
 
 func TestLegacyManifestPublishesOPTIONS(t *testing.T) {
 	for _, legacy := range []string{
-		`{"id":"example-app","type":"app","backend":true}`,
 		`{"id":"example-app","type":"app","routes":[{"path":"all","url":"https://example.com"}]}`,
 		`{"id":"example-app","type":"app","routes":[{"path":"all","method":"OPTIONS","url":"https://example.com"}]}`,
 	} {
@@ -22,6 +21,23 @@ func TestLegacyManifestPublishesOPTIONS(t *testing.T) {
 			found = found || path.Options != nil
 		}
 		require.True(t, found, "declared OPTIONS must survive publication")
+	}
+}
+
+// A backend's resources answer every method, but the document publishes only GET.
+func TestLegacyResourcesPublishGET(t *testing.T) {
+	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","backend":true}`))
+	require.NoError(t, err)
+	doc, err := openapi.Build(&manifest.APIs[0], "", openapi.BuildOptions{})
+	require.NoError(t, err)
+	const root = "/apis/example-app/v0alpha1/namespaces/{namespace}/app/instance/"
+	for _, path := range []string{root + "resources", root + "resources/{path}"} {
+		props := doc.Paths.Paths[path]
+		require.NotNil(t, props, path)
+		require.NotNil(t, props.Get, path)
+		require.Nil(t, props.Post, path)
+		require.Nil(t, props.Options, path)
+		require.Nil(t, props.Head, path)
 	}
 }
 
@@ -56,7 +72,7 @@ func TestLegacySettingsOperationIDs(t *testing.T) {
 		const root = "/apis/example-app/v0alpha1/namespaces/{namespace}/app/instance/"
 		paths := doc.Paths.Paths
 		require.Equal(t, "resourcesGet", paths[root+"resources"].Get.OperationId)
-		require.Equal(t, "resourcesPostPath", paths[root+"resources/{path}"].Post.OperationId)
+		require.Equal(t, "resourcesGetPath", paths[root+"resources/{path}"].Get.OperationId)
 		require.Equal(t, "proxyPostSetK8sPath", paths[root+"proxy/set-k8s/{path}"].Post.OperationId)
 		require.Equal(t, "proxyGetHealth", paths[root+"proxy/health"].Get.OperationId)
 		require.Equal(t, "proxyGetHealthTrailingSlash", paths[root+"proxy/health/"].Get.OperationId)

@@ -236,7 +236,10 @@ SchemaWithOperatorState: Schema & {
 // #CustomRouteAuthzVerb is the set of kubernetes verbs which an authz check can be performed with.
 #CustomRouteAuthzVerb: "get" | "list" | "watch" | "create" | "update" | "patch" | "delete" | "deletecollection"
 #CustomRoutePath:      string
-#CustomRouteMethod:    "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "*"
+// #CustomRouteMethod is a route's HTTP method. A route declared with "*" answers every method,
+// as a backend app's open-ended resources routes do: it is published, typed and given a client
+// as a GET route, so a path that declares "*" cannot also declare GET.
+#CustomRouteMethod: "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "*"
 #CustomRouteCapability: {
 	[#CustomRoutePath]: {
 		[#CustomRouteMethod]: #CustomRoute

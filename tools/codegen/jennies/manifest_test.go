@@ -433,6 +433,11 @@ func TestCustomRouteExtensions(t *testing.T) {
 			want: spec.Extensions{routes.ExtensionLongRunning: true},
 		},
 		{
+			name:  "any method",
+			route: codegen.CustomRoute{AnyMethod: true},
+			want:  spec.Extensions{extensionAnyMethod: true},
+		},
+		{
 			name: "authz alongside extensions",
 			route: codegen.CustomRoute{
 				Extensions: map[string]any{"x-foo": true},

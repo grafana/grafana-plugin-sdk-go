@@ -231,6 +231,9 @@ type CustomRoute struct {
 	// LongRunning declares that the route's requests may last as long as a watch, so the host's
 	// request timeout does not end them.
 	LongRunning bool `json:"longRunning,omitempty"`
+	// AnyMethod is set on the GET route that a route declared with the method "*" becomes: it
+	// answers every method, and is published, typed and given a client as a GET route.
+	AnyMethod bool `json:"-"`
 }
 
 // ID is the identifier of the route: its operationId, or else its deprecated name.

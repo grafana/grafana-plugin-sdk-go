@@ -95,3 +95,23 @@ func TestSimpleManifest_ValidateRouteResponseKinds(t *testing.T) {
 		require.NoError(t, manifest(CustomRoute{Response: ctx.CompileString("{name: string}")}).ValidateRouteResponseKinds())
 	})
 }
+
+func TestSimpleManifest_ResolveAnyMethodRoutes(t *testing.T) {
+	t.Run("a * route becomes the GET route of its path", func(t *testing.T) {
+		kind := VersionedKind{Kind: "Settings", Routes: map[string]map[string]CustomRoute{
+			"/resources": {"*": {OperationID: "resources"}},
+			"/other":     {"POST": {OperationID: "other"}},
+		}}
+		m := &SimpleManifest{AllVersions: map[string]*SimpleVersion{"v1": {AllKinds: []VersionedKind{kind}}}}
+		require.NoError(t, m.ResolveAnyMethodRoutes())
+		assert.Equal(t, map[string]CustomRoute{"GET": {OperationID: "resources", AnyMethod: true}}, kind.Routes["/resources"])
+		assert.Equal(t, map[string]CustomRoute{"POST": {OperationID: "other"}}, kind.Routes["/other"])
+	})
+
+	t.Run("a path cannot declare * and GET", func(t *testing.T) {
+		m := &SimpleManifest{AllVersions: map[string]*SimpleVersion{"v1": {CustomRoutes: &VersionCustomRoutes{
+			Namespaced: map[string]map[string]CustomRoute{"/all": {"*": {OperationID: "all"}, "get": {OperationID: "getAll"}}},
+		}}}}
+		require.ErrorContains(t, m.ResolveAnyMethodRoutes(), "custom route /all of the version (namespaced) in version v1 declares both * and GET")
+	})
+}

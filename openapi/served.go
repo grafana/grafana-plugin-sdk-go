@@ -455,13 +455,28 @@ func addReferencedSchemas(value any, source, target map[string]*spec.Schema) err
 	return visit(tree)
 }
 
+// withoutAnyMethodCopies returns props without the operations that a GET operation declaring
+// routes.ExtensionAnyMethod answers for other methods: the document publishes the GET
+// operation alone.
+func withoutAnyMethodCopies(props spec3.PathProps) spec3.PathProps {
+	if !routes.IsAnyMethod(props.Get) {
+		return props
+	}
+	for _, slot := range []**spec3.Operation{&props.Head, &props.Post, &props.Put, &props.Patch, &props.Delete, &props.Options, &props.Trace} {
+		if routes.IsAnyMethod(*slot) {
+			*slot = nil
+		}
+	}
+	return props
+}
+
 func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.ManifestVersion) error {
 	parsed, problems := routes.Parse(v, routes.Options{ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
 	if len(problems) > 0 {
 		return fmt.Errorf("invalid custom route: %w", problems[0])
 	}
 	for _, route := range parsed {
-		props := route.Operations
+		props := withoutAnyMethodCopies(route.Operations)
 		settings := route.Kind != nil && isAppSettings(*route.Kind)
 		if settings {
 			route.SpecPath = strings.Replace(route.SpecPath, "app/{name}/", "app/instance/", 1)

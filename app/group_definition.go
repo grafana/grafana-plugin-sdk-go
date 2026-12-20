@@ -40,6 +40,11 @@ const (
 	// OpenAPIExtensionProxy declares the plugin proxy target of an operation.
 	OpenAPIExtensionProxy = "x-grafana-proxy"
 
+	// OpenAPIExtensionAnyMethod declares, on a GET operation, that the route answers every
+	// method its path declares no operation for, as an app's open-ended resources routes do.
+	// Only the GET operation is published. Its value is a boolean.
+	OpenAPIExtensionAnyMethod = "x-grafana-any-method"
+
 	ManifestRolePermissionSetViewer = "viewer"
 	ManifestRolePermissionSetEditor = "editor"
 	ManifestRolePermissionSetAdmin  = "admin"
