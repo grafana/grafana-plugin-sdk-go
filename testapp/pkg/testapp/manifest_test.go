@@ -12,7 +12,19 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
+	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
+
+func TestDataSourceSpec(t *testing.T) {
+	var spec datasourcev0alpha1.DataSourceSpec
+	require.NoError(t, json.Unmarshal([]byte(`{
+		"title":"Example", "access":"proxy", "jsonData":{"region":"west"}
+	}`), &spec))
+	require.Equal(t, "Example", spec.Title)
+	require.Equal(t, "proxy", string(*spec.Access))
+	require.Nil(t, spec.Url)
+	require.Equal(t, "west", *spec.JsonData.Region)
+}
 
 func TestEmbeddedPluginManifest(t *testing.T) {
 	config := newConfig(t)

@@ -500,6 +500,19 @@ Kind: S={
 	query?: #QueryData
 	if S.kind == "DataSource" && S.resource == "datasources" {
 		query!: #QueryData
+		// Shared by every DataSource version. Plugins describe the contents of jsonData.
+		schema: spec: close({
+			title:            string
+			access?:          "direct" | "proxy"
+			readOnly?:        bool
+			url?:             string
+			user?:            string
+			database?:        string
+			basicAuth?:       bool
+			basicAuthUser?:   string
+			withCredentials?: bool
+			jsonData:         {}
+		})
 	}
 	if S.kind != "DataSource" || S.resource != "datasources" {
 		query?: null // Conflicts with #QueryData when present on other kinds.

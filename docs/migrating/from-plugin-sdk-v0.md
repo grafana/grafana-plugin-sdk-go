@@ -90,6 +90,23 @@ Here `ds` implements the generated data and health service interfaces. If it alr
 The query adapter requires the streaming `QueryChunkedData` signature; a v0 unary
 `QueryData` function must be rewritten to send chunks.
 
+### Datasource settings
+
+The SDK supplies the shared `DataSource` spec, including the required `title` and optional
+`url`. Declare plugin settings under `schema.spec.jsonData` only. Omit `schema` if you have
+no custom settings. For example, the [test app](../../testapp/kinds/datasource.cue) adds a region.
+
+```cue
+datasourcev1: {
+    kind: "DataSource"
+    schema: spec: jsonData: {region?: string, [string]: _}
+    query: {}
+    health: {}
+}
+```
+
+The spec requires a `jsonData` object, which can be empty. Declare secure keys separately with `secure`.
+
 ## Where things moved
 
 | v0 | v3 |

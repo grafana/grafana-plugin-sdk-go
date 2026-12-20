@@ -6,10 +6,9 @@ datasourcev1: {
 	pluralName: "DataSources"
 	resource:   "datasources"
 	namespaced: true
-	schema: spec: {
-		title: string
-		url:   string
-		jsonData: {region?: string}
+	schema: spec: jsonData: {
+		region?: string
+		[string]: _
 	}
 	query: {}
 	health: details: {

@@ -4,7 +4,6 @@ package jennies
 import (
 	"bytes"
 	"cmp"
-	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -15,11 +14,10 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"github.com/grafana/codejen"
 	"golang.org/x/tools/imports"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
-
-	"github.com/grafana/codejen"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
@@ -498,7 +496,7 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		return err
 	}
 	schemaProps := simpleOpenAPIDoc[map[string]any]{}
-	err = json.Unmarshal(oapiBytes, &schemaProps, jsonv1.DefaultOptionsV1())
+	err = json.Unmarshal(oapiBytes, &schemaProps)
 	if err != nil {
 		return err
 	}
@@ -530,9 +528,12 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 			return err
 		}
 		oapiProps := simpleOpenAPIDoc[map[string]any]{}
-		err = json.Unmarshal(oapiBytes, &oapiProps, jsonv1.DefaultOptionsV1())
+		err = json.Unmarshal(oapiBytes, &oapiProps)
 		if err != nil {
 			return err
+		}
+		if vk.Kind == "DataSource" && field == keySpec {
+			preserveOpenJSONData(it.Value(), oapiProps.Components.Schemas[keySpec])
 		}
 		for k, v := range oapiProps.Components.Schemas {
 			if entry, ok := kindProps[k]; ok {
@@ -558,6 +559,19 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		"required":   []string{keySpec},
 	}
 	return nil
+}
+
+// Cog closes structs with named fields even when the plugin also declares
+// [string]: _. Keep those additional jsonData properties in OpenAPI.
+func preserveOpenJSONData(specValue cue.Value, schema map[string]any) {
+	extra := specValue.LookupPath(cue.MakePath(cue.Str("jsonData"), cue.AnyString))
+	if !extra.Exists() || extra.IncompleteKind() != cue.TopKind {
+		return
+	}
+	properties, _ := schema["properties"].(map[string]any)
+	if data, ok := properties["jsonData"].(map[string]any); ok && data["$ref"] == nil {
+		data["additionalProperties"] = true
+	}
 }
 
 func searchFieldsToManifest(fields []codegen.SearchField) []sdkapp.ManifestVersionKindSearchField {
@@ -896,7 +910,7 @@ func cueSchemaToSpecSchemaProps(v cue.Value, refPrefix string) (spec.SchemaProps
 		return spec.SchemaProps{}, nil, err
 	}
 	schemaProps := simpleOpenAPIDoc[spec.SchemaProps]{}
-	err = json.Unmarshal(oapiBytes, &schemaProps, jsonv1.DefaultOptionsV1())
+	err = json.Unmarshal(oapiBytes, &schemaProps)
 	if err != nil {
 		return spec.SchemaProps{}, nil, err
 	}

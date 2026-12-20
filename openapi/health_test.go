@@ -81,7 +81,10 @@ func TestDataSourceSettingsContract(t *testing.T) {
 	}
 	require.Contains(t, doc.Paths.Paths, "/apis/example-app/v1/namespaces/{namespace}/app/instance")
 	require.NotContains(t, doc.Paths.Paths, root+"/instance")
-	require.Contains(t, doc.Components.Schemas["DataSourceSpec"].Properties, "endpoint")
+	shared := doc.Components.Schemas["DataSourceSpec"]
+	require.NotContains(t, shared.Properties, "endpoint")
+	require.Contains(t, shared.Properties, "title")
+	require.True(t, shared.Properties["jsonData"].AdditionalProperties.Allows)
 	require.NotContains(t, doc.Paths.Paths, root+"/{name}/resources/scenarios")
 }
 

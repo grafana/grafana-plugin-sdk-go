@@ -23,7 +23,7 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := testingCue(t)
-			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"query",versions:v1:kinds:[{kind:"DataSource",resource:"datasources",health:{},schema:spec:{title:string}%s}]}`, tc.declaration))
+			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"query",versions:v1:kinds:[{kind:"DataSource",resource:"datasources",health:{},schema:spec:{}%s}]}`, tc.declaration))
 			parser, err := NewParser(c, false)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
@@ -65,7 +65,7 @@ func TestQueryOnlySupportedForDataSources(t *testing.T) {
 	for _, kind := range []struct{ name, resource string }{{"Widget", "widgets"}, {"Settings", "app"}, {"DataSource", "sources"}, {"Widget", "datasources"}} {
 		t.Run(kind.name+"/"+kind.resource, func(t *testing.T) {
 			c := testingCue(t)
-			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"query",versions:v1:kinds:[{kind:%q,resource:%q,health:{},schema:spec:{title:string},query:{}}]}`, kind.name, kind.resource))
+			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"query",versions:v1:kinds:[{kind:%q,resource:%q,health:{},schema:spec:{},query:{}}]}`, kind.name, kind.resource))
 			parser, err := NewParser(c, false)
 			require.NoError(t, err)
 			_, err = parser.ParseManifest("manifest")

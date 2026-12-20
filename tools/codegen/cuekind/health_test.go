@@ -14,7 +14,7 @@ import (
 func TestHealthCheckDetailsGeneration(t *testing.T) {
 	c := testingCue(t)
 	c.Root = c.Root.Context().CompileString(`manifest: {appName:"health",versions:v1:kinds:[{
-  kind:"DataSource",resource:"datasources",query:{},schema:spec:{title:string},
+  kind:"DataSource",resource:"datasources",query:{},schema:spec:{},
   health:details:{application:string, features:{rulerApiEnabled:bool}}
  }]}`)
 	parser, err := NewParser(c, false)
@@ -104,7 +104,7 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 				if kind.name == "DataSource" {
 					query = ",query:{}"
 				}
-				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{title:string}%s}]}`, kind.name, kind.resource, config+query))
+				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{}%s}]}`, kind.name, kind.resource, config+query))
 				parser, err := NewParser(c, false)
 				require.NoError(t, err)
 				manifest, err := parser.ParseManifest("manifest")

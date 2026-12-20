@@ -148,3 +148,47 @@ func TestAppSettingsRouterProxyContract(t *testing.T) {
 	require.NotNil(t, p)
 	require.NotContains(t, p.Get.Extensions, "x-grafana-proxy")
 }
+
+func TestDataSourceOnlyCustomizesJSONData(t *testing.T) {
+	m := settingsManifest(t)
+	ds := healthKind(t, "DataSource", "datasources", "Namespaced")
+	ds.Schema = nil
+	m.Versions[0].Kinds = []sdkapp.ManifestVersionKind{ds}
+	base, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	shared := base.Components.Schemas["DataSourceSpec"]
+	require.ElementsMatch(t, []string{"title", "jsonData"}, shared.Required)
+
+	for _, referenced := range []bool{false, true} {
+		pluginSpec := map[string]any{
+			"type": "object", "required": []string{"extra"},
+			"properties": map[string]any{
+				"title": map[string]any{"type": "integer"},
+				"extra": map[string]any{"type": "string"},
+				"jsonData": map[string]any{"type": "object", "properties": map[string]any{
+					"region": map[string]any{"$ref": "#/components/schemas/Region"},
+				}},
+			},
+		}
+		props := map[string]any{"spec": pluginSpec}
+		schemas := map[string]any{
+			"DataSource": map[string]any{"type": "object", "properties": props},
+			"Region":     map[string]any{"type": "string", "enum": []string{"east", "west"}},
+		}
+		if referenced {
+			schemas["spec"] = pluginSpec
+			props["spec"] = map[string]any{"$ref": "#/components/schemas/spec"}
+		}
+		m.Versions[0].Kinds[0].Schema, err = sdkapp.VersionSchemaFromMap(schemas, "DataSource")
+		require.NoError(t, err)
+		doc, err := Build(&m, "", BuildOptions{})
+		require.NoError(t, err)
+		got := doc.Components.Schemas["DataSourceSpec"]
+		ref := got.Properties["jsonData"].Properties["region"]
+		name := strings.TrimPrefix(ref.Ref.String(), "#/components/schemas/")
+		require.Contains(t, doc.Components.Schemas, name)
+		require.Equal(t, []any{"east", "west"}, doc.Components.Schemas[name].Enum)
+		got.Properties["jsonData"] = shared.Properties["jsonData"]
+		require.Equal(t, shared, got)
+	}
+}

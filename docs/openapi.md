@@ -89,8 +89,13 @@ its settings API; generating the document does not register server handlers.
 A namespaced kind with resource `datasources` and kind `DataSource` uses Grafana's
 datasource contract. It retains collection operations and named instances at
 `/datasources/{name}`, including health, query, access and resources endpoints.
-It does not receive generic search, trash, list-keys or status endpoints. Its
-`schema.spec` replaces `DataSourceSpec`; secure values stay at the top level.
+It does not receive generic search, trash, list-keys or status endpoints. The SDK
+owns `DataSourceSpec`, including its required fields `title` and `jsonData`.
+Within `schema.spec`, generation accepts only `jsonData`. Redeclaring `url` or adding
+a sibling field fails.
+For example, `schema: spec: jsonData: {region?: string, [string]: _}` accepts an optional
+string region and arbitrary additional settings. Omit `[string]: _` to restrict the
+object to the named fields. Secure values stay at the top level.
 Resource routes reach `Handlers.CallRoute`, while proxy declarations are executed by
 Grafana Router. Other kind/resource combinations keep ordinary resource behavior.
 
