@@ -45,6 +45,9 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 		if configType.checks.Len() > 0 {
 			source.WriteString(" \"errors\"\n")
 		}
+		if configType.usesTime {
+			source.WriteString(" \"time\"\n")
+		}
 		dir := manifestPath
 		if len(selectors) > 1 {
 			dir = filepath.Join(dir, selector)

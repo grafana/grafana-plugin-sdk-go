@@ -65,7 +65,7 @@ Three API groups: `testapp-app` for Settings and Widget,
 | Health checks | [app.go](pkg/testapp/app.go) | A `CheckHealth` function that checks the settings, and reports the namespace, the caller and the settings object it checked. |
 | Data queries | [query.go](pkg/testapp/query.go) | `QueryChunkedData` answers each query with a sine wave over its time range, sent as one frame in several chunks with a delay between them. The query model is `{"chunks": 5, "rows": 10, "delayMs": 500, "error": ""}`; every field is optional, and `error` is sent as the query's error after its chunks. Queries run at the same time, so their chunks interleave. The settings' `amplitude` scales the wave and `unit` is the value field's unit; invalid settings are each query's error. |
 | Metrics | [metrics.go](pkg/testapp/metrics.go) | Counters on the default Prometheus registry, served by `CollectMetrics`. |
-| Runnable | [ticker.go](pkg/testapp/ticker.go) | By default, `watcher` logs every three minutes and `reconciler` every ten. See [Process configuration](#process-configuration). The default target, `all`, starts both with gRPC. `GF_APP_TARGET=watcher` or `GF_APP_TARGET=reconciler` runs just that task; `GF_APP_TARGET=none` runs only gRPC. |
+| Runnable | [ticker.go](pkg/testapp/ticker.go) | By default, `watcher` logs every five minutes and `reconciler` every ten. See [Process configuration](#process-configuration). The default target, `all`, starts both with gRPC. `GF_APP_TARGET=watcher` or `GF_APP_TARGET=reconciler` runs just that task; `GF_APP_TARGET=none` runs only gRPC. |
 | Process probes | [app.go](pkg/testapp/app.go) | `Healthy` and `Ready` callbacks for server mode’s `/healthz` and `/readyz`. |
 | Entry point | [main.go](pkg/main.go) | `plugin.Run(testapp.Configure)`. |
 | Handler tests | [handlers_test.go](pkg/testapp/handlers_test.go) | `plugin/plugintest` calls the admission, conversion and route handlers without a gRPC server, with a caller from `plugintest.User`. |
@@ -152,9 +152,9 @@ runtime rewriting is not implemented yet.
 
 ## Process configuration
 
-The [plugin declaration](kinds/plugin.cue) defines the runner intervals in minutes.
-`mage kinds` generates `manifestdata.Config` with defaults of three minutes for
-the watcher and ten for the reconciler. Both intervals must be between 1 and 100.
+The [plugin declaration](kinds/plugin.cue) declares the runner intervals as `time.Duration`.
+`mage kinds` generates `manifestdata.Config` with defaults of five minutes for
+the watcher and ten for the reconciler. `Configure` requires positive intervals.
 The example `propertyX` demonstrates a value that can be zero.
 
 From the repository root, print the [application defaults](../docs/configuration.md)
@@ -162,7 +162,7 @@ or validate an override without starting the runners.
 
 ```sh
 go run ./testapp/pkg --config-defaults
-go run ./testapp/pkg --config-check cfg:app.watcher.interval_minutes=2 cfg:plugin.instances.capacity=64
+go run ./testapp/pkg --config-check cfg:app.watcher.interval=90s cfg:plugin.instances.capacity=64
 ```
 
 A shared Grafana `custom.ini` can use the generated plugin ID. Grafana forwards
@@ -173,5 +173,5 @@ the flat keys. Passing the file directly with `--config` also reads nested secti
 app_property_x = 42
 
 [plugin.testapp-app.app.watcher]
-interval_minutes = 2
+interval = 90s
 ```

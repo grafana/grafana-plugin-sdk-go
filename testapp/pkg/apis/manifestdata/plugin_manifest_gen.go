@@ -5,6 +5,7 @@ package manifestdata
 import (
 	"errors"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"time"
 )
 
 // LocalPluginManifest constructs the generated plugin declaration with independent API data.
@@ -60,10 +61,10 @@ func localPluginAPI(data sdkapp.GroupDefinition) sdkapp.GroupDefinition {
 type Config struct {
 	PropertyX int `default:"50"`
 	Watcher   struct {
-		IntervalMinutes int `default:"3"`
+		Interval time.Duration `default:"5m"`
 	}
 	Reconciler struct {
-		IntervalMinutes int `default:"10"`
+		Interval time.Duration `default:"10m"`
 	}
 }
 
@@ -74,18 +75,6 @@ func (cfg Config) Validate() error {
 	}
 	if cfg.PropertyX > 100 {
 		return errors.New("plugin.config.propertyX must be <= 100")
-	}
-	if cfg.Watcher.IntervalMinutes < 1 {
-		return errors.New("plugin.config.watcher.intervalMinutes must be >= 1")
-	}
-	if cfg.Watcher.IntervalMinutes > 100 {
-		return errors.New("plugin.config.watcher.intervalMinutes must be <= 100")
-	}
-	if cfg.Reconciler.IntervalMinutes < 1 {
-		return errors.New("plugin.config.reconciler.intervalMinutes must be >= 1")
-	}
-	if cfg.Reconciler.IntervalMinutes > 100 {
-		return errors.New("plugin.config.reconciler.intervalMinutes must be <= 100")
 	}
 	return nil
 }

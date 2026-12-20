@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"strconv"
 	"strings"
+	"time"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -17,6 +18,7 @@ import (
 // removes the type on the next generation. Only the generator depends on CUE.
 type pluginConfigGo struct {
 	fields, checks bytes.Buffer
+	usesTime       bool
 }
 
 func generatePluginConfig(v cue.Value) (*pluginConfigGo, error) {
@@ -84,6 +86,42 @@ func (g *pluginConfigGo) section(v cue.Value, path string) error {
 	return nil
 }
 
+// CUE wraps validators from imported packages in a file with an import
+// declaration. Eval resolves aliases and definitions before we inspect it.
+func configSchema(v cue.Value) (ast.Expr, bool) {
+	node := v.Eval().Syntax(cue.Raw())
+	if f, ok := node.(*ast.File); ok {
+		if len(f.Decls) == 0 {
+			return nil, false
+		}
+		decl, ok := f.Decls[len(f.Decls)-1].(*ast.EmbedDecl)
+		if !ok {
+			return nil, false
+		}
+		return decl.Expr, true
+	}
+	expr, ok := node.(ast.Expr)
+	return expr, ok
+}
+
+func isDuration(expr ast.Expr) bool {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok || len(call.Args) != 0 {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	spec, ok := pkg.Node.(*ast.ImportSpec)
+	name, ident := sel.Sel.(*ast.Ident)
+	return ok && spec.Path.Value == `"time"` && ident && name.Name == "Duration"
+}
+
 // Use the resolved schema to support referenced constraints. Reject expressions
 // we cannot enforce in Go instead of silently dropping part of the schema.
 func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error {
@@ -91,7 +129,7 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error
 	if kind != cue.IntKind && kind != cue.StringKind && kind != cue.BoolKind {
 		return fmt.Errorf("unsupported type %s", kind)
 	}
-	schema, ok := v.Eval().Syntax(cue.Raw()).(ast.Expr)
+	schema, ok := configSchema(v)
 	if !ok {
 		return fmt.Errorf("unsupported schema")
 	}
@@ -106,6 +144,9 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error
 			return fmt.Errorf("expected one default")
 		}
 		schema = disj.Y
+	}
+	duration := isDuration(schema)
+	if hasDefault && !duration {
 		raw, err := format.Node(schema)
 		if err != nil {
 			return err
@@ -115,12 +156,21 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error
 		}
 	}
 	typ := kind.String()
+	if duration {
+		g.usesTime = true
+		typ = "time.Duration"
+	}
 	var tag string
 	switch {
 	case hasDefault:
 		text, err := configDefault(def, kind)
 		if err != nil {
 			return fmt.Errorf("expected a concrete %s default: %w", kind, err)
+		}
+		if duration {
+			if _, err := time.ParseDuration(text); err != nil {
+				return fmt.Errorf("invalid duration default, use Go duration syntax such as 5m")
+			}
 		}
 		tag = "default:" + strconv.Quote(text)
 	case optional:
@@ -133,6 +183,9 @@ func (g *pluginConfigGo) scalar(v cue.Value, target string, optional bool) error
 		fmt.Fprintf(&g.fields, " `%s`", strings.ReplaceAll(tag, "`", "\\x60"))
 	}
 	g.fields.WriteByte('\n')
+	if duration {
+		return nil
+	}
 	return g.constraint(v, schema, target, optional && !hasDefault)
 }
 

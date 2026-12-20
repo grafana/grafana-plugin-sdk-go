@@ -57,6 +57,7 @@ at `a00c91d9`. Code that still uses the old names moves in two steps: require bo
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Test app `interval_minutes` | Regenerate the Go config. Set `interval` on the watcher and reconciler with a Go duration such as `90s`. The watcher now defaults to `5m`. | Pending |
 | `plugin.InstanceOption`, `WithInstanceCacheCapacity`, `WithInstanceTTL`, `WithInstanceIdleTimeout` | Set `RunOpts.InstanceDefaults` to a `plugin.InstanceConfig` with `Capacity`, `TTL` and `IdleTimeout`. Pass only the group-resource and factory to `ManageInstances`. Set `Manifest.ID` first for [per-plugin and per-resource overrides](../instances.md#cache-settings). | `42489da7` |
 | `env.Get`, `env.Lookup`, `env.LookupFunc` | Declare [application settings](../configuration.md) in CUE or Go and accept them in `Configure`. SDK clients load common settings. Hosts can use the constants in `env`. | `828990a5` |
 | Default logger level | Set `GF_PLUGIN_LOG_LEVEL` before starting the process or supply `plugin.log_level` at launch. The default logger no longer polls the environment on each call. | `1aedb381` |

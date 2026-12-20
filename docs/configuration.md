@@ -25,10 +25,12 @@ Add `config` under the `plugin` root in `plugin.cue`. For example, the
 runner settings.
 
 ```cue
+import "time"
+
 plugin: config: {
     propertyX: int & >=0 & <=100 | *50
-    watcher: intervalMinutes: int & >=1 & <=100 | *3
-    reconciler: intervalMinutes: int & >=1 & <=100 | *10
+    watcher: interval: time.Duration | *"5m"
+    reconciler: interval: time.Duration | *"10m"
 }
 ```
 
@@ -42,19 +44,25 @@ func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
     return plugin.RunOpts{
         Manifest: manifestdata.LocalPluginManifest(),
         Runnables: []plugin.Runnable{
-            newTicker("watcher", time.Duration(cfg.Watcher.IntervalMinutes)*time.Minute),
-            newTicker("reconciler", time.Duration(cfg.Reconciler.IntervalMinutes)*time.Minute),
+            newTicker("watcher", cfg.Watcher.Interval),
+            newTicker("reconciler", cfg.Reconciler.Interval),
         },
     }, nil
 }
 ```
 
-`watcher.intervalMinutes` becomes `interval_minutes` in `[app.watcher]`.
-When Grafana launches the test app, set `app_watcher_interval_minutes = 2`
-under `[plugin.testapp-app]`. The generated `Validate` method checks
-the bounds after overrides. `--config-check` runs the same checks.
+`watcher.interval` becomes a Go `time.Duration`. Set `interval = 90s` in
+`[app.watcher]` or pass `cfg:app.watcher.interval=90s`. When Grafana launches the
+test app, set `app_watcher_interval = 90s` under `[plugin.testapp-app]`.
+Use Go duration syntax such as `250ms`, `5m` or `1h30m`. Generation checks
+duration defaults. The loader parses overrides before calling `Configure`.
 
-Use named fields, nested structs and `int`, `string` or `bool` leaves. Integer
+`--config-check` checks duration syntax and generated integer bounds. Duration
+values can be zero or negative. The test app checks that its ticker intervals
+are positive in `Configure`, which runs only during startup.
+
+Use named fields, nested structs and `int`, `string`, `bool` or `time.Duration`
+leaves. Integer
 bounds support `<`, `<=`, `>` and `>=`. Mark a scalar default with `*`. The
 default must satisfy the remaining constraints. A field without a default is
 required unless marked optional with `?`, which generates a pointer. Go

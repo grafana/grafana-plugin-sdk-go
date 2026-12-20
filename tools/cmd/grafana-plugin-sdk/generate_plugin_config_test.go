@@ -58,3 +58,41 @@ func TestPluginConfigErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestPluginConfigDuration(t *testing.T) {
+	ctx := cuecontext.New()
+	v := ctx.CompileString(`import t "time"
+#Interval: t.Duration
+watcher: interval: #Interval | *"5m"
+timeout: t.Duration
+delay?: t.Duration
+label: string | *"5m"
+`)
+	require.NoError(t, v.Err())
+	g, err := generatePluginConfig(v)
+	require.NoError(t, err)
+	require.True(t, g.usesTime)
+	require.Empty(t, g.checks.String())
+	for _, field := range []string{
+		"Interval time.Duration `default:\"5m\"`",
+		"Timeout time.Duration `required:\"true\"`",
+		"Delay *time.Duration",
+		"Label string `default:\"5m\"`",
+	} {
+		require.Contains(t, g.fields.String(), field)
+	}
+}
+
+func TestPluginConfigInvalidDuration(t *testing.T) {
+	for _, src := range []string{
+		`time.Duration | *"5min"`,
+		`time.Duration | *"500"`,
+		`time.Duration & !="0s"`,
+		`time.Time | *"5m"`,
+	} {
+		v := cuecontext.New().CompileString("import \"time\"\ninterval: " + src)
+		require.NoError(t, v.Err())
+		_, err := generatePluginConfig(v)
+		require.Error(t, err)
+	}
+}

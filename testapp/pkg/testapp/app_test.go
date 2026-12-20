@@ -510,19 +510,19 @@ func TestDeclaredHealthDetails(t *testing.T) {
 
 func TestSharedConfig(t *testing.T) {
 	cfg, err := pluginconfig.Load[manifestdata.Config](pluginconfig.Sources{
-		Args: []string{"cfg:plugin.testapp-app.app.watcher.interval_minutes=9"},
+		Args: []string{"cfg:plugin.testapp-app.app.watcher.interval=90s"},
 	})
 	require.NoError(t, err)
-	require.Equal(t, 9, cfg.Watcher.IntervalMinutes)
+	require.Equal(t, 90*time.Second, cfg.Watcher.Interval)
 }
 
 func TestRunnerConfig(t *testing.T) {
 	defaults, err := pluginconfig.Defaults[manifestdata.Config]()
 	require.NoError(t, err)
 	require.Equal(t, 50, defaults.PropertyX)
-	require.Equal(t, 3, defaults.Watcher.IntervalMinutes)
-	require.Equal(t, 10, defaults.Reconciler.IntervalMinutes)
-	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL_MINUTES", "2")
+	require.Equal(t, 5*time.Minute, defaults.Watcher.Interval)
+	require.Equal(t, 10*time.Minute, defaults.Reconciler.Interval)
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "2m")
 	stop := errors.New("stop before serving")
 	err = plugin.Run(func(cfg manifestdata.Config) (plugin.RunOpts, error) {
 		opts, err := Configure(cfg)
@@ -532,8 +532,12 @@ func TestRunnerConfig(t *testing.T) {
 		return opts, stop
 	})
 	require.ErrorIs(t, err, stop)
-	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL_MINUTES", "0")
-	require.ErrorContains(t, plugin.Run(Configure), "intervalMinutes must be >= 1")
+	t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", "5min")
+	require.ErrorContains(t, plugin.Run(Configure), "app.watcher.interval")
+	for _, value := range []string{"0s", "-1m"} {
+		t.Setenv("GF_PLUGIN_APP_WATCHER_INTERVAL", value)
+		require.ErrorContains(t, plugin.Run(Configure), "intervals must be positive")
+	}
 	for _, value := range []int{0, 100} {
 		defaults.PropertyX = value
 		require.NoError(t, defaults.Validate())

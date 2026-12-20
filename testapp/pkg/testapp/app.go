@@ -20,6 +20,9 @@ import (
 // Configure registers handlers, probes and background work.
 // plugin.Run loads the generated config before calling Configure and owns cleanup.
 func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
+	if cfg.Watcher.Interval <= 0 || cfg.Reconciler.Interval <= 0 {
+		return plugin.RunOpts{}, fmt.Errorf("watcher and reconciler intervals must be positive")
+	}
 	h := &handlers{}
 	config := plugin.RunOpts{
 		Manifest:         manifestdata.LocalPluginManifest(),
@@ -39,8 +42,8 @@ func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
 		return plugin.RunOpts{}, err
 	}
 	config.Runnables = []plugin.Runnable{
-		newTicker("watcher", time.Duration(cfg.Watcher.IntervalMinutes)*time.Minute),
-		newTicker("reconciler", time.Duration(cfg.Reconciler.IntervalMinutes)*time.Minute),
+		newTicker("watcher", cfg.Watcher.Interval),
+		newTicker("reconciler", cfg.Reconciler.Interval),
 	}
 	return config, nil
 }
