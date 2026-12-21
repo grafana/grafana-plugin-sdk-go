@@ -24,7 +24,6 @@ var _ resource.Client = &Client{}
 type Client struct {
 	client *groupVersionClient
 	kind   resource.Kind
-	config ClientConfig
 }
 
 // ClientConfig is the configuration object for creating Clients.
@@ -63,126 +62,76 @@ func newClient(api APIClient, kind resource.Kind, config ClientConfig, metrics *
 	return &Client{
 		client: metrics.client(api, kind.Group, kind.Version, config),
 		kind:   kind,
-		config: config,
 	}, nil
 }
 
-// List lists resources in the provided namespace.
-// For cluster-scoped resources (ClusterScoped is true), `namespace` must be resource.NamespaceAll
-func (c *Client) List(ctx context.Context, namespace string, options resource.ListOptions) (
-	resource.ListObject, error,
-) {
-	into := c.kind.NewList()
-	err := c.ListInto(ctx, namespace, options, into)
-	if err != nil {
-		return nil, err
-	}
-	return into, err
-}
-
-// ListInto lists resources in the provided namespace, and unmarshals the response into the provided resource.ListObject
-func (c *Client) ListInto(ctx context.Context, namespace string, options resource.ListOptions,
-	into resource.ListObject,
-) error {
+// List lists resources in namespace. Use resource.NamespaceAll for cluster-scoped kinds.
+func (c *Client) List(ctx context.Context, namespace string, options resource.ListOptions) (resource.ListObject, error) {
 	if c.kind.ClusterScoped && namespace != resource.NamespaceAll {
-		return fmt.Errorf("cannot list cluster-scoped %s in namespace %q, must be NamespaceAll (%q)",
+		return nil, fmt.Errorf("cannot list cluster-scoped %s in namespace %q, must be NamespaceAll (%q)",
 			c.kind.Kind, namespace, resource.NamespaceAll)
 	}
-	return c.client.list(ctx, namespace, c.kind.Resource, into, options,
+	list := c.kind.NewList()
+	err := c.client.list(ctx, namespace, c.kind.Resource, list, options,
 		func(raw []byte) (runtime.Object, error) {
-			into := c.kind.NewObject()
-			err := resource.ReadJSON(bytes.NewReader(raw), into)
-			return into, err
+			obj := c.kind.NewObject()
+			err := resource.ReadJSON(bytes.NewReader(raw), obj)
+			return obj, err
 		})
-}
-
-// Get gets a resource of the client's kind, with the provided identifier
-func (c *Client) Get(ctx context.Context, identifier resource.Identifier) (runtime.Object, error) {
-	into := c.kind.NewObject()
-	err := c.GetInto(ctx, identifier, into)
 	if err != nil {
 		return nil, err
 	}
-	return into, nil
+	return list, nil
 }
 
-// GetInto gets a resource of the client's kind, with the provided identifier,
-// and marshals it into `into`
-func (c *Client) GetInto(ctx context.Context, identifier resource.Identifier, into runtime.Object) error {
-	if into == nil {
-		return errors.New("into cannot be nil")
+// Get retrieves a resource by namespace and name.
+func (c *Client) Get(ctx context.Context, id resource.Identifier) (runtime.Object, error) {
+	if err := c.checkScope(id.Namespace); err != nil {
+		return nil, err
 	}
-	if err := c.checkScope(identifier.Namespace); err != nil {
-		return err
+	obj := c.kind.NewObject()
+	if err := c.client.get(ctx, id, c.kind.Resource, obj); err != nil {
+		return nil, err
 	}
-	return c.client.get(ctx, identifier, c.kind.Resource, into)
+	return obj, nil
 }
 
-// Create creates a new resource, and returns the resulting created resource
+// Create creates a resource and returns the server response.
 func (c *Client) Create(
 	ctx context.Context, id resource.Identifier, obj runtime.Object, opts resource.CreateOptions,
 ) (runtime.Object, error) {
+	if obj == nil {
+		return nil, errors.New("obj cannot be nil")
+	}
+	if err := c.checkScope(id.Namespace); err != nil {
+		return nil, err
+	}
+	if _, err := setIdentity(obj, c.fullIdentifier(id)); err != nil {
+		return nil, err
+	}
+
 	into := c.kind.NewObject()
-	if err := c.CreateInto(ctx, id, obj, opts, into); err != nil {
+	err := c.client.create(ctx, c.kind.Resource, obj, into, opts)
+	if err != nil {
 		return nil, err
 	}
 	return into, nil
 }
 
-// CreateInto creates a new resource, and marshals the resulting created resource into `into`
-func (c *Client) CreateInto(
-	ctx context.Context, id resource.Identifier, obj runtime.Object, opts resource.CreateOptions, into runtime.Object,
-) error {
-	if obj == nil {
-		return errors.New("obj cannot be nil")
-	}
-	if into == nil {
-		return errors.New("into cannot be nil")
-	}
-	if err := c.checkScope(id.Namespace); err != nil {
-		return err
-	}
-	if _, err := setIdentity(obj, c.fullIdentifier(id)); err != nil {
-		return err
-	}
-
-	return c.client.create(ctx, c.kind.Resource, obj, into, opts)
-}
-
-// Update updates the provided resource, and returns the updated resource from the API server
+// Update returns the updated resource from the server. It checks options.ResourceVersion,
+// then the object's resourceVersion. If both are empty, it fetches the current version first.
 func (c *Client) Update(ctx context.Context, identifier resource.Identifier, obj runtime.Object,
 	options resource.UpdateOptions,
 ) (runtime.Object, error) {
 	if obj == nil {
 		return nil, errors.New("obj cannot be nil")
 	}
-	into := c.kind.NewObject()
-	err := c.UpdateInto(ctx, identifier, obj, options, into)
-	if err != nil {
-		return nil, err
-	}
-	return into, nil
-}
-
-// UpdateInto updates the provided resource, and marshals the updated resource from the API server into `into`.
-// The update is checked against options.ResourceVersion, or else the object's own resourceVersion,
-// and fails with a conflict if the stored object has changed since. An object with neither is
-// written over the stored one.
-func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier, obj runtime.Object,
-	options resource.UpdateOptions, into runtime.Object,
-) error {
-	if obj == nil {
-		return errors.New("obj cannot be nil")
-	}
-	if into == nil {
-		return errors.New("into cannot be nil")
-	}
 	if err := c.checkScope(identifier.Namespace); err != nil {
-		return err
+		return nil, err
 	}
 	m, err := setIdentity(obj, c.fullIdentifier(identifier))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if options.ResourceVersion != "" {
@@ -190,37 +139,36 @@ func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier,
 	} else if m.GetResourceVersion() == "" {
 		existingMd, err := c.client.getMetadata(ctx, identifier, c.kind.Resource)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		m.SetResourceVersion(existingMd.ResourceVersion)
 	}
 
-	if options.Subresource != "" {
-		return c.client.updateSubresource(ctx, c.kind.Resource, options.Subresource, obj, into, options)
-	}
-	return c.client.update(ctx, c.kind.Resource, obj, into, options)
-}
-
-// Patch performs a JSON Patch on the provided resource, and returns the updated object
-func (c *Client) Patch(ctx context.Context, identifier resource.Identifier, patch resource.PatchRequest,
-	options resource.PatchOptions,
-) (runtime.Object, error) {
 	into := c.kind.NewObject()
-	err := c.PatchInto(ctx, identifier, patch, options, into)
+	if options.Subresource != "" {
+		err = c.client.updateSubresource(ctx, c.kind.Resource, options.Subresource, obj, into, options)
+	} else {
+		err = c.client.update(ctx, c.kind.Resource, obj, into, options)
+	}
 	if err != nil {
 		return nil, err
 	}
 	return into, nil
 }
 
-// PatchInto performs a JSON Patch on the provided resource, and marshals the updated version into the `into` field
-func (c *Client) PatchInto(ctx context.Context, identifier resource.Identifier, patch resource.PatchRequest,
-	options resource.PatchOptions, into runtime.Object,
-) error {
+// Patch performs a JSON Patch on the provided resource, and returns the updated object
+func (c *Client) Patch(ctx context.Context, identifier resource.Identifier, patch resource.PatchRequest,
+	options resource.PatchOptions,
+) (runtime.Object, error) {
 	if err := c.checkScope(identifier.Namespace); err != nil {
-		return err
+		return nil, err
 	}
-	return c.client.patch(ctx, identifier, c.kind.Resource, patch, into, options)
+	into := c.kind.NewObject()
+	err := c.client.patch(ctx, identifier, c.kind.Resource, patch, into, options)
+	if err != nil {
+		return nil, err
+	}
+	return into, nil
 }
 
 // Delete deletes the specified resource

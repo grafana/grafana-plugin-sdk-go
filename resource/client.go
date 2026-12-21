@@ -180,44 +180,28 @@ type CustomRouteRequestOptions struct {
 	Headers http.Header
 }
 
-// Client operates on a single group, version and kind. Use SchemalessClient
-// for calls that identify the target resource on each request.
+// Client operates on a single group, version and kind.
+// Results are fresh objects decoded from the server response.
+// Use SchemalessClient for calls that identify the target resource on each request.
 type Client interface {
 	// Get retrieves a resource with the given namespace and name
 	Get(ctx context.Context, identifier Identifier) (runtime.Object, error)
 
-	// GetInto retrieves a resource with the given namespace and name, and unmarshals it into `into`
-	GetInto(ctx context.Context, identifier Identifier, into runtime.Object) error
-
 	// Create creates a new resource, returning the created resource from the storage layer
 	Create(ctx context.Context, identifier Identifier, obj runtime.Object, options CreateOptions) (runtime.Object, error)
-
-	// CreateInto creates a new resource, and unmarshals the storage response (the created object) into the `into` field
-	CreateInto(ctx context.Context, identifier Identifier, obj runtime.Object, options CreateOptions, into runtime.Object) error
 
 	// Update updates a resource
 	Update(ctx context.Context, identifier Identifier, obj runtime.Object, options UpdateOptions) (runtime.Object, error)
 
-	// UpdateInto updates a response, and marshals the updated version into the `into` field
-	UpdateInto(ctx context.Context, identifier Identifier, obj runtime.Object, options UpdateOptions, into runtime.Object) error
-
 	// Patch performs a JSON Patch on an object, using the content of the PatchRequest
 	Patch(ctx context.Context, identifier Identifier, patch PatchRequest, options PatchOptions) (runtime.Object, error)
 
-	// PatchInto performs a JSON Patch on an object, using the content of the PatchRequest,
-	// marshaling the returned (full) object into `into`
-	PatchInto(ctx context.Context, identifier Identifier, patch PatchRequest, options PatchOptions, into runtime.Object) error
-
-	// Delete deletes an exiting resource
+	// Delete deletes a resource
 	Delete(ctx context.Context, identifier Identifier, options DeleteOptions) error
 
 	// List lists objects based on the options criteria.
 	// For cluster-scoped resources (Kind.ClusterScoped is true), `namespace` must be resource.NamespaceAll
 	List(ctx context.Context, namespace string, options ListOptions) (ListObject, error)
-
-	// ListInto lists objects based on the options criteria, and marshals the list response into the `into` field.
-	// For cluster-scoped resources (Kind.ClusterScoped is true), `namespace` must be resource.NamespaceAll.
-	ListInto(ctx context.Context, namespace string, options ListOptions, into ListObject) error
 
 	// SubresourceRequest makes a request to a resource's subresource path using the provided verb.
 	// It returns the raw bytes of the response, or an error if the request returns an error.

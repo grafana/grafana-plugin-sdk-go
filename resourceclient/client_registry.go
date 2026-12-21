@@ -30,7 +30,11 @@ type ClientRegistry struct {
 
 // ClientFor returns a Client for the kind.
 func (c *ClientRegistry) ClientFor(kind resource.Kind) (resource.Client, error) {
-	return newClient(c.api, kind, c.clientConfig, &c.metrics)
+	client, err := newClient(c.api, kind, c.clientConfig, &c.metrics)
+	if err != nil {
+		return nil, err
+	}
+	return client, nil
 }
 
 // GetCustomRouteClient returns a client for the custom routes of the provided GroupVersion, which are

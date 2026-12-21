@@ -484,6 +484,10 @@ and adds the registry after it as `registry`, for the generated clients and the 
 Calls made outside a request, such as a report runner's, then need a request namespace (see
 [Background work and health](#background-work-and-health)).
 
+Replace `GetInto`, `CreateInto`, `UpdateInto`, `PatchInto` and `ListInto` on `resource.Client`
+with `Get`, `Create`, `Update`, `Patch` and `List`. Drop the destination argument and use the
+returned object or list. `resourceclient.UpdateObject` also returns the fresh server response.
+
 Generated clients also accept a `resource.Client` directly for tests and custom implementations.
 Client options and identifiers remain in `resource`; it no longer implements client behavior.
 
