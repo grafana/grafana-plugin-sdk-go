@@ -1,33 +1,8 @@
 package testing
 
-// appName must match ^([a-z][a-z0-9-]*[a-z0-9])$
-invalidAppNameUppercase: {
-	appName: "BadApp"
-	versions: {
-		"v1": {
-			kinds: [{
-				kind: "Valid"
-				schema: spec: field: string
-			}]
-		}
-	}
-}
-
-// appName is a required field
-invalidAppNameMissing: {
-	versions: {
-		"v1": {
-			kinds: [{
-				kind: "Valid"
-				schema: spec: field: string
-			}]
-		}
-	}
-}
-
 // kind must match ^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z0-9])$
 invalidKindNameLowercase: {
-	appName: "bad-kind"
+	group: "badkind"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -40,7 +15,7 @@ invalidKindNameLowercase: {
 
 // route name is a required field on #CustomRoute
 invalidRouteNameMissing: {
-	appName: "missing-route-name"
+	group: "missingroutename"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -60,7 +35,7 @@ invalidRouteNameMissing: {
 
 // route name must match ^(get|log|read|replace|patch|delete|deletecollection|watch|connect|proxy|list|create|patch)([A-Za-z0-9]+)$
 invalidRouteNameBadPrefix: {
-	appName: "bad-route"
+	group: "badroute"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -81,7 +56,7 @@ invalidRouteNameBadPrefix: {
 
 // route method must be one of GET, POST, PUT, DELETE, PATCH, *
 invalidRouteMethod: {
-	appName: "bad-method"
+	group: "badmethod"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -102,7 +77,7 @@ invalidRouteMethod: {
 
 // The obsolete namespaced flag is invalid.
 invalidScope: {
-	appName: "bad-scope"
+	group: "badscope"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -114,23 +89,9 @@ invalidScope: {
 	}
 }
 
-// groupOverride must match ^([a-z][a-z0-9-.]{0,48}[a-z0-9])\.([a-z][a-z0-9-]{0,48}[a-z0-9])$
-invalidGroupOverride: {
-	appName:       "bad-group"
-	groupOverride: "INVALID"
-	versions: {
-		"v1": {
-			kinds: [{
-				kind: "GroupKind"
-				schema: spec: field: string
-			}]
-		}
-	}
-}
-
 // version-level route name must also match the #CustomRoute regex
 invalidVersionRouteName: {
-	appName: "bad-version-route"
+	group: "badversionroute"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -151,7 +112,7 @@ invalidVersionRouteName: {
 
 // version-level namespaced route with neither an operationId nor a name
 invalidNamespacedRouteMissingName: {
-	appName: "bad-ns-route"
+	group: "badnsroute"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -171,7 +132,7 @@ invalidNamespacedRouteMissingName: {
 
 // version-level cluster route with invalid name prefix
 invalidClusterRouteBadName: {
-	appName: "bad-cluster-route"
+	group: "badclusterroute"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -192,7 +153,7 @@ invalidClusterRouteBadName: {
 
 // #CustomRoute.extensions keys must match ^x-(.+)$
 invalidExtensionKey: {
-	appName: "ext-app"
+	group: "extapp"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -216,7 +177,7 @@ invalidExtensionKey: {
 
 // #CustomRouteAuthz requires a resource if authz is present
 invalidRouteAuthzMissingResource: {
-	appName: "authz-app"
+	group: "authzapp"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -240,7 +201,7 @@ invalidRouteAuthzMissingResource: {
 
 // #CustomRouteAuthz.verb must be a kubernetes verb
 invalidRouteAuthzVerb: {
-	appName: "authz-app"
+	group: "authzapp"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -265,7 +226,7 @@ invalidRouteAuthzVerb: {
 
 // #AdditionalPrinterColumns requires name, type, and jsonPath
 invalidPrinterColumnMissingFields: {
-	appName: "printer-app"
+	group: "printerapp"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -281,13 +242,13 @@ invalidPrinterColumnMissingFields: {
 
 // Manifest with no versions (empty map triggers list.Sort on empty _allVersions)
 invalidEmptyVersions: {
-	appName: "no-versions"
+	group: "noversions"
 	versions: {}
 }
 
 // #Role.title must be non-empty (string & !="")
 invalidRoleEmptyTitle: {
-	appName: "role-app"
+	group: "roleapp"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -308,7 +269,7 @@ invalidRoleEmptyTitle: {
 
 // pluralName must match ^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z])$ if explicitly set
 invalidPluralName: {
-	appName: "plural-app"
+	group: "pluralapp"
 	versions: {
 		"v1": {
 			kinds: [{
@@ -322,7 +283,7 @@ invalidPluralName: {
 
 // #RoleKind.kind must be a plain kind name, not a subresource
 invalidRoleKindSubresource: {
-	appName: "role-app"
+	group: "roleapp"
 	versions: {
 		"v1": {
 			kinds: [{

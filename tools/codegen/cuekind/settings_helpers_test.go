@@ -1,10 +1,8 @@
 package cuekind
 
-// settingsKindCue is the minimal Settings kind an app plugin declares in the group named by its ID.
-const settingsKindCue = `{kind: "Settings", resource: "app", schema: spec: {}, health: endpoint: true}`
+const settingsVersionCue = `{schema: spec: {}, health: endpoint: true}`
+const settingsKindCue = `{resource: "app", versions: v1: ` + settingsVersionCue + `}`
 
-// settingsAPICue returns the apis map entry for the group named by the plugin ID, with the
-// Settings kind.
 func settingsAPICue(id string) string {
-	return `"` + id + `": {versions: v0alpha1: {}, kinds: Settings: versions: v0alpha1: ` + settingsKindCue + `}`
+	return `"` + id + `": {versions: v0alpha1: {}, kinds: Settings: {resource:"app", versions: v0alpha1: ` + settingsVersionCue + `}}`
 }

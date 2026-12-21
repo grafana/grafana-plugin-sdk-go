@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -49,7 +48,7 @@ func (p *Parser) PluginManifestParser() codegen.Parser[codegen.GroupDefinition] 
 }
 
 // PluginTypesParser reads a plugin root for resource-type generation only.
-// It validates the plugin ID but does not assert ownership of the declared groups.
+// Only the apis map is required. A supplied plugin ID must be valid.
 // Its output must not be used to emit a deployable PluginManifest.
 func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
@@ -58,23 +57,24 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 		}
 		var groups []codegen.GroupDefinition
 		for _, selector := range selectors {
-			document, apis, err := p.parsePluginManifest(selector)
+			_, apis, err := p.parsePluginManifest(selector)
 			if err != nil {
 				return nil, err
 			}
-			id, err := document.LookupPath(cue.MakePath(cue.Str("id"))).String()
-			if err != nil {
-				return nil, err
-			}
-			if err := sdkmanifest.ValidatePluginID(id); err != nil {
-				return nil, err
+			// Check the source before unification adds the required manifest fields.
+			if value := p.root.LookupPath(cue.MakePath(cue.Str(selector), cue.Str("id"))); value.Exists() {
+				id, err := value.String()
+				if err != nil {
+					return nil, err
+				}
+				if err := sdkmanifest.ValidatePluginID(id); err != nil {
+					return nil, err
+				}
 			}
 			for _, api := range apis {
-				props := api.Properties()
-				for name, h := range props.Hooks {
-					if err := errors.Join(manifestcheck.Scripts(h)...); err != nil {
-						return nil, fmt.Errorf("%s/%s: %w", props.FullGroup, name, err)
-					}
+				// Validate group hooks and conversion coverage without emitting schemas.
+				if _, err := jennies.BuildGroupDefinition(api, false); err != nil {
+					return nil, err
 				}
 			}
 			groups = append(groups, apis...)
@@ -137,18 +137,16 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 		if err != nil {
 			return cue.Value{}, nil, err
 		}
-		if !value.LookupPath(cue.MakePath(cue.Str("appName"))).Exists() {
-			name := strings.TrimSuffix(group, ".ext.grafana.app")
-			name = strings.TrimSuffix(name, ".grafana.app")
-			name = strings.ReplaceAll(name, ".", "-")
-			value = value.FillPath(cue.MakePath(cue.Str("appName")), name)
-		}
-		value = value.FillPath(cue.MakePath(cue.Str("groupOverride")), group)
+		name := strings.TrimSuffix(group, ".ext.grafana.app")
+		name = strings.TrimSuffix(name, ".grafana.app")
+		short := strings.NewReplacer(".", "", "-", "").Replace(name)
+		value = value.FillPath(cue.ParsePath("group"), short)
+		value = value.FillPath(cue.ParsePath("fullGroup"), group)
 		api, err := p.parseAPI(value)
 		if err != nil {
 			return cue.Value{}, nil, fmt.Errorf("plugin manifest %q API %q: %w", selector, group, err)
 		}
-		api.(*codegen.SimpleManifest).VersionRewrites = rewrites
+		api.VersionRewrites = rewrites
 		apis = append(apis, api)
 	}
 	// Keep existing short package paths where they are unique. A shared short

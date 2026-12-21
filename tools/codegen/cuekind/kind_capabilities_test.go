@@ -92,9 +92,9 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: capabilities: {
 
 func TestRejectMisplacedCapabilities(t *testing.T) {
 	for _, field := range []string{"storage: {}", "listKeys: false", "search: {}", "extensions: {}", "capabilities: {}"} {
-		source := strings.Replace(conversionPlugin, `kind: "Widget",`, `kind: "Widget", `+field+",", 1)
+		source := strings.Replace(conversionPlugin, `v1: {schema:`, `v1: {`+field+",schema:", 1)
 		_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
-		require.ErrorContains(t, err, "kinds.<Kind>.capabilities")
+		require.ErrorContains(t, err, "unexpected field")
 	}
 }
 

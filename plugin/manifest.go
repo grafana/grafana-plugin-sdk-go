@@ -148,39 +148,8 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkm
 }
 
 func readGroupDefinition(group map[string]any, options manifestLoadOptions) (sdkmanifest.GroupDefinition, error) {
-	for _, field := range []string{"apiVersion", "kind", "metadata", "spec", "status"} {
-		if _, exists := group[field]; exists {
-			return sdkmanifest.GroupDefinition{}, fmt.Errorf("unexpected %q: declare group and versions directly in spec.apis", field)
-		}
-	}
-	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
-		if _, exists := group[field]; exists {
-			return sdkmanifest.GroupDefinition{}, fmt.Errorf("GroupDefinition.%s is not supported; plugins use gRPC handlers", field)
-		}
-	}
-	for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
-		if _, exists := group[field]; exists {
-			return sdkmanifest.GroupDefinition{}, fmt.Errorf("move GroupDefinition.%s to the plugin root", field)
-		}
-	}
-	if _, old := group["embed"]; old {
-		return sdkmanifest.GroupDefinition{}, errors.New("move group embed to kinds.<Kind>.capabilities.embed")
-	}
-	if _, old := group["conversions"]; old {
-		return sdkmanifest.GroupDefinition{}, errors.New("move group conversions to their kind definitions")
-	}
-	versions, ok := group["versions"].([]any)
-	if !ok {
+	if _, ok := group["versions"].([]any); !ok {
 		return sdkmanifest.GroupDefinition{}, errors.New("versions must be an array")
-	}
-	for i, raw := range versions {
-		version, _ := raw.(map[string]any)
-		if _, old := version["kinds"]; old {
-			return sdkmanifest.GroupDefinition{}, fmt.Errorf("versions[%d].kinds is not supported; declare kinds.<Kind>.versions instead", i)
-		}
-		if _, exists := version["routes"]; exists {
-			return sdkmanifest.GroupDefinition{}, fmt.Errorf("versions[%d].routes is not supported in JSON; use openapi.paths and openapi.components", i)
-		}
 	}
 	if options.partial {
 		options.filterRawPaths(group)
@@ -190,7 +159,7 @@ func readGroupDefinition(group map[string]any, options manifestLoadOptions) (sdk
 		return sdkmanifest.GroupDefinition{}, err
 	}
 	var spec pluginv1alpha1.GroupDefinition
-	if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers); err != nil {
+	if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers, json.RejectUnknownMembers(true)); err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}
 	converted, err := spec.ToGroupDefinition()

@@ -3,6 +3,7 @@ package v1alpha1
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 )
 
 // UnmarshalJSONFrom rejects obsolete scope fields that could change a kind's scope.
@@ -20,7 +21,13 @@ func (r *ObjectConversion) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // UnmarshalJSONFrom rejects shared fields misplaced on version entries.
 func (k *VersionedKindDefinition) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	type plain VersionedKindDefinition
-	return json.UnmarshalDecode(dec, (*plain)(k), json.RejectUnknownMembers(true))
+	if err := json.UnmarshalDecode(dec, (*plain)(k), json.RejectUnknownMembers(true)); err != nil {
+		return err
+	}
+	if k.Schemas == nil {
+		return errors.New("kind version requires a schemas object")
+	}
+	return nil
 }
 
 // UnmarshalJSONFrom rejects version-specific fields in shared settings.

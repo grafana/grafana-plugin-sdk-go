@@ -21,7 +21,7 @@ import (
 
 const externalManifestCUE = `package test
 manifest: {
-    appName: "external"
+    group: "external"
     versions: {
         v1: {
             kinds: [{kind: "Widget", schema: spec: title: string}]
@@ -221,7 +221,7 @@ func TestExternalOpenAPIFileSelection(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			files := externalTestFiles(`package test
-manifest: {appName: "external", versions: v1: {kinds: [], ` + tt.setting + `}}`)
+manifest: {group: "external", versions: v1: {kinds: [], ` + tt.setting + `}}`)
 			for _, name := range tt.files {
 				files[name] = &fstest.MapFile{Data: []byte(externalOpenAPI)}
 			}
@@ -361,7 +361,7 @@ func TestManifestInlineOpenAPI(t *testing.T) {
 		t.Run(fmt.Sprintf("external=%t", external), func(t *testing.T) {
 			source := `package test
 manifest: {
- appName: "external"
+ group: "external"
  versions: v1: {
   kinds: [{kind: "Widget", clusterScoped: {}, schema: spec: title: string,
    routes: "/details": GET: {operationId: "getDetails", response: {value: string}}}]
@@ -411,7 +411,7 @@ manifest: {
 func TestOpenAPISharedParameters(t *testing.T) {
 	files := externalTestFiles(`package test
 manifest: {
- appName: "external"
+ group: "external"
  versions: v1: {
   kinds: []
   openapi: paths: "/query": {

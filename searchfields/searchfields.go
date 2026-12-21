@@ -69,10 +69,20 @@ var allowedTypes = map[string][]string{
 // type. It returns a joined error with one clear message per violation, or
 // nil when all capabilities are valid for the type.
 func Validate(fieldType string, capabilities []string) error {
+	switch fieldType {
+	case TypeString, TypeBoolean, TypeInt64, TypeDouble, TypeDate:
+	default:
+		return fmt.Errorf("unknown search field type %q", fieldType)
+	}
 	var violations []error
 	for _, c := range capabilities {
 		types, restricted := allowedTypes[c]
 		if !restricted {
+			switch c {
+			case CapabilityFilter, CapabilityRetrieve, CapabilityUnranked:
+			default:
+				violations = append(violations, fmt.Errorf("unknown search capability %q", c))
+			}
 			continue
 		}
 		if !slices.Contains(types, fieldType) {

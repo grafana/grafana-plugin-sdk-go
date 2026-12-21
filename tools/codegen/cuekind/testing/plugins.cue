@@ -1,31 +1,34 @@
 package testing
 
 // settingsAPI is the group named by an app plugin's ID, with the Settings kind every app
-// plugin declares. Its appName keeps its generated files apart from the plugin's other API.
+// plugin declares.
 settingsAPI: versions: v0alpha1: {}
+settingsAPI: kinds: Settings: resource: "app"
 settingsAPI: kinds: Settings: versions: v0alpha1: {
-	kind:     "Settings"
-	resource: "app"
 	schema: spec: {}
 	health: endpoint: true
 }
 
 testPlugin: {
-	id: "test-app"
-	apis: "testapp.ext.grafana.app": kinds: TestKind: hooks: conversions: default: engine: "plugin"
+	id: "test-settings-app"
+	apis: "testapp.ext.grafana.app": kinds: TestKind: hooks: {
+		conversions: default: engine: "plugin"
+		mutation: {operations: ["CREATE", "UPDATE"], default: engine: "plugin"}
+		validation: [{operations: ["CREATE", "UPDATE"], default: engine: "plugin"}]
+	}
 	server: true
 	apis: {
-		"test-app": settingsAPI & {appName: "test-settings"}
+		"test-settings-app": settingsAPI
 		"testapp.ext.grafana.app": (_pluginAPI & {input: testManifest}).output
 	}
 }
 
 customPlugin: {
-	id: "custom-app"
+	id: "custom-settings-app"
 	apis: "customapp.ext.grafana.app": kinds: CustomKind: hooks: conversions: default: engine: "plugin"
 	server: true
 	apis: {
-		"custom-app": settingsAPI & {appName: "custom-settings"}
+		"custom-settings-app": settingsAPI
 		"customapp.ext.grafana.app": (_pluginAPI & {input: customManifest}).output
 	}
 }
@@ -40,10 +43,18 @@ integrationPlugin: {
 _pluginAPI: {
 	input: _
 	output: {
-		for key, value in input if key != "versions" {(key): value}
+		for key, value in input if key != "versions" && key != "group" {(key): value}
 		for v, version in input.versions {
 			versions: (v): {for key, value in version if key != "kinds" {(key): value}}
-			for k in version.kinds {kinds: (k.kind): versions: (v): k}
+			for k in version.kinds {
+				kinds: (k.kind): {
+					if k.fixedNames != _|_ {fixedNames: k.fixedNames}
+					if k.namingStrategy != _|_ {namingStrategy: k.namingStrategy}
+					versions: (v): {
+						for key, value in k if key != "versions" && key != "kind" && key != "plural" && key != "fixedNames" && key != "namingStrategy" {(key): value}
+					}
+				}
+			}
 		}
 	}
 }

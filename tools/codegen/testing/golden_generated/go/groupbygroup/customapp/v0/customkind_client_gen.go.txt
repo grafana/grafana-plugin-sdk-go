@@ -1,4 +1,4 @@
-package v0_0
+package v0
 
 import (
 	"context"
@@ -14,12 +14,12 @@ type CustomKindClient struct {
 
 func NewCustomKindClient(client resource.Client) *CustomKindClient {
 	return &CustomKindClient{
-		client: resourceclient.NewTypedClient[*CustomKind, *CustomKindList](client, Kind()),
+		client: resourceclient.NewTypedClient[*CustomKind, *CustomKindList](client, CustomKindKind()),
 	}
 }
 
 func NewCustomKindClientFromRegistry(registry *resourceclient.ClientRegistry) (*CustomKindClient, error) {
-	c, err := registry.ClientFor(Kind())
+	c, err := registry.ClientFor(CustomKindKind())
 	if err != nil {
 		return nil, err
 	}
@@ -50,11 +50,11 @@ func (c *CustomKindClient) Patch(ctx context.Context, identifier resource.Identi
 	return c.client.Patch(ctx, identifier, req, opts)
 }
 
-func (c *CustomKindClient) UpdateStatus(ctx context.Context, identifier resource.Identifier, newStatus Status, opts resource.UpdateOptions) (*CustomKind, error) {
+func (c *CustomKindClient) UpdateStatus(ctx context.Context, identifier resource.Identifier, newStatus CustomKindStatus, opts resource.UpdateOptions) (*CustomKind, error) {
 	return c.client.Update(ctx, &CustomKind{
 		TypeMeta: metav1.TypeMeta{
-			Kind:       Kind().Kind(),
-			APIVersion: Kind().GroupVersion().Identifier(),
+			Kind:       CustomKindKind().Kind(),
+			APIVersion: CustomKindKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			ResourceVersion: opts.ResourceVersion,

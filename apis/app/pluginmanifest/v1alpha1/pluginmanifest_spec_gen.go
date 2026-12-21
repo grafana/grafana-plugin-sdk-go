@@ -95,8 +95,7 @@ type KindDefinition struct {
 	// Omission makes this kind namespaced.
 	ClusterScoped *ClusterScopedKind `json:"clusterScoped,omitempty"`
 	// folderScoped controls whether resources of this kind are scoped to folders.
-	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
-	// Defaults to true (folder-scoped).
+	// It defaults to true for namespaced kinds. Cluster-scoped kinds cannot enable it.
 	FolderScoped *bool `json:"folderScoped,omitempty"`
 	// Schemas and field mappings keyed by concrete API version.
 	Versions     map[string]VersionedKindDefinition `json:"versions"`
@@ -577,13 +576,14 @@ type NamingStrategy struct {
 	// mode is the strategy: "owner" names objects for their owner (user-<id>, team-<id> or namespace).
 	Mode string `json:"mode"`
 	// owner holds the settings of the "owner" strategy.
-	Owner *OwnerNamingStrategy `json:"owner,omitempty"`
+	Owner OwnerNamingStrategy `json:"owner"`
 }
 
 // NewNamingStrategy creates a new NamingStrategy object.
 func NewNamingStrategy() *NamingStrategy {
 	return &NamingStrategy{
-		Mode: "owner",
+		Mode:  "owner",
+		Owner: *NewOwnerNamingStrategy(),
 	}
 }
 

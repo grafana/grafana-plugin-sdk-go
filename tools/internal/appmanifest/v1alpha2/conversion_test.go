@@ -580,6 +580,10 @@ func TestNamingStrategyConversion(t *testing.T) {
 			var decoded AppManifestSpec
 			require.NoError(t, json.Unmarshal(encoded, &decoded))
 			roundTrip, err := decoded.ToManifestData()
+			if tc.name == "mode only" {
+				require.ErrorContains(t, err, "requires at least one owner")
+				return
+			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.strategy, roundTrip.Kinds["Foo"].NamingStrategy)
 		})
@@ -703,4 +707,13 @@ func TestRejectUnknownEmbeddingResource(t *testing.T) {
 	spec := AppManifestSpec{Embed: map[string]AppManifestResourceEmbed{"missing": {ReembedVersion: 1}}}
 	_, err := spec.ToManifestData()
 	require.ErrorContains(t, err, `unknown resource "missing"`)
+}
+
+func TestLegacyPreferredVersionSkipsUnserved(t *testing.T) {
+	spec := AppManifestSpec{Versions: []AppManifestManifestVersion{
+		{Name: "v1"}, {Name: "v2", Served: new(false)}, {Name: "v0", Rewrite: new("v1")},
+	}}
+	data, err := spec.ToManifestData()
+	require.NoError(t, err)
+	require.Equal(t, "v1", data.PreferredVersion)
 }

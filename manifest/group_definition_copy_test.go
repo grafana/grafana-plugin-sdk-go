@@ -10,7 +10,7 @@ import (
 )
 
 func TestManifestDataDeepCopy(t *testing.T) {
-	schema := &RawSchema{raw: map[string]any{"nested": map[string]any{"values": []any{"original", nil}}}}
+	schema := &RawSchema{"nested": map[string]any{"values": []any{"original", nil}}}
 	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {Schema: schema, Health: &Health{Details: schema}}}}},
 		Versions: []VersionDefinition{{
 			Name: "v1",
@@ -27,8 +27,8 @@ func TestManifestDataDeepCopy(t *testing.T) {
 	encoded, err := json.Marshal(copied)
 	require.NoError(t, err)
 	require.JSONEq(t, string(before), string(encoded))
-	copied.Kinds["Thing"].Versions["v1"].Schema.raw["nested"].(map[string]any)["values"].([]any)[0] = "changed"
-	copied.Kinds["Thing"].Versions["v1"].Health.Details.raw["new"] = true
+	copied.Kinds["Thing"].Versions["v1"].Schema.AsOpenAPI3SchemasMap()["nested"].(map[string]any)["values"].([]any)[0] = "changed"
+	copied.Kinds["Thing"].Versions["v1"].Health.Details.AsOpenAPI3SchemasMap()["new"] = true
 	copied.Versions[0].OpenAPI.Components.Responses["shared"].Ref.GetURL().Fragment = "changed"
 	after, err := json.Marshal(original)
 	require.NoError(t, err)

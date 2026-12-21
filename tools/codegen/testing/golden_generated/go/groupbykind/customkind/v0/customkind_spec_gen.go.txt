@@ -1,6 +1,6 @@
 // Code generated - EDITING IS FUTILE. DO NOT EDIT.
 
-package v0_0
+package v0
 
 // +k8s:openapi-gen=true
 type Spec struct {
@@ -15,5 +15,5 @@ func NewSpec() *Spec {
 
 // OpenAPIModelName returns the OpenAPI model name for Spec.
 func (Spec) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customkind.v0_0.Spec"
+	return "codegen-tests.pkg.generated.customkind.v0.Spec"
 }

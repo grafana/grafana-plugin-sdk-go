@@ -83,6 +83,12 @@ func TestAppSettingsValidation(t *testing.T) {
 		if tc.scope == "Cluster" {
 			k.ClusterScoped = &sdkmanifest.ClusterScopedKind{}
 		}
+		if tc.kind != "Settings" {
+			v := k.Versions["v1"]
+			schemas := v.Schema.AsOpenAPI3SchemasMap()
+			schemas[tc.kind] = schemas["Settings"]
+			delete(schemas, "Settings")
+		}
 		m.Kinds = map[string]sdkmanifest.KindDefinition{tc.kind: k}
 		_, err := Build(&m, "", BuildOptions{})
 		require.ErrorContains(t, err, "resource app must declare namespaced kind Settings")

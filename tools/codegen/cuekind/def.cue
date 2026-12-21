@@ -1,7 +1,6 @@
 package cuekind
 
 import (
-	"list"
 	"strings"
 	"struct"
 	"time"
@@ -134,10 +133,6 @@ SchemaWithOperatorState: Schema & {
 	operations: [string, ...string]
 	default?: #HookHandler
 	versions?: [string]: #HookHandler
-}
-
-#AdmissionCapability: {
-	operations: [...string]
 }
 
 // #CustomRouteParam is a parameter of a route, described as OpenAPI's parameter object describes it:
@@ -414,17 +409,8 @@ Kind: S={
 	scope?: _|_
 	namespaced?: _|_
 	userReadable?: _|_
-	// Only meaningful for namespaced kinds; for cluster-scoped kinds the field is ignored.
-	// Defaults to true (folder-scoped).
+	// Folder scope defaults to true for namespaced kinds.
 	folderScoped: bool | *true
-	// validation determines whether there is code-based validation for this kind.
-	validation: #AdmissionCapability | *{
-		operations: []
-	}
-	// mutation determines whether there is code-based mutation for this kind.
-	mutation: #AdmissionCapability | *{
-		operations: []
-	}
 	machineName:       strings.ToLower(strings.Replace(S.kind, "-", "_", -1))
 	pluralName:        =~"^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z])$" | *(S.kind + "s")
 	pluralMachineName: strings.ToLower(strings.Replace(S.pluralName, "-", "_", -1))
@@ -475,7 +461,7 @@ Kind: S={
 
 	// secure declares the keys used in the top-level secure value map.
 	// A key of "*" accepts any key, validated as an inline secure value.
-	secure?: [...{key: string, description?: string}]
+	secure?: [...close({key: string & strings.MinRunes(1), description?: string})]
 	schema: _
 	selectableFields: [...string]
 	// additionalPrinterColumns is a list of additional columns to be printed in kubectl output
@@ -624,6 +610,7 @@ Manifest: S={
 		resource?:      string
 		clusterScoped?: #ClusterScopedKind
 		folderScoped?:  bool
+		if clusterScoped != _|_ {folderScoped?: false}
 		fixedNames?: [...string]
 		namingStrategy?: #NamingStrategy
 		hooks?: #KindHooks
@@ -635,10 +622,9 @@ Manifest: S={
 			ui?: #KindUI
 		})
 	})
-	appName: =~"^([a-z][a-z0-9-]*[a-z0-9])$"
-	// appDisplayName is the display name of the app. Unlike the appName, it can contain any printable characters and will be shown in the UI.
-	appDisplayName: string | *S.appName
-	group:          strings.ToLower(strings.Replace(S.appName, "-", "", -1))
+	group:             string
+	fullGroup:         string
+	preferredVersion?: string & strings.MinRunes(1)
 	versions: {
 		[V=string]: {
 			name:          V
@@ -654,29 +640,6 @@ Manifest: S={
 			}]
 		} & Version
 	}
-	_allVersions: [for key, _ in S.versions {key}]
-	preferredVersion: string | *(list.Sort(S._allVersions, list.Descending)[0])
-
-	// groupOverride is used to override the auto-generated group of "<group>.ext.grafana.app"
-	// if present, this value is used for the full group instead.
-	// groupOverride must have at least two parts (i.e. 'foo.bar'), but can be longer.
-	// The length of fullGroup + kind name (for each kind) cannot exceed 62 characters
-	groupOverride?: =~"^([a-z][a-z0-9-.]{0,61}[a-z0-9])$"
-
-	// _computedGroups is a list of groups computed from information in the plugin trait.
-	// The first element is always the "most correct" one to use.
-	// This field could be inlined into `group`, but is separate for clarity.
-	_computedGroups: [
-		if S.groupOverride != _|_ {
-			strings.ToLower(S.groupOverride)
-		},
-		strings.ToLower(strings.Replace(S.group, "_", "-", -1)) + ".ext.grafana.app",
-	]
-
-	// fullGroup is used as the API group name in the GVK.
-	// It is computed from information in the plugin trait, using plugin.id unless groupName is specified.
-	// The length of the computed group + the length of the name (plus 1) cannot exceed 63 characters.
-	fullGroup: _computedGroups[0] & =~"^([a-z][a-z0-9-.]{0,61}[a-z0-9])$"
 }
 
 // PluginManifest is the authoring model. The generator adds the versioned wire

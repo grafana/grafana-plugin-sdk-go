@@ -2,9 +2,7 @@ package kinds
 
 import "strings"
 
-pluginManifestDefinitionAPI: {
-	appName:       "plugin-manifest"
-	groupOverride: "app.grafana.app"
+plugin: apis: "app.grafana.app": {
 	versions: v1alpha1: {
 		codegen: ts: enabled: false
 	}
@@ -79,10 +77,4 @@ pluginManifest: {
 			// TODO, this could have permissions declared that are different than the server required permissions
 		}
 	}
-}
-
-pluginManifestDefinition: {
-	id:     "grafana-sdk-app"
-	server: false
-	apis: {"app.grafana.app": pluginManifestDefinitionAPI}
 }

@@ -315,7 +315,6 @@ func TestPluginManifest_RoleKinds(t *testing.T) {
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				plugin: { id: "roles-app", server: false
  apis: "roles.ext.grafana.app": {versions: v1: {}, kinds: Foo: versions: v1: {
-						kind: "Foo"
 						schema: spec: title: string
 						routes: {
 							"/reconcile": POST: {operationId: "createReconcile", request: {}, response: {}}
@@ -394,7 +393,7 @@ func TestManifestGoGenerator(t *testing.T) {
 		}).Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
-		// 3 -> manifest, client v0_0, client v1_0
+		// 3 -> manifest, client v0, client v1
 		assert.Len(t, files, 3)
 		// Check content against the golden files
 		for _, file := range files {
@@ -483,6 +482,7 @@ func compareToGolden(t *testing.T, files codejen.Files, pathPrefix string) {
 	for _, f := range files {
 		goldenPath := filepath.Join(ReferenceOutputDirectory, pathPrefix, f.RelativePath+".txt")
 		if os.Getenv("UPDATE_INTEGRATION_GOLDEN") == "1" {
+			require.NoError(t, os.MkdirAll(filepath.Dir(goldenPath), 0750))
 			require.NoError(t, os.WriteFile(goldenPath, f.Data, 0600))
 		}
 		// Check if there's a golden generated file to compare against

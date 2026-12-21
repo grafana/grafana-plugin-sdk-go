@@ -71,6 +71,9 @@ func (m *GroupDefinition) Validate() error {
 		namespacedRoutes := make(map[string]struct{})
 		clusterRoutes := make(map[string]struct{})
 		if version.Name == m.PreferredVersion {
+			if !version.Served {
+				errs = multierror.Append(errs, fmt.Errorf("preferred version %q must be served", version.Name))
+			}
 			hasPreferredVersion = true
 		}
 		for _, name := range m.KindNamesForVersion(version.Name) {
@@ -307,6 +310,9 @@ func (m *GroupDefinition) validateKindDefinitions() error {
 			return fmt.Errorf("empty kind name")
 		}
 		kind := m.Kinds[name]
+		if err := kind.validateSettings(); err != nil {
+			return fmt.Errorf("kind %q: %w", name, err)
+		}
 		versions := make(map[string]bool, len(kind.Versions))
 		for _, version := range slices.Sorted(maps.Keys(kind.Versions)) {
 			seen, ok := resources[version]
@@ -318,6 +324,9 @@ func (m *GroupDefinition) validateKindDefinitions() error {
 					return fmt.Errorf("duplicate resource %q for kinds %s and %s in %s", resource, other, name, version)
 				}
 				seen[resource] = name
+			}
+			if err := kind.Versions[version].validate(name); err != nil {
+				return fmt.Errorf("kind %q version %q: %w", name, version, err)
 			}
 			versions[version] = true
 		}

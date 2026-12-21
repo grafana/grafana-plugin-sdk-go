@@ -43,9 +43,9 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 
 func TestGroupAccessMustBePromoted(t *testing.T) {
 	for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
-		raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"appName":"sample-app","group":"sample-app","versions":[],"` + field + `":{}}]}}`
+		raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":{}}]}}`
 		_, err := ReadPluginManifest(strings.NewReader(raw))
-		require.ErrorContains(t, err, "move GroupDefinition."+field)
+		require.ErrorContains(t, err, field)
 	}
 }
 
@@ -72,9 +72,9 @@ func TestManifestRejectsOldPolicyFields(t *testing.T) {
 func TestManifestRejectsOperatorMetadata(t *testing.T) {
 	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
 		t.Run(field, func(t *testing.T) {
-			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"appName":"sample-app","group":"sample-app","versions":[],"` + field + `":null}]}}`
+			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":null}]}}`
 			m, err := ReadPluginManifest(strings.NewReader(raw))
-			require.ErrorContains(t, err, "GroupDefinition."+field+" is not supported")
+			require.ErrorContains(t, err, field)
 			require.Equal(t, manifest.PluginManifest{}, m)
 		})
 	}

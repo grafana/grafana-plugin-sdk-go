@@ -11,7 +11,7 @@ import (
 )
 
 func partialDocument(paths string) string {
-	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"appName":"example-app","group":"example-app","kinds":{` + settingsKindJSON + `},"versions":[{"name":"v1","served":true,"openapi":{"paths":` + paths + `}}]}]}}`
+	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"group":"example-app","kinds":{` + settingsKindJSON + `},"versions":[{"name":"v1","served":true,"openapi":{"paths":` + paths + `}}]}]}}`
 }
 
 func TestPartialManifestRoutes(t *testing.T) {
@@ -104,6 +104,6 @@ func TestPartialModernPathsDoNotReviveLegacy(t *testing.T) {
 	data, err := json.Marshal(raw)
 	require.NoError(t, err)
 	m, err := ReadPluginManifest(strings.NewReader(string(data)), WithPartialRoutes(func(ManifestRouteProblem) {}))
-	require.ErrorContains(t, err, "routes is not supported in JSON")
+	require.ErrorContains(t, err, "routes")
 	require.Empty(t, m.APIs)
 }

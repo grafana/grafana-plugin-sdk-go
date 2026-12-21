@@ -11,19 +11,9 @@ func (m GroupDefinition) DeepCopy() GroupDefinition {
 	return copyManifestValue(reflect.ValueOf(m)).Interface().(GroupDefinition)
 }
 
-var (
-	rawSchemaType  = reflect.TypeFor[RawSchema]()
-	openAPIRefType = reflect.TypeFor[spec.Ref]()
-)
+var openAPIRefType = reflect.TypeFor[spec.Ref]()
 
 func copyManifestValue(src reflect.Value) reflect.Value {
-	if src.Type() == rawSchemaType {
-		schema := src.Interface().(RawSchema)
-		if schema.raw != nil {
-			schema.raw = copyManifestValue(reflect.ValueOf(schema.raw)).Interface().(map[string]any)
-		}
-		return reflect.ValueOf(schema)
-	}
 	if src.Type() == openAPIRefType {
 		ref := src.Interface().(spec.Ref)
 		return reflect.ValueOf(spec.MustCreateRef(ref.String()))

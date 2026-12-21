@@ -22,7 +22,7 @@ package kinds
 
 #VersionDefinition: {
 	// Name is the version name string, such as "v1" or "v1alpha1"
-	name: string
+	name: =~"^v(0|[1-9][0-9]*)((alpha|beta)(0|[1-9][0-9]*))?$"
 	// Rewrite declares an identical version. Runtime rewriting is not yet supported.
 	rewrite?: string
 	// Served dictates whether this version is served by the API server.

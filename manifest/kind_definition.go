@@ -1,6 +1,8 @@
 package manifest
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 
 	sdkresource "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -18,7 +20,7 @@ type KindDefinition struct {
 	ClusterScoped *ClusterScopedKind
 
 	// FolderScoped declares whether resources of this kind are scoped to folders.
-	// It is only meaningful for namespaced kinds and is ignored for cluster-scoped kinds.
+	// It is only meaningful for namespaced kinds and cannot be enabled for cluster-scoped kinds.
 	// A nil value defaults to true (folder-scoped). Set it to a pointer to false to opt out
 	// of folder support.
 	FolderScoped *bool
@@ -74,4 +76,28 @@ type OwnerNamingStrategy struct {
 // HasFixedName reports whether name is one of the kind's fixed names.
 func (m KindDefinition) HasFixedName(name string) bool {
 	return slices.Contains(m.FixedNames, name)
+}
+
+func (k KindDefinition) validateSettings() error {
+	if k.ClusterScoped != nil && k.FolderScoped != nil && *k.FolderScoped {
+		return errors.New("clusterScoped and folderScoped cannot both be enabled")
+	}
+	strategy := k.NamingStrategy
+	if strategy == nil {
+		return nil
+	}
+	if strategy.Mode != NamingStrategyModeOwner {
+		return fmt.Errorf("unknown naming strategy %q", strategy.Mode)
+	}
+	if strategy.Owner == nil || len(strategy.Owner.Owners) == 0 {
+		return errors.New("owner naming strategy requires at least one owner")
+	}
+	for _, owner := range strategy.Owner.Owners {
+		switch owner {
+		case sdkresource.UserResourceOwner, sdkresource.TeamResourceOwner, sdkresource.NamespaceResourceOwner:
+		default:
+			return fmt.Errorf("unknown owner %q", owner)
+		}
+	}
+	return nil
 }

@@ -55,7 +55,7 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						declaration = fmt.Sprintf(declaration, tc.value)
 					}
 					c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest: {
-						appName: "proxy-app"
+						group: "proxyapp"
 						versions: v1: {%s}
 					}`, declaration))
 					parser, err := NewParser(c, false)

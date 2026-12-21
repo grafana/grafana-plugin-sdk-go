@@ -102,7 +102,6 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := &codegen.SimpleManifest{
-				AppName:      "test",
 				FullGroup:    "test.grafana.app",
 				Capabilities: tt.embed,
 				Hooks:        map[string]sdkmanifest.KindHooks{"Foo": {Conversions: []sdkmanifest.ObjectConversion{{Engine: "plugin"}}}},
@@ -161,7 +160,7 @@ func TestBuildManifestData_ValidateRoutes(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := &codegen.SimpleManifest{
-				AppName: "test", FullGroup: "test.grafana.app",
+				FullGroup: "test.grafana.app",
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
@@ -196,7 +195,7 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 			op := &spec3.Operation{}
 			op.AddExtension(routes.ExtensionLongRunning, tt.value)
 			manifest := &codegen.SimpleManifest{
-				AppName: "test", FullGroup: "test.grafana.app",
+				FullGroup: "test.grafana.app",
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
@@ -219,7 +218,7 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 func TestBuildManifestData_RejectsReservedKindRoutes(t *testing.T) {
 	schema := cuecontext.New().CompileString("{}")
 	manifest := &codegen.SimpleManifest{
-		AppName: "test", FullGroup: "test.grafana.app",
+		FullGroup: "test.grafana.app",
 		AllVersions: map[string]*codegen.SimpleVersion{
 			"v1": {
 				VersionProperties: codegen.VersionProperties{Name: "v1"},

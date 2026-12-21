@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
+	kversion "k8s.io/apimachinery/pkg/version"
 	"k8s.io/kube-openapi/pkg/spec3"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
@@ -29,9 +29,6 @@ func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, erro
 	}
 	for name, kind := range s.Kinds {
 		d := sdkmanifest.KindDefinition{Plural: kind.Plural, Resource: kind.Resource}
-		if d.Resource == "" {
-			d.Resource = strings.ToLower(d.Plural)
-		}
 		if hooks := kind.Hooks; hooks != nil {
 			if hooks.Mutation != nil {
 				d.Hooks.Mutation = new(admissionToSDK(*hooks.Mutation))
@@ -138,19 +135,12 @@ func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, erro
 					}
 				}
 			}
-			// Schema
-			if kind.Schemas != nil {
-				toParse := make(map[string]any)
-				maps.Copy(toParse, kind.Schemas)
-				if _, ok := toParse[name]; !ok && len(toParse) > 0 {
-					return sdkmanifest.GroupDefinition{}, fmt.Errorf("schemas for %v must contain an entry named '%v'", name, name)
-				}
-
-				var err error
-				k.Schema, err = sdkmanifest.RawSchemaFromMap(toParse, name)
+			if len(kind.Schemas) > 0 {
+				schema, err := sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(kind.Schemas)), name)
 				if err != nil {
-					return sdkmanifest.GroupDefinition{}, err
+					return sdkmanifest.GroupDefinition{}, fmt.Errorf("%s/%s: %w", name, version, err)
 				}
+				k.Schema = schema
 			}
 			// Routes
 			if len(kind.Routes) > 0 {
@@ -205,8 +195,12 @@ func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, erro
 	}
 	if s.PreferredVersion != nil {
 		data.PreferredVersion = *s.PreferredVersion
-	} else if len(s.Versions) > 0 {
-		data.PreferredVersion = s.Versions[len(s.Versions)-1].Name
+	} else {
+		for _, v := range data.Versions {
+			if v.Served && (data.PreferredVersion == "" || kversion.CompareKubeAwareVersionStrings(v.Name, data.PreferredVersion) > 0) {
+				data.PreferredVersion = v.Name
+			}
+		}
 	}
 	return data, data.Validate()
 }
@@ -265,7 +259,8 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefini
 					k.Health.Details = &details
 				}
 			}
-			if kind.Schema != nil {
+			k.Schemas = RawSchema{}
+			if kind.Schema != nil && *kind.Schema != nil {
 				k.Schemas = kind.Schema.AsOpenAPI3SchemasMap()
 			}
 			if len(kind.AdditionalPrinterColumns) > 0 {
@@ -387,14 +382,12 @@ func namingStrategyToGroupDefinition(in *NamingStrategy) *sdkmanifest.NamingStra
 		return nil
 	}
 	out := &sdkmanifest.NamingStrategy{Mode: in.Mode}
-	if in.Owner != nil {
-		out.Owner = &sdkmanifest.OwnerNamingStrategy{
-			Owners:        make([]resource.Owner, 0, len(in.Owner.Owners)),
-			AllowOrgAdmin: in.Owner.AllowOrgAdmin != nil && *in.Owner.AllowOrgAdmin,
-		}
-		for _, owner := range in.Owner.Owners {
-			out.Owner.Owners = append(out.Owner.Owners, resource.Owner(owner))
-		}
+	out.Owner = &sdkmanifest.OwnerNamingStrategy{
+		Owners:        make([]resource.Owner, 0, len(in.Owner.Owners)),
+		AllowOrgAdmin: in.Owner.AllowOrgAdmin != nil && *in.Owner.AllowOrgAdmin,
+	}
+	for _, owner := range in.Owner.Owners {
+		out.Owner.Owners = append(out.Owner.Owners, resource.Owner(owner))
 	}
 	return out
 }
@@ -405,7 +398,7 @@ func namingStrategyFromGroupDefinition(in *sdkmanifest.NamingStrategy) *NamingSt
 	}
 	out := &NamingStrategy{Mode: in.Mode}
 	if in.Owner != nil {
-		out.Owner = &OwnerNamingStrategy{
+		out.Owner = OwnerNamingStrategy{
 			Owners: make([]OwnerNamingStrategyOwners, 0, len(in.Owner.Owners)),
 		}
 		for _, owner := range in.Owner.Owners {

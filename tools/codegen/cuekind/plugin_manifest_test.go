@@ -192,7 +192,7 @@ func TestInvalidVersionRewrite(t *testing.T) {
 
 func TestPluginAPISharedPrefix(t *testing.T) {
 	p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
-  "sample-app": {versions: v1: {}, kinds: Settings: versions: v1: `+settingsKindCue+`}
+  "sample-app": {versions: v1: {}, kinds: Settings: `+settingsKindCue+`}
   "sample.extra.ext.grafana.app": {versions: v1: {}}
   "sample.more.ext.grafana.app": {versions: v1: {}}
  }}`)
@@ -210,8 +210,8 @@ func TestPluginAPISharedPrefix(t *testing.T) {
 
 func TestPluginManifestFieldOrder(t *testing.T) {
 	for _, fields := range []string{
-		`id: "sample-app", title: "Example", apis: {"sample-app": {versions: v1: {}, kinds: Settings: versions: v1: ` + settingsKindCue + `}}, server: true, runnable: [{description: "Watch", target: "watcher"}]`,
-		`runnable: [{description: "Watch", target: "watcher"}], server: true, apis: {"sample-app": {versions: v1: {}, kinds: Settings: versions: v1: ` + settingsKindCue + `}}, title: "Example", id: "sample-app"`,
+		`id: "sample-app", title: "Example", apis: {"sample-app": {versions: v1: {}, kinds: Settings: ` + settingsKindCue + `}}, server: true, runnable: [{description: "Watch", target: "watcher"}]`,
+		`runnable: [{description: "Watch", target: "watcher"}], server: true, apis: {"sample-app": {versions: v1: {}, kinds: Settings: ` + settingsKindCue + `}}, title: "Example", id: "sample-app"`,
 	} {
 		p := pluginParser(t, "plugin: {"+fields+"}")
 		raw, err := p.PluginManifestJSON("plugin", true)
@@ -262,15 +262,17 @@ func TestDataSourceKindConstraints(t *testing.T) {
 		{name: "other kind unaffected", kind: "Widget", fields: `pluralName: "Sources", resource: "sources", clusterScoped: {}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			versionFields := ""
 			if tc.kind == "DataSource" {
-				tc.fields += `, health: {}`
+				versionFields = `, health: {}`
 				if tc.name != "wrong resource" {
-					tc.fields += `, query: {}`
+					versionFields += `, query: {}`
 				}
 			}
 			p := pluginParser(t, `plugin: {
 				id: "sample-app", server: true,
-				apis: {"sample-app": {versions: v1: {}, kinds: {"`+tc.kind+`": versions: v1: {schema: spec: {}, `+strings.Trim(tc.fields, ", ")+`}, Settings: versions: v1: `+settingsKindCue+`}}}
+				apis: {"sample-app": {versions: v1: {}, kinds: {"`+tc.kind+`": {`+tc.fields+`
+ versions: v1: {schema: spec: {}`+versionFields+`}}, Settings: `+settingsKindCue+`}}}
 			}`)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			if tc.wantError != "" {
@@ -295,14 +297,13 @@ func TestDataSourceKindConstraints(t *testing.T) {
 
 func TestSettingsAndDataSourceRequiredCapabilities(t *testing.T) {
 	for _, tc := range []struct {
-		name, kind, resource, fields, wantError string
+		name, kind, resource, shared, fields, wantError string
 	}{
 		{name: "settings default namespace", kind: "Settings", resource: "app", fields: `health: {}`},
-		{name: "settings default namespace", kind: "Settings", resource: "app", fields: `health: {}`},
-		{name: "settings cluster scope", kind: "Settings", resource: "app", fields: `clusterScoped: {}, health: {}`, wantError: "Settings with resource app must be namespaced"},
+		{name: "settings cluster scope", kind: "Settings", resource: "app", shared: `clusterScoped: {},`, fields: `health: {}`, wantError: "Settings with resource app must be namespaced"},
 		{name: "settings missing health", kind: "Settings", resource: "app", wantError: "health: field is required"},
 		{name: "settings disabled health", kind: "Settings", resource: "app", fields: `health: {endpoint: false}`, wantError: "health.endpoint"},
-		{name: "other settings resource", kind: "Settings", resource: "settings", fields: `clusterScoped: {}`},
+		{name: "other settings resource", kind: "Settings", resource: "settings", shared: `clusterScoped: {},`},
 		{name: "datasource missing health", kind: "DataSource", resource: "datasources", fields: `query: {}`, wantError: "health: field is required"},
 		{name: "datasource missing query", kind: "DataSource", resource: "datasources", fields: `health: {}`, wantError: "query: field is required"},
 		{name: "datasource disabled health", kind: "DataSource", resource: "datasources", fields: `health: {endpoint: false}, query: {}`, wantError: "health.endpoint"},
@@ -310,10 +311,10 @@ func TestSettingsAndDataSourceRequiredCapabilities(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// The app/Settings case is the plugin's own Settings kind. Other kinds go in an
 			// external group, beside the Settings kind every app plugin declares.
-			kind := `{kind: "` + tc.kind + `", resource: "` + tc.resource + `", schema: spec: {}, ` + tc.fields + `}`
-			apis := `"sample-app": {versions: v1: {}, kinds: "` + tc.kind + `": versions: v1: ` + kind + `}`
+			kind := `{resource: "` + tc.resource + `", ` + tc.shared + `versions:v1:{schema: spec: {}, ` + tc.fields + `}}`
+			apis := `"sample-app": {versions: v1: {}, kinds: "` + tc.kind + `": ` + kind + `}`
 			if tc.kind != "Settings" || tc.resource != "app" {
-				apis = `"sample.ext.grafana.app": {versions: v1: {}, kinds: "` + tc.kind + `": versions: v1: ` + kind + `}, ` + settingsAPICue("sample-app")
+				apis = `"sample.ext.grafana.app": {versions: v1: {}, kinds: "` + tc.kind + `": ` + kind + `}, ` + settingsAPICue("sample-app")
 			}
 			p := pluginParser(t, `plugin: {
 				id: "sample-app", server: true,
@@ -338,7 +339,7 @@ func TestPluginManifestRejectsConversionWebhookProps(t *testing.T) {
 		}}}
 	}`)
 	raw, err := p.PluginManifestJSON("plugin", true)
-	require.ErrorContains(t, err, "conversionWebhookProps is not supported; conversion uses the plugin gRPC handler")
+	require.ErrorContains(t, err, "conversionWebhookProps")
 	require.Empty(t, raw)
 }
 
@@ -357,7 +358,7 @@ func TestSpecMetadataIsReserved(t *testing.T) {
 		p := pluginParser(t, `plugin: {
 			id: "sample-app", server: true,
 			apis: "sample-app": {versions: v1: {}, kinds: {Widget: versions: v1: { schema: spec: {`+field+`}
-			}, Settings: versions: v1: `+settingsKindCue+`}}
+			}, Settings: `+settingsKindCue+`}}
 		}`)
 		_, err := p.PluginManifestParser().Parse()
 		require.ErrorContains(t, err, "spec.metadata is not allowed")
@@ -457,5 +458,81 @@ func TestPluginRequiresVersions(t *testing.T) {
 		source := strings.Replace(samplePlugin, "versions: v1: {}", tc.group, 1)
 		_, err := pluginParser(t, source).PluginTypesParser().Parse()
 		require.ErrorContains(t, err, tc.want)
+	}
+}
+
+func TestStrictPluginAPIFields(t *testing.T) {
+	for _, field := range []string{
+		`appName:"old"`,
+		`appDisplayName:"old"`,
+		`groupOverride:"sample.ext.grafana.app"`,
+		`hooks:{}`,
+		`conversions:[{engine:"plugin"}]`,
+		`unknown:true`,
+		`versions: v1: {typo:true}`,
+		`versions: next: {}`,
+		`kinds: Widget: versions:v1:{schema:spec:{},hooks:{}}`,
+		`kinds: Widget: versions:v1:{schema:spec:{},mutation:{}}`,
+		`kinds: Widget: versions:v1:{schema:spec:{},kind:"Widget"}`,
+		`kinds: Widget:{clusterScoped:{},folderScoped:true,versions:v1:schema:spec:{}}`,
+	} {
+		t.Run(field, func(t *testing.T) {
+			p := pluginParser(t, samplePlugin+`
+plugin: apis: "sample.ext.grafana.app": {`+field+`}`)
+			_, err := p.PluginManifestJSON("plugin", true)
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestPreferredVersion(t *testing.T) {
+	for _, tc := range []struct{ decl, want string }{
+		{`versions:{v10:{},v2:{}}`, "v10"},
+		{`versions:{v10:{served:false},v2:{}}`, "v2"},
+		{`versions:{v0:{served:false}}`, ""},
+		{`versions:{v1alpha1:{},v1:{},v2beta1:{}}`, "v1"},
+		{`versions:{v1beta2:{},v1beta10:{},v2alpha1:{},v3:rewrite:v1beta2}`, "v1beta10"},
+		{`versions:{v1:{},v2:{}}, preferredVersion:"v1"`, "v1"},
+	} {
+		p := pluginParser(t, `plugin:{id:"test-datasource",server:false,apis:"test-datasource":{`+tc.decl+`}}`)
+		b, err := p.PluginManifestJSON("plugin", true)
+		require.NoError(t, err)
+		doc, err := plugin.ReadPluginManifest(bytes.NewReader(b))
+		require.NoError(t, err)
+		require.Equal(t, tc.want, doc.APIs[0].PreferredVersion)
+	}
+}
+
+func TestTypesOnlyPluginIdentity(t *testing.T) {
+	const api = `plugin: apis: "app.grafana.app": versions: v1: {}`
+	p := pluginParser(t, api+`
+plugin: {id: "invalid", server:false}`)
+	_, err := p.PluginTypesParser().Parse()
+	require.Error(t, err)
+
+	p = pluginParser(t, api+`
+plugin: {id: "example-datasource", server:false}`)
+	_, err = p.PluginTypesParser().Parse()
+	require.NoError(t, err)
+	_, err = p.PluginManifestParser().Parse()
+	require.ErrorContains(t, err, "must match plugin ID")
+}
+
+func TestInvalidGroupVersions(t *testing.T) {
+	for _, tc := range []struct{ decl, want string }{
+		{`versions:v01:{}`, "invalid API version"},
+		{`versions:{v1:{},v00:rewrite:v1}`, "invalid API version"},
+		{`versions:v1alpha01:{}`, "invalid API version"},
+		{`versions:v2beta00:{}`, "invalid API version"},
+		{`versions:{v1:{},v2:{served:false}},preferredVersion:"v2"`, "must be served"},
+		{`versions:v1:{},kinds:Widget:versions:v1:{schema:spec:{},secure:[{key:"token",typo:true}]}`, "typo"},
+	} {
+		t.Run(tc.decl, func(t *testing.T) {
+			p := pluginParser(t, `plugin:{id:"test-datasource",server:false,apis:"test-datasource":{`+tc.decl+`}}`)
+			_, err := p.PluginTypesParser().Parse()
+			require.ErrorContains(t, err, tc.want)
+			_, err = p.PluginManifestJSON("plugin", true)
+			require.ErrorContains(t, err, tc.want)
+		})
 	}
 }

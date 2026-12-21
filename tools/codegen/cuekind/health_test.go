@@ -11,7 +11,7 @@ import (
 
 func TestHealthCheckDetailsGeneration(t *testing.T) {
 	c := testingCue(t)
-	c.Root = c.Root.Context().CompileString(`manifest: {appName:"health",versions:v1:kinds:[{
+	c.Root = c.Root.Context().CompileString(`manifest: {group: "health",versions:v1:kinds:[{
   kind:"DataSource",resource:"datasources",query:{},schema:spec:{},
   health:details:{application:string, features:{rulerApiEnabled:bool}}
  }]}`)
@@ -57,7 +57,7 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			if !endpoint {
 				config = "{endpoint:false}"
 			}
-			c.Root = c.Root.Context().CompileString(`manifest:{appName:"health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string},health:` + config + `}]}`)
+			c.Root = c.Root.Context().CompileString(`manifest:{group: "health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string},health:` + config + `}]}`)
 			parser, err := NewParser(c, false)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
@@ -94,7 +94,7 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 				if kind.name == "DataSource" {
 					query = ",query:{}"
 				}
-				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{appName:"health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{}%s}]}`, kind.name, kind.resource, config+query))
+				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{group: "health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{}%s}]}`, kind.name, kind.resource, config+query))
 				parser, err := NewParser(c, false)
 				require.NoError(t, err)
 				manifest, err := parser.ParseManifest("manifest")
@@ -113,7 +113,7 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 
 func TestOrdinaryKindMayOmitHealth(t *testing.T) {
 	c := testingCue(t)
-	c.Root = c.Root.Context().CompileString(`manifest:{appName:"health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string}}]}`)
+	c.Root = c.Root.Context().CompileString(`manifest:{group: "health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string}}]}`)
 	parser, err := NewParser(c, false)
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")

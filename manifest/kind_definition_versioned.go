@@ -1,7 +1,12 @@
 package manifest
 
 import (
+	"fmt"
+	"strings"
+
 	"k8s.io/kube-openapi/pkg/spec3"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/searchfields"
 )
 
 // VersionedKindDefinition describes the schema and field mappings of a kind in one version.
@@ -106,4 +111,36 @@ type SearchField struct {
 	EmitZeroIfAbsent bool
 	// Description is a human readable description of the field.
 	Description string
+}
+
+func (k VersionedKindDefinition) validate(name string) error {
+	if k.Schema != nil {
+		if err := k.Schema.validate(name); err != nil {
+			return err
+		}
+	}
+	if k.Health != nil && k.Health.Details != nil {
+		if err := k.Health.Details.validate("HealthCheckDetails"); err != nil {
+			return fmt.Errorf("health details: %w", err)
+		}
+	}
+	keys := make(map[string]bool, len(k.SecureValues))
+	for _, v := range k.SecureValues {
+		if strings.TrimSpace(v.Key) == "" {
+			return fmt.Errorf("secure value requires a key")
+		}
+		if keys[v.Key] {
+			return fmt.Errorf("duplicate secure key %q", v.Key)
+		}
+		keys[v.Key] = true
+	}
+	for _, field := range k.SearchFields {
+		if strings.TrimSpace(field.Name) == "" {
+			return fmt.Errorf("search field requires a name")
+		}
+		if err := searchfields.Validate(field.Type, field.Capabilities); err != nil {
+			return fmt.Errorf("search field %q: %w", field.Name, err)
+		}
+	}
+	return nil
 }
