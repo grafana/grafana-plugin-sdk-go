@@ -36,7 +36,7 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `GetInto`, `CreateInto`, `UpdateInto`, `PatchInto` and `ListInto` on `resource.Client` and `*resourceclient.Client` | Use `Get`, `Create`, `Update`, `Patch` and `List` without a destination. Use the returned object or list. `UpdateObject` returns the fresh server response. | pending |
+| `GetInto`, `CreateInto`, `UpdateInto`, `PatchInto` and `ListInto` on `resource.Client` and `*resourceclient.Client` | Use `Get`, `Create`, `Update`, `Patch` and `List` without a destination. Use the returned object or list. `UpdateObject` returns the fresh server response. | `4f72aa22` |
 | Custom routes with Go names that hide client methods or embedded fields | Give the route a distinct `operationId` and regenerate. For example, use `describeWidget` instead of `get` on a kind client. | `46f10628` |
 | `backend.StatusResult` | Use `pluginproto.StatusResult` and `resource.StatusResult(err)` or `resource.StatusError(result)`. Handler failures now carry their source in gRPC status details. An admission handler returning `Unimplemented` reports a failure. Only a missing service defaults to allow. | `5e734667` |
 | `plugin.LoadPluginManifest`, `ReadPluginManifest` and `WritePluginManifest` | Import `manifest/manifestio` and use `manifestio.Load(path)`, `Read(reader)` and `Write(writer, manifest)`. Move load options to `manifestio` and use `Option` and `RouteProblem`. | `d65dd1a7` |
