@@ -575,8 +575,7 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 					}
 				}
 			}
-			// Routes
-			if vk.Routes != nil {
+			if len(version.OpenAPI.Paths) == 0 && vk.Routes != nil {
 				routes, err := manifestutil.PathsToMap(vk.Routes)
 				if err != nil {
 					return nil, err
@@ -584,6 +583,15 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 				k.Routes = routes
 			}
 			ver.Kinds = append(ver.Kinds, k)
+		}
+		// Legacy readers ignore kind routes when the version has OpenAPI paths.
+		// Publish all routes together in that case, leaving the native group intact.
+		if len(version.OpenAPI.Paths) > 0 {
+			paths, err := version.ResolvedPaths(data.Kinds)
+			if err != nil {
+				return nil, err
+			}
+			version.OpenAPI.Paths = paths
 		}
 		if !version.OpenAPI.IsZero() {
 			raw, err := json.Marshal(version.OpenAPI, jsonv1.DefaultOptionsV1())

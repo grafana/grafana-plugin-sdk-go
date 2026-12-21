@@ -86,6 +86,37 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 	require.Equal(t, "Watch things", properties.Runnables[0].Description)
 }
 
+func TestMixedRoutesSurviveAppManifestRoundTrip(t *testing.T) {
+	original := migrationManifest()
+	group := &original.APIs[0]
+	group.Versions[0].OpenAPI.Paths = map[string]spec3.PathProps{
+		"/hello": {Get: &spec3.Operation{OperationId: "hello"}},
+	}
+	group.Kinds = map[string]sdkmanifest.KindDefinition{
+		"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]sdkmanifest.VersionedKindDefinition{
+			"v1": {Routes: map[string]spec3.PathProps{"/describe": {Get: &spec3.Operation{OperationId: "describeWidget"}}}},
+		}},
+		"Global": {Resource: "globals", Plural: "Globals", ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Versions: map[string]sdkmanifest.VersionedKindDefinition{
+			"v1": {Routes: map[string]spec3.PathProps{"/inspect": {Post: &spec3.Operation{OperationId: "inspectGlobal"}}}},
+		}},
+	}
+
+	documents, err := appcompat.ExportAppManifests(original)
+	require.NoError(t, err)
+	require.Len(t, group.Versions[0].OpenAPI.Paths, 1)
+	require.Contains(t, group.Kinds["Widget"].Versions["v1"].Routes, "/describe")
+
+	base := sdkmanifest.PluginManifest{ID: original.ID, Server: true, APIs: []sdkmanifest.GroupDefinition{appcompat.SettingsAPI(original.ID)}}
+	restored, err := appcompat.ImportAppManifests(base, bytes.NewReader(documents[0]))
+	require.NoError(t, err)
+	paths := restored.APIs[1].Versions[0].OpenAPI.Paths
+	require.Len(t, paths, 3)
+	require.Equal(t, "hello", paths["/hello"].Get.OperationId)
+	require.Equal(t, "describeWidget", paths["/namespaces/{namespace}/widgets/{name}/describe"].Get.OperationId)
+	require.Equal(t, "inspectGlobal", paths["/globals/{name}/inspect"].Post.OperationId)
+	require.Equal(t, 1, bytes.Count(documents[0], []byte("describeWidget")))
+}
+
 func TestAppManifestImportIsAtomic(t *testing.T) {
 	original := migrationManifest()
 	legacy, err := appcompat.ExportAppManifests(original)
