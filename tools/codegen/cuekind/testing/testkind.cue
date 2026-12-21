@@ -137,6 +137,13 @@ testKind: {
 					{name: "details", path: "spec.unionNull.str"},
 				]
 			}
+			additionalPrinterColumns: [
+				{
+					jsonPath: ".spec.stringField"
+					name:     "STRING FIELD"
+					type:     "string"
+				},
+			]
 		}
 		"v3": {
 			schema: {

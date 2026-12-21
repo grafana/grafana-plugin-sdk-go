@@ -13,6 +13,22 @@ invalidKindNameLowercase: {
 	}
 }
 
+// #AdditionalPrinterColumns requires name, type, and jsonPath
+invalidPrinterColumnMissingFields: {
+	group: "printerapp"
+	versions: {
+		"v1": {
+			kinds: [{
+				kind: "PrintKind"
+				schema: spec: field: string
+				additionalPrinterColumns: [{
+					name: "col"
+				}]
+			}]
+		}
+	}
+}
+
 // route name is a required field on #CustomRoute
 invalidRouteNameMissing: {
 	group: "missingroutename"

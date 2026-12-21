@@ -90,13 +90,14 @@ type VersionedKind struct {
 	FolderScoped  bool                           `json:"folderScoped"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
-	Codegen          KindCodegenProperties `json:"codegen"`
-	Served           bool                  `json:"served"`
-	SelectableFields []string              `json:"selectableFields"`
-	SearchFields     []SearchField         `json:"searchFields,omitempty"`
-	FixedNames       []string              `json:"fixedNames,omitempty"`
-	NamingStrategy   *KindNamingStrategy   `json:"namingStrategy,omitempty"`
-	Embed            *KindEmbed            `json:"embed,omitempty"`
+	Codegen                  KindCodegenProperties     `json:"codegen"`
+	Served                   bool                      `json:"served"`
+	SelectableFields         []string                  `json:"selectableFields"`
+	AdditionalPrinterColumns []AdditionalPrinterColumn `json:"additionalPrinterColumns,omitempty"`
+	SearchFields             []SearchField             `json:"searchFields,omitempty"`
+	FixedNames               []string                  `json:"fixedNames,omitempty"`
+	NamingStrategy           *KindNamingStrategy       `json:"namingStrategy,omitempty"`
+	Embed                    *KindEmbed                `json:"embed,omitempty"`
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
 	Schema       cue.Value                         `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)

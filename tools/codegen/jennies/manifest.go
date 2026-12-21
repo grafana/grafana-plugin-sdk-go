@@ -315,6 +315,19 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		}
 	}
 	mver.SelectableFields = vk.SelectableFields
+	for _, column := range vk.AdditionalPrinterColumns {
+		translated := sdkmanifest.AdditionalPrinterColumn{Name: column.Name, Type: column.Type, JSONPath: column.JSONPath}
+		if column.Format != nil {
+			translated.Format = *column.Format
+		}
+		if column.Description != nil {
+			translated.Description = *column.Description
+		}
+		if column.Priority != nil {
+			translated.Priority = new(*column.Priority)
+		}
+		mver.AdditionalPrinterColumns = append(mver.AdditionalPrinterColumns, translated)
+	}
 	def.FixedNames = vk.FixedNames
 	if vk.NamingStrategy != nil {
 		def.NamingStrategy = &sdkmanifest.NamingStrategy{Mode: vk.NamingStrategy.Mode}

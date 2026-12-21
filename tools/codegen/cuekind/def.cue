@@ -252,6 +252,24 @@ SchemaWithOperatorState: Schema & {
 // type, are defined by the searchfields package
 // (github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of
 // truth for both the SDK codegen validator and the runtime search backend.
+#AdditionalPrinterColumns: {
+	// name is a human readable name for the column.
+	name: string
+	// type is the OpenAPI type of the column, such as string, integer, number, boolean or date.
+	type: string
+	// format is an optional OpenAPI format for the column. The name format marks the
+	// column that holds the object's name.
+	format?: string
+	// description is a human readable description of the column.
+	description?: string
+	// priority orders columns by importance: lower is more important. Columns that can be
+	// left out when space is limited have a priority greater than 0.
+	priority?: int32
+	// jsonPath is a simple JSON path, with array notation, evaluated against each object
+	// to produce the column's value.
+	jsonPath: string
+}
+
 #SearchField: {
 	// name is the field name as it appears in search documents and queries.
 	name: string
@@ -423,6 +441,9 @@ Kind: S={
 	secure?: [...close({key: string & strings.MinRunes(1), description?: string})]
 	schema: Schema
 	selectableFields: [...string]
+	// additionalPrinterColumns are the columns Grafana's API server shows when it lists
+	// objects of this kind as a table, as for kubectl get.
+	additionalPrinterColumns?: [...#AdditionalPrinterColumns]
 	// searchFields is a list of fields exposed for search indexing and querying
 	searchFields?: [...#SearchField]
 	// fixedNames are names of objects of this kind that are never stored: the app
