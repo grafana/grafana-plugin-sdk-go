@@ -35,7 +35,7 @@ newest changes are first. When the next alpha is tagged, the list starts again f
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| CUE `plugin.conversions` and `codegen.GroupDefinitionProperties.Conversions` | Move each kind’s rules to `plugin.apis.<group>.kinds.<Kind>.hooks.conversions`. In Go, use `GroupDefinitionProperties.Hooks[kind].Conversions`. | Pending |
+| CUE `plugin.conversions` and `codegen.GroupDefinitionProperties.Conversions` | Move each kind’s rules to `plugin.apis.<group>.kinds.<Kind>.hooks.conversions`. In Go, use `GroupDefinitionProperties.Hooks[kind].Conversions`. | `016f02ff` |
 | `KindDefinition.Admission` and `KindDefinition.Conversions` | Regenerate plugin.api.json and Go manifests. Use `KindDefinition.Hooks` for `Mutation`, `Validation` and `Conversions`. Existing kind operations generate plugin callbacks. See [admission hooks](../specs/router-admission.md) for local rules. | `9189d13b` |
 | Multi-version kinds with missing conversion paths | Generation fails for uncovered directions. Declare direct rules, chains or a plugin default. Use `engine: "noop"` to change only the version. | `23b3a3df` |
 | Version pairs without an exact conversion rule | The converter now follows the shortest declared chain toward the target before using a plugin default or automatic conversion. Declare an exact rule to override a chain. Scripts now work without OpenAPI definitions. Use `conversiontest` to verify field types and round trips. | `ca79b14c` |
