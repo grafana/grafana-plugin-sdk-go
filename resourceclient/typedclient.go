@@ -3,16 +3,15 @@ package resourceclient
 import (
 	"context"
 	"fmt"
+
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// TypedClient is a wrapper around a resource.Client that works with a specific Object type.
-// It is used to provide type safety and convenience methods for working with a specific object type.
-// It automatically sets the GroupVersionKind on the provided object type when creating or updating resources,
-// which means that the caller doesn't need to ensure that they are set in advance.
+// TypedClient provides typed resource operations for one kind. Generated
+// clients embed it and add the kind's subresources and custom routes.
 type TypedClient[T runtime.Object, L resource.ListObject] struct {
 	cli  resource.Client
 	kind resource.Kind
@@ -28,21 +27,21 @@ func NewTypedClient[T runtime.Object, L resource.ListObject](cli resource.Client
 	}
 }
 
+func typedResult[T runtime.Object](obj runtime.Object, err error) (T, error) {
+	var zero T
+	if err != nil {
+		return zero, err
+	}
+	result, ok := obj.(T)
+	if !ok {
+		return zero, fmt.Errorf("expected %T, got %T", zero, obj)
+	}
+	return result, nil
+}
+
 // List returns the list of objects of the provided type.
 func (c *TypedClient[T, L]) List(ctx context.Context, namespace string, opts resource.ListOptions) (L, error) {
-	var res L
-
-	v, err := c.cli.List(ctx, namespace, opts)
-	if err != nil {
-		return res, err
-	}
-
-	res, ok := v.(L)
-	if !ok {
-		return res, fmt.Errorf("expected %T, got %T", res, v)
-	}
-
-	return res, nil
+	return typedResult[L](c.cli.List(ctx, namespace, opts))
 }
 
 // ListAll collects every page, starting at opts.Continue when supplied. It
@@ -77,19 +76,7 @@ func (c *TypedClient[T, L]) ListAll(ctx context.Context, namespace string, opts 
 
 // Get returns an object of the provided type.
 func (c *TypedClient[T, L]) Get(ctx context.Context, id resource.Identifier) (T, error) {
-	var res T
-
-	v, err := c.cli.Get(ctx, id)
-	if err != nil {
-		return res, err
-	}
-
-	res, ok := v.(T)
-	if !ok {
-		return res, fmt.Errorf("expected %T, got %T", res, v)
-	}
-
-	return res, nil
+	return typedResult[T](c.cli.Get(ctx, id))
 }
 
 // Create creates the provided object.
@@ -102,17 +89,7 @@ func (c *TypedClient[T, L]) Create(ctx context.Context, obj T, opts resource.Cre
 		return res, err
 	}
 
-	v, err := c.cli.Create(ctx, id, obj, opts)
-	if err != nil {
-		return res, err
-	}
-
-	res, ok := v.(T)
-	if !ok {
-		return res, fmt.Errorf("expected %T, got %T", res, v)
-	}
-
-	return res, nil
+	return typedResult[T](c.cli.Create(ctx, id, obj, opts))
 }
 
 // Update updates the provided object.
@@ -125,17 +102,7 @@ func (c *TypedClient[T, L]) Update(ctx context.Context, obj T, opts resource.Upd
 		return res, err
 	}
 
-	v, err := c.cli.Update(ctx, id, obj, opts)
-	if err != nil {
-		return res, err
-	}
-
-	res, ok := v.(T)
-	if !ok {
-		return res, fmt.Errorf("expected %T, got %T", res, v)
-	}
-
-	return res, nil
+	return typedResult[T](c.cli.Update(ctx, id, obj, opts))
 }
 
 // prepare sets the kind's GroupVersionKind on obj and returns its resource.Identifier.
@@ -150,19 +117,7 @@ func (c *TypedClient[T, L]) prepare(obj T) (resource.Identifier, error) {
 
 // Patch patches the provided object.
 func (c *TypedClient[T, L]) Patch(ctx context.Context, id resource.Identifier, req resource.PatchRequest, opts resource.PatchOptions) (T, error) {
-	var res T
-
-	v, err := c.cli.Patch(ctx, id, req, opts)
-	if err != nil {
-		return res, err
-	}
-
-	res, ok := v.(T)
-	if !ok {
-		return res, fmt.Errorf("expected %T, got %T", res, v)
-	}
-
-	return res, nil
+	return typedResult[T](c.cli.Patch(ctx, id, req, opts))
 }
 
 // Delete deletes the provided object.

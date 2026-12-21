@@ -7,7 +7,6 @@ import (
 	"go/format"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/grafana/codejen"
 	"golang.org/x/tools/imports"
@@ -64,10 +63,6 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 				Subresource: sr,
 			})
 		}
-		// Sort for consistent output in the template
-		slices.SortFunc(subresources, func(a, b templates.GoResourceClientSubresource) int {
-			return strings.Compare(a.FieldName, b.FieldName)
-		})
 		md := templates.GoResourceClientMetadata{
 			PackageName:  ToPackageName(version.Name),
 			KindName:     exportField(kind.Kind),
@@ -79,10 +74,6 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 		if err != nil {
 			return nil, fmt.Errorf("getting custom routes for kind %s: %w", kind.Kind, err)
 		}
-		slices.SortFunc(md.CustomRoutes, func(a, b templates.GoClientCustomRoute) int {
-			return strings.Compare(a.TypeName, b.TypeName)
-		})
-
 		b := bytes.Buffer{}
 		err = templates.WriteGoResourceClient(md, &b)
 		if err != nil {

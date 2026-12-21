@@ -45,14 +45,14 @@ var (
 		},
 	}
 
-	templateResourceObject, _         = template.ParseFS(templates, "resourceobject.tmpl")
-	templateKind                      = template.Must(template.ParseFS(templates, "kind.tmpl"))
-	templateWrappedType, _            = template.ParseFS(templates, "wrappedtype.tmpl")
-	templateTSType, _                 = template.ParseFS(templates, "tstype.tmpl")
-	templateConstants, _              = template.ParseFS(templates, "constants.tmpl")
-	templateGoResourceClient, _       = template.ParseFS(templates, "resourceclient.tmpl")
-	templateGoVersionedRouteClient, _ = template.ParseFS(templates, "client.tmpl")
-	templateRuntimeObject, _          = template.ParseFS(templates, "runtimeobject.tmpl")
+	templateResourceObject, _      = template.ParseFS(templates, "resourceobject.tmpl")
+	templateKind                   = template.Must(template.ParseFS(templates, "kind.tmpl"))
+	templateWrappedType, _         = template.ParseFS(templates, "wrappedtype.tmpl")
+	templateTSType, _              = template.ParseFS(templates, "tstype.tmpl")
+	templateConstants, _           = template.ParseFS(templates, "constants.tmpl")
+	templateGoResourceClient       = clientTemplate("resourceclient.tmpl")
+	templateGoVersionedRouteClient = clientTemplate("client.tmpl")
+	templateRuntimeObject, _       = template.ParseFS(templates, "runtimeobject.tmpl")
 
 	templateManifestGoFile = template.Must(template.New("manifest_go.tmpl").Funcs(funcMap).ParseFS(templates, "manifest_go.tmpl"))
 )
@@ -246,6 +246,29 @@ func WriteConstantsFile(metadata ConstantsMetadata, out io.Writer) error {
 	return templateConstants.Execute(out, metadata)
 }
 
+type clientRoute struct {
+	GoClientCustomRoute
+	Receiver      string
+	Parameter     string
+	RequestMethod string
+	Argument      string
+}
+
+func clientTemplate(name string) *template.Template {
+	t := template.New(name).Funcs(template.FuncMap{
+		"kindRoute": func(r GoClientCustomRoute, kind string) clientRoute {
+			return clientRoute{r, kind + "Client", "identifier resource.Identifier", "TypedClient.SubresourceRequest", "identifier"}
+		},
+		"namespacedRoute": func(r GoClientCustomRoute) clientRoute {
+			return clientRoute{r, "CustomRouteClient", "namespace string", "NamespacedRequest", "namespace"}
+		},
+		"clusterRoute": func(r GoClientCustomRoute) clientRoute {
+			return clientRoute{r, "CustomRouteClient", "", "ClusteredRequest", ""}
+		},
+	})
+	return template.Must(t.ParseFS(templates, name, "clientroute.tmpl"))
+}
+
 type GoResourceClientMetadata struct {
 	PackageName  string
 	KindName     string
@@ -279,13 +302,16 @@ type GoResourceClientSubresource struct {
 }
 
 func WriteGoResourceClient(metadata GoResourceClientMetadata, out io.Writer) error {
-	// sort custom route data for consistent output
+	reserved := []string{"TypedClient", "Get", "List", "ListAll", "Create", "Update", "Patch", "Delete", "SubresourceRequest"}
 	slices.SortFunc(metadata.Subresources, func(a, b GoResourceClientSubresource) int {
 		return strings.Compare(a.Subresource, b.Subresource)
 	})
-	slices.SortFunc(metadata.CustomRoutes, func(a, b GoClientCustomRoute) int {
-		return strings.Compare(fmt.Sprintf("%s|%s", a.Path, a.Method), fmt.Sprintf("%s|%s", b.Path, b.Method))
-	})
+	for _, sub := range metadata.Subresources {
+		reserved = append(reserved, "Update"+sub.FieldName)
+	}
+	if err := prepareRoutes(reserved, metadata.CustomRoutes); err != nil {
+		return fmt.Errorf("%sClient: %w", metadata.KindName, err)
+	}
 	return templateGoResourceClient.Execute(out, metadata)
 }
 
@@ -298,13 +324,33 @@ type GoCustomRouteClientMetadata struct {
 }
 
 func WriteGoCustomRouteClient(metadata GoCustomRouteClientMetadata, out io.Writer) error {
-	slices.SortFunc(metadata.NamespacedRoutes, func(a, b GoClientCustomRoute) int {
-		return strings.Compare(fmt.Sprintf("%s|%s", a.Path, a.Method), fmt.Sprintf("%s|%s", b.Path, b.Method))
-	})
-	slices.SortFunc(metadata.ClusterRoutes, func(a, b GoClientCustomRoute) int {
-		return strings.Compare(fmt.Sprintf("%s|%s", a.Path, a.Method), fmt.Sprintf("%s|%s", b.Path, b.Method))
-	})
+	if err := prepareRoutes([]string{"CustomRouteClient", "NamespacedRequest", "ClusteredRequest"}, metadata.NamespacedRoutes, metadata.ClusterRoutes); err != nil {
+		return fmt.Errorf("CustomRouteClient: %w", err)
+	}
 	return templateGoVersionedRouteClient.Execute(out, metadata)
+}
+
+// A generated method would silently hide a promoted method with the same name.
+func prepareRoutes(reserved []string, groups ...[]GoClientCustomRoute) error {
+	used := make(map[string]bool)
+	for _, name := range reserved {
+		used[name] = true
+	}
+	for _, routes := range groups {
+		slices.SortFunc(routes, func(a, b GoClientCustomRoute) int {
+			if a.Path != b.Path {
+				return strings.Compare(a.Path, b.Path)
+			}
+			return strings.Compare(a.Method, b.Method)
+		})
+		for _, route := range routes {
+			if used[route.TypeName] {
+				return fmt.Errorf("route %s %s conflicts with client member %s", route.Method, route.Path, route.TypeName)
+			}
+			used[route.TypeName] = true
+		}
+	}
+	return nil
 }
 
 type RuntimeObjectWrapperMetadata struct {

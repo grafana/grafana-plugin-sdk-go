@@ -1,0 +1,43 @@
+{{define "clientRoute"}}{{ if .PathParams }}
+// {{.TypeName}}RequestPath holds the parameters in the path {{.Path}}.
+type {{.TypeName}}RequestPath struct { {{ range .PathParams }}
+	{{.FieldName}} string{{ end }}
+}
+{{ end }}
+type {{.TypeName}}Request struct { {{ if .PathParams }}
+	Path {{.TypeName}}RequestPath{{ end }}{{ if .HasParams }}
+	Params {{.TypeName}}RequestParams{{ end }}{{ if .HasBody }}
+	Body {{.TypeName}}RequestBody{{ end }}
+	Headers http.Header
+}
+
+func (c *{{.Receiver}}) {{.TypeName}}(ctx context.Context,{{with .Parameter}} {{.}},{{end}} request {{.TypeName}}Request) (*{{.ResponseType}}, error) { {{ if .HasParams }}
+	params, err := request.Params.queryValues()
+	if err != nil {
+		return nil, err
+	}{{ end }}{{ if .HasBody }}
+	body, err := json.Marshal(request.Body, jsonv1.DefaultOptionsV1())
+	if err != nil {
+		return nil, fmt.Errorf("unable to marshal body to JSON: %w", err)
+	}{{ end }}
+	resp, err := c.{{.RequestMethod}}(ctx,{{with .Argument}} {{.}},{{end}} resource.CustomRouteRequestOptions{
+		Path:	"{{.Path}}",{{ if .PathParams }}
+		PathParams: map[string]string{ {{ range .PathParams }}
+			"{{.Key}}": request.Path.{{.FieldName}},{{ end }}
+		},{{ end }}
+		Verb:	"{{.Method}}",{{ if .HasParams }}
+		Query:   params,{{ end }}{{ if .HasBody }}
+		Body:	io.NopCloser(bytes.NewReader(body)),{{ end }}
+		Headers: request.Headers,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var result {{.ResponseType}}
+	err = json.Unmarshal(resp, &result, jsonv1.DefaultOptionsV1())
+	if err != nil {
+		return nil, fmt.Errorf("unable to unmarshal response bytes into {{.ResponseType}}: %w", err)
+	}
+	return &result, nil
+}
+{{ end }}
