@@ -217,7 +217,7 @@ func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
 	for _, kind := range []string{"AppManifest", "GroupDefinition"} {
 		input := strings.NewReplacer("GROUP_VERSION", "app.grafana.app/v1alpha1", "GROUP_KIND", kind).Replace(valid)
 		got, err := ReadPluginManifest(strings.NewReader(input))
-		require.ErrorContains(t, err, "versions must be an array")
+		require.ErrorContains(t, err, `unknown object member name "apiVersion"`)
 		require.Equal(t, sdkmanifest.PluginManifest{}, got)
 	}
 	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app"} {
@@ -238,9 +238,20 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 		_, err := ReadPluginManifest(strings.NewReader(source), opts...)
 		require.NoError(t, err)
 		for _, tc := range []struct{ from, to, want string }{
+			{`"name":"v1"`, `"name":"v1","kinds":[]`, "kinds"},
+			{`"plural":`, `"namespaced":true,"plural":`, "namespaced"},
+			{`"plural":`, `"userReadable":true,"plural":`, "userReadable"},
+			{`"plural":`, `"scope":"Cluster","plural":`, "scope"},
+			{`"plural":`, `"clusterScoped":true,"plural":`, "clusterScoped"},
+			{`"plural":`, `"capabilities":{"selectableFields":[]},"plural":`, "selectableFields"},
+			{`"plural":`, `"hooks":{"conversions":[{"engine":"plugin","from":"v1"}]},"plural":`, "from"},
+			{`"schemas":`, `"resource":"widgets","schemas":`, "resource"},
+			{`"schemas":{"Widget":{}}`, `"schemas":null`, "schemas"},
 			{`"group":`, `"appName":"old","group":`, "appName"},
 			{`"group":`, `"hooks":{},"group":`, "hooks"},
 			{`"group":`, `"conversions":[],"group":`, "conversions"},
+			{`"versions":[{"name":"v1"}],`, "", "versions must be an array"},
+			{`"versions":[{"name":"v1"}]`, `"versions":null`, "versions must be an array"},
 			{`"group":`, `"typo":true,"group":`, "typo"},
 			{`{"name":"v1"}`, `{"name":"v1"},null`, "invalid API version"},
 			{`"v1"`, `"next"`, "invalid API version"},

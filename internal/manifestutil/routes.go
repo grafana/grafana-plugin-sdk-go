@@ -18,10 +18,7 @@ func NormalizeRoutes(version *sdkmanifest.VersionDefinition, definitions map[str
 		if len(kind.Routes) == 0 {
 			continue
 		}
-		prefix := "/" + def.Resource + "/{name}/"
-		if def.ClusterScoped == nil {
-			prefix = "/namespaces/{namespace}" + prefix
-		}
+		prefix := KindRoutePrefix(def.Resource, def.ClusterScoped != nil)
 		for path, props := range kind.Routes {
 			path = prefix + strings.TrimPrefix(path, "/")
 			if _, exists := paths[path]; !exists {
@@ -35,4 +32,13 @@ func NormalizeRoutes(version *sdkmanifest.VersionDefinition, definitions map[str
 		def.Versions[version.Name] = kind
 	}
 	version.OpenAPI.Paths = paths
+}
+
+// KindRoutePrefix returns the version-relative prefix for a kind's object routes.
+func KindRoutePrefix(resource string, clusterScoped bool) string {
+	prefix := "/" + resource + "/{name}/"
+	if clusterScoped {
+		return prefix
+	}
+	return "/namespaces/{namespace}" + prefix
 }

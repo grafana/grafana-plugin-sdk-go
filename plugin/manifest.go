@@ -75,32 +75,23 @@ func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkmanifest
 	return manifest, nil
 }
 
-// Keep groups untyped until partial loading has inspected the route declarations.
-type rawManifestSpec struct {
-	pluginv1alpha1.PluginManifestSpec
-	APIs []map[string]any `json:"apis"`
-}
-
 func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkmanifest.PluginManifest, error) {
-	var spec rawManifestSpec
+	// A pointer distinguishes an explicit false from a missing or null server.
+	var spec struct {
+		pluginv1alpha1.PluginManifestSpec
+		Server *bool `json:"server"`
+	}
 	err := json.Unmarshal(raw, &spec, manifestutil.JSONNumbers, json.RejectUnknownMembers(true))
 	if err != nil {
 		return sdkmanifest.PluginManifest{}, fmt.Errorf("read PluginManifest spec: %w", err)
 	}
-	// Generated scalar fields cannot distinguish omission or null from false.
-	var required struct {
-		Server *bool `json:"server"`
-	}
-	if err := json.Unmarshal(raw, &required); err != nil {
-		return sdkmanifest.PluginManifest{}, fmt.Errorf("read PluginManifest spec: %w", err)
-	}
-	if required.Server == nil {
+	if spec.Server == nil {
 		return sdkmanifest.PluginManifest{}, errors.New("PluginManifest spec.server must be a boolean")
 	}
-	if spec.APIs == nil {
+	if spec.Apis == nil {
 		return sdkmanifest.PluginManifest{}, errors.New("PluginManifest spec.apis must be an array")
 	}
-	manifest := sdkmanifest.PluginManifest{ID: spec.Id, Server: spec.Server, APIs: make([]sdkmanifest.GroupDefinition, 0, len(spec.APIs))}
+	manifest := sdkmanifest.PluginManifest{ID: spec.Id, Server: *spec.Server, APIs: make([]sdkmanifest.GroupDefinition, 0, len(spec.Apis))}
 	if spec.Title != nil {
 		manifest.Title = *spec.Title
 	}
@@ -121,7 +112,7 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkm
 	manifest.Roles = spec.Roles.ToPluginRoles()
 
 	var declaredGroups []sdkmanifest.GroupDefinition
-	for i, group := range spec.APIs {
+	for i, group := range spec.Apis {
 		var declaredPaths []map[string]spec3.PathProps
 		if options.partial {
 			declaredPaths = declaredRolePaths(group)
@@ -147,35 +138,16 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkm
 	return manifest, nil
 }
 
-func readGroupDefinition(group map[string]any, options manifestLoadOptions) (sdkmanifest.GroupDefinition, error) {
-	if _, ok := group["versions"].([]any); !ok {
+func readGroupDefinition(spec pluginv1alpha1.PluginManifestGroupDefinition, options manifestLoadOptions) (sdkmanifest.GroupDefinition, error) {
+	if spec.Versions == nil {
 		return sdkmanifest.GroupDefinition{}, errors.New("versions must be an array")
 	}
 	if options.partial {
-		options.filterRawPaths(group)
-	}
-	data, err := json.Marshal(group)
-	if err != nil {
-		return sdkmanifest.GroupDefinition{}, err
-	}
-	var spec pluginv1alpha1.PluginManifestGroupDefinition
-	if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers, json.RejectUnknownMembers(true)); err != nil {
-		return sdkmanifest.GroupDefinition{}, err
+		options.filterRawPaths(spec)
 	}
 	converted, err := spec.ToGroupDefinition()
 	if err != nil && (!options.partial || converted.Group == "") {
 		return sdkmanifest.GroupDefinition{}, err
-	}
-	// kube-openapi's decoder represents extension numbers as float64.
-	// Keep the original declarations, including proxy bodies and templates.
-	for i, version := range spec.Versions {
-		if version.Openapi != nil {
-			manifestutil.PreserveOperationExtensions(converted.Versions[i].OpenAPI.Paths, version.Openapi.Paths)
-		}
-		for name, def := range spec.Kinds {
-			kind := def.Versions[version.Name]
-			manifestutil.PreserveOperationExtensions(converted.Kinds[name].Versions[version.Name].Routes, kind.Routes)
-		}
 	}
 	for i := range converted.Versions {
 		manifestutil.NormalizeRoutes(&converted.Versions[i], converted.Kinds)

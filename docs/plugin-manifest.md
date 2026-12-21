@@ -23,7 +23,7 @@
           "Widget": {
             "resource": "widgets",
             "plural": "Widgets",
-            "versions": {"v1": {}}
+            "versions": {"v1": {"schemas": {"Widget": {"type": "object"}}}}
           }
         }
       }
@@ -31,6 +31,10 @@
   }
 }
 ```
+
+Use `plugin.ReadPluginManifest` or `plugin.LoadPluginManifest` to validate a document.
+Both reject unknown manifest fields, including when partial route loading is enabled.
+Each kind version requires a `schemas` object. Use `{}` when generating without schemas.
 
 The plugin ID is required: a lowercase DNS-style name of at most 253 characters,
 ending in `-app` or `-datasource`. Title, description, and plugin release version are optional.
@@ -44,7 +48,7 @@ background tasks, without a gRPC server. With no tasks, the process completes.
 "runnable": [{"target": "sync", "description": "Synchronize remote data."}]
 ```
 
-These become `Manifest.Runnables` (`[]app.Runnable`). Each target must
+These become `Manifest.Runnables` (`[]manifest.Runnable`). Each target must
 match exactly one `RunOpts.Runnables` implementation's `Runnable.Target()`, and every
 implementation must be declared. Names must be 1–15 lowercase letters, digits or
 hyphens, starting and ending with a letter or digit. `all` and `none` are reserved.
