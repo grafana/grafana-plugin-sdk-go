@@ -12,7 +12,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/admission"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
@@ -253,7 +252,7 @@ func (s *Server) handleConversion(w http.ResponseWriter, r *http.Request) {
 			sent, err = in.build(req)
 			return err
 		},
-		s.conversion.ConvertObjects,
+		s.convertObjects,
 		func(res *pluginproto.ConvertObjectsResponse, out *callResponse) error {
 			result := sent
 			result.UID = res.GetUid()
@@ -322,29 +321,39 @@ func (b admissionBackend) AdmissionReview(ctx context.Context, req *pluginproto.
 	return b.AdmissionServiceClient.AdmissionReview(ctx, req)
 }
 
-// Reload local rules with the manifest. Keep the raw RPC tester for plugins
-// without a manifest and for requests outside the declared APIs.
+// Preserve raw RPC testing for requests without a matching declaration.
 func (s *Server) reviewAdmission(ctx context.Context, req *pluginproto.AdmissionReviewRequest, opts ...grpc.CallOption) (*pluginproto.AdmissionReviewResponse, error) {
-	m, err := s.readManifest()
+	group, err := s.readGroup(req.GetKind().GetGroup())
 	if err != nil {
 		return nil, err
 	}
-	if m != nil {
-		k := req.GetKind()
-		for _, group := range m.APIs {
-			if group.Group != k.GetGroup() {
-				continue
+	if group != nil {
+		h := group.Kinds[req.GetKind().GetKind()].Hooks
+		if h.Mutation != nil || len(h.Validation) > 0 {
+			if group.admissionErr != nil {
+				return nil, group.admissionErr
 			}
-			h := group.Kinds[k.GetKind()].Hooks
-			if h.Mutation == nil && len(h.Validation) == 0 {
-				break
-			}
-			reviewer, err := admission.New(group, admissionBackend{s.admission})
-			if err != nil {
-				return nil, err
-			}
-			return reviewer.AdmissionReview(ctx, req)
+			return group.reviewer.AdmissionReview(ctx, req)
 		}
 	}
 	return s.admission.AdmissionReview(ctx, req, opts...)
+}
+
+func (s *Server) convertObjects(ctx context.Context, req *pluginproto.ConvertObjectsRequest, opts ...grpc.CallOption) (*pluginproto.ConvertObjectsResponse, error) {
+	target := req.GetTarget()
+	group, err := s.readGroup(target.GetGroup())
+	if err != nil {
+		return nil, err
+	}
+	if group != nil && len(group.Kinds[target.GetKind()].Hooks.Conversions) > 0 {
+		return group.convert(ctx, req)
+	}
+	return s.conversion.ConvertObjects(ctx, req, opts...)
+}
+
+func (g *loadedGroup) convert(ctx context.Context, req *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
+	if g.conversionErr != nil {
+		return nil, g.conversionErr
+	}
+	return g.converter.ConvertObjects(ctx, req)
 }

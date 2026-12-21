@@ -65,8 +65,9 @@ export function Conversion({
     <section>
       <h2>Conversion</h2>
       <p className="muted">
-        Calls <code>ConversionService.ConvertObjects</code>, as the API server asks to read an object at another
-        version. Each object converts from its own <code>apiVersion</code>. The target's group and kind default to the
+        Converts each object from its own <code>apiVersion</code> using the manifest’s conversion rules.
+        Scripts and noop steps run locally. Plugin steps and requests without declared rules call{' '}
+        <code>ConversionService.ConvertObjects</code>. The target's group and kind default to the
         first object's, and the namespace to the objects' own.
       </p>
       <JSONEditor

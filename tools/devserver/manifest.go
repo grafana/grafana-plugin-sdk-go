@@ -1,7 +1,6 @@
 package devserver
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
@@ -12,9 +11,7 @@ import (
 	"strings"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -84,40 +81,35 @@ type manifestEndpoint struct {
 
 func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	view := manifestView{File: s.manifestFile, APIs: []manifestAPIView{}}
-	if s.manifestFile == "" {
+	manifest, err := s.readManifest()
+	if err != nil {
+		code := http.StatusUnprocessableEntity
+		if _, ok := errors.AsType[*os.PathError](err); ok {
+			code = http.StatusInternalServerError
+		}
+		writeError(w, code, err)
+		return
+	}
+	if manifest == nil {
 		writeJSON(w, http.StatusOK, view)
 		return
 	}
-	raw, err := os.ReadFile(s.manifestFile) // #nosec G304 -- the CLI selects the local manifest.
-	if errors.Is(err, os.ErrNotExist) {
-		writeJSON(w, http.StatusOK, view)
-		return
-	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	report := func(problem manifestio.RouteProblem) {
-		view.Problems = append(view.Problems, manifestProblemView{Group: problem.Group, Version: problem.Version, Path: problem.Path, Method: problem.Method, Reason: problem.Reason})
-	}
-	manifest, err := manifestio.Read(bytes.NewReader(raw), manifestio.WithPartialRoutes(report),
-		manifestio.WithScriptWarnings(manifestcheck.Scripts, func(err error) { view.ScriptWarnings = append(view.ScriptWarnings, err.Error()) }))
-	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity, err)
-		return
-	}
+	view.Problems = slices.Clone(manifest.problems)
+	view.ScriptWarnings = manifest.warnings
 	view.Exists = true
 	view.Server = manifest.Server
 	view.Runnables = []manifestRunnableView{}
 	for _, task := range manifest.Runnables {
 		view.Runnables = append(view.Runnables, manifestRunnableView{Target: task.Target, Description: task.Description})
 	}
-	view.Document = raw
+	view.Document = manifest.raw
 	view.ID, view.Name, view.Version = manifest.ID, manifest.Title, manifest.Version
 	names := savedNames(s.resourcesDir)
 	for _, api := range manifest.APIs {
 		for _, version := range api.Versions {
-			entry, err := describeManifestVersion(api, version, names, func(problem routes.Problem) { report(manifestio.RouteProblem{Group: api.Group, Problem: problem}) })
+			entry, err := describeManifestVersion(api, version, names, func(p routes.Problem) {
+				view.Problems = append(view.Problems, manifestProblemView{Group: api.Group, Version: p.Version, Path: p.Path, Method: p.Method, Reason: p.Reason})
+			})
 			if err != nil {
 				writeError(w, http.StatusUnprocessableEntity, err)
 				return
@@ -125,7 +117,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 			if !manifest.Server {
 				for i := range entry.Endpoints {
 					endpoint := &entry.Endpoints[i]
-					if endpoint.Tester != "" && endpoint.Tester != "admission" {
+					if endpoint.Tester != "" && endpoint.Tester != "admission" && endpoint.Tester != "conversion" {
 						endpoint.Tester, endpoint.Request = "", nil
 						endpoint.Reason = "This manifest does not declare a plugin server."
 					}
@@ -378,24 +370,20 @@ func manifestRPCEndpoints(api sdkmanifest.GroupDefinition, version sdkmanifest.V
 				endpoints = append(endpoints, endpoint)
 			}
 		}
-		for _, rule := range kind.Hooks.Conversions {
-			if rule.Engine != "plugin" || (rule.Target != "" && rule.Target != version.Name) {
+		if len(kind.Hooks.Conversions) == 0 {
+			continue
+		}
+		// Include indirect pairs and defaults once each. The converter selects the path.
+		for _, source := range api.Versions {
+			if _, ok := kind.Versions[source.Name]; !ok || source.Name == version.Name {
 				continue
 			}
-			sourceVersion := rule.Source
-			if sourceVersion == "" {
-				for _, other := range api.Versions {
-					if _, ok := kind.Versions[other.Name]; ok && other.Name != version.Name {
-						sourceVersion = other.Name
-						break
-					}
-				}
-			}
-			if sourceVersion == "" {
-				continue
-			}
-			object := manifestObject(api.Group, sourceVersion, kindName, kind)
-			endpoints = append(endpoints, manifestEndpoint{Method: "RPC", Path: kindName + " → " + version.Name, Category: "Conversion", Resource: kind.Resource, Tester: "conversion", Request: map[string]any{"target": gvk{Group: api.Group, Version: version.Name, Kind: kindName}, "objects": []any{object}}})
+			object := manifestObject(api.Group, source.Name, kindName, kind)
+			endpoints = append(endpoints, manifestEndpoint{
+				Method: "RPC", Path: kindName + " " + source.Name + " → " + version.Name,
+				Category: "Conversion", Resource: kind.Resource, Tester: "conversion",
+				Request: map[string]any{"target": gvk{Group: api.Group, Version: version.Name, Kind: kindName}, "objects": []any{object}},
+			})
 		}
 	}
 	return endpoints

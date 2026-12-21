@@ -10,7 +10,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,11 +18,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -173,33 +169,13 @@ type savedRef struct {
 
 // plan is a resolved request: the call to make, with what it needs.
 type plan struct {
-	api    sdkmanifest.GroupDefinition
+	api    *loadedGroup
 	info   callInfo
 	health *pluginproto.CheckHealthRequest
 	query  *pluginproto.QueryChunkedDataRequest
 	route  *pluginproto.CallRouteRequest
 	// objects are what a get or a list returns.
 	objects [][]byte
-}
-
-// readManifest reads the plugin manifest, or returns nil if there is none.
-func (s *Server) readManifest() (*sdkmanifest.PluginManifest, error) {
-	if s.manifestFile == "" {
-		return nil, nil
-	}
-	f, err := os.Open(s.manifestFile) // #nosec G304 -- the CLI selects the local manifest.
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close() //nolint:errcheck
-	m, err := manifestio.Read(f, manifestio.WithScriptWarnings(manifestcheck.Scripts, nil), manifestio.WithPartialRoutes(func(manifestio.RouteProblem) {}))
-	if err != nil {
-		return nil, err
-	}
-	return &m, nil
 }
 
 // resolve turns an HTTP request into the call Grafana would make. ctx carries the access token,
@@ -226,14 +202,14 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 	}
 	group, versionName, rest := segments[1], segments[2], segments[3:]
 	p := &plan{info: callInfo{Method: in.method, Path: in.path, Group: group, Version: versionName}}
-	api, version, err := findVersion(manifest, group, versionName)
+	api, version, err := manifest.findVersion(group, versionName)
 	if err != nil {
 		return nil, err
 	}
 	p.api = api
 	if version.Rewrite != "" {
 		p.info.RewrittenFrom = versionName
-		if _, version, err = findVersion(manifest, group, version.Rewrite); err != nil {
+		if _, version, err = manifest.findVersion(group, version.Rewrite); err != nil {
 			return nil, err
 		}
 		p.info.Version = version.Name
@@ -248,7 +224,7 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 	p.info.Namespace = namespace
 	var kindName string
 	if len(rest) > 0 {
-		kindName = findKind(api, version, rest[0], namespace != "")
+		kindName = api.findKind(version, rest[0], namespace != "")
 	}
 	// Saved reads can run entirely in the dev server for frontend-only apps.
 	if !manifest.Server && (in.method != http.MethodGet || len(rest) > 2 || kindName == "") {
@@ -261,7 +237,7 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 		return nil, badRequest("resource: %s names no object", rawPath)
 	}
 	// A route the version declares.
-	route, err := matchRoute(p.api, version, in.method, namespace, rest, "")
+	route, err := p.api.matchRoute(version, in.method, namespace, rest, "")
 	if err != nil {
 		return nil, err
 	}
@@ -270,23 +246,21 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 	return p, nil
 }
 
-func findVersion(manifest *sdkmanifest.PluginManifest, group, version string) (sdkmanifest.GroupDefinition, sdkmanifest.VersionDefinition, error) {
-	for _, api := range manifest.APIs {
-		if api.Group != group {
-			continue
-		}
-		for _, v := range api.Versions {
-			if v.Name == version {
-				return api, v, nil
-			}
-		}
-		return sdkmanifest.GroupDefinition{}, sdkmanifest.VersionDefinition{}, notFound("the plugin does not declare %s/%s", group, version)
+func (m *loadedManifest) findVersion(group, version string) (*loadedGroup, sdkmanifest.VersionDefinition, error) {
+	api := m.groups[group]
+	if api == nil {
+		return nil, sdkmanifest.VersionDefinition{}, notFound("the plugin does not declare the API group %s", group)
 	}
-	return sdkmanifest.GroupDefinition{}, sdkmanifest.VersionDefinition{}, notFound("the plugin does not declare the API group %s", group)
+	for _, v := range api.Versions {
+		if v.Name == version {
+			return api, v, nil
+		}
+	}
+	return nil, sdkmanifest.VersionDefinition{}, notFound("the plugin does not declare %s/%s", group, version)
 }
 
 // findKind returns the kind of a version whose objects are at resource, in a namespace or not.
-func findKind(api sdkmanifest.GroupDefinition, version sdkmanifest.VersionDefinition, resource string, namespaced bool) string {
+func (api *loadedGroup) findKind(version sdkmanifest.VersionDefinition, resource string, namespaced bool) string {
 	for _, name := range api.KindNamesForVersion(version.Name) {
 		kind := api.Kinds[name]
 		if kind.Resource == resource && (kind.ClusterScoped == nil) == namespaced {
@@ -299,8 +273,8 @@ func findKind(api sdkmanifest.GroupDefinition, version sdkmanifest.VersionDefini
 // matchRoute returns the declared route of a version that a request matches. rest is the path
 // after the namespace. With kind set, only that kind's routes match. A route Grafana's proxy runs
 // is a 501, since the dev server does not proxy.
-func matchRoute(api sdkmanifest.GroupDefinition, version sdkmanifest.VersionDefinition, method, namespace string, rest []string, kindName string) (routes.Route, error) {
-	parsed, _ := routes.Parse(api, version.Name, routes.Options{})
+func (api *loadedGroup) matchRoute(version sdkmanifest.VersionDefinition, method, namespace string, rest []string, kindName string) (routes.Route, error) {
+	parsed, _ := routes.Parse(api.GroupDefinition, version.Name, routes.Options{})
 	mux := http.NewServeMux()
 	byPattern := map[string]routes.Route{}
 	for _, route := range parsed {
@@ -367,7 +341,7 @@ func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version 
 	if err != nil {
 		return nil, err
 	}
-	raws, refs, err := s.atVersion(ctx, []savedObject{saved}, p.api, version.Name, kindName, namespace)
+	raws, refs, err := p.api.atVersion(ctx, []savedObject{saved}, version.Name, kindName, namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +377,7 @@ func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version 
 	}
 	// A route on the object. The plugin gets the object's name, without the variant.
 	rest = append([]string{kind.Resource, name}, sub...)
-	route, err := matchRoute(p.api, version, in.method, namespace, rest, kindName)
+	route, err := p.api.matchRoute(version, in.method, namespace, rest, kindName)
 	path := route.RequestPath()
 	if e, ok := errors.AsType[*apiError](err); ok && e.Code == http.StatusNotFound && sub[0] == "resources" && isPluginSettings(kindName, kind) {
 		// Grafana sends any request below a plugin's settings resources to the plugin, as v0 sent
@@ -438,7 +412,7 @@ func (s *Server) resolveList(ctx context.Context, p *plan, in incoming, version 
 			return nil, fmt.Errorf("%s: %w", object.File, err)
 		}
 	}
-	raws, refs, err := s.atVersion(ctx, objects, p.api, version.Name, kindName, namespace)
+	raws, refs, err := p.api.atVersion(ctx, objects, version.Name, kindName, namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -510,7 +484,7 @@ func editedObject(group, namespace, resource, pathName string, content []byte) (
 }
 
 // atVersion runs local rules on saved objects and batches plugin pairs in input order.
-func (s *Server) atVersion(ctx context.Context, objects []savedObject, api sdkmanifest.GroupDefinition, version, kind, namespace string) ([][]byte, []savedRef, error) {
+func (api *loadedGroup) atVersion(ctx context.Context, objects []savedObject, version, kind, namespace string) ([][]byte, []savedRef, error) {
 	group := api.Group
 
 	raws := make([][]byte, len(objects))
@@ -540,11 +514,7 @@ func (s *Server) atVersion(ctx context.Context, objects []savedObject, api sdkma
 	req := pluginproto.ConvertObjectsRequest_builder{Target: target.proto(), Namespace: new(namespace), Objects: in}.Build()
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	rules, err := conversion.New(api, conversionBackend{s.conversion})
-	if err != nil {
-		return nil, nil, err
-	}
-	res, err := rules.ConvertObjects(ctx, req)
+	res, err := api.convert(ctx, req)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -687,15 +657,15 @@ func queryCall(in incoming, now time.Time) (*pluginproto.QueryChunkedDataRequest
 }
 
 // savedRequests returns the requests the manifest declares on a saved object, at its version.
-func savedRequests(manifest *sdkmanifest.PluginManifest, o savedObject) []savedRequest {
+func savedRequests(manifest *loadedManifest, o savedObject) []savedRequest {
 	if o.Error != "" {
 		return nil
 	}
-	api, version, err := findVersion(manifest, o.Group, o.version())
+	api, version, err := manifest.findVersion(o.Group, o.version())
 	if err != nil || !version.Served {
 		return nil
 	}
-	kindName := findKind(api, version, o.Resource, o.Namespace != "")
+	kindName := api.findKind(version, o.Resource, o.Namespace != "")
 	if kindName == "" {
 		return nil
 	}
@@ -715,7 +685,7 @@ func savedRequests(manifest *sdkmanifest.PluginManifest, o savedObject) []savedR
 	if hasQuery(entry) {
 		requests = append(requests, savedRequest{Method: http.MethodPost, Path: item + "/query", Label: "query", Body: sampleQueryBody()})
 	}
-	parsed, _ := routes.Parse(api, version.Name, routes.Options{})
+	parsed, _ := routes.Parse(api.GroupDefinition, version.Name, routes.Options{})
 	for _, route := range parsed {
 		if route.Kind == nil || route.Kind.Resource != o.Resource {
 			continue

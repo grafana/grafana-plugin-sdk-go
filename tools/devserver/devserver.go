@@ -79,6 +79,7 @@ type Server struct {
 	requestsDir    string
 	resourcesDir   string
 	manifestFile   string
+	manifest       manifestCache
 	renderer       renderer
 	traces         *traceStore
 	tracerProvider *sdktrace.TracerProvider
@@ -175,7 +176,7 @@ func (s *Server) Close() error {
 //	POST /api/health      calls HealthService.CheckHealth for the plugin as a whole
 //	POST /api/metrics     calls MetricsService.CollectMetrics
 //	POST /api/admission   calls AdmissionService.AdmissionReview
-//	POST /api/conversion  calls ConversionService.ConvertObjects
+//	POST /api/conversion  runs conversion hooks and plugin callbacks
 //	GET  /api/traces      the traces of recent requests (see DefaultTraceAddress), and each
 //	                      one's CPU profile of the plugin (see cpuProfiler)
 //	     /apis/…          the request Grafana would get, answered as Grafana would

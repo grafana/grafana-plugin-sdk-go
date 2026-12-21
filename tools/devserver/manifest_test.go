@@ -128,6 +128,14 @@ func TestManifestRefresh(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(get(200)), &view))
 	require.Len(t, view.ScriptWarnings, 1)
 	require.Contains(t, view.ScriptWarnings[0], "hooks.validation[1].versions.v1alpha1.script")
+	// Invalid admission scripts must not disable conversion or fall back to a callback.
+	hs := newHTTPServer(t, s)
+	const widget = `{"apiVersion":"testapp-app/v1alpha1","kind":"Widget","spec":{"title":"Hello","size":42}}`
+	_, out := post(t, hs.URL+"/api/conversion", `{"request":{"target":{"version":"v1"},"objects":[`+widget+`]}}`)
+	require.Equal(t, "OK", out.Code, out.Message)
+	require.Contains(t, string(out.Response), `"size":"medium"`)
+	_, out = post(t, hs.URL+"/api/admission", `{"request":{"operation":"CREATE","object":`+widget+`}}`)
+	require.Contains(t, out.Message, "admission Widget validation[1]")
 	require.NotEmpty(t, view.APIs)
 	require.NoError(t, os.Remove(filename))
 	require.Contains(t, get(200), `"exists":false`)
@@ -183,7 +191,7 @@ func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
 	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
 }
 
-func TestManifestWithoutServerKeepsLocalAdmission(t *testing.T) {
+func TestManifestWithoutServerKeepsLocalHooks(t *testing.T) {
 	raw, err := os.ReadFile("../../testapp/pkg/plugin.api.json")
 	require.NoError(t, err)
 	var document map[string]any
@@ -228,12 +236,12 @@ func TestManifestWithoutServerKeepsLocalAdmission(t *testing.T) {
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
 	require.False(t, view.Server)
 	require.NotEmpty(t, view.APIs)
-	local := 0
+	local := map[string]int{}
 	for _, api := range view.APIs {
 		for _, endpoint := range api.Endpoints {
-			if endpoint.Category == "Admission" {
-				require.Equal(t, "admission", endpoint.Tester)
-				local++
+			if endpoint.Category == "Admission" || endpoint.Category == "Conversion" {
+				require.Equal(t, strings.ToLower(endpoint.Category), endpoint.Tester)
+				local[endpoint.Tester]++
 				continue
 			}
 			require.Empty(t, endpoint.Tester)
@@ -241,7 +249,7 @@ func TestManifestWithoutServerKeepsLocalAdmission(t *testing.T) {
 			require.NotEmpty(t, endpoint.Reason)
 		}
 	}
-	require.Equal(t, 2, local)
+	require.Equal(t, map[string]int{"admission": 2, "conversion": 2}, local)
 }
 
 func TestManifestShowsSkippedRoutes(t *testing.T) {

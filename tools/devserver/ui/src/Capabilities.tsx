@@ -187,10 +187,8 @@ export function Capabilities({ token }: { token: Token }) {
             </>
           )}
           <p className="muted">
-            Open an endpoint to see what it sends: the HTTP request, and the saved object it names, picked for each kind
-            below. Edit them before you send; edits are sent, not saved. The access token is the one in the Access token
-            tab. Only the endpoints the plugin answers are listed: CRUD, which the API server serves, and proxy routes, which
-            Grafana runs, are left out.
+            Open an endpoint to edit and send a request. Edits apply to this request only. The dev server runs
+            declarative hooks locally and sends plugin calls with the token from the Access token tab.
           </p>
           <TokenHint token={token} />
           <input
