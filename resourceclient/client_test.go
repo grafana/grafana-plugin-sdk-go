@@ -84,54 +84,6 @@ func TestClient_Get(t *testing.T) {
 	})
 }
 
-func TestClient_GetInto(t *testing.T) {
-	client, server := getClientTestSetup(testKind)
-	defer server.Close()
-	id := resource.Identifier{
-		Namespace: "ns",
-		Name:      "testo",
-	}
-	ctx := context.TODO()
-
-	t.Run("nil into", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			assert.Fail(t, "HTTP request should not be made for nil into")
-		}
-
-		err := client.GetInto(ctx, id, nil)
-		assert.Equal(t, fmt.Errorf("into cannot be nil"), err)
-	})
-
-	t.Run("http error", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			writer.WriteHeader(http.StatusBadRequest)
-		}
-
-		into := resource.TypedSpecObject[any]{}
-		err := client.GetInto(ctx, id, &into)
-		assert.Equal(t, resource.TypedSpecObject[any]{}, into)
-		require.NotNil(t, err)
-		cast, ok := err.(apierrors.APIStatus)
-		require.True(t, ok)
-		assert.Equal(t, http.StatusBadRequest, int(cast.Status().Code))
-	})
-
-	t.Run("success", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			writer.Write(responseBytes)
-			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testKind.Resource, id.Name), r.URL.Path)
-		}
-
-		into := resource.TypedSpecObject[testSpec]{}
-		err := client.GetInto(ctx, id, &into)
-		assert.Nil(t, err)
-		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
-		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
-		assert.Equal(t, responseObj.Spec, into.Spec)
-	})
-}
-
 func TestClient_Create(t *testing.T) {
 	client, server := getClientTestSetup(testKind)
 	defer server.Close()
@@ -184,69 +136,6 @@ func TestClient_Create(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
-	})
-}
-
-func TestClient_CreateInto(t *testing.T) {
-	client, server := getClientTestSetup(testKind)
-	defer server.Close()
-	id := resource.Identifier{
-		Namespace: "ns",
-		Name:      "testo",
-	}
-	ctx := context.TODO()
-
-	t.Run("nil obj", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			assert.Fail(t, "HTTP request should not be made for nil obj")
-		}
-
-		err := client.CreateInto(ctx, id, nil, resource.CreateOptions{}, nil)
-		assert.Equal(t, fmt.Errorf("obj cannot be nil"), err)
-	})
-
-	t.Run("nil into", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			assert.Fail(t, "HTTP request should not be made for nil into")
-		}
-
-		err := client.CreateInto(ctx, id, getTestObject(), resource.CreateOptions{}, nil)
-		assert.Equal(t, fmt.Errorf("into cannot be nil"), err)
-	})
-
-	t.Run("http error", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			writer.WriteHeader(http.StatusBadRequest)
-		}
-
-		err := client.CreateInto(ctx, id, getTestObject(), resource.CreateOptions{}, &resource.TypedSpecObject[any]{})
-		require.NotNil(t, err)
-		cast, ok := err.(apierrors.APIStatus)
-		require.True(t, ok)
-		assert.Equal(t, http.StatusBadRequest, int(cast.Status().Code))
-	})
-
-	t.Run("success", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			body, err := io.ReadAll(r.Body)
-			require.Nil(t, err)
-			posted := submittedObj{}
-			require.Nil(t, json.Unmarshal(body, &posted))
-			// id info should have overwritten StaticMeta in object:
-			assert.Equal(t, id.Namespace, posted.ObjectMetadata.Namespace)
-			assert.Equal(t, id.Name, posted.ObjectMetadata.Name)
-			assert.Equal(t, responseObj.Spec, posted.Spec)
-			writer.Write(responseBytes)
-			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s", id.Namespace, testKind.Resource), r.URL.Path)
-		}
-
-		into := resource.TypedSpecObject[testSpec]{}
-		err := client.CreateInto(ctx, id, getTestObject(), resource.CreateOptions{}, &into)
-		assert.Nil(t, err)
-		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
-		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
-		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
 	})
 }
 
@@ -398,127 +287,6 @@ func TestClient_Update(t *testing.T) {
 		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(resp))
 		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(resp))
 		assert.Equal(t, responseObj.GetSpec(), specOf(resp))
-	})
-}
-
-func TestClient_UpdateInto(t *testing.T) {
-	client, server := getClientTestSetup(testKind)
-	defer server.Close()
-	id := resource.Identifier{
-		Namespace: "ns",
-		Name:      "testo",
-	}
-	ctx := context.TODO()
-
-	t.Run("nil obj", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			assert.Fail(t, "HTTP request should not be made for nil obj")
-		}
-
-		err := client.UpdateInto(ctx, id, nil, resource.UpdateOptions{}, nil)
-		assert.Equal(t, fmt.Errorf("obj cannot be nil"), err)
-	})
-
-	t.Run("nil into", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			assert.Fail(t, "HTTP request should not be made for nil into")
-		}
-
-		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{}, nil)
-		assert.Equal(t, fmt.Errorf("into cannot be nil"), err)
-	})
-
-	t.Run("http error", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			writer.WriteHeader(http.StatusBadRequest)
-		}
-
-		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{}, getTestObject())
-		require.NotNil(t, err)
-		cast, ok := err.(apierrors.APIStatus)
-		require.True(t, ok)
-		assert.Equal(t, http.StatusBadRequest, int(cast.Status().Code))
-	})
-
-	t.Run("success, explicit RV", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			body, err := io.ReadAll(r.Body)
-			require.Nil(t, err)
-			posted := submittedObj{}
-			assert.Nil(t, json.Unmarshal(body, &posted))
-			// id info should have overwritten StaticMeta in object:
-			assert.Equal(t, id.Namespace, posted.ObjectMetadata.Namespace)
-			assert.Equal(t, id.Name, posted.ObjectMetadata.Name)
-			assert.Equal(t, responseObj.Spec, posted.Spec)
-			writer.Write(responseBytes)
-			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testKind.Resource, id.Name), r.URL.Path)
-		}
-
-		into := resource.TypedSpecObject[testSpec]{}
-		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{
-			ResourceVersion: responseObj.GetResourceVersion(),
-		}, &into)
-		assert.Nil(t, err)
-		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
-		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
-		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-	})
-
-	t.Run("success, no RV", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodGet {
-				// Get to get RV
-				writer.Write(responseBytes)
-				return
-			}
-			assert.Equal(t, http.MethodPut, r.Method)
-			body, err := io.ReadAll(r.Body)
-			require.Nil(t, err)
-			posted := submittedObj{}
-			assert.Nil(t, json.Unmarshal(body, &posted))
-			// id info should have overwritten StaticMeta in object:
-			assert.Equal(t, id.Namespace, posted.ObjectMetadata.Namespace)
-			assert.Equal(t, id.Name, posted.ObjectMetadata.Name)
-			assert.Equal(t, responseObj.Spec, posted.Spec)
-			writer.Write(responseBytes)
-			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s", id.Namespace, testKind.Resource, id.Name), r.URL.Path)
-		}
-
-		into := resource.TypedSpecObject[testSpec]{}
-		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{}, &into)
-		assert.Nil(t, err)
-		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
-		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
-		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
-	})
-
-	t.Run("success, subresource", func(t *testing.T) {
-		server.responseFunc = func(writer http.ResponseWriter, r *http.Request) {
-			assert.Equal(t, http.MethodPut, r.Method)
-			body, err := io.ReadAll(r.Body)
-			require.Nil(t, err)
-			posted := submittedObj{}
-			assert.Nil(t, json.Unmarshal(body, &posted))
-			// id info should have overwritten StaticMeta in object:
-			assert.Equal(t, id.Namespace, posted.ObjectMetadata.Namespace)
-			assert.Equal(t, id.Name, posted.ObjectMetadata.Name)
-			assert.Equal(t, responseObj.Spec, posted.Spec)
-			writer.Write(responseBytes)
-			writer.WriteHeader(http.StatusOK)
-			assert.Equal(t, fmt.Sprintf("/apis/group/version/namespaces/%s/%s/%s/status", id.Namespace, testKind.Resource, id.Name), r.URL.Path)
-		}
-
-		into := resource.TypedSpecObject[testSpec]{}
-		err := client.UpdateInto(ctx, id, getTestObject(), resource.UpdateOptions{
-			ResourceVersion: responseObj.GetResourceVersion(),
-			Subresource:     "status",
-		}, &into)
-		assert.Nil(t, err)
-		assert.Equal(t, fullIdentifierOf(responseObj), fullIdentifierOf(&into))
-		assert.Equal(t, objectMetaOf(responseObj), objectMetaOf(&into))
-		assert.Equal(t, responseObj.GetSpec(), into.GetSpec())
 	})
 }
 
@@ -807,8 +575,6 @@ func TestListScopeValidation(t *testing.T) {
 		require.NoError(t, err)
 		_, listErr := client.List(t.Context(), "tenant", resource.ListOptions{})
 		require.ErrorContains(t, listErr, "cannot list cluster-scoped")
-		intoErr := client.ListInto(t.Context(), "tenant", resource.ListOptions{}, kind.NewList())
-		require.EqualError(t, intoErr, listErr.Error())
 	}
 }
 
@@ -851,6 +617,8 @@ func TestUpdateObjectRetryUsesFreshServerState(t *testing.T) {
 			assert.Equal(t, map[string]string{"keep": "new", "mine": "edit"}, obj.Spec)
 			assert.Empty(t, obj.Labels)
 			assert.Equal(t, "2", obj.ResourceVersion)
+			delete(obj.Spec, "mine")
+			obj.ResourceVersion = "3"
 			_ = resource.WriteJSON(w, &obj)
 		default:
 			t.Errorf("unexpected method %s", r.Method)
@@ -865,7 +633,17 @@ func TestUpdateObjectRetryUsesFreshServerState(t *testing.T) {
 		return obj, nil
 	}, resource.UpdateOptions{})
 	require.NoError(t, err)
-	require.Equal(t, map[string]string{"keep": "new", "mine": "edit"}, updated.Spec)
+	require.Equal(t, "3", updated.ResourceVersion)
+	require.Equal(t, map[string]string{"keep": "new"}, updated.Spec)
 	require.Equal(t, 2, gets)
 	require.Equal(t, 2, puts)
+}
+
+func TestClientForInvalidKind(t *testing.T) {
+	api, err := NewHTTPAPIClient("http://example.invalid", &http.Client{Transport: noRequestTransport{t}})
+	require.NoError(t, err)
+	registry := NewClientRegistry(api, DefaultClientConfig())
+	got, err := registry.ClientFor(resource.Kind{})
+	require.Error(t, err)
+	require.Nil(t, got)
 }

@@ -76,7 +76,7 @@ func (s *SchemalessClient) Create(
 }
 
 // Update updates an existing resource, and marshals the updated version into the `into` field.
-// It checks resourceVersion as Client.UpdateInto does.
+// It checks resourceVersion as Client.Update does.
 func (s *SchemalessClient) Update(ctx context.Context, identifier resource.FullIdentifier, obj runtime.Object,
 	options resource.UpdateOptions, into runtime.Object) error {
 	if obj == nil {
