@@ -10,7 +10,6 @@ pluginManifestDefinitionAPI: {
 	}
 	kinds: {
 		PluginManifest: {clusterScoped: {}, versions: v1alpha1: pluginManifest}
-		GroupDefinition: {clusterScoped: {}, versions: v1alpha1: groupDefinition}
 	}
 }
 
@@ -25,7 +24,7 @@ pluginManifest: {
 			version?:     string
 
 			// APIs declares the plugin ID group, its .datasource.grafana.app group, and groups ending in .ext.grafana.app.
-			apis: [...#API]
+			apis: [...#GroupDefinition]
 
 			// Server declares that this plugin serves handlers over gRPC.
 			server: bool
@@ -40,12 +39,14 @@ pluginManifest: {
 
 		#Roles: {
 			declare?: {[string]: #Role}
-			bindings?: {
-				viewer?: [...string]
-				editor?: [...string]
-				admin?: [...string]
-				// TODO: Consider additional binding groups when host support is defined.
-			}
+			bindings?: #RoleBindings
+		}
+
+		#RoleBindings: {
+			viewer?: [...string]
+			editor?: [...string]
+			admin?: [...string]
+			// TODO: Consider additional binding groups when host support is defined.
 		}
 
 		#Access: {
@@ -67,9 +68,6 @@ pluginManifest: {
 		// Generation resolves optional groups in source CUE. Output groups are explicit.
 		// These grants apply across all versions; version is not part of access policy.
 		#RoleKind: {group: string, kind: string, verbs?: [...string], permissionSet?: string}
-
-		// The PluginManifest version determines the schema of every API group.
-		#API: {groupDefinition.schema.spec}
 
 		#Runnable: {
 			// The runnables target identifier

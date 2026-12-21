@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -17,40 +17,40 @@ const compatibleLegacy = `{"id":"example-app","name":"Example","type":"app","inf
 func TestManifestValidatePluginJSON(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		change func(*sdkapp.PluginManifest)
+		change func(*sdkmanifest.PluginManifest)
 		want   string
 	}{
-		{"unchanged", func(*sdkapp.PluginManifest) {}, ""},
-		{"identity", func(m *sdkapp.PluginManifest) { m.ID = "other-app" }, "ID"},
-		{"description", func(m *sdkapp.PluginManifest) { m.Description = "Different" }, "info.description"},
-		{"name", func(m *sdkapp.PluginManifest) { m.Title = "Different" }, "name"},
-		{"version", func(m *sdkapp.PluginManifest) { m.Version = "2.0" }, "info.version"},
-		{"IAM", func(m *sdkapp.PluginManifest) { m.Access.Permissions = nil }, "missing action"},
-		{"missing API", func(m *sdkapp.PluginManifest) { m.APIs = nil }, "must declare the Settings kind"},
-		{"unserved API", func(m *sdkapp.PluginManifest) { m.APIs[0].Versions[0].Served = false }, "settings API"},
-		{"settings without fixed name", func(m *sdkapp.PluginManifest) {
+		{"unchanged", func(*sdkmanifest.PluginManifest) {}, ""},
+		{"identity", func(m *sdkmanifest.PluginManifest) { m.ID = "other-app" }, "ID"},
+		{"description", func(m *sdkmanifest.PluginManifest) { m.Description = "Different" }, "info.description"},
+		{"name", func(m *sdkmanifest.PluginManifest) { m.Title = "Different" }, "name"},
+		{"version", func(m *sdkmanifest.PluginManifest) { m.Version = "2.0" }, "info.version"},
+		{"IAM", func(m *sdkmanifest.PluginManifest) { m.Access.Permissions = nil }, "missing action"},
+		{"missing API", func(m *sdkmanifest.PluginManifest) { m.APIs = nil }, "must declare the Settings kind"},
+		{"unserved API", func(m *sdkmanifest.PluginManifest) { m.APIs[0].Versions[0].Served = false }, "settings API"},
+		{"settings without fixed name", func(m *sdkmanifest.PluginManifest) {
 			d := m.APIs[0].Kinds["Settings"]
 			d.FixedNames = nil
 			m.APIs[0].Kinds["Settings"] = d
 		}, "fixed name instance"},
-		{"missing route", func(m *sdkapp.PluginManifest) { m.APIs[0].Versions[0].OpenAPI.Paths = nil }, "missing"},
-		{"changed target", func(m *sdkapp.PluginManifest) {
+		{"missing route", func(m *sdkmanifest.PluginManifest) { m.APIs[0].Versions[0].OpenAPI.Paths = nil }, "missing"},
+		{"changed target", func(m *sdkmanifest.PluginManifest) {
 			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/api/{path:*}"].Get.Extensions[routes.ExtensionProxy] = routes.ProxyTarget{URL: "https://other.example.com", ReqRole: "Admin"}
 		}, "conflicts"},
-		{"changed access", func(m *sdkapp.PluginManifest) {
+		{"changed access", func(m *sdkmanifest.PluginManifest) {
 			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/api/{path:*}"].Get.Extensions[routes.ExtensionProxy] = routes.ProxyTarget{URL: "https://upstream.example.com"}
 		}, "conflicts"},
-		{"additional route", func(m *sdkapp.PluginManifest) {
+		{"additional route", func(m *sdkmanifest.PluginManifest) {
 			op := legacyOperation("extra")
 			op.AddExtension(routes.ExtensionProxy, routes.ProxyTarget{URL: "https://other.example.com"})
 			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/extra"] = spec3.PathProps{Get: op}
 		}, ""},
-		{"encoded shadowing route", func(m *sdkapp.PluginManifest) {
+		{"encoded shadowing route", func(m *sdkmanifest.PluginManifest) {
 			op := legacyOperation("shadow")
 			op.AddExtension(routes.ExtensionProxy, routes.ProxyTarget{URL: "https://other.example.com"})
 			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/%61pi/special"] = spec3.PathProps{Get: op}
 		}, "conflicts"},
-		{"shadowing route", func(m *sdkapp.PluginManifest) {
+		{"shadowing route", func(m *sdkmanifest.PluginManifest) {
 			op := legacyOperation("shadow")
 			op.AddExtension(routes.ExtensionProxy, routes.ProxyTarget{URL: "https://other.example.com"})
 			m.APIs[0].Versions[0].OpenAPI.Paths[legacySettingsRoot+"/proxy/api/special"] = spec3.PathProps{Get: op}

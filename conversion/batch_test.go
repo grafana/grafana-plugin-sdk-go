@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 type backendFunc func(context.Context, *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error)
@@ -30,7 +30,7 @@ func withBackend(t *testing.T, backend pluginproto.ConversionServiceServer) *Con
 	t.Helper()
 	g := group(t, "object")
 	d := g.Kinds["Thing"]
-	d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Engine: "plugin"})
+	d.Hooks.Conversions = append(d.Hooks.Conversions, manifest.ObjectConversion{Engine: "plugin"})
 	g.Kinds["Thing"] = d
 	c, err := New(g, backend)
 	require.NoError(t, err)

@@ -9,36 +9,36 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 var (
 	rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1        = []byte(`{"DataSource":{"properties":{"spec":{"$ref":"#/components/schemas/spec"},"status":{"$ref":"#/components/schemas/status"}},"required":["spec"]},"OperatorState":{"additionalProperties":false,"properties":{"descriptiveState":{"description":"descriptiveState is an optional more descriptive state field which has no requirements on format","type":"string"},"details":{"additionalProperties":true,"description":"details contains any extra information that is operator-specific","type":"object"},"lastEvaluation":{"description":"lastEvaluation is the ResourceVersion last evaluated","type":"string"},"state":{"description":"state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.","enum":["success","in_progress","failed"],"type":"string"}},"required":["lastEvaluation","state"],"type":"object"},"spec":{"additionalProperties":false,"properties":{"access":{"enum":["direct","proxy"],"type":"string"},"basicAuth":{"type":"boolean"},"basicAuthUser":{"type":"string"},"database":{"type":"string"},"jsonData":{"additionalProperties":true,"properties":{"region":{"type":"string"}},"type":"object"},"readOnly":{"type":"boolean"},"title":{"type":"string"},"url":{"type":"string"},"user":{"type":"string"},"withCredentials":{"type":"boolean"}},"required":["title","jsonData"],"type":"object"},"status":{"additionalProperties":false,"properties":{"additionalFields":{"additionalProperties":true,"description":"additionalFields is reserved for future use","type":"object"},"operatorStates":{"additionalProperties":{"$ref":"#/components/schemas/OperatorState"},"description":"operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.","type":"object"}},"type":"object"}}`)
-	versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkapp.VersionSchema
+	versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkmanifest.RawSchema
 	_                                                                = json.Unmarshal(rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
 	rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1 = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false}}`)
-	healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkapp.VersionSchema
+	healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkmanifest.RawSchema
 	_                                                                = json.Unmarshal(rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
 )
 
-var appManifestDataTestappAppDatasourceGrafanaApp = sdkapp.GroupDefinition{
+var appManifestDataTestappAppDatasourceGrafanaApp = sdkmanifest.GroupDefinition{
 	Group:            "testapp-app.datasource.grafana.app",
 	PreferredVersion: "v0alpha1",
-	Versions: []sdkapp.VersionDefinition{
+	Versions: []sdkmanifest.VersionDefinition{
 		{
 			Name:   "v0alpha1",
 			Served: true,
 		},
 	},
-	Kinds: map[string]sdkapp.KindDefinition{
+	Kinds: map[string]sdkmanifest.KindDefinition{
 		"DataSource": {
-			Plural:   "DataSources",
 			Resource: "datasources",
+			Plural:   "DataSources",
 
-			Versions: map[string]sdkapp.VersionedKindDefinition{
+			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v0alpha1": {
-					Query:  &sdkapp.ManifestVersionKindQuery{Endpoint: new(true)},
-					Health: &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
+					Query:  &sdkmanifest.Query{Endpoint: new(true)},
+					Health: &sdkmanifest.Health{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
 					Schema: &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
 				},
 			},

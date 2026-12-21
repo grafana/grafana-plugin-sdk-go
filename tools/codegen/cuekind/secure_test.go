@@ -1,7 +1,6 @@
 package cuekind
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,7 +11,6 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/validate"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
@@ -33,18 +31,10 @@ func TestSecureValuesGeneration(t *testing.T) {
 	require.NoError(t, err)
 	kind := manifest.Versions()[0].Kinds()[0]
 	require.Len(t, kind.SecureValues, 2)
-	generator := &jennies.ManifestGenerator{IncludeSchemas: true, Encoder: json.Marshal}
-	files, err := generator.Generate(manifest)
+	data, err := roundTripGroup(manifest, true)
 	require.NoError(t, err)
-	require.Len(t, files, 1)
-	var document struct {
-		Spec v1alpha1.Spec `json:"spec"`
-	}
-	require.NoError(t, json.Unmarshal(files[0].Data, &document))
-	require.Len(t, document.Spec.Kinds["Connection"].Versions[document.Spec.Versions[0].Name].Secure, 2)
-	data, err := document.Spec.ToGroupDefinition()
-	require.NoError(t, err)
-	converted := data.ResolveKinds(data.Versions[0])[0]
+	converted := data.Kinds["Connection"].Versions["v1"]
+	require.Len(t, converted.SecureValues, 2)
 	openAPI, err := openapi.Components(converted.Schema)
 	require.NoError(t, err)
 	sharedName := resource.InlineSecureValue{}.OpenAPIModelName()
@@ -59,7 +49,6 @@ func TestSecureValuesGeneration(t *testing.T) {
 	assert.Empty(t, apiKey.Properties)
 	assert.Empty(t, apiKey.OneOf)
 	assert.Equal(t, kind.SecureValues, converted.SecureValues)
-	assert.NotContains(t, converted.Subresources(), "secure")
 	definitions, err := openapi.KubeDefinitions(converted.Schema, schema.GroupVersionKind{Group: data.Group, Version: "v1", Kind: "Connection"}, spec.MustCreateRef, "example", converted.SecureValues...)
 	require.NoError(t, err)
 	secure := definitions["example.Connection"].Schema.Properties["secure"]
@@ -113,7 +102,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	manifestFiles, err := goManifest.Generate(manifest)
 	require.NoError(t, err)
 	require.Len(t, manifestFiles, 1)
-	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []sdkapp.ManifestVersionKindSecureValue")
+	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []sdkmanifest.SecureValue")
 	assert.Contains(t, string(manifestFiles[0].Data), `Key: "apiKey"`)
 }
 
@@ -141,17 +130,9 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			kind := manifest.Versions()[0].Kinds()[0]
-			generator := &jennies.ManifestGenerator{IncludeSchemas: true, Encoder: json.Marshal}
-			files, err := generator.Generate(manifest)
+			data, err := roundTripGroup(manifest, true)
 			require.NoError(t, err)
-			require.Len(t, files, 1)
-			var document struct {
-				Spec v1alpha1.Spec `json:"spec"`
-			}
-			require.NoError(t, json.Unmarshal(files[0].Data, &document))
-			data, err := document.Spec.ToGroupDefinition()
-			require.NoError(t, err)
-			converted := data.ResolveKinds(data.Versions[0])[0]
+			converted := data.Kinds["Connection"].Versions["v1"]
 			openAPI, err := openapi.Components(converted.Schema)
 			require.NoError(t, err)
 			sharedName := resource.InlineSecureValue{}.OpenAPIModelName()

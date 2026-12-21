@@ -17,8 +17,8 @@ import (
 	authlib "github.com/grafana/authlib/types"
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 const (
@@ -33,26 +33,26 @@ const (
 	// ExtensionAuthzResource, ExtensionAuthzSubresource and ExtensionAuthzVerb
 	// declare, on an operation, the access check a request must pass. They are
 	// written by app-sdk codegen from a route's authz section.
-	ExtensionAuthzResource    = sdkapp.OpenAPIExtensionAuthzResource
-	ExtensionAuthzSubresource = sdkapp.OpenAPIExtensionAuthzSubresource
+	ExtensionAuthzResource    = sdkmanifest.OpenAPIExtensionAuthzResource
+	ExtensionAuthzSubresource = sdkmanifest.OpenAPIExtensionAuthzSubresource
 	ExtensionAuthzVerb        = "x-grafana-declared-authz-verb"
 
 	// ExtensionAllowMissingParent declares, on an operation of a route of an object, that the route
 	// is served even when no object is stored under the name in its path.
-	ExtensionAllowMissingParent = sdkapp.OpenAPIExtensionAllowMissingParent
+	ExtensionAllowMissingParent = sdkmanifest.OpenAPIExtensionAllowMissingParent
 
 	// ExtensionLongRunning declares, on an operation, that its requests may last as long as a
 	// watch, so the host's request timeout does not end them. Use [IsLongRunning] to read it.
-	ExtensionLongRunning = sdkapp.OpenAPIExtensionLongRunning
+	ExtensionLongRunning = sdkmanifest.OpenAPIExtensionLongRunning
 
 	// ExtensionProxy declares a ProxyTarget on an operation. It contains settings
 	// templates and must be removed from the publicly served OpenAPI document.
-	ExtensionProxy = sdkapp.OpenAPIExtensionProxy
+	ExtensionProxy = sdkmanifest.OpenAPIExtensionProxy
 
 	// ExtensionAnyMethod declares, on a GET operation, that the route answers every method
 	// its path declares no operation for. [Parse] serves the GET operation for each of them;
 	// a published OpenAPI document keeps only GET. Use [IsAnyMethod] to read it.
-	ExtensionAnyMethod = sdkapp.OpenAPIExtensionAnyMethod
+	ExtensionAnyMethod = sdkmanifest.OpenAPIExtensionAnyMethod
 
 	// NamespacedPrefix is the version-relative path namespaced routes mount
 	// under.
@@ -62,7 +62,7 @@ const (
 // Options adapt the rules to the server hosting the routes.
 type Options struct {
 	// Kinds supplies the shared definitions for Parse. Validate uses the manifest.
-	Kinds map[string]sdkapp.KindDefinition
+	Kinds map[string]sdkmanifest.KindDefinition
 
 	// ReservedResources are path roots the server serves itself in every
 	// version, in addition to the version's own kinds.
@@ -87,7 +87,9 @@ type Route struct {
 
 	// Kind is set for a subresource route of a single object of that kind, and
 	// Subresource is the part of the path below {name}.
-	Kind *sdkapp.ResolvedKind
+	Kind *sdkmanifest.KindDefinition
+	// KindName is the key of Kind in the group, or empty for a version route.
+	KindName string
 
 	// Path under the declared kind (eg /count)
 	Subresource string
@@ -140,7 +142,7 @@ func (p Problem) Error() string {
 }
 
 // Validate reports every problem in every version of a manifest.
-func Validate(manifest *sdkapp.GroupDefinition, opts Options) error {
+func Validate(manifest *sdkmanifest.GroupDefinition, opts Options) error {
 	if manifest == nil {
 		return nil
 	}
@@ -158,22 +160,23 @@ func Validate(manifest *sdkapp.GroupDefinition, opts Options) error {
 // Parse resolves the paths in a version's OpenAPI section, in path order. A
 // path that cannot be served is reported and left out, and of two paths
 // matching the same requests the first is kept.
-func Parse(version sdkapp.VersionDefinition, opts Options) ([]Route, []Problem) {
+func Parse(version sdkmanifest.VersionDefinition, opts Options) ([]Route, []Problem) {
 	reserved := map[string]bool{}
 	for _, name := range opts.ReservedResources {
 		reserved[strings.ToLower(name)] = true
 	}
-	kinds := map[string]*sdkapp.ResolvedKind{}
-	for _, kind := range (sdkapp.GroupDefinition{Kinds: opts.Kinds}).ResolveKinds(version) {
+	kinds := map[string]string{}
+	for _, name := range (sdkmanifest.GroupDefinition{Kinds: opts.Kinds}).KindNamesForVersion(version.Name) {
+		kind := opts.Kinds[name]
 		resource := kind.Resource
 		if resource == "" {
 			resource = strings.ToLower(kind.Plural)
 		}
 		if resource != "" {
-			if other := kinds[resource]; other != nil {
-				return nil, []Problem{{Version: version.Name, Reason: fmt.Sprintf("duplicate resource %q for kinds %s and %s", resource, other.Kind, kind.Kind)}}
+			if other, exists := kinds[resource]; exists {
+				return nil, []Problem{{Version: version.Name, Reason: fmt.Sprintf("duplicate resource %q for kinds %s and %s", resource, other, name)}}
 			}
-			kinds[resource] = &kind
+			kinds[resource] = name
 		}
 	}
 	var problems []Problem
@@ -215,7 +218,7 @@ func Parse(version sdkapp.VersionDefinition, opts Options) ([]Route, []Problem) 
 			route.Namespaced = true
 		}
 
-		if err := route.resolve(kinds, reserved); err != nil {
+		if err := route.resolve(kinds, opts.Kinds, reserved); err != nil {
 			report(full, "", err.Error())
 			continue
 		}
@@ -447,7 +450,7 @@ func probeFor(routes []Route) *http.ServeMux {
 
 // resolve decides what the route mounts under, returning why it cannot be
 // served if it would shadow something the server serves.
-func (r *Route) resolve(kinds map[string]*sdkapp.ResolvedKind, reserved map[string]bool) error {
+func (r *Route) resolve(kinds map[string]string, defs map[string]sdkmanifest.KindDefinition, reserved map[string]bool) error {
 	root, below, _ := strings.Cut(r.Path, "/")
 	// ServeMux unescapes literal segments before matching. Use the same
 	// interpretation for reservations so escaped aliases cannot shadow them.
@@ -455,16 +458,17 @@ func (r *Route) resolve(kinds map[string]*sdkapp.ResolvedKind, reserved map[stri
 	if err != nil {
 		return fmt.Errorf("invalid resource path: %w", err)
 	}
-	if kind := kinds[literalRoot]; kind != nil {
+	if name, exists := kinds[literalRoot]; exists {
+		kind := defs[name]
 		// The app answers a fixed name itself, so a route at exactly it shadows no
 		// stored object. It stays a route of the version, as it is not one of an
 		// object of the kind.
 		if literalName, err := url.PathUnescape(below); err == nil && kind.HasFixedName(literalName) {
 			if r.Namespaced != (kind.ClusterScoped == nil) {
 				if r.Namespaced {
-					return errors.New(kind.Kind + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
+					return errors.New(name + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
 				}
-				return errors.New(kind.Kind + " is namespaced, so its routes must be under " + NamespacedPrefix)
+				return errors.New(name + " is namespaced, so its routes must be under " + NamespacedPrefix)
 			}
 			return nil
 		}
@@ -479,9 +483,9 @@ func (r *Route) resolve(kinds map[string]*sdkapp.ResolvedKind, reserved map[stri
 			return errors.New("shadows the " + root + " resource; a kind route must be below " + root + "/{" + NameParameter + "}/")
 		case r.Namespaced != (kind.ClusterScoped == nil):
 			if r.Namespaced {
-				return errors.New(kind.Kind + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
+				return errors.New(name + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
 			}
-			return errors.New(kind.Kind + " is namespaced, so its routes must be under " + NamespacedPrefix)
+			return errors.New(name + " is namespaced, so its routes must be under " + NamespacedPrefix)
 		case first == "":
 			return errors.New("a kind route needs a subresource below " + root + "/{" + NameParameter + "}/")
 		case isParameter(first):
@@ -490,7 +494,7 @@ func (r *Route) resolve(kinds map[string]*sdkapp.ResolvedKind, reserved map[stri
 		case routepolicy.IsBuiltinSubresource(literalFirst):
 			return errors.New("shadows the " + literalFirst + " subresource every kind has")
 		}
-		r.Kind = kind
+		r.KindName, r.Kind = name, &kind
 		r.Subresource = sub
 		return nil
 	}

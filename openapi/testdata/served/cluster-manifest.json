@@ -1,54 +1,57 @@
 {
   "apiVersion": "app.grafana.app/v1alpha1",
-  "kind": "GroupDefinition",
-  "metadata": {
-    "name": "contract"
-  },
+  "kind": "PluginManifest",
   "spec": {
-    "group": "example.grafana.app",
-    "versions": [
+    "id": "contract",
+    "server": true,
+    "apis": [
       {
-        "name": "v2alpha1",
-        "served": true
-      }
-    ],
-    "preferredVersion": "v2alpha1",
-    "kinds": {
-      "Example": {
-        "plural": "Examples",
-        "resource": "examples",
-        "versions": {
-          "v2alpha1": {
-            "schemas": {
-              "Example": {
-                "type": "object",
-                "properties": {
-                  "spec": {
+        "group": "example.grafana.app",
+        "versions": [
+          {
+            "name": "v2alpha1",
+            "served": true
+          }
+        ],
+        "preferredVersion": "v2alpha1",
+        "kinds": {
+          "Example": {
+            "plural": "Examples",
+            "resource": "examples",
+            "versions": {
+              "v2alpha1": {
+                "schemas": {
+                  "Example": {
+                    "type": "object",
                     "properties": {
-                      "title": {
-                        "type": "string",
-                        "default": "a title"
+                      "spec": {
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "default": "a title"
+                          }
+                        },
+                        "required": [
+                          "title"
+                        ],
+                        "type": "object"
                       }
-                    },
-                    "required": [
-                      "title"
-                    ],
-                    "type": "object"
+                    }
                   }
                 }
               }
+            },
+            "capabilities": {
+              "search": {
+                "hybrid": true
+              }
+            },
+            "clusterScoped": {
+              "userReadable": false
             }
           }
-        },
-        "capabilities": {
-          "search": {
-            "hybrid": true
-          }
-        },
-        "clusterScoped": {
-          "userReadable": false
         }
       }
-    }
+    ]
   }
 }

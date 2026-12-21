@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
@@ -23,18 +23,17 @@ func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	require.Equal(t, "Example", manifest.Title)
 	require.Equal(t, "An example plugin.", manifest.Description)
 	require.Equal(t, "1.2.3", manifest.Version)
-	require.Equal(t, []sdkapp.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
+	require.Equal(t, []sdkmanifest.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
 	require.Len(t, manifest.APIs, 1)
 	api := manifest.APIs[0]
 	require.Equal(t, manifest.ID, api.Group)
 	require.Equal(t, "v0alpha1", api.PreferredVersion)
 	version := api.Versions[0]
-	kind := manifest.APIs[0].ResolveKinds(version)[0]
-	require.Equal(t, "Settings", kind.Kind)
+	kind := manifest.APIs[0].Kinds["Settings"]
 	require.Equal(t, "app", kind.Resource)
 	require.Equal(t, []string{"instance"}, kind.FixedNames)
 	require.False(t, *kind.FolderScoped)
-	require.NotNil(t, kind.Schema)
+	require.NotNil(t, kind.Versions[version.Name].Schema)
 	require.Contains(t, version.OpenAPI.Paths, legacySettingsRoot+"/resources/{path:*}")
 	op := version.OpenAPI.Paths[legacySettingsRoot+"/proxy/upstream/{id}"].Get
 	require.NotNil(t, op)
@@ -73,7 +72,7 @@ func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
 func TestReadManifestLegacyPermissions(t *testing.T) {
 	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + settingsAPIJSON("example-app") + `],"access":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}}`))
 	require.NoError(t, err)
-	require.Equal(t, []sdkapp.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
+	require.Equal(t, []sdkmanifest.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
 }
 
 func TestLegacyProxyFirstDeclarationWins(t *testing.T) {

@@ -6,12 +6,12 @@ import (
 
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // NormalizeRoutes folds native kind routes into OpenAPI. Explicit OpenAPI paths
 // override a kind declaration of the same path; unrelated kind routes are retained.
-func NormalizeRoutes(version *sdkapp.VersionDefinition, definitions map[string]sdkapp.KindDefinition) {
+func NormalizeRoutes(version *sdkmanifest.VersionDefinition, definitions map[string]sdkmanifest.KindDefinition) {
 	paths := maps.Clone(version.OpenAPI.Paths)
 	for _, def := range definitions {
 		kind := def.Versions[version.Name]

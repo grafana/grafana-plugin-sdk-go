@@ -3,7 +3,7 @@ package plugin
 import (
 	"context"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"google.golang.org/grpc"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -19,7 +19,7 @@ type RunOpts struct {
 	// manifestdata.PluginManifest() or load plugin.api.json with LoadPluginManifest
 	// or ReadPluginManifest.
 	// Group permissions must be covered by the CAP policy before server readiness.
-	Manifest sdkapp.PluginManifest
+	Manifest sdkmanifest.PluginManifest
 
 	// The backend hooks
 	Handlers Handlers
@@ -69,7 +69,7 @@ type RunOpts struct {
 // With gRPC, a returned error is logged without stopping the server. With named
 // targets, an error cancels the other runners and is returned by Run.
 type Runnable interface {
-	// Target names this task in sdkapp.PluginManifest.Runnables and selects it at launch.
+	// Target names this task in sdkmanifest.PluginManifest.Runnables and selects it at launch.
 	// Use 1-15 lowercase letters, digits or hyphens, starting and ending with
 	// a letter or digit. The launch targets "all" and "none" are reserved.
 	Target() string

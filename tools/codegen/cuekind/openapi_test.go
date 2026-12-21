@@ -1,7 +1,6 @@
 package cuekind
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -16,8 +15,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -137,18 +135,7 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			require.NoError(t, err)
 			assert.ElementsMatch(t, baselineTypes, importedTypes)
 			for _, includeSchemas := range []bool{true, false} {
-				generator := &jennies.ManifestGenerator{Encoder: json.Marshal, FileExtension: "json", IncludeSchemas: includeSchemas}
-				if encoding == "yaml" {
-					generator.Encoder = yaml.Marshal
-					generator.FileExtension = "yaml"
-				}
-				generated, err := generator.Generate(manifest)
-				require.NoError(t, err)
-				var output struct {
-					Spec v1alpha1.Spec `json:"spec"`
-				}
-				require.NoError(t, yaml.Unmarshal(generated[0].Data, &output))
-				data, err := output.Spec.ToGroupDefinition()
+				data, err := roundTripGroup(manifest, includeSchemas)
 				require.NoError(t, err)
 				assertExternalRoutes(t, data.Versions[0].OpenAPI)
 				assert.Empty(t, data.Versions[1].OpenAPI)
@@ -184,14 +171,7 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
-	generator := &jennies.ManifestGenerator{Encoder: json.Marshal}
-	generated, err := generator.Generate(manifest)
-	require.NoError(t, err)
-	var output struct {
-		Spec v1alpha1.Spec `json:"spec"`
-	}
-	require.NoError(t, json.Unmarshal(generated[0].Data, &output))
-	data, err := output.Spec.ToGroupDefinition()
+	data, err := roundTripGroup(manifest, false)
 	require.NoError(t, err)
 	assert.Equal(t, "A message", data.Versions[0].OpenAPI.Components.Schemas["Result"].Properties["message"].Description)
 	assert.Equal(t, "A v2 message", data.Versions[1].OpenAPI.Components.Schemas["Result"].Properties["message"].Description)
@@ -202,7 +182,7 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	assert.NotContains(t, string(goFiles[0].Data), `"example.com/test/generated/external/v2"`)
 }
 
-func assertExternalRoutes(t *testing.T, versionRoutes sdkapp.VersionOpenAPI) {
+func assertExternalRoutes(t *testing.T, versionRoutes sdkmanifest.VersionOpenAPI) {
 	t.Helper()
 	cluster := versionRoutes.Paths["/query"]
 	require.NotNil(t, cluster.Get)
@@ -408,14 +388,7 @@ manifest: {
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			for _, includeSchemas := range []bool{false, true} {
-				generator := &jennies.ManifestGenerator{Encoder: json.Marshal, IncludeSchemas: includeSchemas}
-				generated, err := generator.Generate(manifest)
-				require.NoError(t, err)
-				var output struct {
-					Spec v1alpha1.Spec `json:"spec"`
-				}
-				require.NoError(t, json.Unmarshal(generated[0].Data, &output))
-				data, err := output.Spec.ToGroupDefinition()
+				data, err := roundTripGroup(manifest, includeSchemas)
 				require.NoError(t, err)
 				doc := data.Versions[0].OpenAPI
 				require.NotNil(t, doc.Paths)
@@ -468,14 +441,7 @@ manifest: {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
-	generator := &jennies.ManifestGenerator{Encoder: json.Marshal}
-	generated, err := generator.Generate(manifest)
-	require.NoError(t, err)
-	var output struct {
-		Spec v1alpha1.Spec `json:"spec"`
-	}
-	require.NoError(t, json.Unmarshal(generated[0].Data, &output))
-	data, err := output.Spec.ToGroupDefinition()
+	data, err := roundTripGroup(manifest, false)
 	require.NoError(t, err)
 	for _, route := range []spec3.PathProps{data.Versions[0].OpenAPI.Paths["/query"]} {
 		assert.Empty(t, route.Parameters)

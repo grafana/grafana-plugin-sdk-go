@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
 )
@@ -106,7 +106,7 @@ func TestManifestCommandScripts(t *testing.T) {
 	m, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
 	require.NoError(t, err)
 	k := m.APIs[0].Kinds["Settings"]
-	k.Hooks.Validation = []app.AdmissionHook{{Operations: []app.AdmissionOperation{"CREATE"}, Default: &app.HookHandler{Engine: "risor", Script: "bad("}}}
+	k.Hooks.Validation = []sdkmanifest.AdmissionHook{{Operations: []sdkmanifest.AdmissionOperation{"CREATE"}, Default: &sdkmanifest.HookHandler{Engine: "risor", Script: "bad("}}}
 	m.APIs[0].Kinds["Settings"] = k
 	var out bytes.Buffer
 	require.NoError(t, plugin.WritePluginManifest(m, &out))

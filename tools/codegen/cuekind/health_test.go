@@ -1,12 +1,10 @@
 package cuekind
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/stretchr/testify/require"
 )
@@ -22,11 +20,7 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
 	require.True(t, manifest.Versions()[0].Kinds()[0].Health.Details.Exists())
-	files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", IncludeSchemas: true}).Generate(manifest)
-	require.NoError(t, err)
-	var output v1alpha1.GroupDefinition
-	require.NoError(t, json.Unmarshal(files[0].Data, &output))
-	data, err := output.Spec.ToGroupDefinition()
+	data, err := roundTripGroup(manifest, true)
 	require.NoError(t, err)
 	kind := data.Kinds["DataSource"].Versions[data.Versions[0].Name]
 	require.NotNil(t, kind.Health.Details)
@@ -69,11 +63,7 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			require.Equal(t, endpoint, manifest.Versions()[0].Kinds()[0].Health.Endpoint)
-			files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", IncludeSchemas: true}).Generate(manifest)
-			require.NoError(t, err)
-			var output v1alpha1.GroupDefinition
-			require.NoError(t, json.Unmarshal(files[0].Data, &output))
-			data, err := output.Spec.ToGroupDefinition()
+			data, err := roundTripGroup(manifest, true)
 			require.NoError(t, err)
 			require.NotNil(t, data.Kinds["Widget"].Versions[data.Versions[0].Name].Health)
 			require.Equal(t, endpoint, *data.Kinds["Widget"].Versions[data.Versions[0].Name].Health.Endpoint)
@@ -85,7 +75,7 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			found := false
 			for _, file := range goFiles {
-				if strings.Contains(string(file.Data), "sdkapp.ManifestVersionKindHealth") {
+				if strings.Contains(string(file.Data), "sdkmanifest.Health") {
 					found = true
 					require.Contains(t, string(file.Data), "Endpoint: new("+fmt.Sprint(endpoint)+")")
 				}

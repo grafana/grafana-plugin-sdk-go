@@ -17,7 +17,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/internal/openapiutil"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
@@ -387,7 +387,7 @@ func restoreProxyExtensions(doc *spec3.OpenAPI, source any) error {
 			if op == nil || !ok {
 				continue
 			}
-			value, ok := sourceOp[sdkapp.OpenAPIExtensionProxy]
+			value, ok := sourceOp[sdkmanifest.OpenAPIExtensionProxy]
 			if !ok {
 				continue
 			}
@@ -398,7 +398,7 @@ func restoreProxyExtensions(doc *spec3.OpenAPI, source any) error {
 			if op.Extensions == nil {
 				op.Extensions = spec.Extensions{}
 			}
-			op.Extensions[sdkapp.OpenAPIExtensionProxy] = jsonv1.RawMessage(raw)
+			op.Extensions[sdkmanifest.OpenAPIExtensionProxy] = jsonv1.RawMessage(raw)
 		}
 	}
 	return nil

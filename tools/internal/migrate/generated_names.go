@@ -14,7 +14,7 @@ var fromGenerator = regexp.MustCompile(`^New(\w+)ClientFromGenerator$`)
 const (
 	noteFromRegistry = "The v3 generator names the constructor `…ClientFromRegistry`, and it takes a `*resourceclient.ClientRegistry`: " +
 		"build one with `resourceclient.NewClientRegistry` on the client from `grafanaclient.New`."
-	noteLocalManifest = "The v3 generator writes `PluginManifest()`, an `app.PluginManifest` with the plugin ID and every API group. " +
+	noteLocalManifest = "The v3 generator writes `PluginManifest()`, a `manifest.PluginManifest` with the plugin ID and every API group. " +
 		"Use it for `RunOpts.Manifest`; there is no remote manifest. To read the group that `LocalManifest().ManifestData` held, " +
 		"find it in `APIs` by `Group`: the settings group, named by the plugin ID, comes first."
 	noteAssociator = "v3 generates no Go type associators: clients use the generated kinds and route types directly."

@@ -8,18 +8,18 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	groupapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func group(t *testing.T, source string) app.GroupDefinition {
+func group(t *testing.T, source string) manifest.GroupDefinition {
 	t.Helper()
-	k := app.VersionedKindDefinition{}
-	g := app.GroupDefinition{Group: "example.test", Versions: []app.VersionDefinition{
+	k := manifest.VersionedKindDefinition{}
+	g := manifest.GroupDefinition{Group: "example.test", Versions: []manifest.VersionDefinition{
 		{Name: "v1", Served: true},
 		{Name: "v2", Served: true},
 	}}
-	g.Kinds = map[string]app.KindDefinition{"Thing": {Versions: map[string]app.VersionedKindDefinition{"v1": k, "v2": k}, Plural: "Things", Resource: "things", Hooks: app.KindHooks{Conversions: []app.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}}
+	g.Kinds = map[string]manifest.KindDefinition{"Thing": {Versions: map[string]manifest.VersionedKindDefinition{"v1": k, "v2": k}, Plural: "Things", Resource: "things", Hooks: manifest.KindHooks{Conversions: []manifest.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}}
 	return g
 }
 
@@ -60,12 +60,12 @@ func TestFullObject(t *testing.T) {
 }
 
 func TestConversion(t *testing.T) {
-	wire, err := groupapi.SpecFromGroupDefinition(group(t, "object"))
+	wire, err := pluginapi.GroupDefinitionFromManifest(group(t, "object"))
 	require.NoError(t, err)
 	raw, err := json.Marshal(wire)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"conversions":[{"source":"v1","target":"v2","engine":"risor","script":"object"}]`)
-	var loaded groupapi.Spec
+	var loaded pluginapi.GroupDefinition
 	require.NoError(t, json.Unmarshal(raw, &loaded))
 	g, err := loaded.ToGroupDefinition()
 	require.NoError(t, err)
@@ -108,9 +108,9 @@ func TestInvalidConversion(t *testing.T) {
 	}
 	for _, target := range []string{"v1", "unknown", "alias", "", "v2"} {
 		g := group(t, "object")
-		g.Versions = append(g.Versions, app.VersionDefinition{Name: "alias", Rewrite: "v2"})
+		g.Versions = append(g.Versions, manifest.VersionDefinition{Name: "alias", Rewrite: "v2"})
 		d := g.Kinds["Thing"]
-		d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Source: "v1", Target: target, Engine: "risor", Script: "object"})
+		d.Hooks.Conversions = append(d.Hooks.Conversions, manifest.ObjectConversion{Source: "v1", Target: target, Engine: "risor", Script: "object"})
 		g.Kinds["Thing"] = d
 		c, err := New(g, nil)
 		require.Error(t, err)
@@ -120,7 +120,7 @@ func TestInvalidConversion(t *testing.T) {
 
 func TestGroupConversions(t *testing.T) {
 	g := group(t, "object")
-	g.Kinds["Other"] = app.KindDefinition{Versions: map[string]app.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "Others", Resource: "others", Hooks: app.KindHooks{Conversions: []app.ObjectConversion{g.Kinds["Thing"].Hooks.Conversions[0]}}}
+	g.Kinds["Other"] = manifest.KindDefinition{Versions: map[string]manifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "Others", Resource: "others", Hooks: manifest.KindHooks{Conversions: []manifest.ObjectConversion{g.Kinds["Thing"].Hooks.Conversions[0]}}}
 	c, err := New(g, nil)
 	require.NoError(t, err)
 	require.NotNil(t, c.lookup("Thing", "v1", "v2"))
@@ -145,7 +145,7 @@ func TestConcurrentConversion(t *testing.T) {
 }
 
 func TestPluginDefault(t *testing.T) {
-	fallback := app.ObjectConversion{Engine: "plugin"}
+	fallback := manifest.ObjectConversion{Engine: "plugin"}
 	for _, first := range []bool{true, false} {
 		g := group(t, "object")
 		d := g.Kinds["Thing"]
@@ -168,7 +168,7 @@ func TestPluginDefault(t *testing.T) {
 	}
 	g := group(t, "object")
 	d := g.Kinds["Thing"]
-	d.Hooks.Conversions = []app.ObjectConversion{{Engine: "plugin", Source: "v2", Target: "v1"}}
+	d.Hooks.Conversions = []manifest.ObjectConversion{{Engine: "plugin", Source: "v2", Target: "v1"}}
 	g.Kinds["Thing"] = d
 	c, err := New(g, nil)
 	require.NoError(t, err)
@@ -178,8 +178,8 @@ func TestPluginDefault(t *testing.T) {
 }
 
 func TestInvalidEngineRules(t *testing.T) {
-	fallback := app.ObjectConversion{Engine: "plugin"}
-	for _, rules := range [][]app.ObjectConversion{
+	fallback := manifest.ObjectConversion{Engine: "plugin"}
+	for _, rules := range [][]manifest.ObjectConversion{
 		{fallback, fallback},
 		{{Engine: "plugin", Source: "v1"}},
 		{{Engine: "plugin", Target: "v2"}},
@@ -199,25 +199,26 @@ func TestInvalidEngineRules(t *testing.T) {
 
 func TestSharedKindIdentity(t *testing.T) {
 	g := group(t, "object")
-	g.Kinds["Thing"].Versions["v3"] = app.VersionedKindDefinition{}
+	g.Kinds["Thing"].Versions["v3"] = manifest.VersionedKindDefinition{}
 	require.ErrorContains(t, g.Validate(), "unknown or non-concrete version")
 	g = group(t, "object")
-	g.Kinds["Other"] = app.KindDefinition{}
+	g.Kinds["Other"] = manifest.KindDefinition{}
 	require.ErrorContains(t, g.Validate(), "no concrete version")
 }
 
 func TestNativeKindIdentity(t *testing.T) {
-	wire, err := groupapi.SpecFromGroupDefinition(group(t, "object"))
+	wire, err := pluginapi.GroupDefinitionFromManifest(group(t, "object"))
 	require.NoError(t, err)
 	d := wire.Kinds["Thing"]
-	d.ClusterScoped = &groupapi.ClusterScopedKind{}
+	d.ClusterScoped = &pluginapi.ClusterScopedKind{}
 	d.Resource = "entries"
 	wire.Kinds["Thing"] = d
 	loaded, err := wire.ToGroupDefinition()
 	require.NoError(t, err)
+	k := loaded.Kinds["Thing"]
 	for _, v := range loaded.Versions {
-		k := loaded.ResolveKinds(v)[0]
-		require.NotNil(t, k.ClusterScoped)
-		require.Equal(t, "entries", k.Resource)
+		require.Contains(t, k.Versions, v.Name)
 	}
+	require.NotNil(t, k.ClusterScoped)
+	require.Equal(t, "entries", k.Resource)
 }

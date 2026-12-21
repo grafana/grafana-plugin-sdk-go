@@ -179,14 +179,14 @@ func newAppSDKSource() *source {
 		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
-		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated PluginManifest(). API groups are app.GroupDefinition values in Manifest.APIs."
+		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated PluginManifest(). API groups are manifest.GroupDefinition values in Manifest.APIs."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
 		noCRDs      = "CRDs are not in v3."
 		idToken     = "Removed: the caller is in the context (`types.AuthInfoFrom(ctx)`), and `grafanaclient` exchanges tokens for outgoing calls."
 	)
 
 	packages := []Rule{
-		moved("/app", "/app", "#imports"),
+		moved("/app", "/manifest", "#imports"),
 		rule(p+"/app/appmanifest/v1alpha1", ActionMissing, "AppManifest `v1alpha1` is not in v3. Use `v1alpha2`.", "#not-in-v3"),
 		rule(p+"/app/appmanifest/v1alpha2", ActionManual, "AppManifest wire types remain in app-sdk. Use manifest --app-manifest to import legacy JSON into plugin.api.json, or app-sdk/app/pluginmanifest for programmatic conversion.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app/manifestdata", ActionManual, "The SDK no longer declares the legacy AppManifest resource. Use your plugin’s generated PluginManifest; use manifest --app-manifest to import legacy JSON.", "#api-definitions-and-legacy-manifests"),
@@ -251,16 +251,38 @@ func newAppSDKSource() *source {
 		rule(p+"/app.Permissions", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRole", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRoleKind", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestVersion", ActionManual, "Use app.VersionDefinition. Put routes under OpenAPI and each schema in KindDefinition.Versions.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestVersionKindExtensions", ActionManual, "Move provisioning and UI to app.KindDefinition.Capabilities.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestVersionKind", ActionManual, "Use app.KindDefinition.Capabilities for shared settings and app.VersionedKindDefinition for schemas and field mappings.", "#api-definitions-and-legacy-manifests"),
-		symbolMove("/app.ManifestVersionOpenAPI", "/app.VersionOpenAPI", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use app.VersionDefinition.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersion", ActionManual, "Use manifest.VersionDefinition. Put routes under OpenAPI and each schema in KindDefinition.Versions.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ResolvedKind", ActionManual, "Read kind := group.Kinds[name] and kind.Versions[version] directly.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersionKindExtensions", ActionManual, "Move provisioning and UI to manifest.KindDefinition.Capabilities.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersionKind", ActionManual, "Use manifest.KindDefinition.Capabilities for shared settings and manifest.VersionedKindDefinition for schemas and field mappings.", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.VersionSchema", "/manifest.RawSchema", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.VersionSchemaFromMap", "/manifest.RawSchemaFromMap", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestKindNamingStrategy", "/manifest.NamingStrategy", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestKindNamingStrategyOwner", "/manifest.OwnerNamingStrategy", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestResourceEmbed", "/manifest.ResourceEmbed", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestRoleBindings", "/manifest.RoleBindings", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestRolePermissionSetAdmin", "/manifest.PermissionSetAdmin", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestRolePermissionSetEditor", "/manifest.PermissionSetEditor", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestRolePermissionSetViewer", "/manifest.PermissionSetViewer", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindAdditionalPrinterColumn", "/manifest.AdditionalPrinterColumn", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindEmbed", "/manifest.Embed", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindEmbedField", "/manifest.EmbedField", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindHealth", "/manifest.Health", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindProvisioning", "/manifest.Provisioning", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindQuery", "/manifest.Query", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindSearch", "/manifest.Search", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindSearchField", "/manifest.SearchField", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindSecureValue", "/manifest.SecureValue", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindStorage", "/manifest.Storage", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionKindUI", "/manifest.UI", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionOpenAPIComponents", "/manifest.OpenAPIComponents", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionOpenAPI", "/manifest.VersionOpenAPI", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use manifest.VersionDefinition.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestOperatorInfo", ActionStay, noOperator, "#not-in-v3"),
 		rule(p+"/app.ManifestOperatorWebhookProperties", ActionStay, noOperator, "#not-in-v3"),
-		rule(p+"/app.ManifestKind", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.VersionedKindDefinition in KindDefinition.Versions, keyed by version.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestKindVersion", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.VersionedKindDefinition in KindDefinition.Versions, keyed by version.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestData", ActionManual, "Use app.GroupDefinition for API data; move roles and bindings into PluginManifest.Roles.Declare and .Bindings, and extra permissions into Access.Kinds and .Delegated with explicit groups.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestKind", ActionManual, "Use manifest.KindDefinition in GroupDefinition.Kinds and manifest.VersionedKindDefinition in KindDefinition.Versions, keyed by version.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestKindVersion", ActionManual, "Use manifest.KindDefinition in GroupDefinition.Kinds and manifest.VersionedKindDefinition in KindDefinition.Versions, keyed by version.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestData", ActionManual, "Use manifest.GroupDefinition for API data; move roles and bindings into PluginManifest.Roles.Declare and .Bindings, and extra permissions into Access.Kinds and .Delegated with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRole.Routes", ActionManual, "Declare route authz resource/subresource/verb requirements and grant matching kind permissions; role route lists are unsupported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRoleBindings.Additional", ActionManual, "Additional role bindings are deferred; only viewer, editor and admin bindings are supported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.Manifest", ActionManual, manifestLoc, "#api-definitions-and-legacy-manifests"),
@@ -282,13 +304,13 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`app.PluginManifest`). Use `manifestdata.PluginManifest()` or load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`.", "#background-work-and-health"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`manifest.PluginManifest`). Use `manifestdata.PluginManifest()` or load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`.", "#background-work-and-health"),
 		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.PluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.", "#what-changes"),
 		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
 		rule(p+"/plugin.RunOption", ActionManual, "Plugin configuration is in `plugin.RunOpts`, returned by `Configure`. Launch target selection uses `plugin.WithTargets(...)`, passed to `plugin.Run` or `opts.Run`.", "#what-changes"),
 		rule(p+"/plugin.EnvVarTarget", ActionManual, "Pass `plugin.WithTargets(...)` to `plugin.Run` or `opts.Run`, or set `GF_APP_TARGET` (`env.AppTarget`).", "#background-work-and-health"),
-		symbolMove("/plugin.TokenExchangeAudiences", "/app.TokenExchangeAudiences", "#imports"),
+		symbolMove("/plugin.TokenExchangeAudiences", "/manifest.TokenExchangeAudiences", "#imports"),
 		rule(p+"/plugin.NewLogger", ActionManual, "Removed. The default logger writes plugin JSON under go-plugin and slog text otherwise.", "#imports"),
 		rule(p+"/plugin.PluginLogger", ActionManual, "Removed. The default logger writes plugin JSON under go-plugin and slog text otherwise.", "#imports"),
 		rule(p+"/plugin.WithAppFunc", ActionManual, "Move the v2 handlers to routes and a v3 health check.", "#imports"),
@@ -301,7 +323,7 @@ func newAppSDKSource() *source {
 	symbols = append(symbols, each("k8s", ActionManual, noConvert, "#imports", "Converter", "RawKind")...)
 	symbols = append(symbols, each("app", ActionManual, noConvert, "#imports", "ConversionRequest", "RawObject")...)
 
-	symbols = append(symbols, each("app", ActionManual, "Declare mutation and validation under plugin.apis.<group>.kinds.<Kind>.hooks in CUE, or use app.AdmissionHook on app.KindDefinition.Hooks.", "#routes-and-admission",
+	symbols = append(symbols, each("app", ActionManual, "Declare mutation and validation under plugin.apis.<group>.kinds.<Kind>.hooks in CUE, or use manifest.AdmissionHook on manifest.KindDefinition.Hooks.", "#routes-and-admission",
 		"AdmissionCapabilities", "MutationCapability", "ValidationCapability")...)
 	// Routes.
 	symbols = append(symbols, rule(p+"/app.RouteHandlerProvider", ActionManual, customRoute, "#what-changes"))

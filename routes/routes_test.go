@@ -11,19 +11,19 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 func get() spec3.PathProps { return spec3.PathProps{Get: &spec3.Operation{}} }
 
-func testDefinitions(fixed ...string) map[string]sdkapp.KindDefinition {
-	return map[string]sdkapp.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}, "Node": {ClusterScoped: &sdkapp.ClusterScopedKind{}, Plural: "Nodes", Resource: "nodes", Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}}
+func testDefinitions(fixed ...string) map[string]sdkmanifest.KindDefinition {
+	return map[string]sdkmanifest.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}, "Node": {ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Plural: "Nodes", Resource: "nodes", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}}
 }
 
-func testVersion(paths map[string]spec3.PathProps) sdkapp.VersionDefinition {
-	return sdkapp.VersionDefinition{
+func testVersion(paths map[string]spec3.PathProps) sdkmanifest.VersionDefinition {
+	return sdkmanifest.VersionDefinition{
 		Name:    "v1",
-		OpenAPI: sdkapp.VersionOpenAPI{Paths: paths},
+		OpenAPI: sdkmanifest.VersionOpenAPI{Paths: paths},
 	}
 }
 
@@ -76,13 +76,13 @@ func TestParseResolvesWhereRoutesMount(t *testing.T) {
 	require.Nil(t, namespaced.Kind)
 
 	sub := got["/namespaces/{namespace}/things/{name}/a"]
-	require.Equal(t, "Thing", sub.Kind.Kind)
+	require.Equal(t, "Thing", sub.KindName)
 	require.Equal(t, "a", sub.Subresource)
 	require.Equal(t, "namespaces/{namespace}/things/{name}/a", sub.Pattern)
 
 	cluster := got["/nodes/{name}/rebuild"]
 	require.False(t, cluster.Namespaced)
-	require.Equal(t, "Node", cluster.Kind.Kind)
+	require.Equal(t, "Node", cluster.KindName)
 }
 
 func TestParseReportsPathsThatCannotBeServed(t *testing.T) {
@@ -278,13 +278,13 @@ func TestParseUnservedMethods(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	require.NoError(t, Validate(nil, Options{Kinds: testDefinitions()}))
-	require.NoError(t, Validate(&sdkapp.GroupDefinition{Kinds: testDefinitions(), Versions: []sdkapp.VersionDefinition{testVersion(map[string]spec3.PathProps{
+	require.NoError(t, Validate(&sdkmanifest.GroupDefinition{Kinds: testDefinitions(), Versions: []sdkmanifest.VersionDefinition{testVersion(map[string]spec3.PathProps{
 		"/ok": get(),
 	})}}, Options{Kinds: testDefinitions()}))
 
-	manifest := &sdkapp.GroupDefinition{Kinds: testDefinitions(), Versions: []sdkapp.VersionDefinition{
+	manifest := &sdkmanifest.GroupDefinition{Kinds: testDefinitions(), Versions: []sdkmanifest.VersionDefinition{
 		testVersion(map[string]spec3.PathProps{"/things": get()}),
-		{Name: "v2", OpenAPI: sdkapp.VersionOpenAPI{Paths: map[string]spec3.PathProps{
+		{Name: "v2", OpenAPI: sdkmanifest.VersionOpenAPI{Paths: map[string]spec3.PathProps{
 			"/a/{x}": get(), "/a/{y}": get(),
 		}}},
 	}}
@@ -497,7 +497,7 @@ func TestParseEscapedKindRoute(t *testing.T) {
 	require.Len(t, accepted, 1)
 	route := accepted[0]
 	require.True(t, route.Namespaced)
-	require.Equal(t, "Thing", route.Kind.Kind)
+	require.Equal(t, "Thing", route.KindName)
 	require.Equal(t, "%72ebuild", route.Subresource)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /"+route.Pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -598,18 +598,18 @@ func TestParseFixedNames(t *testing.T) {
 }
 
 func TestParseUsesKindResourceNotPlural(t *testing.T) {
-	version := sdkapp.VersionDefinition{
+	version := sdkmanifest.VersionDefinition{
 		Name: "v1",
-		OpenAPI: sdkapp.VersionOpenAPI{Paths: map[string]spec3.PathProps{
+		OpenAPI: sdkmanifest.VersionOpenAPI{Paths: map[string]spec3.PathProps{
 			"/namespaces/{namespace}/widgets-v2/{name}/reload": get(),
 			"/namespaces/{namespace}/widgets/{name}/reload":    get(),
 		}},
 	}
-	routes, _ := Parse(version, Options{Kinds: map[string]sdkapp.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets-v2", Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}}}})
+	routes, _ := Parse(version, Options{Kinds: map[string]sdkmanifest.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets-v2", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}}}})
 	got := byDeclared(routes)
 	kindRoute := got["/namespaces/{namespace}/widgets-v2/{name}/reload"]
 	require.NotNil(t, kindRoute.Kind)
-	require.Equal(t, "Widget", kindRoute.Kind.Kind)
+	require.Equal(t, "Widget", kindRoute.KindName)
 	require.Equal(t, "reload", kindRoute.Subresource)
 	other, ok := got["/namespaces/{namespace}/widgets/{name}/reload"]
 	if ok {
@@ -664,8 +664,8 @@ func TestBuiltinReservationsMatchManifest(t *testing.T) {
 		t.Run(subresource, func(t *testing.T) {
 			version := testVersion(map[string]spec3.PathProps{"namespaces/{namespace}/things/{name}/" + subresource: get()})
 			defs := testDefinitions()
-			defs["Thing"].Versions["v1"] = sdkapp.VersionedKindDefinition{Routes: map[string]spec3.PathProps{subresource: get()}}
-			manifest := sdkapp.GroupDefinition{Kinds: defs, Group: "example.grafana.app", Versions: []sdkapp.VersionDefinition{version}}
+			defs["Thing"].Versions["v1"] = sdkmanifest.VersionedKindDefinition{Routes: map[string]spec3.PathProps{subresource: get()}}
+			manifest := sdkmanifest.GroupDefinition{Kinds: defs, Group: "example.grafana.app", Versions: []sdkmanifest.VersionDefinition{version}}
 			manifestErr := manifest.Validate()
 			_, problems := Parse(version, Options{Kinds: testDefinitions()})
 			if subresource == "describe" {

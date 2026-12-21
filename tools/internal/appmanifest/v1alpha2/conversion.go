@@ -16,25 +16,25 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/internal/manifestutil"
 	grouputil "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/manifestutil"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // ToManifestData is a function which converts this specific version of the AppManifestSpec (v1alpha2)
-// to the generic ManifestData type for temporary import into a sdkapp.PluginManifest.
+// to the generic ManifestData type for temporary import into a sdkmanifest.PluginManifest.
 // nolint:gocognit,funlen,gocyclo
 func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 	data := ManifestData{
 		AppName:        s.AppName,
 		AppDisplayName: s.AppDisplayName,
 		Group:          s.Group,
-		Versions:       make([]sdkapp.VersionDefinition, len(s.Versions)),
+		Versions:       make([]sdkmanifest.VersionDefinition, len(s.Versions)),
 	}
 	unusedEmbed := maps.Clone(s.Embed)
 	callbacks := make(map[string]bool)
 	// Versions
 	for idx, version := range s.Versions {
-		v := sdkapp.VersionDefinition{
+		v := sdkmanifest.VersionDefinition{
 			Name:   version.Name,
 			Served: true,
 		}
@@ -45,7 +45,7 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			if *version.Rewrite == "" {
 				return ManifestData{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
 			}
-			data.Versions[idx] = sdkapp.VersionDefinition{Name: version.Name, Rewrite: *version.Rewrite}
+			data.Versions[idx] = sdkmanifest.VersionDefinition{Name: version.Name, Rewrite: *version.Rewrite}
 			continue
 		}
 		if version.Served != nil {
@@ -53,30 +53,29 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 		}
 
 		for _, kind := range version.Kinds {
-			k := sdkapp.ResolvedKind{
-				Kind:   kind.Kind,
+			k := sdkmanifest.KindDefinition{
 				Plural: kind.Kind + "s", Resource: strings.ToLower(kind.Kind) + "s",
-				SelectableFields: kind.SelectableFields,
 			}
+			vk := sdkmanifest.VersionedKindDefinition{SelectableFields: kind.SelectableFields}
 			if kind.Scope == "Cluster" {
-				k.ClusterScoped = &sdkapp.ClusterScopedKind{UserReadable: kind.UserReadable != nil && *kind.UserReadable}
+				k.ClusterScoped = &sdkmanifest.ClusterScopedKind{UserReadable: kind.UserReadable != nil && *kind.UserReadable}
 			}
 			k.FolderScoped = kind.FolderScoped
 			if kind.Query != nil {
-				k.Query = &sdkapp.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
+				vk.Query = &sdkmanifest.Query{Endpoint: kind.Query.Endpoint}
 			}
 			if kind.Health != nil {
-				k.Health = &sdkapp.ManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
+				vk.Health = &sdkmanifest.Health{Endpoint: kind.Health.Endpoint}
 				if kind.Health.Details != nil {
 					var err error
-					k.Health.Details, err = sdkapp.VersionSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
+					vk.Health.Details, err = sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
 					if err != nil {
 						return ManifestData{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
 					}
 				}
 			}
 			if kind.Storage != nil {
-				k.Capabilities.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
+				k.Capabilities.Storage = &sdkmanifest.Storage{ListKeys: kind.Storage.ListKeys}
 			}
 			k.FixedNames = slices.Clone(kind.FixedNames)
 			k.NamingStrategy = namingStrategyToManifestData(kind.NamingStrategy)
@@ -92,19 +91,19 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				return ManifestData{}, fmt.Errorf("kind %s conversion does not match across versions", kind.Kind)
 			}
 			if enabled {
-				k.Hooks.Conversions = []sdkapp.ObjectConversion{{Engine: "plugin"}}
+				k.Hooks.Conversions = []sdkmanifest.ObjectConversion{{Engine: "plugin"}}
 			}
 			callbacks[kind.Kind] = enabled
 			if a := kind.Admission; a != nil {
-				pluginHook := func(ops []AppManifestAdmissionOperation) sdkapp.AdmissionHook {
-					h := sdkapp.AdmissionHook{Default: &sdkapp.HookHandler{Engine: "plugin"}}
+				pluginHook := func(ops []AppManifestAdmissionOperation) sdkmanifest.AdmissionHook {
+					h := sdkmanifest.AdmissionHook{Default: &sdkmanifest.HookHandler{Engine: "plugin"}}
 					for _, op := range ops {
-						h.Operations = append(h.Operations, sdkapp.AdmissionOperation(op))
+						h.Operations = append(h.Operations, sdkmanifest.AdmissionOperation(op))
 					}
 					return h
 				}
 				if a.Validation != nil && len(a.Validation.Operations) > 0 {
-					k.Hooks.Validation = []sdkapp.AdmissionHook{pluginHook(a.Validation.Operations)}
+					k.Hooks.Validation = []sdkmanifest.AdmissionHook{pluginHook(a.Validation.Operations)}
 				}
 				if a.Mutation != nil && len(a.Mutation.Operations) > 0 {
 					k.Hooks.Mutation = new(pluginHook(a.Mutation.Operations))
@@ -112,9 +111,9 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			}
 			// PrinterColumns
 			if kind.AdditionalPrinterColumns != nil {
-				k.AdditionalPrinterColumns = make([]sdkapp.ManifestVersionKindAdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
+				vk.AdditionalPrinterColumns = make([]sdkmanifest.AdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
 				for i, col := range kind.AdditionalPrinterColumns {
-					translated := sdkapp.ManifestVersionKindAdditionalPrinterColumn{
+					translated := sdkmanifest.AdditionalPrinterColumn{
 						Name:     col.Name,
 						Type:     col.Type,
 						JSONPath: col.JsonPath,
@@ -129,21 +128,21 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 						copied := *col.Priority
 						translated.Priority = &copied
 					}
-					k.AdditionalPrinterColumns[i] = translated
+					vk.AdditionalPrinterColumns[i] = translated
 				}
 			}
 			for _, value := range kind.Secure {
-				entry := sdkapp.ManifestVersionKindSecureValue{Key: value.Key}
+				entry := sdkmanifest.SecureValue{Key: value.Key}
 				if value.Description != nil {
 					entry.Description = *value.Description
 				}
-				k.SecureValues = append(k.SecureValues, entry)
+				vk.SecureValues = append(vk.SecureValues, entry)
 			}
 			// SearchFields
 			if len(kind.SearchFields) > 0 {
-				k.SearchFields = make([]sdkapp.ManifestVersionKindSearchField, len(kind.SearchFields))
+				vk.SearchFields = make([]sdkmanifest.SearchField, len(kind.SearchFields))
 				for i, sf := range kind.SearchFields {
-					translated := sdkapp.ManifestVersionKindSearchField{
+					translated := sdkmanifest.SearchField{
 						Name:         sf.Name,
 						Type:         string(sf.Type),
 						Capabilities: make([]string, len(sf.Capabilities)),
@@ -163,12 +162,12 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 					if sf.Description != nil {
 						translated.Description = *sf.Description
 					}
-					k.SearchFields[i] = translated
+					vk.SearchFields[i] = translated
 				}
 			}
 			// Search endpoints
 			if kind.Search != nil {
-				k.Capabilities.Search = &sdkapp.ManifestVersionKindSearch{
+				k.Capabilities.Search = &sdkmanifest.Search{
 					Endpoint: kind.Search.Endpoint,
 					Trash:    kind.Search.Trash,
 					Hybrid:   kind.Search.Hybrid,
@@ -176,21 +175,21 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				}
 			}
 			if kind.Embed != nil {
-				k.Embed = &sdkapp.ManifestVersionKindEmbed{}
+				vk.Embed = &sdkmanifest.Embed{}
 				if kind.Embed.Fields != nil {
-					k.Embed.Fields = make([]sdkapp.ManifestVersionKindEmbedField, len(kind.Embed.Fields))
+					vk.Embed.Fields = make([]sdkmanifest.EmbedField, len(kind.Embed.Fields))
 					for i, field := range kind.Embed.Fields {
-						k.Embed.Fields[i].Name = field.Name
-						k.Embed.Fields[i].Path = field.Path
+						vk.Embed.Fields[i].Name = field.Name
+						vk.Embed.Fields[i].Path = field.Path
 					}
 				}
 			}
 			if kind.Extensions != nil {
 				if kind.Extensions.Provisioning != nil {
-					k.Capabilities.Provisioning = &sdkapp.ManifestVersionKindProvisioning{Enabled: kind.Extensions.Provisioning.Enabled}
+					k.Capabilities.Provisioning = &sdkmanifest.Provisioning{Enabled: kind.Extensions.Provisioning.Enabled}
 				}
 				if ui := kind.Extensions.Ui; ui != nil {
-					k.Capabilities.UI = &sdkapp.ManifestVersionKindUI{}
+					k.Capabilities.UI = &sdkmanifest.UI{}
 					if ui.Icon != nil {
 						k.Capabilities.UI.Icon = *ui.Icon
 					}
@@ -217,31 +216,31 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				}
 
 				var err error
-				k.Schema, err = sdkapp.VersionSchemaFromMap(toParse, k.Kind)
+				vk.Schema, err = sdkmanifest.RawSchemaFromMap(toParse, kind.Kind)
 				if err != nil {
 					return ManifestData{}, err
 				}
 			}
 			// Routes
 			if len(kind.Routes) > 0 {
-				k.Routes = make(map[string]spec3.PathProps)
+				vk.Routes = make(map[string]spec3.PathProps)
 				marshaled, err := json.Marshal(kind.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return ManifestData{}, err
 				}
-				err = json.Unmarshal(marshaled, &k.Routes, jsonv1.DefaultOptionsV1())
+				err = json.Unmarshal(marshaled, &vk.Routes, jsonv1.DefaultOptionsV1())
 				if err != nil {
 					return ManifestData{}, err
 				}
 			}
 			if data.Kinds == nil {
-				data.Kinds = map[string]sdkapp.KindDefinition{}
+				data.Kinds = map[string]sdkmanifest.KindDefinition{}
 			}
 			if embed, ok := s.Embed[k.Resource]; ok {
 				delete(unusedEmbed, k.Resource)
-				k.Capabilities.Embed = &sdkapp.ManifestResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
+				k.Capabilities.Embed = &sdkmanifest.ResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
 			}
-			if err := grouputil.AddVersion(data.Kinds, version.Name, k); err != nil {
+			if err := grouputil.AddVersion(data.Kinds, kind.Kind, version.Name, k, vk); err != nil {
 				return ManifestData{}, err
 			}
 		}
@@ -414,7 +413,7 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 	callbacks := make(map[string]bool)
 	for name, kind := range data.Kinds {
 		h := kind.Hooks
-		legacy := func(a sdkapp.AdmissionHook) bool {
+		legacy := func(a sdkmanifest.AdmissionHook) bool {
 			return a.Default != nil && a.Default.Engine == "plugin" && len(a.Versions) == 0
 		}
 		if h.Mutation != nil && !legacy(*h.Mutation) || len(h.Validation) > 1 || len(h.Validation) == 1 && !legacy(h.Validation[0]) {
@@ -457,7 +456,9 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 			Served: &version.Served,
 			Kinds:  make([]AppManifestManifestVersionKind, 0),
 		}
-		for _, kind := range data.GroupDefinition().ResolveKinds(version) {
+		for _, name := range data.GroupDefinition().KindNamesForVersion(version.Name) {
+			kind := data.Kinds[name]
+			vk := kind.Versions[version.Name]
 			scope := "Namespaced"
 			var userReadable *bool
 			if kind.ClusterScoped != nil {
@@ -465,28 +466,28 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 				userReadable = &kind.ClusterScoped.UserReadable
 			}
 			k := AppManifestManifestVersionKind{
-				Kind:             kind.Kind,
+				Kind:             name,
 				Scope:            AppManifestManifestVersionKindScope(scope),
-				SelectableFields: kind.SelectableFields,
-				Conversion:       new(callbacks[kind.Kind]),
+				SelectableFields: vk.SelectableFields,
+				Conversion:       new(callbacks[name]),
 				UserReadable:     userReadable,
 				FolderScoped:     kind.FolderScoped,
 			}
-			if kind.Query != nil {
-				endpoint := kind.Query.Endpoint
+			if vk.Query != nil {
+				endpoint := vk.Query.Endpoint
 				if endpoint == nil {
 					endpoint = new(true)
 				}
 				k.Query = &AppManifestManifestVersionKindQuery{Endpoint: endpoint}
 			}
-			if kind.Health != nil {
-				endpoint := kind.Health.Endpoint
+			if vk.Health != nil {
+				endpoint := vk.Health.Endpoint
 				if endpoint == nil {
 					endpoint = new(true)
 				}
 				k.Health = &AppManifestManifestVersionKindHealth{Endpoint: endpoint}
-				if kind.Health.Details != nil {
-					details := AppManifestManifestVersionKindSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
+				if vk.Health.Details != nil {
+					details := AppManifestManifestVersionKindSchema(vk.Health.Details.AsOpenAPI3SchemasMap())
 					k.Health.Details = &details
 				}
 			}
@@ -495,8 +496,8 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 			}
 			k.FixedNames = slices.Clone(kind.FixedNames)
 			k.NamingStrategy = namingStrategyFromManifestData(kind.NamingStrategy)
-			if kind.Schema != nil {
-				k.Schemas = kind.Schema.AsOpenAPI3SchemasMap()
+			if vk.Schema != nil {
+				k.Schemas = vk.Schema.AsOpenAPI3SchemasMap()
 			}
 			if kind.Plural != "" {
 				k.Plural = &kind.Plural
@@ -506,7 +507,7 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 			}
 			if h := kind.Hooks; h.Mutation != nil || len(h.Validation) > 0 {
 				k.Admission = &AppManifestAdmissionCapabilities{}
-				operations := func(h sdkapp.AdmissionHook) []AppManifestAdmissionOperation {
+				operations := func(h sdkmanifest.AdmissionHook) []AppManifestAdmissionOperation {
 					var ops []AppManifestAdmissionOperation
 					for _, op := range h.Operations {
 						ops = append(ops, AppManifestAdmissionOperation(op))
@@ -520,20 +521,20 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 					k.Admission.Validation = &AppManifestValidationCapability{Operations: operations(h.Validation[0])}
 				}
 			}
-			if len(kind.AdditionalPrinterColumns) > 0 {
-				k.AdditionalPrinterColumns = make([]AppManifestAdditionalPrinterColumns, len(kind.AdditionalPrinterColumns))
-				for i := 0; i < len(kind.AdditionalPrinterColumns); i++ {
+			if len(vk.AdditionalPrinterColumns) > 0 {
+				k.AdditionalPrinterColumns = make([]AppManifestAdditionalPrinterColumns, len(vk.AdditionalPrinterColumns))
+				for i := 0; i < len(vk.AdditionalPrinterColumns); i++ {
 					k.AdditionalPrinterColumns[i] = AppManifestAdditionalPrinterColumns{
-						Name:        kind.AdditionalPrinterColumns[i].Name,
-						Type:        kind.AdditionalPrinterColumns[i].Type,
-						Format:      &kind.AdditionalPrinterColumns[i].Format,
-						Description: &kind.AdditionalPrinterColumns[i].Description,
-						Priority:    kind.AdditionalPrinterColumns[i].Priority,
-						JsonPath:    kind.AdditionalPrinterColumns[i].JSONPath,
+						Name:        vk.AdditionalPrinterColumns[i].Name,
+						Type:        vk.AdditionalPrinterColumns[i].Type,
+						Format:      &vk.AdditionalPrinterColumns[i].Format,
+						Description: &vk.AdditionalPrinterColumns[i].Description,
+						Priority:    vk.AdditionalPrinterColumns[i].Priority,
+						JsonPath:    vk.AdditionalPrinterColumns[i].JSONPath,
 					}
 				}
 			}
-			for _, value := range kind.SecureValues {
+			for _, value := range vk.SecureValues {
 				entry := AppManifestSecureValue{Key: value.Key}
 				if value.Description != "" {
 					description := value.Description
@@ -541,9 +542,9 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 				}
 				k.Secure = append(k.Secure, entry)
 			}
-			if len(kind.SearchFields) > 0 {
-				k.SearchFields = make([]AppManifestSearchField, len(kind.SearchFields))
-				for i, sf := range kind.SearchFields {
+			if len(vk.SearchFields) > 0 {
+				k.SearchFields = make([]AppManifestSearchField, len(vk.SearchFields))
+				for i, sf := range vk.SearchFields {
 					translated := AppManifestSearchField{
 						Name:         sf.Name,
 						Type:         AppManifestSearchFieldType(sf.Type),
@@ -575,11 +576,11 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 					Global:   kind.Capabilities.Search.Global,
 				}
 			}
-			if kind.Embed != nil {
+			if vk.Embed != nil {
 				k.Embed = NewAppManifestManifestVersionKindEmbed()
-				if kind.Embed.Fields != nil {
-					k.Embed.Fields = make([]AppManifestManifestVersionKindEmbedField, len(kind.Embed.Fields))
-					for i, field := range kind.Embed.Fields {
+				if vk.Embed.Fields != nil {
+					k.Embed.Fields = make([]AppManifestManifestVersionKindEmbedField, len(vk.Embed.Fields))
+					for i, field := range vk.Embed.Fields {
 						k.Embed.Fields[i].Name = field.Name
 						k.Embed.Fields[i].Path = field.Path
 					}
@@ -610,8 +611,8 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 				}
 			}
 			// Routes
-			if kind.Routes != nil {
-				routes, err := manifestutil.PathsToMap(kind.Routes)
+			if vk.Routes != nil {
+				routes, err := manifestutil.PathsToMap(vk.Routes)
 				if err != nil {
 					return nil, err
 				}
@@ -709,13 +710,13 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrategy) *sdkapp.ManifestKindNamingStrategy {
+func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrategy) *sdkmanifest.NamingStrategy {
 	if in == nil {
 		return nil
 	}
-	out := &sdkapp.ManifestKindNamingStrategy{Mode: in.Mode}
+	out := &sdkmanifest.NamingStrategy{Mode: in.Mode}
 	if in.Owner != nil {
-		out.Owner = &sdkapp.ManifestKindNamingStrategyOwner{
+		out.Owner = &sdkmanifest.OwnerNamingStrategy{
 			Owners:        make([]resource.Owner, 0, len(in.Owner.Owners)),
 			AllowOrgAdmin: in.Owner.AllowOrgAdmin != nil && *in.Owner.AllowOrgAdmin,
 		}
@@ -726,7 +727,7 @@ func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrate
 	return out
 }
 
-func namingStrategyFromManifestData(in *sdkapp.ManifestKindNamingStrategy) *AppManifestManifestVersionKindNamingStrategy {
+func namingStrategyFromManifestData(in *sdkmanifest.NamingStrategy) *AppManifestManifestVersionKindNamingStrategy {
 	if in == nil {
 		return nil
 	}
@@ -745,28 +746,28 @@ func namingStrategyFromManifestData(in *sdkapp.ManifestKindNamingStrategy) *AppM
 	return out
 }
 
-// kindPermissionsToManifestData converts spec kind permissions to sdkapp.KindPermission, keeping a nil list nil.
-func kindPermissionsToManifestData(in []AppManifestKindPermission) []sdkapp.KindPermission {
+// kindPermissionsToManifestData converts spec kind permissions to sdkmanifest.KindPermission, keeping a nil list nil.
+func kindPermissionsToManifestData(in []AppManifestKindPermission) []sdkmanifest.KindPermission {
 	if in == nil {
 		return nil
 	}
-	out := make([]sdkapp.KindPermission, len(in))
+	out := make([]sdkmanifest.KindPermission, len(in))
 	for idx, access := range in {
-		perm := sdkapp.KindPermission{
+		perm := sdkmanifest.KindPermission{
 			Group:    access.Group,
 			Resource: access.Resource,
-			Actions:  make([]sdkapp.KindPermissionAction, len(access.Actions)),
+			Actions:  make([]sdkmanifest.KindPermissionAction, len(access.Actions)),
 		}
 		for aidx, action := range access.Actions {
-			perm.Actions[aidx] = sdkapp.KindPermissionAction(action)
+			perm.Actions[aidx] = sdkmanifest.KindPermissionAction(action)
 		}
 		out[idx] = perm
 	}
 	return out
 }
 
-// kindPermissionsFromManifestData converts sdkapp.KindPermission to spec kind permissions, keeping a nil list nil.
-func kindPermissionsFromManifestData(in []sdkapp.KindPermission) []AppManifestKindPermission {
+// kindPermissionsFromManifestData converts sdkmanifest.KindPermission to spec kind permissions, keeping a nil list nil.
+func kindPermissionsFromManifestData(in []sdkmanifest.KindPermission) []AppManifestKindPermission {
 	if in == nil {
 		return nil
 	}

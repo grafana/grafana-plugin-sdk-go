@@ -9,7 +9,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -21,15 +21,15 @@ type GroupDefinition interface {
 }
 
 type GroupDefinitionProperties struct {
-	Hooks map[string]sdkapp.KindHooks `json:"-"`
+	Hooks map[string]sdkmanifest.KindHooks `json:"-"`
 	// VersionRewrites are manifest-only aliases; no code is generated for them.
-	VersionRewrites  map[string]string                  `json:"-"`
-	Capabilities     map[string]sdkapp.KindCapabilities `json:"-"`
-	AppName          string                             `json:"appName"`
-	AppDisplayName   string                             `json:"appDisplayName"`
-	Group            string                             `json:"group"`
-	FullGroup        string                             `json:"fullGroup"`
-	PreferredVersion string                             `json:"preferredVersion"`
+	VersionRewrites  map[string]string                       `json:"-"`
+	Capabilities     map[string]sdkmanifest.KindCapabilities `json:"-"`
+	AppName          string                                  `json:"appName"`
+	AppDisplayName   string                                  `json:"appDisplayName"`
+	Group            string                                  `json:"group"`
+	FullGroup        string                                  `json:"fullGroup"`
+	PreferredVersion string                                  `json:"preferredVersion"`
 }
 
 type SimpleManifest struct {
@@ -180,11 +180,11 @@ type VersionedKind struct {
 	// PluralMachineName is the plural of the MachineName
 	PluralMachineName string `json:"pluralMachineName"`
 	// PluralName is the plural of the Kind
-	PluralName    string                    `json:"pluralName"`
-	ClusterScoped *sdkapp.ClusterScopedKind `json:"clusterScoped,omitempty"`
-	FolderScoped  bool                      `json:"folderScoped"`
-	Validation    KindAdmissionCapability   `json:"validation"`
-	Mutation      KindAdmissionCapability   `json:"mutation"`
+	PluralName    string                         `json:"pluralName"`
+	ClusterScoped *sdkmanifest.ClusterScopedKind `json:"clusterScoped,omitempty"`
+	FolderScoped  bool                           `json:"folderScoped"`
+	Validation    KindAdmissionCapability        `json:"validation"`
+	Mutation      KindAdmissionCapability        `json:"mutation"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen                  KindCodegenProperties     `json:"codegen"`
@@ -197,11 +197,11 @@ type VersionedKind struct {
 	Embed                    *KindEmbed                `json:"embed,omitempty"`
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
-	Schema       cue.Value                               `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
-	Query        *KindQueryData                          `json:"query,omitempty"`
-	Health       *KindHealthCheck                        `json:"health,omitempty"`
-	SecureValues []sdkapp.ManifestVersionKindSecureValue `json:"secure,omitempty"`
-	Routes       map[string]map[string]CustomRoute       `json:"routes,omitempty"`
+	Schema       cue.Value                         `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
+	Query        *KindQueryData                    `json:"query,omitempty"`
+	Health       *KindHealthCheck                  `json:"health,omitempty"`
+	SecureValues []sdkmanifest.SecureValue         `json:"secure,omitempty"`
+	Routes       map[string]map[string]CustomRoute `json:"routes,omitempty"`
 }
 
 // KindQueryData configures the datasource query endpoint.

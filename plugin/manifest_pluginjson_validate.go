@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -21,7 +21,7 @@ import (
 // IAM grants and routes declared in plugin.json. Additional APIs and routes are
 // allowed, provided they do not change how legacy requests are forwarded.
 // It does not modify the manifest or derive a replacement.
-func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
+func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 	legacy, err := pluginjson.Read(r)
 	if err != nil {
 		return err
@@ -45,13 +45,13 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 	}
 	if legacy.IAM != nil {
 		for _, p := range legacy.IAM.Permissions {
-			if !slices.Contains(m.Access.Permissions, sdkapp.Permission{Action: p.Action, Scope: p.Scope}) {
+			if !slices.Contains(m.Access.Permissions, sdkmanifest.Permission{Action: p.Action, Scope: p.Scope}) {
 				errs = append(errs, fmt.Errorf("plugin.json iam: missing action %q scope %q", p.Action, p.Scope))
 			}
 		}
 	}
-	var defs map[string]sdkapp.KindDefinition
-	var version *sdkapp.VersionDefinition
+	var defs map[string]sdkmanifest.KindDefinition
+	var version *sdkmanifest.VersionDefinition
 	for _, api := range m.APIs {
 		if api.Group != legacy.ID {
 			continue

@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/v1alpha2"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	sdkplugin "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
@@ -132,27 +132,27 @@ func newOpenAPICmd() *cobra.Command {
 }
 
 // readOpenAPIManifest selects one API while retaining support for standalone AppManifest input.
-func readOpenAPIManifest(raw []byte, group string) (sdkapp.GroupDefinition, string, error) {
+func readOpenAPIManifest(raw []byte, group string) (sdkmanifest.GroupDefinition, string, error) {
 	var header struct {
 		Kind string `json:"kind"`
 	}
 	if err := json.Unmarshal(raw, &header); err != nil {
-		return sdkapp.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
+		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
 	}
 	if header.Kind == "PluginManifest" {
 		manifest, err := sdkplugin.ReadPluginManifest(bytes.NewReader(raw), sdkplugin.WithScriptWarnings(manifestcheck.Scripts, nil))
 		if err != nil {
-			return sdkapp.GroupDefinition{}, "", err
+			return sdkmanifest.GroupDefinition{}, "", err
 		}
 		if group == "" && len(manifest.APIs) != 1 {
-			return sdkapp.GroupDefinition{}, "", fmt.Errorf("select an API with --group (plugin owns %d groups)", len(manifest.APIs))
+			return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("select an API with --group (plugin owns %d groups)", len(manifest.APIs))
 		}
 		for _, api := range manifest.APIs {
 			if group == "" || api.Group == group {
 				return api, manifest.ID, nil
 			}
 		}
-		return sdkapp.GroupDefinition{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
+		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
 	}
 	var manifest struct {
 		APIVersion string                   `json:"apiVersion"`
@@ -160,17 +160,17 @@ func readOpenAPIManifest(raw []byte, group string) (sdkapp.GroupDefinition, stri
 		Spec       v1alpha2.AppManifestSpec `json:"spec"`
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return sdkapp.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
+		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
 	}
 	if manifest.APIVersion != v1alpha2.GroupVersion.String() || manifest.Kind != "AppManifest" {
-		return sdkapp.GroupDefinition{}, "", fmt.Errorf("expected a PluginManifest or an AppManifest with apiVersion %s", v1alpha2.GroupVersion.String())
+		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("expected a PluginManifest or an AppManifest with apiVersion %s", v1alpha2.GroupVersion.String())
 	}
 	data, err := manifest.Spec.ToManifestData()
 	if err != nil {
-		return sdkapp.GroupDefinition{}, "", err
+		return sdkmanifest.GroupDefinition{}, "", err
 	}
 	if group != "" && group != data.Group {
-		return sdkapp.GroupDefinition{}, "", fmt.Errorf("manifest has no API group %q", group)
+		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("manifest has no API group %q", group)
 	}
 	return data.GroupDefinition(), "", nil
 }

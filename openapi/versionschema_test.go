@@ -13,7 +13,7 @@ import (
 	"k8s.io/kube-openapi/pkg/common"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 func TestKubeDefinitions(t *testing.T) {
@@ -384,7 +384,7 @@ func TestKubeDefinitions(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			m := make(map[string]any)
 			require.Nil(t, json.Unmarshal(test.schema, &m))
-			vs, err := sdkapp.VersionSchemaFromMap(m, test.gvk.Kind)
+			vs, err := sdkmanifest.RawSchemaFromMap(m, test.gvk.Kind)
 			require.Nil(t, err)
 			res, err := KubeDefinitions(vs, test.gvk, test.ref, "test.grafana.app/v1")
 			if test.err != nil {
@@ -400,7 +400,7 @@ func TestKubeDefinitions(t *testing.T) {
 func TestKubeDefinitions_SecureValues(t *testing.T) {
 	gvk := schema.GroupVersionKind{Group: "test.grafana.app", Version: "v1", Kind: "Foo"}
 	ref := spec.MustCreateRef
-	vs, err := sdkapp.VersionSchemaFromMap(map[string]any{
+	vs, err := sdkmanifest.RawSchemaFromMap(map[string]any{
 		"Foo": map[string]any{"type": "object", "properties": map[string]any{
 			"spec": map[string]any{"type": "object"},
 		}},
@@ -408,14 +408,14 @@ func TestKubeDefinitions_SecureValues(t *testing.T) {
 	require.NoError(t, err)
 	for _, test := range []struct {
 		name   string
-		values []sdkapp.ManifestVersionKindSecureValue
+		values []sdkmanifest.SecureValue
 	}{
-		{name: "multiple keys", values: []sdkapp.ManifestVersionKindSecureValue{
+		{name: "multiple keys", values: []sdkmanifest.SecureValue{
 			{Key: "apiKey", Description: "API key supplied by the service."},
 			{Key: "token"},
 		}},
 		{name: "nil"},
-		{name: "empty", values: []sdkapp.ManifestVersionKindSecureValue{}},
+		{name: "empty", values: []sdkmanifest.SecureValue{}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			definitions, err := KubeDefinitions(vs, gvk, ref, "test.grafana.app/v1", test.values...)
@@ -441,7 +441,7 @@ func TestKubeDefinitions_SecureValues(t *testing.T) {
 
 func TestKubeDefinitions_ExactKindBeforeQualifiedDefinition(t *testing.T) {
 	gvk := schema.GroupVersionKind{Group: "test.grafana.app", Version: "v1", Kind: "InlineSecureValue"}
-	vs, err := sdkapp.VersionSchemaFromMap(map[string]any{
+	vs, err := sdkmanifest.RawSchemaFromMap(map[string]any{
 		"components": map[string]any{"schemas": map[string]any{
 			"InlineSecureValue": map[string]any{
 				"type":       "object",
@@ -586,7 +586,7 @@ func TestKubeDefinitions_OpenObjects(t *testing.T) {
 		"typed":{"type":"object","additionalProperties":{"type":"string"}},
 		"closed":{"type":"object","additionalProperties":false}
 	}}}}}`), &m))
-	vs, err := sdkapp.VersionSchemaFromMap(m, "Foo")
+	vs, err := sdkmanifest.RawSchemaFromMap(m, "Foo")
 	require.NoError(t, err)
 	defs, err := KubeDefinitions(vs, gvk, spec.MustCreateRef, "test.grafana.app/v1")
 	require.NoError(t, err)
@@ -665,7 +665,7 @@ func TestKubeDefinitions_PreservesMapSchemas(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var field map[string]any
 			require.NoError(t, json.Unmarshal([]byte(tc.schema), &field))
-			vs, err := sdkapp.VersionSchemaFromMap(map[string]any{
+			vs, err := sdkmanifest.RawSchemaFromMap(map[string]any{
 				"Foo": map[string]any{"type": "object", "properties": map[string]any{"spec": field}},
 			}, "Foo")
 			require.NoError(t, err)
@@ -684,7 +684,7 @@ func TestKubeDefinitions_PreservesMapSchemas(t *testing.T) {
 
 func TestKubeDefinitions_OpenMapReference(t *testing.T) {
 	gvk := schema.GroupVersionKind{Group: "test.grafana.app", Version: "v1", Kind: "Foo"}
-	var vs sdkapp.VersionSchema
+	var vs sdkmanifest.RawSchema
 	require.NoError(t, json.Unmarshal([]byte(`{
 		"Foo":{"type":"object","properties":{
 			"spec":{"type":"object","x-kubernetes-preserve-unknown-fields":true,

@@ -1,7 +1,7 @@
 package appmanifest
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"strings"
 	"testing"
 
@@ -32,11 +32,12 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
       ]
      }]}}
    `
-			manifest, err := ImportAppManifests(app.PluginManifest{ID: "example-app"}, strings.NewReader(input))
+			manifest, err := ImportAppManifests(sdkmanifest.PluginManifest{ID: "example-app"}, strings.NewReader(input))
 			require.NoError(t, err)
 			version := manifest.APIs[0].Versions[0]
-			for _, kind := range manifest.APIs[0].ResolveKinds(version) {
-				require.Nil(t, kind.Routes)
+			for _, name := range manifest.APIs[0].KindNamesForVersion(version.Name) {
+				kind := manifest.APIs[0].Kinds[name]
+				require.Nil(t, kind.Versions[version.Name].Routes)
 			}
 			schemas := version.OpenAPI.Components.Schemas
 			require.Equal(t, "integer", schemas["Shared"].Type[0])
@@ -65,7 +66,7 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
 
 func TestLegacyKindRouteStillRejectsBuiltinSubresources(t *testing.T) {
 	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"example-app","group":"example-app","versions":[{"name":"v1","kinds":[{"kind":"Widget","resource":"widgets","scope":"Namespaced","routes":{"/status":{"get":{}}}}]}]}}`
-	manifest, err := ImportAppManifests(app.PluginManifest{ID: "example-app"}, strings.NewReader(raw))
+	manifest, err := ImportAppManifests(sdkmanifest.PluginManifest{ID: "example-app"}, strings.NewReader(raw))
 	require.ErrorContains(t, err, `built-in "status" subresource`)
 	require.Empty(t, manifest.APIs)
 }

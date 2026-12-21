@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"github.com/stretchr/testify/require"
 
@@ -48,7 +48,7 @@ func appManifest(group, version string) []byte {
 	return []byte(`{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"extra","group":"` + group + `","versions":[{"name":"` + version + `","served":true,"kinds":[]}]}}`)
 }
 
-func readManifest(t *testing.T, dir string) (sdkapp.PluginManifest, []byte) {
+func readManifest(t *testing.T, dir string) (sdkmanifest.PluginManifest, []byte) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, "plugin.api.json")) // #nosec G304 -- path is inside t.TempDir.
 	require.NoError(t, err)
@@ -57,7 +57,7 @@ func readManifest(t *testing.T, dir string) (sdkapp.PluginManifest, []byte) {
 	return m, raw
 }
 
-func groupVersions(m sdkapp.PluginManifest) map[string]string {
+func groupVersions(m sdkmanifest.PluginManifest) map[string]string {
 	out := map[string]string{}
 	for _, api := range m.APIs {
 		out[api.Group] = api.Versions[0].Name
@@ -94,7 +94,7 @@ func TestUpdateReplacesTheSameGroupAndKeepsTheRest(t *testing.T) {
 
 	m, updated := readManifest(t, dir)
 	require.Equal(t, map[string]string{"example-app": "v0alpha1", "extra.ext.grafana.app": "v2", "other.ext.grafana.app": "v1"}, groupVersions(m))
-	require.Equal(t, []sdkapp.Runnable{{Target: "sync", Description: "Sync"}}, m.Runnables)
+	require.Equal(t, []sdkmanifest.Runnable{{Target: "sync", Description: "Sync"}}, m.Runnables)
 	require.Contains(t, string(updated), "9007199254740993")
 	require.NotContains(t, string(updated), `"kind": "AppManifest"`)
 	require.NotContains(t, string(updated), `"kind": "GroupDefinition"`)
@@ -138,7 +138,7 @@ func TestUpdatePromotesLegacyAccess(t *testing.T) {
 	require.NoError(t, os.WriteFile(extra, raw, 0600))
 	require.NoError(t, Update(dir, extra))
 	m, _ := readManifest(t, dir)
-	require.Equal(t, []sdkapp.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkapp.KindPermissionAction{"get"}}}, m.Access.Kinds)
+	require.Equal(t, []sdkmanifest.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []sdkmanifest.KindPermissionAction{"get"}}}, m.Access.Kinds)
 	require.Contains(t, m.Roles.Declare, "extra:reader")
 	require.Equal(t, []string{"extra:reader"}, m.Roles.Bindings.Viewer)
 	require.NoError(t, Update(dir, extra))
@@ -179,11 +179,11 @@ func TestUpdateReplacesGroupRolesAndUnionsRootAccess(t *testing.T) {
 	require.NoError(t, os.WriteFile(file, legacyWithPolicy("list"), 0600))
 	require.NoError(t, Update(dir, file))
 	m, _ := readManifest(t, dir)
-	require.Equal(t, []sdkapp.RoleKind{{Group: "extra.ext.grafana.app", Kind: "Widget", Verbs: []string{"list"}}}, m.Roles.Declare["reader"].Kinds)
+	require.Equal(t, []sdkmanifest.RoleKind{{Group: "extra.ext.grafana.app", Kind: "Widget", Verbs: []string{"list"}}}, m.Roles.Declare["reader"].Kinds)
 	require.Len(t, m.Access.Kinds, 2)
 	require.Len(t, m.Access.Delegated, 2)
-	require.Equal(t, []sdkapp.KindPermissionAction{"get"}, m.Access.Kinds[0].Actions)
-	require.Equal(t, []sdkapp.KindPermissionAction{"list"}, m.Access.Kinds[1].Actions)
+	require.Equal(t, []sdkmanifest.KindPermissionAction{"get"}, m.Access.Kinds[0].Actions)
+	require.Equal(t, []sdkmanifest.KindPermissionAction{"list"}, m.Access.Kinds[1].Actions)
 	access := m.Access.DeepCopy()
 	require.NoError(t, os.WriteFile(file, legacyWithPolicy(""), 0600))
 	require.NoError(t, Update(dir, file))

@@ -9,13 +9,13 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-var appManifestDataTestappExtGrafanaApp = sdkapp.GroupDefinition{
+var appManifestDataTestappExtGrafanaApp = sdkmanifest.GroupDefinition{
 	Group:            "testapp.ext.grafana.app",
 	PreferredVersion: "v1alpha1",
-	Versions: []sdkapp.VersionDefinition{
+	Versions: []sdkmanifest.VersionDefinition{
 		{
 			Name:    "v0alpha1",
 			Rewrite: "v1alpha1",
@@ -26,8 +26,8 @@ var appManifestDataTestappExtGrafanaApp = sdkapp.GroupDefinition{
 			Name:   "v1alpha1",
 			Served: true,
 
-			OpenAPI: func() sdkapp.VersionOpenAPI {
-				var openAPI sdkapp.VersionOpenAPI
+			OpenAPI: func() sdkmanifest.VersionOpenAPI {
+				var openAPI sdkmanifest.VersionOpenAPI
 				if err := json.Unmarshal([]byte("{\"paths\":{\"/echo\":{\"post\":{\"summary\":\"Returns the message it is sent.\",\"operationId\":\"echo\",\"requestBody\":{\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\"],\"properties\":{\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}},\"required\":true},\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"length\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"length\":{\"type\":\"integer\"},\"message\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}}}},\"/namespaces/{namespace}/hello\":{\"get\":{\"summary\":\"Greets the caller, in the request's namespace.\",\"operationId\":\"getHello\",\"parameters\":[{\"name\":\"name\",\"in\":\"query\",\"description\":\"Who to greet. Defaults to the caller's name.\",\"schema\":{\"type\":\"string\"}}],\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"message\",\"namespace\",\"user\",\"apiVersion\",\"kind\"],\"properties\":{\"apiVersion\":{\"description\":\"APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources\",\"type\":\"string\"},\"kind\":{\"description\":\"Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds\",\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"namespace\":{\"type\":\"string\"},\"user\":{\"description\":\"user is the caller's identity, from the access token.\",\"type\":\"string\"}},\"additionalProperties\":false}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]}},\"components\":{\"schemas\":{\"hello\":{\"required\":[\"lastRun\"],\"properties\":{\"lastRun\":{\"type\":\"string\"}}}}}}"), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
 					panic(err)
 				}

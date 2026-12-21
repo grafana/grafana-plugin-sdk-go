@@ -57,7 +57,14 @@ func TestProfiles(t *testing.T) {
 	addr := startPluginWith(t, plugin.Handlers{}, busyHealth{},
 		grpc.StatsHandler(otelgrpc.NewServerHandler(otelgrpc.WithTracerProvider(pluginTP), otelgrpc.WithPropagators(propagation.TraceContext{}))))
 	admin := http.NewServeMux()
-	admin.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	admin.HandleFunc("/debug/pprof/profile", func(w http.ResponseWriter, r *http.Request) {
+		if seconds := r.URL.Query().Get("seconds"); seconds != "1" {
+			t.Errorf("expected a one-second CPU profile, got seconds=%q", seconds)
+			http.Error(w, "unexpected profile duration", http.StatusBadRequest)
+			return
+		}
+		pprof.Profile(w, r)
+	})
 	adminServer := httptest.NewServer(admin)
 	t.Cleanup(adminServer.Close)
 
@@ -104,7 +111,6 @@ func TestProfiles(t *testing.T) {
 	require.Positive(t, view.Samples)
 	// The health check runs for 300 ms of wall time. CPU time depends on scheduling.
 	require.Positive(t, view.CPUNS)
-	require.GreaterOrEqual(t, view.ProfiledMS, 1000.0)
 	names := flameNames(view.Root)
 	require.True(t, containsSuffix(names, ".spendCPUInHealth"), "the request's work is in the profile")
 	require.False(t, containsSuffix(names, ".spendCPUInBackground"), "other work is not")
@@ -133,6 +139,9 @@ func TestProfiles(t *testing.T) {
 		p, err := profile.Parse(bytes.NewReader(body))
 		require.NoError(t, err)
 		require.NotEmpty(t, p.Sample)
+		// The recorded duration can differ from the requested interval.
+		require.Positive(t, p.DurationNanos)
+		require.InDelta(t, float64(p.DurationNanos)/1e6, view.ProfiledMS, 0.000001)
 		index := cpuIndex(p)
 		var cpuNS int64
 		for _, sample := range p.Sample {

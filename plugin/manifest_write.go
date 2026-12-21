@@ -6,21 +6,20 @@ import (
 	"fmt"
 	"io"
 
-	groupv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 )
 
 // WritePluginManifest writes m as a versioned PluginManifest containing GroupDefinitions.
 // Validate and convert the complete manifest before writing anything.
-func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
+func WritePluginManifest(m sdkmanifest.PluginManifest, w io.Writer) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}
-	spec := manifestSpecV1Alpha1[groupv1alpha1.Spec]{
-		APIs: make([]groupv1alpha1.Spec, 0, len(m.APIs)),
+	spec := pluginv1alpha1.Spec{
+		Apis: make([]pluginv1alpha1.GroupDefinition, 0, len(m.APIs)),
 	}
 	spec.Id, spec.Server = m.ID, m.Server
 	if m.Title != "" {
@@ -39,56 +38,24 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 		}
 		spec.Runnable = append(spec.Runnable, task)
 	}
-	rawAccess, err := json.Marshal(m.Access)
-	if err != nil {
-		return err
+	if len(m.Access.Kinds)+len(m.Access.Delegated)+len(m.Access.Permissions) > 0 {
+		spec.Access = new(pluginv1alpha1.AccessFromPluginAccess(m.Access))
 	}
-	if string(rawAccess) != "{}" {
-		if err := json.Unmarshal(rawAccess, &spec.Access); err != nil {
-			return fmt.Errorf("write plugin access: %w", err)
-		}
-	}
-
-	rawRoles, err := json.Marshal(m.Roles)
-	if err != nil {
-		return err
-	}
-	if string(rawRoles) != "{}" {
-		if err := json.Unmarshal(rawRoles, &spec.Roles); err != nil {
-			return fmt.Errorf("write plugin roles: %w", err)
-		}
+	if len(m.Roles.Declare) > 0 || m.Roles.Bindings != nil {
+		spec.Roles = new(pluginv1alpha1.RolesFromPluginRoles(m.Roles))
 	}
 
 	for _, api := range m.APIs {
-		api = api.DeepCopy()
-		apiSpec, err := groupv1alpha1.SpecFromGroupDefinition(api)
+		apiSpec, err := manifestutil.GroupSpec(api)
 		if err != nil {
 			return fmt.Errorf("group %q: %w", api.Group, err)
 		}
-
-		for i, version := range api.Versions {
-			if apiSpec.Versions[i].Openapi != nil {
-				manifestutil.RestoreOperationExtensions(apiSpec.Versions[i].Openapi.Paths, version.OpenAPI.Paths)
-			}
-			for name, def := range api.Kinds {
-				kind := def.Versions[version.Name]
-				if len(kind.Routes) > 0 {
-					paths, err := manifestutil.PathsToMap(kind.Routes)
-					if err != nil {
-						return fmt.Errorf("group %q version %q kind %q routes: %w", api.Group, version.Name, name, err)
-					}
-					k := apiSpec.Kinds[name].Versions[version.Name]
-					k.Routes = paths
-					apiSpec.Kinds[name].Versions[version.Name] = k
-				}
-			}
-		}
-		spec.APIs = append(spec.APIs, *apiSpec)
+		spec.Apis = append(spec.Apis, *apiSpec)
 	}
 	raw, err := json.Marshal(struct {
-		APIVersion string                                   `json:"apiVersion"`
-		Kind       string                                   `json:"kind"`
-		Spec       manifestSpecV1Alpha1[groupv1alpha1.Spec] `json:"spec"`
+		APIVersion string              `json:"apiVersion"`
+		Kind       string              `json:"kind"`
+		Spec       pluginv1alpha1.Spec `json:"spec"`
 	}{pluginv1alpha1.GroupVersion.String(), "PluginManifest", spec}, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return err

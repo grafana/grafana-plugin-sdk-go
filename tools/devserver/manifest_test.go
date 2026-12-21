@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
 )
@@ -134,12 +134,12 @@ func TestManifestRefresh(t *testing.T) {
 }
 
 func TestManifestAdmissionWildcard(t *testing.T) {
-	api := sdkapp.GroupDefinition{Group: "test-app"}
-	version := sdkapp.VersionDefinition{Name: "v1", Served: true}
-	api.Kinds = map[string]sdkapp.KindDefinition{"Widget": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets",
-		Hooks: sdkapp.KindHooks{Validation: []sdkapp.AdmissionHook{{Default: &sdkapp.HookHandler{Engine: "plugin"}, Operations: []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationAny}}}},
+	api := sdkmanifest.GroupDefinition{Group: "test-app"}
+	version := sdkmanifest.VersionDefinition{Name: "v1", Served: true}
+	api.Kinds = map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets",
+		Hooks: sdkmanifest.KindHooks{Validation: []sdkmanifest.AdmissionHook{{Default: &sdkmanifest.HookHandler{Engine: "plugin"}, Operations: []sdkmanifest.AdmissionOperation{sdkmanifest.AdmissionOperationAny}}}},
 	}}
-	api.Versions = []sdkapp.VersionDefinition{version}
+	api.Versions = []sdkmanifest.VersionDefinition{version}
 	view, err := describeManifestVersion(api, version, nil)
 	require.NoError(t, err)
 	count := 0
@@ -178,8 +178,8 @@ func TestManifestProxyIsInformational(t *testing.T) {
 }
 
 func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
-	kind := sdkapp.ResolvedKind{Kind: "Settings", Resource: "app"}
-	object := manifestObject("example-app", "v1", kind)
+	kind := sdkmanifest.KindDefinition{Resource: "app"}
+	object := manifestObject("example-app", "v1", "Settings", kind)
 	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
 }
 

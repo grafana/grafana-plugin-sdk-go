@@ -1,7 +1,7 @@
 # Plugin manifests
 
 `plugin.api.json` describes the plugin and the API groups it owns. Its kind is
-`PluginManifest`. Each entry in `spec.apis` is a GroupDefinition spec. The outer
+`PluginManifest`. Each entry in `spec.apis` is a GroupDefinition value. The outer
 `apiVersion` selects the schema for the entire document. Plugin-wide role declarations and bindings live in `spec.roles`; requested permissions live in `spec.access`.
 
 ```json
@@ -21,8 +21,8 @@
         "versions": [{"name": "v1", "served": true}],
         "kinds": {
           "Widget": {
-            "plural": "Widgets",
             "resource": "widgets",
+            "plural": "Widgets",
             "versions": {"v1": {}}
           }
         }
@@ -89,12 +89,39 @@ checks requested permissions for server readiness. The build ID can select
 [configuration sections](configuration.md#share-a-grafana-customini) before
 construction. The manifest must still supply its own ID.
 
-The loader converts versioned files into the runtime `app.PluginManifest` type.
+The loader converts versioned files into the runtime `manifest.PluginManifest` type.
 The supported format is `app.grafana.app/v1alpha1`. Each entry in `spec.apis`
 declares `group` and `versions` directly. Resource wrappers inside the array
 are rejected. The plugin's release `spec.version` and each group's served
 API versions are independent of the document format version.
 
+
+## Kind discovery
+
+A discovery query returns a `KindDefinition` built from the plugin manifest.
+The top-level `kind` identifies the response type. The declared kind name goes in
+`spec.kind`. The response includes all versions of that kind.
+
+```json
+{
+  "apiVersion": "app.grafana.app/v1alpha1",
+  "kind": "KindDefinition",
+  "spec": {
+    "plugin": "example-datasource",
+    "group": "example.ext.grafana.app",
+    "kind": "Widget",
+    "resource": "widgets",
+    "plural": "Widgets",
+    "versions": {"v1": {"schemas": {"Widget": {"type": "object"}}}}
+  }
+}
+```
+
+Use `kinddefinition.New(m, group, kind)` from
+[`apis/app/kinddefinition/v1alpha1`](../apis/app/kinddefinition/v1alpha1)
+to build the response. The SDK derives the three identifiers from the plugin ID,
+API group and kind map key. The definition lives in the manifest and has no
+separate storage, object metadata or status.
 
 ## Kind capabilities
 
@@ -120,7 +147,7 @@ plugin: apis: "example.ext.grafana.app": kinds: Widget: {
 ```
 
 In Go, read `widget.Capabilities.Embed.ReembedVersion` and
-`widget.Versions["v2"].Embed.Fields`. The methods on `app.KindCapabilities`
+`widget.Versions["v2"].Embed.Fields`. The methods on `manifest.KindCapabilities`
 apply endpoint defaults while preserving explicit `false` settings.
 
 ## Temporary AppManifest compatibility
@@ -178,7 +205,7 @@ path. This preserves legacy wildcard behavior, including ignoring one trailing
 slash and rejecting an empty tail. It does not perform the upstream request.
 
 Legacy `iam.permissions` action/scope grants are preserved in
-`app.PluginManifest.Access.Permissions`. This representation is temporary and may be
+`manifest.PluginManifest.Access.Permissions`. This representation is temporary and may be
 replaced. Versioned PluginManifest files can declare the same grants in
 `spec.access.permissions`. These grants are declarations for Grafana; they do not
 become API-group kind permissions or SDK readiness checks. The legacy AppManifest
@@ -208,7 +235,7 @@ manifest.APIs = append(manifest.APIs, additionalAPI)
 return manifest.Validate()
 ```
 
-Here `additionalAPI` is an `app.GroupDefinition`. Group ownership and uniqueness
+Here `additionalAPI` is a `manifest.GroupDefinition`. Group ownership and uniqueness
 rules still apply. Derivation does not merge or override the generated settings
 API with another definition.
 
@@ -410,7 +437,7 @@ generation.
 When Go generation is enabled, the manifest package also exports
 
 ```go
-func PluginManifest() app.PluginManifest
+func PluginManifest() manifest.PluginManifest
 ```
 
 It constructs a Go literal and copies the existing generated API data, without

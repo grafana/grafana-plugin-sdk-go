@@ -11,7 +11,8 @@ import (
 	"strings"
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
@@ -79,7 +80,7 @@ func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		access = sdkapp.MergeAccess(access, imported.Access)
+		access = sdkmanifest.MergeAccess(access, imported.Access)
 		roles, err = replaceGroupRoles(roles, imported.Roles, group)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
@@ -97,10 +98,10 @@ func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 		}
 	}
 	if len(appManifestFiles) > 0 {
-		if spec["roles"], err = json.Marshal(roles); err != nil {
+		if spec["roles"], err = json.Marshal(pluginv1alpha1.RolesFromPluginRoles(roles)); err != nil {
 			return err
 		}
-		if spec["access"], err = json.Marshal(access); err != nil {
+		if spec["access"], err = json.Marshal(pluginv1alpha1.AccessFromPluginAccess(access)); err != nil {
 			return err
 		}
 	}
@@ -129,20 +130,20 @@ func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 }
 
 // readPluginPolicy rejects obsolete fields before an update can rewrite them.
-func readPluginPolicy(spec map[string]jsontext.Value) (sdkapp.PluginRoles, sdkapp.PluginAccess, error) {
-	var roles sdkapp.PluginRoles
-	var access sdkapp.PluginAccess
+func readPluginPolicy(spec map[string]jsontext.Value) (sdkmanifest.PluginRoles, sdkmanifest.PluginAccess, error) {
+	var roles pluginv1alpha1.Roles
+	var access pluginv1alpha1.Access
 	if raw, ok := spec["roles"]; ok {
 		if err := json.Unmarshal(raw, &roles, json.RejectUnknownMembers(true)); err != nil {
-			return roles, access, fmt.Errorf("roles: %w", err)
+			return sdkmanifest.PluginRoles{}, sdkmanifest.PluginAccess{}, fmt.Errorf("roles: %w", err)
 		}
 	}
 	if raw, ok := spec["access"]; ok {
 		if err := json.Unmarshal(raw, &access, json.RejectUnknownMembers(true)); err != nil {
-			return roles, access, fmt.Errorf("access: %w", err)
+			return sdkmanifest.PluginRoles{}, sdkmanifest.PluginAccess{}, fmt.Errorf("access: %w", err)
 		}
 	}
-	return roles, access, nil
+	return roles.ToPluginRoles(), access.ToPluginAccess(), nil
 }
 
 // apiDefinitionGroup reads the group from a native definition or legacy AppManifest.
@@ -192,8 +193,8 @@ func replaceFile(dir, target string, data []byte) error {
 // must declare its Settings kind in the group named by its ID, which an AppManifest for
 // another group does not hold, so the import starts from the settings group plugin.json
 // derives. Only the imported group is taken from the result.
-func importBase(pluginID, group string, pluginJSON []byte) (sdkapp.PluginManifest, error) {
-	base := sdkapp.PluginManifest{ID: pluginID}
+func importBase(pluginID, group string, pluginJSON []byte) (sdkmanifest.PluginManifest, error) {
+	base := sdkmanifest.PluginManifest{ID: pluginID}
 	if group == pluginID || !strings.HasSuffix(pluginID, "-app") {
 		return base, nil
 	}
@@ -207,18 +208,18 @@ func importBase(pluginID, group string, pluginJSON []byte) (sdkapp.PluginManifes
 
 // importGroup imports one AppManifest of group, and returns the plugin it imports into and the
 // group's native JSON.
-func importGroup(pluginID, group string, raw, pluginJSON []byte) (sdkapp.PluginManifest, jsontext.Value, error) {
+func importGroup(pluginID, group string, raw, pluginJSON []byte) (sdkmanifest.PluginManifest, jsontext.Value, error) {
 	base, err := importBase(pluginID, group, pluginJSON)
 	if err != nil {
-		return sdkapp.PluginManifest{}, nil, err
+		return sdkmanifest.PluginManifest{}, nil, err
 	}
 	imported, err := appcompat.ImportAppManifests(base, bytes.NewReader(raw))
 	if err != nil {
-		return sdkapp.PluginManifest{}, nil, err
+		return sdkmanifest.PluginManifest{}, nil, err
 	}
 	var native bytes.Buffer
 	if err := plugin.WritePluginManifest(imported, &native); err != nil {
-		return sdkapp.PluginManifest{}, nil, err
+		return sdkmanifest.PluginManifest{}, nil, err
 	}
 	var converted struct {
 		Spec struct {
@@ -226,12 +227,12 @@ func importGroup(pluginID, group string, raw, pluginJSON []byte) (sdkapp.PluginM
 		} `json:"spec"`
 	}
 	if err := json.Unmarshal(native.Bytes(), &converted); err != nil {
-		return sdkapp.PluginManifest{}, nil, err
+		return sdkmanifest.PluginManifest{}, nil, err
 	}
 	for _, api := range converted.Spec.APIs {
 		if g, err := apiDefinitionGroup(api); err == nil && g == group {
 			return imported, api, nil
 		}
 	}
-	return sdkapp.PluginManifest{}, nil, fmt.Errorf("group %q was not imported", group)
+	return sdkmanifest.PluginManifest{}, nil, fmt.Errorf("group %q was not imported", group)
 }

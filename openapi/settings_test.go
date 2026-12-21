@@ -5,17 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 )
 
-func settingsManifest(t *testing.T) sdkapp.GroupDefinition {
+func settingsManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
-	var object v1alpha1.Spec
+	var object v1alpha1.GroupDefinition
 	require.NoError(t, json.Unmarshal([]byte(`{"group":"example-app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"schemas":{"Settings":{"type":"object","properties":{"spec":{"properties":{"url":{"format":"uri","type":"string"},"retries":{"type":"integer"}},"type":"object","required":["url"]}}}},"health":{"endpoint":true}}}}}}`), &object))
 	m, err := object.ToGroupDefinition()
 	require.NoError(t, err)
@@ -79,12 +79,11 @@ func TestAppSettingsCustomRoutes(t *testing.T) {
 func TestAppSettingsValidation(t *testing.T) {
 	for _, tc := range []struct{ kind, scope string }{{"Other", "Namespaced"}, {"Settings", "Cluster"}} {
 		m := settingsManifest(t)
-		k := m.ResolveKinds(m.Versions[0])[0]
-		k.Kind = tc.kind
+		k := m.Kinds["Settings"]
 		if tc.scope == "Cluster" {
-			k.ClusterScoped = &sdkapp.ClusterScopedKind{}
+			k.ClusterScoped = &sdkmanifest.ClusterScopedKind{}
 		}
-		setTestKind(&m, k)
+		m.Kinds = map[string]sdkmanifest.KindDefinition{tc.kind: k}
 		_, err := Build(&m, "", BuildOptions{})
 		require.ErrorContains(t, err, "resource app must declare namespaced kind Settings")
 	}
@@ -112,7 +111,7 @@ func TestAppSettingsSecureValues(t *testing.T) {
 		if schemaLess {
 			kind.Schema = nil
 		}
-		kind.SecureValues = []sdkapp.ManifestVersionKindSecureValue{{Key: "token", Description: "API token"}}
+		kind.SecureValues = []sdkmanifest.SecureValue{{Key: "token", Description: "API token"}}
 		m.Kinds["Settings"].Versions["v1"] = kind
 		doc, err := Build(&m, "", BuildOptions{})
 		require.NoError(t, err)
@@ -167,9 +166,9 @@ func TestAppSettingsRouterProxyContract(t *testing.T) {
 
 func TestDataSourceOnlyCustomizesJSONData(t *testing.T) {
 	m := settingsManifest(t)
-	ds := healthKind(t, "DataSource", "datasources", "Namespaced")
+	def, ds := healthKind(t, "DataSource", "datasources", "Namespaced")
 	ds.Schema = nil
-	setTestKind(&m, ds)
+	setTestKind(&m, "DataSource", def, ds)
 	base, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	shared := base.Components.Schemas["DataSourceSpec"]
@@ -195,8 +194,8 @@ func TestDataSourceOnlyCustomizesJSONData(t *testing.T) {
 			schemas["spec"] = pluginSpec
 			props["spec"] = map[string]any{"$ref": "#/components/schemas/spec"}
 		}
-		ds.Schema, err = sdkapp.VersionSchemaFromMap(schemas, "DataSource")
-		setTestKind(&m, ds)
+		ds.Schema, err = sdkmanifest.RawSchemaFromMap(schemas, "DataSource")
+		setTestKind(&m, "DataSource", def, ds)
 		require.NoError(t, err)
 		doc, err := Build(&m, "", BuildOptions{})
 		require.NoError(t, err)

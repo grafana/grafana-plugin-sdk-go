@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -31,11 +31,11 @@ func TestAccessor_OfAccessor(t *testing.T) {
 }
 
 func TestAccessor_GeneratedKind(t *testing.T) {
-	obj := v1alpha1.NewGroupDefinition()
+	obj := v1alpha1.NewPluginManifest()
 	obj.SetName("app")
 	obj.SetNamespace("default")
 	obj.SetGroupVersionKind(v1alpha1.Kind().GroupVersionKind())
-	obj.Spec.Group = "example"
+	obj.Spec.Id = "example"
 
 	m, err := resource.Accessor(obj)
 	require.NoError(t, err)
@@ -70,9 +70,9 @@ func TestAccessor_GeneratedKind(t *testing.T) {
 	assert.Equal(t, obj.Status, status)
 
 	newSpec := obj.Spec
-	newSpec.Group = "renamed"
+	newSpec.Id = "renamed"
 	require.NoError(t, m.SetSpec(newSpec))
-	assert.Equal(t, "renamed", obj.Spec.Group)
+	assert.Equal(t, "renamed", obj.Spec.Id)
 	require.Error(t, m.SetSpec("not a spec"))
 
 	assert.Equal(t, resource.Identifier{Namespace: "default", Name: "app"}, resource.IdentifierOf(obj))

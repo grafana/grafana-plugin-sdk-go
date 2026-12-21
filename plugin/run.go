@@ -15,7 +15,6 @@ import (
 	goplugin "github.com/hashicorp/go-plugin"
 	"google.golang.org/grpc"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
@@ -24,6 +23,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	appconfig "github.com/grafana/grafana-plugin-sdk-go/v3/pluginconfig"
 )
 
@@ -325,7 +325,7 @@ func checkRunners(ctx context.Context, runners []Runnable) error {
 
 // manifestGroups returns the API groups served by the supplied manifests.
 // Dependencies and outgoing token audiences do not describe services this plugin serves.
-func manifestGroups(manifests []sdkapp.GroupDefinition) []string {
+func manifestGroups(manifests []sdkmanifest.GroupDefinition) []string {
 	var groups []string
 	for _, manifest := range manifests {
 		group := manifest.Group

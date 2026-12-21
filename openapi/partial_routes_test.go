@@ -4,7 +4,7 @@ import (
 	"encoding/json/v2"
 	"testing"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -21,7 +21,7 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
  "/mixed":{"get":{"operationId":"mixed","responses":{"200":{"description":"OK"}}},"post":{"operationId":"invalid","x-grafana-declared-authz-verb":"invalid"}},
  "/proxy":{"get":{"operationId":"proxy","x-grafana-proxy":{"url":"https://example.com"}}}
  }`), &paths))
-	m := sdkapp.GroupDefinition{Group: "example", Versions: []sdkapp.VersionDefinition{{Name: "v1", Served: true, OpenAPI: sdkapp.VersionOpenAPI{Paths: paths}}}}
+	m := sdkmanifest.GroupDefinition{Group: "example", Versions: []sdkmanifest.VersionDefinition{{Name: "v1", Served: true, OpenAPI: sdkmanifest.VersionOpenAPI{Paths: paths}}}}
 	before, err := json.Marshal(m, json.Deterministic(true))
 	require.NoError(t, err)
 	_, err = Build(&m, "v1", BuildOptions{})
@@ -44,7 +44,7 @@ func TestPartialOpenAPIRoutes(t *testing.T) {
 }
 
 func TestPartialOpenAPIStructuralErrors(t *testing.T) {
-	doc, err := Build(&sdkapp.GroupDefinition{Group: "INVALID"}, "", BuildOptions{ReportRouteProblem: func(routes.Problem) { t.Fatal("structural error reported as route error") }})
+	doc, err := Build(&sdkmanifest.GroupDefinition{Group: "INVALID"}, "", BuildOptions{ReportRouteProblem: func(routes.Problem) { t.Fatal("structural error reported as route error") }})
 	require.Error(t, err)
 	require.Nil(t, doc)
 }
@@ -55,7 +55,7 @@ func TestBuildRequiresOperationID(t *testing.T) {
   "/empty":{"get":{}},
   "/mixed":{"post":{"responses":{"200":{"description":"OK"}}},"get":{"operationId":"read"}}
  }`), &paths))
-	m := sdkapp.GroupDefinition{Group: "example", Versions: []sdkapp.VersionDefinition{{Name: "v1", Served: true, OpenAPI: sdkapp.VersionOpenAPI{Paths: paths}}}}
+	m := sdkmanifest.GroupDefinition{Group: "example", Versions: []sdkmanifest.VersionDefinition{{Name: "v1", Served: true, OpenAPI: sdkmanifest.VersionOpenAPI{Paths: paths}}}}
 	_, err := Build(&m, "v1", BuildOptions{})
 	require.ErrorContains(t, err, "v1 GET /empty: custom route must declare an operationId")
 	var problems []routes.Problem

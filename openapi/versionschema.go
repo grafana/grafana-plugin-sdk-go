@@ -15,11 +15,11 @@ import (
 	"k8s.io/kube-openapi/pkg/common"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // Components returns the schemas of v as kin-openapi components.
-func Components(v *sdkapp.VersionSchema) (*openapi3.Components, error) {
+func Components(v *sdkmanifest.RawSchema) (*openapi3.Components, error) {
 	full := map[string]any{
 		"openapi": "3.0.0",
 		"components": map[string]any{
@@ -58,7 +58,7 @@ func Components(v *sdkapp.VersionSchema) (*openapi3.Components, error) {
 // It will error if the underlying schema cannot be parsed as valid openAPI.
 //
 //nolint:funlen
-func KubeDefinitions(v *sdkapp.VersionSchema, gvk schema.GroupVersionKind, ref common.ReferenceCallback, pkgPrefix string, secureValues ...sdkapp.ManifestVersionKindSecureValue) (map[string]common.OpenAPIDefinition, error) {
+func KubeDefinitions(v *sdkmanifest.RawSchema, gvk schema.GroupVersionKind, ref common.ReferenceCallback, pkgPrefix string, secureValues ...sdkmanifest.SecureValue) (map[string]common.OpenAPIDefinition, error) {
 	// Convert the kin-openapi to kube-openapi
 	oapi, err := Components(v)
 	if err != nil {
@@ -97,7 +97,7 @@ func KubeDefinitions(v *sdkapp.VersionSchema, gvk schema.GroupVersionKind, ref c
 	// Prefix all the refs the same way
 	// Name the schema as <pkgPrefix>.<Kind><schema>
 	// This ensures no conflicts when merging with other OpenAPI defs later
-	refKey := sdkapp.KubeOpenAPIReferenceReplacerFunc(pkgPrefix, gvk)
+	refKey := sdkmanifest.KubeOpenAPIReferenceReplacerFunc(pkgPrefix, gvk)
 
 	// Construct the new kind based on this entry
 	kindProp := spec.Schema{
@@ -147,7 +147,7 @@ func KubeDefinitions(v *sdkapp.VersionSchema, gvk schema.GroupVersionKind, ref c
 	}
 
 	if len(secureValues) > 0 {
-		kind.Schema.Properties["secure"] = sdkapp.SecureValuesOpenAPISchema(secureValues)
+		kind.Schema.Properties["secure"] = sdkmanifest.SecureValuesOpenAPISchema(secureValues)
 	}
 
 	// For each schema, create an entry in the result

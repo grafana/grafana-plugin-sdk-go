@@ -8,7 +8,7 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/require"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
@@ -47,7 +47,7 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.Equal(t, "Sample", manifest.Title)
 	require.Equal(t, "Sample plugin description.", manifest.Description)
 	require.True(t, manifest.Server)
-	require.Equal(t, []sdkapp.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
+	require.Equal(t, []sdkmanifest.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
 	require.Len(t, manifest.APIs, 2)
 	require.Equal(t, "sample-app", manifest.APIs[0].Group)
 	require.Equal(t, "sample.ext.grafana.app", manifest.APIs[1].Group)
@@ -196,17 +196,16 @@ func TestPluginAPISharedPrefix(t *testing.T) {
   "sample.extra.ext.grafana.app": {versions: v1: {}}
   "sample.more.ext.grafana.app": {versions: v1: {}}
  }}`)
-	apis, err := p.PluginManifestParser().Parse()
+	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	require.Len(t, apis, 3)
-	files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json"}).Generate(apis...)
+	require.NotContains(t, string(raw), "GroupDefinition")
+	doc, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, files, 3)
-	names := make(map[string]bool)
-	for _, api := range apis {
-		require.False(t, names[api.Properties().Group])
-		names[api.Properties().Group] = true
+	var names []string
+	for _, api := range doc.APIs {
+		names = append(names, api.Group)
 	}
+	require.ElementsMatch(t, []string{"sample-app", "sample.extra.ext.grafana.app", "sample.more.ext.grafana.app"}, names)
 }
 
 func TestPluginManifestFieldOrder(t *testing.T) {

@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -33,7 +33,7 @@ func (p ManifestRouteProblem) Error() string { return p.Group + "/" + p.Problem.
 type ManifestLoadOption func(*manifestLoadOptions)
 
 type manifestLoadOptions struct {
-	check         func(sdkapp.KindHooks) []error
+	check         func(sdkmanifest.KindHooks) []error
 	strictScripts bool
 	warnScripts   bool
 	scriptWarning func(error)
@@ -66,7 +66,7 @@ func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) 
 	return result, nil
 }
 
-func (o manifestLoadOptions) filter(api sdkapp.GroupDefinition, version *sdkapp.VersionDefinition) error {
+func (o manifestLoadOptions) filter(api sdkmanifest.GroupDefinition, version *sdkmanifest.VersionDefinition) error {
 	group := api.Group
 	accepted, problems := routes.Parse(*version, routes.Options{Kinds: api.Kinds})
 	if len(problems) == 0 {
@@ -157,29 +157,29 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 	}
 }
 
-func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdkapp.PluginManifest, error) {
+func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdkmanifest.PluginManifest, error) {
 	var document map[string]jsontext.Value
 	if err := json.UnmarshalRead(reader, &document); err != nil {
-		return sdkapp.PluginManifest{}, err
+		return sdkmanifest.PluginManifest{}, err
 	}
 	var declarations []jsontext.Value
 	if raw, ok := document["routes"]; ok {
 		if err := json.Unmarshal(raw, &declarations); err != nil {
-			return sdkapp.PluginManifest{}, fmt.Errorf("plugin.json routes: %w", err)
+			return sdkmanifest.PluginManifest{}, fmt.Errorf("plugin.json routes: %w", err)
 		}
 	}
 	delete(document, "routes")
 	raw, err := json.Marshal(document)
 	if err != nil {
-		return sdkapp.PluginManifest{}, err
+		return sdkmanifest.PluginManifest{}, err
 	}
 	legacy, err := pluginjson.Read(bytes.NewReader(raw))
 	if err != nil {
-		return sdkapp.PluginManifest{}, err
+		return sdkmanifest.PluginManifest{}, err
 	}
 	result, err := manifestFromPluginJSON(legacy)
 	if err != nil {
-		return sdkapp.PluginManifest{}, err
+		return sdkmanifest.PluginManifest{}, err
 	}
 	for i, raw := range declarations {
 		var route *pluginjson.Route
@@ -194,7 +194,7 @@ func derivePartialPluginJSON(reader io.Reader, options manifestLoadOptions) (sdk
 		if err == nil {
 			candidate := *legacy
 			candidate.Routes = append(slices.Clone(legacy.Routes), route)
-			var next sdkapp.PluginManifest
+			var next sdkmanifest.PluginManifest
 			next, err = manifestFromPluginJSON(&candidate)
 			if err == nil {
 				legacy, result = &candidate, next
@@ -226,8 +226,8 @@ func declaredRolePaths(group map[string]any) []map[string]spec3.PathProps {
 				paths[path] = spec3.PathProps{}
 				for _, method := range []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"} {
 					op, _ := props[method].(map[string]any)
-					resource, _ := op[sdkapp.OpenAPIExtensionAuthzResource].(string)
-					sub, explicitSub := op[sdkapp.OpenAPIExtensionAuthzSubresource].(string)
+					resource, _ := op[sdkmanifest.OpenAPIExtensionAuthzResource].(string)
+					sub, explicitSub := op[sdkmanifest.OpenAPIExtensionAuthzSubresource].(string)
 					if !explicitSub {
 						if _, rest, ok := strings.Cut(path, "/{name}/"); ok {
 							sub, _, _ = strings.Cut(rest, "/")
@@ -255,7 +255,7 @@ func declaredRolePaths(group map[string]any) []map[string]spec3.PathProps {
 	return result
 }
 
-func (o manifestLoadOptions) filterRoleGrants(manifest *sdkapp.PluginManifest, declared []sdkapp.GroupDefinition) error {
+func (o manifestLoadOptions) filterRoleGrants(manifest *sdkmanifest.PluginManifest, declared []sdkmanifest.GroupDefinition) error {
 	// Misspelled kinds, invalid permissions and genuinely undeclared routes are
 	// structural errors, even in partial mode.
 	if err := manifest.Roles.Validate(declared); err != nil {
@@ -263,9 +263,9 @@ func (o manifestLoadOptions) filterRoleGrants(manifest *sdkapp.PluginManifest, d
 	}
 	for _, name := range slices.Sorted(maps.Keys(manifest.Roles.Declare)) {
 		role := manifest.Roles.Declare[name]
-		kept := make([]sdkapp.RoleKind, 0, len(role.Kinds))
+		kept := make([]sdkmanifest.RoleKind, 0, len(role.Kinds))
 		for _, grant := range role.Kinds {
-			probe := sdkapp.PluginRoles{Declare: map[string]sdkapp.Role{name: {Kinds: []sdkapp.RoleKind{grant}}}}
+			probe := sdkmanifest.PluginRoles{Declare: map[string]sdkmanifest.Role{name: {Kinds: []sdkmanifest.RoleKind{grant}}}}
 			if err := probe.Validate(manifest.APIs); err != nil {
 				o.report(ManifestRouteProblem{Group: grant.Group, Path: grant.Kind, Reason: fmt.Sprintf("omitted role %q grant after its routes were omitted", name)})
 				continue

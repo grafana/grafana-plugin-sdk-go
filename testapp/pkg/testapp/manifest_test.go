@@ -8,7 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	kinddefinition "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/kinddefinition/v1alpha1"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
@@ -107,7 +108,7 @@ func TestPluginManifest(t *testing.T) {
 	require.False(t, local.APIs[extension].Versions[0].Served)
 	local.APIs[extension].Versions[0].Rewrite = "changed"
 	local.Runnables[0].Description = "changed"
-	local.Roles.Declare = map[string]sdkapp.Role{"changed": {}}
+	local.Roles.Declare = map[string]sdkmanifest.Role{"changed": {}}
 	for i := range local.APIs[extension].Versions {
 		version := &local.APIs[extension].Versions[i]
 		for _, path := range version.OpenAPI.Paths {
@@ -145,7 +146,7 @@ func TestKindCapabilities(t *testing.T) {
 func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
 	manifest := manifestdata.PluginManifest()
 	reader := manifest.Roles.Declare["testapp-app:reader"]
-	require.Contains(t, reader.Kinds, sdkapp.RoleKind{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}})
+	require.Contains(t, reader.Kinds, sdkmanifest.RoleKind{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}})
 	var found bool
 	for _, group := range manifest.APIs {
 		if group.Group != "testapp-app" {
@@ -171,4 +172,45 @@ func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
 		}
 	}
 	require.True(t, found, "the declared route must carry the permission granted to the reader role")
+}
+
+func TestWidgetDiscovery(t *testing.T) {
+	m := manifestdata.PluginManifest()
+	response, err := kinddefinition.New(m, "testapp-app", "Widget")
+	require.NoError(t, err)
+	require.Equal(t, m.ID, response.Spec.Plugin)
+	require.Equal(t, "testapp-app", response.Spec.Group)
+	require.Equal(t, "Widget", response.Spec.Kind)
+	require.Contains(t, response.Spec.Versions, "v1")
+	require.Contains(t, response.Spec.Versions, "v1alpha1")
+	require.NotNil(t, response.Spec.Hooks)
+
+	var written bytes.Buffer
+	require.NoError(t, plugin.WritePluginManifest(m, &written))
+	var doc struct {
+		Spec struct {
+			APIs []struct {
+				Group string                    `json:"group"`
+				Kinds map[string]map[string]any `json:"kinds"`
+			} `json:"apis"`
+		} `json:"spec"`
+	}
+	require.NoError(t, json.Unmarshal(written.Bytes(), &doc))
+	for _, api := range doc.Spec.APIs {
+		if api.Group == response.Spec.Group {
+			want := api.Kinds["Widget"]
+			require.NotNil(t, want)
+			require.NotContains(t, want, "plugin")
+			require.NotContains(t, want, "group")
+			require.NotContains(t, want, "kind")
+			want["plugin"], want["group"], want["kind"] = m.ID, api.Group, "Widget"
+			got, err := json.Marshal(response.Spec)
+			require.NoError(t, err)
+			expected, err := json.Marshal(want)
+			require.NoError(t, err)
+			require.JSONEq(t, string(expected), string(got))
+			return
+		}
+	}
+	t.Fatal("missing Widget API group")
 }

@@ -7,18 +7,18 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
 func TestServedVersionsPreferredInMiddle(t *testing.T) {
-	manifest := &sdkapp.GroupDefinition{
+	manifest := &sdkmanifest.GroupDefinition{
 		Group:            "example.ext.grafana.app",
 		PreferredVersion: "v2",
-		Versions: []sdkapp.VersionDefinition{
+		Versions: []sdkmanifest.VersionDefinition{
 			{Name: "v1", Served: true},
 			{Name: "v2", Served: true},
 			{Name: "v3", Served: true},
@@ -36,9 +36,9 @@ func TestBuildMatchesGrafana(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			raw, err := os.ReadFile("testdata/served/" + name + "-manifest.json") // #nosec G304 -- fixed fixture names above
 			require.NoError(t, err)
-			var manifest v1alpha1.GroupDefinition
+			var manifest v1alpha1.PluginManifest
 			require.NoError(t, json.Unmarshal(raw, &manifest))
-			data, err := manifest.Spec.ToGroupDefinition()
+			data, err := manifest.Spec.Apis[0].ToGroupDefinition()
 			require.NoError(t, err)
 			before, err := json.Marshal(data, json.Deterministic(true))
 			require.NoError(t, err)
@@ -46,7 +46,7 @@ func TestBuildMatchesGrafana(t *testing.T) {
 			if name == "testapp" {
 				version = "v1"
 			}
-			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: manifest.GetName()})
+			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: manifest.Spec.Id})
 			require.NoError(t, err)
 			got, err := json.Marshal(doc, json.Deterministic(true))
 			require.NoError(t, err)
@@ -85,16 +85,16 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 }
 
 // Small in-memory inputs cover variations that do not need a full Grafana snapshot.
-func smallServedManifest(t *testing.T) sdkapp.GroupDefinition {
+func smallServedManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
-	var spec v1alpha1.Spec
+	var spec v1alpha1.GroupDefinition
 	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}}}`), &spec))
 	manifest, err := spec.ToGroupDefinition()
 	require.NoError(t, err)
 	return manifest
 }
 
-func routesOnlyManifest(t *testing.T) sdkapp.GroupDefinition {
+func routesOnlyManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
@@ -111,7 +111,7 @@ func routesOnlyManifest(t *testing.T) sdkapp.GroupDefinition {
 	return manifest
 }
 
-func buildFocusedDocument(t *testing.T, manifest sdkapp.GroupDefinition) *spec3.OpenAPI {
+func buildFocusedDocument(t *testing.T, manifest sdkmanifest.GroupDefinition) *spec3.OpenAPI {
 	t.Helper()
 	before, err := json.Marshal(manifest, json.Deterministic(true))
 	require.NoError(t, err)
@@ -130,11 +130,11 @@ func buildFocusedDocument(t *testing.T, manifest sdkapp.GroupDefinition) *spec3.
 func TestBuildEndpointOptOuts(t *testing.T) {
 	raw, err := os.ReadFile("testdata/served/dashboard-manifest.json")
 	require.NoError(t, err)
-	var object v1alpha1.GroupDefinition
+	var object v1alpha1.PluginManifest
 	require.NoError(t, json.Unmarshal(raw, &object))
 	for _, endpoint := range []string{"search", "trash", "hybrid", "keys"} {
 		t.Run(endpoint, func(t *testing.T) {
-			manifest, err := object.Spec.ToGroupDefinition()
+			manifest, err := object.Spec.Apis[0].ToGroupDefinition()
 			require.NoError(t, err)
 			kind := manifest.Kinds["Dashboard"]
 			switch endpoint {
@@ -145,7 +145,7 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			case "hybrid":
 				kind.Capabilities.Search.Hybrid = new(false)
 			case "keys":
-				kind.Capabilities.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
+				kind.Capabilities.Storage = &sdkmanifest.Storage{ListKeys: new(false)}
 			}
 			manifest.Kinds["Dashboard"] = kind
 			doc := buildFocusedDocument(t, manifest)
@@ -207,7 +207,7 @@ func TestBuildNormalizedKindRoutes(t *testing.T) {
 
 func TestBuildSchemaless(t *testing.T) {
 	manifest := smallServedManifest(t)
-	manifest.Kinds["Widget"].Versions[manifest.Versions[0].Name] = sdkapp.VersionedKindDefinition{}
+	manifest.Kinds["Widget"].Versions[manifest.Versions[0].Name] = sdkmanifest.VersionedKindDefinition{}
 	doc := buildFocusedDocument(t, manifest)
 	const name = "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"
 	const ref = "#/components/schemas/k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
@@ -225,21 +225,21 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 	for _, schemaless := range []bool{false, true} {
 		t.Run(fmt.Sprintf("schemaless=%t", schemaless), func(t *testing.T) {
 			manifest := smallServedManifest(t)
-			kind := manifest.ResolveKinds(manifest.Versions[0])[0]
+			def := manifest.Kinds["Widget"]
+			kind := def.Versions[manifest.Versions[0].Name]
 			manifest.Versions[0].Name = "v2alpha1"
 			manifest.PreferredVersion = "v2alpha1"
 			schemas := kind.Schema.AsOpenAPI3SchemasMap()
 			schemas["ThingV1"] = schemas["Widget"]
 			delete(schemas, "Widget")
 			var err error
-			kind.Schema, err = sdkapp.VersionSchemaFromMap(schemas, "ThingV1")
+			kind.Schema, err = sdkmanifest.RawSchemaFromMap(schemas, "ThingV1")
 			require.NoError(t, err)
 			if schemaless {
 				kind.Schema = nil
 			}
-			kind.Kind = "ThingV1"
-			kind.Resource = "things"
-			setTestKind(&manifest, kind)
+			def.Resource = "things"
+			setTestKind(&manifest, "ThingV1", def, kind)
 			doc, err := Build(&manifest, "v2alpha1", BuildOptions{})
 			require.NoError(t, err)
 			path := doc.Paths.Paths["/apis/example.grafana.app/v2alpha1/namespaces/{namespace}/things/{name}"]

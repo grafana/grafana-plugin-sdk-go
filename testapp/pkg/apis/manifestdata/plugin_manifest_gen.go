@@ -6,50 +6,50 @@ import (
 	"errors"
 	"time"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // PluginManifest constructs the generated plugin declaration with independent API data.
-func PluginManifest() app.PluginManifest {
-	return app.PluginManifest{
+func PluginManifest() manifest.PluginManifest {
+	return manifest.PluginManifest{
 		ID: "testapp-app", Title: "Plugin SDK test app", Description: "Demonstrates the plugin SDK APIs and background tasks.", Version: "", Server: true,
-		APIs: []app.GroupDefinition{
+		APIs: []manifest.GroupDefinition{
 			localPluginAPI(appManifestDataTestappApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy()),
 			localPluginAPI(appManifestDataTestappExtGrafanaApp.DeepCopy()),
 		},
-		Runnables: []app.Runnable{
+		Runnables: []manifest.Runnable{
 			{Target: "watcher", Description: "watch system events and do stuff (dummy for now)"},
 			{Target: "reconciler", Description: "periodically check all items (dummy for now)"},
 		},
-		Roles: app.PluginRoles{
-			Declare: map[string]app.Role{
-				"testapp-app:admin": {Title: "Test app administrator", Description: "Administer widgets and app and datasource settings.", Kinds: []app.RoleKind{
+		Roles: manifest.PluginRoles{
+			Declare: map[string]manifest.Role{
+				"testapp-app:admin": {Title: "Test app administrator", Description: "Administer widgets and app and datasource settings.", Kinds: []manifest.RoleKind{
 					{Group: "testapp-app", Kind: "Widget", Verbs: []string(nil), PermissionSet: new("admin")},
 					{Group: "testapp-app", Kind: "Settings", Verbs: []string(nil), PermissionSet: new("admin")},
 					{Group: "testapp-app.datasource.grafana.app", Kind: "DataSource", Verbs: []string(nil), PermissionSet: new("admin")},
 				}},
-				"testapp-app:editor": {Title: "Test app editor", Description: "Edit widgets and read app settings.", Kinds: []app.RoleKind{
+				"testapp-app:editor": {Title: "Test app editor", Description: "Edit widgets and read app settings.", Kinds: []manifest.RoleKind{
 					{Group: "testapp-app", Kind: "Widget", Verbs: []string(nil), PermissionSet: new("editor")},
 					{Group: "testapp-app", Kind: "Settings", Verbs: []string{"get", "list"}},
 				}},
-				"testapp-app:reader": {Title: "Test app reader", Description: "Read widgets and datasource settings, and describe widgets.", Kinds: []app.RoleKind{
+				"testapp-app:reader": {Title: "Test app reader", Description: "Read widgets and datasource settings, and describe widgets.", Kinds: []manifest.RoleKind{
 					{Group: "testapp-app", Kind: "Widget", Verbs: []string(nil), PermissionSet: new("viewer")},
 					{Group: "testapp-app.datasource.grafana.app", Kind: "DataSource", Verbs: []string(nil), PermissionSet: new("viewer")},
 					{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}},
 				}},
 			},
-			Bindings: &app.ManifestRoleBindings{Viewer: []string{"testapp-app:reader"}, Editor: []string{"testapp-app:reader", "testapp-app:editor"}, Admin: []string{"testapp-app:reader", "testapp-app:editor", "testapp-app:admin"}},
+			Bindings: &manifest.RoleBindings{Viewer: []string{"testapp-app:reader"}, Editor: []string{"testapp-app:reader", "testapp-app:editor"}, Admin: []string{"testapp-app:reader", "testapp-app:editor", "testapp-app:admin"}},
 		},
-		Access: app.PluginAccess{
-			Kinds: []app.KindPermission{app.KindPermission{Group: "folder.grafana.app", Resource: "folders", Actions: []app.KindPermissionAction{"get", "list"}}}, Delegated: []app.KindPermission{app.KindPermission{Group: "dashboard.grafana.app", Resource: "dashboards", Actions: []app.KindPermissionAction{"get", "list"}}}, Permissions: []app.Permission{app.Permission{Action: "dashboards:read", Scope: "dashboards:uid:*"}},
+		Access: manifest.PluginAccess{
+			Kinds: []manifest.KindPermission{manifest.KindPermission{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get", "list"}}}, Delegated: []manifest.KindPermission{manifest.KindPermission{Group: "dashboard.grafana.app", Resource: "dashboards", Actions: []manifest.KindPermissionAction{"get", "list"}}}, Permissions: []manifest.Permission{manifest.Permission{Action: "dashboards:read", Scope: "dashboards:uid:*"}},
 		},
 	}
 }
 
 // localPluginAPI receives an independent copy. Its OpenAPI already includes all
 // generated routes, so discard the legacy copies just as the manifest loader does.
-func localPluginAPI(data app.GroupDefinition) app.GroupDefinition {
+func localPluginAPI(data manifest.GroupDefinition) manifest.GroupDefinition {
 	for _, def := range data.Kinds {
 		for version, kind := range def.Versions {
 			kind.Routes = nil

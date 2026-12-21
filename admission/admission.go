@@ -9,9 +9,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/hookscript"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 var _ pluginproto.AdmissionServiceServer = (*Reviewer)(nil)
@@ -94,7 +94,7 @@ func (r *Reviewer) call(ctx context.Context, req *pluginproto.AdmissionReviewReq
 	return rsp, nil
 }
 
-func inputs(req *pluginproto.AdmissionReviewRequest, op app.AdmissionOperation) (map[string]any, error) {
+func inputs(req *pluginproto.AdmissionReviewRequest, op manifest.AdmissionOperation) (map[string]any, error) {
 	k := req.GetKind()
 	vars := map[string]any{"operation": string(op), "version": k.GetVersion()}
 	for name, raw := range map[string][]byte{"object": req.GetObjectBytes(), "oldObject": req.GetOldObjectBytes()} {
@@ -106,7 +106,7 @@ func inputs(req *pluginproto.AdmissionReviewRequest, op app.AdmissionOperation) 
 			if obj == nil || obj["apiVersion"] != k.GetGroup()+"/"+k.GetVersion() || obj["kind"] != k.GetKind() {
 				return nil, fmt.Errorf("%s does not match request kind", name)
 			}
-		} else if (name == "object" && op != app.AdmissionOperationDelete) || (name == "oldObject" && op != app.AdmissionOperationCreate) {
+		} else if (name == "object" && op != manifest.AdmissionOperationDelete) || (name == "oldObject" && op != manifest.AdmissionOperationCreate) {
 			return nil, fmt.Errorf("%s requires %s", op, name)
 		}
 		vars[name] = obj

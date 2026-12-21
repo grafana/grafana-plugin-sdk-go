@@ -14,8 +14,8 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	groupv1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
@@ -66,7 +66,7 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 			if err != nil {
 				return nil, err
 			}
-			if err := app.ValidatePluginID(id); err != nil {
+			if err := sdkmanifest.ValidatePluginID(id); err != nil {
 				return nil, err
 			}
 			for _, api := range apis {
@@ -166,14 +166,14 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 }
 
 func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, includeSchemas bool) ([]byte, error) {
-	groups := make([]app.GroupDefinition, 0, len(apis))
-	specs := make([]groupv1.Spec, 0, len(apis))
+	groups := make([]sdkmanifest.GroupDefinition, 0, len(apis))
+	specs := make([]pluginapi.GroupDefinition, 0, len(apis))
 	for _, api := range apis {
 		group, err := jennies.BuildGroupDefinition(api, includeSchemas)
 		if err != nil {
 			return nil, err
 		}
-		spec, err := groupv1.SpecFromGroupDefinition(*group)
+		spec, err := pluginapi.GroupDefinitionFromManifest(*group)
 		if err != nil {
 			return nil, err
 		}
@@ -200,7 +200,7 @@ func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, in
 		APIVersion string         `json:"apiVersion"`
 		Kind       string         `json:"kind"`
 		Spec       jsontext.Value `json:"spec"`
-	}{"app.grafana.app/v1alpha1", "PluginManifest", spec}
+	}{pluginapi.GroupVersion.String(), "PluginManifest", spec}
 	raw, err := json.Marshal(envelope, jsontext.WithIndent("  "))
 	if err != nil {
 		return nil, err

@@ -5,7 +5,7 @@ import (
 
 	"cuelang.org/go/cue"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // Kind is a common interface declaration for code generation.
@@ -38,11 +38,11 @@ type KindProperties struct {
 	Resource string `json:"resource"`
 	// Current is the version string of the version considered to be "current".
 	// This does not have to be the latest, but determines preference when generating code.
-	Current       string                    `json:"current"`
-	ClusterScoped *sdkapp.ClusterScopedKind `json:"clusterScoped,omitempty"`
-	FolderScoped  bool                      `json:"folderScoped"`
-	Validation    KindAdmissionCapability   `json:"validation"`
-	Mutation      KindAdmissionCapability   `json:"mutation"`
+	Current       string                         `json:"current"`
+	ClusterScoped *sdkmanifest.ClusterScopedKind `json:"clusterScoped,omitempty"`
+	FolderScoped  bool                           `json:"folderScoped"`
+	Validation    KindAdmissionCapability        `json:"validation"`
+	Mutation      KindAdmissionCapability        `json:"mutation"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen KindCodegenProperties `json:"codegen"`

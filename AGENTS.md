@@ -36,7 +36,7 @@ A test that runs the go command on a module of its own sets `GOWORK=off`.
 
 ## Layout
 
-- `app`, `resource`, `routes`, `resourceclient`, `grafanaclient`, `plugin`: versioned APIs and plugin serving.
+- `manifest`, `resource`, `routes`, `resourceclient`, `grafanaclient`, `plugin`: versioned APIs and plugin serving.
 - `backend`, `backend/*`: the plugin protocol handlers, data responses, HTTP client (`backend/httpclient`, `backend/httpsettings`).
 - `data`, `logging`, `metrics`, `auth`, `buildinfo`, `env`: core packages.
 - `data/arrow`, `featureflags`: opt-in packages (see below).

@@ -12,9 +12,9 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -84,9 +84,9 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 			paths[key+"/"] = props
 		}
 	}
-	version := sdkapp.VersionDefinition{
+	version := sdkmanifest.VersionDefinition{
 		Name:    "v0alpha1",
-		OpenAPI: sdkapp.VersionOpenAPI{Paths: paths},
+		OpenAPI: sdkmanifest.VersionOpenAPI{Paths: paths},
 	}
 	parsed, problems := routes.Parse(version, routes.Options{Kinds: settingsDefinitions()})
 	if len(problems) > 0 {

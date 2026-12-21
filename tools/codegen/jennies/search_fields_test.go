@@ -190,7 +190,7 @@ func TestProcessKindVersion_RejectsInvalidSearchFieldPath(t *testing.T) {
 			{Name: "email", Path: "spec.nope", Type: "string", Capabilities: []string{"filter"}},
 		},
 	}
-	_, err := processKindVersion(vk, "v1", false)
+	_, _, err := processKindVersion(vk, "v1", false)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `search field "email"`)
 }

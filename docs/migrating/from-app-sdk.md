@@ -103,16 +103,17 @@ Settings that differ per app instance, such as plugin.json `jsonData` read from
 Replace `github.com/grafana/grafana-app-sdk/` with `github.com/grafana/grafana-plugin-sdk-go/v3/` for
 these packages, including in generated code:
 
-`app`, `plugin`, `resource`, `metrics`, `routes`, `searchfields`
+`plugin`, `resource`, `metrics`, `routes`, `searchfields`
 
 | app-sdk | v3 |
 | --- | --- |
+| `app` declarations | `…/v3/manifest`. Use `manifest.RawSchema` and `manifest.RawSchemaFromMap` for OpenAPI schemas. |
 | `github.com/grafana/grafana-app-sdk/logging` (its own module) | `…/v3/logging` |
 | `k8s` (the resource client) | `resourceclient` |
 | `k8s.ParseKubernetesError` | `resourceclient.ParseAPIError` |
 | `app.Config`, `app.Provider`, `app.App`, `simple.App` | Construct dependencies and handlers in `Configure`, then call `plugin.Run(Configure)`. |
 | `app.SpecificConfig`, settings read with `os.Getenv` | The config struct `Configure` takes (see [Process settings](#process-settings)). |
-| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(app.TokenExchangeAudiences(manifest)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
+| `plugin.WithKubeConfig`, `plugin.WithClientGenerator` | Call `grafanaclient.New(grafanaclient.WithAudiences(manifest.TokenExchangeAudiences(m)...))`, then `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())` if handlers need resource clients. |
 | `plugin.NewLogger` | Removed. The default logger writes plugin JSON under go-plugin and slog text otherwise. |
 | `plugin.WithAppFunc`, `WithManageOpts` (v2 handlers) | Routes and health checks (see [From plugin SDK v0](from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) |
 | `simple.SetTraceProvider` | Removed. `plugin.Run` sets up tracing from shared settings. Use `otel.Tracer(name)`. |
@@ -124,7 +125,7 @@ these packages, including in generated code:
 | `app.CustomRouteRequest` route handlers, `AppManagedKind.CustomRoutes`, `AppConfig.VersionedCustomRoutes` | Keep the handlers and serve them with app-sdk's `appadapter` (see [Routes and admission](#routes-and-admission)). |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `PluginManifest()`. API groups are `app.GroupDefinition` values in `app.PluginManifest.APIs`; there is no per-group loader or public local helper. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `PluginManifest()`. API groups are `manifest.GroupDefinition` values in `manifest.PluginManifest.APIs`; there is no per-group loader or public local helper. |
 
 ## Background work and health
 
@@ -148,12 +149,12 @@ starts only gRPC. Runners must return when canceled. With named targets, `Run` r
 all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
-Authentication uses shared settings and `RunOpts.Manifest`, an `app.PluginManifest` containing the plugin ID
+Authentication uses shared settings and `RunOpts.Manifest`, a `manifest.PluginManifest` containing the plugin ID
 and owned groups. Use `manifestdata.PluginManifest()`, load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
 `plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID, equal
 `<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
-`app.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
+`manifest.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
 ### Retaining app-sdk watchers during migration
 
@@ -196,8 +197,8 @@ clients until that work is ported.
 
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a
-list of validation rules in `plugin.apis.<group>.kinds.<Kind>.hooks`, or use `app.AdmissionHook` on
-`app.KindDefinition.Hooks`. Prefer Risor for local validation and mutation. Use `engine: "plugin"` for a backend callback.
+list of validation rules in `plugin.apis.<group>.kinds.<Kind>.hooks`, or use `manifest.AdmissionHook` on
+`manifest.KindDefinition.Hooks`. Prefer Risor for local validation and mutation. Use `engine: "plugin"` for a backend callback.
 
 A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
 and admission functions. app-sdk's `plugin/appadapter` serves them on v3.
@@ -433,21 +434,23 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 
 ## API definitions and legacy manifests
 
-Use `app.VersionDefinition` for each entry in `GroupDefinition.Versions`.
-Store routes in `app.VersionDefinition.OpenAPI`. Key `GroupDefinition.Kinds` by kind
+Use `manifest.VersionDefinition` for each entry in `GroupDefinition.Versions`.
+Store routes in `manifest.VersionDefinition.OpenAPI`. Key `GroupDefinition.Kinds` by kind
 name and `KindDefinition.Versions` by version. For example, the schema at
 `plugin.apis.<group>.kinds.Widget.versions.v1` in CUE becomes
 `group.Kinds["Widget"].Versions["v1"].Schema` in Go.
 Put plural, resource, scope, user readability, admission, fixed names, naming strategy
-and conversions in `app.KindDefinition`. Use `group.ResolveKinds(version)` to read
-them alongside each version's schema and field mappings. Move storage, search
+and conversions in `manifest.KindDefinition`. Use `group.KindNamesForVersion("v1")` to list
+kind names in order. For each name, read `kind := group.Kinds[name]` and
+`kind.Versions["v1"]`. Move storage, search
 endpoint settings, provisioning and UI to `KindDefinition.Capabilities`.
 Move each resource's `reembedVersion` to `Capabilities.Embed`. Keep
 `SelectableFields`, `SearchFields` and `Embed.Fields` on each version. In CUE, set shared properties
 under `plugin.apis.<group>.kinds.<Kind>` and declare versions under `versions`. Regenerate the JSON and Go manifests.
 
-`app.ManifestData` becomes `app.GroupDefinition` in v3. A versioned PluginManifest contains one
-inline GroupDefinition spec per API group. Regenerate code and load the
+`app.ManifestData` becomes `manifest.GroupDefinition` in v3. A versioned PluginManifest contains one
+inline group per entry in `spec.apis`. Use `manifest.Health`, `manifest.Query` and
+`manifest.SearchField` for the corresponding kind settings. Regenerate code and load the
 whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
 Code that read one group from `LocalManifest().ManifestData` finds it in `PluginManifest().APIs`
 by `Group`. The settings group, named by the plugin ID, comes first, so do not pick a group by index.
@@ -456,7 +459,7 @@ Move `roles` and `roleBindings` to `PluginManifest.Roles.Declare` and `.Bindings
 `extraPermissions.delegatedAccessKinds` to `PluginManifest.Access.Kinds` and `.Delegated`
 (`plugin.access.kinds` and `.delegated`). Kind role grants use explicit groups in JSON; generation can
 infer an omitted CUE group only from a unique owned group. External grants require a group.
-Access applies across every version, so grants have no version field. `app.TokenExchangeAudiences`
+Access applies across every version, so grants have no version field. `manifest.TokenExchangeAudiences`
 now takes the whole PluginManifest. Temporary AppManifest import performs this promotion automatically.
 Only viewer, editor and admin bindings are supported. Additional bindings are deferred; legacy
 import rejects populated `roleBindings.additional` instead of dropping it.
@@ -487,7 +490,7 @@ GroupDefinition. Remove `operator` and `operatorURL` from CUE; configure admissi
 and conversion through `RunOpts.Handlers`. Legacy imports omit operator metadata.
 
 Omit `scope` for namespaced kinds. For cluster-scoped kinds, set `clusterScoped: {}`
-and move `userReadable` inside that object. In Go, use `&app.ClusterScopedKind{}`.
+and move `userReadable` inside that object. In Go, use `&manifest.ClusterScopedKind{}`.
 Legacy AppManifest imports and exports translate the string scope automatically.
 
 GroupDefinition no longer carries `AppName` or `AppDisplayName`; use the enclosing

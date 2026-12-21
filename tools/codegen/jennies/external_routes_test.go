@@ -9,7 +9,7 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 func TestMergeExternalRoutes(t *testing.T) {
@@ -44,12 +44,12 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 			cueGet := &spec3.Operation{OperationId: "getCueDetails"}
 			cuePost := &spec3.Operation{OperationId: "createCueDetails"}
 			importedGet := &spec3.Operation{OperationId: "getExternalDetails"}
-			version := sdkapp.VersionDefinition{Name: "v1"}
-			var cluster *sdkapp.ClusterScopedKind
+			version := sdkmanifest.VersionDefinition{Name: "v1"}
+			var cluster *sdkmanifest.ClusterScopedKind
 			if scope == "Cluster" {
-				cluster = &sdkapp.ClusterScopedKind{}
+				cluster = &sdkmanifest.ClusterScopedKind{}
 			}
-			defs := map[string]sdkapp.KindDefinition{"Foo": {Resource: "foos", ClusterScoped: cluster, Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {
+			defs := map[string]sdkmanifest.KindDefinition{"Foo": {Resource: "foos", ClusterScoped: cluster, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {
 				Routes: map[string]spec3.PathProps{"/details": {Get: cueGet, Post: cuePost}},
 			}}}}
 			source := codegen.ScopedRoutes{
@@ -77,15 +77,15 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 func TestMergeExternalVersionPreservesKindSchemas(t *testing.T) {
 	for _, name := range []string{"Widget", "spec"} {
 		t.Run(name, func(t *testing.T) {
-			schema, err := sdkapp.VersionSchemaFromMap(map[string]any{
+			schema, err := sdkmanifest.RawSchemaFromMap(map[string]any{
 				"Widget": map[string]any{"type": "object", "properties": map[string]any{
 					"spec": map[string]any{"$ref": "#/components/schemas/spec"},
 				}},
 				"spec": map[string]any{"type": "object"},
 			}, "Widget")
 			require.NoError(t, err)
-			version := sdkapp.VersionDefinition{Name: "v1"}
-			defs := map[string]sdkapp.KindDefinition{"Widget": {Resource: "widgets", ClusterScoped: &sdkapp.ClusterScopedKind{}, Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {Schema: schema}}}}
+			version := sdkmanifest.VersionDefinition{Name: "v1"}
+			defs := map[string]sdkmanifest.KindDefinition{"Widget": {Resource: "widgets", ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Schema: schema}}}}
 			err = mergeExternalVersionRoutes(&version, defs, &codegen.ScopedRoutes{}, codegen.ScopedRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{name: {SchemaProps: spec.SchemaProps{Type: []string{"string"}}}},
@@ -105,12 +105,12 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 				"Widget": map[string]any{"type": "object"},
 				name:     map[string]any{"type": "string", "description": "Shared schema"},
 			}
-			kindSchema, err := sdkapp.VersionSchemaFromMap(map[string]any{
+			kindSchema, err := sdkmanifest.RawSchemaFromMap(map[string]any{
 				"components": map[string]any{"schemas": schemas},
 			}, "Widget")
 			require.NoError(t, err)
-			version := sdkapp.VersionDefinition{Name: "v1"}
-			defs := map[string]sdkapp.KindDefinition{"Widget": {Resource: "widgets", ClusterScoped: &sdkapp.ClusterScopedKind{}, Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {Schema: kindSchema}}}}
+			version := sdkmanifest.VersionDefinition{Name: "v1"}
+			defs := map[string]sdkmanifest.KindDefinition{"Widget": {Resource: "widgets", ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Schema: kindSchema}}}}
 			source := codegen.ScopedRoutes{
 				Cluster: map[string]spec3.PathProps{"/widgets/{name}/details": {Get: &spec3.Operation{}}},
 				Schemas: map[string]spec.Schema{

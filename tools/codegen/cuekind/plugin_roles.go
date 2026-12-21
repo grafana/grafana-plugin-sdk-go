@@ -9,21 +9,23 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func resolvePluginRoles(document cue.Value, groups []app.GroupDefinition) (jsontext.Value, error) {
-	var roles app.PluginRoles
+func resolvePluginRoles(document cue.Value, groups []manifest.GroupDefinition) (jsontext.Value, error) {
+	var wire pluginv1alpha1.Roles
 	source := document.LookupPath(cue.MakePath(cue.Str("roles")))
 	if source.Exists() {
 		raw, err := source.MarshalJSON()
 		if err != nil {
 			return nil, fmt.Errorf("roles: %w", err)
 		}
-		if err := json.Unmarshal(raw, &roles, json.RejectUnknownMembers(true)); err != nil {
+		if err := json.Unmarshal(raw, &wire, json.RejectUnknownMembers(true)); err != nil {
 			return nil, fmt.Errorf("roles: %w", err)
 		}
 	}
+	roles := wire.ToPluginRoles()
 	id, _ := document.LookupPath(cue.MakePath(cue.Str("id"))).String()
 	if roles.Declare == nil {
 		name, _ := document.LookupPath(cue.MakePath(cue.Str("title"))).String()
@@ -57,11 +59,11 @@ func resolvePluginRoles(document cue.Value, groups []app.GroupDefinition) (jsont
 	if err := roles.Validate(groups); err != nil {
 		return nil, fmt.Errorf("roles: %w", err)
 	}
-	return json.Marshal(roles, json.Deterministic(true))
+	return json.Marshal(pluginv1alpha1.RolesFromPluginRoles(roles), json.Deterministic(true))
 }
 
 // roleKindGroup checks explicit groups too: a known kind in another group is not a match.
-func roleKindGroup(grant app.RoleKind, groups []app.GroupDefinition) (string, error) {
+func roleKindGroup(grant manifest.RoleKind, groups []manifest.GroupDefinition) (string, error) {
 	base, _, _ := strings.Cut(grant.Kind, "/")
 	candidates := make(map[string]bool)
 	groupDeclared := grant.Group == ""
@@ -93,7 +95,7 @@ func roleKindGroup(grant app.RoleKind, groups []app.GroupDefinition) (string, er
 
 // qualifyPluginRoles expands CUE shorthand in declarations and binding references.
 // Keep empty names for validation rather than turning them into a plugin prefix.
-func qualifyPluginRoles(roles *app.PluginRoles, pluginID string) error {
+func qualifyPluginRoles(roles *manifest.PluginRoles, pluginID string) error {
 	qualify := func(name string) string {
 		if strings.TrimSpace(name) == "" || strings.Contains(name, ":") {
 			return name
@@ -101,7 +103,7 @@ func qualifyPluginRoles(roles *app.PluginRoles, pluginID string) error {
 		return pluginID + ":" + name
 	}
 	if roles.Declare != nil {
-		declare := make(map[string]app.Role, len(roles.Declare))
+		declare := make(map[string]manifest.Role, len(roles.Declare))
 		originals := make(map[string]string, len(roles.Declare))
 		for _, name := range slices.Sorted(maps.Keys(roles.Declare)) {
 			qualified := qualify(name)
@@ -114,42 +116,46 @@ func qualifyPluginRoles(roles *app.PluginRoles, pluginID string) error {
 		roles.Declare = declare
 	}
 	if bindings := roles.Bindings; bindings != nil {
-		expand := func(names []string) {
+		expand := func(names []string) []string {
+			if names == nil {
+				return []string{}
+			}
 			for i, name := range names {
 				names[i] = qualify(name)
 			}
+			return names
 		}
-		expand(bindings.Viewer)
-		expand(bindings.Editor)
-		expand(bindings.Admin)
+		bindings.Viewer = expand(bindings.Viewer)
+		bindings.Editor = expand(bindings.Editor)
+		bindings.Admin = expand(bindings.Admin)
 	}
 	return nil
 }
 
-func defaultPluginRoles(id, name string, groups []app.GroupDefinition) app.PluginRoles {
-	var kinds []app.RoleKind
+func defaultPluginRoles(id, name string, groups []manifest.GroupDefinition) manifest.PluginRoles {
+	var kinds []manifest.RoleKind
 	for _, group := range groups {
 		for _, kind := range slices.Sorted(maps.Keys(group.Kinds)) {
-			kinds = append(kinds, app.RoleKind{Group: group.Group, Kind: kind})
+			kinds = append(kinds, manifest.RoleKind{Group: group.Group, Kind: kind})
 		}
 	}
 	if len(kinds) == 0 {
-		return app.PluginRoles{}
+		return manifest.PluginRoles{}
 	}
-	roles := app.PluginRoles{Declare: map[string]app.Role{}}
+	roles := manifest.PluginRoles{Declare: map[string]manifest.Role{}}
 	for _, role := range []struct{ suffix, title, set string }{{"reader", "Reader", "viewer"}, {"editor", "Editor", "editor"}, {"admin", "Admin", "admin"}} {
 		grants := slices.Clone(kinds)
 		for i := range grants {
 			grants[i].PermissionSet = new(role.set)
 		}
-		roles.Declare[id+":"+role.suffix] = app.Role{Title: name + " " + role.title, Description: role.title + " roles to " + name + " resources", Kinds: grants}
+		roles.Declare[id+":"+role.suffix] = manifest.Role{Title: name + " " + role.title, Description: role.title + " roles to " + name + " resources", Kinds: grants}
 	}
 	return roles
 }
 
 // defaultPluginBindings binds conventional roles cumulatively, if declared.
 // Custom role names require explicit bindings.
-func defaultPluginBindings(id string, roles map[string]app.Role) *app.ManifestRoleBindings {
+func defaultPluginBindings(id string, roles map[string]manifest.Role) *manifest.RoleBindings {
 	declared := func(names ...string) []string {
 		var result []string
 		for _, name := range names {
@@ -160,7 +166,7 @@ func defaultPluginBindings(id string, roles map[string]app.Role) *app.ManifestRo
 		}
 		return result
 	}
-	bindings := &app.ManifestRoleBindings{
+	bindings := &manifest.RoleBindings{
 		Viewer: declared("reader"),
 		Editor: declared("reader", "editor"),
 		Admin:  declared("reader", "editor", "admin"),

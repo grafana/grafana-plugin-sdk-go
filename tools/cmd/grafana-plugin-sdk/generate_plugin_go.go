@@ -12,7 +12,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
@@ -50,10 +50,10 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 		if len(selectors) > 1 {
 			dir = filepath.Join(dir, selector)
 		}
-		source.WriteString("\n\"github.com/grafana/grafana-plugin-sdk-go/v3/app\"\n)\n\n// PluginManifest constructs the generated plugin declaration with independent API data.\nfunc PluginManifest() app.PluginManifest {\nreturn app.PluginManifest{\n")
+		source.WriteString("\n\"github.com/grafana/grafana-plugin-sdk-go/v3/manifest\"\n)\n\n// PluginManifest constructs the generated plugin declaration with independent API data.\nfunc PluginManifest() manifest.PluginManifest {\nreturn manifest.PluginManifest{\n")
 		fmt.Fprintf(&source, "ID: %q, Title: %q, Description: %q, Version: %q, Server: %t,\n", manifest.ID, manifest.Title, manifest.Description, manifest.Version, manifest.Server)
 		if manifest.APIs != nil {
-			source.WriteString("APIs: []app.GroupDefinition{\n")
+			source.WriteString("APIs: []manifest.GroupDefinition{\n")
 			for _, api := range manifest.APIs {
 				suffix := ""
 				if uniqueAPIs {
@@ -64,7 +64,7 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 			source.WriteString("},\n")
 		}
 		if manifest.Runnables != nil {
-			source.WriteString("Runnables: []app.Runnable{\n")
+			source.WriteString("Runnables: []manifest.Runnable{\n")
 			for _, task := range manifest.Runnables {
 				fmt.Fprintf(&source, "{Target: %q, Description: %q},\n", task.Target, task.Description)
 			}
@@ -76,7 +76,7 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 
 // localPluginAPI receives an independent copy. Its OpenAPI already includes all
 // generated routes, so discard the legacy copies just as the manifest loader does.
-func localPluginAPI(data app.GroupDefinition) app.GroupDefinition {
+func localPluginAPI(data manifest.GroupDefinition) manifest.GroupDefinition {
 	for _, def := range data.Kinds {
 		for version, kind := range def.Versions {
 			kind.Routes = nil
@@ -103,13 +103,13 @@ func localPluginAPI(data app.GroupDefinition) app.GroupDefinition {
 }
 
 // writePluginPolicy emits independent Go values, including permission-set pointers.
-func writePluginPolicy(out *bytes.Buffer, access app.PluginAccess, roles app.PluginRoles) {
-	out.WriteString("Roles: app.PluginRoles{\n")
+func writePluginPolicy(out *bytes.Buffer, access manifest.PluginAccess, roles manifest.PluginRoles) {
+	out.WriteString("Roles: manifest.PluginRoles{\n")
 	if roles.Declare != nil {
-		out.WriteString("Declare: map[string]app.Role{\n")
+		out.WriteString("Declare: map[string]manifest.Role{\n")
 		for _, name := range slices.Sorted(maps.Keys(roles.Declare)) {
 			role := roles.Declare[name]
-			fmt.Fprintf(out, "%q: {Title: %q, Description: %q, Kinds: []app.RoleKind{\n", name, role.Title, role.Description)
+			fmt.Fprintf(out, "%q: {Title: %q, Description: %q, Kinds: []manifest.RoleKind{\n", name, role.Title, role.Description)
 			for _, grant := range role.Kinds {
 				fmt.Fprintf(out, "{Group: %q, Kind: %q, Verbs: %#v,", grant.Group, grant.Kind, grant.Verbs)
 				if grant.PermissionSet != nil {
@@ -122,9 +122,9 @@ func writePluginPolicy(out *bytes.Buffer, access app.PluginAccess, roles app.Plu
 		out.WriteString("},\n")
 	}
 	if b := roles.Bindings; b != nil {
-		fmt.Fprintf(out, "Bindings: &app.ManifestRoleBindings{Viewer: %#v, Editor: %#v, Admin: %#v},\n", b.Viewer, b.Editor, b.Admin)
+		fmt.Fprintf(out, "Bindings: &manifest.RoleBindings{Viewer: %#v, Editor: %#v, Admin: %#v},\n", b.Viewer, b.Editor, b.Admin)
 	}
 	out.WriteString("},\n")
-	out.WriteString("Access: app.PluginAccess{\n")
+	out.WriteString("Access: manifest.PluginAccess{\n")
 	fmt.Fprintf(out, "Kinds: %#v, Delegated: %#v, Permissions: %#v,\n},\n", access.Kinds, access.Delegated, access.Permissions)
 }

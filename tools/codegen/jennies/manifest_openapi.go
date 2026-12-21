@@ -12,7 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // routeSchemaSet collects the route schemas of a version into the single
@@ -51,7 +51,7 @@ func (s *routeSchemaSet) add(owner, name string, schema spec.Schema) error {
 }
 
 // buildVersionOpenAPI collects custom routes at paths relative to the version root.
-func buildVersionOpenAPI(version *sdkapp.VersionDefinition, defs map[string]sdkapp.KindDefinition, routes codegen.ScopedRoutes, kindRouteSchemas *routeSchemaSet) error {
+func buildVersionOpenAPI(version *sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition, routes codegen.ScopedRoutes, kindRouteSchemas *routeSchemaSet) error {
 	paths := make(map[string]spec3.PathProps)
 	add := func(prefix string, routes map[string]spec3.PathProps) {
 		for path, props := range routes {
@@ -74,21 +74,23 @@ func buildVersionOpenAPI(version *sdkapp.VersionDefinition, defs map[string]sdka
 	}
 	add("", routes.Cluster)
 	add("/namespaces/{namespace}", routes.Namespaced)
-	for _, kind := range (sdkapp.GroupDefinition{Kinds: defs}).ResolveKinds(*version) {
+	for _, kindName := range (sdkmanifest.GroupDefinition{Kinds: defs}).KindNamesForVersion(version.Name) {
+		kind := defs[kindName]
+		entry := kind.Versions[version.Name]
 		prefix := "/" + kind.Resource + "/{name}"
 		if kind.ClusterScoped == nil {
 			prefix = "/namespaces/{namespace}" + prefix
 		}
-		add(prefix, kind.Routes)
+		add(prefix, entry.Routes)
 	}
 	for name, schema := range routes.Schemas {
 		if err := kindRouteSchemas.add("version "+version.Name+" routes", name, schema); err != nil {
 			return err
 		}
 	}
-	version.OpenAPI = sdkapp.VersionOpenAPI{
+	version.OpenAPI = sdkmanifest.VersionOpenAPI{
 		Paths:      paths,
-		Components: sdkapp.ManifestVersionOpenAPIComponents{Schemas: kindRouteSchemas.schemas},
+		Components: sdkmanifest.OpenAPIComponents{Schemas: kindRouteSchemas.schemas},
 	}
 	return nil
 }

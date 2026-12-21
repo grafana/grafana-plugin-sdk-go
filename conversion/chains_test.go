@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func chainGroup(t *testing.T, rules ...app.ObjectConversion) app.GroupDefinition {
+func chainGroup(t *testing.T, rules ...manifest.ObjectConversion) manifest.GroupDefinition {
 	t.Helper()
 	g := group(t, "object")
 	d := g.Kinds["Thing"]
@@ -21,20 +21,20 @@ func chainGroup(t *testing.T, rules ...app.ObjectConversion) app.GroupDefinition
 	for _, version := range []string{"v0", "v1alpha1", "v1beta1", "v1beta2", "v1beta10", "v2alpha1", "v3", "v10", "v11"} {
 		v := g.Versions[0]
 		v.Name = version
-		d.Versions[version] = app.VersionedKindDefinition{}
+		d.Versions[version] = manifest.VersionedKindDefinition{}
 		g.Versions = append(g.Versions, v)
 	}
 	return g
 }
 
-func script(from, to, expr string) app.ObjectConversion {
-	return app.ObjectConversion{Engine: "risor", Source: from, Target: to, Script: expr}
+func script(from, to, expr string) manifest.ObjectConversion {
+	return manifest.ObjectConversion{Engine: "risor", Source: from, Target: to, Script: expr}
 }
 
 func TestChainResolution(t *testing.T) {
 	const increment = `{...object, spec: {values: [object.spec.values[0] + 1]}}`
 	const marker = `{...object, spec: {values: [99]}}`
-	rules := []app.ObjectConversion{
+	rules := []manifest.ObjectConversion{
 		{Engine: "plugin"},
 		script("v0", "v1", "object"), script("v1", "v2", increment),
 		script("v1", "v0", "object"), script("v2", "v3", increment),
@@ -57,7 +57,7 @@ func TestChainResolution(t *testing.T) {
 		require.Equal(t, []any{want}, got["spec"].(map[string]any)["values"])
 	}
 	// An explicit plugin edge overrides a longer local path.
-	c, err = New(chainGroup(t, append(rules, app.ObjectConversion{Engine: "plugin", Source: "v0", Target: "v2"})...), nil)
+	c, err = New(chainGroup(t, append(rules, manifest.ObjectConversion{Engine: "plugin", Source: "v0", Target: "v2"})...), nil)
 	require.NoError(t, err)
 	require.True(t, c.usesPlugin("Thing", "v0", "v2"))
 }
@@ -78,7 +78,7 @@ func TestVersionOrder(t *testing.T) {
 }
 
 func TestMixedChain(t *testing.T) {
-	g := chainGroup(t, app.ObjectConversion{Engine: "plugin", Source: "v0", Target: "v1"}, script("v1", "v2", `{...object, spec: {values: [9]}}`))
+	g := chainGroup(t, manifest.ObjectConversion{Engine: "plugin", Source: "v0", Target: "v1"}, script("v1", "v2", `{...object, spec: {values: [9]}}`))
 	calls := 0
 	c, err := New(g, backendFunc(func(_ context.Context, req *pluginproto.ConvertObjectsRequest) (*pluginproto.ConvertObjectsResponse, error) {
 		calls++
@@ -118,10 +118,10 @@ func TestMixedChain(t *testing.T) {
 func TestValidateCoverage(t *testing.T) {
 	g := group(t, "object")
 	g.Versions[0].Served = false
-	g.Versions = append(g.Versions, app.VersionDefinition{Name: "v3", Served: true})
-	g.Kinds["Thing"].Versions["v3"] = app.VersionedKindDefinition{}
+	g.Versions = append(g.Versions, manifest.VersionDefinition{Name: "v3", Served: true})
+	g.Kinds["Thing"].Versions["v3"] = manifest.VersionedKindDefinition{}
 	d := g.Kinds["Thing"]
-	d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Engine: "plugin", Source: "v2", Target: "v3"}, script("v3", "v2", "object"))
+	d.Hooks.Conversions = append(d.Hooks.Conversions, manifest.ObjectConversion{Engine: "plugin", Source: "v2", Target: "v3"}, script("v3", "v2", "object"))
 	g.Kinds["Thing"] = d
 	c, err := New(g, nil)
 	require.NoError(t, err)
@@ -134,10 +134,10 @@ func TestValidateCoverage(t *testing.T) {
 }
 
 func TestNoop(t *testing.T) {
-	noop := func(from, to string) app.ObjectConversion {
-		return app.ObjectConversion{Source: from, Target: to, Engine: "noop"}
+	noop := func(from, to string) manifest.ObjectConversion {
+		return manifest.ObjectConversion{Source: from, Target: to, Engine: "noop"}
 	}
-	c, err := New(chainGroup(t, app.ObjectConversion{Engine: "plugin"}, noop("v0", "v1"), noop("v1", "v2")), nil)
+	c, err := New(chainGroup(t, manifest.ObjectConversion{Engine: "plugin"}, noop("v0", "v1"), noop("v1", "v2")), nil)
 	require.NoError(t, err)
 	for _, version := range []string{"v0", "v1"} {
 		in := thing(int64(9007199254740993))
@@ -162,9 +162,9 @@ func TestNoop(t *testing.T) {
 
 func TestNoopAroundScript(t *testing.T) {
 	c, err := New(chainGroup(t,
-		app.ObjectConversion{Source: "v0", Target: "v1", Engine: "noop"},
+		manifest.ObjectConversion{Source: "v0", Target: "v1", Engine: "noop"},
 		script("v1", "v2", `{...object, spec: {previous: object.apiVersion}}`),
-		app.ObjectConversion{Source: "v2", Target: "v3", Engine: "noop"},
+		manifest.ObjectConversion{Source: "v2", Target: "v3", Engine: "noop"},
 	), nil)
 	require.NoError(t, err)
 	in := thing(int64(4))

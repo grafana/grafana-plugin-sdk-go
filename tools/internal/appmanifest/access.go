@@ -7,35 +7,35 @@ import (
 	"slices"
 
 	legacy "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/v1alpha2"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func legacyAccess(data legacy.ManifestData) app.PluginAccess {
+func legacyAccess(data legacy.ManifestData) sdkmanifest.PluginAccess {
 	if data.ExtraPermissions == nil {
-		return app.PluginAccess{}
+		return sdkmanifest.PluginAccess{}
 	}
-	return app.PluginAccess{Kinds: data.ExtraPermissions.AccessKinds, Delegated: data.ExtraPermissions.DelegatedAccessKinds}
+	return sdkmanifest.PluginAccess{Kinds: data.ExtraPermissions.AccessKinds, Delegated: data.ExtraPermissions.DelegatedAccessKinds}
 }
 
-func legacyRoles(data legacy.ManifestData) (app.PluginRoles, error) {
-	access := app.PluginRoles{}
+func legacyRoles(data legacy.ManifestData) (sdkmanifest.PluginRoles, error) {
+	access := sdkmanifest.PluginRoles{}
 	if b := data.RoleBindings; b != nil {
 		if len(b.Additional) > 0 {
-			return app.PluginRoles{}, errors.New("legacy roleBindings.additional is not supported by PluginManifest")
+			return sdkmanifest.PluginRoles{}, errors.New("legacy roleBindings.additional is not supported by PluginManifest")
 		}
-		access.Bindings = &app.ManifestRoleBindings{Viewer: b.Viewer, Editor: b.Editor, Admin: b.Admin}
+		access.Bindings = &sdkmanifest.RoleBindings{Viewer: b.Viewer, Editor: b.Editor, Admin: b.Admin}
 	}
 	if data.Roles != nil {
-		access.Declare = map[string]app.Role{}
+		access.Declare = map[string]sdkmanifest.Role{}
 	}
 	for _, name := range slices.Sorted(maps.Keys(data.Roles)) {
 		old := data.Roles[name]
 		if len(old.Routes) > 0 {
-			return app.PluginRoles{}, fmt.Errorf("legacy role %q uses routes; declare route authz requirements and matching role kind permissions instead", name)
+			return sdkmanifest.PluginRoles{}, fmt.Errorf("legacy role %q uses routes; declare route authz requirements and matching role kind permissions instead", name)
 		}
-		role := app.Role{Title: old.Title, Description: old.Description}
+		role := sdkmanifest.Role{Title: old.Title, Description: old.Description}
 		for _, kind := range old.Kinds {
-			role.Kinds = append(role.Kinds, app.RoleKind{Group: data.Group, Kind: kind.Kind, Verbs: kind.Verbs, PermissionSet: kind.PermissionSet})
+			role.Kinds = append(role.Kinds, sdkmanifest.RoleKind{Group: data.Group, Kind: kind.Kind, Verbs: kind.Verbs, PermissionSet: kind.PermissionSet})
 		}
 
 		access.Declare[name] = role
@@ -43,7 +43,7 @@ func legacyRoles(data legacy.ManifestData) (app.PluginRoles, error) {
 	return access, nil
 }
 
-func legacyForGroup(manifest app.PluginManifest, group app.GroupDefinition) legacy.ManifestData {
+func legacyForGroup(manifest sdkmanifest.PluginManifest, group sdkmanifest.GroupDefinition) legacy.ManifestData {
 	group = group.DeepCopy()
 	data := legacy.ManifestData{AppName: manifest.ID, AppDisplayName: manifest.Title, Group: group.Group, Versions: group.Versions, Kinds: group.Kinds, PreferredVersion: group.PreferredVersion}
 	if data.AppDisplayName == "" {

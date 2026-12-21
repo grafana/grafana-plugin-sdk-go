@@ -16,8 +16,8 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -45,7 +45,7 @@ type BuildOptions struct {
 }
 
 // ServedVersions lists served versions, with the preferred version first.
-func ServedVersions(manifest *sdkapp.GroupDefinition) []string {
+func ServedVersions(manifest *sdkmanifest.GroupDefinition) []string {
 	if manifest == nil {
 		return nil
 	}
@@ -67,7 +67,7 @@ func ServedVersions(manifest *sdkapp.GroupDefinition) []string {
 // Grafana's offline exporter: eligible search, trash, hybrid and list-keys routes
 // are included regardless of deployment feature flags. No server is started.
 // The input manifest is not modified.
-func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
+func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
 	manifest = normalizeServedManifest(manifest)
 	if err := validateServedManifest(manifest); err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if !slices.Contains(versions, version) {
 		return nil, fmt.Errorf("manifest does not serve version %q", version)
 	}
-	var v sdkapp.VersionDefinition
+	var v sdkmanifest.VersionDefinition
 	for _, candidate := range manifest.Versions {
 		if candidate.Name == version {
 			v = candidate
@@ -97,7 +97,7 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if err != nil {
 		return nil, err
 	}
-	v = sdkapp.VersionDefinition{}
+	v = sdkmanifest.VersionDefinition{}
 	if err = json.Unmarshal(raw, &v); err != nil {
 		return nil, err
 	}
@@ -121,23 +121,25 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	}, Paths: &spec3.Paths{Paths: map[string]*spec3.Path{}}, Components: &spec3.Components{Schemas: map[string]*spec.Schema{}}}
 	doc.Info.AddExtension("x-grafana-plugin", info)
 	root := "/apis/" + manifest.Group + "/" + version
-	kinds := manifest.ResolveKinds(v)
-	if slices.ContainsFunc(kinds, func(kind sdkapp.ResolvedKind) bool { return !isPluginSettings(kind) }) {
+	kinds := manifest.KindNamesForVersion(version)
+	if slices.ContainsFunc(kinds, func(name string) bool { return !isPluginSettings(name, manifest.Kinds[name]) }) {
 		maps.Copy(doc.Components.Schemas, contracts["cluster"].Schemas)
 		doc.Paths.Paths[root+"/"] = contracts["cluster"].Paths["/"]
 	}
-	for _, kind := range kinds {
-		if isAppSettings(kind) {
+	for _, kindName := range kinds {
+		kind := manifest.Kinds[kindName]
+		gvk := schema.GroupVersionKind{Group: manifest.Group, Version: version, Kind: kindName}
+		if isAppSettings(kindName, kind) {
 			continue
 		}
-		if isDataSource(kind) {
-			if err := addPluginSettings(doc, root, manifest.Group, version, kind); err != nil {
+		if isDataSource(kindName, kind) {
+			if err := addPluginSettings(doc, root, gvk, kind); err != nil {
 				return nil, err
 			}
-		} else if err := addKind(doc, root, manifest.Group, version, kind, contracts); err != nil {
+		} else if err := addKind(doc, root, gvk, kind, contracts); err != nil {
 			return nil, err
 		}
-		if err := addKindHealth(doc, root, manifest.Group, version, kind); err != nil {
+		if err := addKindHealth(doc, root, gvk, kind); err != nil {
 			return nil, err
 		}
 	}
@@ -147,14 +149,16 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	}
 	// Route components can override kind schemas. The app settings contract
 	// owns its schemas, so apply it after the route components.
-	for _, kind := range kinds {
-		if !isAppSettings(kind) {
+	for _, kindName := range kinds {
+		kind := manifest.Kinds[kindName]
+		gvk := schema.GroupVersionKind{Group: manifest.Group, Version: version, Kind: kindName}
+		if !isAppSettings(kindName, kind) {
 			continue
 		}
-		if err := addPluginSettings(doc, root, manifest.Group, version, kind); err != nil {
+		if err := addPluginSettings(doc, root, gvk, kind); err != nil {
 			return nil, err
 		}
-		if err := addKindHealth(doc, root, manifest.Group, version, kind); err != nil {
+		if err := addKindHealth(doc, root, gvk, kind); err != nil {
 			return nil, err
 		}
 	}
@@ -174,7 +178,7 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	return doc, nil
 }
 
-func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkapp.GroupDefinition) {
+func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkmanifest.GroupDefinition) {
 	// Generic models carry the GVKs of every served version, as in Grafana's scheme.
 	for _, suffix := range []string{"", "List"} {
 		if generic := doc.Components.Schemas["k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"+suffix]; generic != nil {
@@ -183,8 +187,8 @@ func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkapp.GroupDefinition) 
 				if !v.Served {
 					continue
 				}
-				for _, kind := range manifest.ResolveKinds(v) {
-					gvks = append(gvks, map[string]any{"group": manifest.Group, "version": v.Name, "kind": kind.Kind + suffix})
+				for _, kindName := range manifest.KindNamesForVersion(v.Name) {
+					gvks = append(gvks, map[string]any{"group": manifest.Group, "version": v.Name, "kind": kindName + suffix})
 				}
 			}
 			generic.AddExtension("x-kubernetes-group-version-kind", gvks)
@@ -192,7 +196,7 @@ func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkapp.GroupDefinition) 
 	}
 }
 
-func normalizeServedManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefinition {
+func normalizeServedManifest(manifest *sdkmanifest.GroupDefinition) *sdkmanifest.GroupDefinition {
 	if manifest == nil {
 		return nil
 	}
@@ -211,7 +215,7 @@ func normalizeServedManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefi
 
 // NormalizeRoutes gives the selected version its own path map. Only update
 // the method pointers on the copied path, since operations are still shared.
-func checkOperationIDs(v *sdkapp.VersionDefinition, report func(routes.Problem)) error {
+func checkOperationIDs(v *sdkmanifest.VersionDefinition, report func(routes.Problem)) error {
 	for _, path := range slices.Sorted(maps.Keys(v.OpenAPI.Paths)) {
 		props := v.OpenAPI.Paths[path]
 		changed := false
@@ -240,7 +244,7 @@ func checkOperationIDs(v *sdkapp.VersionDefinition, report func(routes.Problem))
 	return nil
 }
 
-func validateServedManifest(manifest *sdkapp.GroupDefinition) error {
+func validateServedManifest(manifest *sdkmanifest.GroupDefinition) error {
 	if manifest == nil {
 		return fmt.Errorf("manifest is required")
 	}
@@ -259,14 +263,15 @@ func validateServedManifest(manifest *sdkapp.GroupDefinition) error {
 			return fmt.Errorf("version %q is declared more than once", v.Name)
 		}
 		seen[v.Name] = true
-		for _, kind := range manifest.ResolveKinds(v) {
-			if kind.Resource == "app" && (!isAppSettings(kind) || kind.ClusterScoped != nil) {
+		for _, kindName := range manifest.KindNamesForVersion(v.Name) {
+			kind := manifest.Kinds[kindName]
+			if kind.Resource == "app" && (!isAppSettings(kindName, kind) || kind.ClusterScoped != nil) {
 				return fmt.Errorf("resource app must declare namespaced kind Settings")
 			}
-			if isDataSource(kind) && kind.ClusterScoped != nil {
+			if isDataSource(kindName, kind) && kind.ClusterScoped != nil {
 				return fmt.Errorf("DataSource settings must be namespaced")
 			}
-			if kind.Kind == "" {
+			if kindName == "" {
 				return fmt.Errorf("version %q has an unnamed kind", v.Name)
 			}
 		}
@@ -274,26 +279,27 @@ func validateServedManifest(manifest *sdkapp.GroupDefinition) error {
 	return nil
 }
 
-func addKind(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ResolvedKind, contracts map[string]routeContract) error {
-	gvk := schema.GroupVersionKind{Group: group, Version: version, Kind: kind.Kind}
+func addKind(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkmanifest.KindDefinition, contracts map[string]routeContract) error {
+	group, version := gvk.Group, gvk.Version
+	entry := kind.Versions[version]
 	defs := map[string]common.OpenAPIDefinition{}
 	var err error
-	if kind.Schema != nil {
-		defs, err = KubeDefinitions(kind.Schema, gvk, func(name string) spec.Ref {
+	if entry.Schema != nil {
+		defs, err = KubeDefinitions(entry.Schema, gvk, func(name string) spec.Ref {
 			return spec.MustCreateRef("#/components/schemas/" + name)
-		}, group+"."+version, kind.SecureValues...)
+		}, group+"."+version, entry.SecureValues...)
 		if err != nil {
-			return fmt.Errorf("kind %s: %w", kind.Kind, err)
+			return fmt.Errorf("kind %s: %w", gvk.Kind, err)
 		}
 	}
 	for name, def := range defs {
 		s := def.Schema
 		doc.Components.Schemas[name] = &s
 	}
-	name := group + "." + version + "." + kind.Kind
+	name := group + "." + version + "." + gvk.Kind
 	s := defs[name].Schema
-	if kind.Schema != nil {
-		s.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": kind.Kind}})
+	if entry.Schema != nil {
+		s.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind}})
 		doc.Components.Schemas[name] = &s
 	}
 	variant := "namespaced"
@@ -321,13 +327,13 @@ func addKind(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.Resolv
 		templateGroup, templateKind, templateResource = "dashboard.grafana.app", "Dashboard", "dashboards"
 	}
 	// Only the generated contract is substituted; user schemas and custom routes never are.
-	raw = []byte(strings.NewReplacer(templateGroup+".v1.", group+"."+version+".", templateGroup+"/v1", group+"/"+version, templateGroup, group, templateResource, kind.Resource, templateKind, kind.Kind).Replace(string(raw)))
+	raw = []byte(strings.NewReplacer(templateGroup+".v1.", group+"."+version+".", templateGroup+"/v1", group+"/"+version, templateGroup, group, templateResource, kind.Resource, templateKind, gvk.Kind).Replace(string(raw)))
 	contract = routeContract{}
 	if err = json.Unmarshal(raw, &contract); err != nil {
 		return err
 	}
-	if kind.Schema != nil {
-		contract.List.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": kind.Kind + "List"}})
+	if entry.Schema != nil {
+		contract.List.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind + "List"}})
 		doc.Components.Schemas[name+"List"] = contract.List
 	} else {
 		const generic = "k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
@@ -342,16 +348,16 @@ func addKind(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.Resolv
 		}
 		for _, suffix := range []string{"", "List"} {
 			schema := &spec.Schema{Type: []string{"object"}}
-			schema.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": kind.Kind + suffix}})
+			schema.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind + suffix}})
 			doc.Components.Schemas[strings.ReplaceAll(generic, "~1", "/")+suffix] = schema
 		}
 	}
 	return addKindPaths(doc, root, gvk, kind, contract, defs)
 }
 
-func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkapp.ResolvedKind, contract routeContract, defs map[string]common.OpenAPIDefinition) error {
+func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkmanifest.KindDefinition, contract routeContract, defs map[string]common.OpenAPIDefinition) error {
 	group, version := gvk.Group, gvk.Version
-	name := group + "." + version + "." + kind.Kind
+	name := group + "." + version + "." + gvk.Kind
 	s := defs[name].Schema
 	_, hasStatus := s.Properties["status"]
 	for path, p := range contract.Paths {
@@ -362,12 +368,12 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 			if gvk, ok := op.Extensions["x-kubernetes-group-version-kind"].(map[string]any); ok {
 				gvk["group"], gvk["version"] = group, version
 			}
-			if strings.ContainsAny(kind.Kind[:1], "AEIOUaeiou") {
-				op.Description = strings.ReplaceAll(op.Description, " a "+kind.Kind, " an "+kind.Kind)
+			if strings.ContainsAny(gvk.Kind[:1], "AEIOUaeiou") {
+				op.Description = strings.ReplaceAll(op.Description, " a "+gvk.Kind, " an "+gvk.Kind)
 			}
 		}
-		if p.Post != nil && path == resourcePath(kind) && kind.Schema != nil {
-			example := map[string]any{"apiVersion": group + "/" + version, "kind": kind.Kind, "metadata": map[string]any{"generateName": "x"}}
+		if p.Post != nil && path == resourcePath(kind) && kind.Versions[version].Schema != nil {
+			example := map[string]any{"apiVersion": group + "/" + version, "kind": gvk.Kind, "metadata": map[string]any{"generateName": "x"}}
 			if kind.ClusterScoped == nil && (kind.FolderScoped == nil || *kind.FolderScoped) {
 				example["metadata"].(map[string]any)["annotations"] = map[string]any{"grafana.app/folder": "{folder-name}"}
 			}
@@ -379,7 +385,7 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 				media.Example = example
 			}
 		}
-		if kind.Schema == nil && path == resourcePath(kind) && p.Post != nil && p.Post.RequestBody != nil {
+		if kind.Versions[version].Schema == nil && path == resourcePath(kind) && p.Post != nil && p.Post.RequestBody != nil {
 			for _, media := range p.Post.RequestBody.Content {
 				media.Example = nil
 			}
@@ -392,7 +398,7 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 	return nil
 }
 
-func servesKindPath(path string, kind sdkapp.ResolvedKind, hasStatus bool) bool {
+func servesKindPath(path string, kind sdkmanifest.KindDefinition, hasStatus bool) bool {
 	switch {
 	case path == "/":
 		return false
@@ -411,7 +417,7 @@ func servesKindPath(path string, kind sdkapp.ResolvedKind, hasStatus bool) bool 
 	}
 }
 
-func resourcePath(kind sdkapp.ResolvedKind) string {
+func resourcePath(kind sdkmanifest.KindDefinition) string {
 	if kind.ClusterScoped != nil {
 		return "/" + kind.Resource
 	}
@@ -472,14 +478,14 @@ func withoutAnyMethodCopies(props spec3.PathProps) spec3.PathProps {
 	return props
 }
 
-func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.VersionDefinition, defs map[string]sdkapp.KindDefinition) error {
+func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition) error {
 	parsed, problems := routes.Parse(v, routes.Options{Kinds: defs, ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
 	if len(problems) > 0 {
 		return fmt.Errorf("invalid custom route: %w", problems[0])
 	}
 	for _, route := range parsed {
 		props := withoutAnyMethodCopies(route.Operations)
-		settings := route.Kind != nil && isAppSettings(*route.Kind)
+		settings := route.Kind != nil && isAppSettings(route.KindName, *route.Kind)
 		if settings {
 			route.SpecPath = strings.Replace(route.SpecPath, "app/{name}/", "app/instance/", 1)
 			props.Parameters = withoutNameParameter(props.Parameters)
@@ -492,15 +498,15 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.VersionDefinition
 				}
 			}
 		}
-		if route.Kind != nil && route.Subresource == "health" && (route.Kind.Health != nil || doc.Paths.Paths[root+"/"+route.SpecPath] != nil) {
-			return fmt.Errorf("health for %s is served by diagnostics, not a custom route", route.Kind.Kind)
+		if route.Kind != nil && route.Subresource == "health" && (route.Kind.Versions[v.Name].Health != nil || doc.Paths.Paths[root+"/"+route.SpecPath] != nil) {
+			return fmt.Errorf("health for %s is served by diagnostics, not a custom route", route.KindName)
 		}
-		if route.Kind != nil && isDataSource(*route.Kind) && strings.HasPrefix(route.Subresource, "resources/") {
+		if route.Kind != nil && isDataSource(route.KindName, *route.Kind) && strings.HasPrefix(route.Subresource, "resources/") {
 			delete(doc.Paths.Paths, root+resourcePath(*route.Kind)+"/{name}/resources")
 		}
 		for _, op := range routes.Operations(&props) {
 			if _, proxy := op.Extensions[routes.ExtensionProxy]; proxy {
-				if (route.Kind == nil || !isPluginSettings(*route.Kind)) || (route.Subresource != "proxy" && !strings.HasPrefix(route.Subresource, "proxy/")) {
+				if (route.Kind == nil || !isPluginSettings(route.KindName, *route.Kind)) || (route.Subresource != "proxy" && !strings.HasPrefix(route.Subresource, "proxy/")) {
 					return fmt.Errorf("proxy declarations are only supported below a plugin settings proxy subresource")
 				}
 				// Publish the Grafana Router route contract without upstream configuration.
@@ -512,7 +518,7 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.VersionDefinition
 				params = append(params, &spec3.Parameter{Name: "namespace", In: "path", Required: true, Example: "default", Description: "workspace", Schema: spec.StringProperty()})
 			}
 			if route.Kind != nil {
-				op.Tags = []string{route.Kind.Kind}
+				op.Tags = []string{route.KindName}
 				if settings {
 					op.Parameters = withoutNameParameter(op.Parameters)
 				} else {

@@ -1,15 +1,15 @@
 package v1alpha2
 
-import sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+import sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 // Permissions are the permissions an app needs on kinds it does not own.
 type Permissions struct {
 	// AccessKinds are granted to the app's own identity, and delegated on tokens
 	// issued on behalf of a caller.
-	AccessKinds []sdkapp.KindPermission `json:"accessKinds,omitempty" yaml:"accessKinds,omitempty"`
+	AccessKinds []sdkmanifest.KindPermission `json:"accessKinds,omitempty" yaml:"accessKinds,omitempty"`
 	// DelegatedAccessKinds are delegated on tokens issued on behalf of a caller only,
 	// where they narrow what the caller may do. They are never granted to the app's own identity.
-	DelegatedAccessKinds []sdkapp.KindPermission `json:"delegatedAccessKinds,omitempty" yaml:"delegatedAccessKinds,omitempty"`
+	DelegatedAccessKinds []sdkmanifest.KindPermission `json:"delegatedAccessKinds,omitempty" yaml:"delegatedAccessKinds,omitempty"`
 }
 
 // ManifestRole describes a role used by the temporary AppManifest compatibility format.
