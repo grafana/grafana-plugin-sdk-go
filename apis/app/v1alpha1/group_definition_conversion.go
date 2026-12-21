@@ -2,9 +2,7 @@ package v1alpha1
 
 import (
 	jsonv1 "encoding/json"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -12,6 +10,7 @@ import (
 	kversion "k8s.io/apimachinery/pkg/version"
 	"k8s.io/kube-openapi/pkg/spec3"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
@@ -285,12 +284,12 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*PluginManif
 					}
 				}
 			}
-			// Routes
 			if kind.Routes != nil {
-				k.Routes = make(map[string]any)
-				for path := range kind.Routes {
-					k.Routes[path] = kind.Routes[path]
+				paths, err := manifestutil.PathsToMap(kind.Routes)
+				if err != nil {
+					return nil, fmt.Errorf("version %q kind %q routes: %w", version, name, err)
 				}
+				k.Routes = paths
 			}
 			d.Versions[version] = k
 		}
@@ -316,20 +315,10 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*PluginManif
 				return nil, err
 			}
 			// Preserve large integers instead of rounding them through float64.
-			if err := json.Unmarshal(raw, &ver.Openapi, jsonv1.DefaultOptionsV1(),
-
-				json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec *jsontext.Decoder, value *any) error {
-					if dec.PeekKind() != '0' {
-						return errors.ErrUnsupported
-					}
-					raw, err := dec.ReadValue()
-					if err == nil {
-						*value = jsonv1.Number(raw)
-					}
-					return err
-				}))); err != nil {
+			if err := json.Unmarshal(raw, &ver.Openapi, jsonv1.DefaultOptionsV1(), manifestutil.JSONNumbers); err != nil {
 				return nil, err
 			}
+			manifestutil.RestoreOperationExtensions(ver.Openapi.Paths, version.OpenAPI.Paths)
 			// paths is required by the schema, so never serialize it as null
 			if ver.Openapi.Paths == nil {
 				ver.Openapi.Paths = map[string]any{}

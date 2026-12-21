@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	kinddefinition "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/kinddefinition/v1alpha1"
+	appv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
@@ -197,7 +197,7 @@ func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
 
 func TestWidgetDiscovery(t *testing.T) {
 	m := manifestdata.PluginManifest()
-	response, err := kinddefinition.New(m, "testapp-app", "Widget")
+	response, err := appv1alpha1.NewKindDefinition(m, "testapp-app", "Widget")
 	require.NoError(t, err)
 	require.Equal(t, m.ID, response.Spec.Plugin)
 	require.Equal(t, "testapp-app", response.Spec.Group)

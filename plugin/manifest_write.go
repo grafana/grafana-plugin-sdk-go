@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
@@ -46,7 +45,7 @@ func WritePluginManifest(m sdkmanifest.PluginManifest, w io.Writer) error {
 	}
 
 	for _, api := range m.APIs {
-		apiSpec, err := manifestutil.GroupSpec(api)
+		apiSpec, err := pluginv1alpha1.GroupDefinitionFromManifest(api.DeepCopy())
 		if err != nil {
 			return fmt.Errorf("group %q: %w", api.Group, err)
 		}

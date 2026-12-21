@@ -47,14 +47,3 @@ func TestGeneratedAliasesBuild(t *testing.T) {
 		})
 	}
 }
-
-func TestGroupPackageAliases(t *testing.T) {
-	d := decls{kindPrefix: "Widget"}
-	for name, want := range map[string]string{
-		"Widget": "Widget", "WidgetList": "WidgetList", "NewWidget": "NewWidget", "WidgetSpec": "Spec", "NewWidgetSpec": "NewSpec", "WidgetKind": "Kind", "WidgetSchema": "Schema", "APIGroup": "APIGroup",
-	} {
-		if got := d.oldName(name); got != want {
-			t.Errorf("oldName(%q) = %q, want %q", name, got, want)
-		}
-	}
-}

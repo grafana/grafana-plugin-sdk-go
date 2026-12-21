@@ -128,8 +128,8 @@ The top-level `kind` identifies the response type. The declared kind name goes i
 }
 ```
 
-Use `kinddefinition.New(m, group, kind)` from
-[`apis/app/kinddefinition/v1alpha1`](../apis/app/kinddefinition/v1alpha1)
+Use `v1alpha1.NewKindDefinition(m, group, kind)` from
+[`apis/app/v1alpha1`](../apis/app/v1alpha1)
 to build the response. The SDK derives the three identifiers from the plugin ID,
 API group and kind map key. The definition lives in the manifest and has no
 separate storage, object metadata or status.
