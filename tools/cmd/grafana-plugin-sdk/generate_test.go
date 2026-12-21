@@ -24,7 +24,6 @@ func testConfig(goEnabled bool) *config.Config {
 		Definitions: &config.DefinitionsConfig{
 			GenManifest:     true,
 			ManifestSchemas: true,
-			Encoding:        "json",
 			Path:            "definitions",
 		},
 		Codegen: &config.CodegenConfig{
@@ -43,7 +42,7 @@ func testParser(t *testing.T) *cuekind.Parser {
 	t.Helper()
 	c, err := cuekind.LoadCue(os.DirFS(filepath.Join("..", "..", "codegen", "cuekind", "testing")))
 	require.NoError(t, err)
-	parser, err := cuekind.NewParser(c, true)
+	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	return parser
 }
@@ -120,7 +119,7 @@ func TestGeneratePluginConfig(t *testing.T) {
 	// Keep this test focused on TypeScript suppression and manifest generation.
 	cfg.Codegen.RTKGenPath = ""
 	cfg.Codegen.GoEnabled = false
-	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
+	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	files, err := generateKindsCue(parser, cfg)
 	require.NoError(t, err)
@@ -155,7 +154,7 @@ func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 	require.NoError(t, err)
 	cfg.Codegen.RTKGenPath = ""
 	cfg.Codegen.GoModule = "github.com/grafana/grafana-plugin-sdk-go/v3"
-	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
+	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	for _, genJSON := range []bool{true, false} {
 		cfg.Definitions.GenManifest = genJSON
@@ -196,11 +195,11 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
  settings: {health: {}, schema: spec: {title: string}}
  plugin: {id: "sample-app", server: true, apis: {
   "sample-app": {versions: v1: {}, kinds: {Settings: {resource:"app",versions: v1: settings}, Widget: versions: v1: widget}}
-  "sampleapp.ext.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: widget}
+  "sampleapp.ext.grafana.app": {versions: v1: {}, kinds: Widget: {operatorState: true, versions: v1: widget}}
  }}
  `))
 	require.NoError(t, err)
-	parser, err := cuekind.NewParser(c, true)
+	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	cfg := testConfig(true)
 	cfg.ManifestSelectors = []string{"plugin"}
@@ -220,7 +219,9 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 		require.True(t, paths[filepath.Join(cfg.Codegen.GoGenPath, path)], "missing %s", path)
 	}
 	for _, group := range []string{"sample-app", "sampleapp.ext.grafana.app"} {
-		for _, name := range []string{"types.spec.gen.ts", "types.status.gen.ts", "widget_object_gen.ts"} {
+		wantStatus := group == "sampleapp.ext.grafana.app"
+		require.Equal(t, wantStatus, paths[filepath.Join(cfg.Codegen.TsGenPath, group, "widget", "v1", "types.status.gen.ts")])
+		for _, name := range []string{"types.spec.gen.ts", "widget_object_gen.ts"} {
 			require.True(t, paths[filepath.Join(cfg.Codegen.TsGenPath, group, "widget", "v1", name)], "missing TypeScript output for %s: %s", group, name)
 		}
 	}
@@ -236,7 +237,7 @@ func TestGenerateSingleGroupTypeScriptPaths(t *testing.T) {
  }}
  `))
 	require.NoError(t, err)
-	parser, err := cuekind.NewParser(c, true)
+	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	cfg := testConfig(false)
 	cfg.ManifestSelectors = []string{"plugin"}
@@ -278,7 +279,7 @@ func TestValidateGeneratedPluginManifest(t *testing.T) {
 func TestGenerateTypesOnly(t *testing.T) {
 	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: apis: "app.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: {schema: spec: title:string}}`))
 	require.NoError(t, err)
-	parser, err := cuekind.NewParser(c, true)
+	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	cfg := testConfig(true)
 	cfg.Codegen.TypesOnly = true

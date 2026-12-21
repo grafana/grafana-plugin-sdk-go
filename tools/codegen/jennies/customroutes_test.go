@@ -2,7 +2,6 @@ package jennies
 
 import (
 	"go/format"
-	"net/http"
 	"testing"
 
 	"cuelang.org/go/cue/cuecontext"
@@ -11,64 +10,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
-
-func TestDefaultRouteName(t *testing.T) {
-	tests := []struct {
-		name   string
-		method string
-		route  string
-		expect string
-	}{
-		{
-			name:   "simple path",
-			method: http.MethodGet,
-			route:  "alerts",
-			expect: "getAlerts",
-		},
-		{
-			name:   "multi-segment path capitalizes each segment",
-			method: http.MethodPost,
-			route:  "alerts/urgent",
-			expect: "createAlertsUrgent",
-		},
-		{
-			name:   "three-segment path",
-			method: http.MethodGet,
-			route:  "alerts/urgent/summary",
-			expect: "getAlertsUrgentSummary",
-		},
-		{
-			name:   "leading slash is stripped",
-			method: http.MethodGet,
-			route:  "/alerts/urgent",
-			expect: "getAlertsUrgent",
-		},
-		{
-			name:   "delete method",
-			method: http.MethodDelete,
-			route:  "alerts/urgent",
-			expect: "deleteAlertsUrgent",
-		},
-		{
-			name:   "put method",
-			method: http.MethodPut,
-			route:  "alerts/urgent",
-			expect: "replaceAlertsUrgent",
-		},
-		{
-			name:   "special characters removed from segment",
-			method: http.MethodGet,
-			route:  "alerts-v2/urgent",
-			expect: "getAlertsv2Urgent",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := defaultRouteName(tt.method, tt.route)
-			assert.Equal(t, tt.expect, got)
-		})
-	}
-}
 
 func TestToExportedFieldName(t *testing.T) {
 	tests := []struct {
@@ -123,10 +64,10 @@ func TestToExportedFieldName(t *testing.T) {
 func TestCustomRouteGoTypesAreFormatted(t *testing.T) {
 	ctx := cuecontext.New()
 	route := codegen.CustomRoute{
-		Name: "getHello",
+		OperationID: "getHello",
 		Request: codegen.CustomRouteRequest{
-			Query: ctx.CompileString(`{name?: string}`),
-			Body:  ctx.CompileString(`{message: string}`),
+			Parameters: []codegen.CustomRouteParam{{Name: "name", In: "query"}},
+			Body:       ctx.CompileString(`{message: string}`),
 		},
 		Response:         ctx.CompileString(`{message: string}`),
 		ResponseMetadata: codegen.CustomRouteResponseMetadata{TypeMeta: true},

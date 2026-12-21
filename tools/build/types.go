@@ -12,8 +12,6 @@ type Config struct {
 	RootPackagePath        string
 	OutputBinaryPath       string
 	PluginJSONPath         string
-	// AppManifestFiles are additional APIs used only when creating a missing plugin.api.json.
-	AppManifestFiles []string
 	// KindsPath is the directory with the plugin's kinds that the generate target generates
 	// code from. The default is "kinds".
 	KindsPath string

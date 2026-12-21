@@ -2,6 +2,7 @@ package build
 
 import (
 	"bufio"
+	"bytes"
 	"embed"
 	"fmt"
 	"log"
@@ -22,8 +23,9 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/build/utils"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/pluginjson"
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
 var (
@@ -114,9 +116,18 @@ func getBuildBackendCmdInfo(cfg Config) (Config, []string, error) {
 	if cfg.PluginJSONPath != "" {
 		pluginJSONPath = cfg.PluginJSONPath
 	}
-	// Legacy derivation currently supports app plugins only.
+	// App builds consume the manifest produced by generate or the manifest command.
 	if kind, err := pluginjson.GetStringValueFromJSON(filepath.Join(pluginJSONPath, "plugin.json"), "type"); err == nil && kind == "app" {
-		if err := manifest.Ensure(pluginJSONPath, cfg.AppManifestFiles...); err != nil {
+		target := filepath.Join(pluginJSONPath, "plugin.api.json")
+		m, err := plugin.LoadPluginManifest(target, plugin.WithScriptWarnings(manifestcheck.Scripts, nil))
+		if err != nil {
+			return cfg, nil, fmt.Errorf("load %s: %w", target, err)
+		}
+		raw, err := os.ReadFile(filepath.Join(pluginJSONPath, "plugin.json")) // #nosec G304 -- configured plugin directory.
+		if err != nil {
+			return cfg, nil, err
+		}
+		if err := plugin.ValidatePluginJSON(m, bytes.NewReader(raw)); err != nil {
 			return cfg, nil, err
 		}
 	}

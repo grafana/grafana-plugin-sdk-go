@@ -386,7 +386,7 @@ func TestBuildPathPropsFromMethods_Parameters(t *testing.T) {
 	schema := func(src string) cue.Value { return ctx.CompileString(src) }
 	get := func(t *testing.T, path string, request codegen.CustomRouteRequest) ([]*spec3.Parameter, error) {
 		t.Helper()
-		props, _, err := buildPathPropsFromMethods(path, map[string]codegen.CustomRoute{"GET": {Name: "getThing", Request: request}})
+		props, _, err := buildPathPropsFromMethods(path, map[string]codegen.CustomRoute{"GET": {OperationID: "getThing", Request: request}})
 		if err != nil {
 			return nil, err
 		}
@@ -457,27 +457,6 @@ func TestBuildPathPropsFromMethods_Parameters(t *testing.T) {
 		assert.Equal(t, spec.StringOrArray{"boolean"}, got["force"].Schema.Type)
 	})
 
-	t.Run("the deprecated query still defines query parameters, from its doc comments", func(t *testing.T) {
-		params, err := get(t, "/search", codegen.CustomRouteRequest{Query: schema(`{
-			// The search terms.
-			q: string
-			limit?: int
-		}`)})
-		require.NoError(t, err)
-		got := byName(params)
-		assert.Equal(t, "The search terms.", got["q"].Description)
-		assert.True(t, got["q"].Required)
-		assert.False(t, got["limit"].Required)
-	})
-
-	t.Run("a route declares query parameters in one place", func(t *testing.T) {
-		_, err := get(t, "/search", codegen.CustomRouteRequest{
-			Query:      schema(`{q: string}`),
-			Parameters: []codegen.CustomRouteParam{{Name: "limit", In: "query"}},
-		})
-		require.ErrorContains(t, err, "declares query parameters in parameters and in the deprecated query")
-	})
-
 	t.Run("header and cookie parameters are emitted, after the path and query ones", func(t *testing.T) {
 		params, err := get(t, "/things/{id}", codegen.CustomRouteRequest{Parameters: []codegen.CustomRouteParam{
 			{Name: "session", In: "cookie", Required: new(true)},
@@ -517,21 +496,11 @@ func TestBuildPathPropsFromMethods_Parameters(t *testing.T) {
 }
 
 func TestBuildPathPropsFromMethods_OperationID(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		route codegen.CustomRoute
-		want  string
-	}{
-		{name: "the route's name by default", route: codegen.CustomRoute{Name: "createStar"}, want: "createStar"},
-		{name: "an override", route: codegen.CustomRoute{Name: "createStar", OperationID: "addStar"}, want: "addStar"},
-		{name: "a default when there is no name", route: codegen.CustomRoute{}, want: defaultRouteName("PUT", "/star")},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			props, _, err := buildPathPropsFromMethods("/star", map[string]codegen.CustomRoute{"PUT": tc.route})
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, props.Put.OperationId)
-		})
-	}
+	props, _, err := buildPathPropsFromMethods("/star", map[string]codegen.CustomRoute{"PUT": {OperationID: "addStar"}})
+	require.NoError(t, err)
+	assert.Equal(t, "addStar", props.Put.OperationId)
+	_, _, err = buildPathPropsFromMethods("/star", map[string]codegen.CustomRoute{"PUT": {}})
+	require.ErrorContains(t, err, "missing operationId")
 }
 
 func TestProcessKindVersion_FixedNames(t *testing.T) {

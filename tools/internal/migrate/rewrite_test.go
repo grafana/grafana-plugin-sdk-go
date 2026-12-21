@@ -80,7 +80,7 @@ func checkMigratedKinds(t *testing.T, dir string) {
 	t.Helper()
 	source, err := cuekind.LoadCue(os.DirFS(dir))
 	require.NoError(t, err)
-	parser, err := cuekind.NewParser(source, false)
+	parser, err := cuekind.NewParser(source)
 	require.NoError(t, err)
 	raw, err := parser.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)

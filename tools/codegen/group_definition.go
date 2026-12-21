@@ -15,7 +15,6 @@ import (
 
 type GroupDefinition interface {
 	Name() string
-	Kinds() []Kind
 	Versions() []Version
 	Properties() GroupDefinitionProperties
 }
@@ -42,51 +41,6 @@ func (m *SimpleManifest) Name() string {
 
 func (m *SimpleManifest) Properties() GroupDefinitionProperties {
 	return m.GroupDefinitionProperties
-}
-
-func (m *SimpleManifest) Kinds() []Kind {
-	kinds := make(map[string]*AnyKind)
-	for _, version := range m.AllVersions {
-		for _, kind := range version.Kinds() {
-			k, ok := kinds[kind.Kind]
-			if !ok {
-				k = &AnyKind{
-					Props: KindProperties{
-						Kind:              kind.Kind,
-						Group:             m.FullGroup,
-						ManifestGroup:     m.Group,
-						MachineName:       kind.MachineName,
-						PluralMachineName: kind.PluralMachineName,
-						PluralName:        kind.PluralName,
-						Resource:          kind.Resource,
-						Current:           m.PreferredVersion,
-						ClusterScoped:     kind.ClusterScoped,
-						FolderScoped:      kind.FolderScoped,
-
-						Codegen: kind.Codegen,
-					},
-					AllVersions: make([]KindVersion, 0),
-				}
-			}
-			k.AllVersions = append(k.AllVersions, KindVersion{
-				Version:          version.Name(),
-				Schema:           kind.Schema,
-				Codegen:          kind.Codegen,
-				Served:           kind.Served,
-				SelectableFields: kind.SelectableFields,
-
-				AdditionalPrinterColumns: kind.AdditionalPrinterColumns,
-				SearchFields:             kind.SearchFields,
-				Routes:                   kind.Routes,
-			})
-			kinds[kind.Kind] = k
-		}
-	}
-	ret := make([]Kind, 0, len(kinds))
-	for _, k := range kinds {
-		ret = append(ret, k)
-	}
-	return ret
 }
 
 func (m *SimpleManifest) Versions() []Version {
@@ -326,15 +280,12 @@ func (m *SimpleManifest) eachRouteMap(each func(version, scope string, routes ma
 	return nil
 }
 
-// ResolveRouteIDs gives every custom route its identifier, in Name, and checks them. A route
-// declares an operationId, or else the deprecated name, and one must be there. An identifier is the
-// operationId of a generated OpenAPI operation, and OpenAPI does not allow two in a document, so
-// the routes of a version, on its kinds and on the version itself, must each have their own.
+// ResolveRouteIDs checks that operation IDs are present and unique within each version.
 func (m *SimpleManifest) ResolveRouteIDs() error {
 	seen := map[string]string{} // by version and identifier
 	return m.eachRoute(func(version, scope, path, method string, route *CustomRoute) error {
 		at := fmt.Sprintf("%s %s of %s in version %s", method, path, scope, version)
-		id := route.ID()
+		id := route.OperationID
 		if id == "" {
 			return fmt.Errorf("custom route %s must declare an operationId", at)
 		}
@@ -342,7 +293,6 @@ func (m *SimpleManifest) ResolveRouteIDs() error {
 			return fmt.Errorf("operationId %q is declared by both %s and %s, and must be unique in a version", id, other, at)
 		}
 		seen[version+"/"+id] = at
-		route.Name = id
 		return nil
 	})
 }

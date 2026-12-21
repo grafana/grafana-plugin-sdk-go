@@ -58,7 +58,7 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						group: "proxyapp"
 						versions: v1: {%s}
 					}`, declaration))
-					parser, err := NewParser(c, false)
+					parser, err := NewParser(c)
 					require.NoError(t, err)
 					manifest, err := parser.ParseManifest("manifest")
 					if err != nil {

@@ -25,7 +25,7 @@ func TestSecureValuesGeneration(t *testing.T) {
    secure: [{key: "apiKey", description: "API key from the service"}, {key: "token"}]
   }]
  }`)
-	parser, err := NewParser(c, false)
+	parser, err := NewParser(c)
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
@@ -125,7 +125,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
      secure: ` + tc.declarations + `
     }]
    }`)
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)

@@ -334,6 +334,26 @@ Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the C
 the generated files it no longer writes in each kind's directory, and the group manifests it no
 longer writes beside `plugin_manifest_gen.go`.
 
+### Operator state
+
+App-sdk added `status.operatorStates` and `status.additionalFields` by default.
+Remove `config.codegen.enableOperatorStatusGeneration` from `config.cue`.
+To keep those fields, opt in on each kind that uses them in `plugin.cue`.
+
+```cue
+plugin: apis: "example.ext.grafana.app": kinds: Widget: operatorState: true
+```
+
+This applies to every version of `Widget`. You can add the declaration alongside
+the `plugin` root written by `migrate`. The migration tool leaves the choice of
+kinds to you. If you previously disabled generation, omit `operatorState`.
+
+Regenerate and check callers of `UpdateStatus`. A kind with no declared status
+and no opt-in no longer generates a status type or an `UpdateStatus` method.
+Your own `schema.status` fields are preserved either way.
+
+### Other CUE changes
+
 Change the CUE sources before you regenerate. `migrate` without `--check` makes every change
 in this list except the last two, and the migration check reports each one it finds:
 
@@ -353,15 +373,21 @@ in this list except the last two, and the migration check reports each one it fi
   `/resources` and `/resources/{path:*}` with the method `"*"`, which answer every method, as
   Grafana serves them for plugin.json apps (see
   [Routes for every method](../plugin-manifest.md#routes-for-every-method)).
-- Remove `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
+- Remove `definitions.encoding`, `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
   `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
   `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.
 - Omit scope for namespaced kinds. Set `clusterScoped: {}` for cluster-wide kinds.
-- A route operation names itself with `operationId`, not `name`.
+- Set `operationId` on each route. Move `request.query` fields into `request.parameters`.
+  For example, `query: {limit?: int | *10}` becomes
+  `parameters: [{name: "limit", in: "query", schema: int | *10}]`. Set `required: true` for required fields.
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
   the old layout.
 - The `--crdmanifest` flag is gone.
-- The CUE module path of the kind definitions stays `github.com/grafana/grafana-app-sdk/codegen/cuekind`.
+- Use `github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind` for the SDK’s CUE definitions.
+- Import generated Go manifests from `<goGenPath>/manifestdata`. Review and remove obsolete generated files.
+- Generate `plugin.api.json` before building. For hosts that still load a single AppManifest,
+  run `go tool grafana-plugin-sdk manifest --plugin-dir src --export-app-manifest` after generation.
+  See [manifest import and export](../plugin-manifest.md#build-time-preparation).
 
 create-plugin's `npm run generate:kinds` (`.config/app-sdk/generate-kinds.mjs`) still downloads the
 app-sdk CLI, which writes app-sdk imports. Until create-plugin switches, point the script at the v3

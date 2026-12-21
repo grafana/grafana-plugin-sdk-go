@@ -76,6 +76,27 @@ func TestLegacyPluginManifest(t *testing.T) {
 	require.Equal(t, "dashboards:read", config.Manifest.Access.Permissions[0].Action)
 }
 
+func TestOperatorStateByKind(t *testing.T) {
+	group := manifestdata.PluginManifest().APIs[0]
+	require.Equal(t, "testapp-app", group.Group)
+	for _, version := range []string{"v1", "v1alpha1"} {
+		schema := group.Kinds["Widget"].Versions[version].Schema
+		require.Contains(t, schema.AsOpenAPI3SchemasMap(), "OperatorState")
+		status, ok := schema.AsOpenAPI3SchemasMap()["status"].(map[string]any)
+		require.True(t, ok)
+		require.Contains(t, status["properties"], "operatorStates")
+		require.Contains(t, status["properties"], "additionalFields")
+		if version == "v1" {
+			require.Contains(t, status["properties"], "observedGeneration")
+		}
+	}
+	for _, kind := range []string{"WidgetPreset", "Settings"} {
+		schema := group.Kinds[kind].Versions["v1"].Schema
+		require.NotContains(t, schema.AsOpenAPI3SchemasMap(), "OperatorState")
+		require.NotContains(t, schema.AsOpenAPI3SchemasMap(), "status")
+	}
+}
+
 func TestPluginManifest(t *testing.T) {
 	local := manifestdata.PluginManifest()
 	require.NoError(t, local.Validate())

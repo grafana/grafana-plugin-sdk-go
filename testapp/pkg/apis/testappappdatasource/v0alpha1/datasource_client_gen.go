@@ -5,7 +5,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type DataSourceClient struct {
@@ -48,25 +47,6 @@ func (c *DataSourceClient) Update(ctx context.Context, obj *DataSource, opts res
 
 func (c *DataSourceClient) Patch(ctx context.Context, identifier resource.Identifier, req resource.PatchRequest, opts resource.PatchOptions) (*DataSource, error) {
 	return c.client.Patch(ctx, identifier, req, opts)
-}
-
-func (c *DataSourceClient) UpdateStatus(ctx context.Context, identifier resource.Identifier, newStatus DataSourceStatus, opts resource.UpdateOptions) (*DataSource, error) {
-	return c.client.Update(ctx, &DataSource{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       DataSourceKind().Kind(),
-			APIVersion: DataSourceKind().GroupVersion().Identifier(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			ResourceVersion: opts.ResourceVersion,
-			Namespace:       identifier.Namespace,
-			Name:            identifier.Name,
-		},
-		Status: newStatus,
-	}, resource.UpdateOptions{
-		Subresource:     "status",
-		ResourceVersion: opts.ResourceVersion,
-		DryRun:          opts.DryRun,
-	})
 }
 
 func (c *DataSourceClient) Delete(ctx context.Context, identifier resource.Identifier, opts resource.DeleteOptions) error {

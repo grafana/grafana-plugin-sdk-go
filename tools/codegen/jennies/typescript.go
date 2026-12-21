@@ -93,14 +93,14 @@ func (*TypeScriptResourceTypes) generateObjectFile(vk *codegen.VersionedKind, ts
 // the kind.Propertoes().Current version will be used for TypeScript type generation
 // (this will impact the generated file path).
 type TypeScriptTypes struct {
-	// GenerateOnlyCurrent should be set to true if you only want to generate code for the kind.Properties().Current version.
+	// GenerateOnlyCurrent should be set to true if you only want to generate code for the preferred version.
 	// This will affect the package and path(s) of the generated file(s).
 	GenerateOnlyCurrent bool
 
 	// Depth represents the tree depth for creating go types from fields. A Depth of 0 will return one go type
 	// (plus any definitions used by that type), a Depth of 1 will return a file with a go type for each top-level field
 	// (plus any definitions encompassed by each type), etc. Note that types are _not_ generated for fields above the Depth
-	// level--i.e. a Depth of 1 will generate go types for each field within the KindVersion.Schema, but not a type for the
+	// level--i.e. a Depth of 1 will generate go types for each field within the VersionedKind.Schema, but not a type for the
 	// Schema itself. Because Depth results in recursive calls, the highest value is bound to a max of GoTypesMaxDepth.
 	Depth int
 

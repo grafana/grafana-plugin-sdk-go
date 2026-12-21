@@ -25,10 +25,10 @@ type parser[T any] struct {
 	parseFunc func(selectors ...string) ([]T, error)
 }
 
-// NewParser creates a new parser instance for the provided CUE value and config.
-func NewParser(c *Cue, enableOperatorStatusGeneration bool) (*Parser, error) {
-	manifestDef, err := getManifestDefinition(c.Defs, enableOperatorStatusGeneration)
-	if err != nil {
+// NewParser creates a parser for the provided CUE source.
+func NewParser(c *Cue) (*Parser, error) {
+	manifestDef := c.Defs.LookupPath(cue.ParsePath("Manifest"))
+	if err := manifestDef.Err(); err != nil {
 		return nil, fmt.Errorf("could not load manifest definition: %w", err)
 	}
 
@@ -128,6 +128,9 @@ func validateCUEFields(api cue.Value) error {
 			methods, _ := paths.Value().Fields()
 			for methods != nil && methods.Next() {
 				name := methods.Value().LookupPath(cue.MakePath(cue.Str("name")))
+				if query := methods.Value().LookupPath(cue.ParsePath("request.query")); query.Exists() {
+					return fmt.Errorf("%s: use request.parameters with in: \"query\"", query.Path())
+				}
 				if name.Exists() {
 					return fmt.Errorf("%s: route name is not supported; use operationId", name.Path())
 				}
@@ -227,28 +230,4 @@ func hasFieldPattern(v cue.Value) bool {
 		}
 	}
 	return false
-}
-
-// getManifestDefinition loads the manifest CUE definition
-// revive complains about the usage of control flag, but it's not a problem here.
-// nolint:revive
-func getManifestDefinition(defs cue.Value, genOperatorState bool) (cue.Value, error) {
-	var schemaDef cue.Value
-	if genOperatorState {
-		schemaDef = defs.LookupPath(cue.MakePath(cue.Str("SchemaWithOperatorState")))
-	} else {
-		schemaDef = defs.LookupPath(cue.MakePath(cue.Str("Schema")))
-	}
-
-	// Bake the schema constraint into Kind within defs so that
-	// Manifest (which references it) inherits the correct schema.
-	defs = defs.FillPath(cue.MakePath(cue.Str("Kind"), cue.Str("schema")), schemaDef)
-
-	manifestDef := defs.LookupPath(cue.MakePath(cue.Str("Manifest")))
-
-	return manifestDef,
-		errors.Join(
-			schemaDef.Err(),
-			manifestDef.Err(),
-		)
 }

@@ -21,23 +21,21 @@ type KindsConfig struct {
 type DefinitionsConfig struct {
 	GenManifest     bool
 	ManifestSchemas bool
-	Encoding        string
 	Path            string
 	// PluginManifestPath is the output JSON path for a single PluginManifest.
 	PluginManifestPath string
 }
 
 type CodegenConfig struct {
-	TypesOnly                      bool
-	GoEnabled                      bool
-	TsEnabled                      bool
-	GoModule                       string
-	GoModGenPath                   string
-	GoGenPath                      string
-	TsGenPath                      string
-	RTKGenPath                     string `json:"rtkGenPath"`
-	EnableK8sPostProcessing        bool
-	EnableOperatorStatusGeneration bool
+	TypesOnly               bool
+	GoEnabled               bool
+	TsEnabled               bool
+	GoModule                string
+	GoModGenPath            string
+	GoGenPath               string
+	TsGenPath               string
+	RTKGenPath              string `json:"rtkGenPath"`
+	EnableK8sPostProcessing bool
 }
 
 type Config struct {

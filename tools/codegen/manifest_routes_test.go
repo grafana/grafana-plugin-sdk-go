@@ -8,13 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCustomRoute_ID(t *testing.T) {
-	assert.Equal(t, "addStar", CustomRoute{OperationID: "addStar"}.ID())
-	assert.Equal(t, "createStar", CustomRoute{Name: "createStar"}.ID())
-	assert.Equal(t, "addStar", CustomRoute{Name: "createStar", OperationID: "addStar"}.ID(), "the operationId wins")
-	assert.Empty(t, CustomRoute{}.ID())
-}
-
 func TestSimpleManifest_ResolveRouteIDs(t *testing.T) {
 	routes := func(path, method string, route CustomRoute) map[string]map[string]CustomRoute {
 		return map[string]map[string]CustomRoute{path: {method: route}}
@@ -22,18 +15,6 @@ func TestSimpleManifest_ResolveRouteIDs(t *testing.T) {
 	manifest := func(versions map[string]*SimpleVersion) *SimpleManifest {
 		return &SimpleManifest{AllVersions: versions}
 	}
-
-	t.Run("each route is named for its identifier", func(t *testing.T) {
-		kind := VersionedKind{Kind: "Thing", Routes: map[string]map[string]CustomRoute{
-			"/a": {"GET": {OperationID: "fetchA"}},
-			"/b": {"GET": {Name: "getB"}, "PUT": {Name: "createB", OperationID: "addB"}},
-		}}
-		m := manifest(map[string]*SimpleVersion{"v1": {AllKinds: []VersionedKind{kind}}})
-		require.NoError(t, m.ResolveRouteIDs())
-		assert.Equal(t, "fetchA", kind.Routes["/a"]["GET"].Name)
-		assert.Equal(t, "getB", kind.Routes["/b"]["GET"].Name)
-		assert.Equal(t, "addB", kind.Routes["/b"]["PUT"].Name)
-	})
 
 	t.Run("a route without an identifier is an error that says where", func(t *testing.T) {
 		m := manifest(map[string]*SimpleVersion{"v1": {CustomRoutes: &VersionCustomRoutes{
@@ -47,7 +28,7 @@ func TestSimpleManifest_ResolveRouteIDs(t *testing.T) {
 		m := manifest(map[string]*SimpleVersion{"v1": {
 			AllKinds: []VersionedKind{{Kind: "Thing", Routes: routes("/star", "PUT", CustomRoute{OperationID: "addStar"})}},
 			CustomRoutes: &VersionCustomRoutes{
-				Cluster: routes("/like", "PUT", CustomRoute{Name: "addStar"}),
+				Cluster: routes("/like", "PUT", CustomRoute{OperationID: "addStar"}),
 			},
 		}})
 		err := m.ResolveRouteIDs()

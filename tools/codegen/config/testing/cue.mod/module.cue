@@ -1,2 +1,2 @@
-module: "github.com/grafana/grafana-app-sdk/codegen/config/testing"
+module: "github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config/testing"
 language: version: "v0.11.0"

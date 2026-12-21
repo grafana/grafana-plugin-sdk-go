@@ -185,21 +185,21 @@ type responseTypeOf func(codegen.CustomRoute) (string, *templates.GoImport, erro
 func (r *ClientJenny) responseType(appManifest codegen.GroupDefinition, version codegen.Version, owner string) responseTypeOf {
 	return func(route codegen.CustomRoute) (string, *templates.GoImport, error) {
 		if route.ResponseKind == "" {
-			return toExportedFieldName(route.Name) + "Response", nil, nil
+			return toExportedFieldName(route.OperationID) + "Response", nil, nil
 		}
 		i := slices.IndexFunc(version.Kinds(), func(k codegen.VersionedKind) bool { return k.Kind == route.ResponseKind })
 		if i < 0 {
-			return "", nil, fmt.Errorf("custom route %s returns kind %s, which is not a kind of version %s", route.Name, route.ResponseKind, version.Name())
+			return "", nil, fmt.Errorf("custom route %s returns kind %s, which is not a kind of version %s", route.OperationID, route.ResponseKind, version.Name())
 		}
 		kind := version.Kinds()[i]
 		if !kind.Codegen.Go.Enabled {
-			return "", nil, fmt.Errorf("custom route %s returns kind %s, which does not generate Go code", route.Name, route.ResponseKind)
+			return "", nil, fmt.Errorf("custom route %s returns kind %s, which does not generate Go code", route.OperationID, route.ResponseKind)
 		}
 		if !r.GroupByKind || route.ResponseKind == owner {
 			return exportField(route.ResponseKind), nil, nil
 		}
 		if r.ProjectRepo == "" {
-			return "", nil, fmt.Errorf("custom route %s returns kind %s, whose package is imported from the project's Go module, which is not set", route.Name, route.ResponseKind)
+			return "", nil, fmt.Errorf("custom route %s returns kind %s, whose package is imported from the project's Go module, which is not set", route.OperationID, route.ResponseKind)
 		}
 		imp := &templates.GoImport{
 			Alias: strings.ToLower(ToPackageName(kind.MachineName) + ToPackageName(version.Name())),
@@ -229,7 +229,7 @@ func getCustomRouteInfo(customRoute codegen.CustomRoute, responseType responseTy
 		return templates.GoClientCustomRoute{}, err
 	}
 	md := templates.GoClientCustomRoute{
-		TypeName:       toExportedFieldName(customRoute.Name),
+		TypeName:       toExportedFieldName(customRoute.OperationID),
 		ResponseType:   respType,
 		ResponseImport: respImport,
 		HasParams:      customRoute.Request.QuerySchema().Exists(),
@@ -262,8 +262,8 @@ func getCustomRoutes(routeMap map[string]map[string]codegen.CustomRoute, respons
 	routes := make([]templates.GoClientCustomRoute, 0)
 	for cpath, methods := range routeMap {
 		for method, route := range methods {
-			if route.Name == "" {
-				route.Name = defaultRouteName(method, cpath)
+			if route.OperationID == "" {
+				return nil, fmt.Errorf("missing operationId for %s %s", method, cpath)
 			}
 			crmd, err := getCustomRouteInfo(route, responseType)
 			if err != nil {

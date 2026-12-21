@@ -24,6 +24,7 @@ plugin: {
 					versions: v1: settingsv1
 				}
 				Widget: {
+					operatorState: true
 					capabilities: {
 						ui: {icon: "apps", label: "widget", labelPlural: "widgets"}
 						embed: reembedVersion: 1

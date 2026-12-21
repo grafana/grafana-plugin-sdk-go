@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"bytes"
@@ -14,23 +14,17 @@ import (
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
-// appSDKManifestFile is the AppManifest that Grafana reads from the plugin's files until it reads
-// plugin.api.json. Remove writeAppSDKManifest once Grafana loads the APIs from plugin.api.json.
 const appSDKManifestFile = "app-sdk-manifest.json"
 
-// writeAppSDKManifest writes the AppManifest in pluginManifest, the generated plugin.api.json, to
-// app-sdk-manifest.json in pluginDir, where Grafana reads it. The file holds one AppManifest, so it
-// writes only for a plugin with one API, and only notes it for a plugin with several. An existing
-// file for another API group is an error, not overwritten.
-func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(pluginManifest), plugin.WithStrictScripts(manifestcheck.Scripts))
+// ExportAppManifest writes one API from plugin.api.json for hosts that require an AppManifest.
+func (o Options) ExportAppManifest(pluginDir string) error {
+	manifest, err := plugin.LoadPluginManifest(filepath.Join(pluginDir, "plugin.api.json"), o.scriptCheck())
 	if err != nil {
-		return fmt.Errorf("reading the generated plugin.api.json: %w", err)
+		return fmt.Errorf("reading plugin.api.json: %w", err)
 	}
 	exported, err := appcompat.ExportAppManifests(manifest)
 	if err != nil {
@@ -46,13 +40,8 @@ func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
 	}
 
 	target := filepath.Join(pluginDir, appSDKManifestFile)
-	switch len(documents) {
-	case 0:
-		return nil
-	case 1:
-	default:
-		fmt.Printf(" * Not writing %s: it holds one AppManifest, and the plugin has %d APIs\n", target, len(documents))
-		return nil
+	if len(documents) != 1 {
+		return fmt.Errorf("export requires one API besides app settings, found %d", len(documents))
 	}
 	data := documents[0]
 	if err := data.Indent(jsontext.WithIndentPrefix(""), jsontext.WithIndent("  ")); err != nil {
@@ -73,7 +62,7 @@ func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
 			return fmt.Errorf("%s holds the AppManifest of group %q, not %q: move it, or remove it to write the generated one", target, currentGroup, group)
 		}
 	}
-	return writeFile(target, data)
+	return os.WriteFile(target, data, 0600) // #nosec G703 -- caller selects the plugin directory.
 }
 
 // appManifestGroup returns spec.group of an AppManifest document, or "" if it has none.

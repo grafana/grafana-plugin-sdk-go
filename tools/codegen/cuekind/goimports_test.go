@@ -20,7 +20,7 @@ var majorVersion = regexp.MustCompile(`^v[0-9]+$`)
 // when X is declared in another generated file, such as GroupVersion in constants_gen.go, and
 // then searches the whole module cache for it: seconds for each file.
 func TestGeneratedGoHasNoUnknownQualifiers(t *testing.T) {
-	p, err := NewParser(testingCue(t), true)
+	p, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 	for _, manifest := range []string{"testPlugin", "customPlugin"} {
 		kinds := extensionFixture(t, p, manifest)

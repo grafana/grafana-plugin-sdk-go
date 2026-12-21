@@ -85,9 +85,7 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 
 	switch v := genSrc.(type) {
 	case *cuekind.Cue:
-		parser, err := cuekind.NewParser(v,
-			cfg.Codegen.EnableOperatorStatusGeneration,
-		)
+		parser, err := cuekind.NewParser(v)
 		if err != nil {
 			return err
 		}
@@ -107,18 +105,6 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 			if err != nil {
 				return err
 			}
-		}
-		if pluginDir != "" {
-			for _, f := range files {
-				if filepath.Clean(f.RelativePath) == filepath.Clean(cfg.Definitions.PluginManifestPath) {
-					if err = writeAppSDKManifest(pluginDir, f.Data); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		if err = removeLegacyGeneratedFiles(files); err != nil {
-			return err
 		}
 		if err = removeStaleGeneratedFiles(files, cfg); err != nil {
 			return err
@@ -218,17 +204,6 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	// Manifest
 	var goManifestFiles codejen.Files
 	if cfg.Codegen.GoEnabled && !cfg.Codegen.TypesOnly {
-		// Backwards-compatibility for manifests written to the base generated path
-		manifestPath := "manifestdata"
-		if hasManifestGoFile(goModGenPath) {
-			manifestPath = ""
-		}
-
-		manifestPkg := filepath.Base(manifestPath)
-		if manifestPath == "" {
-			manifestPkg = filepath.Base(goModGenPath)
-		}
-
 		selectors := cfg.ManifestSelectors
 		if len(selectors) == 0 {
 			selectors = []string{cuekind.DefaultManifestSelector}
@@ -239,7 +214,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 				apiManifestPath = filepath.Join(manifestPath, selector)
 			}
 			apiFiles, err := generatorForManifest.Generate(cuekind.ManifestGoGenerator(cuekind.ManifestGoGeneratorConfig{
-				Package:            manifestPkg,
+				Package:            manifestPath,
 				UniqueNames:        len(apis) > 1,
 				IncludeSchemas:     cfg.Definitions.ManifestSchemas,
 				ProjectRepo:        goModule,
@@ -256,7 +231,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 			goManifestFiles = append(goManifestFiles, apiFiles...)
 		}
 
-		pluginFiles, err := generatePluginManifestGo(parser, cfg, manifestPath, manifestPkg, len(apis) > 1)
+		pluginFiles, err := generatePluginManifestGo(parser, cfg, len(apis) > 1)
 		if err != nil {
 			return nil, err
 		}

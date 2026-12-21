@@ -4,7 +4,6 @@ configJson: {
 	definitions: {
 		manifestSchemas: true
 		path:            "codegen/testing/golden_generated/manifest"
-		encoding:        "json"
 	}
 	codegen: {
 		goGenPath:    "codegen/testing/golden_generated/go/groupbygroup"
@@ -22,7 +21,6 @@ configYaml: {
 	definitions: {
 		manifestSchemas: true
 		path:            "codegen/testing/golden_generated/manifest"
-		encoding:        "yaml"
 	}
 	codegen: {
 		goGenPath:    "codegen/testing/golden_generated/go/groupbygroup"
@@ -57,7 +55,6 @@ configKind: {
 configIntegrationGen1: {
 	definitions: {
 		manifestSchemas: true
-		encoding:        "json"
 	}
 	codegen: {
 		goGenPath: "pkg/gen1"
@@ -73,7 +70,6 @@ configIntegrationGen1: {
 configIntegrationGen2: {
 	definitions: {
 		manifestSchemas: true
-		encoding:        "yaml"
 	}
 	codegen: {
 		goGenPath: "pkg/gen2"

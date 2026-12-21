@@ -135,3 +135,20 @@ func TestManifestCommandScripts(t *testing.T) {
 		require.Equal(t, raw, after)
 	}
 }
+
+func TestExplicitAppManifestExport(t *testing.T) {
+	dir := t.TempDir()
+	run := func(flags ...string) error {
+		cmd := newManifestCmd()
+		cmd.SetArgs(append([]string{"--plugin-dir", dir, "--export-app-manifest"}, flags...))
+		return cmd.Execute()
+	}
+	require.ErrorIs(t, run(), os.ErrNotExist)
+	raw := []byte(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-datasource","server":true,"apis":[{"group":"example.ext.grafana.app","versions":[{"name":"v1","served":true}]}]}}`)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.api.json"), raw, 0600))
+	require.Error(t, run("--update"))
+	require.Error(t, run("--app-manifest", "input.json"))
+	require.NoFileExists(t, filepath.Join(dir, "app-sdk-manifest.json"))
+	require.NoError(t, run())
+	require.FileExists(t, filepath.Join(dir, "app-sdk-manifest.json"))
+}

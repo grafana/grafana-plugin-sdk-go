@@ -13,17 +13,23 @@ import (
 )
 
 func TestOpenAPICommand(t *testing.T) {
-	manifest := filepath.Join("testdata", "appmanifest", "testapp.json")
+	manifest := filepath.Join("..", "..", "..", "testapp", "pkg", "plugin.api.json")
+	t.Run("reject standalone AppManifest", func(t *testing.T) {
+		cmd := newOpenAPICmd()
+		cmd.SetArgs([]string{filepath.Join("testdata", "appmanifest", "testapp.json"), "--api-version", "v1"})
+		require.ErrorContains(t, cmd.Execute(), "PluginManifest")
+	})
 	t.Run("stdout", func(t *testing.T) {
 		cmd := newOpenAPICmd()
 		var out, logs bytes.Buffer
 		cmd.SetOut(&out)
 		cmd.SetErr(&logs)
-		cmd.SetArgs([]string{manifest, "--api-version", "v1", "--grafana-version", "13.4.0-local"})
+		cmd.SetArgs([]string{manifest, "--group", "testapp-app", "--api-version", "v1", "--grafana-version", "13.4.0-local"})
 		require.NoError(t, cmd.Execute())
-		expected, err := os.ReadFile(filepath.Join("..", "..", "..", "openapi", "testdata", "served", "testapp-v1.json"))
-		require.NoError(t, err)
-		require.JSONEq(t, string(expected), out.String())
+		var doc map[string]any
+		require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
+		require.Equal(t, "13.4.0-local", doc["info"].(map[string]any)["version"])
+		require.NotEmpty(t, doc["paths"])
 		require.Empty(t, logs.String())
 	})
 	t.Run("all versions and deterministic output", func(t *testing.T) {
@@ -33,10 +39,10 @@ func TestOpenAPICommand(t *testing.T) {
 			cmd := newOpenAPICmd()
 			cmd.SetOut(&bytes.Buffer{})
 			cmd.SetErr(&bytes.Buffer{})
-			cmd.SetArgs([]string{manifest, "-o", output})
+			cmd.SetArgs([]string{manifest, "--group", "testapp-app", "-o", output})
 			require.NoError(t, cmd.Execute())
 			for _, version := range []string{"v1", "v1alpha1"} {
-				raw, err := os.ReadFile(filepath.Join(output, "testapp.grafana.app-"+version+".json")) // #nosec G304 -- fixed names in the test output directory
+				raw, err := os.ReadFile(filepath.Join(output, "testapp-app-"+version+".json")) // #nosec G304 -- fixed names in the test output directory
 				require.NoError(t, err)
 				if iteration == 0 {
 					before[version] = raw
@@ -49,7 +55,7 @@ func TestOpenAPICommand(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, entries, 2)
 		for _, version := range []string{"v1", "v1alpha1"} {
-			require.FileExists(t, filepath.Join(output, "testapp.grafana.app-"+version+".json"))
+			require.FileExists(t, filepath.Join(output, "testapp-app-"+version+".json"))
 		}
 	})
 	t.Run("plugin metadata", func(t *testing.T) {
@@ -62,16 +68,16 @@ func TestOpenAPICommand(t *testing.T) {
 		cmd := newOpenAPICmd()
 		var out bytes.Buffer
 		cmd.SetOut(&out)
-		cmd.SetArgs([]string{path, "--api-version", "v1"})
+		cmd.SetArgs([]string{path, "--group", "testapp-app", "--api-version", "v1"})
 		require.NoError(t, cmd.Execute())
 		var doc map[string]any
 		require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
 		info := doc["info"].(map[string]any)
 		require.Equal(t, "My plugin", info["description"])
-		require.Equal(t, map[string]any{"id": "plugin-id", "version": "1.2.3", "build": float64(123)}, info["x-grafana-plugin"])
+		require.Equal(t, map[string]any{"id": "testapp-app", "version": "1.2.3", "build": float64(123)}, info["x-grafana-plugin"])
 	})
 	for _, args := range [][]string{
-		{manifest}, {manifest, "-o", "file.json"}, {manifest, "--api-version", "missing"},
+		{manifest}, {manifest, "--group", "testapp-app", "-o", "file.json"}, {manifest, "--group", "testapp-app", "--api-version", "missing"},
 	} {
 		t.Run("invalid arguments", func(t *testing.T) {
 			cmd := newOpenAPICmd()

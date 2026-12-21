@@ -1,15 +1,13 @@
 package plugin
 
 import (
-	"fmt"
 	"io"
-	"strings"
 
-	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginjson"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/plugincompat"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 // DeriveManifestFromPluginJSON is a temporary migration helper for app plugins that
@@ -25,13 +23,11 @@ func DeriveManifestFromPluginJSON(r io.Reader, options ...ManifestLoadOption) (s
 		return sdkmanifest.PluginManifest{}, err
 	}
 	if opts.partial {
-		return derivePartialPluginJSON(r, opts)
+		return plugincompat.DerivePartial(r, func(group string, problem routes.Problem) {
+			opts.report(ManifestRouteProblem{Group: group, Problem: problem})
+		})
 	}
-	legacy, err := pluginjson.Read(r)
-	if err != nil {
-		return sdkmanifest.PluginManifest{}, err
-	}
-	return manifestFromPluginJSON(legacy)
+	return plugincompat.DeriveManifestFromPluginJSON(r)
 }
 
 // DeriveSettingsFromPluginJSON returns the settings group for an installed app.
@@ -39,83 +35,13 @@ func DeriveManifestFromPluginJSON(r io.Reader, options ...ManifestLoadOption) (s
 // resource and proxy paths from a legacy schema or app manifest. Each set of
 // supplied paths replaces the corresponding plugin.json defaults.
 func DeriveSettingsFromPluginJSON(r io.Reader, paths map[string]spec3.PathProps) (sdkmanifest.GroupDefinition, error) {
-	legacy, err := pluginjson.Read(r)
-	if err != nil {
-		return sdkmanifest.GroupDefinition{}, err
-	}
-	if problems := validation.IsDNS1123Label(legacy.ID); len(problems) != 0 {
-		return sdkmanifest.GroupDefinition{}, fmt.Errorf("invalid settings group %q: %s", legacy.ID, strings.Join(problems, "; "))
-	}
-	for path := range paths {
-		relative, ok := strings.CutPrefix(path, legacySettingsRoot+"/")
-		if !ok {
-			return sdkmanifest.GroupDefinition{}, fmt.Errorf("unsupported settings path %q", path)
-		}
-		subresource, _, _ := strings.Cut(relative, "/")
-		switch subresource {
-		case "resources":
-			legacy.Backend = false
-		case "proxy":
-			legacy.Routes = nil
-		default:
-			return sdkmanifest.GroupDefinition{}, fmt.Errorf("unsupported settings path %q", path)
-		}
-	}
-	return settingsFromPluginJSON(legacy, paths)
+	return plugincompat.DeriveSettingsFromPluginJSON(r, paths)
 }
 
-func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.PathProps) (sdkmanifest.GroupDefinition, error) {
-	if legacy.Type != "app" {
-		return sdkmanifest.GroupDefinition{}, fmt.Errorf("plugin.json conversion supports only app plugins, got %q", legacy.Type)
-	}
-	schema, err := sdkmanifest.RawSchemaFromMap(map[string]any{
-		"Settings": map[string]any{
-			"type": "object", "required": []string{"spec"},
-			"properties": map[string]any{"spec": map[string]any{"$ref": "#/components/schemas/spec"}},
-		},
-		"spec": map[string]any{"type": "object", "additionalProperties": true},
-	}, "Settings")
-	if err != nil {
-		return sdkmanifest.GroupDefinition{}, err
-	}
-	version := sdkmanifest.VersionDefinition{Name: "v0alpha1", Served: true}
-	defs := settingsDefinitions()
-	defs["Settings"].Versions[version.Name] = sdkmanifest.VersionedKindDefinition{
-		Schema:       schema,
-		Health:       &sdkmanifest.Health{Endpoint: new(true)},
-		SecureValues: []sdkmanifest.SecureValue{{Key: "*"}},
-	}
-
-	version.OpenAPI.Paths, err = legacyAppRoutes(legacy, paths)
-	if err != nil {
-		return sdkmanifest.GroupDefinition{}, err
-	}
-	return sdkmanifest.GroupDefinition{
-		Group: legacy.ID, Kinds: defs, PreferredVersion: version.Name, Versions: []sdkmanifest.VersionDefinition{version},
-	}, nil
-}
-
-func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkmanifest.PluginManifest, error) {
-	group, err := settingsFromPluginJSON(legacy, nil)
-	if err != nil {
-		return sdkmanifest.PluginManifest{}, err
-	}
-	manifest := sdkmanifest.PluginManifest{
-		ID: legacy.ID, Title: legacy.Name, Description: legacy.Info.Description, Version: legacy.Info.Version, Server: legacy.Backend,
-		APIs: []sdkmanifest.GroupDefinition{group},
-	}
-
-	if legacy.IAM != nil {
-		for _, permission := range legacy.IAM.Permissions {
-			manifest.Access.Permissions = append(manifest.Access.Permissions, sdkmanifest.Permission{Action: permission.Action, Scope: permission.Scope})
-		}
-	}
-	if err := manifest.Validate(); err != nil {
-		return sdkmanifest.PluginManifest{}, fmt.Errorf("plugin.json: %w", err)
-	}
-	return manifest, nil
-}
-
-func settingsDefinitions() map[string]sdkmanifest.KindDefinition {
-	return map[string]sdkmanifest.KindDefinition{"Settings": {Capabilities: sdkmanifest.KindCapabilities{Search: &sdkmanifest.Search{Endpoint: new(false), Trash: new(false)}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": {}}, Plural: "Settings", Resource: "app", FolderScoped: new(false), FixedNames: []string{"instance"}}}
+// ValidatePluginJSON checks that the manifest retains the app plugin identity,
+// IAM grants and routes declared in plugin.json. Additional APIs and routes are
+// allowed, provided they do not change how legacy requests are forwarded.
+// It does not modify the manifest or derive a replacement.
+func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
+	return plugincompat.ValidatePluginJSON(m, r)
 }

@@ -173,7 +173,7 @@ func scanProject(root string, guide string) (*project, error) {
 	}
 	if m, ok := findAppSDKManifest(root, p); ok {
 		add(path.Join(m.dir, "plugin.cue"), 1, "The `manifest` root in CUE",
-			"v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access.",
+			"v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access. Set `operatorState: true` on each kind that needs `status.operatorStates`.",
 			"#kinds-and-code-generation")
 	}
 	return p, nil

@@ -17,11 +17,6 @@ func TestCustomRouteRequest_QuerySchema(t *testing.T) {
 		assert.False(t, CustomRouteRequest{Parameters: []CustomRouteParam{{Name: "id", In: "path"}}}.QuerySchema().Exists())
 	})
 
-	t.Run("the deprecated query is the schema when there are no query parameters", func(t *testing.T) {
-		query := ctx.CompileString(`{q: string}`)
-		assert.Equal(t, query, CustomRouteRequest{Query: query}.QuerySchema())
-	})
-
 	t.Run("query parameters are the fields, optional unless required", func(t *testing.T) {
 		schema := CustomRouteRequest{Parameters: []CustomRouteParam{
 			{Name: "q", In: "query", Required: new(true)},
@@ -65,8 +60,6 @@ func TestValidateRouteParams(t *testing.T) {
 		{name: "a name only in the path", path: "/x/{id}", request: CustomRouteRequest{Parameters: []CustomRouteParam{{Name: "id", In: "query"}}}},
 		{name: "twice", path: "/x", request: CustomRouteRequest{Parameters: []CustomRouteParam{{Name: "a", In: "header"}, {Name: "a", In: "header"}}}, err: `header parameter "a" is declared twice`},
 		{name: "in other places", path: "/x", request: CustomRouteRequest{Parameters: []CustomRouteParam{{Name: "a", In: "header"}, {Name: "a", In: "cookie"}}}},
-		{name: "query in two places", path: "/x", request: CustomRouteRequest{Query: ctx.CompileString(`{a: string}`), Parameters: []CustomRouteParam{{Name: "b", In: "query"}}}, err: "deprecated query"},
-		{name: "a deprecated query alone", path: "/x", request: CustomRouteRequest{Query: ctx.CompileString(`{a: string}`)}},
 		{name: "an example of the schema's type", path: "/x", request: CustomRouteRequest{Parameters: []CustomRouteParam{{Name: "n", In: "query", Schema: ctx.CompileString(`int`), Example: int64(3)}}}},
 		{name: "an example that is not", path: "/x", request: CustomRouteRequest{Parameters: []CustomRouteParam{{Name: "n", In: "query", Schema: ctx.CompileString(`int`), Example: "three"}}}, err: "does not satisfy its schema"},
 		{name: "an example of a string", path: "/x", request: CustomRouteRequest{Parameters: []CustomRouteParam{{Name: "n", In: "header", Example: "abc"}}}},

@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 )
 
 func Test_getExecutableNameForPlugin(t *testing.T) {
@@ -387,15 +389,19 @@ func createPluginJSON(t *testing.T, pluginDir string, executable string) {
 	require.NoError(t, err)
 }
 
-func TestBuildPreparesPluginAPIManifest(t *testing.T) {
+func TestBuildValidatesPluginAPIManifest(t *testing.T) {
 	dir := t.TempDir()
 	legacy := []byte(`{"id":"example-app","type":"app","name":"Example","backend":true,"executable":"gpx_example"}`)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), legacy, 0600))
 	cfg := newBuildConfig("linux", "amd64")
 	cfg.PluginJSONPath = dir
 	_, _, err := getBuildBackendCmdInfo(cfg)
-	require.NoError(t, err)
+	require.ErrorContains(t, err, "plugin.api.json")
 	target := filepath.Join(dir, "plugin.api.json")
+	require.NoFileExists(t, target)
+	require.NoError(t, manifest.Ensure(dir))
+	_, _, err = getBuildBackendCmdInfo(cfg)
+	require.NoError(t, err)
 	require.FileExists(t, target)
 	require.NoError(t, os.WriteFile(target, []byte("invalid manifest"), 0600))
 	_, _, err = getBuildBackendCmdInfo(cfg)

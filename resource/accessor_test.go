@@ -66,8 +66,8 @@ func TestAccessor_GeneratedKind(t *testing.T) {
 	assert.Equal(t, obj.Spec, spec)
 
 	status, err := m.GetStatus()
-	require.NoError(t, err)
-	assert.Equal(t, obj.Status, status)
+	require.Error(t, err)
+	assert.Nil(t, status)
 
 	newSpec := obj.Spec
 	newSpec.Id = "renamed"

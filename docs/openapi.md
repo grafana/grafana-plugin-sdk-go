@@ -1,11 +1,11 @@
 # Generate the served OpenAPI document
 
 `grafana-plugin-sdk write-openapi` renders a plugin's complete OpenAPI v3 document
-from its generated AppManifest. It needs neither a running Grafana server nor a
+from its generated PluginManifest. It needs neither a running Grafana server nor a
 plugin backend. Run it after `grafana-plugin-sdk generate`.
 
 ```sh
-grafana-plugin-sdk write-openapi ./dist/app-manifest.json \
+grafana-plugin-sdk write-openapi ./dist/plugin.api.json --group testapp-app \
   --api-version v1 -o ./openapi/app-v1.json
 ```
 
@@ -13,9 +13,9 @@ Without `--api-version`, `-o` names a directory. The command writes one
 `<group>-<version>.json` file for each served version. With `--api-version`, omit
 `-o` to write JSON to stdout. Diagnostics go to stderr.
 
-The command accepts AppManifest v1alpha2 JSON. A `plugin.json` beside it supplies
-the plugin ID, description, version and build timestamp. Without it, the plugin
-ID defaults to the manifest's `appName`. `--plugin-id` overrides that ID.
+Pass `--group` when the PluginManifest declares multiple groups. A `plugin.json`
+beside the document supplies the description, version and build timestamp.
+`--plugin-id` overrides the ID from the PluginManifest.
 `--grafana-version` fills `info.version`; it is a label, not a selector for a
 different API contract.
 
@@ -91,7 +91,7 @@ It accepts the same fields as `plugin.json` proxy routes: `url`, `urlParams`,
 The route supplies `path` and the HTTP method. Templates such as
 `{{.JsonData.endpoint}}` and `{{.SecureJsonData.token}}` remain in the manifest
 for Grafana Router to evaluate. The full configuration stays in the generated
-AppManifest; only the published OpenAPI omits the upstream extension.
+PluginManifest. The published OpenAPI omits the upstream extension.
 
 Other kinds in the same version keep their ordinary resource APIs.
 A kind named `Settings` with another resource name is an ordinary resource.
