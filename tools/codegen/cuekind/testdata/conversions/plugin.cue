@@ -75,8 +75,7 @@ plugin: {
 		}
 		// The discarded token cannot be recovered on downgrade.
 		source: v2: target: v1: {
-			engine: "risor"
-			script: "object"
+			engine: "noop"
 		}
 	}
 }

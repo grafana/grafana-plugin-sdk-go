@@ -90,6 +90,7 @@ func TestInvalidPluginConversions(t *testing.T) {
 		{"unknown target", "target: v2:", "target: v9:", "concrete target"},
 		{"self", "target: v2:", "target: v1:", "invalid conversion"},
 		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "plugin.conversions"},
+		{"noop with script", `"risor"`, `"noop"`, "forbids script"},
 		{"plugin with script", `"risor"`, `"plugin"`, "script"},
 		{"engine", `"risor"`, `"other"`, "unsupported engine"},
 		{"missing engine", `engine: "risor"`, "", "engine"},
