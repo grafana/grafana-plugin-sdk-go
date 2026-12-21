@@ -455,7 +455,8 @@ Remove the kind-level `conversion` flag. For `true`, declare
 `plugin: conversions: "my-app": Widget: default: engine: "plugin"` once for
 the group and kind. Register the handler on `RunOpts.Handlers.Conversion`.
 A [Risor rule](../specs/router-conversions.md) can handle an individual
-version pair locally. Legacy JSON import promotes a true flag to a plugin
+version pair locally. Generation requires a path in both directions between
+all concrete versions of a kind. Use `engine: "noop"` to change only the version. Legacy JSON import promotes a true flag to a plugin
 default. Export requires a plugin default for any kind with conversion rules.
 
 Legacy AppManifest wire types remain in app-sdk. Use

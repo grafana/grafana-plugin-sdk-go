@@ -35,6 +35,8 @@ newest changes are first. When the next alpha is tagged, the list starts again f
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| Multi-version kinds with missing conversion paths | Generation fails for uncovered directions. Declare direct rules, chains or a plugin default. Use `engine: "noop"` to change only the version. | `23b3a3df` |
+| Version pairs without an exact conversion rule | The converter now follows the shortest declared chain toward the target before using a plugin default or automatic conversion. Declare an exact rule to override a chain. Scripts now work without OpenAPI definitions. Use `conversiontest` to verify field types and round trips. | `ca79b14c` |
 | `GroupDefinition.Kinds`, `ManifestVersion.Kinds`, `ManifestKind` and `ManifestKindVersion` | Regenerate manifests. Both maps use kind names as keys. Move shared properties to `app.KindDefinition`. Use `group.ResolveKinds(version)` for a joined view and pass `routes.Options{Kinds: group.Kinds}` to `routes.Parse`. | `6b2e78b1` |
 | Kind `conversion` flag, `ManifestVersionKind.Conversion` and `ManifestKind.Conversion` | Remove the flag and regenerate. For `true`, declare `plugin: conversions: "my-app": Widget: default: engine: "plugin"` once per kind. Version pairs use `source` and `target` in CUE and JSON, and `Source` and `Target` in Go. Generated JSON puts shared fields and conversions in `spec.kinds`. In Go, use [KindDefinition.Conversions](../specs/router-conversions.md) on `GroupDefinition.Kinds`. | `6b2e78b1` |
 | Generated `LocalPluginManifest()` | Regenerate `plugin_manifest_gen.go` and change callers to `manifestdata.PluginManifest()`. The return type remains `app.PluginManifest`. | `35aa5919` |

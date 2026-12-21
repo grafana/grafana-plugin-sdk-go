@@ -598,6 +598,11 @@ var appManifestData = sdkapp.GroupDefinition{
 					},
 				},
 			},
+			Conversions: []sdkapp.ObjectConversion{
+				{
+					Engine: "plugin",
+				},
+			},
 		},
 		"TestKind2": {
 			Plural:     "TestKind2s",

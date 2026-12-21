@@ -290,15 +290,14 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 		if !ok {
 			return nil, fmt.Errorf("unknown source kind %s/%s", manifest.Group, name)
 		}
-		for _, rule := range conversions {
-			if rule.Engine == "risor" && !includeSchemas {
-				return nil, fmt.Errorf("group %s Risor conversions require definitions.manifestSchemas: true", manifest.Group)
-			}
-		}
 		d.Conversions = conversions
 		manifest.Kinds[name] = d
 	}
-	if _, err := conversion.New(manifest, nil); err != nil {
+	converter, err := conversion.New(manifest, nil)
+	if err == nil {
+		err = converter.ValidateCoverage()
+	}
+	if err != nil {
 		return nil, fmt.Errorf("group %s: %w", manifest.Group, err)
 	}
 	return &manifest, sdkroutes.Validate(&manifest, sdkroutes.Options{})

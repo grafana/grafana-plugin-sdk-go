@@ -72,7 +72,7 @@ func conversionChange(parents []string, value *ast.BasicLit, line int) (cueChang
 	if value == nil || (value.Value != "true" && value.Value != "false") || slices.Contains(parents, "schema") || slices.Contains(parents, "config") {
 		return cueChange{}, false
 	}
-	note := "Remove the kind's conversion flag."
+	note := "Remove the kind's conversion flag. Multi-version kinds require conversion paths in both directions."
 	if value.Value == "true" {
 		note += " Declare `plugin: conversions: \"my-app\": Widget: default: engine: \"plugin\"` once for the kind."
 	}

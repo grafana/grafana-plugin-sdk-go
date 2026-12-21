@@ -12,6 +12,10 @@ import (
 var accessPlugin = `plugin: {
  id: "sample-app"
  server: false
+ conversions: "one.ext.grafana.app": Widget: {
+  source: v1: target: v2: {engine:"noop"}
+  source: v2: target: v1: {engine:"noop"}
+ }
  apis: {
   "one.ext.grafana.app": {
    v1: kinds: [{kind: "Widget", schema: spec: title: string}]

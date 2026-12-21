@@ -50,6 +50,11 @@ var appManifestData = sdkapp.GroupDefinition{
 			Plural:     "CustomKinds",
 			Resource:   "customkinds",
 			Namespaced: true,
+			Conversions: []sdkapp.ObjectConversion{
+				{
+					Engine: "plugin",
+				},
+			},
 		},
 	},
 }

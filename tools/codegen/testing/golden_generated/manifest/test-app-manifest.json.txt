@@ -1747,7 +1747,12 @@
                             "UPDATE"
                         ]
                     }
-                }
+                },
+                "conversions": [
+                    {
+                        "engine": "plugin"
+                    }
+                ]
             },
             "TestKind2": {
                 "plural": "TestKind2s",

@@ -29,6 +29,13 @@ var conversionPlugin = `plugin: {
    {...object, spec: {...rest, displayName: title}}
    """
  }
+ conversions: "one.ext.grafana.app": Widget: source: v2: target: v1: {
+  engine: "risor"
+  script: """
+   const {displayName, ...rest} = object.spec;
+   {...object, spec: {...rest, title: displayName}}
+   """
+ }
 }`
 
 func TestPluginConversions(t *testing.T) {
@@ -40,7 +47,7 @@ func TestPluginConversions(t *testing.T) {
 	require.Less(t, bytes.Index(raw, []byte(`"versions":`)), bytes.Index(raw, []byte(`"conversions":`)))
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, manifest.APIs[0].Kinds["Widget"].Conversions, 1)
+	require.Len(t, manifest.APIs[0].Kinds["Widget"].Conversions, 2)
 	rule := manifest.APIs[0].Kinds["Widget"].Conversions[0]
 	require.Contains(t, manifest.APIs[0].Kinds, "Widget")
 	require.Equal(t, "v1", rule.Source)
@@ -50,7 +57,28 @@ func TestPluginConversions(t *testing.T) {
 	require.Equal(t, "const {title, ...rest} = object.spec;\n{...object, spec: {...rest, displayName: title}}", rule.Script)
 	require.Empty(t, manifest.APIs[1].Kinds["Settings"].Conversions)
 	_, err = p.PluginManifestJSON("plugin", false)
-	require.ErrorContains(t, err, "manifestSchemas")
+	require.NoError(t, err)
+}
+
+func TestGenerationRequiresConversionPaths(t *testing.T) {
+	withoutRules, _, _ := strings.Cut(conversionPlugin, " conversions:")
+	forwardOnly, _, _ := strings.Cut(conversionPlugin, ` conversions: "one.ext.grafana.app": Widget: source: v2:`)
+	for _, tc := range []struct{ name, source, missing string }{
+		{"no rules", withoutRules + "}", "Widget v1 to v2, Widget v2 to v1"},
+		{"missing reverse", forwardOnly + "}", "Widget v2 to v1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := pluginParser(t, tc.source)
+			want := "group one.ext.grafana.app: missing conversion paths: " + tc.missing
+			_, err := p.PluginManifestParser().Parse()
+			require.ErrorContains(t, err, want)
+			// The rewrite alias v3 has no independent stored objects.
+			require.NotContains(t, err.Error(), "Widget v3")
+			raw, err := p.PluginManifestJSON("plugin", false)
+			require.ErrorContains(t, err, want)
+			require.Empty(t, raw)
+		})
+	}
 }
 
 func TestInvalidPluginConversions(t *testing.T) {
@@ -62,11 +90,12 @@ func TestInvalidPluginConversions(t *testing.T) {
 		{"unknown target", "target: v2:", "target: v9:", "concrete target"},
 		{"self", "target: v2:", "target: v1:", "invalid conversion"},
 		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "plugin.conversions"},
+		{"noop with script", `"risor"`, `"noop"`, "forbids script"},
 		{"plugin with script", `"risor"`, `"plugin"`, "script"},
 		{"engine", `"risor"`, `"other"`, "unsupported engine"},
 		{"missing engine", `engine: "risor"`, "", "engine"},
 		{"syntax", "const {title", "const {{{title", "Widget v1 to v2"},
-		{"schema", "displayName: title", "displayName: 42", "Widget v1 to v2"},
+		{"non-object", "{...object, spec: {...rest, displayName: title}}", "42", "Widget v1 to v2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := pluginParser(t, strings.Replace(conversionPlugin, tc.old, tc.newValue, 1))

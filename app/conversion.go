@@ -8,7 +8,7 @@ import (
 )
 
 // ObjectConversion selects an engine for two versions of the enclosing kind. Omit Source and Target
-// together for the plugin default. An exact version pair takes precedence.
+// together for the plugin default. An exact pair takes precedence over a chain, then the default.
 type ObjectConversion struct {
 	Source      string `json:"source,omitempty" yaml:"source,omitempty"`
 	Target      string `json:"target,omitempty" yaml:"target,omitempty"`
@@ -70,9 +70,12 @@ func (d KindDefinition) validateConversions(group, name string, versions map[str
 			return fmt.Errorf("conversion %s %s to %s requires a concrete target", name, r.Source, r.Target)
 		}
 		switch r.Engine {
-		case "plugin":
+		case "plugin", "noop":
+			if r.Engine == "noop" && r.Source == "" {
+				return fmt.Errorf("noop conversion %s requires source and target", name)
+			}
 			if r.Script != "" {
-				return fmt.Errorf("plugin conversion %s forbids script", name)
+				return fmt.Errorf("%s conversion %s forbids script", r.Engine, name)
 			}
 		case "risor":
 			if r.Source == "" || strings.TrimSpace(r.Script) == "" {

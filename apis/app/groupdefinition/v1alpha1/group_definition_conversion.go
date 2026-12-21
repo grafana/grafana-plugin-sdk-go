@@ -36,8 +36,8 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 			if (rule.Source == nil) != (rule.Target == nil) || (rule.Source != nil && (*rule.Source == "" || *rule.Target == "")) {
 				return sdkapp.GroupDefinition{}, fmt.Errorf("conversion %s requires both source and target or neither", name)
 			}
-			if rule.Engine == "plugin" && rule.Script != nil {
-				return sdkapp.GroupDefinition{}, fmt.Errorf("plugin conversion %s forbids script", name)
+			if (rule.Engine == "plugin" || rule.Engine == "noop") && rule.Script != nil {
+				return sdkapp.GroupDefinition{}, fmt.Errorf("%s conversion %s forbids script", rule.Engine, name)
 			}
 			d.Conversions = append(d.Conversions, sdkapp.ObjectConversion{Source: stringValue(rule.Source), Target: stringValue(rule.Target), Engine: rule.Engine, Description: stringValue(rule.Description), Script: stringValue(rule.Script)})
 		}

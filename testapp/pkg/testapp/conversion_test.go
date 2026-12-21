@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion/conversiontest"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/plugintest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
@@ -24,6 +26,24 @@ func widgetConversions(tb testing.TB) *conversion.Converter {
 	c, err := conversion.New(group, nil)
 	require.NoError(tb, err)
 	return c
+}
+
+func TestWidgetRoundTrip(t *testing.T) {
+	c := widgetConversions(t)
+	widget := func(version string, size any) map[string]any {
+		return map[string]any{
+			"apiVersion": version, "kind": "Widget",
+			"metadata": map[string]any{"name": "gizmo"},
+			"spec":     map[string]any{"title": "Gizmo", "size": size},
+		}
+	}
+	medium := widget(v1.GroupVersion.String(), "medium")
+	fifty := widget(alpha.GroupVersion.String(), int64(50))
+	conversiontest.RoundTrip(t, c, fifty, medium)
+
+	// Size classes lose precision. Explicitly check the representative size.
+	fortyTwo := widget(alpha.GroupVersion.String(), int64(42))
+	conversiontest.Check(t, c, fortyTwo, medium, fifty)
 }
 
 func TestWidgetConversions(t *testing.T) {
@@ -52,7 +72,7 @@ func TestWidgetConversions(t *testing.T) {
 }
 
 // BenchmarkWidgetConversion includes decoding stored objects on every path.
-// All paths also decode the objects returned by one call per batch.
+// Only paths returning JSON need to decode the results.
 func BenchmarkWidgetConversion(b *testing.B) {
 	config := newConfig(b)
 	handler := config.Handlers.Conversion
@@ -64,15 +84,26 @@ func BenchmarkWidgetConversion(b *testing.B) {
 			Target:  pluginproto.GroupVersionKind_builder{Group: new(v1.APIGroup), Kind: new("Widget"), Version: new("v1")}.Build(),
 			Objects: slices.Repeat([][]byte{raw}, n),
 		}.Build()
-		for _, mode := range []string{"local", "direct", "grpc"} {
+		for _, mode := range []string{"unstructured", "local", "direct", "grpc"} {
 			b.Run(fmt.Sprintf("%s/%d", mode, n), func(b *testing.B) {
 				ctx := b.Context()
 				for b.Loop() {
-					objects := make([]map[string]any, n)
+					objects := make([]unstructured.Unstructured, n)
 					for i, data := range req.GetObjects() {
 						if err := json.Unmarshal(data, &objects[i]); err != nil {
 							b.Fatal(err)
 						}
+					}
+					if mode == "unstructured" {
+						for i := range objects {
+							dst, _, err := convert.Convert(ctx, objects[i].Object, "v1")
+							if err != nil {
+								b.Fatal(err)
+							}
+							dst["metadata"] = objects[i].Object["metadata"]
+							objects[i].Object = dst
+						}
+						continue
 					}
 					var rsp *pluginproto.ConvertObjectsResponse
 					var err error
@@ -88,11 +119,11 @@ func BenchmarkWidgetConversion(b *testing.B) {
 						b.Fatal(err, rsp.GetError())
 					}
 					for i, item := range rsp.GetConverted() {
-						var dst map[string]any
+						var dst unstructured.Unstructured
 						if err := json.Unmarshal(item.GetRaw(), &dst); err != nil {
 							b.Fatal(err)
 						}
-						dst["metadata"] = objects[i]["metadata"]
+						dst.Object["metadata"] = objects[i].Object["metadata"]
 						objects[i] = dst
 					}
 				}
