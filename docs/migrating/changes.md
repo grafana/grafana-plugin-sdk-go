@@ -37,7 +37,7 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 | Before | Now | Commit |
 | --- | --- | --- |
 | Custom routes with Go names that hide client methods or embedded fields | Give the route a distinct `operationId` and regenerate. For example, use `describeWidget` instead of `get` on a kind client. | `46f10628` |
-| `backend.StatusResult` | Use `pluginproto.StatusResult` and `resource.StatusResult(err)` or `resource.StatusError(result)`. Handler failures now carry their source in gRPC status details. An admission handler returning `Unimplemented` reports a failure. Only a missing service defaults to allow. | pending |
+| `backend.StatusResult` | Use `pluginproto.StatusResult` and `resource.StatusResult(err)` or `resource.StatusError(result)`. Handler failures now carry their source in gRPC status details. An admission handler returning `Unimplemented` reports a failure. Only a missing service defaults to allow. | `5e734667` |
 | `plugin.LoadPluginManifest`, `ReadPluginManifest` and `WritePluginManifest` | Import `manifest/manifestio` and use `manifestio.Load(path)`, `Read(reader)` and `Write(writer, manifest)`. Move load options to `manifestio` and use `Option` and `RouteProblem`. | `d65dd1a7` |
 | `plugin.DeriveManifestFromPluginJSON`, `DeriveSettingsFromPluginJSON` and `ValidatePluginJSON` | Use `manifestio.FromPluginJSON`, `SettingsFromPluginJSON` and `ValidatePluginJSON`. | `d65dd1a7` |
 | `resource.Schema`, `SimpleSchema`, `NewSimpleSchema`, schema options and generated `WidgetSchema()` | Regenerate kinds. Use `WidgetKind()` or construct `resource.Kind` with explicit `Group`, `Version`, `Kind`, `Resource`, `NewObject` and `NewList`. OpenAPI schemas remain in `group.Kinds["Widget"].Versions["v1"].Schema`. | `f36f1bd6` |
