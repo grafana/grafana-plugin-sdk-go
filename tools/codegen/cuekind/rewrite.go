@@ -26,7 +26,7 @@ func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, err
 		version := fields.Value()
 		rewrite := version.LookupPath(cue.MakePath(cue.Str("rewrite")))
 		if !rewrite.Exists() {
-			if err := checkFields(version, "codegen", "openapi", "routes", "served", "importOpenAPIFile", "kinds", "preferred"); err != nil {
+			if err := checkFields(version, "codegen", "openapi", "routes", "served", "importOpenAPIFile", "goRestful", "kinds", "preferred"); err != nil {
 				return cue.Value{}, nil, err
 			}
 			if version.LookupPath(cue.MakePath(cue.Str("kinds"))).Exists() {

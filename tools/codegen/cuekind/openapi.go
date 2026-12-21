@@ -35,35 +35,12 @@ func (p *Parser) loadManifestOpenAPI(manifest *codegen.GroupDefinition) error {
 			}
 			version.ImportedRoutes = routes
 		}
-		name := version.ImportOpenAPIFile
-		if p.files == nil {
-			if name != "" {
-				return fmt.Errorf("version %s: importOpenAPIFile requires a filesystem; use LoadCue", version.Name)
-			}
-			continue
-		}
-		if name == "" {
-			for _, ext := range []string{"json", "yaml", "yml"} {
-				candidate := "openapi." + version.Name + "." + ext
-				_, err := fs.Stat(p.files, candidate)
-				if errors.Is(err, fs.ErrNotExist) {
-					continue
-				}
-				if err != nil {
-					return fmt.Errorf("OpenAPI %s: %w", candidate, err)
-				}
-				if name != "" {
-					return fmt.Errorf("version %s: multiple OpenAPI files found (%s, %s); set importOpenAPIFile explicitly", version.Name, name, candidate)
-				}
-				name = candidate
-			}
-		}
-		if name == "" {
-			continue
-		}
-		data, err := fs.ReadFile(p.files, name)
+		name, data, err := p.externalOpenAPI(manifest.FullGroup, version)
 		if err != nil {
-			return fmt.Errorf("OpenAPI %s: %w", name, err)
+			return err
+		}
+		if name == "" {
+			continue
 		}
 		routes, err := parseOpenAPIRoutes(data, manifest.FullGroup, version.Name)
 		if err != nil {
@@ -85,6 +62,54 @@ func (p *Parser) loadManifestOpenAPI(manifest *codegen.GroupDefinition) error {
 		}
 	}
 	return nil
+}
+
+// externalOpenAPI reads one explicit provider or the conventional file for this version.
+func (p *Parser) externalOpenAPI(group string, version *codegen.Version) (string, []byte, error) {
+	name := version.ImportOpenAPIFile
+	if pkg := version.GoRestful; pkg != "" {
+		if name != "" {
+			return "", nil, fmt.Errorf("version %s: choose goRestful or importOpenAPIFile", version.Name)
+		}
+		if p.GoRestful == nil {
+			return "", nil, fmt.Errorf("version %s: goRestful requires a Go service loader", version.Name)
+		}
+		data, err := p.GoRestful(pkg, group, version.Name)
+		if err != nil {
+			return "", nil, fmt.Errorf("goRestful %s (%s/%s): %w", pkg, group, version.Name, err)
+		}
+		return pkg, data, nil
+	}
+	if p.files == nil {
+		if name != "" {
+			return "", nil, fmt.Errorf("version %s: importOpenAPIFile requires a filesystem; use LoadCue", version.Name)
+		}
+		return "", nil, nil
+	}
+	if name == "" {
+		for _, ext := range []string{"json", "yaml", "yml"} {
+			candidate := "openapi." + version.Name + "." + ext
+			_, err := fs.Stat(p.files, candidate)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return "", nil, fmt.Errorf("OpenAPI %s: %w", candidate, err)
+			}
+			if name != "" {
+				return "", nil, fmt.Errorf("version %s: multiple OpenAPI files found (%s, %s); set importOpenAPIFile explicitly", version.Name, name, candidate)
+			}
+			name = candidate
+		}
+	}
+	if name == "" {
+		return "", nil, nil
+	}
+	data, err := fs.ReadFile(p.files, name)
+	if err != nil {
+		return "", nil, fmt.Errorf("OpenAPI %s: %w", name, err)
+	}
+	return name, data, nil
 }
 
 func parseOpenAPIRoutes(data []byte, group, version string) (codegen.ScopedRoutes, error) {

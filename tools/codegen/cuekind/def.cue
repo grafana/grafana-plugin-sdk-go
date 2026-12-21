@@ -39,7 +39,7 @@ _kubeObjectMetadata: {
 	typesOnly: bool | *false
 	// Whether to generate go code.
 	// Set this to false for frontend-only apps which have no go module: when false, no go files
-	// are generated, and neither a go.mod nor the `go` binary is required to run codegen.
+	// are generated. A goRestful provider still requires a Go module and the Go toolchain.
 	// TypeScript and PluginManifest JSON generation are unaffected.
 	goEnabled: bool | *true
 	// Generate TypeScript resource types. RTK clients are enabled independently per version.
@@ -494,8 +494,10 @@ Kind: S={
 Version: S={
 	name: string
 	// importOpenAPIFile optionally names a saved OpenAPI 3.0 document relative to the CUE source directory.
-	// Its routes and schemas are included in manifests only; OpenAPI takes precedence over CUE.
+	// Its routes and schemas contribute to the manifest. Duplicate operations fail generation.
 	importOpenAPIFile?: string & !=""
+	// Local Go package exporting WebServices() []*restful.WebService.
+	goRestful?: string & =~"^\\./.+"
 	// Inline OpenAPI paths and components, relative to the version root.
 	openapi?: {paths: [string]: _, components?: [string]: _}
 	// served dictates whether this version is served by the apiserver

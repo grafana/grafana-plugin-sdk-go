@@ -1,0 +1,54 @@
+package restfulgen
+
+import (
+	"encoding/json/v2"
+	"testing"
+
+	"github.com/emicklei/go-restful/v3"
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/restfulgen/testdata/provider"
+)
+
+func TestLoader(t *testing.T) {
+	t.Setenv("GOWORK", "off")
+	load := Loader(t.Context())
+	raw, err := load("./testdata/provider", "sample.ext.grafana.app", "v1")
+	require.NoError(t, err)
+	var doc struct {
+		OpenAPI string `json:"openapi"`
+		Paths   map[string]map[string]struct {
+			ID   string `json:"operationId"`
+			Body struct {
+				Content map[string]any `json:"content"`
+			} `json:"requestBody"`
+		} `json:"paths"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	require.Contains(t, doc.OpenAPI, "3.0.")
+	require.Equal(t, "getInfo", doc.Paths["/apis/sample.ext.grafana.app/v1/namespaces/{namespace}/info"]["get"].ID)
+	require.Contains(t, string(raw), "#/components/schemas/provider.Reply")
+	require.Contains(t, string(raw), `"detail"`)
+	require.Contains(t, doc.Paths["/apis/sample.ext.grafana.app/v1/watching"]["post"].Body.Content, "application/x-www-form-urlencoded")
+	for _, path := range []string{"example.com/remote", "./../other", "./...", "-exec"} {
+		_, err := load(path, "sample.ext.grafana.app", "v1")
+		require.ErrorContains(t, err, "local Go package")
+	}
+}
+
+func TestInvalidServices(t *testing.T) {
+	ws := provider.WebServices()[0]
+	_, err := OpenAPI("other.ext.grafana.app", "v1", ws)
+	require.ErrorContains(t, err, "must start with")
+	for _, tc := range []struct {
+		services []*restful.WebService
+		want     string
+	}{
+		{nil, "no routes"},
+		{[]*restful.WebService{nil}, "nil WebService"},
+		{[]*restful.WebService{ws, ws}, "duplicate route"},
+	} {
+		_, err := OpenAPI("sample.ext.grafana.app", "v1", tc.services...)
+		require.ErrorContains(t, err, tc.want)
+	}
+}

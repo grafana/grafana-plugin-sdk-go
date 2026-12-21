@@ -21,8 +21,7 @@ func rtkTestApp(t *testing.T) (*cuekind.Parser, *config.Config) {
 	require.NoError(t, err)
 	cfg, err := config.Load(source, "")
 	require.NoError(t, err)
-	parser, err := cuekind.NewParser(source)
-	require.NoError(t, err)
+	parser := testAppParser(t, source)
 	cfg.Codegen.GoEnabled = false
 	cfg.Definitions.GenManifest = false
 	return parser, cfg
@@ -63,7 +62,7 @@ func TestGenerateRTKClient(t *testing.T) {
 const assert = require('node:assert/strict');
 exports.generateEndpoints = async (options) => {
   const { paths, components: { schemas } } = require(options.schemaFile);
-  if (!schemas.WidgetPreset) {
+  if (!schemas?.WidgetPreset) {
     return 'export const generatedAPI = api;';
   }
   assert(schemas.Widget);
@@ -95,6 +94,9 @@ exports.generateEndpoints = async (options) => {
 		require.NoError(t, err)
 		key := filepath.ToSlash(dir)
 		clients[key] = append(clients[key], filepath.Base(f.RelativePath))
+		if key == "testapp.ext.grafana.app/v1alpha1" && filepath.Base(f.RelativePath) == "openapi.json" {
+			require.Contains(t, string(f.Data), "greetPerson")
+		}
 		if key != "testapp-app/v1" {
 			continue
 		}

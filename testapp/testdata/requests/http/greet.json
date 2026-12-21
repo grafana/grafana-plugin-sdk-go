@@ -1,0 +1,4 @@
+{
+  "method": "GET",
+  "path": "/apis/testapp.ext.grafana.app/v1alpha1/greet/Alice"
+}

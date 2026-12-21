@@ -36,7 +36,7 @@ folder for each kind of request. Each section starts with its folder's `default`
 | Folder | Files |
 | --- | --- |
 | `token/` | `default`, an admin; `you`, with your `$USER` as the username; `other-tenant`, in namespace `stacks-2` |
-| `http/` | `default`, the settings' health; `invalid-settings`, the health of `instance~invalid`; `datasource-health`; `query`, one wave, scaled by the data source's settings; `slow-and-failing`, three queries whose chunks interleave, one failing and one invalid; `hello`, to `$USER`; `hello-v0alpha1`, through the rewrite version; `echo-secret`, which sends `$TESTAPP_API_KEY`; `describe-widget` and `describe-converted-widget`, routes on widgets; `settings-route`; `list-widgets`; `widget-v1alpha1`, a widget read at another version |
+| `http/` | `default`, the settings' health; `invalid-settings`, the health of `instance~invalid`; `datasource-health`; `query`, one wave, scaled by the data source's settings; `slow-and-failing`, three queries whose chunks interleave, one failing and one invalid; `hello`, to `$USER`; `greet`, the go-restful route; `hello-v0alpha1`, through the rewrite version; `echo-secret`, which sends `$TESTAPP_API_KEY`; `describe-widget` and `describe-converted-widget`, routes on widgets; `settings-route`; `list-widgets`; `widget-v1alpha1`, a widget read at another version |
 | `admission/` | `default`, a create that mutation changes; `invalid-widget`, which validation rejects; `update-widget` |
 | `conversion/` | `default`, from v1alpha1 to v1, and `v1-to-v1alpha1` |
 
@@ -79,6 +79,7 @@ to fetch `/apis/testapp-app/v1/widgetpresets/compact` without a namespace.
 | Validation | [admission.go](pkg/testapp/admission.go) | Rejects a `v1` widget without a title or with more than five tags. |
 | Managed route on a kind | [app.go](pkg/testapp/app.go), [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` uses a cached, decoded widget revision. |
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
+| Go-first route | [greeting/routes.go](pkg/greeting/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/greet/Alice` uses the same go-restful service at generation time and runtime. [plugin.cue](kinds/plugin.cue) selects the package with `goRestful`. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.ext.grafana.app/v1alpha1/echo` returns the message in the body. |
 | Settings | [settings.go](pkg/testapp/settings.go) | The app's settings object has its values directly in `spec`, as [settings.cue](kinds/settings.cue) declares: `endpoint`, which is required, and `retries`, 0 or more; a health check checks them. A data source's settings are its `spec.jsonData`, which a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
 | Outbound HTTP | [settings.go](pkg/testapp/settings.go) | Set a data source's `spec.jsonData.url` to GET an upstream during a health check. `httpsettings.Options` configures the client from the resource, including basic auth, TLS and custom headers from its decrypted secure values. The integration test uses a local HTTP server. |

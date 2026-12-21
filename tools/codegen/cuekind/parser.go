@@ -15,6 +15,8 @@ import (
 const DefaultManifestSelector = "plugin"
 
 type Parser struct {
+	// GoRestful supplies OpenAPI for a local Go package. Parsing alone never runs Go code.
+	GoRestful         func(pkg, group, version string) ([]byte, error)
 	root              cue.Value
 	manifestDef       cue.Value
 	pluginManifestDef cue.Value

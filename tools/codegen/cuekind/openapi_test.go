@@ -454,3 +454,25 @@ manifest: {
 		assert.Equal(t, "header", route.Put.Parameters[1].In)
 	}
 }
+
+func TestGoRestfulSource(t *testing.T) {
+	v := &codegen.Version{Name: "v1", GoRestful: "./pkg/routes"}
+	group := &codegen.GroupDefinition{FullGroup: "external.ext.grafana.app", Versions: map[string]*codegen.Version{"v1": v}}
+	p := &Parser{}
+	require.ErrorContains(t, p.loadManifestOpenAPI(group), "requires a Go service loader")
+	v.ImportOpenAPIFile = "old.json"
+	require.ErrorContains(t, p.loadManifestOpenAPI(group), "choose goRestful or importOpenAPIFile")
+	v.ImportOpenAPIFile = ""
+	p.GoRestful = func(pkg, group, version string) ([]byte, error) {
+		require.Equal(t, "./pkg/routes", pkg)
+		require.Equal(t, "external.ext.grafana.app/v1", group+"/"+version)
+		return []byte(externalOpenAPI), nil
+	}
+	require.NoError(t, p.loadManifestOpenAPI(group))
+	require.Equal(t, "externalQuery", v.ImportedRoutes.Cluster["/query"].Get.OperationId)
+	require.Contains(t, v.ImportedRoutes.Schemas, "Result")
+	p.GoRestful = func(_, _, _ string) ([]byte, error) {
+		return nil, fmt.Errorf("build failed")
+	}
+	require.ErrorContains(t, p.loadManifestOpenAPI(group), "goRestful ./pkg/routes (external.ext.grafana.app/v1): build failed")
+}

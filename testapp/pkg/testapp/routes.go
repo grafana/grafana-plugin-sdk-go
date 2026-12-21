@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/emicklei/go-restful/v3"
 	"github.com/grafana/authlib/types"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	routev1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/greeting"
 )
 
 // hello serves GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{namespace}/hello, a namespaced route
@@ -76,6 +78,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) error {
 
 func newRoutes(widget *testappv1.Widget) http.Handler {
 	mux := http.NewServeMux()
+	container := restful.NewContainer()
+	for _, ws := range greeting.WebServices() {
+		container.Add(ws)
+	}
+	mux.Handle("/", container)
+
 	handle := func(f func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if err := f(w, r); err != nil {
