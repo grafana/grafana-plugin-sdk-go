@@ -53,8 +53,8 @@ _kubeObjectMetadata: {
 	// are generated, and neither a go.mod nor the `go` binary is required to run codegen.
 	// TypeScript and PluginManifest JSON generation are unaffected.
 	goEnabled: bool | *true
-	// Whether to generate TypeScript for this plugin.
-	tsEnabled: bool | *true
+	// Generate TypeScript resource types. RTK clients are enabled independently per version.
+	tsEnabled: bool | *false
 	// Module name found in go.mod.
 	// If absent it will be inferred from ./go.mod.
 	goModule: string | *""
@@ -65,6 +65,8 @@ _kubeObjectMetadata: {
 	goGenPath: string | *"pkg/apis/"
 	// Path to directory where generated TypeScript code will reside.
 	tsGenPath: string | *"plugin/src/generated/"
+	// Set this directory to generate RTK clients for all served group versions.
+	rtkGenPath: string | *""
 	// Whether to run post-processing on generated files after they are written to disk.
 	// Post-processing includes code generation based on +k8s comments on types.
 	// This can fail if dependencies required by the generated code are absent from go.mod.
@@ -418,12 +420,12 @@ Kind: S={
 	// (/apis/<group>/<version>/namespaces/<ns>/<resource>). It defaults to the lowercased pluralName
 	// (which, unlike pluralMachineName, keeps any '-'), and must be a valid DNS-1123 label.
 	resource: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" | *strings.ToLower(S.pluralName)
-	// codegen contains properties specific to generating code using tooling. At the root level of the kind, it sets
-	// the defaults for the `codegen` field in all entries in `versions`. 
-	// Valus set in `versions[x]: codegen` will overwrite the value set here.
+	// Kind versions can override the group version's resource generation defaults.
 	codegen: {
+		rtk?: _|_
 		// ts is the section for TypeScript codegen
 		ts: {
+			rtk?: _|_
 			// enabled indicates whether front-end TypeScript code should be generated for this kind's schema
 			enabled: bool | *S._codegen.ts.enabled
 			// config is code generation configuration specific to TypeScript.
@@ -522,12 +524,13 @@ Version: S={
 	openapi?: {paths: [string]: _, components?: [string]: _}
 	// served dictates whether this version is served by the apiserver
 	served: bool | *true
-	// codegen contains properties specific to generating code using tooling. At the root level of the version, it sets
-	// the defaults for the `codegen` field in all entries in `kinds`.
-	// Valus set in `kinds[x]: codegen` will overwrite the value set here.
+	// Go and TypeScript settings supply defaults for each kind in this version.
 	codegen: {
+		// Override the default set by config.codegen.rtkGenPath for this version.
+		rtk?: bool
 		// ts is the section for TypeScript codegen
 		ts: {
+			rtk?: _|_
 			// enabled indicates whether front-end TypeScript code should be generated for this kind's schema
 			enabled: bool | *true
 			// config is code generation configuration specific to TypeScript.

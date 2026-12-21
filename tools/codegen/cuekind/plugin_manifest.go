@@ -146,6 +146,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 		if err != nil {
 			return cue.Value{}, nil, fmt.Errorf("plugin manifest %q API %q: %w", selector, group, err)
 		}
+		api.PluginID, _ = document.LookupPath(cue.ParsePath("id")).String()
 		api.VersionRewrites = rewrites
 		apis = append(apis, api)
 	}

@@ -118,6 +118,7 @@ func TestGeneratePluginConfig(t *testing.T) {
 	cfg, err := config.Load(c, "")
 	require.NoError(t, err)
 	// Keep this test focused on TypeScript suppression and manifest generation.
+	cfg.Codegen.RTKGenPath = ""
 	cfg.Codegen.GoEnabled = false
 	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
 	require.NoError(t, err)
@@ -152,6 +153,7 @@ func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 	require.NoError(t, err)
 	cfg, err := config.Load(c, "")
 	require.NoError(t, err)
+	cfg.Codegen.RTKGenPath = ""
 	cfg.Codegen.GoModule = "github.com/grafana/grafana-plugin-sdk-go/v3"
 	parser, err := cuekind.NewParser(c, cfg.Codegen.EnableOperatorStatusGeneration)
 	require.NoError(t, err)

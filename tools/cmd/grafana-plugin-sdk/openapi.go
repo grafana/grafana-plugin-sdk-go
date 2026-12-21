@@ -87,15 +87,10 @@ func newOpenAPICmd() *cobra.Command {
 			// Render every selected version before writing, so invalid manifests produce no partial output.
 			rendered := make(map[string][]byte, len(versions))
 			for _, v := range versions {
-				doc, err := sdkopenapi.Build(&data, v, config)
+				rendered[v], err = renderOpenAPI(&data, v, config)
 				if err != nil {
 					return err
 				}
-				raw, err := json.Marshal(doc, json.Deterministic(true), jsontext.WithIndent("  "))
-				if err != nil {
-					return err
-				}
-				rendered[v] = append(raw, '\n')
 			}
 			for _, v := range versions {
 				if output == "" {
@@ -173,4 +168,16 @@ func readOpenAPIManifest(raw []byte, group string) (sdkmanifest.GroupDefinition,
 		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("manifest has no API group %q", group)
 	}
 	return data.GroupDefinition(), "", nil
+}
+
+func renderOpenAPI(group *sdkmanifest.GroupDefinition, version string, opts sdkopenapi.BuildOptions) ([]byte, error) {
+	doc, err := sdkopenapi.Build(group, version, opts)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(doc, json.Deterministic(true), jsontext.WithIndent("  "))
+	if err != nil {
+		return nil, err
+	}
+	return append(raw, '\n'), nil
 }

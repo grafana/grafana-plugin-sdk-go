@@ -58,4 +58,5 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Change | What to do | Commit |
 | --- | --- | --- |
+| TypeScript resource generation now defaults to disabled. | Set `config.codegen.tsEnabled: true` to generate resource types. RTK clients are enabled separately with `config.codegen.rtkGenPath`. | `e7572b79` |
 | The `plugin.cue` that `grafana-plugin-sdk migrate --from app-sdk` writes turns a kind's app-sdk `validation` and `mutation` into plugin hooks, with upper-case operations, and declares no conversion for a kind's `conversion` flag, so `generate` names each direction that needs a rule. Its notes for converters and admission functions recommend Risor or `noop` rules, which Grafana runs without calling the plugin. | Rerun `migrate` on code not yet ported. Declare a conversion rule for each direction `generate` names (see [Conversions](from-app-sdk.md#conversions)). | Pending |

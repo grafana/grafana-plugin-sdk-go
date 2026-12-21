@@ -210,22 +210,9 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 			resourceFiles[i].RelativePath = filepath.Join(cfg.Codegen.GoGenPath, f.RelativePath)
 		}
 	}
-	var tsResourceFiles codejen.Files
-	if cfg.Codegen.TsEnabled {
-		for _, api := range apis {
-			files, err := cuekind.TypeScriptResourceGenerator().Generate(api)
-			if err != nil {
-				return nil, err
-			}
-			dir := cfg.Codegen.TsGenPath
-			if len(apis) > 1 {
-				dir = filepath.Join(dir, api.Properties().FullGroup)
-			}
-			for i := range files {
-				files[i].RelativePath = filepath.Join(dir, files[i].RelativePath)
-			}
-			tsResourceFiles = append(tsResourceFiles, files...)
-		}
+	tsResourceFiles, err := generateTypeScript(apis, cfg)
+	if err != nil {
+		return nil, err
 	}
 
 	// Manifest
@@ -280,6 +267,32 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	allFiles = append(allFiles, tsResourceFiles...)
 	allFiles = append(allFiles, goManifestFiles...)
 	return appendPluginManifestFiles(allFiles, parser, cfg)
+}
+
+func generateTypeScript(apis []codegen.GroupDefinition, cfg *config.Config) (codejen.Files, error) {
+	var files codejen.Files
+	for _, api := range apis {
+		if cfg.Codegen.TsEnabled {
+			resources, err := cuekind.TypeScriptResourceGenerator().Generate(api)
+			if err != nil {
+				return nil, err
+			}
+			dir := cfg.Codegen.TsGenPath
+			if len(apis) > 1 {
+				dir = filepath.Join(dir, api.Properties().FullGroup)
+			}
+			for i := range resources {
+				resources[i].RelativePath = filepath.Join(dir, resources[i].RelativePath)
+			}
+			files = append(files, resources...)
+		}
+		clients, err := generateRTKClients(api, cfg.Codegen)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, clients...)
+	}
+	return files, nil
 }
 
 func appendPluginManifestFiles(allFiles codejen.Files, parser *cuekind.Parser, cfg *config.Config) (codejen.Files, error) {
