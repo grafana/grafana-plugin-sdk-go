@@ -9,7 +9,7 @@ require (
 	github.com/grafana/authlib/types v0.0.0-20261219071304-dc464b17feec
 	github.com/grafana/codejen v0.0.4
 	github.com/grafana/cog v0.2.4
-	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-alpha.5.0.20261221072358-bbdf0f130eec
+	github.com/grafana/grafana-plugin-sdk-go/v3 v3.0.0-alpha.5.0.20261221074916-7c0fb7ad264b
 	github.com/grafana/otel-profiling-go v0.7.0
 	github.com/magefile/mage v1.17.2
 	github.com/prometheus/client_golang v1.25.0
