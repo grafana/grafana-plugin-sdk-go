@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/restfulgen/testdata/provider"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 func TestLoader(t *testing.T) {
@@ -51,4 +52,14 @@ func TestInvalidServices(t *testing.T) {
 		_, err := OpenAPI("sample.ext.grafana.app", "v1", tc.services...)
 		require.ErrorContains(t, err, tc.want)
 	}
+}
+
+func TestConflictingMetadata(t *testing.T) {
+	ws := new(restful.WebService).Path("/apis/sample.ext.grafana.app/v1")
+	ws.Route(ws.GET("/history").To(func(*restful.Request, *restful.Response) {}).
+		Operation("getHistory").
+		Metadata(routes.ExtensionLongRunning, true).
+		AddExtension(routes.ExtensionLongRunning, false))
+	_, err := OpenAPI("sample.ext.grafana.app", "v1", ws)
+	require.ErrorContains(t, err, "both Metadata and AddExtension")
 }

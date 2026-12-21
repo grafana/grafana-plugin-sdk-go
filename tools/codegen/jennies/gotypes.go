@@ -267,16 +267,15 @@ func GoTypesFromCUE(v cue.Value, cfg CUEGoConfig, maxNamingDepth int, namerFunc 
 	if err != nil {
 		return nil, fmt.Errorf("invalid CUE value at %s: %w", v.Path(), err)
 	}
+	goConfig := cog.GoConfig{AnyAsInterface: cfg.AnyAsInterface}
+	if namerFunc != nil {
+		goConfig.CustomTemplatesFS = templates.GetCogTemplates()
+		goConfig.CustomTemplatesFuncs = map[string]any{"namerFunc": namerFunc}
+	}
 	codegenPipeline := cog.TypesFromSchema().
 		CUEValue(cfg.PackageName, v, cog.ForceEnvelope(cfg.Name), cog.NameFunc(nameFunc)).
 		SchemaTransformations(cog.PrefixObjectsNames(cfg.NamePrefix)).
-		Golang(cog.GoConfig{
-			AnyAsInterface:    cfg.AnyAsInterface,
-			CustomTemplatesFS: templates.GetCogTemplates(),
-			CustomTemplatesFuncs: map[string]any{
-				"namerFunc": namerFunc,
-			},
-		})
+		Golang(goConfig)
 
 	files, err := codegenPipeline.Run(context.Background())
 	if err != nil {

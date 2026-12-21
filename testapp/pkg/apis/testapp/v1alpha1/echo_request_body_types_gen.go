@@ -10,8 +10,3 @@ type EchoRequestBody struct {
 func NewEchoRequestBody() *EchoRequestBody {
 	return &EchoRequestBody{}
 }
-
-// OpenAPIModelName returns the OpenAPI model name for EchoRequestBody.
-func (EchoRequestBody) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testapp.v1alpha1.EchoRequestBody"
-}

@@ -18,11 +18,6 @@ func NewFetchTestKindFileRequestParams() *FetchTestKindFileRequestParams {
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for FetchTestKindFileRequestParams.
-func (FetchTestKindFileRequestParams) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.testapp.v3.FetchTestKindFileRequestParams"
-}
-
 func (p FetchTestKindFileRequestParams) queryValues() (url.Values, error) {
 	values := url.Values{}
 	if p.Download != nil {

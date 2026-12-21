@@ -117,7 +117,10 @@ func TestPluginManifest(t *testing.T) {
 	var imported bool
 	for _, version := range local.APIs[extension].Versions {
 		if version.Name == "v1alpha1" {
-			require.Equal(t, "greetPerson", version.OpenAPI.Paths["/greet/{person}"].Get.OperationId)
+			op := version.OpenAPI.Paths["/greet/{person}"].Get
+			require.Equal(t, "greetPerson", op.OperationId)
+			require.Equal(t, "greetings", op.Extensions[sdkroutes.ExtensionAuthzResource])
+			require.Equal(t, "get", op.Extensions[sdkroutes.ExtensionAuthzVerb])
 			schema, ok := version.OpenAPI.Components.Schemas["greeting.Greeting"]
 			require.True(t, ok)
 			require.Equal(t, []string{"message"}, schema.Required)

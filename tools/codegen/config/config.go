@@ -19,14 +19,15 @@ type DefinitionsConfig struct {
 }
 
 type CodegenConfig struct {
-	TypesOnly    bool
-	GoEnabled    bool
-	TsEnabled    bool
-	GoModule     string
-	GoModGenPath string
-	GoGenPath    string
-	TsGenPath    string
-	RTKGenPath   string `json:"rtkGenPath"`
+	TypesOnly       bool
+	GoEnabled       bool
+	GoServerEnabled bool
+	TsEnabled       bool
+	GoModule        string
+	GoModGenPath    string
+	GoGenPath       string
+	TsGenPath       string
+	RTKGenPath      string `json:"rtkGenPath"`
 }
 
 type Config struct {

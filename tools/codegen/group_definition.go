@@ -35,9 +35,10 @@ func (m *GroupDefinition) SortedVersions() []*Version {
 
 // VersionCodegenProperties configures one group/version client and resource defaults.
 type VersionCodegenProperties struct {
-	RTK *bool                   `json:"rtk,omitempty"`
-	TS  KindCodegenTSProperties `json:"ts"`
-	Go  KindCodegenGoProperties `json:"go"`
+	GoServer *bool                   `json:"goServer,omitempty"`
+	RTK      *bool                   `json:"rtk,omitempty"`
+	TS       KindCodegenTSProperties `json:"ts"`
+	Go       KindCodegenGoProperties `json:"go"`
 }
 
 // Version holds the kinds and routes for one concrete API version.

@@ -25,7 +25,6 @@ settingsv1: {
 
 		"/resources/test/{path:*}": {"GET": {
 			operationId: "getSettingsResourceTestWithPath"
-			responseMetadata: typeMeta: false
 			request: {}
 			response: {[string]: _}
 		}}

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/emicklei/go-restful/v3"
 	"github.com/grafana/codejen"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/restfulgen"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -475,4 +477,41 @@ func TestGoRestfulSource(t *testing.T) {
 		return nil, fmt.Errorf("build failed")
 	}
 	require.ErrorContains(t, p.loadManifestOpenAPI(group), "goRestful ./pkg/routes (external.ext.grafana.app/v1): build failed")
+}
+
+func TestGoRestfulRouteMetadata(t *testing.T) {
+	p := pluginParser(t, `plugin: apis: "example.ext.grafana.app": {
+		versions: v1: goRestful: "./pkg/routes"
+		kinds: Widget: versions: v1: schema: spec: title: string
+	}`)
+	p.GoRestful = func(_, group, version string) ([]byte, error) {
+		ws := new(restful.WebService).Path("/apis/" + group + "/" + version)
+		ws.Route(ws.POST("/namespaces/{namespace}/widgets/{name}/preview").
+			Operation("previewWidget").
+			Metadata(routes.ExtensionAuthzResource, "widgets").
+			Metadata(routes.ExtensionAuthzSubresource, "preview").
+			Metadata(routes.ExtensionAuthzVerb, "get").
+			Metadata(routes.ExtensionLongRunning, true).
+			Metadata(routes.ExtensionAllowMissingParent, true).
+			Metadata("private", "ignored").
+			Returns(200, "OK", nil).
+			To(func(*restful.Request, *restful.Response) {}))
+		return restfulgen.OpenAPI(group, version, ws)
+	}
+	apis, err := p.ParseTypes()
+	require.NoError(t, err)
+	group, err := roundTripGroup(apis[0], true)
+	require.NoError(t, err)
+	parsed, problems := routes.Parse(group, "v1", routes.Options{})
+	require.Empty(t, problems)
+	require.Len(t, parsed, 1)
+	require.Equal(t, "Widget", parsed[0].KindName)
+	check := parsed[0].Authz["POST"]
+	require.Equal(t, "widgets", check.Resource)
+	require.Equal(t, "preview", check.Subresource)
+	require.Equal(t, "get", check.Verb)
+	op := parsed[0].Operations.Post
+	require.True(t, routes.IsLongRunning(op))
+	require.Equal(t, true, op.Extensions[routes.ExtensionAllowMissingParent])
+	require.NotContains(t, op.Extensions, "private")
 }
