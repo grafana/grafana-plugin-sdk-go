@@ -14,6 +14,7 @@ import (
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -27,7 +28,7 @@ const appSDKManifestFile = "app-sdk-manifest.json"
 // writes only for a plugin with one API, and only notes it for a plugin with several. An existing
 // file for another API group is an error, not overwritten.
 func writeAppSDKManifest(pluginDir string, pluginManifest []byte) error {
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(pluginManifest))
+	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(pluginManifest), plugin.WithStrictScripts(manifestcheck.Scripts))
 	if err != nil {
 		return fmt.Errorf("reading the generated plugin.api.json: %w", err)
 	}

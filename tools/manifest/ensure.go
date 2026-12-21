@@ -12,28 +12,47 @@ import (
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
 var ensureMu sync.Mutex
+
+// Options controls script diagnostics when preparing a plugin manifest.
+type Options struct {
+	StrictScripts bool
+	Warn          func(error)
+}
+
+func (o Options) scriptCheck() plugin.ManifestLoadOption {
+	if o.StrictScripts {
+		return plugin.WithStrictScripts(manifestcheck.Scripts)
+	}
+	return plugin.WithScriptWarnings(manifestcheck.Scripts, o.Warn)
+}
 
 // Ensure validates plugin.api.json beside plugin.json, or derives it if absent.
 // AppManifest files are appended only when creating the file; existing modern
 // manifests are authoritative and are never rewritten. Legacy inputs are kept.
 func Ensure(pluginDir string, appManifestFiles ...string) error {
+	return Options{}.Ensure(pluginDir, appManifestFiles...)
+}
+
+// Ensure prepares the manifest using the selected script policy.
+func (o Options) Ensure(pluginDir string, appManifestFiles ...string) error {
 	ensureMu.Lock()
 	defer ensureMu.Unlock()
-	return ensure(pluginDir, appManifestFiles...)
+	return o.ensure(pluginDir, appManifestFiles...)
 }
 
 // ensure is Ensure, with ensureMu held.
-func ensure(pluginDir string, appManifestFiles ...string) error {
+func (o Options) ensure(pluginDir string, appManifestFiles ...string) error {
 	legacy, err := os.ReadFile(filepath.Join(pluginDir, "plugin.json")) // #nosec G304 -- caller selects the plugin.
 	if err != nil {
 		return err
 	}
 	target := filepath.Join(pluginDir, "plugin.api.json")
 	validate := func() error {
-		modern, err := plugin.LoadPluginManifest(target)
+		modern, err := plugin.LoadPluginManifest(target, o.scriptCheck())
 		if err != nil {
 			return err
 		}
@@ -67,7 +86,7 @@ func ensure(pluginDir string, appManifestFiles ...string) error {
 		return err
 	}
 	raw := output.Bytes()
-	modern, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	modern, err := plugin.ReadPluginManifest(bytes.NewReader(raw), o.scriptCheck())
 	if err != nil {
 		return err
 	}

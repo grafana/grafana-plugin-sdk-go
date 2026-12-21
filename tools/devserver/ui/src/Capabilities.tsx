@@ -200,6 +200,16 @@ export function Capabilities({ token }: { token: Token }) {
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
+          {manifest.scriptWarnings && manifest.scriptWarnings.length > 0 && (
+            <div className="capability-api">
+              <h3>Invalid hook scripts ({manifest.scriptWarnings.length})</h3>
+              <ul className="warnings">
+                {manifest.scriptWarnings.map((warning, index) => (
+                  <li key={index}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {manifest.problems.length > 0 && (
             <div className="capability-api">
               <h3>Skipped routes ({manifest.problems.length})</h3>
@@ -509,7 +519,7 @@ function RPCTester({ endpoint, token }: { endpoint: ManifestEndpoint; token: Tok
       />
       <div className="actions">
         <button onClick={send} disabled={!parsed.ok || !token.ok || busy}>
-          {busy ? 'Waiting for the plugin…' : 'Send'}
+          {busy ? 'Sending…' : 'Send'}
         </button>
         <TokenHint token={token} />
       </div>

@@ -22,6 +22,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/admission"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
@@ -284,14 +285,28 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 	}
 	slices.SortFunc(manifest.Versions, func(a, b sdkapp.ManifestVersion) int { return strings.Compare(a.Name, b.Name) })
 
+	for name, h := range m.Properties().Hooks {
+		d, ok := manifest.Kinds[name]
+		if !ok {
+			return nil, fmt.Errorf("unknown hook kind %s/%s", manifest.Group, name)
+		}
+		if d.Hooks.Mutation != nil || len(d.Hooks.Validation) > 0 {
+			return nil, fmt.Errorf("%s: use either kind admission operations or plugin.hooks", name)
+		}
+		d.Hooks = h
+		manifest.Kinds[name] = d
+	}
 	for _, name := range slices.Sorted(maps.Keys(rules)) {
 		conversions := rules[name]
 		d, ok := manifest.Kinds[name]
 		if !ok {
 			return nil, fmt.Errorf("unknown source kind %s/%s", manifest.Group, name)
 		}
-		d.Conversions = conversions
+		d.Hooks.Conversions = conversions
 		manifest.Kinds[name] = d
+	}
+	if _, err := admission.New(manifest, nil); err != nil {
+		return nil, fmt.Errorf("group %s: %w", manifest.Group, err)
 	}
 	converter, err := conversion.New(manifest, nil)
 	if err == nil {
@@ -416,23 +431,14 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		if err != nil {
 			return sdkapp.ResolvedKind{}, fmt.Errorf("mutation operations error: %w", err)
 		}
-		mver.Admission = &sdkapp.AdmissionCapabilities{
-			Mutation: &sdkapp.MutationCapability{
-				Operations: operations,
-			},
-		}
+		mver.Hooks.Mutation = &sdkapp.AdmissionHook{Operations: operations, Default: &sdkapp.HookHandler{Engine: "plugin"}}
 	}
 	if len(vk.Validation.Operations) > 0 {
-		if mver.Admission == nil {
-			mver.Admission = &sdkapp.AdmissionCapabilities{}
-		}
 		operations, err := sanitizeAdmissionOperations(vk.Validation.Operations)
 		if err != nil {
 			return sdkapp.ResolvedKind{}, fmt.Errorf("validation operations error: %w", err)
 		}
-		mver.Admission.Validation = &sdkapp.ValidationCapability{
-			Operations: operations,
-		}
+		mver.Hooks.Validation = []sdkapp.AdmissionHook{{Operations: operations, Default: &sdkapp.HookHandler{Engine: "plugin"}}}
 	}
 	additionalSchemas := make(map[string]spec.SchemaProps)
 	if len(vk.Routes) > 0 {

@@ -24,12 +24,17 @@ import (
 // The result must load and match plugin.json.
 // The file is rewritten only when it changes, and never partially.
 func Update(pluginDir string, appManifestFiles ...string) error {
+	return Options{}.Update(pluginDir, appManifestFiles...)
+}
+
+// Update checks scripts before replacing any existing manifest.
+func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 	ensureMu.Lock()
 	defer ensureMu.Unlock()
 	target := filepath.Join(pluginDir, "plugin.api.json")
 	current, err := os.ReadFile(target) // #nosec G304 -- caller selects the plugin.
 	if errors.Is(err, os.ErrNotExist) {
-		return ensure(pluginDir, appManifestFiles...)
+		return o.ensure(pluginDir, appManifestFiles...)
 	}
 	if err != nil {
 		return err
@@ -110,7 +115,7 @@ func Update(pluginDir string, appManifestFiles ...string) error {
 		return err
 	}
 	out = append(out, '\n')
-	modern, err := plugin.ReadPluginManifest(bytes.NewReader(out))
+	modern, err := plugin.ReadPluginManifest(bytes.NewReader(out), o.scriptCheck())
 	if err != nil {
 		return err
 	}

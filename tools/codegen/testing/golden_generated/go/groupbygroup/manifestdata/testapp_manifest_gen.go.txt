@@ -584,23 +584,25 @@ var appManifestData = sdkapp.GroupDefinition{
 			Plural:     "TestKinds",
 			Resource:   "testkinds",
 			Namespaced: true,
-			Admission: &sdkapp.AdmissionCapabilities{
-				Validation: &sdkapp.ValidationCapability{
-					Operations: []sdkapp.AdmissionOperation{
-						sdkapp.AdmissionOperationCreate,
-						sdkapp.AdmissionOperationUpdate,
+			Hooks: sdkapp.KindHooks{
+				Mutation: &sdkapp.AdmissionHook{
+					Operations: []sdkapp.AdmissionOperation{"CREATE", "UPDATE"},
+					Default: &sdkapp.HookHandler{
+						Engine: "plugin",
 					},
 				},
-				Mutation: &sdkapp.MutationCapability{
-					Operations: []sdkapp.AdmissionOperation{
-						sdkapp.AdmissionOperationCreate,
-						sdkapp.AdmissionOperationUpdate,
+				Validation: []sdkapp.AdmissionHook{
+					{
+						Operations: []sdkapp.AdmissionOperation{"CREATE", "UPDATE"},
+						Default: &sdkapp.HookHandler{
+							Engine: "plugin",
+						},
 					},
 				},
-			},
-			Conversions: []sdkapp.ObjectConversion{
-				{
-					Engine: "plugin",
+				Conversions: []sdkapp.ObjectConversion{
+					{
+						Engine: "plugin",
+					},
 				},
 			},
 		},

@@ -297,6 +297,8 @@ func newAppSDKSource() *source {
 	symbols = append(symbols, each("k8s", ActionManual, noConvert, "#imports", "Converter", "RawKind")...)
 	symbols = append(symbols, each("app", ActionManual, noConvert, "#imports", "ConversionRequest", "RawObject")...)
 
+	symbols = append(symbols, each("app", ActionManual, "Declare mutation and validation under plugin.hooks in CUE, or use app.AdmissionHook on app.KindDefinition.Hooks.", "#routes-and-admission",
+		"AdmissionCapabilities", "MutationCapability", "ValidationCapability")...)
 	// Routes.
 	symbols = append(symbols, rule(p+"/app.RouteHandlerProvider", ActionManual, customRoute, "#what-changes"))
 	symbols = append(symbols, each("app", ActionKeep, keepRoute, "#routes-and-admission",

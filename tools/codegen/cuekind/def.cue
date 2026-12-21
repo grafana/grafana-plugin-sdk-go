@@ -123,6 +123,19 @@ SchemaWithOperatorState: Schema & {
 	}
 }
 
+#HookHandler: {
+	engine: string
+	description?: string
+	script?: string & !=""
+	field?: string & !=""
+	message?: string & !=""
+}
+#AdmissionHook: {
+	operations: [string, ...string]
+	default?: #HookHandler
+	versions?: [string]: #HookHandler
+}
+
 #AdmissionCapability: {
 	operations: [...string]
 }
@@ -665,6 +678,10 @@ PluginManifest: close({
 	// Process settings are compiled into Go at build time.
 	config?: {[string]: _}
 	apis: {[string]: _}
+	hooks?: [string]: [string]: close({
+		mutation?: #AdmissionHook
+		validation?: [...#AdmissionHook]
+	})
 	// Group and kind select the default and the direct version pairs.
 	conversions?: [string]: [string]: close({
 		default?: close({

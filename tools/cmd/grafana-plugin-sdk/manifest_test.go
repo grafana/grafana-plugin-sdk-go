@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
 )
@@ -76,7 +78,7 @@ func TestManifestCommandImportsAppSDKOutput(t *testing.T) {
 	before, err := os.ReadFile(target) // #nosec G304 -- fixed file in t.TempDir.
 	require.NoError(t, err)
 	run(false)
-	after, err := os.ReadFile(target) // #nosec G304 -- fixed file in t.TempDir.
+	after, err := os.ReadFile(target) // #nosec G304 -- target is inside t.TempDir. // #nosec G304 -- fixed file in t.TempDir.
 	require.NoError(t, err)
 	require.Equal(t, before, after)
 	run(true)
@@ -95,4 +97,41 @@ func TestManifestCommandRejectsLegacyRoleRoutesAtomically(t *testing.T) {
 	cmd.SetArgs([]string{"--plugin-dir", dir, "--app-manifest", filepath.Join("testdata", "appmanifest", "app-sdk-role-routes.json")})
 	require.ErrorContains(t, cmd.Execute(), "declare route authz requirements and matching role kind permissions")
 	require.NoFileExists(t, filepath.Join(dir, "plugin.api.json"))
+}
+
+func TestManifestCommandScripts(t *testing.T) {
+	dir := t.TempDir()
+	legacy := []byte(`{"id":"example-app","type":"app"}`)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), legacy, 0600))
+	m, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
+	require.NoError(t, err)
+	k := m.APIs[0].Kinds["Settings"]
+	k.Hooks.Validation = []app.AdmissionHook{{Operations: []app.AdmissionOperation{"CREATE"}, Default: &app.HookHandler{Engine: "risor", Script: "bad("}}}
+	m.APIs[0].Kinds["Settings"] = k
+	var out bytes.Buffer
+	require.NoError(t, plugin.WritePluginManifest(m, &out))
+	raw := out.Bytes()
+	target := filepath.Join(dir, "plugin.api.json")
+	require.NoError(t, os.WriteFile(target, raw, 0600))
+	for _, strict := range []bool{false, true} {
+		cmd := newManifestCmd()
+		args := []string{"--plugin-dir", dir}
+		if strict {
+			args = append(args, "--strict")
+		}
+		cmd.SetArgs(args)
+		var stderr bytes.Buffer
+		cmd.SetErr(&stderr)
+		err := cmd.Execute()
+		if strict {
+			require.ErrorContains(t, err, "hooks.validation[0].default.script")
+		} else {
+			require.NoError(t, err)
+			require.Contains(t, stderr.String(), "warning:")
+			require.Contains(t, stderr.String(), "hooks.validation[0].default.script")
+		}
+		after, err := os.ReadFile(target) // #nosec G304 -- target is inside t.TempDir.
+		require.NoError(t, err)
+		require.Equal(t, raw, after)
+	}
 }

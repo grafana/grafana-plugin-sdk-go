@@ -62,3 +62,26 @@ func attachConversions(document cue.Value, apis []codegen.GroupDefinition) error
 	}
 	return nil
 }
+
+func attachHooks(document cue.Value, apis []codegen.GroupDefinition) error {
+	value := document.LookupPath(cue.MakePath(cue.Str("hooks")))
+	if !value.Exists() {
+		return nil
+	}
+	if err := value.Validate(cue.Concrete(true)); err != nil {
+		return err
+	}
+	var hooks map[string]map[string]app.KindHooks
+	if err := value.Decode(&hooks); err != nil {
+		return err
+	}
+	for _, api := range apis {
+		group := api.Properties().FullGroup
+		api.(*codegen.SimpleManifest).Hooks = hooks[group]
+		delete(hooks, group)
+	}
+	for group := range hooks {
+		return fmt.Errorf("unknown group %q", group)
+	}
+	return nil
+}

@@ -16,6 +16,23 @@ jsonv1 "encoding/json"
 
 )
 
+{{ define "handler" }}{
+    Engine: {{ goString .Engine }},{{ if .Description }}
+    Description: {{ goString .Description }},{{ end }}{{ if .Script }}
+    Script: {{ goString .Script }},{{ end }}{{ if .Field }}
+    Field: {{ goString .Field }},{{ end }}{{ if .Message }}
+    Message: {{ goString .Message }},{{ end }}
+}{{ end }}
+
+{{ define "admission" }}{
+    Operations: []sdkapp.AdmissionOperation{ {{ range .Operations }}{{ goString (printf "%s" .) }},{{ end }} },{{ with .Default }}
+    Default: &sdkapp.HookHandler{{ template "handler" . }},{{ end }}{{ if .Versions }}
+    Versions: map[string]sdkapp.HookHandler{
+        {{ range $v, $h := .Versions }}{{ goString $v }}: {{ template "handler" $h }},
+        {{ end -}}
+    },{{ end }}
+}{{ end }}
+
 {{ define "schema" }}
 SchemaProps: spec.SchemaProps{
     {{ if .Type }}Type: []string{ {{ range $index, $type := .Type }}{{ if $index }}, {{ end }}"{{$type}}"{{ end }} },{{ end }}{{ if .Format }}
@@ -258,19 +275,7 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
             Resource: {{ goString .Resource }},
             Namespaced: {{ .Namespaced }},{{ if .FolderScoped }}
             FolderScoped: {{ goBoolPtr .FolderScoped }},{{ end }}{{ if .UserReadable }}
-            UserReadable: true,{{end}}{{ if .Admission }}
-                Admission: &sdkapp.AdmissionCapabilities{
-                    {{ if .Admission.Validation }} Validation: &sdkapp.ValidationCapability{
-                        {{ if .Admission.Validation.Operations }} Operations: []sdkapp.AdmissionOperation{
-                        {{ range .Admission.Validation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
-                        {{ end }} }, {{ end }}
-                    }, {{ end }}
-                    {{ if .Admission.Mutation }} Mutation: &sdkapp.MutationCapability{
-                        {{ if .Admission.Mutation.Operations }} Operations: []sdkapp.AdmissionOperation{
-                        {{ range .Admission.Mutation.Operations }}sdkapp.{{ $.ToAdmissionOperationName . }},
-                        {{ end }} }, {{ end }}
-                    }, {{ end }}
-                }, {{ end }}{{ if .FixedNames }}
+            UserReadable: true,{{end}}{{ if .FixedNames }}
                 FixedNames: []string{ {{ range .FixedNames }}
                     {{ goString . }},{{ end }}
                 },{{end}}{{ if .NamingStrategy }}
@@ -280,15 +285,21 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
                         Owners: []resource.Owner{ {{ range .NamingStrategy.Owner.Owners }}{{ goString (printf "%s" .) }}, {{ end }} },{{ if .NamingStrategy.Owner.AllowOrgAdmin }}
                         AllowOrgAdmin: true,{{end}}
                     },{{end}}
-                },{{end}}{{ if .Conversions }}
-            Conversions: []sdkapp.ObjectConversion{ {{ range .Conversions }}
-            { {{- if .Source }}
-                Source: {{ goString .Source }},
-                Target: {{ goString .Target }},{{ end }}{{ if .Description }}
-                Description: {{ goString .Description }},{{ end }}
-                Engine: {{ goString .Engine }},{{ if .Script }}
-                Script: {{ goString .Script }},{{ end }}
-            },{{ end }}
+                },{{end}}{{ if or .Hooks.Mutation .Hooks.Validation .Hooks.Conversions }}
+            Hooks: sdkapp.KindHooks{
+                {{ with .Hooks.Mutation }}Mutation: &sdkapp.AdmissionHook{{ template "admission" . }},{{ end }}
+                {{ if .Hooks.Validation }}Validation: []sdkapp.AdmissionHook{
+                    {{ range .Hooks.Validation }}{{ template "admission" . }},{{ end }}
+                },{{ end }}
+                {{ if .Hooks.Conversions }}Conversions: []sdkapp.ObjectConversion{ {{ range .Hooks.Conversions }}
+                    { {{- if .Source }}
+                        Source: {{ goString .Source }},
+                        Target: {{ goString .Target }},{{ end }}{{ if .Description }}
+                        Description: {{ goString .Description }},{{ end }}
+                        Engine: {{ goString .Engine }},{{ if .Script }}
+                        Script: {{ goString .Script }},{{ end }}
+                    },{{ end }}
+                },{{ end }}
             },{{ end }}
         },{{ end }}
     },{{ end }}
