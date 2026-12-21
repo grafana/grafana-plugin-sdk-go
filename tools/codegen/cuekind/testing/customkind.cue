@@ -3,30 +3,30 @@ package testing
 import "time"
 
 customManifest: {
-	appName: "custom-app"
-	preferredVersion: "v1-0"
+	group: "customapp"
+	preferredVersion: "v1"
 	versions: {
-		"v0-0": custom_v0_0
-		"v1-0": custom_v1_0
+		"v0": custom_v0
+		"v1": custom_v1
 	}
 }
 
-custom_v0_0: {
+custom_v0: {
 	kinds: [{
-			schema: customKind.versions["v0-0"].schema
+			schema: customKind.versions["v0"].schema
 		} & customKind]
 }
 
-custom_v1_0: {
+custom_v1: {
 	kinds: [{
-			schema: customKind.versions["v1-0"].schema
+			schema: customKind.versions["v1"].schema
 		} & customKind]
 }
 
 customKind: {
 	kind:    "CustomKind"
 	versions: {
-		"v0-0": {
+		"v0": {
 			schema: {
 				spec: {
 					field1:          string
@@ -34,7 +34,7 @@ customKind: {
 				}
 			}
 		}
-		"v1-0": {
+		"v1": {
 			schema: {
 				#InnerObject1: {
 					innerField1: string

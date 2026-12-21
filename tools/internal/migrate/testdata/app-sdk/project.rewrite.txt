@@ -114,7 +114,6 @@ plugin: {
 			}
 		}
 		"project.ext.grafana.app": {
-			appName: manifest.appName
 			for v, version in manifest.versions {
 				versions: (v): {for key, value in version if key != "kinds" {(key): value}}
 				if version.kinds != _|_ {
@@ -124,13 +123,19 @@ plugin: {
 								clusterScoped: k.clusterScoped
 								if k.userReadable != _|_ {clusterScoped: userReadable: k.userReadable}
 							}
+							let shared = "^(resource|pluralName|folderScoped|fixedNames|namingStrategy)$"
+							for key, value in k if key =~ shared {(key): value}
 							if k.search != _|_ {capabilities: search: k.search}
 							if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
 							if k.extensions != _|_ {capabilities: k.extensions}
 							let plural = ([if k.pluralName != _|_ {k.pluralName}, k.kind + "s"])[0]
 							let resourceName = ([if k.resource != _|_ {k.resource}, strings.ToLower(plural)])[0]
 							if manifest.embed[resourceName] != _|_ {capabilities: embed: manifest.embed[resourceName]}
-							versions: (v): {for key, value in k if key != "clusterScoped" && key != "userReadable" && key != "search" && key != "listKeys" && key != "extensions" {(key): value}}
+							versions: (v): {
+								for key, value in k if key !~ shared && key !~ "^(kind|clusterScoped|userReadable|search|listKeys|extensions)$" {
+									(key): value
+								}
+							}
 						}
 					}
 				}

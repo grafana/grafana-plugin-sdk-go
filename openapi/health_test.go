@@ -158,7 +158,7 @@ func TestHealthDetailsRequireRootSchema(t *testing.T) {
 	delete(kind.Health.Details.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
 	setTestKind(&m, "Settings", def, kind)
 	_, err := Build(&m, "", BuildOptions{})
-	require.ErrorContains(t, err, "must contain HealthCheckDetails")
+	require.ErrorContains(t, err, "HealthCheckDetails")
 }
 
 func TestDatasourceWithoutQueryDeclaration(t *testing.T) {

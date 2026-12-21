@@ -1,11 +1,18 @@
 package manifest
 
-import "fmt"
+import (
+	"fmt"
+	"regexp"
+)
 
-//nolint:staticcheck // Rewrite declarations cannot carry deprecated route fields either.
+var versionName = regexp.MustCompile(`^v[0-9]+((alpha|beta)[0-9]+)?$`)
+
 func (m *GroupDefinition) validateVersionRewrites() error {
 	versions := make(map[string]VersionDefinition, len(m.Versions))
 	for _, v := range m.Versions {
+		if !versionName.MatchString(v.Name) {
+			return fmt.Errorf("invalid API version %q", v.Name)
+		}
 		if _, exists := versions[v.Name]; exists {
 			return fmt.Errorf("duplicate version %q", v.Name)
 		}

@@ -580,6 +580,10 @@ func TestNamingStrategyConversion(t *testing.T) {
 			var decoded AppManifestSpec
 			require.NoError(t, json.Unmarshal(encoded, &decoded))
 			roundTrip, err := decoded.ToManifestData()
+			if tc.name == "mode only" {
+				require.ErrorContains(t, err, "requires at least one owner")
+				return
+			}
 			require.NoError(t, err)
 			assert.Equal(t, tc.strategy, roundTrip.Kinds["Foo"].NamingStrategy)
 		})

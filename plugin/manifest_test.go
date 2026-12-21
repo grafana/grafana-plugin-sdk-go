@@ -217,7 +217,7 @@ func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
 	for _, kind := range []string{"AppManifest", "GroupDefinition"} {
 		input := strings.NewReplacer("GROUP_VERSION", "app.grafana.app/v1alpha1", "GROUP_KIND", kind).Replace(valid)
 		got, err := ReadPluginManifest(strings.NewReader(input))
-		require.ErrorContains(t, err, "declare group and versions directly in spec.apis")
+		require.ErrorContains(t, err, "versions must be an array")
 		require.Equal(t, sdkmanifest.PluginManifest{}, got)
 	}
 	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app"} {
@@ -225,5 +225,41 @@ func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
 		got, err := ReadPluginManifest(strings.NewReader(input))
 		require.ErrorContains(t, err, "unsupported PluginManifest apiVersion")
 		require.Equal(t, sdkmanifest.PluginManifest{}, got)
+	}
+}
+
+func TestManifestRejectsInvalidDeclarations(t *testing.T) {
+	const source = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{
+ "id":"test-datasource","server":true,"apis":[{
+ "group":"test-datasource","versions":[{"name":"v1"}],
+ "kinds":{"Widget":{"resource":"widgets","plural":"Widgets","versions":{"v1":{"schemas":{"Widget":{}}}}}}
+ }]}}`
+	for _, opts := range [][]ManifestLoadOption{nil, {WithPartialRoutes(func(ManifestRouteProblem) { t.Error("unexpected route omission") })}} {
+		_, err := ReadPluginManifest(strings.NewReader(source), opts...)
+		require.NoError(t, err)
+		for _, tc := range []struct{ from, to, want string }{
+			{`"group":`, `"appName":"old","group":`, "appName"},
+			{`"group":`, `"hooks":{},"group":`, "hooks"},
+			{`"group":`, `"conversions":[],"group":`, "conversions"},
+			{`"group":`, `"typo":true,"group":`, "typo"},
+			{`{"name":"v1"}`, `{"name":"v1"},null`, "invalid API version"},
+			{`"v1"`, `"next"`, "invalid API version"},
+			{`"resource":"widgets",`, "", "no resource"},
+			{`"plural":`, `"clusterScoped":{},"folderScoped":true,"plural":`, "folderScoped"},
+			{`"plural":`, `"namingStrategy":{"mode":"legacy"},"plural":`, "unknown naming strategy"},
+			{`"plural":`, `"namingStrategy":{"mode":"owner","owner":{"owners":["fake"]}},"plural":`, "unknown owner"},
+			{`{"schemas":{"Widget":{}}}`, `null`, "schemas"},
+			{`{"schemas":{"Widget":{}}}`, `{}`, "schemas"},
+			{`"Widget":{}`, `"Widget":42`, "must be an object"},
+			{`"schemas":`, `"health":{"details":{"components":{"schemas":{"HealthCheckDetails":{}}}}},"schemas":`, "HealthCheckDetails"},
+			{`"schemas":`, `"secure":[{}],"schemas":`, "requires a key"},
+			{`"schemas":`, `"secure":[{"key":"token"},{"key":"token"}],"schemas":`, "duplicate secure key"},
+			{`"schemas":`, `"searchFields":[{"name":"id","type":"invalid"}],"schemas":`, "unknown search field type"},
+			{`"schemas":`, `"searchFields":[{"name":"id","type":"string","capabilities":["invalid"]}],"schemas":`, "unknown search capability"},
+		} {
+			raw := strings.Replace(source, tc.from, tc.to, 1)
+			_, err := ReadPluginManifest(strings.NewReader(raw), opts...)
+			require.ErrorContains(t, err, tc.want, tc.to)
+		}
 	}
 }

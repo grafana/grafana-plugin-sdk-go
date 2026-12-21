@@ -3,7 +3,7 @@ package testing
 import "time"
 
 testManifest: {
-	appName: "test-app"
+	group: "testapp"
 	kinds: TestKind: capabilities: {
 		embed: reembedVersion: 1
 		search: {hybrid: true, global: true}
@@ -69,8 +69,8 @@ testManifestV4: {
 testKind: {
 	kind:   "TestKind"
 	plural: "testkinds"
-	mutation: operations: ["create", "update"]
-	validation: operations: ["create", "update"]
+
+
 	versions: {
 		"v1": {
 			embed: fields: [{name: "details", path: "spec.stringField"}]

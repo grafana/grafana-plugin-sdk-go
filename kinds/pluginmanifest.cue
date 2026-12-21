@@ -3,8 +3,6 @@ package kinds
 import "strings"
 
 pluginManifestDefinitionAPI: {
-	appName:       "plugin-manifest"
-	groupOverride: "app.grafana.app"
 	versions: v1alpha1: {
 		codegen: ts: enabled: false
 	}

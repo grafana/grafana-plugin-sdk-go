@@ -26,7 +26,7 @@ func appManifest(id string) sdkmanifest.PluginManifest {
 }
 
 // settingsKindJSON is settingsKind in a plugin.api.json document.
-const settingsKindJSON = `"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"health":{"endpoint":true}}}}`
+const settingsKindJSON = `"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"schemas":{},"health":{"endpoint":true}}}}`
 
 func settingsAPIJSON(id string) string {
 	return `{"group":"` + id + `","versions":[{"name":"v0alpha1","served":true}],"kinds":{` + strings.Replace(settingsKindJSON, "v1", "v0alpha1", 1) + `}}`

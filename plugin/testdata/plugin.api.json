@@ -15,8 +15,6 @@
     "version": "1.2.3",
     "apis": [
       {
-        "appName": "example-app",
-        "appDisplayName": "Example settings",
         "group": "example-app",
         "versions": [
           {
@@ -44,8 +42,6 @@
         }
       },
       {
-        "appName": "example-app",
-        "appDisplayName": "Example APIs",
         "group": "example.ext.grafana.app",
         "versions": [
           {

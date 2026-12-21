@@ -584,7 +584,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/manifest
 	Provisioning
 	Query
 	RawSchema
-	RawSchemaFromMap	func(openAPISchema map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/manifest.RawSchema, error)
+	RawSchemaFromMap	func(schemas map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/manifest.RawSchema, error)
 	ResourceEmbed
 	Role
 	RoleBindings

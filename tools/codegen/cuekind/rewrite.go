@@ -3,6 +3,7 @@ package cuekind
 import (
 	"fmt"
 	"regexp"
+	"slices"
 
 	"cuelang.org/go/cue"
 )
@@ -18,10 +19,16 @@ func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, err
 	names := make(map[string]bool)
 	for fields.Next() {
 		name := fields.Selector().Unquoted()
+		if !versionKey.MatchString(name) {
+			return cue.Value{}, nil, fmt.Errorf("invalid API version %q", name)
+		}
 		names[name] = true
 		version := fields.Value()
 		rewrite := version.LookupPath(cue.MakePath(cue.Str("rewrite")))
 		if !rewrite.Exists() {
+			if err := checkFields(version, "codegen", "openapi", "routes", "served", "importOpenAPIFile", "kinds", "preferred"); err != nil {
+				return cue.Value{}, nil, err
+			}
 			if version.LookupPath(cue.MakePath(cue.Str("kinds"))).Exists() {
 				return cue.Value{}, nil, fmt.Errorf("move versions.%s.kinds to kinds.<Kind>.versions.%s", name, name)
 			}
@@ -65,7 +72,7 @@ func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, err
 	return concrete, rewrites, nil
 }
 
-var versionKey = regexp.MustCompile(`^v[0-9]`)
+var versionKey = regexp.MustCompile(`^v[0-9]+((alpha|beta)[0-9]+)?$`)
 
 // replaceVersions rebuilds the declaration so removed alias fields are not unified back in.
 func replaceVersions(value, replacement cue.Value) (cue.Value, error) {
@@ -79,15 +86,20 @@ func replaceVersions(value, replacement cue.Value) (cue.Value, error) {
 		if versionKey.MatchString(key) {
 			return cue.Value{}, fmt.Errorf("%s: move %s under versions", value.Path(), key)
 		}
-		if key == "kinds" {
+		switch key {
+		case "kinds":
 			shared, versions, err := projectKinds(fields.Value(), replacement)
 			if err != nil {
 				return cue.Value{}, err
 			}
 			replacement = versions
 			result = result.FillPath(cue.MakePath(cue.Str("kinds")), shared)
-		} else if key != "versions" {
+		case "preferredVersion":
 			result = result.FillPath(cue.MakePath(cue.Str(key)), fields.Value())
+		case "versions":
+			continue
+		default:
+			return cue.Value{}, fmt.Errorf("%s: unknown API group field %q", value.Path(), key)
 		}
 	}
 	return result.FillPath(cue.MakePath(cue.Str("versions")), replacement), nil
@@ -124,6 +136,9 @@ func projectKinds(kinds, versions cue.Value) (cue.Value, cue.Value, error) {
 				if !versions.LookupPath(cue.MakePath(entries.Selector())).Exists() {
 					return cue.Value{}, cue.Value{}, fmt.Errorf("kind %q references unknown or rewrite version %q", name.Unquoted(), version)
 				}
+				if err := checkFields(entries.Value(), "codegen", "secure", "schema", "selectableFields", "additionalPrinterColumns", "searchFields", "health", "query", "embed", "routes"); err != nil {
+					return cue.Value{}, cue.Value{}, err
+				}
 				entry := entries.Value().FillPath(cue.MakePath(cue.Str("kind")), name.Unquoted())
 				byVersion[version] = append(byVersion[version], entry)
 			}
@@ -133,4 +148,19 @@ func projectKinds(kinds, versions cue.Value) (cue.Value, cue.Value, error) {
 		versions = versions.FillPath(cue.MakePath(cue.Str(version), cue.Str("kinds")), ctx.NewList(entries...))
 	}
 	return shared, versions, nil
+}
+
+// Check author input before inserting shared properties for the generators.
+func checkFields(value cue.Value, allowed ...string) error {
+	fields, err := value.Fields()
+	if err != nil {
+		return err
+	}
+	for fields.Next() {
+		key := fields.Selector().Unquoted()
+		if !slices.Contains(allowed, key) {
+			return fmt.Errorf("%s: unexpected field %q", value.Path(), key)
+		}
+	}
+	return nil
 }

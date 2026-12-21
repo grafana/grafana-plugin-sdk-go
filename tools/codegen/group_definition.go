@@ -25,8 +25,6 @@ type GroupDefinitionProperties struct {
 	// VersionRewrites are manifest-only aliases; no code is generated for them.
 	VersionRewrites  map[string]string                       `json:"-"`
 	Capabilities     map[string]sdkmanifest.KindCapabilities `json:"-"`
-	AppName          string                                  `json:"appName"`
-	AppDisplayName   string                                  `json:"appDisplayName"`
 	Group            string                                  `json:"group"`
 	FullGroup        string                                  `json:"fullGroup"`
 	PreferredVersion string                                  `json:"preferredVersion"`
@@ -38,7 +36,7 @@ type SimpleManifest struct {
 }
 
 func (m *SimpleManifest) Name() string {
-	return m.AppName
+	return m.FullGroup
 }
 
 func (m *SimpleManifest) Properties() GroupDefinitionProperties {
@@ -63,21 +61,19 @@ func (m *SimpleManifest) Kinds() []Kind {
 						Current:           m.PreferredVersion,
 						ClusterScoped:     kind.ClusterScoped,
 						FolderScoped:      kind.FolderScoped,
-						Validation:        kind.Validation,
-						Mutation:          kind.Mutation,
-						Codegen:           kind.Codegen,
+
+						Codegen: kind.Codegen,
 					},
 					AllVersions: make([]KindVersion, 0),
 				}
 			}
 			k.AllVersions = append(k.AllVersions, KindVersion{
-				Version:                  version.Name(),
-				Schema:                   kind.Schema,
-				Codegen:                  kind.Codegen,
-				Served:                   kind.Served,
-				SelectableFields:         kind.SelectableFields,
-				Validation:               kind.Validation,
-				Mutation:                 kind.Mutation,
+				Version:          version.Name(),
+				Schema:           kind.Schema,
+				Codegen:          kind.Codegen,
+				Served:           kind.Served,
+				SelectableFields: kind.SelectableFields,
+
 				AdditionalPrinterColumns: kind.AdditionalPrinterColumns,
 				SearchFields:             kind.SearchFields,
 				Routes:                   kind.Routes,
@@ -183,8 +179,6 @@ type VersionedKind struct {
 	PluralName    string                         `json:"pluralName"`
 	ClusterScoped *sdkmanifest.ClusterScopedKind `json:"clusterScoped,omitempty"`
 	FolderScoped  bool                           `json:"folderScoped"`
-	Validation    KindAdmissionCapability        `json:"validation"`
-	Mutation      KindAdmissionCapability        `json:"mutation"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen                  KindCodegenProperties     `json:"codegen"`

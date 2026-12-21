@@ -1,6 +1,6 @@
 // Code generated - EDITING IS FUTILE. DO NOT EDIT.
 
-package v1_0
+package v1
 
 import (
 	json "encoding/json"
@@ -26,7 +26,7 @@ func NewCustomKindInnerObject1() *CustomKindInnerObject1 {
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindInnerObject1.
 func (CustomKindInnerObject1) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindInnerObject1"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindInnerObject1"
 }
 
 // +k8s:openapi-gen=true
@@ -44,7 +44,7 @@ func NewCustomKindInnerObject2() *CustomKindInnerObject2 {
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindInnerObject2.
 func (CustomKindInnerObject2) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindInnerObject2"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindInnerObject2"
 }
 
 // +k8s:openapi-gen=true
@@ -71,7 +71,7 @@ func NewCustomKindType1() *CustomKindType1 {
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindType1.
 func (CustomKindType1) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindType1"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindType1"
 }
 
 // +k8s:openapi-gen=true
@@ -84,7 +84,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindUnionTypeDiscriminator.
 func (CustomKindUnionTypeDiscriminator) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindUnionTypeDiscriminator"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindUnionTypeDiscriminator"
 }
 
 // +k8s:openapi-gen=true
@@ -104,7 +104,7 @@ func NewCustomKindType2() *CustomKindType2 {
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindType2.
 func (CustomKindType2) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindType2"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindType2"
 }
 
 // +k8s:openapi-gen=true
@@ -120,7 +120,7 @@ func NewCustomKindRecursiveList() *CustomKindRecursiveList {
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindRecursiveList.
 func (CustomKindRecursiveList) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindRecursiveList"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindRecursiveList"
 }
 
 // +k8s:openapi-gen=true
@@ -153,7 +153,7 @@ func NewCustomKindSpec() *CustomKindSpec {
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindSpec.
 func (CustomKindSpec) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindSpec"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindSpec"
 }
 
 // +k8s:openapi-gen=true
@@ -169,7 +169,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindSpecEnum.
 func (CustomKindSpecEnum) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindSpecEnum"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindSpecEnum"
 }
 
 // +k8s:openapi-gen=true
@@ -236,5 +236,5 @@ func (resource *CustomKindType1OrType2) UnmarshalJSON(raw []byte) error {
 
 // OpenAPIModelName returns the OpenAPI model name for CustomKindType1OrType2.
 func (CustomKindType1OrType2) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.customapp.v1_0.CustomKindType1OrType2"
+	return "codegen-tests.pkg.generated.customapp.v1.CustomKindType1OrType2"
 }

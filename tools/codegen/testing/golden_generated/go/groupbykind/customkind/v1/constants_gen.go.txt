@@ -1,4 +1,4 @@
-package v0_0
+package v1
 
 import "k8s.io/apimachinery/pkg/runtime/schema"
 
@@ -6,7 +6,7 @@ const (
 	// APIGroup is the API group used by all kinds in this package
 	APIGroup = "customapp.ext.grafana.app"
 	// APIVersion is the API version used by all kinds in this package
-	APIVersion = "v0-0"
+	APIVersion = "v1"
 )
 
 var (

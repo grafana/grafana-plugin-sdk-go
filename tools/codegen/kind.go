@@ -41,28 +41,12 @@ type KindProperties struct {
 	Current       string                         `json:"current"`
 	ClusterScoped *sdkmanifest.ClusterScopedKind `json:"clusterScoped,omitempty"`
 	FolderScoped  bool                           `json:"folderScoped"`
-	Validation    KindAdmissionCapability        `json:"validation"`
-	Mutation      KindAdmissionCapability        `json:"mutation"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen KindCodegenProperties `json:"codegen"`
 }
 
-type KindAdmissionCapabilityOperation string
-
-const (
-	AdmissionCapabilityOperationCreate  KindAdmissionCapabilityOperation = "CREATE"
-	AdmissionCapabilityOperationUpdate  KindAdmissionCapabilityOperation = "UPDATE"
-	AdmissionCapabilityOperationDelete  KindAdmissionCapabilityOperation = "DELETE"
-	AdmissionCapabilityOperationConnect KindAdmissionCapabilityOperation = "CONNECT"
-	AdmissionCapabilityOperationAny     KindAdmissionCapabilityOperation = "*"
-)
-
-type KindAdmissionCapability struct {
-	Operations []KindAdmissionCapabilityOperation `json:"operations"`
-}
-
-// KindCodegenProperties contains code generation directives for a Kind or KindVersion
+// KindCodegenProperties configures Go and TypeScript generation.
 type KindCodegenProperties struct {
 	TS KindCodegenTSProperties `json:"ts"`
 	Go KindCodegenGoProperties `json:"go"`
@@ -211,12 +195,11 @@ type KindVersion struct {
 	Version string `json:"version"`
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
-	Schema                   cue.Value                         `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
-	Codegen                  KindCodegenProperties             `json:"codegen"`
-	Served                   bool                              `json:"served"`
-	SelectableFields         []string                          `json:"selectableFields"`
-	Validation               KindAdmissionCapability           `json:"validation"`
-	Mutation                 KindAdmissionCapability           `json:"mutation"`
+	Schema           cue.Value             `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
+	Codegen          KindCodegenProperties `json:"codegen"`
+	Served           bool                  `json:"served"`
+	SelectableFields []string              `json:"selectableFields"`
+
 	AdditionalPrinterColumns []AdditionalPrinterColumn         `json:"additionalPrinterColumns"`
 	SearchFields             []SearchField                     `json:"searchFields,omitempty"`
 	Routes                   map[string]map[string]CustomRoute `json:"routes,omitempty"`

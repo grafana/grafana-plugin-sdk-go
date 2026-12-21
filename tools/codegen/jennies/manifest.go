@@ -58,12 +58,7 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 	}
 
 	if manifestData.Group == "" {
-		if len(manifestData.Versions) > 0 {
-			// API Resource kinds that have no group are not allowed, error at this point
-			return nil, errors.New("all APIResource kinds must have a non-empty group")
-		}
-		// No kinds, make an assumption for the group name
-		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", appManifest.Name())
+		return nil, errors.New("API group is required")
 	}
 
 	openAPIVersions := make(map[string]bool)
@@ -221,14 +216,7 @@ func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkm
 		if !ok {
 			return nil, fmt.Errorf("unknown hook kind %s/%s", manifest.Group, name)
 		}
-		h := hooks[name]
-		if h.Mutation != nil || len(h.Validation) > 0 {
-			if d.Hooks.Mutation != nil || len(d.Hooks.Validation) > 0 {
-				return nil, fmt.Errorf("%s: use either kind admission operations or group-level kind hooks", name)
-			}
-			d.Hooks.Mutation, d.Hooks.Validation = h.Mutation, h.Validation
-		}
-		d.Hooks.Conversions = h.Conversions
+		d.Hooks = hooks[name]
 		manifest.Kinds[name] = d
 	}
 	if _, err := admission.New(manifest, nil); err != nil {
@@ -287,20 +275,6 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		def.FolderScoped = &folderScoped
 	}
 	mver.Embed = manifestKindEmbed(vk.Embed)
-	if len(vk.Mutation.Operations) > 0 {
-		operations, err := sanitizeAdmissionOperations(vk.Mutation.Operations)
-		if err != nil {
-			return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, fmt.Errorf("mutation operations error: %w", err)
-		}
-		def.Hooks.Mutation = &sdkmanifest.AdmissionHook{Operations: operations, Default: &sdkmanifest.HookHandler{Engine: "plugin"}}
-	}
-	if len(vk.Validation.Operations) > 0 {
-		operations, err := sanitizeAdmissionOperations(vk.Validation.Operations)
-		if err != nil {
-			return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, fmt.Errorf("validation operations error: %w", err)
-		}
-		def.Hooks.Validation = []sdkmanifest.AdmissionHook{{Operations: operations, Default: &sdkmanifest.HookHandler{Engine: "plugin"}}}
-	}
 	additionalSchemas := make(map[string]spec.SchemaProps)
 	if len(vk.Routes) > 0 {
 		mver.Routes = make(map[string]spec3.PathProps)
@@ -345,11 +319,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 			return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, err
 		}
 		var err error
-		mver.Schema, err = sdkmanifest.RawSchemaFromMap(map[string]any{
-			"components": map[string]any{
-				"schemas": schemas,
-			},
-		}, vk.Kind)
+		mver.Schema, err = sdkmanifest.RawSchemaFromMap(schemas, vk.Kind)
 		if err != nil {
 			return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, fmt.Errorf("version schema error: %w", err)
 		}
@@ -477,29 +447,6 @@ func searchFieldsToManifest(fields []codegen.SearchField) []sdkmanifest.SearchFi
 		}
 	}
 	return out
-}
-
-var validAdmissionOperations = map[codegen.KindAdmissionCapabilityOperation]sdkmanifest.AdmissionOperation{
-	codegen.AdmissionCapabilityOperationAny:     sdkmanifest.AdmissionOperationAny,
-	codegen.AdmissionCapabilityOperationConnect: sdkmanifest.AdmissionOperationConnect,
-	codegen.AdmissionCapabilityOperationCreate:  sdkmanifest.AdmissionOperationCreate,
-	codegen.AdmissionCapabilityOperationDelete:  sdkmanifest.AdmissionOperationDelete,
-	codegen.AdmissionCapabilityOperationUpdate:  sdkmanifest.AdmissionOperationUpdate,
-}
-
-func sanitizeAdmissionOperations(operations []codegen.KindAdmissionCapabilityOperation) ([]sdkmanifest.AdmissionOperation, error) {
-	sanitized := make([]sdkmanifest.AdmissionOperation, 0)
-	for _, op := range operations {
-		translated, ok := validAdmissionOperations[codegen.KindAdmissionCapabilityOperation(strings.ToUpper(string(op)))]
-		if !ok {
-			return nil, fmt.Errorf("invalid operation %q", op)
-		}
-		if translated == sdkmanifest.AdmissionOperationAny && len(operations) > 1 {
-			return nil, errors.New("cannot use any ('*') operation alongside named operations")
-		}
-		sanitized = append(sanitized, translated)
-	}
-	return sanitized, nil
 }
 
 // extensionAnyMethod is routes.ExtensionAnyMethod, which the runtime version tools/go.mod

@@ -4,9 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	kversion "k8s.io/apimachinery/pkg/version"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 )
@@ -43,37 +46,7 @@ func (p *parser[T]) Parse(selectors ...string) ([]T, error) {
 	return p.parseFunc(selectors...)
 }
 
-func (p *Parser) ManifestParser() codegen.Parser[codegen.GroupDefinition] {
-	return &parser[codegen.GroupDefinition]{
-		parseFunc: func(s ...string) ([]codegen.GroupDefinition, error) {
-			if len(s) == 0 {
-				s = []string{DefaultManifestSelector}
-			}
-			manifests := make([]codegen.GroupDefinition, 0, len(s))
-			for _, selector := range s {
-				m, err := p.ParseManifest(selector)
-				if err != nil {
-					return nil, err
-				}
-				manifests = append(manifests, m)
-			}
-			return manifests, nil
-		},
-	}
-}
-
-// ParseManifest parses an individual CUE API declaration for low-level generators.
-// The generate command accepts only PluginManifest roots through PluginManifestParser.
-func (p *Parser) ParseManifest(manifestSelector string) (codegen.GroupDefinition, error) {
-	val := p.root
-	if manifestSelector != "" {
-		val = val.LookupPath(cue.MakePath(cue.Str(manifestSelector)))
-	}
-
-	return p.parseAPI(val)
-}
-
-func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
+func (p *Parser) parseAPI(val cue.Value) (*codegen.SimpleManifest, error) {
 	if err := validateCUEFields(val); err != nil {
 		return nil, err
 	}
@@ -95,6 +68,12 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 	manifest := &codegen.SimpleManifest{}
 	if err := val.Decode(&manifest); err != nil {
 		return nil, err
+	}
+	if len(manifest.AllVersions) == 0 {
+		return nil, errors.New("API requires at least one concrete version")
+	}
+	if manifest.PreferredVersion == "" {
+		manifest.PreferredVersion = slices.MaxFunc(slices.Collect(maps.Keys(manifest.AllVersions)), kversion.CompareKubeAwareVersionStrings)
 	}
 	if err := attachKindSettings(val.LookupPath(cue.MakePath(cue.Str("kinds"))), manifest); err != nil {
 		return nil, err

@@ -9,8 +9,7 @@ import "strings"
 	// Omission makes this kind namespaced.
 	clusterScoped?: #ClusterScopedKind
 	// folderScoped controls whether resources of this kind are scoped to folders.
-	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
-	// Defaults to true (folder-scoped).
+	// It defaults to true for namespaced kinds. Cluster-scoped kinds cannot enable it.
 	folderScoped?: bool | *true
 	// Schemas and field mappings keyed by concrete API version.
 	versions: [string]: #VersionedKindDefinition
@@ -62,7 +61,7 @@ import "strings"
 	// mode is the strategy: "owner" names objects for their owner (user-<id>, team-<id> or namespace).
 	mode: "owner"
 	// owner holds the settings of the "owner" strategy.
-	owner?: #OwnerNamingStrategy
+	owner: #OwnerNamingStrategy
 }
 #OwnerNamingStrategy: {
 	// owners are the kinds of owner a name can have.
@@ -180,7 +179,7 @@ import "strings"
 #SecureValue: {
 	// Key used in the secure value map
 	// "*" indicates that any key will be accepted
-	key: string
+	key: string & strings.MinRunes(1)
 	// Description explains how the secure value is used and where it should come from.
 	// this text will be exposed in the openapi schema
 	description?: string

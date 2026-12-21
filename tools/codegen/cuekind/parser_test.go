@@ -34,7 +34,7 @@ func TestParseManifestEmbedConfiguration(t *testing.T) {
 				field = `name: "title", path: "spec.title"`
 			}
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest: {
-				appName: "embed-app"
+				group: "embedapp"
 				kinds: Foo: capabilities: embed: reembedVersion: %s
 				versions: v1: kinds: [{
 					kind: "Foo"
@@ -62,7 +62,7 @@ func TestParseManifestTestApp(t *testing.T) {
 	require.NoError(t, err)
 
 	props := manifest.Properties()
-	assert.Equal(t, "test-app", props.AppName)
+	assert.Equal(t, "testapp.ext.grafana.app", props.FullGroup)
 	assert.Equal(t, "v1", props.PreferredVersion)
 
 	assert.Equal(t, 1, props.Capabilities["TestKind"].Embed.ReembedVersion)
@@ -103,7 +103,6 @@ func TestParseManifestKindProperties(t *testing.T) {
 	}
 	assert.Equal(t, "TestKind", testKind.Kind)
 	assert.Equal(t, "TestKinds", testKind.PluralName)
-	assert.Equal(t, []codegen.KindAdmissionCapabilityOperation{"create", "update"}, testKind.Validation.Operations)
 
 	// v1 TestKind declares a single string search field with several capabilities.
 	require.Len(t, testKind.SearchFields, 1)
@@ -117,7 +116,6 @@ func TestParseManifestKindProperties(t *testing.T) {
 
 	// v2 TestKind should have mutation and additional printer columns
 	v2Kind := versions[1].Kinds()[0]
-	assert.Equal(t, []codegen.KindAdmissionCapabilityOperation{"create", "update"}, v2Kind.Mutation.Operations)
 	require.Len(t, v2Kind.AdditionalPrinterColumns, 1)
 	assert.Equal(t, "STRING FIELD", v2Kind.AdditionalPrinterColumns[0].Name)
 	assert.Equal(t, ".spec.stringField", v2Kind.AdditionalPrinterColumns[0].JSONPath)
@@ -223,7 +221,7 @@ func TestParseManifestRoutes(t *testing.T) {
 		manifest, err := parser.ParseManifest("integrationManifest")
 		require.NoError(t, err)
 
-		assert.Equal(t, "integration", manifest.Properties().AppName)
+		assert.Equal(t, "integration.ext.grafana.app", manifest.Properties().FullGroup)
 
 		// The parser keeps CUE routes in their original scopes. Manifest generation
 		// combines them with inline and file-based OpenAPI in the output openapi section.
@@ -255,8 +253,8 @@ func TestParseManifestCustomApp(t *testing.T) {
 	require.NoError(t, err)
 
 	props := manifest.Properties()
-	assert.Equal(t, "custom-app", props.AppName)
-	assert.Equal(t, "v1-0", props.PreferredVersion)
+	assert.Equal(t, "customapp.ext.grafana.app", props.FullGroup)
+	assert.Equal(t, "v1", props.PreferredVersion)
 
 	versions := manifest.Versions()
 	require.Len(t, versions, 2)
@@ -277,24 +275,9 @@ func TestParseManifestInvalidCases(t *testing.T) {
 	}{
 		// Manifest-level validation
 		{
-			name:        "uppercase appName",
-			selector:    "invalidAppNameUppercase",
-			errContains: `appName: invalid value "BadApp"`,
-		},
-		{
-			name:        "missing appName",
-			selector:    "invalidAppNameMissing",
-			errContains: `appName: cannot convert non-concrete value`,
-		},
-		{
-			name:        "invalid groupOverride",
-			selector:    "invalidGroupOverride",
-			errContains: `groupOverride: invalid value "INVALID"`,
-		},
-		{
 			name:        "empty versions",
 			selector:    "invalidEmptyVersions",
-			errContains: `preferredVersion: cannot convert non-concrete value`,
+			errContains: `API requires at least one concrete version`,
 		},
 		{
 			name:        "nonexistent selector",
@@ -403,7 +386,7 @@ func TestParseManifestListKeys(t *testing.T) {
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				shared: {kind: "Foo", schema: spec: title: string}
 				manifest: {
-					appName: "keys-app"
+					group: "keysapp"
 					kinds: Foo: capabilities: storage: {%s}
 					versions: {
 						v1: kinds: [shared]
@@ -463,7 +446,7 @@ func TestParseManifestRouteOperationID(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				manifest: {
-					appName: "ids-app"
+					group: "idsapp"
 					versions: v1: {
 						kinds: []
 						routes: namespaced: {
@@ -496,7 +479,7 @@ func TestParseManifestRouteIDsAreUniquePerVersion(t *testing.T) {
 	c := testingCue(t)
 	c.Root = c.Root.Context().CompileString(`
 		manifest: {
-			appName: "ids-app"
+			group: "idsapp"
 			versions: {
 				v1: {kinds: [], routes: namespaced: "/star/{id}": PUT: {operationId: "addStar", request: {}, response: {}}}
 				v2: {kinds: [], routes: namespaced: "/star/{id}": PUT: {operationId: "addStar", request: {}, response: {}}}
@@ -533,7 +516,7 @@ func TestParseManifestRouteParameters(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				manifest: {
-					appName: "params-app"
+					group: "paramsapp"
 					versions: v1: {
 						kinds: []
 						routes: namespaced: "/things/{id}": GET: {
@@ -572,7 +555,7 @@ func TestParseManifestFixedNames(t *testing.T) {
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				shared: {kind: "Foo", schema: spec: title: string, %s}
 				manifest: {
-					appName: "fixed-app"
+					group: "fixedapp"
 					versions: {
 						v1: kinds: [shared]
 					}
@@ -630,7 +613,7 @@ func TestParseManifestNamingStrategy(t *testing.T) {
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				shared: {kind: "Foo", schema: spec: title: string, %s}
 				manifest: {
-					appName: "owner-app"
+					group: "ownerapp"
 					versions: {
 						v1: kinds: [shared]
 					}
@@ -667,7 +650,7 @@ func TestParseManifestResource(t *testing.T) {
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				shared: {kind: "Foo", schema: spec: title: string, %s}
 				manifest: {
-					appName: "resource-app"
+					group: "resourceapp"
 					versions: {
 						v1: kinds: [shared]
 					}

@@ -465,6 +465,8 @@ func writeVersionedKinds(b *strings.Builder, hasEmbed bool) {
 					clusterScoped: k.clusterScoped
 					if k.userReadable != _|_ {clusterScoped: userReadable: k.userReadable}
 				}
+				let shared = "^(resource|pluralName|folderScoped|fixedNames|namingStrategy)$"
+				for key, value in k if key =~ shared {(key): value}
 				if k.search != _|_ {capabilities: search: k.search}
 				if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
 				if k.extensions != _|_ {capabilities: k.extensions}
@@ -475,7 +477,11 @@ func writeVersionedKinds(b *strings.Builder, hasEmbed bool) {
 				if manifest.embed[resourceName] != _|_ {capabilities: embed: manifest.embed[resourceName]}
 `)
 	}
-	b.WriteString(`				versions: (v): {for key, value in k if key != "clusterScoped" && key != "userReadable" && key != "search" && key != "listKeys" && key != "extensions" {(key): value}}
+	b.WriteString(`				versions: (v): {
+					for key, value in k if key !~ shared && key !~ "^(kind|clusterScoped|userReadable|search|listKeys|extensions)$" {
+						(key): value
+					}
+				}
 			}
 		}
     }
@@ -534,10 +540,8 @@ func writePluginCUE(root string, p *project) (string, error) {
 		b.WriteString(settingsCUE(pj.ID, pj.Backend != nil && *pj.Backend))
 	}
 	fmt.Fprintf(&b, "%s: {\n", strconv.Quote(group))
-	for _, f := range []string{"appName", "preferredVersion"} {
-		if slices.Contains(m.fields, f) {
-			fmt.Fprintf(&b, "%s: manifest.%s\n", f, f)
-		}
+	if slices.Contains(m.fields, "preferredVersion") {
+		b.WriteString("preferredVersion: manifest.preferredVersion\n")
 	}
 	if slices.Contains(m.fields, "versions") {
 		writeVersionedKinds(&b, hasEmbed)

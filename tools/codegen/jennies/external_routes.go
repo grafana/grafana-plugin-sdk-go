@@ -91,9 +91,7 @@ func mergeExternalVersionRoutes(version *sdkmanifest.VersionDefinition, defs map
 				}
 				schemas[name] = schema
 			}
-			entry.Schema, err = sdkmanifest.RawSchemaFromMap(map[string]any{
-				"components": map[string]any{"schemas": schemas},
-			}, kindName)
+			entry.Schema, err = sdkmanifest.RawSchemaFromMap(schemas, kindName)
 			if err != nil {
 				return err
 			}

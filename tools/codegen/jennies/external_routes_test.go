@@ -105,9 +105,7 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 				"Widget": map[string]any{"type": "object"},
 				name:     map[string]any{"type": "string", "description": "Shared schema"},
 			}
-			kindSchema, err := sdkmanifest.RawSchemaFromMap(map[string]any{
-				"components": map[string]any{"schemas": schemas},
-			}, "Widget")
+			kindSchema, err := sdkmanifest.RawSchemaFromMap(schemas, "Widget")
 			require.NoError(t, err)
 			version := sdkmanifest.VersionDefinition{Name: "v1"}
 			defs := map[string]sdkmanifest.KindDefinition{"Widget": {Resource: "widgets", ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Schema: kindSchema}}}}

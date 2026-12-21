@@ -18,14 +18,14 @@ var accessPlugin = `plugin: {
  }
  apis: {
   "one.ext.grafana.app": kinds: Widget: versions: {
-   v1: {kind: "Widget", schema: spec: title: string}
-   v2: {kind: "Widget", schema: spec: title: string}
+   v1: {schema: spec: title: string}
+   v2: {schema: spec: title: string}
   }
   "one.ext.grafana.app": versions: {
    v1: {}
    v2: {}
   }
-  "two.ext.grafana.app": {versions: v1: {}, kinds: Other: versions: v1: {kind: "Other", schema: spec: title: string}}
+  "two.ext.grafana.app": {versions: v1: {}, kinds: Other: versions: v1: {schema: spec: title: string}}
   ` + settingsAPICue("sample-app") + `
  }
  roles: {

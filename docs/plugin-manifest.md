@@ -95,6 +95,15 @@ declares `group` and `versions` directly. Resource wrappers inside the array
 are rejected. The plugin's release `spec.version` and each group's served
 API versions are independent of the document format version.
 
+Use Kubernetes version names such as `v1`, `v2beta1` or `v3alpha2`. Set
+`preferredVersion` on the group to choose a concrete version. By default the
+generator ranks stable versions ahead of beta and alpha versions, then compares
+numbers within each stage. Rewrite aliases are excluded.
+
+Define resource names, scope, capabilities and hooks once under
+`apis.<group>.kinds.<Kind>`. Each version in the generated JSON has a `schemas`
+object keyed by schema name. An empty object represents omitted schemas.
+
 
 ## Kind discovery
 
@@ -154,7 +163,7 @@ apply endpoint defaults while preserving explicit `false` settings.
 
 Public conversions live in `github.com/grafana/grafana-app-sdk/app/pluginmanifest`.
 The migration CLI reads legacy JSON through a private compatibility snapshot in its tools module.
-Permanent declarations live in `app`; loading and serving live in `plugin`.
+Go declarations live in `manifest`. The `plugin` package loads and serves them.
 
 `pluginmanifest.ExportAppManifests(manifest)` returns one legacy AppManifest v1alpha2 JSON document per
 API group, in API order. A plugin with no APIs returns an empty slice. This is a temporary

@@ -15,8 +15,8 @@ var conversionPlugin = `plugin: {
  server: false
  apis: {
   "one.ext.grafana.app": kinds: Widget: versions: {
-   v1: {kind: "Widget", schema: spec: title: string}
-   v2: {kind: "Widget", schema: spec: displayName: string}
+   v1: {schema: spec: title: string}
+   v2: {schema: spec: displayName: string}
   }
   "one.ext.grafana.app": versions: {
    v1: {}
@@ -98,7 +98,7 @@ func TestInvalidPluginConversions(t *testing.T) {
 		{"alias target", "target: v2:", "target: v3:", "concrete target"},
 		{"unknown target", "target: v2:", "target: v9:", "concrete target"},
 		{"self", "target: v2:", "target: v1:", "invalid conversion"},
-		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "hooks.conversions"},
+		{"old flag", `v1: {schema:`, `v1: {conversion: true,schema:`, "conversion"},
 		{"noop with script", `"risor"`, `"noop"`, "forbids script"},
 		{"plugin with script", `"risor"`, `"plugin"`, "script"},
 		{"engine", `"risor"`, `"other"`, "unsupported engine"},
@@ -144,9 +144,9 @@ func TestPluginConversionDefault(t *testing.T) {
 func TestSharedKindProperties(t *testing.T) {
 	for _, field := range []string{`pluralName: "Things"`, `resource: "things"`, `clusterScoped: {}`, `folderScoped: false`, `fixedNames: ["current"]`, `validation: operations: ["CREATE"]`} {
 		t.Run(field, func(t *testing.T) {
-			source := strings.Replace(conversionPlugin, `kind: "Widget",`, `kind: "Widget", `+field+",", 1)
+			source := strings.Replace(conversionPlugin, `v1: {schema:`, `v1: {`+field+",schema:", 1)
 			_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
-			require.ErrorContains(t, err, "kind Widget shared properties differ")
+			require.ErrorContains(t, err, "unexpected field")
 		})
 	}
 }
@@ -177,7 +177,7 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: {
 		require.True(t, widget.ClusterScoped.UserReadable)
 		require.Equal(t, []string{"example"}, widget.FixedNames)
 	}
-	conflict := strings.Replace(source, `kind: "Widget"`, `kind: "Widget", clusterScoped: userReadable: false`, 1)
+	conflict := strings.Replace(source, `v1: {schema:`, `v1: {clusterScoped: userReadable: false,schema:`, 1)
 	_, err = pluginParser(t, conflict).PluginManifestParser().Parse()
-	require.ErrorContains(t, err, "userReadable")
+	require.ErrorContains(t, err, "clusterScoped")
 }

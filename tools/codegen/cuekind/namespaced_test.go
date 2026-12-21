@@ -21,7 +21,7 @@ func TestClusterScopeGeneration(t *testing.T) {
 			p := pluginParser(t, `plugin: {id:"sample-app", server:false, apis: "sample-app": {
 				versions: v1: {}
 				kinds: Widget: {`+tc.field+` versions: v1: schema: spec: title:string}
-				kinds: Settings: versions: v1: `+settingsKindCue+`
+				kinds: Settings: `+settingsKindCue+`
 			}}`)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			require.NoError(t, err)

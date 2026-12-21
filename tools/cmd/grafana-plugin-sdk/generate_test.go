@@ -190,11 +190,11 @@ func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 
 func TestGenerateGroupsWithSameShortName(t *testing.T) {
 	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
- widget: {kind: "Widget", pluralName: "Widgets", schema: spec: {title: string}}
- settings: {kind: "Settings", resource: "app", health: {}, schema: spec: {title: string}}
+ widget: {schema: spec: {title: string}}
+ settings: {health: {}, schema: spec: {title: string}}
  plugin: {id: "sample-app", server: true, apis: {
-  "sample-app": {appName:"sample", versions: v1: {}, kinds: {Settings: versions: v1: settings, Widget: versions: v1: widget}}
-  "sample.ext.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: widget}
+  "sample-app": {versions: v1: {}, kinds: {Settings: {resource:"app",versions: v1: settings}, Widget: versions: v1: widget}}
+  "sampleapp.ext.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: widget}
  }}
  `))
 	require.NoError(t, err)
@@ -211,13 +211,13 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 	}
 	for _, path := range []string{
 		"sample_app/v1/widget_object_gen.go",
-		"sample_ext_grafana_app/v1/widget_object_gen.go",
+		"sampleapp_ext_grafana_app/v1/widget_object_gen.go",
 		"manifestdata/sample-app_manifest_gen.go",
-		"manifestdata/sample.ext.grafana.app_manifest_gen.go",
+		"manifestdata/sampleapp.ext.grafana.app_manifest_gen.go",
 	} {
 		require.True(t, paths[filepath.Join(cfg.Codegen.GoGenPath, path)], "missing %s", path)
 	}
-	for _, group := range []string{"sample-app", "sample.ext.grafana.app"} {
+	for _, group := range []string{"sample-app", "sampleapp.ext.grafana.app"} {
 		for _, name := range []string{"types.spec.gen.ts", "types.status.gen.ts", "widget_object_gen.ts"} {
 			require.True(t, paths[filepath.Join(cfg.Codegen.TsGenPath, group, "widget", "v1", name)], "missing TypeScript output for %s: %s", group, name)
 		}
@@ -227,10 +227,10 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 func TestGenerateSingleGroupTypeScriptPaths(t *testing.T) {
 	// An app plugin always declares its settings group, so its only group is the plugin ID.
 	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
- widget: {kind: "Widget", pluralName: "Widgets", schema: spec: {title: string}}
- settings: {kind: "Settings", resource: "app", health: {}, schema: spec: {title: string}}
+ widget: {schema: spec: {title: string}}
+ settings: {health: {}, schema: spec: {title: string}}
  plugin: {id: "sample-app", server: true, apis: {
-  "sample-app": {appName:"sample", versions: v1: {}, kinds: {Settings: versions: v1: settings, Widget: versions: v1: widget}}
+  "sample-app": {versions: v1: {}, kinds: {Settings: {resource:"app",versions: v1: settings}, Widget: versions: v1: widget}}
  }}
  `))
 	require.NoError(t, err)

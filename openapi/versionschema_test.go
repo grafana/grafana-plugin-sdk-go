@@ -384,6 +384,9 @@ func TestKubeDefinitions(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			m := make(map[string]any)
 			require.Nil(t, json.Unmarshal(test.schema, &m))
+			if components, ok := m["components"].(map[string]any); ok {
+				m = components["schemas"].(map[string]any)
+			}
 			vs, err := sdkmanifest.RawSchemaFromMap(m, test.gvk.Kind)
 			require.Nil(t, err)
 			res, err := KubeDefinitions(vs, test.gvk, test.ref, "test.grafana.app/v1")
@@ -442,19 +445,17 @@ func TestKubeDefinitions_SecureValues(t *testing.T) {
 func TestKubeDefinitions_ExactKindBeforeQualifiedDefinition(t *testing.T) {
 	gvk := schema.GroupVersionKind{Group: "test.grafana.app", Version: "v1", Kind: "InlineSecureValue"}
 	vs, err := sdkmanifest.RawSchemaFromMap(map[string]any{
-		"components": map[string]any{"schemas": map[string]any{
-			"InlineSecureValue": map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"spec": map[string]any{"type": "object"}},
+		"InlineSecureValue": map[string]any{
+			"type":       "object",
+			"properties": map[string]any{"spec": map[string]any{"type": "object"}},
+		},
+		"com.github.grafana.grafana-app-sdk.resource.InlineSecureValue": map[string]any{
+			"type": "object",
+			"oneOf": []any{
+				map[string]any{"required": []string{"create"}},
+				map[string]any{"required": []string{"name"}},
 			},
-			"com.github.grafana.grafana-app-sdk.resource.InlineSecureValue": map[string]any{
-				"type": "object",
-				"oneOf": []any{
-					map[string]any{"required": []string{"create"}},
-					map[string]any{"required": []string{"name"}},
-				},
-			},
-		}},
+		},
 	}, gvk.Kind)
 	require.NoError(t, err)
 	// Map iteration must never select a qualified definition before the exact kind.

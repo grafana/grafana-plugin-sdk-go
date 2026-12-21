@@ -18,7 +18,7 @@ import (
 func TestSecureValuesGeneration(t *testing.T) {
 	c := testingCue(t)
 	c.Root = c.Root.Context().CompileString(`manifest: {
-  appName: "secure-example"
+  group: "secureexample"
   versions: v1: kinds: [{
    kind: "Connection"
    schema: spec: endpoint: string
@@ -118,7 +118,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(`manifest: {
-    appName: "secure-example"
+    group: "secureexample"
     versions: v1: kinds: [{
      kind: "Connection"
      schema: spec: endpoint: string

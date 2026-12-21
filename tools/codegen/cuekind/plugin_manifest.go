@@ -137,18 +137,16 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 		if err != nil {
 			return cue.Value{}, nil, err
 		}
-		if !value.LookupPath(cue.MakePath(cue.Str("appName"))).Exists() {
-			name := strings.TrimSuffix(group, ".ext.grafana.app")
-			name = strings.TrimSuffix(name, ".grafana.app")
-			name = strings.ReplaceAll(name, ".", "-")
-			value = value.FillPath(cue.MakePath(cue.Str("appName")), name)
-		}
-		value = value.FillPath(cue.MakePath(cue.Str("groupOverride")), group)
+		name := strings.TrimSuffix(group, ".ext.grafana.app")
+		name = strings.TrimSuffix(name, ".grafana.app")
+		short := strings.NewReplacer(".", "", "-", "").Replace(name)
+		value = value.FillPath(cue.ParsePath("group"), short)
+		value = value.FillPath(cue.ParsePath("fullGroup"), group)
 		api, err := p.parseAPI(value)
 		if err != nil {
 			return cue.Value{}, nil, fmt.Errorf("plugin manifest %q API %q: %w", selector, group, err)
 		}
-		api.(*codegen.SimpleManifest).VersionRewrites = rewrites
+		api.VersionRewrites = rewrites
 		apis = append(apis, api)
 	}
 	// Keep existing short package paths where they are unique. A shared short
