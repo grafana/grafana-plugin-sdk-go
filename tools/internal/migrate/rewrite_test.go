@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -92,4 +93,12 @@ func checkMigratedKinds(t *testing.T, dir string) {
 	require.False(t, widget.Capabilities.HasTrashEndpoint())
 	require.Equal(t, 2, widget.Capabilities.Embed.ReembedVersion)
 	require.Equal(t, "spec.name", widget.Versions["v1"].Embed.Fields[0].Path)
+	// app-sdk's validator and mutator become plugin hooks for the versions that declared them.
+	require.Len(t, widget.Hooks.Validation, 1)
+	require.Equal(t, []manifest.AdmissionOperation{"CREATE", "UPDATE"}, widget.Hooks.Validation[0].Operations)
+	require.Equal(t, "plugin", widget.Hooks.Validation[0].Versions["v1"].Engine)
+	require.Nil(t, widget.Hooks.Validation[0].Default)
+	require.NotNil(t, widget.Hooks.Mutation)
+	require.Equal(t, []manifest.AdmissionOperation{"*"}, widget.Hooks.Mutation.Operations)
+	require.Equal(t, "plugin", widget.Hooks.Mutation.Versions["v1"].Engine)
 }

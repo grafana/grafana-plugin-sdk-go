@@ -1,6 +1,9 @@
 package migrate
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestCUEChangesNotCanonical checks the edits on a CUE file that is not formatted, which
 // rewriteCUE writes without formatting: removed fields take their doc comments with them, and
@@ -88,5 +91,10 @@ func TestConversionMigration(t *testing.T) {
  `))
 	if err != nil || len(changes) != 1 || changes[0].name != "Kind `conversion`" || len(changes[0].edits) != 0 {
 		t.Fatalf("expected one manual conversion declaration, got %v, %v", changes, err)
+	}
+	// Declarative rules come first: a plugin callback runs for every converted object.
+	note := changes[0].note
+	if !strings.Contains(note, `engine: "risor"`) || !strings.Contains(note, `engine: "noop"`) || !strings.Contains(note, "each item of a list") {
+		t.Fatalf("expected the note to recommend Risor and noop rules over a plugin callback, got %q", note)
 	}
 }

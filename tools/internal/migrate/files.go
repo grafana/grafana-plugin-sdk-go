@@ -126,7 +126,7 @@ func scanProject(root string, guide string) (*project, error) {
 			if data, err := os.ReadFile(file); err == nil { // #nosec G304 G122 -- a CUE file of the checked project
 				changes, _ := cueChanges(rel, data)
 				for _, c := range changes {
-					add(rel, c.line, c.name, c.guidance(), "#kinds-and-code-generation")
+					add(rel, c.line, c.name, c.guidance(), c.section())
 					if c.name == goGenPathChange {
 						p.goGenPath = appSDKGoGenPath // what the rewrite sets
 					}

@@ -22,6 +22,15 @@ type cueChange struct {
 	name  string // what the report calls it
 	note  string
 	edits []edit // empty if the change is made by hand
+	guide string // the guide section, if not Kinds and code generation
+}
+
+// section is the anchor of the guide section that describes the change.
+func (c cueChange) section() string {
+	if c.guide != "" {
+		return c.guide
+	}
+	return "#kinds-and-code-generation"
 }
 
 // httpMethods are the operation keys of an OpenAPI path item.
@@ -74,9 +83,13 @@ func conversionChange(parents []string, value *ast.BasicLit, line int) (cueChang
 	}
 	note := "Remove the kind's conversion flag. Multi-version kinds require conversion paths in both directions."
 	if value.Value == "true" {
-		note += " Declare `plugin: apis: \"my-app\": kinds: Widget: hooks: conversions: default: engine: \"plugin\"` once for the kind."
+		note += " For each direction the app's converter handles, declare a rule such as " +
+			"`plugin: apis: \"my-app\": kinds: Widget: hooks: conversions: source: v1: target: v2: engine: \"risor\"` with a script, " +
+			"or `engine: \"noop\"` when only the version changes. Grafana runs these rules without calling the plugin. " +
+			"`default: engine: \"plugin\"` calls the plugin for every converted object, each item of a list included: " +
+			"keep it for conversions a script cannot express."
 	}
-	return cueChange{line: line, name: "Kind `conversion`", note: note}, true
+	return cueChange{line: line, name: "Kind `conversion`", note: note, guide: "#conversions"}, true
 }
 
 func scopeChange(data []byte, field *ast.Field, s string) (cueChange, bool) {
@@ -477,8 +490,22 @@ func writeVersionedKinds(b *strings.Builder, hasEmbed bool) {
 				if manifest.embed[resourceName] != _|_ {capabilities: embed: manifest.embed[resourceName]}
 `)
 	}
-	b.WriteString(`				versions: (v): {
-					for key, value in k if key !~ shared && key !~ "^(kind|clusterScoped|userReadable|search|listKeys|extensions)$" {
+	b.WriteString(`				// The app-sdk validator and mutator stay plugin callbacks, called on each write.
+				// TODO(v3): move checks and defaults that depend only on the object to Risor rules.
+				// app-sdk accepts lower-case operations; v3 names them as Kubernetes does.
+				if k.mutation != _|_ {hooks: mutation: {
+					operations: [for op in k.mutation.operations {strings.ToUpper(op)}]
+					versions: (v): engine: "plugin"
+				}}
+				if k.validation != _|_ {hooks: validation: [{
+					operations: [for op in k.validation.operations {strings.ToUpper(op)}]
+					versions: (v): engine: "plugin"
+				}]}
+				// A kind's conversion flag has no callback here: the plugin would be called for every
+				// converted object, each item of a list included. TODO(v3): declare a Risor or noop rule
+				// for each direction in hooks: conversions. generate names each direction without one.
+				versions: (v): {
+					for key, value in k if key !~ shared && key !~ "^(kind|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
 						(key): value
 					}
 				}
@@ -520,7 +547,7 @@ func writePluginCUE(root string, p *project) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "package %s\n\n", m.pkg)
 	hasEmbed := slices.Contains(m.fields, "embed") && slices.Contains(m.fields, "versions")
-	if hasEmbed {
+	if slices.Contains(m.fields, "versions") {
 		b.WriteString("import \"strings\"\n\n")
 	}
 	b.WriteString("// plugin is the root that the v3 CLI generates from. It refers to the app-sdk\n")

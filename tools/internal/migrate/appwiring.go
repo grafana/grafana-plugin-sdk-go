@@ -19,8 +19,14 @@ const (
 		"passed to v3's `plugin.Run`, in place of `simple.NewAppProvider` and app-sdk's `plugin.Run`."
 	noteWatchers = "v3 has no watchers or reconcilers: the app-sdk ones are kept, unused, in `_ = []any{…}`. Move their work to " +
 		"admission, to a `plugin.Runnable` that lists the resources it needs, or to Grafana, then delete them."
-	noteConverters = "Implement `pluginproto.ConversionServiceServer` and set `Handlers.Conversion`: the app-sdk converters are kept, " +
-		"unused, in `_ = []any{…}`."
+	noteConverters = noteDeclareConversions + " The app-sdk converters are kept, unused, in `_ = []any{…}`: delete them " +
+		"once rules cover each direction."
+
+	// noteDeclareConversions moves an app-sdk converter to the rules Grafana runs itself.
+	noteDeclareConversions = "Port each direction to a rule in `plugin: conversions` (plugin.cue): a Risor script " +
+		"(`engine: \"risor\"`), or `engine: \"noop\"` when only the version changes. Grafana runs these rules without calling the plugin. " +
+		"A plugin callback (`engine: \"plugin\"`, served by `RunOpts.Handlers.Conversion`) is called for every converted object, " +
+		"each item of a list included: keep it for conversions a script cannot express."
 	noteRunnables = "Declare each target in the plugin manifest's runnables (`runnable` in plugin.cue), or rename it to one that is declared."
 )
 
