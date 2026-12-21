@@ -36,8 +36,8 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `pluginmanifest/v1alpha1.PluginManifestClient` and its constructors | Load configuration with `plugin.LoadPluginManifest` or use the generated `manifestdata.PluginManifest()`. The SDK generates types only for its own manifest. | Pending |
-| `codegen.Kind`, `KindVersion`, `KindProperties`, `AnyKind` and `SimpleManifest.Kinds` | Read `VersionedKind` entries from each group version. Use `CustomRoute.OperationID` and `CustomRouteRequest.Parameters` for routes. | Pending |
+| `pluginmanifest/v1alpha1.PluginManifestClient` and its constructors | Load configuration with `plugin.LoadPluginManifest` or use the generated `manifestdata.PluginManifest()`. The SDK generates types only for its own manifest. | `963aaf5c` |
+| `codegen.Kind`, `KindVersion`, `KindProperties`, `AnyKind` and `SimpleManifest.Kinds` | Read `VersionedKind` entries from each group version. Use `CustomRoute.OperationID` and `CustomRouteRequest.Parameters` for routes. | `963aaf5c` |
 | `apis/app/groupdefinition/v1alpha1` and standalone `ManifestGenerator` | Generate the full document with `Parser.PluginManifestJSON`. Read groups from `manifest.PluginManifest.APIs`. The wire type is `pluginmanifest/v1alpha1.GroupDefinition`. | `c38ba918` |
 | `ManifestVersionKindHealth`, `ManifestVersionKindQuery` and other prefixed declarations | Regenerate Go manifests. Use `manifest.Health`, `manifest.Query`, `manifest.SearchField`, `manifest.ResourceEmbed`, `manifest.RoleBindings`, `manifest.OpenAPIComponents` and `manifest.OwnerNamingStrategy`. | `c38ba918` |
 | `…/v3/app` | Import `…/v3/manifest` for plugin and API declarations: the `app` package and its aliases are gone. Regenerate Go manifests. Use `plugin.ReadPluginManifest` and `plugin.WritePluginManifest` for versioned JSON. | `c38ba918`, `433e617d` |
@@ -59,8 +59,8 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Change | What to do | Commit |
 | --- | --- | --- |
-| App builds require `plugin.api.json`. | Generate it before building. Replace `build.Config.AppManifestFiles` with explicit `manifest --app-manifest <file>` imports. Pass `plugin.api.json` to `write-openapi` and select a group with `--group`. | Pending |
-| Codegen uses one kind and route model. | Remove `definitions.encoding`. Use `request.parameters` with `in: "query"` and `operationId`. Import generated manifests from `manifestdata`. | Pending |
-| Operator state generation is opt-in per kind. | Remove `config.codegen.enableOperatorStatusGeneration` and set `operatorState: true` on each kind that needs the [generated fields](from-app-sdk.md#operator-state). Use `cuekind.NewParser(source)` in Go. | Pending |
+| App builds require `plugin.api.json`. | Generate it before building. Replace `build.Config.AppManifestFiles` with explicit `manifest --app-manifest <file>` imports. Pass `plugin.api.json` to `write-openapi` and select a group with `--group`. | `963aaf5c` |
+| Codegen uses one kind and route model. | Remove `definitions.encoding`. Use `request.parameters` with `in: "query"` and `operationId`. Import generated manifests from `manifestdata`. | `963aaf5c` |
+| Operator state generation is opt-in per kind. | Remove `config.codegen.enableOperatorStatusGeneration` and set `operatorState: true` on each kind that needs the [generated fields](from-app-sdk.md#operator-state). Use `cuekind.NewParser(source)` in Go. | `963aaf5c` |
 | TypeScript resource generation now defaults to disabled. | Set `config.codegen.tsEnabled: true` to generate resource types. RTK clients are enabled separately with `config.codegen.rtkGenPath`. | `e7572b79` |
 | The `plugin.cue` that `grafana-plugin-sdk migrate --from app-sdk` writes turns a kind's app-sdk `validation` and `mutation` into plugin hooks, with upper-case operations, and declares no conversion for a kind's `conversion` flag, so `generate` names each direction that needs a rule. Its notes for converters and admission functions recommend Risor or `noop` rules, which Grafana runs without calling the plugin. | Rerun `migrate` on code not yet ported. Declare a conversion rule for each direction `generate` names (see [Conversions](from-app-sdk.md#conversions)). | Pending |
