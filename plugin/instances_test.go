@@ -375,29 +375,29 @@ func TestInstanceHandlerDispatchAndRouteScope(t *testing.T) {
 	})
 	parent := runtimeParent("a")
 	for _, caller := range []string{"alice", "bob"} {
-		res, err := m.health().CheckHealth(context.WithValue(t.Context(), callerKey{}, caller), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
+		res, err := m.CheckHealth(context.WithValue(t.Context(), callerKey{}, caller), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 		require.NoError(t, err)
 		require.Equal(t, caller, res.GetMessage())
 	}
 	var ref string
-	err := m.dataQuery().QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent, Queries: []*pluginproto.DataQuery{pluginproto.DataQuery_builder{RefId: new("A")}.Build()}}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context(), send: func(res *pluginproto.QueryChunkedDataResponse) error { ref = res.GetRefId(); return nil }})
+	err := m.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent, Queries: []*pluginproto.DataQuery{pluginproto.DataQuery_builder{RefId: new("A")}.Build()}}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context(), send: func(res *pluginproto.QueryChunkedDataResponse) error { ref = res.GetRefId(); return nil }})
 	require.NoError(t, err)
 	require.Equal(t, "A", ref)
 	routeParent := proto.Clone(parent).(*pluginproto.ResourceObject)
 	req := pluginproto.CallRouteRequest_builder{Resource: routeParent, Group: new(parent.GetGroup()), Version: new(parent.GetVersion()), Namespace: new(parent.GetNamespace())}.Build()
 	var body string
 	stream := runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context(), send: func(res *pluginproto.CallRouteResponse) error { body = string(res.GetBody()); return nil }}
-	require.NoError(t, m.routeHandler().CallRoute(req, stream))
+	require.NoError(t, m.CallRoute(req, stream))
 	require.Equal(t, "tenant-a", body)
 	require.EqualValues(t, 1, made.Load())
 	require.Equal(t, "tenant-a", routeParent.GetNamespace())
 	req.SetNamespace("tenant-b")
 	routeParent.SetNamespace("tenant-b")
-	require.NoError(t, m.routeHandler().CallRoute(req, stream))
+	require.NoError(t, m.CallRoute(req, stream))
 	require.Equal(t, "tenant-b", body)
 	require.EqualValues(t, 2, made.Load())
 	routeParent.SetNamespace("tenant-a")
-	require.Equal(t, codes.InvalidArgument, status.Code(m.routeHandler().CallRoute(req, stream)))
+	require.Equal(t, codes.InvalidArgument, status.Code(m.CallRoute(req, stream)))
 }
 
 func TestInstanceStreamKeepsLeaseUntilReturn(t *testing.T) {
@@ -424,9 +424,9 @@ func TestInstanceStreamKeepsLeaseUntilReturn(t *testing.T) {
 				sendErr := errors.New("stream closed")
 				go func() {
 					if kind == "data" {
-						result <- m.dataQuery().QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: runtimeParent("a")}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context(), send: func(*pluginproto.QueryChunkedDataResponse) error { return sendErr }})
+						result <- m.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: runtimeParent("a")}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context(), send: func(*pluginproto.QueryChunkedDataResponse) error { return sendErr }})
 					} else {
-						result <- m.routeHandler().CallRoute(pluginproto.CallRouteRequest_builder{Resource: runtimeParent("a"), Namespace: new("tenant-a")}.Build(), runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context(), send: func(*pluginproto.CallRouteResponse) error { return sendErr }})
+						result <- m.CallRoute(pluginproto.CallRouteRequest_builder{Resource: runtimeParent("a"), Namespace: new("tenant-a")}.Build(), runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context(), send: func(*pluginproto.CallRouteResponse) error { return sendErr }})
 					}
 				}()
 				receive(t, entered)
@@ -456,10 +456,10 @@ func TestInstanceMissingService(t *testing.T) {
 		return Instance{}, nil
 	})
 	parent := runtimeParent("a")
-	_, err := m.health().CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
+	_, err := m.CheckHealth(t.Context(), pluginproto.CheckHealthRequest_builder{Resource: parent}.Build())
 	require.Equal(t, codes.Unimplemented, status.Code(err))
-	require.Equal(t, codes.Unimplemented, status.Code(m.dataQuery().QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})))
-	require.Equal(t, codes.Unimplemented, status.Code(m.routeHandler().CallRoute(pluginproto.CallRouteRequest_builder{Resource: parent, Namespace: new("tenant-a")}.Build(), runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()})))
+	require.Equal(t, codes.Unimplemented, status.Code(m.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: parent}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})))
+	require.Equal(t, codes.Unimplemented, status.Code(m.CallRoute(pluginproto.CallRouteRequest_builder{Resource: parent, Namespace: new("tenant-a")}.Build(), runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()})))
 }
 
 func TestInstanceConcurrentEviction(t *testing.T) {
@@ -495,7 +495,7 @@ func TestInstanceLeavesProcessHealthDirect(t *testing.T) {
 		return Instance{}, nil
 	})
 	unhealthy := errors.New("runner stopped")
-	diagnostics := grpcplugin.NewHealthHandler(m.health().CheckHealth, func(context.Context) error { return unhealthy })
+	diagnostics := grpcplugin.NewHealthHandler(m.CheckHealth, func(context.Context) error { return unhealthy })
 	result, err := diagnostics.CheckHealth(t.Context(), &pluginproto.CheckHealthRequest{})
 	require.NoError(t, err)
 	require.Equal(t, pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR, result.GetStatus())
@@ -543,8 +543,7 @@ func TestInstanceDirectComposition(t *testing.T) {
 	}, InstanceConfig{Capacity: 1})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, m.close()) })
-	config := m.config()
-	h := config.Handlers
+	h := m.handlers()
 	require.Same(t, direct.Admission, h.Admission)
 	require.Same(t, direct.Conversion, h.Conversion)
 	require.NotNil(t, h.QueryChunkedData)
@@ -562,8 +561,7 @@ func TestInstanceDirectComposition(t *testing.T) {
 
 	// Data and health services also use their direct fallback.
 	m.direct.QueryChunkedData = service
-	config = m.config()
-	h = config.Handlers
+	h = m.handlers()
 	for _, resource := range []*pluginproto.ResourceObject{nil, parent} {
 		err := h.QueryChunkedData.QueryChunkedData(pluginproto.QueryChunkedDataRequest_builder{Resource: resource}.Build(), runtimeStream[pluginproto.QueryChunkedDataResponse]{ctx: t.Context()})
 		require.ErrorIs(t, err, directErr)
@@ -651,6 +649,23 @@ func TestInstanceTTLTimerCancellation(t *testing.T) {
 	})
 }
 
+func TestInstanceRouteInheritsNamespace(t *testing.T) {
+	var created []string
+	m := testInstance(t, 2, func(_ context.Context, parent *pluginproto.ResourceObject) (Instance, error) {
+		created = append(created, parent.GetNamespace())
+		return Instance{}, nil
+	})
+	parent := runtimeParent("a")
+	parent.ClearNamespace()
+	for _, namespace := range []string{"tenant-a", "tenant-b", "tenant-a"} {
+		req := pluginproto.CallRouteRequest_builder{Resource: parent, Group: new("example.grafana.app"), Version: new("v1"), Namespace: new(namespace)}.Build()
+		err := m.CallRoute(req, runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()})
+		require.Equal(t, codes.Unimplemented, status.Code(err))
+		require.False(t, req.GetResource().HasNamespace())
+	}
+	require.Equal(t, []string{"tenant-a", "tenant-b"}, created)
+}
+
 func TestInstanceRouteParentValidation(t *testing.T) {
 	for _, tc := range []struct {
 		name                                      string
@@ -659,7 +674,7 @@ func TestInstanceRouteParentValidation(t *testing.T) {
 	}{
 		{"missing group", "", "v1", "tenant-a", "tenant-a", false},
 		{"missing version", "example.grafana.app", "", "tenant-a", "tenant-a", false},
-		{"missing namespace", "example.grafana.app", "v1", "", "tenant-a", false},
+		{"explicit cluster scope", "example.grafana.app", "v1", "", "tenant-a", false},
 		{"different namespace", "example.grafana.app", "v1", "tenant-b", "tenant-a", false},
 		{"namespaced parent on cluster route", "example.grafana.app", "v1", "tenant-a", "", false},
 		{"different group", "other.grafana.app", "v1", "tenant-a", "tenant-a", false},
@@ -679,7 +694,7 @@ func TestInstanceRouteParentValidation(t *testing.T) {
 			req := pluginproto.CallRouteRequest_builder{
 				Resource: parent, Group: new("example.grafana.app"), Version: new("v1"), Namespace: new(tc.routeNamespace),
 			}.Build()
-			err := m.routeHandler().CallRoute(req, runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()})
+			err := m.CallRoute(req, runtimeStream[pluginproto.CallRouteResponse]{ctx: t.Context()})
 			if tc.valid {
 				require.Equal(t, codes.Unimplemented, status.Code(err))
 				require.EqualValues(t, 1, made.Load())
@@ -923,7 +938,7 @@ capacity = 9
 		t.Helper()
 		gr := schema.GroupResource{Resource: "widgets", Group: group}
 		require.NoError(t, opts.ManageInstances(gr, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }))
-		return opts.Handlers.CallRoute.(*instanceRouteHandler).manager
+		return opts.Handlers.CallRoute.(*instanceManager)
 	}
 	widgets := register("example.grafana.app")
 	require.Equal(t, 21, widgets.limits.Capacity)
@@ -954,7 +969,7 @@ capacity = 9
 		scoped := RunOpts{Manifest: sdkmanifest.PluginManifest{ID: tc.id}}
 		gr := schema.GroupResource{Resource: "widgets", Group: "example.grafana.app"}
 		require.NoError(t, scoped.ManageInstances(gr, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }))
-		m := scoped.Handlers.CallRoute.(*instanceRouteHandler).manager
+		m := scoped.Handlers.CallRoute.(*instanceManager)
 		require.Equal(t, tc.capacity, m.limits.Capacity)
 		require.Equal(t, tc.ttl, m.limits.TTL)
 		require.Zero(t, m.limits.IdleTimeout)

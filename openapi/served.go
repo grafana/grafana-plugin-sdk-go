@@ -481,7 +481,7 @@ func withoutAnyMethodCopies(props spec3.PathProps) spec3.PathProps {
 }
 
 func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition) error {
-	parsed, problems := routes.Parse(v, routes.Options{Kinds: defs, ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
+	parsed, problems := parseCustomRoutes(v, defs)
 	if len(problems) > 0 {
 		return fmt.Errorf("invalid custom route: %w", problems[0])
 	}
@@ -536,4 +536,9 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkmanifest.VersionDefin
 		doc.Paths.Paths[root+"/"+route.SpecPath] = &spec3.Path{PathProps: props}
 	}
 	return nil
+}
+
+func parseCustomRoutes(v sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition) ([]routes.Route, []routes.Problem) {
+	group := sdkmanifest.GroupDefinition{Versions: []sdkmanifest.VersionDefinition{v}, Kinds: defs}
+	return routes.Parse(group, v.Name, routes.Options{ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
 }

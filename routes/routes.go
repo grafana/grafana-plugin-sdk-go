@@ -61,9 +61,6 @@ const (
 
 // Options adapt the rules to the server hosting the routes.
 type Options struct {
-	// Kinds supplies the shared definitions for Parse. Validate uses the manifest.
-	Kinds map[string]sdkmanifest.KindDefinition
-
 	// ReservedResources are path roots the server serves itself in every
 	// version, in addition to the version's own kinds.
 	ReservedResources []string
@@ -76,13 +73,10 @@ type Options struct {
 
 // Route is one declared path, resolved to where it mounts.
 type Route struct {
-	// Declared is the path as the manifest declares it, relative to the version.
+	// Declared is the version-relative path with a leading slash.
 	Declared string
 
-	// Path is relative to where the route mounts
-	Path string
-
-	// Path is relative to /namespaces/{namespace}
+	// Namespaced reports whether the path begins with /namespaces/{namespace}/.
 	Namespaced bool
 
 	// Kind is set for a subresource route of a single object of that kind, and
@@ -91,7 +85,7 @@ type Route struct {
 	// KindName is the key of Kind in the group, or empty for a version route.
 	KindName string
 
-	// Path under the declared kind (eg /count)
+	// Subresource is the object-relative pattern without a leading slash.
 	Subresource string
 
 	// Pattern is the net/http ServeMux pattern matching the route, relative to
@@ -113,12 +107,18 @@ type Route struct {
 	Authz map[string]authlib.CheckRequest
 }
 
-// VersionPath is the route's path relative to the version.
-func (r Route) VersionPath() string {
-	if r.Namespaced {
-		return NamespacedPrefix + "/" + r.Path
+// RequestPath is the declared pattern relative to the namespace or object,
+// as sent in CallRouteRequest.Path.
+func (r Route) RequestPath() string {
+	if r.Kind != nil {
+		return r.Subresource
 	}
-	return r.Path
+	return r.scopePath()
+}
+
+func (r Route) scopePath() string {
+	path := strings.TrimPrefix(r.Declared, "/")
+	return strings.TrimPrefix(path, NamespacedPrefix+"/")
 }
 
 // Problem is a declared path, or one of its methods, that cannot be served.
@@ -146,10 +146,9 @@ func Validate(manifest *sdkmanifest.GroupDefinition, opts Options) error {
 	if manifest == nil {
 		return nil
 	}
-	opts.Kinds = manifest.Kinds
 	var errs []error
 	for _, version := range manifest.Versions {
-		_, problems := Parse(version, opts)
+		_, problems := parseVersion(*manifest, version, opts)
 		for _, p := range problems {
 			errs = append(errs, p)
 		}
@@ -160,14 +159,23 @@ func Validate(manifest *sdkmanifest.GroupDefinition, opts Options) error {
 // Parse resolves version and kind routes in path order. A
 // path that cannot be served is reported and left out, and of two paths
 // matching the same requests the first is kept.
-func Parse(version sdkmanifest.VersionDefinition, opts Options) ([]Route, []Problem) {
+func Parse(group sdkmanifest.GroupDefinition, version string, opts Options) ([]Route, []Problem) {
+	for _, v := range group.Versions {
+		if v.Name == version {
+			return parseVersion(group, v, opts)
+		}
+	}
+	return nil, []Problem{{Version: version, Reason: fmt.Sprintf("group %q has no version %q", group.Group, version)}}
+}
+
+func parseVersion(group sdkmanifest.GroupDefinition, version sdkmanifest.VersionDefinition, opts Options) ([]Route, []Problem) {
 	reserved := map[string]bool{}
 	for _, name := range opts.ReservedResources {
 		reserved[strings.ToLower(name)] = true
 	}
 	kinds := map[string]string{}
-	for _, name := range (sdkmanifest.GroupDefinition{Kinds: opts.Kinds}).KindNamesForVersion(version.Name) {
-		kind := opts.Kinds[name]
+	for _, name := range group.KindNamesForVersion(version.Name) {
+		kind := group.Kinds[name]
 		resource := kind.Resource
 		if resource == "" {
 			resource = strings.ToLower(kind.Plural)
@@ -184,7 +192,7 @@ func Parse(version sdkmanifest.VersionDefinition, opts Options) ([]Route, []Prob
 		problems = append(problems, Problem{Version: version.Name, Path: path, Method: method, Reason: reason})
 	}
 
-	declared, err := version.ResolvedPaths(opts.Kinds)
+	declared, err := version.ResolvedPaths(group.Kinds)
 	if err != nil {
 		return nil, []Problem{{Version: version.Name, Reason: err.Error()}}
 	}
@@ -215,13 +223,9 @@ func Parse(version sdkmanifest.VersionDefinition, opts Options) ([]Route, []Prob
 			report(full, "", "no operation is served")
 			continue
 		}
-		route := Route{Declared: full, Path: strings.TrimPrefix(full, "/"), Operations: ops, Authz: authz}
-		if rest, ok := strings.CutPrefix(route.Path, NamespacedPrefix+"/"); ok {
-			route.Path = rest
-			route.Namespaced = true
-		}
-
-		if err := route.resolve(kinds, opts.Kinds, reserved); err != nil {
+		path := strings.TrimPrefix(full, "/")
+		route := Route{Declared: "/" + path, Namespaced: strings.HasPrefix(path, NamespacedPrefix+"/"), Operations: ops, Authz: authz}
+		if err := route.resolve(kinds, group.Kinds, reserved); err != nil {
 			report(full, "", err.Error())
 			continue
 		}
@@ -454,7 +458,7 @@ func probeFor(routes []Route) *http.ServeMux {
 // resolve decides what the route mounts under, returning why it cannot be
 // served if it would shadow something the server serves.
 func (r *Route) resolve(kinds map[string]string, defs map[string]sdkmanifest.KindDefinition, reserved map[string]bool) error {
-	root, below, _ := strings.Cut(r.Path, "/")
+	root, below, _ := strings.Cut(r.scopePath(), "/")
 	// ServeMux unescapes literal segments before matching. Use the same
 	// interpretation for reservations so escaped aliases cannot shadow them.
 	literalRoot, err := url.PathUnescape(root)
@@ -525,7 +529,7 @@ func (r *Route) resolve(kinds map[string]string, defs map[string]sdkmanifest.Kin
 // the namespace and the parent's name are read back from a match, and the
 // handler gets the raw URL, so every other wildcard is renamed by position.
 func (r *Route) parsePattern() error {
-	versionPath := r.VersionPath()
+	versionPath := strings.TrimPrefix(r.Declared, "/")
 	segments := strings.Split(versionPath, "/")
 	trailingParameter := len(segments) > 1 && segments[len(segments)-1] == "" && isParameter(segments[len(segments)-2])
 	if trailingParameter {

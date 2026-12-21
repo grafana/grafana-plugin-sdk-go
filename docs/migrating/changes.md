@@ -36,6 +36,10 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `routes.Parse(version, routes.Options{Kinds: group.Kinds})` | Pass `routes.Parse(group, version.Name, routes.Options{})` to include the group's kind routes. | pending |
+| `Route.VersionPath()` and `Route.Path` | Use `route.Declared` for the version-relative path with a leading slash. Use `route.RequestPath()` for the pattern relative to the namespace or object. | pending |
+| Route parent namespace | Omit the field to inherit the request namespace. An explicitly empty namespace is valid only for cluster routes. | pending |
+| Dev server `CallRouteRequest.Path` | Declared routes receive the pattern. Read `GetUrl()` for the concrete path and query. | pending |
 | `templates.ManifestGoFileMetadata.OpenAPIVersions` | Remove the field. Generated Go uses the same JSON encoding for all kind routes. | `c1e2eee9` |
 | Kind routes copied into `VersionDefinition.OpenAPI.Paths` | Regenerate Go manifests and `plugin.api.json` together. Keep object routes only on `VersionedKindDefinition.Routes`. Use `version.ResolvedPaths(group.Kinds)` for the combined paths. Duplicate owners and duplicate imported operations fail validation. | `e562b2d7` |
 | `apis/app/v1alpha1` custom JSON decoders and `KindDefinitionFields` | Use `plugin.ReadPluginManifest` for strict validation. Direct JSON decoding now follows the caller’s options. Use `json.RejectUnknownMembers(true)` for individual types. Discovery embeds `PluginManifestKindDefinition` directly. | `eda6c127` |

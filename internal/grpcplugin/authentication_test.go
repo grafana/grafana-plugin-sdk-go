@@ -126,7 +126,8 @@ func (f authenticatorFunc) Authenticate(ctx context.Context, provider authn.Toke
 
 type authenticationTestServer struct {
 	UnimplementedV3Server
-	check func(context.Context) error
+	checkRoute func(*pluginproto.CallRouteRequest)
+	check      func(context.Context) error
 }
 
 func (s *authenticationTestServer) AdmissionReview(ctx context.Context, _ *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
@@ -141,7 +142,10 @@ func (s *authenticationTestServer) CheckHealth(ctx context.Context, _ *pluginpro
 func (s *authenticationTestServer) CollectMetrics(ctx context.Context, _ *pluginproto.CollectMetricsRequest) (*pluginproto.CollectMetricsResponse, error) {
 	return &pluginproto.CollectMetricsResponse{}, s.check(ctx)
 }
-func (s *authenticationTestServer) CallRoute(_ *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
+func (s *authenticationTestServer) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
+	if s.checkRoute != nil {
+		s.checkRoute(req)
+	}
 	if err := stream.Send(&pluginproto.CallRouteResponse{}); err != nil {
 		return err
 	}

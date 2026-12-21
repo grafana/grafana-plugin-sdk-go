@@ -25,8 +25,8 @@ type RouteInfo struct {
 	Group     string
 	Version   string
 	Namespace string
-	// Path is the route as the manifest declares it, such as "/search" or a
-	// subresource name. The request URL still carries the concrete path.
+	// Path is the declared pattern from routes.Route.RequestPath, such as
+	// "search/{id}". The request URL carries the concrete path.
 	Path string
 	// Resource is the parent object of a subresource route. The host sets its
 	// resource, kind, name and, when the object exists, its resourceVersion, raw

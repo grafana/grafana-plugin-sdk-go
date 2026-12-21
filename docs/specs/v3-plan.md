@@ -198,8 +198,14 @@ How `plugin.Run` serves a plugin. The code is in `plugin/run.go`, `plugin/run_op
   route and every parent object. Queries need a parent. A call without one gets `InvalidArgument`
   before a handler runs, and host clients check the same before token exchange. Only resource-less
   health and metrics have no API identity.
-- A route's parent must belong to the request's group, and a nonempty parent namespace must match
-  the request's. The HTTP route adapter parses the URL once, checks it against the request's group,
+- `routes.Parse(group, version, opts)` resolves version and kind routes together. `Route.Declared`
+  has a leading slash and is relative to the version. `Route.RequestPath()` gives the declared
+  pattern relative to the namespace or object for `CallRouteRequest.Path`. The URL carries the
+  concrete request. The instance manager implements the three resource services directly.
+- A route's parent must belong to the request's group. A supplied namespace must match the
+  request's, including an explicit empty namespace. If a host omits it, handlers and instance
+  caches use the request namespace on a copy.
+  The HTTP route adapter parses the URL once, checks it against the request's group,
   version and namespace, and rejects dot segments. It streams bodies in chunks of at most 64 KiB.
   Handlers read the original request with `routes.RequestFromContext`. `status` and `scale` are
   reserved for kinds.

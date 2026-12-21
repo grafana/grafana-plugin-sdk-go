@@ -66,7 +66,7 @@ func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) 
 
 func (o manifestLoadOptions) filter(api sdkmanifest.GroupDefinition, version *sdkmanifest.VersionDefinition) error {
 	group := api.Group
-	accepted, problems := routes.Parse(*version, routes.Options{Kinds: api.Kinds})
+	accepted, problems := routes.Parse(api, version.Name, routes.Options{})
 	if len(problems) == 0 {
 		return nil
 	}
@@ -88,7 +88,7 @@ func (o manifestLoadOptions) filter(api sdkmanifest.GroupDefinition, version *sd
 	filter := func(paths map[string]spec3.PathProps, prefix string) {
 		for path := range paths {
 			full := routepolicy.RoutePath(prefix, path)
-			if props, ok := kept[full]; ok {
+			if props, ok := kept["/"+strings.TrimPrefix(full, "/")]; ok {
 				paths[path] = props
 			} else {
 				delete(paths, path)
