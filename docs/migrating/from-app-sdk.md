@@ -469,6 +469,10 @@ if err != nil {
 widget, err := widgets.Get(ctx, resource.Identifier{Namespace: "stacks-1", Name: "example"})
 ```
 
+Generated clients embed `resourceclient.TypedClient`. To reuse the same client for calls in
+one namespace, use `resourceclient.NewNamespaced(widgets.TypedClient, "stacks-1")`.
+Call kind-specific methods such as `UpdateStatus` on `widgets`.
+
 `migrate` writes these lines in place of `x := plugin.BuildClientGenerator(…)` in a function that
 returns an error, when every use of `x` can take a registry. When some uses must stay app-sdk's, such
 as `simple.AppConfig`'s `ClientGenerator` while the app is still wired through `simple`, it keeps `x`
