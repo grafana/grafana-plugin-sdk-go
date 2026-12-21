@@ -2,10 +2,15 @@
 package wiring
 
 import (
+	"errors"
+	"log/slog"
+
 	"github.com/grafana/grafana-app-sdk/app"
 	"github.com/grafana/grafana-app-sdk/plugin"
+	"github.com/grafana/grafana-app-sdk/resource"
 	"github.com/grafana/grafana-app-sdk/simple"
 
+	gizmov1 "example.com/project/pkg/generated/gizmo/v1"
 	"example.com/project/pkg/generated/manifestdata"
 	widgetv1 "example.com/project/pkg/generated/widget/v1"
 )
@@ -23,7 +28,29 @@ func (mutator) Mutate(o any) (any, error) { return o, nil }
 
 var _ simple.KindMutator = mutator{}
 
-func validate(any) error { return nil }
+// validate only logs: it changes nothing, so migrate marks it to delete.
+func validate(any) error {
+	slog.Debug("validate")
+	return nil
+}
+
+// sizes checks gizmos, whose CUE declares no validation hook, so Grafana never calls it.
+type sizes struct{}
+
+func (sizes) Validate(o any) error {
+	if o == nil {
+		return errors.New("no gizmo")
+	}
+	return nil
+}
+
+// describe takes an app-sdk object, which becomes v3's resource.Object, a view of one.
+func describe(obj resource.Object) string { return obj.GetStaticMetadata().Name }
+
+// Provider is the app's provider, which becomes the configure function for v3's plugin.Run.
+func Provider() app.Provider {
+	return simple.NewAppProvider(manifestdata.LocalManifest(), nil, New)
+}
 
 // New builds the app. Its validator, mutator and routes become v3 handlers.
 func New(cfg app.Config) (app.App, error) {
@@ -38,8 +65,9 @@ func New(cfg app.Config) (app.App, error) {
 		ClientGenerator: gen,
 		ManagedKinds: []simple.AppManagedKind{
 			{Kind: "Gadget"},
+			{Kind: gizmov1.Kind(), Validator: sizes{}},
 			{
-				Kind:         "Widget",
+				Kind:         widgetv1.Kind(),
 				Validator:    &simple.Validator{ValidateFunc: validate},
 				Mutator:      mutator{},
 				CustomRoutes: simple.AppCustomRouteHandlers{"/spin": func() {}},

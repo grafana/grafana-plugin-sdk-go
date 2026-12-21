@@ -16,6 +16,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // groupPackages maps the Go packages grafana-app-sdk generated with `grouping: "kind"`, one per
@@ -28,6 +29,25 @@ type groupPackages struct {
 	names map[string]map[string]bool // the exported names of each v3 package, by path
 	dirs  []string                   // the app-sdk package directories that exist, relative to the module root
 	gen   string                     // goGenPath, relative to the module root
+	// group is the API group of each app-sdk and v3 generated package, by path.
+	group map[string]string
+	// hooks are the admission hooks the CUE declares, by API group and kind.
+	hooks map[string]map[string]sdkmanifest.KindHooks
+}
+
+// kindOf returns the API group and kind of a call to a generated kind function: app-sdk's
+// Kind() in a per-kind package, or v3's <Kind>Kind().
+func (g *groupPackages) kindOf(pkgPath, name string) (group, kind string, ok bool) {
+	if g == nil || g.group[pkgPath] == "" {
+		return "", "", false
+	}
+	if k := g.kinds[pkgPath]; k != "" && name == "Kind" {
+		return g.group[pkgPath], k, true
+	}
+	if k, found := strings.CutSuffix(name, "Kind"); found && k != "" && g.names[pkgPath][name] {
+		return g.group[pkgPath], k, true
+	}
+	return "", "", false
 }
 
 // emptyOpenAPI stands in for the routes of a goRestful package: only the package names and
@@ -70,17 +90,23 @@ func loadGroupPackages(root string, p *project, module string) *groupPackages {
 	if err != nil {
 		return nil
 	}
-	g := &groupPackages{moved: map[string]string{}, kinds: map[string]string{}, names: names, gen: strings.Trim(cfg.Codegen.GoGenPath, "/")}
+	g := &groupPackages{moved: map[string]string{}, kinds: map[string]string{}, names: names, gen: strings.Trim(cfg.Codegen.GoGenPath, "/"),
+		group: map[string]string{}, hooks: map[string]map[string]sdkmanifest.KindHooks{}}
+	var fullGroup string
 	move := func(old, to, kind string) {
+		g.group[to] = fullGroup
 		if old == to || names[old] != nil {
 			return // v3 writes a package at the same path
 		}
 		g.moved[old] = to
+		g.group[old] = fullGroup
 		if kind != "" {
 			g.kinds[old] = kind
 		}
 	}
 	for _, api := range apis {
+		fullGroup = api.FullGroup
+		g.hooks[api.FullGroup] = api.Hooks
 		short := strings.NewReplacer(".", "", "-", "").Replace(
 			strings.TrimSuffix(strings.TrimSuffix(api.FullGroup, ".ext.grafana.app"), ".grafana.app"))
 		for _, v := range api.SortedVersions() {

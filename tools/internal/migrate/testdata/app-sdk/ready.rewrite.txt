@@ -1,4 +1,4 @@
-Rewrote 18 uses and marked 9 in 4 files.
+Rewrote 18 uses and marked 14 in 4 files.
 -- pkg/app/app.go --
 // Package app is an app with a typed client.
 package app
@@ -78,11 +78,14 @@ package app
 
 import "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+
 // Path reads the metadata through a variable, which the rewrite replaces with reads of obj.
 func Path(obj resource.Object) string {
 	return obj.GetNamespace() + "/" + obj.GetName()
 }
 
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 type request struct{ Object resource.Object }
 
 // RequestName reads the metadata of an object in a field.
@@ -95,6 +98,7 @@ func Resource(kind resource.Kind) string {
 	return "/" + kind.Resource
 }
 
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
 
 // Swap reads the metadata after obj changes: the variable stays.
@@ -104,6 +108,7 @@ func Swap(obj, other resource.Object) string {
 	return meta.Name + obj.GetName()
 }
 
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
 
 // Whole uses the metadata itself: the variable stays.
@@ -112,6 +117,7 @@ func Whole(obj resource.Object) resource.Identifier {
 	return meta.Identifier()
 }
 
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
 
 // Later reads the metadata in a function literal: the variable stays.

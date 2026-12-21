@@ -34,6 +34,8 @@ const (
 // function with the results (app.App, error) that builds the app with
 // simple.NewApp(simple.AppConfig{…}) and returns it.
 type appWiring struct {
+	fn      types.Object // the function, or nil for a function literal
+	params  *ast.FieldList
 	body    *ast.BlockStmt
 	results *ast.FieldList
 	newApp  *ast.AssignStmt // x, err := simple.NewApp(config)
@@ -54,6 +56,7 @@ type appWiring struct {
 	converters bool
 	dropped    []ast.Node // values the rewrite drops
 	mux        string
+	manifest   bool // the RunOpts it returns set Manifest
 }
 
 // rewriteAppWiring rewrites the app-sdk app factories of the file to return plugin.RunOpts
@@ -63,9 +66,10 @@ func (r *fileRewriter) rewriteAppWiring(generated string) {
 	ast.Inspect(r.file, func(n ast.Node) bool {
 		var ft *ast.FuncType
 		var body *ast.BlockStmt
+		var fn types.Object
 		switch f := n.(type) {
 		case *ast.FuncDecl:
-			ft, body = f.Type, f.Body
+			ft, body, fn = f.Type, f.Body, r.info.Defs[f.Name]
 		case *ast.FuncLit:
 			ft, body = f.Type, f.Body
 		default:
@@ -75,6 +79,7 @@ func (r *fileRewriter) rewriteAppWiring(generated string) {
 			return true
 		}
 		if w, ok := r.findWiring(ft, body); ok {
+			w.fn = fn
 			r.writeWiring(w, generated)
 		}
 		return true
@@ -97,7 +102,7 @@ func (r *fileRewriter) returnsApp(ft *ast.FuncType) bool {
 // findWiring finds the simple.NewApp call that body returns, and checks that every use of
 // the app it makes is one the rewrite replaces.
 func (r *fileRewriter) findWiring(ft *ast.FuncType, body *ast.BlockStmt) (*appWiring, bool) {
-	w := &appWiring{body: body, results: ft.Results}
+	w := &appWiring{body: body, params: ft.Params, results: ft.Results}
 	at := -1
 	for i, s := range body.List {
 		a, ok := s.(*ast.AssignStmt)
@@ -422,6 +427,12 @@ func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) (string, bool) {
 				return "", false
 			}
 		}
+		if v, ok := fields["Validator"]; ok {
+			r.checkAdmission(kind, v, false)
+		}
+		if m, ok := fields["Mutator"]; ok {
+			r.checkAdmission(kind, m, true)
+		}
 		if len(adm) > 0 {
 			slices.Sort(adm) // MutateFunc, then ValidateFunc
 			slices.Reverse(adm)
@@ -632,6 +643,7 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 	opts := []string{}
 	if m := r.manifestData(generated); m != "" {
 		opts = append(opts, "Manifest: "+m+".PluginManifest()")
+		w.manifest = true
 	}
 	opts = append(opts, "Handlers: "+handlers)
 	if len(w.runnables) > 0 {
@@ -684,6 +696,15 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 		r.skip[n] = true
 	}
 	r.skip[w.config] = true
+	r.wiredNotes(w)
+	r.uses++
+}
+
+// wiredNotes records the rewritten factory and writes its TODO(v3) notes.
+func (r *fileRewriter) wiredNotes(w *appWiring) {
+	if w.fn != nil {
+		r.wired[w.fn] = w
+	}
 	r.addTodo(w.newApp.Pos(), "simple.NewApp", noteWiring)
 	if w.watchers {
 		r.addTodo(w.newApp.Pos(), "Watcher", noteWatchers)
@@ -691,7 +712,6 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 	if w.converters {
 		r.addTodo(w.newApp.Pos(), "Converters", noteConverters)
 	}
-	r.uses++
 }
 
 // targetName returns a runnable target name for the value e: its variable or field name, in

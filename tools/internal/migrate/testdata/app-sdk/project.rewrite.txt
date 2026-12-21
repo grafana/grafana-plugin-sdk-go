@@ -1,7 +1,9 @@
-Rewrote 26 uses and marked 19 in 8 files.
+Rewrote 33 uses and marked 20 in 8 files.
+Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
 Removed pkg/generated/widget/v1/widget_codec_gen.go
+Removed pkg/generated/widget/v1/widget_schema_gen.go
 -- Magefile.go --
 //go:build mage
 
@@ -46,7 +48,7 @@ manifest: {
 }
 
 v1: {
-	kinds: [widgetv1]
+	kinds: [widgetv1, gizmov1]
 	routes: namespaced: {
 		"/reports": {
 			"GET": {
@@ -71,6 +73,12 @@ widgetv1: {
 			name: string
 		}
 	}
+}
+
+// gizmov1 declares no admission, but the Go code validates it.
+gizmov1: {
+	kind: "Gizmo"
+	schema: spec: size: int
 }
 -- kinds/plugin.cue --
 package kinds
@@ -181,11 +189,13 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	folderv1 "github.com/grafana/grafana/apps/folder/pkg/apis/folder/v1"
 
 	widgetv1 "example.com/project/pkg/generated/project/v1"
 	otherv1 "example.com/project/pkg/other/v1"
+	"example.com/project/pkg/wiring"
 )
 
 // TODO(v3): `widgetv1.NewWidgetClientFromGenerator`: The v3 generator names the constructor `…ClientFromRegistry`, and it takes a `*resourceclient.ClientRegistry`: build one with `resourceclient.NewClientRegistry` on the client from `grafanaclient.New`.
@@ -194,6 +204,10 @@ import (
 // TODO(v3): `backend/auth.GetEnv` (v0): Declare application settings in CUE or Go and receive them in `Configure`. SDK clients load shared settings automatically.
 // TODO(v3): `resource.SimpleSchemaOption`, `resource.WithScope`, `resource.NamespacedScope`, `resource.ClusterScope`, `resource.NewSimpleSchema`, `resource.WithKind`: Use the generated `<Kind>Kind()` or a `resource.Kind` literal with explicit `Resource`, `NewObject` and `NewList`. Set `ClusterScoped: true` for cluster resources.
 func main() {
+	// Only the plugin ID goes with the provider, so this becomes v3's plugin.Run.
+	if err := plugin.Run(wiring.Provider()); err != nil {
+		panic(err)
+	}
 	_ = backend.CheckHealthResult{Status: backend.HealthStatusOk}
 	fmt.Println(auth.GetEnv(env.APIAccessRouterURL), folderv1.Folder{}, widgetv1.GroupVersion, otherv1.Thing{})
 	_ = widgetv1.WidgetClient{}
@@ -315,17 +329,20 @@ func TestCount(t *testing.T) {
 package wiring
 
 import (
+	"errors"
+	"log/slog"
 	"net/http"
 
-	"github.com/grafana/grafana-app-sdk/app"
 	"github.com/grafana/grafana-app-sdk/plugin/appadapter"
 	"github.com/grafana/grafana-app-sdk/simple"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 
 	"example.com/project/pkg/generated/manifestdata"
+	gizmov1 "example.com/project/pkg/generated/project/v1"
 	widgetv1 "example.com/project/pkg/generated/project/v1"
 )
 
@@ -342,14 +359,40 @@ type mutator struct{}
 
 func (mutator) Mutate(o any) (any, error) { return o, nil }
 
-func validate(any) error { return nil }
+// validate only logs: it changes nothing, so migrate marks it to delete.
+func validate(any) error {
+	slog.Debug("validate")
+	return nil
+}
 
+// sizes checks gizmos, whose CUE declares no validation hook, so Grafana never calls it.
+type sizes struct{}
+
+func (sizes) Validate(o any) error {
+	if o == nil {
+		return errors.New("no gizmo")
+	}
+	return nil
+}
+
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+
+// describe takes an app-sdk object, which becomes v3's resource.Object, a view of one.
+func describe(obj resource.Object) string { return obj.GetName() }
+
+// Provider is the app's provider, which becomes the configure function for v3's plugin.Run.
+func Provider() func(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
+	return func(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
+		return New()
+	}
+}
+
+// TODO(v3): `Gizmo validator`: plugin.cue declares no validation hook for the kind, so Grafana never calls this validator, as app-sdk did not without `validation` in the kind's CUE. Declare its checks as Risor rules in `hooks: validation`, or add `validation: operations` to the kind to call the plugin on each write, or delete it.
+// TODO(v3): `validate`, `mutator.Mutate`: It only logs and returns, so it changes nothing, but Grafana calls the plugin for it on each write. Delete it, and `validation` or `mutation` in the kind's CUE, which plugin.cue turns into a plugin hook.
 // TODO(v3): `plugin/appadapter.Runnable`: Declare each target in the plugin manifest's runnables (`runnable` in plugin.cue), or rename it to one that is declared.
-// TODO(v3): `simple.NewApp`: Rewritten to return `plugin.RunOpts` with the app's handlers. Call this function from the configure function passed to v3's `plugin.Run`, in place of `simple.NewAppProvider` and app-sdk's `plugin.Run`.
-// TODO(v3): `app.Config`: Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`.
 
 // New builds the app. Its validator, mutator and routes become v3 handlers.
-func New(cfg app.Config) (pluginv3.RunOpts, error) {
+func New() (pluginv3.RunOpts, error) {
 	grafana, err := grafanaclient.New()
 	if err != nil {
 		return pluginv3.RunOpts{}, err
@@ -359,11 +402,12 @@ func New(cfg app.Config) (pluginv3.RunOpts, error) {
 		return pluginv3.RunOpts{}, err
 	}
 	mux := http.NewServeMux()
-	appadapter.HandleKindRoutes(mux, "Widget", simple.AppCustomRouteHandlers{"/spin": func() {}})
+	appadapter.HandleKindRoutes(mux, widgetv1.WidgetKind(), simple.AppCustomRouteHandlers{"/spin": func() {}})
 	appadapter.HandleVersionedRoutes(mux, "Gadget".Group, map[string]simple.AppVersionRouteHandlers{"v1": {"/report": func() {}}})
 	handlers := pluginv3.Handlers{
 		Admission: appadapter.NewKindAdmissionAdapter(
-			appadapter.KindAdmission{Kind: "Widget", ValidateFunc: validate, MutateFunc: mutator{}.Mutate},
+			appadapter.KindAdmission{Kind: gizmov1.GizmoKind(), ValidateFunc: sizes{}.Validate},
+			appadapter.KindAdmission{Kind: widgetv1.WidgetKind(), ValidateFunc: validate, MutateFunc: mutator{}.Mutate},
 		),
 		CallRoute: routes.NewHandler(mux),
 	}

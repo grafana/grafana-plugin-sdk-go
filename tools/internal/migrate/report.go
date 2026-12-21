@@ -38,6 +38,10 @@ func (r *Report) writeVerdict(b *strings.Builder) {
 	default:
 		b.WriteString("**Ready to port.**\n")
 	}
+	if r.NoGoModule {
+		b.WriteString("\nThe app has no Go module: only its CUE sources and build scripts move. Generate with " +
+			"`go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> generate --source kinds`.\n")
+	}
 	fmt.Fprintf(b, "\nFollow the guide: %s\n", r.Guide)
 	fmt.Fprintf(b, "\nIn all: %s with a one-to-one replacement, %s to change by hand, and %s to regenerate.\n",
 		plural(r.moveCount(), "use"), plural(r.manualCount(), "use"), plural(len(r.generatedDirs()), "generated package"))

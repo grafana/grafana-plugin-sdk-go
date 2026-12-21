@@ -18,3 +18,6 @@ type App interface{ Runner() Runnable }
 
 // Config is an app's configuration.
 type Config struct{ KubeConfig string }
+
+// Provider makes an app.
+type Provider interface{ Manifest() Manifest }

@@ -70,6 +70,8 @@ type loaded struct {
 	root     string // the main module's directory
 	patterns []string
 	pkgs     []*packages.Package
+	// noGo is set for a frontend-only app: a directory with CUE sources and no Go module.
+	noGo bool
 }
 
 func load(opts Options) (*loaded, error) {
@@ -100,6 +102,10 @@ func load(opts Options) (*loaded, error) {
 		return nil, err
 	}
 	if !slices.ContainsFunc(pkgs, func(p *packages.Package) bool { return len(p.GoFiles) > 0 }) {
+		// A frontend-only app has kinds but no Go module: only its CUE sources move.
+		if !fileExists(filepath.Join(dir, "go.mod")) && hasCUE(dir) {
+			return &loaded{src: src, dir: dir, root: dir, patterns: patterns, noGo: true}, nil
+		}
 		msg := fmt.Sprintf("no Go packages match %s in %s", strings.Join(patterns, " "), dir)
 		if len(pkgs) > 0 && len(pkgs[0].Errors) > 0 {
 			msg += ": " + pkgs[0].Errors[0].Msg
@@ -163,6 +169,9 @@ type Report struct {
 	// LoadErrors are errors from loading the packages. A plugin that does not build
 	// is checked only in part.
 	LoadErrors []string `json:"loadErrors,omitempty"`
+	// NoGoModule is set for a frontend-only app, with CUE sources and no Go module: only the
+	// CUE sources and the build scripts move.
+	NoGoModule bool `json:"noGoModule,omitempty"`
 }
 
 // Check reports what a plugin uses of the source SDK and where each use goes in v3.
@@ -211,9 +220,11 @@ func Check(opts Options) (*Report, error) {
 		c.checkImports(fset, nil, file, false)
 	}
 
-	deps, err := dependencies(dir, opts.Env, patterns)
-	if err != nil {
-		return nil, err
+	var deps []Dependency
+	if !l.noGo {
+		if deps, err = dependencies(dir, opts.Env, patterns); err != nil {
+			return nil, err
+		}
 	}
 	for i := range deps {
 		d := &deps[i]
@@ -226,6 +237,7 @@ func Check(opts Options) (*Report, error) {
 	}
 	r := c.report(deps)
 	r.Project = proj.findings
+	r.NoGoModule = l.noGo
 	return r, nil
 }
 
