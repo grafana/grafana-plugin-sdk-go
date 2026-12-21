@@ -4,12 +4,6 @@ widgetKind: {
 	kind:       "Widget"
 	namespaced: true
 	pluralName: "Widgets"
-	validation: {
-		operations: ["CREATE", "UPDATE"]
-	}
-	mutation: {
-		operations: ["CREATE", "UPDATE"]
-	}
 }
 
 widgetv1alpha1: widgetKind & {

@@ -143,7 +143,7 @@ The UI uses a JSON API, which also works with `curl`. Every response, the UI's f
 | `POST /api/http` | An HTTP request, resolved as `/apis` resolves it, streamed with what it called |
 | `POST /api/health` | `HealthService.CheckHealth` for the plugin as a whole, with no resource |
 | `POST /api/metrics` | `MetricsService.CollectMetrics` |
-| `POST /api/admission` | `AdmissionService.AdmissionReview` |
+| `POST /api/admission` | Run [admission hooks](router-admission.md) from the manifest. Plugin callbacks use `AdmissionService.AdmissionReview`. |
 | `POST /api/conversion` | `ConversionService.ConvertObjects` |
 | `GET /api/traces` | The recent traces, newest first: each one's request, start, duration, span count, services and CPU profile (without its flame graph), and where the dev server receives the plugin's spans |
 | `GET /api/traces/{id}` | A trace's spans, from the dev server and the plugin, ordered by start |

@@ -1,6 +1,41 @@
 package kinds
 
-widgetConversions: {
+// v1 uses the existing combined callback. v1alpha1 runs entirely in the router.
+plugin: hooks: "testapp-app": Widget: {
+	mutation: {
+		operations: ["CREATE", "UPDATE"]
+		versions: {
+			v1: engine: "plugin"
+			v1alpha1: {
+				engine: "risor"
+				script: """
+					{...object, spec: {...object.spec, size: object.spec.size ?? 50}}
+					"""
+			}
+		}
+	}
+	validation: [{
+		operations: ["CREATE", "UPDATE"]
+		default: {
+			engine:  "risor"
+			script:  "(object.spec.title ?? \"\") != \"\""
+			field:   "spec.title"
+			message: "Title is required"
+		}
+		versions: v1: engine: "plugin"
+	}, {
+		operations: ["CREATE", "UPDATE"]
+		versions: v1alpha1: {
+			engine:  "risor"
+			script:  "object.spec.size > 0"
+			field:   "spec.size"
+			message: "Size must be positive"
+		}
+	}]
+}
+
+// Widget uses local scripts for specific version pairs and a plugin fallback.
+plugin: conversions: "testapp-app": Widget: {
 	default: {
 		engine:      "plugin"
 		description: "Call the plugin for other version pairs"

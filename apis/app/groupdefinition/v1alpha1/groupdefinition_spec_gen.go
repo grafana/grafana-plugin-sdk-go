@@ -406,8 +406,8 @@ type KindDefinition struct {
 	// folderScoped controls whether resources of this kind are scoped to folders.
 	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
 	// Defaults to true (folder-scoped).
-	FolderScoped *bool                  `json:"folderScoped,omitempty"`
-	Admission    *AdmissionCapabilities `json:"admission,omitempty"`
+	FolderScoped *bool      `json:"folderScoped,omitempty"`
+	Hooks        *KindHooks `json:"hooks,omitempty"`
 	// fixedNames are names of objects of this kind that are never stored: the app
 	// answers requests for them itself. A route at exactly <plural>/<name> is
 	// allowed for each.
@@ -415,7 +415,6 @@ type KindDefinition struct {
 	// namingStrategy declares what the name of an object of this kind means, and that
 	// access to the object follows from it.
 	NamingStrategy *ManifestVersionKindNamingStrategy `json:"namingStrategy,omitempty"`
-	Conversions    []ObjectConversion                 `json:"conversions,omitempty"`
 }
 
 // NewKindDefinition creates a new KindDefinition object.
@@ -432,36 +431,39 @@ func (KindDefinition) OpenAPIModelName() string {
 }
 
 // +k8s:openapi-gen=true
-type AdmissionCapabilities struct {
-	Validation *ValidationCapability `json:"validation,omitempty"`
-	Mutation   *MutationCapability   `json:"mutation,omitempty"`
+type KindHooks struct {
+	Mutation    *AdmissionHook     `json:"mutation,omitempty"`
+	Validation  []AdmissionHook    `json:"validation,omitempty"`
+	Conversions []ObjectConversion `json:"conversions,omitempty"`
 }
 
-// NewAdmissionCapabilities creates a new AdmissionCapabilities object.
-func NewAdmissionCapabilities() *AdmissionCapabilities {
-	return &AdmissionCapabilities{}
+// NewKindHooks creates a new KindHooks object.
+func NewKindHooks() *KindHooks {
+	return &KindHooks{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for AdmissionCapabilities.
-func (AdmissionCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdmissionCapabilities"
+// OpenAPIModelName returns the OpenAPI model name for KindHooks.
+func (KindHooks) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.KindHooks"
 }
 
 // +k8s:openapi-gen=true
-type ValidationCapability struct {
-	Operations []AdmissionOperation `json:"operations"`
+type AdmissionHook struct {
+	Operations []AdmissionOperation   `json:"operations"`
+	Default    *HookHandler           `json:"default,omitempty"`
+	Versions   map[string]HookHandler `json:"versions,omitempty"`
 }
 
-// NewValidationCapability creates a new ValidationCapability object.
-func NewValidationCapability() *ValidationCapability {
-	return &ValidationCapability{
+// NewAdmissionHook creates a new AdmissionHook object.
+func NewAdmissionHook() *AdmissionHook {
+	return &AdmissionHook{
 		Operations: []AdmissionOperation{},
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for ValidationCapability.
-func (ValidationCapability) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ValidationCapability"
+// OpenAPIModelName returns the OpenAPI model name for AdmissionHook.
+func (AdmissionHook) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdmissionHook"
 }
 
 // +k8s:openapi-gen=true
@@ -481,20 +483,42 @@ func (AdmissionOperation) OpenAPIModelName() string {
 }
 
 // +k8s:openapi-gen=true
-type MutationCapability struct {
-	Operations []AdmissionOperation `json:"operations"`
+type HookHandler struct {
+	Engine      string  `json:"engine"`
+	Description *string `json:"description,omitempty"`
+	Script      *string `json:"script,omitempty"`
+	Field       *string `json:"field,omitempty"`
+	Message     *string `json:"message,omitempty"`
 }
 
-// NewMutationCapability creates a new MutationCapability object.
-func NewMutationCapability() *MutationCapability {
-	return &MutationCapability{
-		Operations: []AdmissionOperation{},
-	}
+// NewHookHandler creates a new HookHandler object.
+func NewHookHandler() *HookHandler {
+	return &HookHandler{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for MutationCapability.
-func (MutationCapability) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.MutationCapability"
+// OpenAPIModelName returns the OpenAPI model name for HookHandler.
+func (HookHandler) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.HookHandler"
+}
+
+// A plugin rule without source and target is the default for this kind.
+// +k8s:openapi-gen=true
+type ObjectConversion struct {
+	Source      *string `json:"source,omitempty"`
+	Target      *string `json:"target,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Engine      string  `json:"engine"`
+	Script      *string `json:"script,omitempty"`
+}
+
+// NewObjectConversion creates a new ObjectConversion object.
+func NewObjectConversion() *ObjectConversion {
+	return &ObjectConversion{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ObjectConversion.
+func (ObjectConversion) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ObjectConversion"
 }
 
 // #ManifestVersionKindNamingStrategy declares what the name of an object of a kind means.
@@ -536,26 +560,6 @@ func NewManifestVersionKindNamingStrategyOwner() *ManifestVersionKindNamingStrat
 // OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindNamingStrategyOwner.
 func (ManifestVersionKindNamingStrategyOwner) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindNamingStrategyOwner"
-}
-
-// A plugin rule without source and target is the default for this kind.
-// +k8s:openapi-gen=true
-type ObjectConversion struct {
-	Source      *string `json:"source,omitempty"`
-	Target      *string `json:"target,omitempty"`
-	Description *string `json:"description,omitempty"`
-	Engine      string  `json:"engine"`
-	Script      *string `json:"script,omitempty"`
-}
-
-// NewObjectConversion creates a new ObjectConversion object.
-func NewObjectConversion() *ObjectConversion {
-	return &ObjectConversion{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ObjectConversion.
-func (ObjectConversion) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ObjectConversion"
 }
 
 // +k8s:openapi-gen=true

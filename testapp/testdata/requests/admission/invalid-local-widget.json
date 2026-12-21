@@ -1,0 +1,9 @@
+{
+  "operation": "CREATE",
+  "object": {
+    "apiVersion": "testapp-app/v1alpha1",
+    "kind": "Widget",
+    "metadata": {"name": "w1", "namespace": "default"},
+    "spec": {"title": "", "size": -1}
+  }
+}

@@ -32,14 +32,22 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 		if d.Resource == "" {
 			d.Resource = strings.ToLower(d.Plural)
 		}
-		for _, rule := range kind.Conversions {
-			if (rule.Source == nil) != (rule.Target == nil) || (rule.Source != nil && (*rule.Source == "" || *rule.Target == "")) {
-				return sdkapp.GroupDefinition{}, fmt.Errorf("conversion %s requires both source and target or neither", name)
+		if hooks := kind.Hooks; hooks != nil {
+			if hooks.Mutation != nil {
+				d.Hooks.Mutation = new(admissionToSDK(*hooks.Mutation))
 			}
-			if (rule.Engine == "plugin" || rule.Engine == "noop") && rule.Script != nil {
-				return sdkapp.GroupDefinition{}, fmt.Errorf("%s conversion %s forbids script", rule.Engine, name)
+			for _, v := range hooks.Validation {
+				d.Hooks.Validation = append(d.Hooks.Validation, admissionToSDK(v))
 			}
-			d.Conversions = append(d.Conversions, sdkapp.ObjectConversion{Source: stringValue(rule.Source), Target: stringValue(rule.Target), Engine: rule.Engine, Description: stringValue(rule.Description), Script: stringValue(rule.Script)})
+			for _, rule := range hooks.Conversions {
+				if (rule.Source == nil) != (rule.Target == nil) || (rule.Source != nil && (*rule.Source == "" || *rule.Target == "")) {
+					return sdkapp.GroupDefinition{}, fmt.Errorf("conversion %s requires both source and target or neither", name)
+				}
+				if (rule.Engine == "plugin" || rule.Engine == "noop") && rule.Script != nil {
+					return sdkapp.GroupDefinition{}, fmt.Errorf("%s conversion %s forbids script", rule.Engine, name)
+				}
+				d.Hooks.Conversions = append(d.Hooks.Conversions, sdkapp.ObjectConversion{Source: stringValue(rule.Source), Target: stringValue(rule.Target), Engine: rule.Engine, Description: stringValue(rule.Description), Script: stringValue(rule.Script)})
+			}
 		}
 		if kind.UserReadable != nil {
 			d.UserReadable = *kind.UserReadable
@@ -47,26 +55,6 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 		d.FolderScoped = kind.FolderScoped
 		d.FixedNames = slices.Clone(kind.FixedNames)
 		d.NamingStrategy = namingStrategyToGroupDefinition(kind.NamingStrategy)
-		if kind.Admission != nil {
-			adm := sdkapp.AdmissionCapabilities{}
-			if kind.Admission.Validation != nil {
-				adm.Validation = &sdkapp.ValidationCapability{
-					Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Validation.Operations)),
-				}
-				for oidx, op := range kind.Admission.Validation.Operations {
-					adm.Validation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
-				}
-			}
-			if kind.Admission.Mutation != nil {
-				adm.Mutation = &sdkapp.MutationCapability{
-					Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Mutation.Operations)),
-				}
-				for oidx, op := range kind.Admission.Mutation.Operations {
-					adm.Mutation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
-				}
-			}
-			d.Admission = &adm
-		}
 		data.Kinds[name] = d
 	}
 	if s.Embed != nil {
@@ -278,8 +266,18 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 	}
 	for name, kind := range data.Kinds {
 		d := KindDefinition{Plural: kind.Plural, Resource: kind.Resource, Namespaced: kind.Namespaced}
-		for _, rule := range kind.Conversions {
-			d.Conversions = append(d.Conversions, ObjectConversion{Source: optionalString(rule.Source), Target: optionalString(rule.Target), Engine: rule.Engine, Description: optionalString(rule.Description), Script: optionalString(rule.Script)})
+		hooks := kind.Hooks
+		if !hooks.IsZero() {
+			d.Hooks = &KindHooks{}
+			if hooks.Mutation != nil {
+				d.Hooks.Mutation = new(admissionFromSDK(*hooks.Mutation))
+			}
+			for _, v := range hooks.Validation {
+				d.Hooks.Validation = append(d.Hooks.Validation, admissionFromSDK(v))
+			}
+			for _, rule := range hooks.Conversions {
+				d.Hooks.Conversions = append(d.Hooks.Conversions, ObjectConversion{Source: optionalString(rule.Source), Target: optionalString(rule.Target), Engine: rule.Engine, Description: optionalString(rule.Description), Script: optionalString(rule.Script)})
+			}
 		}
 		if kind.UserReadable {
 			d.UserReadable = new(true)
@@ -287,25 +285,6 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 		d.FolderScoped = kind.FolderScoped
 		d.FixedNames = slices.Clone(kind.FixedNames)
 		d.NamingStrategy = namingStrategyFromGroupDefinition(kind.NamingStrategy)
-		if kind.Admission != nil {
-			d.Admission = &AdmissionCapabilities{}
-			if kind.Admission.Mutation != nil {
-				d.Admission.Mutation = &MutationCapability{
-					Operations: make([]AdmissionOperation, len(kind.Admission.Mutation.Operations)),
-				}
-				for i := 0; i < len(kind.Admission.Mutation.Operations); i++ {
-					d.Admission.Mutation.Operations[i] = AdmissionOperation(kind.Admission.Mutation.Operations[i])
-				}
-			}
-			if kind.Admission.Validation != nil {
-				d.Admission.Validation = &ValidationCapability{
-					Operations: make([]AdmissionOperation, len(kind.Admission.Validation.Operations)),
-				}
-				for i := 0; i < len(kind.Admission.Validation.Operations); i++ {
-					d.Admission.Validation.Operations[i] = AdmissionOperation(kind.Admission.Validation.Operations[i])
-				}
-			}
-		}
 		manifestSpec.Kinds[name] = d
 	}
 	if data.Embed != nil {
@@ -520,8 +499,6 @@ func namingStrategyFromGroupDefinition(in *sdkapp.ManifestKindNamingStrategy) *M
 	return out
 }
 
-// kindPermissionsToGroupDefinition converts spec kind permissions to sdkapp.KindPermission, keeping a nil list nil.
-
 func optionalString(s string) *string {
 	if s == "" {
 		return nil
@@ -533,4 +510,44 @@ func stringValue(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+func admissionToSDK(in AdmissionHook) sdkapp.AdmissionHook {
+	handler := func(h HookHandler) sdkapp.HookHandler {
+		return sdkapp.HookHandler{Engine: h.Engine, Description: stringValue(h.Description), Script: stringValue(h.Script), Field: stringValue(h.Field), Message: stringValue(h.Message)}
+	}
+	var out sdkapp.AdmissionHook
+	for _, op := range in.Operations {
+		out.Operations = append(out.Operations, sdkapp.AdmissionOperation(op))
+	}
+	if in.Default != nil {
+		out.Default = new(handler(*in.Default))
+	}
+	if in.Versions != nil {
+		out.Versions = make(map[string]sdkapp.HookHandler, len(in.Versions))
+		for v, h := range in.Versions {
+			out.Versions[v] = handler(h)
+		}
+	}
+	return out
+}
+
+func admissionFromSDK(in sdkapp.AdmissionHook) AdmissionHook {
+	handler := func(h sdkapp.HookHandler) HookHandler {
+		return HookHandler{Engine: h.Engine, Description: optionalString(h.Description), Script: optionalString(h.Script), Field: optionalString(h.Field), Message: optionalString(h.Message)}
+	}
+	var out AdmissionHook
+	for _, op := range in.Operations {
+		out.Operations = append(out.Operations, AdmissionOperation(op))
+	}
+	if in.Default != nil {
+		out.Default = new(handler(*in.Default))
+	}
+	if in.Versions != nil {
+		out.Versions = make(map[string]HookHandler, len(in.Versions))
+		for v, h := range in.Versions {
+			out.Versions[v] = handler(h)
+		}
+	}
+	return out
 }

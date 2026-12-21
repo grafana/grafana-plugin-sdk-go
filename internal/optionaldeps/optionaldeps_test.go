@@ -3,6 +3,7 @@ package optionaldeps
 import (
 	"errors"
 	"os/exec"
+
 	"strings"
 	"testing"
 )
@@ -11,9 +12,12 @@ const module = "github.com/grafana/grafana-plugin-sdk-go/v3"
 
 // optIn maps each opt-in package to the module path prefixes that only it may link.
 var optIn = map[string][]string{
-	module + "/conversion":   {"github.com/deepnoodle-ai/risor/"},
-	module + "/data/arrow":   {"github.com/apache/arrow-go/"},
-	module + "/featureflags": {"github.com/open-feature/"},
+	module + "/conversion":           nil,
+	module + "/plugin/manifestcheck": nil,
+	module + "/admission":            nil,
+	module + "/internal/hookscript":  {"github.com/deepnoodle-ai/risor/"},
+	module + "/data/arrow":           {"github.com/apache/arrow-go/"},
+	module + "/featureflags":         {"github.com/open-feature/"},
 }
 
 // outboundHTTP is what a plugin links to make outbound HTTP requests: the HTTP client, the secure
@@ -65,6 +69,9 @@ func listDeps(t *testing.T, patterns ...string) map[string][]string {
 func TestOptInDependencies(t *testing.T) {
 	for pkg, deps := range listDeps(t, module+"/...") {
 		for owner, prefixes := range optIn {
+			if owner == module+"/internal/hookscript" && (pkg == module+"/plugin/manifestcheck" || pkg == module+"/admission" || pkg == module+"/conversion" || strings.HasPrefix(pkg, module+"/conversion/")) {
+				continue
+			}
 			if pkg == owner || strings.HasPrefix(pkg, owner+"/") {
 				continue
 			}

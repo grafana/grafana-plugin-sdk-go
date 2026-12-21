@@ -19,7 +19,7 @@ func group(t *testing.T, source string) app.GroupDefinition {
 		{Name: "v1", Served: true, Kinds: map[string]app.ManifestVersionKind{"Thing": k}},
 		{Name: "v2", Served: true, Kinds: map[string]app.ManifestVersionKind{"Thing": k}},
 	}}
-	g.Kinds = map[string]app.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Namespaced: true, Conversions: []app.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}
+	g.Kinds = map[string]app.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Namespaced: true, Hooks: app.KindHooks{Conversions: []app.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}}
 	return g
 }
 
@@ -95,7 +95,7 @@ func TestConversion(t *testing.T) {
 
 func TestUnsupportedEngine(t *testing.T) {
 	g := group(t, "object")
-	g.Kinds["Thing"].Conversions[0].Engine = "other"
+	g.Kinds["Thing"].Hooks.Conversions[0].Engine = "other"
 	_, err := New(g, nil)
 	require.ErrorContains(t, err, "unsupported engine")
 }
@@ -110,7 +110,7 @@ func TestInvalidConversion(t *testing.T) {
 		g := group(t, "object")
 		g.Versions = append(g.Versions, app.ManifestVersion{Name: "alias", Rewrite: "v2"})
 		d := g.Kinds["Thing"]
-		d.Conversions = append(d.Conversions, app.ObjectConversion{Source: "v1", Target: target, Engine: "risor", Script: "object"})
+		d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Source: "v1", Target: target, Engine: "risor", Script: "object"})
 		g.Kinds["Thing"] = d
 		c, err := New(g, nil)
 		require.Error(t, err)
@@ -124,7 +124,7 @@ func TestGroupConversions(t *testing.T) {
 		v := &g.Versions[i]
 		v.Kinds["Other"] = v.Kinds["Thing"]
 	}
-	g.Kinds["Other"] = app.KindDefinition{Plural: "Others", Resource: "others", Namespaced: true, Conversions: []app.ObjectConversion{g.Kinds["Thing"].Conversions[0]}}
+	g.Kinds["Other"] = app.KindDefinition{Plural: "Others", Resource: "others", Namespaced: true, Hooks: app.KindHooks{Conversions: []app.ObjectConversion{g.Kinds["Thing"].Hooks.Conversions[0]}}}
 	c, err := New(g, nil)
 	require.NoError(t, err)
 	require.NotNil(t, c.lookup("Thing", "v1", "v2"))
@@ -153,10 +153,10 @@ func TestPluginDefault(t *testing.T) {
 	for _, first := range []bool{true, false} {
 		g := group(t, "object")
 		d := g.Kinds["Thing"]
-		d.Conversions = append(d.Conversions, fallback)
+		d.Hooks.Conversions = append(d.Hooks.Conversions, fallback)
 		g.Kinds["Thing"] = d
 		if first {
-			g.Kinds["Thing"].Conversions[0], g.Kinds["Thing"].Conversions[1] = g.Kinds["Thing"].Conversions[1], g.Kinds["Thing"].Conversions[0]
+			g.Kinds["Thing"].Hooks.Conversions[0], g.Kinds["Thing"].Hooks.Conversions[1] = g.Kinds["Thing"].Hooks.Conversions[1], g.Kinds["Thing"].Hooks.Conversions[0]
 		}
 		c, err := New(g, nil)
 		require.NoError(t, err)
@@ -172,7 +172,7 @@ func TestPluginDefault(t *testing.T) {
 	}
 	g := group(t, "object")
 	d := g.Kinds["Thing"]
-	d.Conversions = []app.ObjectConversion{{Engine: "plugin", Source: "v2", Target: "v1"}}
+	d.Hooks.Conversions = []app.ObjectConversion{{Engine: "plugin", Source: "v2", Target: "v1"}}
 	g.Kinds["Thing"] = d
 	for _, v := range g.Versions {
 		v.Kinds["Thing"] = app.ManifestVersionKind{}
@@ -198,7 +198,7 @@ func TestInvalidEngineRules(t *testing.T) {
 	} {
 		g := group(t, "object")
 		d := g.Kinds["Thing"]
-		d.Conversions = rules
+		d.Hooks.Conversions = rules
 		g.Kinds["Thing"] = d
 		require.Error(t, g.Validate(), "%v", rules)
 	}

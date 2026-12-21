@@ -70,7 +70,7 @@ groupDefinition: {
 			// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
 			// Defaults to true (folder-scoped).
 			folderScoped?: bool | *true
-			admission?:    #AdmissionCapabilities
+			hooks?:        #KindHooks
 			// fixedNames are names of objects of this kind that are never stored: the app
 			// answers requests for them itself. A route at exactly <plural>/<name> is
 			// allowed for each.
@@ -78,6 +78,10 @@ groupDefinition: {
 			// namingStrategy declares what the name of an object of this kind means, and that
 			// access to the object follows from it.
 			namingStrategy?: #ManifestVersionKindNamingStrategy
+		}
+		#KindHooks: {
+			mutation?: #AdmissionHook
+			validation?: [...#AdmissionHook]
 			conversions?: [...#ObjectConversion]
 		}
 		// A plugin rule without source and target is the default for this kind.
@@ -102,15 +106,17 @@ groupDefinition: {
 			description?: string
 		}
 		#AdmissionOperation: "CREATE" | "UPDATE" | "DELETE" | "CONNECT" | "*" @cog(kind="enum",memberNames="create|update|delete|connect|all")
-		#ValidationCapability: {
+		#AdmissionHook: {
 			operations: [...#AdmissionOperation]
+			default?: #HookHandler
+			versions?: [string]: #HookHandler
 		}
-		#MutationCapability: {
-			operations: [...#AdmissionOperation]
-		}
-		#AdmissionCapabilities: {
-			validation?: #ValidationCapability
-			mutation?:   #MutationCapability
+		#HookHandler: {
+			engine: string
+			description?: string
+			script?: string
+			field?: string
+			message?: string
 		}
 		#ManifestVersionKindSchema: {
 			[string]: _

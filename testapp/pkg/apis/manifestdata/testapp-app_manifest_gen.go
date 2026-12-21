@@ -271,38 +271,64 @@ var appManifestDataTestappApp = sdkapp.GroupDefinition{
 			Plural:     "Widgets",
 			Resource:   "widgets",
 			Namespaced: true,
-			Admission: &sdkapp.AdmissionCapabilities{
-				Validation: &sdkapp.ValidationCapability{
-					Operations: []sdkapp.AdmissionOperation{
-						sdkapp.AdmissionOperationCreate,
-						sdkapp.AdmissionOperationUpdate,
+			Hooks: sdkapp.KindHooks{
+				Mutation: &sdkapp.AdmissionHook{
+					Operations: []sdkapp.AdmissionOperation{"CREATE", "UPDATE"},
+					Versions: map[string]sdkapp.HookHandler{
+						"v1": {
+							Engine: "plugin",
+						},
+						"v1alpha1": {
+							Engine: "risor",
+							Script: "{...object, spec: {...object.spec, size: object.spec.size ?? 50}}",
+						},
 					},
 				},
-				Mutation: &sdkapp.MutationCapability{
-					Operations: []sdkapp.AdmissionOperation{
-						sdkapp.AdmissionOperationCreate,
-						sdkapp.AdmissionOperationUpdate,
+				Validation: []sdkapp.AdmissionHook{
+					{
+						Operations: []sdkapp.AdmissionOperation{"CREATE", "UPDATE"},
+						Default: &sdkapp.HookHandler{
+							Engine:  "risor",
+							Script:  "(object.spec.title ?? \"\") != \"\"",
+							Field:   "spec.title",
+							Message: "Title is required",
+						},
+						Versions: map[string]sdkapp.HookHandler{
+							"v1": {
+								Engine: "plugin",
+							},
+						},
+					}, {
+						Operations: []sdkapp.AdmissionOperation{"CREATE", "UPDATE"},
+						Versions: map[string]sdkapp.HookHandler{
+							"v1alpha1": {
+								Engine:  "risor",
+								Script:  "object.spec.size > 0",
+								Field:   "spec.size",
+								Message: "Size must be positive",
+							},
+						},
 					},
 				},
-			},
-			Conversions: []sdkapp.ObjectConversion{
-				{
-					Description: "Call the plugin for other version pairs",
-					Engine:      "plugin",
-				},
-				{
-					Source:      "v1",
-					Target:      "v1alpha1",
-					Description: "Choose a representative size in centimeters and drop v1 status",
-					Engine:      "risor",
-					Script:      "const {status = {}, ...resource} = object;\n{\n    ...resource,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size == \"small\") {5}\n              else if (object.spec.size == \"medium\") {50}\n              else {500}\n    }\n}",
-				},
-				{
-					Source:      "v1alpha1",
-					Target:      "v1",
-					Description: "Classify the size in centimeters",
-					Engine:      "risor",
-					Script:      "{\n    ...object,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size <= 10) {\"small\"}\n              else if (object.spec.size <= 100) {\"medium\"}\n              else {\"large\"}\n    }\n}",
+				Conversions: []sdkapp.ObjectConversion{
+					{
+						Description: "Call the plugin for other version pairs",
+						Engine:      "plugin",
+					},
+					{
+						Source:      "v1",
+						Target:      "v1alpha1",
+						Description: "Choose a representative size in centimeters and drop v1 status",
+						Engine:      "risor",
+						Script:      "const {status = {}, ...resource} = object;\n{\n    ...resource,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size == \"small\") {5}\n              else if (object.spec.size == \"medium\") {50}\n              else {500}\n    }\n}",
+					},
+					{
+						Source:      "v1alpha1",
+						Target:      "v1",
+						Description: "Classify the size in centimeters",
+						Engine:      "risor",
+						Script:      "{\n    ...object,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size <= 10) {\"small\"}\n              else if (object.spec.size <= 100) {\"medium\"}\n              else {\"large\"}\n    }\n}",
+					},
 				},
 			},
 		},

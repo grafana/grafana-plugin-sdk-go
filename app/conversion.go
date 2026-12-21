@@ -44,6 +44,9 @@ func (m *GroupDefinition) validateKindDefinitions() error {
 		if len(versions[name]) == 0 {
 			return fmt.Errorf("kind definition %q has no concrete version", name)
 		}
+		if err := m.Kinds[name].Hooks.validateAdmission(versions[name]); err != nil {
+			return fmt.Errorf("%s admission: %w", name, err)
+		}
 		if err := m.Kinds[name].validateConversions(m.Group, name, versions[name]); err != nil {
 			return err
 		}
@@ -54,7 +57,7 @@ func (m *GroupDefinition) validateKindDefinitions() error {
 func (d KindDefinition) validateConversions(group, name string, versions map[string]bool) error {
 	type pair struct{ source, target string }
 	seen := make(map[pair]bool)
-	for _, r := range d.Conversions {
+	for _, r := range d.Hooks.Conversions {
 		key := pair{r.Source, r.Target}
 		if seen[key] {
 			return fmt.Errorf("duplicate conversion %s %q to %q", name, r.Source, r.Target)

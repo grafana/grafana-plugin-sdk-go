@@ -86,11 +86,19 @@ desc = "OpenFeature is linked only through featureflags."
 
 [linters.settings.depguard.rules.risor]
 list-mode = "lax"
-files = ["$all", "!$test", "!**/conversion/**"]
+files = ["$all", "!$test", "!**/internal/hookscript/**"]
 
 [[linters.settings.depguard.rules.risor.deny]]
 pkg = "github.com/deepnoodle-ai/risor"
-desc = "Only conversion may link Risor."
+desc = "Only internal/hookscript may link Risor."
+
+[linters.settings.depguard.rules.hookscript]
+list-mode = "lax"
+files = ["$all", "!$test", "!**/plugin/manifestcheck/**", "!**/admission/compile.go", "!**/admission/admission.go", "!**/conversion/risor.go", "!**/conversion/conversion.go"]
+
+[[linters.settings.depguard.rules.hookscript.deny]]
+pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/internal/hookscript"
+desc = "The hook compiler belongs to manifestcheck, admission and conversion."
 
 [linters.settings.depguard.rules.conversion]
 list-mode = "lax"

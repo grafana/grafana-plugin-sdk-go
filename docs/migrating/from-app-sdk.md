@@ -194,6 +194,11 @@ clients until that work is ported.
 
 ## Routes and admission
 
+Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
+with [kind hooks](../specs/router-admission.md). Declare one mutation and a
+list of validation rules in `plugin.hooks`, or use `app.AdmissionHook` on
+`app.KindDefinition.Hooks`. Prefer Risor for local validation and mutation. Use `engine: "plugin"` for a backend callback.
+
 A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
 and admission functions. app-sdk's `plugin/appadapter` serves them on v3.
 

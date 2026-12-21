@@ -94,10 +94,6 @@ type KindDefinition struct {
 	// of folder support.
 	FolderScoped *bool `json:"folderScoped,omitempty" yaml:"folderScoped,omitempty"`
 
-	// Admission applies to every version of this kind.
-	// If nil, the kind has no admission capabilities.
-	Admission *AdmissionCapabilities `json:"admission,omitempty" yaml:"admission,omitempty"`
-
 	// FixedNames are names of objects of this kind that are never stored: the app
 	// answers requests for them itself. A route at exactly <plural>/<name> is
 	// allowed for each, which would otherwise be rejected for shadowing the
@@ -108,8 +104,8 @@ type KindDefinition struct {
 	// the object follows from it. A nil value means access does not follow from the name.
 	NamingStrategy *ManifestKindNamingStrategy `json:"namingStrategy,omitempty" yaml:"namingStrategy,omitempty"`
 
-	// Conversions declares per-kind defaults and rules for specific version pairs.
-	Conversions []ObjectConversion `json:"conversions,omitempty" yaml:"conversions,omitempty"`
+	// Hooks apply to this kind across versions.
+	Hooks KindHooks `json:"hooks,omitzero" yaml:"hooks,omitempty"`
 }
 
 // ManifestResourceEmbed configures declarative embeddings across all API versions of a resource.
@@ -707,46 +703,6 @@ type ManifestVersionKindSearchField struct {
 	EmitZeroIfAbsent bool `json:"emitZeroIfAbsent,omitempty" yaml:"emitZeroIfAbsent,omitempty"`
 	// Description is a human readable description of the field.
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
-}
-
-// AdmissionCapabilities is the collection of admission capabilities of a kind
-type AdmissionCapabilities struct {
-	// Validation contains the validation capability details. If nil, the kind does not have a validation capability.
-	Validation *ValidationCapability `json:"validation,omitempty" yaml:"validation,omitempty"`
-	// Mutation contains the mutation capability details. If nil, the kind does not have a mutation capability.
-	Mutation *MutationCapability `json:"mutation,omitempty" yaml:"mutation,omitempty"`
-}
-
-// SupportsAnyValidation returns true if the list of operations for validation is not empty.
-// This is a convenience method to avoid having to make several nil and length checks.
-func (c AdmissionCapabilities) SupportsAnyValidation() bool {
-	if c.Validation == nil {
-		return false
-	}
-	return len(c.Validation.Operations) > 0
-}
-
-// SupportsAnyMutation returns true if the list of operations for mutation is not empty.
-// This is a convenience method to avoid having to make several nil and length checks.
-func (c AdmissionCapabilities) SupportsAnyMutation() bool {
-	if c.Mutation == nil {
-		return false
-	}
-	return len(c.Mutation.Operations) > 0
-}
-
-// ValidationCapability is the details of a validation capability for a kind's admission control
-type ValidationCapability struct {
-	// Operations is the list of operations that the validation capability is used for.
-	// If this list if empty or nil, this is equivalent to the app having no validation capability.
-	Operations []AdmissionOperation `json:"operations,omitempty" yaml:"operations,omitempty"`
-}
-
-// MutationCapability is the details of a mutation capability for a kind's admission control
-type MutationCapability struct {
-	// Operations is the list of operations that the mutation capability is used for.
-	// If this list if empty or nil, this is equivalent to the app having no mutation capability.
-	Operations []AdmissionOperation `json:"operations,omitempty" yaml:"operations,omitempty"`
 }
 
 type AdmissionOperation string

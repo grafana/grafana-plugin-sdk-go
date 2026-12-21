@@ -2,7 +2,7 @@
 
 Grafana and plugin tests can use the SDK's [conversion package](../../conversion)
 to run the same [Risor v3](https://github.com/deepnoodle-ai/risor/tree/6826b6a9a615/go)
-expressions. Import the package in plugin tests to keep Risor out of the plugin binary.
+expressions. Hosts can [opt into script checks](../plugin-manifest.md#hook-script-validation) when loading JSON.
 Grafana dispatch is pending.
 
 ## Declare conversions in CUE
@@ -46,7 +46,7 @@ Run `grafana-plugin-sdk generate` to validate and emit the rules. In
 `plugin.api.json`, each GroupDefinition lists `spec.kinds` after `versions`.
 Both maps use the kind name as the key. Each version supplies its own schema
 and capabilities in `versions[i].kinds`. In Go, `app.GroupDefinition.Kinds` holds the shared definitions.
-Read Widget rules with `group.Kinds["Widget"].Conversions`. A rule can only change versions
+Read Widget rules with `group.Kinds["Widget"].Hooks.Conversions`. A rule can only change versions
 within that group and kind.
 
 ```json
@@ -56,16 +56,18 @@ within that group and kind.
       "plural": "Widgets",
       "resource": "widgets",
       "namespaced": true,
-      "conversions": [
-        {"engine": "plugin"},
-        {
-          "source": "v1",
-          "target": "v2",
-          "description": "Rename title",
-          "engine": "risor",
-          "script": "const {title, ...rest} = object.spec;\n{...object, spec: {...rest, displayName: title}}"
-        }
-      ]
+      "hooks": {
+        "conversions": [
+          {"engine": "plugin"},
+          {
+            "source": "v1",
+            "target": "v2",
+            "description": "Rename title",
+            "engine": "risor",
+            "script": "const {title, ...rest} = object.spec;\n{...object, spec: {...rest, displayName: title}}"
+          }
+        ]
+      }
     }
   }
 }
@@ -179,14 +181,13 @@ metadata and clears `managedFields`, so a label set by a script is discarded the
 
 ## Integration work
 
-1. In Grafana's `pkg/services/pluginsintegration/pluginroute/manifest.go`,
-   compile the group during installation. Legacy AppManifest export maps a
-   plugin default to the kind flag. It cannot represent local scripts or
-   individual callbacks without a kind-wide backend implementation.
-2. Pass the converter returned by `conversion.New(group, pluginClient)` to the serializer
-   in `pkg/services/apiserver/kindstore/serializer.go`. It implements Grafana's
-   `ConversionClient` interface. Keep target GVK validation, warning delivery,
-   metadata restoration and managed field cleanup in the serializer.
+See [installing hooks in Grafana kindstore](kindstore-hooks.md) for the
+group lifecycle and the serializer's responsibilities.
+
+Conversion scripts have Risor's core functions and the `json`, `time`,
+`math` and `base64` groups available by default. Each script
+run is limited to 10,000 steps and one second. An earlier request deadline
+still applies.
 
 ### Avoiding a JSON round trip
 

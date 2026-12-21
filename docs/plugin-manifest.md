@@ -194,8 +194,37 @@ Here `additionalAPI` is an `app.GroupDefinition`. Group ownership and uniqueness
 rules still apply. Derivation does not merge or override the generated settings
 API with another definition.
 
-Loading is strict by default: errors return no usable manifest. AppManifest v1alpha1,
+Structural errors return no usable manifest. AppManifest v1alpha1,
 v0 PluginSchema files, plugin discovery and deployment metadata are not loaded.
+
+## Hook script validation
+
+CUE generation compiles every Risor mutation, validation and conversion
+script. A syntax error, unknown variable or statically incompatible result
+type stops generation. Compilation does not run the script against an object.
+
+The CLI checks scripts on JSON load. `grafana-plugin-sdk manifest` warns
+and retains the declarations. Add `--strict` to reject invalid scripts.
+The dev server displays warnings under **Invalid hook scripts**.
+
+The SDK checks hook structure by default. Hosts can opt into compilation
+by importing `github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck`.
+Both `plugin.ReadPluginManifest` and `plugin.LoadPluginManifest` accept
+the same options. Pass a callback in place of `nil` to collect warnings
+instead of using the default logger.
+
+```go
+manifest, err := plugin.LoadPluginManifest("src/plugin.api.json",
+    plugin.WithScriptWarnings(manifestcheck.Scripts, nil))
+```
+
+For strict checks use `plugin.WithStrictScripts(manifestcheck.Scripts)`.
+A compilation error then returns an error and no manifest.
+
+The script policy is independent of route handling. Missing required
+properties and unsupported engines remain structural errors. An invalid
+script still prevents the affected reviewer or converter from compiling.
+Loading never drops a rule or switches it to a plugin callback.
 
 ## Partial route setup
 
@@ -231,7 +260,7 @@ schemas remain fatal. Register routes from the accepted manifest/parser output a
 filtered OpenAPI document, not the original declarations. The SDK does not rewrite arbitrary
 HTTP handlers supplied by a plugin.
 
-Build preparation and `ValidatePluginJSON` remain strict. The devserver uses partial loading
+Build preparation and `ValidatePluginJSON` keep strict route validation. The devserver uses partial loading
 and generation to show valid endpoints alongside a **Skipped routes** list with no Test buttons.
 Files are never rewritten by partial loading.
 
