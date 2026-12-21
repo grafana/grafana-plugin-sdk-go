@@ -36,7 +36,7 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `apis/app/kinddefinition/v1alpha1` | Import `apis/app/v1alpha1` and use `NewKindDefinition`, `KindDefinitionSpec` and `KindDefinitionFields` in place of `New`, `Spec` and `Fields`. | Pending |
+| `apis/app/kinddefinition/v1alpha1` | Import `apis/app/v1alpha1` and use `NewKindDefinition`, `KindDefinitionSpec` and `KindDefinitionFields` in place of `New`, `Spec` and `Fields`. | `98cd0f02` |
 | `apis/app/pluginmanifest/v1alpha1` | Move to `apis/app/v1alpha1`. Generated names include the kind prefix, such as `PluginManifestSpec` and `PluginManifestGroupDefinition`. | `cdaf3df5` |
 | `manifest.AdditionalPrinterColumn` and `VersionedKindDefinition.AdditionalPrinterColumns` | Remove printer columns from manifests and kind definitions. | `cdaf3df5` |
 | `codegen.Generator` and parser wrappers | Use `cuekind.Parser.ParsePlugin` or `ParseTypes` and pass the returned groups to the generator’s `Generate` method. | `45af6dd2` |
