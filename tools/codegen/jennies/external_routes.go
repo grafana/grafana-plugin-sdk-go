@@ -13,7 +13,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/internal/openapiutil"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // Keep external documents optional without extending the Version interface for
@@ -31,7 +31,7 @@ func externalRoutes(version codegen.Version) codegen.ScopedRoutes {
 
 // Resource paths belong to the kind's routes, whose paths are relative to an
 // individual object. Other paths remain version-level custom routes.
-func externalKindRoutes(kind sdkapp.ResolvedKind, source codegen.ScopedRoutes) map[string]spec3.PathProps {
+func externalKindRoutes(kind sdkmanifest.KindDefinition, source codegen.ScopedRoutes) map[string]spec3.PathProps {
 	paths := source.Namespaced
 	if kind.ClusterScoped != nil {
 		paths = source.Cluster
@@ -46,24 +46,26 @@ func externalKindRoutes(kind sdkapp.ResolvedKind, source codegen.ScopedRoutes) m
 	return result
 }
 
-func mergeExternalVersionRoutes(version *sdkapp.VersionDefinition, defs map[string]sdkapp.KindDefinition, target *codegen.ScopedRoutes, source codegen.ScopedRoutes) error {
+func mergeExternalVersionRoutes(version *sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition, target *codegen.ScopedRoutes, source codegen.ScopedRoutes) error {
 	// Work on copies so repeated generation sees the same imported document.
 	source.Cluster = maps.Clone(source.Cluster)
 	source.Namespaced = maps.Clone(source.Namespaced)
-	for _, kind := range (sdkapp.GroupDefinition{Kinds: defs}).ResolveKinds(*version) {
+	for _, kindName := range (sdkmanifest.GroupDefinition{Kinds: defs}).KindNamesForVersion(version.Name) {
+		kind := defs[kindName]
+		entry := kind.Versions[version.Name]
 		paths := externalKindRoutes(kind, source)
 		if len(paths) == 0 {
 			continue
 		}
 		var err error
-		kind.Routes, err = openapiutil.MergePaths(kind.Routes, paths)
+		entry.Routes, err = openapiutil.MergePaths(entry.Routes, paths)
 		if err != nil {
 			return err
 		}
 		// Kind route references are resolved against the kind's schema document.
 		// As with CUE kind routes, these schemas follow IncludeSchemas.
-		if kind.Schema != nil {
-			schemas := maps.Clone(kind.Schema.AsOpenAPI3SchemasMap())
+		if entry.Schema != nil {
+			schemas := maps.Clone(entry.Schema.AsOpenAPI3SchemasMap())
 			for name, schema := range source.Schemas {
 				if existing, ok := schemas[name]; ok {
 					existingJSON, err := json.Marshal(existing, jsonv1.DefaultOptionsV1())
@@ -84,19 +86,19 @@ func mergeExternalVersionRoutes(version *sdkapp.VersionDefinition, defs map[stri
 						return err
 					}
 					if !reflect.DeepEqual(existingValue, importedValue) {
-						return fmt.Errorf("imported schema %q conflicts with schema on kind %s", name, kind.Kind)
+						return fmt.Errorf("imported schema %q conflicts with schema on kind %s", name, kindName)
 					}
 				}
 				schemas[name] = schema
 			}
-			kind.Schema, err = sdkapp.VersionSchemaFromMap(map[string]any{
+			entry.Schema, err = sdkmanifest.RawSchemaFromMap(map[string]any{
 				"components": map[string]any{"schemas": schemas},
-			}, kind.Kind)
+			}, kindName)
 			if err != nil {
 				return err
 			}
 		}
-		kind.Versions[version.Name] = kind.VersionedKindDefinition
+		kind.Versions[version.Name] = entry
 		remaining := source.Namespaced
 		if kind.ClusterScoped != nil {
 			remaining = source.Cluster

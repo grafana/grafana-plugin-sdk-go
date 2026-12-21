@@ -6,23 +6,23 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // WithStrictScripts rejects a manifest if any hook script fails to compile.
 // Pass manifestcheck.Scripts as check. Route validation is independent.
-func WithStrictScripts(check func(app.KindHooks) []error) ManifestLoadOption {
+func WithStrictScripts(check func(sdkmanifest.KindHooks) []error) ManifestLoadOption {
 	return func(o *manifestLoadOptions) { o.check = check; o.strictScripts = true }
 }
 
 // WithScriptWarnings checks scripts and retains the declared hooks. Pass
 // manifestcheck.Scripts as check. A nil report uses the default logger.
-func WithScriptWarnings(check func(app.KindHooks) []error, report func(error)) ManifestLoadOption {
+func WithScriptWarnings(check func(sdkmanifest.KindHooks) []error, report func(error)) ManifestLoadOption {
 	return func(o *manifestLoadOptions) { o.check = check; o.warnScripts = true; o.scriptWarning = report }
 }
 
-func (o manifestLoadOptions) checkScripts(m app.PluginManifest) error {
+func (o manifestLoadOptions) checkScripts(m sdkmanifest.PluginManifest) error {
 	if o.check == nil {
 		return nil
 	}

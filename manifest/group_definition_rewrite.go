@@ -1,22 +1,6 @@
-package app
+package manifest
 
-import (
-	"encoding/json/jsontext"
-	"encoding/json/v2"
-	"fmt"
-)
-
-// MarshalJSONTo preserves the compact declaration of a rewrite version.
-func (v VersionDefinition) MarshalJSONTo(enc *jsontext.Encoder) error {
-	if v.Rewrite != "" {
-		return json.MarshalEncode(enc, struct {
-			Name    string `json:"name"`
-			Rewrite string `json:"rewrite"`
-		}{v.Name, v.Rewrite})
-	}
-	type plain VersionDefinition
-	return json.MarshalEncode(enc, plain(v))
-}
+import "fmt"
 
 //nolint:staticcheck // Rewrite declarations cannot carry deprecated route fields either.
 func (m *GroupDefinition) validateVersionRewrites() error {

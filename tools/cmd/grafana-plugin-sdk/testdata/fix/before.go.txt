@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"OLDPKG"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -39,3 +40,5 @@ func source(ctx context.Context) old.Source {
 func run() error {
 	return plugin.RunOpts{Handlers: plugin.Handlers{CheckHealth: health{}}}.Run()
 }
+
+var _ = app.PluginManifest{}

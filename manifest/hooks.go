@@ -1,4 +1,4 @@
-package app
+package manifest
 
 import (
 	"fmt"
@@ -8,9 +8,9 @@ import (
 
 // KindHooks declares the admission and conversion handlers for one kind.
 type KindHooks struct {
-	Mutation    *AdmissionHook     `json:"mutation,omitempty" yaml:"mutation,omitempty"`
-	Validation  []AdmissionHook    `json:"validation,omitempty" yaml:"validation,omitempty"`
-	Conversions []ObjectConversion `json:"conversions,omitempty" yaml:"conversions,omitempty"`
+	Mutation    *AdmissionHook
+	Validation  []AdmissionHook
+	Conversions []ObjectConversion
 }
 
 // IsZero reports whether the kind declares no hooks.
@@ -29,19 +29,19 @@ func (h KindHooks) Declarative() bool {
 
 // AdmissionHook selects one handler for an operation and resource version.
 type AdmissionHook struct {
-	Operations []AdmissionOperation   `json:"operations" yaml:"operations"`
-	Default    *HookHandler           `json:"default,omitempty" yaml:"default,omitempty"`
-	Versions   map[string]HookHandler `json:"versions,omitempty" yaml:"versions,omitempty"`
+	Operations []AdmissionOperation
+	Default    *HookHandler
+	Versions   map[string]HookHandler
 }
 
 // HookHandler describes a local script or a plugin callback. Field and Message
 // identify the cause when a script denies the request.
 type HookHandler struct {
-	Engine      string `json:"engine" yaml:"engine"`
-	Description string `json:"description,omitempty" yaml:"description,omitempty"`
-	Script      string `json:"script,omitempty" yaml:"script,omitempty"`
-	Field       string `json:"field,omitempty" yaml:"field,omitempty"`
-	Message     string `json:"message,omitempty" yaml:"message,omitempty"`
+	Engine      string
+	Description string
+	Script      string
+	Field       string
+	Message     string
 }
 
 // Handler selects the exact version first. An absent default skips unmatched versions.
@@ -151,3 +151,13 @@ func (h HookHandler) validate() error {
 	}
 	return nil
 }
+
+type AdmissionOperation string
+
+const (
+	AdmissionOperationAny     AdmissionOperation = "*"
+	AdmissionOperationCreate  AdmissionOperation = "CREATE"
+	AdmissionOperationUpdate  AdmissionOperation = "UPDATE"
+	AdmissionOperationDelete  AdmissionOperation = "DELETE"
+	AdmissionOperationConnect AdmissionOperation = "CONNECT"
+)

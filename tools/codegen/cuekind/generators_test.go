@@ -17,7 +17,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
@@ -328,7 +328,7 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 			assert.Equal(t, v1alpha1.GroupVersion.String(), manifest.APIVersion)
 			data, err := manifest.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			assert.Equal(t, &sdkapp.ManifestResourceEmbed{ReembedVersion: 1}, data.Kinds["TestKind"].Capabilities.Embed)
+			assert.Equal(t, &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 1}, data.Kinds["TestKind"].Capabilities.Embed)
 			assert.Equal(t, 1, strings.Count(string(files[0].Data), "reembedVersion"))
 
 			foundEmbeddedKind := false
@@ -343,8 +343,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 					}
 					if version.Name != "v2" {
 						if version.Name == "v1" {
-							assert.Equal(t, &sdkapp.ManifestVersionKindEmbed{
-								Fields: []sdkapp.ManifestVersionKindEmbedField{{Name: "details", Path: "spec.stringField"}},
+							assert.Equal(t, &sdkmanifest.ManifestVersionKindEmbed{
+								Fields: []sdkmanifest.ManifestVersionKindEmbedField{{Name: "details", Path: "spec.stringField"}},
 							}, kind.Embed)
 						} else {
 							assert.Nil(t, kind.Embed)
@@ -356,8 +356,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 
 					foundEmbeddedKind = true
 					require.NotNil(t, kind.Embed)
-					assert.Equal(t, &sdkapp.ManifestVersionKindEmbed{
-						Fields: []sdkapp.ManifestVersionKindEmbedField{
+					assert.Equal(t, &sdkmanifest.ManifestVersionKindEmbed{
+						Fields: []sdkmanifest.ManifestVersionKindEmbedField{
 							{Name: "details", Path: "spec.unionNull.str"},
 						},
 					}, kind.Embed)

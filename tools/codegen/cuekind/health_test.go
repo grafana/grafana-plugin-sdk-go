@@ -85,7 +85,7 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			found := false
 			for _, file := range goFiles {
-				if strings.Contains(string(file.Data), "sdkapp.ManifestVersionKindHealth") {
+				if strings.Contains(string(file.Data), "sdkmanifest.ManifestVersionKindHealth") {
 					found = true
 					require.Contains(t, string(file.Data), "Endpoint: new("+fmt.Sprint(endpoint)+")")
 				}

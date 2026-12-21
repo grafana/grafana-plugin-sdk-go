@@ -16,17 +16,17 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func migrationManifest() sdkapp.PluginManifest {
-	return sdkapp.PluginManifest{
+func migrationManifest() sdkmanifest.PluginManifest {
+	return sdkmanifest.PluginManifest{
 		ID: "test-app", Title: "Test", Version: "1.2.3", Server: true,
-		Runnables: []sdkapp.Runnable{{Target: "watcher", Description: "Watch things"}},
-		Access:    sdkapp.PluginAccess{Permissions: []sdkapp.Permission{{Action: "plugins.app:access", Scope: "plugins:id:test-app"}}},
-		APIs: []sdkapp.GroupDefinition{
-			{Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkapp.VersionDefinition{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
-			{Group: "second.ext.grafana.app", PreferredVersion: "v2", Versions: []sdkapp.VersionDefinition{{Name: "v2", Served: true}}},
+		Runnables: []sdkmanifest.Runnable{{Target: "watcher", Description: "Watch things"}},
+		Access:    sdkmanifest.PluginAccess{Permissions: []sdkmanifest.Permission{{Action: "plugins.app:access", Scope: "plugins:id:test-app"}}},
+		APIs: []sdkmanifest.GroupDefinition{
+			{Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkmanifest.VersionDefinition{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
+			{Group: "second.ext.grafana.app", PreferredVersion: "v2", Versions: []sdkmanifest.VersionDefinition{{Name: "v2", Served: true}}},
 			appcompat.SettingsAPI("test-app"),
 		},
 	}
@@ -71,7 +71,7 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 		require.NotContains(t, string(document), "watcher")
 		require.NotContains(t, string(document), "plugins.app:access")
 	}
-	properties := sdkapp.PluginManifest{ID: original.ID, Title: original.Title, Server: true, Runnables: original.Runnables}
+	properties := sdkmanifest.PluginManifest{ID: original.ID, Title: original.Title, Server: true, Runnables: original.Runnables}
 	restored, err := appcompat.ImportAppManifests(properties, bytes.NewReader(legacy[0]), bytes.NewReader(legacy[1]), bytes.NewReader(legacy[2]))
 	require.NoError(t, err)
 	require.Empty(t, properties.APIs)
@@ -90,14 +90,14 @@ func TestAppManifestImportIsAtomic(t *testing.T) {
 	original := migrationManifest()
 	legacy, err := appcompat.ExportAppManifests(original)
 	require.NoError(t, err)
-	properties := sdkapp.PluginManifest{ID: original.ID}
+	properties := sdkmanifest.PluginManifest{ID: original.ID}
 	for _, readers := range [][]jsontext.Value{
 		{legacy[0], legacy[0]},
 		{legacy[0], jsontext.Value(`{"kind":"AppManifest","apiVersion":"apps.grafana.app/v1alpha1","spec":{}}`)},
 	} {
 		got, err := appcompat.ImportAppManifests(properties, bytes.NewReader(readers[0]), bytes.NewReader(readers[1]))
 		require.Error(t, err)
-		require.Equal(t, sdkapp.PluginManifest{}, got)
+		require.Equal(t, sdkmanifest.PluginManifest{}, got)
 		require.Empty(t, properties.APIs)
 	}
 	_, err = appcompat.ImportAppManifests(original, bytes.NewReader(legacy[0]))
@@ -107,7 +107,7 @@ func TestAppManifestImportIsAtomic(t *testing.T) {
 
 func TestZeroAPIManifestExport(t *testing.T) {
 	// An app plugin declares its Settings kind, so only a datasource plugin has no APIs.
-	manifest := sdkapp.PluginManifest{ID: "test-datasource", Runnables: []sdkapp.Runnable{{Target: "watcher"}}}
+	manifest := sdkmanifest.PluginManifest{ID: "test-datasource", Runnables: []sdkmanifest.Runnable{{Target: "watcher"}}}
 	documents, err := appcompat.ExportAppManifests(manifest)
 	require.NoError(t, err)
 	require.Empty(t, documents)
@@ -130,7 +130,7 @@ func TestPluginManifestVersionSelection(t *testing.T) {
 
 func TestImportDefaultsPreferredToConcreteVersion(t *testing.T) {
 	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[` + appcompat.LegacySettingsKind + `]},{"name":"v0alpha1","rewrite":"v1"}]}}`
-	manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
+	manifest, err := appcompat.ImportAppManifests(sdkmanifest.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
 	require.NoError(t, err)
 	require.Equal(t, "v1", manifest.APIs[0].PreferredVersion)
 	require.Equal(t, "v1", manifest.APIs[0].Versions[1].Rewrite)
@@ -144,7 +144,7 @@ func TestImportRejectsLossyDeclarations(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[],` + spec + `}}`
-			manifest, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
+			manifest, err := appcompat.ImportAppManifests(sdkmanifest.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
 			require.Error(t, err)
 			require.Empty(t, manifest.ID)
 		})
@@ -153,8 +153,8 @@ func TestImportRejectsLossyDeclarations(t *testing.T) {
 
 // bookmarkPlugin returns the plugin properties for testdata/bookmark.json, with the Settings
 // kind the AppManifest does not declare.
-func bookmarkPlugin() sdkapp.PluginManifest {
-	return sdkapp.PluginManifest{ID: "example-bookmark-app", APIs: []sdkapp.GroupDefinition{appcompat.SettingsAPI("example-bookmark-app")}}
+func bookmarkPlugin() sdkmanifest.PluginManifest {
+	return sdkmanifest.PluginManifest{ID: "example-bookmark-app", APIs: []sdkmanifest.GroupDefinition{appcompat.SettingsAPI("example-bookmark-app")}}
 }
 
 func TestImportAppExamplesBookmark(t *testing.T) {
@@ -173,7 +173,7 @@ func TestImportAppExamplesBookmark(t *testing.T) {
 	documents, err := appcompat.ExportAppManifests(manifest)
 	require.NoError(t, err)
 	require.Len(t, documents, 2)
-	restored, err := appcompat.ImportAppManifests(sdkapp.PluginManifest{ID: manifest.ID}, bytes.NewReader(documents[0]), bytes.NewReader(documents[1]))
+	restored, err := appcompat.ImportAppManifests(sdkmanifest.PluginManifest{ID: manifest.ID}, bytes.NewReader(documents[0]), bytes.NewReader(documents[1]))
 	require.NoError(t, err)
 	require.Equal(t, manifest, restored)
 }
@@ -198,9 +198,9 @@ func TestExportIsDeterministic(t *testing.T) {
 func TestImportRejectsNilReader(t *testing.T) {
 	documents, err := appcompat.ExportAppManifests(migrationManifest())
 	require.NoError(t, err)
-	properties := sdkapp.PluginManifest{ID: "test-app"}
+	properties := sdkmanifest.PluginManifest{ID: "test-app"}
 	result, err := appcompat.ImportAppManifests(properties, bytes.NewReader(documents[0]), nil)
 	require.ErrorContains(t, err, "AppManifest[1]: reader is nil")
-	require.Equal(t, sdkapp.PluginManifest{}, result)
+	require.Equal(t, sdkmanifest.PluginManifest{}, result)
 	require.Empty(t, properties.APIs)
 }

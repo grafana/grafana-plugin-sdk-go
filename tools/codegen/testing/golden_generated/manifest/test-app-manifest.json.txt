@@ -707,8 +707,8 @@
         ],
         "kinds": {
             "TestKind": {
-                "plural": "TestKinds",
                 "resource": "testkinds",
+                "plural": "TestKinds",
                 "versions": {
                     "v1": {
                         "selectableFields": [
@@ -1659,8 +1659,8 @@
                 }
             },
             "TestKind2": {
-                "plural": "TestKind2s",
                 "resource": "testkind2s",
+                "plural": "TestKind2s",
                 "versions": {
                     "v1": {
                         "schemas": {

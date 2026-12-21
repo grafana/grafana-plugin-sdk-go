@@ -1,4 +1,4 @@
-package app
+package manifest
 
 import (
 	"testing"

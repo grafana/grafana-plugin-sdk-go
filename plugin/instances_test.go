@@ -3,7 +3,7 @@ package plugin
 import (
 	"context"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"errors"
 	"fmt"
@@ -834,7 +834,7 @@ func TestServeOptsMultipleInstances(t *testing.T) {
 			return directErr
 		},
 	}
-	config := RunOpts{Manifest: sdkapp.PluginManifest{ID: "example-app", APIs: []sdkapp.GroupDefinition{settingsAPI("example-app")}, Server: true}, Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+	config := RunOpts{Manifest: sdkmanifest.PluginManifest{ID: "example-app", APIs: []sdkmanifest.GroupDefinition{settingsAPI("example-app")}, Server: true}, Handlers: Handlers{QueryChunkedData: direct, CallRoute: direct, CheckHealth: CheckHealthHandlerFunc(func(context.Context, *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 		return nil, directErr
 	})}, Close: func() error { customClosed++; return closeErr }}
 	made, closed := map[string]int{}, map[string]int{}
@@ -951,7 +951,7 @@ capacity = 9
 		{"second-app", 9, 2 * time.Minute},
 		{"unrelated-app", 21, 2 * time.Minute},
 	} {
-		scoped := RunOpts{Manifest: sdkapp.PluginManifest{ID: tc.id}}
+		scoped := RunOpts{Manifest: sdkmanifest.PluginManifest{ID: tc.id}}
 		gr := schema.GroupResource{Resource: "widgets", Group: "example.grafana.app"}
 		require.NoError(t, scoped.ManageInstances(gr, func(context.Context, *pluginproto.ResourceObject) (Instance, error) { return Instance{}, nil }))
 		m := scoped.Handlers.CallRoute.(*instanceRouteHandler).manager

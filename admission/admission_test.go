@@ -9,14 +9,14 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/admission"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func group(h app.KindHooks) app.GroupDefinition {
-	g := app.GroupDefinition{Group: "example.test", Kinds: map[string]app.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Versions: map[string]app.VersionedKindDefinition{"v1": {}, "v2": {}}, Hooks: h}}}
+func group(h manifest.KindHooks) manifest.GroupDefinition {
+	g := manifest.GroupDefinition{Group: "example.test", Kinds: map[string]manifest.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Versions: map[string]manifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Hooks: h}}}
 	for _, version := range []string{"v1", "v2"} {
-		g.Versions = append(g.Versions, app.VersionDefinition{Name: version, Served: true})
+		g.Versions = append(g.Versions, manifest.VersionDefinition{Name: version, Served: true})
 	}
 	return g
 }
@@ -29,15 +29,15 @@ func request(version, spec string) *pluginproto.AdmissionReviewRequest {
 	}.Build()
 }
 
-func rule(engine, script string) app.AdmissionHook {
-	return app.AdmissionHook{Operations: []app.AdmissionOperation{"CREATE"}, Default: &app.HookHandler{Engine: engine, Script: script}}
+func rule(engine, script string) manifest.AdmissionHook {
+	return manifest.AdmissionHook{Operations: []manifest.AdmissionOperation{"CREATE"}, Default: &manifest.HookHandler{Engine: engine, Script: script}}
 }
 
 func TestValidateSlug(t *testing.T) {
 	h := rule("risor", `(object.spec.slug ?? "") == "widget-" + object.metadata.name`)
 	h.Default.Message = "Slug must match the widget name"
 	h.Default.Field = "spec.slug"
-	reviewer, err := admission.New(group(app.KindHooks{Validation: []app.AdmissionHook{h}}), nil)
+	reviewer, err := admission.New(group(manifest.KindHooks{Validation: []manifest.AdmissionHook{h}}), nil)
 	require.NoError(t, err)
 	for spec, want := range map[string]bool{`{"slug":"widget-demo"}`: true, `{"slug":"demo"}`: false, `{}`: false} {
 		rsp, err := reviewer.AdmissionReview(t.Context(), request("v1", spec))
@@ -56,8 +56,8 @@ func TestValidateSlug(t *testing.T) {
 func TestMutateThenValidate(t *testing.T) {
 	m := rule("risor", `{...object, metadata: {name:"wrong", labels:{ok:"yes"}}, spec:{slug: object.metadata.name}}`)
 	v := rule("risor", `object.spec.slug == object.metadata.name && object.metadata.uid == "abc"`)
-	v.Versions = map[string]app.HookHandler{"v2": {Engine: "risor", Script: "false", Message: "disabled"}}
-	reviewer, err := admission.New(group(app.KindHooks{Mutation: &m, Validation: []app.AdmissionHook{v}}), nil)
+	v.Versions = map[string]manifest.HookHandler{"v2": {Engine: "risor", Script: "false", Message: "disabled"}}
+	reviewer, err := admission.New(group(manifest.KindHooks{Mutation: &m, Validation: []manifest.AdmissionHook{v}}), nil)
 	require.NoError(t, err)
 	req := request("v1", "{}")
 	before := proto.CloneOf(req)
@@ -82,8 +82,8 @@ func TestMutateThenValidate(t *testing.T) {
 
 func TestOldObject(t *testing.T) {
 	h := rule("risor", `version == "v1" && (operation == "DELETE" || object.spec.title == oldObject.spec.title)`)
-	h.Operations = []app.AdmissionOperation{"UPDATE", "DELETE"}
-	reviewer, err := admission.New(group(app.KindHooks{Validation: []app.AdmissionHook{h}}), nil)
+	h.Operations = []manifest.AdmissionOperation{"UPDATE", "DELETE"}
+	reviewer, err := admission.New(group(manifest.KindHooks{Validation: []manifest.AdmissionHook{h}}), nil)
 	require.NoError(t, err)
 	req := request("v1", `{"title":"new"}`)
 	req.SetOperation(pluginproto.AdmissionReviewRequest_OPERATION_UPDATE)
@@ -115,9 +115,9 @@ func TestPluginRouting(t *testing.T) {
 	m := rule("risor", `{...object,spec:{slug:object.metadata.name}}`)
 	v := rule("risor", `object.spec.slug == object.metadata.name`)
 	b := &backend{}
-	run := func(m *app.AdmissionHook, validation ...app.AdmissionHook) (*pluginproto.AdmissionReviewResponse, error) {
+	run := func(m *manifest.AdmissionHook, validation ...manifest.AdmissionHook) (*pluginproto.AdmissionReviewResponse, error) {
 		b.calls = 0
-		reviewer, err := admission.New(group(app.KindHooks{Mutation: m, Validation: validation}), b)
+		reviewer, err := admission.New(group(manifest.KindHooks{Mutation: m, Validation: validation}), b)
 		require.NoError(t, err)
 		return reviewer.AdmissionReview(t.Context(), request("v1", "{}"))
 	}
@@ -146,7 +146,7 @@ func TestPluginRouting(t *testing.T) {
 func TestConcurrentAdmission(t *testing.T) {
 	m := rule("risor", `{...object, spec:{slug:object.spec.title}}`)
 	v := rule("risor", `object.spec.slug.startsWith("widget-")`)
-	reviewer, err := admission.New(group(app.KindHooks{Mutation: &m, Validation: []app.AdmissionHook{v}}), nil)
+	reviewer, err := admission.New(group(manifest.KindHooks{Mutation: &m, Validation: []manifest.AdmissionHook{v}}), nil)
 	require.NoError(t, err)
 	for i := range 16 {
 		t.Run("review", func(t *testing.T) {
@@ -165,8 +165,8 @@ func TestConcurrentAdmission(t *testing.T) {
 func TestMutationResults(t *testing.T) {
 	for _, script := range []string{"true", "false", "object"} {
 		h := rule("risor", script)
-		h.Operations = []app.AdmissionOperation{"DELETE"}
-		reviewer, err := admission.New(group(app.KindHooks{Mutation: &h}), nil)
+		h.Operations = []manifest.AdmissionOperation{"DELETE"}
+		reviewer, err := admission.New(group(manifest.KindHooks{Mutation: &h}), nil)
 		require.NoError(t, err)
 		req := request("v1", "{}")
 		req.SetOldObjectBytes(req.GetObjectBytes())
@@ -186,7 +186,7 @@ func TestMutationResults(t *testing.T) {
 // BenchmarkValidation includes request decoding and response construction.
 func BenchmarkValidation(b *testing.B) {
 	h := rule("risor", `object.spec.slug == object.metadata.name`)
-	reviewer, err := admission.New(group(app.KindHooks{Validation: []app.AdmissionHook{h}}), nil)
+	reviewer, err := admission.New(group(manifest.KindHooks{Validation: []manifest.AdmissionHook{h}}), nil)
 	require.NoError(b, err)
 	req := request("v1", `{"slug":"demo"}`)
 	b.ReportAllocs()

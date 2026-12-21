@@ -51,7 +51,7 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 			require.NoError(t, err)
 			found := false
 			for _, file := range goFiles {
-				if strings.Contains(string(file.Data), "sdkapp.ManifestVersionKindQuery") {
+				if strings.Contains(string(file.Data), "sdkmanifest.ManifestVersionKindQuery") {
 					found = true
 					require.Contains(t, string(file.Data), "Endpoint: new("+fmt.Sprint(tc.endpoint)+")")
 				}

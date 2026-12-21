@@ -6,13 +6,13 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/hookscript"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // Scripts compiles every Risor script without executing it. Use with
 // plugin.WithScriptWarnings or plugin.WithStrictScripts.
-func Scripts(hooks app.KindHooks) []error {
+func Scripts(hooks sdkmanifest.KindHooks) []error {
 	var problems []error
 	check := func(phase hookscript.Phase, path, engine, source string) {
 		switch engine {
@@ -36,7 +36,7 @@ func Scripts(hooks app.KindHooks) []error {
 			problems = append(problems, fmt.Errorf("hooks.%s.script: %w", path, err))
 		}
 	}
-	admission := func(phase hookscript.Phase, path string, h app.AdmissionHook) {
+	admission := func(phase hookscript.Phase, path string, h sdkmanifest.AdmissionHook) {
 		if d := h.Default; d != nil {
 			check(phase, path+".default", d.Engine, d.Script)
 		}

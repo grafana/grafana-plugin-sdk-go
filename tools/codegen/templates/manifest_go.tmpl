@@ -9,7 +9,7 @@ import (
     "encoding/json/v2"
 jsonv1 "encoding/json"
 
-    sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+    sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
     "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
     "k8s.io/kube-openapi/pkg/spec3"
     "k8s.io/kube-openapi/pkg/validation/spec"
@@ -25,9 +25,9 @@ jsonv1 "encoding/json"
 }{{ end }}
 
 {{ define "admission" }}{
-    Operations: []sdkapp.AdmissionOperation{ {{ range .Operations }}{{ goString (printf "%s" .) }},{{ end }} },{{ with .Default }}
-    Default: &sdkapp.HookHandler{{ template "handler" . }},{{ end }}{{ if .Versions }}
-    Versions: map[string]sdkapp.HookHandler{
+    Operations: []sdkmanifest.AdmissionOperation{ {{ range .Operations }}{{ goString (printf "%s" .) }},{{ end }} },{{ with .Default }}
+    Default: &sdkmanifest.HookHandler{{ template "handler" . }},{{ end }}{{ if .Versions }}
+    Versions: map[string]sdkmanifest.HookHandler{
         {{ range $v, $h := .Versions }}{{ goString $v }}: {{ template "handler" $h }},
         {{ end -}}
     },{{ end }}
@@ -163,25 +163,25 @@ VendorExtensible: spec.VendorExtensible{
 {{- if .HasVersionSchemas }}
 var ({{ range $name, $kind := .ManifestData.Kinds }}{{ range $version, $entry := .Versions }}{{ if .Schema }}
     rawSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} = []byte({{$.ToJSONBacktickString .Schema}})
-    versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} sdkapp.VersionSchema
+    versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} sdkmanifest.RawSchema
     _ = json.Unmarshal(rawSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, &versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
     rawHealthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} = []byte({{$.ToJSONBacktickString .Health.Details}})
-    healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} sdkapp.VersionSchema
+    healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} sdkmanifest.RawSchema
     _ = json.Unmarshal(rawHealthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
 )
 {{- end }}
 
-var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
+var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
     Group: "{{.ManifestData.Group}}",
     PreferredVersion: "{{.ManifestData.PreferredVersion}}",
-    Versions: []sdkapp.VersionDefinition{ {{ range .ManifestData.Versions }}{{$v:=.}}
+    Versions: []sdkmanifest.VersionDefinition{ {{ range .ManifestData.Versions }}{{$v:=.}}
         {
             Name: "{{.Name}}",{{ if .Rewrite }}
             Rewrite: "{{.Rewrite}}",{{ end }}
             Served: {{.Served}},
 {{ if not .OpenAPI.IsZero }}
-            OpenAPI: func() sdkapp.VersionOpenAPI {
-                var openAPI sdkapp.VersionOpenAPI
+            OpenAPI: func() sdkmanifest.VersionOpenAPI {
+                var openAPI sdkmanifest.VersionOpenAPI
                 if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .OpenAPI) }}), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
                     panic(err)
                 }
@@ -189,38 +189,38 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
             }(),{{ end }}
         },
         {{ end }} },{{ if .ManifestData.Kinds }}
-    Kinds: map[string]sdkapp.KindDefinition{ {{ range $name, $kind := .ManifestData.Kinds }}
+    Kinds: map[string]sdkmanifest.KindDefinition{ {{ range $name, $kind := .ManifestData.Kinds }}
         {{ goString $name }}: {
-            Plural: {{ goString .Plural }},
             Resource: {{ goString .Resource }},
-            {{ if .ClusterScoped }}ClusterScoped: &sdkapp.ClusterScopedKind{UserReadable: {{ .ClusterScoped.UserReadable }}},{{end}}{{ if .FolderScoped }}
+            Plural: {{ goString .Plural }},
+            {{ if .ClusterScoped }}ClusterScoped: &sdkmanifest.ClusterScopedKind{UserReadable: {{ .ClusterScoped.UserReadable }}},{{end}}{{ if .FolderScoped }}
             FolderScoped: {{ goBoolPtr .FolderScoped }},{{ end }}{{ if .FixedNames }}
                 FixedNames: []string{ {{ range .FixedNames }}
                     {{ goString . }},{{ end }}
                 },{{end}}{{ if .NamingStrategy }}
-                NamingStrategy: &sdkapp.ManifestKindNamingStrategy{
+                NamingStrategy: &sdkmanifest.ManifestKindNamingStrategy{
                     Mode: {{ goString .NamingStrategy.Mode }},{{ if .NamingStrategy.Owner }}
-                    Owner: &sdkapp.ManifestKindNamingStrategyOwner{
+                    Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{
                         Owners: []resource.Owner{ {{ range .NamingStrategy.Owner.Owners }}{{ goString (printf "%s" .) }}, {{ end }} },{{ if .NamingStrategy.Owner.AllowOrgAdmin }}
                         AllowOrgAdmin: true,{{end}}
                     },{{end}}
                 },{{end}}
             {{ with .Capabilities }}{{ if or .Storage .Search .Provisioning .UI .Embed }}
-            Capabilities: sdkapp.KindCapabilities{ {{ if .Embed }}
-                Embed: &sdkapp.ManifestResourceEmbed{ReembedVersion: {{ .Embed.ReembedVersion }}},{{ end }}{{ if .Storage }}
-                Storage: &sdkapp.ManifestVersionKindStorage{
+            Capabilities: sdkmanifest.KindCapabilities{ {{ if .Embed }}
+                Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: {{ .Embed.ReembedVersion }}},{{ end }}{{ if .Storage }}
+                Storage: &sdkmanifest.ManifestVersionKindStorage{
                     ListKeys: {{ goBoolPtr .Storage.ListKeys }},
                 }, {{ end }}{{ if .Search }}
-                Search: &sdkapp.ManifestVersionKindSearch{ {{ if .Search.Endpoint }}
+                Search: &sdkmanifest.ManifestVersionKindSearch{ {{ if .Search.Endpoint }}
                     Endpoint: {{ goBoolPtr .Search.Endpoint }},{{ end }}{{ if .Search.Trash }}
                     Trash: {{ goBoolPtr .Search.Trash }},{{ end }}{{ if .Search.Hybrid }}
                     Hybrid: {{ goBoolPtr .Search.Hybrid }},{{ end }}{{ if .Search.Global }}
                     Global: {{ goBoolPtr .Search.Global }},{{ end }}
                 }, {{ end }}{{ if .Provisioning }}
-                    Provisioning: &sdkapp.ManifestVersionKindProvisioning{
+                    Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{
                         Enabled: {{ goBoolPtr .Provisioning.Enabled }},
                     },{{ end }}{{ if .UI }}
-                    UI: &sdkapp.ManifestVersionKindUI{ {{ if .UI.Icon }}
+                    UI: &sdkmanifest.ManifestVersionKindUI{ {{ if .UI.Icon }}
                         Icon: {{ goString .UI.Icon }},{{ end }}{{ if .UI.Route }}
                         Route: {{ goString .UI.Route }},{{ end }}{{ if .UI.CreateRoute }}
                         CreateRoute: {{ goString .UI.CreateRoute }},{{ end }}{{ if .UI.Label }}
@@ -228,12 +228,12 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
                         LabelPlural: {{ goString .UI.LabelPlural }},{{ end }}
                     },{{ end }}
                 }, {{ end }}{{ end }}
-            Versions: map[string]sdkapp.VersionedKindDefinition{ {{ range $version, $entry := .Versions }}
+            Versions: map[string]sdkmanifest.VersionedKindDefinition{ {{ range $version, $entry := .Versions }}
             {{ goString $version }}: { {{ if .Query }}
- Query: &sdkapp.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
- Health: &sdkapp.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}},{{ end }}},{{ end }}{{ if .Embed }}
-                Embed: &sdkapp.ManifestVersionKindEmbed{
-                    Fields: []sdkapp.ManifestVersionKindEmbedField{ {{ range .Embed.Fields }}
+ Query: &sdkmanifest.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
+ Health: &sdkmanifest.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}},{{ end }}},{{ end }}{{ if .Embed }}
+                Embed: &sdkmanifest.ManifestVersionKindEmbed{
+                    Fields: []sdkmanifest.ManifestVersionKindEmbedField{ {{ range .Embed.Fields }}
                         {
                             Name: {{ goString .Name }},
                             Path: {{ goString .Path }},
@@ -244,10 +244,10 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
                 SelectableFields: []string{ {{ range .SelectableFields }}
                     "{{.}}",{{ end }}
                 },{{end}}{{ if .SecureValues }}
-                SecureValues: []sdkapp.ManifestVersionKindSecureValue{ {{ range .SecureValues }}
+                SecureValues: []sdkmanifest.ManifestVersionKindSecureValue{ {{ range .SecureValues }}
                     {Key: {{ goString .Key }}, Description: {{ goString .Description }}},{{ end }}
                 },{{end}}{{ if .SearchFields }}
-                SearchFields: []sdkapp.ManifestVersionKindSearchField{ {{ range .SearchFields }}
+                SearchFields: []sdkmanifest.ManifestVersionKindSearchField{ {{ range .SearchFields }}
                     {
                         Name: {{ goString .Name }},{{ if .Path }}
                         Path: {{ goString .Path }},{{ end }}
@@ -285,12 +285,12 @@ var appManifestData{{.NameSuffix}} = sdkapp.GroupDefinition{
                 },{{end}}{{end}}
             },
             {{ end }} },{{ if or .Hooks.Mutation .Hooks.Validation .Hooks.Conversions }}
-            Hooks: sdkapp.KindHooks{
-                {{ with .Hooks.Mutation }}Mutation: &sdkapp.AdmissionHook{{ template "admission" . }},{{ end }}
-                {{ if .Hooks.Validation }}Validation: []sdkapp.AdmissionHook{
+            Hooks: sdkmanifest.KindHooks{
+                {{ with .Hooks.Mutation }}Mutation: &sdkmanifest.AdmissionHook{{ template "admission" . }},{{ end }}
+                {{ if .Hooks.Validation }}Validation: []sdkmanifest.AdmissionHook{
                     {{ range .Hooks.Validation }}{{ template "admission" . }},{{ end }}
                 },{{ end }}
-                {{ if .Hooks.Conversions }}Conversions: []sdkapp.ObjectConversion{ {{ range .Hooks.Conversions }}
+                {{ if .Hooks.Conversions }}Conversions: []sdkmanifest.ObjectConversion{ {{ range .Hooks.Conversions }}
                     { {{- if .Source }}
                         Source: {{ goString .Source }},
                         Target: {{ goString .Target }},{{ end }}{{ if .Description }}

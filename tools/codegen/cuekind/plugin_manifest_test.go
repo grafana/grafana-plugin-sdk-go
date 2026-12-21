@@ -8,7 +8,7 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/require"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
@@ -47,7 +47,7 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.Equal(t, "Sample", manifest.Title)
 	require.Equal(t, "Sample plugin description.", manifest.Description)
 	require.True(t, manifest.Server)
-	require.Equal(t, []sdkapp.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
+	require.Equal(t, []sdkmanifest.Runnable{{Target: "watcher", Description: "Observe upstream changes."}}, manifest.Runnables)
 	require.Len(t, manifest.APIs, 2)
 	require.Equal(t, "sample-app", manifest.APIs[0].Group)
 	require.Equal(t, "sample.ext.grafana.app", manifest.APIs[1].Group)

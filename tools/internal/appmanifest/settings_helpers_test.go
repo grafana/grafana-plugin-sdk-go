@@ -1,17 +1,17 @@
 package appmanifest
 
 import (
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // settingsAPI returns the group named by the plugin ID, with the minimal Settings kind an app
 // plugin declares. It survives an export and import unchanged.
-func settingsAPI(id string) app.GroupDefinition {
-	schema, err := app.VersionSchemaFromMap(map[string]any{"Settings": map[string]any{"type": "object"}}, "Settings")
+func settingsAPI(id string) manifest.GroupDefinition {
+	schema, err := manifest.RawSchemaFromMap(map[string]any{"Settings": map[string]any{"type": "object"}}, "Settings")
 	if err != nil {
 		panic(err)
 	}
-	return app.GroupDefinition{Group: id, Kinds: map[string]app.KindDefinition{app.SettingsKind: {Versions: map[string]app.VersionedKindDefinition{"v0alpha1": {Schema: schema, Health: &app.ManifestVersionKindHealth{Endpoint: new(true)}}}, Plural: "Settings", Resource: "app"}}, PreferredVersion: "v0alpha1", Versions: []app.VersionDefinition{{
+	return manifest.GroupDefinition{Group: id, Kinds: map[string]manifest.KindDefinition{manifest.SettingsKind: {Versions: map[string]manifest.VersionedKindDefinition{"v0alpha1": {Schema: schema, Health: &manifest.ManifestVersionKindHealth{Endpoint: new(true)}}}, Plural: "Settings", Resource: "app"}}, PreferredVersion: "v0alpha1", Versions: []manifest.VersionDefinition{{
 		Name: "v0alpha1", Served: true,
 	}}}
 }

@@ -167,14 +167,14 @@ func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 			if filepath.Base(f.RelativePath) == "testapp-app_manifest_gen.go" {
 				foundRules = true
 				require.Less(t, strings.Index(string(f.Data), "Versions:"), strings.Index(string(f.Data), "Conversions:"))
-				require.Equal(t, 1, strings.Count(string(f.Data), "[]sdkapp.ObjectConversion{"))
+				require.Equal(t, 1, strings.Count(string(f.Data), "[]sdkmanifest.ObjectConversion{"))
 				require.Contains(t, string(f.Data), "Call the plugin for other version pairs")
 				require.Contains(t, string(f.Data), "object.spec.size")
 			}
 			if strings.HasSuffix(f.RelativePath, "/plugin_manifest_gen.go") {
 				found = true
-				require.Contains(t, string(f.Data), "func PluginManifest() app.PluginManifest")
-				require.NotContains(t, string(f.Data), "sdkapp")
+				require.Contains(t, string(f.Data), "func PluginManifest() manifest.PluginManifest")
+				require.NotContains(t, string(f.Data), "sdkmanifest")
 				require.NotContains(t, string(f.Data), "LocalPluginManifest")
 				require.Contains(t, string(f.Data), "type Config struct")
 				require.Contains(t, string(f.Data), "func (cfg Config) Validate() error")

@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
@@ -28,14 +28,14 @@ func TestManifestScriptDiagnostics(t *testing.T) {
 	g.Versions = append(g.Versions, next)
 	k := g.Kinds["Settings"]
 	k.Versions[next.Name] = settingsKind()
-	script := func(source string) app.HookHandler { return app.HookHandler{Engine: "risor", Script: source} }
-	k.Hooks = app.KindHooks{
-		Mutation: &app.AdmissionHook{Operations: []app.AdmissionOperation{"CREATE"}, Default: new(script("bad(")), Versions: map[string]app.HookHandler{"v1": script("object")}},
-		Validation: []app.AdmissionHook{
-			{Operations: []app.AdmissionOperation{"UPDATE"}, Default: new(script("oldObject.spec.title == object.spec.title"))},
-			{Operations: []app.AdmissionOperation{"CREATE"}, Versions: map[string]app.HookHandler{"v1": script("object")}},
+	script := func(source string) manifest.HookHandler { return manifest.HookHandler{Engine: "risor", Script: source} }
+	k.Hooks = manifest.KindHooks{
+		Mutation: &manifest.AdmissionHook{Operations: []manifest.AdmissionOperation{"CREATE"}, Default: new(script("bad(")), Versions: map[string]manifest.HookHandler{"v1": script("object")}},
+		Validation: []manifest.AdmissionHook{
+			{Operations: []manifest.AdmissionOperation{"UPDATE"}, Default: new(script("oldObject.spec.title == object.spec.title"))},
+			{Operations: []manifest.AdmissionOperation{"CREATE"}, Versions: map[string]manifest.HookHandler{"v1": script("object")}},
 		},
-		Conversions: []app.ObjectConversion{
+		Conversions: []manifest.ObjectConversion{
 			{Engine: "risor", Source: "v0alpha1", Target: "v1", Script: "false"},
 			{Engine: "risor", Source: "v1", Target: "v0alpha1", Script: "object"},
 		},

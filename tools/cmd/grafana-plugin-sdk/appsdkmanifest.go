@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
@@ -91,14 +91,15 @@ func appManifestGroup(raw []byte) string {
 }
 
 // onlySettings skips the app settings and legacy routes Grafana derives from plugin.json.
-func onlySettings(pluginID string, api sdkapp.GroupDefinition) bool {
+func onlySettings(pluginID string, api sdkmanifest.GroupDefinition) bool {
 	if api.Group != pluginID || !strings.HasSuffix(pluginID, "-app") {
 		return false
 	}
 	found := false
 	for _, version := range api.Versions {
-		for _, kind := range api.ResolveKinds(version) {
-			if kind.Kind != sdkapp.SettingsKind || kind.Resource != "app" || kind.ClusterScoped != nil || len(kind.Routes) != 0 {
+		for _, name := range api.KindNamesForVersion(version.Name) {
+			kind := api.Kinds[name]
+			if name != sdkmanifest.SettingsKind || kind.Resource != "app" || kind.ClusterScoped != nil || len(kind.Versions[version.Name].Routes) != 0 {
 				return false
 			}
 			found = true

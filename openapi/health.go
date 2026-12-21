@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/kube-openapi/pkg/spec3"
 	"k8s.io/kube-openapi/pkg/validation/spec"
@@ -13,32 +13,35 @@ import (
 
 // addKindHealth publishes the diagnostics response envelope with kind-specific
 // details. The host invokes CheckHealth; this is not a custom RouteHandler route.
-func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.ResolvedKind) error {
+func addKindHealth(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkmanifest.KindDefinition) error {
+	group, version := gvk.Group, gvk.Version
+	health := kind.Versions[version].Health
+
 	item := resourcePath(kind) + "/{name}"
-	if isAppSettings(kind) {
+	if isAppSettings(gvk.Kind, kind) {
 		item = resourcePath(kind) + "/instance"
 	}
-	if kind.Health != nil && kind.Health.Endpoint != nil && !*kind.Health.Endpoint {
+	if health != nil && health.Endpoint != nil && !*health.Endpoint {
 		delete(doc.Paths.Paths, root+item+"/health")
 		return nil
 	}
 	prefix := group + "." + version
-	gvk := schema.GroupVersionKind{Group: group, Version: version, Kind: kind.Kind}
-	detailsName := sdkapp.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)("HealthCheckDetails")
-	declared := kind.Health != nil && kind.Health.Details != nil
-	if !declared && isPluginSettings(kind) {
+
+	detailsName := sdkmanifest.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)("HealthCheckDetails")
+	declared := health != nil && health.Details != nil
+	if !declared && isPluginSettings(gvk.Kind, kind) {
 		// Keep Grafana's untyped health contract when no details schema is declared.
 		return nil
 	}
 	if declared {
-		components, err := Components(kind.Health.Details)
+		components, err := Components(health.Details)
 		if err != nil {
-			return fmt.Errorf("health.details for %s: %w", kind.Kind, err)
+			return fmt.Errorf("health.details for %s: %w", gvk.Kind, err)
 		}
 		if _, ok := components.Schemas["HealthCheckDetails"]; !ok {
-			return fmt.Errorf("health.details for %s must contain HealthCheckDetails", kind.Kind)
+			return fmt.Errorf("health.details for %s must contain HealthCheckDetails", gvk.Kind)
 		}
-		refKey := sdkapp.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)
+		refKey := sdkmanifest.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)
 		healthRefKey := func(name string) string {
 			if name == "HealthCheckDetails" {
 				return detailsName
@@ -56,7 +59,7 @@ func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.
 			return err
 		}
 	}
-	if !declared && kind.Health == nil {
+	if !declared && health == nil {
 		return nil
 	}
 	// Reuse Grafana's existing health envelope, keeping status, code and message.
@@ -77,17 +80,17 @@ func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.
 		result.Properties["details"] = spec.Schema{Type: []string{"object"}, AdditionalProperties: &spec.SchemaOrBool{Allows: true}}
 	}
 	result.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": "HealthCheckResult"}})
-	resultName := prefix + "." + kind.Kind + "HealthCheckResult"
+	resultName := prefix + "." + gvk.Kind + "HealthCheckResult"
 	doc.Components.Schemas[resultName] = result
 	var params []*spec3.Parameter
 	if kind.ClusterScoped == nil {
 		params = append(params, &spec3.Parameter{Name: "namespace", In: "path", Required: true, Schema: spec.StringProperty()})
 	}
-	if !isAppSettings(kind) {
+	if !isAppSettings(gvk.Kind, kind) {
 		params = append(params, &spec3.Parameter{Name: "name", In: "path", Required: true, Schema: spec.StringProperty()})
 	}
 	op := &spec3.Operation{
-		OperationId: "get" + kind.Kind + "Health", Tags: []string{kind.Kind}, Description: fmt.Sprintf("Check health of %s", kind.Kind),
+		OperationId: "get" + gvk.Kind + "Health", Tags: []string{gvk.Kind}, Description: fmt.Sprintf("Check health of %s", gvk.Kind),
 		Responses: &spec3.Responses{StatusCodeResponses: map[int]*spec3.Response{
 			http.StatusOK: {ResponseProps: spec3.ResponseProps{Description: "OK", Content: map[string]*spec3.MediaType{
 				"application/json": {MediaTypeProps: spec3.MediaTypeProps{Schema: spec.RefSchema("#/components/schemas/" + resultName)}},

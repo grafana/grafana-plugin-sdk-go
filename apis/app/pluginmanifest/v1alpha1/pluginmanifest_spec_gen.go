@@ -73,8 +73,8 @@ func (GroupDefinitionSchemaVersionOpenAPI) OpenAPIModelName() string {
 // Shared properties, hooks and version-specific definitions of a kind.
 // +k8s:openapi-gen=true
 type GroupDefinitionSchemaKindDefinition struct {
-	Plural   string `json:"plural"`
 	Resource string `json:"resource"`
+	Plural   string `json:"plural"`
 	// Omission makes this kind namespaced.
 	ClusterScoped *GroupDefinitionSchemaClusterScopedKind `json:"clusterScoped,omitempty"`
 	// folderScoped controls whether resources of this kind are scoped to folders.

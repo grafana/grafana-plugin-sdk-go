@@ -1,4 +1,4 @@
-package app
+package manifest
 
 import (
 	"errors"
@@ -11,24 +11,24 @@ import (
 
 // PluginRoles declares roles and binds them to user groups, across all API versions.
 type PluginRoles struct {
-	Declare  map[string]Role       `json:"declare,omitempty"`
-	Bindings *ManifestRoleBindings `json:"bindings,omitzero"`
+	Declare  map[string]Role
+	Bindings *ManifestRoleBindings
 }
 
 // Role grants kind permissions across the plugin's API groups.
 type Role struct {
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	Kinds       []RoleKind `json:"kinds,omitempty"`
+	Title       string
+	Description string
+	Kinds       []RoleKind
 }
 
 // RoleKind grants a permission set or explicit verbs on a kind in one group.
 // Kind may include a custom subresource, such as Widget/approve.
 type RoleKind struct {
-	Group         string   `json:"group"`
-	Kind          string   `json:"kind"`
-	Verbs         []string `json:"verbs,omitempty"`
-	PermissionSet *string  `json:"permissionSet,omitzero"`
+	Group         string
+	Kind          string
+	Verbs         []string
+	PermissionSet *string
 }
 
 // DeepCopy returns independent role declarations and bindings.
@@ -119,4 +119,21 @@ func (a PluginRoles) Validate(groups []GroupDefinition) error {
 		check("admin", a.Bindings.Admin)
 	}
 	return errs
+}
+
+const (
+	ManifestRolePermissionSetViewer = "viewer"
+	ManifestRolePermissionSetEditor = "editor"
+	ManifestRolePermissionSetAdmin  = "admin"
+)
+
+// ManifestRoleBindings assigns declared roles to Grafana's viewer, editor and admin groups.
+// TODO: Consider additional binding groups when host support is defined.
+type ManifestRoleBindings struct {
+	// Viewer sets the role(s) granted to users in the "viewer" group
+	Viewer []string
+	// Editor sets the role(s) granted to users in the "editor" group
+	Editor []string
+	// Admin sets the role(s) granted to users in the "admin" group
+	Admin []string
 }

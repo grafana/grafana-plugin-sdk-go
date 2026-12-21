@@ -1,59 +1,18 @@
-package app
+package manifest
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 )
 
 // ObjectConversion selects an engine for two versions of the enclosing kind. Omit Source and Target
 // together for the plugin default. An exact pair takes precedence over a chain, then the default.
 type ObjectConversion struct {
-	Source      string `json:"source,omitempty" yaml:"source,omitempty"`
-	Target      string `json:"target,omitempty" yaml:"target,omitempty"`
-	Description string `json:"description,omitempty" yaml:"description,omitempty"`
-	Engine      string `json:"engine" yaml:"engine"`
-	Script      string `json:"script,omitempty" yaml:"script,omitempty"`
-}
-
-func (m *GroupDefinition) validateKindDefinitions() error {
-	resources := make(map[string]map[string]string, len(m.Versions))
-	for _, v := range m.Versions {
-		if v.Rewrite == "" {
-			resources[v.Name] = make(map[string]string)
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(m.Kinds)) {
-		if name == "" {
-			return fmt.Errorf("empty kind name")
-		}
-		kind := m.Kinds[name]
-		versions := make(map[string]bool, len(kind.Versions))
-		for _, version := range slices.Sorted(maps.Keys(kind.Versions)) {
-			seen, ok := resources[version]
-			if !ok {
-				return fmt.Errorf("kind %q references unknown or non-concrete version %q", name, version)
-			}
-			if resource := kind.Resource; resource != "" {
-				if other, ok := seen[resource]; ok {
-					return fmt.Errorf("duplicate resource %q for kinds %s and %s in %s", resource, other, name, version)
-				}
-				seen[resource] = name
-			}
-			versions[version] = true
-		}
-		if len(versions) == 0 {
-			return fmt.Errorf("kind definition %q has no concrete version", name)
-		}
-		if err := kind.Hooks.validateAdmission(versions); err != nil {
-			return fmt.Errorf("%s admission: %w", name, err)
-		}
-		if err := kind.validateConversions(m.Group, name, versions); err != nil {
-			return err
-		}
-	}
-	return nil
+	Source      string
+	Target      string
+	Description string
+	Engine      string
+	Script      string
 }
 
 func (d KindDefinition) validateConversions(group, name string, versions map[string]bool) error {

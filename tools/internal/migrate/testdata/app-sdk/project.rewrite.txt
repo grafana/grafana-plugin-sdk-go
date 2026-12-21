@@ -301,7 +301,7 @@ import (
 	widgetv1 "example.com/project/pkg/generated/widget/v1"
 )
 
-// TODO(v3): `manifestdata.LocalManifest`: The v3 generator writes `PluginManifest()`, an `app.PluginManifest` with the plugin ID and every API group. Use it for `RunOpts.Manifest`; there is no remote manifest. To read the group that `LocalManifest().ManifestData` held, find it in `APIs` by `Group`: the settings group, named by the plugin ID, comes first.
+// TODO(v3): `manifestdata.LocalManifest`: The v3 generator writes `PluginManifest()`, a `manifest.PluginManifest` with the plugin ID and every API group. Use it for `RunOpts.Manifest`; there is no remote manifest. To read the group that `LocalManifest().ManifestData` held, find it in `APIs` by `Group`: the settings group, named by the plugin ID, comes first.
 
 // Manifest is the app's manifest.
 var Manifest = manifestdata.LocalManifest

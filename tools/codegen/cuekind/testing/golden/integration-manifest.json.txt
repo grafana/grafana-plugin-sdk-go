@@ -360,8 +360,8 @@
         ],
         "kinds": {
             "Foo": {
-                "plural": "Foos",
                 "resource": "foos",
+                "plural": "Foos",
                 "versions": {
                     "v1": {
                         "schemas": {
@@ -636,8 +636,8 @@
                 }
             },
             "Notification": {
-                "plural": "Notifications",
                 "resource": "notifications",
+                "plural": "Notifications",
                 "versions": {
                     "v1": {
                         "selectableFields": [

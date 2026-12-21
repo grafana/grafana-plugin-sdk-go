@@ -242,8 +242,8 @@
         ],
         "kinds": {
           "Settings": {
-            "plural": "Settings",
             "resource": "app",
+            "plural": "Settings",
             "versions": {
               "v1": {
                 "schemas": {
@@ -544,8 +544,8 @@
             }
           },
           "Widget": {
-            "plural": "Widgets",
             "resource": "widgets",
+            "plural": "Widgets",
             "versions": {
               "v1": {
                 "embed": {
@@ -870,8 +870,8 @@
             }
           },
           "WidgetPreset": {
-            "plural": "WidgetPresets",
             "resource": "widgetpresets",
+            "plural": "WidgetPresets",
             "clusterScoped": {
               "userReadable": true
             },
@@ -979,8 +979,8 @@
         ],
         "kinds": {
           "DataSource": {
-            "plural": "DataSources",
             "resource": "datasources",
+            "plural": "DataSources",
             "versions": {
               "v0alpha1": {
                 "schemas": {

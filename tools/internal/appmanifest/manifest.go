@@ -9,7 +9,7 @@ import (
 	"slices"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/internal/manifestutil"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	appv1alpha2 "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/v1alpha2"
 )
@@ -18,7 +18,7 @@ import (
 // The caller supplies plugin properties: an AppManifest cannot describe them.
 // This is a temporary migration helper. Native APIs belong in plugin.api.json.
 // A failure returns no manifest; m and its API definitions are never modified.
-func ImportAppManifests(m sdkapp.PluginManifest, readers ...io.Reader) (sdkapp.PluginManifest, error) {
+func ImportAppManifests(m sdkmanifest.PluginManifest, readers ...io.Reader) (sdkmanifest.PluginManifest, error) {
 	m.APIs = slices.Clone(m.APIs)
 	for i := range m.APIs {
 		m.APIs[i] = m.APIs[i].DeepCopy()
@@ -28,29 +28,29 @@ func ImportAppManifests(m sdkapp.PluginManifest, readers ...io.Reader) (sdkapp.P
 	m.Roles = m.Roles.DeepCopy()
 	for i, reader := range readers {
 		if reader == nil {
-			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: reader is nil", i)
+			return sdkmanifest.PluginManifest{}, fmt.Errorf("AppManifest[%d]: reader is nil", i)
 		}
 		var document legacyDocument
 		if err := json.UnmarshalRead(reader, &document, manifestutil.JSONNumbers, json.RejectUnknownMembers(true)); err != nil {
-			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
+			return sdkmanifest.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
 		}
 		api, err := readAppManifest(document)
 		if err != nil {
-			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
+			return sdkmanifest.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
 		}
-		m.Access = sdkapp.MergeAccess(m.Access, legacyAccess(api))
+		m.Access = sdkmanifest.MergeAccess(m.Access, legacyAccess(api))
 		roles, err := legacyRoles(api)
 		if err != nil {
-			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
+			return sdkmanifest.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
 		}
-		m.Roles, err = sdkapp.MergeRoles(m.Roles, roles)
+		m.Roles, err = sdkmanifest.MergeRoles(m.Roles, roles)
 		if err != nil {
-			return sdkapp.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
+			return sdkmanifest.PluginManifest{}, fmt.Errorf("AppManifest[%d]: %w", i, err)
 		}
 		m.APIs = append(m.APIs, api.GroupDefinition())
 	}
 	if err := m.Validate(); err != nil {
-		return sdkapp.PluginManifest{}, err
+		return sdkmanifest.PluginManifest{}, err
 	}
 	return m, nil
 }
@@ -60,7 +60,7 @@ func ImportAppManifests(m sdkapp.PluginManifest, readers ...io.Reader) (sdkapp.P
 // legacy IAM grants. It is not a lossless round trip. A plugin with no APIs exports
 // an empty slice. Output is deterministic for unchanged declarations.
 // New consumers should use the PluginManifest instead.
-func ExportAppManifests(m sdkapp.PluginManifest) ([]jsontext.Value, error) {
+func ExportAppManifests(m sdkmanifest.PluginManifest) ([]jsontext.Value, error) {
 	if err := m.Validate(); err != nil {
 		return nil, err
 	}

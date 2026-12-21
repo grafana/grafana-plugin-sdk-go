@@ -179,7 +179,7 @@ func TestValidateEmbedFields_PerVersionSchema(t *testing.T) {
 func TestProcessKindVersion_RejectsInvalidEmbedField(t *testing.T) {
 	schema := cuecontext.New().CompileString(`spec: { title: string }`)
 	require.NoError(t, schema.Err())
-	_, err := processKindVersion(codegen.VersionedKind{
+	_, _, err := processKindVersion(codegen.VersionedKind{
 		Kind:   "Widget",
 		Schema: schema,
 		Embed: &codegen.KindEmbed{

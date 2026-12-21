@@ -8,13 +8,13 @@ import (
 	"cuelang.org/go/cue"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 type rulesForKind struct {
-	Default *app.ObjectConversion `json:"default"`
+	Default *manifest.ObjectConversion `json:"default"`
 	Source  map[string]struct {
-		Target map[string]app.ObjectConversion `json:"target"`
+		Target map[string]manifest.ObjectConversion `json:"target"`
 	} `json:"source"`
 }
 
@@ -26,24 +26,24 @@ func attachKindSettings(value cue.Value, api *codegen.SimpleManifest) error {
 		return err
 	}
 	var kinds map[string]struct {
-		Capabilities *app.KindCapabilities `json:"capabilities"`
+		Capabilities *manifest.KindCapabilities `json:"capabilities"`
 		Hooks        struct {
-			Mutation    *app.AdmissionHook  `json:"mutation"`
-			Validation  []app.AdmissionHook `json:"validation"`
-			Conversions *rulesForKind       `json:"conversions"`
+			Mutation    *manifest.AdmissionHook  `json:"mutation"`
+			Validation  []manifest.AdmissionHook `json:"validation"`
+			Conversions *rulesForKind            `json:"conversions"`
 		} `json:"hooks"`
 	}
 	if err := value.Decode(&kinds); err != nil {
 		return err
 	}
-	api.Capabilities = make(map[string]app.KindCapabilities)
-	api.Hooks = make(map[string]app.KindHooks)
+	api.Capabilities = make(map[string]manifest.KindCapabilities)
+	api.Hooks = make(map[string]manifest.KindHooks)
 	for _, name := range slices.Sorted(maps.Keys(kinds)) {
 		if c := kinds[name].Capabilities; c != nil {
 			api.Capabilities[name] = *c
 		}
 		h := kinds[name].Hooks
-		hooks := app.KindHooks{Mutation: h.Mutation, Validation: h.Validation}
+		hooks := manifest.KindHooks{Mutation: h.Mutation, Validation: h.Validation}
 		if r := h.Conversions; r != nil {
 			if r.Default != nil {
 				hooks.Conversions = append(hooks.Conversions, *r.Default)

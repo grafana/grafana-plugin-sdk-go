@@ -1,4 +1,4 @@
-package app
+package manifest
 
 import (
 	"errors"
@@ -11,11 +11,11 @@ import (
 // Access applies across all API versions. Group names in grants are explicit.
 type PluginAccess struct {
 	// Kinds are granted to the plugin's own identity and delegated on caller tokens.
-	Kinds []KindPermission `json:"kinds,omitempty"`
+	Kinds []KindPermission
 	// Delegated grants narrow caller tokens only; they never grant the plugin's own identity access.
-	Delegated []KindPermission `json:"delegated,omitempty"`
+	Delegated []KindPermission
 	// Permissions preserves legacy IAM action/scope grants until they can be replaced.
-	Permissions []Permission `json:"permissions,omitempty"`
+	Permissions []Permission
 }
 
 // DeepCopy returns independent access declarations.
@@ -62,4 +62,19 @@ func (a PluginAccess) Validate() error {
 		}
 	}
 	return errs
+}
+
+type KindPermissionAction string
+
+type KindPermission struct {
+	Group    string
+	Resource string
+	Actions  []KindPermissionAction
+}
+
+// Permission is a legacy IAM action/scope grant. This temporary representation
+// may be replaced as plugin permissions evolve.
+type Permission struct {
+	Action string
+	Scope  string
 }

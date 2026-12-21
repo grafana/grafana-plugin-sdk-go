@@ -18,7 +18,7 @@ In all: 2 uses with a one-to-one replacement, 7 uses to change by hand, and 0 ge
 | --- | --- | --- |
 | `github.com/grafana/grafana-app-sdk/simple` | Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#what-changes)) | pkg/app/app.go:8 |
 | `k8s.io/client-go/rest` | Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/app/app.go:9 |
-| `github.com/grafana/grafana-app-sdk/app` | `github.com/grafana/grafana-plugin-sdk-go/v3/app` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/app/app.go:5 |
+| `github.com/grafana/grafana-app-sdk/app` | `github.com/grafana/grafana-plugin-sdk-go/v3/manifest` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/app/app.go:5 |
 | `github.com/grafana/grafana-app-sdk/resource` | `github.com/grafana/grafana-plugin-sdk-go/v3/resource` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/app.go:7 |
 
 ## Names

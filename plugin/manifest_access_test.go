@@ -2,21 +2,23 @@ package plugin
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/stretchr/testify/require"
 )
 
 func TestPluginAccessRoundTrip(t *testing.T) {
-	m := app.PluginManifest{ID: "sample-app", Roles: app.PluginRoles{
-		Declare:  map[string]app.Role{"reader": {Title: "Reader", Description: "Read widgets", Kinds: []app.RoleKind{{Group: "sample-app", Kind: "Widget", PermissionSet: new("viewer")}}}},
-		Bindings: &app.ManifestRoleBindings{Viewer: []string{"reader"}},
-	}, Access: app.PluginAccess{
-		Kinds:       []app.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []app.KindPermissionAction{"get"}}},
-		Permissions: []app.Permission{{Action: "read", Scope: "all"}},
-	}, APIs: []app.GroupDefinition{{Group: "sample-app", Kinds: map[string]app.KindDefinition{"Widget": {Versions: map[string]app.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}, "Settings": {Versions: map[string]app.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app", Plural: "Settings"}}, Versions: []app.VersionDefinition{{Name: "v1"}}}}}
+	m := manifest.PluginManifest{ID: "sample-app", Roles: manifest.PluginRoles{
+		Declare:  map[string]manifest.Role{"reader": {Title: "Reader", Description: "Read widgets", Kinds: []manifest.RoleKind{{Group: "sample-app", Kind: "Widget", PermissionSet: new("viewer")}}}},
+		Bindings: &manifest.ManifestRoleBindings{Viewer: []string{"reader"}},
+	}, Access: manifest.PluginAccess{
+		Kinds:       []manifest.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get"}}},
+		Permissions: []manifest.Permission{{Action: "read", Scope: "all"}},
+	}, APIs: []manifest.GroupDefinition{{Group: "sample-app", Kinds: map[string]manifest.KindDefinition{"Widget": {Versions: map[string]manifest.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}, "Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app", Plural: "Settings"}}, Versions: []manifest.VersionDefinition{{Name: "v1"}}}}}
 	var out bytes.Buffer
 	require.NoError(t, WritePluginManifest(m, &out))
 	loaded, err := ReadPluginManifest(bytes.NewReader(out.Bytes()))
@@ -62,7 +64,7 @@ func TestManifestRejectsOldPolicyFields(t *testing.T) {
 			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[],` + tc.policy + `}}`
 			m, err := ReadPluginManifest(strings.NewReader(raw))
 			require.ErrorContains(t, err, tc.field)
-			require.Equal(t, app.PluginManifest{}, m)
+			require.Equal(t, manifest.PluginManifest{}, m)
 		})
 	}
 }
@@ -73,7 +75,40 @@ func TestManifestRejectsOperatorMetadata(t *testing.T) {
 			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"appName":"sample-app","group":"sample-app","versions":[],"` + field + `":null}]}}`
 			m, err := ReadPluginManifest(strings.NewReader(raw))
 			require.ErrorContains(t, err, "GroupDefinition."+field+" is not supported")
-			require.Equal(t, app.PluginManifest{}, m)
+			require.Equal(t, manifest.PluginManifest{}, m)
 		})
 	}
+}
+
+func TestWritePluginManifestKindDefaults(t *testing.T) {
+	m := manifest.PluginManifest{ID: "sample-app", APIs: []manifest.GroupDefinition{{
+		Group: "sample-app", PreferredVersion: "v1",
+		Versions: []manifest.VersionDefinition{{Name: "v0", Rewrite: "v1"}, {Name: "v1", Served: true}},
+		Kinds: map[string]manifest.KindDefinition{
+			"Settings": {Resource: "app", Plural: "Settings", Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}},
+			"Widget": {Resource: "widgets", Plural: "Widgets", FixedNames: []string{"current"}, Versions: map[string]manifest.VersionedKindDefinition{"v1": {}},
+				Capabilities: manifest.KindCapabilities{Storage: &manifest.ManifestVersionKindStorage{ListKeys: new(false)}}},
+		},
+	}}}
+	var out bytes.Buffer
+	require.NoError(t, WritePluginManifest(m, &out))
+	var doc struct {
+		Spec struct {
+			APIs []struct {
+				Versions []jsontext.Value                     `json:"versions"`
+				Kinds    map[string]map[string]jsontext.Value `json:"kinds"`
+			} `json:"apis"`
+		} `json:"spec"`
+	}
+	require.NoError(t, json.Unmarshal(out.Bytes(), &doc))
+	api := doc.Spec.APIs[0]
+	require.JSONEq(t, `{"name":"v0","rewrite":"v1"}`, string(api.Versions[0]))
+	require.NotContains(t, api.Kinds["Settings"], "capabilities")
+	require.NotContains(t, api.Kinds["Widget"], "hooks")
+	require.JSONEq(t, `{"storage":{"listKeys":false}}`, string(api.Kinds["Widget"]["capabilities"]))
+	loaded, err := ReadPluginManifest(&out)
+	require.NoError(t, err)
+	widget := loaded.APIs[0].Kinds["Widget"]
+	require.True(t, widget.HasFixedName("current"))
+	require.False(t, widget.Capabilities.HasListKeysEndpoint())
 }

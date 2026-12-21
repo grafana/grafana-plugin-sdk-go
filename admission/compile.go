@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/hookscript"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // Reviewer holds a compiled group revision. Calls may run concurrently.
@@ -23,7 +23,7 @@ type key struct {
 }
 
 type plan struct {
-	operation        app.AdmissionOperation
+	operation        manifest.AdmissionOperation
 	mutation         *handler
 	validation       []*handler
 	pluginValidation bool
@@ -38,15 +38,15 @@ type handler struct {
 // New compiles every handler, including overridden defaults. A nil backend
 // is valid until a request selects a plugin handler. A shared backend must
 // support concurrent calls.
-func New(group app.GroupDefinition, backend pluginproto.AdmissionServiceServer) (*Reviewer, error) {
+func New(group manifest.GroupDefinition, backend pluginproto.AdmissionServiceServer) (*Reviewer, error) {
 	if err := group.Validate(); err != nil {
 		return nil, err
 	}
 	r := &Reviewer{group: group.Group, plans: make(map[key]plan), backend: backend}
-	operations := map[pluginproto.AdmissionReviewRequest_Operation]app.AdmissionOperation{
-		pluginproto.AdmissionReviewRequest_OPERATION_CREATE: app.AdmissionOperationCreate,
-		pluginproto.AdmissionReviewRequest_OPERATION_UPDATE: app.AdmissionOperationUpdate,
-		pluginproto.AdmissionReviewRequest_OPERATION_DELETE: app.AdmissionOperationDelete,
+	operations := map[pluginproto.AdmissionReviewRequest_Operation]manifest.AdmissionOperation{
+		pluginproto.AdmissionReviewRequest_OPERATION_CREATE: manifest.AdmissionOperationCreate,
+		pluginproto.AdmissionReviewRequest_OPERATION_UPDATE: manifest.AdmissionOperationUpdate,
+		pluginproto.AdmissionReviewRequest_OPERATION_DELETE: manifest.AdmissionOperationDelete,
 	}
 	for name, kind := range group.Kinds {
 		for version := range kind.Versions {
@@ -69,9 +69,9 @@ func New(group app.GroupDefinition, backend pluginproto.AdmissionServiceServer) 
 }
 
 // Compile once per declaration and share it across matching versions and operations.
-func (r *Reviewer) add(kind string, rule app.AdmissionHook, index int) error {
+func (r *Reviewer) add(kind string, rule manifest.AdmissionHook, index int) error {
 	compiled := map[string]*handler{}
-	add := func(version string, h app.HookHandler) error {
+	add := func(version string, h manifest.HookHandler) error {
 		handler, err := compileHandler(h, index < 0)
 		if err != nil {
 			return err
@@ -91,7 +91,7 @@ func (r *Reviewer) add(kind string, rule app.AdmissionHook, index int) error {
 		}
 	}
 	for key, p := range r.plans {
-		if key.kind != kind || (!slices.Contains(rule.Operations, p.operation) && !slices.Contains(rule.Operations, app.AdmissionOperationAny)) {
+		if key.kind != kind || (!slices.Contains(rule.Operations, p.operation) && !slices.Contains(rule.Operations, manifest.AdmissionOperationAny)) {
 			continue
 		}
 		h := compiled[key.version]
@@ -113,7 +113,7 @@ func (r *Reviewer) add(kind string, rule app.AdmissionHook, index int) error {
 	return nil
 }
 
-func compileHandler(h app.HookHandler, mutation bool) (*handler, error) {
+func compileHandler(h manifest.HookHandler, mutation bool) (*handler, error) {
 	out := &handler{field: h.Field, message: h.Message}
 	var err error
 	switch h.Engine {

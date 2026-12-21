@@ -7,10 +7,11 @@ these into the router.
 ## Loading and replacing a group
 
 Grafana's [manifest loader](https://github.com/grafana/grafana/blob/3e6a36d5f4ff55e40dea1fbcebe3246d54eb1579/pkg/plugins/definition/loader.go#L204)
-needs the updated SDK and must retain the SDK `app.GroupDefinition`.
+needs the updated SDK and must retain the SDK `manifest.GroupDefinition`.
 The JSON bridge to app-sdk v0.68.1 expects an array under each version's
 `kinds` and cannot carry the shared hook declarations. Use
-`group.ResolveKinds(v)` for each version's merged kind definitions.
+`group.KindNamesForVersion(v.Name)` to enumerate kinds. Read hooks from
+`group.Kinds[name].Hooks` and schemas from `group.Kinds[name].Versions[v.Name].Schema`.
 Keep the existing path for legacy manifests.
 
 Include the group and its hooks in `pluginManifestKeyData`. Unchanged

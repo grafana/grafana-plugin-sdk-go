@@ -1,4 +1,4 @@
-package app
+package manifest
 
 import (
 	"reflect"
@@ -12,13 +12,13 @@ func (m GroupDefinition) DeepCopy() GroupDefinition {
 }
 
 var (
-	versionSchemaType = reflect.TypeFor[VersionSchema]()
-	openAPIRefType    = reflect.TypeFor[spec.Ref]()
+	rawSchemaType  = reflect.TypeFor[RawSchema]()
+	openAPIRefType = reflect.TypeFor[spec.Ref]()
 )
 
 func copyManifestValue(src reflect.Value) reflect.Value {
-	if src.Type() == versionSchemaType {
-		schema := src.Interface().(VersionSchema)
+	if src.Type() == rawSchemaType {
+		schema := src.Interface().(RawSchema)
 		if schema.raw != nil {
 			schema.raw = copyManifestValue(reflect.ValueOf(schema.raw)).Interface().(map[string]any)
 		}

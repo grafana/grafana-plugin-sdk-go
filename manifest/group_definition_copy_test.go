@@ -1,4 +1,4 @@
-package app
+package manifest
 
 import (
 	"encoding/json/v2"
@@ -10,7 +10,7 @@ import (
 )
 
 func TestManifestDataDeepCopy(t *testing.T) {
-	schema := &VersionSchema{raw: map[string]any{"nested": map[string]any{"values": []any{"original", nil}}}}
+	schema := &RawSchema{raw: map[string]any{"nested": map[string]any{"values": []any{"original", nil}}}}
 	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {Schema: schema, Health: &ManifestVersionKindHealth{Details: schema}}}}},
 		Versions: []VersionDefinition{{
 			Name: "v1",
@@ -47,8 +47,8 @@ func TestConcurrentKindReads(t *testing.T) {
 		t.Run("read", func(t *testing.T) {
 			t.Parallel()
 			require.NoError(t, group.Validate())
-			kinds := group.ResolveKinds(group.Versions[0])
-			require.Equal(t, "Widget", kinds[0].Kind)
+			kinds := group.KindNamesForVersion(group.Versions[0].Name)
+			require.Equal(t, []string{"Widget"}, kinds)
 			require.True(t, group.Kinds["Widget"].HasFixedName("current"))
 		})
 	}

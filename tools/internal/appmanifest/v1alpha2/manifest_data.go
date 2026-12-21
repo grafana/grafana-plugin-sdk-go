@@ -1,23 +1,23 @@
 package v1alpha2
 
-import "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+import "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 // ManifestData is the temporary group-scoped AppManifest compatibility model.
 type ManifestData struct {
-	AppName          string                        `json:"appName"`
-	AppDisplayName   string                        `json:"appDisplayName"`
-	Group            string                        `json:"group"`
-	Versions         []app.VersionDefinition       `json:"versions"`
-	Kinds            map[string]app.KindDefinition `json:"kinds,omitempty"`
-	PreferredVersion string                        `json:"preferredVersion"`
-	ExtraPermissions *Permissions                  `json:"extraPermissions,omitempty"`
-	Roles            map[string]ManifestRole       `json:"roles,omitempty"`
-	RoleBindings     *RoleBindings                 `json:"roleBindings,omitempty"`
+	AppName          string                             `json:"appName"`
+	AppDisplayName   string                             `json:"appDisplayName"`
+	Group            string                             `json:"group"`
+	Versions         []manifest.VersionDefinition       `json:"versions"`
+	Kinds            map[string]manifest.KindDefinition `json:"kinds,omitempty"`
+	PreferredVersion string                             `json:"preferredVersion"`
+	ExtraPermissions *Permissions                       `json:"extraPermissions,omitempty"`
+	Roles            map[string]ManifestRole            `json:"roles,omitempty"`
+	RoleBindings     *RoleBindings                      `json:"roleBindings,omitempty"`
 }
 
 // GroupDefinition returns only the API declaration, excluding plugin access.
-func (m ManifestData) GroupDefinition() app.GroupDefinition {
-	return app.GroupDefinition{Group: m.Group, Versions: m.Versions, Kinds: m.Kinds, PreferredVersion: m.PreferredVersion}
+func (m ManifestData) GroupDefinition() manifest.GroupDefinition {
+	return manifest.GroupDefinition{Group: m.Group, Versions: m.Versions, Kinds: m.Kinds, PreferredVersion: m.PreferredVersion}
 }
 
 // Validate checks the API declaration. ImportAppManifests validates promoted access.

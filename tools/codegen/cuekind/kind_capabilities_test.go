@@ -13,7 +13,8 @@ import (
 	cuejson "cuelang.org/go/encoding/json"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	groupapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
@@ -24,16 +25,18 @@ func TestKindCapabilitiesSchema(t *testing.T) {
 	instances := load.Instances([]string{"."}, &load.Config{Dir: dir})
 	require.Len(t, instances, 1)
 	root := ctx.BuildInstance(instances[0])
-	schema := root.LookupPath(cue.ParsePath("#KindCapabilities"))
+	schema := root.LookupPath(cue.ParsePath("groupDefinition.schema.#KindCapabilities"))
 	require.NoError(t, schema.Err())
-	capabilities := app.KindCapabilities{
-		Search:       &app.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(true), Global: new(true), Hybrid: new(false)},
-		Storage:      &app.ManifestVersionKindStorage{ListKeys: new(false)},
-		Embed:        &app.ManifestResourceEmbed{ReembedVersion: 1},
-		Provisioning: &app.ManifestVersionKindProvisioning{Enabled: new(false)},
-		UI:           &app.ManifestVersionKindUI{Icon: "apps", Route: "/widgets/{name}"},
+	capabilities := manifest.KindCapabilities{
+		Search:       &manifest.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(true), Global: new(true), Hybrid: new(false)},
+		Storage:      &manifest.ManifestVersionKindStorage{ListKeys: new(false)},
+		Embed:        &manifest.ManifestResourceEmbed{ReembedVersion: 1},
+		Provisioning: &manifest.ManifestVersionKindProvisioning{Enabled: new(false)},
+		UI:           &manifest.ManifestVersionKindUI{Icon: "apps", Route: "/widgets/{name}"},
 	}
-	raw, err := json.Marshal(capabilities)
+	spec, err := groupapi.SpecFromGroupDefinition(manifest.GroupDefinition{Kinds: map[string]manifest.KindDefinition{"Widget": {Capabilities: capabilities}}})
+	require.NoError(t, err)
+	raw, err := json.Marshal(spec.Kinds["Widget"].Capabilities)
 	require.NoError(t, err)
 	expr, err := cuejson.Extract("capabilities.json", raw)
 	require.NoError(t, err)
@@ -93,4 +96,22 @@ func TestRejectMisplacedCapabilities(t *testing.T) {
 		_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
 		require.ErrorContains(t, err, "kinds.<Kind>.capabilities")
 	}
+}
+
+func TestKindDefinitionResponseSchema(t *testing.T) {
+	dir, err := filepath.Abs("../../../kinds")
+	require.NoError(t, err)
+	ctx := cuecontext.New()
+	instances := load.Instances([]string{"."}, &load.Config{Dir: dir})
+	require.Len(t, instances, 1)
+	root := ctx.BuildInstance(instances[0])
+	response := root.LookupPath(cue.ParsePath("#KindDefinitionResponse"))
+	require.NoError(t, response.Err())
+	inline := root.LookupPath(cue.ParsePath("groupDefinition.schema.#KindDefinition"))
+	const fields = `plural:"Widgets",resource:"widgets",versions:v1:schemas:Widget:type:"object"`
+	const identity = `plugin:"example-app",group:"example.ext.grafana.app",kind:"Widget",`
+	value := ctx.CompileString(`{apiVersion:"app.grafana.app/v1alpha1",kind:"KindDefinition",spec:{` + identity + fields + `}}`)
+	require.NoError(t, response.Unify(value).Validate(cue.Concrete(true)))
+	require.Error(t, inline.Unify(value.LookupPath(cue.ParsePath("spec"))).Validate())
+	require.Error(t, response.Unify(ctx.CompileString(`{spec:{`+fields+`}}`)).Validate(cue.Concrete(true)))
 }

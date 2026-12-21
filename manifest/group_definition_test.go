@@ -1,7 +1,6 @@
-package app
+package manifest
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -13,71 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 )
 
-func TestManifestVersionOpenAPI_OmitZero(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		doc  VersionOpenAPI
-		want string
-	}{
-		{name: "zero", want: `{}`},
-		{
-			name: "empty maps",
-			doc: VersionOpenAPI{
-				Paths: map[string]spec3.PathProps{},
-				Components: ManifestVersionOpenAPIComponents{
-					Schemas: map[string]spec.Schema{}, Responses: map[string]*spec3.Response{},
-				},
-			},
-			want: `{}`,
-		},
-		{
-			name: "paths only",
-			doc: VersionOpenAPI{
-				Paths: map[string]spec3.PathProps{
-					"/test": {}}},
-			want: `{"openapi":{"paths":{"/test":{}}}}`,
-		},
-		{
-			name: "schemas only",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
-				Schemas: map[string]spec.Schema{"Test": {}},
-			}},
-			want: `{"openapi":{"components":{"schemas":{"Test":{}}}}}`,
-		},
-		{
-			name: "responses only",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
-				Responses: map[string]*spec3.Response{"OK": {ResponseProps: spec3.ResponseProps{Description: "success"}}},
-			}},
-			want: `{"openapi":{"components":{"responses":{"OK":{"description":"success"}}}}}`,
-		},
-		{
-			name: "response reference",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
-				Responses: map[string]*spec3.Response{"OK": {Refable: spec.Refable{Ref: spec.MustCreateRef("#/components/responses/Success")}}},
-			}},
-			want: `{"openapi":{"components":{"responses":{"OK":{"$ref":"#/components/responses/Success"}}}}}`,
-		},
-		{
-			name: "examples only",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
-				Examples: map[string]*spec3.Example{"Example": {ExampleProps: spec3.ExampleProps{Value: "sample"}}},
-			}},
-			want: `{"openapi":{"components":{"examples":{"Example":{"value":"sample"}}}}}`,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			value := struct {
-				OpenAPI VersionOpenAPI `json:"openapi,omitzero"`
-			}{OpenAPI: tc.doc}
-			data, err := json.Marshal(value)
-			require.NoError(t, err)
-			assert.JSONEq(t, tc.want, string(data))
-		})
-	}
-}
-
-func TestManifestData_Validate(t *testing.T) {
+func TestGroupDefinition_Validate(t *testing.T) {
 	tests := []struct {
 		name        string
 		data        GroupDefinition
@@ -233,7 +168,7 @@ func TestManifestData_Validate(t *testing.T) {
 	}
 }
 
-func TestManifestData_ValidateHybridRoutes(t *testing.T) {
+func TestGroupDefinition_ValidateHybridRoutes(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
 		search *ManifestVersionKindSearch
@@ -266,7 +201,7 @@ func TestManifestData_ValidateHybridRoutes(t *testing.T) {
 	}
 }
 
-func TestManifestData_ValidateEmbed(t *testing.T) {
+func TestGroupDefinition_ValidateEmbed(t *testing.T) {
 	for _, tt := range []struct {
 		name         string
 		embed        *ManifestResourceEmbed
@@ -377,196 +312,15 @@ func TestManifestData_ValidateEmbed(t *testing.T) {
 	}
 }
 
-func TestManifestVersionKind_Subresources(t *testing.T) {
-	sch1, _ := VersionSchemaFromMap(jsonToMap([]byte(`{"Foo":{"type":"object","properties":{"spec":{"properties":{"foo":{"type":"string"}}},"metadata":{}}}}`)), "Foo")
-	sch2, _ := VersionSchemaFromMap(jsonToMap([]byte(`{"Foo":{"type":"object","properties":{"spec":{"properties":{"foo":{"type":"string"}}},"metadata":{},"status":{}}}}`)), "Foo")
-
-	tests := []struct {
-		name     string
-		kind     ResolvedKind
-		expected []string
-	}{{
-		name:     "empty kind",
-		expected: []string{},
-	}, {
-		name: "empty schema",
-		kind: ResolvedKind{
-			Kind: "Foo",
-			VersionedKindDefinition: VersionedKindDefinition{Schema: &VersionSchema{
-				raw: map[string]any{},
-			},
-			}},
-		expected: []string{},
-	}, {
-		name: "invalid schema",
-		kind: ResolvedKind{
-			Kind: "Foo",
-			VersionedKindDefinition: VersionedKindDefinition{Schema: &VersionSchema{
-				raw: jsonToMap([]byte(`{"spec":{"properties":{"foo":{"type":"string"}}}}`)),
-			},
-			}},
-		expected: []string{},
-	}, {
-		name: "no subresources",
-		kind: ResolvedKind{
-			Kind:                    "Foo",
-			VersionedKindDefinition: VersionedKindDefinition{Schema: sch1}},
-		expected: []string{},
-	}, {
-		name: "status subresource",
-		kind: ResolvedKind{
-			Kind:                    "Foo",
-			VersionedKindDefinition: VersionedKindDefinition{Schema: sch2}},
-		expected: []string{"status"},
+func TestKindNamesForVersion(t *testing.T) {
+	group := GroupDefinition{Kinds: map[string]KindDefinition{
+		"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}, "v2": {}}},
+		"Alert":  {Versions: map[string]VersionedKindDefinition{"v1": {}}},
+		"Config": {Versions: map[string]VersionedKindDefinition{"v2": {}}},
 	}}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			assert.Equal(t, test.expected, test.kind.Subresources())
-		})
-	}
-}
-
-func TestVersionSchemaFromMap(t *testing.T) {
-	tests := []struct {
-		name        string
-		schema      map[string]any
-		kind        string
-		expectedMap map[string]any
-		expectedErr error
-	}{{
-		name:        "valid (empty map)",
-		schema:      map[string]any{},
-		kind:        "Foo",
-		expectedMap: map[string]any{},
-		expectedErr: nil,
-	}, {
-		// A kind's fields are not a kind schema: the schemas must contain the kind itself.
-		name:        "fields without kind",
-		schema:      jsonToMap([]byte(`{"spec":{"properties":{"foo":"string"},"type":"object"}}`)),
-		kind:        "Bar",
-		expectedErr: errors.New("kind \"Bar\" not found in map openAPI components"),
-	}, {
-		name:        "OpenAPI without kind",
-		schema:      jsonToMap([]byte(`{"components":{"schemas":{"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"bar":{"type":"string"}}}}}}}}`)),
-		kind:        "Bar",
-		expectedErr: errors.New("kind \"Bar\" not found in map openAPI components"),
-	}, {
-		name:        "OpenAPI without references",
-		schema:      jsonToMap([]byte(`{"components":{"schemas":{"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"bar":{"type":"string"}}}}}}}}`)),
-		kind:        "Foo",
-		expectedMap: jsonToMap([]byte(`{"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"bar":{"type":"string"}}}}}}`)),
-	}, {
-		name:        "OpenAPI with references",
-		schema:      jsonToMap([]byte(`{"components":{"schemas":{"Bar":{"type":"object","properties":{"foo":{"type":"string"}}},"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"bar":{"type":"string"},"ref":{"$ref":"#/components/schemas/Bar"}}}}}}}}`)),
-		kind:        "Foo",
-		expectedMap: jsonToMap([]byte(`{"Bar":{"type":"object","properties":{"foo":{"type":"string"}}},"Foo":{"type":"object","properties":{"spec":{"type":"object","properties":{"bar":{"type":"string"},"ref":{"$ref":"#/components/schemas/Bar"}}}}}}`)),
-	}}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			sch, err := VersionSchemaFromMap(test.schema, test.kind)
-			if test.expectedErr == nil {
-				require.NoError(t, err)
-				assert.Equal(t, test.expectedMap, sch.AsOpenAPI3SchemasMap())
-			} else {
-				assert.Equal(t, test.expectedErr, err)
-			}
-		})
-	}
-}
-
-func jsonToMap(data []byte) map[string]any {
-	m := make(map[string]any)
-	_ = json.Unmarshal(data, &m)
-	return m
-}
-
-func TestSecureValuesOpenAPISchema_IndependentValues(t *testing.T) {
-	schema := SecureValuesOpenAPISchema([]ManifestVersionKindSecureValue{
-		{Key: "apiKey"}, {Key: "token"}, {Key: "*"},
-	})
-	apiKey := schema.Properties["apiKey"]
-	delete(apiKey.Properties, "create")
-	apiKey.OneOf[0].Required[0] = "changed"
-	for _, other := range []spec.Schema{schema.Properties["token"], *schema.AdditionalProperties.Schema} {
-		assert.Contains(t, other.Properties, "create")
-		assert.Equal(t, []string{"create"}, other.OneOf[0].Required)
-	}
-}
-
-func TestKindCapabilities_SearchEndpoints(t *testing.T) {
-	for _, tc := range []struct {
-		name           string
-		search         *ManifestVersionKindSearch
-		expectedSearch bool
-		expectedTrash  bool
-		expectedHybrid bool
-		expectedGlobal bool
-	}{
-		// search and trash are served unless the kind opts out. hybrid and global
-		// are the reverse: off unless the kind opts in.
-		{name: "unset", search: nil, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
-		{name: "empty block", search: &ManifestVersionKindSearch{}, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
-		{name: "search opt-out", search: &ManifestVersionKindSearch{Endpoint: new(false)}, expectedSearch: false, expectedTrash: true, expectedHybrid: false},
-		{name: "trash opt-out", search: &ManifestVersionKindSearch{Trash: new(false)}, expectedSearch: true, expectedTrash: false, expectedHybrid: false},
-		{name: "both opt-out", search: &ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)}, expectedSearch: false, expectedTrash: false, expectedHybrid: false},
-		{name: "hybrid opt-in", search: &ManifestVersionKindSearch{Hybrid: new(true)}, expectedSearch: true, expectedTrash: true, expectedHybrid: true},
-		{name: "hybrid explicit false", search: &ManifestVersionKindSearch{Hybrid: new(false)}, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
-		{name: "hybrid opt-in with search opt-out", search: &ManifestVersionKindSearch{Endpoint: new(false), Hybrid: new(true)}, expectedSearch: false, expectedTrash: true, expectedHybrid: true},
-		{name: "global opt-in", search: &ManifestVersionKindSearch{Global: new(true)}, expectedSearch: true, expectedTrash: true, expectedGlobal: true},
-		{name: "global explicit false", search: &ManifestVersionKindSearch{Global: new(false)}, expectedSearch: true, expectedTrash: true, expectedGlobal: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			kind := KindCapabilities{Search: tc.search}
-			assert.Equal(t, tc.expectedSearch, kind.HasSearchEndpoint())
-			assert.Equal(t, tc.expectedTrash, kind.HasTrashEndpoint())
-			assert.Equal(t, tc.expectedHybrid, kind.HasHybridEndpoint())
-			assert.Equal(t, tc.expectedGlobal, kind.InGlobalSearchIndex())
-		})
-	}
-}
-
-func TestKindCapabilities_IsProvisionable(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		extensions KindCapabilities
-		want       bool
-	}{
-		{name: "omitted", want: true},
-		{name: "no provisioning", extensions: KindCapabilities{}, want: true},
-		{name: "empty block", extensions: KindCapabilities{Provisioning: &ManifestVersionKindProvisioning{}}, want: true},
-		{name: "disabled", extensions: KindCapabilities{Provisioning: &ManifestVersionKindProvisioning{Enabled: new(false)}}},
-		{name: "enabled", extensions: KindCapabilities{Provisioning: &ManifestVersionKindProvisioning{Enabled: new(true)}}, want: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			kind := tc.extensions
-			assert.Equal(t, tc.want, kind.IsProvisionable())
-		})
-	}
-}
-
-func TestKindCapabilities_ListKeysEndpoint(t *testing.T) {
-	for _, tc := range []struct {
-		name    string
-		storage *ManifestVersionKindStorage
-		want    bool
-	}{
-		{name: "omitted", want: true},
-		{name: "empty storage", storage: &ManifestVersionKindStorage{}, want: true},
-		{name: "enabled", storage: &ManifestVersionKindStorage{ListKeys: new(true)}, want: true},
-		{name: "disabled", storage: &ManifestVersionKindStorage{ListKeys: new(false)}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			kind := KindCapabilities{Storage: tc.storage}
-			assert.Equal(t, tc.want, kind.HasListKeysEndpoint())
-			data, err := json.Marshal(kind)
-			require.NoError(t, err)
-			var decoded KindCapabilities
-			require.NoError(t, json.Unmarshal(data, &decoded))
-			assert.Equal(t, kind.Storage, decoded.Storage)
-			assert.Equal(t, tc.want, decoded.HasListKeysEndpoint())
-		})
-	}
+	assert.Equal(t, []string{"Alert", "Widget"}, group.KindNamesForVersion("v1"))
+	assert.Equal(t, []string{"Config", "Widget"}, group.KindNamesForVersion("v2"))
+	assert.Empty(t, group.KindNamesForVersion("v3"))
 }
 
 func TestKindDefinition_FixedNames(t *testing.T) {
@@ -584,37 +338,8 @@ func TestKindDefinition_FixedNames(t *testing.T) {
 			for name, want := range tc.has {
 				assert.Equal(t, want, kind.HasFixedName(name), name)
 			}
-			data, err := json.Marshal(kind)
-			require.NoError(t, err)
-			var decoded KindDefinition
-			require.NoError(t, json.Unmarshal(data, &decoded))
-			assert.Equal(t, kind.FixedNames, decoded.FixedNames)
 		})
 	}
-}
-
-func TestKindDefinition_UnmarshalJSON_DefaultsResource(t *testing.T) {
-	t.Run("defaults to lowercased plural", func(t *testing.T) {
-		var k KindDefinition
-		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo","plural":"Foos","scope":"Namespaced"}`), &k))
-		assert.Equal(t, "foos", k.Resource)
-		assert.Equal(t, "Foos", k.Plural)
-	})
-	t.Run("keeps explicit resource", func(t *testing.T) {
-		var k KindDefinition
-		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo","plural":"Foos","resource":"fooz"}`), &k))
-		assert.Equal(t, "fooz", k.Resource)
-	})
-	t.Run("nested in GroupDefinition", func(t *testing.T) {
-		var m GroupDefinition
-		require.NoError(t, json.Unmarshal([]byte(`{"appName":"a","group":"g.example.com","preferredVersion":"v1","kinds":{"Foo":{"plural":"Foos"}}}`), &m))
-		assert.Equal(t, "foos", m.Kinds["Foo"].Resource)
-	})
-	t.Run("empty plural stays empty and fails validation", func(t *testing.T) {
-		var k KindDefinition
-		require.NoError(t, json.Unmarshal([]byte(`{"kind":"Foo"}`), &k))
-		assert.Empty(t, k.Resource)
-	})
 }
 
 func TestSettingsRequireHealth(t *testing.T) {

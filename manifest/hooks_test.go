@@ -1,7 +1,6 @@
-package app
+package manifest
 
 import (
-	"encoding/json/v2"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -34,12 +33,6 @@ func TestKindHooks(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.zero, tc.hooks.IsZero())
 			require.Equal(t, tc.declarative, tc.hooks.Declarative())
-			data, err := json.Marshal(KindDefinition{Hooks: tc.hooks})
-			require.NoError(t, err)
-			var fields map[string]any
-			require.NoError(t, json.Unmarshal(data, &fields))
-			_, present := fields["hooks"]
-			require.Equal(t, !tc.zero, present)
 		})
 	}
 }

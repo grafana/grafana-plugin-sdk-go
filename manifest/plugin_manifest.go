@@ -1,4 +1,4 @@
-package app
+package manifest
 
 import (
 	"fmt"
@@ -35,13 +35,6 @@ type PluginManifest struct {
 type Runnable struct {
 	Target      string
 	Description string
-}
-
-// Permission is a legacy IAM action/scope grant. This temporary representation
-// may be replaced as plugin permissions evolve.
-type Permission struct {
-	Action string `json:"action"`
-	Scope  string `json:"scope"`
 }
 
 // ValidatePluginID checks that id is a DNS subdomain that ends in -app or -datasource.

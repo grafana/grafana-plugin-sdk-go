@@ -44,7 +44,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	require.Len(t, document.Spec.Kinds["Connection"].Versions[document.Spec.Versions[0].Name].Secure, 2)
 	data, err := document.Spec.ToGroupDefinition()
 	require.NoError(t, err)
-	converted := data.ResolveKinds(data.Versions[0])[0]
+	converted := data.Kinds["Connection"].Versions["v1"]
 	openAPI, err := openapi.Components(converted.Schema)
 	require.NoError(t, err)
 	sharedName := resource.InlineSecureValue{}.OpenAPIModelName()
@@ -59,7 +59,6 @@ func TestSecureValuesGeneration(t *testing.T) {
 	assert.Empty(t, apiKey.Properties)
 	assert.Empty(t, apiKey.OneOf)
 	assert.Equal(t, kind.SecureValues, converted.SecureValues)
-	assert.NotContains(t, converted.Subresources(), "secure")
 	definitions, err := openapi.KubeDefinitions(converted.Schema, schema.GroupVersionKind{Group: data.Group, Version: "v1", Kind: "Connection"}, spec.MustCreateRef, "example", converted.SecureValues...)
 	require.NoError(t, err)
 	secure := definitions["example.Connection"].Schema.Properties["secure"]
@@ -113,7 +112,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	manifestFiles, err := goManifest.Generate(manifest)
 	require.NoError(t, err)
 	require.Len(t, manifestFiles, 1)
-	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []sdkapp.ManifestVersionKindSecureValue")
+	assert.Contains(t, string(manifestFiles[0].Data), "SecureValues: []sdkmanifest.ManifestVersionKindSecureValue")
 	assert.Contains(t, string(manifestFiles[0].Data), `Key: "apiKey"`)
 }
 
@@ -151,7 +150,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			require.NoError(t, json.Unmarshal(files[0].Data, &document))
 			data, err := document.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			converted := data.ResolveKinds(data.Versions[0])[0]
+			converted := data.Kinds["Connection"].Versions["v1"]
 			openAPI, err := openapi.Components(converted.Schema)
 			require.NoError(t, err)
 			sharedName := resource.InlineSecureValue{}.OpenAPIModelName()

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -25,9 +25,9 @@ func TestManifestVersionOpenAPIConversion(t *testing.T) {
 		`{"components":{"examples":{"Alias":{"$ref":"#/components/examples/Sample"},"Sample":{"value":{"$ref":"literal data"}}}}}`,
 	} {
 		t.Run(document, func(t *testing.T) {
-			var openAPI sdkapp.VersionOpenAPI
+			var openAPI sdkmanifest.VersionOpenAPI
 			require.NoError(t, json.Unmarshal([]byte(document), &openAPI))
-			data := ManifestData{Versions: []sdkapp.VersionDefinition{{Name: "v1", OpenAPI: openAPI}}}
+			data := ManifestData{Versions: []sdkmanifest.VersionDefinition{{Name: "v1", OpenAPI: openAPI}}}
 			converted, err := SpecFromManifestData(data)
 			require.NoError(t, err)
 			if openAPI.IsZero() {
@@ -60,7 +60,7 @@ func TestSearchFieldsConversion(t *testing.T) {
 	ptr := func(s string) *string { return &s }
 	truePtr := func() *bool { b := true; return &b }
 
-	md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {SearchFields: []sdkapp.ManifestVersionKindSearchField{
+	md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {SearchFields: []sdkmanifest.ManifestVersionKindSearchField{
 		{
 			Name:         "email",
 			Path:         "spec.email",
@@ -77,7 +77,7 @@ func TestSearchFieldsConversion(t *testing.T) {
 		},
 	}}}}},
 		AppName: "foo",
-		Versions: []sdkapp.VersionDefinition{{
+		Versions: []sdkmanifest.VersionDefinition{{
 			Name:   "v1",
 			Served: true,
 		}},
@@ -124,9 +124,9 @@ func TestFolderScopedConversion(t *testing.T) {
 		{name: "explicit false", value: boolPtr(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}, FolderScoped: tc.value}},
+			md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FolderScoped: tc.value}},
 				AppName: "foo",
-				Versions: []sdkapp.VersionDefinition{{
+				Versions: []sdkmanifest.VersionDefinition{{
 					Name:   "v1",
 					Served: true,
 				}},
@@ -157,14 +157,14 @@ func TestAppManifestSpec_ToManifestData(t *testing.T) {
 		m := make(map[string]any)
 		err = json.Unmarshal(schFile, &m)
 		require.Nil(t, err)
-		schema, err := sdkapp.VersionSchemaFromMap(m, "Issue")
+		schema, err := sdkmanifest.RawSchemaFromMap(m, "Issue")
 		require.NoError(t, err)
 		md := ManifestData{
 			AppName:          "issue-tracker-project",
 			Group:            "issuetrackerproject.ext.grafana.com",
 			PreferredVersion: "v1",
-			Kinds:            map[string]sdkapp.KindDefinition{"Issue": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {Schema: schema}}, Plural: "Issues", Resource: "issues"}},
-			Versions:         []sdkapp.VersionDefinition{{Name: "v1", Served: true}},
+			Kinds:            map[string]sdkmanifest.KindDefinition{"Issue": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Schema: schema}}, Plural: "Issues", Resource: "issues"}},
+			Versions:         []sdkmanifest.VersionDefinition{{Name: "v1", Served: true}},
 		}
 		v1md, err := v1alpha2.ToManifestData()
 		require.Nil(t, err)
@@ -194,7 +194,7 @@ func TestAppManifestSpec_ToManifestData(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, ManifestData{
 			AppName:  "foo",
-			Versions: []sdkapp.VersionDefinition{},
+			Versions: []sdkmanifest.VersionDefinition{},
 		}, md)
 	})
 
@@ -254,23 +254,23 @@ func TestSearchEndpointsConversion(t *testing.T) {
 
 	for _, tc := range []struct {
 		name   string
-		search *sdkapp.ManifestVersionKindSearch
+		search *sdkmanifest.ManifestVersionKindSearch
 	}{
 		{name: "unset", search: nil},
-		{name: "empty", search: &sdkapp.ManifestVersionKindSearch{}},
-		{name: "search opt-out", search: &sdkapp.ManifestVersionKindSearch{Endpoint: boolPtr(false)}},
-		{name: "trash opt-out", search: &sdkapp.ManifestVersionKindSearch{Trash: boolPtr(false)}},
-		{name: "explicit true", search: &sdkapp.ManifestVersionKindSearch{Endpoint: boolPtr(true), Trash: boolPtr(true)}},
-		{name: "hybrid opt-in", search: &sdkapp.ManifestVersionKindSearch{Hybrid: boolPtr(true)}},
-		{name: "hybrid explicit false", search: &sdkapp.ManifestVersionKindSearch{Hybrid: boolPtr(false)}},
-		{name: "hybrid opt-in with search opt-out", search: &sdkapp.ManifestVersionKindSearch{Endpoint: boolPtr(false), Hybrid: boolPtr(true)}},
-		{name: "global opt-in", search: &sdkapp.ManifestVersionKindSearch{Global: boolPtr(true)}},
-		{name: "global explicit false", search: &sdkapp.ManifestVersionKindSearch{Global: boolPtr(false)}},
+		{name: "empty", search: &sdkmanifest.ManifestVersionKindSearch{}},
+		{name: "search opt-out", search: &sdkmanifest.ManifestVersionKindSearch{Endpoint: boolPtr(false)}},
+		{name: "trash opt-out", search: &sdkmanifest.ManifestVersionKindSearch{Trash: boolPtr(false)}},
+		{name: "explicit true", search: &sdkmanifest.ManifestVersionKindSearch{Endpoint: boolPtr(true), Trash: boolPtr(true)}},
+		{name: "hybrid opt-in", search: &sdkmanifest.ManifestVersionKindSearch{Hybrid: boolPtr(true)}},
+		{name: "hybrid explicit false", search: &sdkmanifest.ManifestVersionKindSearch{Hybrid: boolPtr(false)}},
+		{name: "hybrid opt-in with search opt-out", search: &sdkmanifest.ManifestVersionKindSearch{Endpoint: boolPtr(false), Hybrid: boolPtr(true)}},
+		{name: "global opt-in", search: &sdkmanifest.ManifestVersionKindSearch{Global: boolPtr(true)}},
+		{name: "global explicit false", search: &sdkmanifest.ManifestVersionKindSearch{Global: boolPtr(false)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Capabilities: sdkapp.KindCapabilities{Search: tc.search}, Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}}},
+			md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Capabilities: sdkmanifest.KindCapabilities{Search: tc.search}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}}},
 				AppName: "foo",
-				Versions: []sdkapp.VersionDefinition{{
+				Versions: []sdkmanifest.VersionDefinition{{
 					Name:   "v1",
 					Served: true,
 				}},
@@ -290,43 +290,43 @@ func TestSearchEndpointsConversion(t *testing.T) {
 func TestExtensionsConversion(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
-		extensions sdkapp.KindCapabilities
+		extensions sdkmanifest.KindCapabilities
 	}{
 		{name: "unset"},
-		{name: "empty", extensions: sdkapp.KindCapabilities{}},
-		{name: "partial ui", extensions: sdkapp.KindCapabilities{UI: &sdkapp.ManifestVersionKindUI{Icon: "apps"}}},
+		{name: "empty", extensions: sdkmanifest.KindCapabilities{}},
+		{name: "partial ui", extensions: sdkmanifest.KindCapabilities{UI: &sdkmanifest.ManifestVersionKindUI{Icon: "apps"}}},
 		{
 			name: "provisioning and ui",
-			extensions: sdkapp.KindCapabilities{
-				Provisioning: &sdkapp.ManifestVersionKindProvisioning{Enabled: new(true)},
-				UI: &sdkapp.ManifestVersionKindUI{
+			extensions: sdkmanifest.KindCapabilities{
+				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{Enabled: new(true)},
+				UI: &sdkmanifest.ManifestVersionKindUI{
 					Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
 				},
 			},
 		},
 		{
 			name: "empty blocks",
-			extensions: sdkapp.KindCapabilities{
-				Provisioning: &sdkapp.ManifestVersionKindProvisioning{},
+			extensions: sdkmanifest.KindCapabilities{
+				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{},
 			},
 		},
 		{
 			name: "provisioning disabled",
-			extensions: sdkapp.KindCapabilities{
-				Provisioning: &sdkapp.ManifestVersionKindProvisioning{Enabled: new(false)},
+			extensions: sdkmanifest.KindCapabilities{
+				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{Enabled: new(false)},
 			},
 		},
 		{
 			name: "provisioning enabled",
-			extensions: sdkapp.KindCapabilities{
-				Provisioning: &sdkapp.ManifestVersionKindProvisioning{Enabled: new(true)},
+			extensions: sdkmanifest.KindCapabilities{
+				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{Enabled: new(true)},
 			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Capabilities: tc.extensions, Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}}},
+			md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Capabilities: tc.extensions, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}}},
 				AppName: "foo",
-				Versions: []sdkapp.VersionDefinition{{
+				Versions: []sdkmanifest.VersionDefinition{{
 					Name:   "v1",
 					Served: true,
 				}},
@@ -346,16 +346,16 @@ func TestEmbedConversion(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		reembedVersion int
-		embed          *sdkapp.ManifestVersionKindEmbed
+		embed          *sdkmanifest.ManifestVersionKindEmbed
 		wantJSON       string
-		wantRoundTrip  *sdkapp.ManifestVersionKindEmbed
+		wantRoundTrip  *sdkmanifest.ManifestVersionKindEmbed
 	}{
 		{name: "custom builder omits embedding declarations"},
 		{
 			name:           "initial re-embedding version",
 			reembedVersion: 1,
-			embed: &sdkapp.ManifestVersionKindEmbed{
-				Fields: []sdkapp.ManifestVersionKindEmbedField{
+			embed: &sdkmanifest.ManifestVersionKindEmbed{
+				Fields: []sdkmanifest.ManifestVersionKindEmbedField{
 					{Name: "title", Path: "spec.title"},
 				},
 			},
@@ -364,8 +364,8 @@ func TestEmbedConversion(t *testing.T) {
 		{
 			name:           "increased re-embedding version with multiple fields",
 			reembedVersion: 3,
-			embed: &sdkapp.ManifestVersionKindEmbed{
-				Fields: []sdkapp.ManifestVersionKindEmbedField{
+			embed: &sdkmanifest.ManifestVersionKindEmbed{
+				Fields: []sdkmanifest.ManifestVersionKindEmbedField{
 					{Name: "title", Path: "spec.title"},
 					{Name: "tags", Path: "spec.tags"},
 				},
@@ -375,18 +375,18 @@ func TestEmbedConversion(t *testing.T) {
 		{
 			name:           "empty fields",
 			reembedVersion: 1,
-			embed: &sdkapp.ManifestVersionKindEmbed{
-				Fields: []sdkapp.ManifestVersionKindEmbedField{},
+			embed: &sdkmanifest.ManifestVersionKindEmbed{
+				Fields: []sdkmanifest.ManifestVersionKindEmbedField{},
 			},
 			wantJSON: `{"fields":[]}`,
 		},
 		{
 			name:           "zero-value embedding declaration",
 			reembedVersion: 1,
-			embed:          &sdkapp.ManifestVersionKindEmbed{},
+			embed:          &sdkmanifest.ManifestVersionKindEmbed{},
 			wantJSON:       `{"fields":[]}`,
-			wantRoundTrip: &sdkapp.ManifestVersionKindEmbed{
-				Fields: []sdkapp.ManifestVersionKindEmbedField{},
+			wantRoundTrip: &sdkmanifest.ManifestVersionKindEmbed{
+				Fields: []sdkmanifest.ManifestVersionKindEmbedField{},
 			},
 		},
 		{
@@ -395,21 +395,21 @@ func TestEmbedConversion(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {Embed: tc.embed, SearchFields: []sdkapp.ManifestVersionKindSearchField{{
+			md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Embed: tc.embed, SearchFields: []sdkmanifest.ManifestVersionKindSearchField{{
 				Name:         "category",
 				Path:         "spec.category",
 				Type:         "string",
 				Capabilities: []string{"filter"},
 			}}}}, Plural: "Foos", Resource: "foos"}},
 				AppName: "foo",
-				Versions: []sdkapp.VersionDefinition{{
+				Versions: []sdkmanifest.VersionDefinition{{
 					Name:   "v1",
 					Served: true,
 				}},
 			}
 			if tc.reembedVersion != 0 {
 				foo := md.Kinds["Foo"]
-				foo.Capabilities.Embed = &sdkapp.ManifestResourceEmbed{ReembedVersion: tc.reembedVersion}
+				foo.Capabilities.Embed = &sdkmanifest.ManifestResourceEmbed{ReembedVersion: tc.reembedVersion}
 				md.Kinds["Foo"] = foo
 			}
 
@@ -433,7 +433,7 @@ func TestEmbedConversion(t *testing.T) {
 			if tc.reembedVersion == 0 {
 				assert.NotContains(t, specFields, "embed")
 			} else {
-				wantEmbedJSON, err := json.Marshal(map[string]*sdkapp.ManifestResourceEmbed{"foos": md.Kinds["Foo"].Capabilities.Embed})
+				wantEmbedJSON, err := json.Marshal(map[string]AppManifestResourceEmbed{"foos": {ReembedVersion: int64(tc.reembedVersion)}})
 				require.NoError(t, err)
 				assert.JSONEq(t, string(wantEmbedJSON), string(specFields["embed"]))
 			}
@@ -453,14 +453,14 @@ func TestEmbedConversion(t *testing.T) {
 }
 
 func TestEmbedConversion_SharedReembedVersion(t *testing.T) {
-	md := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {Embed: &sdkapp.ManifestVersionKindEmbed{Fields: []sdkapp.ManifestVersionKindEmbedField{
+	md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Embed: &sdkmanifest.ManifestVersionKindEmbed{Fields: []sdkmanifest.ManifestVersionKindEmbedField{
 		{Name: "title", Path: "spec.title"},
-	}}}, "v2": {Embed: &sdkapp.ManifestVersionKindEmbed{Fields: []sdkapp.ManifestVersionKindEmbedField{
+	}}}, "v2": {Embed: &sdkmanifest.ManifestVersionKindEmbed{Fields: []sdkmanifest.ManifestVersionKindEmbedField{
 		{Name: "title", Path: "spec.details.title"},
-	}}}}, Resource: "foos", Capabilities: sdkapp.KindCapabilities{Embed: &sdkapp.ManifestResourceEmbed{ReembedVersion: 3}}}, "Child": {Capabilities: sdkapp.KindCapabilities{Embed: &sdkapp.ManifestResourceEmbed{ReembedVersion: 7}}, Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "children", Resource: "children"}},
+	}}}}, Resource: "foos", Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 3}}}, "Child": {Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 7}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "children", Resource: "children"}},
 		AppName: "testapp",
 		Group:   "testapp.grafana.app",
-		Versions: []sdkapp.VersionDefinition{
+		Versions: []sdkmanifest.VersionDefinition{
 			{
 				Name:   "v1",
 				Served: true,
@@ -503,12 +503,12 @@ func TestListKeysConversion(t *testing.T) {
 		{name: "disabled", value: new(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}}}, AppName: "foo", Versions: []sdkapp.VersionDefinition{{
+			data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}}}, AppName: "foo", Versions: []sdkmanifest.VersionDefinition{{
 				Name: "v1", Served: true,
 			}}}
 			if tc.value != nil {
 				foo := data.Kinds["Foo"]
-				foo.Capabilities.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: tc.value}
+				foo.Capabilities.Storage = &sdkmanifest.ManifestVersionKindStorage{ListKeys: tc.value}
 				data.Kinds["Foo"] = foo
 			}
 			spec, err := SpecFromManifestData(data)
@@ -534,7 +534,7 @@ func TestFixedNamesConversion(t *testing.T) {
 		{name: "several", fixed: []string{"a", "b"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}, FixedNames: tc.fixed}}, AppName: "foo", Versions: []sdkapp.VersionDefinition{{
+			data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FixedNames: tc.fixed}}, AppName: "foo", Versions: []sdkmanifest.VersionDefinition{{
 				Name: "v1", Served: true,
 			}}}
 			spec, err := SpecFromManifestData(data)
@@ -553,24 +553,24 @@ func TestFixedNamesConversion(t *testing.T) {
 func TestNamingStrategyConversion(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
-		strategy *sdkapp.ManifestKindNamingStrategy
+		strategy *sdkmanifest.ManifestKindNamingStrategy
 	}{
 		{name: "omitted"},
-		{name: "mode only", strategy: &sdkapp.ManifestKindNamingStrategy{Mode: sdkapp.NamingStrategyModeOwner}},
-		{name: "owners only", strategy: &sdkapp.ManifestKindNamingStrategy{
-			Mode:  sdkapp.NamingStrategyModeOwner,
-			Owner: &sdkapp.ManifestKindNamingStrategyOwner{Owners: []resource.Owner{resource.UserResourceOwner}},
+		{name: "mode only", strategy: &sdkmanifest.ManifestKindNamingStrategy{Mode: sdkmanifest.NamingStrategyModeOwner}},
+		{name: "owners only", strategy: &sdkmanifest.ManifestKindNamingStrategy{
+			Mode:  sdkmanifest.NamingStrategyModeOwner,
+			Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{Owners: []resource.Owner{resource.UserResourceOwner}},
 		}},
-		{name: "everything", strategy: &sdkapp.ManifestKindNamingStrategy{
-			Mode: sdkapp.NamingStrategyModeOwner,
-			Owner: &sdkapp.ManifestKindNamingStrategyOwner{
+		{name: "everything", strategy: &sdkmanifest.ManifestKindNamingStrategy{
+			Mode: sdkmanifest.NamingStrategyModeOwner,
+			Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{
 				Owners:        []resource.Owner{resource.NamespaceResourceOwner, resource.UserResourceOwner, resource.TeamResourceOwner},
 				AllowOrgAdmin: true,
 			},
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Foo": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}, NamingStrategy: tc.strategy}}, AppName: "foo", Versions: []sdkapp.VersionDefinition{{
+			data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, NamingStrategy: tc.strategy}}, AppName: "foo", Versions: []sdkmanifest.VersionDefinition{{
 				Name: "v1", Served: true,
 			}}}
 			spec, err := SpecFromManifestData(data)
@@ -587,8 +587,8 @@ func TestNamingStrategyConversion(t *testing.T) {
 }
 
 func TestExtraPermissionsConversion(t *testing.T) {
-	kind := func(group, resource string, actions ...sdkapp.KindPermissionAction) sdkapp.KindPermission {
-		return sdkapp.KindPermission{Group: group, Resource: resource, Actions: actions}
+	kind := func(group, resource string, actions ...sdkmanifest.KindPermissionAction) sdkmanifest.KindPermission {
+		return sdkmanifest.KindPermission{Group: group, Resource: resource, Actions: actions}
 	}
 	tests := []struct {
 		name     string
@@ -599,19 +599,19 @@ func TestExtraPermissionsConversion(t *testing.T) {
 		{name: "empty lists", perms: &Permissions{}},
 		{
 			name:     "access kinds only",
-			perms:    &Permissions{AccessKinds: []sdkapp.KindPermission{kind("foo.test", "foos", "get", "list")}},
+			perms:    &Permissions{AccessKinds: []sdkmanifest.KindPermission{kind("foo.test", "foos", "get", "list")}},
 			wantSpec: true,
 		},
 		{
 			name:     "delegated access kinds only",
-			perms:    &Permissions{DelegatedAccessKinds: []sdkapp.KindPermission{kind("bar.test", "bars", "create")}},
+			perms:    &Permissions{DelegatedAccessKinds: []sdkmanifest.KindPermission{kind("bar.test", "bars", "create")}},
 			wantSpec: true,
 		},
 		{
 			name: "both",
 			perms: &Permissions{
-				AccessKinds:          []sdkapp.KindPermission{kind("foo.test", "foos", "get")},
-				DelegatedAccessKinds: []sdkapp.KindPermission{kind("bar.test", "bars", "create", "update")},
+				AccessKinds:          []sdkmanifest.KindPermission{kind("foo.test", "foos", "get")},
+				DelegatedAccessKinds: []sdkmanifest.KindPermission{kind("bar.test", "bars", "create", "update")},
 			},
 			wantSpec: true,
 		},
@@ -639,12 +639,12 @@ func TestExtraPermissionsConversion(t *testing.T) {
 }
 
 func TestHealthDetailsConversion(t *testing.T) {
-	details, err := sdkapp.VersionSchemaFromMap(map[string]any{
+	details, err := sdkmanifest.RawSchemaFromMap(map[string]any{
 		"HealthCheckDetails": map[string]any{"type": "object", "properties": map[string]any{"features": map[string]any{"$ref": "#/components/schemas/Features"}}},
 		"Features":           map[string]any{"type": "object", "properties": map[string]any{"enabled": map[string]any{"type": "boolean"}}},
 	}, "HealthCheckDetails")
 	require.NoError(t, err)
-	data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"Widget": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {Health: &sdkapp.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}, Versions: []sdkapp.VersionDefinition{{Name: "v1"}}}
+	data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
 	converted, err := SpecFromManifestData(data)
 	require.NoError(t, err)
 	encoded, err := json.Marshal(converted)
@@ -659,7 +659,7 @@ func TestHealthDetailsConversion(t *testing.T) {
 
 func TestQueryEndpointConversion(t *testing.T) {
 	for _, endpoint := range []*bool{nil, new(true), new(false)} {
-		data := ManifestData{Kinds: map[string]sdkapp.KindDefinition{"DataSource": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {Health: &sdkapp.ManifestVersionKindHealth{}, Query: &sdkapp.ManifestVersionKindQuery{Endpoint: endpoint}}}, Resource: "datasources"}}, Versions: []sdkapp.VersionDefinition{{Name: "v1"}}}
+		data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"DataSource": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.ManifestVersionKindHealth{}, Query: &sdkmanifest.ManifestVersionKindQuery{Endpoint: endpoint}}}, Resource: "datasources"}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
 		converted, err := SpecFromManifestData(data)
 		require.NoError(t, err)
 		restored, err := converted.ToManifestData()
@@ -670,9 +670,9 @@ func TestQueryEndpointConversion(t *testing.T) {
 }
 
 func TestLegacyConversionDefault(t *testing.T) {
-	data := ManifestData{Group: "example.test", Kinds: map[string]sdkapp.KindDefinition{"Thing": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "Things", Resource: "things", Hooks: sdkapp.KindHooks{Conversions: []sdkapp.ObjectConversion{{Engine: "plugin"}}}}}}
+	data := ManifestData{Group: "example.test", Kinds: map[string]sdkmanifest.KindDefinition{"Thing": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "Things", Resource: "things", Hooks: sdkmanifest.KindHooks{Conversions: []sdkmanifest.ObjectConversion{{Engine: "plugin"}}}}}}
 	for _, v := range []string{"v1", "v2"} {
-		data.Versions = append(data.Versions, sdkapp.VersionDefinition{Name: v, Served: true})
+		data.Versions = append(data.Versions, sdkmanifest.VersionDefinition{Name: v, Served: true})
 	}
 	spec, err := SpecFromManifestData(data)
 	require.NoError(t, err)
@@ -686,7 +686,7 @@ func TestLegacyConversionDefault(t *testing.T) {
 	_, err = spec.ToManifestData()
 	require.ErrorContains(t, err, "does not match")
 	d := data.Kinds["Thing"]
-	d.Hooks.Conversions = []sdkapp.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: "object"}}
+	d.Hooks.Conversions = []sdkmanifest.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: "object"}}
 	data.Kinds["Thing"] = d
 	_, err = SpecFromManifestData(data)
 	require.ErrorContains(t, err, "cannot represent")

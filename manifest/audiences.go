@@ -1,10 +1,10 @@
-package app
+package manifest
 
 const grafanaAudience = "grafana"
 
 // TokenExchangeAudiences returns owned and requested API groups and Grafana,
 // without duplicates or empty values. The result is independent.
-func TokenExchangeAudiences(manifest PluginManifest) []string {
+func TokenExchangeAudiences(m PluginManifest) []string {
 	seen := map[string]bool{}
 	var audiences []string
 	add := func(group string) {
@@ -13,11 +13,11 @@ func TokenExchangeAudiences(manifest PluginManifest) []string {
 			audiences = append(audiences, group)
 		}
 	}
-	for _, group := range manifest.APIs {
+	for _, group := range m.APIs {
 		add(group.Group)
 	}
 	add(grafanaAudience)
-	for _, kinds := range [][]KindPermission{manifest.Access.Kinds, manifest.Access.Delegated} {
+	for _, kinds := range [][]KindPermission{m.Access.Kinds, m.Access.Delegated} {
 		for _, kind := range kinds {
 			add(kind.Group)
 		}

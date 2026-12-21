@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/hookscript"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 type pair struct{ kind, source, target string }
@@ -36,7 +36,7 @@ var _ pluginproto.ConversionServiceServer = (*Converter)(nil)
 
 // New compiles a group revision. The backend may be nil for local conversions.
 // A shared backend must support concurrent calls.
-func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer) (*Converter, error) {
+func New(group manifest.GroupDefinition, backend pluginproto.ConversionServiceServer) (*Converter, error) {
 	if err := group.Validate(); err != nil {
 		return nil, err
 	}

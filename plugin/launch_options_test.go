@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
 	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
@@ -42,7 +42,7 @@ func TestLaunchTargets(t *testing.T) {
 			closed := false
 			config := RunOpts{Manifest: appManifest("example-app"), Close: func() error { closed = true; return nil }}
 			for _, name := range []string{"one", "two"} {
-				config.Manifest.Runnables = append(config.Manifest.Runnables, sdkapp.Runnable{Target: name})
+				config.Manifest.Runnables = append(config.Manifest.Runnables, sdkmanifest.Runnable{Target: name})
 				config.Runnables = append(config.Runnables, testRunner{name, func(context.Context) error {
 					mu.Lock()
 					defer mu.Unlock()

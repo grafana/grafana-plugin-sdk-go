@@ -15,7 +15,7 @@ import (
 
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 //go:embed *.tmpl
@@ -193,20 +193,20 @@ type ManifestGoFileMetadata struct {
 	NameSuffix      string
 	OpenAPIVersions map[string]bool
 	Package         string
-	ManifestData    sdkapp.GroupDefinition
+	ManifestData    sdkmanifest.GroupDefinition
 }
 
-func (ManifestGoFileMetadata) ToAdmissionOperationName(input sdkapp.AdmissionOperation) string {
+func (ManifestGoFileMetadata) ToAdmissionOperationName(input sdkmanifest.AdmissionOperation) string {
 	switch strings.ToUpper(string(input)) {
-	case string(sdkapp.AdmissionOperationCreate):
+	case string(sdkmanifest.AdmissionOperationCreate):
 		return "AdmissionOperationCreate"
-	case string(sdkapp.AdmissionOperationUpdate):
+	case string(sdkmanifest.AdmissionOperationUpdate):
 		return "AdmissionOperationUpdate"
-	case string(sdkapp.AdmissionOperationDelete):
+	case string(sdkmanifest.AdmissionOperationDelete):
 		return "AdmissionOperationDelete"
-	case string(sdkapp.AdmissionOperationConnect):
+	case string(sdkmanifest.AdmissionOperationConnect):
 		return "AdmissionOperationConnect"
-	case string(sdkapp.AdmissionOperationAny):
+	case string(sdkmanifest.AdmissionOperationAny):
 		return "AdmissionOperationAny"
 	default:
 		return fmt.Sprintf("AdmissionOperation(\"%s\")", input)

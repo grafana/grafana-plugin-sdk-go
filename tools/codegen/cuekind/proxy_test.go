@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -107,7 +107,7 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 			}
 		})
 	}
-	require.Equal(t, sdkapp.OpenAPIExtensionProxy, routes.ExtensionProxy)
+	require.Equal(t, sdkmanifest.OpenAPIExtensionProxy, routes.ExtensionProxy)
 }
 
 func TestParseOpenAPIRoutesPreservesLargeProxyIntegers(t *testing.T) {

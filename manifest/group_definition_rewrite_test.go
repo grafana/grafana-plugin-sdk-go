@@ -1,7 +1,6 @@
-package app
+package manifest
 
 import (
-	"encoding/json/v2"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,9 +12,6 @@ func TestManifestVersionRewrite(t *testing.T) {
 		Versions: []VersionDefinition{{Name: "v0", Rewrite: "v1"}, {Name: "v1", Served: true}},
 	}
 	require.NoError(t, valid.Validate())
-	raw, err := json.Marshal(valid.Versions[0])
-	require.NoError(t, err)
-	require.JSONEq(t, `{"name":"v0","rewrite":"v1"}`, string(raw))
 	for _, change := range []func(*GroupDefinition){
 		func(m *GroupDefinition) { m.Versions[0].Rewrite = "missing" },
 		func(m *GroupDefinition) { m.Versions[0].Rewrite = "v0" },

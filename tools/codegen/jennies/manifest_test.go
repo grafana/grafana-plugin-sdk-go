@@ -12,7 +12,7 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -21,7 +21,7 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		embed    *codegen.KindEmbed
-		expected *sdkapp.ManifestVersionKindEmbed
+		expected *sdkmanifest.ManifestVersionKindEmbed
 	}{
 		{name: "unset", embed: nil, expected: nil},
 		{
@@ -32,8 +32,8 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 					{Name: "title", Path: "spec.title"},
 				},
 			},
-			expected: &sdkapp.ManifestVersionKindEmbed{
-				Fields: []sdkapp.ManifestVersionKindEmbedField{
+			expected: &sdkmanifest.ManifestVersionKindEmbed{
+				Fields: []sdkmanifest.ManifestVersionKindEmbedField{
 					{Name: "summary", Path: "spec.summary"},
 					{Name: "title", Path: "spec.title"},
 				},
@@ -41,7 +41,7 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			mver, err := processKindVersion(codegen.VersionedKind{
+			_, mver, err := processKindVersion(codegen.VersionedKind{
 				Kind:         "Foo",
 				PluralName:   "Foos",
 				FolderScoped: true,
@@ -58,7 +58,7 @@ func TestProcessKindVersion_IndependentSearchAndEmbedFields(t *testing.T) {
 	schema := cuecontext.New().CompileString(`spec: { title: string, summary: string, count: int }`)
 	require.NoError(t, schema.Err())
 
-	mver, err := processKindVersion(codegen.VersionedKind{
+	_, mver, err := processKindVersion(codegen.VersionedKind{
 		Kind:         "Foo",
 		PluralName:   "Foos",
 		FolderScoped: true,
@@ -74,12 +74,12 @@ func TestProcessKindVersion_IndependentSearchAndEmbedFields(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, []sdkapp.ManifestVersionKindSearchField{
+	assert.Equal(t, []sdkmanifest.ManifestVersionKindSearchField{
 		{Name: "title", Path: "spec.title", Type: "string", Capabilities: []string{"text"}},
 		{Name: "count", Path: "spec.count", Type: "int64", Capabilities: []string{"filter"}},
 	}, mver.SearchFields)
 	require.NotNil(t, mver.Embed)
-	assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{
+	assert.Equal(t, []sdkmanifest.ManifestVersionKindEmbedField{
 		{Name: "summary", Path: "spec.summary"},
 	}, mver.Embed.Fields)
 }
@@ -88,12 +88,12 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 	ctx := cuecontext.New()
 	for _, tt := range []struct {
 		name    string
-		embed   map[string]sdkapp.KindCapabilities
+		embed   map[string]sdkmanifest.KindCapabilities
 		wantErr string
 	}{
 		{
 			name:  "one revision for different versioned fields",
-			embed: map[string]sdkapp.KindCapabilities{"Foo": {Embed: &sdkapp.ManifestResourceEmbed{ReembedVersion: 3}}},
+			embed: map[string]sdkmanifest.KindCapabilities{"Foo": {Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 3}}},
 		},
 		{
 			name:    "versioned fields require a resource revision",
@@ -105,7 +105,7 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 				AppName:      "test",
 				FullGroup:    "test.grafana.app",
 				Capabilities: tt.embed,
-				Hooks:        map[string]sdkapp.KindHooks{"Foo": {Conversions: []sdkapp.ObjectConversion{{Engine: "plugin"}}}},
+				Hooks:        map[string]sdkmanifest.KindHooks{"Foo": {Conversions: []sdkmanifest.ObjectConversion{{Engine: "plugin"}}}},
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
@@ -138,14 +138,14 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, &sdkapp.ManifestResourceEmbed{ReembedVersion: 3}, got.Kinds["Foo"].Capabilities.Embed)
+			assert.Equal(t, &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 3}, got.Kinds["Foo"].Capabilities.Embed)
 			require.Len(t, got.Versions, 2)
 			require.Len(t, got.Kinds, 1)
 			require.Len(t, got.Kinds["Foo"].Versions, 2)
 			require.NotNil(t, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed)
 			require.NotNil(t, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed)
-			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed.Fields)
-			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed.Fields)
+			assert.Equal(t, []sdkmanifest.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed.Fields)
+			assert.Equal(t, []sdkmanifest.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed.Fields)
 		})
 	}
 }
@@ -537,7 +537,7 @@ func TestBuildPathPropsFromMethods_OperationID(t *testing.T) {
 
 func TestProcessKindVersion_FixedNames(t *testing.T) {
 	for _, fixed := range [][]string{nil, {"current"}, {"a", "b"}} {
-		kind, err := processKindVersion(codegen.VersionedKind{
+		kind, _, err := processKindVersion(codegen.VersionedKind{
 			Kind: "Foo", FixedNames: fixed,
 		}, "v1", false)
 		require.NoError(t, err)
@@ -546,11 +546,11 @@ func TestProcessKindVersion_FixedNames(t *testing.T) {
 }
 
 func TestProcessKindVersion_NamingStrategy(t *testing.T) {
-	kind, err := processKindVersion(codegen.VersionedKind{Kind: "Foo"}, "v1", false)
+	kind, _, err := processKindVersion(codegen.VersionedKind{Kind: "Foo"}, "v1", false)
 	require.NoError(t, err)
 	assert.Nil(t, kind.NamingStrategy)
 
-	kind, err = processKindVersion(codegen.VersionedKind{
+	kind, _, err = processKindVersion(codegen.VersionedKind{
 		Kind: "Foo",
 		NamingStrategy: &codegen.KindNamingStrategy{
 			Mode: "owner",
@@ -561,9 +561,9 @@ func TestProcessKindVersion_NamingStrategy(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, &sdkapp.ManifestKindNamingStrategy{
+	assert.Equal(t, &sdkmanifest.ManifestKindNamingStrategy{
 		Mode: "owner",
-		Owner: &sdkapp.ManifestKindNamingStrategyOwner{
+		Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{
 			Owners:        []resource.Owner{resource.UserResourceOwner, resource.TeamResourceOwner},
 			AllowOrgAdmin: true,
 		},

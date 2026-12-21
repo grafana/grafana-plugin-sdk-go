@@ -66,7 +66,7 @@ range of ±(2^53 − 1).
 ## Kind configuration
 
 Generation writes `kinds.Widget.hooks` in each API group.
-In Go, use [KindHooks](../../app/hooks.go) on
+In Go, use [KindHooks](../../manifest/hooks.go) on
 `group.Kinds["Widget"].Hooks`. Existing CUE declarations of mutation and
 validation operations on the kind generate plugin callbacks. Move both
 phases to `plugin.apis.<group>.kinds.<Kind>.hooks` before adding local rules.

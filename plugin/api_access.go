@@ -12,8 +12,8 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/authz"
 
-	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
+	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 const (
@@ -45,7 +45,7 @@ const (
 // It exchanges the CAP token for a token of the app's own, as the app's
 // clients do, and reads the permissions the exchange signed into it.
 type apiAccessCheck struct {
-	manifest  sdkapp.PluginManifest
+	manifest  sdkmanifest.PluginManifest
 	audiences []string
 	exchanger authn.TokenExchanger
 	// configErr is set when the check can never pass, such as without a CAP token.
@@ -60,13 +60,13 @@ type apiAccessCheck struct {
 // newAPIAccessCheck returns the check for manifest, reading the CAP token and
 // token exchange URL from the resolved API access settings. It returns nil if
 // the manifest requests no permissions on kinds it does not own.
-func newAPIAccessCheck(manifest sdkapp.PluginManifest) *apiAccessCheck {
+func newAPIAccessCheck(manifest sdkmanifest.PluginManifest) *apiAccessCheck {
 	if !requestsPermissions(manifest) {
 		return nil
 	}
 	check := &apiAccessCheck{
 		manifest:  manifest,
-		audiences: sdkapp.TokenExchangeAudiences(manifest),
+		audiences: sdkmanifest.TokenExchangeAudiences(manifest),
 		now:       time.Now,
 	}
 	capToken := settings.Get(settings.APIAccessCAPToken)
@@ -88,9 +88,9 @@ func newAPIAccessCheck(manifest sdkapp.PluginManifest) *apiAccessCheck {
 
 // requestsPermissions reports whether the manifest's Access requests
 // any action.
-func requestsPermissions(manifest sdkapp.PluginManifest) bool {
+func requestsPermissions(manifest sdkmanifest.PluginManifest) bool {
 	p := manifest.Access
-	for _, list := range [][]sdkapp.KindPermission{p.Kinds, p.Delegated} {
+	for _, list := range [][]sdkmanifest.KindPermission{p.Kinds, p.Delegated} {
 		for _, kind := range list {
 			if len(kind.Actions) > 0 {
 				return true
@@ -169,7 +169,7 @@ func (c *apiAccessCheck) exchangeOnce(ctx context.Context) (*authn.Claims[authn.
 }
 
 // inPluginGroup reports whether any of kinds is in an app plugin's API group.
-func inPluginGroup(kinds ...[]sdkapp.KindPermission) bool {
+func inPluginGroup(kinds ...[]sdkmanifest.KindPermission) bool {
 	for _, list := range kinds {
 		for _, kind := range list {
 			if name, ok := strings.CutSuffix(kind.Group, pluginGroupSuffix); ok && name != "" {
@@ -182,7 +182,7 @@ func inPluginGroup(kinds ...[]sdkapp.KindPermission) bool {
 
 // uncoveredPermissions returns, as group/resource:action, the actions of kinds
 // that granted does not allow.
-func uncoveredPermissions(granted []string, kinds ...[]sdkapp.KindPermission) []string {
+func uncoveredPermissions(granted []string, kinds ...[]sdkmanifest.KindPermission) []string {
 	var missing []string
 	for _, list := range kinds {
 		for _, kind := range list {
@@ -207,7 +207,7 @@ func tokenGrants(permissions []string, group, resource, verb string) bool {
 }
 
 // serverReadiness combines the plugin access check with its custom readiness check.
-func serverReadiness(manifest sdkapp.PluginManifest, ready func(context.Context) error) func(context.Context) error {
+func serverReadiness(manifest sdkmanifest.PluginManifest, ready func(context.Context) error) func(context.Context) error {
 	check := newAPIAccessCheck(manifest)
 	if check == nil {
 		return ready
