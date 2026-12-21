@@ -473,7 +473,6 @@ func TestStrictPluginAPIFields(t *testing.T) {
 		`versions: v1: codegen: ts: rtk: true`,
 		`kinds: Widget: versions: v1: {schema:spec:{}, codegen:rtk:true}`,
 		`kinds: Widget: versions: v1: {schema:spec:{}, operatorState:true}`,
-		`kinds: Widget: versions: v1: {schema:spec:{}, additionalPrinterColumns:[]}`,
 		`kinds: Widget: {operatorState:"yes", versions: v1:schema:spec:{}}`,
 		`versions: next: {}`,
 		`kinds: Widget: versions:v1:{schema:spec:{},hooks:{}}`,
@@ -558,4 +557,41 @@ func TestInvalidGroupVersions(t *testing.T) {
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
+}
+
+func TestPrinterColumns(t *testing.T) {
+	p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
+		"sample.ext.grafana.app": {
+			versions: v1: {}
+			kinds: Widget: versions: v1: {
+				schema: spec: title: string
+				additionalPrinterColumns: [
+					{name: "Title", type: "string", jsonPath: ".spec.title"},
+					{name: "Age", type: "date", format: "date-time", description: "Creation time", priority: 1, jsonPath: ".metadata.creationTimestamp"},
+				]
+			}
+		}
+		`+settingsAPICue("sample-app")+`
+	}}`)
+	raw, err := p.PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	require.NoError(t, err)
+	var group *sdkmanifest.GroupDefinition
+	for i := range manifest.APIs {
+		if manifest.APIs[i].Group == "sample.ext.grafana.app" {
+			group = &manifest.APIs[i]
+		}
+	}
+	require.NotNil(t, group)
+	require.Equal(t, []sdkmanifest.AdditionalPrinterColumn{
+		{Name: "Title", Type: "string", JSONPath: ".spec.title"},
+		{Name: "Age", Type: "date", Format: "date-time", Description: "Creation time", Priority: new(int32(1)), JSONPath: ".metadata.creationTimestamp"},
+	}, group.Kinds["Widget"].Versions["v1"].AdditionalPrinterColumns)
+
+	var written bytes.Buffer
+	require.NoError(t, plugin.WritePluginManifest(manifest, &written))
+	restored, err := plugin.ReadPluginManifest(&written)
+	require.NoError(t, err)
+	require.Equal(t, manifest, restored)
 }

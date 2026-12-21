@@ -26,6 +26,9 @@ import "strings"
 
 #VersionedKindDefinition: {
 	selectableFields?: [...string]
+	// additionalPrinterColumns are the columns Grafana's API server shows when it
+	// lists objects of this kind as a table, as for kubectl get.
+	additionalPrinterColumns?: [...#AdditionalPrinterColumn]
 	searchFields?: [...#SearchField]
 	// Embed defines the embedding document independently of search fields.
 	embed?: #Embed
@@ -222,4 +225,22 @@ import "strings"
 		kind:   string
 		#KindDefinition
 	}
+}
+
+#AdditionalPrinterColumn: {
+	// name is a human readable name for the column.
+	name: string
+	// type is the OpenAPI type of the column, such as string, integer, number, boolean or date.
+	type: string
+	// format is an optional OpenAPI format for the column. The name format marks the
+	// column that holds the object's name.
+	format?: string
+	// description is a human readable description of the column.
+	description?: string
+	// priority orders columns by importance: lower is more important. Columns that can be
+	// left out when space is limited have a priority greater than 0.
+	priority?: int32
+	// jsonPath is a simple JSON path, with array notation, evaluated against each object
+	// to produce the column's value.
+	jsonPath: string
 }

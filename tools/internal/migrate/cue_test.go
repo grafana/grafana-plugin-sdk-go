@@ -127,7 +127,8 @@ func TestGroupVersionMigration(t *testing.T) {
  widget: versions: v1: additionalPrinterColumns: []
  widget: versions: v1: schema: spec: additionalPrinterColumns: string
  `))
-	if err != nil || len(changes) != 3 {
-		t.Fatalf("expected grouping, selector and printer column guidance, got %v, %v", changes, err)
+	// Printer columns stay on the kind version.
+	if err != nil || len(changes) != 2 {
+		t.Fatalf("expected grouping and selector guidance only, got %v, %v", changes, err)
 	}
 }

@@ -136,8 +136,11 @@ func (PluginManifestClusterScopedKind) OpenAPIModelName() string {
 }
 
 type PluginManifestVersionedKindDefinition struct {
-	SelectableFields []string                    `json:"selectableFields,omitempty"`
-	SearchFields     []PluginManifestSearchField `json:"searchFields,omitempty"`
+	SelectableFields []string `json:"selectableFields,omitempty"`
+	// additionalPrinterColumns are the columns Grafana's API server shows when it
+	// lists objects of this kind as a table, as for kubectl get.
+	AdditionalPrinterColumns []PluginManifestAdditionalPrinterColumn `json:"additionalPrinterColumns,omitempty"`
+	SearchFields             []PluginManifestSearchField             `json:"searchFields,omitempty"`
 	// Embed defines the embedding document independently of search fields.
 	Embed *PluginManifestEmbed `json:"embed,omitempty"`
 	// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
@@ -166,6 +169,34 @@ func NewPluginManifestVersionedKindDefinition() *PluginManifestVersionedKindDefi
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestVersionedKindDefinition.
 func (PluginManifestVersionedKindDefinition) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestVersionedKindDefinition"
+}
+
+type PluginManifestAdditionalPrinterColumn struct {
+	// name is a human readable name for the column.
+	Name string `json:"name"`
+	// type is the OpenAPI type of the column, such as string, integer, number, boolean or date.
+	Type string `json:"type"`
+	// format is an optional OpenAPI format for the column. The name format marks the
+	// column that holds the object's name.
+	Format *string `json:"format,omitempty"`
+	// description is a human readable description of the column.
+	Description *string `json:"description,omitempty"`
+	// priority orders columns by importance: lower is more important. Columns that can be
+	// left out when space is limited have a priority greater than 0.
+	Priority *int32 `json:"priority,omitempty"`
+	// jsonPath is a simple JSON path, with array notation, evaluated against each object
+	// to produce the column's value.
+	JsonPath string `json:"jsonPath"`
+}
+
+// NewPluginManifestAdditionalPrinterColumn creates a new PluginManifestAdditionalPrinterColumn object.
+func NewPluginManifestAdditionalPrinterColumn() *PluginManifestAdditionalPrinterColumn {
+	return &PluginManifestAdditionalPrinterColumn{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for PluginManifestAdditionalPrinterColumn.
+func (PluginManifestAdditionalPrinterColumn) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestAdditionalPrinterColumn"
 }
 
 // #SearchField describes a field exposed for search indexing and querying.

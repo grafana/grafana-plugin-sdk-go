@@ -264,7 +264,7 @@ func newAppSDKSource() *source {
 		symbolMove("/app.ManifestRolePermissionSetAdmin", "/manifest.PermissionSetAdmin", "#api-definitions-and-legacy-manifests"),
 		symbolMove("/app.ManifestRolePermissionSetEditor", "/manifest.PermissionSetEditor", "#api-definitions-and-legacy-manifests"),
 		symbolMove("/app.ManifestRolePermissionSetViewer", "/manifest.PermissionSetViewer", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestVersionKindAdditionalPrinterColumn", ActionDrop, "Remove printer columns. The plugin API does not generate CRDs.", "#kinds-and-code-generation"),
+		symbolMove("/app.ManifestVersionKindAdditionalPrinterColumn", "/manifest.AdditionalPrinterColumn", "#api-definitions-and-legacy-manifests"),
 		symbolMove("/app.ManifestVersionKindEmbed", "/manifest.Embed", "#api-definitions-and-legacy-manifests"),
 		symbolMove("/app.ManifestVersionKindEmbedField", "/manifest.EmbedField", "#api-definitions-and-legacy-manifests"),
 		symbolMove("/app.ManifestVersionKindHealth", "/manifest.Health", "#api-definitions-and-legacy-manifests"),

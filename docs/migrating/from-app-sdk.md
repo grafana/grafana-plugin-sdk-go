@@ -377,8 +377,9 @@ the migration tool can make automatically.
   `<goGenPath>/<shortGroup>/<version>`. Move imports of per-kind packages to
   the group package. For Widget, use `WidgetSpec`, `WidgetKind()` and `WidgetSchema()`
   in place of `Spec`, `Kind()` and `Schema()`. Remove obsolete generated files.
-- Remove `config.codegen.enableK8sPostProcessing` and `additionalPrinterColumns`.
-  Use `grafana-plugin-sdk write-openapi` to export the served schema.
+- Remove `config.codegen.enableK8sPostProcessing`. Use `grafana-plugin-sdk write-openapi`
+  to export the served schema. A kind version keeps its `additionalPrinterColumns`, which
+  Grafana's API server uses when it lists objects as a table.
 - Remove `definitions.encoding`, `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
   `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
   `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.

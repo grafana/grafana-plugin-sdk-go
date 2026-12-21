@@ -114,6 +114,9 @@ func TestParseManifestKindProperties(t *testing.T) {
 	}, testKind.SearchFields[0])
 
 	v2Kind := versions["v2"].Kinds[0]
+	require.Len(t, v2Kind.AdditionalPrinterColumns, 1)
+	assert.Equal(t, "STRING FIELD", v2Kind.AdditionalPrinterColumns[0].Name)
+	assert.Equal(t, ".spec.stringField", v2Kind.AdditionalPrinterColumns[0].JSONPath)
 	// v2 TestKind also declares search fields; the int64 field defaults emitZeroIfAbsent to true
 	// and array to false.
 	require.Len(t, v2Kind.SearchFields, 2)
@@ -286,6 +289,11 @@ func TestParseManifestInvalidCases(t *testing.T) {
 			name:        "invalid namespaced",
 			selector:    "invalidScope",
 			errContains: `kinds[0].namespaced`,
+		},
+		{
+			name:        "printer column missing fields",
+			selector:    "invalidPrinterColumnMissingFields",
+			errContains: `additionalPrinterColumns.0.type`,
 		},
 		{
 			name:        "invalid pluralName",

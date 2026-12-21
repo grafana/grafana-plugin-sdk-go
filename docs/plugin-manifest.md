@@ -143,7 +143,9 @@ separate storage, object metadata or status.
 Declare `capabilities` once per kind. It controls `search`, `storage`, `provisioning`,
 `ui` and the shared `embed.reembedVersion`. Increment the revision when stored
 objects need new embeddings. Each version defines the field paths in its own
-`selectableFields`, `searchFields` and `embed.fields`.
+`selectableFields`, `searchFields` and `embed.fields`, and the columns of its table
+listing in `additionalPrinterColumns` (`name`, `type`, `jsonPath`, and optional `format`,
+`description` and `priority`).
 
 ```cue
 plugin: apis: "example.ext.grafana.app": kinds: Widget: {
