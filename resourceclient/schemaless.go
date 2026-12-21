@@ -17,7 +17,7 @@ var (
 )
 
 // SchemalessClient implements resource.SchemalessClient and works with any kind on an API server that
-// serves Kubernetes-shaped APIs, without being tied to a particular Schema (or GroupVersion).
+// serves Kubernetes-shaped APIs, without being tied to a particular kind or version.
 // It sends plain HTTP requests through an APIClient.
 type SchemalessClient struct {
 	api          APIClient

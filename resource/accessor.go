@@ -124,10 +124,7 @@ type specObject interface {
 // Accessor returns an Object for obj, which must be a pointer to an API object that
 // implements metav1.Object, like k8s.io/apimachinery/pkg/api/meta.Accessor.
 // Typed objects with GetSpec and SetSpec use those methods for spec access.
-// Status is read from fields or map keys. Other objects, such as
-// *unstructured.Unstructured, native Kubernetes types and the objects inside
-// UnstructuredWrapper and WrappedObject, are read through their Spec and Status
-// fields or map keys.
+// Other objects use their Spec and Status fields or unstructured map keys.
 func Accessor(obj any) (Object, error) {
 	if obj == nil {
 		return nil, fmt.Errorf("unable to read metadata from nil object")
@@ -139,12 +136,9 @@ func Accessor(obj any) (Object, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to read metadata from %T: %w", obj, err)
 	}
-	a := &accessor{Object: o, raw: obj, inner: obj}
-	if w, ok := obj.(interface{ UnwrapObject() runtime.Object }); ok && w.UnwrapObject() != nil {
-		a.inner = w.UnwrapObject()
-	}
-	a.spec, _ = a.inner.(specObject)
-	a.r = reflect.ValueOf(a.inner)
+	a := &accessor{Object: o, raw: obj}
+	a.spec, _ = obj.(specObject)
+	a.r = reflect.ValueOf(obj)
 	if a.r.Kind() == reflect.Pointer || a.r.Kind() == reflect.Interface {
 		a.r = a.r.Elem()
 	}
@@ -156,14 +150,13 @@ var _ Object = (*accessor)(nil)
 type accessor struct {
 	metav1.Object
 
-	raw   any           // the object passed to Accessor
-	inner any           // raw, or the object a wrapper holds
-	spec  specObject    // inner, if it has spec methods
-	r     reflect.Value // inner, dereferenced
+	raw  any           // the object passed to Accessor
+	spec specObject    // raw, if it has spec methods
+	r    reflect.Value // raw, dereferenced
 }
 
 func (m *accessor) asUnstructured() (*unstructured.Unstructured, bool) {
-	u, ok := m.inner.(*unstructured.Unstructured)
+	u, ok := m.raw.(*unstructured.Unstructured)
 	return u, ok && u != nil
 }
 
@@ -349,6 +342,9 @@ func (m *accessor) SetSpec(s any) (err error) {
 		return nil
 	}
 	if u, ok := m.asUnstructured(); ok {
+		if u.Object == nil {
+			u.Object = make(map[string]any)
+		}
 		u.Object["spec"] = s
 		return nil
 	}
@@ -356,27 +352,24 @@ func (m *accessor) SetSpec(s any) (err error) {
 }
 
 func (m *accessor) GetStatus() (any, error) {
-	if u, ok := m.inner.(*UntypedObject); ok {
+	if u, ok := m.raw.(*UntypedObject); ok {
 		if value, exists := u.Subresources[subresourceStatus]; exists {
 			return value, nil
 		}
 		return nil, fmt.Errorf("unable to read status")
 	}
-	value := m.statusContainer()
-	if value.Kind() == reflect.Map && value.Type().Key().Kind() == reflect.String {
-		key := reflect.ValueOf(subresourceStatus).Convert(value.Type().Key())
-		field := value.MapIndex(key)
-		if field.IsValid() && field.CanInterface() {
-			return field.Interface(), nil
+	if u, ok := m.asUnstructured(); ok {
+		if value, exists := u.Object[subresourceStatus]; exists {
+			return value, nil
 		}
-	} else if field := statusField(value); field.IsValid() && field.CanInterface() {
+	} else if field := statusField(m.r); field.IsValid() && field.CanInterface() {
 		return field.Interface(), nil
 	}
 	return nil, fmt.Errorf("unable to read status")
 }
 
 func (m *accessor) SetStatus(status any) error {
-	if u, ok := m.inner.(*UntypedObject); ok {
+	if u, ok := m.raw.(*UntypedObject); ok {
 		var raw jsonv1.RawMessage
 		switch value := status.(type) {
 		case jsonv1.RawMessage:
@@ -396,25 +389,16 @@ func (m *accessor) SetStatus(status any) error {
 		u.Subresources[subresourceStatus] = raw
 		return nil
 	}
-	container := m.statusContainer()
-	if container.Kind() == reflect.Map && container.Type().Key().Kind() == reflect.String {
-		value, err := statusValue(status, container.Type().Elem())
-		if err != nil {
-			return err
+	if u, ok := m.asUnstructured(); ok {
+		if u.Object == nil {
+			u.Object = make(map[string]any)
 		}
-		if container.IsNil() {
-			if !container.CanSet() {
-				return fmt.Errorf("unable to set status on nil map")
-			}
-			container.Set(reflect.MakeMap(container.Type()))
-		}
-		key := reflect.ValueOf(subresourceStatus).Convert(container.Type().Key())
-		container.SetMapIndex(key, value)
+		u.Object[subresourceStatus] = status
 		return nil
 	}
-	field := statusField(container)
+	field := statusField(m.r)
 	if !field.IsValid() || !field.CanSet() {
-		return fmt.Errorf("unable to set status on %T", m.inner)
+		return fmt.Errorf("unable to set status on %T", m.raw)
 	}
 	value, err := statusValue(status, field.Type())
 	if err != nil {
@@ -422,18 +406,6 @@ func (m *accessor) SetStatus(status any) error {
 	}
 	field.Set(value)
 	return nil
-}
-
-// statusContainer handles ordinary structs, unstructured maps and TypedObject's
-// separate catalog. The private catalog hook is not part of the object API.
-func (m *accessor) statusContainer() reflect.Value {
-	if u, ok := m.asUnstructured(); ok {
-		return reflect.ValueOf(&u.Object).Elem()
-	}
-	if c, ok := m.inner.(interface{ statusContainer() reflect.Value }); ok {
-		return c.statusContainer()
-	}
-	return m.r
 }
 
 func statusField(value reflect.Value) reflect.Value {

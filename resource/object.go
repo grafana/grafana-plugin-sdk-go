@@ -10,19 +10,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-// WireFormat enumerates values for possible message wire formats.
-// Constants with these values are in this package with a `WireFormat` prefix.
-type WireFormat int
-
-const (
-	// WireFormatUnknown is an unknown message wire format.
-	WireFormatUnknown WireFormat = iota
-	// WireFormatJSON is a JSON message wire format, which should be handle-able by the `json` package.
-	// (messages which _contain_ JSON, but are not parsable by the go json package should not be
-	// considered to be of the JSON wire format).
-	WireFormatJSON
-)
-
 // ListObject is a list of typed objects with list metadata.
 type ListObject interface {
 	runtime.Object

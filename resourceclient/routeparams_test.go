@@ -84,5 +84,5 @@ func TestRouteRequestPathParams(t *testing.T) {
 		PathParams: map[string]string{"file": "a b?.csv"},
 	})
 	require.NoError(t, err)
-	require.Equal(t, "/apis/group/version/namespaces/ns/"+testSchema.Resource()+"/w1/files/a%20b%3F.csv", got)
+	require.Equal(t, "/apis/group/version/namespaces/ns/"+testKind.Resource+"/w1/files/a%20b%3F.csv", got)
 }

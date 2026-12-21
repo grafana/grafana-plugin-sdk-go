@@ -27,7 +27,7 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
 
 It rewrites the app's own files: import paths, names that move to another package,
 `obj.GetStaticMetadata()` chains such as `.Name` and `.Identifier()`, a `meta := obj.GetStaticMetadata()`
-variable that is only read for its fields, `resource.WithScope` calls, and
+variable that is only read for its fields, and
 the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`), and the
 `resource.ClientGenerator` parameters and fields that only pass the value on to the app's own code
 and generated clients (they become `*resourceclient.ClientRegistry`), and the
@@ -275,10 +275,12 @@ annotation keys.
 
 | app-sdk | v3 |
 | --- | --- |
-| `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status, subresources and the Grafana annotation helpers. |
-| `kind.Codec(resource.KindEncodingJSON)`, `resource.KindEncodingYAML`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. `resource.Kind` has only its `Schema`. A plugin reads and writes no other encoding: YAML and the rest belong to Grafana's router. |
+| `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status and the Grafana annotation helpers. |
+| `kind.Codec(resource.KindEncodingJSON)`, `resource.KindEncodingYAML`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. A plugin reads and writes no other encoding: YAML and the rest belong to Grafana's router. |
 | `obj.GetStaticMetadata().Name` (`.Namespace`) | `obj.GetName()` (`GetNamespace()`). A variable `meta := obj.GetStaticMetadata()` that is only read for its fields becomes those fields' replacements, unless `obj` is used before the last read. |
-| `kind.Plural()`, `schema.Plural()` | `Resource()`: the lowercase resource name in the API path |
+| `resource.Schema`, `resource.SimpleSchema`, `resource.NewSimpleSchema` and schema options | Use the generated `WidgetKind()`. For a hand-written `resource.Kind` set `Group`, `Version`, `Kind`, `Resource`, `NewObject` and `NewList`. Each factory must return a fresh instance. Set `ClusterScoped: true` for cluster resources. |
+| `kind.Plural()`, `schema.Plural()` | `kind.Resource` holds the explicit resource name used in the API path. |
+| `resource.TypedObject` and object wrappers | Use generated types, `TypedSpecObject` or `TypedSpecStatusObject`. Pass the original object directly to `resource.Accessor`. |
 | `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` |
 | `obj.GetStaticMetadata().FullIdentifier()` | `resource.FullIdentifierOf(obj)` |
 | `obj.GetStaticMetadata().Kind` (`.Group`, `.Version`) | `obj.GroupVersionKind().Kind` on a generated kind, or `GetGroupVersionKind()` on the accessor |
@@ -375,8 +377,7 @@ the migration tool can make automatically.
   [Routes for every method](../plugin-manifest.md#routes-for-every-method)).
 - Remove `config.kinds`, including `grouping`. Go packages now follow
   `<goGenPath>/<shortGroup>/<version>`. Move imports of per-kind packages to
-  the group package. For Widget, use `WidgetSpec`, `WidgetKind()` and `WidgetSchema()`
-  in place of `Spec`, `Kind()` and `Schema()`. Remove obsolete generated files.
+  the group package. For Widget, use `WidgetSpec` and `WidgetKind()`. Remove obsolete generated files.
 - Remove `config.codegen.enableK8sPostProcessing`. Use `grafana-plugin-sdk write-openapi`
   to export the served schema. A kind version keeps its `additionalPrinterColumns`, which
   Grafana's API server uses when it lists objects as a table.

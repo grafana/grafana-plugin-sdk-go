@@ -46,7 +46,7 @@ var (
 	}
 
 	templateResourceObject, _         = template.ParseFS(templates, "resourceobject.tmpl")
-	templateSchema, _                 = template.ParseFS(templates, "schema.tmpl")
+	templateKind                      = template.Must(template.ParseFS(templates, "kind.tmpl"))
 	templateWrappedType, _            = template.ParseFS(templates, "wrappedtype.tmpl")
 	templateTSType, _                 = template.ParseFS(templates, "tstype.tmpl")
 	templateConstants, _              = template.ParseFS(templates, "constants.tmpl")
@@ -93,16 +93,16 @@ func WriteResourceTSType(metadata ResourceTSTemplateMetadata, out io.Writer) err
 	return templateTSType.Execute(out, metadata)
 }
 
-// SchemaMetadata is the metadata required by the Resource Schema template
-type SchemaMetadata struct {
+// KindMetadata is the metadata required by the resource.Kind template
+type KindMetadata struct {
 	Package string
 	Group   string
 	Version string
 	Kind    string
 	// Resource is the lowercase API resource name.
 	Resource         string
-	Namespaced       bool
-	SelectableFields []SchemaMetadataSelectableField
+	ClusterScoped    bool
+	SelectableFields []KindSelectableField
 	FuncPrefix       string
 }
 
@@ -136,7 +136,7 @@ type UnionVariantAccess struct {
 	ConstantValue string
 }
 
-type SchemaMetadataSelectableField struct {
+type KindSelectableField struct {
 	Field                string
 	Optional             bool
 	Type                 string
@@ -146,7 +146,7 @@ type SchemaMetadataSelectableField struct {
 	Union *UnionFieldAccess
 }
 
-func (SchemaMetadata) ToObjectPath(s string) string {
+func (KindMetadata) ToObjectPath(s string) string {
 	if len(s) > 0 && s[0] == '.' {
 		s = s[1:]
 	}
@@ -164,9 +164,9 @@ func (SchemaMetadata) ToObjectPath(s string) string {
 	return strings.Join(parts, ".")
 }
 
-// WriteSchema executes the Resource Schema template, and writes out the generated go code to out
-func WriteSchema(metadata SchemaMetadata, out io.Writer) error {
-	return templateSchema.Execute(out, metadata)
+// WriteKind executes the resource.Kind template, and writes out the generated go code to out
+func WriteKind(metadata KindMetadata, out io.Writer) error {
+	return templateKind.Execute(out, metadata)
 }
 
 // WrappedTypeMetadata is the metadata required by the wrappedtype go code template

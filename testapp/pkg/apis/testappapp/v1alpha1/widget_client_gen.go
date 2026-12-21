@@ -53,7 +53,7 @@ func (c *WidgetClient) Patch(ctx context.Context, identifier resource.Identifier
 func (c *WidgetClient) UpdateStatus(ctx context.Context, identifier resource.Identifier, newStatus WidgetStatus, opts resource.UpdateOptions) (*Widget, error) {
 	return c.client.Update(ctx, &Widget{
 		TypeMeta: metav1.TypeMeta{
-			Kind:       WidgetKind().Kind(),
+			Kind:       WidgetKind().Kind,
 			APIVersion: WidgetKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{

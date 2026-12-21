@@ -18,7 +18,7 @@ func TestGetSelectableFields(t *testing.T) {
 	tests := []struct {
 		name    string
 		kind    codegen.VersionedKind
-		want    []templates.SchemaMetadataSelectableField
+		want    []templates.KindSelectableField
 		wantErr bool
 	}{
 		{
@@ -27,7 +27,7 @@ func TestGetSelectableFields(t *testing.T) {
 				Schema:           ctx.CompileString(`{spec: {name: string}}`),
 				SelectableFields: []string{".spec.name"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{Field: ".spec.name", Optional: false, Type: "string", OptionalFieldsInPath: []string{}},
 			},
 		},
@@ -37,7 +37,7 @@ func TestGetSelectableFields(t *testing.T) {
 				Schema:           ctx.CompileString(`{spec: {name?: string}}`),
 				SelectableFields: []string{".spec.name"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{Field: ".spec.name", Optional: true, Type: "string", OptionalFieldsInPath: []string{"spec.name"}},
 			},
 		},
@@ -47,7 +47,7 @@ func TestGetSelectableFields(t *testing.T) {
 				Schema:           ctx.CompileString(`{spec: {routing: {type: "A", x: string} | {type: "B", y: string} | {type: "C", z: string}}}`),
 				SelectableFields: []string{".spec.routing.type"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.type", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -69,7 +69,7 @@ func TestGetSelectableFields(t *testing.T) {
 				Schema:           ctx.CompileString(`{spec: {routing?: {type: "A", x: string} | {type: "B", y: string} | {type: "C", z: string}}}`),
 				SelectableFields: []string{".spec.routing.x"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.x", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -95,7 +95,7 @@ func TestGetSelectableFields(t *testing.T) {
 				`),
 				SelectableFields: []string{".spec.routing.x"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.x", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -121,7 +121,7 @@ func TestGetSelectableFields(t *testing.T) {
 				`),
 				SelectableFields: []string{".spec.routing.type"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.type", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -143,7 +143,7 @@ func TestGetSelectableFields(t *testing.T) {
 				Schema:           ctx.CompileString(`{spec: {routing?: {type: "A", x: string} | {type: "B", x: string} | {type: "C", z: string}}}`),
 				SelectableFields: []string{".spec.routing.x"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.x", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -170,7 +170,7 @@ func TestGetSelectableFields(t *testing.T) {
 				`),
 				SelectableFields: []string{".spec.routing.x"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.x", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -191,7 +191,7 @@ func TestGetSelectableFields(t *testing.T) {
 				Schema:           ctx.CompileString(`{spec: {type: "A", spec: {name: string}} | {type: "B", spec: {name: string}}}`),
 				SelectableFields: []string{".spec.spec.name"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.spec.name", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -217,7 +217,7 @@ func TestGetSelectableFields(t *testing.T) {
 				`),
 				SelectableFields: []string{".spec.spec.name"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.spec.name", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -238,7 +238,7 @@ func TestGetSelectableFields(t *testing.T) {
 				Schema:           ctx.CompileString(`{spec: {routing?: {type: "A", x: string} | {type: "B", y: string} | null}}`),
 				SelectableFields: []string{".spec.routing.type"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.type", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -264,7 +264,7 @@ func TestGetSelectableFields(t *testing.T) {
 				`),
 				SelectableFields: []string{".spec.routing.x"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field: ".spec.routing.x", Optional: true, Type: "string",
 					OptionalFieldsInPath: []string{},
@@ -287,7 +287,7 @@ func TestGetSelectableFields(t *testing.T) {
 				`),
 				SelectableFields: []string{".spec.routing.x"},
 			},
-			want: []templates.SchemaMetadataSelectableField{
+			want: []templates.KindSelectableField{
 				{
 					Field:                ".spec.routing.x",
 					Optional:             false,
@@ -324,7 +324,7 @@ func TestGetSelectableFields(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := (&SchemaGenerator{}).getSelectableFields(&tt.kind)
+			got, err := (&KindGenerator{}).getSelectableFields(&tt.kind)
 			if tt.wantErr {
 				assert.Error(t, err)
 				return
@@ -417,55 +417,55 @@ func TestGetCUEValueKindString(t *testing.T) {
 	}
 }
 
-// TestSchemaTemplateSelectableFieldCast verifies that the schema template emits string(cast.Field)
+// TestKindTemplateSelectableFieldCast verifies that the schema template emits string(cast.Field)
 // rather than a bare cast.Field for selectable string fields, so that named wrapper types
 // (e.g. type MyType string) compile correctly.
-func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
-	base := templates.SchemaMetadata{
-		Package:    "v1",
-		Group:      "test.grafana.app",
-		Version:    "v1",
-		Kind:       "MyKind",
-		Resource:   "mykinds",
-		Namespaced: true,
+func TestKindTemplateSelectableFieldCast(t *testing.T) {
+	base := templates.KindMetadata{
+		Package:       "v1",
+		Group:         "test.grafana.app",
+		Version:       "v1",
+		Kind:          "MyKind",
+		Resource:      "mykinds",
+		ClusterScoped: false,
 	}
 
 	tests := []struct {
 		name     string
-		fields   []templates.SchemaMetadataSelectableField
+		fields   []templates.KindSelectableField
 		contains []string
 	}{
 		{
 			name: "required string field uses string() cast",
-			fields: []templates.SchemaMetadataSelectableField{
+			fields: []templates.KindSelectableField{
 				{Field: ".spec.name", Optional: false, Type: "string", OptionalFieldsInPath: []string{}},
 			},
 			contains: []string{`string(cast.Spec.Name)`},
 		},
 		{
 			name: "optional string field uses string() cast with dereference",
-			fields: []templates.SchemaMetadataSelectableField{
+			fields: []templates.KindSelectableField{
 				{Field: ".spec.name", Optional: true, Type: "string", OptionalFieldsInPath: []string{}},
 			},
 			contains: []string{`string(*cast.Spec.Name)`},
 		},
 		{
 			name: "required int field uses fmt.Sprintf",
-			fields: []templates.SchemaMetadataSelectableField{
+			fields: []templates.KindSelectableField{
 				{Field: ".spec.count", Optional: false, Type: "int", OptionalFieldsInPath: []string{}},
 			},
 			contains: []string{`fmt.Sprintf("%d", cast.Spec.Count)`},
 		},
 		{
 			name: "optional int field uses fmt.Sprintf with dereference",
-			fields: []templates.SchemaMetadataSelectableField{
+			fields: []templates.KindSelectableField{
 				{Field: ".spec.count", Optional: true, Type: "int", OptionalFieldsInPath: []string{}},
 			},
 			contains: []string{`fmt.Sprintf("%d", *cast.Spec.Count)`},
 		},
 		{
 			name: "optional field with nil guard emits nil check",
-			fields: []templates.SchemaMetadataSelectableField{
+			fields: []templates.KindSelectableField{
 				{Field: ".spec.nested.name", Optional: true, Type: "string", OptionalFieldsInPath: []string{"spec.nested"}},
 			},
 			contains: []string{
@@ -475,7 +475,7 @@ func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
 		},
 		{
 			name: "union case 1: discriminator returns constant per variant",
-			fields: []templates.SchemaMetadataSelectableField{{
+			fields: []templates.KindSelectableField{{
 				Field: ".spec.routing.type", Optional: true, Type: "string",
 				OptionalFieldsInPath: []string{},
 				Union: &templates.UnionFieldAccess{
@@ -500,7 +500,7 @@ func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
 		},
 		{
 			name: "union case 2: field in single variant — pointer check + access",
-			fields: []templates.SchemaMetadataSelectableField{{
+			fields: []templates.KindSelectableField{{
 				Field: ".spec.routing.x", Optional: true, Type: "string",
 				OptionalFieldsInPath: []string{},
 				Union: &templates.UnionFieldAccess{
@@ -519,7 +519,7 @@ func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
 		},
 		{
 			name: "union case 3: field in multiple variants — try each",
-			fields: []templates.SchemaMetadataSelectableField{{
+			fields: []templates.KindSelectableField{{
 				Field: ".spec.routing.x", Optional: true, Type: "string",
 				OptionalFieldsInPath: []string{},
 				Union: &templates.UnionFieldAccess{
@@ -541,7 +541,7 @@ func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
 		},
 		{
 			name: "union case 2: optional int field in variant uses fmt.Sprintf and deref",
-			fields: []templates.SchemaMetadataSelectableField{{
+			fields: []templates.KindSelectableField{{
 				Field: ".spec.routing.count", Optional: true, Type: "int",
 				OptionalFieldsInPath: []string{},
 				Union: &templates.UnionFieldAccess{
@@ -560,7 +560,7 @@ func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
 		},
 		{
 			name: "union case 1: required union skips outer nil check",
-			fields: []templates.SchemaMetadataSelectableField{{
+			fields: []templates.KindSelectableField{{
 				Field: ".spec.routing.type", Optional: true, Type: "string",
 				OptionalFieldsInPath: []string{},
 				Union: &templates.UnionFieldAccess{
@@ -584,7 +584,7 @@ func TestSchemaTemplateSelectableFieldCast(t *testing.T) {
 			meta.SelectableFields = tt.fields
 
 			var buf bytes.Buffer
-			err := templates.WriteSchema(meta, &buf)
+			err := templates.WriteKind(meta, &buf)
 			require.NoError(t, err)
 
 			output := buf.String()

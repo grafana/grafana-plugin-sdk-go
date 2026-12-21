@@ -21,9 +21,7 @@ func TestObjectWithSecureValuesRoundTrip(t *testing.T) {
 	}{
 		{"typed spec", func() ObjectWithSecureValues { return &TypedSpecObject[map[string]any]{} }},
 		{"typed status", func() ObjectWithSecureValues { return &TypedSpecStatusObject[map[string]any, map[string]any]{} }},
-		{"typed catalog", func() ObjectWithSecureValues { return &TypedObject[map[string]any, struct{}]{} }},
 		{"untyped", func() ObjectWithSecureValues { return &UntypedObject{} }},
-		{"wrapped", func() ObjectWithSecureValues { return NewWrappedObject(&TypedSpecObject[map[string]any]{}) }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			obj := tt.newObject()

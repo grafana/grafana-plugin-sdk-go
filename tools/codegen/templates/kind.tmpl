@@ -11,14 +11,21 @@ import (
     "fmt"{{end}}
     {{end}}
 
-    "github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{if gt $sfl 0}}
-    "k8s.io/apimachinery/pkg/runtime"{{end}}
+    "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+    "k8s.io/apimachinery/pkg/runtime"
 )
 {{$root:=.}}
-// schema is unexported to prevent accidental overwrites
-var (
-    schema{{.Kind}} = resource.NewSimpleSchema("{{.Group}}", "{{.Version}}", New{{.Kind}}(), &{{.Kind}}List{}, resource.WithKind("{{.Kind}}"),
-        resource.WithResource("{{.Resource}}"), resource.WithNamespaced({{.Namespaced}}) {{if gt $sfl 0}}, resource.WithSelectableFields([]resource.SelectableField{ {{ range .SelectableFields }}resource.SelectableField{
+// {{.FuncPrefix}}Kind describes {{.Kind}} in {{.Group}}/{{.Version}}.
+func {{.FuncPrefix}}Kind() resource.Kind {
+ return resource.Kind{
+  Group: "{{.Group}}",
+  Version: "{{.Version}}",
+  Kind: "{{.Kind}}",
+  Resource: "{{.Resource}}",
+  ClusterScoped: {{.ClusterScoped}},
+  NewObject: func() runtime.Object { return New{{.Kind}}() },
+  NewList: func() resource.ListObject { return &{{.Kind}}List{} },
+  {{if gt $sfl 0}}SelectableFields: []resource.SelectableField{ {{ range .SelectableFields }}{
             FieldSelector: "{{.Field}}",
             FieldValueFunc: func(o runtime.Object) (string, error) {
                 cast, ok := o.(*{{$root.Kind}})
@@ -54,21 +61,6 @@ var (
                 return fmt.Sprintf("%v", cast.{{$root.ToObjectPath .Field}}), nil{{ end }}{{ end }}{{ end }}
             },
         },
-        {{ end }} }){{ end }})
-    kind{{.Kind}} = resource.Kind{
-        Schema: schema{{.Kind}},
-    }
-)
-
-// Kind returns a resource.Kind for this Schema
-func {{.FuncPrefix}}Kind() resource.Kind {
-    return kind{{.Kind}}
+        {{ end }} },{{ end }}
+ }
 }
-
-// Schema returns a resource.SimpleSchema representation of {{.Kind}}
-func {{.FuncPrefix}}Schema() *resource.SimpleSchema {
-    return schema{{.Kind}}
-}
-
-// Interface compliance checks
-var _ resource.Schema = kind{{.Kind}}

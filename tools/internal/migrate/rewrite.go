@@ -300,13 +300,6 @@ func (r *fileRewriter) collect(n ast.Node) []edit {
 		}
 		// A rule for a chain that ends in a call, such as obj.GetStaticMetadata().Identifier(),
 		// replaces the call.
-		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 1 {
-			if e, ok := r.rewriteScope(call); ok {
-				edits = append(edits, e)
-				r.uses++
-				return false
-			}
-		}
 		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 0 {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 				if e, ok, isCall := r.rewriteChain(sel); ok && isCall {
@@ -368,7 +361,7 @@ func (r *fileRewriter) collect(n ast.Node) []edit {
 }
 
 // renameMember renames a field or method of a source SDK type that v3 keeps under another
-// name, such as Schema.Plural, which is Resource in v3: a move rule for "<path>.<Type>.<Member>"
+// name. It uses a move rule for "<path>.<Type>.<Member>"
 // whose To is a plain name.
 func (r *fileRewriter) renameMember(x *ast.SelectorExpr) (edit, bool) {
 	if _, ok := r.info.Selections[x]; !ok {
@@ -381,54 +374,6 @@ func (r *fileRewriter) renameMember(x *ast.SelectorExpr) (edit, bool) {
 		}
 	}
 	return edit{}, false
-}
-
-// rewriteScope replaces resource.WithScope(resource.NamespacedScope) or ClusterScope with
-// resource.WithNamespaced(true) or false, keeping the file's name for the package.
-func (r *fileRewriter) rewriteScope(call *ast.CallExpr) (edit, bool) {
-	fun, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || r.qualifiedName(fun) != appSDKPath+"/resource.WithScope" {
-		return edit{}, false
-	}
-	arg, ok := call.Args[0].(*ast.SelectorExpr)
-	if !ok {
-		return edit{}, false
-	}
-	var namespaced string
-	switch r.qualifiedName(arg) {
-	case appSDKPath + "/resource.NamespacedScope":
-		namespaced = "true"
-	case appSDKPath + "/resource.ClusterScope":
-		namespaced = "false"
-	default:
-		return edit{}, false
-	}
-	id := fun.X.(*ast.Ident) // qualifiedName checked it
-	pn := r.info.Uses[id].(*types.PkgName)
-	qual := id.Name
-	if name, ok := r.qualifiers[pn]; ok {
-		qual = name
-	}
-	if to, ok := r.split[pn]; ok {
-		qual = r.ensureImport(to)
-		if is := r.importOf(pn); is != nil {
-			is.refs -= 2 // the function and its argument
-		}
-	}
-	return edit{r.offset(call.Pos()), r.offset(call.End()), qual + ".WithNamespaced(" + namespaced + ")"}, true
-}
-
-// qualifiedName returns the import path and name of a package-qualified identifier, or "".
-func (r *fileRewriter) qualifiedName(x *ast.SelectorExpr) string {
-	id, ok := x.X.(*ast.Ident)
-	if !ok {
-		return ""
-	}
-	pn, ok := r.info.Uses[id].(*types.PkgName)
-	if !ok {
-		return ""
-	}
-	return pn.Imported().Path() + "." + x.Sel.Name
 }
 
 // stays reports whether a rule says the name sel, from package pn, does not move with its

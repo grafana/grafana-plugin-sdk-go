@@ -23,11 +23,11 @@ func TestGeneratedGroupResource(t *testing.T) {
 func TestWidgetPresetScope(t *testing.T) {
 	preset := testappv1.WidgetPresetKind()
 	require.Equal(t, schema.GroupResource{Group: "testapp-app", Resource: "widgetpresets"}, preset.GroupResource())
-	require.False(t, preset.Namespaced())
-	require.True(t, testappv1.WidgetKind().Namespaced())
+	require.True(t, preset.ClusterScoped)
+	require.False(t, testappv1.WidgetKind().ClusterScoped)
 
 	for _, group := range manifestdata.PluginManifest().APIs {
-		if group.Group == preset.Group() {
+		if group.Group == preset.Group {
 			kind := group.Kinds["WidgetPreset"]
 			require.NotNil(t, kind.ClusterScoped)
 			require.True(t, kind.ClusterScoped.UserReadable)
@@ -35,4 +35,15 @@ func TestWidgetPresetScope(t *testing.T) {
 		}
 	}
 	t.Fatal("missing testapp-app group")
+}
+
+func TestGeneratedKindFactories(t *testing.T) {
+	k := testappv1.WidgetKind()
+	obj := k.NewObject()
+	require.IsType(t, &testappv1.Widget{}, obj)
+	require.NotSame(t, obj, k.NewObject())
+	require.Equal(t, testappv1.NewWidget(), obj)
+	list := k.NewList()
+	require.IsType(t, &testappv1.WidgetList{}, list)
+	require.NotSame(t, list, k.NewList())
 }

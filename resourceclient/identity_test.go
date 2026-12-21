@@ -22,7 +22,7 @@ func TestItemCallsNeedNameAndScope(t *testing.T) {
 	namespaced, err := NewClient(api, testKind, DefaultClientConfig())
 	require.NoError(t, err)
 	clusterKind := testKind
-	clusterKind.Schema = resource.NewSimpleSchema("group", "version", &resource.TypedSpecObject[testSpec]{}, &resource.TypedList[*resource.TypedSpecObject[testSpec]]{}, resource.WithKind("test"), resource.WithNamespaced(false))
+	clusterKind.ClusterScoped = true
 	cluster, err := NewClient(api, clusterKind, DefaultClientConfig())
 	require.NoError(t, err)
 
@@ -111,4 +111,23 @@ func TestRequestsRejectDotSegmentsBeforeSending(t *testing.T) {
 	schemaless := NewSchemalessClient(api, DefaultClientConfig())
 	require.ErrorContains(t, schemaless.Delete(t.Context(), resource.FullIdentifier{Group: "..", Version: "v1", Namespace: "ns", Resource: "things", Name: "a"}, resource.DeleteOptions{}), "dot segments")
 	require.Zero(t, sent.n.Load())
+}
+
+func TestClientRequiresExplicitKind(t *testing.T) {
+	api, err := NewHTTPAPIClient("http://example.invalid", &http.Client{})
+	require.NoError(t, err)
+	for name, clear := range map[string]func(*resource.Kind){
+		"resource":       func(k *resource.Kind) { k.Resource = "" },
+		"version":        func(k *resource.Kind) { k.Version = "" },
+		"kind":           func(k *resource.Kind) { k.Kind = "" },
+		"object factory": func(k *resource.Kind) { k.NewObject = nil },
+		"list factory":   func(k *resource.Kind) { k.NewList = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			k := testKind
+			clear(&k)
+			_, err := NewClient(api, k, DefaultClientConfig())
+			require.Error(t, err)
+		})
+	}
 }

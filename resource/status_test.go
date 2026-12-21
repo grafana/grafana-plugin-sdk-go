@@ -10,12 +10,8 @@ import (
 )
 
 func TestAccessorStatusContainers(t *testing.T) {
-	type catalog struct {
-		State string `json:"status"`
-	}
 	for name, obj := range map[string]any{
-		"catalog":      &resource.TypedObject[any, catalog]{},
-		"map catalog":  &resource.TypedObject[any, map[string]string]{},
+		"typed":        &resource.TypedSpecStatusObject[any, string]{},
 		"unstructured": &unstructured.Unstructured{},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -28,12 +24,12 @@ func TestAccessorStatusContainers(t *testing.T) {
 		})
 	}
 	t.Run("wrong type", func(t *testing.T) {
-		obj := &resource.TypedObject[any, catalog]{}
+		obj := &resource.TypedSpecStatusObject[any, string]{}
 		accessor, err := resource.Accessor(obj)
 		require.NoError(t, err)
 		require.Error(t, accessor.SetStatus(42))
 		require.Error(t, accessor.SetStatus(nil))
-		require.Empty(t, obj.Subresources.State)
+		require.Empty(t, obj.Status)
 	})
 	t.Run("missing status", func(t *testing.T) {
 		accessor, err := resource.Accessor(&resource.TypedSpecObject[any]{})

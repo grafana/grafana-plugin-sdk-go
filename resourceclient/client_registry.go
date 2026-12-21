@@ -29,8 +29,8 @@ type ClientRegistry struct {
 }
 
 // ClientFor returns a Client for the kind.
-func (c *ClientRegistry) ClientFor(sch resource.Kind) (resource.Client, error) {
-	return newClient(c.api, sch, c.clientConfig, &c.metrics)
+func (c *ClientRegistry) ClientFor(kind resource.Kind) (resource.Client, error) {
+	return newClient(c.api, kind, c.clientConfig, &c.metrics)
 }
 
 // GetCustomRouteClient returns a client for the custom routes of the provided GroupVersion, which are

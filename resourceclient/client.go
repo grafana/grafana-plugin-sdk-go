@@ -19,11 +19,11 @@ var _ resource.Client = &Client{}
 
 // Client is an implementation of resource.Client for an API server that serves Kubernetes-shaped APIs,
 // such as Grafana's /apis. It sends plain HTTP requests through an APIClient.
-// A Client is specific to the Schema it was created with.
+// A Client is specific to one kind.
 // Create Clients with ClientRegistry.ClientFor or NewClient.
 type Client struct {
 	client *groupVersionClient
-	schema resource.Schema
+	kind   resource.Kind
 	config ClientConfig
 }
 
@@ -50,23 +50,29 @@ func newClient(api APIClient, kind resource.Kind, config ClientConfig, metrics *
 	if api == nil {
 		return nil, errNoAPIClient
 	}
+	if kind.Version == "" || kind.Kind == "" || kind.Resource == "" {
+		return nil, errors.New("resource client requires an explicit version, kind and resource")
+	}
+	if kind.NewObject == nil || kind.NewList == nil {
+		return nil, fmt.Errorf("kind %q requires NewObject and NewList", kind.Kind)
+	}
 	if metrics == nil {
 		shared := newClientMetrics(config)
 		metrics = &shared
 	}
 	return &Client{
-		client: metrics.client(api, kind.Group(), kind.Version(), config),
-		schema: kind,
+		client: metrics.client(api, kind.Group, kind.Version, config),
+		kind:   kind,
 		config: config,
 	}, nil
 }
 
 // List lists resources in the provided namespace.
-// For cluster-scoped resources (schema.Namespaced() is false), `namespace` must be resource.NamespaceAll
+// For cluster-scoped resources (ClusterScoped is true), `namespace` must be resource.NamespaceAll
 func (c *Client) List(ctx context.Context, namespace string, options resource.ListOptions) (
 	resource.ListObject, error,
 ) {
-	into := c.schema.ZeroListValue()
+	into := c.kind.NewList()
 	err := c.ListInto(ctx, namespace, options, into)
 	if err != nil {
 		return nil, err
@@ -78,21 +84,21 @@ func (c *Client) List(ctx context.Context, namespace string, options resource.Li
 func (c *Client) ListInto(ctx context.Context, namespace string, options resource.ListOptions,
 	into resource.ListObject,
 ) error {
-	if !c.schema.Namespaced() && namespace != resource.NamespaceAll {
+	if c.kind.ClusterScoped && namespace != resource.NamespaceAll {
 		return fmt.Errorf("cannot list cluster-scoped %s in namespace %q, must be NamespaceAll (%q)",
-			c.schema.Kind(), namespace, resource.NamespaceAll)
+			c.kind.Kind, namespace, resource.NamespaceAll)
 	}
-	return c.client.list(ctx, namespace, c.schema.Resource(), into, options,
+	return c.client.list(ctx, namespace, c.kind.Resource, into, options,
 		func(raw []byte) (runtime.Object, error) {
-			into := c.schema.ZeroValue()
+			into := c.kind.NewObject()
 			err := resource.ReadJSON(bytes.NewReader(raw), into)
 			return into, err
 		})
 }
 
-// Get gets a resource of the client's internal Schema-derived kind, with the provided identifier
+// Get gets a resource of the client's kind, with the provided identifier
 func (c *Client) Get(ctx context.Context, identifier resource.Identifier) (runtime.Object, error) {
-	into := c.schema.ZeroValue()
+	into := c.kind.NewObject()
 	err := c.GetInto(ctx, identifier, into)
 	if err != nil {
 		return nil, err
@@ -100,7 +106,7 @@ func (c *Client) Get(ctx context.Context, identifier resource.Identifier) (runti
 	return into, nil
 }
 
-// GetInto gets a resource of the client's internal Schema-derived kind, with the provided identifier,
+// GetInto gets a resource of the client's kind, with the provided identifier,
 // and marshals it into `into`
 func (c *Client) GetInto(ctx context.Context, identifier resource.Identifier, into runtime.Object) error {
 	if into == nil {
@@ -109,14 +115,14 @@ func (c *Client) GetInto(ctx context.Context, identifier resource.Identifier, in
 	if err := c.checkScope(identifier.Namespace); err != nil {
 		return err
 	}
-	return c.client.get(ctx, identifier, c.schema.Resource(), into)
+	return c.client.get(ctx, identifier, c.kind.Resource, into)
 }
 
 // Create creates a new resource, and returns the resulting created resource
 func (c *Client) Create(
 	ctx context.Context, id resource.Identifier, obj runtime.Object, opts resource.CreateOptions,
 ) (runtime.Object, error) {
-	into := c.schema.ZeroValue()
+	into := c.kind.NewObject()
 	if err := c.CreateInto(ctx, id, obj, opts, into); err != nil {
 		return nil, err
 	}
@@ -140,7 +146,7 @@ func (c *Client) CreateInto(
 		return err
 	}
 
-	return c.client.create(ctx, c.schema.Resource(), obj, into, opts)
+	return c.client.create(ctx, c.kind.Resource, obj, into, opts)
 }
 
 // Update updates the provided resource, and returns the updated resource from the API server
@@ -150,7 +156,7 @@ func (c *Client) Update(ctx context.Context, identifier resource.Identifier, obj
 	if obj == nil {
 		return nil, errors.New("obj cannot be nil")
 	}
-	into := c.schema.ZeroValue()
+	into := c.kind.NewObject()
 	err := c.UpdateInto(ctx, identifier, obj, options, into)
 	if err != nil {
 		return nil, err
@@ -182,7 +188,7 @@ func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier,
 	if options.ResourceVersion != "" {
 		m.SetResourceVersion(options.ResourceVersion)
 	} else if m.GetResourceVersion() == "" {
-		existingMd, err := c.client.getMetadata(ctx, identifier, c.schema.Resource())
+		existingMd, err := c.client.getMetadata(ctx, identifier, c.kind.Resource)
 		if err != nil {
 			return err
 		}
@@ -190,16 +196,16 @@ func (c *Client) UpdateInto(ctx context.Context, identifier resource.Identifier,
 	}
 
 	if options.Subresource != "" {
-		return c.client.updateSubresource(ctx, c.schema.Resource(), options.Subresource, obj, into, options)
+		return c.client.updateSubresource(ctx, c.kind.Resource, options.Subresource, obj, into, options)
 	}
-	return c.client.update(ctx, c.schema.Resource(), obj, into, options)
+	return c.client.update(ctx, c.kind.Resource, obj, into, options)
 }
 
 // Patch performs a JSON Patch on the provided resource, and returns the updated object
 func (c *Client) Patch(ctx context.Context, identifier resource.Identifier, patch resource.PatchRequest,
 	options resource.PatchOptions,
 ) (runtime.Object, error) {
-	into := c.schema.ZeroValue()
+	into := c.kind.NewObject()
 	err := c.PatchInto(ctx, identifier, patch, options, into)
 	if err != nil {
 		return nil, err
@@ -214,7 +220,7 @@ func (c *Client) PatchInto(ctx context.Context, identifier resource.Identifier, 
 	if err := c.checkScope(identifier.Namespace); err != nil {
 		return err
 	}
-	return c.client.patch(ctx, identifier, c.schema.Resource(), patch, into, options)
+	return c.client.patch(ctx, identifier, c.kind.Resource, patch, into, options)
 }
 
 // Delete deletes the specified resource
@@ -222,7 +228,7 @@ func (c *Client) Delete(ctx context.Context, identifier resource.Identifier, opt
 	if err := c.checkScope(identifier.Namespace); err != nil {
 		return err
 	}
-	return c.client.delete(ctx, identifier, c.schema.Resource(), options)
+	return c.client.delete(ctx, identifier, c.kind.Resource, options)
 }
 
 // SubresourceRequest makes a request to an arbitrary subresource of the object identified by identifier.
@@ -237,30 +243,30 @@ func (c *Client) SubresourceRequest(ctx context.Context, identifier resource.Ide
 	if opts.Verb == "" {
 		return nil, errors.New("request Verb is required")
 	}
-	return c.client.customRouteRequest(ctx, identifier.Namespace, c.schema.Resource(), identifier.Name, opts)
+	return c.client.customRouteRequest(ctx, identifier.Namespace, c.kind.Resource, identifier.Name, opts)
 }
 
-// checkScope returns an error unless namespace fits the scope of the client's schema: a namespaced
+// checkScope returns an error unless namespace fits the scope of the client's kind: a namespaced
 // kind needs a namespace, and a cluster-scoped kind takes none. Without the check, a namespaced
 // kind's request with no namespace would go to the cluster-wide path, across every namespace.
 func (c *Client) checkScope(namespace string) error {
 	switch {
-	case c.schema.Namespaced() && strings.TrimSpace(namespace) == "":
-		return fmt.Errorf("a namespace is required for %s, which is namespaced", c.schema.Kind())
-	case !c.schema.Namespaced() && namespace != resource.NamespaceAll:
-		return fmt.Errorf("cannot use namespace %q for %s, which is cluster-scoped", namespace, c.schema.Kind())
+	case !c.kind.ClusterScoped && strings.TrimSpace(namespace) == "":
+		return fmt.Errorf("a namespace is required for %s, which is namespaced", c.kind.Kind)
+	case c.kind.ClusterScoped && namespace != resource.NamespaceAll:
+		return fmt.Errorf("cannot use namespace %q for %s, which is cluster-scoped", namespace, c.kind.Kind)
 	}
 	return nil
 }
 
-// fullIdentifier returns id with the group, version and kind of the client's schema.
+// fullIdentifier returns id with the group, version and kind of the client's kind.
 func (c *Client) fullIdentifier(id resource.Identifier) resource.FullIdentifier {
 	return resource.FullIdentifier{
 		Namespace: id.Namespace,
 		Name:      id.Name,
-		Group:     c.schema.Group(),
-		Version:   c.schema.Version(),
-		Kind:      c.schema.Kind(),
+		Group:     c.kind.Group,
+		Version:   c.kind.Version,
+		Kind:      c.kind.Kind,
 	}
 }
 
