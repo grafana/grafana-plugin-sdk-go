@@ -7,13 +7,14 @@ pluginManifestDefinitionAPI: {
 	groupOverride: "app.grafana.app"
 	versions: v1alpha1: {
 		codegen: ts: enabled: false
-		kinds: [pluginManifest, groupDefinition]
+	}
+	kinds: {
+		PluginManifest: {clusterScoped: {}, versions: v1alpha1: pluginManifest}
+		GroupDefinition: {clusterScoped: {}, versions: v1alpha1: groupDefinition}
 	}
 }
 
 pluginManifest: {
-	kind:       "PluginManifest"
-	namespaced: false
 	codegen: ts: enabled: false
 	schema: {
 		spec: {
@@ -67,14 +68,8 @@ pluginManifest: {
 		// These grants apply across all versions; version is not part of access policy.
 		#RoleKind: {group: string, kind: string, verbs?: [...string], permissionSet?: string}
 
-		// Each group is an independently versioned GroupDefinition document.
-		#API: {
-			apiVersion: string
-			kind:       "GroupDefinition"
-			metadata?: {[string]: _}
-			spec: {[string]: _}
-			status?: {[string]: _}
-		}
+		// The PluginManifest version determines the schema of every API group.
+		#API: {groupDefinition.schema.spec}
 
 		#Runnable: {
 			// The runnables target identifier

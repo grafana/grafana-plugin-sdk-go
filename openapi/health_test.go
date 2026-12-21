@@ -23,16 +23,20 @@ func healthKind(t *testing.T, kind, resource, scope string) sdkapp.ResolvedKind 
 		"Features": map[string]any{"type": "object", "properties": map[string]any{"rulerApiEnabled": map[string]any{"type": "boolean"}}},
 	}, "HealthCheckDetails")
 	require.NoError(t, err)
+	var cluster *sdkapp.ClusterScopedKind
+	if scope == "Cluster" {
+		cluster = &sdkapp.ClusterScopedKind{}
+	}
 	return sdkapp.ResolvedKind{
 		Kind:   kind,
-		Plural: kind + "s", Resource: resource, Namespaced: scope != "Cluster",
+		Plural: kind + "s", Resource: resource, ClusterScoped: cluster,
 		Schema: s, Health: &sdkapp.ManifestVersionKindHealth{Details: details},
 	}
 }
 
 func setTestKind(m *sdkapp.GroupDefinition, k sdkapp.ResolvedKind) {
+	k.Versions = map[string]sdkapp.VersionedKindDefinition{m.Versions[0].Name: k.VersionedKindDefinition}
 	m.Kinds = map[string]sdkapp.KindDefinition{k.Kind: k.KindDefinition}
-	m.Versions[0].Kinds = map[string]sdkapp.ManifestVersionKind{k.Kind: k.ManifestVersionKind}
 }
 
 func TestTypedKindHealth(t *testing.T) {
@@ -75,8 +79,8 @@ func TestDataSourceSettingsContract(t *testing.T) {
 	m := settingsManifest(t)
 	datasource := healthKind(t, "DataSource", "datasources", "Namespaced")
 	datasource.Query = &sdkapp.ManifestVersionKindQuery{}
+	datasource.Versions = map[string]sdkapp.VersionedKindDefinition{m.Versions[0].Name: datasource.VersionedKindDefinition}
 	m.Kinds[datasource.Kind] = datasource.KindDefinition
-	m.Versions[0].Kinds[datasource.Kind] = datasource.ManifestVersionKind
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	root := "/apis/example-app/v1/namespaces/{namespace}/datasources"

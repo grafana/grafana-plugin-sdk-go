@@ -10,7 +10,6 @@ import (
 	"go/format"
 	"maps"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -22,6 +21,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
+	grouputil "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/admission"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
@@ -57,7 +57,7 @@ func (*ManifestGenerator) JennyName() string {
 // Generate creates the manifest go file for the provided app manifest
 // nolint:dupl
 func (m *ManifestGenerator) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
-	manifestData, err := buildManifestData(appManifest, m.IncludeSchemas)
+	manifestData, err := BuildGroupDefinition(appManifest, m.IncludeSchemas)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (*ManifestGoGenerator) JennyName() string {
 }
 
 func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
-	manifestData, err := buildManifestData(appManifest, g.IncludeSchemas)
+	manifestData, err := BuildGroupDefinition(appManifest, g.IncludeSchemas)
 	if err != nil {
 		return nil, err
 	}
@@ -181,28 +181,21 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 	return files, nil
 }
 
+// BuildGroupDefinition builds and validates the group used by standalone and plugin manifests.
+//
 //nolint:revive,gocognit,funlen,gocyclo
-func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.GroupDefinition, error) {
+func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.GroupDefinition, error) {
 	manifest := sdkapp.GroupDefinition{
 		Group:            m.Properties().FullGroup,
-		Versions:         make([]sdkapp.ManifestVersion, 0),
+		Versions:         make([]sdkapp.VersionDefinition, 0),
 		PreferredVersion: m.Properties().PreferredVersion,
 	}
 
-	rules := m.Properties().Conversions
 	manifest.Kinds = map[string]sdkapp.KindDefinition{}
-	if m.Properties().Embed != nil {
-		manifest.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(m.Properties().Embed))
-		for resource, embed := range m.Properties().Embed {
-			manifest.Embed[resource] = sdkapp.ManifestResourceEmbed{ReembedVersion: embed.ReembedVersion}
-		}
-	}
-
 	for _, version := range m.Versions() {
-		ver := sdkapp.ManifestVersion{
+		ver := sdkapp.VersionDefinition{
 			Name:   version.Name(),
 			Served: version.Properties().Served,
-			Kinds:  make(map[string]sdkapp.ManifestVersionKind, len(version.Kinds())),
 		}
 		kindRouteSchemas := newRouteSchemaSet()
 		for _, kind := range version.Kinds() {
@@ -211,14 +204,9 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 				return nil, err
 			}
 
-			if _, ok := ver.Kinds[mvkind.Kind]; ok {
-				return nil, fmt.Errorf("duplicate kind %s in version %s", mvkind.Kind, ver.Name)
+			if err := grouputil.AddVersion(manifest.Kinds, ver.Name, mvkind); err != nil {
+				return nil, err
 			}
-			ver.Kinds[mvkind.Kind] = mvkind.ManifestVersionKind
-			if prev, ok := manifest.Kinds[mvkind.Kind]; ok && !reflect.DeepEqual(prev, mvkind.KindDefinition) {
-				return nil, fmt.Errorf("kind %s shared properties differ in version %s", mvkind.Kind, ver.Name)
-			}
-			manifest.Kinds[mvkind.Kind] = mvkind.KindDefinition
 		}
 		// routes
 		routes := &codegen.ScopedRoutes{}
@@ -281,28 +269,33 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(m.Properties().VersionRewrites)) {
-		manifest.Versions = append(manifest.Versions, sdkapp.ManifestVersion{Name: name, Rewrite: m.Properties().VersionRewrites[name]})
+		manifest.Versions = append(manifest.Versions, sdkapp.VersionDefinition{Name: name, Rewrite: m.Properties().VersionRewrites[name]})
 	}
-	slices.SortFunc(manifest.Versions, func(a, b sdkapp.ManifestVersion) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(manifest.Versions, func(a, b sdkapp.VersionDefinition) int { return strings.Compare(a.Name, b.Name) })
 
-	for name, h := range m.Properties().Hooks {
+	for name, capabilities := range m.Properties().Capabilities {
+		d, ok := manifest.Kinds[name]
+		if !ok {
+			return nil, fmt.Errorf("unknown capability kind %s/%s", manifest.Group, name)
+		}
+		d.Capabilities = capabilities
+		manifest.Kinds[name] = d
+	}
+
+	hooks := m.Properties().Hooks
+	for _, name := range slices.Sorted(maps.Keys(hooks)) {
 		d, ok := manifest.Kinds[name]
 		if !ok {
 			return nil, fmt.Errorf("unknown hook kind %s/%s", manifest.Group, name)
 		}
-		if d.Hooks.Mutation != nil || len(d.Hooks.Validation) > 0 {
-			return nil, fmt.Errorf("%s: use either kind admission operations or plugin.hooks", name)
+		h := hooks[name]
+		if h.Mutation != nil || len(h.Validation) > 0 {
+			if d.Hooks.Mutation != nil || len(d.Hooks.Validation) > 0 {
+				return nil, fmt.Errorf("%s: use either kind admission operations or group-level kind hooks", name)
+			}
+			d.Hooks.Mutation, d.Hooks.Validation = h.Mutation, h.Validation
 		}
-		d.Hooks = h
-		manifest.Kinds[name] = d
-	}
-	for _, name := range slices.Sorted(maps.Keys(rules)) {
-		conversions := rules[name]
-		d, ok := manifest.Kinds[name]
-		if !ok {
-			return nil, fmt.Errorf("unknown source kind %s/%s", manifest.Group, name)
-		}
-		d.Hooks.Conversions = conversions
+		d.Hooks.Conversions = h.Conversions
 		manifest.Kinds[name] = d
 	}
 	if _, err := admission.New(manifest, nil); err != nil {
@@ -318,33 +311,6 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 	return &manifest, sdkroutes.Validate(&manifest, sdkroutes.Options{})
 }
 
-// joinKindNames joins a sorted list of kind plural names into a
-// human-readable English string with correct punctuation:
-//
-//	[]              -> ""
-//	["As"]          -> "As"
-//	["As", "Bs"]    -> "As and Bs"
-//	["As","Bs","Cs"] -> "As, Bs, and Cs"
-func manifestKindSearch(search codegen.KindSearch) *sdkapp.ManifestVersionKindSearch {
-	if search.Endpoint && search.Trash && !search.Hybrid && !search.Global {
-		return nil
-	}
-	out := &sdkapp.ManifestVersionKindSearch{}
-	if !search.Endpoint {
-		out.Endpoint = &search.Endpoint
-	}
-	if !search.Trash {
-		out.Trash = &search.Trash
-	}
-	if search.Hybrid {
-		out.Hybrid = &search.Hybrid
-	}
-	if search.Global {
-		out.Global = &search.Global
-	}
-	return out
-}
-
 // manifestKindEmbed translates a kind's embed configuration into the manifest.
 func manifestKindEmbed(embed *codegen.KindEmbed) *sdkapp.ManifestVersionKindEmbed {
 	if embed == nil {
@@ -355,38 +321,6 @@ func manifestKindEmbed(embed *codegen.KindEmbed) *sdkapp.ManifestVersionKindEmbe
 		fields[i] = sdkapp.ManifestVersionKindEmbedField{Name: field.Name, Path: field.Path}
 	}
 	return &sdkapp.ManifestVersionKindEmbed{Fields: fields}
-}
-
-func manifestKindExtensions(extensions *codegen.KindExtensions) *sdkapp.ManifestVersionKindExtensions {
-	if extensions == nil {
-		return nil
-	}
-	provisioning := manifestKindProvisioning(extensions.Provisioning)
-	ui := manifestKindUI(extensions.UI)
-	if provisioning == nil && ui == nil {
-		return nil
-	}
-	return &sdkapp.ManifestVersionKindExtensions{Provisioning: provisioning, UI: ui}
-}
-
-func manifestKindUI(ui *codegen.KindUI) *sdkapp.ManifestVersionKindUI {
-	if ui == nil || *ui == (codegen.KindUI{}) {
-		return nil
-	}
-	return &sdkapp.ManifestVersionKindUI{
-		Icon:        ui.Icon,
-		Route:       ui.Route,
-		CreateRoute: ui.CreateRoute,
-		Label:       ui.Label,
-		LabelPlural: ui.LabelPlural,
-	}
-}
-
-func manifestKindProvisioning(provisioning *codegen.KindProvisioning) *sdkapp.ManifestVersionKindProvisioning {
-	if provisioning == nil || provisioning.Enabled {
-		return nil
-	}
-	return &sdkapp.ManifestVersionKindProvisioning{Enabled: &provisioning.Enabled}
 }
 
 type simpleOpenAPIDoc[T any] struct {
@@ -405,7 +339,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 	}
 	mver := sdkapp.ResolvedKind{
 		Kind:   vk.Kind,
-		Plural: vk.PluralName, Resource: kindResource(vk), Namespaced: vk.Scope != "Cluster", UserReadable: vk.UserReadable,
+		Plural: vk.PluralName, Resource: kindResource(vk), ClusterScoped: vk.ClusterScoped,
 		SecureValues: vk.SecureValues,
 	}
 	if vk.Query != nil {
@@ -420,12 +354,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		folderScoped := vk.FolderScoped
 		mver.FolderScoped = &folderScoped
 	}
-	if vk.ListKeys != nil && !*vk.ListKeys {
-		mver.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
-	}
-	mver.Search = manifestKindSearch(vk.Search)
 	mver.Embed = manifestKindEmbed(vk.Embed)
-	mver.Extensions = manifestKindExtensions(vk.Extensions)
 	if len(vk.Mutation.Operations) > 0 {
 		operations, err := sanitizeAdmissionOperations(vk.Mutation.Operations)
 		if err != nil {

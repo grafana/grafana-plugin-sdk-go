@@ -54,19 +54,20 @@ plugin instance configuration. Its `schema.spec` contains the configuration fiel
 directly, without an extra `jsonData` wrapper:
 
 ```cue
-settings: {
-    kind: "Settings"
+plugin: apis: "example-app": kinds: Settings: {
     pluralName: "Settings"
     resource: "app"
-    namespaced: true
-    schema: spec: {
-        endpoint: string
-        retries?: int & >=0
+    versions: v1: {
+        health: endpoint: true
+        schema: spec: {
+            endpoint: string
+            retries?: int & >=0
+        }
     }
 }
 ```
 
-Include this kind in the manifest version's `kinds`. The generated OpenAPI uses
+Declare `v1` in the group’s `versions` map. The generated OpenAPI uses
 Grafana's app-settings contract at
 `/apis/<group>/<version>/namespaces/{namespace}/app/instance`: GET, PUT, PATCH and
 DELETE, plus `/health` and `/resources`. It exposes no collection, editable name,

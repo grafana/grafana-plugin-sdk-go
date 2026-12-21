@@ -14,14 +14,18 @@ var conversionPlugin = `plugin: {
  id: "sample-app"
  server: false
  apis: {
-  "one.ext.grafana.app": {
-   v1: kinds: [{kind: "Widget", schema: spec: title: string}]
-   v2: kinds: [{kind: "Widget", schema: spec: displayName: string}]
+  "one.ext.grafana.app": kinds: Widget: versions: {
+   v1: {kind: "Widget", schema: spec: title: string}
+   v2: {kind: "Widget", schema: spec: displayName: string}
+  }
+  "one.ext.grafana.app": versions: {
+   v1: {}
+   v2: {}
    v3: rewrite: v2
   }
   ` + settingsAPICue("sample-app") + `
  }
- conversions: "one.ext.grafana.app": Widget: source: v1: target: v2: {
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: v1: target: v2: {
   description: "Rename title"
   engine: "risor"
   script: """
@@ -29,7 +33,7 @@ var conversionPlugin = `plugin: {
    {...object, spec: {...rest, displayName: title}}
    """
  }
- conversions: "one.ext.grafana.app": Widget: source: v2: target: v1: {
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: v2: target: v1: {
   engine: "risor"
   script: """
    const {displayName, ...rest} = object.spec;
@@ -47,7 +51,12 @@ func TestPluginConversions(t *testing.T) {
 	require.Less(t, bytes.Index(raw, []byte(`"versions":`)), bytes.Index(raw, []byte(`"conversions":`)))
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, manifest.APIs[0].Kinds["Widget"].Hooks.Conversions, 2)
+	widget := manifest.APIs[0].Kinds["Widget"]
+	require.Len(t, widget.Versions, 2)
+	require.NotNil(t, widget.Versions["v1"].Schema)
+	require.NotNil(t, widget.Versions["v2"].Schema)
+	require.NotContains(t, widget.Versions, "v3")
+	require.Len(t, widget.Hooks.Conversions, 2)
 	rule := manifest.APIs[0].Kinds["Widget"].Hooks.Conversions[0]
 	require.Contains(t, manifest.APIs[0].Kinds, "Widget")
 	require.Equal(t, "v1", rule.Source)
@@ -61,8 +70,8 @@ func TestPluginConversions(t *testing.T) {
 }
 
 func TestGenerationRequiresConversionPaths(t *testing.T) {
-	withoutRules, _, _ := strings.Cut(conversionPlugin, " conversions:")
-	forwardOnly, _, _ := strings.Cut(conversionPlugin, ` conversions: "one.ext.grafana.app": Widget: source: v2:`)
+	withoutRules, _, _ := strings.Cut(conversionPlugin, ` apis: "one.ext.grafana.app": kinds:`)
+	forwardOnly, _, _ := strings.Cut(conversionPlugin, ` apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: v2:`)
 	for _, tc := range []struct{ name, source, missing string }{
 		{"no rules", withoutRules + "}", "Widget v1 to v2, Widget v2 to v1"},
 		{"missing reverse", forwardOnly + "}", "Widget v2 to v1"},
@@ -83,13 +92,13 @@ func TestGenerationRequiresConversionPaths(t *testing.T) {
 
 func TestInvalidPluginConversions(t *testing.T) {
 	for _, tc := range []struct{ name, old, newValue, want string }{
-		{"group", `conversions: "one.ext.grafana.app"`, `conversions: "other.ext.grafana.app"`, "unknown source"},
-		{"kind", "Widget: source: v1: target", "Missing: source: v1: target", "unknown source"},
-		{"alias source", "Widget: source: v1: target", "Widget: source: v3: target", "unknown source"},
+		{"old path", `apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions:`, `conversions: "one.ext.grafana.app": Widget:`, "move plugin.conversions"},
+		{"kind", "Widget: hooks: conversions: source: v1: target", "Missing: hooks: conversions: source: v1: target", "unknown hook kind"},
+		{"alias source", "source: v1: target", "source: v3: target", "unknown source"},
 		{"alias target", "target: v2:", "target: v3:", "concrete target"},
 		{"unknown target", "target: v2:", "target: v9:", "concrete target"},
 		{"self", "target: v2:", "target: v1:", "invalid conversion"},
-		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "plugin.conversions"},
+		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "hooks.conversions"},
 		{"noop with script", `"risor"`, `"noop"`, "forbids script"},
 		{"plugin with script", `"risor"`, `"plugin"`, "script"},
 		{"engine", `"risor"`, `"other"`, "unsupported engine"},
@@ -106,8 +115,8 @@ func TestInvalidPluginConversions(t *testing.T) {
 }
 
 func TestPluginConversionDefault(t *testing.T) {
-	source := strings.Split(conversionPlugin, " conversions:")[0] + `
- conversions: "one.ext.grafana.app": Widget: {
+	source := strings.Split(conversionPlugin, ` apis: "one.ext.grafana.app": kinds:`)[0] + `
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: {
   default: {engine: "plugin", description: "Other versions"}
   source: v1: target: v2: engine: "plugin"
  }
@@ -133,7 +142,7 @@ func TestPluginConversionDefault(t *testing.T) {
 }
 
 func TestSharedKindProperties(t *testing.T) {
-	for _, field := range []string{`pluralName: "Things"`, `resource: "things"`, `namespaced: false`, `folderScoped: false`, `fixedNames: ["current"]`, `validation: operations: ["CREATE"]`} {
+	for _, field := range []string{`pluralName: "Things"`, `resource: "things"`, `clusterScoped: {}`, `folderScoped: false`, `fixedNames: ["current"]`, `validation: operations: ["CREATE"]`} {
 		t.Run(field, func(t *testing.T) {
 			source := strings.Replace(conversionPlugin, `kind: "Widget",`, `kind: "Widget", `+field+",", 1)
 			_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
@@ -143,9 +152,32 @@ func TestSharedKindProperties(t *testing.T) {
 }
 
 func TestEmptyConversionVersionsAreNotADefault(t *testing.T) {
-	source := strings.Replace(strings.Split(conversionPlugin, " conversions:")[0], "server: false", "server: true", 1) + `
- conversions: "one.ext.grafana.app": Widget: source: "": target: "": engine: "plugin"
+	source := strings.Replace(strings.Split(conversionPlugin, ` apis: "one.ext.grafana.app": kinds:`)[0], "server: false", "server: true", 1) + `
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: "": target: "": engine: "plugin"
 }`
 	_, err := pluginParser(t, source).PluginManifestParser().Parse()
 	require.ErrorContains(t, err, "empty version")
+}
+
+func TestGroupKindProperties(t *testing.T) {
+	const shared = `
+plugin: apis: "one.ext.grafana.app": kinds: Widget: {
+	pluralName: "Gadgets"
+	clusterScoped: userReadable: true
+	fixedNames: ["example"]
+}`
+	source := conversionPlugin + shared
+	apis, err := pluginParser(t, source).PluginManifestParser().Parse()
+	require.NoError(t, err)
+	for _, version := range apis[0].Versions() {
+		widget := version.Kinds()[0]
+		require.Equal(t, "Gadgets", widget.PluralName)
+		require.Equal(t, "gadgets", widget.Resource)
+		require.NotNil(t, widget.ClusterScoped)
+		require.True(t, widget.ClusterScoped.UserReadable)
+		require.Equal(t, []string{"example"}, widget.FixedNames)
+	}
+	conflict := strings.Replace(source, `kind: "Widget"`, `kind: "Widget", clusterScoped: userReadable: false`, 1)
+	_, err = pluginParser(t, conflict).PluginManifestParser().Parse()
+	require.ErrorContains(t, err, "userReadable")
 }

@@ -19,9 +19,10 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}
-	spec := pluginv1alpha1.Spec{
-		Id: m.ID, Server: m.Server, Apis: make([]pluginv1alpha1.API, 0, len(m.APIs)),
+	spec := manifestSpecV1Alpha1[groupv1alpha1.Spec]{
+		APIs: make([]groupv1alpha1.Spec, 0, len(m.APIs)),
 	}
+	spec.Id, spec.Server = m.ID, m.Server
 	if m.Title != "" {
 		spec.Title = new(m.Title)
 	}
@@ -69,35 +70,25 @@ func WritePluginManifest(m sdkapp.PluginManifest, w io.Writer) error {
 			if apiSpec.Versions[i].Openapi != nil {
 				manifestutil.RestoreOperationExtensions(apiSpec.Versions[i].Openapi.Paths, version.OpenAPI.Paths)
 			}
-			for j, kind := range version.Kinds {
+			for name, def := range api.Kinds {
+				kind := def.Versions[version.Name]
 				if len(kind.Routes) > 0 {
 					paths, err := manifestutil.PathsToMap(kind.Routes)
 					if err != nil {
-						return fmt.Errorf("group %q version %q kind %q routes: %w", api.Group, version.Name, j, err)
+						return fmt.Errorf("group %q version %q kind %q routes: %w", api.Group, version.Name, name, err)
 					}
-					k := apiSpec.Versions[i].Kinds[j]
+					k := apiSpec.Kinds[name].Versions[version.Name]
 					k.Routes = paths
-					apiSpec.Versions[i].Kinds[j] = k
+					apiSpec.Kinds[name].Versions[version.Name] = k
 				}
 			}
 		}
-		raw, err := json.Marshal(apiSpec)
-		if err != nil {
-			return err
-		}
-		var fields map[string]any
-		if err := json.Unmarshal(raw, &fields, manifestutil.JSONNumbers); err != nil {
-			return err
-		}
-		spec.Apis = append(spec.Apis, pluginv1alpha1.API{
-			ApiVersion: groupv1alpha1.GroupVersion.String(), Kind: "GroupDefinition",
-			Metadata: map[string]any{"name": api.Group}, Spec: fields,
-		})
+		spec.APIs = append(spec.APIs, *apiSpec)
 	}
 	raw, err := json.Marshal(struct {
-		APIVersion string              `json:"apiVersion"`
-		Kind       string              `json:"kind"`
-		Spec       pluginv1alpha1.Spec `json:"spec"`
+		APIVersion string                                   `json:"apiVersion"`
+		Kind       string                                   `json:"kind"`
+		Spec       manifestSpecV1Alpha1[groupv1alpha1.Spec] `json:"spec"`
 	}{pluginv1alpha1.GroupVersion.String(), "PluginManifest", spec}, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return err

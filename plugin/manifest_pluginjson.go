@@ -78,13 +78,12 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 	if err != nil {
 		return sdkapp.GroupDefinition{}, err
 	}
-	version := sdkapp.ManifestVersion{
-		Name: "v0alpha1", Served: true,
-		Kinds: map[string]sdkapp.ManifestVersionKind{"Settings": {Schema: schema,
-			Search:       &sdkapp.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
-			Health:       &sdkapp.ManifestVersionKindHealth{Endpoint: new(true)},
-			SecureValues: []sdkapp.ManifestVersionKindSecureValue{{Key: "*"}},
-		}},
+	version := sdkapp.VersionDefinition{Name: "v0alpha1", Served: true}
+	defs := settingsDefinitions()
+	defs["Settings"].Versions[version.Name] = sdkapp.VersionedKindDefinition{
+		Schema:       schema,
+		Health:       &sdkapp.ManifestVersionKindHealth{Endpoint: new(true)},
+		SecureValues: []sdkapp.ManifestVersionKindSecureValue{{Key: "*"}},
 	}
 
 	version.OpenAPI.Paths, err = legacyAppRoutes(legacy, paths)
@@ -92,7 +91,7 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 		return sdkapp.GroupDefinition{}, err
 	}
 	return sdkapp.GroupDefinition{
-		Group: legacy.ID, Kinds: settingsDefinitions(), PreferredVersion: version.Name, Versions: []sdkapp.ManifestVersion{version},
+		Group: legacy.ID, Kinds: defs, PreferredVersion: version.Name, Versions: []sdkapp.VersionDefinition{version},
 	}, nil
 }
 
@@ -118,5 +117,5 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkapp.PluginManifest, e
 }
 
 func settingsDefinitions() map[string]sdkapp.KindDefinition {
-	return map[string]sdkapp.KindDefinition{"Settings": {Plural: "Settings", Resource: "app", Namespaced: true, FolderScoped: new(false), FixedNames: []string{"instance"}}}
+	return map[string]sdkapp.KindDefinition{"Settings": {Capabilities: sdkapp.KindCapabilities{Search: &sdkapp.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)}}, Versions: map[string]sdkapp.VersionedKindDefinition{"v0alpha1": {}}, Plural: "Settings", Resource: "app", FolderScoped: new(false), FixedNames: []string{"instance"}}}
 }

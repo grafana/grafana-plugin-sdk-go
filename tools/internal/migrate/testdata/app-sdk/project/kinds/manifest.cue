@@ -3,6 +3,7 @@ package kinds
 manifest: {
 	appName:       "project-app"
 	groupOverride: "project.ext.grafana.app"
+	embed: widgets: reembedVersion: 2
 	versions: {
 		"v1": v1
 	}
@@ -26,7 +27,10 @@ v1: {
 
 widgetv1: {
 	kind:  "Widget"
-	scope: "Namespaced"
+	scope: "Cluster"
+	userReadable: true
+	search: trash: false
+	embed: fields: [{name: "name", path: "spec.name"}]
 	schema: {
 		spec: {
 			// name is a field of the schema, not a route name.

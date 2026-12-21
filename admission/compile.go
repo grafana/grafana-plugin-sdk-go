@@ -48,14 +48,12 @@ func New(group app.GroupDefinition, backend pluginproto.AdmissionServiceServer) 
 		pluginproto.AdmissionReviewRequest_OPERATION_UPDATE: app.AdmissionOperationUpdate,
 		pluginproto.AdmissionReviewRequest_OPERATION_DELETE: app.AdmissionOperationDelete,
 	}
-	for _, v := range group.Versions {
-		for name := range v.Kinds {
+	for name, kind := range group.Kinds {
+		for version := range kind.Versions {
 			for op, operation := range operations {
-				r.plans[key{name, v.Name, op}] = plan{operation: operation}
+				r.plans[key{name, version, op}] = plan{operation: operation}
 			}
 		}
-	}
-	for name, kind := range group.Kinds {
 		if m := kind.Hooks.Mutation; m != nil {
 			if err := r.add(name, *m, -1); err != nil {
 				return nil, fmt.Errorf("admission %s mutation: %w", name, err)

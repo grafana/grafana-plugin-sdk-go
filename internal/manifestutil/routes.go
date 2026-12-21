@@ -11,13 +11,15 @@ import (
 
 // NormalizeRoutes folds native kind routes into OpenAPI. Explicit OpenAPI paths
 // override a kind declaration of the same path; unrelated kind routes are retained.
-func NormalizeRoutes(version *sdkapp.ManifestVersion, definitions map[string]sdkapp.KindDefinition) {
+func NormalizeRoutes(version *sdkapp.VersionDefinition, definitions map[string]sdkapp.KindDefinition) {
 	paths := maps.Clone(version.OpenAPI.Paths)
-	for i := range version.Kinds {
-		kind := version.Kinds[i]
-		def := definitions[i]
+	for _, def := range definitions {
+		kind := def.Versions[version.Name]
+		if len(kind.Routes) == 0 {
+			continue
+		}
 		prefix := "/" + def.Resource + "/{name}/"
-		if def.Namespaced {
+		if def.ClusterScoped == nil {
 			prefix = "/namespaces/{namespace}" + prefix
 		}
 		for path, props := range kind.Routes {
@@ -30,7 +32,7 @@ func NormalizeRoutes(version *sdkapp.ManifestVersion, definitions map[string]sdk
 			}
 		}
 		kind.Routes = nil
-		version.Kinds[i] = kind
+		def.Versions[version.Name] = kind
 	}
 	version.OpenAPI.Paths = paths
 }

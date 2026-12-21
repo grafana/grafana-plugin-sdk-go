@@ -196,7 +196,7 @@ clients until that work is ported.
 
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a
-list of validation rules in `plugin.hooks`, or use `app.AdmissionHook` on
+list of validation rules in `plugin.apis.<group>.kinds.<Kind>.hooks`, or use `app.AdmissionHook` on
 `app.KindDefinition.Hooks`. Prefer Risor for local validation and mutation. Use `engine: "plugin"` for a backend callback.
 
 A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
@@ -349,7 +349,7 @@ in this list except the last two, and the migration check reports each one it fi
 - Remove `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
   `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
   `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.
-- A kind declares `namespaced: true` or `false`, not `scope: "Namespaced"` or `"Cluster"`.
+- Omit scope for namespaced kinds. Set `clusterScoped: {}` for cluster-wide kinds.
 - A route operation names itself with `operationId`, not `name`.
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
   the old layout.
@@ -433,14 +433,21 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 
 ## API definitions and legacy manifests
 
-Both `GroupDefinition.Kinds` and `ManifestVersion.Kinds` use kind names as keys.
+Use `app.VersionDefinition` for each entry in `GroupDefinition.Versions`.
+Store routes in `app.VersionDefinition.OpenAPI`. Key `GroupDefinition.Kinds` by kind
+name and `KindDefinition.Versions` by version. For example, the schema at
+`plugin.apis.<group>.kinds.Widget.versions.v1` in CUE becomes
+`group.Kinds["Widget"].Versions["v1"].Schema` in Go.
 Put plural, resource, scope, user readability, admission, fixed names, naming strategy
 and conversions in `app.KindDefinition`. Use `group.ResolveKinds(version)` to read
-them alongside each version's schema and capabilities. In CUE, share these values
-using a common declaration across versions. Regenerate the JSON and Go manifests.
+them alongside each version's schema and field mappings. Move storage, search
+endpoint settings, provisioning and UI to `KindDefinition.Capabilities`.
+Move each resource's `reembedVersion` to `Capabilities.Embed`. Keep
+`SelectableFields`, `SearchFields` and `Embed.Fields` on each version. In CUE, set shared properties
+under `plugin.apis.<group>.kinds.<Kind>` and declare versions under `versions`. Regenerate the JSON and Go manifests.
 
 `app.ManifestData` becomes `app.GroupDefinition` in v3. A versioned PluginManifest contains one
-`GroupDefinition` (`app.grafana.app/v1alpha1`) per API group. Regenerate code and load the
+inline GroupDefinition spec per API group. Regenerate code and load the
 whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
 Code that read one group from `LocalManifest().ManifestData` finds it in `PluginManifest().APIs`
 by `Group`. The settings group, named by the plugin ID, comes first, so do not pick a group by index.
@@ -457,7 +464,7 @@ Role route lists are also unsupported. Declare the route's `authz` requirement a
 matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
 
 Remove the kind-level `conversion` flag. For `true`, declare
-`plugin: conversions: "my-app": Widget: default: engine: "plugin"` once for
+`plugin: apis: "my-app": kinds: Widget: hooks: conversions: default: engine: "plugin"` once for
 the group and kind. Register the handler on `RunOpts.Handlers.Conversion`.
 A [Risor rule](../specs/router-conversions.md) can handle an individual
 version pair locally. Generation requires a path in both directions between
@@ -479,15 +486,15 @@ Operator URLs, webhook deployment paths, and `dryRunKinds` are not part of nativ
 GroupDefinition. Remove `operator` and `operatorURL` from CUE; configure admission
 and conversion through `RunOpts.Handlers`. Legacy imports omit operator metadata.
 
-Kinds use `namespaced: true` (the CUE default) or `namespaced: false` instead of
-string `scope` declarations. Generated native JSON requires the boolean explicitly.
+Omit `scope` for namespaced kinds. For cluster-scoped kinds, set `clusterScoped: {}`
+and move `userReadable` inside that object. In Go, use `&app.ClusterScopedKind{}`.
 Legacy AppManifest imports and exports translate the string scope automatically.
 
 GroupDefinition no longer carries `AppName` or `AppDisplayName`; use the enclosing
 PluginManifest’s ID and name. Plugin IDs must end in `-app` or `-datasource`.
 Legacy export fills its app names from the supplied plugin properties.
 
-Version routes now live only in `ManifestVersion.OpenAPI`: paths in `.Paths` and
+Version routes now live only in `VersionDefinition.OpenAPI`: paths in `.Paths` and
 reusable schemas in `.Components.Schemas`. CUE still supports `routes.namespaced`
 and `routes.cluster`; generation expands them into version-relative OpenAPI paths.
 Native JSON rejects version `routes`. Legacy AppManifest import translates it.

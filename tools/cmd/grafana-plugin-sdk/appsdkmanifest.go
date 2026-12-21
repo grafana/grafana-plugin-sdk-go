@@ -98,7 +98,7 @@ func onlySettings(pluginID string, api sdkapp.GroupDefinition) bool {
 	found := false
 	for _, version := range api.Versions {
 		for _, kind := range api.ResolveKinds(version) {
-			if kind.Kind != sdkapp.SettingsKind || kind.Resource != "app" || !kind.Namespaced || len(kind.Routes) != 0 {
+			if kind.Kind != sdkapp.SettingsKind || kind.Resource != "app" || kind.ClusterScoped != nil || len(kind.Routes) != 0 {
 				return false
 			}
 			found = true

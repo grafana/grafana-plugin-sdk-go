@@ -323,22 +323,22 @@ SchemaWithOperatorState: Schema & {
 // #KindSearch controls which search endpoints are served for a kind.
 #KindSearch: {
 	// endpoint controls whether the kind serves the /search endpoint.
-	endpoint: bool | *true
+	endpoint?: bool
 	// trash controls whether the kind serves the /trash endpoint,
 	// which lists deleted resources of the kind.
-	trash: bool | *true
+	trash?: bool
 	// hybrid controls whether the kind serves the /search/hybrid endpoint,
 	// which combines lexical and semantic search.
 	//
 	// Defaults off, unlike the two above: serving it requires embeddings for the
 	// kind, which cost money to generate and must also be enabled on the server.
-	hybrid: bool | *false
+	hybrid?: bool
 	// global controls whether the kind is included in the namespace-wide search index,
 	// which searches across all included kinds at once.
 	//
 	// Defaults off: before opting in, check how the kind's documents are authorized,
 	// since they are returned next to documents of other kinds.
-	global: bool | *false
+	global?: bool
 }
 
 // #HealthCheck configures backend health check support
@@ -356,19 +356,10 @@ SchemaWithOperatorState: Schema & {
 	endpoint: bool | *true
 }
 
-// #KindExtensions declares how other Grafana features treat a kind.
-// TODO: allow untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app", next to the typed ones.
-#KindExtensions: {
-	// provisioning declares whether provisioning (Git Sync) manages this kind.
-	provisioning?: #KindProvisioning
-	// ui declares how user interfaces display this kind.
-	ui?: #KindUI
-}
-
 // #KindProvisioning declares whether provisioning (Git Sync) manages a kind.
 #KindProvisioning: {
 	// enabled declares whether provisioning manages resources of this kind.
-	enabled: bool | *true
+	enabled?: bool
 }
 
 // #KindUI declares how user interfaces display a kind.
@@ -418,15 +409,12 @@ Kind: S={
 	// manifestGroup is a group shortname used for package naming in codegen
 	// TODO: remove this when all jenny pipelines use the manifest, or keep around for convenience?
 	manifestGroup: string
-	// namespaced determines whether resources belong to a namespace.
-	namespaced: bool | *true
-	// Use namespaced instead of the old string scope.
+	// Omit clusterScoped for a namespaced kind.
+	clusterScoped?: #ClusterScopedKind
 	scope?: _|_
-	// userReadable controls whether end users can read cluster-scoped resources of this kind.
-	// Only meaningful when namespaced is false. Service identities are always allowed full access via normal authorization.
-	userReadable: bool | *false
-	// folderScoped controls whether resources of this kind are scoped to folders.
-	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
+	namespaced?: _|_
+	userReadable?: _|_
+	// Only meaningful for namespaced kinds; for cluster-scoped kinds the field is ignored.
 	// Defaults to true (folder-scoped).
 	folderScoped: bool | *true
 	// validation determines whether there is code-based validation for this kind.
@@ -494,8 +482,6 @@ Kind: S={
 	additionalPrinterColumns?: [...#AdditionalPrinterColumns]
 	// searchFields is a list of fields exposed for search indexing and querying
 	searchFields?: [...#SearchField]
-	// listKeys controls whether generic list-keys endpoints are served for this kind.
-	listKeys: bool | *true
 	// fixedNames are names of objects of this kind that are never stored: the app
 	// answers requests for them itself. A route at exactly <plural>/<name>, declared
 	// at the version level, is allowed for each; it would otherwise be rejected for
@@ -532,14 +518,8 @@ Kind: S={
 		query?: null // Conflicts with #QueryData when present on other kinds.
 	}
 
-	// search controls which search endpoints are served for this kind.
-	// /search and /trash are served unless the kind opts out here; /search/hybrid
-	// is not served and the kind is not in the global index unless the kind opts in.
-	search: #KindSearch
 	// embed defines the embedding document independently of search fields.
 	embed?: #KindEmbed
-	// extensions declares how other Grafana features, such as provisioning, treat this kind.
-	extensions?: #KindExtensions
 	// routes is a map of path patterns to custom routes that will be exposed as subresources for this kind.
 	// entries here should not conflict with subresources (like spec and status) in the schema for the kind.
 	routes?: #CustomRouteCapability
@@ -549,8 +529,6 @@ Kind: S={
 
 Version: S={
 	name: string
-	// Marks this version as the API group's preferred version. At most one may be true.
-	preferred?: bool
 	// importOpenAPIFile optionally names a saved OpenAPI 3.0 document relative to the CUE source directory.
 	// Its routes and schemas are included in manifests only; OpenAPI takes precedence over CUE.
 	importOpenAPIFile?: string & !=""
@@ -613,14 +591,51 @@ Version: S={
 	}
 }
 
+#ConversionRules: {
+	default?: close({
+		engine:       string
+		description?: string
+	})
+	source?: [string]: close({
+		target: struct.MinFields(1) & {
+			[string]: close({
+				description?: string
+				engine:       string
+				script?:      string & !=""
+			})
+		}
+	})
+}
+
+#KindHooks: {
+	mutation?: #AdmissionHook
+	validation?: [...#AdmissionHook]
+	conversions?: #ConversionRules
+}
+
+#ClusterScopedKind: {
+	userReadable: bool | *false
+}
+
 Manifest: S={
+	// Group-wide properties constrain the matching kind in every version.
+	kinds: [string]: close({
+		pluralName?:    string
+		resource?:      string
+		clusterScoped?: #ClusterScopedKind
+		folderScoped?:  bool
+		fixedNames?: [...string]
+		namingStrategy?: #NamingStrategy
+		hooks?: #KindHooks
+		capabilities?: close({
+			storage?: close({listKeys?: bool})
+			search?: #KindSearch
+			embed?: #ResourceEmbed
+			provisioning?: #KindProvisioning
+			ui?: #KindUI
+		})
+	})
 	appName: =~"^([a-z][a-z0-9-]*[a-z0-9])$"
-	// embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
-	// Each resource has one re-embedding version shared by all of its API versions.
-	// Custom embedding builders omit their entry and define their content version in Go.
-	embed?: {
-		[string]: #ResourceEmbed
-	}
 	// appDisplayName is the display name of the app. Unlike the appName, it can contain any printable characters and will be shown in the UI.
 	appDisplayName: string | *S.appName
 	group:          strings.ToLower(strings.Replace(S.appName, "-", "", -1))
@@ -629,6 +644,14 @@ Manifest: S={
 			name:          V
 			group:         S.fullGroup
 			manifestGroup: S.group
+			kinds: [...{
+				kind: string
+				if S.kinds[kind] != _|_ {
+					for key, value in S.kinds[kind] if key != "hooks" && key != "capabilities" {
+						(key): value
+					}
+				}
+			}]
 		} & Version
 	}
 	_allVersions: [for key, _ in S.versions {key}]
@@ -653,22 +676,11 @@ Manifest: S={
 	// fullGroup is used as the API group name in the GVK.
 	// It is computed from information in the plugin trait, using plugin.id unless groupName is specified.
 	// The length of the computed group + the length of the name (plus 1) cannot exceed 63 characters.
-	// This length restriction is checked via _computedGroupKind
 	fullGroup: _computedGroups[0] & =~"^([a-z][a-z0-9-.]{0,61}[a-z0-9])$"
-
-	_computedGroupKinds: [
-		for x in S.kinds {
-			let computed = S.machineName+"."+group & =~"^([a-z][a-z0-9-.]{0,63}[a-z0-9])$"
-			if computed =~ "^([a-z][a-z0-9-.]{0,63}[a-z0-9])$" {
-				computed
-			}
-		},
-	]
-
 }
 
 // PluginManifest is the authoring model. The generator adds the versioned wire
-// envelope and replaces each CUE API declaration with a GroupDefinition document.
+// envelope and replaces each CUE API declaration with an inline GroupDefinition spec.
 PluginManifest: close({
 	id:           string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & =~"-(app|datasource)$" & strings.MaxRunes(253)
 	title?:       string
@@ -677,27 +689,14 @@ PluginManifest: close({
 	server:       bool
 	// Process settings are compiled into Go at build time.
 	config?: {[string]: _}
-	apis: {[string]: _}
-	hooks?: [string]: [string]: close({
-		mutation?: #AdmissionHook
-		validation?: [...#AdmissionHook]
-	})
-	// Group and kind select the default and the direct version pairs.
-	conversions?: [string]: [string]: close({
-		default?: close({
-			engine:       string
-			description?: string
-		})
-		source?: [string]: close({
-			target: struct.MinFields(1) & {
-				[string]: close({
-					description?: string
-					engine:       string
-					script?:      string & !=""
-				})
-			}
-		})
-	})
+	apis: [string]: {
+		versions: {...}
+		kinds?: [string]: {
+			versions: [string]: {...}
+			...
+		}
+		...
+	}
 	runnable?: [...close({
 		target:       string
 		description?: string

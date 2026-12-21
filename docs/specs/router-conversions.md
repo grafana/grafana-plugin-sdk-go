@@ -12,7 +12,7 @@ pairs to the backend. For example, rename a Widget field locally for one
 direction and use the backend for the reverse direction.
 
 ```cue
-plugin: conversions: "one.ext.grafana.app": Widget: {
+plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: {
     default: engine: "plugin"
     source: v1: target: v2: {
         description: "Rename title"
@@ -32,7 +32,7 @@ and versions that omit the kind do not participate. For a direction that
 only changes the version, use `noop` without a script.
 
 ```cue
-plugin: conversions: "one.ext.grafana.app": Widget: {
+plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: {
     source: v1: target: v2: engine: "noop"
     source: v2: target: v1: engine: "noop"
 }
@@ -43,9 +43,9 @@ override a plugin default or form part of a chain. A chain containing Risor
 still has the script engine’s numeric limits.
 
 Run `grafana-plugin-sdk generate` to validate and emit the rules. In
-`plugin.api.json`, each GroupDefinition lists `spec.kinds` after `versions`.
-Both maps use the kind name as the key. Each version supplies its own schema
-and capabilities in `versions[i].kinds`. In Go, `app.GroupDefinition.Kinds` holds the shared definitions.
+`plugin.api.json`, each API group lists `kinds` after `versions`.
+Each kind holds its schemas and capabilities in a map keyed by version,
+such as `kinds.Widget.versions.v1`.
 Read Widget rules with `group.Kinds["Widget"].Hooks.Conversions`. A rule can only change versions
 within that group and kind.
 
@@ -55,7 +55,7 @@ within that group and kind.
     "Widget": {
       "plural": "Widgets",
       "resource": "widgets",
-      "namespaced": true,
+      "versions": {"v1": {}, "v2": {}},
       "hooks": {
         "conversions": [
           {"engine": "plugin"},

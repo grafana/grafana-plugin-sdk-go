@@ -77,10 +77,10 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 // localPluginAPI receives an independent copy. Its OpenAPI already includes all
 // generated routes, so discard the legacy copies just as the manifest loader does.
 func localPluginAPI(data app.GroupDefinition) app.GroupDefinition {
-	for i := range data.Versions {
-		for name,kind := range data.Versions[i].Kinds {
+	for _, def := range data.Kinds {
+		for version, kind := range def.Versions {
 			kind.Routes = nil
- data.Versions[i].Kinds[name]=kind
+			def.Versions[version] = kind
 		}
 	}
 	return data

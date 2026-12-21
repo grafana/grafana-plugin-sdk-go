@@ -3,31 +3,27 @@ package kinds
 plugin: {
 	id: "example-app"
 	server: false
-	apis: "example-app": {
-		v1alpha1: kinds: [{
-			kind: "Connection"
+	apis: "example-app": versions: {v1alpha1: {}, v1beta1: {}, v1: {}, v2: {}}
+	apis: "example-app": kinds: Settings: {resource: "app", versions: v1: {schema: spec: {}, health: endpoint: true}}
+	apis: "example-app": kinds: Connection: versions: {
+		v1alpha1: {
 			schema: spec: {title: string, retries?: int}
 			secure: [{key: "token"}, {key: "certificate"}]
-		}]
-		v1beta1: kinds: [{
-			kind: "Connection"
+		}
+		v1beta1: {
 			schema: spec: {displayName: string, retries?: int, enabled: bool}
 			secure: [{key: "token"}, {key: "certificate"}]
-		}]
-		v1: kinds: [{
-			kind: "Settings", resource: "app", schema: spec: {}, health: endpoint: true
-		}, {
-			kind: "Connection"
+		}
+		v1: {
 			schema: spec: {displayName: string, retries?: int, enabled: bool}
 			secure: [{key: "apiToken"}, {key: "certificate"}]
-		}]
-		v2: kinds: [{
-			kind: "Connection"
+		}
+		v2: {
 			schema: spec: {displayName: string, retries: int, enabled: bool}
 			secure: [{key: "certificate"}]
-		}]
+		}
 	}
-	conversions: "example-app": Connection: {
+	apis: "example-app": kinds: Connection: hooks: conversions: {
 		source: v1alpha1: target: v1beta1: {
 			engine: "risor"
 			script: """

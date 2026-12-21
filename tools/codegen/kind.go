@@ -4,6 +4,8 @@ import (
 	"cmp"
 
 	"cuelang.org/go/cue"
+
+	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
 // Kind is a common interface declaration for code generation.
@@ -36,12 +38,11 @@ type KindProperties struct {
 	Resource string `json:"resource"`
 	// Current is the version string of the version considered to be "current".
 	// This does not have to be the latest, but determines preference when generating code.
-	Current      string                  `json:"current"`
-	Scope        string                  `json:"scope"`
-	UserReadable bool                    `json:"userReadable"`
-	FolderScoped bool                    `json:"folderScoped"`
-	Validation   KindAdmissionCapability `json:"validation"`
-	Mutation     KindAdmissionCapability `json:"mutation"`
+	Current       string                    `json:"current"`
+	ClusterScoped *sdkapp.ClusterScopedKind `json:"clusterScoped,omitempty"`
+	FolderScoped  bool                      `json:"folderScoped"`
+	Validation    KindAdmissionCapability   `json:"validation"`
+	Mutation      KindAdmissionCapability   `json:"mutation"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen KindCodegenProperties `json:"codegen"`
@@ -101,41 +102,6 @@ type SearchField struct {
 	Capabilities     []string `json:"capabilities"`
 	EmitZeroIfAbsent bool     `json:"emitZeroIfAbsent,omitempty"`
 	Description      string   `json:"description,omitempty"`
-}
-
-// KindSearch controls which search endpoints are served for a kind.
-type KindSearch struct {
-	// Endpoint controls whether the kind serves the /search endpoint.
-	Endpoint bool `json:"endpoint"`
-	// Trash controls whether the kind serves the /trash endpoint.
-	Trash bool `json:"trash"`
-	// Hybrid controls whether the kind serves the /search/hybrid endpoint.
-	// Unlike the other two it is off unless the kind opts in.
-	Hybrid bool `json:"hybrid"`
-	// Global controls whether the kind is included in the namespace-wide search index.
-	// Off unless the kind opts in.
-	Global bool `json:"global"`
-}
-
-// KindExtensions declares how other Grafana features treat a kind.
-// TODO: keep untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app".
-type KindExtensions struct {
-	Provisioning *KindProvisioning `json:"provisioning,omitempty"`
-	UI           *KindUI           `json:"ui,omitempty"`
-}
-
-// KindProvisioning declares whether provisioning (Git Sync) manages a kind.
-type KindProvisioning struct {
-	Enabled bool `json:"enabled"`
-}
-
-// KindUI declares how user interfaces display a kind.
-type KindUI struct {
-	Icon        string `json:"icon,omitempty"`
-	Route       string `json:"route,omitempty"`
-	CreateRoute string `json:"createRoute,omitempty"`
-	Label       string `json:"label,omitempty"`
-	LabelPlural string `json:"labelPlural,omitempty"`
 }
 
 // KindEmbed defines the embedding document independently of search fields.

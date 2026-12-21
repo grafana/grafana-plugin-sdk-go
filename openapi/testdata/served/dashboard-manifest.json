@@ -9,14 +9,16 @@
     "versions": [
       {
         "name": "v1",
-        "served": true,
-        "kinds": [
-          {
-            "kind": "Dashboard",
-            "plural": "Contracts",
-            "resource": "dashboards",
-            "namespaced": true,
-            "userReadable": false,
+        "served": true
+      }
+    ],
+    "preferredVersion": "v1",
+    "kinds": {
+      "Dashboard": {
+        "plural": "Contracts",
+        "resource": "dashboards",
+        "versions": {
+          "v1": {
             "schemas": {
               "Dashboard": {
                 "type": "object",
@@ -29,15 +31,15 @@
                   }
                 }
               }
-            },
-            "conversion": false,
-            "search": {
-              "hybrid": true
             }
           }
-        ]
+        },
+        "capabilities": {
+          "search": {
+            "hybrid": true
+          }
+        }
       }
-    ],
-    "preferredVersion": "v1"
+    }
   }
 }

@@ -202,7 +202,7 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	assert.NotContains(t, string(goFiles[0].Data), `"example.com/test/generated/external/v2"`)
 }
 
-func assertExternalRoutes(t *testing.T, versionRoutes sdkapp.ManifestVersionOpenAPI) {
+func assertExternalRoutes(t *testing.T, versionRoutes sdkapp.VersionOpenAPI) {
 	t.Helper()
 	cluster := versionRoutes.Paths["/query"]
 	require.NotNil(t, cluster.Get)
@@ -383,7 +383,7 @@ func TestManifestInlineOpenAPI(t *testing.T) {
 manifest: {
  appName: "external"
  versions: v1: {
-  kinds: [{kind: "Widget", namespaced: false, schema: spec: title: string,
+  kinds: [{kind: "Widget", clusterScoped: {}, schema: spec: title: string,
    routes: "/details": GET: {operationId: "getDetails", response: {value: string}}}]
   openapi: {
    paths: "/query": {

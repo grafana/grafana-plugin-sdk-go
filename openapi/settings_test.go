@@ -16,7 +16,7 @@ import (
 func settingsManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
 	var object v1alpha1.Spec
-	require.NoError(t, json.Unmarshal([]byte(`{"group":"example-app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Settings","plural":"Settings","resource":"app","namespaced":true,"userReadable":false,"schemas":{"Settings":{"type":"object","properties":{"spec":{"properties":{"url":{"format":"uri","type":"string"},"retries":{"type":"integer"}},"type":"object","required":["url"]}}}},"health":{"endpoint":true},"conversion":false}]}],"preferredVersion":"v1"}`), &object))
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example-app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"schemas":{"Settings":{"type":"object","properties":{"spec":{"properties":{"url":{"format":"uri","type":"string"},"retries":{"type":"integer"}},"type":"object","required":["url"]}}}},"health":{"endpoint":true}}}}}}`), &object))
 	m, err := object.ToGroupDefinition()
 	require.NoError(t, err)
 	return m
@@ -81,15 +81,18 @@ func TestAppSettingsValidation(t *testing.T) {
 		m := settingsManifest(t)
 		k := m.ResolveKinds(m.Versions[0])[0]
 		k.Kind = tc.kind
-		k.Namespaced = tc.scope == "Namespaced"
+		if tc.scope == "Cluster" {
+			k.ClusterScoped = &sdkapp.ClusterScopedKind{}
+		}
 		setTestKind(&m, k)
 		_, err := Build(&m, "", BuildOptions{})
 		require.ErrorContains(t, err, "resource app must declare namespaced kind Settings")
 	}
 	m := settingsManifest(t)
-	k := m.Versions[0].Kinds["Settings"]
+	versions := m.Kinds["Settings"].Versions
+	k := versions["v1"]
 	k.Schema = nil
-	m.Versions[0].Kinds["Settings"] = k
+	versions["v1"] = k
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	require.True(t, doc.Components.Schemas["SettingsSpec"].AdditionalProperties.Allows)
@@ -105,12 +108,12 @@ func TestAppSettingsValidation(t *testing.T) {
 func TestAppSettingsSecureValues(t *testing.T) {
 	for _, schemaLess := range []bool{false, true} {
 		m := settingsManifest(t)
-		kind := m.Versions[0].Kinds["Settings"]
+		kind := m.Kinds["Settings"].Versions["v1"]
 		if schemaLess {
 			kind.Schema = nil
 		}
 		kind.SecureValues = []sdkapp.ManifestVersionKindSecureValue{{Key: "token", Description: "API token"}}
-		m.Versions[0].Kinds["Settings"] = kind
+		m.Kinds["Settings"].Versions["v1"] = kind
 		doc, err := Build(&m, "", BuildOptions{})
 		require.NoError(t, err)
 		secure := doc.Components.Schemas[settingsModel].Properties["secure"]
@@ -124,9 +127,11 @@ func TestAppSettingsUnmodifiedGrafanaContract(t *testing.T) {
 	m.Group = "test-app-with-backend"
 	m.Versions[0].Name = "v0alpha1"
 	m.PreferredVersion = "v0alpha1"
-	k := m.Versions[0].Kinds["Settings"]
+	versions := m.Kinds["Settings"].Versions
+	k := versions["v1"]
+	delete(versions, "v1")
 	k.Schema = nil
-	m.Versions[0].Kinds["Settings"] = k
+	versions["v0alpha1"] = k
 	doc, err := Build(&m, "", BuildOptions{})
 	require.NoError(t, err)
 	raw, err := servedContracts.ReadFile("contracts/app-settings.json")

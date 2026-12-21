@@ -10,7 +10,7 @@ import (
 func TestManifestVersionRewrite(t *testing.T) {
 	valid := GroupDefinition{
 		Group: "sample.ext.grafana.app", PreferredVersion: "v1",
-		Versions: []ManifestVersion{{Name: "v0", Rewrite: "v1"}, {Name: "v1", Served: true}},
+		Versions: []VersionDefinition{{Name: "v0", Rewrite: "v1"}, {Name: "v1", Served: true}},
 	}
 	require.NoError(t, valid.Validate())
 	raw, err := json.Marshal(valid.Versions[0])
@@ -24,7 +24,7 @@ func TestManifestVersionRewrite(t *testing.T) {
 		func(m *GroupDefinition) { m.PreferredVersion = "v0" },
 	} {
 		m := valid
-		m.Versions = append([]ManifestVersion(nil), valid.Versions...)
+		m.Versions = append([]VersionDefinition(nil), valid.Versions...)
 		change(&m)
 		require.Error(t, m.Validate())
 	}

@@ -100,7 +100,7 @@ invalidRouteMethod: {
 	}
 }
 
-// scope must be "Cluster" or "Namespaced"
+// The obsolete namespaced flag is invalid.
 invalidScope: {
 	appName: "bad-scope"
 	versions: {

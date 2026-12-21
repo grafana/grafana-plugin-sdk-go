@@ -1,0 +1,6 @@
+{
+  "apiVersion": "testapp-app/v1",
+  "kind": "WidgetPreset",
+  "metadata": {"name": "compact", "resourceVersion": "1"},
+  "spec": {"title": "Compact", "size": "small"}
+}

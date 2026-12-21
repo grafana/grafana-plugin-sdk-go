@@ -67,7 +67,7 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 			require.NotContains(t, wire.Spec.Versions[0], "routes")
 			version := data.Versions[0]
 			// A new response type, not a new resource kind.
-			require.Len(t, version.Kinds, 2)
+			require.Len(t, data.Kinds, 2)
 			require.Contains(t, version.OpenAPI.Components.Schemas, "Report")
 			report := version.OpenAPI.Components.Schemas["Report"]
 			assert.Equal(t, []string{"message", "count"}, report.Required)
@@ -83,8 +83,8 @@ func TestManifestGenerator_IntegrationOpenAPI(t *testing.T) {
 			assert.Contains(t, version.OpenAPI.Paths, "/bar-from-routes-cluster-cue")
 			assert.Contains(t, version.OpenAPI.Paths, "/namespaces/{namespace}/foo-from-routes-namespaced-cue")
 
-			foo := version.Kinds["Foo"]
-			require.Contains(t, version.Kinds, "Foo")
+			foo := data.Kinds["Foo"].Versions[version.Name]
+			require.Contains(t, data.Kinds, "Foo")
 			assert.Contains(t, foo.Routes, "/sub-kind-from-cue")
 			require.NotNil(t, version.OpenAPI.Paths)
 			// The output openapi section is the union of all custom route sources,
@@ -328,12 +328,16 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 			assert.Equal(t, v1alpha1.GroupVersion.String(), manifest.APIVersion)
 			data, err := manifest.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			assert.Equal(t, map[string]sdkapp.ManifestResourceEmbed{"testkinds": {ReembedVersion: 1}}, data.Embed)
+			assert.Equal(t, &sdkapp.ManifestResourceEmbed{ReembedVersion: 1}, data.Kinds["TestKind"].Capabilities.Embed)
 			assert.Equal(t, 1, strings.Count(string(files[0].Data), "reembedVersion"))
 
 			foundEmbeddedKind := false
 			for _, version := range data.Versions {
-				for name, kind := range version.Kinds {
+				for name, def := range data.Kinds {
+					kind, ok := def.Versions[version.Name]
+					if !ok {
+						continue
+					}
 					if name != "TestKind" {
 						continue
 					}
@@ -345,8 +349,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 						} else {
 							assert.Nil(t, kind.Embed)
 						}
-						assert.False(t, kind.HasHybridEndpoint())
-						assert.False(t, kind.InGlobalSearchIndex())
+						assert.True(t, def.Capabilities.HasHybridEndpoint())
+						assert.True(t, def.Capabilities.InGlobalSearchIndex())
 						continue
 					}
 
@@ -357,8 +361,8 @@ func TestManifestGenerator_EmbeddingSettings(t *testing.T) {
 							{Name: "details", Path: "spec.unionNull.str"},
 						},
 					}, kind.Embed)
-					assert.True(t, kind.HasHybridEndpoint())
-					assert.True(t, kind.InGlobalSearchIndex())
+					assert.True(t, def.Capabilities.HasHybridEndpoint())
+					assert.True(t, def.Capabilities.InGlobalSearchIndex())
 					require.Len(t, kind.SearchFields, 2)
 					assert.Equal(t, "stringField", kind.SearchFields[0].Name)
 					assert.Equal(t, "intField", kind.SearchFields[1].Name)
@@ -384,14 +388,14 @@ func TestManifestGenerator_RoleKinds(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
 				plugin: { id: "roles-app", server: false
- apis: "roles.ext.grafana.app": {versions: v1: kinds: [{
+ apis: "roles.ext.grafana.app": {versions: v1: {}, kinds: Foo: versions: v1: {
 						kind: "Foo"
 						schema: spec: title: string
 						routes: {
 							"/reconcile": POST: {operationId: "createReconcile", request: {}, response: {}}
 							"/preview": GET: {operationId: "getPreview", request: {}, response: {}, authz: {resource: "foos", subresource: "render"}}
 						}
-					}]
+					}
  }
  apis: `+settingsAPICue("roles-app")+`
  roles: declare: "roles-app:custom": {

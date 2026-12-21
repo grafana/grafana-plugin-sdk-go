@@ -12,16 +12,20 @@ import (
 var accessPlugin = `plugin: {
  id: "sample-app"
  server: false
- conversions: "one.ext.grafana.app": Widget: {
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: {
   source: v1: target: v2: {engine:"noop"}
   source: v2: target: v1: {engine:"noop"}
  }
  apis: {
-  "one.ext.grafana.app": {
-   v1: kinds: [{kind: "Widget", schema: spec: title: string}]
-   v2: kinds: [{kind: "Widget", schema: spec: title: string}]
+  "one.ext.grafana.app": kinds: Widget: versions: {
+   v1: {kind: "Widget", schema: spec: title: string}
+   v2: {kind: "Widget", schema: spec: title: string}
   }
-  "two.ext.grafana.app": {v1: kinds: [{kind: "Other", schema: spec: title: string}]}
+  "one.ext.grafana.app": versions: {
+   v1: {}
+   v2: {}
+  }
+  "two.ext.grafana.app": {versions: v1: {}, kinds: Other: versions: v1: {kind: "Other", schema: spec: title: string}}
   ` + settingsAPICue("sample-app") + `
  }
  roles: {
@@ -54,7 +58,7 @@ func TestPluginAccessGroupInference(t *testing.T) {
 
 func TestPluginAccessGenerationErrors(t *testing.T) {
 	for _, tc := range []struct{ name, from, to, want string }{
-		{"ambiguous", `kind: "Other"`, `kind: "Widget"`, "found 2 matching groups"},
+		{"ambiguous", `Other`, `Widget`, "found 2 matching groups"},
 		{"unknown kind", `kind: "Other", verbs`, `kind: "Unknown", verbs`, "is not declared in plugin.apis"},
 		{"external group required", `group: "folder.grafana.app", `, ``, "requires group"},
 		{"delegated group required", `group: "dashboard.grafana.app", `, ``, "requires group"},
@@ -77,7 +81,7 @@ func TestPluginAccessGenerationErrors(t *testing.T) {
 		})
 	}
 	t.Run("explicit ambiguous group", func(t *testing.T) {
-		source := strings.ReplaceAll(accessPlugin, `kind: "Other"`, `kind: "Widget"`)
+		source := strings.ReplaceAll(accessPlugin, `Other`, `Widget`)
 		source = strings.Replace(source, `{kind: "Widget", permissionSet`, `{group: "one.ext.grafana.app", kind: "Widget", permissionSet`, 1)
 		source = strings.Replace(source, `{kind: "Widget", verbs`, `{group: "two.ext.grafana.app", kind: "Widget", verbs`, 1)
 		_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)

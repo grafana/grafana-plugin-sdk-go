@@ -45,7 +45,7 @@ func legacyRoles(data legacy.ManifestData) (app.PluginRoles, error) {
 
 func legacyForGroup(manifest app.PluginManifest, group app.GroupDefinition) legacy.ManifestData {
 	group = group.DeepCopy()
-	data := legacy.ManifestData{AppName: manifest.ID, AppDisplayName: manifest.Title, Group: group.Group, Embed: group.Embed, Versions: group.Versions, Kinds: group.Kinds, PreferredVersion: group.PreferredVersion}
+	data := legacy.ManifestData{AppName: manifest.ID, AppDisplayName: manifest.Title, Group: group.Group, Versions: group.Versions, Kinds: group.Kinds, PreferredVersion: group.PreferredVersion}
 	if data.AppDisplayName == "" {
 		data.AppDisplayName = manifest.ID
 	}

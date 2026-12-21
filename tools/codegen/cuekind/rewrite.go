@@ -2,6 +2,7 @@ package cuekind
 
 import (
 	"fmt"
+	"regexp"
 
 	"cuelang.org/go/cue"
 )
@@ -21,6 +22,9 @@ func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, err
 		version := fields.Value()
 		rewrite := version.LookupPath(cue.MakePath(cue.Str("rewrite")))
 		if !rewrite.Exists() {
+			if version.LookupPath(cue.MakePath(cue.Str("kinds"))).Exists() {
+				return cue.Value{}, nil, fmt.Errorf("move versions.%s.kinds to kinds.<Kind>.versions.%s", name, name)
+			}
 			concrete = concrete.FillPath(cue.MakePath(cue.Str(name)), version)
 			continue
 		}
@@ -61,8 +65,10 @@ func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, err
 	return concrete, rewrites, nil
 }
 
-// replaceField rebuilds the declaration so removed alias fields are not unified back in.
-func replaceField(value cue.Value, name string, replacement cue.Value) (cue.Value, error) {
+var versionKey = regexp.MustCompile(`^v[0-9]`)
+
+// replaceVersions rebuilds the declaration so removed alias fields are not unified back in.
+func replaceVersions(value, replacement cue.Value) (cue.Value, error) {
 	fields, err := value.Fields()
 	if err != nil {
 		return cue.Value{}, err
@@ -70,9 +76,61 @@ func replaceField(value cue.Value, name string, replacement cue.Value) (cue.Valu
 	result := value.Context().CompileString("{}")
 	for fields.Next() {
 		key := fields.Selector().Unquoted()
-		if key != name {
+		if versionKey.MatchString(key) {
+			return cue.Value{}, fmt.Errorf("%s: move %s under versions", value.Path(), key)
+		}
+		if key == "kinds" {
+			shared, versions, err := projectKinds(fields.Value(), replacement)
+			if err != nil {
+				return cue.Value{}, err
+			}
+			replacement = versions
+			result = result.FillPath(cue.MakePath(cue.Str("kinds")), shared)
+		} else if key != "versions" {
 			result = result.FillPath(cue.MakePath(cue.Str(key)), fields.Value())
 		}
 	}
-	return result.FillPath(cue.MakePath(cue.Str(name)), replacement), nil
+	return result.FillPath(cue.MakePath(cue.Str("versions")), replacement), nil
+}
+
+// projectKinds groups schemas by version for the shared code generators.
+// Keep CUE values intact so constraints and references survive the projection.
+func projectKinds(kinds, versions cue.Value) (cue.Value, cue.Value, error) {
+	ctx := kinds.Context()
+	shared := ctx.CompileString("{}")
+	byVersion := make(map[string][]cue.Value)
+	it, err := kinds.Fields()
+	if err != nil {
+		return cue.Value{}, cue.Value{}, err
+	}
+	for it.Next() {
+		name := it.Selector()
+		fields, err := it.Value().Fields()
+		if err != nil {
+			return cue.Value{}, cue.Value{}, err
+		}
+		shared = shared.FillPath(cue.MakePath(name), ctx.CompileString("{}"))
+		for fields.Next() {
+			if fields.Selector().Unquoted() != "versions" {
+				shared = shared.FillPath(cue.MakePath(name, fields.Selector()), fields.Value())
+				continue
+			}
+			entries, err := fields.Value().Fields()
+			if err != nil {
+				return cue.Value{}, cue.Value{}, err
+			}
+			for entries.Next() {
+				version := entries.Selector().Unquoted()
+				if !versions.LookupPath(cue.MakePath(entries.Selector())).Exists() {
+					return cue.Value{}, cue.Value{}, fmt.Errorf("kind %q references unknown or rewrite version %q", name.Unquoted(), version)
+				}
+				entry := entries.Value().FillPath(cue.MakePath(cue.Str("kind")), name.Unquoted())
+				byVersion[version] = append(byVersion[version], entry)
+			}
+		}
+	}
+	for version, entries := range byVersion {
+		versions = versions.FillPath(cue.MakePath(cue.Str(version), cue.Str("kinds")), ctx.NewList(entries...))
+	}
+	return shared, versions, nil
 }

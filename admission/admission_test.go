@@ -14,9 +14,9 @@ import (
 )
 
 func group(h app.KindHooks) app.GroupDefinition {
-	g := app.GroupDefinition{Group: "example.test", Kinds: map[string]app.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Hooks: h}}}
+	g := app.GroupDefinition{Group: "example.test", Kinds: map[string]app.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Versions: map[string]app.VersionedKindDefinition{"v1": {}, "v2": {}}, Hooks: h}}}
 	for _, version := range []string{"v1", "v2"} {
-		g.Versions = append(g.Versions, app.ManifestVersion{Name: version, Served: true, Kinds: map[string]app.ManifestVersionKind{"Widget": {}}})
+		g.Versions = append(g.Versions, app.VersionDefinition{Name: version, Served: true})
 	}
 	return g
 }

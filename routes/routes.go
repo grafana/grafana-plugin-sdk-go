@@ -158,16 +158,13 @@ func Validate(manifest *sdkapp.GroupDefinition, opts Options) error {
 // Parse resolves the paths in a version's OpenAPI section, in path order. A
 // path that cannot be served is reported and left out, and of two paths
 // matching the same requests the first is kept.
-func Parse(version sdkapp.ManifestVersion, opts Options) ([]Route, []Problem) {
+func Parse(version sdkapp.VersionDefinition, opts Options) ([]Route, []Problem) {
 	reserved := map[string]bool{}
 	for _, name := range opts.ReservedResources {
 		reserved[strings.ToLower(name)] = true
 	}
 	kinds := map[string]*sdkapp.ResolvedKind{}
 	for _, kind := range (sdkapp.GroupDefinition{Kinds: opts.Kinds}).ResolveKinds(version) {
-		if _, ok := opts.Kinds[kind.Kind]; !ok {
-			return nil, []Problem{{Version: version.Name, Reason: fmt.Sprintf("missing kind definition for %s", kind.Kind)}}
-		}
 		resource := kind.Resource
 		if resource == "" {
 			resource = strings.ToLower(kind.Plural)
@@ -463,7 +460,7 @@ func (r *Route) resolve(kinds map[string]*sdkapp.ResolvedKind, reserved map[stri
 		// stored object. It stays a route of the version, as it is not one of an
 		// object of the kind.
 		if literalName, err := url.PathUnescape(below); err == nil && kind.HasFixedName(literalName) {
-			if r.Namespaced != kind.Namespaced {
+			if r.Namespaced != (kind.ClusterScoped == nil) {
 				if r.Namespaced {
 					return errors.New(kind.Kind + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
 				}
@@ -480,7 +477,7 @@ func (r *Route) resolve(kinds map[string]*sdkapp.ResolvedKind, reserved map[stri
 		switch {
 		case !ok:
 			return errors.New("shadows the " + root + " resource; a kind route must be below " + root + "/{" + NameParameter + "}/")
-		case r.Namespaced != kind.Namespaced:
+		case r.Namespaced != (kind.ClusterScoped == nil):
 			if r.Namespaced {
 				return errors.New(kind.Kind + " is cluster scoped, so its routes cannot be under " + NamespacedPrefix)
 			}

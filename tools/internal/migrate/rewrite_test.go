@@ -1,11 +1,17 @@
 package migrate
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // TestRewrite rewrites copies of apps in testdata/app-sdk, and compares the files it writes
@@ -53,6 +59,10 @@ func TestRewrite(t *testing.T) {
 				t.Errorf("rewritten files differ from %s:\n%s", golden, b.String())
 			}
 
+			if app == "project" {
+				checkMigratedKinds(t, filepath.Join(opts.Dir, "kinds"))
+			}
+
 			// A second run changes nothing.
 			again, err := Rewrite(opts)
 			if err != nil {
@@ -63,4 +73,23 @@ func TestRewrite(t *testing.T) {
 			}
 		})
 	}
+}
+
+func checkMigratedKinds(t *testing.T, dir string) {
+	t.Helper()
+	source, err := cuekind.LoadCue(os.DirFS(dir))
+	require.NoError(t, err)
+	parser, err := cuekind.NewParser(source, false)
+	require.NoError(t, err)
+	raw, err := parser.PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	require.NoError(t, err)
+	require.Len(t, m.APIs, 2)
+	widget := m.APIs[1].Kinds["Widget"]
+	require.NotNil(t, widget.ClusterScoped)
+	require.True(t, widget.ClusterScoped.UserReadable)
+	require.False(t, widget.Capabilities.HasTrashEndpoint())
+	require.Equal(t, 2, widget.Capabilities.Embed.ReembedVersion)
+	require.Equal(t, "spec.name", widget.Versions["v1"].Embed.Fields[0].Path)
 }

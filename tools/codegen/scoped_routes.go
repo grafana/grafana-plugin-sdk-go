@@ -6,7 +6,7 @@ import (
 )
 
 // ScopedRoutes holds authoring and imported routes during generation.
-// Generation folds these paths and schemas into ManifestVersion.OpenAPI.
+// Generation folds these paths and schemas into VersionDefinition.OpenAPI.
 type ScopedRoutes struct {
 	Namespaced map[string]spec3.PathProps
 	Cluster    map[string]spec3.PathProps

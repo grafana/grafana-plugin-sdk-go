@@ -31,6 +31,7 @@ package kinds
 manifest: {
 	appName:       "project-app"
 	groupOverride: "project.ext.grafana.app"
+	embed: widgets: reembedVersion: 2
 	versions: {
 		"v1": v1
 	}
@@ -53,8 +54,11 @@ v1: {
 }
 
 widgetv1: {
-	kind:       "Widget"
-	namespaced: true
+	kind:  "Widget"
+	clusterScoped: {}
+	userReadable: true
+	search: trash: false
+	embed: fields: [{name: "name", path: "spec.name"}]
 	schema: {
 		spec: {
 			// name is a field of the schema, not a route name.
@@ -65,6 +69,8 @@ widgetv1: {
 -- kinds/plugin.cue --
 package kinds
 
+import "strings"
+
 // plugin is the root that the v3 CLI generates from. It refers to the app-sdk
 // declarations in manifest, so each kind is declared once. Written by migrate.
 plugin: {
@@ -74,39 +80,61 @@ plugin: {
 	version:     "%VERSION%"
 	server:      true
 	apis: {
-		"project-app": v0alpha1: kinds: [{
-			// Settings are the app's settings in Grafana, one object named instance per namespace.
-			kind:         "Settings"
-			pluralName:   "Settings"
-			resource:     "app"
-			namespaced:   true
-			folderScoped: false
-			fixedNames: ["instance"]
-			search: {endpoint: false, trash: false}
-			health: endpoint: true
-			secure: [{key: "*"}]
-			// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
-			schema: spec: {...}
-			// The backend serves every method below resources, as plugin.json declares it.
-			// Declare the routes it serves in their place once they are known.
-			routes: {
-				"/resources": "*": {
-					operationId: "resourcesGet"
-					responseMetadata: typeMeta: false
-					request: {}
-					response: {[string]: _}
-				}
-				"/resources/{path:*}": "*": {
-					operationId: "resourcesGetPath"
-					responseMetadata: typeMeta: false
-					request: {}
-					response: {[string]: _}
+		"project-app": {
+			versions: v0alpha1: {}
+			kinds: Settings: {
+				// Settings are the app's settings in Grafana, one object named instance per namespace.
+				pluralName:   "Settings"
+				resource:     "app"
+				folderScoped: false
+				fixedNames: ["instance"]
+				capabilities: search: {endpoint: false, trash: false}
+				versions: v0alpha1: {
+					health: endpoint: true
+					secure: [{key: "*"}]
+					// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
+					schema: spec: {...}
+					// The backend serves every method below resources, as plugin.json declares it.
+					// Declare the routes it serves in their place once they are known.
+					routes: {
+						"/resources": "*": {
+							operationId: "resourcesGet"
+							responseMetadata: typeMeta: false
+							request: {}
+							response: {[string]: _}
+						}
+						"/resources/{path:*}": "*": {
+							operationId: "resourcesGetPath"
+							responseMetadata: typeMeta: false
+							request: {}
+							response: {[string]: _}
+						}
+					}
 				}
 			}
-		}]
+		}
 		"project.ext.grafana.app": {
-			appName:  manifest.appName
-			versions: manifest.versions
+			appName: manifest.appName
+			for v, version in manifest.versions {
+				versions: (v): {for key, value in version if key != "kinds" {(key): value}}
+				if version.kinds != _|_ {
+					for k in version.kinds {
+						kinds: (k.kind): {
+							if k.clusterScoped != _|_ {
+								clusterScoped: k.clusterScoped
+								if k.userReadable != _|_ {clusterScoped: userReadable: k.userReadable}
+							}
+							if k.search != _|_ {capabilities: search: k.search}
+							if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
+							if k.extensions != _|_ {capabilities: k.extensions}
+							let plural = ([if k.pluralName != _|_ {k.pluralName}, k.kind + "s"])[0]
+							let resourceName = ([if k.resource != _|_ {k.resource}, strings.ToLower(plural)])[0]
+							if manifest.embed[resourceName] != _|_ {capabilities: embed: manifest.embed[resourceName]}
+							versions: (v): {for key, value in k if key != "clusterScoped" && key != "userReadable" && key != "search" && key != "listKeys" && key != "extensions" {(key): value}}
+						}
+					}
+				}
+			}
 		}
 	}
 	access: {

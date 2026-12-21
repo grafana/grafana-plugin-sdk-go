@@ -74,9 +74,25 @@ func conversionChange(parents []string, value *ast.BasicLit, line int) (cueChang
 	}
 	note := "Remove the kind's conversion flag. Multi-version kinds require conversion paths in both directions."
 	if value.Value == "true" {
-		note += " Declare `plugin: conversions: \"my-app\": Widget: default: engine: \"plugin\"` once for the kind."
+		note += " Declare `plugin: apis: \"my-app\": kinds: Widget: hooks: conversions: default: engine: \"plugin\"` once for the kind."
 	}
 	return cueChange{line: line, name: "Kind `conversion`", note: note}, true
+}
+
+func scopeChange(data []byte, field *ast.Field, s string) (cueChange, bool) {
+	line := field.Pos().Line()
+	if s == "Namespaced" {
+		end := field.End().Offset()
+		if end < len(data) && data[end] == ',' {
+			end++
+		}
+		start, end := lineSpan(data, field.Pos().Offset(), end)
+		return cueChange{line: line, name: "`scope` in a kind", note: "Omit scope for a namespaced kind.", edits: []edit{{start: start, end: end}}}, true
+	}
+	return cueChange{line: line, name: "`scope` in a kind", note: "Replace it with `clusterScoped: {}`.", edits: []edit{
+		relabel(data, field, "clusterScoped"),
+		{start: field.Value.Pos().Offset(), end: field.Value.End().Offset(), text: "{}"},
+	}}, true
 }
 
 func cueFieldChange(data []byte, parents []string, label string, field *ast.Field) (cueChange, bool) {
@@ -98,12 +114,7 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 		if !ok || (s != "Namespaced" && s != "Cluster") {
 			return cueChange{}, false
 		}
-		return cueChange{line: line, name: "`scope` in a kind",
-			note: "Replace it with `namespaced: " + strconv.FormatBool(s == "Namespaced") + "`.",
-			edits: []edit{
-				relabel(data, field, "namespaced"),
-				{start: value.Pos().Offset(), end: value.End().Offset(), text: strconv.FormatBool(s == "Namespaced")},
-			}}, true
+		return scopeChange(data, field, s)
 	case label == "name" && len(parents) > 1 && slices.Contains(parents, "routes") &&
 		slices.Contains(httpMethods, strings.ToLower(parents[len(parents)-1])):
 		if _, ok := str(); !ok {
@@ -327,20 +338,23 @@ func settingsCUE(id string, backend bool) string {
 		}
 	}`
 	}
-	return strconv.Quote(id) + `: v0alpha1: kinds: [{
+	return strconv.Quote(id) + `: {
+ versions: v0alpha1: {}
+ kinds: Settings: {
 	// Settings are the app's settings in Grafana, one object named instance per namespace.
-	kind:         "Settings"
 	pluralName:   "Settings"
 	resource:     "app"
-	namespaced:   true
 	folderScoped: false
 	fixedNames: ["instance"]
-	search: {endpoint: false, trash: false}
+	capabilities: search: {endpoint: false, trash: false}
+	versions: v0alpha1: {
 	health: endpoint: true
 	secure: [{key: "*"}]
 	// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
 	schema: spec: {...}` + routes + `
-}]
+}
+}
+}
 `
 }
 
@@ -440,6 +454,35 @@ func manifestGroup(root string, p *project, m appSDKManifest) string {
 	return m.group
 }
 
+// writeVersionedKinds groups legacy version declarations by kind.
+func writeVersionedKinds(b *strings.Builder, hasEmbed bool) {
+	b.WriteString(`for v, version in manifest.versions {
+    versions: (v): {for key, value in version if key != "kinds" {(key): value}}
+    if version.kinds != _|_ {
+        for k in version.kinds {
+			kinds: (k.kind): {
+				if k.clusterScoped != _|_ {
+					clusterScoped: k.clusterScoped
+					if k.userReadable != _|_ {clusterScoped: userReadable: k.userReadable}
+				}
+				if k.search != _|_ {capabilities: search: k.search}
+				if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
+				if k.extensions != _|_ {capabilities: k.extensions}
+`)
+	if hasEmbed {
+		b.WriteString(`				let plural = ([if k.pluralName != _|_ {k.pluralName}, k.kind + "s"])[0]
+				let resourceName = ([if k.resource != _|_ {k.resource}, strings.ToLower(plural)])[0]
+				if manifest.embed[resourceName] != _|_ {capabilities: embed: manifest.embed[resourceName]}
+`)
+	}
+	b.WriteString(`				versions: (v): {for key, value in k if key != "clusterScoped" && key != "userReadable" && key != "search" && key != "listKeys" && key != "extensions" {(key): value}}
+			}
+		}
+    }
+}
+`)
+}
+
 // writePluginCUE writes plugin.cue, the v3 root that generate reads, from an app-sdk
 // `manifest` root. The new root refers to the old one, so the kinds are declared once.
 func writePluginCUE(root string, p *project) (string, error) {
@@ -470,6 +513,10 @@ func writePluginCUE(root string, p *project) (string, error) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "package %s\n\n", m.pkg)
+	hasEmbed := slices.Contains(m.fields, "embed") && slices.Contains(m.fields, "versions")
+	if hasEmbed {
+		b.WriteString("import \"strings\"\n\n")
+	}
 	b.WriteString("// plugin is the root that the v3 CLI generates from. It refers to the app-sdk\n")
 	b.WriteString("// declarations in manifest, so each kind is declared once. Written by migrate.\n")
 	b.WriteString("plugin: {\n")
@@ -487,10 +534,13 @@ func writePluginCUE(root string, p *project) (string, error) {
 		b.WriteString(settingsCUE(pj.ID, pj.Backend != nil && *pj.Backend))
 	}
 	fmt.Fprintf(&b, "%s: {\n", strconv.Quote(group))
-	for _, f := range []string{"appName", "versions", "preferredVersion"} {
+	for _, f := range []string{"appName", "preferredVersion"} {
 		if slices.Contains(m.fields, f) {
 			fmt.Fprintf(&b, "%s: manifest.%s\n", f, f)
 		}
+	}
+	if slices.Contains(m.fields, "versions") {
+		writeVersionedKinds(&b, hasEmbed)
 	}
 	b.WriteString("}\n}\n")
 	if access := slices.DeleteFunc([]string{"accessKinds", "delegatedAccessKinds"}, func(f string) bool { return !slices.Contains(m.extra, f) }); len(access) > 0 {
@@ -512,7 +562,7 @@ func writePluginCUE(root string, p *project) (string, error) {
 	}
 	for _, f := range m.fields {
 		switch f {
-		case "appName", "versions", "preferredVersion", "groupOverride", "extraPermissions", "roles", "roleBindings":
+		case "appName", "versions", "embed", "preferredVersion", "groupOverride", "extraPermissions", "roles", "roleBindings":
 		case "operatorURL", "operator":
 			fmt.Fprintf(&b, "// manifest.%s is not used: v3 has no operator; admission and conversion are plugin handlers.\n", f)
 		default:

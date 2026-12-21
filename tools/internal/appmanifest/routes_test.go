@@ -35,7 +35,7 @@ func TestReadManifestNormalizesRoutes(t *testing.T) {
 			manifest, err := ImportAppManifests(app.PluginManifest{ID: "example-app"}, strings.NewReader(input))
 			require.NoError(t, err)
 			version := manifest.APIs[0].Versions[0]
-			for _, kind := range version.Kinds {
+			for _, kind := range manifest.APIs[0].ResolveKinds(version) {
 				require.Nil(t, kind.Routes)
 			}
 			schemas := version.OpenAPI.Components.Schemas

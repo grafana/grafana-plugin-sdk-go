@@ -115,7 +115,7 @@ func (d PluginManifest) hasSettings() bool {
 		if api.Group != d.ID {
 			continue
 		}
-		if k, ok := api.Kinds[SettingsKind]; ok && k.Resource == "app" && k.Namespaced {
+		if k, ok := api.Kinds[SettingsKind]; ok && k.Resource == "app" && k.ClusterScoped == nil {
 			return true
 		}
 	}

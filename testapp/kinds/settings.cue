@@ -1,11 +1,6 @@
 package kinds
 
 settingsv1: {
-	kind:       "Settings"
-	pluralName: "Settings"
-	resource:   "app"
-	namespaced: true
-
 	schema: spec: {
 		// The service the plugin connects to. These fields live directly in spec.
 		endpoint: string

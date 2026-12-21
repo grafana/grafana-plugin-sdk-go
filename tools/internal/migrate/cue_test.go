@@ -56,13 +56,12 @@ config: {
 
 widget: {
 	kind:  "Widget"
-	namespaced: false
+	clusterScoped: {}
 }
 
 gadget: {
 	kind:       "Gadget"
 	pluralName: "Gadgets"
-	namespaced: true
 	folderScoped: false
 	routes: namespaced: "/count": GET: {
 		operationId: "getCount"

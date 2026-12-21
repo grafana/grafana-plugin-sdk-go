@@ -82,7 +82,7 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if !slices.Contains(versions, version) {
 		return nil, fmt.Errorf("manifest does not serve version %q", version)
 	}
-	var v sdkapp.ManifestVersion
+	var v sdkapp.VersionDefinition
 	for _, candidate := range manifest.Versions {
 		if candidate.Name == version {
 			v = candidate
@@ -97,7 +97,7 @@ func Build(manifest *sdkapp.GroupDefinition, version string, opts BuildOptions) 
 	if err != nil {
 		return nil, err
 	}
-	v = sdkapp.ManifestVersion{}
+	v = sdkapp.VersionDefinition{}
 	if err = json.Unmarshal(raw, &v); err != nil {
 		return nil, err
 	}
@@ -183,8 +183,8 @@ func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkapp.GroupDefinition) 
 				if !v.Served {
 					continue
 				}
-				for _, name := range slices.Sorted(maps.Keys(v.Kinds)) {
-					gvks = append(gvks, map[string]any{"group": manifest.Group, "version": v.Name, "kind": name + suffix})
+				for _, kind := range manifest.ResolveKinds(v) {
+					gvks = append(gvks, map[string]any{"group": manifest.Group, "version": v.Name, "kind": kind.Kind + suffix})
 				}
 			}
 			generic.AddExtension("x-kubernetes-group-version-kind", gvks)
@@ -198,8 +198,12 @@ func normalizeServedManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefi
 	}
 	copy := *manifest
 	copy.Versions = slices.Clone(manifest.Versions)
+	copy.Kinds = maps.Clone(manifest.Kinds)
+	for name, kind := range copy.Kinds {
+		kind.Versions = maps.Clone(kind.Versions)
+		copy.Kinds[name] = kind
+	}
 	for i := range copy.Versions {
-		copy.Versions[i].Kinds = maps.Clone(copy.Versions[i].Kinds)
 		manifestutil.NormalizeRoutes(&copy.Versions[i], copy.Kinds)
 	}
 	return &copy
@@ -207,7 +211,7 @@ func normalizeServedManifest(manifest *sdkapp.GroupDefinition) *sdkapp.GroupDefi
 
 // NormalizeRoutes gives the selected version its own path map. Only update
 // the method pointers on the copied path, since operations are still shared.
-func checkOperationIDs(v *sdkapp.ManifestVersion, report func(routes.Problem)) error {
+func checkOperationIDs(v *sdkapp.VersionDefinition, report func(routes.Problem)) error {
 	for _, path := range slices.Sorted(maps.Keys(v.OpenAPI.Paths)) {
 		props := v.OpenAPI.Paths[path]
 		changed := false
@@ -256,10 +260,10 @@ func validateServedManifest(manifest *sdkapp.GroupDefinition) error {
 		}
 		seen[v.Name] = true
 		for _, kind := range manifest.ResolveKinds(v) {
-			if kind.Resource == "app" && (!isAppSettings(kind) || !kind.Namespaced) {
+			if kind.Resource == "app" && (!isAppSettings(kind) || kind.ClusterScoped != nil) {
 				return fmt.Errorf("resource app must declare namespaced kind Settings")
 			}
-			if isDataSource(kind) && !kind.Namespaced {
+			if isDataSource(kind) && kind.ClusterScoped != nil {
 				return fmt.Errorf("DataSource settings must be namespaced")
 			}
 			if kind.Kind == "" {
@@ -293,10 +297,10 @@ func addKind(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.Resolv
 		doc.Components.Schemas[name] = &s
 	}
 	variant := "namespaced"
-	if !kind.Namespaced {
+	if kind.ClusterScoped != nil {
 		variant = "cluster"
 	}
-	if group == "dashboard.grafana.app" && kind.Resource == "dashboards" && kind.Namespaced {
+	if group == "dashboard.grafana.app" && kind.Resource == "dashboards" && kind.ClusterScoped == nil {
 		variant = "dashboard"
 	}
 	contract := contracts[variant]
@@ -338,7 +342,7 @@ func addKind(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.Resolv
 		}
 		for _, suffix := range []string{"", "List"} {
 			schema := &spec.Schema{Type: []string{"object"}}
-			schema.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": name + suffix}})
+			schema.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": kind.Kind + suffix}})
 			doc.Components.Schemas[strings.ReplaceAll(generic, "~1", "/")+suffix] = schema
 		}
 	}
@@ -364,7 +368,7 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 		}
 		if p.Post != nil && path == resourcePath(kind) && kind.Schema != nil {
 			example := map[string]any{"apiVersion": group + "/" + version, "kind": kind.Kind, "metadata": map[string]any{"generateName": "x"}}
-			if kind.Namespaced && (kind.FolderScoped == nil || *kind.FolderScoped) {
+			if kind.ClusterScoped == nil && (kind.FolderScoped == nil || *kind.FolderScoped) {
 				example["metadata"].(map[string]any)["annotations"] = map[string]any{"grafana.app/folder": "{folder-name}"}
 			}
 			operation := operationInfo{defs: defs, name: name}
@@ -395,20 +399,20 @@ func servesKindPath(path string, kind sdkapp.ResolvedKind, hasStatus bool) bool 
 	case strings.HasSuffix(path, "/{name}/status"):
 		return hasStatus
 	case strings.HasSuffix(path, "/search"):
-		return kind.HasSearchEndpoint()
+		return kind.Capabilities.HasSearchEndpoint()
 	case strings.HasSuffix(path, "/search/hybrid"):
-		return kind.HasHybridEndpoint()
+		return kind.Capabilities.HasHybridEndpoint()
 	case strings.HasSuffix(path, "/trash"):
-		return kind.HasTrashEndpoint()
+		return kind.Capabilities.HasTrashEndpoint()
 	case strings.HasSuffix(path, "/list-keys"):
-		return kind.HasListKeysEndpoint()
+		return kind.Capabilities.HasListKeysEndpoint()
 	default:
 		return true
 	}
 }
 
 func resourcePath(kind sdkapp.ResolvedKind) string {
-	if !kind.Namespaced {
+	if kind.ClusterScoped != nil {
 		return "/" + kind.Resource
 	}
 	return "/namespaces/{namespace}/" + kind.Resource
@@ -468,7 +472,7 @@ func withoutAnyMethodCopies(props spec3.PathProps) spec3.PathProps {
 	return props
 }
 
-func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.ManifestVersion, defs map[string]sdkapp.KindDefinition) error {
+func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkapp.VersionDefinition, defs map[string]sdkapp.KindDefinition) error {
 	parsed, problems := routes.Parse(v, routes.Options{Kinds: defs, ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
 	if len(problems) > 0 {
 		return fmt.Errorf("invalid custom route: %w", problems[0])

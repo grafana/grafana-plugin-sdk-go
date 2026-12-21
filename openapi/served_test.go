@@ -18,7 +18,7 @@ func TestServedVersionsPreferredInMiddle(t *testing.T) {
 	manifest := &sdkapp.GroupDefinition{
 		Group:            "example.ext.grafana.app",
 		PreferredVersion: "v2",
-		Versions: []sdkapp.ManifestVersion{
+		Versions: []sdkapp.VersionDefinition{
 			{Name: "v1", Served: true},
 			{Name: "v2", Served: true},
 			{Name: "v3", Served: true},
@@ -88,7 +88,7 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 func smallServedManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
 	var spec v1alpha1.Spec
-	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true,"kinds":[{"kind":"Widget","plural":"Widgets","resource":"widgets","namespaced":true,"userReadable":false,"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}},"conversion":false}]}],"preferredVersion":"v1"}`), &spec))
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}}}`), &spec))
 	manifest, err := spec.ToGroupDefinition()
 	require.NoError(t, err)
 	return manifest
@@ -98,7 +98,7 @@ func routesOnlyManifest(t *testing.T) sdkapp.GroupDefinition {
 	t.Helper()
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
-	version.Kinds = nil
+
 	manifest.Kinds = nil
 	require.NoError(t, json.Unmarshal([]byte(`{
   "paths":{"/namespaces/{namespace}/hello":{"get":{
@@ -136,18 +136,18 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 		t.Run(endpoint, func(t *testing.T) {
 			manifest, err := object.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			kind := manifest.Versions[0].Kinds["Dashboard"]
+			kind := manifest.Kinds["Dashboard"]
 			switch endpoint {
 			case "search":
-				kind.Search.Endpoint = new(false)
+				kind.Capabilities.Search.Endpoint = new(false)
 			case "trash":
-				kind.Search.Trash = new(false)
+				kind.Capabilities.Search.Trash = new(false)
 			case "hybrid":
-				kind.Search.Hybrid = new(false)
+				kind.Capabilities.Search.Hybrid = new(false)
 			case "keys":
-				kind.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
+				kind.Capabilities.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: new(false)}
 			}
-			manifest.Versions[0].Kinds["Dashboard"] = kind
+			manifest.Kinds["Dashboard"] = kind
 			doc := buildFocusedDocument(t, manifest)
 			root := "/apis/dashboard.grafana.app/v1/"
 			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid", "keys": "list-keys"} {
@@ -188,9 +188,9 @@ func TestBuildNormalizedKindRoutes(t *testing.T) {
 	modern := routesOnlyManifest(t).Versions[0].OpenAPI
 	version.OpenAPI.Paths = map[string]spec3.PathProps{"/hello": modern.Paths["/namespaces/{namespace}/hello"]}
 	version.OpenAPI.Components = modern.Components
-	k := version.Kinds["Widget"]
+	k := manifest.Kinds["Widget"].Versions[version.Name]
 	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &k.Routes))
-	version.Kinds["Widget"] = k
+	manifest.Kinds["Widget"].Versions[version.Name] = k
 	manifestutil.NormalizeRoutes(version, manifest.Kinds)
 	doc := buildFocusedDocument(t, manifest)
 	root := "/apis/example.grafana.app/v1/"
@@ -207,7 +207,7 @@ func TestBuildNormalizedKindRoutes(t *testing.T) {
 
 func TestBuildSchemaless(t *testing.T) {
 	manifest := smallServedManifest(t)
-	manifest.Versions[0].Kinds["Widget"] = sdkapp.ManifestVersionKind{}
+	manifest.Kinds["Widget"].Versions[manifest.Versions[0].Name] = sdkapp.VersionedKindDefinition{}
 	doc := buildFocusedDocument(t, manifest)
 	const name = "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"
 	const ref = "#/components/schemas/k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
@@ -225,9 +225,9 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 	for _, schemaless := range []bool{false, true} {
 		t.Run(fmt.Sprintf("schemaless=%t", schemaless), func(t *testing.T) {
 			manifest := smallServedManifest(t)
+			kind := manifest.ResolveKinds(manifest.Versions[0])[0]
 			manifest.Versions[0].Name = "v2alpha1"
 			manifest.PreferredVersion = "v2alpha1"
-			kind := manifest.ResolveKinds(manifest.Versions[0])[0]
 			schemas := kind.Schema.AsOpenAPI3SchemasMap()
 			schemas["ThingV1"] = schemas["Widget"]
 			delete(schemas, "Widget")

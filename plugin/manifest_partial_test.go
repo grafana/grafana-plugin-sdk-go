@@ -11,7 +11,7 @@ import (
 )
 
 func partialDocument(paths string) string {
-	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"example-app","group":"example-app","versions":[{"name":"v1","served":true,"kinds":[` + settingsKindJSON + `],"openapi":{"paths":` + paths + `}}]}}]}}`
+	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"appName":"example-app","group":"example-app","kinds":{` + settingsKindJSON + `},"versions":[{"name":"v1","served":true,"openapi":{"paths":` + paths + `}}]}]}}`
 }
 
 func TestPartialManifestRoutes(t *testing.T) {
@@ -98,7 +98,7 @@ func TestPartialModernPathsDoNotReviveLegacy(t *testing.T) {
 	var raw map[string]any
 	require.NoError(t, json.Unmarshal([]byte(partialDocument(`{"/bad":null}`)), &raw))
 	spec := raw["spec"].(map[string]any)
-	api := spec["apis"].([]any)[0].(map[string]any)["spec"].(map[string]any)
+	api := spec["apis"].([]any)[0].(map[string]any)
 	v := api["versions"].([]any)[0].(map[string]any)
 	v["routes"] = map[string]any{"cluster": map[string]any{"old": map[string]any{"get": map[string]any{}}}}
 	data, err := json.Marshal(raw)

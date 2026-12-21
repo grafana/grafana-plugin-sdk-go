@@ -251,11 +251,15 @@ func newAppSDKSource() *source {
 		rule(p+"/app.Permissions", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRole", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRoleKind", ActionManual, "Move permissions into PluginManifest.Access and role declarations into PluginManifest.Roles.Declare, with explicit groups.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use app.ManifestVersion.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersion", ActionManual, "Use app.VersionDefinition. Put routes under OpenAPI and each schema in KindDefinition.Versions.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersionKindExtensions", ActionManual, "Move provisioning and UI to app.KindDefinition.Capabilities.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersionKind", ActionManual, "Use app.KindDefinition.Capabilities for shared settings and app.VersionedKindDefinition for schemas and field mappings.", "#api-definitions-and-legacy-manifests"),
+		symbolMove("/app.ManifestVersionOpenAPI", "/app.VersionOpenAPI", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use app.VersionDefinition.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestOperatorInfo", ActionStay, noOperator, "#not-in-v3"),
 		rule(p+"/app.ManifestOperatorWebhookProperties", ActionStay, noOperator, "#not-in-v3"),
-		rule(p+"/app.ManifestKind", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.ManifestVersionKind in ManifestVersion.Kinds. Both maps use the kind name as key.", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestKindVersion", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.ManifestVersionKind in ManifestVersion.Kinds. Both maps use the kind name as key.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestKind", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.VersionedKindDefinition in KindDefinition.Versions, keyed by version.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestKindVersion", ActionManual, "Use app.KindDefinition in GroupDefinition.Kinds and app.VersionedKindDefinition in KindDefinition.Versions, keyed by version.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestData", ActionManual, "Use app.GroupDefinition for API data; move roles and bindings into PluginManifest.Roles.Declare and .Bindings, and extra permissions into Access.Kinds and .Delegated with explicit groups.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRole.Routes", ActionManual, "Declare route authz resource/subresource/verb requirements and grant matching kind permissions; role route lists are unsupported.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestRoleBindings.Additional", ActionManual, "Additional role bindings are deferred; only viewer, editor and admin bindings are supported.", "#api-definitions-and-legacy-manifests"),
@@ -297,7 +301,7 @@ func newAppSDKSource() *source {
 	symbols = append(symbols, each("k8s", ActionManual, noConvert, "#imports", "Converter", "RawKind")...)
 	symbols = append(symbols, each("app", ActionManual, noConvert, "#imports", "ConversionRequest", "RawObject")...)
 
-	symbols = append(symbols, each("app", ActionManual, "Declare mutation and validation under plugin.hooks in CUE, or use app.AdmissionHook on app.KindDefinition.Hooks.", "#routes-and-admission",
+	symbols = append(symbols, each("app", ActionManual, "Declare mutation and validation under plugin.apis.<group>.kinds.<Kind>.hooks in CUE, or use app.AdmissionHook on app.KindDefinition.Hooks.", "#routes-and-admission",
 		"AdmissionCapabilities", "MutationCapability", "ValidationCapability")...)
 	// Routes.
 	symbols = append(symbols, rule(p+"/app.RouteHandlerProvider", ActionManual, customRoute, "#what-changes"))

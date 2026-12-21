@@ -33,10 +33,6 @@ func (*SchemaGenerator) JennyName() string {
 func (s *SchemaGenerator) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
-		namespaced, err := kindNamespaced(kind.Scope)
-		if err != nil {
-			return nil, fmt.Errorf("%s/%s: %w", version.Name(), kind.Kind, err)
-		}
 		prefix := ""
 		if !s.GroupByKind {
 			prefix = exportField(kind.Kind)
@@ -52,7 +48,7 @@ func (s *SchemaGenerator) Generate(appManifest codegen.GroupDefinition) (codejen
 			Version:          version.Name(),
 			Kind:             kind.Kind,
 			Resource:         kindResource(kind),
-			Namespaced:       namespaced,
+			Namespaced:       kind.ClusterScoped == nil,
 			SelectableFields: sf,
 			FuncPrefix:       prefix,
 		}, &b)

@@ -10,126 +10,6 @@
       {
         "name": "v1",
         "served": true,
-        "kinds": [
-          {
-            "kind": "Widget",
-            "plural": "Widgets",
-            "resource": "widgets",
-            "namespaced": true,
-            "userReadable": false,
-            "admission": {
-              "validation": {
-                "operations": [
-                  "CREATE",
-                  "UPDATE"
-                ]
-              },
-              "mutation": {
-                "operations": [
-                  "CREATE",
-                  "UPDATE"
-                ]
-              }
-            },
-            "schemas": {
-              "status": {
-                "additionalProperties": false,
-                "properties": {
-                  "observedGeneration": {
-                    "description": "observedGeneration is the generation the app last saw.",
-                    "type": "integer"
-                  },
-                  "operatorStates": {
-                    "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                    "type": "object",
-                    "additionalProperties": {
-                      "$ref": "#/components/schemas/OperatorState"
-                    }
-                  },
-                  "additionalFields": {
-                    "additionalProperties": true,
-                    "description": "additionalFields is reserved for future use",
-                    "type": "object"
-                  }
-                },
-                "type": "object"
-              },
-              "OperatorState": {
-                "additionalProperties": false,
-                "properties": {
-                  "descriptiveState": {
-                    "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                    "type": "string"
-                  },
-                  "details": {
-                    "additionalProperties": true,
-                    "description": "details contains any extra information that is operator-specific",
-                    "type": "object"
-                  },
-                  "lastEvaluation": {
-                    "description": "lastEvaluation is the ResourceVersion last evaluated",
-                    "type": "string"
-                  },
-                  "state": {
-                    "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                    "enum": [
-                      "success",
-                      "in_progress",
-                      "failed"
-                    ],
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "lastEvaluation",
-                  "state"
-                ],
-                "type": "object"
-              },
-              "Widget": {
-                "properties": {
-                  "spec": {
-                    "$ref": "#/components/schemas/spec"
-                  },
-                  "status": {
-                    "$ref": "#/components/schemas/status"
-                  }
-                },
-                "required": [
-                  "spec"
-                ]
-              },
-              "spec": {
-                "properties": {
-                  "size": {
-                    "enum": [
-                      "small",
-                      "medium",
-                      "large"
-                    ],
-                    "type": "string"
-                  },
-                  "tags": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "title",
-                  "size"
-                ],
-                "type": "object",
-                "additionalProperties": false
-              }
-            },
-            "conversion": true
-          }
-        ],
         "openapi": {
           "paths": {
             "/echo": {
@@ -318,28 +198,114 @@
       },
       {
         "name": "v1alpha1",
-        "served": true,
-        "kinds": [
-          {
-            "kind": "Widget",
-            "admission": {
-              "validation": {
-                "operations": [
-                  "CREATE",
-                  "UPDATE"
+        "served": true
+      }
+    ],
+    "preferredVersion": "v1alpha1",
+    "kinds": {
+      "Widget": {
+        "plural": "Widgets",
+        "resource": "widgets",
+        "versions": {
+          "v1": {
+            "schemas": {
+              "status": {
+                "additionalProperties": false,
+                "properties": {
+                  "observedGeneration": {
+                    "description": "observedGeneration is the generation the app last saw.",
+                    "type": "integer"
+                  },
+                  "operatorStates": {
+                    "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/OperatorState"
+                    }
+                  },
+                  "additionalFields": {
+                    "additionalProperties": true,
+                    "description": "additionalFields is reserved for future use",
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "OperatorState": {
+                "additionalProperties": false,
+                "properties": {
+                  "descriptiveState": {
+                    "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
+                    "type": "string"
+                  },
+                  "details": {
+                    "additionalProperties": true,
+                    "description": "details contains any extra information that is operator-specific",
+                    "type": "object"
+                  },
+                  "lastEvaluation": {
+                    "description": "lastEvaluation is the ResourceVersion last evaluated",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
+                    "enum": [
+                      "success",
+                      "in_progress",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lastEvaluation",
+                  "state"
+                ],
+                "type": "object"
+              },
+              "Widget": {
+                "properties": {
+                  "spec": {
+                    "$ref": "#/components/schemas/spec"
+                  },
+                  "status": {
+                    "$ref": "#/components/schemas/status"
+                  }
+                },
+                "required": [
+                  "spec"
                 ]
               },
-              "mutation": {
-                "operations": [
-                  "CREATE",
-                  "UPDATE"
-                ]
+              "spec": {
+                "properties": {
+                  "size": {
+                    "enum": [
+                      "small",
+                      "medium",
+                      "large"
+                    ],
+                    "type": "string"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "size"
+                ],
+                "type": "object",
+                "additionalProperties": false
               }
-            },
-            "plural": "Widgets",
-            "resource": "widgets",
-            "namespaced": true,
-            "userReadable": false,
+            }
+          },
+          "v1alpha1": {
             "schemas": {
               "OperatorState": {
                 "type": "object",
@@ -421,12 +387,10 @@
                 },
                 "type": "object"
               }
-            },
-            "conversion": true
+            }
           }
-        ]
+        }
       }
-    ],
-    "preferredVersion": "v1alpha1"
+    }
   }
 }

@@ -1,6 +1,7 @@
 package openapi
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"math"
@@ -9,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"gopkg.in/yaml.v3"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/kube-openapi/pkg/common"
@@ -26,12 +26,12 @@ func Components(v *sdkapp.VersionSchema) (*openapi3.Components, error) {
 			"schemas": v.AsOpenAPI3SchemasMap(),
 		},
 	}
-	yml, err := yaml.Marshal(full)
+	raw, err := json.Marshal(full)
 	if err != nil {
 		return nil, err
 	}
 	loader := openapi3.NewLoader()
-	oT, err := loader.LoadFromData(yml)
+	oT, err := loader.LoadFromData(raw)
 	if err != nil {
 		return nil, err
 	}

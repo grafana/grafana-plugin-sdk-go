@@ -535,10 +535,6 @@
                                 "emitZeroIfAbsent": true
                             }
                         ],
-                        "search": {
-                            "hybrid": true,
-                            "global": true
-                        },
                         "embed": {
                             "fields": [
                                 {

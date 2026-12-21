@@ -22,7 +22,7 @@ the resulting slug. The older v1alpha1 version has an `id` field instead.
 A second rule requires a title in every version, including v1alpha1.
 
 ```cue
-plugin: hooks: "one.ext.grafana.app": Widget: {
+plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: {
     mutation: {
         operations: ["CREATE", "UPDATE"]
         versions: v1: {
@@ -65,12 +65,15 @@ range of ±(2^53 − 1).
 
 ## Kind configuration
 
-Generation writes `spec.kinds.Widget.hooks` in the GroupDefinition.
+Generation writes `kinds.Widget.hooks` in each API group.
 In Go, use [KindHooks](../../app/hooks.go) on
 `group.Kinds["Widget"].Hooks`. Existing CUE declarations of mutation and
 validation operations on the kind generate plugin callbacks. Move both
-phases to `plugin.hooks` before adding local rules. The existing CUE
-`plugin.conversions` declaration generates `hooks.conversions`.
+phases to `plugin.apis.<group>.kinds.<Kind>.hooks` before adding local rules.
+Declare `conversions` alongside `mutation` and `validation`. The group's `kinds`
+map sits beside the required `versions` map. Each kind declares its schemas in its own
+`versions` map. See [plugin.cue](../../testapp/kinds/plugin.cue) and
+[widget_hooks.cue](../../testapp/kinds/widget_hooks.cue).
 
 Resolve the mutation and each validation rule independently. Check the
 operation, then select the exact version or use the default. An override

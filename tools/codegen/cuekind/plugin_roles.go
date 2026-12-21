@@ -9,25 +9,10 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
-	groupv1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 )
 
-func resolvePluginRoles(document cue.Value, documents []jsontext.Value) (jsontext.Value, error) {
-	groups := make([]app.GroupDefinition, 0, len(documents))
-	for _, raw := range documents {
-		var envelope struct {
-			Spec groupv1.Spec `json:"spec"`
-		}
-		if err := json.Unmarshal(raw, &envelope); err != nil {
-			return nil, err
-		}
-		group, err := envelope.Spec.ToGroupDefinition()
-		if err != nil {
-			return nil, err
-		}
-		groups = append(groups, group)
-	}
+func resolvePluginRoles(document cue.Value, groups []app.GroupDefinition) (jsontext.Value, error) {
 	var roles app.PluginRoles
 	source := document.LookupPath(cue.MakePath(cue.Str("roles")))
 	if source.Exists() {

@@ -84,9 +84,9 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 			paths[key+"/"] = props
 		}
 	}
-	version := sdkapp.ManifestVersion{
-		Name: "v0alpha1", Kinds: map[string]sdkapp.ManifestVersionKind{"Settings": {}},
-		OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: paths},
+	version := sdkapp.VersionDefinition{
+		Name:    "v0alpha1",
+		OpenAPI: sdkapp.VersionOpenAPI{Paths: paths},
 	}
 	parsed, problems := routes.Parse(version, routes.Options{Kinds: settingsDefinitions()})
 	if len(problems) > 0 {

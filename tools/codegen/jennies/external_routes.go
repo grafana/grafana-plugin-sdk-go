@@ -33,7 +33,7 @@ func externalRoutes(version codegen.Version) codegen.ScopedRoutes {
 // individual object. Other paths remain version-level custom routes.
 func externalKindRoutes(kind sdkapp.ResolvedKind, source codegen.ScopedRoutes) map[string]spec3.PathProps {
 	paths := source.Namespaced
-	if !kind.Namespaced {
+	if kind.ClusterScoped != nil {
 		paths = source.Cluster
 	}
 	prefix := "/" + kind.Resource + "/{name}"
@@ -46,7 +46,7 @@ func externalKindRoutes(kind sdkapp.ResolvedKind, source codegen.ScopedRoutes) m
 	return result
 }
 
-func mergeExternalVersionRoutes(version *sdkapp.ManifestVersion, defs map[string]sdkapp.KindDefinition, target *codegen.ScopedRoutes, source codegen.ScopedRoutes) error {
+func mergeExternalVersionRoutes(version *sdkapp.VersionDefinition, defs map[string]sdkapp.KindDefinition, target *codegen.ScopedRoutes, source codegen.ScopedRoutes) error {
 	// Work on copies so repeated generation sees the same imported document.
 	source.Cluster = maps.Clone(source.Cluster)
 	source.Namespaced = maps.Clone(source.Namespaced)
@@ -96,9 +96,9 @@ func mergeExternalVersionRoutes(version *sdkapp.ManifestVersion, defs map[string
 				return err
 			}
 		}
-		version.Kinds[kind.Kind] = kind.ManifestVersionKind
+		kind.Versions[version.Name] = kind.VersionedKindDefinition
 		remaining := source.Namespaced
-		if !kind.Namespaced {
+		if kind.ClusterScoped != nil {
 			remaining = source.Cluster
 		}
 		for path := range paths {

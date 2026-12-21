@@ -268,7 +268,7 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 	return p, nil
 }
 
-func findVersion(manifest *sdkapp.PluginManifest, group, version string) (sdkapp.GroupDefinition, sdkapp.ManifestVersion, error) {
+func findVersion(manifest *sdkapp.PluginManifest, group, version string) (sdkapp.GroupDefinition, sdkapp.VersionDefinition, error) {
 	for _, api := range manifest.APIs {
 		if api.Group != group {
 			continue
@@ -278,15 +278,15 @@ func findVersion(manifest *sdkapp.PluginManifest, group, version string) (sdkapp
 				return api, v, nil
 			}
 		}
-		return sdkapp.GroupDefinition{}, sdkapp.ManifestVersion{}, notFound("the plugin does not declare %s/%s", group, version)
+		return sdkapp.GroupDefinition{}, sdkapp.VersionDefinition{}, notFound("the plugin does not declare %s/%s", group, version)
 	}
-	return sdkapp.GroupDefinition{}, sdkapp.ManifestVersion{}, notFound("the plugin does not declare the API group %s", group)
+	return sdkapp.GroupDefinition{}, sdkapp.VersionDefinition{}, notFound("the plugin does not declare the API group %s", group)
 }
 
 // findKind returns the kind of a version whose objects are at resource, in a namespace or not.
-func findKind(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion, resource string, namespaced bool) *sdkapp.ResolvedKind {
+func findKind(api sdkapp.GroupDefinition, version sdkapp.VersionDefinition, resource string, namespaced bool) *sdkapp.ResolvedKind {
 	for _, kind := range api.ResolveKinds(version) {
-		if kind.Resource == resource && kind.Namespaced == namespaced {
+		if kind.Resource == resource && (kind.ClusterScoped == nil) == namespaced {
 			return &kind
 		}
 	}
@@ -296,7 +296,7 @@ func findKind(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion, resour
 // matchRoute returns the declared route of a version that a request matches. rest is the path
 // after the namespace. With kind set, only that kind's routes match. A route Grafana's proxy runs
 // is a 501, since the dev server does not proxy.
-func matchRoute(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion, method, namespace string, rest []string, kind *sdkapp.ResolvedKind) (routes.Route, error) {
+func matchRoute(api sdkapp.GroupDefinition, version sdkapp.VersionDefinition, method, namespace string, rest []string, kind *sdkapp.ResolvedKind) (routes.Route, error) {
 	parsed, _ := routes.Parse(version, routes.Options{Kinds: api.Kinds})
 	mux := http.NewServeMux()
 	byPattern := map[string]routes.Route{}
@@ -341,7 +341,7 @@ func matchRoute(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion, meth
 }
 
 // resolveKind resolves a request on a kind's objects: rest starts with the kind's resource.
-func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version sdkapp.ManifestVersion, kind sdkapp.ResolvedKind, rest []string, rawQuery string, now time.Time) (*plan, error) {
+func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version sdkapp.VersionDefinition, kind sdkapp.ResolvedKind, rest []string, rawQuery string, now time.Time) (*plan, error) {
 	p.info.Resource, p.info.Kind = kind.Resource, kind.Kind
 	group, namespace := p.info.Group, p.info.Namespace
 	// Lists and object reads accept a final slash. Keep it on custom routes.
@@ -414,7 +414,7 @@ func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version 
 }
 
 // resolveList plans a request on a kind's list: a GET reads the saved objects.
-func (s *Server) resolveList(ctx context.Context, p *plan, in incoming, version sdkapp.ManifestVersion, kind sdkapp.ResolvedKind) (*plan, error) {
+func (s *Server) resolveList(ctx context.Context, p *plan, in incoming, version sdkapp.VersionDefinition, kind sdkapp.ResolvedKind) (*plan, error) {
 	if in.method != http.MethodGet {
 		return nil, notStored(in.method, kind.Resource)
 	}

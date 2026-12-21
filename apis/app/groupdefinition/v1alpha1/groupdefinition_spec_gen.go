@@ -3,24 +3,7 @@
 package v1alpha1
 
 // +k8s:openapi-gen=true
-type ResourceEmbed struct {
-	// reembedVersion is a manual revision for requesting re-embedding of existing resources, shared by all API versions.
-	// Increase it when a backfill is needed; changing the declared inputs does not require a bump by itself.
-	ReembedVersion int64 `json:"reembedVersion"`
-}
-
-// NewResourceEmbed creates a new ResourceEmbed object.
-func NewResourceEmbed() *ResourceEmbed {
-	return &ResourceEmbed{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ResourceEmbed.
-func (ResourceEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ResourceEmbed"
-}
-
-// +k8s:openapi-gen=true
-type ManifestVersion struct {
+type VersionDefinition struct {
 	// Name is the version name string, such as "v1" or "v1alpha1"
 	Name string `json:"name"`
 	// Rewrite declares an identical version. Runtime rewriting is not yet supported.
@@ -28,28 +11,102 @@ type ManifestVersion struct {
 	// Served dictates whether this version is served by the API server.
 	// A version cannot be removed from a manifest until it is no longer served.
 	Served *bool `json:"served,omitempty"`
-	// Kinds maps names to the capabilities served in this version.
-	// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
-	// or newly added (and didn't exist for older versions).
-	Kinds map[string]ManifestVersionKind `json:"kinds,omitempty"`
 	// Define custom routes (cluster, namespaced, and sub-resources) and additional schemas
-	Openapi *ManifestVersionOpenAPI `json:"openapi,omitempty"`
+	Openapi *VersionOpenAPI `json:"openapi,omitempty"`
 }
 
-// NewManifestVersion creates a new ManifestVersion object.
-func NewManifestVersion() *ManifestVersion {
-	return &ManifestVersion{
+// NewVersionDefinition creates a new VersionDefinition object.
+func NewVersionDefinition() *VersionDefinition {
+	return &VersionDefinition{
 		Served: (func(input bool) *bool { return &input })(true),
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersion.
-func (ManifestVersion) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersion"
+// OpenAPIModelName returns the OpenAPI model name for VersionDefinition.
+func (VersionDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.VersionDefinition"
 }
 
 // +k8s:openapi-gen=true
-type ManifestVersionKind struct {
+type VersionOpenAPI struct {
+	// The path values are relative to the version root (eg, they do NOT include /apis/{group}/{version})
+	Paths      map[string]interface{}            `json:"paths"`
+	Components *V1alpha1VersionOpenAPIComponents `json:"components,omitempty"`
+}
+
+// NewVersionOpenAPI creates a new VersionOpenAPI object.
+func NewVersionOpenAPI() *VersionOpenAPI {
+	return &VersionOpenAPI{
+		Paths: map[string]interface{}{},
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for VersionOpenAPI.
+func (VersionOpenAPI) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.VersionOpenAPI"
+}
+
+// Shared properties, hooks and version-specific definitions of a kind.
+// +k8s:openapi-gen=true
+type KindDefinition struct {
+	Plural   string `json:"plural"`
+	Resource string `json:"resource"`
+	// Omission makes this kind namespaced.
+	ClusterScoped *ClusterScopedKind `json:"clusterScoped,omitempty"`
+	// folderScoped controls whether resources of this kind are scoped to folders.
+	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
+	// Defaults to true (folder-scoped).
+	FolderScoped *bool `json:"folderScoped,omitempty"`
+	// Schemas and field mappings keyed by concrete API version.
+	Versions     map[string]VersionedKindDefinition `json:"versions"`
+	Capabilities *KindCapabilities                  `json:"capabilities,omitempty"`
+	Hooks        *KindHooks                         `json:"hooks,omitempty"`
+	// fixedNames are names of objects of this kind that are never stored: the app
+	// answers requests for them itself. A route at exactly <plural>/<name> is
+	// allowed for each.
+	FixedNames []string `json:"fixedNames,omitempty"`
+	// namingStrategy declares what the name of an object of this kind means, and that
+	// access to the object follows from it.
+	NamingStrategy *ManifestVersionKindNamingStrategy `json:"namingStrategy,omitempty"`
+}
+
+// NewKindDefinition creates a new KindDefinition object.
+func NewKindDefinition() *KindDefinition {
+	return &KindDefinition{
+		FolderScoped: (func(input bool) *bool { return &input })(true),
+		Versions:     map[string]VersionedKindDefinition{},
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for KindDefinition.
+func (KindDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.KindDefinition"
+}
+
+// +k8s:openapi-gen=true
+type ClusterScopedKind struct {
+	// Allow end users to get and list this cluster-scoped kind.
+	UserReadable bool `json:"userReadable"`
+}
+
+// NewClusterScopedKind creates a new ClusterScopedKind object.
+func NewClusterScopedKind() *ClusterScopedKind {
+	return &ClusterScopedKind{
+		UserReadable: false,
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ClusterScopedKind.
+func (ClusterScopedKind) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ClusterScopedKind"
+}
+
+// +k8s:openapi-gen=true
+type VersionedKindDefinition struct {
+	SelectableFields []string      `json:"selectableFields,omitempty"`
+	SearchFields     []SearchField `json:"searchFields,omitempty"`
+	// Embed defines the embedding document independently of search fields.
+	Embed *ManifestVersionKindEmbed `json:"embed,omitempty"`
 	// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
 	// It must contain an entry matching the kind name.
 	// Other fields may be present to be referenced by $ref tags in a schema,
@@ -63,31 +120,101 @@ type ManifestVersionKind struct {
 	Query                    *ManifestVersionKindQuery  `json:"query,omitempty"`
 	Secure                   []SecureValue              `json:"secure,omitempty"`
 	AdditionalPrinterColumns []AdditionalPrinterColumns `json:"additionalPrinterColumns,omitempty"`
-	SelectableFields         []string                   `json:"selectableFields,omitempty"`
-	SearchFields             []SearchField              `json:"searchFields,omitempty"`
-	// storage declares storage-related behavior for this kind.
-	Storage *ManifestVersionKindStorage `json:"storage,omitempty"`
-	// search declares which search endpoints are served for this kind.
-	// /search and /trash default to enabled; /search/hybrid and global index inclusion default to disabled.
-	Search *ManifestVersionKindSearch `json:"search,omitempty"`
-	// embed defines the embedding document independently of search fields.
-	Embed *ManifestVersionKindEmbed `json:"embed,omitempty"`
 	// Routes is a map of subresource route path to spec3.PathProps description of the route.
 	// Currently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.
 	// Invalid payloads will not be parsed correctly and may cause undefined behavior.
 	Routes map[string]interface{} `json:"routes,omitempty"`
-	// extensions declares how other Grafana features, such as provisioning, treat this kind.
-	Extensions *ManifestVersionKindExtensions `json:"extensions,omitempty"`
 }
 
-// NewManifestVersionKind creates a new ManifestVersionKind object.
-func NewManifestVersionKind() *ManifestVersionKind {
-	return &ManifestVersionKind{}
+// NewVersionedKindDefinition creates a new VersionedKindDefinition object.
+func NewVersionedKindDefinition() *VersionedKindDefinition {
+	return &VersionedKindDefinition{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKind.
-func (ManifestVersionKind) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKind"
+// OpenAPIModelName returns the OpenAPI model name for VersionedKindDefinition.
+func (VersionedKindDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.VersionedKindDefinition"
+}
+
+// #SearchField describes a field exposed for search indexing and querying.
+// The type and capabilities values, and which capabilities are valid on which
+// type, are defined by the searchfields package
+// (github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of
+// truth for both the SDK codegen validator and the runtime search backend.
+// +k8s:openapi-gen=true
+type SearchField struct {
+	// name is the field name as it appears in search documents and queries.
+	Name string `json:"name"`
+	// path is the JSON path within the resource that supplies this field's value
+	// (for example "spec.email"). When omitted, the field is populated by a custom
+	// document builder rather than read directly from the resource.
+	Path *string `json:"path,omitempty"`
+	// type is the value type of the field.
+	Type SearchFieldType `json:"type"`
+	// array indicates that the field holds a list of values of the given type.
+	Array *bool `json:"array,omitempty"`
+	// capabilities lists what the field can be used for at query time, such as
+	// filtering, full-text search, sorting, or faceting.
+	Capabilities []SearchFieldCapabilities `json:"capabilities"`
+	// emitZeroIfAbsent indexes the type's zero value when path resolves to nothing,
+	// so sort and range queries see every document. Without it, a document missing
+	// the path omits the field entirely.
+	EmitZeroIfAbsent *bool `json:"emitZeroIfAbsent,omitempty"`
+	// description is a human readable description of the field.
+	Description *string `json:"description,omitempty"`
+}
+
+// NewSearchField creates a new SearchField object.
+func NewSearchField() *SearchField {
+	return &SearchField{
+		Array:            (func(input bool) *bool { return &input })(false),
+		Capabilities:     []SearchFieldCapabilities{},
+		EmitZeroIfAbsent: (func(input bool) *bool { return &input })(false),
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for SearchField.
+func (SearchField) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.SearchField"
+}
+
+// Kinds with a custom embedding builder omit this section.
+// +k8s:openapi-gen=true
+type ManifestVersionKindEmbed struct {
+	// fields supplies inputs, in declaration order, used only to generate the text to be embedded.
+	// Declaring an embedding field does not enable filtering embeddings by that field.
+	Fields []ManifestVersionKindEmbedField `json:"fields"`
+}
+
+// NewManifestVersionKindEmbed creates a new ManifestVersionKindEmbed object.
+func NewManifestVersionKindEmbed() *ManifestVersionKindEmbed {
+	return &ManifestVersionKindEmbed{
+		Fields: []ManifestVersionKindEmbedField{},
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindEmbed.
+func (ManifestVersionKindEmbed) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindEmbed"
+}
+
+// +k8s:openapi-gen=true
+type ManifestVersionKindEmbedField struct {
+	// name labels this input in the embedding document.
+	Name string `json:"name"`
+	// path supplies a string or string array from the resource, using the same
+	// dot-separated paths and [*] projections as searchFields.
+	Path string `json:"path"`
+}
+
+// NewManifestVersionKindEmbedField creates a new ManifestVersionKindEmbedField object.
+func NewManifestVersionKindEmbedField() *ManifestVersionKindEmbedField {
+	return &ManifestVersionKindEmbedField{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindEmbedField.
+func (ManifestVersionKindEmbedField) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindEmbedField"
 }
 
 // +k8s:openapi-gen=true
@@ -186,46 +313,41 @@ func (AdditionalPrinterColumns) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.AdditionalPrinterColumns"
 }
 
-// #SearchField describes a field exposed for search indexing and querying.
-// The type and capabilities values, and which capabilities are valid on which
-// type, are defined by the searchfields package
-// (github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of
-// truth for both the SDK codegen validator and the runtime search backend.
+// KindCapabilities applies to every version of this kind.
 // +k8s:openapi-gen=true
-type SearchField struct {
-	// name is the field name as it appears in search documents and queries.
-	Name string `json:"name"`
-	// path is the JSON path within the resource that supplies this field's value
-	// (for example "spec.email"). When omitted, the field is populated by a custom
-	// document builder rather than read directly from the resource.
-	Path *string `json:"path,omitempty"`
-	// type is the value type of the field.
-	Type SearchFieldType `json:"type"`
-	// array indicates that the field holds a list of values of the given type.
-	Array *bool `json:"array,omitempty"`
-	// capabilities lists what the field can be used for at query time, such as
-	// filtering, full-text search, sorting, or faceting.
-	Capabilities []SearchFieldCapabilities `json:"capabilities"`
-	// emitZeroIfAbsent indexes the type's zero value when path resolves to nothing,
-	// so sort and range queries see every document. Without it, a document missing
-	// the path omits the field entirely.
-	EmitZeroIfAbsent *bool `json:"emitZeroIfAbsent,omitempty"`
-	// description is a human readable description of the field.
-	Description *string `json:"description,omitempty"`
+type KindCapabilities struct {
+	Embed        *ResourceEmbed                   `json:"embed,omitempty"`
+	Storage      *ManifestVersionKindStorage      `json:"storage,omitempty"`
+	Search       *ManifestVersionKindSearch       `json:"search,omitempty"`
+	Provisioning *ManifestVersionKindProvisioning `json:"provisioning,omitempty"`
+	Ui           *ManifestVersionKindUI           `json:"ui,omitempty"`
 }
 
-// NewSearchField creates a new SearchField object.
-func NewSearchField() *SearchField {
-	return &SearchField{
-		Array:            (func(input bool) *bool { return &input })(false),
-		Capabilities:     []SearchFieldCapabilities{},
-		EmitZeroIfAbsent: (func(input bool) *bool { return &input })(false),
-	}
+// NewKindCapabilities creates a new KindCapabilities object.
+func NewKindCapabilities() *KindCapabilities {
+	return &KindCapabilities{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for SearchField.
-func (SearchField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.SearchField"
+// OpenAPIModelName returns the OpenAPI model name for KindCapabilities.
+func (KindCapabilities) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.KindCapabilities"
+}
+
+// +k8s:openapi-gen=true
+type ResourceEmbed struct {
+	// reembedVersion is a manual revision for requesting re-embedding of existing resources, shared by all API versions.
+	// Increase it when a backfill is needed; changing the declared inputs does not require a bump by itself.
+	ReembedVersion int64 `json:"reembedVersion"`
+}
+
+// NewResourceEmbed creates a new ResourceEmbed object.
+func NewResourceEmbed() *ResourceEmbed {
+	return &ResourceEmbed{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for ResourceEmbed.
+func (ResourceEmbed) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ResourceEmbed"
 }
 
 // +k8s:openapi-gen=true
@@ -273,64 +395,6 @@ func (ManifestVersionKindSearch) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindSearch"
 }
 
-// Kinds with a custom embedding builder omit this section.
-// +k8s:openapi-gen=true
-type ManifestVersionKindEmbed struct {
-	// fields supplies inputs, in declaration order, used only to generate the text to be embedded.
-	// Declaring an embedding field does not enable filtering embeddings by that field.
-	Fields []ManifestVersionKindEmbedField `json:"fields"`
-}
-
-// NewManifestVersionKindEmbed creates a new ManifestVersionKindEmbed object.
-func NewManifestVersionKindEmbed() *ManifestVersionKindEmbed {
-	return &ManifestVersionKindEmbed{
-		Fields: []ManifestVersionKindEmbedField{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindEmbed.
-func (ManifestVersionKindEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindEmbed"
-}
-
-// +k8s:openapi-gen=true
-type ManifestVersionKindEmbedField struct {
-	// name labels this input in the embedding document.
-	Name string `json:"name"`
-	// path supplies a string or string array from the resource, using the same
-	// dot-separated paths and [*] projections as searchFields.
-	Path string `json:"path"`
-}
-
-// NewManifestVersionKindEmbedField creates a new ManifestVersionKindEmbedField object.
-func NewManifestVersionKindEmbedField() *ManifestVersionKindEmbedField {
-	return &ManifestVersionKindEmbedField{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindEmbedField.
-func (ManifestVersionKindEmbedField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindEmbedField"
-}
-
-// TODO: allow untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app", next to the typed ones.
-// +k8s:openapi-gen=true
-type ManifestVersionKindExtensions struct {
-	// provisioning declares whether provisioning (Git Sync) manages this kind.
-	Provisioning *ManifestVersionKindProvisioning `json:"provisioning,omitempty"`
-	// ui declares how user interfaces display this kind.
-	Ui *ManifestVersionKindUI `json:"ui,omitempty"`
-}
-
-// NewManifestVersionKindExtensions creates a new ManifestVersionKindExtensions object.
-func NewManifestVersionKindExtensions() *ManifestVersionKindExtensions {
-	return &ManifestVersionKindExtensions{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindExtensions.
-func (ManifestVersionKindExtensions) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindExtensions"
-}
-
 // +k8s:openapi-gen=true
 type ManifestVersionKindProvisioning struct {
 	// enabled declares whether provisioning manages resources of this kind.
@@ -373,61 +437,6 @@ func NewManifestVersionKindUI() *ManifestVersionKindUI {
 // OpenAPIModelName returns the OpenAPI model name for ManifestVersionKindUI.
 func (ManifestVersionKindUI) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionKindUI"
-}
-
-// +k8s:openapi-gen=true
-type ManifestVersionOpenAPI struct {
-	// The path values are relative to the version root (eg, they do NOT include /apis/{group}/{version})
-	Paths      map[string]interface{}                    `json:"paths"`
-	Components *V1alpha1ManifestVersionOpenAPIComponents `json:"components,omitempty"`
-}
-
-// NewManifestVersionOpenAPI creates a new ManifestVersionOpenAPI object.
-func NewManifestVersionOpenAPI() *ManifestVersionOpenAPI {
-	return &ManifestVersionOpenAPI{
-		Paths: map[string]interface{}{},
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for ManifestVersionOpenAPI.
-func (ManifestVersionOpenAPI) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.ManifestVersionOpenAPI"
-}
-
-// Shared properties for every version of a kind.
-// +k8s:openapi-gen=true
-type KindDefinition struct {
-	Plural     string `json:"plural"`
-	Resource   string `json:"resource"`
-	Namespaced bool   `json:"namespaced"`
-	// userReadable controls whether end users may get/list cluster-scoped resources of this kind.
-	// Only meaningful when namespaced is false; for namespaced kinds the field is ignored.
-	UserReadable *bool `json:"userReadable,omitempty"`
-	// folderScoped controls whether resources of this kind are scoped to folders.
-	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
-	// Defaults to true (folder-scoped).
-	FolderScoped *bool      `json:"folderScoped,omitempty"`
-	Hooks        *KindHooks `json:"hooks,omitempty"`
-	// fixedNames are names of objects of this kind that are never stored: the app
-	// answers requests for them itself. A route at exactly <plural>/<name> is
-	// allowed for each.
-	FixedNames []string `json:"fixedNames,omitempty"`
-	// namingStrategy declares what the name of an object of this kind means, and that
-	// access to the object follows from it.
-	NamingStrategy *ManifestVersionKindNamingStrategy `json:"namingStrategy,omitempty"`
-}
-
-// NewKindDefinition creates a new KindDefinition object.
-func NewKindDefinition() *KindDefinition {
-	return &KindDefinition{
-		UserReadable: (func(input bool) *bool { return &input })(false),
-		FolderScoped: (func(input bool) *bool { return &input })(true),
-	}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for KindDefinition.
-func (KindDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.KindDefinition"
 }
 
 // +k8s:openapi-gen=true
@@ -565,12 +574,9 @@ func (ManifestVersionKindNamingStrategyOwner) OpenAPIModelName() string {
 // +k8s:openapi-gen=true
 type Spec struct {
 	Group string `json:"group"`
-	// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
-	// Custom embedding builders omit their entry and define their content version in Go.
-	Embed map[string]ResourceEmbed `json:"embed,omitempty"`
 	// Versions is the list of versions for this manifest, in order.
-	Versions []ManifestVersion `json:"versions"`
-	// Properties shared across all versions of each kind.
+	Versions []VersionDefinition `json:"versions"`
+	// Kind definitions keyed by kind name.
 	Kinds map[string]KindDefinition `json:"kinds,omitempty"`
 	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 	PreferredVersion *string `json:"preferredVersion,omitempty"`
@@ -579,7 +585,7 @@ type Spec struct {
 // NewSpec creates a new Spec object.
 func NewSpec() *Spec {
 	return &Spec{
-		Versions: []ManifestVersion{},
+		Versions: []VersionDefinition{},
 	}
 }
 
@@ -589,20 +595,20 @@ func (Spec) OpenAPIModelName() string {
 }
 
 // +k8s:openapi-gen=true
-type V1alpha1ManifestVersionOpenAPIComponents struct {
+type V1alpha1VersionOpenAPIComponents struct {
 	Schemas   map[string]interface{} `json:"schemas,omitempty"`
 	Responses map[string]interface{} `json:"responses,omitempty"`
 	Examples  map[string]interface{} `json:"examples,omitempty"`
 }
 
-// NewV1alpha1ManifestVersionOpenAPIComponents creates a new V1alpha1ManifestVersionOpenAPIComponents object.
-func NewV1alpha1ManifestVersionOpenAPIComponents() *V1alpha1ManifestVersionOpenAPIComponents {
-	return &V1alpha1ManifestVersionOpenAPIComponents{}
+// NewV1alpha1VersionOpenAPIComponents creates a new V1alpha1VersionOpenAPIComponents object.
+func NewV1alpha1VersionOpenAPIComponents() *V1alpha1VersionOpenAPIComponents {
+	return &V1alpha1VersionOpenAPIComponents{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for V1alpha1ManifestVersionOpenAPIComponents.
-func (V1alpha1ManifestVersionOpenAPIComponents) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.V1alpha1ManifestVersionOpenAPIComponents"
+// OpenAPIModelName returns the OpenAPI model name for V1alpha1VersionOpenAPIComponents.
+func (V1alpha1VersionOpenAPIComponents) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.groupdefinition.v1alpha1.V1alpha1VersionOpenAPIComponents"
 }
 
 // +k8s:openapi-gen=true

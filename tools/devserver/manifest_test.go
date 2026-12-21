@@ -135,11 +135,11 @@ func TestManifestRefresh(t *testing.T) {
 
 func TestManifestAdmissionWildcard(t *testing.T) {
 	api := sdkapp.GroupDefinition{Group: "test-app"}
-	version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Widget": {}}}
-	api.Kinds = map[string]sdkapp.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Namespaced: true,
+	version := sdkapp.VersionDefinition{Name: "v1", Served: true}
+	api.Kinds = map[string]sdkapp.KindDefinition{"Widget": {Versions: map[string]sdkapp.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets",
 		Hooks: sdkapp.KindHooks{Validation: []sdkapp.AdmissionHook{{Default: &sdkapp.HookHandler{Engine: "plugin"}, Operations: []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationAny}}}},
 	}}
-	api.Versions = []sdkapp.ManifestVersion{version}
+	api.Versions = []sdkapp.VersionDefinition{version}
 	view, err := describeManifestVersion(api, version, nil)
 	require.NoError(t, err)
 	count := 0
@@ -178,7 +178,7 @@ func TestManifestProxyIsInformational(t *testing.T) {
 }
 
 func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
-	kind := sdkapp.ResolvedKind{Kind: "Settings", Resource: "app", Namespaced: true}
+	kind := sdkapp.ResolvedKind{Kind: "Settings", Resource: "app"}
 	object := manifestObject("example-app", "v1", kind)
 	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
 }
@@ -191,7 +191,7 @@ func TestManifestWithoutServerKeepsLocalAdmission(t *testing.T) {
 	spec := document["spec"].(map[string]any)
 	spec["server"] = false
 	for _, api := range spec["apis"].([]any) {
-		group := api.(map[string]any)["spec"].(map[string]any)
+		group := api.(map[string]any)
 		kinds, _ := group["kinds"].(map[string]any)
 		for _, entry := range kinds {
 			definition, _ := entry.(map[string]any)["hooks"].(map[string]any)
@@ -251,7 +251,7 @@ func TestManifestShowsSkippedRoutes(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &document))
 	var api map[string]any
 	for _, candidate := range document["spec"].(map[string]any)["apis"].([]any) {
-		spec := candidate.(map[string]any)["spec"].(map[string]any)
+		spec := candidate.(map[string]any)
 		if spec["group"] == "testapp.ext.grafana.app" {
 			api = spec
 		}

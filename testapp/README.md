@@ -55,7 +55,7 @@ The watcher and reconciler run under the dev server too. Set `GF_APP_TARGET=none
 
 ## What it has
 
-Three API groups: `testapp-app` for Settings and Widget,
+Three API groups: `testapp-app` for Settings, Widget and WidgetPreset,
 `testapp-app.datasource.grafana.app` for DataSource, and
 `testapp.ext.grafana.app` for custom routes and imported OpenAPI schemas.
 
@@ -65,6 +65,11 @@ Three API groups: `testapp-app` for Settings and Widget,
 | --- | --- |
 | `v1alpha1` | `title`, and `size` in centimetres |
 | `v1` | `title`, `size` (`small`, `medium` or `large`) and `tags` |
+
+[WidgetPreset](kinds/widget.cue) is cluster-scoped in `testapp-app/v1`.
+[plugin.cue](kinds/plugin.cue) sets `clusterScoped: {userReadable: true}`
+so users can get and list shared presets. Try the [sample request](testdata/requests/http/widget-preset.json)
+to fetch `/apis/testapp-app/v1/widgetpresets/compact` without a namespace.
 
 | Feature | Where | What it does |
 | --- | --- | --- |

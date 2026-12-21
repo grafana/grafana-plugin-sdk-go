@@ -16,21 +16,22 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 	}, Access: app.PluginAccess{
 		Kinds:       []app.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []app.KindPermissionAction{"get"}}},
 		Permissions: []app.Permission{{Action: "read", Scope: "all"}},
-	}, APIs: []app.GroupDefinition{{Group: "sample-app", Kinds: map[string]app.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Namespaced: true}, "Settings": {Resource: "app", Plural: "Settings", Namespaced: true}}, Versions: []app.ManifestVersion{{Name: "v1", Kinds: map[string]app.ManifestVersionKind{"Settings": settingsKind(), "Widget": {}}}}}}}
+	}, APIs: []app.GroupDefinition{{Group: "sample-app", Kinds: map[string]app.KindDefinition{"Widget": {Versions: map[string]app.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}, "Settings": {Versions: map[string]app.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app", Plural: "Settings"}}, Versions: []app.VersionDefinition{{Name: "v1"}}}}}
 	var out bytes.Buffer
 	require.NoError(t, WritePluginManifest(m, &out))
 	loaded, err := ReadPluginManifest(bytes.NewReader(out.Bytes()))
 	require.NoError(t, err)
 	require.Equal(t, m.Access, loaded.Access)
 	require.Equal(t, m.Roles, loaded.Roles)
+	// The grant and the API have the same group. Only edit the role.
+	before, roles, found := strings.Cut(out.String(), `"roles":`)
+	require.True(t, found)
 	for _, tc := range []struct{ name, from, to, want string }{
 		{"missing group", `"group": "sample-app",`, ``, "missing group"},
 		{"version rejected", `"kind": "Widget",`, `"kind": "Widget", "version":"v1",`, "version"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			idx := strings.LastIndex(out.String(), tc.from)
-			require.NotEqual(t, -1, idx)
-			raw := out.String()[:idx] + strings.Replace(out.String()[idx:], tc.from, tc.to, 1)
+			raw := before + `"roles":` + strings.Replace(roles, tc.from, tc.to, 1)
 			require.NotEqual(t, out.String(), raw)
 			_, err := ReadPluginManifest(strings.NewReader(raw))
 			require.ErrorContains(t, err, tc.want)
@@ -40,7 +41,7 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 
 func TestGroupAccessMustBePromoted(t *testing.T) {
 	for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
-		raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"sample-app","group":"sample-app","versions":[],"` + field + `":{}}}]}}`
+		raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"appName":"sample-app","group":"sample-app","versions":[],"` + field + `":{}}]}}`
 		_, err := ReadPluginManifest(strings.NewReader(raw))
 		require.ErrorContains(t, err, "move GroupDefinition."+field)
 	}
@@ -69,7 +70,7 @@ func TestManifestRejectsOldPolicyFields(t *testing.T) {
 func TestManifestRejectsOperatorMetadata(t *testing.T) {
 	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
 		t.Run(field, func(t *testing.T) {
-			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"appName":"sample-app","group":"sample-app","versions":[],"` + field + `":null}}]}}`
+			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"appName":"sample-app","group":"sample-app","versions":[],"` + field + `":null}]}}`
 			m, err := ReadPluginManifest(strings.NewReader(raw))
 			require.ErrorContains(t, err, "GroupDefinition."+field+" is not supported")
 			require.Equal(t, app.PluginManifest{}, m)

@@ -24,32 +24,31 @@ var (
 var appManifestData = sdkapp.GroupDefinition{
 	Group:            "customapp.ext.grafana.app",
 	PreferredVersion: "v1-0",
-	Versions: []sdkapp.ManifestVersion{
+	Versions: []sdkapp.VersionDefinition{
 		{
 			Name:   "v0-0",
 			Served: true,
-			Kinds: map[string]sdkapp.ManifestVersionKind{
-				"CustomKind": {
-					Schema: &versionSchemaCustomKindv0_0,
-				},
-			},
 		},
 
 		{
 			Name:   "v1-0",
 			Served: true,
-			Kinds: map[string]sdkapp.ManifestVersionKind{
-				"CustomKind": {
-					Schema: &versionSchemaCustomKindv1_0,
-				},
-			},
 		},
 	},
 	Kinds: map[string]sdkapp.KindDefinition{
 		"CustomKind": {
-			Plural:     "CustomKinds",
-			Resource:   "customkinds",
-			Namespaced: true,
+			Plural:   "CustomKinds",
+			Resource: "customkinds",
+
+			Versions: map[string]sdkapp.VersionedKindDefinition{
+				"v0-0": {
+					Schema: &versionSchemaCustomKindv0_0,
+				},
+
+				"v1-0": {
+					Schema: &versionSchemaCustomKindv1_0,
+				},
+			},
 			Hooks: sdkapp.KindHooks{
 
 				Conversions: []sdkapp.ObjectConversion{

@@ -80,7 +80,7 @@ func addKindHealth(doc *spec3.OpenAPI, root, group, version string, kind sdkapp.
 	resultName := prefix + "." + kind.Kind + "HealthCheckResult"
 	doc.Components.Schemas[resultName] = result
 	var params []*spec3.Parameter
-	if kind.Namespaced {
+	if kind.ClusterScoped == nil {
 		params = append(params, &spec3.Parameter{Name: "namespace", In: "path", Required: true, Schema: spec.StringProperty()})
 	}
 	if !isAppSettings(kind) {

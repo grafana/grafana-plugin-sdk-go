@@ -51,11 +51,11 @@ func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer)
 			continue
 		}
 		c.targets[v.Name] = map[string]bool{}
-		for name := range v.Kinds {
-			c.targets[v.Name][name] = true
-		}
 	}
 	for name, k := range group.Kinds {
+		for version := range k.Versions {
+			c.targets[version][name] = true
+		}
 		for _, rule := range k.Hooks.Conversions {
 			key := pair{name, rule.Source, rule.Target}
 			compiled := compiledRule{plugin: rule.Engine == "plugin"}

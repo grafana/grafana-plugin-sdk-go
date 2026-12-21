@@ -11,7 +11,7 @@ import (
 )
 
 func TestPluginAdmission(t *testing.T) {
-	const prefix = `plugin: hooks: "one.ext.grafana.app": Widget: `
+	const prefix = `plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: `
 	generate := func(hooks string) ([]byte, error) {
 		return pluginParser(t, conversionPlugin+"\n"+prefix+hooks).PluginManifestJSON("plugin", true)
 	}
@@ -55,4 +55,19 @@ func TestPluginAdmission(t *testing.T) {
 	require.ErrorContains(t, err, "hooks.conversions[0].script")
 	_, err = pluginParser(t, conversionPlugin+"\n"+strings.Replace(prefix, "Widget", "Missing", 1)+`validation: []`).PluginManifestJSON("plugin", false)
 	require.ErrorContains(t, err, "unknown hook kind")
+}
+
+func TestKindHooksWithExplicitVersions(t *testing.T) {
+	const group = `"one.ext.grafana.app"`
+	const admission = `
+plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: validation: [{
+    operations: ["CREATE"]
+    default: {engine: "risor", script: "true"}
+}]`
+	expanded := conversionPlugin + admission
+	short := strings.Replace(expanded, group+": versions: {", group+": {", 1)
+	_, err := pluginParser(t, short).PluginManifestJSON("plugin", true)
+	require.ErrorContains(t, err, "versions")
+	_, err = pluginParser(t, strings.Replace(expanded, "hooks: validation:", "hooks: validaton:", 1)).PluginManifestJSON("plugin", true)
+	require.ErrorContains(t, err, "validaton")
 }
