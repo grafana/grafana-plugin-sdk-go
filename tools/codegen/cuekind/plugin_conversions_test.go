@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 var conversionPlugin = `plugin: {
@@ -49,7 +49,7 @@ func TestPluginConversions(t *testing.T) {
 	require.Equal(t, 1, bytes.Count(raw, []byte(`"conversions"`)))
 	require.Equal(t, 1, bytes.Count(raw, []byte(`"widgets"`)))
 	require.Less(t, bytes.Index(raw, []byte(`"versions":`)), bytes.Index(raw, []byte(`"conversions":`)))
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	widget := manifest.APIs[0].Kinds["Widget"]
 	require.Len(t, widget.Versions, 2)
@@ -126,7 +126,7 @@ func TestPluginConversionDefault(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), `"conversion":`)
 	require.NotContains(t, string(raw), `"script":`)
-	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	rules := m.APIs[0].Kinds["Widget"].Hooks.Conversions
 	require.Len(t, rules, 2)
@@ -137,7 +137,7 @@ func TestPluginConversionDefault(t *testing.T) {
 	require.Equal(t, "v2", rules[1].Target)
 
 	legacy := strings.NewReplacer(`"source":`, `"from":`, `"target":`, `"to":`).Replace(string(raw))
-	_, err = plugin.ReadPluginManifest(strings.NewReader(legacy))
+	_, err = manifestio.Read(strings.NewReader(legacy))
 	require.ErrorContains(t, err, "unknown object member")
 }
 

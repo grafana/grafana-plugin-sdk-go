@@ -32,7 +32,7 @@
 }
 ```
 
-Use `plugin.ReadPluginManifest` or `plugin.LoadPluginManifest` to validate a document.
+Import `github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio` and use `manifestio.Read` or `manifestio.Load` to validate a document.
 Both reject unknown manifest fields, including when partial route loading is enabled.
 Each kind version requires a `schemas` object. Use `{}` when generating without schemas.
 
@@ -84,8 +84,8 @@ func Configure(_ plugin.StandardConfig) (plugin.RunOpts, error) {
 
 The [test app](../testapp/pkg/testapp/app.go) takes `manifestdata.Config` and
 registers both handlers and runners. If you distribute the manifest as a file,
-call `plugin.LoadPluginManifest("plugin.api.json")` in `Configure`. For embedded
-JSON, call `plugin.ReadPluginManifest(bytes.NewReader(manifestJSON))`.
+call `manifestio.Load("plugin.api.json")` in `Configure`. For embedded
+JSON, call `manifestio.Read(bytes.NewReader(manifestJSON))`.
 
 `plugin.Run` validates the returned manifest before starting tracing, handlers
 or runners. It uses the manifest ID and group names for authentication and
@@ -183,20 +183,20 @@ plugin manifest, preserving its plugin properties. Duplicate or unowned groups a
 documents fail without returning partial results. Neither helper mutates its input.
 There is no lossless round-trip promise, bundle, or metadata annotation.
 
-`plugin.WritePluginManifest(manifest, writer)` emits the native PluginManifest with GroupDefinitions.
-New consumers should load that file with `LoadPluginManifest` or `ReadPluginManifest`.
+`manifestio.Write(writer, manifest)` emits the native PluginManifest with GroupDefinitions.
+New consumers should load that file with `manifestio.Load` or `manifestio.Read`.
 
 ## Temporary migration from plugin.json
 
 Only use this temporary migration helper while the plugin has no
-`plugin.api.json`. Once that file exists, use `LoadPluginManifest` or `ReadPluginManifest`;
+`plugin.api.json`. Once that file exists, use `manifestio.Load` or `manifestio.Read`;
 an invalid modern manifest is an error, not a reason to fall back to plugin.json.
 The derivation helper accepts readers and cannot check files, so the caller
 must enforce this precedence.
 
 Legacy `backend` becomes `server`. Legacy files do not declare runnable tasks; add those explicitly.
 
-Use `plugin.DeriveManifestFromPluginJSON(reader)` with an open file or embedded data, and pass the returned manifest to `RunOpts.Manifest`.
+Use `manifestio.FromPluginJSON(reader)` with an open file or embedded data, and pass the returned manifest to `RunOpts.Manifest`.
 Only app plugins are supported.
 
 Conversion declares the plugin ID as an API group with a `v0alpha1`
@@ -264,7 +264,7 @@ it moves schemas into components and keeps existing component definitions.
 Derivation reads only plugin.json. Append API definitions from another loaded PluginManifest to the result explicitly:
 
 ```go
-manifest, err := plugin.DeriveManifestFromPluginJSON(pluginJSONReader)
+manifest, err := manifestio.FromPluginJSON(pluginJSONReader)
 if err != nil {
     return err
 }
@@ -291,16 +291,16 @@ The dev server displays warnings under **Invalid hook scripts**.
 
 The SDK checks hook structure by default. Hosts can opt into compilation
 by importing `github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck`.
-Both `plugin.ReadPluginManifest` and `plugin.LoadPluginManifest` accept
+Both `manifestio.Read` and `manifestio.Load` accept
 the same options. Pass a callback in place of `nil` to collect warnings
 instead of using the default logger.
 
 ```go
-manifest, err := plugin.LoadPluginManifest("src/plugin.api.json",
-    plugin.WithScriptWarnings(manifestcheck.Scripts, nil))
+manifest, err := manifestio.Load("src/plugin.api.json",
+    manifestio.WithScriptWarnings(manifestcheck.Scripts, nil))
 ```
 
-For strict checks use `plugin.WithStrictScripts(manifestcheck.Scripts)`.
+For strict checks use `manifestio.WithStrictScripts(manifestcheck.Scripts)`.
 A compilation error then returns an error and no manifest.
 
 The script policy is independent of route handling. Missing required
@@ -313,8 +313,8 @@ Loading never drops a rule or switches it to a plugin callback.
 Opt in when a running deployment should keep valid routes available despite route errors:
 
 ```go
-manifest, err := plugin.LoadPluginManifest("src/plugin.api.json",
-    plugin.WithPartialRoutes(func(problem plugin.ManifestRouteProblem) {
+manifest, err := manifestio.Load("src/plugin.api.json",
+    manifestio.WithPartialRoutes(func(problem manifestio.RouteProblem) {
         logging.DefaultLogger.Warn("Skipping manifest route", "problem", problem.Error())
     }))
 if err != nil {
@@ -546,7 +546,7 @@ The same step is available as
 `tools/v3/manifest.Ensure(pluginDir, appManifestFiles...)`.
 Schedule it before frontend packaging so both JSON files are bundled.
 
-`plugin.ValidatePluginJSON(manifest, reader)` checks app identity, legacy IAM grants,
+`manifestio.ValidatePluginJSON(manifest, reader)` checks app identity, legacy IAM grants,
 the settings API, and required route shapes and methods (including HEAD fallback).
 Additional APIs and routes are allowed. Added routes intersecting legacy routes
 must retain their proxy configuration, authorization checks and forwarded suffix.

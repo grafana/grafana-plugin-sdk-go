@@ -11,7 +11,7 @@ import (
 )
 
 // Scripts compiles every Risor script without executing it. Use with
-// plugin.WithScriptWarnings or plugin.WithStrictScripts.
+// manifestio.WithScriptWarnings or manifestio.WithStrictScripts.
 func Scripts(hooks sdkmanifest.KindHooks) []error {
 	var problems []error
 	check := func(phase hookscript.Phase, path, engine, source string) {

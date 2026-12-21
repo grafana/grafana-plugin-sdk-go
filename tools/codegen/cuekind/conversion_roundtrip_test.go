@@ -9,7 +9,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion/conversiontest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 func TestConnectionConversions(t *testing.T) {
@@ -17,7 +17,7 @@ func TestConnectionConversions(t *testing.T) {
 	require.NoError(t, err)
 	raw, err := pluginParser(t, string(source)).PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	c, err := conversion.New(manifest.APIs[0], nil)
 	require.NoError(t, err)

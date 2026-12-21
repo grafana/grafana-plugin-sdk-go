@@ -62,6 +62,7 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend("Removed: settings are a versioned object sent with each request (`GetResource()`). "+
 		"`httpsettings` reads its `jsonData` and decrypted secure values.", moved,
 		"AppInstanceSettings", "DataSourceInstanceSettings")...)
+	symbols = append(symbols, backend("Use pluginproto.StatusResult for admission and conversion responses. Return a gRPC status for a failed call.", moved, "StatusResult")...)
 	symbols = append(symbols, backend(route, apps,
 		"CallResourceHandler", "CallResourceHandlerFunc", "CallResourceRequest", "CallResourceResponse", "CallResourceResponseSender")...)
 	symbols = append(symbols, backend(health, apps,
@@ -70,7 +71,7 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend("Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.DataServiceServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.", moved,
 		"QueryDataHandler", "QueryDataHandlerFunc", "QueryDataRequest",
 		"QueryChunkedDataHandler", "QueryChunkedDataHandlerFunc", "QueryChunkedDataRequest")...)
-	symbols = append(symbols, backend("Use `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)` with Manifest and the handlers set. Use `manifestdata.PluginManifest()` or load plugin.api.json with plugin.LoadPluginManifest or plugin.ReadPluginManifest. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
+	symbols = append(symbols, backend("Use `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)` with Manifest and the handlers set. Use `manifestdata.PluginManifest()` or load plugin.api.json with manifestio.Load or manifestio.Read. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
 		"Serve", "ServeOpts")...)
 	symbols = append(symbols, backend(config, moved, "GrafanaConfig", "GrafanaConfigFromContext", "UserAgent")...)
 	symbols = append(symbols,

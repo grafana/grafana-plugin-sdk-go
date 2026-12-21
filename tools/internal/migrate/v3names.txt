@@ -612,30 +612,19 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	CallRouteHandlerFunc
 	CheckHealthHandlerFunc
 	ConfigureDefaults	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error)
-	DeriveManifestFromPluginJSON	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginManifest, error)
-	DeriveSettingsFromPluginJSON	func(r io.Reader, paths map[string]k8s.io/kube-openapi/pkg/spec3.PathProps) (github.com/grafana/grafana-plugin-sdk-go/v3/manifest.GroupDefinition, error)
 	Handlers
 	Instance
 	InstanceConfig
 	InstanceFactoryFunc
 	LaunchOption
-	LoadPluginManifest	func(filename string, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginManifest, error)
-	ManifestLoadOption
-	ManifestRouteProblem
 	QueryChunkedDataHandlerFunc
-	ReadPluginManifest	func(r io.Reader, options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption) (github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginManifest, error)
 	Run	func[T any](configure func(T) (github.com/grafana/grafana-plugin-sdk-go/v3/plugin.RunOpts, error), options ...github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption) error
 	RunOpts
 	Runnable
 	StandardConfig
 	TargetAll
 	TargetNone
-	ValidatePluginJSON	func(m github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginManifest, r io.Reader) error
-	WithPartialRoutes	func(report func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestRouteProblem)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
-	WithScriptWarnings	func(check func(github.com/grafana/grafana-plugin-sdk-go/v3/manifest.KindHooks) []error, report func(error)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
-	WithStrictScripts	func(check func(github.com/grafana/grafana-plugin-sdk-go/v3/manifest.KindHooks) []error) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
 	WithTargets	func(names ...string) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption
-	WritePluginManifest	func(m github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginManifest, w io.Writer) error
 github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	Accessor	func(obj any) (github.com/grafana/grafana-plugin-sdk-go/v3/resource.Object, error)
 	AnnoKeyCreatedBy
@@ -712,6 +701,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	SchemalessClient
 	SelectableField
 	SourceProperties
+	StatusError	func(result *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.StatusResult) error
+	StatusResult	func(err error) *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.StatusResult
 	TeamOwner	func(teamUID string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
 	TeamResourceOwner
 	TypedList

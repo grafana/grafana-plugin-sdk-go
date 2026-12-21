@@ -12,7 +12,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/admission"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
@@ -67,7 +67,7 @@ func (s *Server) readManifest() (*loadedManifest, error) {
 }
 
 func (s *Server) loadManifest(m *loadedManifest) error {
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(m.raw), plugin.WithPartialRoutes(func(p plugin.ManifestRouteProblem) {
+	manifest, err := manifestio.Read(bytes.NewReader(m.raw), manifestio.WithPartialRoutes(func(p manifestio.RouteProblem) {
 		m.problems = append(m.problems, manifestProblemView{Group: p.Group, Version: p.Version, Path: p.Path, Method: p.Method, Reason: p.Reason})
 	}))
 	if err != nil {

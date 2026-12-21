@@ -1,11 +1,12 @@
 package testapp
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 
-	"context"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1alpha1"
 )
@@ -50,7 +51,7 @@ func (*handlers) ConvertObjects(_ context.Context, req *pluginproto.ConvertObjec
 			}
 		}
 		if err != nil {
-			res.SetError(pluginproto.StatusResult_builder{Status: new("Failure"), Message: new(err.Error())}.Build())
+			res.SetError(resource.StatusResult(err))
 			return res, nil
 		}
 		converted = append(converted, pluginproto.ConvertObjectsResponse_Object_builder{Raw: out}.Build())

@@ -180,7 +180,7 @@ func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 				require.Contains(t, string(f.Data), "type Config struct")
 				require.Contains(t, string(f.Data), "func (cfg Config) Validate() error")
 				require.Contains(t, string(f.Data), "appManifestDataTestappApp.DeepCopy()")
-				require.NotContains(t, string(f.Data), "ReadPluginManifest")
+				require.NotContains(t, string(f.Data), "manifestio")
 				require.NotContains(t, string(f.Data), "localPluginManifestJSON")
 			}
 		}

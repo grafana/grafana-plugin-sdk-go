@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"bytes"
@@ -20,8 +20,8 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 		Permissions: []manifest.Permission{{Action: "read", Scope: "all"}},
 	}, APIs: []manifest.GroupDefinition{{Group: "sample-app", Kinds: map[string]manifest.KindDefinition{"Widget": {Versions: map[string]manifest.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}, "Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app", Plural: "Settings"}}, Versions: []manifest.VersionDefinition{{Name: "v1"}}}}}
 	var out bytes.Buffer
-	require.NoError(t, WritePluginManifest(m, &out))
-	loaded, err := ReadPluginManifest(bytes.NewReader(out.Bytes()))
+	require.NoError(t, Write(&out, m))
+	loaded, err := Read(bytes.NewReader(out.Bytes()))
 	require.NoError(t, err)
 	require.Equal(t, m.Access, loaded.Access)
 	require.Equal(t, m.Roles, loaded.Roles)
@@ -35,7 +35,7 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := before + `"roles":` + strings.Replace(roles, tc.from, tc.to, 1)
 			require.NotEqual(t, out.String(), raw)
-			_, err := ReadPluginManifest(strings.NewReader(raw))
+			_, err := Read(strings.NewReader(raw))
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -44,7 +44,7 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 func TestGroupAccessMustBePromoted(t *testing.T) {
 	for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
 		raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":{}}]}}`
-		_, err := ReadPluginManifest(strings.NewReader(raw))
+		_, err := Read(strings.NewReader(raw))
 		require.ErrorContains(t, err, field)
 	}
 }
@@ -62,7 +62,7 @@ func TestManifestRejectsOldPolicyFields(t *testing.T) {
 	} {
 		t.Run(tc.field+tc.policy, func(t *testing.T) {
 			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[],` + tc.policy + `}}`
-			m, err := ReadPluginManifest(strings.NewReader(raw))
+			m, err := Read(strings.NewReader(raw))
 			require.ErrorContains(t, err, tc.field)
 			require.Equal(t, manifest.PluginManifest{}, m)
 		})
@@ -73,7 +73,7 @@ func TestManifestRejectsOperatorMetadata(t *testing.T) {
 	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
 		t.Run(field, func(t *testing.T) {
 			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":null}]}}`
-			m, err := ReadPluginManifest(strings.NewReader(raw))
+			m, err := Read(strings.NewReader(raw))
 			require.ErrorContains(t, err, field)
 			require.Equal(t, manifest.PluginManifest{}, m)
 		})
@@ -91,7 +91,7 @@ func TestWritePluginManifestKindDefaults(t *testing.T) {
 		},
 	}}}
 	var out bytes.Buffer
-	require.NoError(t, WritePluginManifest(m, &out))
+	require.NoError(t, Write(&out, m))
 	var doc struct {
 		Spec struct {
 			APIs []struct {
@@ -106,7 +106,7 @@ func TestWritePluginManifestKindDefaults(t *testing.T) {
 	require.NotContains(t, api.Kinds["Settings"], "capabilities")
 	require.NotContains(t, api.Kinds["Widget"], "hooks")
 	require.JSONEq(t, `{"storage":{"listKeys":false}}`, string(api.Kinds["Widget"]["capabilities"]))
-	loaded, err := ReadPluginManifest(&out)
+	loaded, err := Read(&out)
 	require.NoError(t, err)
 	widget := loaded.APIs[0].Kinds["Widget"]
 	require.True(t, widget.HasFixedName("current"))

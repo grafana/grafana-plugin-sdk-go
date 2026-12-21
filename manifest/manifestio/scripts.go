@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"errors"
@@ -12,13 +12,13 @@ import (
 
 // WithStrictScripts rejects a manifest if any hook script fails to compile.
 // Pass manifestcheck.Scripts as check. Route validation is independent.
-func WithStrictScripts(check func(sdkmanifest.KindHooks) []error) ManifestLoadOption {
+func WithStrictScripts(check func(sdkmanifest.KindHooks) []error) Option {
 	return func(o *manifestLoadOptions) { o.check = check; o.strictScripts = true }
 }
 
 // WithScriptWarnings checks scripts and retains the declared hooks. Pass
 // manifestcheck.Scripts as check. A nil report uses the default logger.
-func WithScriptWarnings(check func(sdkmanifest.KindHooks) []error, report func(error)) ManifestLoadOption {
+func WithScriptWarnings(check func(sdkmanifest.KindHooks) []error, report func(error)) Option {
 	return func(o *manifestLoadOptions) { o.check = check; o.warnScripts = true; o.scriptWarning = report }
 }
 

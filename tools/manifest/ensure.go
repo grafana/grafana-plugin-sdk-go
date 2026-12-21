@@ -11,7 +11,7 @@ import (
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
@@ -23,11 +23,11 @@ type Options struct {
 	Warn          func(error)
 }
 
-func (o Options) scriptCheck() plugin.ManifestLoadOption {
+func (o Options) scriptCheck() manifestio.Option {
 	if o.StrictScripts {
-		return plugin.WithStrictScripts(manifestcheck.Scripts)
+		return manifestio.WithStrictScripts(manifestcheck.Scripts)
 	}
-	return plugin.WithScriptWarnings(manifestcheck.Scripts, o.Warn)
+	return manifestio.WithScriptWarnings(manifestcheck.Scripts, o.Warn)
 }
 
 // Ensure validates plugin.api.json beside plugin.json, or derives it if absent.
@@ -52,11 +52,11 @@ func (o Options) ensure(pluginDir string, appManifestFiles ...string) error {
 	}
 	target := filepath.Join(pluginDir, "plugin.api.json")
 	validate := func() error {
-		modern, err := plugin.LoadPluginManifest(target, o.scriptCheck())
+		modern, err := manifestio.Load(target, o.scriptCheck())
 		if err != nil {
 			return err
 		}
-		if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
+		if err := manifestio.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 			return fmt.Errorf("%s: %w", target, err)
 		}
 		return nil
@@ -67,7 +67,7 @@ func (o Options) ensure(pluginDir string, appManifestFiles ...string) error {
 		return err
 	}
 
-	derived, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
+	derived, err := manifestio.FromPluginJSON(bytes.NewReader(legacy))
 	if err != nil {
 		return err
 	}
@@ -82,15 +82,15 @@ func (o Options) ensure(pluginDir string, appManifestFiles ...string) error {
 		}
 	}
 	var output bytes.Buffer
-	if err := plugin.WritePluginManifest(derived, &output); err != nil {
+	if err := manifestio.Write(&output, derived); err != nil {
 		return err
 	}
 	raw := output.Bytes()
-	modern, err := plugin.ReadPluginManifest(bytes.NewReader(raw), o.scriptCheck())
+	modern, err := manifestio.Read(bytes.NewReader(raw), o.scriptCheck())
 	if err != nil {
 		return err
 	}
-	if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
+	if err := manifestio.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 		return err
 	}
 	// Publish a complete file without ever replacing an existing manifest, even

@@ -15,7 +15,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
@@ -185,7 +185,7 @@ func renderPluginManifest(document cue.Value, apis []*codegen.GroupDefinition, i
 	if err != nil {
 		return nil, err
 	}
-	if _, err := plugin.ReadPluginManifest(bytes.NewReader(raw), plugin.WithStrictScripts(manifestcheck.Scripts)); err != nil {
+	if _, err := manifestio.Read(bytes.NewReader(raw), manifestio.WithStrictScripts(manifestcheck.Scripts)); err != nil {
 		return nil, err
 	}
 	return append(raw, '\n'), nil

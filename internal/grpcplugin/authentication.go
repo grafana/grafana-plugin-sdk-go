@@ -9,6 +9,7 @@ import (
 
 	"github.com/grafana/authlib/types"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/apistatus"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/requestcontext"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -79,7 +80,7 @@ func (s *authenticatedAdmissionServer) AdmissionReview(ctx context.Context, req 
 		}
 		ctx = requestcontext.WithNamespace(ctx, namespace)
 	}
-	return s.AdmissionServiceServer.AdmissionReview(ctx, req)
+	return rpcResult(s.AdmissionServiceServer.AdmissionReview(ctx, req))
 }
 
 type authenticatedConversionServer struct {
@@ -106,7 +107,7 @@ func (s *authenticatedConversionServer) ConvertObjects(ctx context.Context, req 
 		}
 	}
 	ctx = requestcontext.WithNamespace(ctx, req.GetNamespace())
-	return s.ConversionServiceServer.ConvertObjects(ctx, req)
+	return rpcResult(s.ConversionServiceServer.ConvertObjects(ctx, req))
 }
 
 type authenticatedRouteServer struct {
@@ -132,7 +133,7 @@ func (s *authenticatedRouteServer) CallRoute(req *pluginproto.CallRouteRequest, 
 		}
 	}
 	ctx = requestcontext.WithNamespace(ctx, req.GetNamespace())
-	return s.RouteServiceServer.CallRoute(WithRouteNamespace(req), &requestNamespaceStream[pluginproto.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
+	return apistatus.RPCError(s.RouteServiceServer.CallRoute(WithRouteNamespace(req), &requestNamespaceStream[pluginproto.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx}))
 }
 
 type authenticatedHealthServer struct {
@@ -148,7 +149,7 @@ func (s *authenticatedHealthServer) CheckHealth(ctx context.Context, req *plugin
 	if err != nil {
 		return nil, err
 	}
-	return s.HealthServiceServer.CheckHealth(ctx, req)
+	return rpcResult(s.HealthServiceServer.CheckHealth(ctx, req))
 }
 
 type authenticatedMetricsServer struct {
@@ -163,7 +164,7 @@ func (s *authenticatedMetricsServer) CollectMetrics(ctx context.Context, req *pl
 	if err != nil {
 		return nil, err
 	}
-	return s.MetricsServiceServer.CollectMetrics(ctx, req)
+	return rpcResult(s.MetricsServiceServer.CollectMetrics(ctx, req))
 }
 
 type authenticatedDataServer struct {
@@ -179,7 +180,7 @@ func (s *authenticatedDataServer) QueryChunkedData(req *pluginproto.QueryChunked
 	if err != nil {
 		return err
 	}
-	return s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginproto.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx})
+	return apistatus.RPCError(s.DataServiceServer.QueryChunkedData(req, &requestNamespaceStream[pluginproto.QueryChunkedDataResponse]{ServerStreamingServer: stream, ctx: ctx}))
 }
 
 // pluginContext checks a health, metrics or data request. group is the API group of
@@ -328,4 +329,10 @@ func objectNamespaces(raws ...[]byte) ([]string, error) {
 		namespaces = append(namespaces, obj.Metadata.Namespace)
 	}
 	return namespaces, nil
+}
+
+// Normalize handler failures here so host-registered services and standalone
+// plugins send the same details. Successful responses, including denials, pass through.
+func rpcResult[T any](response T, err error) (T, error) {
+	return response, apistatus.RPCError(err)
 }

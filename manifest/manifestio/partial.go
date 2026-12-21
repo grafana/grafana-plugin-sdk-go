@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"encoding/json/v2"
@@ -15,27 +15,27 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
-// ManifestRouteProblem identifies a route or operation omitted during partial setup.
+// RouteProblem identifies a route or operation omitted during partial setup.
 // A nonempty Method means only that method was omitted. Path is version-relative;
 // Legacy decoding errors may instead identify a plugin.json routes[index] entry.
 // An omitted role grant uses its Kind/subresource as Path and names the role in Reason.
-type ManifestRouteProblem struct {
+type RouteProblem struct {
 	Group string
 	routes.Problem
 }
 
 // Error formats a route diagnostic with its API group.
-func (p ManifestRouteProblem) Error() string { return p.Group + "/" + p.Problem.Error() }
+func (p RouteProblem) Error() string { return p.Group + "/" + p.Problem.Error() }
 
-// ManifestLoadOption configures manifest loading and legacy derivation.
-type ManifestLoadOption func(*manifestLoadOptions)
+// Option configures manifest loading and legacy derivation.
+type Option func(*manifestLoadOptions)
 
 type manifestLoadOptions struct {
 	check         func(sdkmanifest.KindHooks) []error
 	strictScripts bool
 	warnScripts   bool
 	scriptWarning func(error)
-	report        func(ManifestRouteProblem)
+	report        func(RouteProblem)
 	partial       bool
 }
 
@@ -43,11 +43,11 @@ type manifestLoadOptions struct {
 // report is required and receives every omitted route, method, or dependent role grant. Structural errors
 // still return an error and no manifest. Diagnostics may precede a fatal error.
 // Omit this option for strict route checks.
-func WithPartialRoutes(report func(ManifestRouteProblem)) ManifestLoadOption {
+func WithPartialRoutes(report func(RouteProblem)) Option {
 	return func(options *manifestLoadOptions) { options.partial, options.report = true, report }
 }
 
-func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) {
+func manifestOptions(options []Option) (manifestLoadOptions, error) {
 	var result manifestLoadOptions
 	for _, option := range options {
 		if option == nil {
@@ -78,7 +78,7 @@ func (o manifestLoadOptions) filter(api sdkmanifest.GroupDefinition, version *sd
 		return errors.Join(errs...)
 	}
 	for _, problem := range problems {
-		o.report(ManifestRouteProblem{Group: group, Problem: problem})
+		o.report(RouteProblem{Group: group, Problem: problem})
 	}
 	// Filter each declaration in place so surviving methods stay with their owner.
 	kept := make(map[string]spec3.PathProps, len(accepted))
@@ -134,7 +134,7 @@ func (o manifestLoadOptions) filterRawPaths(group pluginv1alpha1.PluginManifestG
 				if err != nil {
 					full := routepolicy.RoutePath(prefix, path)
 					problem := routes.Problem{Version: version.Name, Path: full, Reason: err.Error()}
-					o.report(ManifestRouteProblem{Group: group.Group, Problem: problem})
+					o.report(RouteProblem{Group: group.Group, Problem: problem})
 					delete(paths, path)
 				}
 			}
@@ -205,7 +205,7 @@ func (o manifestLoadOptions) filterRoleGrants(manifest *sdkmanifest.PluginManife
 		for _, grant := range role.Kinds {
 			probe := sdkmanifest.PluginRoles{Declare: map[string]sdkmanifest.Role{name: {Kinds: []sdkmanifest.RoleKind{grant}}}}
 			if err := probe.Validate(manifest.APIs); err != nil {
-				o.report(ManifestRouteProblem{Group: grant.Group, Path: grant.Kind, Reason: fmt.Sprintf("omitted role %q grant after its routes were omitted", name)})
+				o.report(RouteProblem{Group: grant.Group, Path: grant.Kind, Reason: fmt.Sprintf("omitted role %q grant after its routes were omitted", name)})
 				continue
 			}
 			kept = append(kept, grant)

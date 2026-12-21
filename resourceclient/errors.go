@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/apistatus"
+
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -100,14 +102,14 @@ func ParseAPIError(responseBytes []byte, statusCode int, err error) error {
 	return err
 }
 
-// StatusFromError returns the API status error if the error implements apierrors.APIStatus,
+// StatusFromError reads an API status from a local error or a gRPC status,
 // or falls back to a generic error with the status code 500.
 func StatusFromError(err error) (apierrors.APIStatus, bool) {
 	if err == nil {
 		return nil, false
 	}
 
-	if status, ok := err.(apierrors.APIStatus); ok || errors.As(err, &status) {
+	if status, ok := apistatus.FromError(err); ok {
 		return status, true
 	}
 

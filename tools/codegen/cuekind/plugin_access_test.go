@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,7 +46,7 @@ func TestPluginAccessGroupInference(t *testing.T) {
 	p := pluginParser(t, accessPlugin)
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Equal(t, "one.ext.grafana.app", m.Roles.Declare["sample-app:reader"].Kinds[0].Group)
 	require.Equal(t, "two.ext.grafana.app", m.Roles.Declare["sample-app:reader"].Kinds[1].Group)
@@ -95,7 +95,7 @@ func TestDefaultPluginAccessSpansGroups(t *testing.T) {
 	source += "}"
 	raw, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Len(t, m.Roles.Declare, 3)
 	require.Len(t, m.Roles.Declare["sample-app:reader"].Kinds, 3, "one.ext Widget, two.ext Other and the Settings kind")
@@ -105,7 +105,7 @@ func TestDefaultPluginAccessSpansGroups(t *testing.T) {
 	emptySource := strings.TrimSuffix(source, "}") + "roles: declare: {} }"
 	raw, err = pluginParser(t, emptySource).PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	m, err = plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err = manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Empty(t, m.Roles.Declare, "an explicit empty map suppresses default roles")
 }
@@ -138,7 +138,7 @@ func TestPluginRoleNames(t *testing.T) {
 }`
 	raw, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Len(t, manifest.Roles.Declare, 3)
 	require.Contains(t, manifest.Roles.Declare, "sample-app:reader")
@@ -168,7 +168,7 @@ func TestPluginRoleNames(t *testing.T) {
 		require.True(t, found)
 		raw, err := pluginParser(t, prefix+`roles: bindings: viewer: ["reader"] }`).PluginManifestJSON("plugin", true)
 		require.NoError(t, err)
-		m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+		m, err := manifestio.Read(bytes.NewReader(raw))
 		require.NoError(t, err)
 		require.Equal(t, []string{"sample-app:reader"}, m.Roles.Bindings.Viewer)
 	})
@@ -211,7 +211,7 @@ func TestDefaultRoleBindings(t *testing.T) {
 			source := `plugin:{id:"sample-app",server:false,apis:{` + settingsAPICue("sample-app") + `},roles:{declare:{` + tc.declared + `},` + tc.bindings + `}}`
 			raw, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
 			require.NoError(t, err)
-			m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+			m, err := manifestio.Read(bytes.NewReader(raw))
 			require.NoError(t, err)
 			require.NotNil(t, m.Roles.Bindings)
 			require.Equal(t, append([]string{}, tc.viewer...), m.Roles.Bindings.Viewer)

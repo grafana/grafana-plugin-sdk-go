@@ -109,6 +109,9 @@ func (e ErrorWithSource) Source() Source {
 }
 
 func (e ErrorWithSource) Error() string {
+	if e.err == nil {
+		return e.source.String()
+	}
 	return e.err.Error()
 }
 
@@ -126,28 +129,20 @@ func (e ErrorWithSource) Unwrap() error {
 }
 
 func IsPluginError(err error) bool {
-	e := ErrorWithSource{
-		source: SourcePlugin,
-	}
-	return errors.Is(err, e)
+	return ExplicitSource(err) == SourcePlugin
 }
 
-// IsDownstreamError return true if provided error is an error with downstream source or
-// a timeout error or a cancelled error.
+// IsDownstreamError uses the explicit source before classifying timeouts and cancellations.
 func IsDownstreamError(err error) bool {
-	e := ErrorWithSource{
-		source: SourceDownstream,
-	}
-	if errors.Is(err, e) {
-		return true
-	}
-
-	return isHTTPTimeoutError(err) || IsCancelledError(err)
+	return SourceFromError(err) == SourceDownstream
 }
 
 // IsDownstreamHTTPError return true if provided error is an error with downstream source or
 // a HTTP timeout error or a cancelled error or a connection reset/refused error, a DNS error or an unsupported URL scheme error.
 func IsDownstreamHTTPError(err error) bool {
+	if source := ExplicitSource(err); source != "" {
+		return source == SourceDownstream
+	}
 	return IsDownstreamError(err) ||
 		isNetworkSyscallConnectionError(err) ||
 		isDNSError(err) ||

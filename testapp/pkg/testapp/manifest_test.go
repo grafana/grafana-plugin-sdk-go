@@ -10,7 +10,7 @@ import (
 
 	appv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
@@ -60,9 +60,9 @@ func TestLegacyPluginManifest(t *testing.T) {
 	config := newConfig(t)
 	legacy, err := os.ReadFile("testdata/plugin.json")
 	require.NoError(t, err)
-	manifest, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
+	manifest, err := manifestio.FromPluginJSON(bytes.NewReader(legacy))
 	require.NoError(t, err)
-	require.NoError(t, plugin.ValidatePluginJSON(manifest, bytes.NewReader(legacy)))
+	require.NoError(t, manifestio.ValidatePluginJSON(manifest, bytes.NewReader(legacy)))
 	manifest.Runnables = config.Manifest.Runnables
 	config.Manifest = manifest
 	require.NoError(t, config.Manifest.Validate())
@@ -100,7 +100,7 @@ func TestOperatorStateByKind(t *testing.T) {
 func TestPluginManifest(t *testing.T) {
 	local := manifestdata.PluginManifest()
 	require.NoError(t, local.Validate())
-	disk, err := plugin.LoadPluginManifest("../plugin.api.json")
+	disk, err := manifestio.Load("../plugin.api.json")
 	require.NoError(t, err)
 	localJSON, err := json.Marshal(local)
 	require.NoError(t, err)
@@ -208,7 +208,7 @@ func TestWidgetDiscovery(t *testing.T) {
 	require.Contains(t, response.Spec.Versions["v1"].Routes, "/describe")
 
 	var written bytes.Buffer
-	require.NoError(t, plugin.WritePluginManifest(m, &written))
+	require.NoError(t, manifestio.Write(&written, m))
 	var doc struct {
 		Spec struct {
 			APIs []struct {

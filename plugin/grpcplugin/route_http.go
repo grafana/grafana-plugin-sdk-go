@@ -16,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/apistatus"
 )
 
 // RouteInfo is what a host knows about a route request beyond its URL: the API
@@ -220,22 +221,10 @@ func forwardRouteResponse(w http.ResponseWriter, stream pluginproto.RouteService
 	}
 }
 
-// apiStatus is k8s.io/apimachinery/pkg/api/errors.APIStatus.
-type apiStatus interface {
-	Status() metav1.Status
-}
-
 func writeRouteError(w http.ResponseWriter, err error) {
-	var withStatus apiStatus
-	if errors.As(err, &withStatus) {
-		writeStatus(w, withStatus.Status())
+	if result, ok := apistatus.FromError(err); ok {
+		writeStatus(w, result.Status())
 		return
-	}
-	if st, ok := status.FromError(err); ok {
-		if code, reason, ok := httpStatusFromGRPC(st.Code()); ok {
-			writeStatus(w, metav1.Status{Status: metav1.StatusFailure, Code: code, Reason: reason, Message: st.Message()})
-			return
-		}
 	}
 	writeStatus(w, metav1.Status{
 		Status:  metav1.StatusFailure,
@@ -253,36 +242,6 @@ func writeStatus(w http.ResponseWriter, s metav1.Status) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(int(s.Code))
 	_ = json.MarshalWrite(w, s)
-}
-
-// httpStatusFromGRPC maps the codes that describe the caller's request. Codes
-// such as FailedPrecondition and Internal describe a failing plugin, which the
-// caller cannot fix, and stay a 500.
-func httpStatusFromGRPC(code codes.Code) (int32, metav1.StatusReason, bool) {
-	switch code {
-	case codes.InvalidArgument, codes.OutOfRange:
-		return http.StatusBadRequest, metav1.StatusReasonBadRequest, true
-	case codes.Unauthenticated:
-		return http.StatusUnauthorized, metav1.StatusReasonUnauthorized, true
-	case codes.PermissionDenied:
-		return http.StatusForbidden, metav1.StatusReasonForbidden, true
-	case codes.NotFound:
-		return http.StatusNotFound, metav1.StatusReasonNotFound, true
-	case codes.AlreadyExists:
-		return http.StatusConflict, metav1.StatusReasonAlreadyExists, true
-	case codes.Aborted:
-		return http.StatusConflict, metav1.StatusReasonConflict, true
-	case codes.ResourceExhausted:
-		return http.StatusTooManyRequests, metav1.StatusReasonTooManyRequests, true
-	case codes.Unimplemented:
-		return http.StatusNotImplemented, metav1.StatusReasonMethodNotAllowed, true
-	case codes.Unavailable:
-		return http.StatusServiceUnavailable, metav1.StatusReasonServiceUnavailable, true
-	case codes.DeadlineExceeded:
-		return http.StatusGatewayTimeout, metav1.StatusReasonTimeout, true
-	default:
-		return 0, "", false
-	}
 }
 
 func writeRouteResponseHeader(w http.ResponseWriter, resp *pluginproto.CallRouteResponse) error {

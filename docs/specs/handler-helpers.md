@@ -130,7 +130,7 @@ func (h RouteHandlers) Register(mux *http.ServeMux) error
 
 ## Tasks
 
-- [ ] `resource.StatusResult` and `resource.StatusError`, with tests from Grafana's adapter cases.
+- [x] `resource.StatusResult` and `resource.StatusError`, with tests from Grafana's adapter cases.
 - [ ] Package `admission`, used by the test app's admission.
 - [ ] Package `conversion` with `SameSchema`, used by the test app's conversion.
 - [ ] Generated `routes_gen.go`: patterns and `RouteHandlers.Register`, used by the test app's routes.

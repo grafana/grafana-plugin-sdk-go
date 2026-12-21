@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 )
 
 // sampleAPIs declares an external API group and the Settings kind in the plugin-ID group.
@@ -41,7 +41,7 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.Len(t, apis, 2)
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Equal(t, "sample-app", manifest.ID)
 	require.Equal(t, "Sample", manifest.Title)
@@ -98,7 +98,7 @@ func TestPluginAPIMapOrdering(t *testing.T) {
 	reordered, err := pluginParser(t, second).PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
 	require.Equal(t, string(raw), string(reordered))
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Len(t, manifest.APIs, 3)
 	require.Equal(t, "alpha.ext.grafana.app", manifest.APIs[0].Group)
@@ -110,7 +110,7 @@ func TestPluginIDAPIMapKey(t *testing.T) {
 	p := pluginParser(t, strings.Replace(samplePlugin, "sample.ext.grafana.app", "sample-app", 1))
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Equal(t, "sample-app", manifest.APIs[0].Group)
 }
@@ -140,7 +140,7 @@ func TestGroupPreferredVersion(t *testing.T) {
 			require.Equal(t, tc.want, parsed[1].PreferredVersion)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			require.NoError(t, err)
-			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+			manifest, err := manifestio.Read(bytes.NewReader(raw))
 			require.NoError(t, err)
 			require.Equal(t, tc.want, manifest.APIs[1].PreferredVersion)
 			require.Equal(t, "v0alpha1", manifest.APIs[0].PreferredVersion)
@@ -162,7 +162,7 @@ func TestVersionRewrite(t *testing.T) {
 		require.Len(t, parsed[1].Versions, 1, "aliases must not reach type generators")
 		raw, err := p.PluginManifestJSON("plugin", true)
 		require.NoError(t, err)
-		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+		manifest, err := manifestio.Read(bytes.NewReader(raw))
 		require.NoError(t, err)
 		require.Len(t, manifest.APIs[1].Versions, 2)
 		require.Equal(t, "v1alpha1", manifest.APIs[1].Versions[0].Rewrite)
@@ -199,7 +199,7 @@ func TestPluginAPISharedPrefix(t *testing.T) {
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "GroupDefinition")
-	doc, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	doc, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	var names []string
 	for _, api := range doc.APIs {
@@ -283,7 +283,7 @@ func TestDataSourceKindConstraints(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+			manifest, err := manifestio.Read(bytes.NewReader(raw))
 			require.NoError(t, err)
 			if tc.kind == "DataSource" {
 				kind := manifest.APIs[0].Kinds[tc.kind]
@@ -418,7 +418,7 @@ func TestDataSourceSpec(t *testing.T) {
 			p := dataSourceParser(t, tc.declaration)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			require.NoError(t, err)
-			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+			manifest, err := manifestio.Read(bytes.NewReader(raw))
 			require.NoError(t, err)
 			components, err := openapi.Components(manifest.APIs[0].Kinds["DataSource"].Versions["v1"].Schema)
 			require.NoError(t, err)
@@ -519,7 +519,7 @@ func TestPreferredVersion(t *testing.T) {
 		p := pluginParser(t, `plugin:{id:"test-datasource",server:false,apis:"test-datasource":{`+tc.decl+`}}`)
 		b, err := p.PluginManifestJSON("plugin", true)
 		require.NoError(t, err)
-		doc, err := plugin.ReadPluginManifest(bytes.NewReader(b))
+		doc, err := manifestio.Read(bytes.NewReader(b))
 		require.NoError(t, err)
 		require.Equal(t, tc.want, doc.APIs[0].PreferredVersion)
 	}
@@ -575,7 +575,7 @@ func TestPrinterColumns(t *testing.T) {
 	}}`)
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	var group *sdkmanifest.GroupDefinition
 	for i := range manifest.APIs {
@@ -590,8 +590,8 @@ func TestPrinterColumns(t *testing.T) {
 	}, group.Kinds["Widget"].Versions["v1"].AdditionalPrinterColumns)
 
 	var written bytes.Buffer
-	require.NoError(t, plugin.WritePluginManifest(manifest, &written))
-	restored, err := plugin.ReadPluginManifest(&written)
+	require.NoError(t, manifestio.Write(&written, manifest))
+	restored, err := manifestio.Read(&written)
 	require.NoError(t, err)
 	require.Equal(t, manifest, restored)
 }

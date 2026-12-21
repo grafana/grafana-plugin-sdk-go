@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"strings"
@@ -14,7 +14,7 @@ import (
 const legacySettingsRoot = "/namespaces/{namespace}/app/{name}"
 
 func TestDeriveManifestFromPluginJSON(t *testing.T) {
-	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{
+	manifest, err := FromPluginJSON(strings.NewReader(`{
  "id":"example-app","type":"app","name":"Example","info":{"version":"1.2.3","description":"An example plugin."},
  "backend":true,
  "iam":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]},
@@ -48,7 +48,7 @@ func TestDeriveManifestFromPluginJSON(t *testing.T) {
 }
 
 func TestDeriveManifestFromPluginJSONFrontend(t *testing.T) {
-	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app"}`))
+	manifest, err := FromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app"}`))
 	require.NoError(t, err)
 	require.Empty(t, manifest.APIs[0].Versions[0].OpenAPI.Paths)
 	require.Empty(t, manifest.Access.Permissions)
@@ -65,20 +65,20 @@ func TestDeriveManifestFromPluginJSONRejectsUnsupported(t *testing.T) {
 		`{}`, `null`, `{`,
 	} {
 		t.Run(input, func(t *testing.T) {
-			_, err := DeriveManifestFromPluginJSON(strings.NewReader(input))
+			_, err := FromPluginJSON(strings.NewReader(input))
 			require.Error(t, err)
 		})
 	}
 }
 
 func TestReadManifestLegacyPermissions(t *testing.T) {
-	manifest, err := ReadPluginManifest(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + settingsAPIJSON("example-app") + `],"access":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}}`))
+	manifest, err := Read(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + settingsAPIJSON + `],"access":{"permissions":[{"action":"dashboards:read","scope":"dashboards:uid:*"}]}}}`))
 	require.NoError(t, err)
 	require.Equal(t, []sdkmanifest.Permission{{Action: "dashboards:read", Scope: "dashboards:uid:*"}}, manifest.Access.Permissions)
 }
 
 func TestLegacyProxyFirstDeclarationWins(t *testing.T) {
-	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","routes":[
+	manifest, err := FromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","routes":[
  {"path":"foo/:id","method":"GET","url":"https://first.example.com"},
  {"path":"foo/:other","method":"HEAD","url":"https://second.example.com"},
  {"path":"foo/:id","method":"POST","url":"https://post.example.com"}]}`))
@@ -95,15 +95,15 @@ func TestLegacyProxyFirstDeclarationWins(t *testing.T) {
 
 func TestDeriveSettingsFromPluginJSON(t *testing.T) {
 	const source = `{"id":"example-app","type":"app","backend":true,"routes":[{"path":"items/:id","method":"GET","url":"https://example.com"}]}`
-	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(source))
+	manifest, err := FromPluginJSON(strings.NewReader(source))
 	require.NoError(t, err)
-	group, err := DeriveSettingsFromPluginJSON(strings.NewReader(source), nil)
+	group, err := SettingsFromPluginJSON(strings.NewReader(source), nil)
 	require.NoError(t, err)
 	require.Equal(t, manifest.APIs[0], group)
 
 	const resource = legacySettingsRoot + "/resources/list"
 	declared := map[string]spec3.PathProps{resource: {Get: &spec3.Operation{OperationId: "proxyGetItemsId"}}}
-	group, err = DeriveSettingsFromPluginJSON(strings.NewReader(source), declared)
+	group, err = SettingsFromPluginJSON(strings.NewReader(source), declared)
 	require.NoError(t, err)
 	paths := group.Versions[0].OpenAPI.Paths
 	require.NotContains(t, paths, legacySettingsRoot+"/resources/{path:*}")
@@ -112,18 +112,18 @@ func TestDeriveSettingsFromPluginJSON(t *testing.T) {
 	require.Len(t, declared, 1)
 
 	const old = `{"id":"test-app-with-backend","type":"app"}`
-	_, err = DeriveManifestFromPluginJSON(strings.NewReader(old))
+	_, err = FromPluginJSON(strings.NewReader(old))
 	require.Error(t, err)
-	group, err = DeriveSettingsFromPluginJSON(strings.NewReader(old), nil)
+	group, err = SettingsFromPluginJSON(strings.NewReader(old), nil)
 	require.NoError(t, err)
 	require.Equal(t, "test-app-with-backend", group.Group)
-	_, err = DeriveSettingsFromPluginJSON(strings.NewReader(old), map[string]spec3.PathProps{"resources/unscoped": {}})
+	_, err = SettingsFromPluginJSON(strings.NewReader(old), map[string]spec3.PathProps{"resources/unscoped": {}})
 	require.ErrorContains(t, err, "unsupported settings path")
 }
 
 func TestLegacyProxyParameterNames(t *testing.T) {
 	const source = `{"id":"example-app","type":"app","routes":[{"path":"orgs/:name/:123/:id/:id/*","method":"GET","url":"https://example.com"}]}`
-	m, err := DeriveManifestFromPluginJSON(strings.NewReader(source))
+	m, err := FromPluginJSON(strings.NewReader(source))
 	require.NoError(t, err)
 	path := legacySettingsRoot + "/proxy/orgs/{name_}/{_123}/{id}/{id_4}/{path:*}"
 	op := m.APIs[0].Versions[0].OpenAPI.Paths[path].Get

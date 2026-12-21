@@ -59,9 +59,9 @@ when `Configure` returns an error.
 Return the partially built options with that error so their registered cleanup runs.
 Use `opts.Run()` when the configuration is already constructed.
 Set `RunOpts.Manifest` to `manifestdata.PluginManifest()` or load `plugin.api.json`
-with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`. See the
+with `manifestio.Load` or `manifestio.Read`. See the
 [manifest guide](../plugin-manifest.md) for plugin ID and group requirements. For an existing app plugin that does not yet ship `plugin.api.json`,
-`plugin.DeriveManifestFromPluginJSON(pluginReader)`
+`manifestio.FromPluginJSON(pluginReader)`
 converts its legacy definition. Append any additional AppManifest data to
 `manifest.APIs` manually, then validate the result.
 This is a temporary migration helper; callers must ensure that no
@@ -134,11 +134,18 @@ The spec requires a `jsonData` object, which can be empty. Declare secure keys s
 | `data` | `data`. Arrow is opt-in: import `data/arrow` only if the plugin needs it. |
 | `build/buildinfo` | `buildinfo` |
 | `github.com/grafana/grafana-plugin-sdk-go/build` (mage) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
+| `backend.StatusResult` | Use `pluginproto.StatusResult` for admission and conversion. Use `resource.StatusResult(err)` and `resource.StatusError(result)` to convert API errors. |
 | `experimental/status`, `backend/status` | `backend` error-source helpers (`InitErrorSource`, `ErrorSourceFromContext`, `WithErrorSource`) |
 | `experimental/grafanaclient` | `grafanaclient` |
 | `experimental/pluginschema`, `schemabuilder` | Removed. Declare the plugin's APIs in CUE under a `plugin` root, and generate plugin.api.json with the v3 CLI. |
 | Any other `experimental/...` package | Removed. Report it if the plugin needs it. |
 | json-iterator, `GF_PLUGIN_JSON_V2` | `encoding/json/v2`. Output matches json-iterator except exponents -7 to -9 (`1e-7`) and the `\b`/`\f` escapes. |
+
+### Handler errors
+
+Return a gRPC status for a failed call. For example, `backend.DownstreamError(status.Error(codes.Unavailable, "service unavailable"))` retains the code and marks the source.
+Clients can read `status.Code(err)` and `backend.ErrorSourceFromError(err)`. Keep individual
+query errors in the response stream.
 
 ## Things to watch for
 

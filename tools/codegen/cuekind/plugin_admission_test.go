@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 func TestPluginAdmission(t *testing.T) {
@@ -21,7 +21,7 @@ func TestPluginAdmission(t *testing.T) {
  versions: v2: {engine:"risor",script:"object.spec.displayName == object.metadata.name",field:"spec.displayName"}
  }]`)
 	require.NoError(t, err)
-	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	h := m.APIs[0].Kinds["Widget"].Hooks
 	require.Len(t, h.Conversions, 2)

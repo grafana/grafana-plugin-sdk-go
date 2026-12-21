@@ -10,7 +10,7 @@ import (
 const groupSuffix = ".ext.grafana.app"
 
 // PluginManifest declares a plugin's properties and the API groups it owns.
-// Load this declaration with plugin.LoadPluginManifest or plugin.ReadPluginManifest.
+// Load this declaration with manifestio.Load or manifestio.Read.
 type PluginManifest struct {
 	ID          string
 	Title       string

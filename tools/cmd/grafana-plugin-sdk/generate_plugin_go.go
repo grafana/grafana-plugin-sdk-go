@@ -13,7 +13,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 const manifestPath = "manifestdata"
@@ -21,7 +21,7 @@ const manifestPath = "manifestdata"
 // generatePluginManifestGo uses the JSON already validated by ParsePlugin.
 func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, raw []byte, uniqueAPIs bool) (codejen.Files, error) {
 	const selector = cuekind.DefaultManifestSelector
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	manifest, err := manifestio.Read(bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}
