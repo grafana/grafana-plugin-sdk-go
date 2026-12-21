@@ -102,7 +102,7 @@ desc = "The hook compiler belongs to manifestcheck, admission and conversion."
 
 [linters.settings.depguard.rules.conversion]
 list-mode = "lax"
-files = ["$all", "!$test", "!**/codegen/jennies/manifest.go", "!**/devserver/apis.go"]
+files = ["$all", "!$test", "!**/codegen/jennies/manifest.go", "!**/devserver/manifest_cache.go"]
 
 [[linters.settings.depguard.rules.conversion.deny]]
 pkg = "github.com/grafana/grafana-plugin-sdk-go/v3/conversion"

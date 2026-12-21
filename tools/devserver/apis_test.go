@@ -689,7 +689,7 @@ func TestConversionDispatch(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	manifest, err := s.readManifest()
 	require.NoError(t, err)
-	api := manifest.APIs[0]
+	api := manifest.groups["testapp-app"]
 	object := func(version, size string) savedObject {
 		o := savedObject{Name: "w", Group: api.Group, Namespace: "default", Resource: "widgets"}
 		require.NoError(t, o.read([]byte(`{"apiVersion":"testapp-app/`+version+`","kind":"Widget","spec":{"title":"example","size":`+size+`}}`)))
@@ -699,27 +699,28 @@ func TestConversionDispatch(t *testing.T) {
 	same := object("v1", `"large"`)
 	other := object("v0", "5")
 	batch := []savedObject{other, old, same}
-	out, _, err := s.atVersion(t.Context(), batch, api, "v1", "Widget", "default")
+	out, _, err := api.atVersion(t.Context(), batch, "v1", "Widget", "default")
 	require.NoError(t, err)
 	require.Len(t, fake.requests, 1)
 	require.Equal(t, [][]byte{other.raw}, (<-fake.requests).GetObjects())
 	require.Contains(t, string(out[0]), `"size":5`)
 	require.Contains(t, string(out[1]), `"size":"medium"`)
 	require.Equal(t, same.raw, out[2])
-	_, _, err = s.atVersion(t.Context(), []savedObject{object("v1alpha1", `"bad"`)}, api, "v1", "Widget", "default")
+	_, _, err = api.atVersion(t.Context(), []savedObject{object("v1alpha1", `"bad"`)}, "v1", "Widget", "default")
 	require.Error(t, err)
 	require.Empty(t, fake.requests)
 	wrong := old
 	wrong.Kind = "Other"
-	_, _, err = s.atVersion(t.Context(), []savedObject{wrong}, api, "v1", "Widget", "default")
+	_, _, err = api.atVersion(t.Context(), []savedObject{wrong}, "v1", "Widget", "default")
 	require.Error(t, err)
 	require.Empty(t, fake.requests)
-	for i := range api.Kinds {
-		d := api.Kinds[i]
+	copyAPI := api.DeepCopy()
+	for i, d := range copyAPI.Kinds {
 		d.Hooks.Conversions = nil
-		api.Kinds[i] = d
+		copyAPI.Kinds[i] = d
 	}
-	out, _, err = s.atVersion(t.Context(), []savedObject{old}, api, "v1", "Widget", "default")
+	api = s.compileGroup(copyAPI)
+	out, _, err = api.atVersion(t.Context(), []savedObject{old}, "v1", "Widget", "default")
 	require.NoError(t, err)
 	require.Contains(t, string(out[0]), `"apiVersion":"testapp-app/v1"`)
 	require.Contains(t, string(out[0]), `"size":42`)
