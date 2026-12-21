@@ -23,10 +23,32 @@ type VersionedKindDefinition struct {
 	SelectableFields []string
 	// Routes declares paths relative to a single object, such as /describe.
 	Routes map[string]spec3.PathProps
+	// AdditionalPrinterColumns are the columns Grafana's API server shows when it lists
+	// objects of this kind as a table, as for kubectl get.
+	AdditionalPrinterColumns []AdditionalPrinterColumn
 	// SearchFields are the fields exposed for search indexing and querying.
 	SearchFields []SearchField
 	// Embed defines the embedding document independently of search fields.
 	Embed *Embed
+}
+
+// AdditionalPrinterColumn is a column in the table view of a kind's objects.
+type AdditionalPrinterColumn struct {
+	// Name is a human readable name for the column.
+	Name string
+	// Type is the OpenAPI type of the column, such as string, integer, number, boolean or date.
+	Type string
+	// Format is an optional OpenAPI format for the column. The name format marks the
+	// column that holds the object's name.
+	Format string
+	// Description is a human readable description of the column.
+	Description string
+	// Priority orders columns by importance: lower is more important. Columns that can be
+	// left out when space is limited have a priority greater than 0.
+	Priority *int32
+	// JSONPath is a simple JSON path, with array notation, evaluated against each object
+	// to produce the column's value.
+	JSONPath string
 }
 
 // Query configures the datasource query endpoint.
@@ -117,6 +139,11 @@ func (k VersionedKindDefinition) validate(name string) error {
 		}
 		if err := searchfields.Validate(field.Type, field.Capabilities); err != nil {
 			return fmt.Errorf("search field %q: %w", field.Name, err)
+		}
+	}
+	for i, column := range k.AdditionalPrinterColumns {
+		if strings.TrimSpace(column.Name) == "" || strings.TrimSpace(column.Type) == "" || strings.TrimSpace(column.JSONPath) == "" {
+			return fmt.Errorf("printer column %d requires a name, type and jsonPath", i)
 		}
 	}
 	return nil

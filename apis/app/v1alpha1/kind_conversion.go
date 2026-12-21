@@ -88,7 +88,7 @@ func kindFromSDK(name string, kind sdkmanifest.KindDefinition) (PluginManifestKi
 }
 
 func versionedKindToSDK(name string, kind PluginManifestVersionedKindDefinition) (sdkmanifest.VersionedKindDefinition, error) {
-	k := sdkmanifest.VersionedKindDefinition{SelectableFields: kind.SelectableFields}
+	k := sdkmanifest.VersionedKindDefinition{SelectableFields: kind.SelectableFields, AdditionalPrinterColumns: printerColumnsToSDK(kind.AdditionalPrinterColumns)}
 
 	if kind.Schemas == nil {
 		return k, fmt.Errorf("kind version requires a schemas object")
@@ -148,7 +148,7 @@ func defaultEndpoint(endpoint *bool) *bool {
 }
 
 func versionedKindFromSDK(kind sdkmanifest.VersionedKindDefinition) (PluginManifestVersionedKindDefinition, error) {
-	k := PluginManifestVersionedKindDefinition{SelectableFields: kind.SelectableFields}
+	k := PluginManifestVersionedKindDefinition{SelectableFields: kind.SelectableFields, AdditionalPrinterColumns: printerColumnsFromSDK(kind.AdditionalPrinterColumns)}
 	if kind.Query != nil {
 		k.Query = &PluginManifestQuery{Endpoint: defaultEndpoint(kind.Query.Endpoint)}
 	}
@@ -325,4 +325,44 @@ func capabilitiesFromSDK(c sdkmanifest.KindCapabilities) *PluginManifestKindCapa
 		out.Ui = &PluginManifestUI{Icon: optionalString(ui.Icon), Route: optionalString(ui.Route), CreateRoute: optionalString(ui.CreateRoute), Label: optionalString(ui.Label), LabelPlural: optionalString(ui.LabelPlural)}
 	}
 	return out
+}
+
+func printerColumnsToSDK(columns []PluginManifestAdditionalPrinterColumn) []sdkmanifest.AdditionalPrinterColumn {
+	if len(columns) == 0 {
+		return nil
+	}
+	result := make([]sdkmanifest.AdditionalPrinterColumn, len(columns))
+	for i, column := range columns {
+		result[i] = sdkmanifest.AdditionalPrinterColumn{Name: column.Name, Type: column.Type, JSONPath: column.JsonPath}
+		if column.Format != nil {
+			result[i].Format = *column.Format
+		}
+		if column.Description != nil {
+			result[i].Description = *column.Description
+		}
+		if column.Priority != nil {
+			result[i].Priority = new(*column.Priority)
+		}
+	}
+	return result
+}
+
+func printerColumnsFromSDK(columns []sdkmanifest.AdditionalPrinterColumn) []PluginManifestAdditionalPrinterColumn {
+	if len(columns) == 0 {
+		return nil
+	}
+	result := make([]PluginManifestAdditionalPrinterColumn, len(columns))
+	for i, column := range columns {
+		result[i] = PluginManifestAdditionalPrinterColumn{Name: column.Name, Type: column.Type, JsonPath: column.JSONPath}
+		if column.Format != "" {
+			result[i].Format = new(column.Format)
+		}
+		if column.Description != "" {
+			result[i].Description = new(column.Description)
+		}
+		if column.Priority != nil {
+			result[i].Priority = new(*column.Priority)
+		}
+	}
+	return result
 }

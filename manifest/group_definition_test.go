@@ -397,3 +397,19 @@ func TestResolvedPaths(t *testing.T) {
 		require.ErrorContains(t, group.Validate(), "conflicting route declarations for \""+path+"\"")
 	}
 }
+
+func TestGroupDefinition_ValidatePrinterColumns(t *testing.T) {
+	group := func(columns ...AdditionalPrinterColumn) GroupDefinition {
+		return GroupDefinition{
+			Versions: []VersionDefinition{{Name: "v1", Served: true}},
+			Kinds: map[string]KindDefinition{"Widget": {
+				Plural: "Widgets", Resource: "widgets",
+				Versions: map[string]VersionedKindDefinition{"v1": {AdditionalPrinterColumns: columns}},
+			}},
+		}
+	}
+	valid := group(AdditionalPrinterColumn{Name: "Title", Type: "string", JSONPath: ".spec.title"})
+	require.NoError(t, valid.Validate())
+	invalid := group(AdditionalPrinterColumn{Name: "Title", Type: "string"})
+	require.ErrorContains(t, invalid.Validate(), "printer column 0 requires a name, type and jsonPath")
+}
