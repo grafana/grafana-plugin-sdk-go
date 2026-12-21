@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -11,6 +12,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
 	"k8s.io/apimachinery/pkg/runtime"
 )
+
+type declaration = v1alpha1.PluginManifestGroupDefinition
 
 type health struct{}
 

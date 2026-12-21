@@ -19,7 +19,7 @@ import (
 // ToGroupDefinition converts one inline API to the runtime model.
 //
 //nolint:gocognit,funlen,gocyclo
-func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
+func (s *PluginManifestGroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 	data := sdkmanifest.GroupDefinition{
 		Group:    s.Group,
 		Versions: make([]sdkmanifest.VersionDefinition, len(s.Versions)),
@@ -67,28 +67,6 @@ func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, erro
 					if err != nil {
 						return sdkmanifest.GroupDefinition{}, fmt.Errorf("health.details for %s: %w", name, err)
 					}
-				}
-			}
-			// PrinterColumns
-			if kind.AdditionalPrinterColumns != nil {
-				k.AdditionalPrinterColumns = make([]sdkmanifest.AdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
-				for i, col := range kind.AdditionalPrinterColumns {
-					translated := sdkmanifest.AdditionalPrinterColumn{
-						Name:     col.Name,
-						Type:     col.Type,
-						JSONPath: col.JsonPath,
-					}
-					if col.Format != nil {
-						translated.Format = *col.Format
-					}
-					if col.Description != nil {
-						translated.Description = *col.Description
-					}
-					if col.Priority != nil {
-						copied := *col.Priority
-						translated.Priority = &copied
-					}
-					k.AdditionalPrinterColumns[i] = translated
 				}
 			}
 			for _, value := range kind.Secure {
@@ -208,19 +186,19 @@ func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, erro
 // GroupDefinitionFromManifest converts a runtime group to an inline v1alpha1 API.
 //
 //nolint:gocognit,funlen,gocyclo
-func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefinition, error) {
-	group := GroupDefinition{
+func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*PluginManifestGroupDefinition, error) {
+	group := PluginManifestGroupDefinition{
 		Group:    data.Group,
-		Versions: make([]VersionDefinition, 0),
+		Versions: make([]PluginManifestVersionDefinition, 0),
 	}
 	if len(data.Kinds) > 0 {
-		group.Kinds = make(map[string]KindDefinition, len(data.Kinds))
+		group.Kinds = make(map[string]PluginManifestKindDefinition, len(data.Kinds))
 	}
 	for name, kind := range data.Kinds {
-		d := KindDefinition{Plural: kind.Plural, Resource: kind.Resource}
+		d := PluginManifestKindDefinition{Plural: kind.Plural, Resource: kind.Resource}
 		hooks := kind.Hooks
 		if !hooks.IsZero() {
-			d.Hooks = &KindHooks{}
+			d.Hooks = &PluginManifestKindHooks{}
 			if hooks.Mutation != nil {
 				d.Hooks.Mutation = new(admissionFromSDK(*hooks.Mutation))
 			}
@@ -228,56 +206,43 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefini
 				d.Hooks.Validation = append(d.Hooks.Validation, admissionFromSDK(v))
 			}
 			for _, rule := range hooks.Conversions {
-				d.Hooks.Conversions = append(d.Hooks.Conversions, ObjectConversion{Source: optionalString(rule.Source), Target: optionalString(rule.Target), Engine: rule.Engine, Description: optionalString(rule.Description), Script: optionalString(rule.Script)})
+				d.Hooks.Conversions = append(d.Hooks.Conversions, PluginManifestObjectConversion{Source: optionalString(rule.Source), Target: optionalString(rule.Target), Engine: rule.Engine, Description: optionalString(rule.Description), Script: optionalString(rule.Script)})
 			}
 		}
 		if kind.ClusterScoped != nil {
-			d.ClusterScoped = &ClusterScopedKind{UserReadable: kind.ClusterScoped.UserReadable}
+			d.ClusterScoped = &PluginManifestClusterScopedKind{UserReadable: kind.ClusterScoped.UserReadable}
 		}
 		d.FolderScoped = kind.FolderScoped
 		d.FixedNames = slices.Clone(kind.FixedNames)
 		d.NamingStrategy = namingStrategyFromGroupDefinition(kind.NamingStrategy)
 		d.Capabilities = capabilitiesFromSDK(kind.Capabilities)
-		d.Versions = make(map[string]VersionedKindDefinition, len(kind.Versions))
+		d.Versions = make(map[string]PluginManifestVersionedKindDefinition, len(kind.Versions))
 		for version, kind := range kind.Versions {
-			k := VersionedKindDefinition{SelectableFields: kind.SelectableFields}
+			k := PluginManifestVersionedKindDefinition{SelectableFields: kind.SelectableFields}
 			if kind.Query != nil {
 				endpoint := kind.Query.Endpoint
 				if endpoint == nil {
 					endpoint = new(true)
 				}
-				k.Query = &Query{Endpoint: endpoint}
+				k.Query = &PluginManifestQuery{Endpoint: endpoint}
 			}
 			if kind.Health != nil {
 				endpoint := kind.Health.Endpoint
 				if endpoint == nil {
 					endpoint = new(true)
 				}
-				k.Health = &Health{Endpoint: endpoint}
+				k.Health = &PluginManifestHealth{Endpoint: endpoint}
 				if kind.Health.Details != nil {
-					details := RawSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
+					details := PluginManifestRawSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
 					k.Health.Details = &details
 				}
 			}
-			k.Schemas = RawSchema{}
+			k.Schemas = PluginManifestRawSchema{}
 			if kind.Schema != nil && *kind.Schema != nil {
 				k.Schemas = kind.Schema.AsOpenAPI3SchemasMap()
 			}
-			if len(kind.AdditionalPrinterColumns) > 0 {
-				k.AdditionalPrinterColumns = make([]AdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
-				for i := 0; i < len(kind.AdditionalPrinterColumns); i++ {
-					k.AdditionalPrinterColumns[i] = AdditionalPrinterColumn{
-						Name:        kind.AdditionalPrinterColumns[i].Name,
-						Type:        kind.AdditionalPrinterColumns[i].Type,
-						Format:      &kind.AdditionalPrinterColumns[i].Format,
-						Description: &kind.AdditionalPrinterColumns[i].Description,
-						Priority:    kind.AdditionalPrinterColumns[i].Priority,
-						JsonPath:    kind.AdditionalPrinterColumns[i].JSONPath,
-					}
-				}
-			}
 			for _, value := range kind.SecureValues {
-				entry := SecureValue{Key: value.Key}
+				entry := PluginManifestSecureValue{Key: value.Key}
 				if value.Description != "" {
 					description := value.Description
 					entry.Description = &description
@@ -285,15 +250,15 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefini
 				k.Secure = append(k.Secure, entry)
 			}
 			if len(kind.SearchFields) > 0 {
-				k.SearchFields = make([]SearchField, len(kind.SearchFields))
+				k.SearchFields = make([]PluginManifestSearchField, len(kind.SearchFields))
 				for i, sf := range kind.SearchFields {
-					translated := SearchField{
+					translated := PluginManifestSearchField{
 						Name:         sf.Name,
-						Type:         SearchFieldType(sf.Type),
-						Capabilities: make([]SearchFieldCapabilities, len(sf.Capabilities)),
+						Type:         PluginManifestSearchFieldType(sf.Type),
+						Capabilities: make([]PluginManifestSearchFieldCapabilities, len(sf.Capabilities)),
 					}
 					for ci, c := range sf.Capabilities {
-						translated.Capabilities[ci] = SearchFieldCapabilities(c)
+						translated.Capabilities[ci] = PluginManifestSearchFieldCapabilities(c)
 					}
 					if sf.Path != "" {
 						translated.Path = &sf.Path
@@ -311,9 +276,9 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefini
 				}
 			}
 			if kind.Embed != nil {
-				k.Embed = NewEmbed()
+				k.Embed = NewPluginManifestEmbed()
 				if kind.Embed.Fields != nil {
-					k.Embed.Fields = make([]EmbedField, len(kind.Embed.Fields))
+					k.Embed.Fields = make([]PluginManifestEmbedField, len(kind.Embed.Fields))
 					for i, field := range kind.Embed.Fields {
 						k.Embed.Fields[i].Name = field.Name
 						k.Embed.Fields[i].Path = field.Path
@@ -337,10 +302,10 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefini
 	// Versions
 	for _, version := range data.Versions {
 		if version.Rewrite != "" {
-			group.Versions = append(group.Versions, VersionDefinition{Name: version.Name, Rewrite: &version.Rewrite})
+			group.Versions = append(group.Versions, PluginManifestVersionDefinition{Name: version.Name, Rewrite: &version.Rewrite})
 			continue
 		}
-		ver := VersionDefinition{
+		ver := PluginManifestVersionDefinition{
 			Name:   version.Name,
 			Served: &version.Served,
 		}
@@ -377,7 +342,7 @@ func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefini
 	return &group, nil
 }
 
-func namingStrategyToGroupDefinition(in *NamingStrategy) *sdkmanifest.NamingStrategy {
+func namingStrategyToGroupDefinition(in *PluginManifestNamingStrategy) *sdkmanifest.NamingStrategy {
 	if in == nil {
 		return nil
 	}
@@ -392,17 +357,17 @@ func namingStrategyToGroupDefinition(in *NamingStrategy) *sdkmanifest.NamingStra
 	return out
 }
 
-func namingStrategyFromGroupDefinition(in *sdkmanifest.NamingStrategy) *NamingStrategy {
+func namingStrategyFromGroupDefinition(in *sdkmanifest.NamingStrategy) *PluginManifestNamingStrategy {
 	if in == nil {
 		return nil
 	}
-	out := &NamingStrategy{Mode: in.Mode}
+	out := &PluginManifestNamingStrategy{Mode: in.Mode}
 	if in.Owner != nil {
-		out.Owner = OwnerNamingStrategy{
-			Owners: make([]OwnerNamingStrategyOwners, 0, len(in.Owner.Owners)),
+		out.Owner = PluginManifestOwnerNamingStrategy{
+			Owners: make([]PluginManifestOwnerNamingStrategyOwners, 0, len(in.Owner.Owners)),
 		}
 		for _, owner := range in.Owner.Owners {
-			out.Owner.Owners = append(out.Owner.Owners, OwnerNamingStrategyOwners(owner))
+			out.Owner.Owners = append(out.Owner.Owners, PluginManifestOwnerNamingStrategyOwners(owner))
 		}
 		if in.Owner.AllowOrgAdmin {
 			out.Owner.AllowOrgAdmin = new(true)
@@ -424,8 +389,8 @@ func stringValue(s *string) string {
 	return *s
 }
 
-func admissionToSDK(in AdmissionHook) sdkmanifest.AdmissionHook {
-	handler := func(h HookHandler) sdkmanifest.HookHandler {
+func admissionToSDK(in PluginManifestAdmissionHook) sdkmanifest.AdmissionHook {
+	handler := func(h PluginManifestHookHandler) sdkmanifest.HookHandler {
 		return sdkmanifest.HookHandler{Engine: h.Engine, Description: stringValue(h.Description), Script: stringValue(h.Script), Field: stringValue(h.Field), Message: stringValue(h.Message)}
 	}
 	var out sdkmanifest.AdmissionHook
@@ -444,19 +409,19 @@ func admissionToSDK(in AdmissionHook) sdkmanifest.AdmissionHook {
 	return out
 }
 
-func admissionFromSDK(in sdkmanifest.AdmissionHook) AdmissionHook {
-	handler := func(h sdkmanifest.HookHandler) HookHandler {
-		return HookHandler{Engine: h.Engine, Description: optionalString(h.Description), Script: optionalString(h.Script), Field: optionalString(h.Field), Message: optionalString(h.Message)}
+func admissionFromSDK(in sdkmanifest.AdmissionHook) PluginManifestAdmissionHook {
+	handler := func(h sdkmanifest.HookHandler) PluginManifestHookHandler {
+		return PluginManifestHookHandler{Engine: h.Engine, Description: optionalString(h.Description), Script: optionalString(h.Script), Field: optionalString(h.Field), Message: optionalString(h.Message)}
 	}
-	var out AdmissionHook
+	var out PluginManifestAdmissionHook
 	for _, op := range in.Operations {
-		out.Operations = append(out.Operations, AdmissionOperation(op))
+		out.Operations = append(out.Operations, PluginManifestAdmissionOperation(op))
 	}
 	if in.Default != nil {
 		out.Default = new(handler(*in.Default))
 	}
 	if in.Versions != nil {
-		out.Versions = make(map[string]HookHandler, len(in.Versions))
+		out.Versions = make(map[string]PluginManifestHookHandler, len(in.Versions))
 		for v, h := range in.Versions {
 			out.Versions[v] = handler(h)
 		}
@@ -464,7 +429,7 @@ func admissionFromSDK(in sdkmanifest.AdmissionHook) AdmissionHook {
 	return out
 }
 
-func capabilitiesToSDK(c *KindCapabilities) sdkmanifest.KindCapabilities {
+func capabilitiesToSDK(c *PluginManifestKindCapabilities) sdkmanifest.KindCapabilities {
 	var out sdkmanifest.KindCapabilities
 	if c == nil {
 		return out
@@ -487,25 +452,25 @@ func capabilitiesToSDK(c *KindCapabilities) sdkmanifest.KindCapabilities {
 	return out
 }
 
-func capabilitiesFromSDK(c sdkmanifest.KindCapabilities) *KindCapabilities {
+func capabilitiesFromSDK(c sdkmanifest.KindCapabilities) *PluginManifestKindCapabilities {
 	if c == (sdkmanifest.KindCapabilities{}) {
 		return nil
 	}
-	out := &KindCapabilities{}
+	out := &PluginManifestKindCapabilities{}
 	if c.Embed != nil {
-		out.Embed = &ResourceEmbed{ReembedVersion: int64(c.Embed.ReembedVersion)}
+		out.Embed = &PluginManifestResourceEmbed{ReembedVersion: int64(c.Embed.ReembedVersion)}
 	}
 	if c.Storage != nil {
-		out.Storage = &Storage{ListKeys: c.Storage.ListKeys}
+		out.Storage = &PluginManifestStorage{ListKeys: c.Storage.ListKeys}
 	}
 	if search := c.Search; search != nil {
-		out.Search = &Search{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
+		out.Search = &PluginManifestSearch{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
 	}
 	if c.Provisioning != nil {
-		out.Provisioning = &Provisioning{Enabled: c.Provisioning.Enabled}
+		out.Provisioning = &PluginManifestProvisioning{Enabled: c.Provisioning.Enabled}
 	}
 	if ui := c.UI; ui != nil {
-		out.Ui = &UI{Icon: optionalString(ui.Icon), Route: optionalString(ui.Route), CreateRoute: optionalString(ui.CreateRoute), Label: optionalString(ui.Label), LabelPlural: optionalString(ui.LabelPlural)}
+		out.Ui = &PluginManifestUI{Icon: optionalString(ui.Icon), Route: optionalString(ui.Route), CreateRoute: optionalString(ui.CreateRoute), Label: optionalString(ui.Label), LabelPlural: optionalString(ui.LabelPlural)}
 	}
 	return out
 }

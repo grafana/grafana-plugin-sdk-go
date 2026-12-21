@@ -18,12 +18,12 @@ var (
 )
 
 // Kind returns a resource.Kind for this Schema
-func Kind() resource.Kind {
+func PluginManifestKind() resource.Kind {
 	return kindPluginManifest
 }
 
 // Schema returns a resource.SimpleSchema representation of PluginManifest
-func Schema() *resource.SimpleSchema {
+func PluginManifestSchema() *resource.SimpleSchema {
 	return schemaPluginManifest
 }
 

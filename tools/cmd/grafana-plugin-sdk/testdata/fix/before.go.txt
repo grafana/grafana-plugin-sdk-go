@@ -5,10 +5,13 @@ import (
 	"errors"
 
 	"OLDPKG"
+	oldmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 )
+
+type declaration = oldmanifest.GroupDefinition
 
 type health struct{}
 

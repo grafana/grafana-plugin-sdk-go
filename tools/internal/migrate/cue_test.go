@@ -23,6 +23,7 @@ config: {
 		genCRDs: false
 	}
 	codegen: {
+		enableK8sPostProcessing: true
 		goEnabled: true
 	}
 }
@@ -114,5 +115,19 @@ func TestConversionMigration(t *testing.T) {
 	note := changes[0].note
 	if !strings.Contains(note, `engine: "risor"`) || !strings.Contains(note, `engine: "noop"`) || !strings.Contains(note, "each item of a list") {
 		t.Fatalf("expected the note to recommend Risor and noop rules over a plugin callback, got %q", note)
+	}
+}
+
+func TestGroupVersionMigration(t *testing.T) {
+	changes, err := cueChanges("config.cue", []byte(`package kinds
+ config: {
+ kinds: grouping: "kind"
+ manifestSelectors: ["foo","bar"]
+ }
+ widget: versions: v1: additionalPrinterColumns: []
+ widget: versions: v1: schema: spec: additionalPrinterColumns: string
+ `))
+	if err != nil || len(changes) != 3 {
+		t.Fatalf("expected grouping, selector and printer column guidance, got %v, %v", changes, err)
 	}
 }

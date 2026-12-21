@@ -12,7 +12,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
@@ -77,7 +77,7 @@ func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkmanifest
 
 // Keep groups untyped until partial loading has inspected the route declarations.
 type rawManifestSpec struct {
-	pluginv1alpha1.Spec
+	pluginv1alpha1.PluginManifestSpec
 	APIs []map[string]any `json:"apis"`
 }
 
@@ -158,7 +158,7 @@ func readGroupDefinition(group map[string]any, options manifestLoadOptions) (sdk
 	if err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}
-	var spec pluginv1alpha1.GroupDefinition
+	var spec pluginv1alpha1.PluginManifestGroupDefinition
 	if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers, json.RejectUnknownMembers(true)); err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}

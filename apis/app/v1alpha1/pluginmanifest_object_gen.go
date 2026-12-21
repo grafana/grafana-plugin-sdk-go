@@ -11,18 +11,17 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// +k8s:openapi-gen=true
 type PluginManifest struct {
 	metav1.TypeMeta   `json:",inline" yaml:",inline"`
 	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
 
 	// Spec is the spec of the PluginManifest
-	Spec Spec `json:"spec" yaml:"spec"`
+	Spec PluginManifestSpec `json:"spec" yaml:"spec"`
 }
 
 func NewPluginManifest() *PluginManifest {
 	return &PluginManifest{
-		Spec: *NewSpec(),
+		Spec: *NewPluginManifestSpec(),
 	}
 }
 
@@ -31,7 +30,7 @@ func (o *PluginManifest) GetSpec() any {
 }
 
 func (o *PluginManifest) SetSpec(spec any) error {
-	cast, ok := spec.(Spec)
+	cast, ok := spec.(PluginManifestSpec)
 	if !ok {
 		return fmt.Errorf("cannot set spec type %#v, not of type Spec", spec)
 	}
@@ -57,13 +56,12 @@ func (o *PluginManifest) DeepCopyInto(dst *PluginManifest) {
 }
 
 func (PluginManifest) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.PluginManifest"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifest"
 }
 
 // Interface compliance compile-time check
 var _ runtime.Object = &PluginManifest{}
 
-// +k8s:openapi-gen=true
 type PluginManifestList struct {
 	metav1.TypeMeta `json:",inline" yaml:",inline"`
 	metav1.ListMeta `json:"metadata" yaml:"metadata"`
@@ -100,7 +98,7 @@ func (o *PluginManifestList) DeepCopyInto(dst *PluginManifestList) {
 }
 
 func (PluginManifestList) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.PluginManifestList"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestList"
 }
 
 // Interface compliance compile-time check
@@ -109,13 +107,13 @@ var _ resource.ListObject = &PluginManifestList{}
 // Copy methods for all subresource types
 
 // DeepCopy creates a full deep copy of Spec
-func (s *Spec) DeepCopy() *Spec {
-	cpy := &Spec{}
+func (s *PluginManifestSpec) DeepCopy() *PluginManifestSpec {
+	cpy := &PluginManifestSpec{}
 	s.DeepCopyInto(cpy)
 	return cpy
 }
 
 // DeepCopyInto deep copies Spec into another Spec object
-func (s *Spec) DeepCopyInto(dst *Spec) {
+func (s *PluginManifestSpec) DeepCopyInto(dst *PluginManifestSpec) {
 	resource.CopyObjectInto(dst, s)
 }

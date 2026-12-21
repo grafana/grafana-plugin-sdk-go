@@ -42,7 +42,6 @@ import "strings"
 	// Query enables the datasource query subresource.
 	query?: #Query
 	secure?: [...#SecureValue]
-	additionalPrinterColumns?: [...#AdditionalPrinterColumn]
 	// Routes is a map of subresource route path to spec3.PathProps description of the route.
 	// Currently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.
 	// Invalid payloads will not be parsed correctly and may cause undefined behavior.
@@ -183,27 +182,6 @@ import "strings"
 	// Description explains how the secure value is used and where it should come from.
 	// this text will be exposed in the openapi schema
 	description?: string
-}
-
-#AdditionalPrinterColumn: {
-	// name is a human readable name for the column.
-	name: string
-	// type is an OpenAPI type definition for this column.
-	// See https://github.com/OAI/OpenAPI-Specification/blob/master/versions/2.0.md#data-types for details.
-	type: string
-	// format is an optional OpenAPI type definition for this column. The 'name' format is applied
-	// to the primary identifier column to assist in clients identifying column is the resource name.
-	// See https://github.com/OAI/OpenAPI-Specification/blob/master/versions/2.0.md#data-types for details.
-	format?: string
-	// description is a human readable description of this column.
-	description?: string
-	// priority is an integer defining the relative importance of this column compared to others. Lower
-	// numbers are considered higher priority. Columns that may be omitted in limited space scenarios
-	// should be given a priority greater than 0.
-	priority?: int32
-	// jsonPath is a simple JSON path (i.e. with array notation) which is evaluated against
-	// each custom resource to produce the value for this column.
-	jsonPath: string
 }
 
 // #SearchField describes a field exposed for search indexing and querying.

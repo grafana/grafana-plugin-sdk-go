@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
@@ -65,7 +65,7 @@ func TestConversion(t *testing.T) {
 	raw, err := json.Marshal(wire)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"conversions":[{"source":"v1","target":"v2","engine":"risor","script":"object"}]`)
-	var loaded pluginapi.GroupDefinition
+	var loaded pluginapi.PluginManifestGroupDefinition
 	require.NoError(t, json.Unmarshal(raw, &loaded))
 	g, err := loaded.ToGroupDefinition()
 	require.NoError(t, err)
@@ -210,7 +210,7 @@ func TestNativeKindIdentity(t *testing.T) {
 	wire, err := pluginapi.GroupDefinitionFromManifest(group(t, "object"))
 	require.NoError(t, err)
 	d := wire.Kinds["Thing"]
-	d.ClusterScoped = &pluginapi.ClusterScopedKind{}
+	d.ClusterScoped = &pluginapi.PluginManifestClusterScopedKind{}
 	d.Resource = "entries"
 	wire.Kinds["Thing"] = d
 	loaded, err := wire.ToGroupDefinition()

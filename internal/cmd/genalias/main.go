@@ -29,17 +29,18 @@ func main() {
 	alias := flag.String("alias", "", "name to import that package as (default: its last path element)")
 	pkg := flag.String("pkg", "", "package name of the output file")
 	out := flag.String("out", "", "output file")
+	kindPrefix := flag.String("kind-prefix", "", "kind name added to declarations when moving into a group package")
 	flag.Parse()
 	if *alias == "" {
 		*alias = filepath.Base(*importPath)
 	}
-	if err := run(*importPath, *alias, *pkg, *out); err != nil {
+	if err := run(*importPath, *alias, *pkg, *out, *kindPrefix); err != nil {
 		fmt.Fprintln(os.Stderr, "genalias:", err) //nolint:revive // Nothing to do if stderr fails.
 		os.Exit(1)
 	}
 }
 
-func run(importPath, alias, pkg, out string) error {
+func run(importPath, alias, pkg, out, kindPrefix string) error {
 	if importPath == "" || pkg == "" || out == "" {
 		return fmt.Errorf("-import, -pkg and -out are required")
 	}
@@ -47,7 +48,7 @@ func run(importPath, alias, pkg, out string) error {
 	if err != nil {
 		return fmt.Errorf("go list %s: %w", importPath, err)
 	}
-	src, err := Generate(strings.TrimSpace(string(listed)), importPath, alias, pkg)
+	src, err := generate(strings.TrimSpace(string(listed)), importPath, alias, pkg, kindPrefix)
 	if err != nil {
 		return err
 	}
@@ -57,12 +58,16 @@ func run(importPath, alias, pkg, out string) error {
 // Generate returns the alias file for the non-test Go files in dir, the
 // directory of the package importPath.
 func Generate(dir, importPath, alias, pkg string) ([]byte, error) {
+	return generate(dir, importPath, alias, pkg, "")
+}
+
+func generate(dir, importPath, alias, pkg, kindPrefix string) ([]byte, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		return nil, err
 	}
 	slices.Sort(files)
-	d := &decls{alias: alias, fset: token.NewFileSet(), imports: map[string]string{alias: importPath}}
+	d := &decls{kindPrefix: kindPrefix, alias: alias, fset: token.NewFileSet(), imports: map[string]string{alias: importPath}}
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
@@ -80,13 +85,27 @@ func Generate(dir, importPath, alias, pkg string) ([]byte, error) {
 
 // decls holds the exported declarations of the source package, rendered as aliases.
 type decls struct {
-	alias   string
-	fset    *token.FileSet
-	imports map[string]string
-	types   []string
-	consts  []string
-	vars    []string
-	funcs   []string
+	kindPrefix string
+	alias      string
+	fset       *token.FileSet
+	imports    map[string]string
+	types      []string
+	consts     []string
+	vars       []string
+	funcs      []string
+}
+
+// oldName keeps the object, list and object constructor names intact.
+// Other declarations gained the kind prefix when they moved into a shared package.
+func (d *decls) oldName(name string) string {
+	prefix := d.kindPrefix
+	if prefix == "" || name == prefix || name == prefix+"List" || name == "New"+prefix {
+		return name
+	}
+	if rest, ok := strings.CutPrefix(name, "New"+prefix); ok {
+		return "New" + rest
+	}
+	return strings.TrimPrefix(name, prefix)
 }
 
 func (d *decls) addFile(path string) error {
@@ -142,9 +161,9 @@ func (d *decls) addGenDecl(decl *ast.GenDecl, fileImports map[string]string) err
 				switch {
 				case !n.IsExported():
 				case decl.Tok == token.CONST:
-					d.consts = append(d.consts, fmt.Sprintf("// %s is [%s.%s].\n//\n//go:fix inline\nconst %s = %s.%s\n\n", n.Name, d.alias, n.Name, n.Name, d.alias, n.Name))
+					d.consts = append(d.consts, fmt.Sprintf("// %s is [%s.%s].\n//\n//go:fix inline\nconst %s = %s.%s\n\n", d.oldName(n.Name), d.alias, n.Name, d.oldName(n.Name), d.alias, n.Name))
 				default:
-					d.vars = append(d.vars, fmt.Sprintf("\t// %s is [%s.%s].\n\t%s = %s.%s\n", n.Name, d.alias, n.Name, n.Name, d.alias, n.Name))
+					d.vars = append(d.vars, fmt.Sprintf("\t// %s is [%s.%s].\n\t%s = %s.%s\n", d.oldName(n.Name), d.alias, n.Name, d.oldName(n.Name), d.alias, n.Name))
 				}
 			}
 		default:
@@ -171,7 +190,7 @@ func (d *decls) typeAlias(spec *ast.TypeSpec, fileImports map[string]string) (st
 		params = "[" + strings.Join(fields, ", ") + "]"
 		args = "[" + strings.Join(fieldNames(spec.TypeParams), ", ") + "]"
 	}
-	return fmt.Sprintf("// %s is [%s.%s].\n//\n//go:fix inline\ntype %s%s = %s.%s%s\n\n", name, d.alias, name, name, params, d.alias, name, args), nil
+	return fmt.Sprintf("// %s is [%s.%s].\n//\n//go:fix inline\ntype %s%s = %s.%s%s\n\n", d.oldName(name), d.alias, name, d.oldName(name), params, d.alias, name, args), nil
 }
 
 // addFunc adds a wrapper for a package-level function. Unqualified names in
@@ -206,6 +225,17 @@ func (d *decls) addFunc(decl *ast.FuncDecl, fileImports map[string]string) error
 			args = append(args, a)
 		}
 	}
+	if d.kindPrefix != "" {
+		ast.Inspect(decl.Type, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				return false
+			case *ast.Ident:
+				n.Name = d.oldName(n.Name)
+			}
+			return true
+		})
+	}
 	sig, err := d.print(decl.Type)
 	if err != nil {
 		return err
@@ -220,7 +250,7 @@ func (d *decls) addFunc(decl *ast.FuncDecl, fileImports map[string]string) error
 		body = "return " + body
 	}
 	d.funcs = append(d.funcs, fmt.Sprintf("// %s calls [%s.%s].\n//\n//go:fix inline\nfunc %s%s {\n\t%s\n}\n\n",
-		name, d.alias, name, name, strings.TrimPrefix(sig, "func"), body))
+		d.oldName(name), d.alias, name, d.oldName(name), strings.TrimPrefix(sig, "func"), body))
 	return nil
 }
 

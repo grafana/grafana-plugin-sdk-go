@@ -354,11 +354,11 @@ Your own `schema.status` fields are preserved either way.
 
 ### Other CUE changes
 
-Change the CUE sources before you regenerate. `migrate` without `--check` makes every change
-in this list except the last two, and the migration check reports each one it finds:
+Update CUE before regenerating. Run `migrate --check` to see which changes
+the migration tool can make automatically.
 
-- Use `plugin.cue` with a `plugin` root, the new default for `manifestSelectors`.
-  Each selected root must declare a plugin. Move the old API
+- Use a single `plugin` root in `plugin.cue`. Remove `config.manifestSelectors`.
+  Give each plugin its own CUE package. Move the old API
   declaration (`appName`, `versions`, etc.) into an `apis` map keyed by API group and declare the plugin's
   `id`, `server`, and runnables directly on the root. Keep generation settings in
   `config.cue`. The generator supplies the versioned JSON envelope; the CUE source
@@ -373,6 +373,12 @@ in this list except the last two, and the migration check reports each one it fi
   `/resources` and `/resources/{path:*}` with the method `"*"`, which answer every method, as
   Grafana serves them for plugin.json apps (see
   [Routes for every method](../plugin-manifest.md#routes-for-every-method)).
+- Remove `config.kinds`, including `grouping`. Go packages now follow
+  `<goGenPath>/<shortGroup>/<version>`. Move imports of per-kind packages to
+  the group package. For Widget, use `WidgetSpec`, `WidgetKind()` and `WidgetSchema()`
+  in place of `Spec`, `Kind()` and `Schema()`. Remove obsolete generated files.
+- Remove `config.codegen.enableK8sPostProcessing` and `additionalPrinterColumns`.
+  Use `grafana-plugin-sdk write-openapi` to export the served schema.
 - Remove `definitions.encoding`, `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
   `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
   `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.
