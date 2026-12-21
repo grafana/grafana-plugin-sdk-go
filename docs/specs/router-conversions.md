@@ -29,7 +29,18 @@ Generation requires a conversion path in **both directions** between every
 pair of concrete versions of a kind, including versions no longer served.
 A direct rule, a chain or a plugin default provides coverage. Rewrite aliases
 and versions that omit the kind do not participate. For a direction that
-only changes the version, declare `engine: "risor", script: "object"`.
+only changes the version, use `noop` without a script.
+
+```cue
+plugin: conversions: "one.ext.grafana.app": Widget: {
+    source: v1: target: v2: engine: "noop"
+    source: v2: target: v1: engine: "noop"
+}
+```
+
+Each `noop` changes only `apiVersion` and preserves large integers. It can
+override a plugin default or form part of a chain. A chain containing Risor
+still has the script engine’s numeric limits.
 
 Run `grafana-plugin-sdk generate` to validate and emit the rules. In
 `plugin.api.json`, each GroupDefinition lists `spec.kinds` after `versions`.
@@ -84,7 +95,7 @@ Both versions must declare the kind. Each pair and each default must be
 unique. Only `plugin` allows a default. A plugin pair such as
 `source: v2: target: v1: engine: "plugin"` selects the callback for that direction alone.
 Set `server: true` and register `RunOpts.Handlers.Conversion` for callbacks.
-Plugin rules forbid scripts. Risor requires a script and both versions.
+Plugin and noop rules forbid scripts. Risor requires a script and both versions.
 The CLI compiles scripts even when `definitions.manifestSchemas` is false.
 A plugin using only Risor needs no backend for conversions.
 

@@ -191,6 +191,8 @@ func TestInvalidEngineRules(t *testing.T) {
 		{{Engine: "plugin", Source: "v1"}},
 		{{Engine: "plugin", Target: "v2"}},
 		{{Engine: "plugin", Script: "object"}},
+		{{Engine: "noop"}},
+		{{Engine: "noop", Source: "v1", Target: "v2", Script: "object"}},
 		{{Engine: "risor", Script: "object"}},
 		{{Engine: "risor", Source: "v1", Target: "v2"}},
 	} {

@@ -17,11 +17,17 @@ import (
 type pair struct{ kind, source, target string }
 type transform = func(context.Context, map[string]any) (map[string]any, error)
 
+// A declared rule with neither a callback nor a script changes only apiVersion.
+type compiledRule struct {
+	plugin bool
+	run    transform
+}
+
 // Converter holds the compiled rules for one group revision. It is safe for concurrent use.
 type Converter struct {
 	group   string
 	targets map[string]map[string]bool
-	rules   map[pair]transform
+	rules   map[pair]compiledRule
 	via     map[pair]string
 	backend pluginproto.ConversionServiceServer
 }
@@ -36,7 +42,7 @@ func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer)
 	}
 	c := &Converter{
 		group: group.Group, backend: backend,
-		rules:   make(map[pair]transform),
+		rules:   make(map[pair]compiledRule),
 		targets: make(map[string]map[string]bool),
 		via:     make(map[pair]string),
 	}
@@ -52,24 +58,24 @@ func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer)
 	for name, k := range group.Kinds {
 		for _, rule := range k.Conversions {
 			key := pair{name, rule.Source, rule.Target}
-			if rule.Engine == "plugin" {
-				c.rules[key] = nil
-				continue
+			compiled := compiledRule{plugin: rule.Engine == "plugin"}
+			if rule.Engine == "risor" {
+				fn, err := compileRisor(rule.Script, group.Group, key)
+				if err != nil {
+					return nil, fmt.Errorf("conversion %s %s to %s: %w", name, rule.Source, rule.Target, err)
+				}
+				compiled.run = fn
 			}
-			fn, err := compileRisor(rule.Script, group.Group, key)
-			if err != nil {
-				return nil, fmt.Errorf("conversion %s %s to %s: %w", name, rule.Source, rule.Target, err)
-			}
-			c.rules[key] = fn
+			c.rules[key] = compiled
 		}
 	}
 	c.buildChains()
 	return c, nil
 }
 
-// lookup returns a local transform, or nil for backend and automatic conversions.
+// lookup returns a script transform, or nil when no script needs to run.
 func (c *Converter) lookup(kind, source, target string) transform {
-	return c.rules[pair{kind, source, target}]
+	return c.rules[pair{kind, source, target}].run
 }
 
 // usesPlugin reports whether a pair selects a plugin callback. An exact rule
@@ -81,8 +87,8 @@ func (c *Converter) usesPlugin(kind, source, target string) bool {
 	if _, ok := c.via[pair{kind, source, target}]; ok {
 		return true
 	}
-	if fn, ok := c.rules[pair{kind, source, target}]; ok {
-		return fn == nil
+	if rule, ok := c.rules[pair{kind, source, target}]; ok {
+		return rule.plugin
 	}
 	_, ok := c.rules[pair{kind: kind}]
 	return ok

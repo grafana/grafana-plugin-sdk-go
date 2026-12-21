@@ -130,3 +130,46 @@ func TestValidateCoverage(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, c.ValidateCoverage())
 }
+
+func TestNoop(t *testing.T) {
+	noop := func(from, to string) app.ObjectConversion {
+		return app.ObjectConversion{Source: from, Target: to, Engine: "noop"}
+	}
+	c, err := New(chainGroup(t, app.ObjectConversion{Engine: "plugin"}, noop("v0", "v1"), noop("v1", "v2")), nil)
+	require.NoError(t, err)
+	for _, version := range []string{"v0", "v1"} {
+		in := thing(int64(9007199254740993))
+		in["apiVersion"] = "example.test/" + version
+		want := thing(int64(9007199254740993))
+		want["apiVersion"] = "example.test/v2"
+		got, warnings, err := c.Convert(t.Context(), in, "v2")
+		require.NoError(t, err)
+		require.Empty(t, warnings)
+		require.Equal(t, want, got)
+		got["metadata"].(map[string]any)["name"] = "changed"
+		require.Equal(t, "test", in["metadata"].(map[string]any)["name"])
+		raw, err := json.Marshal(in)
+		require.NoError(t, err)
+		rsp, err := c.ConvertObjects(t.Context(), request(string(raw)))
+		require.NoError(t, err)
+		var decoded unstructured.Unstructured
+		require.NoError(t, json.Unmarshal(rsp.GetConverted()[0].GetRaw(), &decoded))
+		require.Equal(t, want, decoded.Object)
+	}
+}
+
+func TestNoopAroundScript(t *testing.T) {
+	c, err := New(chainGroup(t,
+		app.ObjectConversion{Source: "v0", Target: "v1", Engine: "noop"},
+		script("v1", "v2", `{...object, spec: {previous: object.apiVersion}}`),
+		app.ObjectConversion{Source: "v2", Target: "v3", Engine: "noop"},
+	), nil)
+	require.NoError(t, err)
+	in := thing(int64(4))
+	in["apiVersion"] = "example.test/v0"
+	got, _, err := c.Convert(t.Context(), in, "v3")
+	require.NoError(t, err)
+	require.Equal(t, "example.test/v3", got["apiVersion"])
+	require.Equal(t, map[string]any{"previous": "example.test/v1"}, got["spec"])
+	require.Equal(t, "example.test/v0", in["apiVersion"])
+}

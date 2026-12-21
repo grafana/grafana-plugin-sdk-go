@@ -47,7 +47,7 @@ func (c *Converter) ValidateCoverage() error {
 		slices.SortFunc(names, compareVersions)
 		for _, source := range names {
 			for _, target := range names {
-				if source != target && c.lookup(kind, source, target) == nil && !c.usesPlugin(kind, source, target) {
+				if _, declared := c.rules[pair{kind, source, target}]; source != target && !declared && !c.usesPlugin(kind, source, target) {
 					missing = append(missing, fmt.Sprintf("%s %s to %s", kind, source, target))
 				}
 			}
@@ -104,19 +104,29 @@ func (c *Converter) search(kind, source string, graph map[string][]string) {
 			key := pair{kind, source, target}
 			prefix := pair{kind, source, via}
 			first, last := c.rules[prefix], c.rules[pair{kind, via, target}]
-			if first == nil || last == nil {
+			if first.plugin || last.plugin || c.via[prefix] != "" {
 				// Store the predecessor for mixed paths. Each plugin edge needs
 				// a separate batch with its own target version.
 				c.via[key] = via
 				continue
 			}
 			// Compose local transformations without re-encoding intermediate objects.
-			c.rules[key] = compose(first, last, via, target)
+			c.rules[key] = compiledRule{run: c.compose(first.run, last.run, via, target)}
 		}
 	}
 }
 
-func compose(first, last transform, via, target string) transform {
+func (c *Converter) compose(first, last transform, via, target string) transform {
+	// Keep all-noop paths on the precision-preserving version-only path.
+	if first == nil && last == nil {
+		return nil
+	}
+	if first == nil {
+		first = c.versionOnly(via)
+	}
+	if last == nil {
+		last = c.versionOnly(target)
+	}
 	return func(ctx context.Context, object map[string]any) (map[string]any, error) {
 		intermediate, err := first(ctx, object)
 		if err != nil {
@@ -127,6 +137,16 @@ func compose(first, last transform, via, target string) transform {
 			return nil, fmt.Errorf("convert %s to %s: %w", via, target, err)
 		}
 		return result, nil
+	}
+}
+
+// Within a script chain, only the top-level map needs a new version.
+// The script step already copies the nested values before returning.
+func (c *Converter) versionOnly(version string) transform {
+	return func(_ context.Context, object map[string]any) (map[string]any, error) {
+		out := maps.Clone(object)
+		out["apiVersion"] = c.group + "/" + version
+		return out, nil
 	}
 }
 
