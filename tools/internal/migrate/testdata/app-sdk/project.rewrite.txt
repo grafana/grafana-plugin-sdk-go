@@ -1,4 +1,4 @@
-Rewrote 22 uses and marked 19 in 8 files.
+Rewrote 23 uses and marked 19 in 8 files.
 -- Magefile.go --
 //go:build mage
 
@@ -21,6 +21,7 @@ config: {
 	}
 	codegen: {
 		goGenPath: "pkg/generated/"
+		tsEnabled: true
 		goEnabled: true
 		tsGenPath: "src/generated/"
 	}
@@ -97,7 +98,8 @@ plugin: {
 					// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
 					schema: spec: {...}
 					// The backend serves every method below resources, as plugin.json declares it.
-					// Declare the routes it serves in their place once they are known.
+					// Declare the routes it serves in their place once they are known, here or as
+					// go-restful services named by goRestful on v0alpha1.
 					routes: {
 						"/resources": "*": {
 							operationId: "resourcesGet"

@@ -221,5 +221,15 @@ func generateTypescriptBytes(v cue.Value, packageName string, name string, tsCon
 		return nil, fmt.Errorf("expected one file to be generated, got %d", len(files))
 	}
 
-	return files[0].Data, nil
+	data := files[0].Data
+	if !bytes.Contains(data, []byte("export ")) {
+		// cog declares nothing for a struct without fields, such as `spec: {...}`, but the
+		// object file imports the type. Declare it, open when the schema allows any field.
+		body := "Record<string, never>"
+		if v.Allows(cue.AnyString) {
+			body = "{\n\t[key: string]: unknown;\n}"
+		}
+		data = fmt.Appendf(bytes.TrimRight(data, "\n"), "\n\nexport type %s = %s;\n\nexport const default%s = (): %s => ({});\n", name, body, name, name)
+	}
+	return data, nil
 }

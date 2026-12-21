@@ -39,6 +39,11 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
   `httpadapter.New`) registers `routes.NewHandler(handler)` as `RunOpts.Handlers.CallRoute`. The handler sees the full URL, including
   `/apis/{group}/{version}`. `routes.RequestFromContext(ctx)` returns the original `CallRouteRequest`, including the namespace and parent settings
   object (`GetResource()`) and its decrypted secure values; `types.AuthInfoFrom(ctx)` has the caller.
+  To describe the routes in `plugin.api.json`, declare them on the Settings kind in CUE, or build
+  them as go-restful services and name their package in the version's `goRestful` (see
+  [Generate routes from go-restful](../plugin-manifest.md#generate-routes-from-go-restful)).
+  For CUE routes, `config.codegen.goServerEnabled: true` generates an interface to implement and
+  its HTTP bindings (see [Generate Go route servers](../plugin-manifest.md#generate-go-route-servers)).
 - **`CheckHealth` takes the generated types.** Set `RunOpts.Handlers.CheckHealth` to your handler, or wrap a function with `plugin.CheckHealthHandlerFunc`. The request's `resource` is the settings object; it carries
   no decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no

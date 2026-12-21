@@ -60,6 +60,9 @@ func cueChanges(name string, data []byte) ([]cueChange, error) {
 		if c, ok := cueFieldChange(data, labels, label, field); ok {
 			changes = append(changes, c)
 		}
+		if c, ok := tsEnabledChange(data, labels, label, field); ok {
+			changes = append(changes, c)
+		}
 		labels = append(labels, label)
 		return true
 	}, func(n ast.Node) {
@@ -124,7 +127,9 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 		return cueChange{line: line, name: "Route `request.query`", note: "Declare each query parameter in `request.parameters` with `in: \"query\"`."}, true
 	case label == "enableOperatorStatusGeneration" && slices.Equal(parents, []string{"config", "codegen"}):
 		return cueChange{line: line, name: "Global operator status generation",
-			note: "Remove `config.codegen.enableOperatorStatusGeneration`. Set `operatorState: true` on each kind that needs `status.operatorStates`.", guide: "#operator-state"}, true
+			note: "Remove `config.codegen.enableOperatorStatusGeneration`: grafana-app-sdk added `status.operatorStates` to every kind unless it was false. " +
+				"Set `operatorState: true` on each kind that needs the field.", guide: "#operator-state",
+			edits: []edit{removeField(data, field)}}, true
 	case label == "conversion":
 		return conversionChange(parents, value, line)
 	case label == "scope":
@@ -152,20 +157,14 @@ func cueConfigChange(data []byte, parents []string, label string, field *ast.Fie
 	case label == "manifestSelectors" && slices.Equal(parents, []string{"config"}):
 		return cueChange{line: line, name: "Plugin roots", note: "Remove `config.manifestSelectors`. Generate each plugin from a separate CUE package with one `plugin` root.", guide: "#kinds-and-code-generation"}, true
 	case label == "kinds" && slices.Equal(parents, []string{"config"}):
-		return cueChange{line: line, name: "Go package grouping", note: "Remove `config.kinds`. Update Go imports to use one package per API group and version.", guide: "#kinds-and-code-generation"}, true
+		return cueChange{line: line, name: "Go package grouping",
+			note: "Remove `config.kinds`: v3 generates one Go package per API group and version. Update the Go imports of generated kinds.", guide: "#kinds-and-code-generation",
+			edits: []edit{removeField(data, field)}}, true
 	case inConfig && slices.Contains(removedDefinitions, label) && value != nil,
 		label == "enableK8sPostProcessing" && slices.Equal(parents, []string{"config", "codegen"}) && value != nil:
-		start := field.Pos().Offset()
-		for _, cg := range ast.Comments(field) {
-			if cg.Doc && cg.Pos().Offset() < start {
-				start = cg.Pos().Offset()
-			}
-		}
-		start, end := lineSpan(data, start, field.End().Offset())
-		end = dropBlankLine(data, start, end)
 		return cueChange{line: line, name: "`" + label + "` in the codegen config",
 			note:  "Remove it: v3's codegen config is closed, so the field is an error.",
-			edits: []edit{{start: start, end: end}}}, true
+			edits: []edit{removeField(data, field)}}, true
 	case label == "codegen" && slices.Equal(parents, []string{"config"}):
 		st, ok := field.Value.(*ast.StructLit)
 		if !ok || !st.Lbrace.IsValid() || structHas(st, "goGenPath") || structIs(st, "goEnabled", "false") {
@@ -183,6 +182,37 @@ func cueConfigChange(data []byte, parents []string, label string, field *ast.Fie
 				text: "pluginManifestPath: " + strconv.Quote(path.Join(configPath(data), "plugin.api.json"))}}}, true
 	}
 	return cueChange{}, false
+}
+
+// removeField deletes a field with its doc comment and the lines they take.
+func removeField(data []byte, field *ast.Field) edit {
+	start := field.Pos().Offset()
+	for _, cg := range ast.Comments(field) {
+		if cg.Doc && cg.Pos().Offset() < start {
+			start = cg.Pos().Offset()
+		}
+	}
+	start, end := lineSpan(data, start, field.End().Offset())
+	return edit{start: start, end: dropBlankLine(data, start, end)}
+}
+
+// tsEnabledChange keeps the TypeScript types that grafana-app-sdk generated for every kind:
+// v3 generates them only when the codegen config sets tsEnabled.
+func tsEnabledChange(data []byte, parents []string, label string, field *ast.Field) (cueChange, bool) {
+	if label != "codegen" || !slices.Equal(parents, []string{"config"}) {
+		return cueChange{}, false
+	}
+	st, ok := field.Value.(*ast.StructLit)
+	if !ok || !st.Lbrace.IsValid() || structHas(st, "tsEnabled") {
+		return cueChange{}, false
+	}
+	return cueChange{line: field.Pos().Line(), name: "TypeScript types in the codegen config",
+		note: "Not set: grafana-app-sdk generated TypeScript types for each kind, and v3 generates them only with `tsEnabled: true`. " +
+			"With the Settings group, they go under a folder per group: update imports such as `generated/<kind>/<version>/` " +
+			"to `generated/<group>/<kind>/<version>/`. Set `tsEnabled: true` to keep the frontend's types.",
+		guide: "#kinds-and-code-generation",
+		edits: []edit{{start: st.Lbrace.Offset() + 1, end: st.Lbrace.Offset() + 1,
+			text: "\n" + fieldIndent(data, st) + "tsEnabled: true"}}}, true
 }
 
 // relabel renames a field. When only a colon and spaces separate the label from the value,
@@ -354,7 +384,8 @@ func settingsCUE(id string, backend bool) string {
 	if backend {
 		routes = `
 	// The backend serves every method below resources, as plugin.json declares it.
-	// Declare the routes it serves in their place once they are known.
+	// Declare the routes it serves in their place once they are known, here or as
+	// go-restful services named by goRestful on v0alpha1.
 	routes: {
 		"/resources": "*": {
 			operationId: "resourcesGet"
