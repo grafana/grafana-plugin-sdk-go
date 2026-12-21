@@ -40,7 +40,7 @@ var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "p
 const goGenPathChange = "`goGenPath` in the codegen config"
 
 // removedDefinitions are the codegen config fields v3 does not have.
-var removedDefinitions = []string{"manifestVersion", "genCRDs", "crdEncoding", "crdPath"}
+var removedDefinitions = []string{"encoding", "manifestVersion", "genCRDs", "crdEncoding", "crdPath"}
 
 // cueChanges finds the app-sdk declarations in a CUE file that v3 spells differently:
 // a kind's `scope`, a route operation's `name`, and the codegen config fields v3 removed.
@@ -118,8 +118,13 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 		s, err := strconv.Unquote(value.Value)
 		return s, err == nil
 	}
-	inConfig := len(parents) == 2 && parents[0] == "config" && parents[1] == "definitions"
 	switch {
+	case label == "query" && len(parents) > 0 && parents[len(parents)-1] == "request" &&
+		slices.Contains(parents, "routes") && !slices.Contains(parents, "schema"):
+		return cueChange{line: line, name: "Route `request.query`", note: "Declare each query parameter in `request.parameters` with `in: \"query\"`."}, true
+	case label == "enableOperatorStatusGeneration" && slices.Equal(parents, []string{"config", "codegen"}):
+		return cueChange{line: line, name: "Global operator status generation",
+			note: "Remove `config.codegen.enableOperatorStatusGeneration`. Set `operatorState: true` on each kind that needs `status.operatorStates`.", guide: "#operator-state"}, true
 	case label == "conversion":
 		return conversionChange(parents, value, line)
 	case label == "scope":
@@ -135,6 +140,15 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 		}
 		return cueChange{line: line, name: "Route `name`", note: "Rename it to `operationId`.",
 			edits: []edit{relabel(data, field, "operationId")}}, true
+	}
+	return cueConfigChange(data, parents, label, field)
+}
+
+func cueConfigChange(data []byte, parents []string, label string, field *ast.Field) (cueChange, bool) {
+	line := field.Pos().Line()
+	value, _ := field.Value.(*ast.BasicLit)
+	inConfig := len(parents) == 2 && parents[0] == "config" && parents[1] == "definitions"
+	switch {
 	case inConfig && slices.Contains(removedDefinitions, label) && value != nil:
 		start := field.Pos().Offset()
 		for _, cg := range ast.Comments(field) {
@@ -159,7 +173,7 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 				text: "\n" + fieldIndent(data, st) + "goGenPath: " + strconv.Quote(appSDKGoGenPath)}}}, true
 	case inConfig && label == "manifestFileName" && value != nil:
 		return cueChange{line: line, name: "`manifestFileName` in the codegen config",
-			note: "Replace it with `pluginManifestPath`, the path of plugin.api.json. The generator also writes app-sdk-manifest.json for a single API group.",
+			note: "Replace it with `pluginManifestPath`, the path of plugin.api.json. Use `manifest --export-app-manifest` only for hosts that need app-sdk-manifest.json.",
 			edits: []edit{{start: field.Label.Pos().Offset(), end: value.End().Offset(),
 				text: "pluginManifestPath: " + strconv.Quote(path.Join(configPath(data), "plugin.api.json"))}}}, true
 	}

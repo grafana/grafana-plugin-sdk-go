@@ -223,15 +223,13 @@ become API-group kind permissions or SDK readiness checks. The legacy AppManifes
 schema remains separate from the native GroupDefinition schema. Other legacy UI metadata and role definitions are not converted.
 
 
-When loading API definitions or legacy AppManifest documents, the loader moves deprecated
-version and kind routes into `OpenAPI.Paths`. The runtime has no version-level
-`Routes` field. CUE retains `routes.namespaced` and `routes.cluster` as authoring inputs;
-generation writes only OpenAPI for version routes. Native JSON rejects version `routes`.
-Existing OpenAPI paths are authoritative: when present, legacy routes and their
-schemas are discarded. Otherwise, legacy schemas move into components, with
-existing component schemas taking precedence. Legacy AppManifest types and their
-standalone conversion remain unchanged.
+CUE accepts `routes.namespaced` and `routes.cluster`. Generation writes version routes
+to `OpenAPI.Paths`. Native JSON rejects version-level `routes`. Kind routes merge
+into OpenAPI, where an explicit path takes precedence.
 
+The AppManifest importer translates version and kind routes. If OpenAPI paths
+already exist, the importer discards the old routes and their schemas. Otherwise
+it moves schemas into components and keeps existing component definitions.
 
 ## Additional APIs
 
@@ -372,6 +370,11 @@ Set `config.codegen.tsEnabled: true` to generate TypeScript resource types.
 Set `config.codegen.rtkGenPath` to [export OpenAPI and generate RTK Query
 clients](openapi.md#generate-rtk-query-clients) independently.
 
+Set `operatorState: true` on a kind to add `status.operatorStates` and
+`status.additionalFields` to every version alongside its declared status fields.
+The default is false. Only the generated schemas carry these fields.
+See [Widget in the test app](../testapp/kinds/plugin.cue).
+
 Each API group requires a `versions` map. Put shared properties in the
 group's optional `kinds` map, keyed by the kind name. These include
 `pluralName`, `resource`, `clusterScoped`, `folderScoped`,
@@ -478,27 +481,25 @@ output to be enabled and one plugin root. All plugin properties come from CUE;
 include the settings API and legacy route coverage required by plugin.json.
 
 Generation removes obsolete generated code in the kind/version directories it
-writes. It does not emit separate AppManifest JSON files. For a plugin with one API,
-`--plugin-dir` also writes that API's AppManifest to `app-sdk-manifest.json`, which
-Grafana reads until it loads plugin.api.json. With several APIs it notes that the
-file holds one AppManifest and leaves it alone.
-For manifests produced elsewhere, `manifest --plugin-dir src --update
---app-manifest <file>` and `tools/manifest.Update` remain available to replace
-individual APIs while preserving other plugin properties.
+writes. It leaves `app-sdk-manifest.json` alone.
 
 ## Build-time preparation
 
-For app plugins, the Mage backend build targets prepare
-`src/plugin.api.json` before compiling (or use `Config.PluginJSONPath`).
-An existing file is loaded and checked against plugin.json, without rewriting
-it. Invalid or incompatible files fail the build; they never trigger derivation.
+Mage app builds require `src/plugin.api.json` and check it against `src/plugin.json`.
+Set `Config.PluginJSONPath` to select a different directory. Run `mage generate:kinds`
+before the build to create or refresh the file from CUE.
 
-When the file is absent, the build derives the settings API from plugin.json,
-appends any files explicitly listed in `Config.AppManifestFiles`, validates the
-result, and publishes plugin.api.json atomically. Existing app-sdk-manifest.json
-files are kept.
+For hosts that still read an AppManifest, export it after generation. The command
+requires exactly one API after excluding a group that contains only app settings.
+It refuses to overwrite a file for another group.
 
-Other build systems, including frontend-only builds, can run:
+```sh
+grafana-plugin-sdk manifest --plugin-dir src --export-app-manifest
+```
+
+To migrate an app without CUE, derive settings from `plugin.json` and import any
+existing AppManifest files explicitly. Use `--update` with `--app-manifest` to
+replace matching groups in an existing `plugin.api.json`.
 
 ```sh
 grafana-plugin-sdk manifest --plugin-dir src \

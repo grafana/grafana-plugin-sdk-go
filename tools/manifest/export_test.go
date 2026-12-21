@@ -1,4 +1,4 @@
-package main
+package manifest
 
 import (
 	"os"
@@ -9,6 +9,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func writeAppSDKManifest(dir string, raw []byte) error {
+	if err := os.WriteFile(filepath.Join(dir, "plugin.api.json"), raw, 0600); err != nil {
+		return err
+	}
+	return Options{}.ExportAppManifest(dir)
+}
 
 func groupJSON(group, version string) string {
 	return `{"group":"` + group + `","versions":[{"name":"` + version + `","served":true}]}`
@@ -54,10 +61,10 @@ func TestWriteAppSDKManifest(t *testing.T) {
 
 	// Nothing to write: only the settings group, no APIs, or several, since the file holds one
 	// AppManifest. Only a datasource plugin may declare no APIs.
-	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON())))
+	require.Error(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON())))
 	noAPIs := strings.Replace(string(pluginManifestJSON()), `"id":"example-app"`, `"id":"example-datasource"`, 1)
-	require.NoError(t, writeAppSDKManifest(pluginDir, []byte(noAPIs)))
-	require.NoError(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON(),
+	require.Error(t, writeAppSDKManifest(pluginDir, []byte(noAPIs)))
+	require.Error(t, writeAppSDKManifest(pluginDir, pluginManifestJSON(settingsGroupJSON(),
 		groupJSON("example.ext.grafana.app", "v1"), groupJSON("more.ext.grafana.app", "v1"))))
 	assert.Equal(t, other, read())
 

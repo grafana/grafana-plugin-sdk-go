@@ -247,38 +247,6 @@
             "versions": {
               "v1": {
                 "schemas": {
-                  "OperatorState": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "descriptiveState": {
-                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                        "type": "string"
-                      },
-                      "details": {
-                        "additionalProperties": true,
-                        "description": "details contains any extra information that is operator-specific",
-                        "type": "object"
-                      },
-                      "lastEvaluation": {
-                        "description": "lastEvaluation is the ResourceVersion last evaluated",
-                        "type": "string"
-                      },
-                      "state": {
-                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                        "enum": [
-                          "success",
-                          "in_progress",
-                          "failed"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "lastEvaluation",
-                      "state"
-                    ],
-                    "type": "object"
-                  },
                   "Settings": {
                     "properties": {
                       "secure": {
@@ -297,9 +265,6 @@
                       },
                       "spec": {
                         "$ref": "#/components/schemas/spec"
-                      },
-                      "status": {
-                        "$ref": "#/components/schemas/status"
                       }
                     },
                     "required": [
@@ -374,24 +339,6 @@
                     "required": [
                       "endpoint"
                     ],
-                    "type": "object"
-                  },
-                  "status": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "additionalFields": {
-                        "additionalProperties": true,
-                        "description": "additionalFields is reserved for future use",
-                        "type": "object"
-                      },
-                      "operatorStates": {
-                        "additionalProperties": {
-                          "$ref": "#/components/schemas/OperatorState"
-                        },
-                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                        "type": "object"
-                      }
-                    },
                     "type": "object"
                   }
                 },
@@ -878,45 +825,10 @@
             "versions": {
               "v1": {
                 "schemas": {
-                  "OperatorState": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "descriptiveState": {
-                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                        "type": "string"
-                      },
-                      "details": {
-                        "additionalProperties": true,
-                        "description": "details contains any extra information that is operator-specific",
-                        "type": "object"
-                      },
-                      "lastEvaluation": {
-                        "description": "lastEvaluation is the ResourceVersion last evaluated",
-                        "type": "string"
-                      },
-                      "state": {
-                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                        "enum": [
-                          "success",
-                          "in_progress",
-                          "failed"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "lastEvaluation",
-                      "state"
-                    ],
-                    "type": "object"
-                  },
                   "WidgetPreset": {
                     "properties": {
                       "spec": {
                         "$ref": "#/components/schemas/spec"
-                      },
-                      "status": {
-                        "$ref": "#/components/schemas/status"
                       }
                     },
                     "required": [
@@ -942,24 +854,6 @@
                       "title",
                       "size"
                     ],
-                    "type": "object"
-                  },
-                  "status": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "additionalFields": {
-                        "additionalProperties": true,
-                        "description": "additionalFields is reserved for future use",
-                        "type": "object"
-                      },
-                      "operatorStates": {
-                        "additionalProperties": {
-                          "$ref": "#/components/schemas/OperatorState"
-                        },
-                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                        "type": "object"
-                      }
-                    },
                     "type": "object"
                   }
                 }
@@ -988,46 +882,11 @@
                     "properties": {
                       "spec": {
                         "$ref": "#/components/schemas/spec"
-                      },
-                      "status": {
-                        "$ref": "#/components/schemas/status"
                       }
                     },
                     "required": [
                       "spec"
                     ]
-                  },
-                  "OperatorState": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "descriptiveState": {
-                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                        "type": "string"
-                      },
-                      "details": {
-                        "additionalProperties": true,
-                        "description": "details contains any extra information that is operator-specific",
-                        "type": "object"
-                      },
-                      "lastEvaluation": {
-                        "description": "lastEvaluation is the ResourceVersion last evaluated",
-                        "type": "string"
-                      },
-                      "state": {
-                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                        "enum": [
-                          "success",
-                          "in_progress",
-                          "failed"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "lastEvaluation",
-                      "state"
-                    ],
-                    "type": "object"
                   },
                   "spec": {
                     "additionalProperties": false,
@@ -1077,24 +936,6 @@
                       "title",
                       "jsonData"
                     ],
-                    "type": "object"
-                  },
-                  "status": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "additionalFields": {
-                        "additionalProperties": true,
-                        "description": "additionalFields is reserved for future use",
-                        "type": "object"
-                      },
-                      "operatorStates": {
-                        "additionalProperties": {
-                          "$ref": "#/components/schemas/OperatorState"
-                        },
-                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                        "type": "object"
-                      }
-                    },
                     "type": "object"
                   }
                 },

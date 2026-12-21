@@ -85,12 +85,11 @@ func errorOnDeprecatedFlags(_ *cobra.Command, err error) error {
 
 	removedFlagConfigCueKeyByName := map[string]string{
 		"--manifest":            "manifestSelectors",
-		"--genoperatorstate":    "codegen.enableOperatorStatusGeneration",
+		"--genoperatorstate":    "plugin.apis.<group>.kinds.<Kind>.operatorState",
 		"--gogenpath":           "codegen.goGenPath",
 		"-g":                    "codegen.goGenPath",
 		"--tsgenpath":           "codegen.tsGenPath",
 		"-t":                    "codegen.tsGenPath",
-		"--defencoding":         "definitions.encoding (if set to 'none' -> definitions.genManifest=false)",
 		"--defpath":             "definitions.path",
 		"--grouping":            "kinds.grouping",
 		"--postprocess":         "codegen.enableK8sPostProcessing",

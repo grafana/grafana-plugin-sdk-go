@@ -11,6 +11,8 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
+const legacySettingsRoot = "/namespaces/{namespace}/app/{name}"
+
 func TestDeriveManifestFromPluginJSON(t *testing.T) {
 	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{
  "id":"example-app","type":"app","name":"Example","info":{"version":"1.2.3","description":"An example plugin."},

@@ -29,7 +29,7 @@ func pluginParser(t *testing.T, source string) *Parser {
 	t.Helper()
 	c, err := FromCueValue(cuecontext.New().CompileString(source))
 	require.NoError(t, err)
-	p, err := NewParser(c, true)
+	p, err := NewParser(c)
 	require.NoError(t, err)
 	return p
 }
@@ -472,6 +472,8 @@ func TestStrictPluginAPIFields(t *testing.T) {
 		`versions: v1: {typo:true}`,
 		`versions: v1: codegen: ts: rtk: true`,
 		`kinds: Widget: versions: v1: {schema:spec:{}, codegen:rtk:true}`,
+		`kinds: Widget: versions: v1: {schema:spec:{}, operatorState:true}`,
+		`kinds: Widget: {operatorState:"yes", versions: v1:schema:spec:{}}`,
 		`versions: next: {}`,
 		`kinds: Widget: versions:v1:{schema:spec:{},hooks:{}}`,
 		`kinds: Widget: versions:v1:{schema:spec:{},mutation:{}}`,

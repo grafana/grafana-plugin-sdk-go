@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest/v1alpha2"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	sdkplugin "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -22,7 +21,7 @@ func newOpenAPICmd() *cobra.Command {
 	var output, version, group string
 	var opts sdkopenapi.BuildOptions
 	cmd := &cobra.Command{
-		Use:   "write-openapi <manifest.json>",
+		Use:   "write-openapi <plugin.api.json>",
 		Short: "Render the full served OpenAPI v3 document without starting Grafana",
 		Args:  cobra.ExactArgs(1), SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -36,7 +35,6 @@ func newOpenAPICmd() *cobra.Command {
 			}
 			// Match Grafana's exporter: plugin.json beside the manifest supplies display metadata.
 			var plugin struct {
-				ID   string `json:"id"`
 				Info struct {
 					Version     string `json:"version"`
 					Description string `json:"description"`
@@ -56,20 +54,6 @@ func newOpenAPICmd() *cobra.Command {
 			config := opts
 			if config.PluginID == "" {
 				config.PluginID = manifestPluginID
-				if config.PluginID == "" {
-					config.PluginID = plugin.ID
-				}
-			}
-			if config.PluginID == "" {
-				var legacy struct {
-					Spec struct {
-						AppName string `json:"appName"`
-					} `json:"spec"`
-				}
-				if err := json.Unmarshal(raw, &legacy); err != nil {
-					return err
-				}
-				config.PluginID = legacy.Spec.AppName
 			}
 			config.PluginVersion = plugin.Info.Version
 			config.PluginBuildTime = plugin.Info.Build.Time
@@ -121,53 +105,25 @@ func newOpenAPICmd() *cobra.Command {
 	cmd.Flags().StringVarP(&output, "output", "o", "", "Output file for one version, or directory for all served versions")
 	cmd.Flags().StringVar(&group, "group", "", "Select an API group from a PluginManifest (required when it owns multiple groups)")
 	cmd.Flags().StringVar(&version, "api-version", "", "Select one served API version (default: all)")
-	cmd.Flags().StringVar(&opts.PluginID, "plugin-id", "", "Override the plugin ID (default: PluginManifest ID, plugin.json, then legacy appName)")
+	cmd.Flags().StringVar(&opts.PluginID, "plugin-id", "", "Override the plugin ID (default: PluginManifest ID)")
 	cmd.Flags().StringVar(&opts.BuildVersion, "grafana-version", "", "Grafana build version to publish in info.version")
 	return cmd
 }
 
-// readOpenAPIManifest selects one API while retaining support for standalone AppManifest input.
 func readOpenAPIManifest(raw []byte, group string) (sdkmanifest.GroupDefinition, string, error) {
-	var header struct {
-		Kind string `json:"kind"`
-	}
-	if err := json.Unmarshal(raw, &header); err != nil {
-		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
-	}
-	if header.Kind == "PluginManifest" {
-		manifest, err := sdkplugin.ReadPluginManifest(bytes.NewReader(raw), sdkplugin.WithScriptWarnings(manifestcheck.Scripts, nil))
-		if err != nil {
-			return sdkmanifest.GroupDefinition{}, "", err
-		}
-		if group == "" && len(manifest.APIs) != 1 {
-			return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("select an API with --group (plugin owns %d groups)", len(manifest.APIs))
-		}
-		for _, api := range manifest.APIs {
-			if group == "" || api.Group == group {
-				return api, manifest.ID, nil
-			}
-		}
-		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
-	}
-	var manifest struct {
-		APIVersion string                   `json:"apiVersion"`
-		Kind       string                   `json:"kind"`
-		Spec       v1alpha2.AppManifestSpec `json:"spec"`
-	}
-	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
-	}
-	if manifest.APIVersion != v1alpha2.GroupVersion.String() || manifest.Kind != "AppManifest" {
-		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("expected a PluginManifest or an AppManifest with apiVersion %s", v1alpha2.GroupVersion.String())
-	}
-	data, err := manifest.Spec.ToManifestData()
+	manifest, err := sdkplugin.ReadPluginManifest(bytes.NewReader(raw), sdkplugin.WithScriptWarnings(manifestcheck.Scripts, nil))
 	if err != nil {
 		return sdkmanifest.GroupDefinition{}, "", err
 	}
-	if group != "" && group != data.Group {
-		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("manifest has no API group %q", group)
+	if group == "" && len(manifest.APIs) != 1 {
+		return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("select an API with --group (plugin owns %d groups)", len(manifest.APIs))
 	}
-	return data.GroupDefinition(), "", nil
+	for _, api := range manifest.APIs {
+		if group == "" || api.Group == group {
+			return api, manifest.ID, nil
+		}
+	}
+	return sdkmanifest.GroupDefinition{}, "", fmt.Errorf("plugin manifest has no API group %q", group)
 }
 
 func renderOpenAPI(group *sdkmanifest.GroupDefinition, version string, opts sdkopenapi.BuildOptions) ([]byte, error) {

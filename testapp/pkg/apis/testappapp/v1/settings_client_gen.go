@@ -9,7 +9,6 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type SettingsClient struct {
@@ -52,25 +51,6 @@ func (c *SettingsClient) Update(ctx context.Context, obj *Settings, opts resourc
 
 func (c *SettingsClient) Patch(ctx context.Context, identifier resource.Identifier, req resource.PatchRequest, opts resource.PatchOptions) (*Settings, error) {
 	return c.client.Patch(ctx, identifier, req, opts)
-}
-
-func (c *SettingsClient) UpdateStatus(ctx context.Context, identifier resource.Identifier, newStatus SettingsStatus, opts resource.UpdateOptions) (*Settings, error) {
-	return c.client.Update(ctx, &Settings{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       SettingsKind().Kind(),
-			APIVersion: SettingsKind().GroupVersion().Identifier(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			ResourceVersion: opts.ResourceVersion,
-			Namespace:       identifier.Namespace,
-			Name:            identifier.Name,
-		},
-		Status: newStatus,
-	}, resource.UpdateOptions{
-		Subresource:     "status",
-		ResourceVersion: opts.ResourceVersion,
-		DryRun:          opts.DryRun,
-	})
 }
 
 func (c *SettingsClient) Delete(ctx context.Context, identifier resource.Identifier, opts resource.DeleteOptions) error {

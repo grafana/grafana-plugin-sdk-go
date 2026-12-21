@@ -15,7 +15,7 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
   kind:"DataSource",resource:"datasources",query:{},schema:spec:{},
   health:details:{application:string, features:{rulerApiEnabled:bool}}
  }]}`)
-	parser, err := NewParser(c, false)
+	parser, err := NewParser(c)
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
@@ -58,7 +58,7 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 				config = "{endpoint:false}"
 			}
 			c.Root = c.Root.Context().CompileString(`manifest:{group: "health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string},health:` + config + `}]}`)
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
@@ -95,7 +95,7 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 					query = ",query:{}"
 				}
 				c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{group: "health",versions:v1:kinds:[{kind:%q,resource:%q,schema:spec:{}%s}]}`, kind.name, kind.resource, config+query))
-				parser, err := NewParser(c, false)
+				parser, err := NewParser(c)
 				require.NoError(t, err)
 				manifest, err := parser.ParseManifest("manifest")
 				if config == "" || config == ",health:{endpoint:false}" {
@@ -114,7 +114,7 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 func TestOrdinaryKindMayOmitHealth(t *testing.T) {
 	c := testingCue(t)
 	c.Root = c.Root.Context().CompileString(`manifest:{group: "health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string}}]}`)
-	parser, err := NewParser(c, false)
+	parser, err := NewParser(c)
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)

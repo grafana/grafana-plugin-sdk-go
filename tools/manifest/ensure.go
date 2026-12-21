@@ -1,4 +1,4 @@
-// Package manifest prepares the plugin API manifest for builds.
+// Package manifest imports plugin.json and exchanges AppManifest files with app-sdk.
 package manifest
 
 import (

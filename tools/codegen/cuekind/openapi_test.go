@@ -99,17 +99,17 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			files["openapi.v1."+encoding] = &fstest.MapFile{Data: doc}
 			c, err := LoadCue(files)
 			require.NoError(t, err)
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			// External operations never become inputs to the type generators.
-			assert.Equal(t, "getCueQuery", manifest.Versions()[0].Routes().Cluster["/query"]["GET"].Name)
+			assert.Equal(t, "getCueQuery", manifest.Versions()[0].Routes().Cluster["/query"]["GET"].OperationID)
 			assert.Empty(t, manifest.Versions()[0].Routes().Namespaced)
 			delete(files, "openapi.v1."+encoding)
 			baseCue, err := LoadCue(files)
 			require.NoError(t, err)
-			baseParser, err := NewParser(baseCue, false)
+			baseParser, err := NewParser(baseCue)
 			require.NoError(t, err)
 			baseManifest, err := baseParser.ParseManifest("manifest")
 			require.NoError(t, err)
@@ -167,7 +167,7 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	files["openapi.v2.yaml"] = &fstest.MapFile{Data: []byte(v2)}
 	c, err := LoadCue(files)
 	require.NoError(t, err)
-	parser, err := NewParser(c, false)
+	parser, err := NewParser(c)
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
@@ -227,7 +227,7 @@ manifest: {group: "external", versions: v1: {kinds: [], ` + tt.setting + `}}`)
 			}
 			c, err := LoadCue(files)
 			require.NoError(t, err)
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			_, err = parser.ParseManifest("manifest")
 			if tt.wantErr != "" {
@@ -383,7 +383,7 @@ manifest: {
 			}
 			c, err := LoadCue(files)
 			require.NoError(t, err)
-			parser, err := NewParser(c, true)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
@@ -437,7 +437,7 @@ manifest: {
 }`)}
 	c, err := LoadCue(files)
 	require.NoError(t, err)
-	parser, err := NewParser(c, false)
+	parser, err := NewParser(c)
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)

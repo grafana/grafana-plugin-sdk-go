@@ -3,7 +3,6 @@ package jennies
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -489,9 +488,9 @@ func buildPathPropsFromMethods(sourcePath string, sourceMethodsMap map[string]co
 			return spec3.PathProps{}, nil, fmt.Errorf("unhandled HTTP method '%s' defined for custom route path '%s'", sourceMethod, sourcePath)
 		}
 
-		operationID := defaultRouteName(sourceMethod, sourcePath)
-		if sourceRoute.Name != "" {
-			operationID = sourceRoute.Name
+		operationID := sourceRoute.OperationID
+		if operationID == "" {
+			return spec3.PathProps{}, nil, fmt.Errorf("missing operationId for %s %s", sourceMethod, sourcePath)
 		}
 
 		targetParameters, err := customRouteParameters(sourcePath, sourceRoute.Request)
@@ -525,7 +524,7 @@ func buildPathPropsFromMethods(sourcePath string, sourceMethodsMap map[string]co
 			Responses:   targetResponses,
 			// The operation ID is what clients generated from the OpenAPI are named for. It can
 			// differ from the route's name, which names the generated Go types and schemas.
-			OperationId: cmp.Or(sourceRoute.OperationID, operationID),
+			OperationId: operationID,
 		}
 		targetOperation.Extensions = customRouteExtensions(sourceRoute)
 

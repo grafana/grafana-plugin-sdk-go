@@ -13,6 +13,8 @@ import (
 	"cuelang.org/go/cue/load"
 )
 
+const modulePath = "github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+
 //go:embed def.cue cue.mod/module.cue
 var overlayFS embed.FS
 
@@ -93,15 +95,15 @@ func loadRoot(files fs.FS) (cue.Value, error) {
 
 func loadDefs() (cue.Value, error) {
 	kindOverlay := make(map[string]load.Source)
-	err := toOverlay("/github.com/grafana/grafana-app-sdk/codegen/cuekind", overlayFS, kindOverlay)
+	err := toOverlay("/"+modulePath, overlayFS, kindOverlay)
 	if err != nil {
 		return cue.Value{}, err
 	}
 	kindInstWithDef := load.Instances(nil, &load.Config{
 		Overlay:    kindOverlay,
-		ModuleRoot: filepath.FromSlash("/github.com/grafana/grafana-app-sdk/codegen/cuekind"),
-		Module:     "github.com/grafana/grafana-app-sdk/codegen/cuekind",
-		Dir:        filepath.FromSlash("/github.com/grafana/grafana-app-sdk/codegen/cuekind"),
+		ModuleRoot: filepath.FromSlash("/" + modulePath),
+		Module:     modulePath,
+		Dir:        filepath.FromSlash("/" + modulePath),
 	})[0]
 	inst := cuecontext.New().BuildInstance(kindInstWithDef)
 	if inst.Err() != nil {

@@ -41,7 +41,7 @@ func roundTripGroup(input codegen.GroupDefinition, includeSchemas bool) (sdkmani
 }
 
 func TestPluginManifest_IntegrationOpenAPI(t *testing.T) {
-	parser, err := NewParser(testingCue(t), true)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("integrationManifest")
 	require.NoError(t, err)
@@ -172,7 +172,7 @@ func TestResourceGenerator(t *testing.T) {
 	// Ideally, we test only that this outputs the right jennies,
 	// but right now we just test the whole pipeline from thema -> written files
 
-	parser, err := NewParser(testingCue(t), true)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 	kinds, err := parser.ManifestParser().Parse("customManifest")
 	require.NoError(t, err)
@@ -214,7 +214,7 @@ func TestTypeScriptResourceGenerator(t *testing.T) {
 	// Ideally, we test only that this outputs the right jennies,
 	// but right now we just test the whole pipeline from thema -> written files
 
-	parser, err := NewParser(testingCue(t), true)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	t.Run("versioned", func(t *testing.T) {
@@ -248,7 +248,7 @@ func extensionFixture(t *testing.T, p *Parser, selector string) []codegen.GroupD
 }
 
 func TestPluginManifest_EmbeddingSettings(t *testing.T) {
-	parser, err := NewParser(testingCue(t), true)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 	manifests := extensionFixture(t, parser, "testPlugin")
 
@@ -328,7 +328,7 @@ func TestPluginManifest_RoleKinds(t *testing.T) {
 						kinds: [{kind: %q, permissionSet: "viewer"}]
 					}
 				}`, tc.roleKind))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			_, err = parser.PluginManifestJSON("plugin", false)
 			if tc.errContains == "" {
@@ -341,7 +341,7 @@ func TestPluginManifest_RoleKinds(t *testing.T) {
 }
 
 func TestManifestGoGenerator(t *testing.T) {
-	parser, err := NewParser(testingCue(t), true)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	t.Run("group by group", func(t *testing.T) {
@@ -403,7 +403,7 @@ func TestManifestGoGenerator(t *testing.T) {
 }
 
 func TestCustomResourceClientsByGroup(t *testing.T) {
-	parser, err := NewParser(testingCue(t), true)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 	kinds := extensionFixture(t, parser, "customPlugin")
 	files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
@@ -422,7 +422,7 @@ func TestCustomResourceClientsByGroup(t *testing.T) {
 }
 
 func TestManifestGoGenerator_Deterministic(t *testing.T) {
-	parser, err := NewParser(testingCue(t), true)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	t.Run("group by group", func(t *testing.T) {

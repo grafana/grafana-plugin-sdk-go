@@ -18,7 +18,6 @@ func TestParseConfigOverridesDefaults(t *testing.T) {
 	assert.Equal(t, "group", cfg.Kinds.Grouping)
 
 	assert.False(t, cfg.Definitions.ManifestSchemas)
-	assert.Equal(t, "yaml", cfg.Definitions.Encoding)
 	assert.Equal(t, "custom/defs", cfg.Definitions.Path)
 	assert.Equal(t, "src/plugin.api.json", cfg.Definitions.PluginManifestPath)
 
@@ -28,7 +27,6 @@ func TestParseConfigOverridesDefaults(t *testing.T) {
 	assert.Equal(t, "alt/pkg/", cfg.Codegen.GoGenPath)
 	assert.Equal(t, "alt/ts/", cfg.Codegen.TsGenPath)
 	assert.True(t, cfg.Codegen.EnableK8sPostProcessing)
-	assert.False(t, cfg.Codegen.EnableOperatorStatusGeneration)
 }
 
 func TestParseConfigDefaultFallback(t *testing.T) {
@@ -40,7 +38,6 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	assert.Equal(t, "kind", cfg.Kinds.Grouping)
 
 	assert.True(t, cfg.Definitions.ManifestSchemas)
-	assert.Equal(t, "json", cfg.Definitions.Encoding)
 	assert.Equal(t, "definitions", cfg.Definitions.Path)
 	assert.Empty(t, cfg.Definitions.PluginManifestPath)
 
@@ -50,7 +47,6 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	assert.False(t, cfg.Codegen.TsEnabled)
 	assert.Empty(t, cfg.Codegen.RTKGenPath)
 	assert.False(t, cfg.Codegen.EnableK8sPostProcessing)
-	assert.True(t, cfg.Codegen.EnableOperatorStatusGeneration)
 
 	assert.Equal(t, "github.com/example/module", cfg.Codegen.GoModule)
 	assert.Equal(t, "", cfg.Codegen.GoModGenPath)
@@ -86,10 +82,29 @@ func TestPluginConfig(t *testing.T) {
 	require.Equal(t, "group", cfg.Kinds.Grouping)
 }
 
-func TestRemovedManifestFileName(t *testing.T) {
+func TestRejectGlobalOperatorStatusGeneration(t *testing.T) {
 	val, err := cuekind.LoadCue(os.DirFS("testing"))
 	require.NoError(t, err)
-	val.Root = val.Root.Context().CompileString(`config: {definitions: {manifestFileName: "old.json"}}`)
+	val.Root = val.Root.Context().CompileString(`config: codegen: enableOperatorStatusGeneration: true`)
 	_, err = Load(val, "config")
-	require.ErrorContains(t, err, "manifestFileName: field not allowed")
+	require.ErrorContains(t, err, "enableOperatorStatusGeneration: field not allowed")
+}
+
+func TestRejectRemovedDefinitions(t *testing.T) {
+	val, err := cuekind.LoadCue(os.DirFS("testing"))
+	require.NoError(t, err)
+	for _, tc := range []struct{ field, value string }{
+		{"genCRDs", "true"},
+		{"genCRDs", "false"},
+		{"crdEncoding", `"yaml"`},
+		{"crdPath", `"crds"`},
+		{"encoding", `"json"`},
+		{"manifestFileName", `"old.json"`},
+	} {
+		t.Run(tc.field+"="+tc.value, func(t *testing.T) {
+			val.Root = val.Root.Context().CompileString("config: definitions: " + tc.field + ": " + tc.value)
+			_, err := Load(val, "config")
+			require.ErrorContains(t, err, tc.field+": field not allowed")
+		})
+	}
 }

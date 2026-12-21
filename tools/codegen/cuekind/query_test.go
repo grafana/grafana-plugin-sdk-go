@@ -22,7 +22,7 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{group: "query",versions:v1:kinds:[{kind:"DataSource",resource:"datasources",health:{},schema:spec:{}%s}]}`, tc.declaration))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			if tc.missing {
@@ -60,7 +60,7 @@ func TestQueryOnlySupportedForDataSources(t *testing.T) {
 		t.Run(kind.name+"/"+kind.resource, func(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest:{group: "query",versions:v1:kinds:[{kind:%q,resource:%q,health:{},schema:spec:{},query:{}}]}`, kind.name, kind.resource))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			_, err = parser.ParseManifest("manifest")
 			require.ErrorContains(t, err, "query")

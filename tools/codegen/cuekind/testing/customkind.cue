@@ -3,6 +3,7 @@ package testing
 import "time"
 
 customManifest: {
+	kinds: CustomKind: operatorState: true
 	group: "customapp"
 	preferredVersion: "v1"
 	versions: {

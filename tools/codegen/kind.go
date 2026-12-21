@@ -1,50 +1,6 @@
 package codegen
 
-import (
-	"cmp"
-
-	"cuelang.org/go/cue"
-
-	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-)
-
-// Kind is a common interface declaration for code generation.
-// Any type parser should be able to parse a kind into this definition to supply
-// to various common Jennies in the codegen package.
-//
-// Deprecated: use GroupDefinition instead
-type Kind interface {
-	Name() string
-	Properties() KindProperties
-	Versions() []KindVersion
-	Version(version string) *KindVersion
-}
-
-// KindProperties is the collection of properties for a Kind which are used for code generation
-type KindProperties struct {
-	// Kind is the unique-within-the-group name of the kind
-	Kind string `json:"kind"`
-	// Group is the group the Kind is a part of
-	Group string `json:"group"`
-	// ManifestGroup is the group shortname used by the GroupDefinition this Kind belongs to
-	ManifestGroup string `json:"manifestGroup"`
-	// MachineName is the machine version of the Kind, which follows the regex: /^[a-z]+[a-z0-9]*$/
-	MachineName string `json:"machineName"`
-	// PluralMachineName is the plural of the MachineName
-	PluralMachineName string `json:"pluralMachineName"`
-	// PluralName is the plural of the Kind
-	PluralName string `json:"pluralName"`
-	// Resource is the lowercase API resource name the Kind is served under
-	Resource string `json:"resource"`
-	// Current is the version string of the version considered to be "current".
-	// This does not have to be the latest, but determines preference when generating code.
-	Current       string                         `json:"current"`
-	ClusterScoped *sdkmanifest.ClusterScopedKind `json:"clusterScoped,omitempty"`
-	FolderScoped  bool                           `json:"folderScoped"`
-
-	// Codegen contains code-generation directives for the codegen pipeline
-	Codegen KindCodegenProperties `json:"codegen"`
-}
+import "cuelang.org/go/cue"
 
 // KindCodegenProperties configures Go and TypeScript generation.
 type KindCodegenProperties struct {
@@ -107,11 +63,7 @@ type EmbedField struct {
 type CustomRouteRequest struct {
 	// Parameters are the parameters of the route, as OpenAPI describes them: each says where it is.
 	Parameters []CustomRouteParam `json:"parameters,omitempty"`
-	// Query is the schema of the route's query parameters, whose fields are the parameters.
-	//
-	// Deprecated: declare the parameters with In "query" instead, and read them with QuerySchema.
-	Query cue.Value `json:"query,omitempty"`
-	Body  cue.Value `json:"body,omitempty"`
+	Body       cue.Value          `json:"body,omitempty"`
 }
 
 // CustomRouteParam is one parameter of a custom route, described as OpenAPI's parameter object
@@ -158,12 +110,9 @@ type CustomRouteAuthz struct {
 
 // CustomRoute represents a single custom route definition for a specific HTTP method.
 type CustomRoute struct {
-	// Name is the deprecated spelling of OperationID. Once the manifest is parsed it holds the
-	// route's identifier, whichever of the two the route declared.
-	Name string `json:"name"`
 	// OperationID identifies the route: it is the operationId of the generated OpenAPI operation,
 	// and names the generated Go types and client method.
-	OperationID string             `json:"operationId,omitempty"`
+	OperationID string             `json:"operationId"`
 	Summary     string             `json:"summary,omitempty"`
 	Description string             `json:"description,omitempty"`
 	Request     CustomRouteRequest `json:"request"`
@@ -184,50 +133,4 @@ type CustomRoute struct {
 	// AnyMethod is set on the GET route that a route declared with the method "*" becomes: it
 	// answers every method, and is published, typed and given a client as a GET route.
 	AnyMethod bool `json:"-"`
-}
-
-// ID is the identifier of the route: its operationId, or else its deprecated name.
-func (r CustomRoute) ID() string {
-	return cmp.Or(r.OperationID, r.Name)
-}
-
-type KindVersion struct {
-	Version string `json:"version"`
-	// Schema is the CUE schema for the version
-	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
-	Schema           cue.Value             `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
-	Codegen          KindCodegenProperties `json:"codegen"`
-	Served           bool                  `json:"served"`
-	SelectableFields []string              `json:"selectableFields"`
-
-	AdditionalPrinterColumns []AdditionalPrinterColumn         `json:"additionalPrinterColumns"`
-	SearchFields             []SearchField                     `json:"searchFields,omitempty"`
-	Routes                   map[string]map[string]CustomRoute `json:"routes,omitempty"`
-}
-
-// AnyKind is a simple implementation of Kind
-type AnyKind struct {
-	Props       KindProperties
-	AllVersions []KindVersion
-}
-
-func (a *AnyKind) Name() string {
-	return a.Props.Kind
-}
-
-func (a *AnyKind) Properties() KindProperties {
-	return a.Props
-}
-
-func (a *AnyKind) Versions() []KindVersion {
-	return a.AllVersions
-}
-
-func (a *AnyKind) Version(v string) *KindVersion {
-	for i := 0; i < len(a.AllVersions); i++ {
-		if v == a.AllVersions[i].Version {
-			return &a.AllVersions[i]
-		}
-	}
-	return nil
 }

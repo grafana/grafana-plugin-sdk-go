@@ -21,7 +21,7 @@ func rtkTestApp(t *testing.T) (*cuekind.Parser, *config.Config) {
 	require.NoError(t, err)
 	cfg, err := config.Load(source, "")
 	require.NoError(t, err)
-	parser, err := cuekind.NewParser(source, cfg.Codegen.EnableOperatorStatusGeneration)
+	parser, err := cuekind.NewParser(source)
 	require.NoError(t, err)
 	cfg.Codegen.GoEnabled = false
 	cfg.Definitions.GenManifest = false
@@ -132,7 +132,7 @@ func TestRTKVersionOverrides(t *testing.T) {
 			v3: served: false
 		}
 	}`)
-	parser, err := cuekind.NewParser(source, true)
+	parser, err := cuekind.NewParser(source)
 	require.NoError(t, err)
 	apis, err := parser.PluginTypesParser().Parse()
 	require.NoError(t, err)

@@ -6,7 +6,6 @@ configA: {
 	}
 	definitions: {
 		manifestSchemas:    false
-		encoding:           "yaml"
 		path:               "custom/defs"
 		pluginManifestPath: "src/plugin.api.json"
 	}
@@ -17,7 +16,6 @@ configA: {
 		goGenPath:                      "alt/pkg/"
 		tsGenPath:                      "alt/ts/"
 		enableK8sPostProcessing:        true
-		enableOperatorStatusGeneration: false
 	}
 }
 

@@ -42,7 +42,7 @@ func TestParseManifestEmbedConfiguration(t *testing.T) {
 					embed: {fields: [{%s}], %s}
 				}]
 			}`, tt.global, field, tt.versionLocal))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			_, err = parser.ParseManifest("manifest")
 			if tt.wantErr != "" {
@@ -55,7 +55,7 @@ func TestParseManifestEmbedConfiguration(t *testing.T) {
 }
 
 func TestParseManifestTestApp(t *testing.T) {
-	parser, err := NewParser(testingCue(t), false)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	manifest, err := parser.ParseManifest("testManifest")
@@ -85,7 +85,7 @@ func TestParseManifestTestApp(t *testing.T) {
 }
 
 func TestParseManifestKindProperties(t *testing.T) {
-	parser, err := NewParser(testingCue(t), false)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	manifest, err := parser.ParseManifest("testManifest")
@@ -156,7 +156,7 @@ func TestParseManifestKindProperties(t *testing.T) {
 }
 
 func TestParseManifestRoutes(t *testing.T) {
-	parser, err := NewParser(testingCue(t), false)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	t.Run("testManifest v3", func(t *testing.T) {
@@ -169,19 +169,18 @@ func TestParseManifestRoutes(t *testing.T) {
 		routes := v3.Routes()
 		require.Contains(t, routes.Namespaced, "/foobar")
 		require.Contains(t, routes.Namespaced["/foobar"], "POST")
-		assert.Equal(t, "createFoobar", routes.Namespaced["/foobar"]["POST"].Name)
+		assert.Equal(t, "createFoobar", routes.Namespaced["/foobar"]["POST"].OperationID)
 
 		// Kind-level routes
 		v3Kind := v3.Kinds()[0]
 		require.Contains(t, v3Kind.Routes, "/reconcile")
-		assert.Equal(t, "createReconcileRequest", v3Kind.Routes["/reconcile"]["POST"].Name)
+		assert.Equal(t, "createReconcileRequest", v3Kind.Routes["/reconcile"]["POST"].OperationID)
 		require.Contains(t, v3Kind.Routes, "/search")
-		assert.Equal(t, "getTestKindSearchResult", v3Kind.Routes["/search"]["GET"].Name)
+		assert.Equal(t, "getTestKindSearchResult", v3Kind.Routes["/search"]["GET"].OperationID)
 
 		// A route identified by an operationId alone, with parameters in each of the places
 		file := v3Kind.Routes["/files/{file}"]["GET"]
 		assert.Equal(t, "fetchTestKindFile", file.OperationID)
-		assert.Equal(t, "fetchTestKindFile", file.Name, "the identifier the route resolves to")
 		require.Len(t, file.Request.Parameters, 3)
 		assert.Equal(t, "file", file.Request.Parameters[0].Name)
 		assert.Equal(t, "path", file.Request.Parameters[0].In)
@@ -230,23 +229,23 @@ func TestParseManifestRoutes(t *testing.T) {
 
 		// Namespaced route
 		require.Contains(t, routes.Namespaced, "/foo-from-routes-namespaced-cue")
-		assert.Equal(t, "getFoo", routes.Namespaced["/foo-from-routes-namespaced-cue"]["GET"].Name)
+		assert.Equal(t, "getFoo", routes.Namespaced["/foo-from-routes-namespaced-cue"]["GET"].OperationID)
 
 		// Cluster route
 		require.Contains(t, routes.Cluster, "/bar-from-routes-cluster-cue")
-		assert.Equal(t, "createBar", routes.Cluster["/bar-from-routes-cluster-cue"]["POST"].Name)
+		assert.Equal(t, "createBar", routes.Cluster["/bar-from-routes-cluster-cue"]["POST"].OperationID)
 
 		// Kind-level route
 		v1Kind := v1.Kinds()[0]
 		assert.Equal(t, "Foo", v1Kind.Kind)
 		require.Contains(t, v1Kind.Routes, "/sub-kind-from-cue")
-		assert.Equal(t, "getDetails", v1Kind.Routes["/sub-kind-from-cue"]["GET"].Name)
+		assert.Equal(t, "getDetails", v1Kind.Routes["/sub-kind-from-cue"]["GET"].OperationID)
 		assert.True(t, v1Kind.Routes["/sub-kind-from-cue"]["GET"].ResponseMetadata.ObjectMeta)
 	})
 }
 
 func TestParseManifestCustomApp(t *testing.T) {
-	parser, err := NewParser(testingCue(t), false)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	manifest, err := parser.ParseManifest("customManifest")
@@ -265,7 +264,7 @@ func TestParseManifestCustomApp(t *testing.T) {
 }
 
 func TestParseManifestInvalidCases(t *testing.T) {
-	parser, err := NewParser(testingCue(t), false)
+	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -393,7 +392,7 @@ func TestParseManifestListKeys(t *testing.T) {
 						v2: kinds: [shared]
 					}
 				}`, tc.declaration))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
@@ -454,7 +453,7 @@ func TestParseManifestRouteOperationID(t *testing.T) {
 						}
 					}
 				}`, strings.Join(tc.routes, "\n")))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			if tc.err != "" {
@@ -465,7 +464,7 @@ func TestParseManifestRouteOperationID(t *testing.T) {
 			routes := manifest.Versions()[0].Routes().Namespaced
 			for _, methods := range routes {
 				for _, r := range methods {
-					if tc.want != "" && r.Name == tc.want {
+					if tc.want != "" && r.OperationID == tc.want {
 						return
 					}
 				}
@@ -485,7 +484,7 @@ func TestParseManifestRouteIDsAreUniquePerVersion(t *testing.T) {
 				v2: {kinds: [], routes: namespaced: "/star/{id}": PUT: {operationId: "addStar", request: {}, response: {}}}
 			}
 		}`)
-	parser, err := NewParser(c, false)
+	parser, err := NewParser(c)
 	require.NoError(t, err)
 	_, err = parser.ParseManifest("manifest")
 	require.NoError(t, err, "each version is its own OpenAPI document")
@@ -509,8 +508,8 @@ func TestParseManifestRouteParameters(t *testing.T) {
 		{name: "a path parameter not in the path", request: `parameters: [{name: "other", in: "path"}]`, err: "is not a parameter in the path"},
 		{name: "an example that is not of the type", request: `parameters: [{name: "limit", in: "query", schema: int, example: "many"}]`, err: "does not satisfy its schema"},
 		{name: "the same parameter twice", request: `parameters: [{name: "a", in: "query"}, {name: "a", in: "query"}]`, err: "declared twice"},
-		{name: "query two ways", request: `query: {a: string}, parameters: [{name: "b", in: "query"}]`, err: "deprecated query"},
-		{name: "the deprecated query alone", request: `query: {a: string}`},
+		{name: "query two ways", request: `query: {a: string}, parameters: [{name: "b", in: "query"}]`, err: "use request.parameters"},
+		{name: "the deprecated query alone", request: `query: {a: string}`, err: "use request.parameters"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := testingCue(t)
@@ -526,7 +525,7 @@ func TestParseManifestRouteParameters(t *testing.T) {
 						}
 					}
 				}`, tc.request))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			_, err = parser.ParseManifest("manifest")
 			if tc.err != "" {
@@ -560,7 +559,7 @@ func TestParseManifestFixedNames(t *testing.T) {
 						v1: kinds: [shared]
 					}
 				}`, tc.declaration))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			if tc.invalid {
@@ -618,7 +617,7 @@ func TestParseManifestNamingStrategy(t *testing.T) {
 						v1: kinds: [shared]
 					}
 				}`, tc.declaration))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			if tc.invalid {
@@ -655,7 +654,7 @@ func TestParseManifestResource(t *testing.T) {
 						v1: kinds: [shared]
 					}
 				}`, tc.declaration))
-			parser, err := NewParser(c, false)
+			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			if tc.invalid {

@@ -3,6 +3,8 @@ package testing
 import "time"
 
 testManifest: {
+	kinds: TestKind: operatorState: true
+	kinds: TestKind2: operatorState: true
 	group: "testapp"
 	kinds: TestKind: capabilities: {
 		embed: reembedVersion: 1
@@ -221,11 +223,11 @@ testKind: {
 							}
 						}
 						request: {
-							query: {
-								q:       string
-								limit?:  int | *10
-								offset?: int | *0
-							}
+							parameters: [
+								{name: "q", in: "query", required: true},
+								{name: "limit", in: "query", schema: int | *10},
+								{name: "offset", in: "query", schema: int | *0},
+							]
 						}
 						response: {
 							items: [...{

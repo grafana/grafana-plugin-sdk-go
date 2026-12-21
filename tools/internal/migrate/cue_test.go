@@ -15,7 +15,7 @@ func TestCUEChangesNotCanonical(t *testing.T) {
 config: {
 	definitions: {
 		manifestVersion:  "v1alpha2"
-
+		encoding:         "json"
 		// Keep this comment.
 		path:             "src"
 		manifestFileName: "app-sdk-manifest.json"
@@ -82,6 +82,24 @@ gadget: {
 	}
 	if got := string(applyEdits([]byte(in), edits, 0)); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestRouteQueryMigration(t *testing.T) {
+	changes, err := cueChanges("routes.cue", []byte(`package kinds
+ routes: "/search": get: request: query: q: string
+ schema: routes: request: query: string
+ datasource: query: endpoint: true
+ `))
+	if err != nil || len(changes) != 1 || !strings.Contains(changes[0].note, "request.parameters") || len(changes[0].edits) != 0 {
+		t.Fatalf("expected guidance for route query only, got %v, %v", changes, err)
+	}
+}
+
+func TestOperatorStateMigration(t *testing.T) {
+	changes, err := cueChanges("config.cue", []byte(`config: codegen: enableOperatorStatusGeneration: true`))
+	if err != nil || len(changes) != 1 || !strings.Contains(changes[0].note, "operatorState: true") || len(changes[0].edits) != 0 {
+		t.Fatalf("expected guidance to select kinds manually, got %v, %v", changes, err)
 	}
 }
 

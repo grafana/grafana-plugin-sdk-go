@@ -35,9 +35,6 @@ _kubeObjectMetadata: {
 	// Default directory for plugin.api.json.
 	// Only applicable if genManifest is true.
 	path: string | *"definitions"
-	// Legacy encoding setting; plugin.api.json is always JSON.
-	// Allowed values are "json" and "yaml"
-	encoding: *"json" | "yaml"
 	// Output JSON path for a single PluginManifest. Empty uses <path>/plugin.api.json.
 	pluginManifestPath: string | *""
 	// Whether to include kind schemas in the generated API definition.
@@ -71,8 +68,6 @@ _kubeObjectMetadata: {
 	// Post-processing includes code generation based on +k8s comments on types.
 	// This can fail if dependencies required by the generated code are absent from go.mod.
 	enableK8sPostProcessing: bool | *false
-	// Generate operator state code.
-	enableOperatorStatusGeneration: bool | *true
 }
 
 Config: {
@@ -158,12 +153,8 @@ SchemaWithOperatorState: Schema & {
 	schema?: _
 }
 #CustomRouteRequest: {
-	// parameters are the parameters of the route. A parameter with in: "query" defines a query
-	// parameter, so a route declares those here, or in query, and not both.
+	// Declare path, query, header and cookie parameters here.
 	parameters?: [...#CustomRouteParam]
-	// query is the schema of the query parameters, whose fields are the parameters.
-	// Deprecated: declare them in parameters, with in: "query".
-	query?: _
 	body?:  _
 }
 #CustomRouteResponse: _
@@ -464,7 +455,7 @@ Kind: S={
 	// secure declares the keys used in the top-level secure value map.
 	// A key of "*" accepts any key, validated as an inline secure value.
 	secure?: [...close({key: string & strings.MinRunes(1), description?: string})]
-	schema: _
+	schema: Schema
 	selectableFields: [...string]
 	// additionalPrinterColumns is a list of additional columns to be printed in kubectl output
 	additionalPrinterColumns?: [...#AdditionalPrinterColumns]
@@ -616,6 +607,8 @@ Manifest: S={
 		if clusterScoped != _|_ {folderScoped?: false}
 		fixedNames?: [...string]
 		namingStrategy?: #NamingStrategy
+		// Add operatorStates and additionalFields to status in every version of this kind.
+		operatorState: bool | *false
 		hooks?: #KindHooks
 		capabilities?: close({
 			storage?: close({listKeys?: bool})
@@ -636,7 +629,10 @@ Manifest: S={
 			kinds: [...{
 				kind: string
 				if S.kinds[kind] != _|_ {
-					for key, value in S.kinds[kind] if key != "hooks" && key != "capabilities" {
+					if S.kinds[kind].operatorState {
+						schema: SchemaWithOperatorState
+					}
+					for key, value in S.kinds[kind] if key != "hooks" && key != "capabilities" && key != "operatorState" {
 						(key): value
 					}
 				}
