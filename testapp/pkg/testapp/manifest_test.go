@@ -117,10 +117,11 @@ func TestPluginManifest(t *testing.T) {
 	var imported bool
 	for _, version := range local.APIs[extension].Versions {
 		if version.Name == "v1alpha1" {
-			schema, ok := version.OpenAPI.Components.Schemas["hello"]
+			require.Equal(t, "greetPerson", version.OpenAPI.Paths["/greet/{person}"].Get.OperationId)
+			schema, ok := version.OpenAPI.Components.Schemas["greeting.Greeting"]
 			require.True(t, ok)
-			require.Equal(t, []string{"lastRun"}, schema.Required)
-			require.ElementsMatch(t, []string{"string"}, schema.Properties["lastRun"].Type)
+			require.Equal(t, []string{"message"}, schema.Required)
+			require.ElementsMatch(t, []string{"string"}, schema.Properties["message"].Type)
 			imported = true
 		}
 	}

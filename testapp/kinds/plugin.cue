@@ -45,7 +45,7 @@ plugin: {
 
 		// arbitrary group
 		"testapp.ext.grafana.app": versions: {
-			v1alpha1: testappRoutes & {importOpenAPIFile: "v1alpha1.openapi.json"}
+			v1alpha1: testappRoutes & {goRestful: "./testapp/pkg/greeting"}
 			v0alpha1: {rewrite: v1alpha1}
 		}
 

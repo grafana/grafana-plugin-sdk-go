@@ -829,6 +829,35 @@
                     "summary": "Returns the message it is sent."
                   }
                 },
+                "/greet/{person}": {
+                  "get": {
+                    "operationId": "greetPerson",
+                    "parameters": [
+                      {
+                        "description": "Who to greet",
+                        "in": "path",
+                        "name": "person",
+                        "required": true,
+                        "schema": {
+                          "type": "string"
+                        }
+                      }
+                    ],
+                    "responses": {
+                      "200": {
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "$ref": "#/components/schemas/greeting.Greeting"
+                            }
+                          }
+                        },
+                        "description": "Greeting"
+                      }
+                    },
+                    "summary": "Greet a person by name"
+                  }
+                },
                 "/namespaces/{namespace}/hello": {
                   "get": {
                     "operationId": "getHello",
@@ -898,14 +927,14 @@
               },
               "components": {
                 "schemas": {
-                  "hello": {
+                  "greeting.Greeting": {
                     "properties": {
-                      "lastRun": {
+                      "message": {
                         "type": "string"
                       }
                     },
                     "required": [
-                      "lastRun"
+                      "message"
                     ]
                   }
                 }

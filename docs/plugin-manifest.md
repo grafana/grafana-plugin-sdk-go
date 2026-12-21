@@ -426,7 +426,8 @@ paths use the full group with punctuation replaced by underscores. TypeScript
 output adds a full group folder when multiple APIs are generated:
 `<tsGenPath>/<group>/<kind>/<version>/`. Single-API TypeScript paths are unchanged.
 
-A version can merge paths and schemas from a saved OpenAPI 3.0 document:
+For routes declared in Go, see [Generate routes from go-restful](#generate-routes-from-go-restful).
+A version can also merge paths and schemas from a saved OpenAPI 3.0 document:
 
 ```cue
 v1alpha1: exampleV1alpha1 & {importOpenAPIFile: "v0alpha1.openapi.json"}
@@ -502,6 +503,73 @@ the CUE declaration order. API entries use the GroupDefinition field order. The 
 `<definitions.path>/<selector>/plugin.api.json`; an explicit `pluginManifestPath`
 requires a single root. Invalid roots fail before files are written, including
 when manifest output is disabled. The legacy AppManifest schema is kept separately for temporary compatibility.
+
+## Generate routes from go-restful
+
+Set `goRestful` on a group version to the local Go package that owns its routes.
+The package path is relative to the directory where you run `generate`.
+
+```cue
+plugin: apis: "sample.ext.grafana.app": versions: v1: {
+    goRestful: "./pkg/greeting"
+}
+```
+
+Export `WebServices() []*restful.WebService` from that package. Give each operation
+a stable name with `Operation` and describe its parameters and response types.
+
+```go
+package greeting
+
+import "github.com/emicklei/go-restful/v3"
+
+type Greeting struct {
+    Message string `json:"message"`
+}
+
+func WebServices() []*restful.WebService {
+    ws := new(restful.WebService).Path("/apis/sample.ext.grafana.app/v1").Produces(restful.MIME_JSON)
+    ws.Route(ws.GET("/greet/{person}").To(greet).
+        Operation("greetPerson").
+        Param(ws.PathParameter("person", "Who to greet").DataType("string")).
+        Returns(200, "Greeting", Greeting{}))
+    return []*restful.WebService{ws}
+}
+
+func greet(req *restful.Request, res *restful.Response) {
+    _ = res.WriteEntity(Greeting{Message: "Hello, " + req.PathParameter("person")})
+}
+```
+
+Register the services with the existing HTTP adapter in the plugin.
+
+```go
+container := restful.NewContainer()
+for _, ws := range greeting.WebServices() {
+    container.Add(ws)
+}
+handlers.CallRoute = routes.NewHandler(container)
+```
+
+Run `go tool grafana-plugin-sdk generate --source kinds` from the plugin module.
+Keep the SDK tools module in `go.mod` at the CLI version. The CLI builds and runs
+a temporary Go program that imports the package and calls `WebServices`. Package
+initializers run too. Keep the factory deterministic, avoid writing to stdout,
+and keep the package buildable before the first generation. If handlers need
+dependencies, share a constructor between `WebServices` and the running plugin.
+Supply the live clients at runtime and leave them unset during generation.
+
+The CLI converts the services to OpenAPI 3 in memory. Operations and schemas
+flow into the PluginManifest, OpenAPI export and enabled RTK clients. The Go
+package owns the handlers and types. Generation leaves its files untouched.
+
+Each path must start with `/apis/<group>/<version>/`. CUE routes can share
+the same version. Duplicate methods on a path fail generation. Choose one of
+`goRestful` and `importOpenAPIFile` per version. A Go provider takes precedence
+over automatic OpenAPI file discovery.
+
+See the [test app provider](../testapp/pkg/greeting/routes.go) and its
+[registration alongside standard HTTP handlers](../testapp/pkg/testapp/routes.go).
 
 ## Keeping plugin.api.json current
 

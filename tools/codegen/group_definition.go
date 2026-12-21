@@ -49,6 +49,9 @@ type Version struct {
 	// ImportOpenAPIFile is an optional OpenAPI document path relative to the CUE source directory.
 	ImportOpenAPIFile string `json:"importOpenAPIFile,omitempty"`
 
+	// GoRestful identifies the local package that declares services for this version.
+	GoRestful string `json:"goRestful,omitempty"`
+
 	// InlineOpenAPI supplies version-relative paths and components in CUE.
 	InlineOpenAPI map[string]any `json:"openapi,omitempty"`
 

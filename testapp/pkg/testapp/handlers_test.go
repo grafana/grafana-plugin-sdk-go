@@ -42,6 +42,15 @@ func TestHandlers(t *testing.T) {
 		require.Equal(t, testappv1.WidgetSpecSizeMedium, v1.Spec.Size)
 	})
 
+	t.Run("go-restful route", func(t *testing.T) {
+		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.ext.grafana.app/v1alpha1/greet/Alice", nil)
+		require.NoError(t, err)
+		rsp, err := plugintest.CallRoute(ctx, handlers.CallRoute, req)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, rsp.Code, string(rsp.Body))
+		require.JSONEq(t, `{"message":"Hello, Alice!"}`, string(rsp.Body))
+	})
+
 	t.Run("route with the caller", func(t *testing.T) {
 		req, err := plugintest.NewRouteRequest(http.MethodGet, "/apis/testapp.ext.grafana.app/v1alpha1/namespaces/default/hello", nil)
 		require.NoError(t, err)

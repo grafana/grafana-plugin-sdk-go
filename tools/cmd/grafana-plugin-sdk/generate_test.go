@@ -7,12 +7,14 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue/cuecontext"
+	"github.com/emicklei/go-restful/v3"
 	"github.com/grafana/codejen"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/restfulgen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 )
 
@@ -111,6 +113,23 @@ func TestGenerateRequiresPluginRoot(t *testing.T) {
 	}
 }
 
+// testAppParser isolates generator tests from the plugin's Go toolchain.
+// The real provider is exercised by mage kinds and the restfulgen tests.
+func testAppParser(t *testing.T, c *cuekind.Cue) *cuekind.Parser {
+	t.Helper()
+	parser, err := cuekind.NewParser(c)
+	require.NoError(t, err)
+	parser.GoRestful = func(pkg, group, version string) ([]byte, error) {
+		require.Equal(t, "./testapp/pkg/greeting", pkg)
+		require.Equal(t, "testapp.ext.grafana.app/v1alpha1", group+"/"+version)
+		ws := new(restful.WebService).Path("/apis/" + group + "/" + version)
+		ws.Route(ws.GET("/greet/{person}").Operation("greetPerson").
+			To(func(*restful.Request, *restful.Response) {}).Returns(200, "Greeting", nil))
+		return restfulgen.OpenAPI(group, version, ws)
+	}
+	return parser
+}
+
 func TestGeneratePluginConfig(t *testing.T) {
 	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
 	require.NoError(t, err)
@@ -119,8 +138,7 @@ func TestGeneratePluginConfig(t *testing.T) {
 	// Keep this test focused on TypeScript suppression and manifest generation.
 	cfg.Codegen.RTKGenPath = ""
 	cfg.Codegen.GoEnabled = false
-	parser, err := cuekind.NewParser(c)
-	require.NoError(t, err)
+	parser := testAppParser(t, c)
 	files, err := generateKindsCue(parser, cfg)
 	require.NoError(t, err)
 	require.Len(t, files, 1)
@@ -154,8 +172,7 @@ func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 	require.NoError(t, err)
 	cfg.Codegen.RTKGenPath = ""
 	cfg.Codegen.GoModule = "github.com/grafana/grafana-plugin-sdk-go/v3"
-	parser, err := cuekind.NewParser(c)
-	require.NoError(t, err)
+	parser := testAppParser(t, c)
 	for _, genJSON := range []bool{true, false} {
 		cfg.Definitions.GenManifest = genJSON
 		files, err := generateKindsCue(parser, cfg)
