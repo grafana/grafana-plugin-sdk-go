@@ -36,6 +36,11 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `resource.Schema`, `SimpleSchema`, `NewSimpleSchema`, schema options and generated `WidgetSchema()` | Regenerate kinds. Use `WidgetKind()` or construct `resource.Kind` with explicit `Group`, `Version`, `Kind`, `Resource`, `NewObject` and `NewList`. OpenAPI schemas remain in `group.Kinds["Widget"].Versions["v1"].Schema`. | `f36f1bd6` |
+| `kind.Group()`, `Version()`, `Kind()`, `Resource()`, `SelectableFields()`, `Namespaced()`, `ZeroValue()` and `ZeroListValue()` | Read the fields directly. Use `!kind.ClusterScoped`, `kind.NewObject()` and `kind.NewList()`. | `f36f1bd6` |
+| `resource.TypedObject`, `WrappedObject` and `UnstructuredWrapper` | Use a generated type, `TypedSpecObject` or `TypedSpecStatusObject`. Pass native objects directly to `resource.Accessor`. | `f36f1bd6` |
+| `jennies.SchemaGenerator`, `templates.WriteSchema`, `SchemaMetadata` and `SchemaMetadataSelectableField` | Use `KindGenerator`, `WriteKind`, `KindMetadata` and `KindSelectableField`. Set `ClusterScoped` to the inverse of `Namespaced`. | `f36f1bd6` |
+| `resource.WireFormat` and its constants | Use `resource.ReadJSON` and `resource.WriteJSON`. | `f36f1bd6` |
 | `routes.Parse(version, routes.Options{Kinds: group.Kinds})` | Pass `routes.Parse(group, version.Name, routes.Options{})` to include the group's kind routes. | `cc08c935` |
 | `Route.VersionPath()` and `Route.Path` | Use `route.Declared` for the version-relative path with a leading slash. Use `route.RequestPath()` for the pattern relative to the namespace or object. | `cc08c935` |
 | Route parent namespace | Omit the field to inherit the request namespace. An explicitly empty namespace is valid only for cluster routes. | `cc08c935` |

@@ -151,20 +151,16 @@ func newAppSDKSource() *source {
 	symbolMove := func(name, to, guide string) Rule {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: guide}
 	}
-	// memberRename is a field or method that v3 keeps under another name: To is the new name.
 	// adapted is a name that moves to app-sdk's plugin/appadapter, which serves it on v3.
 	adapted := func(name, to string) Rule {
 		return Rule{Name: p + name, To: p + to, Action: ActionMove, Guide: "#routes-and-admission"}
-	}
-	memberRename := func(name, to, guide string) Rule {
-		return Rule{Name: p + name, To: to, Action: ActionMove, Guide: guide}
 	}
 	const (
 		noEvents    = "Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses."
 		noOperator  = "The app runs its own operator or informers, which v3 does not have."
 		restConfig  = "Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`."
 		noApp       = "Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`."
-		noCodec     = "Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`."
+		noCodec     = "Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`."
 		noStore     = "Use the generated `<Kind>Client` or `resourceclient.Client`."
 		noAdmission = "Move a check or default that depends only on the object to a Risor rule in the kind's `hooks` " +
 			"(`mutation`, `validation`), which Grafana runs without calling the plugin. Serve the rest with `appadapter.NewKindAdmissionAdapter`, a `KindAdmission` per kind with its `ValidateFunc` and `MutateFunc`, " +
@@ -353,19 +349,14 @@ func newAppSDKSource() *source {
 		"NewTokenExchangeRestConfig", "NewTokenExchangeRemoteRestConfig", "RemoteRestConfig", "TokenExchangeCredentials",
 		"RemoteServiceTarget", "TLSConfig", "NewClientWithRESTInterface")...)
 
-	// Schemas.
-	symbols = append(symbols,
-		symbolMove("/resource.WithPlural", "/resource.WithResource", "#objects-and-metadata"),
-		memberRename("/resource.Schema.Plural", "Resource", "#objects-and-metadata"),
-		memberRename("/resource.SimpleSchema.Plural", "Resource", "#objects-and-metadata"),
-		// v3 widens zeroVal from resource.Object to runtime.Object, which the generated types
-		// and resource.UntypedObject are, so a call moves with its arguments. An argument of
-		// the interface type resource.Object fails to build at the call.
-		symbolMove("/resource.NewSimpleSchema", "/resource.NewSimpleSchema", "#objects-and-metadata"))
+	// Kind metadata and factories.
 	symbols = append(symbols, each("resource", ActionManual,
-		"Use `resource.WithNamespaced(true)` for a namespaced kind, or `WithNamespaced(false)` for a cluster-scoped one. "+
-			"migrate rewrites `WithScope(resource.NamespacedScope)` and `WithScope(resource.ClusterScope)`.", "#objects-and-metadata",
-		"WithScope", "SchemaScope", "NamespacedScope", "ClusterScope")...)
+		"Use the generated `<Kind>Kind()` or a `resource.Kind` literal with explicit `Resource`, `NewObject` and `NewList`. Set `ClusterScoped: true` for cluster resources.", "#objects-and-metadata",
+		"Schema", "SimpleSchema", "SimpleSchemaOption", "NewSimpleSchema", "WithKind", "WithScope", "WithPlural", "WithResource", "WithSelectableFields", "SchemaScope", "NamespacedScope", "ClusterScope", "Kind.Schema", "Kind.ZeroValue", "Kind.ZeroListValue", "Schema.Plural", "SimpleSchema.Plural")...)
+	symbols = append(symbols, each("resource", ActionManual,
+		"Use a generated object or `resource.TypedSpecStatusObject`. Pass native objects directly to `resource.Accessor`.", "#objects-and-metadata",
+		"TypedObject", "UnstructuredWrapper", "NewUnstructuredWrapper", "WrappedObject", "WrappedObjectType", "NewWrappedObject")...)
+	symbols = append(symbols, each("resource", ActionManual, noCodec, "#objects-and-metadata", "WireFormat", "WireFormatUnknown", "WireFormatJSON")...)
 	symbols = append(symbols, each("resource", ActionManual, "Use a slice of `resource.Kind`.", "#what-changes",
 		"SchemaGroup", "SimpleSchemaGroup", "NewSimpleSchemaGroup", "KindCollection")...)
 	symbols = append(symbols, each("resource", ActionManual, accessor, "#objects-and-metadata",

@@ -1,4 +1,4 @@
-Rewrote 28 uses and marked 18 in 8 files.
+Rewrote 22 uses and marked 19 in 8 files.
 -- Magefile.go --
 //go:build mage
 
@@ -174,6 +174,7 @@ package main
 import (
 	"fmt"
 
+	sdkres "github.com/grafana/grafana-app-sdk/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/env"
@@ -188,14 +189,15 @@ import (
 // TODO(v3): `widgetv1.WidgetJSONCodec`: v3 generates no codecs: objects are JSON.
 // TODO(v3): `backend.CheckHealthResult` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
 // TODO(v3): `backend/auth.GetEnv` (v0): Declare application settings in CUE or Go and receive them in `Configure`. SDK clients load shared settings automatically.
+// TODO(v3): `resource.SimpleSchemaOption`, `resource.WithScope`, `resource.NamespacedScope`, `resource.ClusterScope`, `resource.NewSimpleSchema`, `resource.WithKind`: Use the generated `<Kind>Kind()` or a `resource.Kind` literal with explicit `Resource`, `NewObject` and `NewList`. Set `ClusterScoped: true` for cluster resources.
 func main() {
 	_ = backend.CheckHealthResult{Status: backend.HealthStatusOk}
 	fmt.Println(auth.GetEnv(env.APIAccessRouterURL), folderv1.Folder{}, widgetv1.GroupVersion, otherv1.Thing{})
 	_ = widgetv1.WidgetClient{}
 	_, _ = widgetv1.NewWidgetClientFromRegistry(nil)
 	_ = widgetv1.WidgetJSONCodec{}
-	_ = []resource.SimpleSchemaOption{resource.WithNamespaced(true), resource.WithNamespaced(false)}
-	_ = resource.NewSimpleSchema("widget.example.app", "v1", &resource.UntypedObject{}, &resource.UntypedList{}, resource.WithKind("Widget"), resource.WithNamespaced(false))
+	_ = []sdkres.SimpleSchemaOption{sdkres.WithScope(sdkres.NamespacedScope), sdkres.WithScope(sdkres.ClusterScope)}
+	_ = sdkres.NewSimpleSchema("widget.example.app", "v1", &resource.UntypedObject{}, &resource.UntypedList{}, sdkres.WithKind("Widget"), sdkres.WithScope(sdkres.ClusterScope))
 }
 -- pkg/widgets/widgets.go --
 // Package widgets lists widgets with the generated client.

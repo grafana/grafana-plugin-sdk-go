@@ -26,7 +26,7 @@ func ResourceGenerator(projectRepo, generatedAPIPath string) *codejen.JennyList[
 	g.Append(
 		&jennies.GoTypes{Depth: 1, AnyAsInterface: true, ExcludeFields: []string{"metadata"}, OpenAPINamer: namer},
 		&jennies.ResourceObjectGenerator{OpenAPINamer: namer},
-		&jennies.SchemaGenerator{},
+		&jennies.KindGenerator{},
 		&jennies.Constants{},
 	)
 	return g

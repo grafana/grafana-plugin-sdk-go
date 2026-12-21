@@ -8,95 +8,26 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-func TestKind_GroupVersionKind(t *testing.T) {
-	// nil Schema
-	k := Kind{}
-	gvk := k.GroupVersionKind()
-	assert.Equal(t, schema.GroupVersionKind{}, gvk)
-	// Values
-	k.Schema = NewSimpleSchema("group", "version", &UntypedObject{}, &UntypedList{}, WithKind("kind"))
-	gvk = k.GroupVersionKind()
-	assert.Equal(t, schema.GroupVersionKind{
-		Group:   k.Schema.Group(),
-		Version: k.Schema.Version(),
-		Kind:    k.Schema.Kind(),
-	}, gvk)
-
-	require.Equal(t, gvk, Kind{
-		Schema: k.Schema,
-	}.GroupVersionKind(), "GVK does not require pointer")
-}
-
-func TestKind_GroupVersion(t *testing.T) {
-	assert.Equal(t, schema.GroupVersion{}, Kind{}.GroupVersion())
-	k := Kind{Schema: NewSimpleSchema("group", "version", &UntypedObject{}, &UntypedList{}, WithKind("kind"))}
-	assert.Equal(t, schema.GroupVersion{Group: "group", Version: "version"}, k.GroupVersion())
-	assert.Equal(t, "group/version", k.GroupVersion().Identifier())
-}
-
-func TestKind_GroupVersionResource(t *testing.T) {
-	tests := []struct {
-		name         string
-		kind         string
-		withResource string
-		resource     string
-	}{
-		{
-			name:         "resource set",
-			kind:         "Widget",
-			withResource: "widgets",
-			resource:     "widgets",
-		},
-		{
-			name:         "resource that differs from the kind",
-			kind:         "Widget",
-			withResource: "widget-items",
-			resource:     "widget-items",
-		},
-		{
-			name:     "missing resource falls back to lowercased kind",
-			kind:     "WidgetItem",
-			resource: "widgetitems",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			opts := []SimpleSchemaOption{WithKind(tt.kind)}
-			if tt.withResource != "" {
-				opts = append(opts, WithResource(tt.withResource))
-			}
-			resourceSchema := NewSimpleSchema("group", "version", &UntypedObject{}, &UntypedList{}, opts...)
-			kind := Kind{
-				Schema: resourceSchema,
-			}
-
-			expected := schema.GroupVersionResource{
-				Group:    "group",
-				Version:  "version",
-				Resource: tt.resource,
-			}
-			assert.Equal(t, expected, kind.GroupVersionResource())
-		})
-	}
-
-	t.Run("nil schema", func(t *testing.T) {
-		assert.Equal(t, schema.GroupVersionResource{}, Kind{}.GroupVersionResource())
-	})
-
-	kind := Kind{Schema: NewSimpleSchema(
-		"group",
-		"version",
-		&UntypedObject{},
-		&UntypedList{},
-		WithKind("Widget"),
-	)}
-	require.Equal(t, kind.GroupVersionResource(), Kind{
-		Schema: kind.Schema,
-	}.GroupVersionResource(), "GVR does not require pointer")
+func TestKindIdentity(t *testing.T) {
+	k := Kind{Group: "group", Version: "v1", Kind: "Widget", Resource: "widget-items", NewObject: func() runtime.Object { return &UntypedObject{} }}
+	require.Equal(t, schema.GroupVersion{Group: "group", Version: "v1"}, k.GroupVersion())
+	require.Equal(t, schema.GroupVersionKind{Group: "group", Version: "v1", Kind: "Widget"}, k.GroupVersionKind())
+	require.Equal(t, schema.GroupVersionResource{Group: "group", Version: "v1", Resource: "widget-items"}, k.GroupVersionResource())
+	require.Equal(t, schema.GroupResource{Group: "group", Resource: "widget-items"}, k.GroupResource())
+	require.Empty(t, Kind{Kind: "Widget"}.GroupVersionResource().Resource)
+	obj, err := k.NewIdentityObject(Identifier{Namespace: "ns", Name: "a"}, "42")
+	require.NoError(t, err)
+	require.Equal(t, k.GroupVersionKind(), obj.GetObjectKind().GroupVersionKind())
+	item := obj.(*UntypedObject)
+	require.Equal(t, "ns", item.Namespace)
+	require.Equal(t, "a", item.Name)
+	require.Equal(t, "42", item.ResourceVersion)
+	_, err = Kind{}.NewIdentityObject(Identifier{}, "")
+	require.Error(t, err)
 }
 
 func TestReadJSON(t *testing.T) {

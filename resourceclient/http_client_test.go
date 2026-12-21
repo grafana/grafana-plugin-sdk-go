@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
@@ -135,7 +136,8 @@ func TestClient_CoreGroupAndEscaping(t *testing.T) {
 	api, err := NewHTTPAPIClient(srv.URL, srv.Client())
 	require.NoError(t, err)
 	core := resource.Kind{
-		Schema: resource.NewSimpleSchema("", "v1", &resource.UntypedObject{}, &resource.UntypedList{}, resource.WithKind("ConfigMap")),
+		Version: "v1", Kind: "ConfigMap", Resource: "configmaps",
+		NewObject: func() runtime.Object { return &resource.UntypedObject{} }, NewList: func() resource.ListObject { return &resource.UntypedList{} },
 	}
 	c, err := NewClient(api, core, DefaultClientConfig())
 	require.NoError(t, err)

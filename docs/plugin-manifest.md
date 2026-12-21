@@ -351,7 +351,10 @@ Files are never rewritten by partial loading.
 The `generate` command reads one `plugin` root per CUE package. Put generation
 settings in `kinds/config.cue` under `config`. All kinds in a group and version
 share a Go package at `<goGenPath>/<shortGroup>/<version>`. For example, the
-`Widget` kind generates `WidgetSpec`, `WidgetKind()` and `WidgetSchema()`.
+`Widget` kind generates `WidgetSpec` and `WidgetKind()`. The latter returns a
+`resource.Kind` with the API identity, scope, selectable fields and factories
+for a fresh object and list. Read the OpenAPI schema from
+`group.Kinds["Widget"].Versions["v1"].Schema`.
 Use `write-openapi` to render the served OpenAPI document from `plugin.api.json`.
 
 The authoring model does not need `apiVersion`, `kind` or `spec`. In `plugin.cue`:

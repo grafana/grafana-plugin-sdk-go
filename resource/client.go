@@ -13,14 +13,13 @@ import (
 
 const NamespaceAll = ""
 
-// Identifier is a unique-within-a-schema identifier, consisting of a Namespace and Name
+// Identifier identifies one object within a kind by namespace and name.
 type Identifier struct {
 	Namespace string
 	Name      string
 }
 
-// FullIdentifier is a globally-unique identifier, consisting of Schema identity information
-// (Group, Version, Kind, Resource) and within-schema identity information (Namespace, Name)
+// FullIdentifier identifies an object and the API resource that serves it.
 type FullIdentifier struct {
 	Namespace string `json:"namespace,omitempty"`
 	Name      string `json:"name,omitempty"`
@@ -181,14 +180,8 @@ type CustomRouteRequestOptions struct {
 	Headers http.Header
 }
 
-// Client is any object which interfaces with schema Objects.
-//
-// Client has no Watch: v3 does not expose the Kubernetes watch API, and does not deliver change
-// events to apps yet. An app that needs to react to changes lists or gets objects itself.
-// A single client should work on a per-Schema basis,
-// where each instance of a client operates on a specific (group, version, kind).
-// The implementation of the Client interface may re-use the same underlying communication client to the storage system,
-// but the exposed Client should be created with a Schema in mind. For schema-agnostic Clients, use SchemalessClient.
+// Client operates on a single group, version and kind. Use SchemalessClient
+// for calls that identify the target resource on each request.
 type Client interface {
 	// Get retrieves a resource with the given namespace and name
 	Get(ctx context.Context, identifier Identifier) (runtime.Object, error)
@@ -219,11 +212,11 @@ type Client interface {
 	Delete(ctx context.Context, identifier Identifier, options DeleteOptions) error
 
 	// List lists objects based on the options criteria.
-	// For cluster-scoped resources (schema.Namespaced() is false), `namespace` must be resource.NamespaceAll
+	// For cluster-scoped resources (Kind.ClusterScoped is true), `namespace` must be resource.NamespaceAll
 	List(ctx context.Context, namespace string, options ListOptions) (ListObject, error)
 
 	// ListInto lists objects based on the options criteria, and marshals the list response into the `into` field.
-	// For cluster-scoped resources (schema.Namespaced() is false), `namespace` must be resource.NamespaceAll.
+	// For cluster-scoped resources (Kind.ClusterScoped is true), `namespace` must be resource.NamespaceAll.
 	ListInto(ctx context.Context, namespace string, options ListOptions, into ListObject) error
 
 	// SubresourceRequest makes a request to a resource's subresource path using the provided verb.
@@ -231,11 +224,8 @@ type Client interface {
 	SubresourceRequest(ctx context.Context, identifier Identifier, req CustomRouteRequestOptions) ([]byte, error)
 }
 
-// SchemalessClient is a Schema-agnostic version of the Client interface.
-// All methods require an `into` field, as the Client has no schema knowledge so must do blind deserialization
-// without the benefit of a Schema.ZeroValue(). Passed identifiers are now FullIdentifier, which includes
-// group, version, and kind schema information.
-// Reading/Writing of objects to wire format is left to the discretion of the implementer.
+// SchemalessClient takes a FullIdentifier and decodes responses into the
+// caller's object without requiring a registered Kind.
 type SchemalessClient interface {
 	// Get retrieves a resource identified by identifier, and marshals it into `into`
 	Get(ctx context.Context, identifier FullIdentifier, into runtime.Object) error

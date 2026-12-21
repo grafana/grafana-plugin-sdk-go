@@ -1,24 +1,41 @@
 package resource
 
 import (
+	"fmt"
+
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-var _ Schema = &Kind{}
-
-// Kind is the Schema of a kind. Objects of every kind are read and written as JSON with
-// ReadJSON and WriteJSON.
+// Kind describes one version of a resource. The zero value of ClusterScoped
+// selects namespaced resources. Each factory must return a fresh object.
 type Kind struct {
-	Schema
+	Group   string
+	Version string
+	Kind    string
+	// Resource is the explicit URL segment, such as "widgets" or "app".
+	Resource         string
+	ClusterScoped    bool
+	SelectableFields []SelectableField
+	NewObject        func() runtime.Object
+	NewList          func() ListObject
+}
+
+// SelectableField extracts the value for a field selector.
+type SelectableField struct {
+	FieldSelector  string
+	FieldValueFunc func(runtime.Object) (string, error)
 }
 
 // NewIdentityObject creates an object of this kind with its namespace, name,
 // and resource version set. Other fields retain the kind's zero values.
 func (k Kind) NewIdentityObject(id Identifier, resourceVersion string) (runtime.Object, error) {
-	obj := k.ZeroValue()
+	if k.NewObject == nil {
+		return nil, fmt.Errorf("kind %q requires NewObject", k.Kind)
+	}
+	obj := k.NewObject()
 	m, err := meta.Accessor(obj)
 	if err != nil {
 		return nil, err
@@ -30,45 +47,24 @@ func (k Kind) NewIdentityObject(id Identifier, resourceVersion string) (runtime.
 	return obj, nil
 }
 
-// GroupVersion is a convenience method that assembles a schema.GroupVersion from Group() and Version()
+// GroupVersion identifies the API version.
 func (k Kind) GroupVersion() schema.GroupVersion {
-	if k.Schema == nil {
-		return schema.GroupVersion{}
-	}
-	return schema.GroupVersion{
-		Group:   k.Group(),
-		Version: k.Version(),
-	}
+	return schema.GroupVersion{Group: k.Group, Version: k.Version}
 }
 
-// GroupVersionKind is a convenience method that assembles a schema.GroupVersionKind from Group(), Version(), and Kind()
+// GroupVersionKind identifies the object type.
 func (k Kind) GroupVersionKind() schema.GroupVersionKind {
-	if k.Schema == nil {
-		return schema.GroupVersionKind{}
-	}
-	return schema.GroupVersionKind{
-		Group:   k.Group(),
-		Version: k.Version(),
-		Kind:    k.Kind(),
-	}
+	return k.GroupVersion().WithKind(k.Kind)
 }
 
-// GroupResource returns the API group and resource name across versions.
+// GroupResource identifies the resource across versions.
 func (k Kind) GroupResource() schema.GroupResource {
 	return k.GroupVersionResource().GroupResource()
 }
 
-// GroupVersionResource is a convenience method that assembles a schema.GroupVersionResource from Group(), Version(), and Resource()
+// GroupVersionResource identifies the resource URL.
 func (k Kind) GroupVersionResource() schema.GroupVersionResource {
-	if k.Schema == nil {
-		return schema.GroupVersionResource{}
-	}
-
-	return schema.GroupVersionResource{
-		Group:    k.Group(),
-		Version:  k.Version(),
-		Resource: k.Resource(),
-	}
+	return k.GroupVersion().WithResource(k.Resource)
 }
 
 type TypedList[T runtime.Object] struct {
@@ -92,7 +88,6 @@ func (t *TypedList[T]) DeepCopyObject() runtime.Object {
 }
 
 func (t *TypedList[T]) GetItems() []runtime.Object {
-	// TODO: this should be a pointer copy without too much new allocation, but let's double-check
 	tmp := make([]runtime.Object, len(t.Items))
 	for i := 0; i < len(t.Items); i++ {
 		tmp[i] = t.Items[i]

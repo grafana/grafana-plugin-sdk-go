@@ -12,10 +12,17 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// schema is unexported to prevent accidental overwrites
-var (
-	schemaTestKind = resource.NewSimpleSchema("testapp.ext.grafana.app", "v2", NewTestKind(), &TestKindList{}, resource.WithKind("TestKind"),
-		resource.WithResource("testkinds"), resource.WithNamespaced(true), resource.WithSelectableFields([]resource.SelectableField{resource.SelectableField{
+// TestKindKind describes TestKind in testapp.ext.grafana.app/v2.
+func TestKindKind() resource.Kind {
+	return resource.Kind{
+		Group:         "testapp.ext.grafana.app",
+		Version:       "v2",
+		Kind:          "TestKind",
+		Resource:      "testkinds",
+		ClusterScoped: false,
+		NewObject:     func() runtime.Object { return NewTestKind() },
+		NewList:       func() resource.ListObject { return &TestKindList{} },
+		SelectableFields: []resource.SelectableField{{
 			FieldSelector: ".spec.stringField",
 			FieldValueFunc: func(o runtime.Object) (string, error) {
 				cast, ok := o.(*TestKind)
@@ -26,7 +33,7 @@ var (
 				return string(cast.Spec.StringField), nil
 			},
 		},
-			resource.SelectableField{
+			{
 				FieldSelector: ".spec.intField",
 				FieldValueFunc: func(o runtime.Object) (string, error) {
 					cast, ok := o.(*TestKind)
@@ -37,7 +44,7 @@ var (
 					return fmt.Sprintf("%d", cast.Spec.IntField), nil
 				},
 			},
-			resource.SelectableField{
+			{
 				FieldSelector: ".spec.unionNull.str",
 				FieldValueFunc: func(o runtime.Object) (string, error) {
 					cast, ok := o.(*TestKind)
@@ -51,7 +58,7 @@ var (
 					return string(cast.Spec.UnionNull.Str), nil
 				},
 			},
-			resource.SelectableField{
+			{
 				FieldSelector: ".spec.unionNull2.str",
 				FieldValueFunc: func(o runtime.Object) (string, error) {
 					cast, ok := o.(*TestKind)
@@ -70,21 +77,6 @@ var (
 					return "", nil
 				},
 			},
-		}))
-	kindTestKind = resource.Kind{
-		Schema: schemaTestKind,
+		},
 	}
-)
-
-// Kind returns a resource.Kind for this Schema
-func TestKindKind() resource.Kind {
-	return kindTestKind
 }
-
-// Schema returns a resource.SimpleSchema representation of TestKind
-func TestKindSchema() *resource.SimpleSchema {
-	return schemaTestKind
-}
-
-// Interface compliance checks
-var _ resource.Schema = kindTestKind

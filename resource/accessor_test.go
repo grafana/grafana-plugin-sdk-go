@@ -79,9 +79,9 @@ func TestAccessor_GeneratedKind(t *testing.T) {
 	assert.Equal(t, resource.FullIdentifier{
 		Namespace: "default",
 		Name:      "app",
-		Group:     v1alpha1.PluginManifestKind().Group(),
-		Version:   v1alpha1.PluginManifestKind().Version(),
-		Kind:      v1alpha1.PluginManifestKind().Kind(),
+		Group:     v1alpha1.PluginManifestKind().Group,
+		Version:   v1alpha1.PluginManifestKind().Version,
+		Kind:      v1alpha1.PluginManifestKind().Kind,
 	}, resource.FullIdentifierOf(obj))
 }
 
@@ -325,37 +325,30 @@ func TestAccessor_Unstructured(t *testing.T) {
 		},
 	}}
 
-	for name, obj := range map[string]any{
-		"unstructured": u,
-		"wrapper":      resource.NewUnstructuredWrapper(u),
-	} {
-		t.Run(name, func(t *testing.T) {
-			m, err := resource.Accessor(obj)
-			require.NoError(t, err)
+	m, err := resource.Accessor(u)
+	require.NoError(t, err)
 
-			assert.Equal(t, schema.GroupVersionKind{Group: "example.grafana.app", Version: "v1", Kind: "Thing"}, m.GetGroupVersionKind())
-			assert.Equal(t, "from spec", m.FindTitle("default"))
+	assert.Equal(t, schema.GroupVersionKind{Group: "example.grafana.app", Version: "v1", Kind: "Thing"}, m.GetGroupVersionKind())
+	assert.Equal(t, "from spec", m.FindTitle("default"))
 
-			spec, err := m.GetSpec()
-			require.NoError(t, err)
-			assert.Equal(t, map[string]any{"title": "from spec"}, spec)
-			status, err := m.GetStatus()
-			require.NoError(t, err)
-			assert.Equal(t, map[string]any{"ok": true}, status)
+	spec, err := m.GetSpec()
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"title": "from spec"}, spec)
+	status, err := m.GetStatus()
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"ok": true}, status)
 
-			secure, err := m.GetSecureValues()
-			require.NoError(t, err)
-			require.Len(t, secure, 2)
-			token := secure["token"]
-			assert.Equal(t, "s3cr3t", token.Create.DangerouslyExposeAndConsumeValue())
-			require.NotNil(t, token.Description)
-			assert.Equal(t, "a token", *token.Description)
-			assert.Equal(t, "ref", secure["other"].Name)
+	secure, err := m.GetSecureValues()
+	require.NoError(t, err)
+	require.Len(t, secure, 2)
+	token := secure["token"]
+	assert.Equal(t, "s3cr3t", token.Create.DangerouslyExposeAndConsumeValue())
+	require.NotNil(t, token.Description)
+	assert.Equal(t, "a token", *token.Description)
+	assert.Equal(t, "ref", secure["other"].Name)
 
-			m.SetFolder("f")
-			assert.Equal(t, "f", u.GetAnnotations()[resource.AnnoKeyFolder])
-		})
-	}
+	m.SetFolder("f")
+	assert.Equal(t, "f", u.GetAnnotations()[resource.AnnoKeyFolder])
 }
 
 // plainObject is an API object with no spec or subresource methods.
@@ -405,25 +398,4 @@ func TestAccessor_Reflection(t *testing.T) {
 	assert.Equal(t, schema.GroupVersionKind{Group: "example.grafana.app", Version: "v2", Kind: "Plain"}, m.GetGroupVersionKind())
 	_, ok := m.GetRuntimeObject()
 	assert.False(t, ok)
-}
-
-func TestAccessor_WrappedObject(t *testing.T) {
-	type spec struct{ Title string }
-	type status struct{ Ready bool }
-	inner := &resource.TypedSpecStatusObject[spec, status]{Spec: spec{Title: "inner"}}
-	wrapped := resource.NewWrappedObject(inner)
-	m, err := resource.Accessor(wrapped)
-	require.NoError(t, err)
-
-	assert.Equal(t, "inner", m.FindTitle("default"))
-	require.NoError(t, m.SetStatus(status{Ready: true}))
-	assert.True(t, inner.Status.Ready)
-	rt, ok := m.GetRuntimeObject()
-	require.True(t, ok)
-	assert.Same(t, wrapped, rt)
-
-	cpy, ok := wrapped.DeepCopyObject().(*resource.WrappedObject[*resource.TypedSpecStatusObject[spec, status]])
-	require.True(t, ok)
-	assert.NotSame(t, inner, cpy.Object)
-	assert.Equal(t, inner.Spec, cpy.Object.Spec)
 }

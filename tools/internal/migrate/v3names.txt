@@ -691,9 +691,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	NamespaceOwner	func() github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
 	NamespaceResourceOwner
 	NewSecretValue	func(value string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.RawSecureValue
-	NewSimpleSchema	func(group string, version string, zeroVal k8s.io/apimachinery/pkg/runtime.Object, zeroList github.com/grafana/grafana-plugin-sdk-go/v3/resource.ListObject, opts ...github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchemaOption) *github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema
-	NewUnstructuredWrapper	func(obj *k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured) *github.com/grafana/grafana-plugin-sdk-go/v3/resource.UnstructuredWrapper
-	NewWrappedObject	func[T github.com/grafana/grafana-plugin-sdk-go/v3/resource.WrappedObjectType](underlying T) *github.com/grafana/grafana-plugin-sdk-go/v3/resource.WrappedObject[T]
 	Object
 	ObjectWithSecureValues
 	Owner
@@ -712,34 +709,20 @@ github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	PatchRequest
 	RawSecureValue
 	ReadJSON	func(in io.Reader, into k8s.io/apimachinery/pkg/runtime.Object) error
-	Schema
 	SchemalessClient
 	SelectableField
-	SimpleSchema
-	SimpleSchemaOption
 	SourceProperties
 	TeamOwner	func(teamUID string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
 	TeamResourceOwner
 	TypedList
-	TypedObject
 	TypedSpecObject
 	TypedSpecStatusObject
 	UnknownResourceOwner
-	UnstructuredWrapper
 	UntypedList
 	UntypedObject
 	UpdateOptions
 	UserOwner	func(userUID string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
 	UserResourceOwner
-	WireFormat
-	WireFormatJSON
-	WireFormatUnknown
-	WithKind	func(kind string) func(*github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
-	WithNamespaced	func(namespaced bool) func(*github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
-	WithResource	func(resource string) func(*github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
-	WithSelectableFields	func(selectableFields []github.com/grafana/grafana-plugin-sdk-go/v3/resource.SelectableField) func(schema *github.com/grafana/grafana-plugin-sdk-go/v3/resource.SimpleSchema)
-	WrappedObject
-	WrappedObjectType
 	WriteJSON	func(out io.Writer, obj k8s.io/apimachinery/pkg/runtime.Object) error
 github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient
 	APIClient

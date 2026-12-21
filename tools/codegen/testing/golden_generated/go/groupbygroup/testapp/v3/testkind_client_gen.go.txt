@@ -59,7 +59,7 @@ func (c *TestKindClient) Patch(ctx context.Context, identifier resource.Identifi
 func (c *TestKindClient) UpdateStatus(ctx context.Context, identifier resource.Identifier, newStatus TestKindStatus, opts resource.UpdateOptions) (*TestKind, error) {
 	return c.client.Update(ctx, &TestKind{
 		TypeMeta: metav1.TypeMeta{
-			Kind:       TestKindKind().Kind(),
+			Kind:       TestKindKind().Kind,
 			APIVersion: TestKindKind().GroupVersion().Identifier(),
 		},
 		ObjectMeta: metav1.ObjectMeta{

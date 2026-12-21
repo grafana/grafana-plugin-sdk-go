@@ -17,14 +17,14 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 )
 
-type SchemaGenerator struct{}
+type KindGenerator struct{}
 
-func (*SchemaGenerator) JennyName() string {
-	return "SchemaGenerator"
+func (*KindGenerator) JennyName() string {
+	return "KindGenerator"
 }
 
-// Generate creates one or more schema go files for the provided Kind
-func (s *SchemaGenerator) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
+// Generate creates a resource.Kind factory for each kind version.
+func (s *KindGenerator) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
 		prefix := exportField(kind.Kind)
@@ -33,13 +33,13 @@ func (s *SchemaGenerator) Generate(appManifest *codegen.GroupDefinition) (codeje
 			return nil, err
 		}
 		b := bytes.Buffer{}
-		err = templates.WriteSchema(templates.SchemaMetadata{
+		err = templates.WriteKind(templates.KindMetadata{
 			Package:          ToPackageName(version.Name),
 			Group:            appManifest.FullGroup,
 			Version:          version.Name,
 			Kind:             kind.Kind,
 			Resource:         kindResource(kind),
-			Namespaced:       kind.ClusterScoped == nil,
+			ClusterScoped:    kind.ClusterScoped != nil,
 			SelectableFields: sf,
 			FuncPrefix:       prefix,
 		}, &b)
@@ -52,15 +52,15 @@ func (s *SchemaGenerator) Generate(appManifest *codegen.GroupDefinition) (codeje
 		}
 		files = append(files, codejen.File{
 			Data:         formatted,
-			RelativePath: filepath.Join(GetGeneratedGoTypePath(appManifest.Group, version.Name), fmt.Sprintf("%s_schema_gen.go", kind.MachineName)),
+			RelativePath: filepath.Join(GetGeneratedGoTypePath(appManifest.Group, version.Name), fmt.Sprintf("%s_kind_gen.go", kind.MachineName)),
 			From:         []codejen.NamedJenny{s},
 		})
 	}
 	return files, nil
 }
 
-func (*SchemaGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]templates.SchemaMetadataSelectableField, error) {
-	fields := make([]templates.SchemaMetadataSelectableField, 0)
+func (*KindGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]templates.KindSelectableField, error) {
+	fields := make([]templates.KindSelectableField, 0)
 	if len(kind.SelectableFields) == 0 {
 		return fields, nil
 	}
@@ -94,7 +94,7 @@ func (*SchemaGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]temp
 			}
 			if union != nil {
 				if union.CollapsedNullToSingle {
-					fields = append(fields, templates.SchemaMetadataSelectableField{
+					fields = append(fields, templates.KindSelectableField{
 						Field:                s,
 						Optional:             union.Variants[0].FieldInVariantOptional,
 						Type:                 typeStr,
@@ -103,7 +103,7 @@ func (*SchemaGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]temp
 					continue
 				}
 
-				fields = append(fields, templates.SchemaMetadataSelectableField{
+				fields = append(fields, templates.KindSelectableField{
 					Field:                s,
 					Optional:             true,
 					Type:                 typeStr,
@@ -130,7 +130,7 @@ func (*SchemaGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]temp
 				// Unions with one variant mean there was a union with a single element and the `null` literal,
 				// this doesn't create a go type with union members as fields, so report this as a regular nullable field
 				if union.CollapsedNullToSingle {
-					fields = append(fields, templates.SchemaMetadataSelectableField{
+					fields = append(fields, templates.KindSelectableField{
 						Field:                s,
 						Optional:             union.Variants[0].FieldInVariantOptional,
 						Type:                 typeStr,
@@ -139,7 +139,7 @@ func (*SchemaGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]temp
 					continue
 				}
 
-				fields = append(fields, templates.SchemaMetadataSelectableField{
+				fields = append(fields, templates.KindSelectableField{
 					Field:                s,
 					Optional:             true,
 					Type:                 typeStr,
@@ -156,7 +156,7 @@ func (*SchemaGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]temp
 			return nil, fmt.Errorf("invalid selectable field '%s': %w", s, err)
 		}
 
-		fields = append(fields, templates.SchemaMetadataSelectableField{
+		fields = append(fields, templates.KindSelectableField{
 			Field:                s,
 			Optional:             optional,
 			Type:                 typeStr,

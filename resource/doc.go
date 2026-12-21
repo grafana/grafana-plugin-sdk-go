@@ -1,7 +1,3 @@
-// Package resource holds the resource types that apps and datasources share, such as
-// resource.Kind and resource objects, built on apimachinery types.
-//
-// It is grafana-app-sdk's resource package (v0.65.0), moved here under the same name.
-//
-// It is EXPERIMENTAL and will change.
+// Package resource describes versioned kinds and their objects.
+// Accessor reads and updates metadata, spec and status on typed and unstructured objects.
 package resource

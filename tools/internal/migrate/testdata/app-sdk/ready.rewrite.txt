@@ -1,4 +1,4 @@
-Rewrote 18 uses and marked 9 in 4 files.
+Rewrote 17 uses and marked 10 in 4 files.
 -- pkg/app/app.go --
 // Package app is an app with a typed client.
 package app
@@ -12,7 +12,7 @@ import (
 )
 
 // TODO(v3): `k8s.NewClientRegistry`: Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.
-// TODO(v3): `resource.Kind.Read`, `resource.KindEncodingJSON`: Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`.
+// TODO(v3): `resource.Kind.Read`, `resource.KindEncodingJSON`: Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
 // TODO(v3): `plugin.Run`: Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.PluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.
 // TODO(v3): `plugin.WithKubeConfig`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
@@ -90,9 +90,11 @@ func RequestName(req *request) string {
 	return req.Object.GetName()
 }
 
+// TODO(v3): `resource.Schema.Plural`: Use the generated `<Kind>Kind()` or a `resource.Kind` literal with explicit `Resource`, `NewObject` and `NewList`. Set `ClusterScoped: true` for cluster resources.
+
 // Resource reads the kind's resource name, which v3 calls Resource rather than Plural.
 func Resource(kind resource.Kind) string {
-	return "/" + kind.Resource()
+	return "/" + kind.Plural()
 }
 
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
