@@ -33,14 +33,18 @@ func (p ManifestRouteProblem) Error() string { return p.Group + "/" + p.Problem.
 type ManifestLoadOption func(*manifestLoadOptions)
 
 type manifestLoadOptions struct {
-	report  func(ManifestRouteProblem)
-	partial bool
+	check         func(sdkapp.KindHooks) []error
+	strictScripts bool
+	warnScripts   bool
+	scriptWarning func(error)
+	report        func(ManifestRouteProblem)
+	partial       bool
 }
 
 // WithPartialRoutes allows valid routes to load when other routes are invalid.
 // report is required and receives every omitted route, method, or dependent role grant. Structural errors
 // still return an error and no manifest. Diagnostics may precede a fatal error.
-// Use strict loading (no option) for builds and compatibility checks.
+// Omit this option for strict route checks.
 func WithPartialRoutes(report func(ManifestRouteProblem)) ManifestLoadOption {
 	return func(options *manifestLoadOptions) { options.partial, options.report = true, report }
 }
@@ -52,6 +56,9 @@ func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) 
 			return result, errors.New("manifest load option cannot be nil")
 		}
 		option(&result)
+	}
+	if (result.strictScripts || result.warnScripts) && result.check == nil {
+		return result, errors.New("script validation requires a checker")
 	}
 	if result.partial && result.report == nil {
 		return result, errors.New("partial routes require a diagnostic callback")

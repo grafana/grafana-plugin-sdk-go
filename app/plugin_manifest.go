@@ -88,10 +88,8 @@ func (d PluginManifest) Validate() error {
 		}
 		seen[group] = struct{}{}
 		for name, k := range manifest.Kinds {
-			for _, rule := range k.Conversions {
-				if rule.Engine == "plugin" && !d.Server {
-					return fmt.Errorf("group %q: plugin conversion for %s requires server: true", group, name)
-				}
+			if !d.Server && !k.Hooks.Declarative() {
+				return fmt.Errorf("group %q: plugin hook for %s requires server: true", group, name)
 			}
 		}
 		if err := manifest.Validate(); err != nil {

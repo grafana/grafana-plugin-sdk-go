@@ -1734,25 +1734,33 @@
                 "plural": "TestKinds",
                 "resource": "testkinds",
                 "namespaced": true,
-                "admission": {
-                    "validation": {
-                        "operations": [
-                            "CREATE",
-                            "UPDATE"
-                        ]
-                    },
+                "hooks": {
                     "mutation": {
                         "operations": [
                             "CREATE",
                             "UPDATE"
-                        ]
-                    }
-                },
-                "conversions": [
-                    {
-                        "engine": "plugin"
-                    }
-                ]
+                        ],
+                        "default": {
+                            "engine": "plugin"
+                        }
+                    },
+                    "validation": [
+                        {
+                            "operations": [
+                                "CREATE",
+                                "UPDATE"
+                            ],
+                            "default": {
+                                "engine": "plugin"
+                            }
+                        }
+                    ],
+                    "conversions": [
+                        {
+                            "engine": "plugin"
+                        }
+                    ]
+                }
             },
             "TestKind2": {
                 "plural": "TestKind2s",

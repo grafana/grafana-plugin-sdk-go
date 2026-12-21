@@ -100,29 +100,23 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				return ManifestData{}, fmt.Errorf("kind %s conversion does not match across versions", kind.Kind)
 			}
 			if enabled {
-				k.Conversions = []sdkapp.ObjectConversion{{Engine: "plugin"}}
+				k.Hooks.Conversions = []sdkapp.ObjectConversion{{Engine: "plugin"}}
 			}
 			callbacks[kind.Kind] = enabled
-			// Admission
-			if kind.Admission != nil {
-				adm := sdkapp.AdmissionCapabilities{}
-				if kind.Admission.Validation != nil {
-					adm.Validation = &sdkapp.ValidationCapability{
-						Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Validation.Operations)),
+			if a := kind.Admission; a != nil {
+				pluginHook := func(ops []AppManifestAdmissionOperation) sdkapp.AdmissionHook {
+					h := sdkapp.AdmissionHook{Default: &sdkapp.HookHandler{Engine: "plugin"}}
+					for _, op := range ops {
+						h.Operations = append(h.Operations, sdkapp.AdmissionOperation(op))
 					}
-					for oidx, op := range kind.Admission.Validation.Operations {
-						adm.Validation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
-					}
+					return h
 				}
-				if kind.Admission.Mutation != nil {
-					adm.Mutation = &sdkapp.MutationCapability{
-						Operations: make([]sdkapp.AdmissionOperation, len(kind.Admission.Mutation.Operations)),
-					}
-					for oidx, op := range kind.Admission.Mutation.Operations {
-						adm.Mutation.Operations[oidx] = sdkapp.AdmissionOperation(op) // TODO: make this case-insensitive?
-					}
+				if a.Validation != nil && len(a.Validation.Operations) > 0 {
+					k.Hooks.Validation = []sdkapp.AdmissionHook{pluginHook(a.Validation.Operations)}
 				}
-				k.Admission = &adm
+				if a.Mutation != nil && len(a.Mutation.Operations) > 0 {
+					k.Hooks.Mutation = new(pluginHook(a.Mutation.Operations))
+				}
 			}
 			// PrinterColumns
 			if kind.AdditionalPrinterColumns != nil {
@@ -423,12 +417,19 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 	// Legacy AppManifest can express only a kind-wide plugin callback.
 	callbacks := make(map[string]bool)
 	for name, kind := range data.Kinds {
-		for _, r := range kind.Conversions {
+		h := kind.Hooks
+		legacy := func(a sdkapp.AdmissionHook) bool {
+			return a.Default != nil && a.Default.Engine == "plugin" && len(a.Versions) == 0
+		}
+		if h.Mutation != nil && !legacy(*h.Mutation) || len(h.Validation) > 1 || len(h.Validation) == 1 && !legacy(h.Validation[0]) {
+			return nil, fmt.Errorf("legacy AppManifest cannot represent %s admission hooks", name)
+		}
+		for _, r := range kind.Hooks.Conversions {
 			if r.Engine == "plugin" && r.Source == "" && r.Target == "" {
 				callbacks[name] = true
 			}
 		}
-		if len(kind.Conversions) > 0 && !callbacks[name] {
+		if len(kind.Hooks.Conversions) > 0 && !callbacks[name] {
 			return nil, fmt.Errorf("legacy AppManifest cannot represent %s conversion without a plugin default", name)
 		}
 	}
@@ -503,23 +504,20 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 			if kind.Resource != "" {
 				k.Resource = &kind.Resource
 			}
-			if kind.Admission != nil {
+			if h := kind.Hooks; h.Mutation != nil || len(h.Validation) > 0 {
 				k.Admission = &AppManifestAdmissionCapabilities{}
-				if kind.Admission.Mutation != nil {
-					k.Admission.Mutation = &AppManifestMutationCapability{
-						Operations: make([]AppManifestAdmissionOperation, len(kind.Admission.Mutation.Operations)),
+				operations := func(h sdkapp.AdmissionHook) []AppManifestAdmissionOperation {
+					var ops []AppManifestAdmissionOperation
+					for _, op := range h.Operations {
+						ops = append(ops, AppManifestAdmissionOperation(op))
 					}
-					for i := 0; i < len(kind.Admission.Mutation.Operations); i++ {
-						k.Admission.Mutation.Operations[i] = AppManifestAdmissionOperation(kind.Admission.Mutation.Operations[i])
-					}
+					return ops
 				}
-				if kind.Admission.Validation != nil {
-					k.Admission.Validation = &AppManifestValidationCapability{
-						Operations: make([]AppManifestAdmissionOperation, len(kind.Admission.Validation.Operations)),
-					}
-					for i := 0; i < len(kind.Admission.Validation.Operations); i++ {
-						k.Admission.Validation.Operations[i] = AppManifestAdmissionOperation(kind.Admission.Validation.Operations[i])
-					}
+				if h.Mutation != nil {
+					k.Admission.Mutation = &AppManifestMutationCapability{Operations: operations(*h.Mutation)}
+				}
+				if len(h.Validation) > 0 {
+					k.Admission.Validation = &AppManifestValidationCapability{Operations: operations(h.Validation[0])}
 				}
 			}
 			if len(kind.AdditionalPrinterColumns) > 0 {

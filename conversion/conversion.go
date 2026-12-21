@@ -6,12 +6,12 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/hookscript"
 )
 
 type pair struct{ kind, source, target string }
@@ -56,7 +56,7 @@ func New(group app.GroupDefinition, backend pluginproto.ConversionServiceServer)
 		}
 	}
 	for name, k := range group.Kinds {
-		for _, rule := range k.Conversions {
+		for _, rule := range k.Hooks.Conversions {
 			key := pair{name, rule.Source, rule.Target}
 			compiled := compiledRule{plugin: rule.Engine == "plugin"}
 			if rule.Engine == "risor" {
@@ -196,31 +196,11 @@ func (c *Converter) finishBatch(ctx context.Context, req *pluginproto.ConvertObj
 	return response.Build(), nil
 }
 
-// Reject numbers Risor cannot represent exactly, including in metadata.
-var scriptNumbers = json.WithUnmarshalers(json.UnmarshalFromFunc(func(d *jsontext.Decoder, dst *any) error {
-	if d.PeekKind() != '0' {
-		return errors.ErrUnsupported
-	}
-	tok, err := d.ReadToken()
-	if err != nil {
-		return err
-	}
-	n, err := tok.Float()
-	if err != nil {
-		return err
-	}
-	if n >= 1<<53 || n <= -(1<<53) {
-		return fmt.Errorf("number %s is outside the safe integer range for Risor", tok)
-	}
-	*dst = n
-	return nil
-}))
-
 // Convert skips this JSON round trip for decoded objects.
 func (c *Converter) convertLocal(ctx context.Context, raw []byte, key pair) ([]byte, error) {
 	if fn := c.lookup(key.kind, key.source, key.target); fn != nil {
 		var object map[string]any
-		if err := json.Unmarshal(raw, &object, scriptNumbers); err != nil {
+		if err := json.Unmarshal(raw, &object, hookscript.Numbers); err != nil {
 			return nil, err
 		}
 		out, err := fn(ctx, object)

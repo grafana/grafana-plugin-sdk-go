@@ -14,6 +14,7 @@ import (
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -37,16 +38,17 @@ type manifestProblemView struct {
 }
 
 type manifestView struct {
-	Problems  []manifestProblemView  `json:"problems"`
-	Server    bool                   `json:"server"`
-	Runnables []manifestRunnableView `json:"runnable"`
-	File      string                 `json:"file"`
-	Exists    bool                   `json:"exists"`
-	ID        string                 `json:"id,omitempty"`
-	Name      string                 `json:"name,omitempty"`
-	Version   string                 `json:"version,omitempty"`
-	Document  jsontext.Value         `json:"document,omitzero"`
-	APIs      []manifestAPIView      `json:"apis"`
+	ScriptWarnings []string               `json:"scriptWarnings,omitempty"`
+	Problems       []manifestProblemView  `json:"problems"`
+	Server         bool                   `json:"server"`
+	Runnables      []manifestRunnableView `json:"runnable"`
+	File           string                 `json:"file"`
+	Exists         bool                   `json:"exists"`
+	ID             string                 `json:"id,omitempty"`
+	Name           string                 `json:"name,omitempty"`
+	Version        string                 `json:"version,omitempty"`
+	Document       jsontext.Value         `json:"document,omitzero"`
+	APIs           []manifestAPIView      `json:"apis"`
 }
 type manifestAPIView struct {
 	Rewrite   string             `json:"rewrite,omitempty"`
@@ -98,7 +100,8 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	report := func(problem plugin.ManifestRouteProblem) {
 		view.Problems = append(view.Problems, manifestProblemView{Group: problem.Group, Version: problem.Version, Path: problem.Path, Method: problem.Method, Reason: problem.Reason})
 	}
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw), plugin.WithPartialRoutes(report))
+	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw), plugin.WithPartialRoutes(report),
+		plugin.WithScriptWarnings(manifestcheck.Scripts, func(err error) { view.ScriptWarnings = append(view.ScriptWarnings, err.Error()) }))
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
@@ -122,7 +125,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 			if !manifest.Server {
 				for i := range entry.Endpoints {
 					endpoint := &entry.Endpoints[i]
-					if endpoint.Tester != "" {
+					if endpoint.Tester != "" && endpoint.Tester != "admission" {
 						endpoint.Tester, endpoint.Request = "", nil
 						endpoint.Reason = "This manifest does not declare a plugin server."
 					}
@@ -348,14 +351,19 @@ func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.ManifestVer
 	endpoints := []manifestEndpoint{}
 	for _, kind := range api.ResolveKinds(version) {
 		object := manifestObject(api.Group, version.Name, kind)
-		if kind.Admission != nil {
-			operations := []sdkapp.AdmissionOperation{}
-			if kind.Admission.Validation != nil {
-				operations = append(operations, kind.Admission.Validation.Operations...)
+		var operations []sdkapp.AdmissionOperation
+		add := func(h sdkapp.AdmissionHook) {
+			if _, ok := h.Handler(version.Name); ok {
+				operations = append(operations, h.Operations...)
 			}
-			if kind.Admission.Mutation != nil {
-				operations = append(operations, kind.Admission.Mutation.Operations...)
-			}
+		}
+		if kind.Hooks.Mutation != nil {
+			add(*kind.Hooks.Mutation)
+		}
+		for _, h := range kind.Hooks.Validation {
+			add(h)
+		}
+		if len(operations) > 0 {
 			if slices.Contains(operations, sdkapp.AdmissionOperationAny) {
 				operations = []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationCreate, sdkapp.AdmissionOperationUpdate, sdkapp.AdmissionOperationDelete, sdkapp.AdmissionOperationConnect}
 			}
@@ -376,7 +384,7 @@ func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.ManifestVer
 				endpoints = append(endpoints, endpoint)
 			}
 		}
-		for _, rule := range kind.Conversions {
+		for _, rule := range kind.Hooks.Conversions {
 			if rule.Engine != "plugin" || (rule.Target != "" && rule.Target != version.Name) {
 				continue
 			}

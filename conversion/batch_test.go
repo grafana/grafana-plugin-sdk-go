@@ -30,7 +30,7 @@ func withBackend(t *testing.T, backend pluginproto.ConversionServiceServer) *Con
 	t.Helper()
 	g := group(t, "object")
 	d := g.Kinds["Thing"]
-	d.Conversions = append(d.Conversions, app.ObjectConversion{Engine: "plugin"})
+	d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Engine: "plugin"})
 	g.Kinds["Thing"] = d
 	c, err := New(g, backend)
 	require.NoError(t, err)

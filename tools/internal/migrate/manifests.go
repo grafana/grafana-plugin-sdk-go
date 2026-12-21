@@ -10,6 +10,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
 // checkPluginManifest exercises the same readers as the manifest command, without
@@ -37,7 +38,7 @@ func inspectPluginManifest(root, file string) (string, error) {
 	}
 	native := filepath.Join(dir, "plugin.api.json")
 	if _, err := os.Lstat(filepath.Join(root, native)); err == nil {
-		manifest, err := plugin.LoadPluginManifest(filepath.Join(root, native))
+		manifest, err := plugin.LoadPluginManifest(filepath.Join(root, native), plugin.WithScriptWarnings(manifestcheck.Scripts, nil))
 		if err != nil {
 			return "", fmt.Errorf("existing %s: %w; it will not be replaced from legacy files", native, err)
 		}

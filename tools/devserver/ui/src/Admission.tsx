@@ -52,9 +52,10 @@ export function Admission({
     <section>
       <h2>Admission</h2>
       <p className="muted">
-        Calls <code>AdmissionService.AdmissionReview</code>, which mutates and then validates an object, as the API
-        server asks before it stores one. <code>operation</code> is CREATE, UPDATE or DELETE; UPDATE and DELETE also
-        take the stored object as <code>oldObject</code>. The kind comes from the object's <code>apiVersion</code> and{' '}
+        Reviews an object using the manifest’s mutation and validation hooks. Scripts run locally.
+        Plugin callbacks use <code>AdmissionService.AdmissionReview</code>. Set <code>operation</code> to
+        CREATE, UPDATE or DELETE. UPDATE and DELETE take the stored object as <code>oldObject</code>.
+        The kind comes from the object's <code>apiVersion</code> and{' '}
         <code>kind</code>, unless you set <code>kind</code>.
       </p>
       <JSONEditor
@@ -67,7 +68,7 @@ export function Admission({
       />
       <div className="actions">
         <button onClick={send} disabled={!canSend}>
-          {busy ? 'Waiting for the plugin…' : 'Review'}
+          {busy ? 'Reviewing…' : 'Review'}
         </button>
         <TokenHint token={token} />
       </div>
@@ -107,7 +108,7 @@ export function Admission({
                 {sent !== undefined ? <Diff before={sent} after={review.object} /> : <pre>{pretty(review.object)}</pre>}
               </>
             ) : (
-              review.allowed && <p className="muted">The plugin did not change the object.</p>
+              review.allowed && <p className="muted">The object is unchanged.</p>
             ))}
           <TokenSent result={result} />
         </div>

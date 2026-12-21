@@ -15,7 +15,7 @@ github.com/grafana/grafana-plugin-sdk-go/tools/v3/build
 	TestRace	func() error
 	Watch	func() error
 github.com/grafana/grafana-plugin-sdk-go/v3/app
-	AdmissionCapabilities
+	AdmissionHook
 	AdmissionOperation
 	AdmissionOperationAny
 	AdmissionOperationConnect
@@ -23,8 +23,10 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	AdmissionOperationDelete
 	AdmissionOperationUpdate
 	GroupDefinition
+	HookHandler
 	KindCapabilities
 	KindDefinition
+	KindHooks
 	KindPermission
 	KindPermissionAction
 	KubeOpenAPIReferenceReplacerFunc	func(pkgPrefix string, gvk k8s.io/apimachinery/pkg/runtime/schema.GroupVersionKind) func(string) string
@@ -53,7 +55,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	ManifestVersionOpenAPIComponents
 	MergeAccess	func(a github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess, b github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess) github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginAccess
 	MergeRoles	func(a github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, b github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles) (github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginRoles, error)
-	MutationCapability
 	NamingStrategyModeOwner
 	ObjectConversion
 	OpenAPIExtensionAllowMissingParent
@@ -78,7 +79,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/app
 	SettingsKind
 	TokenExchangeAudiences	func(manifest github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest) []string
 	ValidatePluginID	func(id string) error
-	ValidationCapability
 	VersionSchema
 	VersionSchemaFromMap	func(openAPISchema map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/app.VersionSchema, error)
 github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime
@@ -633,6 +633,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/plugin
 	TargetNone
 	ValidatePluginJSON	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, r io.Reader) error
 	WithPartialRoutes	func(report func(github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestRouteProblem)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
+	WithScriptWarnings	func(check func(github.com/grafana/grafana-plugin-sdk-go/v3/app.KindHooks) []error, report func(error)) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
+	WithStrictScripts	func(check func(github.com/grafana/grafana-plugin-sdk-go/v3/app.KindHooks) []error) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.ManifestLoadOption
 	WithTargets	func(names ...string) github.com/grafana/grafana-plugin-sdk-go/v3/plugin.LaunchOption
 	WritePluginManifest	func(m github.com/grafana/grafana-plugin-sdk-go/v3/app.PluginManifest, w io.Writer) error
 github.com/grafana/grafana-plugin-sdk-go/v3/resource

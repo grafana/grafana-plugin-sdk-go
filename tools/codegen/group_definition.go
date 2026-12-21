@@ -21,6 +21,7 @@ type GroupDefinition interface {
 }
 
 type GroupDefinitionProperties struct {
+	Hooks map[string]sdkapp.KindHooks `json:"-"`
 	// Conversions come from the plugin root, sorted by kind, source and target version.
 	Conversions map[string][]sdkapp.ObjectConversion `json:"-"`
 	// VersionRewrites are manifest-only aliases; no code is generated for them.

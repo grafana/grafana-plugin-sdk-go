@@ -14,6 +14,7 @@ import (
 	sdkapp "github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	sdkplugin "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/spf13/cobra"
 )
 
@@ -139,7 +140,7 @@ func readOpenAPIManifest(raw []byte, group string) (sdkapp.GroupDefinition, stri
 		return sdkapp.GroupDefinition{}, "", fmt.Errorf("read manifest: %w", err)
 	}
 	if header.Kind == "PluginManifest" {
-		manifest, err := sdkplugin.ReadPluginManifest(bytes.NewReader(raw))
+		manifest, err := sdkplugin.ReadPluginManifest(bytes.NewReader(raw), sdkplugin.WithScriptWarnings(manifestcheck.Scripts, nil))
 		if err != nil {
 			return sdkapp.GroupDefinition{}, "", err
 		}

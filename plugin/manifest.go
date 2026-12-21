@@ -18,7 +18,8 @@ import (
 )
 
 // LoadPluginManifest reads a plugin.api.json file. Run does not discover or load files.
-// Loading is strict unless WithPartialRoutes is supplied.
+// To check hook scripts, use WithScriptWarnings or WithStrictScripts.
+// Route validation is strict unless WithPartialRoutes is supplied.
 func LoadPluginManifest(filename string, options ...ManifestLoadOption) (sdkapp.PluginManifest, error) {
 	f, err := os.Open(filename) // #nosec G304 -- the caller selects the manifest.
 	if err != nil {
@@ -36,7 +37,9 @@ func LoadPluginManifest(filename string, options ...ManifestLoadOption) (sdkapp.
 // plugin.api.json. Each group is a versioned GroupDefinition document. Unsupported
 // PluginManifest and GroupDefinition versions are rejected independently.
 // Legacy AppManifests must first be converted with the migration CLI or app-sdk/app/pluginmanifest.
-// WithPartialRoutes permits route-local failures; fatal errors return no manifest.
+// WithPartialRoutes permits route-local failures. WithStrictScripts makes script
+// compilation errors fatal. WithScriptWarnings reports them and retains the rules.
+// By default the loader checks hook structure without linking a script compiler.
 func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkapp.PluginManifest, error) {
 	opts, err := manifestOptions(options)
 	if err != nil {
@@ -64,6 +67,9 @@ func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkapp.Plug
 	}
 	if err == nil {
 		err = manifest.Validate()
+	}
+	if err == nil {
+		err = opts.checkScripts(manifest)
 	}
 	if err != nil {
 		return sdkapp.PluginManifest{}, err

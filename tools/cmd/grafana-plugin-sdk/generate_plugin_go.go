@@ -14,6 +14,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
 // generatePluginManifestGo validates at generation time and reuses the generated API data.
@@ -28,7 +29,7 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, manife
 		if err != nil {
 			return nil, err
 		}
-		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw), plugin.WithStrictScripts(manifestcheck.Scripts))
 		if err != nil {
 			return nil, err
 		}

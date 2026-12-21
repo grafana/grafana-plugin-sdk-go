@@ -715,7 +715,7 @@ func TestConversionDispatch(t *testing.T) {
 	require.Empty(t, fake.requests)
 	for i := range api.Kinds {
 		d := api.Kinds[i]
-		d.Conversions = nil
+		d.Hooks.Conversions = nil
 		api.Kinds[i] = d
 	}
 	out, _, err = s.atVersion(t.Context(), []savedObject{old}, api, "v1", "Widget", "default")

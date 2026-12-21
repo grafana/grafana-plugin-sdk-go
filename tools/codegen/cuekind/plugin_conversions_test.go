@@ -47,15 +47,15 @@ func TestPluginConversions(t *testing.T) {
 	require.Less(t, bytes.Index(raw, []byte(`"versions":`)), bytes.Index(raw, []byte(`"conversions":`)))
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, manifest.APIs[0].Kinds["Widget"].Conversions, 2)
-	rule := manifest.APIs[0].Kinds["Widget"].Conversions[0]
+	require.Len(t, manifest.APIs[0].Kinds["Widget"].Hooks.Conversions, 2)
+	rule := manifest.APIs[0].Kinds["Widget"].Hooks.Conversions[0]
 	require.Contains(t, manifest.APIs[0].Kinds, "Widget")
 	require.Equal(t, "v1", rule.Source)
 	require.Equal(t, "v2", rule.Target)
 	require.Equal(t, "risor", rule.Engine)
 	require.Equal(t, "Rename title", rule.Description)
 	require.Equal(t, "const {title, ...rest} = object.spec;\n{...object, spec: {...rest, displayName: title}}", rule.Script)
-	require.Empty(t, manifest.APIs[1].Kinds["Settings"].Conversions)
+	require.Empty(t, manifest.APIs[1].Kinds["Settings"].Hooks.Conversions)
 	_, err = p.PluginManifestJSON("plugin", false)
 	require.NoError(t, err)
 }
@@ -119,7 +119,7 @@ func TestPluginConversionDefault(t *testing.T) {
 	require.NotContains(t, string(raw), `"script":`)
 	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	rules := m.APIs[0].Kinds["Widget"].Conversions
+	rules := m.APIs[0].Kinds["Widget"].Hooks.Conversions
 	require.Len(t, rules, 2)
 	require.Equal(t, "plugin", rules[0].Engine)
 	require.Empty(t, rules[0].Source)

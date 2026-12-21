@@ -1,6 +1,7 @@
 package devserver
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -8,8 +9,10 @@ import (
 	"net/http"
 	"strings"
 
+	"google.golang.org/grpc"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/admission"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
 
@@ -139,7 +142,7 @@ func (s *Server) handleAdmission(w http.ResponseWriter, r *http.Request) {
 			kind, err = in.build(req)
 			return err
 		},
-		s.admission.AdmissionReview,
+		s.reviewAdmission,
 		func(res *pluginproto.AdmissionReviewResponse, out *callResponse) error {
 			result := admissionResult{Kind: kind, Allowed: res.GetAllowed(), Warnings: res.GetWarnings()}
 			if len(res.GetObjectBytes()) > 0 {
@@ -309,4 +312,39 @@ func (c conversionRequest) build(req *pluginproto.ConvertObjectsRequest) (conver
 	req.SetUid(c.UID)
 	req.SetObjects(objects)
 	return conversionResult{Target: target, Namespace: namespace}, nil
+}
+
+type admissionBackend struct {
+	pluginproto.AdmissionServiceClient
+}
+
+func (b admissionBackend) AdmissionReview(ctx context.Context, req *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
+	return b.AdmissionServiceClient.AdmissionReview(ctx, req)
+}
+
+// Reload local rules with the manifest. Keep the raw RPC tester for plugins
+// without a manifest and for requests outside the declared APIs.
+func (s *Server) reviewAdmission(ctx context.Context, req *pluginproto.AdmissionReviewRequest, opts ...grpc.CallOption) (*pluginproto.AdmissionReviewResponse, error) {
+	m, err := s.readManifest()
+	if err != nil {
+		return nil, err
+	}
+	if m != nil {
+		k := req.GetKind()
+		for _, group := range m.APIs {
+			if group.Group != k.GetGroup() {
+				continue
+			}
+			h := group.Kinds[k.GetKind()].Hooks
+			if h.Mutation == nil && len(h.Validation) == 0 {
+				break
+			}
+			reviewer, err := admission.New(group, admissionBackend{s.admission})
+			if err != nil {
+				return nil, err
+			}
+			return reviewer.AdmissionReview(ctx, req)
+		}
+	}
+	return s.admission.AdmissionReview(ctx, req, opts...)
 }

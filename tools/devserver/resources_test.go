@@ -191,3 +191,14 @@ func TestDefaultsParse(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalAdmissionWithoutBackend(t *testing.T) {
+	hs := newTestServerWith(t, "localhost:1", WithManifestFile(testAppManifest))
+	code, out := post(t, hs.URL+"/api/admission", `{"request":{"operation":"CREATE","object":{"apiVersion":"testapp-app/v1alpha1","kind":"Widget","metadata":{"name":"test"},"spec":{"title":"Hello"}}}}`)
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, "OK", out.Code, out.Message)
+	var result admissionResult
+	require.NoError(t, json.Unmarshal(out.Response, &result))
+	require.True(t, result.Allowed)
+	require.JSONEq(t, `{"apiVersion":"testapp-app/v1alpha1","kind":"Widget","metadata":{"name":"test"},"spec":{"title":"Hello","size":50}}`, string(result.Object))
+}

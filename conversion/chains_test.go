@@ -16,7 +16,7 @@ func chainGroup(t *testing.T, rules ...app.ObjectConversion) app.GroupDefinition
 	t.Helper()
 	g := group(t, "object")
 	d := g.Kinds["Thing"]
-	d.Conversions = rules
+	d.Hooks.Conversions = rules
 	g.Kinds["Thing"] = d
 	for _, version := range []string{"v0", "v1alpha1", "v1beta1", "v1beta2", "v1beta10", "v2alpha1", "v3", "v10", "v11"} {
 		v := g.Versions[0]
@@ -119,12 +119,12 @@ func TestValidateCoverage(t *testing.T) {
 	g.Versions[0].Served = false
 	g.Versions = append(g.Versions, app.ManifestVersion{Name: "v3", Served: true, Kinds: g.Versions[1].Kinds})
 	d := g.Kinds["Thing"]
-	d.Conversions = append(d.Conversions, app.ObjectConversion{Engine: "plugin", Source: "v2", Target: "v3"}, script("v3", "v2", "object"))
+	d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Engine: "plugin", Source: "v2", Target: "v3"}, script("v3", "v2", "object"))
 	g.Kinds["Thing"] = d
 	c, err := New(g, nil)
 	require.NoError(t, err)
 	require.EqualError(t, c.ValidateCoverage(), "missing conversion paths: Thing v2 to v1, Thing v3 to v1")
-	d.Conversions = append(d.Conversions, script("v2", "v1", "object"))
+	d.Hooks.Conversions = append(d.Hooks.Conversions, script("v2", "v1", "object"))
 	g.Kinds["Thing"] = d
 	c, err = New(g, nil)
 	require.NoError(t, err)

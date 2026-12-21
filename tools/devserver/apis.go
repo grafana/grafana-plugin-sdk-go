@@ -23,6 +23,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
@@ -194,7 +195,7 @@ func (s *Server) readManifest() (*sdkapp.PluginManifest, error) {
 		return nil, err
 	}
 	defer f.Close() //nolint:errcheck
-	m, err := plugin.ReadPluginManifest(f, plugin.WithPartialRoutes(func(plugin.ManifestRouteProblem) {}))
+	m, err := plugin.ReadPluginManifest(f, plugin.WithScriptWarnings(manifestcheck.Scripts, nil), plugin.WithPartialRoutes(func(plugin.ManifestRouteProblem) {}))
 	if err != nil {
 		return nil, err
 	}

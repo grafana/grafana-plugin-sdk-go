@@ -122,6 +122,13 @@ func TestManifestRefresh(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filename, raw, 0600)) // #nosec G703 -- filename is inside t.TempDir.
 	require.Contains(t, get(200), `"exists":true`)
+	invalid := strings.Replace(string(raw), "object.spec.size > 0", "bad(", 1)
+	require.NoError(t, os.WriteFile(filename, []byte(invalid), 0600)) // #nosec G703 -- fixture inside t.TempDir.
+	var view manifestView
+	require.NoError(t, json.Unmarshal([]byte(get(200)), &view))
+	require.Len(t, view.ScriptWarnings, 1)
+	require.Contains(t, view.ScriptWarnings[0], "hooks.validation[1].versions.v1alpha1.script")
+	require.NotEmpty(t, view.APIs)
 	require.NoError(t, os.Remove(filename))
 	require.Contains(t, get(200), `"exists":false`)
 }
@@ -130,7 +137,7 @@ func TestManifestAdmissionWildcard(t *testing.T) {
 	api := sdkapp.GroupDefinition{Group: "test-app"}
 	version := sdkapp.ManifestVersion{Name: "v1", Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Widget": {}}}
 	api.Kinds = map[string]sdkapp.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Namespaced: true,
-		Admission: &sdkapp.AdmissionCapabilities{Validation: &sdkapp.ValidationCapability{Operations: []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationAny}}},
+		Hooks: sdkapp.KindHooks{Validation: []sdkapp.AdmissionHook{{Default: &sdkapp.HookHandler{Engine: "plugin"}, Operations: []sdkapp.AdmissionOperation{sdkapp.AdmissionOperationAny}}}},
 	}}
 	api.Versions = []sdkapp.ManifestVersion{version}
 	view, err := describeManifestVersion(api, version, nil)
@@ -176,7 +183,7 @@ func TestManifestSettingsPresetUsesSingleton(t *testing.T) {
 	require.Equal(t, map[string]string{"name": "instance", "namespace": "default"}, object["metadata"])
 }
 
-func TestManifestWithoutServerHasNoTesters(t *testing.T) {
+func TestManifestWithoutServerKeepsLocalAdmission(t *testing.T) {
 	raw, err := os.ReadFile("../../testapp/pkg/plugin.api.json")
 	require.NoError(t, err)
 	var document map[string]any
@@ -187,7 +194,14 @@ func TestManifestWithoutServerHasNoTesters(t *testing.T) {
 		group := api.(map[string]any)["spec"].(map[string]any)
 		kinds, _ := group["kinds"].(map[string]any)
 		for _, entry := range kinds {
-			definition := entry.(map[string]any)
+			definition, _ := entry.(map[string]any)["hooks"].(map[string]any)
+			if definition == nil {
+				continue
+			}
+			delete(definition, "mutation")
+			if v, ok := definition["validation"].([]any); ok {
+				definition["validation"] = v[1:]
+			}
 			rules, _ := definition["conversions"].([]any)
 			local := rules[:0]
 			for _, rule := range rules {
@@ -214,13 +228,20 @@ func TestManifestWithoutServerHasNoTesters(t *testing.T) {
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
 	require.False(t, view.Server)
 	require.NotEmpty(t, view.APIs)
+	local := 0
 	for _, api := range view.APIs {
 		for _, endpoint := range api.Endpoints {
+			if endpoint.Category == "Admission" {
+				require.Equal(t, "admission", endpoint.Tester)
+				local++
+				continue
+			}
 			require.Empty(t, endpoint.Tester)
 			require.Nil(t, endpoint.Request)
 			require.NotEmpty(t, endpoint.Reason)
 		}
 	}
+	require.Equal(t, 2, local)
 }
 
 func TestManifestShowsSkippedRoutes(t *testing.T) {

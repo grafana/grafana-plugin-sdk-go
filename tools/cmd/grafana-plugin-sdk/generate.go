@@ -14,6 +14,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
 const (
@@ -342,7 +343,7 @@ func validateGeneratedPluginManifest(pluginDir string, files codejen.Files) erro
 		if filepath.Clean(file.RelativePath) != filepath.Clean(target) {
 			continue
 		}
-		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(file.Data))
+		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(file.Data), plugin.WithStrictScripts(manifestcheck.Scripts))
 		if err != nil {
 			return err
 		}

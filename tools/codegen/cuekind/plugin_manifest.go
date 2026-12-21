@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
 // PluginConfig returns the process configuration schema for one plugin.
@@ -64,6 +66,19 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 			}
 			if err := app.ValidatePluginID(id); err != nil {
 				return nil, err
+			}
+			for _, api := range apis {
+				props := api.Properties()
+				for name, h := range props.Hooks {
+					if err := errors.Join(manifestcheck.Scripts(h)...); err != nil {
+						return nil, fmt.Errorf("%s/%s: %w", props.FullGroup, name, err)
+					}
+				}
+				for name, rules := range props.Conversions {
+					if err := errors.Join(manifestcheck.Scripts(app.KindHooks{Conversions: rules})...); err != nil {
+						return nil, fmt.Errorf("%s/%s: %w", props.FullGroup, name, err)
+					}
+				}
 			}
 			groups = append(groups, apis...)
 		}
@@ -154,6 +169,9 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 			api.(*codegen.SimpleManifest).Group = api.Properties().FullGroup
 		}
 	}
+	if err := attachHooks(document, apis); err != nil {
+		return cue.Value{}, nil, fmt.Errorf("plugin manifest %q hooks: %w", selector, err)
+	}
 	if err := attachConversions(document, apis); err != nil {
 		return cue.Value{}, nil, fmt.Errorf("plugin manifest %q conversions: %w", selector, err)
 	}
@@ -197,7 +215,7 @@ func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, in
 	if err != nil {
 		return nil, err
 	}
-	if _, err := plugin.ReadPluginManifest(bytes.NewReader(raw)); err != nil {
+	if _, err := plugin.ReadPluginManifest(bytes.NewReader(raw), plugin.WithStrictScripts(manifestcheck.Scripts)); err != nil {
 		return nil, err
 	}
 	return append(raw, '\n'), nil
@@ -220,7 +238,7 @@ func pluginSpecJSON(value cue.Value, apis, access, roles jsontext.Value) (jsonte
 		name := fields.Selector().Unquoted()
 		var raw jsontext.Value
 		switch name {
-		case "config", "conversions":
+		case "config", "conversions", "hooks":
 			// Settings generate Go config. Conversion rules live on the groups.
 			continue
 		case "apis":

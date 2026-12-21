@@ -36,9 +36,6 @@ plugin: {
 		}
 	}
 
-	// Widget uses local scripts for specific version pairs and a plugin fallback.
-	conversions: "testapp-app": Widget: widgetConversions
-
 	// The plugin requires backend callbacks
 	server: true
 

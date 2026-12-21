@@ -349,6 +349,7 @@ export interface ManifestKind {
   fixedNames?: string[];
 }
 export interface ManifestView {
+  scriptWarnings?: string[];
   problems: { group: string; version: string; path: string; method?: string; reason: string }[];
   server: boolean; runnable: { target: string; description: string }[];
   file: string; exists: boolean; id?: string; name?: string; version?: string; document?: unknown;

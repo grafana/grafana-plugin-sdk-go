@@ -679,7 +679,7 @@ func TestQueryEndpointConversion(t *testing.T) {
 }
 
 func TestLegacyConversionDefault(t *testing.T) {
-	data := ManifestData{Group: "example.test", Kinds: map[string]sdkapp.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Namespaced: true, Conversions: []sdkapp.ObjectConversion{{Engine: "plugin"}}}}}
+	data := ManifestData{Group: "example.test", Kinds: map[string]sdkapp.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Namespaced: true, Hooks: sdkapp.KindHooks{Conversions: []sdkapp.ObjectConversion{{Engine: "plugin"}}}}}}
 	for _, v := range []string{"v1", "v2"} {
 		data.Versions = append(data.Versions, sdkapp.ManifestVersion{Name: v, Served: true, Kinds: map[string]sdkapp.ManifestVersionKind{"Thing": {}}})
 	}
@@ -695,7 +695,7 @@ func TestLegacyConversionDefault(t *testing.T) {
 	_, err = spec.ToManifestData()
 	require.ErrorContains(t, err, "does not match")
 	d := data.Kinds["Thing"]
-	d.Conversions = []sdkapp.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: "object"}}
+	d.Hooks.Conversions = []sdkapp.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: "object"}}
 	data.Kinds["Thing"] = d
 	_, err = SpecFromManifestData(data)
 	require.ErrorContains(t, err, "cannot represent")
