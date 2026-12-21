@@ -358,13 +358,11 @@ func settingsCUE(id string, backend bool) string {
 	routes: {
 		"/resources": "*": {
 			operationId: "resourcesGet"
-			responseMetadata: typeMeta: false
 			request: {}
 			response: {[string]: _}
 		}
 		"/resources/{path:*}": "*": {
 			operationId: "resourcesGetPath"
-			responseMetadata: typeMeta: false
 			request: {}
 			response: {[string]: _}
 		}

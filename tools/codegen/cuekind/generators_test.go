@@ -355,11 +355,7 @@ func TestManifestGoGenerator(t *testing.T) {
 		}).Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
-		// 18 -> prior 15 (manifest, reconcile/search/foobar routes + v1–v3 clients + v3 route client) + v4 resource client (1)
-		// + empty response route body and object (2)
-		// + path parameter route body and object (2)
-		// + query parameter route params types and object (2)
-		require.Len(t, files, 22, "should be 22 files generated, got %d", len(files))
+		require.Len(t, files, 16)
 		// Check content against the golden files
 		for _, file := range files {
 			compareToGolden(t, codejen.Files{file}, "go/groupbygroup")
@@ -454,4 +450,61 @@ func testingCue(t *testing.T) *Cue {
 	root, err := LoadCue(os.DirFS("./testing"))
 	require.NoError(t, err)
 	return root
+}
+
+func TestGoServerOverrides(t *testing.T) {
+	p := pluginParser(t, `plugin: apis: "example.ext.grafana.app": versions: {
+		v1: {
+			codegen: goServer: true
+			routes: namespaced: "/files/{file-id}": GET: {
+				operationId: "getFile"
+				request: parameters: [
+					{name: "limit", in: "query", schema: int, required: true},
+					{name: "tags", in: "query", schema: [...string]},
+				]
+				response: {title: string}
+			}
+			openapi: paths: "/other": get: {operationId: "getOther", responses: "200": description: "ok"}
+		}
+		v2: {codegen: goServer: false, routes: cluster: "/two": GET: {operationId:"getTwo", response: {}}}
+		v3: routes: cluster: "/three": GET: {operationId:"getThree", response: {}}
+		v4: {served: false, routes: cluster: "/four": GET: {operationId:"getFour", response: {}}}
+	}`)
+	apis, err := p.ParseTypes()
+	require.NoError(t, err)
+	gen := jennies.ServerJenny{}
+	files, err := gen.Generate(apis[0])
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	require.Equal(t, "example/v1/server_gen.go", files[0].RelativePath)
+	src := string(files[0].Data)
+	require.Contains(t, src, "GetFile(context.Context, string, GetFileRequest)")
+	require.Contains(t, src, `req.Path.Fileid = r.PathValue("p3")`)
+	require.Contains(t, src, "missing query parameter limit")
+	require.NotContains(t, src, "GetOther")
+	gen.Enabled = true
+	files, err = gen.Generate(apis[0])
+	require.NoError(t, err)
+	require.Len(t, files, 2)
+	require.Equal(t, "example/v3/server_gen.go", files[1].RelativePath)
+}
+
+func TestRouteMetadataOptIn(t *testing.T) {
+	p := pluginParser(t, `plugin: apis: "example.ext.grafana.app": versions: v1: routes: cluster: {
+		"/plain": GET: {operationId: "plain", response: {value:string}}
+		"/typed": GET: {operationId: "typed", response: {value:string}, responseMetadata: typeMeta: true}
+		"/list": GET: {operationId: "listValues", response: {items:[...string]}, responseMetadata: listMeta: true}
+	}`)
+	apis, err := p.ParseTypes()
+	require.NoError(t, err)
+	version := apis[0].Versions["v1"]
+	require.False(t, version.Routes.Cluster["/plain"]["GET"].ResponseMetadata.TypeMeta)
+	require.True(t, version.Routes.Cluster["/typed"]["GET"].ResponseMetadata.TypeMeta)
+	require.True(t, version.Routes.Cluster["/list"]["GET"].ResponseMetadata.TypeMeta)
+	group, err := roundTripGroup(apis[0], true)
+	require.NoError(t, err)
+	paths := group.Versions[0].OpenAPI.Paths
+	require.NotContains(t, paths["/plain"].Get.Responses.Default.Content["application/json"].Schema.Properties, "apiVersion")
+	require.Contains(t, paths["/typed"].Get.Responses.Default.Content["application/json"].Schema.Properties, "kind")
+	require.Contains(t, paths["/list"].Get.Responses.Default.Content["application/json"].Schema.Properties, "metadata")
 }

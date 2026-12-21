@@ -44,6 +44,8 @@ _kubeObjectMetadata: {
 	goEnabled: bool | *true
 	// Generate TypeScript resource types. RTK clients are enabled independently per version.
 	tsEnabled: bool | *false
+	// Generate HTTP bindings for CUE routes alongside the Go clients.
+	goServerEnabled: bool | *false
 	// Module name found in go.mod.
 	// If absent it will be inferred from ./go.mod.
 	goModule: string | *""
@@ -145,9 +147,10 @@ SchemaWithOperatorState: Schema & {
 }
 #CustomRouteResponse: _
 #CustomRouteResponseMetadata: {
-	typeMeta:   bool | *true
+	typeMeta:   bool | *(listMeta || objectMeta)
 	listMeta:   bool | *false
 	objectMeta: bool | *false
+	if listMeta {objectMeta: false}
 }
 #CustomRoute: {
 	// operationId identifies the route. It is the operationId of the generated OpenAPI operation,
@@ -164,8 +167,7 @@ SchemaWithOperatorState: Schema & {
 	// a response, and the generated client returns the kind's Go type instead of a generated one. A
 	// route that declares it does not declare a response.
 	responseKind?: =~"^[A-Za-z][A-Za-z0-9]*$"
-	// responseMetadata allows codegen to include kubernetes metadata in the generated response object.
-	// It is also copied into the APIDefinition responseMetadata for use in kube-OpenAPI generation.
+	// Ordinary JSON responses have no resource metadata. Object and list metadata imply typeMeta.
 	responseMetadata: #CustomRouteResponseMetadata
 	// extensions are all openAPI extensions that you wish to apply to this route.
 	extensions: {
@@ -506,6 +508,8 @@ Version: S={
 	codegen: {
 		// Override the default set by config.codegen.rtkGenPath for this version.
 		rtk?: bool
+		// Override config.codegen.goServerEnabled for this version.
+		goServer?: bool
 		// ts is the section for TypeScript codegen
 		ts: {
 			rtk?: _|_

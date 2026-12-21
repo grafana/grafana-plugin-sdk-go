@@ -20,16 +20,11 @@ import (
 )
 
 type CustomRouteGoTypesJenny struct {
-
 	// AnyAsInterface determines whether to use `interface{}` instead of `any` in generated go code.
 	// If true, `interface{}` will be used instead of `any`.
 	AnyAsInterface bool
 
-	// OpenAPINamer will be called on each generated type's name to create an OpenAPIModelName() function
-	// for the type to implement k8s.io/kube-openapi/pkg/util/OpenAPIModelNamer.
-	// If nil, types will not implement OpenAPIModelNamer, which will cause problems with
-	// apiservers if using the default apiserver.AppInstaller.
-	// gvk.Kind may be empty when called if the custom route is a resource route without a kind.
+	// OpenAPINamer names health details and responses with explicit metadata.
 	OpenAPINamer       func(OpenAPINamerInfo) string
 	SkipImportsProcess bool
 }
@@ -146,7 +141,7 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 			PackageName: packageName,
 			Name:        "Params",
 			NamePrefix:  requestTypeName,
-		}, 0, openAPINamer)
+		}, 0, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -159,31 +154,6 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 			RelativePath: fmt.Sprintf(path.Join(basePath, "%s%s_request_params_types_gen.go"), filenamePrefix, strings.ToLower(customRoute.OperationID)),
 			From:         []codejen.NamedJenny{c},
 		})
-
-		wrapperTypeName := fmt.Sprintf("%sObject", requestParamsTypeName)
-		wrapperOpenAPIName := ""
-		if openAPINamer != nil {
-			wrapperOpenAPIName = openAPINamer(wrapperTypeName)
-		}
-		requestQueryObjectType := bytes.Buffer{}
-		err = templates.WriteRuntimeObjectWrapper(templates.RuntimeObjectWrapperMetadata{
-			PackageName:      packageName,
-			WrapperTypeName:  wrapperTypeName,
-			TypeName:         requestParamsTypeName,
-			OpenAPIModelName: wrapperOpenAPIName,
-		}, &requestQueryObjectType)
-		if err != nil {
-			return nil, err
-		}
-		formattedQueryObjectType, err := c.formatGoBytes(requestQueryObjectType.Bytes())
-		if err != nil {
-			return nil, fmt.Errorf("failed to format custom route request params object: %w", err)
-		}
-		files = append(files, codejen.File{
-			Data:         formattedQueryObjectType,
-			RelativePath: fmt.Sprintf(path.Join(basePath, "%s%s_request_params_object_gen.go"), filenamePrefix, strings.ToLower(customRoute.OperationID)),
-			From:         []codejen.NamedJenny{c},
-		})
 	}
 
 	// Request Body
@@ -192,7 +162,7 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 			PackageName: packageName,
 			Name:        "Body",
 			NamePrefix:  requestTypeName,
-		}, 0, openAPINamer)
+		}, 0, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -206,19 +176,18 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 }
 
 func (c *CustomRouteGoTypesJenny) generateResponseTypes(customRoute codegen.CustomRoute, typeName, packageName, filenamePrefix, fileBasePath string, openAPINamer func(string) string) (codejen.Files, error) {
-	if !customRoute.ResponseMetadata.TypeMeta && (customRoute.ResponseMetadata.ListMeta || customRoute.ResponseMetadata.ObjectMeta) {
-		return nil, errors.New("TypeMeta must be true if ObjectMeta or ListMeta is true")
-	}
 	files := make(codejen.Files, 0, 1)
 	bodyName := typeName + "Body"
 	goGenTypeName := "Response"
-	if customRoute.ResponseMetadata.ListMeta || customRoute.ResponseMetadata.TypeMeta || customRoute.ResponseMetadata.ObjectMeta {
+	if customRoute.ResponseMetadata.TypeMeta {
 		goGenTypeName = "Body"
+	} else {
+		openAPINamer = nil
 	}
 	responseTypes, err := GoTypesFromCUE(customRoute.Response, CUEGoConfig{
 		PackageName:    packageName,
 		Name:           goGenTypeName,
-		NamePrefix:     toExportedFieldName(typeName), // TODO: not sure if we want this set
+		NamePrefix:     toExportedFieldName(typeName),
 		AnyAsInterface: c.AnyAsInterface,
 	}, 0, openAPINamer)
 	if err != nil {

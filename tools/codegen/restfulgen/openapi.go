@@ -10,12 +10,15 @@ import (
 	"github.com/emicklei/go-restful/v3"
 	"github.com/getkin/kin-openapi/openapi2"
 	"github.com/getkin/kin-openapi/openapi2conv"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 // OpenAPI describes the same services that the plugin registers with its container.
 func OpenAPI(group, version string, services ...*restful.WebService) ([]byte, error) {
 	prefix := "/apis/" + group + "/" + version + "/"
 	seen := make(map[string]bool)
+	byID := make(map[string]restful.Route)
 	for _, service := range services {
 		if service == nil {
 			return nil, fmt.Errorf("nil WebService for %s/%s", group, version)
@@ -29,6 +32,10 @@ func OpenAPI(group, version string, services ...*restful.WebService) ([]byte, er
 				return nil, fmt.Errorf("duplicate route %s", key)
 			}
 			seen[key] = true
+			if _, exists := byID[route.Operation]; exists {
+				return nil, fmt.Errorf("duplicate operationId %q on %s", route.Operation, key)
+			}
+			byID[route.Operation] = route
 		}
 	}
 	if len(seen) == 0 {
@@ -51,6 +58,34 @@ func OpenAPI(group, version string, services ...*restful.WebService) ([]byte, er
 	result, err := openapi2conv.ToV3(&doc)
 	if err != nil {
 		return nil, err
+	}
+	// go-restful-openapi exports AddExtension values but only reads tags from
+	// Metadata. Copy the SDK's operation metadata without modifying live services.
+	for _, path := range result.Paths.Map() {
+		for method, op := range path.Operations() {
+			route, ok := byID[op.OperationID]
+			if !ok || route.Method != method {
+				return nil, fmt.Errorf("unexpected exported operation %q", op.OperationID)
+			}
+			delete(byID, op.OperationID)
+			for _, key := range []string{
+				routes.ExtensionAuthzResource, routes.ExtensionAuthzSubresource, routes.ExtensionAuthzVerb,
+				routes.ExtensionLongRunning, routes.ExtensionAllowMissingParent,
+			} {
+				if value, ok := route.Metadata[key]; ok {
+					if _, exists := op.Extensions[key]; exists {
+						return nil, fmt.Errorf("%s declares %s through both Metadata and AddExtension", op.OperationID, key)
+					}
+					if op.Extensions == nil {
+						op.Extensions = make(map[string]any)
+					}
+					op.Extensions[key] = value
+				}
+			}
+		}
+	}
+	for id := range byID {
+		return nil, fmt.Errorf("go-restful did not export operation %q", id)
 	}
 	return json.Marshal(result, jsonv1.DefaultOptionsV1())
 }

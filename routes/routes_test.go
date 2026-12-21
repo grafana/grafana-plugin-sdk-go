@@ -643,6 +643,17 @@ func TestParseUsesKindResourceNotPlural(t *testing.T) {
 
 // A host reads any value but a boolean as false, so an operation declaring
 // another one would be served without what it asked for, and is not served.
+func TestInvalidAllowMissingParent(t *testing.T) {
+	op := &spec3.Operation{}
+	op.AddExtension(ExtensionAllowMissingParent, "true")
+	parsed, problems := parseTestVersion(testVersion(map[string]spec3.PathProps{
+		"/namespaces/{namespace}/things/{name}/preview": {Get: op},
+	}), testDefinitions(), Options{})
+	require.Empty(t, parsed)
+	require.Contains(t, reasons(problems), "GET /namespaces/{namespace}/things/{name}/preview")
+	require.ErrorContains(t, problems[0], "x-grafana-allow-missing-parent must be a boolean")
+}
+
 func TestParseLongRunning(t *testing.T) {
 	op := func(value any) *spec3.Operation {
 		o := &spec3.Operation{}

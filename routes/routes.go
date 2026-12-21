@@ -277,7 +277,7 @@ func operationChecks(props *spec3.PathProps, drop func(method, reason string)) m
 	for _, method := range slices.Sorted(maps.Keys(ops)) {
 		check, declared, err := authzCheck(method, ops[method])
 		_, _, proxyErr := ProxyTargetFromOperation(ops[method])
-		err = errors.Join(err, proxyErr, longRunningCheck(ops[method]))
+		err = errors.Join(err, proxyErr, booleanExtension(ops[method], ExtensionLongRunning), booleanExtension(ops[method], ExtensionAllowMissingParent))
 		if err != nil {
 			drop(method, err.Error())
 			*props = withoutMethods(*props, []string{method}, func(string) {})
@@ -340,15 +340,13 @@ func authzCheck(method string, op *spec3.Operation) (authlib.CheckRequest, bool,
 	return authlib.CheckRequest{Verb: verb, Resource: resource, Subresource: subresource}, true, nil
 }
 
-// longRunningCheck reports an ExtensionLongRunning that is not a boolean. A host reads any other
-// value as false, so a route declared with "true" would be cut off by the request timeout.
-func longRunningCheck(op *spec3.Operation) error {
-	value, ok := op.Extensions[ExtensionLongRunning]
+func booleanExtension(op *spec3.Operation, key string) error {
+	value, ok := op.Extensions[key]
 	if !ok {
 		return nil
 	}
 	if _, ok := value.(bool); !ok {
-		return fmt.Errorf("%s must be a boolean, not %#v", ExtensionLongRunning, value)
+		return fmt.Errorf("%s must be a boolean, not %#v", key, value)
 	}
 	return nil
 }

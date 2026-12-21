@@ -163,6 +163,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 		apiFiles, err := cuekind.ManifestGoGenerator(cuekind.ManifestGoGeneratorConfig{
 			Package:            manifestPath,
 			UniqueNames:        len(apis) > 1,
+			GoServerEnabled:    cfg.Codegen.GoServerEnabled,
 			IncludeSchemas:     cfg.Definitions.ManifestSchemas,
 			ProjectRepo:        goModule,
 			GoGenPath:          goModGenPath,

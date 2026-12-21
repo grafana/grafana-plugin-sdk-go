@@ -23,11 +23,6 @@ func NewGetTestKindSearchResultRequestParams() *GetTestKindSearchResultRequestPa
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GetTestKindSearchResultRequestParams.
-func (GetTestKindSearchResultRequestParams) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.testapp.v3.GetTestKindSearchResultRequestParams"
-}
-
 func (p GetTestKindSearchResultRequestParams) queryValues() (url.Values, error) {
 	values := url.Values{}
 	if !utf8.ValidString(p.Q) {
