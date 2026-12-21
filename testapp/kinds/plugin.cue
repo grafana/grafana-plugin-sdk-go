@@ -14,24 +14,47 @@ plugin: {
 	// declare each API group+version
 	apis: {
 		// app/instance
-		"testapp-app": versions: {
-			v1: {
-				preferred: true
-				kinds: [settingsv1, widgetv1]
+		"testapp-app": {
+			preferredVersion: "v1"
+			versions: {v1: {}, v1alpha1: {}}
+			kinds: {
+				Settings: {
+					pluralName: "Settings"
+					resource:   "app"
+					versions: v1: settingsv1
+				}
+				Widget: {
+					capabilities: {
+						ui: {icon: "apps", label: "widget", labelPlural: "widgets"}
+						embed: reembedVersion: 1
+					}
+					versions: {
+						v1:       widgetv1
+						v1alpha1: widgetv1alpha1
+					}
+				}
+
+				// Presets are shared across namespaces. Users can get and list them.
+				WidgetPreset: {
+					clusterScoped: userReadable: true
+					versions: v1: widgetPresetv1
+				}
 			}
-			v1alpha1: {kinds: [widgetv1alpha1]}
 		}
 
 		// arbitrary group
-		"testapp.ext.grafana.app": {
+		"testapp.ext.grafana.app": versions: {
 			v1alpha1: testappRoutes & {importOpenAPIFile: "v1alpha1.openapi.json"}
 			v0alpha1: {rewrite: v1alpha1}
 		}
 
 		// Datasource (without routes or proxy)
 		"testapp-app.datasource.grafana.app": {
-			v0alpha1: {
-				kinds: [datasourcev1]
+			versions: v0alpha1: {}
+			kinds: DataSource: {
+				pluralName: "DataSources"
+				resource:   "datasources"
+				versions: v0alpha1: datasourcev1
 			}
 		}
 	}

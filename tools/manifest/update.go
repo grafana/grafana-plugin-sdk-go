@@ -148,15 +148,19 @@ func readPluginPolicy(spec map[string]jsontext.Value) (sdkapp.PluginRoles, sdkap
 // apiDefinitionGroup reads the group from a native definition or legacy AppManifest.
 func apiDefinitionGroup(raw []byte) (string, error) {
 	var m struct {
-		Kind string `json:"kind"`
-		Spec struct {
+		Group string `json:"group"`
+		Kind  string `json:"kind"`
+		Spec  struct {
 			Group string `json:"group"`
 		} `json:"spec"`
 	}
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return "", fmt.Errorf("read API definition: %w", err)
 	}
-	if (m.Kind != "AppManifest" && m.Kind != "GroupDefinition") || m.Spec.Group == "" {
+	if m.Kind == "" && m.Group != "" {
+		return m.Group, nil
+	}
+	if m.Kind != "AppManifest" || m.Spec.Group == "" {
 		return "", fmt.Errorf("expected an AppManifest with spec.group, got kind %q", m.Kind)
 	}
 	return m.Spec.Group, nil

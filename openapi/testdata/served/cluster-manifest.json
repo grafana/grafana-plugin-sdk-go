@@ -9,14 +9,16 @@
     "versions": [
       {
         "name": "v2alpha1",
-        "served": true,
-        "kinds": [
-          {
-            "kind": "Example",
-            "plural": "Examples",
-            "resource": "examples",
-            "namespaced": false,
-            "userReadable": false,
+        "served": true
+      }
+    ],
+    "preferredVersion": "v2alpha1",
+    "kinds": {
+      "Example": {
+        "plural": "Examples",
+        "resource": "examples",
+        "versions": {
+          "v2alpha1": {
             "schemas": {
               "Example": {
                 "type": "object",
@@ -35,15 +37,18 @@
                   }
                 }
               }
-            },
-            "conversion": false,
-            "search": {
-              "hybrid": true
             }
           }
-        ]
+        },
+        "capabilities": {
+          "search": {
+            "hybrid": true
+          }
+        },
+        "clusterScoped": {
+          "userReadable": false
+        }
       }
-    ],
-    "preferredVersion": "v2alpha1"
+    }
   }
 }

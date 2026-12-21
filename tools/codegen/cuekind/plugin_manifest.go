@@ -13,6 +13,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
+	groupv1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/app"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
@@ -81,7 +83,7 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 	}}
 }
 
-// PluginManifestJSON generates a versioned PluginManifest containing versioned GroupDefinition documents.
+// PluginManifestJSON generates a versioned PluginManifest with inline API groups.
 func (p *Parser) PluginManifestJSON(selector string, includeSchemas bool) ([]byte, error) {
 	document, apis, err := p.parsePluginManifest(selector)
 	if err != nil {
@@ -123,28 +125,17 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 				return cue.Value{}, nil, fmt.Errorf("API %q: move %s to the plugin root", group, field)
 			}
 		}
-		// A group can contain versions directly, or an API declaration with
-		// versions and group-level options such as embed and preferredVersion.
 		versions := value.LookupPath(cue.MakePath(cue.Str("versions")))
-		expanded := versions.Exists()
-		if !expanded {
-			versions = value
+		if versions.Kind() != cue.StructKind {
+			return cue.Value{}, nil, fmt.Errorf("API %q requires a versions map", group)
 		}
-		concrete, rewrites, err := splitVersionRewrites(versions, expanded)
+		concrete, rewrites, err := splitVersionRewrites(versions)
 		if err != nil {
 			return cue.Value{}, nil, fmt.Errorf("plugin manifest %q API %q: %w", selector, group, err)
 		}
-		if expanded {
-			value, err = replaceField(value, "versions", concrete)
-			if err != nil {
-				return cue.Value{}, nil, err
-			}
-		} else {
-			kinds := value.LookupPath(cue.MakePath(cue.Str("kinds")))
-			value = value.Context().CompileString("{}").FillPath(cue.MakePath(cue.Str("versions")), concrete)
-			if kinds.Exists() {
-				value = value.FillPath(cue.MakePath(cue.Str("kinds")), kinds)
-			}
+		value, err = replaceVersions(value, concrete)
+		if err != nil {
+			return cue.Value{}, nil, err
 		}
 		if !value.LookupPath(cue.MakePath(cue.Str("appName"))).Exists() {
 			name := strings.TrimSuffix(group, ".ext.grafana.app")
@@ -175,22 +166,25 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 }
 
 func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, includeSchemas bool) ([]byte, error) {
-	apiDocuments := make([]jsontext.Value, 0, len(apis))
+	groups := make([]app.GroupDefinition, 0, len(apis))
+	specs := make([]groupv1.Spec, 0, len(apis))
 	for _, api := range apis {
-		// The full group is the identity, even when app names are shared.
-		files, err := ManifestGenerator(ManifestGeneratorConfig{
-			Extension: "json", FileName: api.Properties().FullGroup + ".json", IncludeSchemas: includeSchemas,
-		}).Generate(api)
+		group, err := jennies.BuildGroupDefinition(api, includeSchemas)
 		if err != nil {
 			return nil, err
 		}
-		apiDocuments = append(apiDocuments, jsontext.Value(files[0].Data))
+		spec, err := groupv1.SpecFromGroupDefinition(*group)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, *group)
+		specs = append(specs, *spec)
 	}
-	apisJSON, err := json.Marshal(apiDocuments)
+	apisJSON, err := jsonEncoder(specs)
 	if err != nil {
 		return nil, err
 	}
-	roles, err := resolvePluginRoles(document, apiDocuments)
+	roles, err := resolvePluginRoles(document, groups)
 	if err != nil {
 		return nil, err
 	}

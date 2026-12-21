@@ -97,7 +97,7 @@ func TestUpdateReplacesTheSameGroupAndKeepsTheRest(t *testing.T) {
 	require.Equal(t, []sdkapp.Runnable{{Target: "sync", Description: "Sync"}}, m.Runnables)
 	require.Contains(t, string(updated), "9007199254740993")
 	require.NotContains(t, string(updated), `"kind": "AppManifest"`)
-	require.Contains(t, string(updated), `"kind": "GroupDefinition"`)
+	require.NotContains(t, string(updated), `"kind": "GroupDefinition"`)
 
 	// Nothing changed: the file is not rewritten.
 	info, err := os.Stat(path)

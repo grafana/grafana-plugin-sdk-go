@@ -35,7 +35,7 @@ func TestRouteSchemaSet(t *testing.T) {
 	t.Run("version route schemas collide with kind route schemas", func(t *testing.T) {
 		set := newRouteSchemaSet()
 		require.NoError(t, set.add("kind Foo", "Message", str))
-		version := sdkapp.ManifestVersion{Name: "v1"}
+		version := sdkapp.VersionDefinition{Name: "v1"}
 		scoped := codegen.ScopedRoutes{Schemas: map[string]spec.Schema{"Message": num}}
 		err := buildVersionOpenAPI(&version, nil, scoped, set)
 		require.Error(t, err)

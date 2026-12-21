@@ -64,14 +64,10 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: validation: [{
     operations: ["CREATE"]
     default: {engine: "risor", script: "true"}
 }]`
-	short := conversionPlugin + admission
-	expanded := strings.Replace(short, group+": {", group+": versions: {", 1)
-	want, err := pluginParser(t, short).PluginManifestJSON("plugin", true)
-	require.NoError(t, err)
-	got, err := pluginParser(t, expanded).PluginManifestJSON("plugin", true)
-	require.NoError(t, err)
-	require.JSONEq(t, string(want), string(got))
-
+	expanded := conversionPlugin + admission
+	short := strings.Replace(expanded, group+": versions: {", group+": {", 1)
+	_, err := pluginParser(t, short).PluginManifestJSON("plugin", true)
+	require.ErrorContains(t, err, "versions")
 	_, err = pluginParser(t, strings.Replace(expanded, "hooks: validation:", "hooks: validaton:", 1)).PluginManifestJSON("plugin", true)
 	require.ErrorContains(t, err, "validaton")
 }

@@ -51,7 +51,7 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 		}
 	}
 	var defs map[string]sdkapp.KindDefinition
-	var version *sdkapp.ManifestVersion
+	var version *sdkapp.VersionDefinition
 	for _, api := range m.APIs {
 		if api.Group != legacy.ID {
 			continue
@@ -69,7 +69,7 @@ func ValidatePluginJSON(m sdkapp.PluginManifest, r io.Reader) error {
 		return errors.Join(append(errs, errors.New("plugin.json settings API requires a served v0alpha1 version in the plugin-ID group"))...)
 	}
 	kind := defs["Settings"]
-	if _, ok := version.Kinds["Settings"]; !ok || kind.Resource != "app" || !kind.Namespaced || !kind.HasFixedName("instance") {
+	if _, ok := kind.Versions[version.Name]; !ok || kind.Resource != "app" || kind.ClusterScoped != nil || !kind.HasFixedName("instance") {
 		errs = append(errs, errors.New("plugin.json settings API requires namespaced app/Settings with fixed name instance"))
 	}
 	expectedPaths, err := legacyAppRoutes(legacy, nil)

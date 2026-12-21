@@ -17,128 +17,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-func TestProcessKindVersion_Search(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		search   codegen.KindSearch
-		expected *sdkapp.ManifestVersionKindSearch
-	}{{
-		// Only a choice that differs from its default is written to the manifest,
-		// so all three at their defaults produce nothing at all.
-		name:     "defaults",
-		search:   codegen.KindSearch{Endpoint: true, Trash: true, Hybrid: false},
-		expected: nil,
-	}, {
-		name:     "search opt-out",
-		search:   codegen.KindSearch{Endpoint: false, Trash: true},
-		expected: &sdkapp.ManifestVersionKindSearch{Endpoint: new(false)},
-	}, {
-		name:     "trash opt-out",
-		search:   codegen.KindSearch{Endpoint: true, Trash: false},
-		expected: &sdkapp.ManifestVersionKindSearch{Trash: new(false)},
-	}, {
-		name:     "both opt-out",
-		search:   codegen.KindSearch{Endpoint: false, Trash: false},
-		expected: &sdkapp.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)},
-	}, {
-		// Hybrid defaults off, so unlike the other two it is written when true.
-		name:     "hybrid opt-in",
-		search:   codegen.KindSearch{Endpoint: true, Trash: true, Hybrid: true},
-		expected: &sdkapp.ManifestVersionKindSearch{Hybrid: new(true)},
-	}, {
-		name:     "hybrid opt-in with trash opt-out",
-		search:   codegen.KindSearch{Endpoint: true, Trash: false, Hybrid: true},
-		expected: &sdkapp.ManifestVersionKindSearch{Trash: new(false), Hybrid: new(true)},
-	}, {
-		// Global defaults off, so it is written only when true.
-		name:     "global opt-in",
-		search:   codegen.KindSearch{Endpoint: true, Trash: true, Global: true},
-		expected: &sdkapp.ManifestVersionKindSearch{Global: new(true)},
-	}} {
-		t.Run(tc.name, func(t *testing.T) {
-			mver, err := processKindVersion(codegen.VersionedKind{
-				Kind:         "Foo",
-				PluralName:   "Foos",
-				Scope:        "Namespaced",
-				FolderScoped: true,
-				Search:       tc.search,
-			}, "v1", false)
-			require.NoError(t, err)
-			assert.Equal(t, tc.expected, mver.Search)
-		})
-	}
-}
-
-func TestProcessKindVersion_Extensions(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		extensions *codegen.KindExtensions
-		expected   *sdkapp.ManifestVersionKindExtensions
-	}{
-		{name: "unset"},
-		{name: "empty", extensions: &codegen.KindExtensions{}},
-		{
-			name:       "provisioning enabled",
-			extensions: &codegen.KindExtensions{Provisioning: &codegen.KindProvisioning{Enabled: true}},
-		},
-		{
-			name:       "provisioning disabled",
-			extensions: &codegen.KindExtensions{Provisioning: &codegen.KindProvisioning{}},
-			expected: &sdkapp.ManifestVersionKindExtensions{
-				Provisioning: &sdkapp.ManifestVersionKindProvisioning{Enabled: new(false)},
-			},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			mver, err := processKindVersion(codegen.VersionedKind{
-				Kind:         "Foo",
-				PluralName:   "Foos",
-				Scope:        "Namespaced",
-				FolderScoped: true,
-				Extensions:   tc.extensions,
-			}, "v1", false)
-			require.NoError(t, err)
-			assert.Equal(t, tc.expected, mver.Extensions)
-		})
-	}
-}
-
-func TestProcessKindVersion_UI(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		ui       *codegen.KindUI
-		expected *sdkapp.ManifestVersionKindUI
-	}{
-		{name: "unset"},
-		{name: "empty", ui: &codegen.KindUI{}},
-		{
-			name: "set",
-			ui: &codegen.KindUI{
-				Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
-			},
-			expected: &sdkapp.ManifestVersionKindUI{
-				Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
-			},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			mver, err := processKindVersion(codegen.VersionedKind{
-				Kind:         "Foo",
-				PluralName:   "Foos",
-				Scope:        "Namespaced",
-				FolderScoped: true,
-				Extensions:   &codegen.KindExtensions{UI: tc.ui},
-			}, "v1", false)
-			require.NoError(t, err)
-			var ui *sdkapp.ManifestVersionKindUI
-			if mver.Extensions != nil {
-				ui = mver.Extensions.UI
-			}
-			assert.Equal(t, tc.expected, ui)
-		})
-	}
-}
-
 func TestProcessKindVersion_Embed(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -166,7 +44,6 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 			mver, err := processKindVersion(codegen.VersionedKind{
 				Kind:         "Foo",
 				PluralName:   "Foos",
-				Scope:        "Namespaced",
 				FolderScoped: true,
 				Embed:        tc.embed,
 			}, "v1", false)
@@ -184,7 +61,6 @@ func TestProcessKindVersion_IndependentSearchAndEmbedFields(t *testing.T) {
 	mver, err := processKindVersion(codegen.VersionedKind{
 		Kind:         "Foo",
 		PluralName:   "Foos",
-		Scope:        "Namespaced",
 		FolderScoped: true,
 		Schema:       schema,
 		SearchFields: []codegen.SearchField{
@@ -212,12 +88,12 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 	ctx := cuecontext.New()
 	for _, tt := range []struct {
 		name    string
-		embed   map[string]codegen.ResourceEmbed
+		embed   map[string]sdkapp.KindCapabilities
 		wantErr string
 	}{
 		{
 			name:  "one revision for different versioned fields",
-			embed: map[string]codegen.ResourceEmbed{"foos": {ReembedVersion: 3}},
+			embed: map[string]sdkapp.KindCapabilities{"Foo": {Embed: &sdkapp.ManifestResourceEmbed{ReembedVersion: 3}}},
 		},
 		{
 			name:    "versioned fields require a resource revision",
@@ -226,17 +102,16 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := &codegen.SimpleManifest{
-				AppName:   "test",
-				FullGroup: "test.grafana.app",
-				Embed:     tt.embed,
-				Hooks:     map[string]sdkapp.KindHooks{"Foo": {Conversions: []sdkapp.ObjectConversion{{Engine: "plugin"}}}},
+				AppName:      "test",
+				FullGroup:    "test.grafana.app",
+				Capabilities: tt.embed,
+				Hooks:        map[string]sdkapp.KindHooks{"Foo": {Conversions: []sdkapp.ObjectConversion{{Engine: "plugin"}}}},
 				AllVersions: map[string]*codegen.SimpleVersion{
 					"v1": {
 						VersionProperties: codegen.VersionProperties{Name: "v1"},
 						AllKinds: []codegen.VersionedKind{{
 							Kind:       "Foo",
 							PluralName: "Foos",
-							Scope:      "Namespaced",
 							Schema:     ctx.CompileString(`spec: { title: string }`),
 							Embed: &codegen.KindEmbed{
 								Fields: []codegen.EmbedField{{Name: "title", Path: "spec.title"}},
@@ -248,7 +123,6 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 						AllKinds: []codegen.VersionedKind{{
 							Kind:       "Foo",
 							PluralName: "Foos",
-							Scope:      "Namespaced",
 							Schema:     ctx.CompileString(`spec: { displayName: string }`),
 							Embed: &codegen.KindEmbed{
 								Fields: []codegen.EmbedField{{Name: "title", Path: "spec.displayName"}},
@@ -258,20 +132,20 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 				},
 			}
 
-			got, err := buildManifestData(manifest, false)
+			got, err := BuildGroupDefinition(manifest, false)
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, map[string]sdkapp.ManifestResourceEmbed{"foos": {ReembedVersion: 3}}, got.Embed)
+			assert.Equal(t, &sdkapp.ManifestResourceEmbed{ReembedVersion: 3}, got.Kinds["Foo"].Capabilities.Embed)
 			require.Len(t, got.Versions, 2)
-			require.Len(t, got.Versions[0].Kinds, 1)
-			require.Len(t, got.Versions[1].Kinds, 1)
-			require.NotNil(t, got.Versions[0].Kinds["Foo"].Embed)
-			require.NotNil(t, got.Versions[1].Kinds["Foo"].Embed)
-			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Versions[0].Kinds["Foo"].Embed.Fields)
-			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Versions[1].Kinds["Foo"].Embed.Fields)
+			require.Len(t, got.Kinds, 1)
+			require.Len(t, got.Kinds["Foo"].Versions, 2)
+			require.NotNil(t, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed)
+			require.NotNil(t, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed)
+			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed.Fields)
+			assert.Equal(t, []sdkapp.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed.Fields)
 		})
 	}
 }
@@ -297,7 +171,7 @@ func TestBuildManifestData_ValidateRoutes(t *testing.T) {
 					},
 				},
 			}
-			_, err := buildManifestData(manifest, false)
+			_, err := BuildGroupDefinition(manifest, false)
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				return
@@ -332,7 +206,7 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 					},
 				},
 			}
-			_, err := buildManifestData(manifest, false)
+			_, err := BuildGroupDefinition(manifest, false)
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				return
@@ -352,7 +226,6 @@ func TestBuildManifestData_RejectsReservedKindRoutes(t *testing.T) {
 				AllKinds: []codegen.VersionedKind{{
 					Kind:       "Foo",
 					PluralName: "foos",
-					Scope:      "Namespaced",
 					Schema:     schema,
 				}},
 				CustomRoutes: &codegen.VersionCustomRoutes{
@@ -364,7 +237,7 @@ func TestBuildManifestData_RejectsReservedKindRoutes(t *testing.T) {
 		},
 	}
 
-	_, err := buildManifestData(manifest, false)
+	_, err := BuildGroupDefinition(manifest, false)
 	require.ErrorContains(t, err, "custom route '/foos/search' conflicts with reserved 'search' route for kind 'foos'")
 }
 
@@ -458,30 +331,6 @@ func TestCustomRouteExtensions(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			assert.Equal(t, test.want, customRouteExtensions(test.route))
-		})
-	}
-}
-
-func TestProcessKindVersion_ListKeys(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		value, want *bool
-	}{
-		{name: "omitted"},
-		{name: "enabled", value: new(true)},
-		{name: "disabled", value: new(false), want: new(false)},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			kind, err := processKindVersion(codegen.VersionedKind{
-				Kind: "Foo", Scope: "Namespaced", ListKeys: tc.value,
-			}, "v1", false)
-			require.NoError(t, err)
-			if tc.want == nil {
-				assert.Nil(t, kind.Storage)
-			} else {
-				require.NotNil(t, kind.Storage)
-				assert.Equal(t, tc.want, kind.Storage.ListKeys)
-			}
 		})
 	}
 }
@@ -689,7 +538,7 @@ func TestBuildPathPropsFromMethods_OperationID(t *testing.T) {
 func TestProcessKindVersion_FixedNames(t *testing.T) {
 	for _, fixed := range [][]string{nil, {"current"}, {"a", "b"}} {
 		kind, err := processKindVersion(codegen.VersionedKind{
-			Kind: "Foo", Scope: "Namespaced", FixedNames: fixed,
+			Kind: "Foo", FixedNames: fixed,
 		}, "v1", false)
 		require.NoError(t, err)
 		assert.Equal(t, fixed, kind.FixedNames)
@@ -697,12 +546,12 @@ func TestProcessKindVersion_FixedNames(t *testing.T) {
 }
 
 func TestProcessKindVersion_NamingStrategy(t *testing.T) {
-	kind, err := processKindVersion(codegen.VersionedKind{Kind: "Foo", Scope: "Namespaced"}, "v1", false)
+	kind, err := processKindVersion(codegen.VersionedKind{Kind: "Foo"}, "v1", false)
 	require.NoError(t, err)
 	assert.Nil(t, kind.NamingStrategy)
 
 	kind, err = processKindVersion(codegen.VersionedKind{
-		Kind: "Foo", Scope: "Namespaced",
+		Kind: "Foo",
 		NamingStrategy: &codegen.KindNamingStrategy{
 			Mode: "owner",
 			Owner: &codegen.KindOwnerNames{

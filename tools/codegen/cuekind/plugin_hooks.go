@@ -18,7 +18,7 @@ type rulesForKind struct {
 	} `json:"source"`
 }
 
-func attachHooks(value cue.Value, api *codegen.SimpleManifest) error {
+func attachKindSettings(value cue.Value, api *codegen.SimpleManifest) error {
 	if !value.Exists() {
 		return nil
 	}
@@ -26,7 +26,8 @@ func attachHooks(value cue.Value, api *codegen.SimpleManifest) error {
 		return err
 	}
 	var kinds map[string]struct {
-		Hooks struct {
+		Capabilities *app.KindCapabilities `json:"capabilities"`
+		Hooks        struct {
 			Mutation    *app.AdmissionHook  `json:"mutation"`
 			Validation  []app.AdmissionHook `json:"validation"`
 			Conversions *rulesForKind       `json:"conversions"`
@@ -35,8 +36,12 @@ func attachHooks(value cue.Value, api *codegen.SimpleManifest) error {
 	if err := value.Decode(&kinds); err != nil {
 		return err
 	}
+	api.Capabilities = make(map[string]app.KindCapabilities)
 	api.Hooks = make(map[string]app.KindHooks)
 	for _, name := range slices.Sorted(maps.Keys(kinds)) {
+		if c := kinds[name].Capabilities; c != nil {
+			api.Capabilities[name] = *c
+		}
 		h := kinds[name].Hooks
 		hooks := app.KindHooks{Mutation: h.Mutation, Validation: h.Validation}
 		if r := h.Conversions; r != nil {

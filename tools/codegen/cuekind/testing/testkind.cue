@@ -4,7 +4,10 @@ import "time"
 
 testManifest: {
 	appName: "test-app"
-	embed: testkinds: reembedVersion: 1
+	kinds: TestKind: capabilities: {
+		embed: reembedVersion: 1
+		search: {hybrid: true, global: true}
+	}
 	versions: {
 		"v1": testManifestV1
 		"v2": testManifestV2
@@ -127,10 +130,6 @@ testKind: {
 					emitZeroIfAbsent: true
 				},
 			]
-			search: {
-				hybrid: true
-				global: true
-			}
 			embed: {
 				fields: [
 					{name: "details", path: "spec.unionNull.str"},

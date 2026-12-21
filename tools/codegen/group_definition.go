@@ -23,20 +23,13 @@ type GroupDefinition interface {
 type GroupDefinitionProperties struct {
 	Hooks map[string]sdkapp.KindHooks `json:"-"`
 	// VersionRewrites are manifest-only aliases; no code is generated for them.
-	VersionRewrites map[string]string `json:"-"`
-	// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
-	// Custom embedding builders omit their entry and define their content version in Go.
-	Embed            map[string]ResourceEmbed `json:"embed,omitempty"`
-	AppName          string                   `json:"appName"`
-	AppDisplayName   string                   `json:"appDisplayName"`
-	Group            string                   `json:"group"`
-	FullGroup        string                   `json:"fullGroup"`
-	PreferredVersion string                   `json:"preferredVersion"`
-}
-
-// ResourceEmbed configures declarative embeddings across all API versions of a resource.
-type ResourceEmbed struct {
-	ReembedVersion int `json:"reembedVersion"`
+	VersionRewrites  map[string]string                  `json:"-"`
+	Capabilities     map[string]sdkapp.KindCapabilities `json:"-"`
+	AppName          string                             `json:"appName"`
+	AppDisplayName   string                             `json:"appDisplayName"`
+	Group            string                             `json:"group"`
+	FullGroup        string                             `json:"fullGroup"`
+	PreferredVersion string                             `json:"preferredVersion"`
 }
 
 type SimpleManifest struct {
@@ -68,8 +61,7 @@ func (m *SimpleManifest) Kinds() []Kind {
 						PluralName:        kind.PluralName,
 						Resource:          kind.Resource,
 						Current:           m.PreferredVersion,
-						Scope:             kind.Scope,
-						UserReadable:      kind.UserReadable,
+						ClusterScoped:     kind.ClusterScoped,
 						FolderScoped:      kind.FolderScoped,
 						Validation:        kind.Validation,
 						Mutation:          kind.Mutation,
@@ -188,13 +180,11 @@ type VersionedKind struct {
 	// PluralMachineName is the plural of the MachineName
 	PluralMachineName string `json:"pluralMachineName"`
 	// PluralName is the plural of the Kind
-	PluralName   string                  `json:"pluralName"`
-	Scope        string                  `json:"-"`
-	Namespaced   bool                    `json:"namespaced"`
-	UserReadable bool                    `json:"userReadable"`
-	FolderScoped bool                    `json:"folderScoped"`
-	Validation   KindAdmissionCapability `json:"validation"`
-	Mutation     KindAdmissionCapability `json:"mutation"`
+	PluralName    string                    `json:"pluralName"`
+	ClusterScoped *sdkapp.ClusterScopedKind `json:"clusterScoped,omitempty"`
+	FolderScoped  bool                      `json:"folderScoped"`
+	Validation    KindAdmissionCapability   `json:"validation"`
+	Mutation      KindAdmissionCapability   `json:"mutation"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
 	Codegen                  KindCodegenProperties     `json:"codegen"`
@@ -202,12 +192,9 @@ type VersionedKind struct {
 	SelectableFields         []string                  `json:"selectableFields"`
 	AdditionalPrinterColumns []AdditionalPrinterColumn `json:"additionalPrinterColumns"`
 	SearchFields             []SearchField             `json:"searchFields,omitempty"`
-	ListKeys                 *bool                     `json:"listKeys"`
 	FixedNames               []string                  `json:"fixedNames,omitempty"`
 	NamingStrategy           *KindNamingStrategy       `json:"namingStrategy,omitempty"`
-	Search                   KindSearch                `json:"search"`
 	Embed                    *KindEmbed                `json:"embed,omitempty"`
-	Extensions               *KindExtensions           `json:"extensions,omitempty"`
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
 	Schema       cue.Value                               `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)

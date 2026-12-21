@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const mixedKindRoutes = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":true,"apis":[{"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition","spec":{"group":"sample-app","versions":[{"name":"v1","served":true,"kinds":[` + settingsKindJSON + `,{"kind":"Widget","plural":"Widgets","resource":"widgets","namespaced":true,"routes":{"/preview":{"get":{"operationId":"preview"}}}}],"openapi":{"paths":{"/hello":{"get":{"operationId":"hello"}}}}}]}}]}}`
+const mixedKindRoutes = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":true,"apis":[{"group":"sample-app","versions":[{"name":"v1","served":true,"openapi":{"paths":{"/hello":{"get":{"operationId":"hello"}}}}}],"kinds":{` + settingsKindJSON + `,"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{"routes":{"/preview":{"get":{"operationId":"preview"}}}}}}}}]}}`
 
 func TestNativeKindAndVersionRoutes(t *testing.T) {
 	for _, partial := range []bool{false, true} {
@@ -63,7 +63,8 @@ func TestPartialRoutesOmitOnlyAffectedRoleGrants(t *testing.T) {
 func TestPartialRolesKeepGrantServedByAnotherVersion(t *testing.T) {
 	raw := strings.Replace(mixedKindRoutes, `"server":true`, `"server":true,"roles":{"declare":{"reader":{"title":"Reader","kinds":[{"group":"sample-app","kind":"Widget/preview","verbs":["get"]}]}}}`, 1)
 	// A valid v2 route still supplies the subresource after the v1 route is omitted.
-	raw = strings.Replace(raw, `"versions":[`, `"versions":[{"name":"v2","served":true,"kinds":[{"kind":"Widget","plural":"Widgets","resource":"widgets","namespaced":true,"routes":{"/preview":{"get":{}}}}]},`, 1)
+	raw = strings.Replace(raw, `"versions":[`, `"versions":[{"name":"v2","served":true},`, 1)
+	raw = strings.Replace(raw, `"v1":{"routes":`, `"v2":{"routes":{"/preview":{"get":{}}}},"v1":{"routes":`, 1)
 	raw = strings.Replace(raw, `"get":{"operationId":"preview"}`, `"get":123`, 1)
 	m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(ManifestRouteProblem) {}))
 	require.NoError(t, err)

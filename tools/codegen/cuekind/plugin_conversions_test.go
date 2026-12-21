@@ -14,9 +14,13 @@ var conversionPlugin = `plugin: {
  id: "sample-app"
  server: false
  apis: {
-  "one.ext.grafana.app": {
-   v1: kinds: [{kind: "Widget", schema: spec: title: string}]
-   v2: kinds: [{kind: "Widget", schema: spec: displayName: string}]
+  "one.ext.grafana.app": kinds: Widget: versions: {
+   v1: {kind: "Widget", schema: spec: title: string}
+   v2: {kind: "Widget", schema: spec: displayName: string}
+  }
+  "one.ext.grafana.app": versions: {
+   v1: {}
+   v2: {}
    v3: rewrite: v2
   }
   ` + settingsAPICue("sample-app") + `
@@ -47,7 +51,12 @@ func TestPluginConversions(t *testing.T) {
 	require.Less(t, bytes.Index(raw, []byte(`"versions":`)), bytes.Index(raw, []byte(`"conversions":`)))
 	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, manifest.APIs[0].Kinds["Widget"].Hooks.Conversions, 2)
+	widget := manifest.APIs[0].Kinds["Widget"]
+	require.Len(t, widget.Versions, 2)
+	require.NotNil(t, widget.Versions["v1"].Schema)
+	require.NotNil(t, widget.Versions["v2"].Schema)
+	require.NotContains(t, widget.Versions, "v3")
+	require.Len(t, widget.Hooks.Conversions, 2)
 	rule := manifest.APIs[0].Kinds["Widget"].Hooks.Conversions[0]
 	require.Contains(t, manifest.APIs[0].Kinds, "Widget")
 	require.Equal(t, "v1", rule.Source)
@@ -133,7 +142,7 @@ func TestPluginConversionDefault(t *testing.T) {
 }
 
 func TestSharedKindProperties(t *testing.T) {
-	for _, field := range []string{`pluralName: "Things"`, `resource: "things"`, `namespaced: false`, `folderScoped: false`, `fixedNames: ["current"]`, `validation: operations: ["CREATE"]`} {
+	for _, field := range []string{`pluralName: "Things"`, `resource: "things"`, `clusterScoped: {}`, `folderScoped: false`, `fixedNames: ["current"]`, `validation: operations: ["CREATE"]`} {
 		t.Run(field, func(t *testing.T) {
 			source := strings.Replace(conversionPlugin, `kind: "Widget",`, `kind: "Widget", `+field+",", 1)
 			_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
@@ -148,4 +157,27 @@ func TestEmptyConversionVersionsAreNotADefault(t *testing.T) {
 }`
 	_, err := pluginParser(t, source).PluginManifestParser().Parse()
 	require.ErrorContains(t, err, "empty version")
+}
+
+func TestGroupKindProperties(t *testing.T) {
+	const shared = `
+plugin: apis: "one.ext.grafana.app": kinds: Widget: {
+	pluralName: "Gadgets"
+	clusterScoped: userReadable: true
+	fixedNames: ["example"]
+}`
+	source := conversionPlugin + shared
+	apis, err := pluginParser(t, source).PluginManifestParser().Parse()
+	require.NoError(t, err)
+	for _, version := range apis[0].Versions() {
+		widget := version.Kinds()[0]
+		require.Equal(t, "Gadgets", widget.PluralName)
+		require.Equal(t, "gadgets", widget.Resource)
+		require.NotNil(t, widget.ClusterScoped)
+		require.True(t, widget.ClusterScoped.UserReadable)
+		require.Equal(t, []string{"example"}, widget.FixedNames)
+	}
+	conflict := strings.Replace(source, `kind: "Widget"`, `kind: "Widget", clusterScoped: userReadable: false`, 1)
+	_, err = pluginParser(t, conflict).PluginManifestParser().Parse()
+	require.ErrorContains(t, err, "userReadable")
 }

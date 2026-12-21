@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"bytes"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -35,6 +36,20 @@ func TestLoadManifest(t *testing.T) {
 
 	var out bytes.Buffer
 	require.NoError(t, WritePluginManifest(d, &out))
+	var written struct {
+		Spec struct {
+			APIs []map[string]any `json:"apis"`
+		} `json:"spec"`
+	}
+	require.NoError(t, json.Unmarshal(out.Bytes(), &written))
+	require.Len(t, written.Spec.APIs, len(d.APIs))
+	for i, api := range written.Spec.APIs {
+		require.Equal(t, d.APIs[i].Group, api["group"])
+		require.Contains(t, api, "versions")
+		for _, field := range []string{"kind", "apiVersion", "spec", "metadata", "status"} {
+			require.NotContains(t, api, field)
+		}
+	}
 	roundTrip, err := ReadPluginManifest(&out)
 	require.NoError(t, err)
 	require.Equal(t, d, roundTrip)
@@ -68,7 +83,6 @@ func TestReadManifestErrors(t *testing.T) {
 		{"plugin version", "app.grafana.app/v1alpha1", "app.grafana.app/v9", "unsupported PluginManifest apiVersion"},
 
 		{"plugin kind", "PluginManifest", "SomethingElse", "expected PluginManifest"},
-		{"manifest kind", "GroupDefinition", "SomethingElse", "expected GroupDefinition"},
 		{"ownership", "example.ext.grafana.app", "other.grafana.app", "must match plugin ID"},
 		{"duplicate group", "example.ext.grafana.app", "example-app", "duplicate group"},
 		{"old name", `"title": "Example"`, `"name": "Example"`, "name"},
@@ -107,15 +121,14 @@ func TestReadManifestPreservesProxy(t *testing.T) {
 	const input = `{
 		"apiVersion":"app.grafana.app/v1alpha1", "kind":"PluginManifest",
 		"spec":{"id":"example-app","server":true,"apis":[{
-			"apiVersion":"app.grafana.app/v1alpha1","kind":"GroupDefinition",
-			"spec":{"appName":"example-app","group":"example-app","versions":[{
-				"name":"v1","kinds":[` + settingsKindJSON + `],"openapi":{"paths":{"/proxy":{"post":{
+			"group":"example-app","kinds":{` + settingsKindJSON + `},"versions":[{
+				"name":"v1","openapi":{"paths":{"/proxy":{"post":{
 					"operationId":"proxy","responses":{"200":{"description":"OK"}},
 					"x-grafana-proxy":{"url":"https://example.com","reqAction":"example:read",
 						"headers":[{"name":"X-Key","content":"{{ .SecureJsonData.key }}"}],
 						"body":{"number":9007199254740993,"template":"{{ .JsonData.value }}"}}
 				}}}}
-			}]}
+			}]
 		}]}
 	}`
 	manifest, err := ReadPluginManifest(strings.NewReader(input))
@@ -201,17 +214,11 @@ func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 
 func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
 	const valid = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[{"apiVersion":"GROUP_VERSION","kind":"GROUP_KIND","spec":{"group":"example-app","versions":[]}}]}}`
-	for _, tc := range []struct{ name, version, kind, message string }{
-		{"legacy kind", "apps.grafana.app/v1alpha2", "AppManifest", "expected GroupDefinition"},
-		{"legacy version", "apps.grafana.app/v1alpha2", "GroupDefinition", "unsupported GroupDefinition apiVersion"},
-		{"unknown version", "app.grafana.app/v9", "GroupDefinition", "unsupported GroupDefinition apiVersion"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			input := strings.NewReplacer("GROUP_VERSION", tc.version, "GROUP_KIND", tc.kind).Replace(valid)
-			got, err := ReadPluginManifest(strings.NewReader(input))
-			require.ErrorContains(t, err, tc.message)
-			require.Equal(t, sdkapp.PluginManifest{}, got)
-		})
+	for _, kind := range []string{"AppManifest", "GroupDefinition"} {
+		input := strings.NewReplacer("GROUP_VERSION", "app.grafana.app/v1alpha1", "GROUP_KIND", kind).Replace(valid)
+		got, err := ReadPluginManifest(strings.NewReader(input))
+		require.ErrorContains(t, err, "declare group and versions directly in spec.apis")
+		require.Equal(t, sdkapp.PluginManifest{}, got)
 	}
 	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app"} {
 		input := strings.ReplaceAll(valid, "app.grafana.app/v1alpha1", oldGroup+"/v1alpha1")

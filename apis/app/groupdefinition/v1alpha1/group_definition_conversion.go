@@ -22,13 +22,13 @@ import (
 func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 	data := sdkapp.GroupDefinition{
 		Group:    s.Group,
-		Versions: make([]sdkapp.ManifestVersion, len(s.Versions)),
+		Versions: make([]sdkapp.VersionDefinition, len(s.Versions)),
 	}
 	if len(s.Kinds) > 0 {
 		data.Kinds = make(map[string]sdkapp.KindDefinition, len(s.Kinds))
 	}
 	for name, kind := range s.Kinds {
-		d := sdkapp.KindDefinition{Plural: kind.Plural, Resource: kind.Resource, Namespaced: kind.Namespaced}
+		d := sdkapp.KindDefinition{Plural: kind.Plural, Resource: kind.Resource}
 		if d.Resource == "" {
 			d.Resource = strings.ToLower(d.Plural)
 		}
@@ -49,43 +49,16 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 				d.Hooks.Conversions = append(d.Hooks.Conversions, sdkapp.ObjectConversion{Source: stringValue(rule.Source), Target: stringValue(rule.Target), Engine: rule.Engine, Description: stringValue(rule.Description), Script: stringValue(rule.Script)})
 			}
 		}
-		if kind.UserReadable != nil {
-			d.UserReadable = *kind.UserReadable
+		if kind.ClusterScoped != nil {
+			d.ClusterScoped = &sdkapp.ClusterScopedKind{UserReadable: kind.ClusterScoped.UserReadable}
 		}
 		d.FolderScoped = kind.FolderScoped
 		d.FixedNames = slices.Clone(kind.FixedNames)
 		d.NamingStrategy = namingStrategyToGroupDefinition(kind.NamingStrategy)
-		data.Kinds[name] = d
-	}
-	if s.Embed != nil {
-		data.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(s.Embed))
-		for r, embed := range s.Embed {
-			data.Embed[r] = sdkapp.ManifestResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
-		}
-	}
-	// Versions
-	for idx, version := range s.Versions {
-		v := sdkapp.ManifestVersion{
-			Name:   version.Name,
-			Served: true,
-			Kinds:  make(map[string]sdkapp.ManifestVersionKind, len(version.Kinds)),
-		}
-		if version.Rewrite != nil {
-			if version.Served != nil || len(version.Kinds) > 0 || version.Openapi != nil {
-				return sdkapp.GroupDefinition{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
-			}
-			if *version.Rewrite == "" {
-				return sdkapp.GroupDefinition{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
-			}
-			data.Versions[idx] = sdkapp.ManifestVersion{Name: version.Name, Rewrite: *version.Rewrite}
-			continue
-		}
-		if version.Served != nil {
-			v.Served = *version.Served
-		}
-
-		for name, kind := range version.Kinds {
-			k := sdkapp.ManifestVersionKind{SelectableFields: kind.SelectableFields}
+		d.Capabilities = capabilitiesToSDK(kind.Capabilities)
+		d.Versions = make(map[string]sdkapp.VersionedKindDefinition, len(kind.Versions))
+		for version, kind := range kind.Versions {
+			k := sdkapp.VersionedKindDefinition{SelectableFields: kind.SelectableFields}
 			if kind.Query != nil {
 				k.Query = &sdkapp.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
 			}
@@ -98,9 +71,6 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 						return sdkapp.GroupDefinition{}, fmt.Errorf("health.details for %s: %w", name, err)
 					}
 				}
-			}
-			if kind.Storage != nil {
-				k.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
 			}
 			// PrinterColumns
 			if kind.AdditionalPrinterColumns != nil {
@@ -158,15 +128,6 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 					k.SearchFields[i] = translated
 				}
 			}
-			// Search endpoints
-			if kind.Search != nil {
-				k.Search = &sdkapp.ManifestVersionKindSearch{
-					Endpoint: kind.Search.Endpoint,
-					Trash:    kind.Search.Trash,
-					Hybrid:   kind.Search.Hybrid,
-					Global:   kind.Search.Global,
-				}
-			}
 			if kind.Embed != nil {
 				k.Embed = &sdkapp.ManifestVersionKindEmbed{}
 				if kind.Embed.Fields != nil {
@@ -174,30 +135,6 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 					for i, field := range kind.Embed.Fields {
 						k.Embed.Fields[i].Name = field.Name
 						k.Embed.Fields[i].Path = field.Path
-					}
-				}
-			}
-			if kind.Extensions != nil {
-				k.Extensions = &sdkapp.ManifestVersionKindExtensions{}
-				if kind.Extensions.Provisioning != nil {
-					k.Extensions.Provisioning = &sdkapp.ManifestVersionKindProvisioning{Enabled: kind.Extensions.Provisioning.Enabled}
-				}
-				if ui := kind.Extensions.Ui; ui != nil {
-					k.Extensions.UI = &sdkapp.ManifestVersionKindUI{}
-					if ui.Icon != nil {
-						k.Extensions.UI.Icon = *ui.Icon
-					}
-					if ui.Route != nil {
-						k.Extensions.UI.Route = *ui.Route
-					}
-					if ui.CreateRoute != nil {
-						k.Extensions.UI.CreateRoute = *ui.CreateRoute
-					}
-					if ui.Label != nil {
-						k.Extensions.UI.Label = *ui.Label
-					}
-					if ui.LabelPlural != nil {
-						k.Extensions.UI.LabelPlural = *ui.LabelPlural
 					}
 				}
 			}
@@ -227,7 +164,28 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 					return sdkapp.GroupDefinition{}, err
 				}
 			}
-			v.Kinds[name] = k
+			d.Versions[version] = k
+		}
+		data.Kinds[name] = d
+	}
+	// Versions
+	for idx, version := range s.Versions {
+		v := sdkapp.VersionDefinition{
+			Name:   version.Name,
+			Served: true,
+		}
+		if version.Rewrite != nil {
+			if version.Served != nil || version.Openapi != nil {
+				return sdkapp.GroupDefinition{}, fmt.Errorf("rewrite version %q must only declare name and rewrite", version.Name)
+			}
+			if *version.Rewrite == "" {
+				return sdkapp.GroupDefinition{}, fmt.Errorf("rewrite version %q has an empty target", version.Name)
+			}
+			data.Versions[idx] = sdkapp.VersionDefinition{Name: version.Name, Rewrite: *version.Rewrite}
+			continue
+		}
+		if version.Served != nil {
+			v.Served = *version.Served
 		}
 
 		if version.Openapi != nil {
@@ -259,13 +217,13 @@ func (s *Spec) ToGroupDefinition() (sdkapp.GroupDefinition, error) {
 func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 	manifestSpec := Spec{
 		Group:    data.Group,
-		Versions: make([]ManifestVersion, 0),
+		Versions: make([]VersionDefinition, 0),
 	}
 	if len(data.Kinds) > 0 {
 		manifestSpec.Kinds = make(map[string]KindDefinition, len(data.Kinds))
 	}
 	for name, kind := range data.Kinds {
-		d := KindDefinition{Plural: kind.Plural, Resource: kind.Resource, Namespaced: kind.Namespaced}
+		d := KindDefinition{Plural: kind.Plural, Resource: kind.Resource}
 		hooks := kind.Hooks
 		if !hooks.IsZero() {
 			d.Hooks = &KindHooks{}
@@ -279,36 +237,16 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 				d.Hooks.Conversions = append(d.Hooks.Conversions, ObjectConversion{Source: optionalString(rule.Source), Target: optionalString(rule.Target), Engine: rule.Engine, Description: optionalString(rule.Description), Script: optionalString(rule.Script)})
 			}
 		}
-		if kind.UserReadable {
-			d.UserReadable = new(true)
+		if kind.ClusterScoped != nil {
+			d.ClusterScoped = &ClusterScopedKind{UserReadable: kind.ClusterScoped.UserReadable}
 		}
 		d.FolderScoped = kind.FolderScoped
 		d.FixedNames = slices.Clone(kind.FixedNames)
 		d.NamingStrategy = namingStrategyFromGroupDefinition(kind.NamingStrategy)
-		manifestSpec.Kinds[name] = d
-	}
-	if data.Embed != nil {
-		manifestSpec.Embed = make(map[string]ResourceEmbed, len(data.Embed))
-		for r, embed := range data.Embed {
-			manifestSpec.Embed[r] = ResourceEmbed{ReembedVersion: int64(embed.ReembedVersion)}
-		}
-	}
-	if data.PreferredVersion != "" {
-		manifestSpec.PreferredVersion = &data.PreferredVersion
-	}
-	// Versions
-	for _, version := range data.Versions {
-		if version.Rewrite != "" {
-			manifestSpec.Versions = append(manifestSpec.Versions, ManifestVersion{Name: version.Name, Rewrite: &version.Rewrite})
-			continue
-		}
-		ver := ManifestVersion{
-			Name:   version.Name,
-			Served: &version.Served,
-			Kinds:  make(map[string]ManifestVersionKind, len(version.Kinds)),
-		}
-		for name, kind := range version.Kinds {
-			k := ManifestVersionKind{SelectableFields: kind.SelectableFields}
+		d.Capabilities = capabilitiesFromSDK(kind.Capabilities)
+		d.Versions = make(map[string]VersionedKindDefinition, len(kind.Versions))
+		for version, kind := range kind.Versions {
+			k := VersionedKindDefinition{SelectableFields: kind.SelectableFields}
 			if kind.Query != nil {
 				endpoint := kind.Query.Endpoint
 				if endpoint == nil {
@@ -326,9 +264,6 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 					details := ManifestVersionKindSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
 					k.Health.Details = &details
 				}
-			}
-			if kind.Storage != nil {
-				k.Storage = &ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
 			}
 			if kind.Schema != nil {
 				k.Schemas = kind.Schema.AsOpenAPI3SchemasMap()
@@ -380,14 +315,6 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 					k.SearchFields[i] = translated
 				}
 			}
-			if kind.Search != nil {
-				k.Search = &ManifestVersionKindSearch{
-					Endpoint: kind.Search.Endpoint,
-					Trash:    kind.Search.Trash,
-					Hybrid:   kind.Search.Hybrid,
-					Global:   kind.Search.Global,
-				}
-			}
 			if kind.Embed != nil {
 				k.Embed = NewManifestVersionKindEmbed()
 				if kind.Embed.Fields != nil {
@@ -398,30 +325,6 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 					}
 				}
 			}
-			if kind.Extensions != nil {
-				k.Extensions = &ManifestVersionKindExtensions{}
-				if kind.Extensions.Provisioning != nil {
-					k.Extensions.Provisioning = &ManifestVersionKindProvisioning{Enabled: kind.Extensions.Provisioning.Enabled}
-				}
-				if ui := kind.Extensions.UI; ui != nil {
-					k.Extensions.Ui = &ManifestVersionKindUI{}
-					if ui.Icon != "" {
-						k.Extensions.Ui.Icon = &ui.Icon
-					}
-					if ui.Route != "" {
-						k.Extensions.Ui.Route = &ui.Route
-					}
-					if ui.CreateRoute != "" {
-						k.Extensions.Ui.CreateRoute = &ui.CreateRoute
-					}
-					if ui.Label != "" {
-						k.Extensions.Ui.Label = &ui.Label
-					}
-					if ui.LabelPlural != "" {
-						k.Extensions.Ui.LabelPlural = &ui.LabelPlural
-					}
-				}
-			}
 			// Routes
 			if kind.Routes != nil {
 				k.Routes = make(map[string]any)
@@ -429,8 +332,24 @@ func SpecFromGroupDefinition(data sdkapp.GroupDefinition) (*Spec, error) {
 					k.Routes[path] = kind.Routes[path]
 				}
 			}
-			ver.Kinds[name] = k
+			d.Versions[version] = k
 		}
+		manifestSpec.Kinds[name] = d
+	}
+	if data.PreferredVersion != "" {
+		manifestSpec.PreferredVersion = &data.PreferredVersion
+	}
+	// Versions
+	for _, version := range data.Versions {
+		if version.Rewrite != "" {
+			manifestSpec.Versions = append(manifestSpec.Versions, VersionDefinition{Name: version.Name, Rewrite: &version.Rewrite})
+			continue
+		}
+		ver := VersionDefinition{
+			Name:   version.Name,
+			Served: &version.Served,
+		}
+
 		if !version.OpenAPI.IsZero() {
 			raw, err := json.Marshal(version.OpenAPI, jsonv1.DefaultOptionsV1())
 			if err != nil {
@@ -548,6 +467,52 @@ func admissionFromSDK(in sdkapp.AdmissionHook) AdmissionHook {
 		for v, h := range in.Versions {
 			out.Versions[v] = handler(h)
 		}
+	}
+	return out
+}
+
+func capabilitiesToSDK(c *KindCapabilities) sdkapp.KindCapabilities {
+	var out sdkapp.KindCapabilities
+	if c == nil {
+		return out
+	}
+	if c.Embed != nil {
+		out.Embed = &sdkapp.ManifestResourceEmbed{ReembedVersion: int(c.Embed.ReembedVersion)}
+	}
+	if c.Storage != nil {
+		out.Storage = &sdkapp.ManifestVersionKindStorage{ListKeys: c.Storage.ListKeys}
+	}
+	if search := c.Search; search != nil {
+		out.Search = &sdkapp.ManifestVersionKindSearch{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
+	}
+	if c.Provisioning != nil {
+		out.Provisioning = &sdkapp.ManifestVersionKindProvisioning{Enabled: c.Provisioning.Enabled}
+	}
+	if ui := c.Ui; ui != nil {
+		out.UI = &sdkapp.ManifestVersionKindUI{Icon: stringValue(ui.Icon), Route: stringValue(ui.Route), CreateRoute: stringValue(ui.CreateRoute), Label: stringValue(ui.Label), LabelPlural: stringValue(ui.LabelPlural)}
+	}
+	return out
+}
+
+func capabilitiesFromSDK(c sdkapp.KindCapabilities) *KindCapabilities {
+	if c == (sdkapp.KindCapabilities{}) {
+		return nil
+	}
+	out := &KindCapabilities{}
+	if c.Embed != nil {
+		out.Embed = &ResourceEmbed{ReembedVersion: int64(c.Embed.ReembedVersion)}
+	}
+	if c.Storage != nil {
+		out.Storage = &ManifestVersionKindStorage{ListKeys: c.Storage.ListKeys}
+	}
+	if search := c.Search; search != nil {
+		out.Search = &ManifestVersionKindSearch{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
+	}
+	if c.Provisioning != nil {
+		out.Provisioning = &ManifestVersionKindProvisioning{Enabled: c.Provisioning.Enabled}
+	}
+	if ui := c.UI; ui != nil {
+		out.Ui = &ManifestVersionKindUI{Icon: optionalString(ui.Icon), Route: optionalString(ui.Route), CreateRoute: optionalString(ui.CreateRoute), Label: optionalString(ui.Label), LabelPlural: optionalString(ui.LabelPlural)}
 	}
 	return out
 }

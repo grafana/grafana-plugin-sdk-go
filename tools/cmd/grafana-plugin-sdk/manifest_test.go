@@ -72,9 +72,9 @@ func TestManifestCommandImportsAppSDKOutput(t *testing.T) {
 	api := manifest.APIs[1]
 	require.Equal(t, "customapp.ext.grafana.app", api.Group)
 	require.NotEmpty(t, api.Versions)
-	require.Contains(t, api.Versions[0].Kinds, "CustomKind")
-	require.Equal(t, true, api.Kinds["CustomKind"].Namespaced)
-	require.NotNil(t, api.Versions[0].Kinds["CustomKind"].Schema)
+	require.Contains(t, api.Kinds, "CustomKind")
+	require.Nil(t, api.Kinds["CustomKind"].ClusterScoped)
+	require.NotNil(t, api.Kinds["CustomKind"].Versions[api.Versions[0].Name].Schema)
 	before, err := os.ReadFile(target) // #nosec G304 -- fixed file in t.TempDir.
 	require.NoError(t, err)
 	run(false)

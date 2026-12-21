@@ -27,6 +27,7 @@ func TestManifestScriptDiagnostics(t *testing.T) {
 	next.Name = "v1"
 	g.Versions = append(g.Versions, next)
 	k := g.Kinds["Settings"]
+	k.Versions[next.Name] = settingsKind()
 	script := func(source string) app.HookHandler { return app.HookHandler{Engine: "risor", Script: source} }
 	k.Hooks = app.KindHooks{
 		Mutation: &app.AdmissionHook{Operations: []app.AdmissionOperation{"CREATE"}, Default: new(script("bad(")), Versions: map[string]app.HookHandler{"v1": script("object")}},

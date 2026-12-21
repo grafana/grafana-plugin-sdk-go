@@ -1,8 +1,8 @@
 # Plugin manifests
 
 `plugin.api.json` describes the plugin and the API groups it owns. Its kind is
-`PluginManifest`. Each group is a complete, independently versioned `GroupDefinition`
-document, including its kinds and routes. Plugin-wide role declarations and bindings live in `spec.roles`; requested permissions live in `spec.access`.
+`PluginManifest`. Each entry in `spec.apis` is a GroupDefinition spec. The outer
+`apiVersion` selects the schema for the entire document. Plugin-wide role declarations and bindings live in `spec.roles`; requested permissions live in `spec.access`.
 
 ```json
 {
@@ -17,11 +17,14 @@ document, including its kinds and routes. Plugin-wide role declarations and bind
     "runnable": [],
     "apis": [
       {
-        "apiVersion": "app.grafana.app/v1alpha1",
-        "kind": "GroupDefinition",
-        "spec": {
-          "group": "example.ext.grafana.app",
-          "versions": [{"name": "v1", "served": true, "kinds": []}]
+        "group": "example.ext.grafana.app",
+        "versions": [{"name": "v1", "served": true}],
+        "kinds": {
+          "Widget": {
+            "plural": "Widgets",
+            "resource": "widgets",
+            "versions": {"v1": {}}
+          }
         }
       }
     ]
@@ -87,23 +90,38 @@ checks requested permissions for server readiness. The build ID can select
 construction. The manifest must still supply its own ID.
 
 The loader converts versioned files into the runtime `app.PluginManifest` type.
-Currently it accepts `app.grafana.app/v1alpha1` and embedded
-`app.grafana.app/v1alpha1` documents. Unsupported versions fail explicitly.
-Future PluginManifest versions get their own CUE schema, generated types and
-conversion; GroupDefinition versions evolve independently. Embedded AppManifest documents are rejected. Convert them explicitly with
-`pluginmanifest.ImportAppManifests` before writing a native PluginManifest. The plugin's release
-`spec.version` and each group's served API versions are separate from these
-document format versions.
+The supported format is `app.grafana.app/v1alpha1`. Each entry in `spec.apis`
+declares `group` and `versions` directly. Resource wrappers inside the array
+are rejected. The plugin's release `spec.version` and each group's served
+API versions are independent of the document format version.
+
 
 ## Kind capabilities
 
-Search indexers and similar consumers can use `kind.Capabilities()` to obtain an
-`app.KindCapabilities` view containing `search`, `selectableFields`, `searchFields`,
-`storage`, `embed`, and `extensions`. The result is an independent copy and keeps
-omitted settings and explicit `false` values; it does not apply defaults.
+Declare `capabilities` once per kind. It controls `search`, `storage`, `provisioning`,
+`ui` and the shared `embed.reembedVersion`. Increment the revision when stored
+objects need new embeddings. Each version defines the field paths in its own
+`selectableFields`, `searchFields` and `embed.fields`.
 
-CUE `#KindCapabilities` shares these fields with the full GroupDefinition kind.
-It is not a saved resource and has no API envelope, schema, routes, or resource client.
+```cue
+plugin: apis: "example.ext.grafana.app": kinds: Widget: {
+    capabilities: {
+        search: {global: true}
+        storage: {listKeys: false}
+        provisioning: {enabled: false}
+        ui: {icon: "apps"}
+        embed: {reembedVersion: 2}
+    }
+    versions: {
+        v1: embed: fields: [{name: "title", path: "spec.title"}]
+        v2: embed: fields: [{name: "title", path: "spec.displayName"}]
+    }
+}
+```
+
+In Go, read `widget.Capabilities.Embed.ReembedVersion` and
+`widget.Versions["v2"].Embed.Fields`. The methods on `app.KindCapabilities`
+apply endpoint defaults while preserving explicit `false` settings.
 
 ## Temporary AppManifest compatibility
 
@@ -281,7 +299,12 @@ plugin: {
     server: true
     apis: {
         "example.ext.grafana.app": {
-            v1: kinds: [widget]
+            versions: v1: {}
+            kinds: Widget: {
+                pluralName: "Widgets"
+                resource: "widgets"
+                versions: v1: schema: spec: title: string
+            }
         }
     }
     runnable: [{
@@ -310,9 +333,18 @@ Configuration is omitted from JSON. `config.codegen.goEnabled` and
 `config.codegen.tsEnabled` default to true and control generation for the whole
 plugin; kind-specific settings can further restrict generation.
 
-API map keys are quoted group names. Each value can list versions directly.
-For group-level options, use an explicit API declaration with `versions`,
-`appName` or `preferredVersion`. The map key sets the group; an explicit
+Each API group requires a `versions` map. Put shared properties in the
+group's optional `kinds` map, keyed by the kind name. These include
+`pluralName`, `resource`, `clusterScoped`, `folderScoped`,
+`fixedNames`, `namingStrategy`, `capabilities` and `hooks`. Each kind's `versions` map holds its
+schema and field mappings for each version it supports. The key must name a
+concrete version in the group. Group versions carry routes and serving
+settings, including rewrites. A group can also serve routes without kinds.
+
+In Go, use `group.Kinds["Widget"].Versions["v1"]` for the schema and
+`group.Kinds["Widget"].Hooks` for the rules.
+
+The quoted map key sets the group. An explicit
 `groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`
 or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order. Multi-API Go manifest filenames use the full
 group name. If API groups share a short package name, their generated package
@@ -331,26 +363,24 @@ JSON and YAML are supported. Imported operations override matching CUE operation
 other operations are retained. Imported schemas are included in the manifest,
 without generating extra Go or TypeScript types. Missing or malformed files fail generation.
 
-To mark a preferred version where it is declared, define a reusable CUE value:
+Set `preferredVersion` on each group that needs an explicit choice. The
+string names a version in that group's `versions` map.
 
 ```cue
-preferredVersion: {preferred: true}
-
-plugin: apis: {
-    "example.ext.grafana.app": {
-        v1: exampleV1 & preferredVersion
+plugin: apis: "example.ext.grafana.app": {
+    preferredVersion: "v1"
+    versions: {
+        v1: exampleV1
         v1alpha1: exampleV1alpha1
     }
 }
 ```
 
-Generation fails if more than one version in a group has `preferred: true`.
-An explicit group-level `preferredVersion` must agree with the marker. Without
-a marker, the existing explicit selection or default version selection applies.
-The marker is authoring-only; output uses GroupDefinition's `preferredVersion`.
+When omitted, codegen selects the lexicographically greatest concrete
+version name. Set the field explicitly when that order differs from the
+desired API preference.
 
-Generation replaces the CUE API declarations with independently versioned
-GroupDefinition documents in the output. Plugin properties and runnable descriptions
+Generation writes the CUE API groups as inline specs in `spec.apis`. Plugin properties and runnable descriptions
 come from the root; runnable targets must match the Go implementations.
 Leader election is not configured or managed by the SDK yet.
 
@@ -358,7 +388,7 @@ A version can declare an identical, manifest-only alias:
 
 ```cue
 plugin: apis: {
-    "example.ext.grafana.app": {
+    "example.ext.grafana.app": versions: {
         v1alpha1: exampleV1alpha1
         v0alpha1: {rewrite: v1alpha1}
     }
@@ -392,9 +422,9 @@ selectors, each plugin helper is placed in its own selector subdirectory to keep
 the function names distinct.
 
 With `definitions.genManifest: true` (the default), generation writes only
-`plugin.api.json`, containing the versioned GroupDefinition documents for all APIs.
+`plugin.api.json`, containing inline specs for all API groups.
 Separate AppManifest JSON files are not emitted. Plugin properties in `spec` retain
-the CUE declaration order. Embedded API documents use the GroupDefinition field order. The default plugin output is
+the CUE declaration order. API entries use the GroupDefinition field order. The default plugin output is
 `<definitions.path>/plugin.api.json`. With multiple selected roots it is
 `<definitions.path>/<selector>/plugin.api.json`; an explicit `pluginManifestPath`
 requires a single root. Invalid roots fail before files are written, including
@@ -457,7 +487,7 @@ not represented by this compatibility check.
 Manifest structure is checked before startup. `spec.server` must be an explicit
 boolean; omission and `null` are errors. Unknown PluginManifest fields are errors,
 including misspelled runnable fields. Standard `metadata` and `status` are accepted.
-GroupDefinition specs use their own versioned decoder. Partial route
+The PluginManifest version determines how to decode each group. Partial route
 loading does not relax these structural checks.
 
 ## Plugin access
@@ -558,10 +588,10 @@ route lists, since route names alone cannot be faithfully translated into permis
 The test app's `Widget/describe` route demonstrates the matching declaration and grant;
 its standalone hello and echo routes retain their existing app-access checks.
 
-Kind declarations use `namespaced: true` (the CUE default) or `namespaced: false`
-for global resources. Native JSON always requires this boolean; missing or null values
-and the old kind `scope` field are rejected. Legacy AppManifest translation retains
-its string `scope` format.
+Kinds are namespaced by default. Declare `clusterScoped: {}` for a cluster-wide
+kind or `clusterScoped: {userReadable: true}` to allow end users to get and list it.
+In Go, a nil `KindDefinition.ClusterScoped` means namespaced. The AppManifest
+adapter translates the legacy string `scope` at import and export.
 
 GroupDefinition identifies an API by `group`; plugin identity and display name
 belong to the enclosing PluginManifest. Legacy AppManifest export fills `appName`
@@ -573,7 +603,7 @@ Both are optional. Legacy derivation maps `plugin.json` `name` to `title` and
 they are present in `plugin.json`.
 
 A CUE kind named `DataSource` must use `pluralName: "DataSources"`,
-`resource: "datasources"`, and `namespaced: true`. These are also the defaults
+`resource: "datasources"` and the default namespaced scope. These are the defaults
 when omitted. Generation rejects conflicting values before producing JSON.
 
 `DataSource` must explicitly declare both `health` and `query`.

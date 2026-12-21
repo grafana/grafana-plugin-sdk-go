@@ -18,36 +18,38 @@ type ObjectConversion struct {
 }
 
 func (m *GroupDefinition) validateKindDefinitions() error {
-	versions := make(map[string]map[string]bool, len(m.Kinds))
-	for name := range m.Kinds {
-		if name == "" {
-			return fmt.Errorf("empty kind name")
-		}
-		versions[name] = map[string]bool{}
-	}
+	resources := make(map[string]map[string]string, len(m.Versions))
 	for _, v := range m.Versions {
-		resources := make(map[string]string, len(v.Kinds))
-		for _, name := range slices.Sorted(maps.Keys(v.Kinds)) {
-			if versions[name] == nil {
-				return fmt.Errorf("missing kind definition for %s in %s", name, v.Name)
-			}
-			if resource := m.Kinds[name].Resource; resource != "" {
-				if other, ok := resources[resource]; ok {
-					return fmt.Errorf("duplicate resource %q for kinds %s and %s in %s", resource, other, name, v.Name)
-				}
-				resources[resource] = name
-			}
-			versions[name][v.Name] = true
+		if v.Rewrite == "" {
+			resources[v.Name] = make(map[string]string)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(m.Kinds)) {
-		if len(versions[name]) == 0 {
+		if name == "" {
+			return fmt.Errorf("empty kind name")
+		}
+		kind := m.Kinds[name]
+		versions := make(map[string]bool, len(kind.Versions))
+		for _, version := range slices.Sorted(maps.Keys(kind.Versions)) {
+			seen, ok := resources[version]
+			if !ok {
+				return fmt.Errorf("kind %q references unknown or non-concrete version %q", name, version)
+			}
+			if resource := kind.Resource; resource != "" {
+				if other, ok := seen[resource]; ok {
+					return fmt.Errorf("duplicate resource %q for kinds %s and %s in %s", resource, other, name, version)
+				}
+				seen[resource] = name
+			}
+			versions[version] = true
+		}
+		if len(versions) == 0 {
 			return fmt.Errorf("kind definition %q has no concrete version", name)
 		}
-		if err := m.Kinds[name].Hooks.validateAdmission(versions[name]); err != nil {
+		if err := kind.Hooks.validateAdmission(versions); err != nil {
 			return fmt.Errorf("%s admission: %w", name, err)
 		}
-		if err := m.Kinds[name].validateConversions(m.Group, name, versions[name]); err != nil {
+		if err := kind.validateConversions(m.Group, name, versions); err != nil {
 			return err
 		}
 	}

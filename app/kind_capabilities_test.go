@@ -2,45 +2,40 @@ package app
 
 import (
 	"encoding/json/v2"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
-func TestKindCapabilitiesProjection(t *testing.T) {
-	kind := ManifestVersionKind{
-		Search:           &ManifestVersionKindSearch{Endpoint: new(false), Global: new(true)},
-		SelectableFields: []string{"spec.title"},
-		SearchFields:     []ManifestVersionKindSearchField{{Name: "title", Path: "spec.title", Type: "string", Capabilities: []string{"text", "retrieve"}}},
-		Storage:          &ManifestVersionKindStorage{ListKeys: new(false)},
-		Embed:            &ManifestVersionKindEmbed{Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}},
-		Extensions:       &ManifestVersionKindExtensions{Provisioning: &ManifestVersionKindProvisioning{Enabled: new(false)}, UI: &ManifestVersionKindUI{Icon: "apps"}},
+func TestKindCapabilities(t *testing.T) {
+	kind := KindDefinition{
+		Capabilities: KindCapabilities{
+			Search:       &ManifestVersionKindSearch{Endpoint: new(false), Global: new(true)},
+			Storage:      &ManifestVersionKindStorage{ListKeys: new(false)},
+			Embed:        &ManifestResourceEmbed{ReembedVersion: 2},
+			Provisioning: &ManifestVersionKindProvisioning{Enabled: new(false)},
+			UI:           &ManifestVersionKindUI{Icon: "apps"},
+		},
+		Versions: map[string]VersionedKindDefinition{"v1": {}, "v2": {}},
 	}
-	before, err := json.Marshal(kind)
+	raw, err := json.Marshal(kind.Capabilities)
 	require.NoError(t, err)
-	view := kind.Capabilities()
-	raw, err := json.Marshal(view)
-	require.NoError(t, err)
-	require.JSONEq(t, `{"search":{"endpoint":false,"global":true},"selectableFields":["spec.title"],"searchFields":[{"name":"title","path":"spec.title","type":"string","array":false,"emitZeroIfAbsent":false,"capabilities":["text","retrieve"]}],"storage":{"listKeys":false},"embed":{"fields":[{"name":"title","path":"spec.title"}]},"extensions":{"provisioning":{"enabled":false},"ui":{"icon":"apps"}}}`, string(raw))
-	*view.Search.Endpoint = true
-	view.SelectableFields[0] = "changed"
-	view.SearchFields[0].Capabilities[0] = "facet"
-	*view.Storage.ListKeys = true
-	view.Embed.Fields[0].Path = "changed"
-	*view.Extensions.Provisioning.Enabled = true
-	view.Extensions.UI.Icon = "changed"
-	after, err := json.Marshal(kind)
-	require.NoError(t, err)
-	require.Equal(t, string(before), string(after), "view mutations must not change the manifest")
+	require.JSONEq(t, `{"search":{"endpoint":false,"global":true},"storage":{"listKeys":false},"embed":{"reembedVersion":2},"provisioning":{"enabled":false},"ui":{"icon":"apps"}}`, string(raw))
+	copy := (&GroupDefinition{Kinds: map[string]KindDefinition{"Widget": kind}}).DeepCopy()
+	c := copy.Kinds["Widget"].Capabilities
+	*c.Search.Endpoint = true
+	c.Embed.ReembedVersion++
+	c.UI.Icon = "changed"
+	require.False(t, kind.Capabilities.HasSearchEndpoint())
+	require.Equal(t, 2, kind.Capabilities.Embed.ReembedVersion)
+	require.Equal(t, "apps", kind.Capabilities.UI.Icon)
 }
 
 func TestKindCapabilitiesOmittedSettings(t *testing.T) {
-	view := (ManifestVersionKind{}).Capabilities()
-	require.Equal(t, KindCapabilities{}, view)
-	raw, err := json.Marshal(view)
+	raw, err := json.Marshal(KindDefinition{})
 	require.NoError(t, err)
-	require.Equal(t, "{}", string(raw))
-	view = (ManifestVersionKind{Search: &ManifestVersionKindSearch{}, Storage: &ManifestVersionKindStorage{}}).Capabilities()
-	raw, err = json.Marshal(view)
+	require.NotContains(t, string(raw), "capabilities")
+	raw, err = json.Marshal(KindCapabilities{Search: &ManifestVersionKindSearch{}, Storage: &ManifestVersionKindStorage{}})
 	require.NoError(t, err)
 	require.JSONEq(t, `{"search":{},"storage":{}}`, string(raw))
 }

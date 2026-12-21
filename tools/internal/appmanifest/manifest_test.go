@@ -25,8 +25,8 @@ func migrationManifest() sdkapp.PluginManifest {
 		Runnables: []sdkapp.Runnable{{Target: "watcher", Description: "Watch things"}},
 		Access:    sdkapp.PluginAccess{Permissions: []sdkapp.Permission{{Action: "plugins.app:access", Scope: "plugins:id:test-app"}}},
 		APIs: []sdkapp.GroupDefinition{
-			{Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkapp.ManifestVersion{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
-			{Group: "second.ext.grafana.app", PreferredVersion: "v2", Versions: []sdkapp.ManifestVersion{{Name: "v2", Served: true}}},
+			{Group: "first.ext.grafana.app", PreferredVersion: "v1", Versions: []sdkapp.VersionDefinition{{Name: "v1", Served: true}, {Name: "v0alpha1", Rewrite: "v1"}}},
+			{Group: "second.ext.grafana.app", PreferredVersion: "v2", Versions: []sdkapp.VersionDefinition{{Name: "v2", Served: true}}},
 			appcompat.SettingsAPI("test-app"),
 		},
 	}
@@ -40,7 +40,7 @@ func TestPluginManifestNativeAndLegacyConversion(t *testing.T) {
 	var native bytes.Buffer
 	require.NoError(t, plugin.WritePluginManifest(original, &native))
 	require.NotContains(t, native.String(), `"kind": "AppManifest"`)
-	require.Equal(t, 3, strings.Count(native.String(), `"kind": "GroupDefinition"`))
+	require.NotContains(t, native.String(), `"kind": "GroupDefinition"`)
 	loaded, err := plugin.ReadPluginManifest(bytes.NewReader(native.Bytes()))
 	require.NoError(t, err)
 	require.Equal(t, original.ID, loaded.ID)
@@ -119,15 +119,13 @@ func TestZeroAPIManifestExport(t *testing.T) {
 	require.Equal(t, manifest.Runnables, loaded.Runnables)
 }
 
-func TestGroupDefinitionVersionSelection(t *testing.T) {
+func TestPluginManifestVersionSelection(t *testing.T) {
 	var native bytes.Buffer
 	require.NoError(t, plugin.WritePluginManifest(migrationManifest(), &native))
-	raw := native.String()
-	// Change only the nested definition's format version, not the PluginManifest's.
-	raw = strings.Replace(raw, `"apiVersion": "app.grafana.app/v1alpha1"`, `"apiVersion": "app.grafana.app/v99"`, 2)
-	raw = strings.Replace(raw, `"apiVersion": "app.grafana.app/v99"`, `"apiVersion": "app.grafana.app/v1alpha1"`, 1)
+	require.Equal(t, 1, strings.Count(native.String(), `"apiVersion": "app.grafana.app/v1alpha1"`))
+	raw := strings.Replace(native.String(), `"apiVersion": "app.grafana.app/v1alpha1"`, `"apiVersion": "app.grafana.app/v99"`, 1)
 	_, err := plugin.ReadPluginManifest(strings.NewReader(raw))
-	require.ErrorContains(t, err, `unsupported GroupDefinition apiVersion "app.grafana.app/v99"`)
+	require.ErrorContains(t, err, `unsupported PluginManifest apiVersion "app.grafana.app/v99"`)
 }
 
 func TestImportDefaultsPreferredToConcreteVersion(t *testing.T) {
@@ -167,8 +165,8 @@ func TestImportAppExamplesBookmark(t *testing.T) {
 	require.Len(t, manifest.APIs, 2)
 	api := manifest.APIs[1]
 	require.Equal(t, "examplebookmarkapp.ext.grafana.app", api.Group)
-	require.Contains(t, api.Versions[0].Kinds, "Bookmark")
-	require.Equal(t, true, api.Kinds["Bookmark"].Namespaced)
+	require.Contains(t, api.Kinds, "Bookmark")
+	require.Nil(t, api.Kinds["Bookmark"].ClusterScoped)
 	require.Equal(t, new(false), api.Kinds["Bookmark"].FolderScoped)
 	require.Len(t, manifest.Roles.Declare, 3)
 	require.Equal(t, api.Group, manifest.Roles.Declare["example-bookmark-app:reader"].Kinds[0].Group)

@@ -28,7 +28,7 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
 	require.NoError(t, json.Unmarshal(files[0].Data, &output))
 	data, err := output.Spec.ToGroupDefinition()
 	require.NoError(t, err)
-	kind := data.Versions[0].Kinds["DataSource"]
+	kind := data.Kinds["DataSource"].Versions[data.Versions[0].Name]
 	require.NotNil(t, kind.Health.Details)
 	require.Contains(t, kind.Health.Details.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
 	require.NotContains(t, kind.Schema.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
@@ -75,8 +75,8 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			require.NoError(t, json.Unmarshal(files[0].Data, &output))
 			data, err := output.Spec.ToGroupDefinition()
 			require.NoError(t, err)
-			require.NotNil(t, data.Versions[0].Kinds["Widget"].Health)
-			require.Equal(t, endpoint, *data.Versions[0].Kinds["Widget"].Health.Endpoint)
+			require.NotNil(t, data.Kinds["Widget"].Versions[data.Versions[0].Name].Health)
+			require.Equal(t, endpoint, *data.Kinds["Widget"].Versions[data.Versions[0].Name].Health.Endpoint)
 			doc, err := openapi.Build(&data, "v1", openapi.BuildOptions{})
 			require.NoError(t, err)
 			_, exists := doc.Paths.Paths["/apis/"+data.Group+"/v1/namespaces/{namespace}/widgets/{name}/health"]

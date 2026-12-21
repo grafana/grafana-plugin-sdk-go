@@ -11,11 +11,10 @@ import (
 
 func TestManifestDataDeepCopy(t *testing.T) {
 	schema := &VersionSchema{raw: map[string]any{"nested": map[string]any{"values": []any{"original", nil}}}}
-	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Namespaced: true}},
-		Versions: []ManifestVersion{{
-			Name:  "v1",
-			Kinds: map[string]ManifestVersionKind{"Thing": {Schema: schema, Health: &ManifestVersionKindHealth{Details: schema}}},
-			OpenAPI: ManifestVersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
+	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {Schema: schema, Health: &ManifestVersionKindHealth{Details: schema}}}}},
+		Versions: []VersionDefinition{{
+			Name: "v1",
+			OpenAPI: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
 				Responses: map[string]*spec3.Response{
 					"shared": {Ref: spec.MustCreateRef("#/components/responses/Original")},
 				},
@@ -28,8 +27,8 @@ func TestManifestDataDeepCopy(t *testing.T) {
 	encoded, err := json.Marshal(copied)
 	require.NoError(t, err)
 	require.JSONEq(t, string(before), string(encoded))
-	copied.Versions[0].Kinds["Thing"].Schema.raw["nested"].(map[string]any)["values"].([]any)[0] = "changed"
-	copied.Versions[0].Kinds["Thing"].Health.Details.raw["new"] = true
+	copied.Kinds["Thing"].Versions["v1"].Schema.raw["nested"].(map[string]any)["values"].([]any)[0] = "changed"
+	copied.Kinds["Thing"].Versions["v1"].Health.Details.raw["new"] = true
 	copied.Versions[0].OpenAPI.Components.Responses["shared"].Ref.GetURL().Fragment = "changed"
 	after, err := json.Marshal(original)
 	require.NoError(t, err)
@@ -40,9 +39,9 @@ func TestManifestDataDeepCopy(t *testing.T) {
 func TestConcurrentKindReads(t *testing.T) {
 	group := GroupDefinition{
 		Kinds: map[string]KindDefinition{
-			"Widget": {Plural: "Widgets", Resource: "widgets", Namespaced: true, FixedNames: []string{"current"}},
+			"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets", FixedNames: []string{"current"}},
 		},
-		Versions: []ManifestVersion{{Name: "v1", Kinds: map[string]ManifestVersionKind{"Widget": {}}}},
+		Versions: []VersionDefinition{{Name: "v1"}},
 	}
 	for range 8 {
 		t.Run("read", func(t *testing.T) {

@@ -41,7 +41,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 		Spec v1alpha1.Spec `json:"spec"`
 	}
 	require.NoError(t, json.Unmarshal(files[0].Data, &document))
-	require.Len(t, document.Spec.Versions[0].Kinds["Connection"].Secure, 2)
+	require.Len(t, document.Spec.Kinds["Connection"].Versions[document.Spec.Versions[0].Name].Secure, 2)
 	data, err := document.Spec.ToGroupDefinition()
 	require.NoError(t, err)
 	converted := data.ResolveKinds(data.Versions[0])[0]

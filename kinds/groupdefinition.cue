@@ -4,8 +4,6 @@ import "strings"
 
 // GroupDefinition describes one API group independently of the legacy AppManifest.
 groupDefinition: {
-	kind:       "GroupDefinition"
-	namespaced: false
 	codegen: ts: enabled: false
 	schema: {
 		#AdditionalPrinterColumns: {
@@ -58,19 +56,20 @@ groupDefinition: {
 		#ManifestVersionKindQuery: {
 			endpoint?: bool | *true
 		}
-		// Shared properties for every version of a kind.
+		// Shared properties, hooks and version-specific definitions of a kind.
 		#KindDefinition: {
 			plural:       string
 			resource:     string
-			namespaced:   bool
-			// userReadable controls whether end users may get/list cluster-scoped resources of this kind.
-			// Only meaningful when namespaced is false; for namespaced kinds the field is ignored.
-			userReadable?: bool | *false
+			// Omission makes this kind namespaced.
+			clusterScoped?: #ClusterScopedKind
 			// folderScoped controls whether resources of this kind are scoped to folders.
 			// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
 			// Defaults to true (folder-scoped).
 			folderScoped?: bool | *true
-			hooks?:        #KindHooks
+			// Schemas and field mappings keyed by concrete API version.
+			versions: [string]: #VersionedKindDefinition
+			capabilities?: #KindCapabilities
+			hooks?: #KindHooks
 			// fixedNames are names of objects of this kind that are never stored: the app
 			// answers requests for them itself. A route at exactly <plural>/<name> is
 			// allowed for each.
@@ -78,6 +77,10 @@ groupDefinition: {
 			// namingStrategy declares what the name of an object of this kind means, and that
 			// access to the object follows from it.
 			namingStrategy?: #ManifestVersionKindNamingStrategy
+		}
+		#ClusterScopedKind: {
+			// Allow end users to get and list this cluster-scoped kind.
+			userReadable: bool | *false
 		}
 		#KindHooks: {
 			mutation?: #AdmissionHook
@@ -122,23 +125,20 @@ groupDefinition: {
 			[string]: _
 		}
 
-		// KindCapabilities is a non-resource view for consumers such as search indexers.
+		// KindCapabilities applies to every version of this kind.
 		#KindCapabilities: {
-			selectableFields?: [...string]
-			searchFields?: [...#SearchField]
-			// storage declares storage-related behavior for this kind.
-			storage?: #ManifestVersionKindStorage
-			// search declares which search endpoints are served for this kind.
-			// /search and /trash default to enabled; /search/hybrid and global index inclusion default to disabled.
-			search?: #ManifestVersionKindSearch
-			// embed defines the embedding document independently of search fields.
-			embed?: #ManifestVersionKindEmbed
-			// extensions declares how other Grafana features, such as provisioning, treat this kind.
-			extensions?: #ManifestVersionKindExtensions
+			embed?:         #ResourceEmbed
+			storage?:      #ManifestVersionKindStorage
+			search?:       #ManifestVersionKindSearch
+			provisioning?: #ManifestVersionKindProvisioning
+			ui?:           #ManifestVersionKindUI
 		}
 
-		#ManifestVersionKind: {
-			#KindCapabilities
+		#VersionedKindDefinition: {
+			selectableFields?: [...string]
+			searchFields?: [...#SearchField]
+			// Embed defines the embedding document independently of search fields.
+			embed?: #ManifestVersionKindEmbed
 
 			// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
 			// It must contain an entry matching the kind name.
@@ -199,13 +199,6 @@ groupDefinition: {
 			fields: [...#ManifestVersionKindEmbedField]
 		}
 
-		// TODO: allow untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app", next to the typed ones.
-		#ManifestVersionKindExtensions: {
-			// provisioning declares whether provisioning (Git Sync) manages this kind.
-			provisioning?: #ManifestVersionKindProvisioning
-			// ui declares how user interfaces display this kind.
-			ui?: #ManifestVersionKindUI
-		}
 		#ManifestVersionKindProvisioning: {
 			// enabled declares whether provisioning manages resources of this kind.
 			enabled?: bool | *true
@@ -237,7 +230,7 @@ groupDefinition: {
 			path: string & strings.MinRunes(1)
 		}
 
-		#ManifestVersionOpenAPI: {
+		#VersionOpenAPI: {
 			// The path values are relative to the version root (eg, they do NOT include /apis/{group}/{version})
 			paths: {
 				[string]: _ // follows the openapi 3.0 spec implemented by k8s
@@ -254,7 +247,7 @@ groupDefinition: {
 				}
 			}
 		}
-		#ManifestVersion: {
+		#VersionDefinition: {
 			// Name is the version name string, such as "v1" or "v1alpha1"
 			name: string
 			// Rewrite declares an identical version. Runtime rewriting is not yet supported.
@@ -262,23 +255,14 @@ groupDefinition: {
 			// Served dictates whether this version is served by the API server.
 			// A version cannot be removed from a manifest until it is no longer served.
 			served?: bool | *true
-			// Kinds maps names to the capabilities served in this version.
-			// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
-			// or newly added (and didn't exist for older versions).
-			kinds?: {[string]: #ManifestVersionKind}
 			// Define custom routes (cluster, namespaced, and sub-resources) and additional schemas
-			openapi?: #ManifestVersionOpenAPI
+			openapi?: #VersionOpenAPI
 		}
 		spec: {
 			group: string
-			// Embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
-			// Custom embedding builders omit their entry and define their content version in Go.
-			embed?: {
-				[string]: #ResourceEmbed
-			}
 			// Versions is the list of versions for this manifest, in order.
-			versions: [...#ManifestVersion]
-			// Properties shared across all versions of each kind.
+			versions: [...#VersionDefinition]
+			// Kind definitions keyed by kind name.
 			kinds?: {[string]: #KindDefinition}
 			// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 			preferredVersion?: string

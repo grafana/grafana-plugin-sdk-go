@@ -185,7 +185,6 @@ func TestProcessKindVersion_RejectsInvalidSearchFieldPath(t *testing.T) {
 
 	vk := codegen.VersionedKind{
 		Kind:   "Widget",
-		Scope:  "Namespaced",
 		Schema: schema,
 		SearchFields: []codegen.SearchField{
 			{Name: "email", Path: "spec.nope", Type: "string", Capabilities: []string{"filter"}},

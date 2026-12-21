@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"slices"
-	"strings"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -90,10 +88,6 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 		}
 	}
 
-	val, err := applyPreferredVersion(val)
-	if err != nil {
-		return nil, err
-	}
 	val = val.Unify(p.manifestDef)
 	if val.Err() != nil {
 		return nil, val.Err()
@@ -102,12 +96,11 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 	if err := val.Decode(&manifest); err != nil {
 		return nil, err
 	}
-	if err := attachHooks(val.LookupPath(cue.MakePath(cue.Str("kinds"))), manifest); err != nil {
+	if err := attachKindSettings(val.LookupPath(cue.MakePath(cue.Str("kinds"))), manifest); err != nil {
 		return nil, err
 	}
 	for _, version := range manifest.AllVersions {
-		for i := range version.AllKinds {
-			kind := version.AllKinds[i]
+		for _, kind := range version.AllKinds {
 			if kind.Kind == "DataSource" {
 				if kind.PluralName != "DataSources" {
 					return nil, fmt.Errorf("DataSource pluralName must be %q, got %q", "DataSources", kind.PluralName)
@@ -115,16 +108,12 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 				if kind.Resource != "datasources" {
 					return nil, fmt.Errorf("DataSource resource must be %q, got %q", "datasources", kind.Resource)
 				}
-				if !kind.Namespaced {
-					return nil, fmt.Errorf("DataSource namespaced must be true")
+				if kind.ClusterScoped != nil {
+					return nil, fmt.Errorf("DataSource must be namespaced")
 				}
 			}
-			if kind.Kind == "Settings" && kind.Resource == "app" && !kind.Namespaced {
-				return nil, fmt.Errorf("kind Settings with resource app namespaced must be true")
-			}
-			version.AllKinds[i].Scope = "Cluster"
-			if version.AllKinds[i].Namespaced {
-				version.AllKinds[i].Scope = "Namespaced"
+			if kind.Kind == "Settings" && kind.Resource == "app" && kind.ClusterScoped != nil {
+				return nil, fmt.Errorf("kind Settings with resource app must be namespaced")
 			}
 		}
 	}
@@ -149,6 +138,9 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 
 // validateCUEFields checks plugin declarations before schema unification.
 func validateCUEFields(api cue.Value) error {
+	if api.LookupPath(cue.MakePath(cue.Str("embed"))).Exists() {
+		return fmt.Errorf("move group embed to kinds.<Kind>.capabilities.embed")
+	}
 	checkRoutes := func(routes cue.Value) error {
 		paths, _ := routes.Fields()
 		for paths != nil && paths.Next() {
@@ -165,6 +157,9 @@ func validateCUEFields(api cue.Value) error {
 	versions, _ := api.LookupPath(cue.MakePath(cue.Str("versions"))).Fields()
 	for versions != nil && versions.Next() {
 		version := versions.Value()
+		if old := version.LookupPath(cue.MakePath(cue.Str("preferred"))); old.Exists() {
+			return fmt.Errorf("%s: remove preferred and set preferredVersion on the API group", old.Path())
+		}
 		for _, scope := range []string{"namespaced", "cluster"} {
 			if err := checkRoutes(version.LookupPath(cue.MakePath(cue.Str("routes"), cue.Str(scope)))); err != nil {
 				return err
@@ -173,6 +168,16 @@ func validateCUEFields(api cue.Value) error {
 		kinds, _ := version.LookupPath(cue.MakePath(cue.Str("kinds"))).List()
 		for kinds.Next() {
 			kind := kinds.Value()
+			for _, key := range []string{"namespaced", "userReadable"} {
+				if kind.LookupPath(cue.MakePath(cue.Str(key))).Exists() {
+					return fmt.Errorf("%s.%s: omit scope for namespaced kinds or set clusterScoped", kind.Path(), key)
+				}
+			}
+			for _, key := range []string{"search", "storage", "listKeys", "extensions", "ui", "provisioning", "capabilities"} {
+				if kind.LookupPath(cue.MakePath(cue.Str(key))).Exists() {
+					return fmt.Errorf("%s: move %s to kinds.<Kind>.capabilities", kind.Path(), key)
+				}
+			}
 			if err := validateKindSpec(kind); err != nil {
 				return err
 			}
@@ -241,43 +246,6 @@ func hasFieldPattern(v cue.Value) bool {
 		}
 	}
 	return false
-}
-
-// applyPreferredVersion resolves version markers before applying the fallback preference.
-func applyPreferredVersion(value cue.Value) (cue.Value, error) {
-	versions := value.LookupPath(cue.MakePath(cue.Str("versions")))
-	if !versions.Exists() {
-		return value, nil
-	}
-	fields, err := versions.Fields()
-	if err != nil {
-		return cue.Value{}, err
-	}
-	var preferred []string
-	for fields.Next() {
-		flag := fields.Value().LookupPath(cue.MakePath(cue.Str("preferred")))
-		if !flag.Exists() {
-			continue
-		}
-		marked, err := flag.Bool()
-		if err != nil {
-			return cue.Value{}, fmt.Errorf("version %q preferred marker must be a concrete boolean: %w", fields.Selector().Unquoted(), err)
-		}
-		if marked {
-			preferred = append(preferred, fields.Selector().Unquoted())
-		}
-	}
-	if len(preferred) > 1 {
-		slices.Sort(preferred)
-		return cue.Value{}, fmt.Errorf("multiple versions marked preferred: %s", strings.Join(preferred, ", "))
-	}
-	if len(preferred) == 1 {
-		value = value.FillPath(cue.MakePath(cue.Str("preferredVersion")), preferred[0])
-		if err := value.Err(); err != nil {
-			return cue.Value{}, fmt.Errorf("preferred version marker conflicts with preferredVersion: %w", err)
-		}
-	}
-	return value, nil
 }
 
 // getManifestDefinition loads the manifest CUE definition

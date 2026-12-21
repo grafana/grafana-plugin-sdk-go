@@ -70,7 +70,7 @@ func TestLegacyPluginManifest(t *testing.T) {
 		require.Equal(t, config.Manifest.Runnables[i].Target, runner.Target())
 	}
 	require.Equal(t, "testapp-app", config.Manifest.APIs[0].Group)
-	require.Contains(t, config.Manifest.APIs[0].Versions[0].Kinds, "Settings")
+	require.Contains(t, config.Manifest.APIs[0].Kinds, "Settings")
 	require.Equal(t, "app", config.Manifest.APIs[0].Kinds["Settings"].Resource)
 	require.Equal(t, "dashboards:read", config.Manifest.Access.Permissions[0].Action)
 }
@@ -115,7 +115,9 @@ func TestPluginManifest(t *testing.T) {
 				path.Get.Summary = "changed"
 			}
 		}
-		for _, kind := range version.Kinds {
+	}
+	for _, def := range local.APIs[0].Kinds {
+		for _, kind := range def.Versions {
 			if kind.Schema != nil {
 				kind.Schema.AsOpenAPI3SchemasMap()["changed"] = true
 			}
@@ -129,25 +131,14 @@ func TestPluginManifest(t *testing.T) {
 	require.JSONEq(t, string(diskJSON), string(againJSON))
 }
 
-// Consumers such as search indexers can read capabilities without the full kind schema.
 func TestKindCapabilities(t *testing.T) {
-	manifest := manifestdata.PluginManifest()
-	var kinds int
-	for _, group := range manifest.APIs {
-		for _, version := range group.Versions {
-			for _, kind := range version.Kinds {
-				kinds++
-				view := kind.Capabilities()
-				require.Equal(t, kind.SelectableFields, view.SelectableFields)
-				require.Equal(t, kind.SearchFields, view.SearchFields)
-				require.Equal(t, kind.Search, view.Search)
-				require.Equal(t, kind.Storage, view.Storage)
-				require.Equal(t, kind.Embed, view.Embed)
-				require.Equal(t, kind.Extensions, view.Extensions)
-			}
-		}
+	widget := manifestdata.PluginManifest().APIs[0].Kinds["Widget"]
+	require.Equal(t, "apps", widget.Capabilities.UI.Icon)
+	require.Equal(t, 1, widget.Capabilities.Embed.ReembedVersion)
+	require.Len(t, widget.Versions, 2)
+	for _, version := range widget.Versions {
+		require.Equal(t, "spec.title", version.Embed.Fields[0].Path)
 	}
-	require.Positive(t, kinds)
 }
 
 // The host consumes route authz requirements; role grants name the same permission.

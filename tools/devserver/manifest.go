@@ -158,14 +158,14 @@ func savedNames(dir string) map[[2]string]string {
 	return names
 }
 
-func describeManifestVersion(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion, names map[[2]string]string, reports ...func(routes.Problem)) (manifestAPIView, error) {
+func describeManifestVersion(api sdkapp.GroupDefinition, version sdkapp.VersionDefinition, names map[[2]string]string, reports ...func(routes.Problem)) (manifestAPIView, error) {
 	view := manifestAPIView{Group: api.Group, Version: version.Name, Rewrite: version.Rewrite, Served: version.Served, Kinds: []manifestKindView{}, Endpoints: []manifestEndpoint{}}
 	for _, kind := range api.ResolveKinds(version) {
 		fixed := kind.FixedNames
 		if isPluginSettings(kind) && kind.Kind == "Settings" {
 			fixed = []string{"instance"}
 		}
-		view.Kinds = append(view.Kinds, manifestKindView{Kind: kind.Kind, Resource: kind.Resource, Namespaced: kind.Namespaced, FixedNames: fixed})
+		view.Kinds = append(view.Kinds, manifestKindView{Kind: kind.Kind, Resource: kind.Resource, Namespaced: kind.ClusterScoped == nil, FixedNames: fixed})
 	}
 	if !version.Served {
 		return view, nil
@@ -245,7 +245,7 @@ func manifestObject(group, version string, kind sdkapp.ResolvedKind) map[string]
 		name = kind.FixedNames[0]
 	}
 	meta := map[string]string{"name": name}
-	if kind.Namespaced {
+	if kind.ClusterScoped == nil {
 		meta["namespace"] = "default"
 	}
 	return map[string]any{"apiVersion": group + "/" + version, "kind": kind.Kind, "metadata": meta, "spec": map[string]any{}}
@@ -253,7 +253,7 @@ func manifestObject(group, version string, kind sdkapp.ResolvedKind) map[string]
 func manifestPathKind(root, path string, kinds []sdkapp.ResolvedKind) *sdkapp.ResolvedKind {
 	for _, kind := range kinds {
 		base := root
-		if kind.Namespaced {
+		if kind.ClusterScoped == nil {
 			base += "/namespaces/{namespace}"
 		}
 		base += "/" + kind.Resource
@@ -275,7 +275,7 @@ func endpointTemplate(root, path string, kind *sdkapp.ResolvedKind) (string, str
 	if kind != nil {
 		resource = kind.Resource
 		base := root
-		if kind.Namespaced {
+		if kind.ClusterScoped == nil {
 			base += "/namespaces/{namespace}"
 		}
 		base += "/" + kind.Resource
@@ -341,13 +341,13 @@ func kindResource(kind *sdkapp.ResolvedKind) string {
 }
 
 func manifestItemPath(root string, kind sdkapp.ResolvedKind) string {
-	if kind.Namespaced {
+	if kind.ClusterScoped == nil {
 		root += "/namespaces/{namespace}"
 	}
 	return root + "/" + kind.Resource + "/" + itemName(kind)
 }
 
-func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.ManifestVersion) []manifestEndpoint {
+func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.VersionDefinition) []manifestEndpoint {
 	endpoints := []manifestEndpoint{}
 	for _, kind := range api.ResolveKinds(version) {
 		object := manifestObject(api.Group, version.Name, kind)
@@ -391,7 +391,7 @@ func manifestRPCEndpoints(api sdkapp.GroupDefinition, version sdkapp.ManifestVer
 			sourceVersion := rule.Source
 			if sourceVersion == "" {
 				for _, other := range api.Versions {
-					if _, ok := other.Kinds[kind.Kind]; ok && other.Name != version.Name {
+					if _, ok := kind.Versions[other.Name]; ok && other.Name != version.Name {
 						sourceVersion = other.Name
 						break
 					}

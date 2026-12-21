@@ -14,12 +14,12 @@ import (
 
 func group(t *testing.T, source string) app.GroupDefinition {
 	t.Helper()
-	k := app.ManifestVersionKind{}
-	g := app.GroupDefinition{Group: "example.test", Versions: []app.ManifestVersion{
-		{Name: "v1", Served: true, Kinds: map[string]app.ManifestVersionKind{"Thing": k}},
-		{Name: "v2", Served: true, Kinds: map[string]app.ManifestVersionKind{"Thing": k}},
+	k := app.VersionedKindDefinition{}
+	g := app.GroupDefinition{Group: "example.test", Versions: []app.VersionDefinition{
+		{Name: "v1", Served: true},
+		{Name: "v2", Served: true},
 	}}
-	g.Kinds = map[string]app.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Namespaced: true, Hooks: app.KindHooks{Conversions: []app.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}}
+	g.Kinds = map[string]app.KindDefinition{"Thing": {Versions: map[string]app.VersionedKindDefinition{"v1": k, "v2": k}, Plural: "Things", Resource: "things", Hooks: app.KindHooks{Conversions: []app.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}}
 	return g
 }
 
@@ -108,7 +108,7 @@ func TestInvalidConversion(t *testing.T) {
 	}
 	for _, target := range []string{"v1", "unknown", "alias", "", "v2"} {
 		g := group(t, "object")
-		g.Versions = append(g.Versions, app.ManifestVersion{Name: "alias", Rewrite: "v2"})
+		g.Versions = append(g.Versions, app.VersionDefinition{Name: "alias", Rewrite: "v2"})
 		d := g.Kinds["Thing"]
 		d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Source: "v1", Target: target, Engine: "risor", Script: "object"})
 		g.Kinds["Thing"] = d
@@ -120,16 +120,12 @@ func TestInvalidConversion(t *testing.T) {
 
 func TestGroupConversions(t *testing.T) {
 	g := group(t, "object")
-	for i := range g.Versions {
-		v := &g.Versions[i]
-		v.Kinds["Other"] = v.Kinds["Thing"]
-	}
-	g.Kinds["Other"] = app.KindDefinition{Plural: "Others", Resource: "others", Namespaced: true, Hooks: app.KindHooks{Conversions: []app.ObjectConversion{g.Kinds["Thing"].Hooks.Conversions[0]}}}
+	g.Kinds["Other"] = app.KindDefinition{Versions: map[string]app.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "Others", Resource: "others", Hooks: app.KindHooks{Conversions: []app.ObjectConversion{g.Kinds["Thing"].Hooks.Conversions[0]}}}
 	c, err := New(g, nil)
 	require.NoError(t, err)
 	require.NotNil(t, c.lookup("Thing", "v1", "v2"))
 	require.NotNil(t, c.lookup("Other", "v1", "v2"))
-	delete(g.Versions[0].Kinds, "Other")
+	delete(g.Kinds["Other"].Versions, "v1")
 	_, err = New(g, nil)
 	require.ErrorContains(t, err, "unknown source")
 }
@@ -174,9 +170,6 @@ func TestPluginDefault(t *testing.T) {
 	d := g.Kinds["Thing"]
 	d.Hooks.Conversions = []app.ObjectConversion{{Engine: "plugin", Source: "v2", Target: "v1"}}
 	g.Kinds["Thing"] = d
-	for _, v := range g.Versions {
-		v.Kinds["Thing"] = app.ManifestVersionKind{}
-	}
 	c, err := New(g, nil)
 	require.NoError(t, err)
 	require.True(t, c.usesPlugin("Thing", "v2", "v1"))
@@ -206,10 +199,10 @@ func TestInvalidEngineRules(t *testing.T) {
 
 func TestSharedKindIdentity(t *testing.T) {
 	g := group(t, "object")
-	delete(g.Kinds, "Thing")
-	require.ErrorContains(t, g.Validate(), "missing kind definition")
+	g.Kinds["Thing"].Versions["v3"] = app.VersionedKindDefinition{}
+	require.ErrorContains(t, g.Validate(), "unknown or non-concrete version")
 	g = group(t, "object")
-	g.Kinds["Other"] = g.Kinds["Thing"]
+	g.Kinds["Other"] = app.KindDefinition{}
 	require.ErrorContains(t, g.Validate(), "no concrete version")
 }
 
@@ -217,14 +210,14 @@ func TestNativeKindIdentity(t *testing.T) {
 	wire, err := groupapi.SpecFromGroupDefinition(group(t, "object"))
 	require.NoError(t, err)
 	d := wire.Kinds["Thing"]
-	d.Namespaced = false
+	d.ClusterScoped = &groupapi.ClusterScopedKind{}
 	d.Resource = "entries"
 	wire.Kinds["Thing"] = d
 	loaded, err := wire.ToGroupDefinition()
 	require.NoError(t, err)
 	for _, v := range loaded.Versions {
 		k := loaded.ResolveKinds(v)[0]
-		require.False(t, k.Namespaced)
+		require.NotNil(t, k.ClusterScoped)
 		require.Equal(t, "entries", k.Resource)
 	}
 }

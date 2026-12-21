@@ -1,12 +1,7 @@
 package kinds
 
-widgetKind: {
-	kind:       "Widget"
-	namespaced: true
-	pluralName: "Widgets"
-}
-
-widgetv1alpha1: widgetKind & {
+widgetv1alpha1: {
+	embed: fields: [{name: "title", path: "spec.title"}]
 	schema: {
 		spec: {
 			title: string
@@ -16,7 +11,15 @@ widgetv1alpha1: widgetKind & {
 	}
 }
 
-widgetv1: widgetKind & {
+widgetPresetv1: {
+	schema: spec: {
+		title: string
+		size:  "small" | "medium" | "large"
+	}
+}
+
+widgetv1: {
+	embed: fields: [{name: "title", path: "spec.title"}]
 	schema: {
 		spec: {
 			title: string

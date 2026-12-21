@@ -7,466 +7,446 @@
     "description": "Demonstrates the plugin SDK APIs and background tasks.",
     "apis": [
       {
-        "apiVersion": "app.grafana.app/v1alpha1",
-        "kind": "GroupDefinition",
-        "metadata": {
-          "name": "testapp-app"
-        },
-        "spec": {
-          "group": "testapp-app",
-          "versions": [
-            {
-              "name": "v1",
-              "served": true,
-              "kinds": {
-                "Settings": {
-                  "schemas": {
-                    "OperatorState": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "descriptiveState": {
-                          "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                          "type": "string"
-                        },
-                        "details": {
-                          "additionalProperties": true,
-                          "description": "details contains any extra information that is operator-specific",
-                          "type": "object"
-                        },
-                        "lastEvaluation": {
-                          "description": "lastEvaluation is the ResourceVersion last evaluated",
-                          "type": "string"
-                        },
-                        "state": {
-                          "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                          "enum": [
-                            "success",
-                            "in_progress",
-                            "failed"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "lastEvaluation",
-                        "state"
-                      ],
-                      "type": "object"
-                    },
-                    "Settings": {
-                      "properties": {
-                        "secure": {
-                          "type": "object",
-                          "properties": {
-                            "apiToken": {
-                              "description": "API token used by Grafana Router for upstream requests.",
-                              "allOf": [
-                                {
-                                  "$ref": "#/components/schemas/com.github.grafana.grafana-app-sdk.resource.InlineSecureValue"
+        "group": "testapp-app",
+        "versions": [
+          {
+            "name": "v1",
+            "served": true,
+            "openapi": {
+              "paths": {
+                "/namespaces/{namespace}/app/{name}/proxy/something": {
+                  "get": {
+                    "operationId": "proxySettingsGetSomething",
+                    "responses": {
+                      "default": {
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "additionalProperties": true,
+                              "properties": {
+                                "apiVersion": {
+                                  "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+                                  "type": "string"
                                 }
-                              ]
+                              },
+                              "required": [
+                                "apiVersion",
+                                "kind"
+                              ],
+                              "type": "object"
                             }
-                          },
-                          "additionalProperties": false
+                          }
                         },
-                        "spec": {
-                          "$ref": "#/components/schemas/spec"
+                        "description": "Default OK response"
+                      }
+                    },
+                    "x-grafana-proxy": {
+                      "headers": [
+                        {
+                          "content": "application/json",
+                          "name": "Accept"
                         },
-                        "status": {
-                          "$ref": "#/components/schemas/status"
+                        {
+                          "content": "Bearer {{.SecureJsonData.apiToken}}",
+                          "name": "Authorization"
                         }
-                      },
-                      "required": [
-                        "spec"
+                      ],
+                      "reqRole": "Viewer",
+                      "url": "{{.JsonData.endpoint}}/status",
+                      "urlParams": [
+                        {
+                          "content": "testapp",
+                          "name": "source"
+                        }
                       ]
-                    },
-                    "com.github.grafana.grafana-app-sdk.resource.InlineSecureValue": {
-                      "type": "object",
-                      "oneOf": [
-                        {
-                          "required": [
-                            "create"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "name"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "remove"
-                          ]
-                        }
-                      ],
-                      "not": {
-                        "required": [
-                          "description"
-                        ],
-                        "not": {
-                          "required": [
-                            "create"
-                          ]
-                        }
-                      },
-                      "properties": {
-                        "create": {
-                          "description": "Plaintext value to create in the secret service. Used only in create or update requests.",
-                          "type": "string",
-                          "maxLength": 24576,
-                          "minLength": 1
-                        },
-                        "description": {
-                          "description": "Optional description for a newly created secret. Only valid when create is set.",
-                          "type": "string"
-                        },
-                        "name": {
-                          "description": "Reference to an existing value in the secret service.",
-                          "type": "string",
-                          "maxLength": 253,
-                          "minLength": 1
-                        },
-                        "remove": {
-                          "description": "Remove this entry from the secure value map, deleting the secret if it is owned by this resource.",
-                          "type": "boolean"
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "spec": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "endpoint": {
-                          "description": "The service the plugin connects to. These fields live directly in spec.",
-                          "type": "string"
-                        },
-                        "retries": {
-                          "minimum": 0,
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "endpoint"
-                      ],
-                      "type": "object"
-                    },
-                    "status": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "additionalFields": {
-                          "additionalProperties": true,
-                          "description": "additionalFields is reserved for future use",
-                          "type": "object"
-                        },
-                        "operatorStates": {
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/OperatorState"
-                          },
-                          "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
                     }
                   },
-                  "health": {
-                    "endpoint": true,
-                    "details": {
-                      "HealthCheckDetails": {
-                        "description": "The details schema",
-                        "type": "object",
-                        "required": [
-                          "application",
-                          "features"
+                  "parameters": [
+                    {
+                      "in": "path",
+                      "name": "namespace",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "in": "path",
+                      "name": "name",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "/namespaces/{namespace}/app/{name}/resources/test": {
+                  "get": {
+                    "operationId": "getSettingsResourceTest",
+                    "responses": {
+                      "default": {
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "apiVersion": {
+                                  "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+                                  "type": "string"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "apiVersion",
+                                "kind"
+                              ],
+                              "type": "object"
+                            }
+                          }
+                        },
+                        "description": "Default OK response"
+                      }
+                    }
+                  },
+                  "parameters": [
+                    {
+                      "in": "path",
+                      "name": "namespace",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "in": "path",
+                      "name": "name",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "/namespaces/{namespace}/app/{name}/resources/test/{path:*}": {
+                  "get": {
+                    "operationId": "getSettingsResourceTestWithPath",
+                    "responses": {
+                      "default": {
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "additionalProperties": true,
+                              "type": "object"
+                            }
+                          }
+                        },
+                        "description": "Default OK response"
+                      }
+                    }
+                  },
+                  "parameters": [
+                    {
+                      "in": "path",
+                      "name": "namespace",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "in": "path",
+                      "name": "name",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "/namespaces/{namespace}/widgets/{name}/describe": {
+                  "get": {
+                    "operationId": "describeWidget",
+                    "responses": {
+                      "default": {
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "apiVersion": {
+                                  "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "description",
+                                "apiVersion",
+                                "kind"
+                              ],
+                              "type": "object"
+                            }
+                          }
+                        },
+                        "description": "Default OK response"
+                      }
+                    },
+                    "summary": "Describes a widget in one sentence.",
+                    "x-grafana-declared-authz-resource": "widgets",
+                    "x-grafana-declared-authz-subresource": "describe",
+                    "x-grafana-declared-authz-verb": "get"
+                  },
+                  "parameters": [
+                    {
+                      "in": "path",
+                      "name": "namespace",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "in": "path",
+                      "name": "name",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "name": "v1alpha1",
+            "served": true
+          }
+        ],
+        "kinds": {
+          "Settings": {
+            "plural": "Settings",
+            "resource": "app",
+            "versions": {
+              "v1": {
+                "schemas": {
+                  "OperatorState": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "descriptiveState": {
+                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
+                        "type": "string"
+                      },
+                      "details": {
+                        "additionalProperties": true,
+                        "description": "details contains any extra information that is operator-specific",
+                        "type": "object"
+                      },
+                      "lastEvaluation": {
+                        "description": "lastEvaluation is the ResourceVersion last evaluated",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
+                        "enum": [
+                          "success",
+                          "in_progress",
+                          "failed"
                         ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lastEvaluation",
+                      "state"
+                    ],
+                    "type": "object"
+                  },
+                  "Settings": {
+                    "properties": {
+                      "secure": {
+                        "type": "object",
                         "properties": {
-                          "application": {
-                            "type": "string"
-                          },
-                          "features": {
-                            "type": "object",
-                            "required": [
-                              "rulerApiEnabled"
-                            ],
-                            "properties": {
-                              "rulerApiEnabled": {
-                                "type": "boolean"
+                          "apiToken": {
+                            "description": "API token used by Grafana Router for upstream requests.",
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/com.github.grafana.grafana-app-sdk.resource.InlineSecureValue"
                               }
-                            },
-                            "additionalProperties": false
+                            ]
                           }
                         },
                         "additionalProperties": false
+                      },
+                      "spec": {
+                        "$ref": "#/components/schemas/spec"
+                      },
+                      "status": {
+                        "$ref": "#/components/schemas/status"
                       }
-                    }
+                    },
+                    "required": [
+                      "spec"
+                    ]
                   },
-                  "secure": [
-                    {
-                      "key": "apiToken",
-                      "description": "API token used by Grafana Router for upstream requests."
-                    }
-                  ],
-                  "routes": {
-                    "/proxy/something": {
-                      "get": {
-                        "operationId": "proxySettingsGetSomething",
-                        "responses": {
-                          "default": {
-                            "description": "Default OK response",
-                            "content": {
-                              "application/json": {
-                                "schema": {
-                                  "type": "object",
-                                  "required": [
-                                    "apiVersion",
-                                    "kind"
-                                  ],
-                                  "properties": {
-                                    "apiVersion": {
-                                      "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                      "type": "string"
-                                    },
-                                    "kind": {
-                                      "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                      "type": "string"
-                                    }
-                                  },
-                                  "additionalProperties": true
-                                }
-                              }
-                            }
-                          }
+                  "com.github.grafana.grafana-app-sdk.resource.InlineSecureValue": {
+                    "type": "object",
+                    "oneOf": [
+                      {
+                        "required": [
+                          "create"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "name"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "remove"
+                        ]
+                      }
+                    ],
+                    "not": {
+                      "required": [
+                        "description"
+                      ],
+                      "not": {
+                        "required": [
+                          "create"
+                        ]
+                      }
+                    },
+                    "properties": {
+                      "create": {
+                        "description": "Plaintext value to create in the secret service. Used only in create or update requests.",
+                        "type": "string",
+                        "maxLength": 24576,
+                        "minLength": 1
+                      },
+                      "description": {
+                        "description": "Optional description for a newly created secret. Only valid when create is set.",
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "Reference to an existing value in the secret service.",
+                        "type": "string",
+                        "maxLength": 253,
+                        "minLength": 1
+                      },
+                      "remove": {
+                        "description": "Remove this entry from the secure value map, deleting the secret if it is owned by this resource.",
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "spec": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "endpoint": {
+                        "description": "The service the plugin connects to. These fields live directly in spec.",
+                        "type": "string"
+                      },
+                      "retries": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "endpoint"
+                    ],
+                    "type": "object"
+                  },
+                  "status": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "additionalFields": {
+                        "additionalProperties": true,
+                        "description": "additionalFields is reserved for future use",
+                        "type": "object"
+                      },
+                      "operatorStates": {
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/OperatorState"
                         },
-                        "x-grafana-proxy": {
-                          "headers": [
-                            {
-                              "content": "application/json",
-                              "name": "Accept"
-                            },
-                            {
-                              "content": "Bearer {{.SecureJsonData.apiToken}}",
-                              "name": "Authorization"
-                            }
+                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "health": {
+                  "endpoint": true,
+                  "details": {
+                    "HealthCheckDetails": {
+                      "description": "The details schema",
+                      "type": "object",
+                      "required": [
+                        "application",
+                        "features"
+                      ],
+                      "properties": {
+                        "application": {
+                          "type": "string"
+                        },
+                        "features": {
+                          "type": "object",
+                          "required": [
+                            "rulerApiEnabled"
                           ],
-                          "reqRole": "Viewer",
-                          "url": "{{.JsonData.endpoint}}/status",
-                          "urlParams": [
-                            {
-                              "content": "testapp",
-                              "name": "source"
+                          "properties": {
+                            "rulerApiEnabled": {
+                              "type": "boolean"
                             }
-                          ]
+                          },
+                          "additionalProperties": false
                         }
-                      }
-                    },
-                    "/resources/test": {
-                      "get": {
-                        "operationId": "getSettingsResourceTest",
-                        "responses": {
-                          "default": {
-                            "description": "Default OK response",
-                            "content": {
-                              "application/json": {
-                                "schema": {
-                                  "type": "object",
-                                  "required": [
-                                    "url",
-                                    "apiVersion",
-                                    "kind"
-                                  ],
-                                  "properties": {
-                                    "apiVersion": {
-                                      "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                      "type": "string"
-                                    },
-                                    "kind": {
-                                      "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                      "type": "string"
-                                    },
-                                    "url": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "/resources/test/{path:*}": {
-                      "get": {
-                        "operationId": "getSettingsResourceTestWithPath",
-                        "responses": {
-                          "default": {
-                            "description": "Default OK response",
-                            "content": {
-                              "application/json": {
-                                "schema": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
+                      },
+                      "additionalProperties": false
                     }
                   }
                 },
-                "Widget": {
-                  "schemas": {
-                    "OperatorState": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "descriptiveState": {
-                          "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                          "type": "string"
-                        },
-                        "details": {
-                          "additionalProperties": true,
-                          "description": "details contains any extra information that is operator-specific",
-                          "type": "object"
-                        },
-                        "lastEvaluation": {
-                          "description": "lastEvaluation is the ResourceVersion last evaluated",
-                          "type": "string"
-                        },
-                        "state": {
-                          "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                          "enum": [
-                            "success",
-                            "in_progress",
-                            "failed"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "lastEvaluation",
-                        "state"
-                      ],
-                      "type": "object"
-                    },
-                    "Widget": {
-                      "properties": {
-                        "spec": {
-                          "$ref": "#/components/schemas/spec"
-                        },
-                        "status": {
-                          "$ref": "#/components/schemas/status"
-                        }
-                      },
-                      "required": [
-                        "spec"
-                      ]
-                    },
-                    "spec": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "size": {
-                          "enum": [
-                            "small",
-                            "medium",
-                            "large"
-                          ],
-                          "type": "string"
-                        },
-                        "tags": {
-                          "items": {
-                            "type": "string"
-                          },
-                          "type": "array"
-                        },
-                        "title": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "size"
-                      ],
-                      "type": "object"
-                    },
-                    "status": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "additionalFields": {
-                          "additionalProperties": true,
-                          "description": "additionalFields is reserved for future use",
-                          "type": "object"
-                        },
-                        "observedGeneration": {
-                          "description": "observedGeneration is the generation the app last saw.",
-                          "type": "integer"
-                        },
-                        "operatorStates": {
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/OperatorState"
-                          },
-                          "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  },
-                  "routes": {
-                    "/describe": {
-                      "get": {
-                        "summary": "Describes a widget in one sentence.",
-                        "operationId": "describeWidget",
-                        "responses": {
-                          "default": {
-                            "description": "Default OK response",
-                            "content": {
-                              "application/json": {
-                                "schema": {
-                                  "type": "object",
-                                  "required": [
-                                    "description",
-                                    "apiVersion",
-                                    "kind"
-                                  ],
-                                  "properties": {
-                                    "apiVersion": {
-                                      "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                      "type": "string"
-                                    },
-                                    "description": {
-                                      "type": "string"
-                                    },
-                                    "kind": {
-                                      "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                      "type": "string"
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "x-grafana-declared-authz-resource": "widgets",
-                        "x-grafana-declared-authz-subresource": "describe",
-                        "x-grafana-declared-authz-verb": "get"
-                      }
-                    }
+                "secure": [
+                  {
+                    "key": "apiToken",
+                    "description": "API token used by Grafana Router for upstream requests."
                   }
-                }
-              },
-              "openapi": {
-                "paths": {
-                  "/namespaces/{namespace}/app/{name}/proxy/something": {
+                ],
+                "routes": {
+                  "/proxy/something": {
                     "get": {
                       "operationId": "proxySettingsGetSomething",
                       "responses": {
                         "default": {
+                          "description": "Default OK response",
                           "content": {
                             "application/json": {
                               "schema": {
-                                "additionalProperties": true,
+                                "type": "object",
+                                "required": [
+                                  "apiVersion",
+                                  "kind"
+                                ],
                                 "properties": {
                                   "apiVersion": {
                                     "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
@@ -477,15 +457,10 @@
                                     "type": "string"
                                   }
                                 },
-                                "required": [
-                                  "apiVersion",
-                                  "kind"
-                                ],
-                                "type": "object"
+                                "additionalProperties": true
                               }
                             }
-                          },
-                          "description": "Default OK response"
+                          }
                         }
                       },
                       "x-grafana-proxy": {
@@ -508,35 +483,23 @@
                           }
                         ]
                       }
-                    },
-                    "parameters": [
-                      {
-                        "in": "path",
-                        "name": "namespace",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
-                      },
-                      {
-                        "in": "path",
-                        "name": "name",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
-                      }
-                    ]
+                    }
                   },
-                  "/namespaces/{namespace}/app/{name}/resources/test": {
+                  "/resources/test": {
                     "get": {
                       "operationId": "getSettingsResourceTest",
                       "responses": {
                         "default": {
+                          "description": "Default OK response",
                           "content": {
                             "application/json": {
                               "schema": {
-                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "url",
+                                  "apiVersion",
+                                  "kind"
+                                ],
                                 "properties": {
                                   "apiVersion": {
                                     "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
@@ -550,83 +513,162 @@
                                     "type": "string"
                                   }
                                 },
-                                "required": [
-                                  "url",
-                                  "apiVersion",
-                                  "kind"
-                                ],
-                                "type": "object"
+                                "additionalProperties": false
                               }
                             }
-                          },
-                          "description": "Default OK response"
+                          }
                         }
                       }
-                    },
-                    "parameters": [
-                      {
-                        "in": "path",
-                        "name": "namespace",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
-                      },
-                      {
-                        "in": "path",
-                        "name": "name",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
-                      }
-                    ]
+                    }
                   },
-                  "/namespaces/{namespace}/app/{name}/resources/test/{path:*}": {
+                  "/resources/test/{path:*}": {
                     "get": {
                       "operationId": "getSettingsResourceTestWithPath",
                       "responses": {
                         "default": {
+                          "description": "Default OK response",
                           "content": {
                             "application/json": {
                               "schema": {
-                                "additionalProperties": true,
-                                "type": "object"
+                                "type": "object",
+                                "additionalProperties": true
                               }
                             }
-                          },
-                          "description": "Default OK response"
+                          }
                         }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "Widget": {
+            "plural": "Widgets",
+            "resource": "widgets",
+            "versions": {
+              "v1": {
+                "embed": {
+                  "fields": [
+                    {
+                      "name": "title",
+                      "path": "spec.title"
+                    }
+                  ]
+                },
+                "schemas": {
+                  "OperatorState": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "descriptiveState": {
+                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
+                        "type": "string"
+                      },
+                      "details": {
+                        "additionalProperties": true,
+                        "description": "details contains any extra information that is operator-specific",
+                        "type": "object"
+                      },
+                      "lastEvaluation": {
+                        "description": "lastEvaluation is the ResourceVersion last evaluated",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
+                        "enum": [
+                          "success",
+                          "in_progress",
+                          "failed"
+                        ],
+                        "type": "string"
                       }
                     },
-                    "parameters": [
-                      {
-                        "in": "path",
-                        "name": "namespace",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
+                    "required": [
+                      "lastEvaluation",
+                      "state"
+                    ],
+                    "type": "object"
+                  },
+                  "Widget": {
+                    "properties": {
+                      "spec": {
+                        "$ref": "#/components/schemas/spec"
                       },
-                      {
-                        "in": "path",
-                        "name": "name",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
+                      "status": {
+                        "$ref": "#/components/schemas/status"
                       }
+                    },
+                    "required": [
+                      "spec"
                     ]
                   },
-                  "/namespaces/{namespace}/widgets/{name}/describe": {
+                  "spec": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "size": {
+                        "enum": [
+                          "small",
+                          "medium",
+                          "large"
+                        ],
+                        "type": "string"
+                      },
+                      "tags": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "size"
+                    ],
+                    "type": "object"
+                  },
+                  "status": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "additionalFields": {
+                        "additionalProperties": true,
+                        "description": "additionalFields is reserved for future use",
+                        "type": "object"
+                      },
+                      "observedGeneration": {
+                        "description": "observedGeneration is the generation the app last saw.",
+                        "type": "integer"
+                      },
+                      "operatorStates": {
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/OperatorState"
+                        },
+                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "routes": {
+                  "/describe": {
                     "get": {
+                      "summary": "Describes a widget in one sentence.",
                       "operationId": "describeWidget",
                       "responses": {
                         "default": {
+                          "description": "Default OK response",
                           "content": {
                             "application/json": {
                               "schema": {
-                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "description",
+                                  "apiVersion",
+                                  "kind"
+                                ],
                                 "properties": {
                                   "apiVersion": {
                                     "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
@@ -640,563 +682,619 @@
                                     "type": "string"
                                   }
                                 },
-                                "required": [
-                                  "description",
-                                  "apiVersion",
-                                  "kind"
-                                ],
-                                "type": "object"
+                                "additionalProperties": false
                               }
                             }
-                          },
-                          "description": "Default OK response"
+                          }
                         }
                       },
-                      "summary": "Describes a widget in one sentence.",
                       "x-grafana-declared-authz-resource": "widgets",
                       "x-grafana-declared-authz-subresource": "describe",
                       "x-grafana-declared-authz-verb": "get"
-                    },
-                    "parameters": [
-                      {
-                        "in": "path",
-                        "name": "namespace",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
-                      },
-                      {
-                        "in": "path",
-                        "name": "name",
-                        "required": true,
-                        "schema": {
-                          "type": "string"
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            },
-            {
-              "name": "v1alpha1",
-              "served": true,
-              "kinds": {
-                "Widget": {
-                  "schemas": {
-                    "OperatorState": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "descriptiveState": {
-                          "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                          "type": "string"
-                        },
-                        "details": {
-                          "additionalProperties": true,
-                          "description": "details contains any extra information that is operator-specific",
-                          "type": "object"
-                        },
-                        "lastEvaluation": {
-                          "description": "lastEvaluation is the ResourceVersion last evaluated",
-                          "type": "string"
-                        },
-                        "state": {
-                          "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                          "enum": [
-                            "success",
-                            "in_progress",
-                            "failed"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "lastEvaluation",
-                        "state"
-                      ],
-                      "type": "object"
-                    },
-                    "Widget": {
-                      "properties": {
-                        "spec": {
-                          "$ref": "#/components/schemas/spec"
-                        },
-                        "status": {
-                          "$ref": "#/components/schemas/status"
-                        }
-                      },
-                      "required": [
-                        "spec"
-                      ]
-                    },
-                    "spec": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "size": {
-                          "description": "size is in centimeters.",
-                          "type": "integer"
-                        },
-                        "title": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "title",
-                        "size"
-                      ],
-                      "type": "object"
-                    },
-                    "status": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "additionalFields": {
-                          "additionalProperties": true,
-                          "description": "additionalFields is reserved for future use",
-                          "type": "object"
-                        },
-                        "operatorStates": {
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/OperatorState"
-                          },
-                          "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
                     }
                   }
                 }
+              },
+              "v1alpha1": {
+                "embed": {
+                  "fields": [
+                    {
+                      "name": "title",
+                      "path": "spec.title"
+                    }
+                  ]
+                },
+                "schemas": {
+                  "OperatorState": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "descriptiveState": {
+                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
+                        "type": "string"
+                      },
+                      "details": {
+                        "additionalProperties": true,
+                        "description": "details contains any extra information that is operator-specific",
+                        "type": "object"
+                      },
+                      "lastEvaluation": {
+                        "description": "lastEvaluation is the ResourceVersion last evaluated",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
+                        "enum": [
+                          "success",
+                          "in_progress",
+                          "failed"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lastEvaluation",
+                      "state"
+                    ],
+                    "type": "object"
+                  },
+                  "Widget": {
+                    "properties": {
+                      "spec": {
+                        "$ref": "#/components/schemas/spec"
+                      },
+                      "status": {
+                        "$ref": "#/components/schemas/status"
+                      }
+                    },
+                    "required": [
+                      "spec"
+                    ]
+                  },
+                  "spec": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "size": {
+                        "description": "size is in centimeters.",
+                        "type": "integer"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "size"
+                    ],
+                    "type": "object"
+                  },
+                  "status": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "additionalFields": {
+                        "additionalProperties": true,
+                        "description": "additionalFields is reserved for future use",
+                        "type": "object"
+                      },
+                      "operatorStates": {
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/OperatorState"
+                        },
+                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  }
+                }
               }
-            }
-          ],
-          "kinds": {
-            "Settings": {
-              "plural": "Settings",
-              "resource": "app",
-              "namespaced": true
             },
-            "Widget": {
-              "plural": "Widgets",
-              "resource": "widgets",
-              "namespaced": true,
-              "hooks": {
-                "mutation": {
+            "capabilities": {
+              "embed": {
+                "reembedVersion": 1
+              },
+              "ui": {
+                "icon": "apps",
+                "label": "widget",
+                "labelPlural": "widgets"
+              }
+            },
+            "hooks": {
+              "mutation": {
+                "operations": [
+                  "CREATE",
+                  "UPDATE"
+                ],
+                "versions": {
+                  "v1": {
+                    "engine": "plugin"
+                  },
+                  "v1alpha1": {
+                    "engine": "risor",
+                    "script": "{...object, spec: {...object.spec, size: object.spec.size ?? 50}}"
+                  }
+                }
+              },
+              "validation": [
+                {
+                  "operations": [
+                    "CREATE",
+                    "UPDATE"
+                  ],
+                  "default": {
+                    "engine": "risor",
+                    "script": "(object.spec.title ?? \"\") != \"\"",
+                    "field": "spec.title",
+                    "message": "Title is required"
+                  },
+                  "versions": {
+                    "v1": {
+                      "engine": "plugin"
+                    }
+                  }
+                },
+                {
                   "operations": [
                     "CREATE",
                     "UPDATE"
                   ],
                   "versions": {
-                    "v1": {
-                      "engine": "plugin"
-                    },
                     "v1alpha1": {
                       "engine": "risor",
-                      "script": "{...object, spec: {...object.spec, size: object.spec.size ?? 50}}"
+                      "script": "object.spec.size > 0",
+                      "field": "spec.size",
+                      "message": "Size must be positive"
                     }
                   }
+                }
+              ],
+              "conversions": [
+                {
+                  "description": "Call the plugin for other version pairs",
+                  "engine": "plugin"
                 },
-                "validation": [
-                  {
-                    "operations": [
-                      "CREATE",
-                      "UPDATE"
-                    ],
-                    "default": {
-                      "engine": "risor",
-                      "script": "(object.spec.title ?? \"\") != \"\"",
-                      "field": "spec.title",
-                      "message": "Title is required"
-                    },
-                    "versions": {
-                      "v1": {
-                        "engine": "plugin"
-                      }
-                    }
-                  },
-                  {
-                    "operations": [
-                      "CREATE",
-                      "UPDATE"
-                    ],
-                    "versions": {
-                      "v1alpha1": {
-                        "engine": "risor",
-                        "script": "object.spec.size > 0",
-                        "field": "spec.size",
-                        "message": "Size must be positive"
-                      }
-                    }
-                  }
-                ],
-                "conversions": [
-                  {
-                    "description": "Call the plugin for other version pairs",
-                    "engine": "plugin"
-                  },
-                  {
-                    "source": "v1",
-                    "target": "v1alpha1",
-                    "description": "Choose a representative size in centimeters and drop v1 status",
-                    "engine": "risor",
-                    "script": "const {status = {}, ...resource} = object;\n{\n    ...resource,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size == \"small\") {5}\n              else if (object.spec.size == \"medium\") {50}\n              else {500}\n    }\n}"
-                  },
-                  {
-                    "source": "v1alpha1",
-                    "target": "v1",
-                    "description": "Classify the size in centimeters",
-                    "engine": "risor",
-                    "script": "{\n    ...object,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size <= 10) {\"small\"}\n              else if (object.spec.size <= 100) {\"medium\"}\n              else {\"large\"}\n    }\n}"
-                  }
-                ]
-              }
+                {
+                  "source": "v1",
+                  "target": "v1alpha1",
+                  "description": "Choose a representative size in centimeters and drop v1 status",
+                  "engine": "risor",
+                  "script": "const {status = {}, ...resource} = object;\n{\n    ...resource,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size == \"small\") {5}\n              else if (object.spec.size == \"medium\") {50}\n              else {500}\n    }\n}"
+                },
+                {
+                  "source": "v1alpha1",
+                  "target": "v1",
+                  "description": "Classify the size in centimeters",
+                  "engine": "risor",
+                  "script": "{\n    ...object,\n    spec: {\n        title: object.spec.title,\n        size: if (object.spec.size <= 10) {\"small\"}\n              else if (object.spec.size <= 100) {\"medium\"}\n              else {\"large\"}\n    }\n}"
+                }
+              ]
             }
           },
-          "preferredVersion": "v1"
-        }
-      },
-      {
-        "apiVersion": "app.grafana.app/v1alpha1",
-        "kind": "GroupDefinition",
-        "metadata": {
-          "name": "testapp-app.datasource.grafana.app"
-        },
-        "spec": {
-          "group": "testapp-app.datasource.grafana.app",
-          "versions": [
-            {
-              "name": "v0alpha1",
-              "served": true,
-              "kinds": {
-                "DataSource": {
-                  "schemas": {
-                    "DataSource": {
-                      "properties": {
-                        "spec": {
-                          "$ref": "#/components/schemas/spec"
-                        },
-                        "status": {
-                          "$ref": "#/components/schemas/status"
-                        }
+          "WidgetPreset": {
+            "plural": "WidgetPresets",
+            "resource": "widgetpresets",
+            "clusterScoped": {
+              "userReadable": true
+            },
+            "versions": {
+              "v1": {
+                "schemas": {
+                  "OperatorState": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "descriptiveState": {
+                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
+                        "type": "string"
                       },
-                      "required": [
-                        "spec"
-                      ]
-                    },
-                    "OperatorState": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "descriptiveState": {
-                          "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
-                          "type": "string"
-                        },
-                        "details": {
-                          "additionalProperties": true,
-                          "description": "details contains any extra information that is operator-specific",
-                          "type": "object"
-                        },
-                        "lastEvaluation": {
-                          "description": "lastEvaluation is the ResourceVersion last evaluated",
-                          "type": "string"
-                        },
-                        "state": {
-                          "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
-                          "enum": [
-                            "success",
-                            "in_progress",
-                            "failed"
-                          ],
-                          "type": "string"
-                        }
+                      "details": {
+                        "additionalProperties": true,
+                        "description": "details contains any extra information that is operator-specific",
+                        "type": "object"
                       },
-                      "required": [
-                        "lastEvaluation",
-                        "state"
-                      ],
-                      "type": "object"
-                    },
-                    "spec": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "access": {
-                          "enum": [
-                            "direct",
-                            "proxy"
-                          ],
-                          "type": "string"
-                        },
-                        "basicAuth": {
-                          "type": "boolean"
-                        },
-                        "basicAuthUser": {
-                          "type": "string"
-                        },
-                        "database": {
-                          "type": "string"
-                        },
-                        "jsonData": {
-                          "additionalProperties": true,
-                          "properties": {
-                            "region": {
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "readOnly": {
-                          "type": "boolean"
-                        },
-                        "title": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        },
-                        "user": {
-                          "type": "string"
-                        },
-                        "withCredentials": {
-                          "type": "boolean"
-                        }
+                      "lastEvaluation": {
+                        "description": "lastEvaluation is the ResourceVersion last evaluated",
+                        "type": "string"
                       },
-                      "required": [
-                        "title",
-                        "jsonData"
-                      ],
-                      "type": "object"
-                    },
-                    "status": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "additionalFields": {
-                          "additionalProperties": true,
-                          "description": "additionalFields is reserved for future use",
-                          "type": "object"
-                        },
-                        "operatorStates": {
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/OperatorState"
-                          },
-                          "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  },
-                  "health": {
-                    "endpoint": true,
-                    "details": {
-                      "HealthCheckDetails": {
-                        "description": "The details schema",
-                        "type": "object",
-                        "required": [
-                          "application",
-                          "features"
+                      "state": {
+                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
+                        "enum": [
+                          "success",
+                          "in_progress",
+                          "failed"
                         ],
-                        "properties": {
-                          "application": {
-                            "type": "string"
-                          },
-                          "features": {
-                            "type": "object",
-                            "required": [
-                              "rulerApiEnabled"
-                            ],
-                            "properties": {
-                              "rulerApiEnabled": {
-                                "type": "boolean"
-                              }
-                            },
-                            "additionalProperties": false
-                          }
-                        },
-                        "additionalProperties": false
+                        "type": "string"
                       }
-                    }
+                    },
+                    "required": [
+                      "lastEvaluation",
+                      "state"
+                    ],
+                    "type": "object"
                   },
-                  "query": {
-                    "endpoint": true
+                  "WidgetPreset": {
+                    "properties": {
+                      "spec": {
+                        "$ref": "#/components/schemas/spec"
+                      },
+                      "status": {
+                        "$ref": "#/components/schemas/status"
+                      }
+                    },
+                    "required": [
+                      "spec"
+                    ]
+                  },
+                  "spec": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "size": {
+                        "enum": [
+                          "small",
+                          "medium",
+                          "large"
+                        ],
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "size"
+                    ],
+                    "type": "object"
+                  },
+                  "status": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "additionalFields": {
+                        "additionalProperties": true,
+                        "description": "additionalFields is reserved for future use",
+                        "type": "object"
+                      },
+                      "operatorStates": {
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/OperatorState"
+                        },
+                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
                   }
                 }
               }
             }
-          ],
-          "kinds": {
-            "DataSource": {
-              "plural": "DataSources",
-              "resource": "datasources",
-              "namespaced": true
-            }
-          },
-          "preferredVersion": "v0alpha1"
-        }
+          }
+        },
+        "preferredVersion": "v1"
       },
       {
-        "apiVersion": "app.grafana.app/v1alpha1",
-        "kind": "GroupDefinition",
-        "metadata": {
-          "name": "testapp.ext.grafana.app"
+        "group": "testapp-app.datasource.grafana.app",
+        "versions": [
+          {
+            "name": "v0alpha1",
+            "served": true
+          }
+        ],
+        "kinds": {
+          "DataSource": {
+            "plural": "DataSources",
+            "resource": "datasources",
+            "versions": {
+              "v0alpha1": {
+                "schemas": {
+                  "DataSource": {
+                    "properties": {
+                      "spec": {
+                        "$ref": "#/components/schemas/spec"
+                      },
+                      "status": {
+                        "$ref": "#/components/schemas/status"
+                      }
+                    },
+                    "required": [
+                      "spec"
+                    ]
+                  },
+                  "OperatorState": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "descriptiveState": {
+                        "description": "descriptiveState is an optional more descriptive state field which has no requirements on format",
+                        "type": "string"
+                      },
+                      "details": {
+                        "additionalProperties": true,
+                        "description": "details contains any extra information that is operator-specific",
+                        "type": "object"
+                      },
+                      "lastEvaluation": {
+                        "description": "lastEvaluation is the ResourceVersion last evaluated",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "state describes the state of the lastEvaluation.\nIt is limited to three possible states for machine evaluation.",
+                        "enum": [
+                          "success",
+                          "in_progress",
+                          "failed"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lastEvaluation",
+                      "state"
+                    ],
+                    "type": "object"
+                  },
+                  "spec": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "access": {
+                        "enum": [
+                          "direct",
+                          "proxy"
+                        ],
+                        "type": "string"
+                      },
+                      "basicAuth": {
+                        "type": "boolean"
+                      },
+                      "basicAuthUser": {
+                        "type": "string"
+                      },
+                      "database": {
+                        "type": "string"
+                      },
+                      "jsonData": {
+                        "additionalProperties": true,
+                        "properties": {
+                          "region": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "readOnly": {
+                        "type": "boolean"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "user": {
+                        "type": "string"
+                      },
+                      "withCredentials": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "jsonData"
+                    ],
+                    "type": "object"
+                  },
+                  "status": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "additionalFields": {
+                        "additionalProperties": true,
+                        "description": "additionalFields is reserved for future use",
+                        "type": "object"
+                      },
+                      "operatorStates": {
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/OperatorState"
+                        },
+                        "description": "operatorStates is a map of operator ID to operator state evaluations.\nAny operator which consumes this kind SHOULD add its state evaluation information to this field.",
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "health": {
+                  "endpoint": true,
+                  "details": {
+                    "HealthCheckDetails": {
+                      "description": "The details schema",
+                      "type": "object",
+                      "required": [
+                        "application",
+                        "features"
+                      ],
+                      "properties": {
+                        "application": {
+                          "type": "string"
+                        },
+                        "features": {
+                          "type": "object",
+                          "required": [
+                            "rulerApiEnabled"
+                          ],
+                          "properties": {
+                            "rulerApiEnabled": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "query": {
+                  "endpoint": true
+                }
+              }
+            }
+          }
         },
-        "spec": {
-          "group": "testapp.ext.grafana.app",
-          "versions": [
-            {
-              "name": "v0alpha1",
-              "rewrite": "v1alpha1"
-            },
-            {
-              "name": "v1alpha1",
-              "served": true,
-              "openapi": {
-                "paths": {
-                  "/echo": {
-                    "post": {
-                      "operationId": "echo",
-                      "requestBody": {
+        "preferredVersion": "v0alpha1"
+      },
+      {
+        "group": "testapp.ext.grafana.app",
+        "versions": [
+          {
+            "name": "v0alpha1",
+            "rewrite": "v1alpha1"
+          },
+          {
+            "name": "v1alpha1",
+            "served": true,
+            "openapi": {
+              "paths": {
+                "/echo": {
+                  "post": {
+                    "operationId": "echo",
+                    "requestBody": {
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "message"
+                            ],
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "required": true
+                    },
+                    "responses": {
+                      "default": {
                         "content": {
                           "application/json": {
                             "schema": {
                               "additionalProperties": false,
                               "properties": {
+                                "apiVersion": {
+                                  "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+                                  "type": "string"
+                                },
+                                "length": {
+                                  "type": "integer"
+                                },
                                 "message": {
                                   "type": "string"
                                 }
                               },
                               "required": [
-                                "message"
+                                "message",
+                                "length",
+                                "apiVersion",
+                                "kind"
                               ],
                               "type": "object"
                             }
                           }
                         },
-                        "required": true
-                      },
-                      "responses": {
-                        "default": {
-                          "content": {
-                            "application/json": {
-                              "schema": {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "apiVersion": {
-                                    "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                    "type": "string"
-                                  },
-                                  "kind": {
-                                    "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                    "type": "string"
-                                  },
-                                  "length": {
-                                    "type": "integer"
-                                  },
-                                  "message": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "message",
-                                  "length",
-                                  "apiVersion",
-                                  "kind"
-                                ],
-                                "type": "object"
-                              }
-                            }
-                          },
-                          "description": "Default OK response"
-                        }
-                      },
-                      "summary": "Returns the message it is sent."
-                    }
-                  },
-                  "/namespaces/{namespace}/hello": {
-                    "get": {
-                      "operationId": "getHello",
-                      "parameters": [
-                        {
-                          "description": "Who to greet. Defaults to the caller's name.",
-                          "in": "query",
-                          "name": "name",
-                          "schema": {
-                            "type": "string"
-                          }
-                        }
-                      ],
-                      "responses": {
-                        "default": {
-                          "content": {
-                            "application/json": {
-                              "schema": {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "apiVersion": {
-                                    "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-                                    "type": "string"
-                                  },
-                                  "kind": {
-                                    "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-                                    "type": "string"
-                                  },
-                                  "message": {
-                                    "type": "string"
-                                  },
-                                  "namespace": {
-                                    "type": "string"
-                                  },
-                                  "user": {
-                                    "description": "user is the caller's identity, from the access token.",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "message",
-                                  "namespace",
-                                  "user",
-                                  "apiVersion",
-                                  "kind"
-                                ],
-                                "type": "object"
-                              }
-                            }
-                          },
-                          "description": "Default OK response"
-                        }
-                      },
-                      "summary": "Greets the caller, in the request's namespace."
+                        "description": "Default OK response"
+                      }
                     },
+                    "summary": "Returns the message it is sent."
+                  }
+                },
+                "/namespaces/{namespace}/hello": {
+                  "get": {
+                    "operationId": "getHello",
                     "parameters": [
                       {
-                        "in": "path",
-                        "name": "namespace",
-                        "required": true,
+                        "description": "Who to greet. Defaults to the caller's name.",
+                        "in": "query",
+                        "name": "name",
                         "schema": {
                           "type": "string"
                         }
                       }
-                    ]
-                  }
-                },
-                "components": {
-                  "schemas": {
-                    "hello": {
-                      "properties": {
-                        "lastRun": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "lastRun"
-                      ]
+                    ],
+                    "responses": {
+                      "default": {
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "apiVersion": {
+                                  "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "namespace": {
+                                  "type": "string"
+                                },
+                                "user": {
+                                  "description": "user is the caller's identity, from the access token.",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "message",
+                                "namespace",
+                                "user",
+                                "apiVersion",
+                                "kind"
+                              ],
+                              "type": "object"
+                            }
+                          }
+                        },
+                        "description": "Default OK response"
+                      }
+                    },
+                    "summary": "Greets the caller, in the request's namespace."
+                  },
+                  "parameters": [
+                    {
+                      "in": "path",
+                      "name": "namespace",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
                     }
-                  }
+                  ]
                 }
               },
-              "kinds": {}
+              "components": {
+                "schemas": {
+                  "hello": {
+                    "properties": {
+                      "lastRun": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lastRun"
+                    ]
+                  }
+                }
+              }
             }
-          ],
-          "preferredVersion": "v1alpha1"
-        }
+          }
+        ],
+        "preferredVersion": "v1alpha1"
       }
     ],
     "server": true,

@@ -8,16 +8,16 @@ import (
 )
 
 // testSettingsKind is the minimal Settings kind an app plugin declares in its own group.
-func testSettingsKind() ManifestVersionKind {
-	return ManifestVersionKind{
+func testSettingsKind() VersionedKindDefinition {
+	return VersionedKindDefinition{
 		Health: &ManifestVersionKindHealth{Endpoint: new(true)},
 	}
 }
 
 // testSettingsAPI returns the group named group with the Settings kind.
 func testSettingsAPI(group string) GroupDefinition {
-	return GroupDefinition{Kinds: map[string]KindDefinition{"Settings": {Plural: "Settings", Resource: "app", Namespaced: true}}, Group: group, Versions: []ManifestVersion{{
-		Name: "v0alpha1", Served: true, Kinds: map[string]ManifestVersionKind{"Settings": testSettingsKind()},
+	return GroupDefinition{Kinds: map[string]KindDefinition{"Settings": {Versions: map[string]VersionedKindDefinition{"v0alpha1": testSettingsKind()}, Plural: "Settings", Resource: "app"}}, Group: group, Versions: []VersionDefinition{{
+		Name: "v0alpha1", Served: true,
 	}}}
 }
 
@@ -47,12 +47,12 @@ func TestAppPluginRequiresSettings(t *testing.T) {
 		}, ""},
 		{"valid in a later version", func() PluginManifest {
 			m := testPluginManifest(id)
-			m.APIs[0].Versions = append([]ManifestVersion{{Name: "v0", Served: true}}, m.APIs[0].Versions...)
+			m.APIs[0].Versions = append([]VersionDefinition{{Name: "v0", Served: true}}, m.APIs[0].Versions...)
 			return m
 		}, ""},
 		{"no APIs", func() PluginManifest { return PluginManifest{ID: id} }, missing},
 		{"own group without settings", func() PluginManifest {
-			return PluginManifest{ID: id, APIs: []GroupDefinition{{Group: id, Kinds: map[string]KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Namespaced: true}}, Versions: []ManifestVersion{{Name: "v1", Served: true, Kinds: map[string]ManifestVersionKind{"Widget": {}}}}}}}
+			return PluginManifest{ID: id, APIs: []GroupDefinition{{Group: id, Kinds: map[string]KindDefinition{"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}}, Versions: []VersionDefinition{{Name: "v1", Served: true}}}}}
 		}, missing},
 		{"settings in another group", func() PluginManifest {
 			return PluginManifest{ID: id, APIs: []GroupDefinition{testSettingsAPI("example.ext.grafana.app")}}
@@ -63,7 +63,7 @@ func TestAppPluginRequiresSettings(t *testing.T) {
 		{"cluster-scoped settings", func() PluginManifest {
 			m := testPluginManifest(id)
 			d := m.APIs[0].Kinds["Settings"]
-			d.Namespaced = false
+			d.ClusterScoped = &ClusterScopedKind{}
 			m.APIs[0].Kinds["Settings"] = d
 			return m
 		}, missing},

@@ -34,8 +34,7 @@ func LoadPluginManifest(filename string, options ...ManifestLoadOption) (sdkapp.
 }
 
 // ReadPluginManifest reads one versioned PluginManifest, including from an embedded
-// plugin.api.json. Each group is a versioned GroupDefinition document. Unsupported
-// PluginManifest and GroupDefinition versions are rejected independently.
+// plugin.api.json. Its apiVersion selects the schema for every group in spec.apis.
 // Legacy AppManifests must first be converted with the migration CLI or app-sdk/app/pluginmanifest.
 // WithPartialRoutes permits route-local failures. WithStrictScripts makes script
 // compilation errors fatal. WithScriptWarnings reports them and retains the rules.
@@ -77,10 +76,15 @@ func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkapp.Plug
 	return manifest, nil
 }
 
+// Use the group codec for inline APIs. Partial loading needs the raw paths
+// before decoding, while writing uses the GroupDefinition spec directly.
+type manifestSpecV1Alpha1[T any] struct {
+	pluginv1alpha1.Spec
+	APIs []T `json:"apis"`
+}
+
 func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkapp.PluginManifest, error) {
-	var spec pluginv1alpha1.Spec
-	// Group specs are open JSON objects until their own version is selected.
-	// Preserve numbers while passing them to that version's GroupDefinition decoder.
+	var spec manifestSpecV1Alpha1[map[string]any]
 	err := json.Unmarshal(raw, &spec, manifestutil.JSONNumbers, json.RejectUnknownMembers(true))
 	if err != nil {
 		return sdkapp.PluginManifest{}, fmt.Errorf("read PluginManifest spec: %w", err)
@@ -95,10 +99,10 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdka
 	if required.Server == nil {
 		return sdkapp.PluginManifest{}, errors.New("PluginManifest spec.server must be a boolean")
 	}
-	if spec.Apis == nil {
+	if spec.APIs == nil {
 		return sdkapp.PluginManifest{}, errors.New("PluginManifest spec.apis must be an array")
 	}
-	manifest := sdkapp.PluginManifest{ID: spec.Id, Server: spec.Server, APIs: make([]sdkapp.GroupDefinition, 0, len(spec.Apis))}
+	manifest := sdkapp.PluginManifest{ID: spec.Id, Server: spec.Server, APIs: make([]sdkapp.GroupDefinition, 0, len(spec.APIs))}
 	if spec.Title != nil {
 		manifest.Title = *spec.Title
 	}
@@ -126,14 +130,14 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdka
 	manifest.Roles = access.Roles
 
 	var declaredGroups []sdkapp.GroupDefinition
-	for i, group := range spec.Apis {
+	for i, group := range spec.APIs {
 		var declaredPaths []map[string]spec3.PathProps
 		if options.partial {
-			declaredPaths = declaredRolePaths(group.Spec)
+			declaredPaths = declaredRolePaths(group)
 		}
 		converted, err := readGroupDefinition(group, options)
 		if err != nil {
-			return sdkapp.PluginManifest{}, fmt.Errorf("apis[%d]: %w", i, err)
+			return sdkapp.PluginManifest{}, fmt.Errorf("spec.apis[%d]: %w", i, err)
 		}
 		manifest.APIs = append(manifest.APIs, converted)
 		if options.partial {
@@ -152,75 +156,72 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdka
 	return manifest, nil
 }
 
-func readGroupDefinition(group pluginv1alpha1.API, options manifestLoadOptions) (sdkapp.GroupDefinition, error) {
-	if group.Kind != "GroupDefinition" {
-		return sdkapp.GroupDefinition{}, fmt.Errorf("expected GroupDefinition, got kind %q", group.Kind)
-	}
-	if group.Spec == nil {
-		return sdkapp.GroupDefinition{}, errors.New("GroupDefinition spec is required")
+func readGroupDefinition(group map[string]any, options manifestLoadOptions) (sdkapp.GroupDefinition, error) {
+	for _, field := range []string{"apiVersion", "kind", "metadata", "spec", "status"} {
+		if _, exists := group[field]; exists {
+			return sdkapp.GroupDefinition{}, fmt.Errorf("unexpected %q: declare group and versions directly in spec.apis", field)
+		}
 	}
 	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
-		if _, exists := group.Spec[field]; exists {
+		if _, exists := group[field]; exists {
 			return sdkapp.GroupDefinition{}, fmt.Errorf("GroupDefinition.%s is not supported; plugins use gRPC handlers", field)
 		}
 	}
 	for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
-		if _, exists := group.Spec[field]; exists {
+		if _, exists := group[field]; exists {
 			return sdkapp.GroupDefinition{}, fmt.Errorf("move GroupDefinition.%s to the plugin root", field)
 		}
 	}
-	if _, old := group.Spec["conversions"]; old {
+	if _, old := group["embed"]; old {
+		return sdkapp.GroupDefinition{}, errors.New("move group embed to kinds.<Kind>.capabilities.embed")
+	}
+	if _, old := group["conversions"]; old {
 		return sdkapp.GroupDefinition{}, errors.New("move group conversions to their kind definitions")
 	}
-	versions, _ := group.Spec["versions"].([]any)
+	versions, ok := group["versions"].([]any)
+	if !ok {
+		return sdkapp.GroupDefinition{}, errors.New("versions must be an array")
+	}
 	for i, raw := range versions {
 		version, _ := raw.(map[string]any)
-		kinds, _ := version["kinds"].([]any)
-		for j, entry := range kinds {
-			k, _ := entry.(map[string]any)
-			if _, old := k["conversion"]; old {
-				return sdkapp.GroupDefinition{}, fmt.Errorf("versions[%d].kinds[%d].conversion is no longer supported, regenerate with kind definitions", i, j)
-			}
+		if _, old := version["kinds"]; old {
+			return sdkapp.GroupDefinition{}, fmt.Errorf("versions[%d].kinds is not supported; declare kinds.<Kind>.versions instead", i)
 		}
 		if _, exists := version["routes"]; exists {
 			return sdkapp.GroupDefinition{}, fmt.Errorf("versions[%d].routes is not supported in JSON; use openapi.paths and openapi.components", i)
 		}
 	}
-	switch group.ApiVersion {
-	case groupv1alpha1.GroupVersion.String():
-		if options.partial {
-			options.filterRawPaths(group.Spec)
-		}
-		data, err := json.Marshal(group.Spec)
-		if err != nil {
-			return sdkapp.GroupDefinition{}, err
-		}
-		var spec groupv1alpha1.Spec
-		if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers); err != nil {
-			return sdkapp.GroupDefinition{}, err
-		}
-		converted, err := spec.ToGroupDefinition()
-		if err != nil && (!options.partial || converted.Group == "") {
-			return sdkapp.GroupDefinition{}, err
-		}
-		// kube-openapi's decoder represents extension numbers as float64.
-		// Keep the original declarations, including proxy bodies and templates.
-		for i, version := range spec.Versions {
-			if version.Openapi != nil {
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].OpenAPI.Paths, version.Openapi.Paths)
-			}
-			for j, kind := range version.Kinds {
-				manifestutil.PreserveOperationExtensions(converted.Versions[i].Kinds[j].Routes, kind.Routes)
-			}
-		}
-		for i := range converted.Versions {
-			manifestutil.NormalizeRoutes(&converted.Versions[i], converted.Kinds)
-			if err := options.filter(converted, &converted.Versions[i]); err != nil {
-				return sdkapp.GroupDefinition{}, err
-			}
-		}
-		return converted, converted.Validate()
-	default:
-		return sdkapp.GroupDefinition{}, fmt.Errorf("unsupported GroupDefinition apiVersion %q", group.ApiVersion)
+	if options.partial {
+		options.filterRawPaths(group)
 	}
+	data, err := json.Marshal(group)
+	if err != nil {
+		return sdkapp.GroupDefinition{}, err
+	}
+	var spec groupv1alpha1.Spec
+	if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers); err != nil {
+		return sdkapp.GroupDefinition{}, err
+	}
+	converted, err := spec.ToGroupDefinition()
+	if err != nil && (!options.partial || converted.Group == "") {
+		return sdkapp.GroupDefinition{}, err
+	}
+	// kube-openapi's decoder represents extension numbers as float64.
+	// Keep the original declarations, including proxy bodies and templates.
+	for i, version := range spec.Versions {
+		if version.Openapi != nil {
+			manifestutil.PreserveOperationExtensions(converted.Versions[i].OpenAPI.Paths, version.Openapi.Paths)
+		}
+		for name, def := range spec.Kinds {
+			kind := def.Versions[version.Name]
+			manifestutil.PreserveOperationExtensions(converted.Kinds[name].Versions[version.Name].Routes, kind.Routes)
+		}
+	}
+	for i := range converted.Versions {
+		manifestutil.NormalizeRoutes(&converted.Versions[i], converted.Kinds)
+		if err := options.filter(converted, &converted.Versions[i]); err != nil {
+			return sdkapp.GroupDefinition{}, err
+		}
+	}
+	return converted, converted.Validate()
 }

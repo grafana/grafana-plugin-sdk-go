@@ -6,5 +6,5 @@ const settingsKindCue = `{kind: "Settings", resource: "app", schema: spec: {}, h
 // settingsAPICue returns the apis map entry for the group named by the plugin ID, with the
 // Settings kind.
 func settingsAPICue(id string) string {
-	return `"` + id + `": {v0alpha1: kinds: [` + settingsKindCue + `]}`
+	return `"` + id + `": {versions: v0alpha1: {}, kinds: Settings: versions: v0alpha1: ` + settingsKindCue + `}`
 }

@@ -190,11 +190,11 @@ func TestGenerateRewriteAndPluginManifest(t *testing.T) {
 
 func TestGenerateGroupsWithSameShortName(t *testing.T) {
 	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
- widget: {kind: "Widget", pluralName: "Widgets", namespaced: true, schema: spec: {title: string}}
+ widget: {kind: "Widget", pluralName: "Widgets", schema: spec: {title: string}}
  settings: {kind: "Settings", resource: "app", health: {}, schema: spec: {title: string}}
  plugin: {id: "sample-app", server: true, apis: {
-  "sample-app": {appName:"sample", versions: v1: kinds: [settings, widget]}
-  "sample.ext.grafana.app": {v1: kinds: [widget]}
+  "sample-app": {appName:"sample", versions: v1: {}, kinds: {Settings: versions: v1: settings, Widget: versions: v1: widget}}
+  "sample.ext.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: widget}
  }}
  `))
 	require.NoError(t, err)
@@ -227,10 +227,10 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 func TestGenerateSingleGroupTypeScriptPaths(t *testing.T) {
 	// An app plugin always declares its settings group, so its only group is the plugin ID.
 	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
- widget: {kind: "Widget", pluralName: "Widgets", namespaced: true, schema: spec: {title: string}}
+ widget: {kind: "Widget", pluralName: "Widgets", schema: spec: {title: string}}
  settings: {kind: "Settings", resource: "app", health: {}, schema: spec: {title: string}}
  plugin: {id: "sample-app", server: true, apis: {
-  "sample-app": {appName:"sample", versions: v1: kinds: [settings, widget]}
+  "sample-app": {appName:"sample", versions: v1: {}, kinds: {Settings: versions: v1: settings, Widget: versions: v1: widget}}
  }}
  `))
 	require.NoError(t, err)
@@ -274,7 +274,7 @@ func TestValidateGeneratedPluginManifest(t *testing.T) {
 }
 
 func TestGenerateTypesOnly(t *testing.T) {
-	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: {id:"grafana-sdk-app", server:false, apis: "app.grafana.app": v1: kinds: [{kind:"Widget", schema: spec: title:string}]}`))
+	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: {id:"grafana-sdk-app", server:false, apis: "app.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: {schema: spec: title:string}}}`))
 	require.NoError(t, err)
 	parser, err := cuekind.NewParser(c, true)
 	require.NoError(t, err)

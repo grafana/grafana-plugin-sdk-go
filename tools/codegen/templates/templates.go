@@ -230,8 +230,8 @@ func (ManifestGoFileMetadata) ToPackageName(input string) string {
 // HasVersionSchemas reports whether any kind has a resource or health details schema.
 // Used by the manifest Go template to avoid emitting an empty var () block.
 func (m ManifestGoFileMetadata) HasVersionSchemas() bool {
-	for _, v := range m.ManifestData.Versions {
-		for _, k := range v.Kinds {
+	for _, def := range m.ManifestData.Kinds {
+		for _, k := range def.Versions {
 			if k.Schema != nil || (k.Health != nil && k.Health.Details != nil) {
 				return true
 			}

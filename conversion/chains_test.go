@@ -21,6 +21,7 @@ func chainGroup(t *testing.T, rules ...app.ObjectConversion) app.GroupDefinition
 	for _, version := range []string{"v0", "v1alpha1", "v1beta1", "v1beta2", "v1beta10", "v2alpha1", "v3", "v10", "v11"} {
 		v := g.Versions[0]
 		v.Name = version
+		d.Versions[version] = app.VersionedKindDefinition{}
 		g.Versions = append(g.Versions, v)
 	}
 	return g
@@ -117,7 +118,8 @@ func TestMixedChain(t *testing.T) {
 func TestValidateCoverage(t *testing.T) {
 	g := group(t, "object")
 	g.Versions[0].Served = false
-	g.Versions = append(g.Versions, app.ManifestVersion{Name: "v3", Served: true, Kinds: g.Versions[1].Kinds})
+	g.Versions = append(g.Versions, app.VersionDefinition{Name: "v3", Served: true})
+	g.Kinds["Thing"].Versions["v3"] = app.VersionedKindDefinition{}
 	d := g.Kinds["Thing"]
 	d.Hooks.Conversions = append(d.Hooks.Conversions, app.ObjectConversion{Engine: "plugin", Source: "v2", Target: "v3"}, script("v3", "v2", "object"))
 	g.Kinds["Thing"] = d

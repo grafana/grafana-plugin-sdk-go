@@ -35,7 +35,7 @@ func TestParseManifestEmbedConfiguration(t *testing.T) {
 			}
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`manifest: {
 				appName: "embed-app"
-				embed: foos: reembedVersion: %s
+				kinds: Foo: capabilities: embed: reembedVersion: %s
 				versions: v1: kinds: [{
 					kind: "Foo"
 					schema: spec: title: string
@@ -65,7 +65,9 @@ func TestParseManifestTestApp(t *testing.T) {
 	assert.Equal(t, "test-app", props.AppName)
 	assert.Equal(t, "v1", props.PreferredVersion)
 
-	assert.Equal(t, map[string]codegen.ResourceEmbed{"testkinds": {ReembedVersion: 1}}, props.Embed)
+	assert.Equal(t, 1, props.Capabilities["TestKind"].Embed.ReembedVersion)
+	assert.True(t, props.Capabilities["TestKind"].HasHybridEndpoint())
+	assert.True(t, props.Capabilities["TestKind"].InGlobalSearchIndex())
 
 	versions := manifest.Versions()
 	require.Len(t, versions, 4)
@@ -139,16 +141,12 @@ func TestParseManifestKindProperties(t *testing.T) {
 	}, v2Kind.SearchFields[1])
 
 	// Each API version declares its own inputs while sharing one resource re-embedding version.
-	assert.True(t, v2Kind.Search.Hybrid)
-	assert.True(t, v2Kind.Search.Global)
 	require.NotNil(t, v2Kind.Embed)
 	assert.Equal(t, &codegen.KindEmbed{
 		Fields: []codegen.EmbedField{
 			{Name: "details", Path: "spec.unionNull.str"},
 		},
 	}, v2Kind.Embed)
-	assert.False(t, testKind.Search.Hybrid)
-	assert.False(t, testKind.Search.Global)
 	assert.Equal(t, &codegen.KindEmbed{
 		Fields: []codegen.EmbedField{{Name: "details", Path: "spec.stringField"}},
 	}, testKind.Embed)
@@ -312,7 +310,7 @@ func TestParseManifestInvalidCases(t *testing.T) {
 		{
 			name:        "invalid namespaced",
 			selector:    "invalidScope",
-			errContains: `kinds.0.namespaced`,
+			errContains: `kinds[0].namespaced`,
 		},
 		{
 			name:        "invalid pluralName",
@@ -403,9 +401,10 @@ func TestParseManifestListKeys(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := testingCue(t)
 			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
-				shared: {kind: "Foo", schema: spec: title: string, %s}
+				shared: {kind: "Foo", schema: spec: title: string}
 				manifest: {
 					appName: "keys-app"
+					kinds: Foo: capabilities: storage: {%s}
 					versions: {
 						v1: kinds: [shared]
 						v2: kinds: [shared]
@@ -416,12 +415,7 @@ func TestParseManifestListKeys(t *testing.T) {
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			require.Len(t, manifest.Versions(), 2)
-			for _, version := range manifest.Versions() {
-				kinds := version.Kinds()
-				require.Len(t, kinds, 1)
-				require.NotNil(t, kinds[0].ListKeys)
-				assert.Equal(t, tc.want, *kinds[0].ListKeys)
-			}
+			assert.Equal(t, tc.want, manifest.Properties().Capabilities["Foo"].HasListKeysEndpoint())
 		})
 	}
 }

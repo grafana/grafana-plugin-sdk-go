@@ -66,7 +66,7 @@ func manifestOptions(options []ManifestLoadOption) (manifestLoadOptions, error) 
 	return result, nil
 }
 
-func (o manifestLoadOptions) filter(api sdkapp.GroupDefinition, version *sdkapp.ManifestVersion) error {
+func (o manifestLoadOptions) filter(api sdkapp.GroupDefinition, version *sdkapp.VersionDefinition) error {
 	group := api.Group
 	accepted, problems := routes.Parse(*version, routes.Options{Kinds: api.Kinds})
 	if len(problems) == 0 {
@@ -92,17 +92,12 @@ func (o manifestLoadOptions) filter(api sdkapp.GroupDefinition, version *sdkapp.
 // rawKinds pairs routes with the shared identity before partial route filtering.
 func rawKinds(spec, version map[string]any, yield func(kind map[string]any, prefix string)) {
 	definitions, _ := spec["kinds"].(map[string]any)
-	switch kinds := version["kinds"].(type) {
-	case map[string]any:
-		for _, name := range slices.Sorted(maps.Keys(kinds)) {
-			kind, _ := kinds[name].(map[string]any)
-			def, _ := definitions[name].(map[string]any)
+	versionName, _ := version["name"].(string)
+	for _, name := range slices.Sorted(maps.Keys(definitions)) {
+		def, _ := definitions[name].(map[string]any)
+		versions, _ := def["versions"].(map[string]any)
+		if kind, ok := versions[versionName].(map[string]any); ok {
 			yield(kind, rawKindPrefix(def))
-		}
-	case []any:
-		for _, entry := range kinds {
-			kind, _ := entry.(map[string]any)
-			yield(kind, rawKindPrefix(kind))
 		}
 	}
 }
@@ -114,7 +109,7 @@ func rawKindPrefix(identity map[string]any) string {
 		resource = strings.ToLower(plural)
 	}
 	prefix := "/" + resource + "/{name}/"
-	if identity["namespaced"] != false {
+	if identity["clusterScoped"] == nil {
 		prefix = "/namespaces/{namespace}" + prefix
 	}
 	return prefix

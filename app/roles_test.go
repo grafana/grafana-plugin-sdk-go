@@ -9,7 +9,7 @@ import (
 )
 
 func TestRoleRejectsEmptyVerbs(t *testing.T) {
-	group := GroupDefinition{Kinds: map[string]KindDefinition{"Widget": {Resource: "widgets", Namespaced: true}}, Group: "sample", Versions: []ManifestVersion{{Name: "v1", Kinds: map[string]ManifestVersionKind{"Widget": {}}}}}
+	group := GroupDefinition{Kinds: map[string]KindDefinition{"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "widgets"}}, Group: "sample", Versions: []VersionDefinition{{Name: "v1"}}}
 	for _, verb := range []string{"", " "} {
 		roles := PluginRoles{Declare: map[string]Role{"reader": {Kinds: []RoleKind{{Group: group.Group, Kind: "Widget", Verbs: []string{verb}}}}}}
 		require.ErrorContains(t, roles.Validate([]GroupDefinition{group}), "verb must not be empty")
@@ -17,17 +17,16 @@ func TestRoleRejectsEmptyVerbs(t *testing.T) {
 }
 
 func TestAccessRoleKindSubresources(t *testing.T) {
-	group := GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Plural: "Foos", Resource: "foos", Namespaced: true}, "Bar": {Plural: "Bars", Resource: "bars", Namespaced: false}},
-		Versions: []ManifestVersion{{
+	group := GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{
+		"/render": {Get: &spec3.Operation{}},
+		"/approve-request": {Post: &spec3.Operation{Extensions: spec.Extensions{
+			OpenAPIExtensionAuthzResource:    "foos",
+			OpenAPIExtensionAuthzSubresource: "approve",
+		}}},
+	}}}, Plural: "Foos", Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
+		Versions: []VersionDefinition{{
 			Name: "v1",
-			Kinds: map[string]ManifestVersionKind{"Foo": {Routes: map[string]spec3.PathProps{
-				"/render": {Get: &spec3.Operation{}},
-				"/approve-request": {Post: &spec3.Operation{Extensions: spec.Extensions{
-					OpenAPIExtensionAuthzResource:    "foos",
-					OpenAPIExtensionAuthzSubresource: "approve",
-				}}},
-			}}, "Bar": {}},
-			OpenAPI: ManifestVersionOpenAPI{
+			OpenAPI: VersionOpenAPI{
 				Paths: map[string]spec3.PathProps{
 					"/namespaces/{namespace}/foos/bulk": {Post: &spec3.Operation{Extensions: spec.Extensions{
 						OpenAPIExtensionAuthzResource:    "foos",

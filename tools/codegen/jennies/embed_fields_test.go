@@ -181,7 +181,6 @@ func TestProcessKindVersion_RejectsInvalidEmbedField(t *testing.T) {
 	require.NoError(t, schema.Err())
 	_, err := processKindVersion(codegen.VersionedKind{
 		Kind:   "Widget",
-		Scope:  "Namespaced",
 		Schema: schema,
 		Embed: &codegen.KindEmbed{
 			Fields: []codegen.EmbedField{{Name: "body", Path: "spec.missing"}},

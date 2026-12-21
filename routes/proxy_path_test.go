@@ -12,7 +12,7 @@ import (
 )
 
 func TestMatchProxyPathForwarding(t *testing.T) {
-	version := sdkapp.ManifestVersion{Name: "v1", OpenAPI: sdkapp.ManifestVersionOpenAPI{Paths: map[string]spec3.PathProps{
+	version := sdkapp.VersionDefinition{Name: "v1", OpenAPI: sdkapp.VersionOpenAPI{Paths: map[string]spec3.PathProps{
 		"/proxy/items/{path:*}": {Get: &spec3.Operation{}},
 	}}}
 	parsed, problems := Parse(version, Options{})

@@ -65,15 +65,14 @@ range of ±(2^53 − 1).
 
 ## Kind configuration
 
-Generation writes `spec.kinds.Widget.hooks` in the GroupDefinition.
+Generation writes `kinds.Widget.hooks` in each API group.
 In Go, use [KindHooks](../../app/hooks.go) on
 `group.Kinds["Widget"].Hooks`. Existing CUE declarations of mutation and
 validation operations on the kind generate plugin callbacks. Move both
 phases to `plugin.apis.<group>.kinds.<Kind>.hooks` before adding local rules.
 Declare `conversions` alongside `mutation` and `validation`. The group's `kinds`
-map sits beside `versions`. The shorthand with version names directly
-under the group also accepts `kinds`. Each version still lists its own
-kind schemas. See [plugin.cue](../../testapp/kinds/plugin.cue) and
+map sits beside the required `versions` map. Each kind declares its schemas in its own
+`versions` map. See [plugin.cue](../../testapp/kinds/plugin.cue) and
 [widget_hooks.cue](../../testapp/kinds/widget_hooks.cue).
 
 Resolve the mutation and each validation rule independently. Check the

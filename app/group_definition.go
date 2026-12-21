@@ -57,36 +57,27 @@ type GroupDefinition struct {
 	Group string `json:"group" yaml:"group"`
 
 	// Versions is a list of versions supported by this App
-	Versions []ManifestVersion `json:"versions" yaml:"versions"`
+	Versions []VersionDefinition `json:"versions" yaml:"versions"`
 
 	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 	PreferredVersion string `json:"preferredVersion" yaml:"preferredVersion"`
 
-	// Kinds maps each kind name to the properties shared by all its versions.
+	// Kinds maps each kind name to its shared properties, hooks and version definitions.
 	Kinds map[string]KindDefinition `json:"kinds,omitempty" yaml:"kinds,omitempty"`
-
-	// Embed configures declarative embeddings by resource name (the lowercase plural) within Group.
-	// Each resource has one re-embedding version shared by all of its API versions.
-	// Custom embedding builders omit their entry and define their content version in Go.
-	Embed map[string]ManifestResourceEmbed `json:"embed,omitempty" yaml:"embed,omitempty"`
 }
 
 // KindDefinition describes a single kind across all versions of a group.
 type KindDefinition struct {
-	// Plural is the capitalized, human readable plural version of `kind` (e.g. "Issues"). Plural is required.
-	Plural string `json:"plural" yaml:"plural"`
-
 	// Resource is the all-lowercase plural used as the resource in the k8s GroupVersionResource URL (e.g. "issues").
 	// When loading from JSON or an embedded manifest, an empty Resource defaults to the lowercased Plural.
 	// Validate still requires it to be set, so a hand-built GroupDefinition must set it explicitly.
 	Resource string `json:"resource" yaml:"resource"`
 
-	// Namespaced is true for namespaced resources.
-	Namespaced bool `json:"namespaced" yaml:"namespaced"`
+	// Plural is the capitalized, human readable plural version of `kind` (e.g. "Issues"). Plural is required.
+	Plural string `json:"plural" yaml:"plural"`
 
-	// UserReadable declares that end users may get/list this kind when it is cluster-scoped.
-	// Ignored for namespaced kinds.
-	UserReadable bool `json:"userReadable,omitempty" yaml:"userReadable,omitempty"`
+	// ClusterScoped configures a cluster-wide kind. Nil means namespaced.
+	ClusterScoped *ClusterScopedKind `json:"clusterScoped,omitzero" yaml:"clusterScoped,omitempty"`
 
 	// FolderScoped declares whether resources of this kind are scoped to folders.
 	// It is only meaningful for namespaced kinds and is ignored for cluster-scoped kinds.
@@ -104,19 +95,24 @@ type KindDefinition struct {
 	// the object follows from it. A nil value means access does not follow from the name.
 	NamingStrategy *ManifestKindNamingStrategy `json:"namingStrategy,omitempty" yaml:"namingStrategy,omitempty"`
 
+	// Versions maps each concrete API version of this kind to its schema and field mappings.
+	Versions map[string]VersionedKindDefinition `json:"versions" yaml:"versions"`
+
+	// Capabilities applies to all versions of the kind.
+	Capabilities KindCapabilities `json:"capabilities,omitzero" yaml:"capabilities,omitempty"`
+
 	// Hooks apply to this kind across versions.
 	Hooks KindHooks `json:"hooks,omitzero" yaml:"hooks,omitempty"`
 }
 
-// ManifestResourceEmbed configures declarative embeddings across all API versions of a resource.
-type ManifestResourceEmbed struct {
-	// ReembedVersion is a manual revision for requesting re-embedding of existing resources.
-	// Increase it when a backfill is needed; changing the declared inputs does not require a bump by itself.
-	ReembedVersion int `json:"reembedVersion" yaml:"reembedVersion"`
+func (m *GroupDefinition) IsEmpty() bool {
+	return m.Group == "" && len(m.Versions) == 0 && len(m.Kinds) == 0 && m.PreferredVersion == ""
 }
 
-func (m *GroupDefinition) IsEmpty() bool {
-	return m.Group == "" && len(m.Versions) == 0 && len(m.Kinds) == 0 && len(m.Embed) == 0 && m.PreferredVersion == ""
+// ClusterScopedKind configures access to a cluster-wide kind.
+type ClusterScopedKind struct {
+	// UserReadable allows end users to get and list this kind.
+	UserReadable bool `json:"userReadable" yaml:"userReadable"`
 }
 
 // Validate validates the GroupDefinition to ensure that the kind data across all Versions is consistent
@@ -158,7 +154,7 @@ func (m *GroupDefinition) Validate() error {
 					errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has an invalid resource '%s': %s", kind.Kind, version.Name, kind.Resource, strings.Join(msgs, "; ")))
 				}
 			}
-			if !kind.Namespaced {
+			if kind.ClusterScoped != nil {
 				clusterRoutes[kind.Resource] = struct{}{}
 			} else {
 				namespacedRoutes[kind.Resource] = struct{}{}
@@ -213,7 +209,7 @@ func (m *GroupDefinition) validateKindRoutes() error {
 				}
 			}
 			prefix := "/" + kind.Resource + "/{name}/"
-			if kind.Namespaced {
+			if kind.ClusterScoped == nil {
 				prefix = "/namespaces/{namespace}" + prefix
 			}
 			for _, path := range slices.Sorted(maps.Keys(version.OpenAPI.Paths)) {
@@ -325,53 +321,53 @@ func firstSegment(path string) string {
 }
 
 func (m *GroupDefinition) validateEmbed() error {
-	resources := make(map[string]struct{})
 	var errs error
-	for _, version := range m.Versions {
-		for _, kind := range m.ResolveKinds(version) {
-			resource := kind.Resource
-			resources[resource] = struct{}{}
-			if _, ok := m.Embed[resource]; kind.Embed != nil && !ok {
-				errs = multierror.Append(errs, fmt.Errorf("kind %q version %q declares embedding fields without embed configuration for resource %q", kind.Kind, version.Name, resource))
+	for _, name := range slices.Sorted(maps.Keys(m.Kinds)) {
+		kind := m.Kinds[name]
+		revision := kind.Capabilities.Embed
+		if revision != nil && revision.ReembedVersion <= 0 {
+			errs = multierror.Append(errs, fmt.Errorf("kind %q capabilities.embed.reembedVersion must be greater than zero", name))
+		}
+		for _, version := range slices.Sorted(maps.Keys(kind.Versions)) {
+			document := kind.Versions[version].Embed
+			if document == nil {
+				continue
 			}
-			if kind.Embed != nil {
-				for _, field := range kind.Embed.Fields {
-					if field.Path == "" {
-						errs = multierror.Append(errs, fmt.Errorf("kind %q version %q embed field %q requires a path", kind.Kind, version.Name, field.Name))
-					}
+			if revision == nil {
+				errs = multierror.Append(errs, fmt.Errorf("kind %q version %q declares embedding fields without capabilities.embed for resource %q", name, version, kind.Resource))
+			}
+			for _, field := range document.Fields {
+				if field.Path == "" {
+					errs = multierror.Append(errs, fmt.Errorf("kind %q version %q embed field %q requires a path", name, version, field.Name))
 				}
 			}
-		}
-	}
-	for _, resource := range slices.Sorted(maps.Keys(m.Embed)) {
-		if _, ok := resources[resource]; !ok {
-			errs = multierror.Append(errs, fmt.Errorf("embed configuration references unknown resource %q", resource))
-		}
-		if m.Embed[resource].ReembedVersion <= 0 {
-			errs = multierror.Append(errs, fmt.Errorf("embed reembedVersion for resource %q must be greater than zero", resource))
 		}
 	}
 	return errs
 }
 
-// ResolvedKind pairs a version's capabilities with its shared definition.
+// ResolvedKind pairs a version's schema with its shared definition.
 type ResolvedKind struct {
 	Kind string
 	KindDefinition
-	ManifestVersionKind
+	VersionedKindDefinition
 }
 
 // ResolveKinds returns the kinds in a version in name order.
 // The values share nested maps, slices and pointers with the group.
-func (m GroupDefinition) ResolveKinds(v ManifestVersion) []ResolvedKind {
-	out := make([]ResolvedKind, 0, len(v.Kinds))
-	for _, name := range slices.Sorted(maps.Keys(v.Kinds)) {
-		out = append(out, ResolvedKind{Kind: name, KindDefinition: m.Kinds[name], ManifestVersionKind: v.Kinds[name]})
+func (m GroupDefinition) ResolveKinds(v VersionDefinition) []ResolvedKind {
+	out := make([]ResolvedKind, 0, len(m.Kinds))
+	for _, name := range slices.Sorted(maps.Keys(m.Kinds)) {
+		def := m.Kinds[name]
+		if k, ok := def.Versions[v.Name]; ok {
+			out = append(out, ResolvedKind{Kind: name, KindDefinition: def, VersionedKindDefinition: k})
+		}
 	}
 	return out
 }
 
-type ManifestVersion struct {
+// VersionDefinition describes a single version of an API group.
+type VersionDefinition struct {
 	// Name is the version name string, such as "v1" or "v1alpha1"
 	Name string `json:"name" yaml:"name"`
 	// Rewrite names an identical version. Runtime rewriting is not yet supported.
@@ -379,16 +375,12 @@ type ManifestVersion struct {
 	// Served dictates whether this version is served by the API server.
 	// A version cannot be removed from a manifest until it is no longer served.
 	Served bool `json:"served" yaml:"served"`
-	// Kinds maps kind names to their version-specific capabilities.
-	// Generally, kinds should exist in each version unless they have been deprecated (and no longer exist in a newer version)
-	// or newly added (and didn't exist for older versions).
-	Kinds map[string]ManifestVersionKind `json:"kinds" yaml:"kinds"`
-
 	// Defines the non-kind CRUD routes and any additional required schemas
-	OpenAPI ManifestVersionOpenAPI `json:"openapi,omitzero" yaml:"openapi,omitzero"`
+	OpenAPI VersionOpenAPI `json:"openapi,omitzero" yaml:"openapi,omitzero"`
 }
 
-type ManifestVersionOpenAPI struct {
+// VersionOpenAPI holds the routes and reusable components for one API version.
+type VersionOpenAPI struct {
 	// Paths are relative to the version
 	// They do NOT include /apis/{group}/{version}
 	Paths map[string]spec3.PathProps `json:"paths,omitempty,omitzero" yaml:"paths,omitempty,omitzero"`
@@ -408,7 +400,7 @@ type ManifestVersionOpenAPIComponents struct {
 }
 
 // IsZero reports whether there are no paths or reusable components.
-func (o ManifestVersionOpenAPI) IsZero() bool {
+func (o VersionOpenAPI) IsZero() bool {
 	return len(o.Paths) == 0 && o.Components.IsZero()
 }
 
@@ -437,8 +429,8 @@ func (m *KindDefinition) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// ManifestVersionKind contains details for a version of a kind in a Manifest
-type ManifestVersionKind struct {
+// VersionedKindDefinition describes the schema and field mappings of a kind in one version.
+type VersionedKindDefinition struct {
 	// Schema is the schema of this version, as an OpenAPI document.
 	// This is currently an `any` type as implementation is incomplete.
 	Schema *VersionSchema `json:"schema,omitempty" yaml:"schema,omitempty"`
@@ -456,15 +448,8 @@ type ManifestVersionKind struct {
 	AdditionalPrinterColumns []ManifestVersionKindAdditionalPrinterColumn `json:"additionalPrinterColumns,omitempty" yaml:"additionalPrinterColumns,omitempty"`
 	// SearchFields are the fields exposed for search indexing and querying.
 	SearchFields []ManifestVersionKindSearchField `json:"searchFields,omitempty" yaml:"searchFields,omitempty"`
-	// Storage declares storage-related behavior for this kind.
-	Storage *ManifestVersionKindStorage `json:"storage,omitempty" yaml:"storage,omitempty"`
-	// Search declares which search endpoints are served for this kind.
-	// A nil value, or a nil field within it, means the endpoint takes its default.
-	Search *ManifestVersionKindSearch `json:"search,omitempty" yaml:"search,omitempty"`
 	// Embed defines the embedding document independently of search fields.
 	Embed *ManifestVersionKindEmbed `json:"embed,omitempty" yaml:"embed,omitempty"`
-	// Extensions declares how other Grafana features, such as provisioning and user interfaces, treat this kind.
-	Extensions *ManifestVersionKindExtensions `json:"extensions,omitempty" yaml:"extensions,omitempty"`
 }
 
 // ManifestVersionKindQuery configures the datasource query endpoint.
@@ -522,15 +507,6 @@ type ManifestVersionKindEmbed struct {
 	Fields []ManifestVersionKindEmbedField `json:"fields" yaml:"fields"`
 }
 
-// ManifestVersionKindExtensions declares how other Grafana features treat a kind.
-// TODO: keep untyped keys for app-defined extensions, such as "kgatlas.ext.grafana.app".
-type ManifestVersionKindExtensions struct {
-	// Provisioning declares whether provisioning (Git Sync) manages this kind.
-	Provisioning *ManifestVersionKindProvisioning `json:"provisioning,omitempty" yaml:"provisioning,omitempty"`
-	// UI declares how user interfaces display this kind.
-	UI *ManifestVersionKindUI `json:"ui,omitempty" yaml:"ui,omitempty"`
-}
-
 // ManifestVersionKindProvisioning declares whether provisioning (Git Sync) manages a kind.
 type ManifestVersionKindProvisioning struct {
 	// Enabled declares whether provisioning manages resources of this kind. A nil value defaults to true.
@@ -586,44 +562,6 @@ type ManifestKindNamingStrategyOwner struct {
 // HasFixedName reports whether name is one of the kind's fixed names.
 func (m KindDefinition) HasFixedName(name string) bool {
 	return slices.Contains(m.FixedNames, name)
-}
-
-// HasListKeysEndpoint reports whether the kind serves generic list-keys endpoints.
-// Kinds serve them unless they explicitly opt out.
-func (m *ManifestVersionKind) HasListKeysEndpoint() bool {
-	return m.Storage == nil || m.Storage.ListKeys == nil || *m.Storage.ListKeys
-}
-
-// HasSearchEndpoint reports whether the kind serves the /search endpoint.
-// Kinds serve it unless they explicitly opt out.
-func (m *ManifestVersionKind) HasSearchEndpoint() bool {
-	return m.Search == nil || m.Search.Endpoint == nil || *m.Search.Endpoint
-}
-
-// HasTrashEndpoint reports whether the kind serves the /trash endpoint.
-// Kinds serve it unless they explicitly opt out.
-func (m *ManifestVersionKind) HasTrashEndpoint() bool {
-	return m.Search == nil || m.Search.Trash == nil || *m.Search.Trash
-}
-
-// HasHybridEndpoint reports whether the kind serves the /search/hybrid endpoint.
-// Kinds do not serve it unless they explicitly opt in, the reverse of the other two:
-// it needs embeddings for the kind, which are neither free nor automatic.
-func (m *ManifestVersionKind) HasHybridEndpoint() bool {
-	return m.Search != nil && m.Search.Hybrid != nil && *m.Search.Hybrid
-}
-
-// InGlobalSearchIndex reports whether the kind is included in the namespace-wide search index.
-// Kinds are not included unless they explicitly opt in.
-func (m *ManifestVersionKind) InGlobalSearchIndex() bool {
-	return m.Search != nil && m.Search.Global != nil && *m.Search.Global
-}
-
-// IsProvisionable reports whether provisioning (Git Sync) manages the kind.
-// Kinds are provisionable unless they explicitly opt out.
-func (m *ManifestVersionKind) IsProvisionable() bool {
-	return m.Extensions == nil || m.Extensions.Provisioning == nil ||
-		m.Extensions.Provisioning.Enabled == nil || *m.Extensions.Provisioning.Enabled
 }
 
 // Subresources returns a list of all (stored) subresources for the kind.
