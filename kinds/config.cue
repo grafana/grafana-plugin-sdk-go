@@ -9,5 +9,4 @@ config: {
 		goGenPath: "apis/app"
 	}
 	kinds: grouping: "kind"
-	manifestSelectors: ["pluginManifestDefinition"]
 }

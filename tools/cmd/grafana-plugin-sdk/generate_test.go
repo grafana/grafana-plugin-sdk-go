@@ -274,7 +274,7 @@ func TestValidateGeneratedPluginManifest(t *testing.T) {
 }
 
 func TestGenerateTypesOnly(t *testing.T) {
-	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: {id:"grafana-sdk-app", server:false, apis: "app.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: {schema: spec: title:string}}}`))
+	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: apis: "app.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: {schema: spec: title:string}}`))
 	require.NoError(t, err)
 	parser, err := cuekind.NewParser(c, true)
 	require.NoError(t, err)
@@ -294,5 +294,5 @@ func TestGenerateTypesOnly(t *testing.T) {
 	require.ErrorContains(t, err, "requires definitions.genManifest: false")
 	cfg.Codegen.TypesOnly = false
 	_, err = generateKindsCue(parser, cfg)
-	require.ErrorContains(t, err, "must match plugin ID")
+	require.Error(t, err, "deployable plugins require an ID and server declaration")
 }

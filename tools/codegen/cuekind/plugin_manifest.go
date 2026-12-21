@@ -49,7 +49,7 @@ func (p *Parser) PluginManifestParser() codegen.Parser[codegen.GroupDefinition] 
 }
 
 // PluginTypesParser reads a plugin root for resource-type generation only.
-// It validates the plugin ID but does not assert ownership of the declared groups.
+// Only the apis map is required. A supplied plugin ID must be valid.
 // Its output must not be used to emit a deployable PluginManifest.
 func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
@@ -58,16 +58,19 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 		}
 		var groups []codegen.GroupDefinition
 		for _, selector := range selectors {
-			document, apis, err := p.parsePluginManifest(selector)
+			_, apis, err := p.parsePluginManifest(selector)
 			if err != nil {
 				return nil, err
 			}
-			id, err := document.LookupPath(cue.MakePath(cue.Str("id"))).String()
-			if err != nil {
-				return nil, err
-			}
-			if err := sdkmanifest.ValidatePluginID(id); err != nil {
-				return nil, err
+			// Check the source before unification adds the required manifest fields.
+			if value := p.root.LookupPath(cue.MakePath(cue.Str(selector), cue.Str("id"))); value.Exists() {
+				id, err := value.String()
+				if err != nil {
+					return nil, err
+				}
+				if err := sdkmanifest.ValidatePluginID(id); err != nil {
+					return nil, err
+				}
 			}
 			for _, api := range apis {
 				props := api.Properties()

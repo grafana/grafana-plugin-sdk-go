@@ -500,3 +500,18 @@ func TestPreferredVersion(t *testing.T) {
 		require.Equal(t, tc.want, doc.APIs[0].PreferredVersion)
 	}
 }
+
+func TestTypesOnlyPluginIdentity(t *testing.T) {
+	const api = `plugin: apis: "app.grafana.app": versions: v1: {}`
+	p := pluginParser(t, api+`
+plugin: {id: "invalid", server:false}`)
+	_, err := p.PluginTypesParser().Parse()
+	require.Error(t, err)
+
+	p = pluginParser(t, api+`
+plugin: {id: "example-datasource", server:false}`)
+	_, err = p.PluginTypesParser().Parse()
+	require.NoError(t, err)
+	_, err = p.PluginManifestParser().Parse()
+	require.ErrorContains(t, err, "must match plugin ID")
+}
