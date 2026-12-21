@@ -1,6 +1,7 @@
 package migrate
 
 import (
+	"fmt"
 	"go/ast"
 	"go/types"
 	"regexp"
@@ -19,6 +20,10 @@ const (
 		"find it in `APIs` by `Group`: the settings group, named by the plugin ID, comes first."
 	noteAssociator = "v3 generates no Go type associators: clients use the generated kinds and route types directly."
 	noteCodec      = "v3 generates no codecs: objects are JSON."
+	noteSchema     = "v3 generates no Schema: the kind function returns a `resource.Kind`, with the group, version, resource and scope as fields."
+	// noteNotGenerated takes the v3 package that replaces the app-sdk package of the name.
+	noteNotGenerated = "v3 generates one package per API group and version, %s, and it has no name for this one. " +
+		"Status fields that app-sdk added to every kind, such as `operatorStates`, are generated only for kinds with `operatorState: true`."
 )
 
 // generatedNames renames and marks the uses of names in the plugin's generated packages, under
@@ -55,16 +60,14 @@ func (r *fileRewriter) generatedNames(pkgPath, prefix string) {
 			name = id.Name + "." + obj.Name() // as the file writes it
 		}
 		_, isFunc := obj.(*types.Func)
+		written := r.renameGenerated(x, obj, name, isFunc)
 		switch {
 		case isFunc && fromGenerator.MatchString(obj.Name()):
-			r.edits = append(r.edits, edit{
-				start: r.offset(x.Sel.Pos()), end: r.offset(x.Sel.End()),
-				text: fromGenerator.ReplaceAllString(obj.Name(), "New${1}ClientFromRegistry"),
-			})
-			r.uses++
 			if !quiet[x] {
 				r.addTodo(x.Sel.Pos(), name, noteFromRegistry)
 			}
+		case obj.Name() == "Schema" && written:
+			r.addTodo(x.Sel.Pos(), name, noteSchema)
 		case isFunc && (obj.Name() == "LocalManifest" || obj.Name() == "RemoteManifest"):
 			r.addTodo(x.Sel.Pos(), name, noteLocalManifest)
 		case strings.HasSuffix(obj.Name(), "Associator"):
@@ -91,4 +94,38 @@ func (r *fileRewriter) argVar(e ast.Expr) types.Object {
 		return r.info.Uses[e.Sel]
 	}
 	return nil
+}
+
+// qualified reports whether x names a package member, as in todov2.Spec, and not a field or
+// method, as in obj.Spec.
+func (r *fileRewriter) qualified(x *ast.SelectorExpr) bool {
+	id, ok := x.X.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	_, isPkg := r.info.Uses[id].(*types.PkgName)
+	return isPkg
+}
+
+// renameGenerated renames x, a use of obj from a generated package, to the name v3 writes:
+// client constructors take a registry, and a name from app-sdk's package per kind moves to the
+// package per group, with the kind's prefix where v3 adds it. It marks a name v3 does not
+// write, and reports whether the name moved to a package per group.
+func (r *fileRewriter) renameGenerated(x *ast.SelectorExpr, obj types.Object, name string, isFunc bool) bool {
+	to := obj.Name()
+	if isFunc && fromGenerator.MatchString(to) {
+		to = fromGenerator.ReplaceAllString(to, "New${1}ClientFromRegistry")
+	}
+	var written bool
+	if r.groups != nil && r.qualified(x) {
+		to, written = r.groups.rename(obj.Pkg().Path(), to)
+		if !written && !strings.HasSuffix(obj.Name(), "Associator") && !strings.HasSuffix(obj.Name(), "JSONCodec") {
+			r.addTodo(x.Sel.Pos(), name, fmt.Sprintf(noteNotGenerated, r.groups.moved[obj.Pkg().Path()]))
+		}
+	}
+	if to != obj.Name() {
+		r.edits = append(r.edits, edit{start: r.offset(x.Sel.Pos()), end: r.offset(x.Sel.End()), text: to})
+		r.uses++
+	}
+	return written
 }

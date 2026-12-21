@@ -29,6 +29,9 @@ type RewriteResult struct {
 	Uses int `json:"uses"`
 	// Marked is the number of TODO(v3) comments it wrote, at uses to change by hand.
 	Marked int `json:"marked"`
+	// Removed are the files app-sdk generated in a package per kind, which v3 replaces with a
+	// package per group and version, relative to the module root.
+	Removed []string `json:"removed,omitempty"`
 	// LoadErrors are errors from loading the packages. Files of packages that did not
 	// type-check are rewritten only where the type information allows.
 	LoadErrors []string `json:"loadErrors,omitempty"`
@@ -53,6 +56,15 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 		return nil, err
 	}
 	res := &RewriteResult{Files: []string{}}
+	// The CUE goes first: the Go rewrite reads the plugin.cue it writes to find the packages
+	// v3 generates.
+	n, cueFiles, err := rewriteCUE(l.root, proj)
+	if err != nil {
+		return nil, err
+	}
+	res.Uses += n
+	res.Files = append(res.Files, cueFiles...)
+	groups := loadGroupPackages(l.root, proj, mainModule(l.pkgs))
 	errs := make(map[string]bool)
 	done := make(map[string]bool)
 	registry := registryVars(l.pkgs, proj.goGenPath)
@@ -70,7 +82,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 				continue
 			}
 			done[name] = true
-			uses, marked, err := rewriteFile(l.src, pkg, file, name, generatedPrefix(pkg.Module.Path, proj.goGenPath), registry)
+			uses, marked, err := rewriteFile(l.src, pkg, file, name, generatedPrefix(pkg.Module.Path, proj.goGenPath), registry, groups)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", relPath(l.root, name), err)
 			}
@@ -92,12 +104,11 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 			res.Files = append(res.Files, relPath(l.root, name))
 		}
 	}
-	n, cueFiles, err := rewriteCUE(l.root, proj)
-	if err != nil {
-		return nil, err
+	if groups != nil {
+		if res.Removed, err = groups.removeOld(l.root); err != nil {
+			return nil, err
+		}
 	}
-	res.Uses += n
-	res.Files = append(res.Files, cueFiles...)
 	slices.Sort(res.Files)
 	res.LoadErrors = sortedKeys(errs)
 	return res, nil
@@ -145,6 +156,8 @@ type fileRewriter struct {
 	errReturns []errReturn
 	// skip are the nodes another pass rewrote, which collect and markManual leave.
 	skip map[ast.Node]bool
+	// groups maps app-sdk's per-kind generated packages to v3's per-group ones, or is nil.
+	groups *groupPackages
 }
 
 type importSpec struct {
@@ -157,7 +170,7 @@ type importSpec struct {
 
 // rewriteFile rewrites a file in place, and returns the number of uses it replaced and of
 // TODO(v3) comments it wrote.
-func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, regs registries) (int, int, error) {
+func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, regs registries, groups *groupPackages) (int, int, error) {
 	data, err := os.ReadFile(name) // #nosec G304 -- a file of the module being rewritten
 	if err != nil {
 		return 0, 0, err
@@ -177,6 +190,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		declared:   make(map[string]bool),
 		registry:   make(map[types.Object]bool),
 		redirected: make(map[*ast.Ident]bool),
+		groups:     groups,
 	}
 	if bytes.Contains(data, []byte(todoMarker)) {
 		return 0, 0, nil // rewritten before
@@ -190,6 +204,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	}
 	r.readImports()
 	r.moveImports()
+	r.moveGeneratedImports()
 	r.skip = r.registryTypes(regs.vars)
 	r.buildRegistries(regs, r.skip)
 	r.inlineMetadata()
@@ -302,6 +317,13 @@ func (r *fileRewriter) collect(n ast.Node) []edit {
 		// replaces the call.
 		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 0 {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+				// A method that is a field in v3, such as kind.Plural(): read the field.
+				if to, ok := r.fieldRule(sel); ok {
+					edits = append(edits, edit{r.offset(sel.Sel.Pos()), r.offset(call.End()), to})
+					edits = append(edits, r.collect(sel.X)...)
+					r.uses++
+					return false
+				}
 				if e, ok, isCall := r.rewriteChain(sel); ok && isCall {
 					e.end = r.offset(call.End())
 					edits = append(edits, e)
@@ -358,6 +380,21 @@ func (r *fileRewriter) collect(n ast.Node) []edit {
 		return true
 	})
 	return edits
+}
+
+// fieldRule returns the v3 field that replaces the method sel names, from a rewrite rule for
+// "<path>.<Type>.<Method>" whose To is a field selector, such as ".Resource".
+func (r *fileRewriter) fieldRule(sel *ast.SelectorExpr) (string, bool) {
+	if s, ok := r.info.Selections[sel]; !ok || s.Kind() != types.MethodVal {
+		return "", false
+	}
+	for _, key := range r.symbolKeys(sel) {
+		rule, ok := r.src.symbolRule(key, nil)
+		if ok && rule.Action == ActionRewrite && strings.HasPrefix(rule.To, ".") && token.IsIdentifier(rule.To[1:]) {
+			return rule.To[1:], true
+		}
+	}
+	return "", false
 }
 
 // renameMember renames a field or method of a source SDK type that v3 keeps under another
@@ -819,4 +856,33 @@ func (r *fileRewriter) allUsesGo(spec *ast.ImportSpec) bool {
 		}
 	}
 	return uses > 0
+}
+
+// mainModule returns the path of the main module of the loaded packages.
+func mainModule(pkgs []*packages.Package) string {
+	for _, pkg := range pkgs {
+		if pkg.Module != nil && pkg.Module.Main {
+			return pkg.Module.Path
+		}
+	}
+	return ""
+}
+
+// moveGeneratedImports changes the imports of app-sdk's per-kind generated packages to the
+// per-group package v3 generates. Both are named after the version, so qualifiers stay.
+func (r *fileRewriter) moveGeneratedImports() {
+	if r.groups == nil {
+		return
+	}
+	for _, old := range sortedKeys(keys(r.imports)) {
+		to, ok := r.groups.moved[old]
+		if !ok {
+			continue
+		}
+		is := r.imports[old]
+		r.edits = append(r.edits, edit{r.offset(is.spec.Path.Pos()), r.offset(is.spec.Path.End()), strconv.Quote(to)})
+		r.uses++
+		// The file keeps the old path as its key: generatedNames looks names up by the
+		// package they were loaded from.
+	}
 }

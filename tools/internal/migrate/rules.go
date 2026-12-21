@@ -140,6 +140,10 @@ func newAppSDKSource() *source {
 	rewrite := func(name, to string) Rule {
 		return Rule{Name: name, To: to, Action: ActionRewrite, Guide: "#objects-and-metadata"}
 	}
+	// field rewrites a call of a method without arguments as a read of the v3 field to.
+	field := func(name, to string) Rule {
+		return Rule{Name: name, To: "." + to, Action: ActionRewrite, Note: "A field of v3's `resource.Kind`.", Guide: "#objects-and-metadata"}
+	}
 	// each is a rule for each name in package pkg.
 	each := func(pkg string, action Action, note, guide string, names ...string) []Rule {
 		out := make([]Rule, 0, len(names))
@@ -359,7 +363,13 @@ func newAppSDKSource() *source {
 	// Kind metadata and factories.
 	symbols = append(symbols, each("resource", ActionManual,
 		"Use the generated `<Kind>Kind()` or a `resource.Kind` literal with explicit `Resource`, `NewObject` and `NewList`. Set `ClusterScoped: true` for cluster resources.", "#objects-and-metadata",
-		"Schema", "SimpleSchema", "SimpleSchemaOption", "NewSimpleSchema", "WithKind", "WithScope", "WithPlural", "WithResource", "WithSelectableFields", "SchemaScope", "NamespacedScope", "ClusterScope", "Kind.Schema", "Kind.ZeroValue", "Kind.ZeroListValue", "Schema.Plural", "SimpleSchema.Plural")...)
+		"Schema", "SimpleSchema", "SimpleSchemaOption", "NewSimpleSchema", "WithKind", "WithScope", "WithPlural", "WithResource", "WithSelectableFields", "SchemaScope", "NamespacedScope", "ClusterScope", "Kind.Schema", "Kind.ZeroValue", "Kind.ZeroListValue")...)
+	// v3's resource.Kind has fields where app-sdk's Schema has methods.
+	for _, typ := range []string{"Schema", "SimpleSchema"} {
+		for method, f := range map[string]string{"Group": "Group", "Version": "Version", "Kind": "Kind", "Plural": "Resource"} {
+			symbols = append(symbols, field(p+"/resource."+typ+"."+method, f))
+		}
+	}
 	symbols = append(symbols, each("resource", ActionManual,
 		"Use a generated object or `resource.TypedSpecStatusObject`. Pass native objects directly to `resource.Accessor`.", "#objects-and-metadata",
 		"TypedObject", "UnstructuredWrapper", "NewUnstructuredWrapper", "WrappedObject", "WrappedObjectType", "NewWrappedObject")...)

@@ -39,6 +39,9 @@ func TestRewrite(t *testing.T) {
 			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "Rewrote %d uses and marked %d in %d files.\n", res.Uses, res.Marked, len(res.Files))
+			for _, f := range res.Removed {
+				fmt.Fprintf(&b, "Removed %s\n", f)
+			}
 			for _, f := range res.Files {
 				data, err := os.ReadFile(filepath.Join(opts.Dir, f)) // #nosec G304 -- a file of this test
 				if err != nil {

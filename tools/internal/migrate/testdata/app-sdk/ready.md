@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
-In all: 18 uses with a one-to-one replacement, 12 uses to change by hand, and 0 generated packages to regenerate.
+In all: 19 uses with a one-to-one replacement, 11 uses to change by hand, and 0 generated packages to regenerate.
 
 ## Imports
 
@@ -24,12 +24,12 @@ In all: 18 uses with a one-to-one replacement, 12 uses to change by hand, and 0 
 | `plugin.WithKubeConfig` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/app/app.go:21 |
 | `resource.Kind.Read` | Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/app.go:14 |
 | `resource.KindEncodingJSON` | Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/app.go:14 |
-| `resource.Schema.Plural` | Use the generated `<Kind>Kind()` or a `resource.Kind` literal with explicit `Resource`, `NewObject` and `NewList`. Set `ClusterScoped: true` for cluster resources. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/meta.go:21 |
 | `resource.Store` | Use the generated `<Kind>Client` or `resourceclient.Client`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/app_test.go:10 |
 | `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/app.go:20 |
 | `obj.GetStaticMetadata().Identifier().Namespace` | `obj.GetNamespace()` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/app.go:19 |
 | `obj.GetStaticMetadata().Name` | `obj.GetName()` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/app.go:19, pkg/app/handlers.go:19, pkg/app/meta.go:7, pkg/app/meta.go:15, pkg/app/meta.go:28 |
 | `obj.GetStaticMetadata().Namespace` | `obj.GetNamespace()` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/meta.go:7 |
+| `resource.Schema.Plural` | `.Resource` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/app/meta.go:21 |
 | `resource.AdmissionRequest` | `github.com/grafana/grafana-app-sdk/plugin/appadapter.AdmissionRequest` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#routes-and-admission)) | pkg/app/handlers.go:18, pkg/app/handlers.go:26 |
 | `resource.MutatingResponse` | `github.com/grafana/grafana-app-sdk/plugin/appadapter.MutatingResponse` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#routes-and-admission)) | pkg/app/handlers.go:26, pkg/app/handlers.go:27 |
 | `resource.NewTypedClient` | `github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient.NewTypedClient` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/app/app.go:13 |
