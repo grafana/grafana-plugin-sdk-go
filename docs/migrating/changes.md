@@ -36,7 +36,7 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| Generated route constructors that only returned `&T{}` | Regenerate and replace calls such as `NewGetHelloResponse()` with `&GetHelloResponse{}`. Constructors that initialize collections or defaults remain. | pending |
+| Generated route constructors that only returned `&T{}` | Regenerate and replace calls such as `NewGetHelloResponse()` with `&GetHelloResponse{}`. Constructors that initialize collections or defaults remain. | `82474efc` |
 | Generated `<Operation>RequestParamsObject` and implicit response metadata | Regenerate and use `<Operation>RequestParams` directly. Set fields on `<Operation>Response` instead of its embedded `<Operation>Body`. To keep `apiVersion`, `kind` and runtime object methods, set `responseMetadata: typeMeta: true` on the route. Plain Go route types no longer have `OpenAPIModelName`. | `26a14a5f` |
 | `GetInto`, `CreateInto`, `UpdateInto`, `PatchInto` and `ListInto` on `resource.Client` and `*resourceclient.Client` | Use `Get`, `Create`, `Update`, `Patch` and `List` without a destination. Use the returned object or list. `UpdateObject` returns the fresh server response. | `4f72aa22` |
 | Custom routes with Go names that hide client methods or embedded fields | Give the route a distinct `operationId` and regenerate. For example, use `describeWidget` instead of `get` on a kind client. | `46f10628` |
