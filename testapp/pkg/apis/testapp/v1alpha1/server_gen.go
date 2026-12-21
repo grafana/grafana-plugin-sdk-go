@@ -6,9 +6,8 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
-	"net/url"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 // RouteServer implements the declared JSON routes.
@@ -28,58 +27,17 @@ func RegisterRoutes(mux *http.ServeMux, server RouteServer) {
 		}
 
 		result, err := server.Echo(r.Context(), req)
-		writeRouteResult(w, result, err)
+		routes.WriteJSON(w, result, err)
 	})
 	mux.HandleFunc("GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{namespace}/hello", func(w http.ResponseWriter, r *http.Request) {
 		req := GetHelloRequest{Headers: r.Header}
 
-		query, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil {
-			http.Error(w, "invalid query", http.StatusBadRequest)
-			return
-		}
-		values := make(map[string]any)
-		if raw := query["name"]; len(raw) > 0 {
-			if len(raw) != 1 {
-				http.Error(w, "repeated query parameter name", http.StatusBadRequest)
-				return
-			}
-			values["name"] = raw[0]
-		}
-
-		data, err := json.Marshal(values)
-		if err != nil || json.Unmarshal(data, &req.Params) != nil {
-			http.Error(w, "invalid query parameters", http.StatusBadRequest)
+		if err := routes.DecodeQuery(r.URL.RawQuery, &req.Params); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 
 		result, err := server.GetHello(r.Context(), r.PathValue("namespace"), req)
-		writeRouteResult(w, result, err)
+		routes.WriteJSON(w, result, err)
 	})
-}
-
-func writeRouteResult(w http.ResponseWriter, result any, err error) {
-	code := http.StatusOK
-	if err != nil {
-		status, ok := resourceclient.StatusFromError(err)
-		if !ok {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		s := status.Status()
-		if s.Code < 400 || s.Code > 599 {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		s.APIVersion, s.Kind = resourceclient.StatusAPIVersion, resourceclient.StatusKind
-		code, result = int(s.Code), s
-	}
-	data, err := json.Marshal(result)
-	if err != nil {
-		http.Error(w, "invalid JSON response", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_, _ = w.Write(data)
 }

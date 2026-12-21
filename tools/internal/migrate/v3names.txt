@@ -743,6 +743,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient
 	TypedClient
 	UpdateObject	func[T k8s.io/apimachinery/pkg/runtime.Object](ctx context.Context, client github.com/grafana/grafana-plugin-sdk-go/v3/resource.Client, identifier github.com/grafana/grafana-plugin-sdk-go/v3/resource.Identifier, updateFunc func(obj T, isRetry bool) (T, error), opts github.com/grafana/grafana-plugin-sdk-go/v3/resource.UpdateOptions) (T, error)
 github.com/grafana/grafana-plugin-sdk-go/v3/routes
+	DecodeQuery	func(raw string, dst any, required ...string) error
 	ExtensionAllowMissingParent
 	ExtensionAnyMethod
 	ExtensionAuthzResource
@@ -772,6 +773,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	RequestFromContext	func(ctx context.Context) *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.CallRouteRequest
 	Route
 	Validate	func(manifest *github.com/grafana/grafana-plugin-sdk-go/v3/manifest.GroupDefinition, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) error
+	WriteJSON	func(w net/http.ResponseWriter, result any, err error)
 github.com/grafana/grafana-plugin-sdk-go/v3/searchfields
 	CapabilityFacet
 	CapabilityFilter

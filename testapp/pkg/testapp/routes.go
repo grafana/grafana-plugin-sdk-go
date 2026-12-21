@@ -31,7 +31,10 @@ func newRoutes(widget *testappv1.Widget) http.Handler {
 	}
 
 	container := restful.NewContainer()
-	for _, ws := range greeting.WebServices() {
+	handlers := greeting.Handlers{
+		Greet: func(name string) string { return "Hello, " + name + "!" },
+	}
+	for _, ws := range greeting.WebServices(handlers) {
 		container.Add(ws)
 	}
 	mux.Handle("/", container)

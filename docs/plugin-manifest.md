@@ -506,6 +506,10 @@ when manifest output is disabled. The legacy AppManifest schema is kept separate
 
 ## Generate Go route servers
 
+Go generation collects CUE route parameters, request bodies and responses in
+`routes_gen.go` for each group and version. Use struct literals for plain payloads.
+Constructors remain available when they set defaults or allocate collections.
+
 Set `config.codegen.goServerEnabled: true` to generate `server_gen.go` alongside the Go
 clients. The default is false. A group version can override it with `codegen.goServer`.
 For example, to generate handlers for just one version, leave the global default
@@ -570,7 +574,8 @@ plugin: apis: "sample.ext.grafana.app": versions: v1: {
 }
 ```
 
-Export `WebServices() []*restful.WebService` from that package. Give each operation
+Export `WebServices` from that package. It can take one struct of dependencies,
+or no arguments if the routes have none. Give each operation
 a stable name with `Operation` and describe its parameters and response types.
 
 ```go
@@ -582,17 +587,21 @@ type Greeting struct {
     Message string `json:"message"`
 }
 
-func WebServices() []*restful.WebService {
+type Handlers struct {
+    Greet func(string) string
+}
+
+func WebServices(h Handlers) []*restful.WebService {
     ws := new(restful.WebService).Path("/apis/sample.ext.grafana.app/v1").Produces(restful.MIME_JSON)
-    ws.Route(ws.GET("/greet/{person}").To(greet).
+    ws.Route(ws.GET("/greet/{person}").To(h.greet).
         Operation("greetPerson").
         Param(ws.PathParameter("person", "Who to greet").DataType("string")).
         Returns(200, "Greeting", Greeting{}))
     return []*restful.WebService{ws}
 }
 
-func greet(req *restful.Request, res *restful.Response) {
-    _ = res.WriteEntity(Greeting{Message: "Hello, " + req.PathParameter("person")})
+func (h Handlers) greet(req *restful.Request, res *restful.Response) {
+    _ = res.WriteEntity(Greeting{Message: h.Greet(req.PathParameter("person"))})
 }
 ```
 
@@ -619,7 +628,8 @@ Register the services with the existing HTTP adapter in the plugin.
 
 ```go
 container := restful.NewContainer()
-for _, ws := range greeting.WebServices() {
+deps := greeting.Handlers{Greet: func(name string) string { return "Hello, " + name }}
+for _, ws := range greeting.WebServices(deps) {
     container.Add(ws)
 }
 handlers.CallRoute = routes.NewHandler(container)
@@ -629,9 +639,11 @@ Run `go tool grafana-plugin-sdk generate --source kinds` from the plugin module.
 Keep the SDK tools module in `go.mod` at the CLI version. The CLI builds and runs
 a temporary Go program that imports the package and calls `WebServices`. Package
 initializers run too. Keep the factory deterministic, avoid writing to stdout,
-and keep the package buildable before the first generation. If handlers need
-dependencies, share a constructor between `WebServices` and the running plugin.
-Supply the live clients at runtime and leave them unset during generation.
+and keep the package buildable before the first generation.
+
+During generation, the CLI passes the zero value of the struct. Bind methods in
+`WebServices` and use clients and other dependencies only when a request arrives.
+The CLI collects route descriptions without calling handlers.
 
 The CLI converts the services to OpenAPI 3 in memory. Operations and schemas
 flow into the PluginManifest, OpenAPI export and enabled RTK clients. The Go

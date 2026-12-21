@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
-	"path"
+	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -33,98 +34,77 @@ func (*CustomRouteGoTypesJenny) JennyName() string {
 	return "CustomRouteTypes"
 }
 
-//nolint:gocognit
-func (c *CustomRouteGoTypesJenny) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
-	files := make(codejen.Files, 0, 1)
-	for _, version := range appManifest.SortedVersions() {
-		for _, kind := range version.Kinds {
-			var openAPINamer func(string) string
-			if c.OpenAPINamer != nil {
-				openAPINamer = func(name string) string {
-					return c.OpenAPINamer(OpenAPINamerInfo{
-						TypeName:   name,
-						FullGroup:  appManifest.FullGroup,
-						ShortGroup: appManifest.Group,
-						Version:    version.Name,
-						Kind:       kind.Kind,
-					})
+func (c *CustomRouteGoTypesJenny) Generate(group *codegen.GroupDefinition) (codejen.Files, error) {
+	var files codejen.Files
+	for _, version := range group.SortedVersions() {
+		pkg := ToPackageName(version.Name)
+		dir := GetGeneratedGoTypePath(group.Group, version.Name)
+		var parts [][]byte
+		namer := func(kind string) func(string) string {
+			if c.OpenAPINamer == nil {
+				return nil
+			}
+			return func(name string) string {
+				return c.OpenAPINamer(OpenAPINamerInfo{TypeName: name, FullGroup: group.FullGroup, ShortGroup: group.Group, Version: version.Name, Kind: kind})
+			}
+		}
+		add := func(routes map[string]map[string]codegen.CustomRoute, kind string) error {
+			for _, path := range slices.Sorted(maps.Keys(routes)) {
+				for _, method := range slices.Sorted(maps.Keys(routes[path])) {
+					route := routes[path][method]
+					if route.OperationID == "" {
+						return fmt.Errorf("missing operationId for %s %s", method, path)
+					}
+					generated, err := c.generateCustomRouteKinds(pkg, route, namer(kind))
+					if err != nil {
+						return fmt.Errorf("route %s in %s: %w", route.OperationID, version.Name, err)
+					}
+					parts = append(parts, generated...)
 				}
 			}
+			return nil
+		}
+		for _, kind := range version.Kinds {
 			if kind.Health != nil && kind.Health.Endpoint && kind.Health.Details.Exists() && kind.Health.Details.IncompleteKind() != cue.TopKind && kind.Codegen.Go.Enabled {
-				generated, err := GoTypesFromCUE(kind.Health.Details, CUEGoConfig{PackageName: ToPackageName(version.Name), Name: "HealthCheckDetails", NamePrefix: exportField(kind.Kind)}, 0, openAPINamer)
+				generated, err := GoTypesFromCUE(kind.Health.Details, CUEGoConfig{PackageName: ToPackageName(version.Name), Name: "HealthCheckDetails", NamePrefix: exportField(kind.Kind)}, 0, namer(kind.Kind))
 				if err != nil {
 					return nil, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
 				}
-				files = append(files, codejen.File{Data: generated, RelativePath: filepath.Join(GetGeneratedGoTypePath(appManifest.Group, version.Name), strings.ToLower(kind.MachineName)+"_healthcheck_details_gen.go"), From: []codejen.NamedJenny{c}})
+				files = append(files, codejen.File{Data: generated, RelativePath: filepath.Join(dir, strings.ToLower(kind.MachineName)+"_healthcheck_details_gen.go"), From: []codejen.NamedJenny{c}})
 			}
-			for cpath, methods := range kind.Routes {
-				for method, route := range methods {
-					if route.OperationID == "" {
-						return nil, fmt.Errorf("missing operationId for %s %s", method, cpath)
-					}
-					generated, err := c.generateCustomRouteKinds(GetGeneratedGoTypePath(appManifest.Group, version.Name), ToPackageName(version.Name), strings.ToLower(kind.MachineName), route, openAPINamer)
-					if err != nil {
-						return nil, fmt.Errorf("failed to generate custom route types for route %s, kind %s: %w", route.OperationID, kind.Kind, err)
-					}
-					files = append(files, generated...)
-				}
+			if err := add(kind.Routes, kind.Kind); err != nil {
+				return nil, err
 			}
 		}
-		var openAPINamer func(string) string
-		if c.OpenAPINamer != nil {
-			openAPINamer = func(name string) string {
-				return c.OpenAPINamer(OpenAPINamerInfo{
-					TypeName:   name,
-					FullGroup:  appManifest.FullGroup,
-					ShortGroup: appManifest.Group,
-					Version:    version.Name,
-					Kind:       "",
-				})
-			}
+		if err := add(version.Routes.Namespaced, ""); err != nil {
+			return nil, err
 		}
-		for cpath, methods := range version.Routes.Namespaced {
-			for method, route := range methods {
-				if route.OperationID == "" {
-					return nil, fmt.Errorf("missing operationId for %s %s", method, cpath)
-				}
-				generated, err := c.generateCustomRouteKinds(filepath.Join(ToPackageName(appManifest.Group), ToPackageName(version.Name)), ToPackageName(version.Name), "", route, openAPINamer)
-				if err != nil {
-					return nil, fmt.Errorf("failed to generate custom route types for route %s, version %s: %w", route.OperationID, version.Name, err)
-				}
-				files = append(files, generated...)
-			}
+		if err := add(version.Routes.Cluster, ""); err != nil {
+			return nil, err
 		}
-		for cpath, methods := range version.Routes.Cluster {
-			for method, route := range methods {
-				if route.OperationID == "" {
-					return nil, fmt.Errorf("missing operationId for %s %s", method, cpath)
-				}
-				generated, err := c.generateCustomRouteKinds(filepath.Join(ToPackageName(appManifest.Group), ToPackageName(version.Name)), ToPackageName(version.Name), "", route, openAPINamer)
-				if err != nil {
-					return nil, fmt.Errorf("failed to generate custom route types for route %s, version %s: %w", route.OperationID, version.Name, err)
-				}
-				files = append(files, generated...)
+		if len(parts) > 0 {
+			src, err := c.routeFile(pkg, parts)
+			if err != nil {
+				return nil, fmt.Errorf("route types for %s: %w", version.Name, err)
 			}
+			files = append(files, codejen.File{Data: src, RelativePath: filepath.Join(dir, "routes_gen.go"), From: []codejen.NamedJenny{c}})
 		}
 	}
 	return files, nil
 }
 
-func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, packageName string, filenamePrefix string, customRoute codegen.CustomRoute, openAPINamer func(string) string) (codejen.Files, error) {
-	files := make(codejen.Files, 0, 1)
+func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(packageName string, customRoute codegen.CustomRoute, openAPINamer func(string) string) ([][]byte, error) {
+	var files [][]byte
 	if customRoute.ResponseKind == "" && !customRoute.Response.Exists() {
 		return nil, errors.New("custom route response is required")
 	}
 	if !customRoute.ResponseMetadata.TypeMeta && (customRoute.ResponseMetadata.ListMeta || customRoute.ResponseMetadata.ObjectMeta) {
 		return nil, errors.New("custom route response metadata must have TypeMeta if ListMeta or ObjectMeta are present")
 	}
-	if filenamePrefix != "" {
-		filenamePrefix = fmt.Sprintf("%s_", filenamePrefix)
-	}
 	// Response. A route that returns the resource of a kind uses the kind's generated type, so it has no response type of its own.
 	typeName := exportField(customRoute.OperationID)
 	if customRoute.ResponseKind == "" {
-		responseFiles, err := c.generateResponseTypes(customRoute, typeName, packageName, filenamePrefix, basePath, openAPINamer)
+		responseFiles, err := c.generateResponseTypes(customRoute, typeName, packageName, openAPINamer)
 		if err != nil {
 			return nil, err
 		}
@@ -149,11 +129,7 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, codejen.File{
-			Data:         requestQueryType,
-			RelativePath: fmt.Sprintf(path.Join(basePath, "%s%s_request_params_types_gen.go"), filenamePrefix, strings.ToLower(customRoute.OperationID)),
-			From:         []codejen.NamedJenny{c},
-		})
+		files = append(files, requestQueryType)
 	}
 
 	// Request Body
@@ -166,17 +142,13 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(basePath string, pack
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, codejen.File{
-			Data:         requestBodyType,
-			RelativePath: fmt.Sprintf(path.Join(basePath, "%s%s_request_body_types_gen.go"), filenamePrefix, strings.ToLower(customRoute.OperationID)),
-			From:         []codejen.NamedJenny{c},
-		})
+		files = append(files, requestBodyType)
 	}
 	return files, nil
 }
 
-func (c *CustomRouteGoTypesJenny) generateResponseTypes(customRoute codegen.CustomRoute, typeName, packageName, filenamePrefix, fileBasePath string, openAPINamer func(string) string) (codejen.Files, error) {
-	files := make(codejen.Files, 0, 1)
+func (c *CustomRouteGoTypesJenny) generateResponseTypes(customRoute codegen.CustomRoute, typeName, packageName string, openAPINamer func(string) string) ([][]byte, error) {
+	var files [][]byte
 	bodyName := typeName + "Body"
 	goGenTypeName := "Response"
 	if customRoute.ResponseMetadata.TypeMeta {
@@ -194,19 +166,7 @@ func (c *CustomRouteGoTypesJenny) generateResponseTypes(customRoute codegen.Cust
 		return nil, err
 	}
 	typeName += "Response"
-	body := ""
-	if customRoute.ResponseMetadata.TypeMeta {
-		body = "body_"
-	}
-	formattedResponseTypes, err := c.formatGoBytes(responseTypes)
-	if err != nil {
-		return nil, fmt.Errorf("failed to format custom route types: %w", err)
-	}
-	files = append(files, codejen.File{
-		Data:         formattedResponseTypes,
-		RelativePath: fmt.Sprintf(path.Join(fileBasePath, "%s%s_response_%stypes_gen.go"), filenamePrefix, strings.ToLower(customRoute.OperationID), body),
-		From:         []codejen.NamedJenny{c},
-	})
+	files = append(files, responseTypes)
 	if customRoute.ResponseMetadata.TypeMeta {
 		wrapperOpenAPIName := ""
 		if openAPINamer != nil {
@@ -225,15 +185,7 @@ func (c *CustomRouteGoTypesJenny) generateResponseTypes(customRoute codegen.Cust
 		if err != nil {
 			return nil, fmt.Errorf("failed to write runtime.Object for custom route types: %w", err)
 		}
-		formatted, err := c.formatGoBytes(buf.Bytes())
-		if err != nil {
-			return nil, fmt.Errorf("failed to format custom route types: %w", err)
-		}
-		files = append(files, codejen.File{
-			Data:         formatted,
-			RelativePath: fmt.Sprintf(path.Join(fileBasePath, "%s%s_response_object_types_gen.go"), strings.ToLower(filenamePrefix), strings.ToLower(customRoute.OperationID)),
-			From:         []codejen.NamedJenny{c},
-		})
+		files = append(files, buf.Bytes())
 	}
 	return files, nil
 }

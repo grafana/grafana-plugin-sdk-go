@@ -355,7 +355,7 @@ func TestManifestGoGenerator(t *testing.T) {
 		}).Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
-		require.Len(t, files, 16)
+		require.Len(t, files, 8)
 		// Check content against the golden files
 		for _, file := range files {
 			compareToGolden(t, codejen.Files{file}, "go/groupbygroup")
@@ -480,7 +480,9 @@ func TestGoServerOverrides(t *testing.T) {
 	src := string(files[0].Data)
 	require.Contains(t, src, "GetFile(context.Context, string, GetFileRequest)")
 	require.Contains(t, src, `req.Path.Fileid = r.PathValue("p3")`)
-	require.Contains(t, src, "missing query parameter limit")
+	require.Contains(t, src, `routes.DecodeQuery(r.URL.RawQuery, &req.Params, "limit")`)
+	require.Contains(t, src, "routes.WriteJSON(w, result, err)")
+	require.NotContains(t, src, "json.Marshal")
 	require.NotContains(t, src, "GetOther")
 	gen.Enabled = true
 	files, err = gen.Generate(apis[0])

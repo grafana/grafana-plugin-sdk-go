@@ -498,7 +498,7 @@ Version: S={
 	// importOpenAPIFile optionally names a saved OpenAPI 3.0 document relative to the CUE source directory.
 	// Its routes and schemas contribute to the manifest. Duplicate operations fail generation.
 	importOpenAPIFile?: string & !=""
-	// Local Go package exporting WebServices() []*restful.WebService.
+	// Local Go package exporting WebServices with an optional dependency struct.
 	goRestful?: string & =~"^\\./.+"
 	// Inline OpenAPI paths and components, relative to the version root.
 	openapi?: {paths: [string]: _, components?: [string]: _}

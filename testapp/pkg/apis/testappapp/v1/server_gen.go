@@ -4,11 +4,11 @@ package v1
 
 import (
 	"context"
-	"encoding/json/v2"
+
 	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
 // SettingsRouteServer implements the declared JSON routes.
@@ -23,14 +23,14 @@ func RegisterSettingsRoutes(mux *http.ServeMux, server SettingsRouteServer) {
 		req := GetSettingsResourceTestRequest{Headers: r.Header}
 
 		result, err := server.GetSettingsResourceTest(r.Context(), resource.Identifier{Namespace: r.PathValue("namespace"), Name: r.PathValue("name")}, req)
-		writeRouteResult(w, result, err)
+		routes.WriteJSON(w, result, err)
 	})
 	mux.HandleFunc("GET /apis/testapp-app/v1/namespaces/{namespace}/app/{name}/resources/test/{p6...}", func(w http.ResponseWriter, r *http.Request) {
 		req := GetSettingsResourceTestWithPathRequest{Headers: r.Header}
 		req.Path.Path = r.PathValue("p6")
 
 		result, err := server.GetSettingsResourceTestWithPath(r.Context(), resource.Identifier{Namespace: r.PathValue("namespace"), Name: r.PathValue("name")}, req)
-		writeRouteResult(w, result, err)
+		routes.WriteJSON(w, result, err)
 	})
 }
 
@@ -45,32 +45,6 @@ func RegisterWidgetRoutes(mux *http.ServeMux, server WidgetRouteServer) {
 		req := DescribeWidgetRequest{Headers: r.Header}
 
 		result, err := server.DescribeWidget(r.Context(), resource.Identifier{Namespace: r.PathValue("namespace"), Name: r.PathValue("name")}, req)
-		writeRouteResult(w, result, err)
+		routes.WriteJSON(w, result, err)
 	})
-}
-
-func writeRouteResult(w http.ResponseWriter, result any, err error) {
-	code := http.StatusOK
-	if err != nil {
-		status, ok := resourceclient.StatusFromError(err)
-		if !ok {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		s := status.Status()
-		if s.Code < 400 || s.Code > 599 {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		s.APIVersion, s.Kind = resourceclient.StatusAPIVersion, resourceclient.StatusKind
-		code, result = int(s.Code), s
-	}
-	data, err := json.Marshal(result)
-	if err != nil {
-		http.Error(w, "invalid JSON response", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_, _ = w.Write(data)
 }
