@@ -36,7 +36,7 @@ func pluginParser(t *testing.T, source string) *Parser {
 
 func TestPluginManifestGeneration(t *testing.T) {
 	p := pluginParser(t, samplePlugin)
-	apis, err := p.PluginManifestParser().Parse()
+	apis, _, err := p.ParsePlugin(true)
 	require.NoError(t, err)
 	require.Len(t, apis, 2)
 	raw, err := p.PluginManifestJSON("plugin", true)
@@ -74,7 +74,7 @@ func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
 	for name, source := range tests {
 		t.Run(name, func(t *testing.T) {
 			p := pluginParser(t, source)
-			_, err := p.PluginManifestParser().Parse()
+			_, _, err := p.ParsePlugin(true)
 			require.Error(t, err)
 			_, err = p.PluginManifestJSON("plugin", true)
 			require.Error(t, err)
@@ -129,7 +129,7 @@ func TestGroupPreferredVersion(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			source := strings.Replace(samplePlugin, "versions: v1: {}", tc.group, 1)
 			p := pluginParser(t, source)
-			parsed, err := p.PluginManifestParser().Parse()
+			parsed, _, err := p.ParsePlugin(true)
 			if tc.errorText != "" {
 				require.ErrorContains(t, err, tc.errorText)
 				_, err = p.PluginManifestJSON("plugin", true)
@@ -137,7 +137,7 @@ func TestGroupPreferredVersion(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			require.Equal(t, tc.want, parsed[1].Properties().PreferredVersion)
+			require.Equal(t, tc.want, parsed[1].PreferredVersion)
 			raw, err := p.PluginManifestJSON("plugin", true)
 			require.NoError(t, err)
 			manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
@@ -157,9 +157,9 @@ func TestVersionRewrite(t *testing.T) {
 			}
 			`+settingsAPICue("sample-app")+`
 		}}`)
-		parsed, err := p.PluginManifestParser().Parse()
+		parsed, _, err := p.ParsePlugin(true)
 		require.NoError(t, err)
-		require.Len(t, parsed[1].Versions(), 1, "aliases must not reach type generators")
+		require.Len(t, parsed[1].Versions, 1, "aliases must not reach type generators")
 		raw, err := p.PluginManifestJSON("plugin", true)
 		require.NoError(t, err)
 		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
@@ -184,7 +184,7 @@ func TestInvalidVersionRewrite(t *testing.T) {
 			p := pluginParser(t, `plugin: {id: "sample-app", server: true, apis: {
 				"sample.ext.grafana.app": versions: {`+versions+`}
 			}}`)
-			_, err := p.PluginManifestParser().Parse()
+			_, _, err := p.ParsePlugin(true)
 			require.Error(t, err)
 		})
 	}
@@ -278,7 +278,7 @@ func TestDataSourceKindConstraints(t *testing.T) {
 			if tc.wantError != "" {
 				require.ErrorContains(t, err, tc.wantError)
 				require.Empty(t, raw)
-				_, err = p.PluginManifestParser().Parse()
+				_, _, err = p.ParsePlugin(true)
 				require.ErrorContains(t, err, tc.wantError)
 				return
 			}
@@ -360,7 +360,7 @@ func TestSpecMetadataIsReserved(t *testing.T) {
 			apis: "sample-app": {versions: v1: {}, kinds: {Widget: versions: v1: { schema: spec: {`+field+`}
 			}, Settings: `+settingsKindCue+`}}
 		}`)
-		_, err := p.PluginManifestParser().Parse()
+		_, _, err := p.ParsePlugin(true)
 		require.ErrorContains(t, err, "spec.metadata is not allowed")
 	}
 }
@@ -396,7 +396,7 @@ func TestInvalidDataSourceSpec(t *testing.T) {
 			p := dataSourceParser(t, tc.spec)
 			_, err := p.PluginManifestJSON("plugin", true)
 			require.ErrorContains(t, err, tc.wantError)
-			_, err = p.PluginTypesParser().Parse()
+			_, err = p.ParseTypes()
 			require.ErrorContains(t, err, tc.wantError)
 		})
 	}
@@ -456,7 +456,7 @@ func TestPluginRequiresVersions(t *testing.T) {
 		{`versions: v1: {}, v2: {}`, "move v2 under versions"},
 	} {
 		source := strings.Replace(samplePlugin, "versions: v1: {}", tc.group, 1)
-		_, err := pluginParser(t, source).PluginTypesParser().Parse()
+		_, err := pluginParser(t, source).ParseTypes()
 		require.ErrorContains(t, err, tc.want)
 	}
 }
@@ -473,6 +473,7 @@ func TestStrictPluginAPIFields(t *testing.T) {
 		`versions: v1: codegen: ts: rtk: true`,
 		`kinds: Widget: versions: v1: {schema:spec:{}, codegen:rtk:true}`,
 		`kinds: Widget: versions: v1: {schema:spec:{}, operatorState:true}`,
+		`kinds: Widget: versions: v1: {schema:spec:{}, additionalPrinterColumns:[]}`,
 		`kinds: Widget: {operatorState:"yes", versions: v1:schema:spec:{}}`,
 		`versions: next: {}`,
 		`kinds: Widget: versions:v1:{schema:spec:{},hooks:{}}`,
@@ -494,11 +495,11 @@ func TestRTKPerGroupVersion(t *testing.T) {
 plugin: apis: "sample.ext.grafana.app": versions: {v1: {}, v2: {}}`
 	p := pluginParser(t, decl+`
 plugin: apis: "sample.ext.grafana.app": versions: v1: codegen: rtk: true`)
-	apis, err := p.PluginManifestParser().Parse()
+	apis, _, err := p.ParsePlugin(true)
 	require.NoError(t, err)
-	require.Nil(t, apis[0].Versions()[0].Properties().Codegen.RTK)
-	require.Equal(t, new(true), apis[1].Versions()[0].Properties().Codegen.RTK)
-	require.Nil(t, apis[1].Versions()[1].Properties().Codegen.RTK)
+	require.Nil(t, apis[0].Versions["v0alpha1"].Codegen.RTK)
+	require.Equal(t, new(true), apis[1].Versions["v1"].Codegen.RTK)
+	require.Nil(t, apis[1].Versions["v2"].Codegen.RTK)
 
 	plain, err := pluginParser(t, decl).PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
@@ -529,14 +530,14 @@ func TestTypesOnlyPluginIdentity(t *testing.T) {
 	const api = `plugin: apis: "app.grafana.app": versions: v1: {}`
 	p := pluginParser(t, api+`
 plugin: {id: "invalid", server:false}`)
-	_, err := p.PluginTypesParser().Parse()
+	_, err := p.ParseTypes()
 	require.Error(t, err)
 
 	p = pluginParser(t, api+`
 plugin: {id: "example-datasource", server:false}`)
-	_, err = p.PluginTypesParser().Parse()
+	_, err = p.ParseTypes()
 	require.NoError(t, err)
-	_, err = p.PluginManifestParser().Parse()
+	_, _, err = p.ParsePlugin(true)
 	require.ErrorContains(t, err, "must match plugin ID")
 }
 
@@ -551,7 +552,7 @@ func TestInvalidGroupVersions(t *testing.T) {
 	} {
 		t.Run(tc.decl, func(t *testing.T) {
 			p := pluginParser(t, `plugin:{id:"test-datasource",server:false,apis:"test-datasource":{`+tc.decl+`}}`)
-			_, err := p.PluginTypesParser().Parse()
+			_, err := p.ParseTypes()
 			require.ErrorContains(t, err, tc.want)
 			_, err = p.PluginManifestJSON("plugin", true)
 			require.ErrorContains(t, err, tc.want)

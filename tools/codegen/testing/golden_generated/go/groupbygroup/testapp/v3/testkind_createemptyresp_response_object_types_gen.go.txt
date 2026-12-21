@@ -8,7 +8,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// +k8s:openapi-gen=true
 type CreateEmptyRespResponse struct {
 	metav1.TypeMeta     `json:",inline"`
 	CreateEmptyRespBody `json:",inline"`

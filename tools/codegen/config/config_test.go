@@ -15,8 +15,6 @@ func TestParseConfigOverridesDefaults(t *testing.T) {
 	cfg, err := Load(val, "configA")
 	require.NoError(t, err)
 
-	assert.Equal(t, "group", cfg.Kinds.Grouping)
-
 	assert.False(t, cfg.Definitions.ManifestSchemas)
 	assert.Equal(t, "custom/defs", cfg.Definitions.Path)
 	assert.Equal(t, "src/plugin.api.json", cfg.Definitions.PluginManifestPath)
@@ -26,7 +24,6 @@ func TestParseConfigOverridesDefaults(t *testing.T) {
 	assert.Equal(t, "internal/mod", cfg.Codegen.GoModGenPath)
 	assert.Equal(t, "alt/pkg/", cfg.Codegen.GoGenPath)
 	assert.Equal(t, "alt/ts/", cfg.Codegen.TsGenPath)
-	assert.True(t, cfg.Codegen.EnableK8sPostProcessing)
 }
 
 func TestParseConfigDefaultFallback(t *testing.T) {
@@ -34,8 +31,6 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	require.NoError(t, err)
 	cfg, err := Load(val, "configB")
 	require.NoError(t, err)
-
-	assert.Equal(t, "kind", cfg.Kinds.Grouping)
 
 	assert.True(t, cfg.Definitions.ManifestSchemas)
 	assert.Equal(t, "definitions", cfg.Definitions.Path)
@@ -46,7 +41,6 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	assert.Equal(t, "plugin/src/generated/", cfg.Codegen.TsGenPath)
 	assert.False(t, cfg.Codegen.TsEnabled)
 	assert.Empty(t, cfg.Codegen.RTKGenPath)
-	assert.False(t, cfg.Codegen.EnableK8sPostProcessing)
 
 	assert.Equal(t, "github.com/example/module", cfg.Codegen.GoModule)
 	assert.Equal(t, "", cfg.Codegen.GoModGenPath)
@@ -58,14 +52,11 @@ func TestParseConfigMissingSelector(t *testing.T) {
 	cfg, err := Load(val, "missing")
 	require.NoError(t, err)
 
-	require.NotNil(t, cfg.Kinds)
 	require.NotNil(t, cfg.Definitions)
 	require.NotNil(t, cfg.Codegen)
-	assert.Equal(t, "kind", cfg.Kinds.Grouping)
 	assert.Equal(t, "definitions", cfg.Definitions.Path)
 	assert.True(t, cfg.Codegen.GoEnabled)
 	assert.Equal(t, "pkg/apis/", cfg.Codegen.GoGenPath)
-	assert.Equal(t, []string{"plugin"}, cfg.ManifestSelectors)
 }
 
 func TestPluginConfig(t *testing.T) {
@@ -73,13 +64,11 @@ func TestPluginConfig(t *testing.T) {
 	require.NoError(t, err)
 	cfg, err := Load(c, "")
 	require.NoError(t, err)
-	require.Equal(t, []string{"plugin"}, cfg.ManifestSelectors)
 	require.Equal(t, "testapp/pkg/apis", cfg.Codegen.GoGenPath)
 	require.False(t, cfg.Codegen.TsEnabled)
 	require.Equal(t, "testapp/src/generated", cfg.Codegen.RTKGenPath)
 	require.True(t, cfg.Codegen.GoEnabled)
 	require.Equal(t, "testapp/pkg/plugin.api.json", cfg.Definitions.PluginManifestPath)
-	require.Equal(t, "group", cfg.Kinds.Grouping)
 }
 
 func TestRejectGlobalOperatorStatusGeneration(t *testing.T) {
@@ -103,6 +92,23 @@ func TestRejectRemovedDefinitions(t *testing.T) {
 	} {
 		t.Run(tc.field+"="+tc.value, func(t *testing.T) {
 			val.Root = val.Root.Context().CompileString("config: definitions: " + tc.field + ": " + tc.value)
+			_, err := Load(val, "config")
+			require.ErrorContains(t, err, tc.field+": field not allowed")
+		})
+	}
+}
+
+func TestRejectRemovedCodegenOptions(t *testing.T) {
+	val, err := cuekind.LoadCue(os.DirFS("testing"))
+	require.NoError(t, err)
+	for _, tc := range []struct{ field, decl string }{
+		{"kinds", `kinds: grouping: "kind"`},
+		{"kinds", `kinds: grouping: "group"`},
+		{"manifestSelectors", `manifestSelectors: ["plugin"]`},
+		{"enableK8sPostProcessing", `codegen: enableK8sPostProcessing: false`},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			val.Root = val.Root.Context().CompileString("config: " + tc.decl)
 			_, err := Load(val, "config")
 			require.ErrorContains(t, err, tc.field+": field not allowed")
 		})

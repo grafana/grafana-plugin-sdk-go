@@ -134,7 +134,7 @@ func TestRTKVersionOverrides(t *testing.T) {
 	}`)
 	parser, err := cuekind.NewParser(source)
 	require.NoError(t, err)
-	apis, err := parser.PluginTypesParser().Parse()
+	apis, err := parser.ParseTypes()
 	require.NoError(t, err)
 	installRTKGenerator(t, `exports.generateEndpoints = async () => 'export const generatedAPI = api;';`)
 	for _, root := range []string{"", "clients"} {

@@ -2,7 +2,6 @@
 
 package v0
 
-// +k8s:openapi-gen=true
 type CustomKindSpec struct {
 	Field1          string `json:"field1"`
 	DeprecatedField string `json:"deprecatedField"`

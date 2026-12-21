@@ -13,7 +13,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
@@ -25,62 +25,43 @@ func (p *Parser) PluginConfig(selector string) cue.Value {
 	return p.root.LookupPath(cue.MakePath(cue.Str(selector), cue.Str("config")))
 }
 
-// PluginManifestParser accepts only PluginManifest roots and returns their API declarations.
-func (p *Parser) PluginManifestParser() codegen.Parser[codegen.GroupDefinition] {
-	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
-		if len(selectors) == 0 {
-			selectors = []string{DefaultManifestSelector}
-		}
-		var apis []codegen.GroupDefinition
-		for _, selector := range selectors {
-			document, parsed, err := p.parsePluginManifest(selector)
-			if err != nil {
-				return nil, err
-			}
-			// Validate even when manifest file generation is disabled.
-			if _, err := renderPluginManifest(document, parsed, true); err != nil {
-				return nil, fmt.Errorf("plugin manifest %q: %w", selector, err)
-			}
-			apis = append(apis, parsed...)
-		}
-		return apis, nil
-	}}
+// ParsePlugin validates the plugin and returns its groups and versioned JSON together.
+func (p *Parser) ParsePlugin(includeSchemas bool) ([]*codegen.GroupDefinition, []byte, error) {
+	document, apis, err := p.parsePluginManifest(DefaultManifestSelector)
+	if err != nil {
+		return nil, nil, err
+	}
+	raw, err := renderPluginManifest(document, apis, includeSchemas)
+	if err != nil {
+		return nil, nil, fmt.Errorf("plugin manifest %q: %w", DefaultManifestSelector, err)
+	}
+	return apis, raw, nil
 }
 
-// PluginTypesParser reads a plugin root for resource-type generation only.
-// Only the apis map is required. A supplied plugin ID must be valid.
-// Its output must not be used to emit a deployable PluginManifest.
-func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
-	return &parser[codegen.GroupDefinition]{parseFunc: func(selectors ...string) ([]codegen.GroupDefinition, error) {
-		if len(selectors) == 0 {
-			selectors = []string{DefaultManifestSelector}
+// ParseTypes reads the plugin's API groups for type generation without requiring
+// a deployable manifest. A supplied plugin ID must still be valid.
+func (p *Parser) ParseTypes() ([]*codegen.GroupDefinition, error) {
+	_, apis, err := p.parsePluginManifest(DefaultManifestSelector)
+	if err != nil {
+		return nil, err
+	}
+	// Check the source before unification adds the required manifest fields.
+	if value := p.root.LookupPath(cue.MakePath(cue.Str(DefaultManifestSelector), cue.Str("id"))); value.Exists() {
+		id, err := value.String()
+		if err != nil {
+			return nil, err
 		}
-		var groups []codegen.GroupDefinition
-		for _, selector := range selectors {
-			_, apis, err := p.parsePluginManifest(selector)
-			if err != nil {
-				return nil, err
-			}
-			// Check the source before unification adds the required manifest fields.
-			if value := p.root.LookupPath(cue.MakePath(cue.Str(selector), cue.Str("id"))); value.Exists() {
-				id, err := value.String()
-				if err != nil {
-					return nil, err
-				}
-				if err := sdkmanifest.ValidatePluginID(id); err != nil {
-					return nil, err
-				}
-			}
-			for _, api := range apis {
-				// Validate group hooks and conversion coverage without emitting schemas.
-				if _, err := jennies.BuildGroupDefinition(api, false); err != nil {
-					return nil, err
-				}
-			}
-			groups = append(groups, apis...)
+		if err := sdkmanifest.ValidatePluginID(id); err != nil {
+			return nil, err
 		}
-		return groups, nil
-	}}
+	}
+	for _, api := range apis {
+		// Validate group hooks and conversion coverage without emitting schemas.
+		if _, err := jennies.BuildGroupDefinition(api, false); err != nil {
+			return nil, err
+		}
+	}
+	return apis, nil
 }
 
 // PluginManifestJSON generates a versioned PluginManifest with inline API groups.
@@ -92,7 +73,7 @@ func (p *Parser) PluginManifestJSON(selector string, includeSchemas bool) ([]byt
 	return renderPluginManifest(document, apis, includeSchemas)
 }
 
-func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.GroupDefinition, error) {
+func (p *Parser) parsePluginManifest(selector string) (cue.Value, []*codegen.GroupDefinition, error) {
 	document := p.root.LookupPath(cue.MakePath(cue.Str(selector)))
 	apiMap := document.LookupPath(cue.MakePath(cue.Str("apis")))
 	if apiMap.Kind() != cue.StructKind {
@@ -114,7 +95,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 		groups = append(groups, iter.Selector().Unquoted())
 	}
 	slices.Sort(groups)
-	var apis []codegen.GroupDefinition
+	var apis []*codegen.GroupDefinition
 	for _, group := range groups {
 		if problems := validation.IsDNS1123Subdomain(group); len(problems) > 0 {
 			return cue.Value{}, nil, fmt.Errorf("invalid API group %q: %s", group, strings.Join(problems, "; "))
@@ -154,19 +135,19 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 	// name uses the full group so distinct APIs do not overwrite each other's types.
 	counts := make(map[string]int)
 	for _, api := range apis {
-		counts[api.Properties().Group]++
+		counts[api.Group]++
 	}
 	for _, api := range apis {
-		if counts[api.Properties().Group] > 1 {
-			api.(*codegen.SimpleManifest).Group = api.Properties().FullGroup
+		if counts[api.Group] > 1 {
+			api.Group = api.FullGroup
 		}
 	}
 	return document, apis, nil
 }
 
-func renderPluginManifest(document cue.Value, apis []codegen.GroupDefinition, includeSchemas bool) ([]byte, error) {
+func renderPluginManifest(document cue.Value, apis []*codegen.GroupDefinition, includeSchemas bool) ([]byte, error) {
 	groups := make([]sdkmanifest.GroupDefinition, 0, len(apis))
-	specs := make([]pluginapi.GroupDefinition, 0, len(apis))
+	specs := make([]pluginapi.PluginManifestGroupDefinition, 0, len(apis))
 	for _, api := range apis {
 		group, err := jennies.BuildGroupDefinition(api, includeSchemas)
 		if err != nil {

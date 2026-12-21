@@ -260,7 +260,6 @@ type GoResourceClientMetadata struct {
 	KindPrefix   string
 	Subresources []GoResourceClientSubresource
 	CustomRoutes []GoClientCustomRoute
-	Imports      []GoImport
 }
 
 type GoClientCustomRoute struct {
@@ -268,20 +267,12 @@ type GoClientCustomRoute struct {
 	// ResponseType is the Go type the route's client method returns, which is the generated
 	// <TypeName>Response unless the route returns the resource of a kind.
 	ResponseType string
-	// ResponseImport is the package of ResponseType, when it is not the package of the client.
-	ResponseImport *GoImport
-	Path           string
-	Method         string
-	HasParams      bool
-	HasBody        bool
+	Path         string
+	Method       string
+	HasParams    bool
+	HasBody      bool
 	// PathParams are the parameters in Path, in the order they appear.
 	PathParams []GoCustomRouteParamValues
-}
-
-// GoImport is a package a generated file imports, with the name it is imported as.
-type GoImport struct {
-	Alias string
-	Path  string
 }
 
 // GoCustomRouteParamValues is a route parameter: its name in the route, and the Go field that holds it.
@@ -312,7 +303,6 @@ type GoCustomRouteClientMetadata struct {
 	ClusterRoutes    []GoClientCustomRoute
 	Group            string
 	Version          string
-	Imports          []GoImport
 }
 
 func WriteGoCustomRouteClient(metadata GoCustomRouteClientMetadata, out io.Writer) error {
@@ -326,14 +316,13 @@ func WriteGoCustomRouteClient(metadata GoCustomRouteClientMetadata, out io.Write
 }
 
 type RuntimeObjectWrapperMetadata struct {
-	PackageName               string
-	WrapperTypeName           string
-	TypeName                  string
-	OpenAPIModelName          string
-	HasObjectMeta             bool
-	HasListMeta               bool
-	AddDeepCopyForTypeName    bool
-	KubernetesCodegenComments bool
+	PackageName            string
+	WrapperTypeName        string
+	TypeName               string
+	OpenAPIModelName       string
+	HasObjectMeta          bool
+	HasListMeta            bool
+	AddDeepCopyForTypeName bool
 }
 
 func WriteRuntimeObjectWrapper(metadata RuntimeObjectWrapperMetadata, out io.Writer) error {

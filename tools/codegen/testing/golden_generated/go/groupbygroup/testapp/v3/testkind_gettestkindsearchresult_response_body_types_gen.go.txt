@@ -2,7 +2,6 @@
 
 package v3
 
-// +k8s:openapi-gen=true
 type GetTestKindSearchResultBody struct {
 	Items []GetTestKindSearchResultV3BodyItems `json:"items"`
 	Total int64                                `json:"total"`
@@ -20,7 +19,6 @@ func (GetTestKindSearchResultBody) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v3.GetTestKindSearchResultBody"
 }
 
-// +k8s:openapi-gen=true
 type GetTestKindSearchResultV3BodyItemsList struct {
 	Foo string `json:"foo"`
 }
@@ -35,7 +33,6 @@ func (GetTestKindSearchResultV3BodyItemsList) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v3.GetTestKindSearchResultV3BodyItemsList"
 }
 
-// +k8s:openapi-gen=true
 type GetTestKindSearchResultV3BodyItems struct {
 	Name  string                                   `json:"name"`
 	Score float64                                  `json:"score"`

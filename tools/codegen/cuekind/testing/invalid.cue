@@ -224,22 +224,6 @@ invalidRouteAuthzVerb: {
 	}
 }
 
-// #AdditionalPrinterColumns requires name, type, and jsonPath
-invalidPrinterColumnMissingFields: {
-	group: "printerapp"
-	versions: {
-		"v1": {
-			kinds: [{
-				kind: "PrintKind"
-				schema: spec: field: string
-				additionalPrinterColumns: [{
-					name: "col"
-				}]
-			}]
-		}
-	}
-}
-
 // Manifest with no versions (empty map triggers list.Sort on empty _allVersions)
 invalidEmptyVersions: {
 	group: "noversions"

@@ -2,7 +2,6 @@
 
 package v1
 
-// +k8s:openapi-gen=true
 type SettingsSpec struct {
 	// The service the plugin connects to. These fields live directly in spec.
 	Endpoint string `json:"endpoint"`

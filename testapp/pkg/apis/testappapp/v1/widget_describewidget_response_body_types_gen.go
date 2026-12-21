@@ -2,7 +2,6 @@
 
 package v1
 
-// +k8s:openapi-gen=true
 type DescribeWidgetBody struct {
 	Description string `json:"description"`
 }

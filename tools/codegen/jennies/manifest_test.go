@@ -101,14 +101,14 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			manifest := &codegen.SimpleManifest{
+			manifest := &codegen.GroupDefinition{
 				FullGroup:    "test.grafana.app",
 				Capabilities: tt.embed,
 				Hooks:        map[string]sdkmanifest.KindHooks{"Foo": {Conversions: []sdkmanifest.ObjectConversion{{Engine: "plugin"}}}},
-				AllVersions: map[string]*codegen.SimpleVersion{
+				Versions: map[string]*codegen.Version{
 					"v1": {
-						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						AllKinds: []codegen.VersionedKind{{
+						Name: "v1",
+						Kinds: []codegen.VersionedKind{{
 							Kind:       "Foo",
 							PluralName: "Foos",
 							Schema:     ctx.CompileString(`spec: { title: string }`),
@@ -118,8 +118,8 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 						}},
 					},
 					"v2": {
-						VersionProperties: codegen.VersionProperties{Name: "v2"},
-						AllKinds: []codegen.VersionedKind{{
+						Name: "v2",
+						Kinds: []codegen.VersionedKind{{
 							Kind:       "Foo",
 							PluralName: "Foos",
 							Schema:     ctx.CompileString(`spec: { displayName: string }`),
@@ -159,12 +159,12 @@ func TestBuildManifestData_ValidateRoutes(t *testing.T) {
 		{name: "invalid route", path: "/{resource}/query", wantErr: "v1 /{resource}/query: a route must start with a literal segment"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			manifest := &codegen.SimpleManifest{
+			manifest := &codegen.GroupDefinition{
 				FullGroup: "test.grafana.app",
-				AllVersions: map[string]*codegen.SimpleVersion{
+				Versions: map[string]*codegen.Version{
 					"v1": {
-						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: codegen.ScopedRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						Name: "v1",
+						ImportedRoutes: codegen.ScopedRoutes{
 							Cluster: map[string]spec3.PathProps{tt.path: {Get: &spec3.Operation{}}},
 						},
 					},
@@ -194,12 +194,12 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			op := &spec3.Operation{}
 			op.AddExtension(routes.ExtensionLongRunning, tt.value)
-			manifest := &codegen.SimpleManifest{
+			manifest := &codegen.GroupDefinition{
 				FullGroup: "test.grafana.app",
-				AllVersions: map[string]*codegen.SimpleVersion{
+				Versions: map[string]*codegen.Version{
 					"v1": {
-						VersionProperties: codegen.VersionProperties{Name: "v1"},
-						ImportedRoutes: codegen.ScopedRoutes{ //nolint:staticcheck // ImportedRoutes uses the legacy route representation.
+						Name: "v1",
+						ImportedRoutes: codegen.ScopedRoutes{
 							Cluster: map[string]spec3.PathProps{"/stream": {Get: op}},
 						},
 					},
@@ -217,17 +217,17 @@ func TestBuildManifestData_ValidateLongRunning(t *testing.T) {
 
 func TestBuildManifestData_RejectsReservedKindRoutes(t *testing.T) {
 	schema := cuecontext.New().CompileString("{}")
-	manifest := &codegen.SimpleManifest{
+	manifest := &codegen.GroupDefinition{
 		FullGroup: "test.grafana.app",
-		AllVersions: map[string]*codegen.SimpleVersion{
+		Versions: map[string]*codegen.Version{
 			"v1": {
-				VersionProperties: codegen.VersionProperties{Name: "v1"},
-				AllKinds: []codegen.VersionedKind{{
+				Name: "v1",
+				Kinds: []codegen.VersionedKind{{
 					Kind:       "Foo",
 					PluralName: "foos",
 					Schema:     schema,
 				}},
-				CustomRoutes: &codegen.VersionCustomRoutes{
+				Routes: codegen.VersionCustomRoutes{
 					Namespaced: map[string]map[string]codegen.CustomRoute{
 						"foos/search": {},
 					},

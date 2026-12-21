@@ -20,31 +20,31 @@ import (
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
-	for _, version := range manifest.Versions() {
-		if inline := version.Properties().InlineOpenAPI; inline != nil {
+func (p *Parser) loadManifestOpenAPI(manifest *codegen.GroupDefinition) error {
+	for _, version := range manifest.SortedVersions() {
+		if inline := version.InlineOpenAPI; inline != nil {
 			doc := maps.Clone(inline)
 			doc["openapi"] = "3.0.3"
 			data, err := json.Marshal(doc)
 			if err != nil {
 				return err
 			}
-			routes, err := parseOpenAPIRoutes(data, manifest.Properties().FullGroup, version.Name())
+			routes, err := parseOpenAPIRoutes(data, manifest.FullGroup, version.Name)
 			if err != nil {
-				return fmt.Errorf("inline OpenAPI (version %s): %w", version.Name(), err)
+				return fmt.Errorf("inline OpenAPI (version %s): %w", version.Name, err)
 			}
-			manifest.AllVersions[version.Name()].ImportedRoutes = routes
+			version.ImportedRoutes = routes
 		}
-		name := version.Properties().ImportOpenAPIFile
+		name := version.ImportOpenAPIFile
 		if p.files == nil {
 			if name != "" {
-				return fmt.Errorf("version %s: importOpenAPIFile requires a filesystem; use LoadCue", version.Name())
+				return fmt.Errorf("version %s: importOpenAPIFile requires a filesystem; use LoadCue", version.Name)
 			}
 			continue
 		}
 		if name == "" {
 			for _, ext := range []string{"json", "yaml", "yml"} {
-				candidate := "openapi." + version.Name() + "." + ext
+				candidate := "openapi." + version.Name + "." + ext
 				_, err := fs.Stat(p.files, candidate)
 				if errors.Is(err, fs.ErrNotExist) {
 					continue
@@ -53,7 +53,7 @@ func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
 					return fmt.Errorf("OpenAPI %s: %w", candidate, err)
 				}
 				if name != "" {
-					return fmt.Errorf("version %s: multiple OpenAPI files found (%s, %s); set importOpenAPIFile explicitly", version.Name(), name, candidate)
+					return fmt.Errorf("version %s: multiple OpenAPI files found (%s, %s); set importOpenAPIFile explicitly", version.Name, name, candidate)
 				}
 				name = candidate
 			}
@@ -65,11 +65,11 @@ func (p *Parser) loadManifestOpenAPI(manifest *codegen.SimpleManifest) error {
 		if err != nil {
 			return fmt.Errorf("OpenAPI %s: %w", name, err)
 		}
-		routes, err := parseOpenAPIRoutes(data, manifest.Properties().FullGroup, version.Name())
+		routes, err := parseOpenAPIRoutes(data, manifest.FullGroup, version.Name)
 		if err != nil {
-			return fmt.Errorf("OpenAPI %s (version %s): %w", name, version.Name(), err)
+			return fmt.Errorf("OpenAPI %s (version %s): %w", name, version.Name, err)
 		}
-		target := &manifest.AllVersions[version.Name()].ImportedRoutes
+		target := &version.ImportedRoutes
 		target.Cluster, err = openapiutil.MergePaths(target.Cluster, routes.Cluster)
 		if err != nil {
 			return err

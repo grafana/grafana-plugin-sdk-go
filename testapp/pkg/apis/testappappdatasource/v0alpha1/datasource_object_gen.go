@@ -11,7 +11,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// +k8s:openapi-gen=true
 type DataSource struct {
 	metav1.TypeMeta   `json:",inline" yaml:",inline"`
 	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
@@ -63,7 +62,6 @@ func (DataSource) OpenAPIModelName() string {
 // Interface compliance compile-time check
 var _ runtime.Object = &DataSource{}
 
-// +k8s:openapi-gen=true
 type DataSourceList struct {
 	metav1.TypeMeta `json:",inline" yaml:",inline"`
 	metav1.ListMeta `json:"metadata" yaml:"metadata"`

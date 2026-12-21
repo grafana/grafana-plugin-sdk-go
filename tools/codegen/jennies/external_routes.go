@@ -16,19 +16,6 @@ import (
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-// Keep external documents optional without extending the Version interface for
-// parsers that do not support them.
-type externalRouteVersion interface {
-	ExternalRoutes() codegen.ScopedRoutes
-}
-
-func externalRoutes(version codegen.Version) codegen.ScopedRoutes {
-	if source, ok := version.(externalRouteVersion); ok {
-		return source.ExternalRoutes()
-	}
-	return codegen.ScopedRoutes{}
-}
-
 // Resource paths belong to the kind's routes, whose paths are relative to an
 // individual object. Other paths remain version-level custom routes.
 func externalKindRoutes(kind sdkmanifest.KindDefinition, source codegen.ScopedRoutes) map[string]spec3.PathProps {

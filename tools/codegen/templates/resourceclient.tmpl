@@ -11,8 +11,7 @@ jsonv1 "encoding/json"
 	"net/url"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
-"github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{ range .Imports }}
-	{{.Alias}} "{{.Path}}"{{ end }}
+"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 

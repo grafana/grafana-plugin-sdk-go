@@ -17,35 +17,26 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 )
 
-type SchemaGenerator struct {
-	// GroupByKind determines whether kinds are grouped by GroupVersionKind or just GroupVersion.
-	// If GroupByKind is true, generated paths are <kind>/<version>/<file>, instead of the default <version>/<file>.
-	// When GroupByKind is false, the Kind() and Schema() functions are prefixed with the kind name,
-	// i.e. FooKind() and FooSchema() for kind.Name()="Foo"
-	GroupByKind bool
-}
+type SchemaGenerator struct{}
 
 func (*SchemaGenerator) JennyName() string {
 	return "SchemaGenerator"
 }
 
 // Generate creates one or more schema go files for the provided Kind
-func (s *SchemaGenerator) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
+func (s *SchemaGenerator) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
-		prefix := ""
-		if !s.GroupByKind {
-			prefix = exportField(kind.Kind)
-		}
+		prefix := exportField(kind.Kind)
 		sf, err := s.getSelectableFields(&kind)
 		if err != nil {
 			return nil, err
 		}
 		b := bytes.Buffer{}
 		err = templates.WriteSchema(templates.SchemaMetadata{
-			Package:          ToPackageName(version.Name()),
-			Group:            appManifest.Properties().FullGroup,
-			Version:          version.Name(),
+			Package:          ToPackageName(version.Name),
+			Group:            appManifest.FullGroup,
+			Version:          version.Name,
 			Kind:             kind.Kind,
 			Resource:         kindResource(kind),
 			Namespaced:       kind.ClusterScoped == nil,
@@ -61,7 +52,7 @@ func (s *SchemaGenerator) Generate(appManifest codegen.GroupDefinition) (codejen
 		}
 		files = append(files, codejen.File{
 			Data:         formatted,
-			RelativePath: filepath.Join(GetGeneratedGoTypePath(s.GroupByKind, appManifest.Properties().Group, version.Name(), kind.MachineName), fmt.Sprintf("%s_schema_gen.go", kind.MachineName)),
+			RelativePath: filepath.Join(GetGeneratedGoTypePath(appManifest.Group, version.Name), fmt.Sprintf("%s_schema_gen.go", kind.MachineName)),
 			From:         []codejen.NamedJenny{s},
 		})
 	}

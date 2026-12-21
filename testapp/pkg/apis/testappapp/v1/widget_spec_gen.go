@@ -2,7 +2,6 @@
 
 package v1
 
-// +k8s:openapi-gen=true
 type WidgetSpec struct {
 	Title string         `json:"title"`
 	Size  WidgetSpecSize `json:"size"`
@@ -19,7 +18,6 @@ func (WidgetSpec) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testappapp.v1.WidgetSpec"
 }
 
-// +k8s:openapi-gen=true
 type WidgetSpecSize string
 
 const (

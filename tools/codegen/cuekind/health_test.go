@@ -19,7 +19,7 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
-	require.True(t, manifest.Versions()[0].Kinds()[0].Health.Details.Exists())
+	require.True(t, manifest.Versions["v1"].Kinds[0].Health.Details.Exists())
 	data, err := roundTripGroup(manifest, true)
 	require.NoError(t, err)
 	kind := data.Kinds["DataSource"].Versions[data.Versions[0].Name]
@@ -62,7 +62,7 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
-			require.Equal(t, endpoint, manifest.Versions()[0].Kinds()[0].Health.Endpoint)
+			require.Equal(t, endpoint, manifest.Versions["v1"].Kinds[0].Health.Endpoint)
 			data, err := roundTripGroup(manifest, true)
 			require.NoError(t, err)
 			require.NotNil(t, data.Kinds["Widget"].Versions[data.Versions[0].Name].Health)
@@ -103,7 +103,7 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 					return
 				}
 				require.NoError(t, err)
-				health := manifest.Versions()[0].Kinds()[0].Health
+				health := manifest.Versions["v1"].Kinds[0].Health
 				require.NotNil(t, health)
 				require.True(t, health.Endpoint)
 			})
@@ -118,5 +118,5 @@ func TestOrdinaryKindMayOmitHealth(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
-	require.Nil(t, manifest.Versions()[0].Kinds()[0].Health)
+	require.Nil(t, manifest.Versions["v1"].Kinds[0].Health)
 }

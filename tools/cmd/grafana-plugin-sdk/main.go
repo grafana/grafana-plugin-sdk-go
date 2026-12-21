@@ -1,9 +1,5 @@
-// Command grafana-plugin-sdk generates code from CUE kinds and app manifests,
-// runs a local dev server that sends requests to a plugin (dev), moves code off
-// the SDK's old names (fix), and checks code on grafana-app-sdk for a move to v3
-// (migrate).
-//
-// Its generate and version commands are a port of the grafana-app-sdk CLI.
+// Command grafana-plugin-sdk generates plugin APIs from CUE and provides
+// development and migration tools for Grafana plugins.
 package main
 
 import (
@@ -16,10 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const (
-	FormatCUE  = "cue"
-	FormatNone = "none"
-)
+const FormatCUE = "cue"
 
 var rootCmd = &cobra.Command{
 	Use:   "grafana-plugin-sdk <command>",
@@ -39,7 +32,6 @@ func main() {
 		runInlineDriver()
 		return
 	}
-	rootCmd.SetFlagErrorFunc(errorOnDeprecatedFlags)
 
 	rootCmd.PersistentFlags().StringP(configFlag, "c", "config", "Path selector of the codegen configuration")
 	rootCmd.PersistentFlags().StringP(sourceFlag, "s", "kinds", "Path to directory with your codegen source files (such as a CUE module)")

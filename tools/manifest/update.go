@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -131,8 +131,8 @@ func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 
 // readPluginPolicy rejects obsolete fields before an update can rewrite them.
 func readPluginPolicy(spec map[string]jsontext.Value) (sdkmanifest.PluginRoles, sdkmanifest.PluginAccess, error) {
-	var roles pluginv1alpha1.Roles
-	var access pluginv1alpha1.Access
+	var roles pluginv1alpha1.PluginManifestRoles
+	var access pluginv1alpha1.PluginManifestAccess
 	if raw, ok := spec["roles"]; ok {
 		if err := json.Unmarshal(raw, &roles, json.RejectUnknownMembers(true)); err != nil {
 			return sdkmanifest.PluginRoles{}, sdkmanifest.PluginAccess{}, fmt.Errorf("roles: %w", err)

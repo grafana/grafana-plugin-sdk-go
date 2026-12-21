@@ -8,16 +8,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSimpleManifest_ResolveRouteIDs(t *testing.T) {
+func TestGroupDefinition_ResolveRouteIDs(t *testing.T) {
 	routes := func(path, method string, route CustomRoute) map[string]map[string]CustomRoute {
 		return map[string]map[string]CustomRoute{path: {method: route}}
 	}
-	manifest := func(versions map[string]*SimpleVersion) *SimpleManifest {
-		return &SimpleManifest{AllVersions: versions}
+	manifest := func(versions map[string]*Version) *GroupDefinition {
+		return &GroupDefinition{Versions: versions}
 	}
 
 	t.Run("a route without an identifier is an error that says where", func(t *testing.T) {
-		m := manifest(map[string]*SimpleVersion{"v1": {CustomRoutes: &VersionCustomRoutes{
+		m := manifest(map[string]*Version{"v1": {Routes: VersionCustomRoutes{
 			Namespaced: routes("/star/{id}", "PUT", CustomRoute{}),
 		}}})
 		err := m.ResolveRouteIDs()
@@ -25,9 +25,9 @@ func TestSimpleManifest_ResolveRouteIDs(t *testing.T) {
 	})
 
 	t.Run("an identifier is unique across the kinds and the version", func(t *testing.T) {
-		m := manifest(map[string]*SimpleVersion{"v1": {
-			AllKinds: []VersionedKind{{Kind: "Thing", Routes: routes("/star", "PUT", CustomRoute{OperationID: "addStar"})}},
-			CustomRoutes: &VersionCustomRoutes{
+		m := manifest(map[string]*Version{"v1": {
+			Kinds: []VersionedKind{{Kind: "Thing", Routes: routes("/star", "PUT", CustomRoute{OperationID: "addStar"})}},
+			Routes: VersionCustomRoutes{
 				Cluster: routes("/like", "PUT", CustomRoute{OperationID: "addStar"}),
 			},
 		}})
@@ -36,26 +36,26 @@ func TestSimpleManifest_ResolveRouteIDs(t *testing.T) {
 	})
 
 	t.Run("a version is its own OpenAPI document", func(t *testing.T) {
-		same := func() *SimpleVersion {
-			return &SimpleVersion{CustomRoutes: &VersionCustomRoutes{Namespaced: routes("/star", "PUT", CustomRoute{OperationID: "addStar"})}}
+		same := func() *Version {
+			return &Version{Routes: VersionCustomRoutes{Namespaced: routes("/star", "PUT", CustomRoute{OperationID: "addStar"})}}
 		}
-		require.NoError(t, manifest(map[string]*SimpleVersion{"v1": same(), "v2": same()}).ResolveRouteIDs())
+		require.NoError(t, manifest(map[string]*Version{"v1": same(), "v2": same()}).ResolveRouteIDs())
 	})
 
 	t.Run("the methods of one path are separate routes", func(t *testing.T) {
-		m := manifest(map[string]*SimpleVersion{"v1": {CustomRoutes: &VersionCustomRoutes{Namespaced: map[string]map[string]CustomRoute{
+		m := manifest(map[string]*Version{"v1": {Routes: VersionCustomRoutes{Namespaced: map[string]map[string]CustomRoute{
 			"/star": {"PUT": {OperationID: "addStar"}, "DELETE": {OperationID: "addStar"}},
 		}}}})
 		require.ErrorContains(t, m.ResolveRouteIDs(), "must be unique in a version")
 	})
 }
 
-func TestSimpleManifest_ValidateRouteResponseKinds(t *testing.T) {
+func TestGroupDefinition_ValidateRouteResponseKinds(t *testing.T) {
 	ctx := cuecontext.New()
-	manifest := func(route CustomRoute) *SimpleManifest {
-		return &SimpleManifest{AllVersions: map[string]*SimpleVersion{"v1": {
-			AllKinds: []VersionedKind{{Kind: "Thing"}},
-			CustomRoutes: &VersionCustomRoutes{
+	manifest := func(route CustomRoute) *GroupDefinition {
+		return &GroupDefinition{Versions: map[string]*Version{"v1": {
+			Kinds: []VersionedKind{{Kind: "Thing"}},
+			Routes: VersionCustomRoutes{
 				Namespaced: map[string]map[string]CustomRoute{"/latest": {"GET": route}},
 			},
 		}}}
@@ -77,20 +77,20 @@ func TestSimpleManifest_ValidateRouteResponseKinds(t *testing.T) {
 	})
 }
 
-func TestSimpleManifest_ResolveAnyMethodRoutes(t *testing.T) {
+func TestGroupDefinition_ResolveAnyMethodRoutes(t *testing.T) {
 	t.Run("a * route becomes the GET route of its path", func(t *testing.T) {
 		kind := VersionedKind{Kind: "Settings", Routes: map[string]map[string]CustomRoute{
 			"/resources": {"*": {OperationID: "resources"}},
 			"/other":     {"POST": {OperationID: "other"}},
 		}}
-		m := &SimpleManifest{AllVersions: map[string]*SimpleVersion{"v1": {AllKinds: []VersionedKind{kind}}}}
+		m := &GroupDefinition{Versions: map[string]*Version{"v1": {Kinds: []VersionedKind{kind}}}}
 		require.NoError(t, m.ResolveAnyMethodRoutes())
 		assert.Equal(t, map[string]CustomRoute{"GET": {OperationID: "resources", AnyMethod: true}}, kind.Routes["/resources"])
 		assert.Equal(t, map[string]CustomRoute{"POST": {OperationID: "other"}}, kind.Routes["/other"])
 	})
 
 	t.Run("a path cannot declare * and GET", func(t *testing.T) {
-		m := &SimpleManifest{AllVersions: map[string]*SimpleVersion{"v1": {CustomRoutes: &VersionCustomRoutes{
+		m := &GroupDefinition{Versions: map[string]*Version{"v1": {Routes: VersionCustomRoutes{
 			Namespaced: map[string]map[string]CustomRoute{"/all": {"*": {OperationID: "all"}, "get": {OperationID: "getAll"}}},
 		}}}}
 		require.ErrorContains(t, m.ResolveAnyMethodRoutes(), "custom route /all of the version (namespaced) in version v1 declares both * and GET")

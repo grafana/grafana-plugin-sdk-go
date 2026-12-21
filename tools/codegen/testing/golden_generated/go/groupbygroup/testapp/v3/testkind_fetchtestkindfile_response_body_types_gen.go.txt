@@ -2,7 +2,6 @@
 
 package v3
 
-// +k8s:openapi-gen=true
 type FetchTestKindFileBody struct {
 	Content string `json:"content"`
 }

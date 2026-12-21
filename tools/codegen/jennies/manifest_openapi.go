@@ -131,7 +131,7 @@ func kindResourceSchemas(vk codegen.VersionedKind) (map[string]spec.Schema, erro
 }
 
 // routeResponseKinds are the kinds of a version that its routes return with ResponseKind, by name.
-func routeResponseKinds(version codegen.Version) (map[string]codegen.VersionedKind, error) {
+func routeResponseKinds(version *codegen.Version) (map[string]codegen.VersionedKind, error) {
 	names := map[string]struct{}{}
 	visit := func(routes map[string]map[string]codegen.CustomRoute) {
 		for _, methods := range routes {
@@ -142,18 +142,18 @@ func routeResponseKinds(version codegen.Version) (map[string]codegen.VersionedKi
 			}
 		}
 	}
-	for _, kind := range version.Kinds() {
+	for _, kind := range version.Kinds {
 		visit(kind.Routes)
 	}
-	visit(version.Routes().Namespaced)
-	visit(version.Routes().Cluster)
+	visit(version.Routes.Namespaced)
+	visit(version.Routes.Cluster)
 	kinds := make(map[string]codegen.VersionedKind, len(names))
 	for name := range names {
-		i := slices.IndexFunc(version.Kinds(), func(k codegen.VersionedKind) bool { return k.Kind == name })
+		i := slices.IndexFunc(version.Kinds, func(k codegen.VersionedKind) bool { return k.Kind == name })
 		if i < 0 {
-			return nil, fmt.Errorf("a route has responseKind %q, which is not a kind of version %s", name, version.Name())
+			return nil, fmt.Errorf("a route has responseKind %q, which is not a kind of version %s", name, version.Name)
 		}
-		kinds[name] = version.Kinds()[i]
+		kinds[name] = version.Kinds[i]
 	}
 	return kinds, nil
 }

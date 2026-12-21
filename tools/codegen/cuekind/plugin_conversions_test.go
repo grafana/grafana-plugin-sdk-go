@@ -79,7 +79,7 @@ func TestGenerationRequiresConversionPaths(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := pluginParser(t, tc.source)
 			want := "group one.ext.grafana.app: missing conversion paths: " + tc.missing
-			_, err := p.PluginManifestParser().Parse()
+			_, _, err := p.ParsePlugin(true)
 			require.ErrorContains(t, err, want)
 			// The rewrite alias v3 has no independent stored objects.
 			require.NotContains(t, err.Error(), "Widget v3")
@@ -108,7 +108,7 @@ func TestInvalidPluginConversions(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := pluginParser(t, strings.Replace(conversionPlugin, tc.old, tc.newValue, 1))
-			_, err := p.PluginManifestParser().Parse()
+			_, _, err := p.ParsePlugin(true)
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -155,7 +155,7 @@ func TestEmptyConversionVersionsAreNotADefault(t *testing.T) {
 	source := strings.Replace(strings.Split(conversionPlugin, ` apis: "one.ext.grafana.app": kinds:`)[0], "server: false", "server: true", 1) + `
  apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: "": target: "": engine: "plugin"
 }`
-	_, err := pluginParser(t, source).PluginManifestParser().Parse()
+	_, _, err := pluginParser(t, source).ParsePlugin(true)
 	require.ErrorContains(t, err, "empty version")
 }
 
@@ -167,10 +167,10 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: {
 	fixedNames: ["example"]
 }`
 	source := conversionPlugin + shared
-	apis, err := pluginParser(t, source).PluginManifestParser().Parse()
+	apis, _, err := pluginParser(t, source).ParsePlugin(true)
 	require.NoError(t, err)
-	for _, version := range apis[0].Versions() {
-		widget := version.Kinds()[0]
+	for _, version := range apis[0].SortedVersions() {
+		widget := version.Kinds[0]
 		require.Equal(t, "Gadgets", widget.PluralName)
 		require.Equal(t, "gadgets", widget.Resource)
 		require.NotNil(t, widget.ClusterScoped)
@@ -178,6 +178,6 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: {
 		require.Equal(t, []string{"example"}, widget.FixedNames)
 	}
 	conflict := strings.Replace(source, `v1: {schema:`, `v1: {clusterScoped: userReadable: false,schema:`, 1)
-	_, err = pluginParser(t, conflict).PluginManifestParser().Parse()
+	_, _, err = pluginParser(t, conflict).ParsePlugin(true)
 	require.ErrorContains(t, err, "clusterScoped")
 }

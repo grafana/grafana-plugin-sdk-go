@@ -6,11 +6,11 @@ import (
 	"fmt"
 
 	"cuelang.org/go/cue"
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 )
 
 func resolvePluginAccess(document cue.Value) (jsontext.Value, error) {
-	var wire pluginv1alpha1.Access
+	var wire pluginv1alpha1.PluginManifestAccess
 	source := document.LookupPath(cue.MakePath(cue.Str("access")))
 	if source.Exists() {
 		raw, err := source.MarshalJSON()

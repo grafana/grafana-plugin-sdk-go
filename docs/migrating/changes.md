@@ -36,8 +36,9 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `apis/app/pluginmanifest/v1alpha1` | *fix* — Move to `apis/app/v1alpha1`. Generated names include the kind prefix, such as `PluginManifestSpec` and `PluginManifestGroupDefinition`. | Pending |
-| `manifest.AdditionalPrinterColumn` and `VersionedKindDefinition.AdditionalPrinterColumns` | Remove printer columns from manifests and kind definitions. | Pending |
+| `apis/app/pluginmanifest/v1alpha1` | *fix* — Move to `apis/app/v1alpha1`. Generated names include the kind prefix, such as `PluginManifestSpec` and `PluginManifestGroupDefinition`. | `cdaf3df5` |
+| `manifest.AdditionalPrinterColumn` and `VersionedKindDefinition.AdditionalPrinterColumns` | Remove printer columns from manifests and kind definitions. | `cdaf3df5` |
+| `codegen.Generator` and parser wrappers | Use `cuekind.Parser.ParsePlugin` or `ParseTypes` and pass the returned groups to the generator’s `Generate` method. | Pending |
 | `codegen.SimpleManifest`, `SimpleVersion` and the group and version property wrappers | Generators take `*codegen.GroupDefinition` and `*codegen.Version`. Read fields directly, including `group.Versions["v1"].Kinds` and `version.Routes`. Use `group.SortedVersions()` for ordered iteration. | Pending |
 | `pluginmanifest/v1alpha1.PluginManifestClient` and its constructors | Load configuration with `plugin.LoadPluginManifest` or use the generated `manifestdata.PluginManifest()`. The SDK generates types only for its own manifest. | `963aaf5c` |
 | `codegen.Kind`, `KindVersion`, `KindProperties`, `AnyKind` and `SimpleManifest.Kinds` | Read `VersionedKind` entries from each group version. Use `CustomRoute.OperationID` and `CustomRouteRequest.Parameters` for routes. | `963aaf5c` |

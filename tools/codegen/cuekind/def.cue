@@ -21,14 +21,6 @@ _kubeObjectMetadata: {
 	}
 }
 
-#KindsConfig: {
-	// Kind go package grouping.
-	// Allowed values are "group" and "kind". Dictates the packaging of go kinds, where "group" places all kinds
-	// with the same group in the same package, and "kind" creates separate packages per kind
-	// (packaging will always end with the version).
-	grouping: "group" | *"kind"
-}
-
 #DefinitionsConfig: {
 	// Whether to generate plugin.api.json, containing all versioned API manifests.
 	genManifest: bool | *true
@@ -64,19 +56,13 @@ _kubeObjectMetadata: {
 	tsGenPath: string | *"plugin/src/generated/"
 	// Set this directory to generate RTK clients for all served group versions.
 	rtkGenPath: string | *""
-	// Whether to run post-processing on generated files after they are written to disk.
-	// Post-processing includes code generation based on +k8s comments on types.
-	// This can fail if dependencies required by the generated code are absent from go.mod.
-	enableK8sPostProcessing: bool | *false
 }
 
-Config: {
+// Each invocation generates the API groups of one plugin.
+Config: close({
 	definitions: #DefinitionsConfig
 	codegen:     #CodegenConfig
-	kinds:       #KindsConfig
-	// Selectors for PluginManifest roots. AppManifest roots are not accepted.
-	manifestSelectors: [...string] | *["plugin"]
-}
+})
 
 Schema: {
 	// metadata is the Kubernetes object metadata (metav1.ObjectMeta in Go). Kinds cannot add fields to it:
@@ -245,26 +231,6 @@ SchemaWithOperatorState: Schema & {
 	[#CustomRoutePath]: {
 		[#CustomRouteMethod]: #CustomRoute
 	}
-}
-#AdditionalPrinterColumns: {
-	// name is a human readable name for the column.
-	name: string
-	// type is an OpenAPI type definition for this column.
-	// See https://github.com/OAI/OpenAPI-Specification/blob/master/versions/2.0.md#data-types for details.
-	type: string
-	// format is an optional OpenAPI type definition for this column. The 'name' format is applied
-	// to the primary identifier column to assist in clients identifying column is the resource name.
-	// See https://github.com/OAI/OpenAPI-Specification/blob/master/versions/2.0.md#data-types for details.
-	format?: string
-	// description is a human readable description of this column.
-	description?: string
-	// priority is an integer defining the relative importance of this column compared to others. Lower
-	// numbers are considered higher priority. Columns that may be omitted in limited space scenarios
-	// should be given a priority greater than 0.
-	priority?: int32
-	// jsonPath is a simple JSON path (i.e. with array notation) which is evaluated against
-	// each custom resource to produce the value for this column.
-	jsonPath: string
 }
 #NamingStrategy: {
 	// mode is the strategy. "owner" names objects for their owner: user-<id>, team-<id> or namespace.
@@ -457,8 +423,6 @@ Kind: S={
 	secure?: [...close({key: string & strings.MinRunes(1), description?: string})]
 	schema: Schema
 	selectableFields: [...string]
-	// additionalPrinterColumns is a list of additional columns to be printed in kubectl output
-	additionalPrinterColumns?: [...#AdditionalPrinterColumns]
 	// searchFields is a list of fields exposed for search indexing and querying
 	searchFields?: [...#SearchField]
 	// fixedNames are names of objects of this kind that are never stored: the app

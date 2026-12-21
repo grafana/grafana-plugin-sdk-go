@@ -6,7 +6,6 @@ import (
 	time "time"
 )
 
-// +k8s:openapi-gen=true
 type TestKindSpec struct {
 	StringField string    `json:"stringField"`
 	IntField    int64     `json:"intField"`

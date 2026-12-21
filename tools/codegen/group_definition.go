@@ -13,13 +13,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
-type GroupDefinition interface {
-	Name() string
-	Versions() []Version
-	Properties() GroupDefinitionProperties
-}
-
-type GroupDefinitionProperties struct {
+// GroupDefinition holds the parsed API group used by code generators.
+type GroupDefinition struct {
 	PluginID string                           `json:"-"`
 	Hooks    map[string]sdkmanifest.KindHooks `json:"-"`
 	// VersionRewrites are manifest-only aliases; no code is generated for them.
@@ -28,30 +23,14 @@ type GroupDefinitionProperties struct {
 	Group            string                                  `json:"group"`
 	FullGroup        string                                  `json:"fullGroup"`
 	PreferredVersion string                                  `json:"preferredVersion"`
+	Versions         map[string]*Version                     `json:"versions"`
 }
 
-type SimpleManifest struct {
-	GroupDefinitionProperties
-	AllVersions map[string]*SimpleVersion `json:"versions"`
-}
-
-func (m *SimpleManifest) Name() string {
-	return m.FullGroup
-}
-
-func (m *SimpleManifest) Properties() GroupDefinitionProperties {
-	return m.GroupDefinitionProperties
-}
-
-func (m *SimpleManifest) Versions() []Version {
-	versions := make([]Version, 0, len(m.AllVersions))
-	for _, v := range m.AllVersions {
-		versions = append(versions, v)
-	}
-	slices.SortFunc(versions, func(a, b Version) int {
-		return strings.Compare(a.Name(), b.Name())
+// SortedVersions returns the concrete versions in lexical order for deterministic generation.
+func (m *GroupDefinition) SortedVersions() []*Version {
+	return slices.SortedFunc(maps.Values(m.Versions), func(a, b *Version) int {
+		return strings.Compare(a.Name, b.Name)
 	})
-	return versions
 }
 
 // VersionCodegenProperties configures one group/version client and resource defaults.
@@ -61,7 +40,8 @@ type VersionCodegenProperties struct {
 	Go  KindCodegenGoProperties `json:"go"`
 }
 
-type VersionProperties struct {
+// Version holds the kinds and routes for one concrete API version.
+type Version struct {
 	Name    string                   `json:"name"`
 	Served  bool                     `json:"served"`
 	Codegen VersionCodegenProperties `json:"codegen"`
@@ -71,50 +51,17 @@ type VersionProperties struct {
 
 	// InlineOpenAPI supplies version-relative paths and components in CUE.
 	InlineOpenAPI map[string]any `json:"openapi,omitempty"`
+
+	Kinds  []VersionedKind     `json:"kinds"`
+	Routes VersionCustomRoutes `json:"routes,omitempty"`
+
+	// ImportedRoutes contribute to the manifest only.
+	ImportedRoutes ScopedRoutes `json:"-"`
 }
 
 type VersionCustomRoutes struct {
 	Namespaced map[string]map[string]CustomRoute `json:"namespaced"`
 	Cluster    map[string]map[string]CustomRoute `json:"cluster"`
-}
-
-type Version interface {
-	Name() string
-	Properties() VersionProperties
-	Kinds() []VersionedKind
-	Routes() VersionCustomRoutes
-}
-
-type SimpleVersion struct {
-	VersionProperties
-	AllKinds     []VersionedKind      `json:"kinds"`
-	CustomRoutes *VersionCustomRoutes `json:"routes,omitempty"`
-	// ImportedRoutes contribute to manifests only, not source code generation.
-	ImportedRoutes ScopedRoutes `json:"-"`
-}
-
-// ExternalRoutes returns routes and schemas loaded from a saved OpenAPI document.
-func (v *SimpleVersion) ExternalRoutes() ScopedRoutes {
-	return v.ImportedRoutes
-}
-
-func (v *SimpleVersion) Name() string {
-	return v.VersionProperties.Name
-}
-
-func (v *SimpleVersion) Properties() VersionProperties {
-	return v.VersionProperties
-}
-
-func (v *SimpleVersion) Kinds() []VersionedKind {
-	return v.AllKinds
-}
-
-func (v *SimpleVersion) Routes() VersionCustomRoutes {
-	if v.CustomRoutes == nil {
-		return VersionCustomRoutes{}
-	}
-	return *v.CustomRoutes
 }
 
 type KindNamingStrategy struct {
@@ -143,14 +90,13 @@ type VersionedKind struct {
 	FolderScoped  bool                           `json:"folderScoped"`
 
 	// Codegen contains code-generation directives for the codegen pipeline
-	Codegen                  KindCodegenProperties     `json:"codegen"`
-	Served                   bool                      `json:"served"`
-	SelectableFields         []string                  `json:"selectableFields"`
-	AdditionalPrinterColumns []AdditionalPrinterColumn `json:"additionalPrinterColumns"`
-	SearchFields             []SearchField             `json:"searchFields,omitempty"`
-	FixedNames               []string                  `json:"fixedNames,omitempty"`
-	NamingStrategy           *KindNamingStrategy       `json:"namingStrategy,omitempty"`
-	Embed                    *KindEmbed                `json:"embed,omitempty"`
+	Codegen          KindCodegenProperties `json:"codegen"`
+	Served           bool                  `json:"served"`
+	SelectableFields []string              `json:"selectableFields"`
+	SearchFields     []SearchField         `json:"searchFields,omitempty"`
+	FixedNames       []string              `json:"fixedNames,omitempty"`
+	NamingStrategy   *KindNamingStrategy   `json:"namingStrategy,omitempty"`
+	Embed            *KindEmbed            `json:"embed,omitempty"`
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
 	Schema       cue.Value                         `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
@@ -171,24 +117,11 @@ type KindHealthCheck struct {
 	Details  cue.Value `json:"details"`
 }
 
-// VersionedKinds returns a sequence of all VersionedKinds in version order.
-// It can be used with the range operator to make the operation:
-//
-//	for _, version := range m.Versions() {
-//	    for _, kind := range version.Kinds() {
-//	        ...
-//	    }
-//	}
-//
-// simplified to:
-//
-//	for version, kind := range m.VersionedKinds() {
-//	    ...
-//	}
-func VersionedKinds(manifest GroupDefinition) iter.Seq2[Version, VersionedKind] {
-	return func(yield func(Version, VersionedKind) bool) {
-		for _, version := range manifest.Versions() {
-			for _, kind := range version.Kinds() {
+// VersionedKinds yields each version and kind in generation order.
+func VersionedKinds(group *GroupDefinition) iter.Seq2[*Version, VersionedKind] {
+	return func(yield func(*Version, VersionedKind) bool) {
+		for _, version := range group.SortedVersions() {
+			for _, kind := range version.Kinds {
 				if !yield(version, kind) {
 					return
 				}
@@ -197,22 +130,16 @@ func VersionedKinds(manifest GroupDefinition) iter.Seq2[Version, VersionedKind] 
 	}
 }
 
-// PreferredVersionKinds returns a sequence of all VersionedKinds for the preferred version.
-// It can be used with the range operator to make the operation:
-//
-//	for version, kind := range m.PreferredVersionKinds() {
-//	    ...
-//	}
-func PreferredVersionKinds(manifest GroupDefinition) iter.Seq2[Version, VersionedKind] {
-	return func(yield func(Version, VersionedKind) bool) {
-		for _, version := range manifest.Versions() {
-			if version.Name() != manifest.Properties().PreferredVersion {
-				continue
-			}
-			for _, kind := range version.Kinds() {
-				if !yield(version, kind) {
-					return
-				}
+// PreferredVersionKinds yields the kinds of the preferred version, if present.
+func PreferredVersionKinds(group *GroupDefinition) iter.Seq2[*Version, VersionedKind] {
+	return func(yield func(*Version, VersionedKind) bool) {
+		version := group.Versions[group.PreferredVersion]
+		if version == nil {
+			return
+		}
+		for _, kind := range version.Kinds {
+			if !yield(version, kind) {
+				return
 			}
 		}
 	}
@@ -220,7 +147,7 @@ func PreferredVersionKinds(manifest GroupDefinition) iter.Seq2[Version, Versione
 
 // eachRoute visits every custom route of the manifest, on the kinds and on the versions, in a fixed
 // order, and keeps the changes the visit makes to the route.
-func (m *SimpleManifest) eachRoute(visit func(version, scope, path, method string, route *CustomRoute) error) error {
+func (m *GroupDefinition) eachRoute(visit func(version, scope, path, method string, route *CustomRoute) error) error {
 	return m.eachRouteMap(func(version, scope string, routes map[string]map[string]CustomRoute) error {
 		for _, path := range slices.Sorted(maps.Keys(routes)) {
 			for _, method := range slices.Sorted(maps.Keys(routes[path])) {
@@ -238,7 +165,7 @@ func (m *SimpleManifest) eachRoute(visit func(version, scope, path, method strin
 // ResolveAnyMethodRoutes makes each route declared with the method "*" the GET route of its path,
 // marked AnyMethod: it answers every method, and is published as GET. A path that also declares
 // GET is an error.
-func (m *SimpleManifest) ResolveAnyMethodRoutes() error {
+func (m *GroupDefinition) ResolveAnyMethodRoutes() error {
 	return m.eachRouteMap(func(version, scope string, routes map[string]map[string]CustomRoute) error {
 		for _, path := range slices.Sorted(maps.Keys(routes)) {
 			route, ok := routes[path]["*"]
@@ -260,28 +187,27 @@ func (m *SimpleManifest) ResolveAnyMethodRoutes() error {
 
 // eachRouteMap visits the custom routes of each kind and of each version, by path and method, in
 // a fixed order.
-func (m *SimpleManifest) eachRouteMap(each func(version, scope string, routes map[string]map[string]CustomRoute) error) error {
-	for _, name := range slices.Sorted(maps.Keys(m.AllVersions)) {
-		version := m.AllVersions[name]
-		for i := range version.AllKinds {
-			if err := each(name, "kind "+version.AllKinds[i].Kind, version.AllKinds[i].Routes); err != nil {
+func (m *GroupDefinition) eachRouteMap(each func(version, scope string, routes map[string]map[string]CustomRoute) error) error {
+	for _, name := range slices.Sorted(maps.Keys(m.Versions)) {
+		version := m.Versions[name]
+		for i := range version.Kinds {
+			if err := each(name, "kind "+version.Kinds[i].Kind, version.Kinds[i].Routes); err != nil {
 				return err
 			}
 		}
-		if version.CustomRoutes != nil {
-			if err := each(name, "the version (namespaced)", version.CustomRoutes.Namespaced); err != nil {
-				return err
-			}
-			if err := each(name, "the version (cluster)", version.CustomRoutes.Cluster); err != nil {
-				return err
-			}
+
+		if err := each(name, "the version (namespaced)", version.Routes.Namespaced); err != nil {
+			return err
+		}
+		if err := each(name, "the version (cluster)", version.Routes.Cluster); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
 // ResolveRouteIDs checks that operation IDs are present and unique within each version.
-func (m *SimpleManifest) ResolveRouteIDs() error {
+func (m *GroupDefinition) ResolveRouteIDs() error {
 	seen := map[string]string{} // by version and identifier
 	return m.eachRoute(func(version, scope, path, method string, route *CustomRoute) error {
 		at := fmt.Sprintf("%s %s of %s in version %s", method, path, scope, version)
@@ -298,7 +224,7 @@ func (m *SimpleManifest) ResolveRouteIDs() error {
 }
 
 // ValidateRouteParams checks the parameters every custom route declares.
-func (m *SimpleManifest) ValidateRouteParams() error {
+func (m *GroupDefinition) ValidateRouteParams() error {
 	return m.eachRoute(func(version, scope, path, method string, route *CustomRoute) error {
 		if err := ValidateRouteParams(path, route.Request); err != nil {
 			return fmt.Errorf("custom route %s %s of %s in version %s: %w", method, path, scope, version, err)
@@ -309,7 +235,7 @@ func (m *SimpleManifest) ValidateRouteParams() error {
 
 // ValidateRouteResponseKinds checks the kind that a custom route returns, if it declares one with
 // ResponseKind: it has to be a kind of the same version, and the route cannot also declare a response.
-func (m *SimpleManifest) ValidateRouteResponseKinds() error {
+func (m *GroupDefinition) ValidateRouteResponseKinds() error {
 	return m.eachRoute(func(version, scope, path, method string, route *CustomRoute) error {
 		if route.ResponseKind == "" {
 			return nil
@@ -318,7 +244,7 @@ func (m *SimpleManifest) ValidateRouteResponseKinds() error {
 		if route.Response.Exists() && route.Response.IncompleteKind() != cue.TopKind {
 			return fmt.Errorf("%s declares a response and a responseKind: it declares one or the other", at)
 		}
-		if !slices.ContainsFunc(m.AllVersions[version].AllKinds, func(k VersionedKind) bool { return k.Kind == route.ResponseKind }) {
+		if !slices.ContainsFunc(m.Versions[version].Kinds, func(k VersionedKind) bool { return k.Kind == route.ResponseKind }) {
 			return fmt.Errorf("%s has responseKind %q, which is not a kind of the version", at, route.ResponseKind)
 		}
 		return nil

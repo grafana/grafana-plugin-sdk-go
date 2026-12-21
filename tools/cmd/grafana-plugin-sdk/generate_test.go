@@ -16,11 +16,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 )
 
-// testConfig returns a config equivalent to the `configJson` selector in
-// codegen/cuekind/testing/config.cue, with go codegen enabled or disabled.
 func testConfig(goEnabled bool) *config.Config {
 	return &config.Config{
-		Kinds: &config.KindsConfig{Grouping: config.KindGroupingGroup},
 		Definitions: &config.DefinitionsConfig{
 			GenManifest:     true,
 			ManifestSchemas: true,
@@ -34,7 +31,6 @@ func testConfig(goEnabled bool) *config.Config {
 			GoGenPath:    "pkg/generated",
 			TsGenPath:    "plugin/src/generated",
 		},
-		ManifestSelectors: []string{"customPlugin", "testPlugin"},
 	}
 }
 
@@ -104,8 +100,12 @@ func TestGenerateRequiresPluginRoot(t *testing.T) {
 		cfg := testConfig(false)
 		cfg.Codegen.TsEnabled = false
 		cfg.Definitions.GenManifest = output
-		cfg.ManifestSelectors = []string{"testManifest"}
-		files, err := generateKindsCue(testParser(t), cfg)
+
+		c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: {group: "testapp",versions:v1:{}}`))
+		require.NoError(t, err)
+		parser, err := cuekind.NewParser(c)
+		require.NoError(t, err)
+		files, err := generateKindsCue(parser, cfg)
 		require.ErrorContains(t, err, "must be a PluginManifest root")
 		require.Empty(t, files)
 	}
@@ -139,7 +139,7 @@ func TestGeneratePluginConfig(t *testing.T) {
 
 func TestGeneratePluginManifestOutputCollision(t *testing.T) {
 	cfg := testConfig(false)
-	cfg.ManifestSelectors = []string{"testPlugin"}
+
 	cfg.Codegen.GoEnabled = true
 	cfg.Definitions.PluginManifestPath = filepath.Join(cfg.Codegen.GoGenPath, "manifestdata", "plugin_manifest_gen.go")
 	files, err := generateKindsCue(testParser(t), cfg)
@@ -202,7 +202,7 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	cfg := testConfig(true)
-	cfg.ManifestSelectors = []string{"plugin"}
+
 	files, err := generateKindsCue(parser, cfg)
 	require.NoError(t, err)
 	paths := make(map[string]bool)
@@ -211,6 +211,8 @@ func TestGenerateGroupsWithSameShortName(t *testing.T) {
 		paths[file.RelativePath] = true
 	}
 	for _, path := range []string{
+		"sample_app/v1/constants_gen.go",
+		"sample_app/v1/settings_object_gen.go",
 		"sample_app/v1/widget_object_gen.go",
 		"sampleapp_ext_grafana_app/v1/widget_object_gen.go",
 		"manifestdata/sample-app_manifest_gen.go",
@@ -240,10 +242,10 @@ func TestGenerateSingleGroupTypeScriptPaths(t *testing.T) {
 	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)
 	cfg := testConfig(false)
-	cfg.ManifestSelectors = []string{"plugin"}
+
 	files, err := generateKindsCue(parser, cfg)
 	require.NoError(t, err)
-	apis, err := parser.PluginManifestParser().Parse("plugin")
+	apis, _, err := parser.ParsePlugin(true)
 	require.NoError(t, err)
 	require.Len(t, apis, 1)
 	expected, err := cuekind.TypeScriptResourceGenerator().Generate(apis...)
@@ -284,7 +286,7 @@ func TestGenerateTypesOnly(t *testing.T) {
 	cfg := testConfig(true)
 	cfg.Codegen.TypesOnly = true
 	cfg.Definitions.GenManifest = false
-	cfg.ManifestSelectors = []string{"plugin"}
+
 	files, err := generateKindsCue(parser, cfg)
 	require.NoError(t, err)
 	require.NotEmpty(t, files)

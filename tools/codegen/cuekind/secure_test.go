@@ -29,7 +29,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("manifest")
 	require.NoError(t, err)
-	kind := manifest.Versions()[0].Kinds()[0]
+	kind := manifest.Versions["v1"].Kinds[0]
 	require.Len(t, kind.SecureValues, 2)
 	data, err := roundTripGroup(manifest, true)
 	require.NoError(t, err)
@@ -72,12 +72,12 @@ func TestSecureValuesGeneration(t *testing.T) {
 		})
 	}
 
-	goFiles, err := ResourceGenerator("example.org/test", "generated", false).Generate(manifest)
+	goFiles, err := ResourceGenerator("example.org/test", "generated").Generate(manifest)
 	require.NoError(t, err)
 	found := false
 	for _, file := range goFiles {
 		assert.NotContains(t, file.RelativePath, "_codec_gen.go")
-		if file.RelativePath == "connection/v1/connection_object_gen.go" {
+		if file.RelativePath == "secureexample/v1/connection_object_gen.go" {
 			found = true
 			assert.Contains(t, string(file.Data), "Secure resource.InlineSecureValues")
 			assert.Contains(t, string(file.Data), "GetSecureValues()")
@@ -98,7 +98,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 	assert.True(t, found)
 
 	// Check that Go manifest generation retains declarations as well as schemas.
-	goManifest := &jennies.ManifestGoGenerator{Package: "manifestdata", ProjectRepo: "example.org/test", CodegenPath: "generated", GroupByKind: true, IncludeSchemas: true, SkipImportsProcess: true}
+	goManifest := &jennies.ManifestGoGenerator{Package: "manifestdata", IncludeSchemas: true, SkipImportsProcess: true}
 	manifestFiles, err := goManifest.Generate(manifest)
 	require.NoError(t, err)
 	require.Len(t, manifestFiles, 1)
@@ -129,7 +129,7 @@ func TestWildcardSecureValuesGeneration(t *testing.T) {
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
-			kind := manifest.Versions()[0].Kinds()[0]
+			kind := manifest.Versions["v1"].Kinds[0]
 			data, err := roundTripGroup(manifest, true)
 			require.NoError(t, err)
 			converted := data.Kinds["Connection"].Versions["v1"]

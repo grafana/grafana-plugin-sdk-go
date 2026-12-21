@@ -47,11 +47,11 @@ func TestPluginAdmission(t *testing.T) {
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
-	_, err = pluginParser(t, conversionPlugin+"\n"+prefix+`mutation:{operations:["CREATE"],default:{engine:"risor",script:"bad("}}`).PluginTypesParser().Parse()
+	_, err = pluginParser(t, conversionPlugin+"\n"+prefix+`mutation:{operations:["CREATE"],default:{engine:"risor",script:"bad("}}`).ParseTypes()
 	require.ErrorContains(t, err, "mutation: default")
-	_, err = pluginParser(t, conversionPlugin+"\n"+prefix+`validation:[{operations:["UPDATE"],default:{engine:"plugin",script:"bad("}}]`).PluginTypesParser().Parse()
+	_, err = pluginParser(t, conversionPlugin+"\n"+prefix+`validation:[{operations:["UPDATE"],default:{engine:"plugin",script:"bad("}}]`).ParseTypes()
 	require.ErrorContains(t, err, "forbids script")
-	_, err = pluginParser(t, strings.Replace(conversionPlugin, "const {title", "const {{{title", 1)).PluginTypesParser().Parse()
+	_, err = pluginParser(t, strings.Replace(conversionPlugin, "const {title", "const {{{title", 1)).ParseTypes()
 	require.ErrorContains(t, err, "conversion Widget v1 to v2")
 	_, err = pluginParser(t, conversionPlugin+"\n"+strings.Replace(prefix, "Widget", "Missing", 1)+`validation: []`).PluginManifestJSON("plugin", false)
 	require.ErrorContains(t, err, "unknown hook kind")
@@ -77,13 +77,13 @@ func TestTypesOnlyValidatesHooks(t *testing.T) {
  versions:{v1:{},v2:{}}
  kinds: Widget: versions: {v1:schema:spec:{},v2:schema:spec:{}}
  }`
-	_, err := pluginParser(t, source).PluginTypesParser().Parse()
+	_, err := pluginParser(t, source).ParseTypes()
 	require.ErrorContains(t, err, "missing conversion paths")
 	const valid = source + `
  plugin: apis: "app.grafana.app": kinds: Widget: hooks: conversions: default: engine:"plugin"`
-	_, err = pluginParser(t, valid).PluginTypesParser().Parse()
+	_, err = pluginParser(t, valid).ParseTypes()
 	require.NoError(t, err)
 	_, err = pluginParser(t, valid+`
- plugin: apis: "app.grafana.app": kinds: Widget: hooks: validation:[{operations:["CREATE"],versions:v3:engine:"plugin"}]`).PluginTypesParser().Parse()
+ plugin: apis: "app.grafana.app": kinds: Widget: hooks: validation:[{operations:["CREATE"],versions:v3:engine:"plugin"}]`).ParseTypes()
 	require.ErrorContains(t, err, `unknown version "v3"`)
 }

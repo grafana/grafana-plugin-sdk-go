@@ -8,15 +8,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 )
 
-const (
-	DefaultConfigSelector = "config"
-	KindGroupingGroup     = "group"
-	KindGroupingKind      = "kind"
-)
-
-type KindsConfig struct {
-	Grouping string
-}
+const DefaultConfigSelector = "config"
 
 type DefinitionsConfig struct {
 	GenManifest     bool
@@ -27,56 +19,29 @@ type DefinitionsConfig struct {
 }
 
 type CodegenConfig struct {
-	TypesOnly               bool
-	GoEnabled               bool
-	TsEnabled               bool
-	GoModule                string
-	GoModGenPath            string
-	GoGenPath               string
-	TsGenPath               string
-	RTKGenPath              string `json:"rtkGenPath"`
-	EnableK8sPostProcessing bool
+	TypesOnly    bool
+	GoEnabled    bool
+	TsEnabled    bool
+	GoModule     string
+	GoModGenPath string
+	GoGenPath    string
+	TsGenPath    string
+	RTKGenPath   string `json:"rtkGenPath"`
 }
 
 type Config struct {
-	Kinds             *KindsConfig
-	Definitions       *DefinitionsConfig
-	Codegen           *CodegenConfig
-	ManifestSelectors []string
+	Definitions *DefinitionsConfig
+	Codegen     *CodegenConfig
 }
 
-// Load loads configuration from the given source into a Config struct.
-func Load(src any, selector string) (*Config, error) {
+// Load reads the selected configuration from a plugin's CUE source.
+func Load(c *cuekind.Cue, selector string) (*Config, error) {
 	if selector == "" {
 		selector = DefaultConfigSelector
 	}
-
-	config := &Config{}
-
-	var err error
-	switch v := src.(type) {
-	case *cuekind.Cue:
-		err = config.loadFromCue(v, selector)
-	default:
-		// unknown source type, return baseConfig
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	return config, nil
-}
-
-// GroupKinds returns true if the config is set to group by kind
-func (cfg *Config) GroupKinds() bool {
-	return cfg.Kinds.Grouping == KindGroupingGroup
-}
-
-// loadFromCue loads configuration from a cuekind.Cue into the Config struct.
-func (cfg *Config) loadFromCue(c *cuekind.Cue, selector string) error {
 	configDef := c.Defs.LookupPath(cue.MakePath(cue.Str("Config")))
 	if err := configDef.Err(); err != nil {
-		return err
+		return nil, err
 	}
 
 	configVal := c.Root.LookupPath(cue.MakePath(cue.Str(selector)))
@@ -88,13 +53,14 @@ func (cfg *Config) loadFromCue(c *cuekind.Cue, selector string) error {
 
 	configVal = configVal.Unify(configDef)
 	if err := configVal.Err(); err != nil {
-		return err
+		return nil, err
 	}
 
-	err := configVal.Decode(cfg)
+	var cfg Config
+	err := configVal.Decode(&cfg)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	return nil
+	return &cfg, nil
 }

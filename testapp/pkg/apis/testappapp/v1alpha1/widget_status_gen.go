@@ -2,7 +2,6 @@
 
 package v1alpha1
 
-// +k8s:openapi-gen=true
 type WidgetstatusOperatorState struct {
 	// lastEvaluation is the ResourceVersion last evaluated
 	LastEvaluation string `json:"lastEvaluation"`
@@ -25,7 +24,6 @@ func (WidgetstatusOperatorState) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testappapp.v1alpha1.WidgetstatusOperatorState"
 }
 
-// +k8s:openapi-gen=true
 type WidgetStatus struct {
 	// operatorStates is a map of operator ID to operator state evaluations.
 	// Any operator which consumes this kind SHOULD add its state evaluation information to this field.
@@ -44,7 +42,6 @@ func (WidgetStatus) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testappapp.v1alpha1.WidgetStatus"
 }
 
-// +k8s:openapi-gen=true
 type WidgetStatusOperatorStateState string
 
 const (

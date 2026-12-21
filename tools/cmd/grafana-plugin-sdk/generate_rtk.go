@@ -23,31 +23,30 @@ var rtkGenerator string
 //go:embed rtk/baseAPI.ts.tmpl
 var rtkBaseAPI string
 
-func generateRTKClients(api codegen.GroupDefinition, cfg *config.CodegenConfig) (codejen.Files, error) {
+func generateRTKClients(api *codegen.GroupDefinition, cfg *config.CodegenConfig) (codejen.Files, error) {
 	root := cfg.RTKGenPath
 	if root == "" {
 		root = filepath.Join(cfg.TsGenPath, "rtk")
 	}
 	var files codejen.Files
 	var group *manifest.GroupDefinition
-	for _, version := range api.Versions() {
-		props := version.Properties()
+	for _, version := range api.SortedVersions() {
 		enabled := cfg.RTKGenPath != ""
-		if props.Codegen.RTK != nil {
-			enabled = *props.Codegen.RTK
+		if version.Codegen.RTK != nil {
+			enabled = *version.Codegen.RTK
 		}
-		if !enabled || !props.Served {
+		if !enabled || !version.Served {
 			continue
 		}
 		if group == nil {
 			var err error
 			group, err = jennies.BuildGroupDefinition(api, true)
 			if err != nil {
-				return nil, fmt.Errorf("build RTK schema for %s: %w", api.Name(), err)
+				return nil, fmt.Errorf("build RTK schema for %s: %w", api.FullGroup, err)
 			}
 		}
-		name := version.Name()
-		schema, err := renderOpenAPI(group, name, openapi.BuildOptions{PluginID: api.Properties().PluginID})
+		name := version.Name
+		schema, err := renderOpenAPI(group, name, openapi.BuildOptions{PluginID: api.PluginID})
 		if err != nil {
 			return nil, fmt.Errorf("export OpenAPI for %s/%s: %w", group.Group, name, err)
 		}

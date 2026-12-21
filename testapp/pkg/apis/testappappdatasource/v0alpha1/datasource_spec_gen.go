@@ -2,7 +2,6 @@
 
 package v0alpha1
 
-// +k8s:openapi-gen=true
 type DataSourceSpec struct {
 	Title           string                         `json:"title"`
 	Access          *DataSourceSpecAccess          `json:"access,omitempty"`
@@ -28,7 +27,6 @@ func (DataSourceSpec) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testappappdatasource.v0alpha1.DataSourceSpec"
 }
 
-// +k8s:openapi-gen=true
 type DataSourceV0alpha1SpecJsonData struct {
 	Region *string `json:"region,omitempty"`
 }
@@ -43,7 +41,6 @@ func (DataSourceV0alpha1SpecJsonData) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testappappdatasource.v0alpha1.DataSourceV0alpha1SpecJsonData"
 }
 
-// +k8s:openapi-gen=true
 type DataSourceSpecAccess string
 
 const (

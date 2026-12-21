@@ -61,27 +61,26 @@ func TestParseManifestTestApp(t *testing.T) {
 	manifest, err := parser.ParseManifest("testManifest")
 	require.NoError(t, err)
 
-	props := manifest.Properties()
-	assert.Equal(t, "testapp.ext.grafana.app", props.FullGroup)
-	assert.Equal(t, "v1", props.PreferredVersion)
+	assert.Equal(t, "testapp.ext.grafana.app", manifest.FullGroup)
+	assert.Equal(t, "v1", manifest.PreferredVersion)
 
-	assert.Equal(t, 1, props.Capabilities["TestKind"].Embed.ReembedVersion)
-	assert.True(t, props.Capabilities["TestKind"].HasHybridEndpoint())
-	assert.True(t, props.Capabilities["TestKind"].InGlobalSearchIndex())
+	assert.Equal(t, 1, manifest.Capabilities["TestKind"].Embed.ReembedVersion)
+	assert.True(t, manifest.Capabilities["TestKind"].HasHybridEndpoint())
+	assert.True(t, manifest.Capabilities["TestKind"].InGlobalSearchIndex())
 
-	versions := manifest.Versions()
+	versions := manifest.SortedVersions()
 	require.Len(t, versions, 4)
-	assert.Equal(t, "v1", versions[0].Name())
-	assert.Equal(t, "v2", versions[1].Name())
-	assert.Equal(t, "v3", versions[2].Name())
-	assert.Equal(t, "v4", versions[3].Name())
+	assert.Equal(t, "v1", versions[0].Name)
+	assert.Equal(t, "v2", versions[1].Name)
+	assert.Equal(t, "v3", versions[2].Name)
+	assert.Equal(t, "v4", versions[3].Name)
 
 	// v1 should have 2 kinds (testKind + testKind2)
-	assert.Len(t, versions[0].Kinds(), 2)
+	assert.Len(t, versions[0].Kinds, 2)
 	// v2, v3, and v4 should each have 1 kind (testKind only)
-	assert.Len(t, versions[1].Kinds(), 1)
-	assert.Len(t, versions[2].Kinds(), 1)
-	assert.Len(t, versions[3].Kinds(), 1)
+	assert.Len(t, versions[1].Kinds, 1)
+	assert.Len(t, versions[2].Kinds, 1)
+	assert.Len(t, versions[3].Kinds, 1)
 }
 
 func TestParseManifestKindProperties(t *testing.T) {
@@ -91,11 +90,11 @@ func TestParseManifestKindProperties(t *testing.T) {
 	manifest, err := parser.ParseManifest("testManifest")
 	require.NoError(t, err)
 
-	versions := manifest.Versions()
+	versions := manifest.Versions
 
 	// v1 TestKind
 	var testKind codegen.VersionedKind
-	for _, k := range versions[0].Kinds() {
+	for _, k := range versions["v1"].Kinds {
 		if k.Kind == "TestKind" {
 			testKind = k
 			break
@@ -114,12 +113,7 @@ func TestParseManifestKindProperties(t *testing.T) {
 		Description:  "The string field",
 	}, testKind.SearchFields[0])
 
-	// v2 TestKind should have mutation and additional printer columns
-	v2Kind := versions[1].Kinds()[0]
-	require.Len(t, v2Kind.AdditionalPrinterColumns, 1)
-	assert.Equal(t, "STRING FIELD", v2Kind.AdditionalPrinterColumns[0].Name)
-	assert.Equal(t, ".spec.stringField", v2Kind.AdditionalPrinterColumns[0].JSONPath)
-
+	v2Kind := versions["v2"].Kinds[0]
 	// v2 TestKind also declares search fields; the int64 field defaults emitZeroIfAbsent to true
 	// and array to false.
 	require.Len(t, v2Kind.SearchFields, 2)
@@ -150,7 +144,7 @@ func TestParseManifestKindProperties(t *testing.T) {
 	}, testKind.Embed)
 
 	// v4 TestKind: selectable field path crosses a union parent (dashboard VariableKind pattern).
-	v4Kind := versions[3].Kinds()[0]
+	v4Kind := versions["v4"].Kinds[0]
 	assert.Equal(t, "TestKind", v4Kind.Kind)
 	assert.Equal(t, []string{".spec.union.spec.name"}, v4Kind.SelectableFields)
 }
@@ -163,16 +157,16 @@ func TestParseManifestRoutes(t *testing.T) {
 		manifest, err := parser.ParseManifest("testManifest")
 		require.NoError(t, err)
 
-		v3 := manifest.Versions()[2]
+		v3 := manifest.Versions["v3"]
 
 		// Version-level namespaced route
-		routes := v3.Routes()
+		routes := v3.Routes
 		require.Contains(t, routes.Namespaced, "/foobar")
 		require.Contains(t, routes.Namespaced["/foobar"], "POST")
 		assert.Equal(t, "createFoobar", routes.Namespaced["/foobar"]["POST"].OperationID)
 
 		// Kind-level routes
-		v3Kind := v3.Kinds()[0]
+		v3Kind := v3.Kinds[0]
 		require.Contains(t, v3Kind.Routes, "/reconcile")
 		assert.Equal(t, "createReconcileRequest", v3Kind.Routes["/reconcile"]["POST"].OperationID)
 		require.Contains(t, v3Kind.Routes, "/search")
@@ -220,12 +214,12 @@ func TestParseManifestRoutes(t *testing.T) {
 		manifest, err := parser.ParseManifest("integrationManifest")
 		require.NoError(t, err)
 
-		assert.Equal(t, "integration.ext.grafana.app", manifest.Properties().FullGroup)
+		assert.Equal(t, "integration.ext.grafana.app", manifest.FullGroup)
 
 		// The parser keeps CUE routes in their original scopes. Manifest generation
 		// combines them with inline and file-based OpenAPI in the output openapi section.
-		v1 := manifest.Versions()[0]
-		routes := v1.Routes()
+		v1 := manifest.Versions["v1"]
+		routes := v1.Routes
 
 		// Namespaced route
 		require.Contains(t, routes.Namespaced, "/foo-from-routes-namespaced-cue")
@@ -236,7 +230,7 @@ func TestParseManifestRoutes(t *testing.T) {
 		assert.Equal(t, "createBar", routes.Cluster["/bar-from-routes-cluster-cue"]["POST"].OperationID)
 
 		// Kind-level route
-		v1Kind := v1.Kinds()[0]
+		v1Kind := v1.Kinds[0]
 		assert.Equal(t, "Foo", v1Kind.Kind)
 		require.Contains(t, v1Kind.Routes, "/sub-kind-from-cue")
 		assert.Equal(t, "getDetails", v1Kind.Routes["/sub-kind-from-cue"]["GET"].OperationID)
@@ -251,15 +245,14 @@ func TestParseManifestCustomApp(t *testing.T) {
 	manifest, err := parser.ParseManifest("customManifest")
 	require.NoError(t, err)
 
-	props := manifest.Properties()
-	assert.Equal(t, "customapp.ext.grafana.app", props.FullGroup)
-	assert.Equal(t, "v1", props.PreferredVersion)
+	assert.Equal(t, "customapp.ext.grafana.app", manifest.FullGroup)
+	assert.Equal(t, "v1", manifest.PreferredVersion)
 
-	versions := manifest.Versions()
+	versions := manifest.Versions
 	require.Len(t, versions, 2)
 	for _, v := range versions {
-		require.Len(t, v.Kinds(), 1)
-		assert.Equal(t, "CustomKind", v.Kinds()[0].Kind)
+		require.Len(t, v.Kinds, 1)
+		assert.Equal(t, "CustomKind", v.Kinds[0].Kind)
 	}
 }
 
@@ -330,11 +323,6 @@ func TestParseManifestInvalidCases(t *testing.T) {
 			selector:    "invalidRouteAuthzVerb",
 			errContains: `routes."/authz".GET.authz.verb: 8 errors in empty disjunction`,
 		},
-		{
-			name:        "printer column missing fields",
-			selector:    "invalidPrinterColumnMissingFields",
-			errContains: `additionalPrinterColumns.0.type: cannot convert non-concrete value`,
-		},
 		// Access declarations belong to the plugin.
 		{
 			name:        "role empty title",
@@ -396,8 +384,8 @@ func TestParseManifestListKeys(t *testing.T) {
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
-			require.Len(t, manifest.Versions(), 2)
-			assert.Equal(t, tc.want, manifest.Properties().Capabilities["Foo"].HasListKeysEndpoint())
+			require.Len(t, manifest.Versions, 2)
+			assert.Equal(t, tc.want, manifest.Capabilities["Foo"].HasListKeysEndpoint())
 		})
 	}
 }
@@ -461,7 +449,7 @@ func TestParseManifestRouteOperationID(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			routes := manifest.Versions()[0].Routes().Namespaced
+			routes := manifest.Versions["v1"].Routes.Namespaced
 			for _, methods := range routes {
 				for _, r := range methods {
 					if tc.want != "" && r.OperationID == tc.want {
@@ -567,7 +555,7 @@ func TestParseManifestFixedNames(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			kinds := manifest.Versions()[0].Kinds()
+			kinds := manifest.Versions["v1"].Kinds
 			require.Len(t, kinds, 1)
 			assert.Equal(t, tc.want, kinds[0].FixedNames)
 		})
@@ -625,7 +613,7 @@ func TestParseManifestNamingStrategy(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			kinds := manifest.Versions()[0].Kinds()
+			kinds := manifest.Versions["v1"].Kinds
 			require.Len(t, kinds, 1)
 			assert.Equal(t, tc.want, kinds[0].NamingStrategy)
 		})
@@ -662,7 +650,7 @@ func TestParseManifestResource(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			kinds := manifest.Versions()[0].Kinds()
+			kinds := manifest.Versions["v1"].Kinds
 			require.Len(t, kinds, 1)
 			assert.Equal(t, tc.wantResource, kinds[0].Resource)
 			assert.Equal(t, tc.wantMachinePlural, kinds[0].PluralMachineName)
