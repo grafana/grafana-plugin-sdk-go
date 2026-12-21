@@ -38,8 +38,8 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 | --- | --- | --- |
 | `apis/app/pluginmanifest/v1alpha1` | *fix* — Move to `apis/app/v1alpha1`. Generated names include the kind prefix, such as `PluginManifestSpec` and `PluginManifestGroupDefinition`. | `cdaf3df5` |
 | `manifest.AdditionalPrinterColumn` and `VersionedKindDefinition.AdditionalPrinterColumns` | Remove printer columns from manifests and kind definitions. | `cdaf3df5` |
-| `codegen.Generator` and parser wrappers | Use `cuekind.Parser.ParsePlugin` or `ParseTypes` and pass the returned groups to the generator’s `Generate` method. | Pending |
-| `codegen.SimpleManifest`, `SimpleVersion` and the group and version property wrappers | Generators take `*codegen.GroupDefinition` and `*codegen.Version`. Read fields directly, including `group.Versions["v1"].Kinds` and `version.Routes`. Use `group.SortedVersions()` for ordered iteration. | Pending |
+| `codegen.Generator` and parser wrappers | Use `cuekind.Parser.ParsePlugin` or `ParseTypes` and pass the returned groups to the generator’s `Generate` method. | `45af6dd2` |
+| `codegen.SimpleManifest`, `SimpleVersion` and the group and version property wrappers | Generators take `*codegen.GroupDefinition` and `*codegen.Version`. Read fields directly, including `group.Versions["v1"].Kinds` and `version.Routes`. Use `group.SortedVersions()` for ordered iteration. | `45af6dd2` |
 | `pluginmanifest/v1alpha1.PluginManifestClient` and its constructors | Load configuration with `plugin.LoadPluginManifest` or use the generated `manifestdata.PluginManifest()`. The SDK generates types only for its own manifest. | `963aaf5c` |
 | `codegen.Kind`, `KindVersion`, `KindProperties`, `AnyKind` and `SimpleManifest.Kinds` | Read `VersionedKind` entries from each group version. Use `CustomRoute.OperationID` and `CustomRouteRequest.Parameters` for routes. | `963aaf5c` |
 | `apis/app/groupdefinition/v1alpha1` and standalone `ManifestGenerator` | Generate the full document with `Parser.PluginManifestJSON`. Read groups from `manifest.PluginManifest.APIs`. The wire type is `pluginmanifest/v1alpha1.GroupDefinition`. | `c38ba918` |
@@ -63,7 +63,7 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Change | What to do | Commit |
 | --- | --- | --- |
-| Generation reads one `plugin` root and produces one Go package per group and version. | Remove `config.kinds`, `config.manifestSelectors` and `config.codegen.enableK8sPostProcessing`. Regenerate, update imports and use kind-prefixed names. See the [migration guide](from-app-sdk.md#kinds-and-code-generation). | Pending |
+| Generation reads one `plugin` root and produces one Go package per group and version. | Remove `config.kinds`, `config.manifestSelectors` and `config.codegen.enableK8sPostProcessing`. Regenerate, update imports and use kind-prefixed names. See the [migration guide](from-app-sdk.md#kinds-and-code-generation). | `45af6dd2` |
 | App builds require `plugin.api.json`. | Generate it before building. Replace `build.Config.AppManifestFiles` with explicit `manifest --app-manifest <file>` imports. Pass `plugin.api.json` to `write-openapi` and select a group with `--group`. | `963aaf5c` |
 | Codegen uses one kind and route model. | Remove `definitions.encoding`. Use `request.parameters` with `in: "query"` and `operationId`. Import generated manifests from `manifestdata`. | `963aaf5c` |
 | Operator state generation is opt-in per kind. | Remove `config.codegen.enableOperatorStatusGeneration` and set `operatorState: true` on each kind that needs the [generated fields](from-app-sdk.md#operator-state). Use `cuekind.NewParser(source)` in Go. | `963aaf5c` |
