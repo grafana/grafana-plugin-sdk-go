@@ -4,10 +4,11 @@ package migrate
 // v2 handlers, settings and logging. Their guide links point at the plugin SDK v0 guide.
 func v0Rules() (packages, symbols []Rule) {
 	const (
-		p      = v0Path
-		moved  = v0Guide + "#where-things-moved"
-		apps   = v0Guide + "#apps-move-the-v2-handlers"
-		route  = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature."
+		p     = v0Path
+		moved = v0Guide + "#where-things-moved"
+		apps  = v0Guide + "#apps-move-the-v2-handlers"
+		route = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. " +
+			"To describe the routes in plugin.api.json, declare them in CUE, or build them as go-restful services and name their package in the version's `goRestful`."
 		health = "Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function."
 		config = "Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`."
 	)

@@ -22,9 +22,14 @@ config: {
 		// Do not generate separate files per-CRD, they are not used.
 		genCRDs: false
 	}
+	kinds: {
+		// Group generated go packages by kind.
+		grouping: "kind"
+	}
 	codegen: {
 		enableK8sPostProcessing: true
 		goEnabled: true
+		enableOperatorStatusGeneration: true
 	}
 }
 
@@ -54,6 +59,7 @@ config: {
 	}
 	codegen: {
 		goGenPath: "pkg/generated/"
+		tsEnabled: true
 		goEnabled: true
 	}
 }
@@ -99,8 +105,8 @@ func TestRouteQueryMigration(t *testing.T) {
 
 func TestOperatorStateMigration(t *testing.T) {
 	changes, err := cueChanges("config.cue", []byte(`config: codegen: enableOperatorStatusGeneration: true`))
-	if err != nil || len(changes) != 1 || !strings.Contains(changes[0].note, "operatorState: true") || len(changes[0].edits) != 0 {
-		t.Fatalf("expected guidance to select kinds manually, got %v, %v", changes, err)
+	if err != nil || len(changes) != 1 || !strings.Contains(changes[0].note, "operatorState: true") || len(changes[0].edits) != 1 {
+		t.Fatalf("expected the field removed with guidance to select kinds, got %v, %v", changes, err)
 	}
 }
 

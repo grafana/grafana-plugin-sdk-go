@@ -81,12 +81,17 @@ type project struct {
 	pluginJSON string
 	stale      []string // generated TypeScript files that v3 no longer writes
 	mage       []string // Go files with the mage build tag, which packages.Load leaves out
+	restful    *Pos     // the go.mod requirement of go-restful, if any
+	openAPI    []Pos    // the CUE fields that import a saved OpenAPI document
 }
 
 var (
 	goGenPathField = regexp.MustCompile(`^\s*goGenPath\s*:\s*"([^"]*)"`)
 	codegenField   = regexp.MustCompile(`^\s*codegen\s*:`)
+	openAPIField   = regexp.MustCompile(`^\s*importOpenAPIFile\s*:`)
 )
+
+const restfulPath = "github.com/emicklei/go-restful/v3"
 
 // scanProject walks the module root for the files the port changes besides Go code: mage
 // files, the codegen config, package.json scripts, go.mod and generated TypeScript.
@@ -122,24 +127,7 @@ func scanProject(root string, guide string) (*project, error) {
 				p.mage = append(p.mage, file)
 			}
 		case strings.HasSuffix(d.Name(), ".cue") && !strings.HasPrefix(rel, "cue.mod/") && !strings.Contains(rel, "/cue.mod/"):
-			p.cue = append(p.cue, rel)
-			if data, err := os.ReadFile(file); err == nil { // #nosec G304 G122 -- a CUE file of the checked project
-				changes, _ := cueChanges(rel, data)
-				for _, c := range changes {
-					add(rel, c.line, c.name, c.guidance(), c.section())
-					if c.name == goGenPathChange {
-						p.goGenPath = appSDKGoGenPath // what the rewrite sets
-					}
-				}
-			}
-			return scanLines(file, func(n int, line string) {
-				if m := goGenPathField.FindStringSubmatch(line); m != nil {
-					p.goGenPath = strings.TrimSuffix(strings.TrimPrefix(m[1], "./"), "/") + "/"
-				}
-				if codegenField.MatchString(line) && p.config == nil {
-					p.config = &Pos{File: rel, Line: n}
-				}
-			})
+			return p.scanCUE(file, rel, add)
 		case rel == "src/plugin.json" || rel == "plugin.json":
 			if p.pluginJSON == "" || rel == "src/plugin.json" {
 				p.pluginJSON = rel
@@ -155,8 +143,9 @@ func scanProject(root string, guide string) (*project, error) {
 				}
 			})
 		case rel == "go.mod":
-			fs, err := scanGoMod(file, rel, guide)
+			fs, restful, err := scanGoMod(file, rel, guide)
 			p.findings = append(p.findings, fs...)
+			p.restful = restful
 			return err
 		}
 		return nil
@@ -171,6 +160,7 @@ func scanProject(root string, guide string) (*project, error) {
 				"Set `goGenPath: \"pkg/generated/\"` to keep the layout.", "#kinds-and-code-generation")
 		p.goGenPath = appSDKGoGenPath
 	}
+	p.findings = append(p.findings, restfulRoutes(p, guide)...)
 	if m, ok := findAppSDKManifest(root, p); ok {
 		add(path.Join(m.dir, "plugin.cue"), 1, "The `manifest` root in CUE",
 			"v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access. Set `operatorState: true` on each kind that needs `status.operatorStates`.",
@@ -179,16 +169,73 @@ func scanProject(root string, guide string) (*project, error) {
 	return p, nil
 }
 
+// scanCUE records a CUE file of the project, the changes it needs, and the codegen settings
+// and imported OpenAPI documents it declares.
+func (p *project) scanCUE(file, rel string, add func(file string, line int, name, note, anchor string)) error {
+	p.cue = append(p.cue, rel)
+	if data, err := os.ReadFile(file); err == nil { // #nosec G304 G122 -- a CUE file of the checked project
+		changes, _ := cueChanges(rel, data)
+		for _, c := range changes {
+			add(rel, c.line, c.name, c.guidance(), c.section())
+			if c.name == goGenPathChange {
+				p.goGenPath = appSDKGoGenPath // what the rewrite sets
+			}
+		}
+	}
+	return scanLines(file, func(n int, line string) {
+		if m := goGenPathField.FindStringSubmatch(line); m != nil {
+			p.goGenPath = strings.TrimSuffix(strings.TrimPrefix(m[1], "./"), "/") + "/"
+		}
+		if codegenField.MatchString(line) && p.config == nil {
+			p.config = &Pos{File: rel, Line: n}
+		}
+		if openAPIField.MatchString(line) {
+			p.openAPI = append(p.openAPI, Pos{File: rel, Line: n})
+		}
+	})
+}
+
+// restfulRoutes suggests generating the routes of go-restful services with goRestful, in place
+// of an OpenAPI document saved from them.
+func restfulRoutes(p *project, guide string) []Finding {
+	if p.restful == nil {
+		return nil
+	}
+	const serve = "`generate` calls `WebServices` and adds the routes and their types to plugin.api.json. " +
+		"The plugin serves the same services: add them to a `restful.Container` and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(container)`."
+	if len(p.openAPI) > 0 {
+		return []Finding{{
+			Name: "OpenAPI document imported with go-restful in the module", Action: ActionManual, Guide: guide + "#routes-from-go-restful",
+			Note: "If the document was saved from the plugin's go-restful services, generate the routes from them: export " +
+				"`WebServices() []*restful.WebService` from the package that builds the services, set `goRestful: \"./pkg/<package>\"` " +
+				"on the version in place of `importOpenAPIFile`, and delete the document and the code that saved it. " + serve,
+			Uses: p.openAPI,
+		}}
+	}
+	return []Finding{{
+		Name: "go-restful services", Action: ActionManual, Guide: guide + "#routes-from-go-restful",
+		Note: "To describe the routes of the plugin's go-restful services in plugin.api.json, export " +
+			"`WebServices() []*restful.WebService` from the package that builds them and set `goRestful: \"./pkg/<package>\"` on the group version. " + serve,
+		Uses: []Pos{*p.restful},
+	}}
+}
+
 // scanGoMod reports the go.mod requirements and tools that the port replaces: grafana-app-sdk,
-// plugin SDK v0 and client-go.
-func scanGoMod(file, rel, guide string) ([]Finding, error) {
+// plugin SDK v0 and client-go. It also returns the requirement of go-restful, if any.
+func scanGoMod(file, rel, guide string) ([]Finding, *Pos, error) {
 	data, err := os.ReadFile(file) // #nosec G304 -- the go.mod of the module being checked
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	mf, err := modfile.ParseLax(file, data, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	var restful *Pos
+	for _, r := range mf.Require {
+		if r.Mod.Path == restfulPath && !r.Indirect {
+			restful = &Pos{File: rel, Line: r.Syntax.Start.Line}
+		}
 	}
 	var findings []Finding
 	requires := Finding{
@@ -214,7 +261,7 @@ func scanGoMod(file, rel, guide string) ([]Finding, error) {
 			})
 		}
 	}
-	return findings, nil
+	return findings, restful, nil
 }
 
 func fileExists(name string) bool {

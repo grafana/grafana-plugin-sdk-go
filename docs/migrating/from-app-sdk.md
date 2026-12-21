@@ -267,6 +267,33 @@ the results `(app.App, error)` that returns the app made by `simple.NewApp(simpl
 the signatures. The function's callers, `simple.NewAppProvider` and app-sdk's `plugin.Run`, stay
 for you to replace with v3's `plugin.Run(Configure)`, where `Configure` calls the function.
 
+### Routes from go-restful
+
+A plugin that builds its routes as [go-restful](https://github.com/emicklei/go-restful) services
+can generate their OpenAPI from the same code. Export `WebServices() []*restful.WebService` from
+the package that builds them, and name the package on the group version:
+
+```cue
+plugin: apis: "example.ext.grafana.app": versions: v1: goRestful: "./pkg/greeting"
+```
+
+`generate` calls `WebServices` and adds the routes and their request and response types to
+`plugin.api.json`, beside the routes declared in CUE. The plugin serves the same services:
+
+```go
+container := restful.NewContainer()
+for _, ws := range greeting.WebServices() {
+	container.Add(ws)
+}
+opts.Handlers.CallRoute = routes.NewHandler(container)
+```
+
+This replaces an OpenAPI document saved from the services and imported with `importOpenAPIFile`:
+delete the document and the code or test that wrote it. `migrate --check` points at the
+`importOpenAPIFile` of a module that requires go-restful. See
+[Generate routes from go-restful](../plugin-manifest.md#generate-routes-from-go-restful) for
+the path rules and how to pass dependencies to the handlers.
+
 ## Objects and metadata
 
 Typed objects, generated or hand-written, are passed as `runtime.Object`. Their metadata is read and
@@ -339,7 +366,7 @@ longer writes beside `plugin_manifest_gen.go`.
 ### Operator state
 
 App-sdk added `status.operatorStates` and `status.additionalFields` by default.
-Remove `config.codegen.enableOperatorStatusGeneration` from `config.cue`.
+Remove `config.codegen.enableOperatorStatusGeneration` from `config.cue`; `migrate` does this.
 To keep those fields, opt in on each kind that uses them in `plugin.cue`.
 
 ```cue
@@ -390,6 +417,10 @@ the migration tool can make automatically.
   `parameters: [{name: "limit", in: "query", schema: int | *10}]`. Set `required: true` for required fields.
 - `goGenPath` defaults to `pkg/apis/`, not `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep
   the old layout.
+- TypeScript types are generated only with `config.codegen.tsEnabled: true`; app-sdk generated them
+  for every kind. With more than one API group, which the Settings group makes for every app, they go
+  under `<tsGenPath>/<group>/<kind>/<version>/`. Move frontend imports such as
+  `generated/widget/v1/` to `generated/example.ext.grafana.app/widget/v1/`.
 - The `--crdmanifest` flag is gone.
 - Use `github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind` for the SDK’s CUE definitions.
 - Import generated Go manifests from `<goGenPath>/manifestdata`. Review and remove obsolete generated files.
