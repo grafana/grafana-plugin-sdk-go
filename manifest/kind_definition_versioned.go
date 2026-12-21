@@ -21,7 +21,7 @@ type VersionedKindDefinition struct {
 	SecureValues []SecureValue
 	// SelectableFields are the set of JSON paths in the schema which can be used as field selectors
 	SelectableFields []string
-	// Routes is a map of path patterns to custom routes for this kind to be used as custom subresource routes.
+	// Routes declares paths relative to a single object, such as /describe.
 	Routes map[string]spec3.PathProps
 	// SearchFields are the fields exposed for search indexing and querying.
 	SearchFields []SearchField

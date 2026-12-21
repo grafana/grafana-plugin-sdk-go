@@ -57,21 +57,15 @@ func (g *ManifestGoGenerator) Generate(appManifest *codegen.GroupDefinition) (co
 		return nil, errors.New("API group is required")
 	}
 
-	openAPIVersions := make(map[string]bool)
-	for _, version := range appManifest.Versions {
-		routes := version.ImportedRoutes
-		openAPIVersions[version.Name] = len(routes.Cluster)+len(routes.Namespaced)+len(routes.Schemas) > 0
-	}
 	buf := bytes.Buffer{}
 	suffix := ""
 	if g.UniqueNames {
 		suffix = templates.ManifestNameSuffix(manifestData.Group)
 	}
 	err = templates.WriteManifestGoFile(templates.ManifestGoFileMetadata{
-		NameSuffix:      suffix,
-		Package:         g.Package,
-		OpenAPIVersions: openAPIVersions,
-		ManifestData:    *manifestData,
+		NameSuffix:   suffix,
+		Package:      g.Package,
+		ManifestData: *manifestData,
 	}, &buf)
 	if err != nil {
 		return nil, err
@@ -186,7 +180,7 @@ func BuildGroupDefinition(m *codegen.GroupDefinition, includeSchemas bool) (*sdk
 		if err := mergeExternalVersionRoutes(&ver, manifest.Kinds, routes, version.ImportedRoutes); err != nil {
 			return nil, fmt.Errorf("external routes for version %s: %w", version.Name, err)
 		}
-		if err := buildVersionOpenAPI(&ver, manifest.Kinds, *routes, kindRouteSchemas); err != nil {
+		if err := buildVersionOpenAPI(&ver, *routes, kindRouteSchemas); err != nil {
 			return nil, fmt.Errorf("version %s: %w", version.Name, err)
 		}
 		manifest.Versions = append(manifest.Versions, ver)

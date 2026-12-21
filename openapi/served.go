@@ -68,7 +68,6 @@ func ServedVersions(manifest *sdkmanifest.GroupDefinition) []string {
 // are included regardless of deployment feature flags. No server is started.
 // The input manifest is not modified.
 func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOptions) (*spec3.OpenAPI, error) {
-	manifest = normalizeServedManifest(manifest)
 	if err := validateServedManifest(manifest); err != nil {
 		return nil, err
 	}
@@ -89,6 +88,11 @@ func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOpti
 			break
 		}
 	}
+	paths, err := v.ResolvedPaths(manifest.Kinds)
+	if err != nil {
+		return nil, err
+	}
+	v.OpenAPI.Paths = paths
 	// Check IDs before the JSON copy can omit an empty operation.
 	if err := checkOperationIDs(&v, opts.ReportRouteProblem); err != nil {
 		return nil, err
@@ -164,7 +168,7 @@ func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOpti
 	}
 	doc.Components.Responses = v.OpenAPI.Components.Responses
 	doc.Components.Examples = v.OpenAPI.Components.Examples
-	if err := addCustomRoutesPartial(doc, root, v, manifest.Kinds, opts.ReportRouteProblem); err != nil {
+	if err := addCustomRoutesPartial(doc, root, v, withoutKindRoutes(manifest.Kinds, version), opts.ReportRouteProblem); err != nil {
 		return nil, err
 	}
 	addGenericModelKinds(doc, manifest)
@@ -196,25 +200,23 @@ func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkmanifest.GroupDefinit
 	}
 }
 
-func normalizeServedManifest(manifest *sdkmanifest.GroupDefinition) *sdkmanifest.GroupDefinition {
-	if manifest == nil {
-		return nil
-	}
-	copy := *manifest
-	copy.Versions = slices.Clone(manifest.Versions)
-	copy.Kinds = maps.Clone(manifest.Kinds)
-	for name, kind := range copy.Kinds {
+// Parsing the resolved paths still requires kind metadata for mounting.
+// Omit the selected version's relative paths to avoid registering them twice.
+func withoutKindRoutes(kinds map[string]sdkmanifest.KindDefinition, version string) map[string]sdkmanifest.KindDefinition {
+	defs := maps.Clone(kinds)
+	for name, kind := range defs {
+		entry := kind.Versions[version]
+		if len(entry.Routes) == 0 {
+			continue
+		}
 		kind.Versions = maps.Clone(kind.Versions)
-		copy.Kinds[name] = kind
+		entry.Routes = nil
+		kind.Versions[version] = entry
+		defs[name] = kind
 	}
-	for i := range copy.Versions {
-		manifestutil.NormalizeRoutes(&copy.Versions[i], copy.Kinds)
-	}
-	return &copy
+	return defs
 }
 
-// NormalizeRoutes gives the selected version its own path map. Only update
-// the method pointers on the copied path, since operations are still shared.
 func checkOperationIDs(v *sdkmanifest.VersionDefinition, report func(routes.Problem)) error {
 	for _, path := range slices.Sorted(maps.Keys(v.OpenAPI.Paths)) {
 		props := v.OpenAPI.Paths[path]

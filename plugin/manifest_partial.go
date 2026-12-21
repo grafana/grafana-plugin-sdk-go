@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -78,47 +80,47 @@ func (o manifestLoadOptions) filter(api sdkmanifest.GroupDefinition, version *sd
 	for _, problem := range problems {
 		o.report(ManifestRouteProblem{Group: group, Problem: problem})
 	}
-	version.OpenAPI.Paths = make(map[string]spec3.PathProps, len(accepted))
+	// Filter each declaration in place so surviving methods stay with their owner.
+	kept := make(map[string]spec3.PathProps, len(accepted))
 	for _, route := range accepted {
-		version.OpenAPI.Paths[route.Declared] = route.Operations
+		kept[route.Declared] = route.Operations
+	}
+	filter := func(paths map[string]spec3.PathProps, prefix string) {
+		for path := range paths {
+			full := routepolicy.RoutePath(prefix, path)
+			if props, ok := kept[full]; ok {
+				paths[path] = props
+			} else {
+				delete(paths, path)
+			}
+		}
+	}
+	filter(version.OpenAPI.Paths, "")
+	for _, kind := range api.Kinds {
+		filter(kind.Versions[version.Name].Routes, routepolicy.KindRoutePrefix(kind.Resource, kind.ClusterScoped != nil))
 	}
 	return nil
 }
 
-// rawKinds pairs routes with the shared identity before partial route filtering.
-func rawKinds(spec, version map[string]any, yield func(kind map[string]any, prefix string)) {
-	definitions, _ := spec["kinds"].(map[string]any)
-	versionName, _ := version["name"].(string)
-	for _, name := range slices.Sorted(maps.Keys(definitions)) {
-		def, _ := definitions[name].(map[string]any)
-		versions, _ := def["versions"].(map[string]any)
-		if kind, ok := versions[versionName].(map[string]any); ok {
-			yield(kind, rawKindPrefix(def))
+func forEachKindRouteMap(group pluginv1alpha1.PluginManifestGroupDefinition, version string, yield func(map[string]any, string)) {
+	for _, name := range slices.Sorted(maps.Keys(group.Kinds)) {
+		def := group.Kinds[name]
+		if paths := def.Versions[version].Routes; len(paths) > 0 {
+			yield(paths, routepolicy.KindRoutePrefix(def.Resource, def.ClusterScoped != nil))
 		}
 	}
 }
 
-func rawKindPrefix(identity map[string]any) string {
-	resource, _ := identity["resource"].(string)
-	if resource == "" {
-		plural, _ := identity["plural"].(string)
-		resource = strings.ToLower(plural)
+func versionPaths(version pluginv1alpha1.PluginManifestVersionDefinition) map[string]any {
+	if version.Openapi == nil {
+		return nil
 	}
-	prefix := "/" + resource + "/{name}/"
-	if identity["clusterScoped"] == nil {
-		prefix = "/namespaces/{namespace}" + prefix
-	}
-	return prefix
+	return version.Openapi.Paths
 }
 
-// Check each raw path independently before the GroupDefinition decoder sees it. An
-// undecodable path is removed as a unit, so a broken HEAD cannot fall through to GET.
-func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
-	group, _ := spec["group"].(string)
-	versions, _ := spec["versions"].([]any)
-	for _, raw := range versions {
-		version, _ := raw.(map[string]any)
-		name, _ := version["name"].(string)
+// Remove an undecodable path as a unit so a broken HEAD cannot fall through to GET.
+func (o manifestLoadOptions) filterRawPaths(group pluginv1alpha1.PluginManifestGroupDefinition) error {
+	for _, version := range group.Versions {
 		filter := func(paths map[string]any, prefix string) {
 			for _, path := range slices.Sorted(maps.Keys(paths)) {
 				data, err := json.Marshal(paths[path])
@@ -130,37 +132,37 @@ func (o manifestLoadOptions) filterRawPaths(spec map[string]any) {
 					}
 				}
 				if err != nil {
-					problem := routes.Problem{Version: name, Path: prefix + path, Reason: err.Error()}
-					o.report(ManifestRouteProblem{Group: group, Problem: problem})
+					full := routepolicy.RoutePath(prefix, path)
+					problem := routes.Problem{Version: version.Name, Path: full, Reason: err.Error()}
+					o.report(ManifestRouteProblem{Group: group.Group, Problem: problem})
 					delete(paths, path)
 				}
 			}
 		}
-		openapi, _ := version["openapi"].(map[string]any)
-		paths, _ := openapi["paths"].(map[string]any)
-		// An explicit OpenAPI path overrides only the matching kind route.
-		modern := maps.Clone(paths)
-		filter(paths, "")
-		rawKinds(spec, version, func(kind map[string]any, prefix string) {
-			old, _ := kind["routes"].(map[string]any)
-			for path := range old {
-				if _, exists := modern[prefix+strings.TrimPrefix(path, "/")]; exists {
-					delete(old, path)
-				}
+		paths := versionPaths(version)
+		all := make(map[string]any, len(paths))
+		maps.Copy(all, paths)
+		var conflict error
+		forEachKindRouteMap(group, version.Name, func(routes map[string]any, prefix string) {
+			if conflict == nil {
+				conflict = routepolicy.AddKindPaths(all, prefix, routes)
 			}
-			filter(old, prefix)
 		})
+		if conflict != nil {
+			return fmt.Errorf("version %q: %w", version.Name, conflict)
+		}
+		filter(paths, "")
+		forEachKindRouteMap(group, version.Name, filter)
 	}
+	return nil
 }
 
 // declaredRolePaths snapshots route identities before partial filtering. It only
 // retains paths and authz targets, so an undecodable operation can still explain
 // why a previously valid role grant must be omitted.
-func declaredRolePaths(group map[string]any) []map[string]spec3.PathProps {
-	versions, _ := group["versions"].([]any)
-	result := make([]map[string]spec3.PathProps, len(versions))
-	for i, raw := range versions {
-		version, _ := raw.(map[string]any)
+func declaredRolePaths(group pluginv1alpha1.PluginManifestGroupDefinition) []map[string]spec3.PathProps {
+	result := make([]map[string]spec3.PathProps, len(group.Versions))
+	for i, version := range group.Versions {
 		paths := make(map[string]spec3.PathProps)
 		add := func(rawPaths map[string]any, prefix string) {
 			for path, rawProps := range rawPaths {
@@ -184,17 +186,8 @@ func declaredRolePaths(group map[string]any) []map[string]spec3.PathProps {
 				}
 			}
 		}
-		openapi, _ := version["openapi"].(map[string]any)
-		modern, _ := openapi["paths"].(map[string]any)
-		add(modern, "/")
-		rawKinds(group, version, func(kind map[string]any, prefix string) {
-			kindPaths, _ := kind["routes"].(map[string]any)
-			for path, props := range kindPaths {
-				if _, exists := modern[prefix+strings.TrimPrefix(path, "/")]; !exists {
-					add(map[string]any{path: props}, prefix)
-				}
-			}
-		})
+		add(versionPaths(version), "/")
+		forEachKindRouteMap(group, version.Name, add)
 		result[i] = paths
 	}
 	return result

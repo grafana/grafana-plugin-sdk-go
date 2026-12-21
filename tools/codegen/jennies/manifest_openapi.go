@@ -5,6 +5,7 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -51,12 +52,16 @@ func (s *routeSchemaSet) add(owner, name string, schema spec.Schema) error {
 }
 
 // buildVersionOpenAPI collects custom routes at paths relative to the version root.
-func buildVersionOpenAPI(version *sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition, routes codegen.ScopedRoutes, kindRouteSchemas *routeSchemaSet) error {
+func buildVersionOpenAPI(version *sdkmanifest.VersionDefinition, routes codegen.ScopedRoutes, kindRouteSchemas *routeSchemaSet) error {
 	paths := make(map[string]spec3.PathProps)
-	add := func(prefix string, routes map[string]spec3.PathProps) {
-		for path, props := range routes {
+	add := func(prefix string, routes map[string]spec3.PathProps) error {
+		for _, path := range slices.Sorted(maps.Keys(routes)) {
+			props := routes[path]
 			fullPath := prefix + "/" + strings.TrimPrefix(path, "/")
-			// Legacy routes are relative to their scope, so their implicit path
+			if _, exists := paths[fullPath]; exists {
+				return fmt.Errorf("conflicting route declarations for %q", fullPath)
+			}
+			// Version routes are relative to their scope, so their implicit path
 			// parameters must be declared when exposing version-relative paths.
 			props.Parameters = slices.Clone(props.Parameters)
 			for _, name := range []string{"namespace", "name"} {
@@ -71,17 +76,13 @@ func buildVersionOpenAPI(version *sdkmanifest.VersionDefinition, defs map[string
 			}
 			paths[fullPath] = props
 		}
+		return nil
 	}
-	add("", routes.Cluster)
-	add("/namespaces/{namespace}", routes.Namespaced)
-	for _, kindName := range (sdkmanifest.GroupDefinition{Kinds: defs}).KindNamesForVersion(version.Name) {
-		kind := defs[kindName]
-		entry := kind.Versions[version.Name]
-		prefix := "/" + kind.Resource + "/{name}"
-		if kind.ClusterScoped == nil {
-			prefix = "/namespaces/{namespace}" + prefix
-		}
-		add(prefix, entry.Routes)
+	if err := add("", routes.Cluster); err != nil {
+		return err
+	}
+	if err := add("/namespaces/{namespace}", routes.Namespaced); err != nil {
+		return err
 	}
 	for name, schema := range routes.Schemas {
 		if err := kindRouteSchemas.add("version "+version.Name+" routes", name, schema); err != nil {

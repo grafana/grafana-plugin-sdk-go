@@ -40,8 +40,8 @@ const (
 
 // VersionOpenAPI holds the routes and reusable components for one API version.
 type VersionOpenAPI struct {
-	// Paths are relative to the version
-	// They do NOT include /apis/{group}/{version}
+	// Paths holds version-level routes relative to /apis/{group}/{version}.
+	// Use VersionDefinition.ResolvedPaths to include object routes.
 	Paths map[string]spec3.PathProps `json:"paths,omitempty,omitzero"`
 	// Additional schemas and responses referenced by the above paths
 	Components OpenAPIComponents `json:"components,omitzero"`

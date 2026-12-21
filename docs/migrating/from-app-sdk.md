@@ -516,7 +516,10 @@ err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObjec
 ## API definitions and legacy manifests
 
 Use `manifest.VersionDefinition` for each entry in `GroupDefinition.Versions`.
-Store routes in `manifest.VersionDefinition.OpenAPI`. Key `GroupDefinition.Kinds` by kind
+Store version routes in `manifest.VersionDefinition.OpenAPI` and object-relative
+routes in `manifest.VersionedKindDefinition.Routes`. Call
+`version.ResolvedPaths(group.Kinds)` to see both. A path declared on both the
+kind and the version fails validation. Key `GroupDefinition.Kinds` by kind
 name and `KindDefinition.Versions` by version. For example, the schema at
 `plugin.apis.<group>.kinds.Widget.versions.v1` in CUE becomes
 `group.Kinds["Widget"].Versions["v1"].Schema` in Go.

@@ -16,15 +16,11 @@ type KindDefinition struct {
 
 // KindDefinitionSpec carries the identity that comes from the enclosing manifest when inline.
 type KindDefinitionSpec struct {
-	Plugin               string `json:"plugin"`
-	Group                string `json:"group"`
-	Kind                 string `json:"kind"`
-	KindDefinitionFields `json:",inline"`
+	Plugin                       string `json:"plugin"`
+	Group                        string `json:"group"`
+	Kind                         string `json:"kind"`
+	PluginManifestKindDefinition `json:",inline"`
 }
-
-// KindDefinitionFields shares the inline definition's fields without its strict JSON decoder.
-// The decoder for an inline kind would reject the three identifying fields.
-type KindDefinitionFields PluginManifestKindDefinition
 
 // NewKindDefinition builds a discovery response for one kind without sharing data with m.
 func NewKindDefinition(m manifest.PluginManifest, group, kind string) (*KindDefinition, error) {
@@ -38,14 +34,17 @@ func NewKindDefinition(m manifest.PluginManifest, group, kind string) (*KindDefi
 		}
 		// Copy only the requested kind, including its schemas and hooks.
 		selected := manifest.GroupDefinition{Group: group, Kinds: map[string]manifest.KindDefinition{kind: def}}
-		wire, err := GroupDefinitionFromManifest(selected.DeepCopy())
+		wire, err := kindFromSDK(kind, selected.DeepCopy().Kinds[kind])
 		if err != nil {
 			return nil, err
 		}
 		return &KindDefinition{
 			APIVersion: GroupVersion.String(),
 			Kind:       "KindDefinition",
-			Spec:       KindDefinitionSpec{Plugin: m.ID, Group: group, Kind: kind, KindDefinitionFields: KindDefinitionFields(wire.Kinds[kind])},
+			Spec: KindDefinitionSpec{
+				Plugin: m.ID, Group: group, Kind: kind,
+				PluginManifestKindDefinition: wire,
+			},
 		}, nil
 	}
 	return nil, fmt.Errorf("plugin %q does not declare %s in group %q", m.ID, kind, group)

@@ -129,7 +129,7 @@ func TestGroupDefinition_Validate(t *testing.T) {
 		name: "kind routes conflicting with built-in subresources",
 		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{
 			"/status":       {},
-			"status":        {},
+			"status/bar":    {},
 			"/status/foo":   {},
 			"/SCALE":        {},
 			"/statusreport": {},
@@ -142,7 +142,7 @@ func TestGroupDefinition_Validate(t *testing.T) {
 			errors.New(`kind "Foo" version "v1": custom route "/SCALE" conflicts with the built-in "scale" subresource`),
 			errors.New(`kind "Foo" version "v1": custom route "/status" conflicts with the built-in "status" subresource`),
 			errors.New(`kind "Foo" version "v1": custom route "/status/foo" conflicts with the built-in "status" subresource`),
-			errors.New(`kind "Foo" version "v1": custom route "status" conflicts with the built-in "status" subresource`)),
+			errors.New(`kind "Foo" version "v1": custom route "status/bar" conflicts with the built-in "status" subresource`)),
 	}, {
 		name: "status and scale version routes are reserved",
 		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "foos", Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
@@ -372,4 +372,28 @@ func TestDuplicateKindResource(t *testing.T) {
 		"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Things", Resource: "things"}, "Other": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Others", Resource: "things"},
 	}, Versions: []VersionDefinition{{Name: "v1", Served: true}}}
 	require.ErrorContains(t, g.Validate(), "duplicate resource")
+}
+
+func TestResolvedPaths(t *testing.T) {
+	for _, cluster := range []bool{false, true} {
+		kind := KindDefinition{Resource: "widgets", Plural: "Widgets", Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{"/describe": {Get: &spec3.Operation{OperationId: "describe"}}}}}}
+		path := "/namespaces/{namespace}/widgets/{name}/describe"
+		if cluster {
+			kind.ClusterScoped = &ClusterScopedKind{}
+			path = "/widgets/{name}/describe"
+		}
+		group := GroupDefinition{Group: "test.ext.grafana.app", Kinds: map[string]KindDefinition{"Widget": kind}, Versions: []VersionDefinition{{Name: "v1", Served: true}, {Name: "v2", Served: true}}}
+		require.NoError(t, group.Validate())
+		paths, err := group.Versions[0].ResolvedPaths(group.Kinds)
+		require.NoError(t, err)
+		require.Equal(t, "describe", paths[path].Get.OperationId)
+		delete(paths, path)
+		require.Contains(t, kind.Versions["v1"].Routes, "/describe")
+		require.Empty(t, group.Versions[0].OpenAPI.Paths)
+		other, err := group.Versions[1].ResolvedPaths(group.Kinds)
+		require.NoError(t, err)
+		require.Empty(t, other)
+		group.Versions[0].OpenAPI.Paths = map[string]spec3.PathProps{path: {Post: &spec3.Operation{}}}
+		require.ErrorContains(t, group.Validate(), "conflicting route declarations for \""+path+"\"")
+	}
 }

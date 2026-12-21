@@ -13,11 +13,10 @@ import (
 )
 
 func TestMergeExternalRoutes(t *testing.T) {
-	get := &spec3.Operation{OperationId: "getFromCue"}
 	post := &spec3.Operation{OperationId: "createFromCue"}
 	externalGet := &spec3.Operation{OperationId: "getFromOpenAPI"}
 	target := codegen.ScopedRoutes{
-		Cluster: map[string]spec3.PathProps{"/query": {Get: get, Post: post}},
+		Cluster: map[string]spec3.PathProps{"/query": {Post: post}},
 		Schemas: map[string]spec.Schema{
 			"Result":  {SchemaProps: spec.SchemaProps{Type: []string{"string"}}},
 			"CueOnly": {SchemaProps: spec.SchemaProps{Type: []string{"boolean"}}},
@@ -34,14 +33,13 @@ func TestMergeExternalRoutes(t *testing.T) {
 	assert.Equal(t, "createFromCue", target.Cluster["/query"].Post.OperationId)
 	assert.Equal(t, spec.StringOrArray{"integer"}, target.Schemas["Result"].Type)
 	assert.Contains(t, target.Schemas, "CueOnly")
-	assert.Equal(t, "getFromCue", get.OperationId)
+	require.ErrorContains(t, mergeExternalRoutes(&target, external), "conflicting route declarations for GET /query")
 	assert.Nil(t, external.Cluster["/query"].Post)
 }
 
 func TestMergeExternalVersionSubresources(t *testing.T) {
 	for _, scope := range []string{"Namespaced", "Cluster"} {
 		t.Run(scope, func(t *testing.T) {
-			cueGet := &spec3.Operation{OperationId: "getCueDetails"}
 			cuePost := &spec3.Operation{OperationId: "createCueDetails"}
 			importedGet := &spec3.Operation{OperationId: "getExternalDetails"}
 			version := sdkmanifest.VersionDefinition{Name: "v1"}
@@ -50,7 +48,7 @@ func TestMergeExternalVersionSubresources(t *testing.T) {
 				cluster = &sdkmanifest.ClusterScopedKind{}
 			}
 			defs := map[string]sdkmanifest.KindDefinition{"Foo": {Resource: "foos", ClusterScoped: cluster, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {
-				Routes: map[string]spec3.PathProps{"/details": {Get: cueGet, Post: cuePost}},
+				Routes: map[string]spec3.PathProps{"/details": {Post: cuePost}},
 			}}}}
 			source := codegen.ScopedRoutes{
 				Cluster:    map[string]spec3.PathProps{"/foos/{name}/details": {Get: importedGet}},
@@ -118,6 +116,9 @@ func TestMergeExternalVersionSharedKindSchemas(t *testing.T) {
 			}
 			// Repeated generation must also accept an existing schema stored as a struct.
 			for range 2 {
+				entry := defs["Widget"].Versions["v1"]
+				entry.Routes = nil
+				defs["Widget"].Versions["v1"] = entry
 				target := codegen.ScopedRoutes{}
 				require.NoError(t, mergeExternalVersionRoutes(&version, defs, &target, source))
 				assert.Contains(t, defs["Widget"].Versions["v1"].Schema.AsOpenAPI3SchemasMap(), "New")

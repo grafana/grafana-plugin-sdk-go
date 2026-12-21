@@ -1,10 +1,13 @@
 package plugin
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 )
 
 const mixedKindRoutes = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":true,"apis":[{"group":"sample-app","versions":[{"name":"v1","served":true,"openapi":{"paths":{"/hello":{"get":{"operationId":"hello"}}}}}],"kinds":{` + settingsKindJSON + `,"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{"schemas":{},"routes":{"/preview":{"get":{"operationId":"preview"}}}}}}}}]}}`
@@ -18,24 +21,30 @@ func TestNativeKindAndVersionRoutes(t *testing.T) {
 		m, err := ReadPluginManifest(strings.NewReader(mixedKindRoutes), opts...)
 		require.NoError(t, err)
 		paths := m.APIs[0].Versions[0].OpenAPI.Paths
-		require.Len(t, paths, 2)
+		require.Len(t, paths, 1)
 		require.Equal(t, "hello", paths["/hello"].Get.OperationId)
-		require.Equal(t, "preview", paths["/namespaces/{namespace}/widgets/{name}/preview"].Get.OperationId)
+		require.Equal(t, "preview", m.APIs[0].Kinds["Widget"].Versions["v1"].Routes["/preview"].Get.OperationId)
+		response, err := v1alpha1.NewKindDefinition(m, "sample-app", "Widget")
+		require.NoError(t, err)
+		require.Contains(t, response.Spec.Versions["v1"].Routes, "/preview")
+		var out bytes.Buffer
+		require.NoError(t, WritePluginManifest(m, &out))
+		require.NotContains(t, out.String(), "/widgets/{name}/preview")
+		require.Contains(t, out.String(), `"/preview"`)
 	}
 }
 
-func TestNativeExplicitPathOverridesKindRoute(t *testing.T) {
-	raw := strings.Replace(mixedKindRoutes, `"/hello"`, `"/namespaces/{namespace}/widgets/{name}/preview"`, 1)
+func TestConflictingRouteOwners(t *testing.T) {
 	for _, partial := range []bool{false, true} {
 		var opts []ManifestLoadOption
 		if partial {
 			opts = append(opts, WithPartialRoutes(func(p ManifestRouteProblem) { t.Errorf("unexpected omission: %v", p) }))
 		}
-		m, err := ReadPluginManifest(strings.NewReader(raw), opts...)
-		require.NoError(t, err)
-		paths := m.APIs[0].Versions[0].OpenAPI.Paths
-		require.Len(t, paths, 1)
-		require.Equal(t, "hello", paths["/namespaces/{namespace}/widgets/{name}/preview"].Get.OperationId)
+		for _, path := range []string{"/namespaces/{namespace}/widgets/{name}/preview", "namespaces/{namespace}/widgets/{name}/preview"} {
+			raw := strings.Replace(mixedKindRoutes, "/hello", path, 1)
+			_, err := ReadPluginManifest(strings.NewReader(raw), opts...)
+			require.ErrorContains(t, err, "conflicting route declarations")
+		}
 	}
 }
 
@@ -85,12 +94,19 @@ func TestPartialRolesAuthzTarget(t *testing.T) {
 	}
 }
 
-func TestPartialExplicitPathDoesNotFallBackToKindRoute(t *testing.T) {
+func TestPartialMalformedRouteCannotHideConflict(t *testing.T) {
 	raw := strings.Replace(mixedKindRoutes, `"/hello"`, `"/namespaces/{namespace}/widgets/{name}/preview"`, 1)
 	raw = strings.Replace(raw, `"get":{"operationId":"hello"}`, `"get":123`, 1)
-	var problems []ManifestRouteProblem
-	m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
+	_, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(ManifestRouteProblem) { t.Error("structural conflict cannot be skipped") }))
+	require.ErrorContains(t, err, "conflicting route declarations")
+}
+
+func TestPartialKindMethodsStayOnKind(t *testing.T) {
+	raw := strings.Replace(mixedKindRoutes, `"get":{"operationId":"preview"}`, `"get":{"operationId":"preview"},"post":{"x-grafana-declared-authz-verb":"bogus"}`, 1)
+	m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(problem ManifestRouteProblem) { require.Equal(t, "POST", problem.Method) }))
 	require.NoError(t, err)
-	require.NotEmpty(t, problems)
-	require.Empty(t, m.APIs[0].Versions[0].OpenAPI.Paths)
+	props := m.APIs[0].Kinds["Widget"].Versions["v1"].Routes["/preview"]
+	require.NotNil(t, props.Get)
+	require.Nil(t, props.Post)
+	require.Len(t, m.APIs[0].Versions[0].OpenAPI.Paths, 1)
 }

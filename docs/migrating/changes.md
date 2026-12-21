@@ -36,7 +36,10 @@ on `v3.0.0-alpha.4`, the changes up to `v3.0.0-alpha.5` are on
 
 | Before | Now | Commit |
 | --- | --- | --- |
-| `apis/app/kinddefinition/v1alpha1` | Import `apis/app/v1alpha1` and use `NewKindDefinition`, `KindDefinitionSpec` and `KindDefinitionFields` in place of `New`, `Spec` and `Fields`. | `98cd0f02` |
+| `templates.ManifestGoFileMetadata.OpenAPIVersions` | Remove the field. Generated Go uses the same JSON encoding for all kind routes. | `c1e2eee9` |
+| Kind routes copied into `VersionDefinition.OpenAPI.Paths` | Regenerate Go manifests and `plugin.api.json` together. Keep object routes only on `VersionedKindDefinition.Routes`. Use `version.ResolvedPaths(group.Kinds)` for the combined paths. Duplicate owners and duplicate imported operations fail validation. | `e562b2d7` |
+| `apis/app/v1alpha1` custom JSON decoders and `KindDefinitionFields` | Use `plugin.ReadPluginManifest` for strict validation. Direct JSON decoding now follows the caller’s options. Use `json.RejectUnknownMembers(true)` for individual types. Discovery embeds `PluginManifestKindDefinition` directly. | `eda6c127` |
+| `apis/app/kinddefinition/v1alpha1` | Import `apis/app/v1alpha1` and use `NewKindDefinition`, `KindDefinitionSpec` and `PluginManifestKindDefinition` in place of `New`, `Spec` and `Fields`. | `98cd0f02` |
 | `apis/app/pluginmanifest/v1alpha1` | Move to `apis/app/v1alpha1`. Generated names include the kind prefix, such as `PluginManifestSpec` and `PluginManifestGroupDefinition`. | `cdaf3df5` |
 | `manifest.AdditionalPrinterColumn` and `VersionedKindDefinition.AdditionalPrinterColumns` | Remove printer columns from manifests and kind definitions. | `cdaf3df5` |
 | `codegen.Generator` and parser wrappers | Use `cuekind.Parser.ParsePlugin` or `ParseTypes` and pass the returned groups to the generator’s `Generate` method. | `45af6dd2` |

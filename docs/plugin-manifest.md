@@ -23,7 +23,7 @@
           "Widget": {
             "resource": "widgets",
             "plural": "Widgets",
-            "versions": {"v1": {}}
+            "versions": {"v1": {"schemas": {"Widget": {"type": "object"}}}}
           }
         }
       }
@@ -31,6 +31,10 @@
   }
 }
 ```
+
+Use `plugin.ReadPluginManifest` or `plugin.LoadPluginManifest` to validate a document.
+Both reject unknown manifest fields, including when partial route loading is enabled.
+Each kind version requires a `schemas` object. Use `{}` when generating without schemas.
 
 The plugin ID is required: a lowercase DNS-style name of at most 253 characters,
 ending in `-app` or `-datasource`. Title, description, and plugin release version are optional.
@@ -44,7 +48,7 @@ background tasks, without a gRPC server. With no tasks, the process completes.
 "runnable": [{"target": "sync", "description": "Synchronize remote data."}]
 ```
 
-These become `Manifest.Runnables` (`[]app.Runnable`). Each target must
+These become `Manifest.Runnables` (`[]manifest.Runnable`). Each target must
 match exactly one `RunOpts.Runnables` implementation's `Runnable.Target()`, and every
 implementation must be declared. Names must be 1–15 lowercase letters, digits or
 hyphens, starting and ending with a letter or digit. `all` and `none` are reserved.
@@ -223,9 +227,28 @@ become API-group kind permissions or SDK readiness checks. The legacy AppManifes
 schema remains separate from the native GroupDefinition schema. Other legacy UI metadata and role definitions are not converted.
 
 
-CUE accepts `routes.namespaced` and `routes.cluster`. Generation writes version routes
-to `OpenAPI.Paths`. Native JSON rejects version-level `routes`. Kind routes merge
-into OpenAPI, where an explicit path takes precedence.
+## Route ownership
+
+Declare an operation on one object under its kind version. For example, a Widget
+can expose a `GET` operation at `/describe`.
+
+```cue
+plugin: apis: "testapp-app": kinds: Widget: versions: v1: routes: "/describe": GET: {
+    operationId: "describeWidget"
+    response: description: string
+}
+```
+
+The JSON manifest and discovery response keep `/describe` in the Widget version’s
+`routes` map. The router expands that path to
+`/namespaces/{namespace}/widgets/{name}/describe` for a namespaced Widget or
+`/widgets/{name}/describe` for a cluster-scoped Widget.
+
+Declare independent endpoints under `versions.v1.routes.namespaced` or
+`versions.v1.routes.cluster` in CUE. Generation writes those endpoints to
+`versions[].openapi.paths` in JSON. Use `version.ResolvedPaths(group.Kinds)`
+to get a combined map in Go. The returned map shares the original operations.
+`routes.Parse` and OpenAPI export resolve the paths automatically.
 
 The AppManifest importer translates version and kind routes. If OpenAPI paths
 already exist, the importer discards the old routes and their schemas. Otherwise
@@ -402,8 +425,7 @@ v1alpha1: exampleV1alpha1 & {importOpenAPIFile: "v0alpha1.openapi.json"}
 ```
 
 Use CUE's `&` and a quoted filename, relative to the CUE package directory.
-JSON and YAML are supported. Imported operations override matching CUE operations;
-other operations are retained. Imported schemas are included in the manifest,
+JSON and YAML are supported. An import can add a new method to a path. Declaring the same method twice fails generation. Imported schemas are included in the manifest,
 without generating extra Go or TypeScript types. Missing or malformed files fail generation.
 
 Set `preferredVersion` on each group that needs an explicit choice. The
@@ -655,10 +677,9 @@ Every app plugin, whose ID ends in `-app`, declares `Settings` with resource
 `app` in the API group named by its ID. Validation rejects an app manifest
 without it. Datasource plugins do not need it.
 
-Native loading combines kind-level routes and version OpenAPI paths. An explicit
-OpenAPI path overrides a kind declaration of the same path; unrelated kind routes
-remain. In partial mode, an invalid override is omitted without falling back to
-the kind declaration.
+A resolved path must have one owner. Declaring the same path on both a kind
+and its API version fails validation, even if the methods differ or partial
+loading is enabled.
 
 Partial loading also reports and omits role grants whose declared subresources
 were lost when invalid routes were removed. A grant remains if another version

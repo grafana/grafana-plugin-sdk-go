@@ -47,7 +47,7 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, raw []
 			if uniqueAPIs {
 				suffix = templates.ManifestNameSuffix(api.Group)
 			}
-			fmt.Fprintf(&source, "localPluginAPI(appManifestData%s.DeepCopy()),\n", suffix)
+			fmt.Fprintf(&source, "appManifestData%s.DeepCopy(),\n", suffix)
 		}
 		source.WriteString("},\n")
 	}
@@ -59,21 +59,7 @@ func generatePluginManifestGo(parser *cuekind.Parser, cfg *config.Config, raw []
 		source.WriteString("},\n")
 	}
 	writePluginPolicy(&source, manifest.Access, manifest.Roles)
-	source.WriteString(`}
-}
-
-// localPluginAPI receives an independent copy. Its OpenAPI already includes all
-// generated routes, so discard the legacy copies just as the manifest loader does.
-func localPluginAPI(data manifest.GroupDefinition) manifest.GroupDefinition {
-	for _, def := range data.Kinds {
-		for version, kind := range def.Versions {
-			kind.Routes = nil
-			def.Versions[version] = kind
-		}
-	}
-	return data
-}
-`)
+	source.WriteString("}\n}\n")
 	configType.writeTo(&source)
 	if configType.fields.Len() > 0 {
 		fmt.Fprintf(&source, "\n// ConfigPluginID selects this plugin's settings in a shared INI file.\nfunc (Config) ConfigPluginID() string { return %q }\n", manifest.ID)

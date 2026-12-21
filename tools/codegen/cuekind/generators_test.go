@@ -40,6 +40,23 @@ func roundTripGroup(input *codegen.GroupDefinition, includeSchemas bool) (sdkman
 	return decoded.ToGroupDefinition()
 }
 
+func TestConflictingKindAndVersionRoutes(t *testing.T) {
+	source := `plugin: {
+		id: "example-datasource"
+		server: true
+		apis: "example.ext.grafana.app": {
+			kinds: Widget: versions: v1: {
+				schema: spec: title: string
+				routes: "/describe": GET: operationId: "describeWidget"
+			}
+			versions: v1: routes: namespaced: "/widgets/{name}/describe": POST: operationId: "otherDescription"
+		}
+	}`
+	_, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
+	require.ErrorContains(t, err, "conflicting route declarations")
+	require.ErrorContains(t, err, "/namespaces/{namespace}/widgets/{name}/describe")
+}
+
 func TestPluginManifest_IntegrationOpenAPI(t *testing.T) {
 	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
@@ -72,12 +89,13 @@ func TestPluginManifest_IntegrationOpenAPI(t *testing.T) {
 	require.Contains(t, data.Kinds, "Foo")
 	assert.Contains(t, foo.Routes, "/sub-kind-from-cue")
 	require.NotNil(t, version.OpenAPI.Paths)
-	// The output openapi section is the union of all custom route sources,
-	// not just the inline openapi block in integration.cue. All paths here
-	// are relative to the version root, including namespace and kind prefixes.
-	require.Len(t, version.OpenAPI.Paths, 6)
+	require.Len(t, version.OpenAPI.Paths, 5)
+	require.NotContains(t, version.OpenAPI.Paths, "/namespaces/{namespace}/foos/{name}/sub-kind-from-cue")
+	resolved, err := version.ResolvedPaths(data.Kinds)
+	require.NoError(t, err)
+	require.Len(t, resolved, 6)
 	for _, path := range []string{
-		// Legacy version-level CUE routes.
+		// Version-level CUE routes.
 		"/bar-from-routes-cluster-cue",
 		"/namespaces/{namespace}/foo-from-routes-namespaced-cue",
 		// Kind-level CUE subresource route.
@@ -88,7 +106,7 @@ func TestPluginManifest_IntegrationOpenAPI(t *testing.T) {
 		// Inline OpenAPI in integration.cue.
 		"/foo-from-inline-openapi-cue",
 	} {
-		assert.Contains(t, version.OpenAPI.Paths, path)
+		assert.Contains(t, resolved, path)
 	}
 	assert.Equal(t, "getFooFromCue", version.OpenAPI.Paths["/foo-from-inline-openapi-cue"].Get.OperationId)
 	require.False(t, version.OpenAPI.Components.IsZero())
@@ -115,11 +133,6 @@ func TestPluginManifest_IntegrationOpenAPI(t *testing.T) {
 		}
 	}
 	checkRefs(document)
-	details := version.OpenAPI.Paths["/namespaces/{namespace}/foos/{name}/sub-kind-from-cue"]
-	require.Len(t, details.Parameters, 2)
-	assert.Equal(t, "namespace", details.Parameters[0].Name)
-	assert.Equal(t, "name", details.Parameters[1].Name)
-
 	assert.Empty(t, cluster.Get.Parameters)
 	for _, check := range []struct {
 		parameters []*spec3.Parameter
