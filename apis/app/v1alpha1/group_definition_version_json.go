@@ -6,7 +6,7 @@ import (
 )
 
 // UnmarshalJSONFrom rejects kind declarations under the group version.
-func (v *VersionDefinition) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	type plain VersionDefinition
+func (v *PluginManifestVersionDefinition) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type plain PluginManifestVersionDefinition
 	return json.UnmarshalDecode(dec, (*plain)(v), json.RejectUnknownMembers(true))
 }

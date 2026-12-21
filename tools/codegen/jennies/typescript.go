@@ -21,7 +21,7 @@ type TypeScriptResourceTypes struct {
 
 func (*TypeScriptResourceTypes) JennyName() string { return "TypeScriptResourceTypes" }
 
-func (t *TypeScriptResourceTypes) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
+func (t *TypeScriptResourceTypes) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	if t.GenerateOnlyCurrent {
 		for _, kind := range codegen.PreferredVersionKinds(appManifest) {
@@ -48,7 +48,7 @@ func (t *TypeScriptResourceTypes) Generate(appManifest codegen.GroupDefinition) 
 				return nil, err
 			}
 			files = append(files, codejen.File{
-				RelativePath: fmt.Sprintf("%s/%s/%s_object_gen.ts", kind.MachineName, version.Name(), kind.MachineName),
+				RelativePath: fmt.Sprintf("%s/%s/%s_object_gen.ts", kind.MachineName, version.Name, kind.MachineName),
 				Data:         b,
 				From:         []codejen.NamedJenny{t},
 			})
@@ -111,13 +111,13 @@ type TypeScriptTypes struct {
 	NamingDepth int
 }
 
-var _ codejen.OneToMany[codegen.GroupDefinition] = &TypeScriptTypes{}
+var _ codejen.OneToMany[*codegen.GroupDefinition] = &TypeScriptTypes{}
 
 func (TypeScriptTypes) JennyName() string {
 	return "TypeScriptTypes"
 }
 
-func (j TypeScriptTypes) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
+func (j TypeScriptTypes) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	if j.GenerateOnlyCurrent {
 		for version, kind := range codegen.PreferredVersionKinds(appManifest) {
@@ -125,7 +125,7 @@ func (j TypeScriptTypes) Generate(appManifest codegen.GroupDefinition) (codejen.
 				return nil, nil
 			}
 
-			generated, err := j.generateFiles(version.Name(), &kind, kind.Kind, "", strings.ToLower(kind.MachineName)+"_")
+			generated, err := j.generateFiles(version.Name, &kind, kind.Kind, "", strings.ToLower(kind.MachineName)+"_")
 			if err != nil {
 				return nil, err
 			}
@@ -137,7 +137,7 @@ func (j TypeScriptTypes) Generate(appManifest codegen.GroupDefinition) (codejen.
 				continue
 			}
 
-			generated, err := j.generateFiles(version.Name(), &kind, kind.Kind, fmt.Sprintf("%s/%s", kind.MachineName, version.Name()), "")
+			generated, err := j.generateFiles(version.Name, &kind, kind.Kind, fmt.Sprintf("%s/%s", kind.MachineName, version.Name), "")
 			if err != nil {
 				return nil, err
 			}

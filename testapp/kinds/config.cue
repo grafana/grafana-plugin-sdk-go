@@ -9,5 +9,4 @@ config: {
 	definitions: {
 		pluginManifestPath: "testapp/pkg/plugin.api.json"
 	}
-	kinds: grouping: "group"
 }

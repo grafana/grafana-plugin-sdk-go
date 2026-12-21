@@ -2,7 +2,6 @@
 
 package v1alpha1
 
-// +k8s:openapi-gen=true
 type EchoBody struct {
 	Message string `json:"message"`
 	Length  int64  `json:"length"`

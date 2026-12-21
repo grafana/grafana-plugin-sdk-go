@@ -24,21 +24,18 @@ func TestGeneratedGoHasNoUnknownQualifiers(t *testing.T) {
 	require.NoError(t, err)
 	for _, manifest := range []string{"testPlugin", "customPlugin"} {
 		kinds := extensionFixture(t, p, manifest)
-		for _, groupKinds := range []bool{true, false} {
-			files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
-				Package: "manifestdata", IncludeSchemas: true, ProjectRepo: "codegen-tests",
-				GoGenPath: "pkg/generated", ManifestGoFilePath: "manifestdata", GroupKinds: groupKinds,
-				SkipImportsProcess: true,
-			}).Generate(kinds...)
-			require.NoError(t, err)
-			for _, f := range files {
-				if !strings.HasSuffix(f.RelativePath, ".go") {
-					continue
-				}
-				for _, name := range unknownQualifiers(t, f.Data) {
-					t.Errorf("%s (%s): %s.X refers to a name declared in another file; goimports will search the module cache for a package %q",
-						f.RelativePath, manifest, name, name)
-				}
+		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
+			Package: "manifestdata", IncludeSchemas: true, ProjectRepo: "codegen-tests",
+			GoGenPath: "pkg/generated", ManifestGoFilePath: "manifestdata", SkipImportsProcess: true,
+		}).Generate(kinds...)
+		require.NoError(t, err)
+		for _, f := range files {
+			if !strings.HasSuffix(f.RelativePath, ".go") {
+				continue
+			}
+			for _, name := range unknownQualifiers(t, f.Data) {
+				t.Errorf("%s (%s): %s.X refers to a name declared in another file; goimports will search the module cache for a package %q",
+					f.RelativePath, manifest, name, name)
 			}
 		}
 	}

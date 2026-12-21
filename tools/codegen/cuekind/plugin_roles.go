@@ -9,12 +9,12 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 func resolvePluginRoles(document cue.Value, groups []manifest.GroupDefinition) (jsontext.Value, error) {
-	var wire pluginv1alpha1.Roles
+	var wire pluginv1alpha1.PluginManifestRoles
 	source := document.LookupPath(cue.MakePath(cue.Str("roles")))
 	if source.Exists() {
 		raw, err := source.MarshalJSON()

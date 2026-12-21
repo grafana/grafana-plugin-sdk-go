@@ -13,60 +13,31 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
-// ResourceGenerator returns a collection of jennies which generate backend resource code from kinds.
-// The `versioned` parameter governs whether to generate all versions where codegen.backend == true,
-// or just generate code for the current version.
-// If `groupKinds` is true, kinds within the same group will exist in the same package.
-// When combined with `versioned`, each version package will contain all kinds in the group
-// which have a schema for that version.
-func ResourceGenerator(projectRepo, generatedAPIPath string, groupKinds bool) *codejen.JennyList[codegen.GroupDefinition] {
+func modelNamer(repo, genPath string) func(jennies.OpenAPINamerInfo) string {
+	return func(info jennies.OpenAPINamerInfo) string {
+		return ToOpenAPIName(filepath.Join(repo, genPath, jennies.GetGeneratedGoTypePath(info.ShortGroup, info.Version), info.TypeName))
+	}
+}
+
+// ResourceGenerator generates Go resource types for each group and version.
+func ResourceGenerator(projectRepo, generatedAPIPath string) *codejen.JennyList[*codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
+	namer := modelNamer(projectRepo, generatedAPIPath)
 	g.Append(
-		&jennies.GoTypes{
-			Depth:                1,
-			AddKubernetesCodegen: true,
-			GroupByKind:          !groupKinds,
-			AnyAsInterface:       true,                 // This is for compatibility with kube openAPI generator, which has issues with map[string]any
-			ExcludeFields:        []string{"metadata"}, // We don't want an object generated for the metadata, as we use the k8s metadata objects
-			OpenAPINamer: func(info jennies.OpenAPINamerInfo) string {
-				path := filepath.Join(projectRepo, generatedAPIPath, jennies.GetGeneratedGoTypePath(!groupKinds, info.ShortGroup, info.Version, strings.ToLower(info.Kind)), info.TypeName)
-				return ToOpenAPIName(path)
-			},
-		},
-		&jennies.ResourceObjectGenerator{
-			SubresourceTypesArePrefixed: groupKinds,
-			GroupByKind:                 !groupKinds,
-			OpenAPINamer: func(info jennies.OpenAPINamerInfo) string {
-				path := filepath.Join(projectRepo, generatedAPIPath, jennies.GetGeneratedGoTypePath(!groupKinds, info.ShortGroup, info.Version, strings.ToLower(info.Kind)), info.TypeName)
-				return ToOpenAPIName(path)
-			},
-		},
-		&jennies.SchemaGenerator{
-			GroupByKind: !groupKinds,
-		},
-		&jennies.Constants{
-			GroupByKind: !groupKinds,
-		},
+		&jennies.GoTypes{Depth: 1, AnyAsInterface: true, ExcludeFields: []string{"metadata"}, OpenAPINamer: namer},
+		&jennies.ResourceObjectGenerator{OpenAPINamer: namer},
+		&jennies.SchemaGenerator{},
+		&jennies.Constants{},
 	)
 	return g
 }
 
 // TypeScriptResourceGenerator returns a Generator which generates TypeScript resource code.
-func TypeScriptResourceGenerator() *codejen.JennyList[codegen.GroupDefinition] {
+func TypeScriptResourceGenerator() *codejen.JennyList[*codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	g.Append(&jennies.TypeScriptTypes{
 		Depth: 1,
 	}, &jennies.TypeScriptResourceTypes{})
-	return g
-}
-
-func PostResourceGenerationGenerator(projectRepo, goGenPath string, groupKinds bool) *codejen.JennyList[codegen.GroupDefinition] {
-	g := codejen.JennyListWithNamer[codegen.GroupDefinition](namerFuncManifest)
-	g.Append(&jennies.OpenAPI{
-		GoModName:   projectRepo,
-		GoGenPath:   goGenPath,
-		GroupByKind: !groupKinds,
-	})
 	return g
 }
 
@@ -79,40 +50,28 @@ type ManifestGoGeneratorConfig struct {
 	ProjectRepo        string
 	GoGenPath          string
 	ManifestGoFilePath string
-	GroupKinds         bool
+
 	// SkipImportsProcess skips the imports.Process calls in the generated code.
 	// This is useful in tests where import resolution is unnecessary and slow.
 	SkipImportsProcess bool
 }
 
-func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[codegen.GroupDefinition] {
+func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[*codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
-	g.Append(&jennies.ManifestGoGenerator{
-		UniqueNames:        cfg.UniqueNames,
-		Package:            cfg.Package,
-		IncludeSchemas:     cfg.IncludeSchemas,
-		ProjectRepo:        cfg.ProjectRepo,
-		CodegenPath:        cfg.GoGenPath,
-		GroupByKind:        !cfg.GroupKinds,
-		DestinationPath:    cfg.ManifestGoFilePath,
-		SkipImportsProcess: cfg.SkipImportsProcess,
-	},
-		&jennies.CustomRouteGoTypesJenny{
-			AddKubernetesCodegen: true,
-			GroupByKind:          !cfg.GroupKinds,
-			AnyAsInterface:       true, // This is for compatibility with kube openAPI generator, which has issues with map[string]any
-			SkipImportsProcess:   cfg.SkipImportsProcess,
-			OpenAPINamer: func(info jennies.OpenAPINamerInfo) string {
-				path := filepath.Join(cfg.ProjectRepo, cfg.GoGenPath, jennies.GetGeneratedGoTypePath(!cfg.GroupKinds, info.ShortGroup, info.Version, strings.ToLower(info.Kind)), info.TypeName)
-				return ToOpenAPIName(path)
-			},
-		},
-		&jennies.ClientJenny{
-			GroupByKind:        !cfg.GroupKinds,
+	g.Append(
+		&jennies.ManifestGoGenerator{
+			UniqueNames:        cfg.UniqueNames,
+			Package:            cfg.Package,
+			IncludeSchemas:     cfg.IncludeSchemas,
+			DestinationPath:    cfg.ManifestGoFilePath,
 			SkipImportsProcess: cfg.SkipImportsProcess,
-			ProjectRepo:        cfg.ProjectRepo,
-			GoGenPath:          cfg.GoGenPath,
-		})
+		},
+		&jennies.CustomRouteGoTypesJenny{
+			AnyAsInterface:     true,
+			SkipImportsProcess: cfg.SkipImportsProcess,
+			OpenAPINamer:       modelNamer(cfg.ProjectRepo, cfg.GoGenPath),
+		},
+		&jennies.ClientJenny{SkipImportsProcess: cfg.SkipImportsProcess})
 	return g
 }
 
@@ -136,11 +95,11 @@ func reverseParts(dotSeparatedName string) string {
 	return strings.Join(parts, ".")
 }
 
-func namerFuncManifest(m codegen.GroupDefinition) string {
+func namerFuncManifest(m *codegen.GroupDefinition) string {
 	if m == nil {
 		return "nil"
 	}
-	return m.Name()
+	return m.FullGroup
 }
 
 var jsonEncoder = func(v any) ([]byte, error) {

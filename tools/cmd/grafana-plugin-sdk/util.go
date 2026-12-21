@@ -9,8 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-
-	"github.com/spf13/cobra"
 )
 
 const mkDirPerms = 0o755
@@ -76,44 +74,4 @@ func getGoModule(goModPath string) (string, error) {
 	}
 
 	return "", errors.New("unable to locate module in go.mod file")
-}
-
-const flagErrorMsgTemplate = "CLI flags have been replaced by CUE defined config values:\n%s\nFollow this migration guide https://github.com/grafana/grafana-app-sdk/blob/main/docs/migrations/v0.52.md to migrate your usage of CLI flags to the new CUE config values"
-
-func errorOnDeprecatedFlags(_ *cobra.Command, err error) error {
-	removedFlags := make([]string, 0)
-
-	removedFlagConfigCueKeyByName := map[string]string{
-		"--manifest":            "manifestSelectors",
-		"--genoperatorstate":    "plugin.apis.<group>.kinds.<Kind>.operatorState",
-		"--gogenpath":           "codegen.goGenPath",
-		"-g":                    "codegen.goGenPath",
-		"--tsgenpath":           "codegen.tsGenPath",
-		"-t":                    "codegen.tsGenPath",
-		"--defpath":             "definitions.path",
-		"--grouping":            "kinds.grouping",
-		"--postprocess":         "codegen.enableK8sPostProcessing",
-		"--noschemasinmanifest": "definitions.manifestSchemas",
-		"--gomodule":            "codegen.goModule",
-		"--gomodgenpath":        "codegen.goModGenPath",
-		"--useoldmanifestkinds": "REMOVED",
-	}
-
-	for _, arg := range os.Args[1:] {
-		if arg == "--" {
-			break
-		}
-		if idx := strings.Index(arg, "="); idx >= 0 {
-			arg = arg[:idx]
-		}
-		if configKey, ok := removedFlagConfigCueKeyByName[arg]; ok {
-			removedFlags = append(removedFlags, fmt.Sprintf(" %s -> %s", arg, configKey))
-		}
-	}
-
-	if len(removedFlags) == 0 {
-		return err
-	}
-
-	return fmt.Errorf(flagErrorMsgTemplate, strings.Join(removedFlags, "\n"))
 }

@@ -2,7 +2,6 @@
 
 package v3
 
-// +k8s:openapi-gen=true
 type CreateReconcileRequestResponse struct {
 	Status CreateReconcileRequestResponseStatus `json:"status"`
 	// A comment containing "quotes" should not break anything
@@ -19,7 +18,6 @@ func (CreateReconcileRequestResponse) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v3.CreateReconcileRequestResponse"
 }
 
-// +k8s:openapi-gen=true
 type CreateReconcileRequestResponseStatus string
 
 const (

@@ -104,8 +104,8 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			// External operations never become inputs to the type generators.
-			assert.Equal(t, "getCueQuery", manifest.Versions()[0].Routes().Cluster["/query"]["GET"].OperationID)
-			assert.Empty(t, manifest.Versions()[0].Routes().Namespaced)
+			assert.Equal(t, "getCueQuery", manifest.Versions["v1"].Routes.Cluster["/query"]["GET"].OperationID)
+			assert.Empty(t, manifest.Versions["v1"].Routes.Namespaced)
 			delete(files, "openapi.v1."+encoding)
 			baseCue, err := LoadCue(files)
 			require.NoError(t, err)
@@ -114,8 +114,8 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			baseManifest, err := baseParser.ParseManifest("manifest")
 			require.NoError(t, err)
 			// Compare actual generated files, not just the parser's CUE view.
-			for _, generator := range []*codejen.JennyList[codegen.GroupDefinition]{
-				ResourceGenerator("example.com/test", "generated", true),
+			for _, generator := range []*codejen.JennyList[*codegen.GroupDefinition]{
+				ResourceGenerator("example.com/test", "generated"),
 				TypeScriptResourceGenerator(),
 			} {
 				baseline, err := generator.Generate(baseManifest)
@@ -140,7 +140,7 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 				assertExternalRoutes(t, data.Versions[0].OpenAPI)
 				assert.Empty(t, data.Versions[1].OpenAPI)
 			}
-			goGenerator := &jennies.ManifestGoGenerator{Package: "manifestdata", ProjectRepo: "example.com/test", CodegenPath: "generated", IncludeSchemas: true, SkipImportsProcess: true}
+			goGenerator := &jennies.ManifestGoGenerator{Package: "manifestdata", IncludeSchemas: true, SkipImportsProcess: true}
 			generated, err := goGenerator.Generate(manifest)
 			require.NoError(t, err)
 			goSource := string(generated[0].Data)
@@ -175,7 +175,7 @@ func TestExternalOpenAPIVersions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "A message", data.Versions[0].OpenAPI.Components.Schemas["Result"].Properties["message"].Description)
 	assert.Equal(t, "A v2 message", data.Versions[1].OpenAPI.Components.Schemas["Result"].Properties["message"].Description)
-	goGenerator := &jennies.ManifestGoGenerator{Package: "manifestdata", ProjectRepo: "example.com/test", CodegenPath: "generated", SkipImportsProcess: true}
+	goGenerator := &jennies.ManifestGoGenerator{Package: "manifestdata", SkipImportsProcess: true}
 	goFiles, err := goGenerator.Generate(manifest)
 	require.NoError(t, err)
 	// v2 contains only imported routes, so it has no generated Go package.

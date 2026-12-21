@@ -8,7 +8,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// +k8s:openapi-gen=true
 type CreateFoobarResponse struct {
 	metav1.TypeMeta  `json:",inline"`
 	CreateFoobarBody `json:",inline"`

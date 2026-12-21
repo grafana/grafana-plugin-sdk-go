@@ -38,10 +38,7 @@ const (
 type ManifestGoGenerator struct {
 	UniqueNames        bool
 	Package            string
-	ProjectRepo        string
-	CodegenPath        string
 	DestinationPath    string
-	GroupByKind        bool
 	IncludeSchemas     bool
 	SkipImportsProcess bool
 }
@@ -50,7 +47,7 @@ func (*ManifestGoGenerator) JennyName() string {
 	return "ManifestGoGenerator"
 }
 
-func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
+func (g *ManifestGoGenerator) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
 	manifestData, err := BuildGroupDefinition(appManifest, g.IncludeSchemas)
 	if err != nil {
 		return nil, err
@@ -61,9 +58,9 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 	}
 
 	openAPIVersions := make(map[string]bool)
-	for _, version := range appManifest.Versions() {
-		routes := externalRoutes(version)
-		openAPIVersions[version.Name()] = len(routes.Cluster)+len(routes.Namespaced)+len(routes.Schemas) > 0
+	for _, version := range appManifest.Versions {
+		routes := version.ImportedRoutes
+		openAPIVersions[version.Name] = len(routes.Cluster)+len(routes.Namespaced)+len(routes.Schemas) > 0
 	}
 	buf := bytes.Buffer{}
 	suffix := ""
@@ -94,7 +91,7 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 		}
 	}
 
-	fileGroup := appManifest.Properties().Group
+	fileGroup := appManifest.Group
 	if g.UniqueNames {
 		fileGroup = manifestData.Group
 	}
@@ -111,22 +108,22 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 // BuildGroupDefinition builds and validates the group used by plugin manifests.
 //
 //nolint:revive,gocognit,funlen,gocyclo
-func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkmanifest.GroupDefinition, error) {
+func BuildGroupDefinition(m *codegen.GroupDefinition, includeSchemas bool) (*sdkmanifest.GroupDefinition, error) {
 	manifest := sdkmanifest.GroupDefinition{
-		Group:            m.Properties().FullGroup,
+		Group:            m.FullGroup,
 		Versions:         make([]sdkmanifest.VersionDefinition, 0),
-		PreferredVersion: m.Properties().PreferredVersion,
+		PreferredVersion: m.PreferredVersion,
 	}
 
 	manifest.Kinds = map[string]sdkmanifest.KindDefinition{}
-	for _, version := range m.Versions() {
+	for _, version := range m.SortedVersions() {
 		ver := sdkmanifest.VersionDefinition{
-			Name:   version.Name(),
-			Served: version.Properties().Served,
+			Name:   version.Name,
+			Served: version.Served,
 		}
 		kindRouteSchemas := newRouteSchemaSet()
-		for _, kind := range version.Kinds() {
-			def, entry, err := processKindVersion(kind, version.Name(), includeSchemas, kindRouteSchemas)
+		for _, kind := range version.Kinds {
+			def, entry, err := processKindVersion(kind, version.Name, includeSchemas, kindRouteSchemas)
 			if err != nil {
 				return nil, err
 			}
@@ -152,12 +149,12 @@ func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkm
 				routesAdditionalSchemas[key] = schema.SchemaProps
 			}
 		}
-		if len(version.Routes().Namespaced) > 0 {
+		if len(version.Routes.Namespaced) > 0 {
 			routes.Namespaced = make(map[string]spec3.PathProps)
-			for sourcePath, sourceMethodsMap := range version.Routes().Namespaced {
+			for sourcePath, sourceMethodsMap := range version.Routes.Namespaced {
 				targetPathProps, additional, err := buildPathPropsFromMethods(sourcePath, sourceMethodsMap)
 				if err != nil {
-					return nil, fmt.Errorf("custom routes error for namespaced path '%s' on version %s: %w", sourcePath, version.Name(), err)
+					return nil, fmt.Errorf("custom routes error for namespaced path '%s' on version %s: %w", sourcePath, version.Name, err)
 				}
 				routes.Namespaced[sourcePath] = targetPathProps
 				if len(additional) > 0 {
@@ -165,12 +162,12 @@ func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkm
 				}
 			}
 		}
-		if len(version.Routes().Cluster) > 0 {
+		if len(version.Routes.Cluster) > 0 {
 			routes.Cluster = make(map[string]spec3.PathProps)
-			for sourcePath, sourceMethodsMap := range version.Routes().Cluster {
+			for sourcePath, sourceMethodsMap := range version.Routes.Cluster {
 				targetPathProps, additional, err := buildPathPropsFromMethods(sourcePath, sourceMethodsMap)
 				if err != nil {
-					return nil, fmt.Errorf("custom routes error for cluster path '%s' on version %s: %w", sourcePath, version.Name(), err)
+					return nil, fmt.Errorf("custom routes error for cluster path '%s' on version %s: %w", sourcePath, version.Name, err)
 				}
 				routes.Cluster[sourcePath] = targetPathProps
 				if len(additional) > 0 {
@@ -186,21 +183,21 @@ func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkm
 				}
 			}
 		}
-		if err := mergeExternalVersionRoutes(&ver, manifest.Kinds, routes, externalRoutes(version)); err != nil {
-			return nil, fmt.Errorf("external routes for version %s: %w", version.Name(), err)
+		if err := mergeExternalVersionRoutes(&ver, manifest.Kinds, routes, version.ImportedRoutes); err != nil {
+			return nil, fmt.Errorf("external routes for version %s: %w", version.Name, err)
 		}
 		if err := buildVersionOpenAPI(&ver, manifest.Kinds, *routes, kindRouteSchemas); err != nil {
-			return nil, fmt.Errorf("version %s: %w", version.Name(), err)
+			return nil, fmt.Errorf("version %s: %w", version.Name, err)
 		}
 		manifest.Versions = append(manifest.Versions, ver)
 	}
 
-	for _, name := range slices.Sorted(maps.Keys(m.Properties().VersionRewrites)) {
-		manifest.Versions = append(manifest.Versions, sdkmanifest.VersionDefinition{Name: name, Rewrite: m.Properties().VersionRewrites[name]})
+	for _, name := range slices.Sorted(maps.Keys(m.VersionRewrites)) {
+		manifest.Versions = append(manifest.Versions, sdkmanifest.VersionDefinition{Name: name, Rewrite: m.VersionRewrites[name]})
 	}
 	slices.SortFunc(manifest.Versions, func(a, b sdkmanifest.VersionDefinition) int { return strings.Compare(a.Name, b.Name) })
 
-	for name, capabilities := range m.Properties().Capabilities {
+	for name, capabilities := range m.Capabilities {
 		d, ok := manifest.Kinds[name]
 		if !ok {
 			return nil, fmt.Errorf("unknown capability kind %s/%s", manifest.Group, name)
@@ -209,7 +206,7 @@ func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkm
 		manifest.Kinds[name] = d
 	}
 
-	hooks := m.Properties().Hooks
+	hooks := m.Hooks
 	for _, name := range slices.Sorted(maps.Keys(hooks)) {
 		d, ok := manifest.Kinds[name]
 		if !ok {

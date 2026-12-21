@@ -149,7 +149,14 @@ func cueConfigChange(data []byte, parents []string, label string, field *ast.Fie
 	value, _ := field.Value.(*ast.BasicLit)
 	inConfig := len(parents) == 2 && parents[0] == "config" && parents[1] == "definitions"
 	switch {
-	case inConfig && slices.Contains(removedDefinitions, label) && value != nil:
+	case label == "manifestSelectors" && slices.Equal(parents, []string{"config"}):
+		return cueChange{line: line, name: "Plugin roots", note: "Remove `config.manifestSelectors`. Generate each plugin from a separate CUE package with one `plugin` root.", guide: "#kinds-and-code-generation"}, true
+	case label == "kinds" && slices.Equal(parents, []string{"config"}):
+		return cueChange{line: line, name: "Go package grouping", note: "Remove `config.kinds`. Update Go imports to use one package per API group and version.", guide: "#kinds-and-code-generation"}, true
+	case label == "additionalPrinterColumns" && !slices.Contains(parents, "schema"):
+		return cueChange{line: line, name: "Printer columns", note: "Remove `additionalPrinterColumns` from the kind version.", guide: "#kinds-and-code-generation"}, true
+	case inConfig && slices.Contains(removedDefinitions, label) && value != nil,
+		label == "enableK8sPostProcessing" && slices.Equal(parents, []string{"config", "codegen"}) && value != nil:
 		start := field.Pos().Offset()
 		for _, cg := range ast.Comments(field) {
 			if cg.Doc && cg.Pos().Offset() < start {

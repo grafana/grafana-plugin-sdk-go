@@ -7,8 +7,7 @@ import (
     metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
-{{ if .KubernetesCodegenComments }}
-// +k8s:openapi-gen=true{{ end }}
+
 type {{ .WrapperTypeName }} struct {
     metav1.TypeMeta `json:",inline"`{{ if .HasObjectMeta }}
     metav1.ObjectMeta `json:"metadata"`{{ else if .HasListMeta }}

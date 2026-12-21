@@ -2,7 +2,6 @@
 
 package v1
 
-// +k8s:openapi-gen=true
 type WidgetstatusOperatorState struct {
 	// lastEvaluation is the ResourceVersion last evaluated
 	LastEvaluation string `json:"lastEvaluation"`
@@ -25,7 +24,6 @@ func (WidgetstatusOperatorState) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testappapp.v1.WidgetstatusOperatorState"
 }
 
-// +k8s:openapi-gen=true
 type WidgetStatus struct {
 	// observedGeneration is the generation the app last saw.
 	ObservedGeneration *int64 `json:"observedGeneration,omitempty"`
@@ -46,7 +44,6 @@ func (WidgetStatus) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.testapp.pkg.apis.testappapp.v1.WidgetStatus"
 }
 
-// +k8s:openapi-gen=true
 type WidgetStatusOperatorStateState string
 
 const (

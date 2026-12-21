@@ -2,7 +2,6 @@
 
 package v1alpha1
 
-// +k8s:openapi-gen=true
 type GetHelloBody struct {
 	Message   string `json:"message"`
 	Namespace string `json:"namespace"`

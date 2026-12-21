@@ -136,7 +136,7 @@ func projectKinds(kinds, versions cue.Value) (cue.Value, cue.Value, error) {
 				if !versions.LookupPath(cue.MakePath(entries.Selector())).Exists() {
 					return cue.Value{}, cue.Value{}, fmt.Errorf("kind %q references unknown or rewrite version %q", name.Unquoted(), version)
 				}
-				if err := checkFields(entries.Value(), "codegen", "secure", "schema", "selectableFields", "additionalPrinterColumns", "searchFields", "health", "query", "embed", "routes"); err != nil {
+				if err := checkFields(entries.Value(), "codegen", "secure", "schema", "selectableFields", "searchFields", "health", "query", "embed", "routes"); err != nil {
 					return cue.Value{}, cue.Value{}, err
 				}
 				entry := entries.Value().FillPath(cue.MakePath(cue.Str("kind")), name.Unquoted())

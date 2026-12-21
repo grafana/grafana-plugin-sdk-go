@@ -2,7 +2,6 @@
 
 package v3
 
-// +k8s:openapi-gen=true
 type TestKindstatusOperatorState struct {
 	// lastEvaluation is the ResourceVersion last evaluated
 	LastEvaluation string `json:"lastEvaluation"`
@@ -25,7 +24,6 @@ func (TestKindstatusOperatorState) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v3.TestKindstatusOperatorState"
 }
 
-// +k8s:openapi-gen=true
 type TestKindStatus struct {
 	// operatorStates is a map of operator ID to operator state evaluations.
 	// Any operator which consumes this kind SHOULD add its state evaluation information to this field.
@@ -44,7 +42,6 @@ func (TestKindStatus) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v3.TestKindStatus"
 }
 
-// +k8s:openapi-gen=true
 type TestKindStatusOperatorStateState string
 
 const (

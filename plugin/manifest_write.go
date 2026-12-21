@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 )
 
 // WritePluginManifest writes m as a versioned PluginManifest containing GroupDefinitions.
@@ -18,8 +17,8 @@ func WritePluginManifest(m sdkmanifest.PluginManifest, w io.Writer) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}
-	spec := pluginv1alpha1.Spec{
-		Apis: make([]pluginv1alpha1.GroupDefinition, 0, len(m.APIs)),
+	spec := pluginv1alpha1.PluginManifestSpec{
+		Apis: make([]pluginv1alpha1.PluginManifestGroupDefinition, 0, len(m.APIs)),
 	}
 	spec.Id, spec.Server = m.ID, m.Server
 	if m.Title != "" {
@@ -32,7 +31,7 @@ func WritePluginManifest(m sdkmanifest.PluginManifest, w io.Writer) error {
 		spec.Version = new(m.Version)
 	}
 	for _, runnable := range m.Runnables {
-		task := pluginv1alpha1.Runnable{Target: runnable.Target}
+		task := pluginv1alpha1.PluginManifestRunnable{Target: runnable.Target}
 		if runnable.Description != "" {
 			task.Description = new(runnable.Description)
 		}
@@ -46,16 +45,16 @@ func WritePluginManifest(m sdkmanifest.PluginManifest, w io.Writer) error {
 	}
 
 	for _, api := range m.APIs {
-		apiSpec, err := manifestutil.GroupSpec(api)
+		apiSpec, err := pluginv1alpha1.GroupDefinitionFromManifest(api.DeepCopy())
 		if err != nil {
 			return fmt.Errorf("group %q: %w", api.Group, err)
 		}
 		spec.Apis = append(spec.Apis, *apiSpec)
 	}
 	raw, err := json.Marshal(struct {
-		APIVersion string              `json:"apiVersion"`
-		Kind       string              `json:"kind"`
-		Spec       pluginv1alpha1.Spec `json:"spec"`
+		APIVersion string                            `json:"apiVersion"`
+		Kind       string                            `json:"kind"`
+		Spec       pluginv1alpha1.PluginManifestSpec `json:"spec"`
 	}{pluginv1alpha1.GroupVersion.String(), "PluginManifest", spec}, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return err

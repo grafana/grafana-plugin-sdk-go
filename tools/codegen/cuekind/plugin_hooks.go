@@ -18,7 +18,7 @@ type rulesForKind struct {
 	} `json:"source"`
 }
 
-func attachKindSettings(value cue.Value, api *codegen.SimpleManifest) error {
+func attachKindSettings(value cue.Value, api *codegen.GroupDefinition) error {
 	if !value.Exists() {
 		return nil
 	}

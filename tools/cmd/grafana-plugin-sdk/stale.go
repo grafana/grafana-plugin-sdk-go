@@ -13,7 +13,7 @@ import (
 )
 
 // removeStaleGeneratedFiles deletes the generated files that this run did not write, in the
-// directories it wrote kind code into: <goGenPath>/<kind or group>/<version> and the same under
+// directories it wrote kind code into: <goGenPath>/<group>/<version> and the same under
 // tsGenPath. Earlier versions wrote files that newer ones no longer do, such as *_codec_gen.go and
 // types.metadata.gen.ts. Only files named as generated (*_gen.go, *_gen.ts, *.gen.ts) whose header
 // says DO NOT EDIT are deleted.
@@ -91,7 +91,7 @@ func manifestFileName(name string) bool {
 }
 
 // kindCodeDir reports whether dir is at least two levels below root, as the package of a kind
-// version is (<kind>/<version>), and unlike the manifest's directory.
+// version is (<group>/<version>), and unlike the manifest's directory.
 func kindCodeDir(root, dir string) bool {
 	rel, err := filepath.Rel(filepath.Clean(root), dir)
 	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {

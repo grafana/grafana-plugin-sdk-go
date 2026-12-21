@@ -21,10 +21,6 @@ type Parser struct {
 	files             fs.FS
 }
 
-type parser[T any] struct {
-	parseFunc func(selectors ...string) ([]T, error)
-}
-
 // NewParser creates a parser for the provided CUE source.
 func NewParser(c *Cue) (*Parser, error) {
 	manifestDef := c.Defs.LookupPath(cue.ParsePath("Manifest"))
@@ -40,11 +36,7 @@ func NewParser(c *Cue) (*Parser, error) {
 	}, nil
 }
 
-func (p *parser[T]) Parse(selectors ...string) ([]T, error) {
-	return p.parseFunc(selectors...)
-}
-
-func (p *Parser) parseAPI(val cue.Value) (*codegen.SimpleManifest, error) {
+func (p *Parser) parseAPI(val cue.Value) (*codegen.GroupDefinition, error) {
 	if err := validateCUEFields(val); err != nil {
 		return nil, err
 	}
@@ -63,15 +55,15 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.SimpleManifest, error) {
 	if val.Err() != nil {
 		return nil, val.Err()
 	}
-	manifest := &codegen.SimpleManifest{}
-	if err := val.Decode(&manifest); err != nil {
+	manifest := &codegen.GroupDefinition{}
+	if err := val.Decode(manifest); err != nil {
 		return nil, err
 	}
-	if len(manifest.AllVersions) == 0 {
+	if len(manifest.Versions) == 0 {
 		return nil, errors.New("API requires at least one concrete version")
 	}
 	if manifest.PreferredVersion == "" {
-		for name, version := range manifest.AllVersions {
+		for name, version := range manifest.Versions {
 			if version.Served && (manifest.PreferredVersion == "" || kversion.CompareKubeAwareVersionStrings(name, manifest.PreferredVersion) > 0) {
 				manifest.PreferredVersion = name
 			}
@@ -80,8 +72,8 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.SimpleManifest, error) {
 	if err := attachKindSettings(val.LookupPath(cue.MakePath(cue.Str("kinds"))), manifest); err != nil {
 		return nil, err
 	}
-	for _, version := range manifest.AllVersions {
-		for _, kind := range version.AllKinds {
+	for _, version := range manifest.Versions {
+		for _, kind := range version.Kinds {
 			if kind.Kind == "DataSource" {
 				if kind.PluralName != "DataSources" {
 					return nil, fmt.Errorf("DataSource pluralName must be %q, got %q", "DataSources", kind.PluralName)

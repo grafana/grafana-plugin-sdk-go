@@ -76,7 +76,7 @@ func TestPluginAccessGenerationErrors(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := pluginParser(t, strings.ReplaceAll(accessPlugin, tc.from, tc.to))
-			_, err := p.PluginManifestParser().Parse()
+			_, _, err := p.ParsePlugin(true)
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -116,7 +116,7 @@ func TestPluginRoleRoutesRejected(t *testing.T) {
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.ErrorContains(t, err, "routes")
 	require.Empty(t, raw)
-	_, err = p.PluginManifestParser().Parse()
+	_, _, err = p.ParsePlugin(true)
 	require.ErrorContains(t, err, "routes")
 }
 
@@ -155,7 +155,7 @@ func TestPluginRoleNames(t *testing.T) {
 		raw, err := p.PluginManifestJSON("plugin", true)
 		require.ErrorContains(t, err, `both resolve to "sample-app:reader"`)
 		require.Empty(t, raw)
-		_, err = p.PluginManifestParser().Parse()
+		_, _, err = p.ParsePlugin(true)
 		require.ErrorContains(t, err, `both resolve to "sample-app:reader"`)
 	})
 	t.Run("empty role", func(t *testing.T) {
@@ -189,7 +189,7 @@ func TestPluginRolesRequireDeclaredKindsAndGroups(t *testing.T) {
 			require.ErrorContains(t, err, `role "sample-app:reader"`)
 			require.ErrorContains(t, err, tc.want)
 			require.Empty(t, raw)
-			apis, err := p.PluginManifestParser().Parse()
+			apis, _, err := p.ParsePlugin(true)
 			require.ErrorContains(t, err, tc.want)
 			require.Nil(t, apis)
 		})

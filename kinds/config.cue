@@ -6,7 +6,6 @@ config: {
 	codegen: {
 		typesOnly: true
 		tsEnabled: false
-		goGenPath: "apis/app"
+		goGenPath: "apis"
 	}
-	kinds: grouping: "kind"
 }

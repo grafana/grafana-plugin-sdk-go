@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
@@ -34,14 +34,14 @@ func TestAccessor_GeneratedKind(t *testing.T) {
 	obj := v1alpha1.NewPluginManifest()
 	obj.SetName("app")
 	obj.SetNamespace("default")
-	obj.SetGroupVersionKind(v1alpha1.Kind().GroupVersionKind())
+	obj.SetGroupVersionKind(v1alpha1.PluginManifestKind().GroupVersionKind())
 	obj.Spec.Id = "example"
 
 	m, err := resource.Accessor(obj)
 	require.NoError(t, err)
 
 	assert.Equal(t, "app", m.GetName())
-	assert.Equal(t, v1alpha1.Kind().GroupVersionKind(), m.GetGroupVersionKind())
+	assert.Equal(t, v1alpha1.PluginManifestKind().GroupVersionKind(), m.GetGroupVersionKind())
 	rt, ok := m.GetRuntimeObject()
 	require.True(t, ok)
 	assert.Same(t, obj, rt)
@@ -79,9 +79,9 @@ func TestAccessor_GeneratedKind(t *testing.T) {
 	assert.Equal(t, resource.FullIdentifier{
 		Namespace: "default",
 		Name:      "app",
-		Group:     v1alpha1.Kind().Group(),
-		Version:   v1alpha1.Kind().Version(),
-		Kind:      v1alpha1.Kind().Kind(),
+		Group:     v1alpha1.PluginManifestKind().Group(),
+		Version:   v1alpha1.PluginManifestKind().Version(),
+		Kind:      v1alpha1.PluginManifestKind().Kind(),
 	}, resource.FullIdentifierOf(obj))
 }
 

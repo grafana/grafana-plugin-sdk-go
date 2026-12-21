@@ -2,7 +2,6 @@
 
 package v1alpha1
 
-// +k8s:openapi-gen=true
 type WidgetSpec struct {
 	Title string `json:"title"`
 	// size is in centimeters.

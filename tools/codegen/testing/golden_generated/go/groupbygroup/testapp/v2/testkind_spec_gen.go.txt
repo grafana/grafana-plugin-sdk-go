@@ -9,7 +9,6 @@ import (
 	time "time"
 )
 
-// +k8s:openapi-gen=true
 type TestKindDef struct {
 	Str string `json:"str"`
 	I   int64  `json:"i"`
@@ -25,7 +24,6 @@ func (TestKindDef) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v2.TestKindDef"
 }
 
-// +k8s:openapi-gen=true
 type TestKindDef2 struct {
 	Str string `json:"str"`
 	B   bool   `json:"b"`
@@ -41,7 +39,6 @@ func (TestKindDef2) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v2.TestKindDef2"
 }
 
-// +k8s:openapi-gen=true
 type TestKindSpec struct {
 	StringField string    `json:"stringField"`
 	IntField    int64     `json:"intField"`
@@ -62,7 +59,6 @@ func (TestKindSpec) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v2.TestKindSpec"
 }
 
-// +k8s:openapi-gen=true
 type TestKindDefOrDef2OrNull struct {
 	Def  *TestKindDef  `json:"Def,omitempty"`
 	Def2 *TestKindDef2 `json:"Def2,omitempty"`

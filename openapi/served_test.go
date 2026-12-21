@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/stretchr/testify/require"
@@ -88,7 +88,7 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 // Small in-memory inputs cover variations that do not need a full Grafana snapshot.
 func smallServedManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
-	var spec v1alpha1.GroupDefinition
+	var spec v1alpha1.PluginManifestGroupDefinition
 	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}}}`), &spec))
 	manifest, err := spec.ToGroupDefinition()
 	require.NoError(t, err)

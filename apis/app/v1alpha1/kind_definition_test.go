@@ -20,7 +20,7 @@ func TestKindDefinitionResponse(t *testing.T) {
 			Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: schema}},
 		}}},
 	}}
-	obj, err := New(m, group, "Widget")
+	obj, err := NewKindDefinition(m, group, "Widget")
 	require.NoError(t, err)
 	raw, err := json.Marshal(obj)
 	require.NoError(t, err)
@@ -34,8 +34,8 @@ func TestKindDefinitionResponse(t *testing.T) {
 	require.Equal(t, *obj, decoded)
 	delete(obj.Spec.Versions["v1"].Schemas, "Widget")
 	require.Contains(t, schema.AsOpenAPI3SchemasMap(), "Widget")
-	_, err = New(m, group, "Missing")
+	_, err = NewKindDefinition(m, group, "Missing")
 	require.Error(t, err)
-	_, err = New(m, "missing.ext.grafana.app", "Widget")
+	_, err = NewKindDefinition(m, "missing.ext.grafana.app", "Widget")
 	require.Error(t, err)
 }

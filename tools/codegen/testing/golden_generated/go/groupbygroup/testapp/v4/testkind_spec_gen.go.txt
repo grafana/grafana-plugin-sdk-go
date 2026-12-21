@@ -8,7 +8,6 @@ import (
 
 // Supported union variants.
 // The kind field selects the variant's spec.
-// +k8s:openapi-gen=true
 type TestKindUnion = TestKindUnionVariantAOrUnionVariantB
 
 // NewTestKindUnion creates a new TestKindUnion object.
@@ -16,7 +15,6 @@ func NewTestKindUnion() *TestKindUnion {
 	return NewTestKindUnionVariantAOrUnionVariantB()
 }
 
-// +k8s:openapi-gen=true
 type TestKindUnionVariantA struct {
 	Kind string                      `json:"kind"`
 	Spec TestKindV4UnionVariantASpec `json:"spec"`
@@ -35,7 +33,6 @@ func (TestKindUnionVariantA) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v4.TestKindUnionVariantA"
 }
 
-// +k8s:openapi-gen=true
 type TestKindUnionVariantB struct {
 	Kind string                      `json:"kind"`
 	Spec TestKindV4UnionVariantBSpec `json:"spec"`
@@ -54,7 +51,6 @@ func (TestKindUnionVariantB) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v4.TestKindUnionVariantB"
 }
 
-// +k8s:openapi-gen=true
 type TestKindSpec struct {
 	Union TestKindUnion `json:"union"`
 }
@@ -71,7 +67,6 @@ func (TestKindSpec) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v4.TestKindSpec"
 }
 
-// +k8s:openapi-gen=true
 type TestKindV4UnionVariantASpec struct {
 	Name string `json:"name"`
 }
@@ -86,7 +81,6 @@ func (TestKindV4UnionVariantASpec) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v4.TestKindV4UnionVariantASpec"
 }
 
-// +k8s:openapi-gen=true
 type TestKindV4UnionVariantBSpec struct {
 	Name string `json:"name"`
 }
@@ -101,9 +95,6 @@ func (TestKindV4UnionVariantBSpec) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.testapp.v4.TestKindV4UnionVariantBSpec"
 }
 
-// Supported union variants.
-// The kind field selects the variant's spec.
-// +k8s:openapi-gen=true
 type TestKindUnionVariantAOrUnionVariantB struct {
 	UnionVariantA *TestKindUnionVariantA `json:"UnionVariantA,omitempty"`
 	UnionVariantB *TestKindUnionVariantB `json:"UnionVariantB,omitempty"`

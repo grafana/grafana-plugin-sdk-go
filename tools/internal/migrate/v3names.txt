@@ -538,7 +538,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/logging
 	TraceIDKey
 	WithContextualAttributesForOutgoingContext	func(ctx context.Context, logParams []any) context.Context
 github.com/grafana/grafana-plugin-sdk-go/v3/manifest
-	AdditionalPrinterColumn
 	AdmissionHook
 	AdmissionOperation
 	AdmissionOperationAny

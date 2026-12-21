@@ -25,15 +25,6 @@ type KindCodegenTSConfig struct {
 	EnumsAsUnionTypes bool              `json:"enumsAsUnionTypes"`
 }
 
-type AdditionalPrinterColumn struct {
-	Name        string  `json:"name"`
-	Type        string  `json:"type"`
-	Format      *string `json:"format,omitempty"`
-	Description *string `json:"description,omitempty"`
-	Priority    *int32  `json:"priority"`
-	JSONPath    string  `json:"jsonPath"`
-}
-
 type SearchField struct {
 	Name             string   `json:"name"`
 	Path             string   `json:"path,omitempty"`

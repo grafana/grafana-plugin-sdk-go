@@ -128,8 +128,8 @@ The top-level `kind` identifies the response type. The declared kind name goes i
 }
 ```
 
-Use `kinddefinition.New(m, group, kind)` from
-[`apis/app/kinddefinition/v1alpha1`](../apis/app/kinddefinition/v1alpha1)
+Use `v1alpha1.NewKindDefinition(m, group, kind)` from
+[`apis/app/v1alpha1`](../apis/app/v1alpha1)
 to build the response. The SDK derives the three identifiers from the plugin ID,
 API group and kind map key. The definition lives in the manifest and has no
 separate storage, object metadata or status.
@@ -320,10 +320,11 @@ Files are never rewritten by partial loading.
 
 ## CUE generation
 
-The `generate` command accepts plugin declarations, with `plugin` as the default
-entry point. Put generation settings in a sibling `config.cue` at the CUE package
-root, such as `kinds/config.cue`. The default configuration selector is `config`;
-`config.manifestSelectors` defaults to `["plugin"]`.
+The `generate` command reads one `plugin` root per CUE package. Put generation
+settings in `kinds/config.cue` under `config`. All kinds in a group and version
+share a Go package at `<goGenPath>/<shortGroup>/<version>`. For example, the
+`Widget` kind generates `WidgetSpec`, `WidgetKind()` and `WidgetSchema()`.
+Use `write-openapi` to render the served OpenAPI document from `plugin.api.json`.
 
 The authoring model does not need `apiVersion`, `kind` or `spec`. In `plugin.cue`:
 

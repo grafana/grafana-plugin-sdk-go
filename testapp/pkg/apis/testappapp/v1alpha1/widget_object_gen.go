@@ -11,7 +11,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// +k8s:openapi-gen=true
 type Widget struct {
 	metav1.TypeMeta   `json:",inline" yaml:",inline"`
 	metav1.ObjectMeta `json:"metadata" yaml:"metadata"`
@@ -67,7 +66,6 @@ func (Widget) OpenAPIModelName() string {
 // Interface compliance compile-time check
 var _ runtime.Object = &Widget{}
 
-// +k8s:openapi-gen=true
 type WidgetList struct {
 	metav1.TypeMeta `json:",inline" yaml:",inline"`
 	metav1.ListMeta `json:"metadata" yaml:"metadata"`

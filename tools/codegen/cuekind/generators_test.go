@@ -16,11 +16,11 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-func roundTripGroup(input codegen.GroupDefinition, includeSchemas bool) (sdkmanifest.GroupDefinition, error) {
+func roundTripGroup(input *codegen.GroupDefinition, includeSchemas bool) (sdkmanifest.GroupDefinition, error) {
 	group, err := jennies.BuildGroupDefinition(input, includeSchemas)
 	if err != nil {
 		return sdkmanifest.GroupDefinition{}, err
@@ -33,7 +33,7 @@ func roundTripGroup(input codegen.GroupDefinition, includeSchemas bool) (sdkmani
 	if err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}
-	var decoded v1alpha1.GroupDefinition
+	var decoded v1alpha1.PluginManifestGroupDefinition
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}
@@ -45,7 +45,7 @@ func TestPluginManifest_IntegrationOpenAPI(t *testing.T) {
 	require.NoError(t, err)
 	manifest, err := parser.ParseManifest("integrationManifest")
 	require.NoError(t, err)
-	assert.Equal(t, "integration.openapi.json", manifest.Versions()[0].Properties().ImportOpenAPIFile)
+	assert.Equal(t, "integration.openapi.json", manifest.Versions["v1"].ImportOpenAPIFile)
 
 	data, err := roundTripGroup(manifest, true)
 	require.NoError(t, err)
@@ -144,7 +144,7 @@ func TestPluginManifest_IntegrationOpenAPI(t *testing.T) {
 	files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 		Package: "manifestdata", IncludeSchemas: true, ProjectRepo: "codegen-tests",
 		GoGenPath: "pkg/generated", ManifestGoFilePath: "manifestdata",
-		GroupKinds: true, SkipImportsProcess: true,
+		SkipImportsProcess: true,
 	}).Generate(manifest)
 	require.NoError(t, err)
 	for _, file := range files {
@@ -169,28 +169,15 @@ const (
 )
 
 func TestResourceGenerator(t *testing.T) {
-	// Ideally, we test only that this outputs the right jennies,
-	// but right now we just test the whole pipeline from thema -> written files
-
 	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
-	kinds, err := parser.ManifestParser().Parse("customManifest")
+	kinds, err := parser.ParseManifest("customManifest")
 	require.NoError(t, err)
-	sameGroupKinds, err := parser.ManifestParser().Parse("testManifest")
+	sameGroupKinds, err := parser.ParseManifest("testManifest")
 	require.NoError(t, err)
 
-	t.Run("group by kind", func(t *testing.T) {
-		files, err := ResourceGenerator("codegen-tests", "pkg/generated", false).Generate(kinds...)
-		require.NoError(t, err)
-		// Check number of files generated
-		// 10 (5 -> object, spec, status, schema, constants) * 2 versions
-		assert.Len(t, files, 10, "should be 10 files generated, got %d", len(files))
-		// Check content against the golden files
-		compareToGolden(t, files, "go/groupbykind")
-	})
-
-	t.Run("group by group", func(t *testing.T) {
-		files, err := ResourceGenerator("codegen-tests", "pkg/generated", true).Generate(kinds...)
+	t.Run("group version", func(t *testing.T) {
+		files, err := ResourceGenerator("codegen-tests", "pkg/generated").Generate(kinds)
 		require.NoError(t, err)
 		// Check number of files generated
 		// 10 (5 -> object, spec, status, schema, constants) * 2 versions
@@ -199,8 +186,8 @@ func TestResourceGenerator(t *testing.T) {
 		compareToGolden(t, files, "go/groupbygroup")
 	})
 
-	t.Run("group by group, multiple kinds", func(t *testing.T) {
-		files, err := ResourceGenerator("codegen-tests", "pkg/generated", true).Generate(sameGroupKinds...)
+	t.Run("multiple kinds", func(t *testing.T) {
+		files, err := ResourceGenerator("codegen-tests", "pkg/generated").Generate(sameGroupKinds)
 		require.NoError(t, err)
 		// Check number of files generated
 		// 19 for v1–v3; +5 for v4 TestKind (object, spec, status, schema, constants)
@@ -218,9 +205,9 @@ func TestTypeScriptResourceGenerator(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("versioned", func(t *testing.T) {
-		kinds, err := parser.ManifestParser().Parse("customManifest")
+		kinds, err := parser.ParseManifest("customManifest")
 		require.NoError(t, err)
-		files, err := TypeScriptResourceGenerator().Generate(kinds...)
+		files, err := TypeScriptResourceGenerator().Generate(kinds)
 		require.NoError(t, err)
 		// Check number of files generated
 		assert.Len(t, files, 6)
@@ -234,13 +221,13 @@ func TestTypeScriptResourceGenerator(t *testing.T) {
 
 // Use the plugin fixture so the group includes the conversion rules declared
 // at the plugin root. The generator under test only needs the extension API.
-func extensionFixture(t *testing.T, p *Parser, selector string) []codegen.GroupDefinition {
+func extensionFixture(t *testing.T, p *Parser, selector string) []*codegen.GroupDefinition {
 	t.Helper()
 	_, groups, err := p.parsePluginManifest(selector)
 	require.NoError(t, err)
 	for _, group := range groups {
-		if strings.HasSuffix(group.Properties().FullGroup, ".ext.grafana.app") {
-			return []codegen.GroupDefinition{group}
+		if strings.HasSuffix(group.FullGroup, ".ext.grafana.app") {
+			return []*codegen.GroupDefinition{group}
 		}
 	}
 	t.Fatalf("no extension API in %s", selector)
@@ -344,7 +331,7 @@ func TestManifestGoGenerator(t *testing.T) {
 	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
-	t.Run("group by group", func(t *testing.T) {
+	t.Run("group version", func(t *testing.T) {
 		kinds := extensionFixture(t, parser, "testPlugin")
 		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 			Package:            "manifestdata",
@@ -352,7 +339,6 @@ func TestManifestGoGenerator(t *testing.T) {
 			ProjectRepo:        "codegen-tests",
 			GoGenPath:          "pkg/generated",
 			ManifestGoFilePath: "manifestdata",
-			GroupKinds:         true,
 		}).Generate(kinds...)
 		require.NoError(t, err)
 		// Check number of files generated
@@ -367,37 +353,18 @@ func TestManifestGoGenerator(t *testing.T) {
 		}
 	})
 
-	t.Run("custom manifest grouped by group", func(t *testing.T) {
+	t.Run("custom manifest", func(t *testing.T) {
 		manifests := extensionFixture(t, parser, "customPlugin")
 		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 			Package: "manifestdata", IncludeSchemas: true,
 			ProjectRepo: "codegen-tests", GoGenPath: "pkg/generated",
-			ManifestGoFilePath: "manifestdata", GroupKinds: true,
+			ManifestGoFilePath: "manifestdata",
 		}).Generate(manifests...)
 		require.NoError(t, err)
 		for _, file := range files {
 			if strings.HasSuffix(file.RelativePath, "_manifest_gen.go") {
 				compareToGolden(t, codejen.Files{file}, "go/groupbygroup")
 			}
-		}
-	})
-
-	t.Run("group by kind", func(t *testing.T) {
-		kinds := extensionFixture(t, parser, "customPlugin")
-		files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
-			Package:            "manifestdata",
-			IncludeSchemas:     true,
-			ProjectRepo:        "codegen-tests",
-			GoGenPath:          "pkg/generated",
-			ManifestGoFilePath: "manifestdata",
-		}).Generate(kinds...)
-		require.NoError(t, err)
-		// Check number of files generated
-		// 3 -> manifest, client v0, client v1
-		assert.Len(t, files, 3)
-		// Check content against the golden files
-		for _, file := range files {
-			compareToGolden(t, codejen.Files{file}, "go/groupbykind")
 		}
 	})
 }
@@ -408,7 +375,7 @@ func TestCustomResourceClientsByGroup(t *testing.T) {
 	kinds := extensionFixture(t, parser, "customPlugin")
 	files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
 		Package: "manifestdata", IncludeSchemas: true, ProjectRepo: "codegen-tests",
-		GoGenPath: "pkg/generated", ManifestGoFilePath: "manifestdata", GroupKinds: true,
+		GoGenPath: "pkg/generated", ManifestGoFilePath: "manifestdata",
 	}).Generate(kinds...)
 	require.NoError(t, err)
 	clients := 0
@@ -425,56 +392,31 @@ func TestManifestGoGenerator_Deterministic(t *testing.T) {
 	parser, err := NewParser(testingCue(t))
 	require.NoError(t, err)
 
-	t.Run("group by group", func(t *testing.T) {
-		kinds := extensionFixture(t, parser, "testPlugin")
-
-		var reference codejen.Files
-		for i := range 5 {
-			files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
-				Package:            "manifestdata",
-				IncludeSchemas:     true,
-				ProjectRepo:        "codegen-tests",
-				GoGenPath:          "pkg/generated",
-				ManifestGoFilePath: "manifestdata",
-				GroupKinds:         true,
-				SkipImportsProcess: true,
-			}).Generate(kinds...)
-			require.NoError(t, err)
-			if i == 0 {
-				reference = files
-				continue
+	for _, selector := range []string{"testPlugin", "customPlugin"} {
+		t.Run(selector, func(t *testing.T) {
+			kinds := extensionFixture(t, parser, selector)
+			var reference codejen.Files
+			for i := range 5 {
+				files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
+					Package:            "manifestdata",
+					IncludeSchemas:     true,
+					ProjectRepo:        "codegen-tests",
+					GoGenPath:          "pkg/generated",
+					ManifestGoFilePath: "manifestdata",
+					SkipImportsProcess: true,
+				}).Generate(kinds...)
+				require.NoError(t, err)
+				if i == 0 {
+					reference = files
+					continue
+				}
+				for j, f := range files {
+					assert.Equal(t, string(reference[j].Data), string(f.Data),
+						"non-deterministic output on iteration %d for file %s", i, f.RelativePath)
+				}
 			}
-			for j, f := range files {
-				assert.Equal(t, string(reference[j].Data), string(f.Data),
-					"non-deterministic output on iteration %d for file %s", i, f.RelativePath)
-			}
-		}
-	})
-
-	t.Run("group by kind", func(t *testing.T) {
-		kinds := extensionFixture(t, parser, "customPlugin")
-
-		var reference codejen.Files
-		for i := range 5 {
-			files, err := ManifestGoGenerator(ManifestGoGeneratorConfig{
-				Package:            "manifestdata",
-				IncludeSchemas:     true,
-				ProjectRepo:        "codegen-tests",
-				GoGenPath:          "pkg/generated",
-				ManifestGoFilePath: "manifestdata",
-				SkipImportsProcess: true,
-			}).Generate(kinds...)
-			require.NoError(t, err)
-			if i == 0 {
-				reference = files
-				continue
-			}
-			for j, f := range files {
-				assert.Equal(t, string(reference[j].Data), string(f.Data),
-					"non-deterministic output on iteration %d for file %s", i, f.RelativePath)
-			}
-		}
-	})
+		})
+	}
 }
 
 func compareToGolden(t *testing.T, files codejen.Files, pathPrefix string) {

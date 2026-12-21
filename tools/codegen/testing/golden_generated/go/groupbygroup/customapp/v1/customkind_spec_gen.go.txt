@@ -7,7 +7,6 @@ import (
 	time "time"
 )
 
-// +k8s:openapi-gen=true
 type CustomKindInnerObject1 struct {
 	InnerField1 string                   `json:"innerField1"`
 	InnerField2 []string                 `json:"innerField2"`
@@ -29,7 +28,6 @@ func (CustomKindInnerObject1) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindInnerObject1"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindInnerObject2 struct {
 	Name    string                 `json:"name"`
 	Details map[string]interface{} `json:"details"`
@@ -47,7 +45,6 @@ func (CustomKindInnerObject2) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindInnerObject2"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindUnionType = CustomKindType1OrType2
 
 // NewCustomKindUnionType creates a new CustomKindUnionType object.
@@ -55,7 +52,6 @@ func NewCustomKindUnionType() *CustomKindUnionType {
 	return NewCustomKindType1OrType2()
 }
 
-// +k8s:openapi-gen=true
 type CustomKindType1 struct {
 	Type    CustomKindUnionTypeDiscriminator `json:"type"`
 	Group   string                           `json:"group"`
@@ -74,7 +70,6 @@ func (CustomKindType1) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindType1"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindUnionTypeDiscriminator string
 
 const (
@@ -87,7 +82,6 @@ func (CustomKindUnionTypeDiscriminator) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindUnionTypeDiscriminator"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindType2 struct {
 	Type    CustomKindUnionTypeDiscriminator `json:"type"`
 	Group   string                           `json:"group"`
@@ -107,7 +101,6 @@ func (CustomKindType2) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindType2"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindRecursiveList struct {
 	Val  string                   `json:"val"`
 	Next *CustomKindRecursiveList `json:"next,omitempty"`
@@ -123,7 +116,6 @@ func (CustomKindRecursiveList) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindRecursiveList"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindSpec struct {
 	Field1       string                     `json:"field1"`
 	Inner        CustomKindInnerObject1     `json:"inner"`
@@ -156,7 +148,6 @@ func (CustomKindSpec) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindSpec"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindSpecEnum string
 
 const (
@@ -172,7 +163,6 @@ func (CustomKindSpecEnum) OpenAPIModelName() string {
 	return "codegen-tests.pkg.generated.customapp.v1.CustomKindSpecEnum"
 }
 
-// +k8s:openapi-gen=true
 type CustomKindType1OrType2 struct {
 	Type1 *CustomKindType1 `json:"Type1,omitempty"`
 	Type2 *CustomKindType2 `json:"Type2,omitempty"`
