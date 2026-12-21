@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 func TestUpdateValidatesUnchangedFile(t *testing.T) {
@@ -52,7 +52,7 @@ func readManifest(t *testing.T, dir string) (sdkmanifest.PluginManifest, []byte)
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(dir, "plugin.api.json")) // #nosec G304 -- path is inside t.TempDir.
 	require.NoError(t, err)
-	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	return m, raw
 }

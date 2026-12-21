@@ -59,9 +59,9 @@ when `Configure` returns an error.
 Return the partially built options with that error so their registered cleanup runs.
 Use `opts.Run()` when the configuration is already constructed.
 Set `RunOpts.Manifest` to `manifestdata.PluginManifest()` or load `plugin.api.json`
-with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`. See the
+with `manifestio.Load` or `manifestio.Read`. See the
 [manifest guide](../plugin-manifest.md) for plugin ID and group requirements. For an existing app plugin that does not yet ship `plugin.api.json`,
-`plugin.DeriveManifestFromPluginJSON(pluginReader)`
+`manifestio.FromPluginJSON(pluginReader)`
 converts its legacy definition. Append any additional AppManifest data to
 `manifest.APIs` manually, then validate the result.
 This is a temporary migration helper; callers must ensure that no

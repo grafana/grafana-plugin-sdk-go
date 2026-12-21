@@ -14,7 +14,7 @@ import (
 	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 // Update writes the AppManifest files into plugin.api.json beside plugin.json. Without
@@ -116,11 +116,11 @@ func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 		return err
 	}
 	out = append(out, '\n')
-	modern, err := plugin.ReadPluginManifest(bytes.NewReader(out), o.scriptCheck())
+	modern, err := manifestio.Read(bytes.NewReader(out), o.scriptCheck())
 	if err != nil {
 		return err
 	}
-	if err := plugin.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
+	if err := manifestio.ValidatePluginJSON(modern, bytes.NewReader(legacy)); err != nil {
 		return fmt.Errorf("%s: %w", target, err)
 	}
 	if bytes.Equal(out, current) {
@@ -198,7 +198,7 @@ func importBase(pluginID, group string, pluginJSON []byte) (sdkmanifest.PluginMa
 	if group == pluginID || !strings.HasSuffix(pluginID, "-app") {
 		return base, nil
 	}
-	derived, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(pluginJSON))
+	derived, err := manifestio.FromPluginJSON(bytes.NewReader(pluginJSON))
 	if err != nil {
 		return base, fmt.Errorf("plugin.json: %w", err)
 	}
@@ -218,7 +218,7 @@ func importGroup(pluginID, group string, raw, pluginJSON []byte) (sdkmanifest.Pl
 		return sdkmanifest.PluginManifest{}, nil, err
 	}
 	var native bytes.Buffer
-	if err := plugin.WritePluginManifest(imported, &native); err != nil {
+	if err := manifestio.Write(&native, imported); err != nil {
 		return sdkmanifest.PluginManifest{}, nil, err
 	}
 	var converted struct {

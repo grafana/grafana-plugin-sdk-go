@@ -12,7 +12,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/stretchr/testify/require"
 )
 
@@ -159,7 +159,7 @@ func TestManifestAdmissionWildcard(t *testing.T) {
 }
 
 func TestManifestProxyIsInformational(t *testing.T) {
-	manifest, err := plugin.DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","name":"Example","type":"app","info":{"version":"1.0.0"},"routes":[{"path":"upstream","url":"https://example.com","method":"GET"}]}`))
+	manifest, err := manifestio.FromPluginJSON(strings.NewReader(`{"id":"example-app","name":"Example","type":"app","info":{"version":"1.0.0"},"routes":[{"path":"upstream","url":"https://example.com","method":"GET"}]}`))
 	require.NoError(t, err)
 	api := manifest.APIs[0]
 	view, err := describeManifestVersion(api, api.Versions[0], nil)

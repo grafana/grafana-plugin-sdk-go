@@ -1,11 +1,10 @@
-package plugin
+package manifestio
 
 import (
 	"encoding/json/v2"
 	"strings"
 	"testing"
 
-	internalserve "github.com/grafana/grafana-plugin-sdk-go/v3/internal/serve"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/stretchr/testify/require"
 )
@@ -23,11 +22,11 @@ func TestPartialManifestRoutes(t *testing.T) {
 	} {
 		t.Run(bad, func(t *testing.T) {
 			raw := partialDocument(`{"/good":{"get":{}},` + bad + `}`)
-			strict, err := ReadPluginManifest(strings.NewReader(raw))
+			strict, err := Read(strings.NewReader(raw))
 			require.Error(t, err)
 			require.Empty(t, strict.ID)
-			var problems []ManifestRouteProblem
-			m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
+			var problems []RouteProblem
+			m, err := Read(strings.NewReader(raw), WithPartialRoutes(func(p RouteProblem) { problems = append(problems, p) }))
 			require.NoError(t, err)
 			require.NotEmpty(t, problems)
 			require.Equal(t, "example-app", problems[0].Group)
@@ -43,8 +42,8 @@ func TestPartialManifestRoutes(t *testing.T) {
 
 func TestPartialManifestMethods(t *testing.T) {
 	raw := partialDocument(`{"/mixed":{"get":{},"post":{"x-grafana-declared-authz-verb":"bad"}}}`)
-	var problems []ManifestRouteProblem
-	m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
+	var problems []RouteProblem
+	m, err := Read(strings.NewReader(raw), WithPartialRoutes(func(p RouteProblem) { problems = append(problems, p) }))
 	require.NoError(t, err)
 	require.Len(t, problems, 1)
 	require.Equal(t, "POST", problems[0].Method)
@@ -55,20 +54,20 @@ func TestPartialManifestMethods(t *testing.T) {
 
 func TestPartialManifestStillRejectsStructure(t *testing.T) {
 	for _, raw := range []string{`{`, strings.Replace(partialDocument(`{}`), `"id":"example-app"`, `"id":"INVALID"`, 1), strings.Replace(partialDocument(`{}`), `"group":"example-app"`, `"group":"foreign"`, 1)} {
-		m, err := ReadPluginManifest(strings.NewReader(raw), WithPartialRoutes(func(ManifestRouteProblem) {}))
+		m, err := Read(strings.NewReader(raw), WithPartialRoutes(func(RouteProblem) {}))
 		require.Error(t, err)
 		require.Empty(t, m.ID)
 	}
-	_, err := ReadPluginManifest(strings.NewReader(partialDocument(`{}`)), WithPartialRoutes(nil))
+	_, err := Read(strings.NewReader(partialDocument(`{}`)), WithPartialRoutes(nil))
 	require.ErrorContains(t, err, "diagnostic callback")
 }
 
 func TestPartialLegacyRoutes(t *testing.T) {
 	raw := `{"type":"app","id":"example-app","backend":true,"routes":[{"path":"one","url":"https://one.example.com"},{"path":"broken","url":123},null,{"path":"bad","method":"BANANA","url":"https://bad.example.com"},{"path":"two","url":"https://two.example.com"}]}`
-	_, err := DeriveManifestFromPluginJSON(strings.NewReader(raw))
+	_, err := FromPluginJSON(strings.NewReader(raw))
 	require.Error(t, err)
-	var problems []ManifestRouteProblem
-	m, err := DeriveManifestFromPluginJSON(strings.NewReader(raw), WithPartialRoutes(func(p ManifestRouteProblem) { problems = append(problems, p) }))
+	var problems []RouteProblem
+	m, err := FromPluginJSON(strings.NewReader(raw), WithPartialRoutes(func(p RouteProblem) { problems = append(problems, p) }))
 	require.NoError(t, err)
 	require.Len(t, problems, 3)
 	paths := m.APIs[0].Versions[0].OpenAPI.Paths
@@ -77,21 +76,6 @@ func TestPartialLegacyRoutes(t *testing.T) {
 	require.Contains(t, paths, legacySettingsRoot+"/resources")
 	require.NotContains(t, paths, legacySettingsRoot+"/proxy/bad")
 	require.Error(t, ValidatePluginJSON(m, strings.NewReader(raw)), "compatibility checks stay strict")
-}
-
-func TestPartialManifestStartsValidServer(t *testing.T) {
-	m, err := ReadPluginManifest(strings.NewReader(partialDocument(`{"/good":{"get":{}},"/bad/{":{"get":{}}}`)), WithPartialRoutes(func(ManifestRouteProblem) {}))
-	require.NoError(t, err)
-	old := manage
-	t.Cleanup(func() { manage = old })
-	started := false
-	manage = func(internalserve.Options) error { started = true; return nil }
-	t.Setenv("GF_PLUGIN_INSECURE_SKIP_AUTHENTICATION", "true")
-	t.Setenv("GF_JWKS", "")
-	t.Setenv("GF_JWKS_URL", "")
-	t.Setenv("GF_APP_TARGET", "all")
-	require.NoError(t, (RunOpts{Manifest: m}).Run())
-	require.True(t, started)
 }
 
 func TestPartialModernPathsDoNotReviveLegacy(t *testing.T) {
@@ -103,7 +87,7 @@ func TestPartialModernPathsDoNotReviveLegacy(t *testing.T) {
 	v["routes"] = map[string]any{"cluster": map[string]any{"old": map[string]any{"get": map[string]any{}}}}
 	data, err := json.Marshal(raw)
 	require.NoError(t, err)
-	m, err := ReadPluginManifest(strings.NewReader(string(data)), WithPartialRoutes(func(ManifestRouteProblem) {}))
+	m, err := Read(strings.NewReader(string(data)), WithPartialRoutes(func(RouteProblem) {}))
 	require.ErrorContains(t, err, "routes")
 	require.Empty(t, m.APIs)
 }

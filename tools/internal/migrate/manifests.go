@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
@@ -38,18 +38,18 @@ func inspectPluginManifest(root, file string) (string, error) {
 	}
 	native := filepath.Join(dir, "plugin.api.json")
 	if _, err := os.Lstat(filepath.Join(root, native)); err == nil {
-		manifest, err := plugin.LoadPluginManifest(filepath.Join(root, native), plugin.WithScriptWarnings(manifestcheck.Scripts, nil))
+		manifest, err := manifestio.Load(filepath.Join(root, native), manifestio.WithScriptWarnings(manifestcheck.Scripts, nil))
 		if err != nil {
 			return "", fmt.Errorf("existing %s: %w; it will not be replaced from legacy files", native, err)
 		}
-		if err := plugin.ValidatePluginJSON(manifest, bytes.NewReader(legacy)); err != nil {
+		if err := manifestio.ValidatePluginJSON(manifest, bytes.NewReader(legacy)); err != nil {
 			return "", fmt.Errorf("%s: %w", native, err)
 		}
 		return fmt.Sprintf("%s already exists and is compatible with plugin.json. Load it directly; do not derive it again from legacy files.", filepath.ToSlash(native)), nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	manifest, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
+	manifest, err := manifestio.FromPluginJSON(bytes.NewReader(legacy))
 	if err != nil {
 		return "", err
 	}

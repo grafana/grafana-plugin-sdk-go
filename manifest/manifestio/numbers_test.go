@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"bytes"
@@ -27,10 +27,10 @@ func TestWriteManifestPreservesOperationExtensionNumbers(t *testing.T) {
 		}
 		manifest := sdkmanifest.PluginManifest{ID: "sample-app", APIs: []sdkmanifest.GroupDefinition{{Group: "sample-app", Kinds: defs, Versions: []sdkmanifest.VersionDefinition{version}}}}
 		var out bytes.Buffer
-		require.NoError(t, WritePluginManifest(manifest, &out))
+		require.NoError(t, Write(&out, manifest))
 		require.Contains(t, out.String(), `"x-number": 9007199254740993`)
 		require.NotContains(t, out.String(), `"9007199254740993"`)
-		loaded, err := ReadPluginManifest(&out)
+		loaded, err := Read(&out)
 		require.NoError(t, err)
 		found := false
 		resolved, err := loaded.APIs[0].Versions[0].ResolvedPaths(loaded.APIs[0].Kinds)

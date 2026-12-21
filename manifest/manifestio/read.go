@@ -1,4 +1,6 @@
-package plugin
+// Package manifestio reads and writes versioned plugin.api.json documents.
+// The plugin.json adapters are explicit and never run during normal loading.
+package manifestio
 
 import (
 	"encoding/json/jsontext"
@@ -16,29 +18,29 @@ import (
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-// LoadPluginManifest reads a plugin.api.json file. Run does not discover or load files.
+// Load reads a plugin.api.json file. Run does not discover or load files.
 // To check hook scripts, use WithScriptWarnings or WithStrictScripts.
 // Route validation is strict unless WithPartialRoutes is supplied.
-func LoadPluginManifest(filename string, options ...ManifestLoadOption) (sdkmanifest.PluginManifest, error) {
+func Load(filename string, options ...Option) (sdkmanifest.PluginManifest, error) {
 	f, err := os.Open(filename) // #nosec G304 -- the caller selects the manifest.
 	if err != nil {
 		return sdkmanifest.PluginManifest{}, fmt.Errorf("load plugin manifest %q: %w", filename, err)
 	}
 	defer func() { _ = f.Close() }()
-	manifest, err := ReadPluginManifest(f, options...)
+	manifest, err := Read(f, options...)
 	if err != nil {
 		return sdkmanifest.PluginManifest{}, fmt.Errorf("%s: %w", filename, err)
 	}
 	return manifest, nil
 }
 
-// ReadPluginManifest reads one versioned PluginManifest, including from an embedded
+// Read reads one versioned PluginManifest, including from an embedded
 // plugin.api.json. Its apiVersion selects the schema for every group in spec.apis.
 // Legacy AppManifests must first be converted with the migration CLI or app-sdk/app/pluginmanifest.
 // WithPartialRoutes permits route-local failures. WithStrictScripts makes script
 // compilation errors fatal. WithScriptWarnings reports them and retains the rules.
 // By default the loader checks hook structure without linking a script compiler.
-func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkmanifest.PluginManifest, error) {
+func Read(r io.Reader, options ...Option) (sdkmanifest.PluginManifest, error) {
 	opts, err := manifestOptions(options)
 	if err != nil {
 		return sdkmanifest.PluginManifest{}, err

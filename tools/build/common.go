@@ -24,7 +24,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/build/utils"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/pluginjson"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/buildinfo"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
@@ -119,7 +119,7 @@ func getBuildBackendCmdInfo(cfg Config) (Config, []string, error) {
 	// App builds consume the manifest produced by generate or the manifest command.
 	if kind, err := pluginjson.GetStringValueFromJSON(filepath.Join(pluginJSONPath, "plugin.json"), "type"); err == nil && kind == "app" {
 		target := filepath.Join(pluginJSONPath, "plugin.api.json")
-		m, err := plugin.LoadPluginManifest(target, plugin.WithScriptWarnings(manifestcheck.Scripts, nil))
+		m, err := manifestio.Load(target, manifestio.WithScriptWarnings(manifestcheck.Scripts, nil))
 		if err != nil {
 			return cfg, nil, fmt.Errorf("load %s: %w", target, err)
 		}
@@ -127,7 +127,7 @@ func getBuildBackendCmdInfo(cfg Config) (Config, []string, error) {
 		if err != nil {
 			return cfg, nil, err
 		}
-		if err := plugin.ValidatePluginJSON(m, bytes.NewReader(raw)); err != nil {
+		if err := manifestio.ValidatePluginJSON(m, bytes.NewReader(raw)); err != nil {
 			return cfg, nil, err
 		}
 	}

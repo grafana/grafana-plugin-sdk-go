@@ -13,7 +13,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 )
 
@@ -238,7 +238,7 @@ func validateGeneratedPluginManifest(pluginDir string, files codejen.Files) erro
 		if filepath.Clean(file.RelativePath) != filepath.Clean(target) {
 			continue
 		}
-		manifest, err := plugin.ReadPluginManifest(bytes.NewReader(file.Data), plugin.WithStrictScripts(manifestcheck.Scripts))
+		manifest, err := manifestio.Read(bytes.NewReader(file.Data), manifestio.WithStrictScripts(manifestcheck.Scripts))
 		if err != nil {
 			return err
 		}
@@ -247,7 +247,7 @@ func validateGeneratedPluginManifest(pluginDir string, files codejen.Files) erro
 			return err
 		}
 		defer legacy.Close() //nolint:errcheck
-		return plugin.ValidatePluginJSON(manifest, legacy)
+		return manifestio.ValidatePluginJSON(manifest, legacy)
 	}
 	return fmt.Errorf("no generated PluginManifest for %s", target)
 }

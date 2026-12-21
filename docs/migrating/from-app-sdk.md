@@ -125,7 +125,7 @@ these packages, including in generated code:
 | `app.CustomRouteRequest` route handlers, `AppManagedKind.CustomRoutes`, `AppConfig.VersionedCustomRoutes` | Keep the handlers and serve them with app-sdk's `appadapter` (see [Routes and admission](#routes-and-admission)). |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
-| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `plugin.LoadPluginManifest`, `plugin.ReadPluginManifest`, or generated `PluginManifest()`. API groups are `manifest.GroupDefinition` values in `manifest.PluginManifest.APIs`; there is no per-group loader or public local helper. |
+| Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `manifestio.Load`, `manifestio.Read`, or generated `PluginManifest()`. API groups are `manifest.GroupDefinition` values in `manifest.PluginManifest.APIs`; there is no per-group loader or public local helper. |
 
 ## Background work and health
 
@@ -150,8 +150,8 @@ all runners finish; a runner error cancels the others and is returned.
 When gRPC is running, selected runners contribute to `/healthz` through `HealthCheck(ctx)`.
 Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks the settings on a request.
 Authentication uses shared settings and `RunOpts.Manifest`, a `manifest.PluginManifest` containing the plugin ID
-and owned groups. Use `manifestdata.PluginManifest()`, load `plugin.api.json` with `plugin.LoadPluginManifest`, or embed it and call
-`plugin.ReadPluginManifest`. The ID is required. Groups must equal the ID, equal
+and owned groups. Use `manifestdata.PluginManifest()`, load `plugin.api.json` with `manifestio.Load`, or embed it and call
+`manifestio.Read`. The ID is required. Groups must equal the ID, equal
 `<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
 see [Plugin manifests](../plugin-manifest.md).
 `manifest.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
@@ -606,7 +606,7 @@ digits or hyphens, starting and ending with a letter or digit; `all` and `none` 
 When `server` is false, `all` runs background tasks only. Legacy derivation maps `backend` to
 `server`; add runnable declarations explicitly.
 
-For partial route setup, pass `plugin.WithPartialRoutes(report)` to manifest loading. The callback
-receives `plugin.ManifestRouteProblem` for each omitted path or method. Fatal errors still return
+For partial route setup, pass `manifestio.WithPartialRoutes(report)` to manifest loading. The callback
+receives `manifestio.RouteProblem` for each omitted path or method. Fatal errors still return
 no manifest. Hosts can also set `openapi.BuildOptions.ReportRouteProblem`; builds remain strict.
 See [partial route setup](../plugin-manifest.md#partial-route-setup).

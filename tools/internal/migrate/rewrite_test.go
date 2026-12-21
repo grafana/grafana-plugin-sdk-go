@@ -12,7 +12,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 // TestRewrite rewrites copies of apps in testdata/app-sdk, and compares the files it writes
@@ -84,7 +84,7 @@ func checkMigratedKinds(t *testing.T, dir string) {
 	require.NoError(t, err)
 	raw, err := parser.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Len(t, m.APIs, 2)
 	widget := m.APIs[1].Kinds["Widget"]

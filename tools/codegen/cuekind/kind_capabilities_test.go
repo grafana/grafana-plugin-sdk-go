@@ -15,7 +15,7 @@ import (
 
 	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
 func TestKindCapabilitiesSchema(t *testing.T) {
@@ -70,7 +70,7 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: capabilities: {
 	raw, err := pluginParser(t, source+shared).PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
 	require.Equal(t, 1, bytes.Count(raw, []byte(`"reembedVersion"`)))
-	m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	widget := m.APIs[0].Kinds["Widget"]
 	c := widget.Capabilities
@@ -84,8 +84,8 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: capabilities: {
 	require.Equal(t, "spec.title", widget.Versions["v1"].Embed.Fields[0].Path)
 	require.Equal(t, "spec.displayName", widget.Versions["v2"].Embed.Fields[0].Path)
 	var out bytes.Buffer
-	require.NoError(t, plugin.WritePluginManifest(m, &out))
-	reloaded, err := plugin.ReadPluginManifest(&out)
+	require.NoError(t, manifestio.Write(&out, m))
+	reloaded, err := manifestio.Read(&out)
 	require.NoError(t, err)
 	require.Equal(t, c, reloaded.APIs[0].Kinds["Widget"].Capabilities)
 }

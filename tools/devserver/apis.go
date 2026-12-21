@@ -22,7 +22,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -195,7 +195,7 @@ func (s *Server) readManifest() (*sdkmanifest.PluginManifest, error) {
 		return nil, err
 	}
 	defer f.Close() //nolint:errcheck
-	m, err := plugin.ReadPluginManifest(f, plugin.WithScriptWarnings(manifestcheck.Scripts, nil), plugin.WithPartialRoutes(func(plugin.ManifestRouteProblem) {}))
+	m, err := manifestio.Read(f, manifestio.WithScriptWarnings(manifestcheck.Scripts, nil), manifestio.WithPartialRoutes(func(manifestio.RouteProblem) {}))
 	if err != nil {
 		return nil, err
 	}

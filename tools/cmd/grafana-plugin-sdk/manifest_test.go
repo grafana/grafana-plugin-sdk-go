@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/stretchr/testify/require"
 )
 
@@ -66,7 +66,7 @@ func TestManifestCommandImportsAppSDKOutput(t *testing.T) {
 	}
 	run(false)
 	target := filepath.Join(dir, "plugin.api.json")
-	manifest, err := plugin.LoadPluginManifest(target)
+	manifest, err := manifestio.Load(target)
 	require.NoError(t, err)
 	require.Len(t, manifest.APIs, 2) // Derived settings and the imported API.
 	api := manifest.APIs[1]
@@ -82,7 +82,7 @@ func TestManifestCommandImportsAppSDKOutput(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, before, after)
 	run(true)
-	updated, err := plugin.LoadPluginManifest(target)
+	updated, err := manifestio.Load(target)
 	require.NoError(t, err)
 	require.Len(t, updated.APIs, 2)
 	preserved, err := os.ReadFile(source) // #nosec G304 -- fixed repository fixture.
@@ -103,13 +103,13 @@ func TestManifestCommandScripts(t *testing.T) {
 	dir := t.TempDir()
 	legacy := []byte(`{"id":"example-app","type":"app"}`)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.json"), legacy, 0600))
-	m, err := plugin.DeriveManifestFromPluginJSON(bytes.NewReader(legacy))
+	m, err := manifestio.FromPluginJSON(bytes.NewReader(legacy))
 	require.NoError(t, err)
 	k := m.APIs[0].Kinds["Settings"]
 	k.Hooks.Validation = []sdkmanifest.AdmissionHook{{Operations: []sdkmanifest.AdmissionOperation{"CREATE"}, Default: &sdkmanifest.HookHandler{Engine: "risor", Script: "bad("}}}
 	m.APIs[0].Kinds["Settings"] = k
 	var out bytes.Buffer
-	require.NoError(t, plugin.WritePluginManifest(m, &out))
+	require.NoError(t, manifestio.Write(&out, m))
 	raw := out.Bytes()
 	target := filepath.Join(dir, "plugin.api.json")
 	require.NoError(t, os.WriteFile(target, raw, 0600))

@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -97,11 +97,11 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	report := func(problem plugin.ManifestRouteProblem) {
+	report := func(problem manifestio.RouteProblem) {
 		view.Problems = append(view.Problems, manifestProblemView{Group: problem.Group, Version: problem.Version, Path: problem.Path, Method: problem.Method, Reason: problem.Reason})
 	}
-	manifest, err := plugin.ReadPluginManifest(bytes.NewReader(raw), plugin.WithPartialRoutes(report),
-		plugin.WithScriptWarnings(manifestcheck.Scripts, func(err error) { view.ScriptWarnings = append(view.ScriptWarnings, err.Error()) }))
+	manifest, err := manifestio.Read(bytes.NewReader(raw), manifestio.WithPartialRoutes(report),
+		manifestio.WithScriptWarnings(manifestcheck.Scripts, func(err error) { view.ScriptWarnings = append(view.ScriptWarnings, err.Error()) }))
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
@@ -117,7 +117,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 	names := savedNames(s.resourcesDir)
 	for _, api := range manifest.APIs {
 		for _, version := range api.Versions {
-			entry, err := describeManifestVersion(api, version, names, func(problem routes.Problem) { report(plugin.ManifestRouteProblem{Group: api.Group, Problem: problem}) })
+			entry, err := describeManifestVersion(api, version, names, func(problem routes.Problem) { report(manifestio.RouteProblem{Group: api.Group, Problem: problem}) })
 			if err != nil {
 				writeError(w, http.StatusUnprocessableEntity, err)
 				return

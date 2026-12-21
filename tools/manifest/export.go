@@ -13,7 +13,7 @@ import (
 
 	appcompat "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
 )
@@ -22,7 +22,7 @@ const appSDKManifestFile = "app-sdk-manifest.json"
 
 // ExportAppManifest writes one API from plugin.api.json for hosts that require an AppManifest.
 func (o Options) ExportAppManifest(pluginDir string) error {
-	manifest, err := plugin.LoadPluginManifest(filepath.Join(pluginDir, "plugin.api.json"), o.scriptCheck())
+	manifest, err := manifestio.Load(filepath.Join(pluginDir, "plugin.api.json"), o.scriptCheck())
 	if err != nil {
 		return fmt.Errorf("reading plugin.api.json: %w", err)
 	}

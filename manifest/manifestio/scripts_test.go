@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"bytes"
@@ -42,7 +42,7 @@ func TestManifestScriptDiagnostics(t *testing.T) {
 	}
 	g.Kinds["Settings"] = k
 	var raw bytes.Buffer
-	require.NoError(t, WritePluginManifest(m, &raw))
+	require.NoError(t, Write(&raw, m))
 	file := filepath.Join(t.TempDir(), "plugin.api.json")
 	require.NoError(t, os.WriteFile(file, raw.Bytes(), 0600))
 
@@ -50,18 +50,18 @@ func TestManifestScriptDiagnostics(t *testing.T) {
 	prev := logging.DefaultLogger
 	logging.DefaultLogger = logger
 	t.Cleanup(func() { logging.DefaultLogger = prev })
-	loaded, err := LoadPluginManifest(file)
+	loaded, err := Load(file)
 	require.NoError(t, err)
 	require.Zero(t, logger.warnings)
 	require.Equal(t, k.Hooks, loaded.APIs[0].Kinds["Settings"].Hooks)
-	loaded, err = LoadPluginManifest(file, WithScriptWarnings(manifestcheck.Scripts, nil))
+	loaded, err = Load(file, WithScriptWarnings(manifestcheck.Scripts, nil))
 	require.NoError(t, err)
 	require.Equal(t, 3, logger.warnings)
 	require.Equal(t, k.Hooks, loaded.APIs[0].Kinds["Settings"].Hooks)
 
 	var warnings []error
 	report := WithScriptWarnings(manifestcheck.Scripts, func(err error) { warnings = append(warnings, err) })
-	loaded, err = ReadPluginManifest(bytes.NewReader(raw.Bytes()), report)
+	loaded, err = Read(bytes.NewReader(raw.Bytes()), report)
 	require.NoError(t, err)
 	require.Equal(t, k.Hooks, loaded.APIs[0].Kinds["Settings"].Hooks)
 	require.Len(t, warnings, 3)
@@ -69,7 +69,7 @@ func TestManifestScriptDiagnostics(t *testing.T) {
 		require.ErrorContains(t, warnings[i], `group "example-app" kind "Settings" hooks.`+path+".script")
 	}
 
-	strict, err := LoadPluginManifest(file, WithStrictScripts(manifestcheck.Scripts), report, WithPartialRoutes(func(ManifestRouteProblem) { t.Error("unexpected route problem") }))
+	strict, err := Load(file, WithStrictScripts(manifestcheck.Scripts), report, WithPartialRoutes(func(RouteProblem) { t.Error("unexpected route problem") }))
 	require.Empty(t, strict)
 	require.ErrorContains(t, err, file)
 	for _, problem := range warnings {

@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"encoding/json/jsontext"
@@ -11,9 +11,9 @@ import (
 	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
 )
 
-// WritePluginManifest writes m as a versioned PluginManifest containing GroupDefinitions.
+// Write writes m as a versioned PluginManifest containing GroupDefinitions.
 // Validate and convert the complete manifest before writing anything.
-func WritePluginManifest(m sdkmanifest.PluginManifest, w io.Writer) error {
+func Write(w io.Writer, m sdkmanifest.PluginManifest) error {
 	if err := m.Validate(); err != nil {
 		return err
 	}

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,7 +27,7 @@ func TestClusterScopeGeneration(t *testing.T) {
 			require.NoError(t, err)
 			require.NotContains(t, string(raw), `"namespaced"`)
 			require.Equal(t, tc.cluster, bytes.Contains(raw, []byte(`"clusterScoped"`)))
-			m, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
+			m, err := manifestio.Read(bytes.NewReader(raw))
 			require.NoError(t, err)
 			scope := m.APIs[0].Kinds["Widget"].ClusterScoped
 			require.Equal(t, tc.cluster, scope != nil)

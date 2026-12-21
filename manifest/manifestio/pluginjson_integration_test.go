@@ -1,4 +1,4 @@
-package plugin
+package manifestio
 
 import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
@@ -12,7 +12,7 @@ func TestLegacyManifestPublishesOPTIONS(t *testing.T) {
 		`{"id":"example-app","type":"app","routes":[{"path":"all","url":"https://example.com"}]}`,
 		`{"id":"example-app","type":"app","routes":[{"path":"all","method":"OPTIONS","url":"https://example.com"}]}`,
 	} {
-		manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(legacy))
+		manifest, err := FromPluginJSON(strings.NewReader(legacy))
 		require.NoError(t, err)
 		doc, err := openapi.Build(&manifest.APIs[0], "", openapi.BuildOptions{})
 		require.NoError(t, err)
@@ -26,7 +26,7 @@ func TestLegacyManifestPublishesOPTIONS(t *testing.T) {
 
 // A backend's resources answer every method, but the document publishes only GET.
 func TestLegacyResourcesPublishGET(t *testing.T) {
-	manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","backend":true}`))
+	manifest, err := FromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","backend":true}`))
 	require.NoError(t, err)
 	doc, err := openapi.Build(&manifest.APIs[0], "", openapi.BuildOptions{})
 	require.NoError(t, err)
@@ -51,7 +51,7 @@ func TestProxyOverlapCompatibility(t *testing.T) {
 		{"same literal target", `[{"path":"foo/:id","url":"https://same.example.com"},{"path":"foo/special","url":"https://same.example.com"}]`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","routes":` + tc.routes + `}`))
+			_, err := FromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","routes":` + tc.routes + `}`))
 			if tc.valid {
 				require.NoError(t, err)
 			} else {
@@ -65,7 +65,7 @@ func TestLegacySettingsOperationIDs(t *testing.T) {
 	const foo = `{"path":"set-k8s/*","method":"POST","url":"https://example.com"}`
 	const bar = `{"path":"health","method":"GET","url":"https://example.com"}`
 	for _, declarations := range []string{foo + "," + bar, bar + "," + foo} {
-		manifest, err := DeriveManifestFromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","backend":true,"routes":[` + declarations + `]}`))
+		manifest, err := FromPluginJSON(strings.NewReader(`{"id":"example-app","type":"app","backend":true,"routes":[` + declarations + `]}`))
 		require.NoError(t, err)
 		doc, err := openapi.Build(&manifest.APIs[0], "", openapi.BuildOptions{})
 		require.NoError(t, err)

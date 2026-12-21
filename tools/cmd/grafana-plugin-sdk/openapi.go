@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	sdkopenapi "github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
-	sdkplugin "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin/manifestcheck"
 	"github.com/spf13/cobra"
 )
@@ -111,7 +111,7 @@ func newOpenAPICmd() *cobra.Command {
 }
 
 func readOpenAPIManifest(raw []byte, group string) (sdkmanifest.GroupDefinition, string, error) {
-	manifest, err := sdkplugin.ReadPluginManifest(bytes.NewReader(raw), sdkplugin.WithScriptWarnings(manifestcheck.Scripts, nil))
+	manifest, err := manifestio.Read(bytes.NewReader(raw), manifestio.WithScriptWarnings(manifestcheck.Scripts, nil))
 	if err != nil {
 		return sdkmanifest.GroupDefinition{}, "", err
 	}

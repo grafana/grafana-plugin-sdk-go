@@ -175,7 +175,7 @@ func newAppSDKSource() *source {
 			"in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
-		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated PluginManifest(). API groups are manifest.GroupDefinition values in Manifest.APIs."
+		manifestLoc = "Load the whole PluginManifest with manifestio.Load or manifestio.Read, or use generated PluginManifest(). API groups are manifest.GroupDefinition values in Manifest.APIs."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."
 		noCRDs      = "CRDs are not in v3."
 		idToken     = "Removed: the caller is in the context (`types.AuthInfoFrom(ctx)`), and `grafanaclient` exchanges tokens for outgoing calls."
@@ -286,8 +286,8 @@ func newAppSDKSource() *source {
 		rule(p+"/app.Config", ActionManual, noApp, "#imports"),
 		rule(p+"/app.Provider", ActionManual, noApp, "#imports"),
 		rule(p+"/app.App", ActionManual, noApp, "#imports"),
-		rule(p+"/app.NewAPIServerManifest", ActionManual, "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest.", "#imports"),
-		rule(p+"/app.NewOnDiskManifest", ActionManual, "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest.", "#imports"),
+		rule(p+"/app.NewAPIServerManifest", ActionManual, "Load the whole PluginManifest with manifestio.Load or manifestio.Read.", "#imports"),
+		rule(p+"/app.NewOnDiskManifest", ActionManual, "Load the whole PluginManifest with manifestio.Load or manifestio.Read.", "#imports"),
 		rule(p+"/app.ManifestLocation", ActionManual, "Load the whole PluginManifest; per-group manifest wrappers are removed.", "#imports"),
 		rule(p+"/app.SpecificConfig", ActionManual, "Declare the app's process settings in `plugin.config` in plugin.cue, or as a Go struct, and take that type in `Configure`: `plugin.Run(Configure)` loads and validates them first. Settings read with `os.Getenv` move there too, under `GF_PLUGIN_APP_<FIELD_PATH>` names; list the old variable in the field's `legacyEnvVar` tag to keep reading it.", "#process-settings"),
 		rule(p+"/app.ErrNotImplemented", ActionManual, "Removed: leave the handler unset in `RunOpts.Handlers`.", "#what-changes"),
@@ -300,7 +300,7 @@ func newAppSDKSource() *source {
 		rule(p+"/plugin.BuildKubeConfig", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.BuildKubeConfigWithOptions", ActionManual, kubeConfig, "#imports"),
 		rule(p+"/plugin.KubeConfigOptions", ActionManual, kubeConfig, "#imports"),
-		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`manifest.PluginManifest`). Use `manifestdata.PluginManifest()` or load plugin.api.json with `plugin.LoadPluginManifest` or `plugin.ReadPluginManifest`.", "#background-work-and-health"),
+		rule(p+"/plugin.WithPluginID", ActionManual, "Set the required ID in `RunOpts.Manifest` (`manifest.PluginManifest`). Use `manifestdata.PluginManifest()` or load plugin.api.json with `manifestio.Load` or `manifestio.Read`.", "#background-work-and-health"),
 		rule(p+"/plugin.Run", ActionManual, "Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.PluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks.", "#what-changes"),
 		{Name: p + "/k8s.ParseKubernetesError", To: v3Path + "/resourceclient.ParseAPIError", Action: ActionMove, Guide: "#resource-clients"},
 		rule(p+"/k8s.NewClientRegistry", ActionManual, "Pass the client from `grafanaclient.New`: `resourceclient.NewClientRegistry(client, resourceclient.DefaultClientConfig())`.", "#resource-clients"),
