@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 
+	kversion "k8s.io/apimachinery/pkg/version"
 	"k8s.io/kube-openapi/pkg/spec3"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
@@ -194,8 +195,12 @@ func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, erro
 	}
 	if s.PreferredVersion != nil {
 		data.PreferredVersion = *s.PreferredVersion
-	} else if len(s.Versions) > 0 {
-		data.PreferredVersion = s.Versions[len(s.Versions)-1].Name
+	} else {
+		for _, v := range data.Versions {
+			if v.Served && (data.PreferredVersion == "" || kversion.CompareKubeAwareVersionStrings(v.Name, data.PreferredVersion) > 0) {
+				data.PreferredVersion = v.Name
+			}
+		}
 	}
 	return data, data.Validate()
 }

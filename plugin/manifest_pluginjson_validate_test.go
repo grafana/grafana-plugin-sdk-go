@@ -27,7 +27,10 @@ func TestManifestValidatePluginJSON(t *testing.T) {
 		{"version", func(m *sdkmanifest.PluginManifest) { m.Version = "2.0" }, "info.version"},
 		{"IAM", func(m *sdkmanifest.PluginManifest) { m.Access.Permissions = nil }, "missing action"},
 		{"missing API", func(m *sdkmanifest.PluginManifest) { m.APIs = nil }, "must declare the Settings kind"},
-		{"unserved API", func(m *sdkmanifest.PluginManifest) { m.APIs[0].Versions[0].Served = false }, "settings API"},
+		{"unserved API", func(m *sdkmanifest.PluginManifest) {
+			m.APIs[0].Versions[0].Served = false
+			m.APIs[0].PreferredVersion = ""
+		}, "settings API"},
 		{"settings without fixed name", func(m *sdkmanifest.PluginManifest) {
 			d := m.APIs[0].Kinds["Settings"]
 			d.FixedNames = nil

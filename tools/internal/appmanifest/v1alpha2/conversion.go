@@ -314,9 +314,9 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 	if s.PreferredVersion != nil {
 		data.PreferredVersion = *s.PreferredVersion
 	} else {
-		// Preserve the legacy last-version default, but aliases cannot be preferred.
-		for _, version := range s.Versions {
-			if version.Rewrite == nil {
+		// Preserve legacy ordering among served versions.
+		for _, version := range data.Versions {
+			if version.Served {
 				data.PreferredVersion = version.Name
 			}
 		}

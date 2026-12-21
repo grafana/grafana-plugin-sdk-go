@@ -708,3 +708,12 @@ func TestRejectUnknownEmbeddingResource(t *testing.T) {
 	_, err := spec.ToManifestData()
 	require.ErrorContains(t, err, `unknown resource "missing"`)
 }
+
+func TestLegacyPreferredVersionSkipsUnserved(t *testing.T) {
+	spec := AppManifestSpec{Versions: []AppManifestManifestVersion{
+		{Name: "v1"}, {Name: "v2", Served: new(false)}, {Name: "v0", Rewrite: new("v1")},
+	}}
+	data, err := spec.ToManifestData()
+	require.NoError(t, err)
+	require.Equal(t, "v1", data.PreferredVersion)
+}

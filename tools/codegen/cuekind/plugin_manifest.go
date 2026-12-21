@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -73,11 +72,9 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 				}
 			}
 			for _, api := range apis {
-				props := api.Properties()
-				for name, h := range props.Hooks {
-					if err := errors.Join(manifestcheck.Scripts(h)...); err != nil {
-						return nil, fmt.Errorf("%s/%s: %w", props.FullGroup, name, err)
-					}
+				// Validate group hooks and conversion coverage without emitting schemas.
+				if _, err := jennies.BuildGroupDefinition(api, false); err != nil {
+					return nil, err
 				}
 			}
 			groups = append(groups, apis...)

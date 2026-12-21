@@ -26,7 +26,7 @@ func TestGroupDefinition_Validate(t *testing.T) {
 	}, {
 		name: "valid preferred version",
 		data: GroupDefinition{
-			Versions:         []VersionDefinition{{Name: "v1"}, {Name: "v2"}},
+			Versions:         []VersionDefinition{{Name: "v1"}, {Name: "v2", Served: true}},
 			PreferredVersion: "v2",
 		},
 	}, {

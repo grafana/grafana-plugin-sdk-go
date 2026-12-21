@@ -73,6 +73,7 @@ func TestBuildValidation(t *testing.T) {
 	_, err = Build(&manifest, "v9", BuildOptions{})
 	require.ErrorContains(t, err, "does not serve")
 	manifest.Versions[0].Served = false
+	manifest.PreferredVersion = ""
 	_, err = Build(&manifest, "", BuildOptions{})
 	require.ErrorContains(t, err, "no served versions")
 }

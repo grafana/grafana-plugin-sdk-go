@@ -263,3 +263,21 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 		}
 	}
 }
+
+func TestReadPreferredVersion(t *testing.T) {
+	const prefix = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-datasource","server":false,"apis":[{"group":"example-datasource","versions":`
+	const suffix = `}]}}`
+	for _, tc := range []struct{ versions, want string }{
+		{`[{"name":"v10"},{"name":"v2"},{"name":"v20","served":false},{"name":"v30","rewrite":"v10"}]`, "v10"},
+		{`[{"name":"v1"},{"name":"v2beta1"}]`, "v1"},
+		{`[{"name":"v1","served":false}]`, ""},
+	} {
+		m, err := ReadPluginManifest(strings.NewReader(prefix + tc.versions + suffix))
+		require.NoError(t, err)
+		require.Equal(t, tc.want, m.APIs[0].PreferredVersion)
+	}
+	for _, version := range []string{"v01", "v1alpha01", "v1beta00"} {
+		_, err := ReadPluginManifest(strings.NewReader(prefix + `[{"name":"` + version + `"}]` + suffix))
+		require.ErrorContains(t, err, "invalid API version")
+	}
+}

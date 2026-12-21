@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
-	"slices"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -73,7 +71,11 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.SimpleManifest, error) {
 		return nil, errors.New("API requires at least one concrete version")
 	}
 	if manifest.PreferredVersion == "" {
-		manifest.PreferredVersion = slices.MaxFunc(slices.Collect(maps.Keys(manifest.AllVersions)), kversion.CompareKubeAwareVersionStrings)
+		for name, version := range manifest.AllVersions {
+			if version.Served && (manifest.PreferredVersion == "" || kversion.CompareKubeAwareVersionStrings(name, manifest.PreferredVersion) > 0) {
+				manifest.PreferredVersion = name
+			}
+		}
 	}
 	if err := attachKindSettings(val.LookupPath(cue.MakePath(cue.Str("kinds"))), manifest); err != nil {
 		return nil, err

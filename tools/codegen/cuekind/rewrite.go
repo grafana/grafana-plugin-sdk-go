@@ -72,7 +72,7 @@ func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, err
 	return concrete, rewrites, nil
 }
 
-var versionKey = regexp.MustCompile(`^v[0-9]+((alpha|beta)[0-9]+)?$`)
+var versionKey = regexp.MustCompile(`^v(0|[1-9][0-9]*)((alpha|beta)(0|[1-9][0-9]*))?$`)
 
 // replaceVersions rebuilds the declaration so removed alias fields are not unified back in.
 func replaceVersions(value, replacement cue.Value) (cue.Value, error) {

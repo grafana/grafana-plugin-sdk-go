@@ -488,6 +488,8 @@ plugin: apis: "sample.ext.grafana.app": {`+field+`}`)
 func TestPreferredVersion(t *testing.T) {
 	for _, tc := range []struct{ decl, want string }{
 		{`versions:{v10:{},v2:{}}`, "v10"},
+		{`versions:{v10:{served:false},v2:{}}`, "v2"},
+		{`versions:{v0:{served:false}}`, ""},
 		{`versions:{v1alpha1:{},v1:{},v2beta1:{}}`, "v1"},
 		{`versions:{v1beta2:{},v1beta10:{},v2alpha1:{},v3:rewrite:v1beta2}`, "v1beta10"},
 		{`versions:{v1:{},v2:{}}, preferredVersion:"v1"`, "v1"},
@@ -514,4 +516,23 @@ plugin: {id: "example-datasource", server:false}`)
 	require.NoError(t, err)
 	_, err = p.PluginManifestParser().Parse()
 	require.ErrorContains(t, err, "must match plugin ID")
+}
+
+func TestInvalidGroupVersions(t *testing.T) {
+	for _, tc := range []struct{ decl, want string }{
+		{`versions:v01:{}`, "invalid API version"},
+		{`versions:{v1:{},v00:rewrite:v1}`, "invalid API version"},
+		{`versions:v1alpha01:{}`, "invalid API version"},
+		{`versions:v2beta00:{}`, "invalid API version"},
+		{`versions:{v1:{},v2:{served:false}},preferredVersion:"v2"`, "must be served"},
+		{`versions:v1:{},kinds:Widget:versions:v1:{schema:spec:{},secure:[{key:"token",typo:true}]}`, "typo"},
+	} {
+		t.Run(tc.decl, func(t *testing.T) {
+			p := pluginParser(t, `plugin:{id:"test-datasource",server:false,apis:"test-datasource":{`+tc.decl+`}}`)
+			_, err := p.PluginTypesParser().Parse()
+			require.ErrorContains(t, err, tc.want)
+			_, err = p.PluginManifestJSON("plugin", true)
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
 }

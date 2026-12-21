@@ -461,7 +461,7 @@ Kind: S={
 
 	// secure declares the keys used in the top-level secure value map.
 	// A key of "*" accepts any key, validated as an inline secure value.
-	secure?: [...{key: string & strings.MinRunes(1), description?: string}]
+	secure?: [...close({key: string & strings.MinRunes(1), description?: string})]
 	schema: _
 	selectableFields: [...string]
 	// additionalPrinterColumns is a list of additional columns to be printed in kubectl output

@@ -5,7 +5,7 @@ import (
 	"regexp"
 )
 
-var versionName = regexp.MustCompile(`^v[0-9]+((alpha|beta)[0-9]+)?$`)
+var versionName = regexp.MustCompile(`^v(0|[1-9][0-9]*)((alpha|beta)(0|[1-9][0-9]*))?$`)
 
 func (m *GroupDefinition) validateVersionRewrites() error {
 	versions := make(map[string]VersionDefinition, len(m.Versions))

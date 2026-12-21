@@ -95,10 +95,12 @@ declares `group` and `versions` directly. Resource wrappers inside the array
 are rejected. The plugin's release `spec.version` and each group's served
 API versions are independent of the document format version.
 
-Use Kubernetes version names such as `v1`, `v2beta1` or `v3alpha2`. Set
-`preferredVersion` on the group to choose a concrete version. By default the
-generator ranks stable versions ahead of beta and alpha versions, then compares
-numbers within each stage. Rewrite aliases are excluded.
+Use Kubernetes version names such as `v1`, `v2beta1` or `v3alpha2`.
+Use decimal numbers without leading zeros. Set `preferredVersion` on the group
+to choose a served version. By default, codegen and the JSON reader rank stable
+versions ahead of beta and alpha versions, then compare numbers within each stage.
+They exclude rewrite aliases and unserved versions. If none are served, the
+preference stays empty.
 
 Define resource names, scope, capabilities and hooks once under
 `apis.<group>.kinds.<Kind>`. Each version in the generated JSON has a `schemas`

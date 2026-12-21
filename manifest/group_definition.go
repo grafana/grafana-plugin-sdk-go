@@ -71,6 +71,9 @@ func (m *GroupDefinition) Validate() error {
 		namespacedRoutes := make(map[string]struct{})
 		clusterRoutes := make(map[string]struct{})
 		if version.Name == m.PreferredVersion {
+			if !version.Served {
+				errs = multierror.Append(errs, fmt.Errorf("preferred version %q must be served", version.Name))
+			}
 			hasPreferredVersion = true
 		}
 		for _, name := range m.KindNamesForVersion(version.Name) {
