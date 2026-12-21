@@ -144,7 +144,7 @@ The UI uses a JSON API, which also works with `curl`. Every response, the UI's f
 | `POST /api/health` | `HealthService.CheckHealth` for the plugin as a whole, with no resource |
 | `POST /api/metrics` | `MetricsService.CollectMetrics` |
 | `POST /api/admission` | Run [admission hooks](router-admission.md) from the manifest. Plugin callbacks use `AdmissionService.AdmissionReview`. |
-| `POST /api/conversion` | `ConversionService.ConvertObjects` |
+| `POST /api/conversion` | Run [conversion rules](router-conversions.md) from the manifest. Plugin steps use `ConversionService.ConvertObjects`. |
 | `GET /api/traces` | The recent traces, newest first: each one's request, start, duration, span count, services and CPU profile (without its flame graph), and where the dev server receives the plugin's spans |
 | `GET /api/traces/{id}` | A trace's spans, from the dev server and the plugin, ordered by start |
 | `GET /api/traces/{id}/profile` | The plugin's CPU profile for the request, as a call tree for a flame graph: `pending` until the second that covers the request's end is recorded, then `ready`, or `unavailable` with the reason |
@@ -185,6 +185,10 @@ warnings, or the error:
  "objects": [{"apiVersion": "testapp.ext.grafana.app/v1alpha1", "kind": "Widget",
               "metadata": {"name": "w1", "namespace": "default"}, "spec": {"size": 42}}]}
 ```
+
+The tester follows the same conversion chains as reads of saved objects. It shows the full
+conversion result, including changes to metadata. Reads of saved objects restore stored metadata.
+Without a matching hook declaration, the admission and conversion testers call the plugin directly.
 
 ### HTTP requests
 
@@ -238,8 +242,12 @@ or 5xx with the error and the `Status`.
 `--manifest` defaults to `src/plugin.api.json`, or, if that does not exist, `plugin.api.json` in
 the `--run` package, as in a backend-only plugin such as the test app. The API tab lists API groups,
 versions and kinds, the endpoints the plugin answers, the server flag, and background task targets
-and descriptions, with the original document available below. Refresh reads the file again. A
-missing file or fatal manifest error is shown in the tab and does not prevent other debugging.
+and descriptions, with the original document available below.
+
+Each request that uses the manifest checks its contents. The server shares the parsed manifest,
+diagnostics and compiled hooks until the contents change. An invalid edit replaces the previous
+revision so users see the error immediately. A missing file or fatal manifest error is shown in
+the tab and does not prevent other debugging.
 Invalid individual routes are omitted and listed under Skipped routes; valid endpoints are still
 listed. The dev server never derives or rewrites the manifest.
 
@@ -247,7 +255,7 @@ listed. The dev server never derives or rewrites the manifest.
 with a tester: health, query, custom and resource routes, reads of a kind's objects (from files),
 admission and conversion. The page lists only those. Writes, search, access and proxy operations
 need the external API server or Grafana's proxy, and CONNECT admission is not in the plugin
-protocol. A manifest with `server: false` has no testers, so the page lists no endpoints for it.
+protocol. A manifest with `server: false` can still test local admission and conversion hooks.
 
 ### Request files
 
