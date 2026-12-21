@@ -73,27 +73,29 @@ func TestCustomRouteGoTypesAreFormatted(t *testing.T) {
 		ResponseMetadata: codegen.CustomRouteResponseMetadata{TypeMeta: true},
 	}
 	jenny := &CustomRouteGoTypesJenny{SkipImportsProcess: true}
-	files, err := jenny.generateCustomRouteKinds("v1", "v1", "", route, func(name string) string { return "com.example.v1." + name })
-	require.NoError(t, err)
-
-	var paths []string
-	for _, f := range files {
-		paths = append(paths, f.RelativePath)
-		formatted, err := format.Source(f.Data)
-		require.NoError(t, err, f.RelativePath)
-		assert.Equal(t, string(formatted), string(f.Data), "%s is not formatted", f.RelativePath)
+	generate := func() string {
+		t.Helper()
+		version := &codegen.Version{Name: "v1", Routes: codegen.VersionCustomRoutes{Cluster: map[string]map[string]codegen.CustomRoute{"/hello": {"POST": route}}}}
+		files, err := jenny.Generate(&codegen.GroupDefinition{Group: "example", Versions: map[string]*codegen.Version{"v1": version}})
+		require.NoError(t, err)
+		require.Len(t, files, 1)
+		require.Equal(t, "example/v1/routes_gen.go", files[0].RelativePath)
+		formatted, err := format.Source(files[0].Data)
+		require.NoError(t, err)
+		require.Equal(t, string(formatted), string(files[0].Data))
+		return string(formatted)
 	}
-	assert.NotContains(t, paths, "v1/gethello_request_params_object_gen.go")
-	assert.Contains(t, paths, "v1/gethello_response_object_types_gen.go")
+	jenny.OpenAPINamer = func(info OpenAPINamerInfo) string { return "com.example.v1." + info.TypeName }
+	assert.Contains(t, generate(), "TypeMeta")
 	route.ResponseMetadata = codegen.CustomRouteResponseMetadata{}
-	files, err = jenny.generateCustomRouteKinds("v1", "v1", "", route, func(name string) string { return name })
-	require.NoError(t, err)
-	require.Len(t, files, 3)
-	for _, f := range files {
-		assert.NotContains(t, string(f.Data), "OpenAPIModelName")
-		assert.NotContains(t, string(f.Data), "runtime.Object")
-		assert.NotContains(t, string(f.Data), "TypeMeta")
-	}
+	src := generate()
+	assert.Contains(t, src, "type GetHelloRequestParams")
+	assert.Contains(t, src, "type GetHelloRequestBody")
+	assert.Contains(t, src, "type GetHelloResponse")
+	assert.NotContains(t, src, "func NewGetHello")
+	assert.NotContains(t, src, "OpenAPIModelName")
+	assert.NotContains(t, src, "runtime.Object")
+	assert.NotContains(t, src, "TypeMeta")
 }
 
 func TestOpenMapResponseType(t *testing.T) {

@@ -8,7 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
+
+	"github.com/emicklei/go-restful/v3"
 )
 
 // Loader builds a short-lived Go program in the plugin module. Only the
@@ -38,7 +41,7 @@ import (
 )
 
 func main() {
-	data, err := restfulgen.OpenAPI(%q, %q, provider.WebServices()...)
+	data, err := restfulgen.FromFactory(%q, %q, provider.WebServices)
 	if err != nil { log.Fatal(err) }
 	if _, err := os.Stdout.Write(data); err != nil { log.Fatal(err) }
 }
@@ -59,4 +62,25 @@ func runGo(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("go %s: %w: %s", args[0], err, stderr.String())
 	}
 	return data, nil
+}
+
+// FromFactory calls the plugin's WebServices function in the temporary exporter.
+// A dependency struct is zero-valued during discovery. Only handlers should use
+// its fields, so discovery never needs live clients or credentials.
+func FromFactory(group, version string, factory any) ([]byte, error) {
+	if fn, ok := factory.(func() []*restful.WebService); ok && fn != nil {
+		return OpenAPI(group, version, fn()...)
+	}
+
+	// Reflection is limited to code generation. Runtime callers pass their
+	// dependencies to the same function with normal Go type checking.
+	fn := reflect.ValueOf(factory)
+	if fn.Kind() != reflect.Func || fn.IsNil() || fn.Type().NumIn() != 1 ||
+		fn.Type().In(0).Kind() != reflect.Struct || fn.Type().NumOut() != 1 ||
+		fn.Type().Out(0) != reflect.TypeFor[[]*restful.WebService]() {
+		return nil, fmt.Errorf("WebServices must take no arguments or one dependency struct and return []*restful.WebService, got %T", factory)
+	}
+	deps := reflect.Zero(fn.Type().In(0))
+	services := fn.Call([]reflect.Value{deps})[0].Interface().([]*restful.WebService)
+	return OpenAPI(group, version, services...)
 }

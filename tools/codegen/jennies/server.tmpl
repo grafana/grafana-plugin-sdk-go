@@ -4,13 +4,11 @@ package {{.Package}}
 
 import (
 	"context"
-	"encoding/json/v2"
+	{{if .HasBody}}"encoding/json/v2"{{end}}
 	"net/http"
-	{{if .HasQuery}}"net/url"{{end}}
-	{{if .HasNonString}}"encoding/json/jsontext"{{end}}
 
 	{{if .HasKind}}"github.com/grafana/grafana-plugin-sdk-go/v3/resource"{{end}}
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 {{range $prefix, $ops := .Handlers}}
 // {{$prefix}}RouteServer implements the declared JSON routes.
@@ -39,40 +37,8 @@ func Register{{$prefix}}Routes(mux *http.ServeMux, server {{$prefix}}RouteServer
 		}
 		{{end}}
 		{{if .HasParams}}
-		query, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil {
-			http.Error(w, "invalid query", http.StatusBadRequest)
-			return
-		}
-		values := make(map[string]any)
-		{{range .Query -}}
-		if raw := query[{{printf "%q" .Name}}]; len(raw) > 0 {
-			{{if not .Array}}if len(raw) != 1 {
-				http.Error(w, {{printf "%q" (print "repeated query parameter " .Name)}}, http.StatusBadRequest)
-				return
-			}{{end}}
-			{{if .String}}values[{{printf "%q" .Name}}] = raw{{if not .Array}}[0]{{end -}}
-			{{else}}
-			items := make([]jsontext.Value, len(raw))
-			for i, item := range raw {
-				items[i] = jsontext.Value(item)
-				switch items[i].Kind() {
-				case '0','t','f':
-				default:
-					http.Error(w, "invalid query value", http.StatusBadRequest)
-					return
-				}
-			}
-			values[{{printf "%q" .Name}}] = items{{if not .Array}}[0]{{end}}
-			{{end}}
-		}{{if .Required}} else {
-			http.Error(w, {{printf "%q" (print "missing query parameter " .Name)}}, http.StatusBadRequest)
-			return
-		}{{end}}
-		{{end}}
-		data, err := json.Marshal(values)
-		if err != nil || json.Unmarshal(data, &req.Params) != nil {
-			http.Error(w, "invalid query parameters", http.StatusBadRequest)
+		if err := routes.DecodeQuery(r.URL.RawQuery, &req.Params{{range .RequiredQuery}}, {{printf "%q" .}}{{end}}); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		{{end}}
@@ -83,33 +49,8 @@ func Register{{$prefix}}Routes(mux *http.ServeMux, server {{$prefix}}RouteServer
 		}
 		{{end}}
 		result, err := server.{{.TypeName}}(r.Context(), {{.Argument}}req)
-		writeRouteResult(w, result, err)
+		routes.WriteJSON(w, result, err)
 	})
 	{{end -}}
 }
 {{end}}
-func writeRouteResult(w http.ResponseWriter, result any, err error) {
-	code := http.StatusOK
-	if err != nil {
-		status, ok := resourceclient.StatusFromError(err)
-		if !ok {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		s := status.Status()
-		if s.Code < 400 || s.Code > 599 {
-			http.Error(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		s.APIVersion, s.Kind = resourceclient.StatusAPIVersion, resourceclient.StatusKind
-		code, result = int(s.Code), s
-	}
-	data, err := json.Marshal(result)
-	if err != nil {
-		http.Error(w, "invalid JSON response", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_, _ = w.Write(data)
-}
