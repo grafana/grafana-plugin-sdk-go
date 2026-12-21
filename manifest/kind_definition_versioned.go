@@ -9,39 +9,39 @@ type VersionedKindDefinition struct {
 	// Schema is the schema of this version, as an OpenAPI document.
 	Schema *RawSchema
 	// Health configures the health subresource and its details schema.
-	Health *ManifestVersionKindHealth
+	Health *Health
 	// Query configures the datasource query subresource. Nil omits the endpoint.
-	Query *ManifestVersionKindQuery
+	Query *Query
 	// SecureValues describes the secure values used by this kind.
-	SecureValues []ManifestVersionKindSecureValue
+	SecureValues []SecureValue
 	// SelectableFields are the set of JSON paths in the schema which can be used as field selectors
 	SelectableFields []string
 	// Routes is a map of path patterns to custom routes for this kind to be used as custom subresource routes.
 	Routes map[string]spec3.PathProps
 	// AdditionalPrinterColumns are the columns to be displayed in the list view for this kind.
-	AdditionalPrinterColumns []ManifestVersionKindAdditionalPrinterColumn
+	AdditionalPrinterColumns []AdditionalPrinterColumn
 	// SearchFields are the fields exposed for search indexing and querying.
-	SearchFields []ManifestVersionKindSearchField
+	SearchFields []SearchField
 	// Embed defines the embedding document independently of search fields.
-	Embed *ManifestVersionKindEmbed
+	Embed *Embed
 }
 
-// ManifestVersionKindQuery configures the datasource query endpoint.
-type ManifestVersionKindQuery struct {
+// Query configures the datasource query endpoint.
+type Query struct {
 	// Endpoint defaults to true when Query is present.
 	Endpoint *bool
 }
 
-// ManifestVersionKindHealth configures the health endpoint.
-type ManifestVersionKindHealth struct {
+// Health configures the health endpoint.
+type Health struct {
 	// Endpoint defaults to true when Health is present. Plugin settings require true.
 	Endpoint *bool
 	// Details contains HealthCheckDetails and any schemas it references.
 	Details *RawSchema
 }
 
-// ManifestVersionKindSecureValue describes a secure value used by a kind.
-type ManifestVersionKindSecureValue struct {
+// SecureValue describes a secure value used by a kind.
+type SecureValue struct {
 	// Key is the key used in the secure value map. "*" accepts any key.
 	Key string
 	// Description explains how the secure value is used and where it should come from.
@@ -49,23 +49,23 @@ type ManifestVersionKindSecureValue struct {
 	Description string
 }
 
-// ManifestVersionKindEmbed defines the embedding document independently of search fields.
+// Embed defines the embedding document independently of search fields.
 // Kinds with a custom embedding builder omit this configuration.
-type ManifestVersionKindEmbed struct {
+type Embed struct {
 	// Fields supplies inputs, in declaration order, used only to generate the text to be embedded.
 	// Declaring an embedding field does not enable filtering embeddings by that field.
-	Fields []ManifestVersionKindEmbedField
+	Fields []EmbedField
 }
 
-// ManifestVersionKindEmbedField supplies text for the embedding document without exposing a search field.
-type ManifestVersionKindEmbedField struct {
+// EmbedField supplies text for the embedding document without exposing a search field.
+type EmbedField struct {
 	// Name labels this input in the embedding document.
 	Name string
 	// Path supplies a string or string array from the resource and must not be empty.
 	Path string
 }
 
-type ManifestVersionKindAdditionalPrinterColumn struct {
+type AdditionalPrinterColumn struct {
 	// name is a human readable name for the column.
 	Name string
 	// type is an OpenAPI type definition for this column.
@@ -86,7 +86,7 @@ type ManifestVersionKindAdditionalPrinterColumn struct {
 	JSONPath string
 }
 
-type ManifestVersionKindSearchField struct {
+type SearchField struct {
 	// Name is the field name as it appears in search documents and queries.
 	Name string
 	// Path is the JSON path within the resource that supplies this field's value

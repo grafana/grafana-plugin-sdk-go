@@ -37,8 +37,8 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkmanifest.GroupDefinition{
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v0alpha1": {
-					Query:  &sdkmanifest.ManifestVersionKindQuery{Endpoint: new(true)},
-					Health: &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
+					Query:  &sdkmanifest.Query{Endpoint: new(true)},
+					Health: &sdkmanifest.Health{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
 					Schema: &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
 				},
 			},

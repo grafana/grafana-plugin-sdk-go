@@ -6,7 +6,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	groupapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
@@ -27,7 +27,7 @@ type Spec struct {
 
 // Fields shares the inline definition's fields without its strict JSON decoder.
 // The decoder for an inline kind would reject the three identifying fields.
-type Fields groupapi.KindDefinition
+type Fields pluginapi.KindDefinition
 
 // New builds a discovery response for one kind without sharing data with m.
 func New(m manifest.PluginManifest, group, kind string) (*KindDefinition, error) {
@@ -46,7 +46,7 @@ func New(m manifest.PluginManifest, group, kind string) (*KindDefinition, error)
 			return nil, err
 		}
 		return &KindDefinition{
-			APIVersion: groupapi.GroupVersion.String(),
+			APIVersion: pluginapi.GroupVersion.String(),
 			Kind:       "KindDefinition",
 			Spec:       Spec{Plugin: m.ID, Group: group, Kind: kind, Fields: Fields(wire.Kinds[kind])},
 		}, nil

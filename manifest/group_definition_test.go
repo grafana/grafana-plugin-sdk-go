@@ -84,9 +84,9 @@ func TestGroupDefinition_Validate(t *testing.T) {
 			errors.New("cluster-scoped custom route '/foobars' conflicts with already-registered kind 'foobars'")),
 	}, {
 		name: "search and trash routes remain reserved after opt-out",
-		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Capabilities: KindCapabilities{Search: &ManifestVersionKindSearch{
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Capabilities: KindCapabilities{Search: &Search{
 			Endpoint: new(false),
-		}}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "foos", Resource: "foos"}, "Bar": {Capabilities: KindCapabilities{Search: &ManifestVersionKindSearch{
+		}}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "foos", Resource: "foos"}, "Bar": {Capabilities: KindCapabilities{Search: &Search{
 			Trash: new(false),
 		}}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
 			Versions: []VersionDefinition{{
@@ -171,11 +171,11 @@ func TestGroupDefinition_Validate(t *testing.T) {
 func TestGroupDefinition_ValidateHybridRoutes(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
-		search *ManifestVersionKindSearch
+		search *Search
 	}{
 		{name: "unset"},
-		{name: "disabled", search: &ManifestVersionKindSearch{Hybrid: new(false)}},
-		{name: "enabled", search: &ManifestVersionKindSearch{Hybrid: new(true)}},
+		{name: "disabled", search: &Search{Hybrid: new(false)}},
+		{name: "enabled", search: &Search{Hybrid: new(true)}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Capabilities: KindCapabilities{Search: tt.search}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Foos", Resource: "foos"}, "Bar": {Capabilities: KindCapabilities{Search: tt.search}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
@@ -204,7 +204,7 @@ func TestGroupDefinition_ValidateHybridRoutes(t *testing.T) {
 func TestGroupDefinition_ValidateEmbed(t *testing.T) {
 	for _, tt := range []struct {
 		name         string
-		embed        *ManifestResourceEmbed
+		embed        *ResourceEmbed
 		kindVersions []VersionedKindDefinition
 		wantErr      string
 	}{
@@ -214,78 +214,78 @@ func TestGroupDefinition_ValidateEmbed(t *testing.T) {
 		},
 		{
 			name:  "positive revision with versioned fields",
-			embed: &ManifestResourceEmbed{ReembedVersion: 1},
+			embed: &ResourceEmbed{ReembedVersion: 1},
 			kindVersions: []VersionedKindDefinition{{
-				Embed: &ManifestVersionKindEmbed{
-					Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
+				Embed: &Embed{
+					Fields: []EmbedField{{Name: "title", Path: "spec.title"}},
 				},
 			}},
 		},
 		{
 			name:  "declared field requires a path",
-			embed: &ManifestResourceEmbed{ReembedVersion: 1},
+			embed: &ResourceEmbed{ReembedVersion: 1},
 			kindVersions: []VersionedKindDefinition{{
-				Embed: &ManifestVersionKindEmbed{
-					Fields: []ManifestVersionKindEmbedField{{Name: "title"}},
+				Embed: &Embed{
+					Fields: []EmbedField{{Name: "title"}},
 				},
 			}},
 			wantErr: "embed field \"title\" requires a path",
 		},
 		{
 			name:         "resource revision without versioned fields",
-			embed:        &ManifestResourceEmbed{ReembedVersion: 2},
+			embed:        &ResourceEmbed{ReembedVersion: 2},
 			kindVersions: []VersionedKindDefinition{{}},
 		},
 		{
 			name:         "zero revision",
-			embed:        &ManifestResourceEmbed{ReembedVersion: 0},
+			embed:        &ResourceEmbed{ReembedVersion: 0},
 			kindVersions: []VersionedKindDefinition{{}},
 			wantErr:      "reembedVersion",
 		},
 		{
 			name:         "negative revision",
-			embed:        &ManifestResourceEmbed{ReembedVersion: -1},
+			embed:        &ResourceEmbed{ReembedVersion: -1},
 			kindVersions: []VersionedKindDefinition{{}},
 			wantErr:      "reembedVersion",
 		},
 		{
 			name: "versioned fields require a resource revision",
 			kindVersions: []VersionedKindDefinition{{
-				Embed: &ManifestVersionKindEmbed{
-					Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
+				Embed: &Embed{
+					Fields: []EmbedField{{Name: "title", Path: "spec.title"}},
 				},
 			}},
 			wantErr: "foos",
 		},
 		{
 			name:         "empty versioned embed still requires a resource revision",
-			kindVersions: []VersionedKindDefinition{{Embed: &ManifestVersionKindEmbed{}}},
+			kindVersions: []VersionedKindDefinition{{Embed: &Embed{}}},
 			wantErr:      "foos",
 		},
 		{
 			name:  "only some API versions declare fields",
-			embed: &ManifestResourceEmbed{ReembedVersion: 1},
+			embed: &ResourceEmbed{ReembedVersion: 1},
 			kindVersions: []VersionedKindDefinition{
 				{},
 				{
-					Embed: &ManifestVersionKindEmbed{
-						Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
+					Embed: &Embed{
+						Fields: []EmbedField{{Name: "title", Path: "spec.title"}},
 					},
 				},
 			},
 		},
 		{
 			name:  "versioned fields can differ with one resource revision",
-			embed: &ManifestResourceEmbed{ReembedVersion: 3},
+			embed: &ResourceEmbed{ReembedVersion: 3},
 			kindVersions: []VersionedKindDefinition{
 				{
-					Embed: &ManifestVersionKindEmbed{
-						Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}},
+					Embed: &Embed{
+						Fields: []EmbedField{{Name: "title", Path: "spec.title"}},
 					},
 				},
 				{
-					Embed: &ManifestVersionKindEmbed{
-						Fields: []ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}},
+					Embed: &Embed{
+						Fields: []EmbedField{{Name: "title", Path: "spec.displayName"}},
 					},
 				},
 			},
@@ -349,7 +349,7 @@ func TestSettingsRequireHealth(t *testing.T) {
 	}{
 		{"Settings", "app", true}, {"DataSource", "datasources", true}, {"Widget", "widgets", false},
 	} {
-		for _, health := range []*ManifestVersionKindHealth{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
+		for _, health := range []*Health{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
 			t.Run(fmt.Sprintf("%s/%v", kind.name, health), func(t *testing.T) {
 				m := GroupDefinition{Kinds: map[string]KindDefinition{kind.name: {Versions: map[string]VersionedKindDefinition{"v1": {Health: health}}, Resource: kind.resource, Plural: kind.resource}}, Group: "test.grafana.app", Versions: []VersionDefinition{{Name: "v1", Served: true}}}
 				err := m.Validate()

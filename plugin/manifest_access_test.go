@@ -14,7 +14,7 @@ import (
 func TestPluginAccessRoundTrip(t *testing.T) {
 	m := manifest.PluginManifest{ID: "sample-app", Roles: manifest.PluginRoles{
 		Declare:  map[string]manifest.Role{"reader": {Title: "Reader", Description: "Read widgets", Kinds: []manifest.RoleKind{{Group: "sample-app", Kind: "Widget", PermissionSet: new("viewer")}}}},
-		Bindings: &manifest.ManifestRoleBindings{Viewer: []string{"reader"}},
+		Bindings: &manifest.RoleBindings{Viewer: []string{"reader"}},
 	}, Access: manifest.PluginAccess{
 		Kinds:       []manifest.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get"}}},
 		Permissions: []manifest.Permission{{Action: "read", Scope: "all"}},
@@ -87,7 +87,7 @@ func TestWritePluginManifestKindDefaults(t *testing.T) {
 		Kinds: map[string]manifest.KindDefinition{
 			"Settings": {Resource: "app", Plural: "Settings", Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}},
 			"Widget": {Resource: "widgets", Plural: "Widgets", FixedNames: []string{"current"}, Versions: map[string]manifest.VersionedKindDefinition{"v1": {}},
-				Capabilities: manifest.KindCapabilities{Storage: &manifest.ManifestVersionKindStorage{ListKeys: new(false)}}},
+				Capabilities: manifest.KindCapabilities{Storage: &manifest.Storage{ListKeys: new(false)}}},
 		},
 	}}}
 	var out bytes.Buffer

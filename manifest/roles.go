@@ -12,7 +12,7 @@ import (
 // PluginRoles declares roles and binds them to user groups, across all API versions.
 type PluginRoles struct {
 	Declare  map[string]Role
-	Bindings *ManifestRoleBindings
+	Bindings *RoleBindings
 }
 
 // Role grants kind permissions across the plugin's API groups.
@@ -65,7 +65,7 @@ func MergeRoles(a, b PluginRoles) (PluginRoles, error) {
 	}
 	if b.Bindings != nil {
 		if out.Bindings == nil {
-			out.Bindings = &ManifestRoleBindings{}
+			out.Bindings = &RoleBindings{}
 		}
 		out.Bindings.Viewer = appendDistinct(out.Bindings.Viewer, b.Bindings.Viewer...)
 		out.Bindings.Editor = appendDistinct(out.Bindings.Editor, b.Bindings.Editor...)
@@ -100,7 +100,7 @@ func (a PluginRoles) Validate(groups []GroupDefinition) error {
 					errs = errors.Join(errs, fmt.Errorf("role %q kind %q: verb must not be empty", name, grant.Kind))
 				}
 			}
-			if grant.PermissionSet != nil && !slices.Contains([]string{ManifestRolePermissionSetViewer, ManifestRolePermissionSetEditor, ManifestRolePermissionSetAdmin}, *grant.PermissionSet) {
+			if grant.PermissionSet != nil && !slices.Contains([]string{PermissionSetViewer, PermissionSetEditor, PermissionSetAdmin}, *grant.PermissionSet) {
 				errs = errors.Join(errs, fmt.Errorf("role %q: invalid permissionSet %q", name, *grant.PermissionSet))
 			}
 			errs = errors.Join(errs, group.validateRoleKinds(name, []RoleKind{grant}))
@@ -122,14 +122,14 @@ func (a PluginRoles) Validate(groups []GroupDefinition) error {
 }
 
 const (
-	ManifestRolePermissionSetViewer = "viewer"
-	ManifestRolePermissionSetEditor = "editor"
-	ManifestRolePermissionSetAdmin  = "admin"
+	PermissionSetViewer = "viewer"
+	PermissionSetEditor = "editor"
+	PermissionSetAdmin  = "admin"
 )
 
-// ManifestRoleBindings assigns declared roles to Grafana's viewer, editor and admin groups.
+// RoleBindings assigns declared roles to Grafana's viewer, editor and admin groups.
 // TODO: Consider additional binding groups when host support is defined.
-type ManifestRoleBindings struct {
+type RoleBindings struct {
 	// Viewer sets the role(s) granted to users in the "viewer" group
 	Viewer []string
 	// Editor sets the role(s) granted to users in the "editor" group

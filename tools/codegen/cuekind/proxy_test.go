@@ -10,7 +10,6 @@ import (
 	"github.com/grafana/authlib/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
@@ -67,18 +66,11 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						require.Contains(t, cueerrors.Details(err, nil), tc.wantErr)
 						return
 					}
-					files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json"}).Generate(manifest)
+					data, err := roundTripGroup(manifest, false)
 					if tc.wantErr != "" {
 						require.ErrorContains(t, err, tc.wantErr)
 						require.ErrorContains(t, err, "v1 GET "+source.path+": invalid "+routes.ExtensionProxy)
 					} else {
-						require.NoError(t, err)
-						require.Len(t, files, 1)
-						var output struct {
-							Spec v1alpha1.Spec `json:"spec"`
-						}
-						require.NoError(t, json.Unmarshal(files[0].Data, &output))
-						data, err := output.Spec.ToGroupDefinition()
 						require.NoError(t, err)
 						op := data.Versions[0].OpenAPI.Paths[source.path].Get
 						require.NotNil(t, op)

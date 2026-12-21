@@ -21,7 +21,7 @@ func TestManifestVersionOpenAPI_OmitZero(t *testing.T) {
 			name: "empty maps",
 			doc: VersionOpenAPI{
 				Paths: map[string]spec3.PathProps{},
-				Components: ManifestVersionOpenAPIComponents{
+				Components: OpenAPIComponents{
 					Schemas: map[string]spec.Schema{}, Responses: map[string]*spec3.Response{},
 				},
 			},
@@ -36,28 +36,28 @@ func TestManifestVersionOpenAPI_OmitZero(t *testing.T) {
 		},
 		{
 			name: "schemas only",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
+			doc: VersionOpenAPI{Components: OpenAPIComponents{
 				Schemas: map[string]spec.Schema{"Test": {}},
 			}},
 			want: `{"openapi":{"components":{"schemas":{"Test":{}}}}}`,
 		},
 		{
 			name: "responses only",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
+			doc: VersionOpenAPI{Components: OpenAPIComponents{
 				Responses: map[string]*spec3.Response{"OK": {ResponseProps: spec3.ResponseProps{Description: "success"}}},
 			}},
 			want: `{"openapi":{"components":{"responses":{"OK":{"description":"success"}}}}}`,
 		},
 		{
 			name: "response reference",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
+			doc: VersionOpenAPI{Components: OpenAPIComponents{
 				Responses: map[string]*spec3.Response{"OK": {Refable: spec.Refable{Ref: spec.MustCreateRef("#/components/responses/Success")}}},
 			}},
 			want: `{"openapi":{"components":{"responses":{"OK":{"$ref":"#/components/responses/Success"}}}}}`,
 		},
 		{
 			name: "examples only",
-			doc: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
+			doc: VersionOpenAPI{Components: OpenAPIComponents{
 				Examples: map[string]*spec3.Example{"Example": {ExampleProps: spec3.ExampleProps{Value: "sample"}}},
 			}},
 			want: `{"openapi":{"components":{"examples":{"Example":{"value":"sample"}}}}}`,
@@ -75,7 +75,7 @@ func TestManifestVersionOpenAPI_OmitZero(t *testing.T) {
 }
 
 func TestSecureValuesOpenAPISchema_IndependentValues(t *testing.T) {
-	schema := SecureValuesOpenAPISchema([]ManifestVersionKindSecureValue{
+	schema := SecureValuesOpenAPISchema([]SecureValue{
 		{Key: "apiKey"}, {Key: "token"}, {Key: "*"},
 	})
 	apiKey := schema.Properties["apiKey"]

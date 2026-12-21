@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/grafana/codejen"
-	"sigs.k8s.io/yaml"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
@@ -68,38 +67,6 @@ func PostResourceGenerationGenerator(projectRepo, goGenPath string, groupKinds b
 		GoGenPath:   goGenPath,
 		GroupByKind: !groupKinds,
 	})
-	return g
-}
-
-// ManifestGeneratorConfig configures the ManifestGenerator JennyList.
-type ManifestGeneratorConfig struct {
-	// Extension selects both the output encoder and, unless FileName is set, the filename suffix.
-	Extension string
-	// FileName, when non-empty, overrides the generated manifest's filename entirely.
-	// The encoder is still selected by Extension.
-	FileName       string
-	IncludeSchemas bool
-}
-
-func ManifestGenerator(cfg ManifestGeneratorConfig) *codejen.JennyList[codegen.GroupDefinition] {
-	generator := &jennies.ManifestGenerator{
-		Encoder:        jsonEncoder,
-		FileExtension:  cfg.Extension,
-		FileName:       cfg.FileName,
-		IncludeSchemas: cfg.IncludeSchemas,
-	}
-
-	switch cfg.Extension {
-	case "json":
-		generator.Encoder = jsonEncoder
-	case "yaml":
-		generator.Encoder = yaml.Marshal
-	default:
-		// defaults to json
-	}
-
-	g := codejen.JennyListWithNamer[codegen.GroupDefinition](namerFuncManifest)
-	g.Append(generator)
 	return g
 }
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/stretchr/testify/require"
@@ -15,7 +15,7 @@ import (
 
 func settingsManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
-	var object v1alpha1.Spec
+	var object v1alpha1.GroupDefinition
 	require.NoError(t, json.Unmarshal([]byte(`{"group":"example-app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"schemas":{"Settings":{"type":"object","properties":{"spec":{"properties":{"url":{"format":"uri","type":"string"},"retries":{"type":"integer"}},"type":"object","required":["url"]}}}},"health":{"endpoint":true}}}}}}`), &object))
 	m, err := object.ToGroupDefinition()
 	require.NoError(t, err)
@@ -111,7 +111,7 @@ func TestAppSettingsSecureValues(t *testing.T) {
 		if schemaLess {
 			kind.Schema = nil
 		}
-		kind.SecureValues = []sdkmanifest.ManifestVersionKindSecureValue{{Key: "token", Description: "API token"}}
+		kind.SecureValues = []sdkmanifest.SecureValue{{Key: "token", Description: "API token"}}
 		m.Kinds["Settings"].Versions["v1"] = kind
 		doc, err := Build(&m, "", BuildOptions{})
 		require.NoError(t, err)

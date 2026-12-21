@@ -1,12 +1,10 @@
 package cuekind
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/openapi"
 	"github.com/stretchr/testify/require"
 )
@@ -32,11 +30,7 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json", IncludeSchemas: true}).Generate(manifest)
-			require.NoError(t, err)
-			var output v1alpha1.GroupDefinition
-			require.NoError(t, json.Unmarshal(files[0].Data, &output))
-			data, err := output.Spec.ToGroupDefinition()
+			data, err := roundTripGroup(manifest, true)
 			require.NoError(t, err)
 			require.Equal(t, tc.endpoint, *data.Kinds["DataSource"].Versions[data.Versions[0].Name].Query.Endpoint)
 			doc, err := openapi.Build(&data, "v1", openapi.BuildOptions{})
@@ -51,7 +45,7 @@ func TestDataSourceQueryDeclaration(t *testing.T) {
 			require.NoError(t, err)
 			found := false
 			for _, file := range goFiles {
-				if strings.Contains(string(file.Data), "sdkmanifest.ManifestVersionKindQuery") {
+				if strings.Contains(string(file.Data), "sdkmanifest.Query") {
 					found = true
 					require.Contains(t, string(file.Data), "Endpoint: new("+fmt.Sprint(tc.endpoint)+")")
 				}

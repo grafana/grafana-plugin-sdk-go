@@ -23,7 +23,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 	grouputil "github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/admission"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/conversion"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -36,72 +35,6 @@ const (
 	keyMetadata   = "metadata"
 	keySpec       = "spec"
 )
-
-type ManifestOutputEncoder func(any) ([]byte, error)
-
-// ManifestGenerator generates a JSON/YAML GroupDefinition v1alpha1 object, whose kind
-// schemas are OpenAPI documents.
-type ManifestGenerator struct {
-	Encoder       ManifestOutputEncoder
-	FileExtension string
-	// FileName overrides the generated manifest's filename. When empty, the filename
-	// defaults to "<appName>-manifest.<FileExtension>".
-	FileName       string
-	IncludeSchemas bool
-}
-
-func (*ManifestGenerator) JennyName() string {
-	return "ManifestGenerator"
-}
-
-// Generate creates the manifest go file for the provided app manifest
-// nolint:dupl
-func (m *ManifestGenerator) Generate(appManifest codegen.GroupDefinition) (codejen.Files, error) {
-	manifestData, err := BuildGroupDefinition(appManifest, m.IncludeSchemas)
-	if err != nil {
-		return nil, err
-	}
-
-	if manifestData.Group == "" {
-		if len(manifestData.Versions) > 0 {
-			// API Resource kinds that have no group are not allowed, error at this point
-			return nil, errors.New("all APIResource kinds must have a non-empty group")
-		}
-		// No kinds, make an assumption for the group name
-		manifestData.Group = fmt.Sprintf("%s.ext.grafana.app", appManifest.Name())
-	}
-
-	manifestSpec, err := v1alpha1.SpecFromGroupDefinition(*manifestData)
-	if err != nil {
-		return nil, err
-	}
-
-	// Make into kubernetes format
-	output := make(map[string]any)
-	output[keyAPIVersion] = v1alpha1.GroupVersion.String()
-	output[keyKind] = "GroupDefinition"
-	output[keyMetadata] = map[string]string{
-		"name": manifestData.Group,
-	}
-	output[keySpec] = manifestSpec
-
-	files := make(codejen.Files, 0, 1)
-	out, err := m.Encoder(output)
-	if err != nil {
-		return nil, err
-	}
-	fileName := m.FileName
-	if fileName == "" {
-		fileName = fmt.Sprintf("%s-manifest.%s", appManifest.Name(), m.FileExtension)
-	}
-	files = append(files, codejen.File{
-		RelativePath: fileName,
-		Data:         out,
-		From:         []codejen.NamedJenny{m},
-	})
-
-	return files, nil
-}
 
 type ManifestGoGenerator struct {
 	UniqueNames        bool
@@ -181,7 +114,7 @@ func (g *ManifestGoGenerator) Generate(appManifest codegen.GroupDefinition) (cod
 	return files, nil
 }
 
-// BuildGroupDefinition builds and validates the group used by standalone and plugin manifests.
+// BuildGroupDefinition builds and validates the group used by plugin manifests.
 //
 //nolint:revive,gocognit,funlen,gocyclo
 func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkmanifest.GroupDefinition, error) {
@@ -312,15 +245,15 @@ func BuildGroupDefinition(m codegen.GroupDefinition, includeSchemas bool) (*sdkm
 }
 
 // manifestKindEmbed translates a kind's embed configuration into the manifest.
-func manifestKindEmbed(embed *codegen.KindEmbed) *sdkmanifest.ManifestVersionKindEmbed {
+func manifestKindEmbed(embed *codegen.KindEmbed) *sdkmanifest.Embed {
 	if embed == nil {
 		return nil
 	}
-	fields := make([]sdkmanifest.ManifestVersionKindEmbedField, len(embed.Fields))
+	fields := make([]sdkmanifest.EmbedField, len(embed.Fields))
 	for i, field := range embed.Fields {
-		fields[i] = sdkmanifest.ManifestVersionKindEmbedField{Name: field.Name, Path: field.Path}
+		fields[i] = sdkmanifest.EmbedField{Name: field.Name, Path: field.Path}
 	}
-	return &sdkmanifest.ManifestVersionKindEmbed{Fields: fields}
+	return &sdkmanifest.Embed{Fields: fields}
 }
 
 type simpleOpenAPIDoc[T any] struct {
@@ -342,10 +275,10 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 	}
 	mver := sdkmanifest.VersionedKindDefinition{SecureValues: vk.SecureValues}
 	if vk.Query != nil {
-		mver.Query = &sdkmanifest.ManifestVersionKindQuery{Endpoint: new(vk.Query.Endpoint)}
+		mver.Query = &sdkmanifest.Query{Endpoint: new(vk.Query.Endpoint)}
 	}
 	if vk.Health != nil {
-		mver.Health = &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(vk.Health.Endpoint)}
+		mver.Health = &sdkmanifest.Health{Endpoint: new(vk.Health.Endpoint)}
 	}
 	// FolderScoped defaults to true, so only carry an explicit opt-out (false) to keep
 	// the manifest data clean; a nil pointer is interpreted as folder-scoped downstream.
@@ -424,9 +357,9 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 	mver.SelectableFields = vk.SelectableFields
 	def.FixedNames = vk.FixedNames
 	if vk.NamingStrategy != nil {
-		def.NamingStrategy = &sdkmanifest.ManifestKindNamingStrategy{Mode: vk.NamingStrategy.Mode}
+		def.NamingStrategy = &sdkmanifest.NamingStrategy{Mode: vk.NamingStrategy.Mode}
 		if vk.NamingStrategy.Owner != nil {
-			def.NamingStrategy.Owner = &sdkmanifest.ManifestKindNamingStrategyOwner{
+			def.NamingStrategy.Owner = &sdkmanifest.OwnerNamingStrategy{
 				Owners:        slices.Clone(vk.NamingStrategy.Owner.Owners),
 				AllowOrgAdmin: vk.NamingStrategy.Owner.AllowOrgAdmin,
 			}
@@ -527,13 +460,13 @@ func preserveOpenJSONData(specValue cue.Value, schema map[string]any) {
 	}
 }
 
-func searchFieldsToManifest(fields []codegen.SearchField) []sdkmanifest.ManifestVersionKindSearchField {
+func searchFieldsToManifest(fields []codegen.SearchField) []sdkmanifest.SearchField {
 	if len(fields) == 0 {
 		return nil
 	}
-	out := make([]sdkmanifest.ManifestVersionKindSearchField, len(fields))
+	out := make([]sdkmanifest.SearchField, len(fields))
 	for i, f := range fields {
-		out[i] = sdkmanifest.ManifestVersionKindSearchField{
+		out[i] = sdkmanifest.SearchField{
 			Name:             f.Name,
 			Path:             f.Path,
 			Type:             f.Type,

@@ -62,10 +62,10 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			}
 			k.FolderScoped = kind.FolderScoped
 			if kind.Query != nil {
-				vk.Query = &sdkmanifest.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
+				vk.Query = &sdkmanifest.Query{Endpoint: kind.Query.Endpoint}
 			}
 			if kind.Health != nil {
-				vk.Health = &sdkmanifest.ManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
+				vk.Health = &sdkmanifest.Health{Endpoint: kind.Health.Endpoint}
 				if kind.Health.Details != nil {
 					var err error
 					vk.Health.Details, err = sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
@@ -75,7 +75,7 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				}
 			}
 			if kind.Storage != nil {
-				k.Capabilities.Storage = &sdkmanifest.ManifestVersionKindStorage{ListKeys: kind.Storage.ListKeys}
+				k.Capabilities.Storage = &sdkmanifest.Storage{ListKeys: kind.Storage.ListKeys}
 			}
 			k.FixedNames = slices.Clone(kind.FixedNames)
 			k.NamingStrategy = namingStrategyToManifestData(kind.NamingStrategy)
@@ -111,9 +111,9 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			}
 			// PrinterColumns
 			if kind.AdditionalPrinterColumns != nil {
-				vk.AdditionalPrinterColumns = make([]sdkmanifest.ManifestVersionKindAdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
+				vk.AdditionalPrinterColumns = make([]sdkmanifest.AdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
 				for i, col := range kind.AdditionalPrinterColumns {
-					translated := sdkmanifest.ManifestVersionKindAdditionalPrinterColumn{
+					translated := sdkmanifest.AdditionalPrinterColumn{
 						Name:     col.Name,
 						Type:     col.Type,
 						JSONPath: col.JsonPath,
@@ -132,7 +132,7 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				}
 			}
 			for _, value := range kind.Secure {
-				entry := sdkmanifest.ManifestVersionKindSecureValue{Key: value.Key}
+				entry := sdkmanifest.SecureValue{Key: value.Key}
 				if value.Description != nil {
 					entry.Description = *value.Description
 				}
@@ -140,9 +140,9 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			}
 			// SearchFields
 			if len(kind.SearchFields) > 0 {
-				vk.SearchFields = make([]sdkmanifest.ManifestVersionKindSearchField, len(kind.SearchFields))
+				vk.SearchFields = make([]sdkmanifest.SearchField, len(kind.SearchFields))
 				for i, sf := range kind.SearchFields {
-					translated := sdkmanifest.ManifestVersionKindSearchField{
+					translated := sdkmanifest.SearchField{
 						Name:         sf.Name,
 						Type:         string(sf.Type),
 						Capabilities: make([]string, len(sf.Capabilities)),
@@ -167,7 +167,7 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			}
 			// Search endpoints
 			if kind.Search != nil {
-				k.Capabilities.Search = &sdkmanifest.ManifestVersionKindSearch{
+				k.Capabilities.Search = &sdkmanifest.Search{
 					Endpoint: kind.Search.Endpoint,
 					Trash:    kind.Search.Trash,
 					Hybrid:   kind.Search.Hybrid,
@@ -175,9 +175,9 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				}
 			}
 			if kind.Embed != nil {
-				vk.Embed = &sdkmanifest.ManifestVersionKindEmbed{}
+				vk.Embed = &sdkmanifest.Embed{}
 				if kind.Embed.Fields != nil {
-					vk.Embed.Fields = make([]sdkmanifest.ManifestVersionKindEmbedField, len(kind.Embed.Fields))
+					vk.Embed.Fields = make([]sdkmanifest.EmbedField, len(kind.Embed.Fields))
 					for i, field := range kind.Embed.Fields {
 						vk.Embed.Fields[i].Name = field.Name
 						vk.Embed.Fields[i].Path = field.Path
@@ -186,10 +186,10 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			}
 			if kind.Extensions != nil {
 				if kind.Extensions.Provisioning != nil {
-					k.Capabilities.Provisioning = &sdkmanifest.ManifestVersionKindProvisioning{Enabled: kind.Extensions.Provisioning.Enabled}
+					k.Capabilities.Provisioning = &sdkmanifest.Provisioning{Enabled: kind.Extensions.Provisioning.Enabled}
 				}
 				if ui := kind.Extensions.Ui; ui != nil {
-					k.Capabilities.UI = &sdkmanifest.ManifestVersionKindUI{}
+					k.Capabilities.UI = &sdkmanifest.UI{}
 					if ui.Icon != nil {
 						k.Capabilities.UI.Icon = *ui.Icon
 					}
@@ -238,7 +238,7 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 			}
 			if embed, ok := s.Embed[k.Resource]; ok {
 				delete(unusedEmbed, k.Resource)
-				k.Capabilities.Embed = &sdkmanifest.ManifestResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
+				k.Capabilities.Embed = &sdkmanifest.ResourceEmbed{ReembedVersion: int(embed.ReembedVersion)}
 			}
 			if err := grouputil.AddVersion(data.Kinds, kind.Kind, version.Name, k, vk); err != nil {
 				return ManifestData{}, err
@@ -710,13 +710,13 @@ func capitalize(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrategy) *sdkmanifest.ManifestKindNamingStrategy {
+func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrategy) *sdkmanifest.NamingStrategy {
 	if in == nil {
 		return nil
 	}
-	out := &sdkmanifest.ManifestKindNamingStrategy{Mode: in.Mode}
+	out := &sdkmanifest.NamingStrategy{Mode: in.Mode}
 	if in.Owner != nil {
-		out.Owner = &sdkmanifest.ManifestKindNamingStrategyOwner{
+		out.Owner = &sdkmanifest.OwnerNamingStrategy{
 			Owners:        make([]resource.Owner, 0, len(in.Owner.Owners)),
 			AllowOrgAdmin: in.Owner.AllowOrgAdmin != nil && *in.Owner.AllowOrgAdmin,
 		}
@@ -727,7 +727,7 @@ func namingStrategyToManifestData(in *AppManifestManifestVersionKindNamingStrate
 	return out
 }
 
-func namingStrategyFromManifestData(in *sdkmanifest.ManifestKindNamingStrategy) *AppManifestManifestVersionKindNamingStrategy {
+func namingStrategyFromManifestData(in *sdkmanifest.NamingStrategy) *AppManifestManifestVersionKindNamingStrategy {
 	if in == nil {
 		return nil
 	}

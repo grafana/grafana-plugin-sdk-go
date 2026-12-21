@@ -11,10 +11,10 @@ import (
 
 func TestManifestDataDeepCopy(t *testing.T) {
 	schema := &RawSchema{raw: map[string]any{"nested": map[string]any{"values": []any{"original", nil}}}}
-	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {Schema: schema, Health: &ManifestVersionKindHealth{Details: schema}}}}},
+	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {Schema: schema, Health: &Health{Details: schema}}}}},
 		Versions: []VersionDefinition{{
 			Name: "v1",
-			OpenAPI: VersionOpenAPI{Components: ManifestVersionOpenAPIComponents{
+			OpenAPI: VersionOpenAPI{Components: OpenAPIComponents{
 				Responses: map[string]*spec3.Response{
 					"shared": {Ref: spec.MustCreateRef("#/components/responses/Original")},
 				},

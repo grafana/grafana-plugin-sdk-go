@@ -21,7 +21,7 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		embed    *codegen.KindEmbed
-		expected *sdkmanifest.ManifestVersionKindEmbed
+		expected *sdkmanifest.Embed
 	}{
 		{name: "unset", embed: nil, expected: nil},
 		{
@@ -32,8 +32,8 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 					{Name: "title", Path: "spec.title"},
 				},
 			},
-			expected: &sdkmanifest.ManifestVersionKindEmbed{
-				Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+			expected: &sdkmanifest.Embed{
+				Fields: []sdkmanifest.EmbedField{
 					{Name: "summary", Path: "spec.summary"},
 					{Name: "title", Path: "spec.title"},
 				},
@@ -74,12 +74,12 @@ func TestProcessKindVersion_IndependentSearchAndEmbedFields(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, []sdkmanifest.ManifestVersionKindSearchField{
+	assert.Equal(t, []sdkmanifest.SearchField{
 		{Name: "title", Path: "spec.title", Type: "string", Capabilities: []string{"text"}},
 		{Name: "count", Path: "spec.count", Type: "int64", Capabilities: []string{"filter"}},
 	}, mver.SearchFields)
 	require.NotNil(t, mver.Embed)
-	assert.Equal(t, []sdkmanifest.ManifestVersionKindEmbedField{
+	assert.Equal(t, []sdkmanifest.EmbedField{
 		{Name: "summary", Path: "spec.summary"},
 	}, mver.Embed.Fields)
 }
@@ -93,7 +93,7 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 	}{
 		{
 			name:  "one revision for different versioned fields",
-			embed: map[string]sdkmanifest.KindCapabilities{"Foo": {Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 3}}},
+			embed: map[string]sdkmanifest.KindCapabilities{"Foo": {Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 3}}},
 		},
 		{
 			name:    "versioned fields require a resource revision",
@@ -138,14 +138,14 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 3}, got.Kinds["Foo"].Capabilities.Embed)
+			assert.Equal(t, &sdkmanifest.ResourceEmbed{ReembedVersion: 3}, got.Kinds["Foo"].Capabilities.Embed)
 			require.Len(t, got.Versions, 2)
 			require.Len(t, got.Kinds, 1)
 			require.Len(t, got.Kinds["Foo"].Versions, 2)
 			require.NotNil(t, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed)
 			require.NotNil(t, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed)
-			assert.Equal(t, []sdkmanifest.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.title"}}, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed.Fields)
-			assert.Equal(t, []sdkmanifest.ManifestVersionKindEmbedField{{Name: "title", Path: "spec.displayName"}}, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed.Fields)
+			assert.Equal(t, []sdkmanifest.EmbedField{{Name: "title", Path: "spec.title"}}, got.Kinds["Foo"].Versions[got.Versions[0].Name].Embed.Fields)
+			assert.Equal(t, []sdkmanifest.EmbedField{{Name: "title", Path: "spec.displayName"}}, got.Kinds["Foo"].Versions[got.Versions[1].Name].Embed.Fields)
 		})
 	}
 }
@@ -561,9 +561,9 @@ func TestProcessKindVersion_NamingStrategy(t *testing.T) {
 		},
 	}, "v1", false)
 	require.NoError(t, err)
-	assert.Equal(t, &sdkmanifest.ManifestKindNamingStrategy{
+	assert.Equal(t, &sdkmanifest.NamingStrategy{
 		Mode: "owner",
-		Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{
+		Owner: &sdkmanifest.OwnerNamingStrategy{
 			Owners:        []resource.Owner{resource.UserResourceOwner, resource.TeamResourceOwner},
 			AllowOrgAdmin: true,
 		},

@@ -29,7 +29,7 @@ func healthKind(t *testing.T, kind, resource, scope string) (sdkmanifest.KindDef
 	}
 	return sdkmanifest.KindDefinition{
 		Plural: kind + "s", Resource: resource, ClusterScoped: cluster,
-	}, sdkmanifest.VersionedKindDefinition{Schema: s, Health: &sdkmanifest.ManifestVersionKindHealth{Details: details}}
+	}, sdkmanifest.VersionedKindDefinition{Schema: s, Health: &sdkmanifest.Health{Details: details}}
 }
 
 func setTestKind(m *sdkmanifest.GroupDefinition, name string, def sdkmanifest.KindDefinition, entry sdkmanifest.VersionedKindDefinition) {
@@ -77,7 +77,7 @@ func TestTypedKindHealth(t *testing.T) {
 func TestDataSourceSettingsContract(t *testing.T) {
 	m := settingsManifest(t)
 	def, datasource := healthKind(t, "DataSource", "datasources", "Namespaced")
-	datasource.Query = &sdkmanifest.ManifestVersionKindQuery{}
+	datasource.Query = &sdkmanifest.Query{}
 	def.Versions = map[string]sdkmanifest.VersionedKindDefinition{m.Versions[0].Name: datasource}
 	m.Kinds["DataSource"] = def
 	doc, err := Build(&m, "", BuildOptions{})
@@ -108,7 +108,7 @@ func TestKindHealthConfiguration(t *testing.T) {
 				m := settingsManifest(t)
 				def, kind := healthKind(t, tc.kind, tc.resource, "Namespaced")
 				kind.Schema = nil // An endpoint endpoint does not require a details schema.
-				kind.Health = &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(endpoint)}
+				kind.Health = &sdkmanifest.Health{Endpoint: new(endpoint)}
 				setTestKind(&m, tc.kind, def, kind)
 				doc, err := Build(&m, "", BuildOptions{})
 				if !endpoint && tc.resource != "widgets" {
@@ -178,7 +178,7 @@ func TestQueryRejectsOtherKinds(t *testing.T) {
 		t.Run(kind.name+"/"+kind.resource, func(t *testing.T) {
 			m := settingsManifest(t)
 			def, k := healthKind(t, kind.name, kind.resource, "Namespaced")
-			k.Query = &sdkmanifest.ManifestVersionKindQuery{}
+			k.Query = &sdkmanifest.Query{}
 			setTestKind(&m, kind.name, def, k)
 			_, err := Build(&m, "", BuildOptions{})
 			require.ErrorContains(t, err, "query is only supported for datasources/DataSource")

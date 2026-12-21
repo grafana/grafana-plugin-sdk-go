@@ -82,8 +82,8 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 	defs := settingsDefinitions()
 	defs["Settings"].Versions[version.Name] = sdkmanifest.VersionedKindDefinition{
 		Schema:       schema,
-		Health:       &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(true)},
-		SecureValues: []sdkmanifest.ManifestVersionKindSecureValue{{Key: "*"}},
+		Health:       &sdkmanifest.Health{Endpoint: new(true)},
+		SecureValues: []sdkmanifest.SecureValue{{Key: "*"}},
 	}
 
 	version.OpenAPI.Paths, err = legacyAppRoutes(legacy, paths)
@@ -117,5 +117,5 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkmanifest.PluginManife
 }
 
 func settingsDefinitions() map[string]sdkmanifest.KindDefinition {
-	return map[string]sdkmanifest.KindDefinition{"Settings": {Capabilities: sdkmanifest.KindCapabilities{Search: &sdkmanifest.ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": {}}, Plural: "Settings", Resource: "app", FolderScoped: new(false), FixedNames: []string{"instance"}}}
+	return map[string]sdkmanifest.KindDefinition{"Settings": {Capabilities: sdkmanifest.KindCapabilities{Search: &sdkmanifest.Search{Endpoint: new(false), Trash: new(false)}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": {}}, Plural: "Settings", Resource: "app", FolderScoped: new(false), FixedNames: []string{"instance"}}}
 }

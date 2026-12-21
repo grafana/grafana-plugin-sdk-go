@@ -39,7 +39,7 @@ func PluginManifest() manifest.PluginManifest {
 					{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}},
 				}},
 			},
-			Bindings: &manifest.ManifestRoleBindings{Viewer: []string{"testapp-app:reader"}, Editor: []string{"testapp-app:reader", "testapp-app:editor"}, Admin: []string{"testapp-app:reader", "testapp-app:editor", "testapp-app:admin"}},
+			Bindings: &manifest.RoleBindings{Viewer: []string{"testapp-app:reader"}, Editor: []string{"testapp-app:reader", "testapp-app:editor"}, Admin: []string{"testapp-app:reader", "testapp-app:editor", "testapp-app:admin"}},
 		},
 		Access: manifest.PluginAccess{
 			Kinds: []manifest.KindPermission{manifest.KindPermission{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get", "list"}}}, Delegated: []manifest.KindPermission{manifest.KindPermission{Group: "dashboard.grafana.app", Resource: "dashboards", Actions: []manifest.KindPermissionAction{"get", "list"}}}, Permissions: []manifest.Permission{manifest.Permission{Action: "dashboards:read", Scope: "dashboards:uid:*"}},

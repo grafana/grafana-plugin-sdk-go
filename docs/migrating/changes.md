@@ -35,6 +35,8 @@ newest changes are first. When the next alpha is tagged, the list starts again f
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `apis/app/groupdefinition/v1alpha1` and standalone `ManifestGenerator` | Generate the full document with `Parser.PluginManifestJSON`. Read groups from `manifest.PluginManifest.APIs`. The wire type is `pluginmanifest/v1alpha1.GroupDefinition`. | Pending |
+| `ManifestVersionKindHealth`, `ManifestVersionKindQuery` and other prefixed declarations | Regenerate Go manifests. Use `manifest.Health`, `manifest.Query`, `manifest.SearchField`, `manifest.ResourceEmbed`, `manifest.RoleBindings`, `manifest.OpenAPIComponents` and `manifest.OwnerNamingStrategy`. | Pending |
 | `…/v3/app` | *fix* — import `…/v3/manifest` for plugin and API declarations. Regenerate Go manifests. Use `plugin.ReadPluginManifest` and `plugin.WritePluginManifest` for versioned JSON. | `4f52e2db` |
 | `app.VersionSchema` and `app.VersionSchemaFromMap` | Use `manifest.RawSchema` and `manifest.RawSchemaFromMap` for OpenAPI schemas. | `4f52e2db` |
 | GroupDefinition `Status.ObservedGeneration`, `Status.Resources` and `StatusApplyStatus` types | Remove uses of these apply status fields. The plugin manifest declares the group and its kinds without tracking controller progress. | `4f52e2db` |

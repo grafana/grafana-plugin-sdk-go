@@ -3,15 +3,15 @@ package manifestutil
 import (
 	"fmt"
 
-	groupapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 // GroupSpec prepares an independent v1alpha1 group for JSON output, including
 // extension values on both version and kind routes.
-func GroupSpec(api manifest.GroupDefinition) (*groupapi.Spec, error) {
+func GroupSpec(api manifest.GroupDefinition) (*pluginapi.GroupDefinition, error) {
 	api = api.DeepCopy()
-	spec, err := groupapi.SpecFromGroupDefinition(api)
+	spec, err := pluginapi.GroupDefinitionFromManifest(api)
 	if err != nil {
 		return nil, err
 	}

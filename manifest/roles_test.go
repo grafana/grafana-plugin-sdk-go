@@ -48,7 +48,7 @@ func TestAccessRoleKindSubresources(t *testing.T) {
 	}
 }
 func TestAccessBindingsAndCopy(t *testing.T) {
-	access := PluginRoles{Declare: map[string]Role{"reader": {}}, Bindings: &ManifestRoleBindings{Viewer: []string{"reader"}, Editor: []string{"reader"}}}
+	access := PluginRoles{Declare: map[string]Role{"reader": {}}, Bindings: &RoleBindings{Viewer: []string{"reader"}, Editor: []string{"reader"}}}
 	require.NoError(t, access.Validate(nil))
 	copy := access.DeepCopy()
 	copy.Bindings.Editor[0] = "unknown"
@@ -56,14 +56,14 @@ func TestAccessBindingsAndCopy(t *testing.T) {
 	require.Equal(t, "reader", access.Bindings.Editor[0])
 	copy.Declare["reader"] = Role{Title: "changed"}
 	require.Empty(t, access.Declare["reader"].Title)
-	for _, bindings := range []*ManifestRoleBindings{{Viewer: []string{"missing"}}, {Editor: []string{"missing"}}, {Admin: []string{"missing"}}} {
+	for _, bindings := range []*RoleBindings{{Viewer: []string{"missing"}}, {Editor: []string{"missing"}}, {Admin: []string{"missing"}}} {
 		require.ErrorContains(t, (PluginRoles{Bindings: bindings}).Validate(nil), "missing")
 	}
 }
 
 func TestMergeRoles(t *testing.T) {
-	a := PluginRoles{Declare: map[string]Role{"reader": {Title: "Read", Kinds: []RoleKind{{Group: "one", Kind: "Widget", PermissionSet: new("viewer")}}}}, Bindings: &ManifestRoleBindings{Viewer: []string{"reader"}}}
-	b := PluginRoles{Declare: map[string]Role{"reader": {Title: "Read", Kinds: []RoleKind{{Group: "two", Kind: "Widget", Verbs: []string{"get"}}}}}, Bindings: &ManifestRoleBindings{Viewer: []string{"reader"}, Editor: []string{"reader"}}}
+	a := PluginRoles{Declare: map[string]Role{"reader": {Title: "Read", Kinds: []RoleKind{{Group: "one", Kind: "Widget", PermissionSet: new("viewer")}}}}, Bindings: &RoleBindings{Viewer: []string{"reader"}}}
+	b := PluginRoles{Declare: map[string]Role{"reader": {Title: "Read", Kinds: []RoleKind{{Group: "two", Kind: "Widget", Verbs: []string{"get"}}}}}, Bindings: &RoleBindings{Viewer: []string{"reader"}, Editor: []string{"reader"}}}
 	out, err := MergeRoles(a, b)
 	require.NoError(t, err)
 	require.Len(t, out.Declare["reader"].Kinds, 2)

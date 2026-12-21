@@ -680,7 +680,7 @@ Manifest: S={
 }
 
 // PluginManifest is the authoring model. The generator adds the versioned wire
-// envelope and replaces each CUE API declaration with an inline GroupDefinition spec.
+// envelope and replaces each CUE API declaration with an inline GroupDefinition value.
 PluginManifest: close({
 	id:           string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & =~"-(app|datasource)$" & strings.MaxRunes(253)
 	title?:       string

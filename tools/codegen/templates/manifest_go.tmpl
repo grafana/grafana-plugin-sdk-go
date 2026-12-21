@@ -198,29 +198,29 @@ var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
                 FixedNames: []string{ {{ range .FixedNames }}
                     {{ goString . }},{{ end }}
                 },{{end}}{{ if .NamingStrategy }}
-                NamingStrategy: &sdkmanifest.ManifestKindNamingStrategy{
+                NamingStrategy: &sdkmanifest.NamingStrategy{
                     Mode: {{ goString .NamingStrategy.Mode }},{{ if .NamingStrategy.Owner }}
-                    Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{
+                    Owner: &sdkmanifest.OwnerNamingStrategy{
                         Owners: []resource.Owner{ {{ range .NamingStrategy.Owner.Owners }}{{ goString (printf "%s" .) }}, {{ end }} },{{ if .NamingStrategy.Owner.AllowOrgAdmin }}
                         AllowOrgAdmin: true,{{end}}
                     },{{end}}
                 },{{end}}
             {{ with .Capabilities }}{{ if or .Storage .Search .Provisioning .UI .Embed }}
             Capabilities: sdkmanifest.KindCapabilities{ {{ if .Embed }}
-                Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: {{ .Embed.ReembedVersion }}},{{ end }}{{ if .Storage }}
-                Storage: &sdkmanifest.ManifestVersionKindStorage{
+                Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: {{ .Embed.ReembedVersion }}},{{ end }}{{ if .Storage }}
+                Storage: &sdkmanifest.Storage{
                     ListKeys: {{ goBoolPtr .Storage.ListKeys }},
                 }, {{ end }}{{ if .Search }}
-                Search: &sdkmanifest.ManifestVersionKindSearch{ {{ if .Search.Endpoint }}
+                Search: &sdkmanifest.Search{ {{ if .Search.Endpoint }}
                     Endpoint: {{ goBoolPtr .Search.Endpoint }},{{ end }}{{ if .Search.Trash }}
                     Trash: {{ goBoolPtr .Search.Trash }},{{ end }}{{ if .Search.Hybrid }}
                     Hybrid: {{ goBoolPtr .Search.Hybrid }},{{ end }}{{ if .Search.Global }}
                     Global: {{ goBoolPtr .Search.Global }},{{ end }}
                 }, {{ end }}{{ if .Provisioning }}
-                    Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{
+                    Provisioning: &sdkmanifest.Provisioning{
                         Enabled: {{ goBoolPtr .Provisioning.Enabled }},
                     },{{ end }}{{ if .UI }}
-                    UI: &sdkmanifest.ManifestVersionKindUI{ {{ if .UI.Icon }}
+                    UI: &sdkmanifest.UI{ {{ if .UI.Icon }}
                         Icon: {{ goString .UI.Icon }},{{ end }}{{ if .UI.Route }}
                         Route: {{ goString .UI.Route }},{{ end }}{{ if .UI.CreateRoute }}
                         CreateRoute: {{ goString .UI.CreateRoute }},{{ end }}{{ if .UI.Label }}
@@ -230,10 +230,10 @@ var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
                 }, {{ end }}{{ end }}
             Versions: map[string]sdkmanifest.VersionedKindDefinition{ {{ range $version, $entry := .Versions }}
             {{ goString $version }}: { {{ if .Query }}
- Query: &sdkmanifest.ManifestVersionKindQuery{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
- Health: &sdkmanifest.ManifestVersionKindHealth{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}},{{ end }}},{{ end }}{{ if .Embed }}
-                Embed: &sdkmanifest.ManifestVersionKindEmbed{
-                    Fields: []sdkmanifest.ManifestVersionKindEmbedField{ {{ range .Embed.Fields }}
+ Query: &sdkmanifest.Query{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
+ Health: &sdkmanifest.Health{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}},{{ end }}},{{ end }}{{ if .Embed }}
+                Embed: &sdkmanifest.Embed{
+                    Fields: []sdkmanifest.EmbedField{ {{ range .Embed.Fields }}
                         {
                             Name: {{ goString .Name }},
                             Path: {{ goString .Path }},
@@ -244,10 +244,10 @@ var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
                 SelectableFields: []string{ {{ range .SelectableFields }}
                     "{{.}}",{{ end }}
                 },{{end}}{{ if .SecureValues }}
-                SecureValues: []sdkmanifest.ManifestVersionKindSecureValue{ {{ range .SecureValues }}
+                SecureValues: []sdkmanifest.SecureValue{ {{ range .SecureValues }}
                     {Key: {{ goString .Key }}, Description: {{ goString .Description }}},{{ end }}
                 },{{end}}{{ if .SearchFields }}
-                SearchFields: []sdkmanifest.ManifestVersionKindSearchField{ {{ range .SearchFields }}
+                SearchFields: []sdkmanifest.SearchField{ {{ range .SearchFields }}
                     {
                         Name: {{ goString .Name }},{{ if .Path }}
                         Path: {{ goString .Path }},{{ end }}

@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	groupapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
@@ -60,12 +60,12 @@ func TestFullObject(t *testing.T) {
 }
 
 func TestConversion(t *testing.T) {
-	wire, err := groupapi.SpecFromGroupDefinition(group(t, "object"))
+	wire, err := pluginapi.GroupDefinitionFromManifest(group(t, "object"))
 	require.NoError(t, err)
 	raw, err := json.Marshal(wire)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"conversions":[{"source":"v1","target":"v2","engine":"risor","script":"object"}]`)
-	var loaded groupapi.Spec
+	var loaded pluginapi.GroupDefinition
 	require.NoError(t, json.Unmarshal(raw, &loaded))
 	g, err := loaded.ToGroupDefinition()
 	require.NoError(t, err)
@@ -207,10 +207,10 @@ func TestSharedKindIdentity(t *testing.T) {
 }
 
 func TestNativeKindIdentity(t *testing.T) {
-	wire, err := groupapi.SpecFromGroupDefinition(group(t, "object"))
+	wire, err := pluginapi.GroupDefinitionFromManifest(group(t, "object"))
 	require.NoError(t, err)
 	d := wire.Kinds["Thing"]
-	d.ClusterScoped = &groupapi.ClusterScopedKind{}
+	d.ClusterScoped = &pluginapi.ClusterScopedKind{}
 	d.Resource = "entries"
 	wire.Kinds["Thing"] = d
 	loaded, err := wire.ToGroupDefinition()

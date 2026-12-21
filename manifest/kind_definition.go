@@ -31,7 +31,7 @@ type KindDefinition struct {
 
 	// NamingStrategy declares what the name of an object of this kind means, and that access to
 	// the object follows from it. A nil value means access does not follow from the name.
-	NamingStrategy *ManifestKindNamingStrategy
+	NamingStrategy *NamingStrategy
 
 	// Versions maps each concrete API version of this kind to its schema and field mappings.
 	Versions map[string]VersionedKindDefinition
@@ -52,18 +52,18 @@ type ClusterScopedKind struct {
 // NamingStrategyModeOwner is the naming strategy of a kind whose objects are named for their owner.
 const NamingStrategyModeOwner = "owner"
 
-// ManifestKindNamingStrategy declares what the name of an object of a kind means. Mode says
+// NamingStrategy declares what the name of an object of a kind means. Mode says
 // which strategy it is, and the field of that mode holds its settings.
-type ManifestKindNamingStrategy struct {
+type NamingStrategy struct {
 	// Mode is the strategy. The only one so far is NamingStrategyModeOwner.
 	Mode string
 	// Owner is set when Mode is NamingStrategyModeOwner.
-	Owner *ManifestKindNamingStrategyOwner
+	Owner *OwnerNamingStrategy
 }
 
-// ManifestKindNamingStrategyOwner is the naming strategy of a kind whose objects are named
+// OwnerNamingStrategy is the naming strategy of a kind whose objects are named
 // for their owner (see resource.OwnerReference): user-<id>, team-<id> or namespace.
-type ManifestKindNamingStrategyOwner struct {
+type OwnerNamingStrategy struct {
 	// Owners are the kinds of owner a name can have.
 	// A name that does not parse as one of them is not accessible, except the kind's FixedNames.
 	Owners []sdkresource.Owner

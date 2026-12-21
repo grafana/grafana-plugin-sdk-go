@@ -10,11 +10,11 @@ import (
 func TestKindCapabilities(t *testing.T) {
 	kind := KindDefinition{
 		Capabilities: KindCapabilities{
-			Search:       &ManifestVersionKindSearch{Endpoint: new(false), Global: new(true)},
-			Storage:      &ManifestVersionKindStorage{ListKeys: new(false)},
-			Embed:        &ManifestResourceEmbed{ReembedVersion: 2},
-			Provisioning: &ManifestVersionKindProvisioning{Enabled: new(false)},
-			UI:           &ManifestVersionKindUI{Icon: "apps"},
+			Search:       &Search{Endpoint: new(false), Global: new(true)},
+			Storage:      &Storage{ListKeys: new(false)},
+			Embed:        &ResourceEmbed{ReembedVersion: 2},
+			Provisioning: &Provisioning{Enabled: new(false)},
+			UI:           &UI{Icon: "apps"},
 		},
 		Versions: map[string]VersionedKindDefinition{"v1": {}, "v2": {}},
 	}
@@ -31,7 +31,7 @@ func TestKindCapabilities(t *testing.T) {
 func TestKindCapabilities_SearchEndpoints(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
-		search         *ManifestVersionKindSearch
+		search         *Search
 		expectedSearch bool
 		expectedTrash  bool
 		expectedHybrid bool
@@ -40,15 +40,15 @@ func TestKindCapabilities_SearchEndpoints(t *testing.T) {
 		// search and trash are served unless the kind opts out. hybrid and global
 		// are the reverse: off unless the kind opts in.
 		{name: "unset", search: nil, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
-		{name: "empty block", search: &ManifestVersionKindSearch{}, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
-		{name: "search opt-out", search: &ManifestVersionKindSearch{Endpoint: new(false)}, expectedSearch: false, expectedTrash: true, expectedHybrid: false},
-		{name: "trash opt-out", search: &ManifestVersionKindSearch{Trash: new(false)}, expectedSearch: true, expectedTrash: false, expectedHybrid: false},
-		{name: "both opt-out", search: &ManifestVersionKindSearch{Endpoint: new(false), Trash: new(false)}, expectedSearch: false, expectedTrash: false, expectedHybrid: false},
-		{name: "hybrid opt-in", search: &ManifestVersionKindSearch{Hybrid: new(true)}, expectedSearch: true, expectedTrash: true, expectedHybrid: true},
-		{name: "hybrid explicit false", search: &ManifestVersionKindSearch{Hybrid: new(false)}, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
-		{name: "hybrid opt-in with search opt-out", search: &ManifestVersionKindSearch{Endpoint: new(false), Hybrid: new(true)}, expectedSearch: false, expectedTrash: true, expectedHybrid: true},
-		{name: "global opt-in", search: &ManifestVersionKindSearch{Global: new(true)}, expectedSearch: true, expectedTrash: true, expectedGlobal: true},
-		{name: "global explicit false", search: &ManifestVersionKindSearch{Global: new(false)}, expectedSearch: true, expectedTrash: true, expectedGlobal: false},
+		{name: "empty block", search: &Search{}, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
+		{name: "search opt-out", search: &Search{Endpoint: new(false)}, expectedSearch: false, expectedTrash: true, expectedHybrid: false},
+		{name: "trash opt-out", search: &Search{Trash: new(false)}, expectedSearch: true, expectedTrash: false, expectedHybrid: false},
+		{name: "both opt-out", search: &Search{Endpoint: new(false), Trash: new(false)}, expectedSearch: false, expectedTrash: false, expectedHybrid: false},
+		{name: "hybrid opt-in", search: &Search{Hybrid: new(true)}, expectedSearch: true, expectedTrash: true, expectedHybrid: true},
+		{name: "hybrid explicit false", search: &Search{Hybrid: new(false)}, expectedSearch: true, expectedTrash: true, expectedHybrid: false},
+		{name: "hybrid opt-in with search opt-out", search: &Search{Endpoint: new(false), Hybrid: new(true)}, expectedSearch: false, expectedTrash: true, expectedHybrid: true},
+		{name: "global opt-in", search: &Search{Global: new(true)}, expectedSearch: true, expectedTrash: true, expectedGlobal: true},
+		{name: "global explicit false", search: &Search{Global: new(false)}, expectedSearch: true, expectedTrash: true, expectedGlobal: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			kind := KindCapabilities{Search: tc.search}
@@ -68,9 +68,9 @@ func TestKindCapabilities_IsProvisionable(t *testing.T) {
 	}{
 		{name: "omitted", want: true},
 		{name: "no provisioning", extensions: KindCapabilities{}, want: true},
-		{name: "empty block", extensions: KindCapabilities{Provisioning: &ManifestVersionKindProvisioning{}}, want: true},
-		{name: "disabled", extensions: KindCapabilities{Provisioning: &ManifestVersionKindProvisioning{Enabled: new(false)}}},
-		{name: "enabled", extensions: KindCapabilities{Provisioning: &ManifestVersionKindProvisioning{Enabled: new(true)}}, want: true},
+		{name: "empty block", extensions: KindCapabilities{Provisioning: &Provisioning{}}, want: true},
+		{name: "disabled", extensions: KindCapabilities{Provisioning: &Provisioning{Enabled: new(false)}}},
+		{name: "enabled", extensions: KindCapabilities{Provisioning: &Provisioning{Enabled: new(true)}}, want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			kind := tc.extensions
@@ -82,13 +82,13 @@ func TestKindCapabilities_IsProvisionable(t *testing.T) {
 func TestKindCapabilities_ListKeysEndpoint(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		storage *ManifestVersionKindStorage
+		storage *Storage
 		want    bool
 	}{
 		{name: "omitted", want: true},
-		{name: "empty storage", storage: &ManifestVersionKindStorage{}, want: true},
-		{name: "enabled", storage: &ManifestVersionKindStorage{ListKeys: new(true)}, want: true},
-		{name: "disabled", storage: &ManifestVersionKindStorage{ListKeys: new(false)}},
+		{name: "empty storage", storage: &Storage{}, want: true},
+		{name: "enabled", storage: &Storage{ListKeys: new(true)}, want: true},
+		{name: "disabled", storage: &Storage{ListKeys: new(false)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			kind := KindCapabilities{Storage: tc.storage}

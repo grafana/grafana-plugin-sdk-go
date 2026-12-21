@@ -449,7 +449,8 @@ Move each resource's `reembedVersion` to `Capabilities.Embed`. Keep
 under `plugin.apis.<group>.kinds.<Kind>` and declare versions under `versions`. Regenerate the JSON and Go manifests.
 
 `app.ManifestData` becomes `manifest.GroupDefinition` in v3. A versioned PluginManifest contains one
-inline GroupDefinition spec per API group. Regenerate code and load the
+inline group per entry in `spec.apis`. Use `manifest.Health`, `manifest.Query` and
+`manifest.SearchField` for the corresponding kind settings. Regenerate code and load the
 whole plugin manifest; do not replace `LocalManifest()` with a per-group helper.
 Code that read one group from `LocalManifest().ManifestData` finds it in `PluginManifest().APIs`
 by `Group`. The settings group, named by the plugin ID, comes first, so do not pick a group by index.

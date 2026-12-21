@@ -1,45 +1,48 @@
 {
   "apiVersion": "app.grafana.app/v1alpha1",
-  "kind": "GroupDefinition",
-  "metadata": {
-    "name": "contract"
-  },
+  "kind": "PluginManifest",
   "spec": {
-    "group": "dashboard.grafana.app",
-    "versions": [
+    "id": "contract",
+    "server": true,
+    "apis": [
       {
-        "name": "v1",
-        "served": true
-      }
-    ],
-    "preferredVersion": "v1",
-    "kinds": {
-      "Dashboard": {
-        "plural": "Contracts",
-        "resource": "dashboards",
-        "versions": {
-          "v1": {
-            "schemas": {
-              "Dashboard": {
-                "type": "object",
-                "properties": {
-                  "spec": {
-                    "type": "object"
-                  },
-                  "status": {
-                    "type": "object"
+        "group": "dashboard.grafana.app",
+        "versions": [
+          {
+            "name": "v1",
+            "served": true
+          }
+        ],
+        "preferredVersion": "v1",
+        "kinds": {
+          "Dashboard": {
+            "plural": "Contracts",
+            "resource": "dashboards",
+            "versions": {
+              "v1": {
+                "schemas": {
+                  "Dashboard": {
+                    "type": "object",
+                    "properties": {
+                      "spec": {
+                        "type": "object"
+                      },
+                      "status": {
+                        "type": "object"
+                      }
+                    }
                   }
                 }
               }
+            },
+            "capabilities": {
+              "search": {
+                "hybrid": true
+              }
             }
-          }
-        },
-        "capabilities": {
-          "search": {
-            "hybrid": true
           }
         }
       }
-    }
+    ]
   }
 }

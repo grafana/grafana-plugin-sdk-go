@@ -196,17 +196,16 @@ func TestPluginAPISharedPrefix(t *testing.T) {
   "sample.extra.ext.grafana.app": {versions: v1: {}}
   "sample.more.ext.grafana.app": {versions: v1: {}}
  }}`)
-	apis, err := p.PluginManifestParser().Parse()
+	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
-	require.Len(t, apis, 3)
-	files, err := ManifestGenerator(ManifestGeneratorConfig{Extension: "json"}).Generate(apis...)
+	require.NotContains(t, string(raw), "GroupDefinition")
+	doc, err := plugin.ReadPluginManifest(bytes.NewReader(raw))
 	require.NoError(t, err)
-	require.Len(t, files, 3)
-	names := make(map[string]bool)
-	for _, api := range apis {
-		require.False(t, names[api.Properties().Group])
-		names[api.Properties().Group] = true
+	var names []string
+	for _, api := range doc.APIs {
+		names = append(names, api.Group)
 	}
+	require.ElementsMatch(t, []string{"sample-app", "sample.extra.ext.grafana.app", "sample.more.ext.grafana.app"}, names)
 }
 
 func TestPluginManifestFieldOrder(t *testing.T) {

@@ -23,7 +23,7 @@ func legacyRoles(data legacy.ManifestData) (sdkmanifest.PluginRoles, error) {
 		if len(b.Additional) > 0 {
 			return sdkmanifest.PluginRoles{}, errors.New("legacy roleBindings.additional is not supported by PluginManifest")
 		}
-		access.Bindings = &sdkmanifest.ManifestRoleBindings{Viewer: b.Viewer, Editor: b.Editor, Admin: b.Admin}
+		access.Bindings = &sdkmanifest.RoleBindings{Viewer: b.Viewer, Editor: b.Editor, Admin: b.Admin}
 	}
 	if data.Roles != nil {
 		access.Declare = map[string]sdkmanifest.Role{}

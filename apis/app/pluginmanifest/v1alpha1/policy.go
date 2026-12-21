@@ -58,7 +58,7 @@ func (r *Roles) ToPluginRoles() manifest.PluginRoles {
 	if r == nil {
 		return manifest.PluginRoles{}
 	}
-	out := manifest.PluginRoles{Bindings: (*manifest.ManifestRoleBindings)(r.Bindings)}
+	out := manifest.PluginRoles{Bindings: (*manifest.RoleBindings)(r.Bindings)}
 	if r.Declare != nil {
 		out.Declare = make(map[string]manifest.Role, len(r.Declare))
 		for name, role := range r.Declare {
@@ -73,7 +73,7 @@ func (r *Roles) ToPluginRoles() manifest.PluginRoles {
 
 // RolesFromPluginRoles converts roles and bindings to the v1alpha1 format.
 func RolesFromPluginRoles(r manifest.PluginRoles) Roles {
-	out := Roles{Bindings: (*V1alpha1RolesBindings)(r.Bindings)}
+	out := Roles{Bindings: (*RoleBindings)(r.Bindings)}
 	if r.Declare != nil {
 		out.Declare = make(map[string]Role, len(r.Declare))
 		for name, role := range r.Declare {

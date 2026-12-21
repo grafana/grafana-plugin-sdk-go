@@ -1,7 +1,7 @@
 # Plugin manifests
 
 `plugin.api.json` describes the plugin and the API groups it owns. Its kind is
-`PluginManifest`. Each entry in `spec.apis` is a GroupDefinition spec. The outer
+`PluginManifest`. Each entry in `spec.apis` is a GroupDefinition value. The outer
 `apiVersion` selects the schema for the entire document. Plugin-wide role declarations and bindings live in `spec.roles`; requested permissions live in `spec.access`.
 
 ```json

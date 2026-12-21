@@ -2,32 +2,32 @@
 
 package v1alpha1
 
-// The PluginManifest version determines the schema of every API group.
+// GroupDefinition describes one group in a PluginManifest.
 // +k8s:openapi-gen=true
-type API struct {
+type GroupDefinition struct {
 	Group string `json:"group"`
 	// Versions is the list of versions for this manifest, in order.
-	Versions []GroupDefinitionSchemaVersionDefinition `json:"versions"`
+	Versions []VersionDefinition `json:"versions"`
 	// Kind definitions keyed by kind name.
-	Kinds map[string]GroupDefinitionSchemaKindDefinition `json:"kinds,omitempty"`
+	Kinds map[string]KindDefinition `json:"kinds,omitempty"`
 	// PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.
 	PreferredVersion *string `json:"preferredVersion,omitempty"`
 }
 
-// NewAPI creates a new API object.
-func NewAPI() *API {
-	return &API{
-		Versions: []GroupDefinitionSchemaVersionDefinition{},
+// NewGroupDefinition creates a new GroupDefinition object.
+func NewGroupDefinition() *GroupDefinition {
+	return &GroupDefinition{
+		Versions: []VersionDefinition{},
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for API.
-func (API) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.API"
+// OpenAPIModelName returns the OpenAPI model name for GroupDefinition.
+func (GroupDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinition"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaVersionDefinition struct {
+type VersionDefinition struct {
 	// Name is the version name string, such as "v1" or "v1alpha1"
 	Name string `json:"name"`
 	// Rewrite declares an identical version. Runtime rewriting is not yet supported.
@@ -36,128 +36,145 @@ type GroupDefinitionSchemaVersionDefinition struct {
 	// A version cannot be removed from a manifest until it is no longer served.
 	Served *bool `json:"served,omitempty"`
 	// Define custom routes (cluster, namespaced, and sub-resources) and additional schemas
-	Openapi *GroupDefinitionSchemaVersionOpenAPI `json:"openapi,omitempty"`
+	Openapi *VersionOpenAPI `json:"openapi,omitempty"`
 }
 
-// NewGroupDefinitionSchemaVersionDefinition creates a new GroupDefinitionSchemaVersionDefinition object.
-func NewGroupDefinitionSchemaVersionDefinition() *GroupDefinitionSchemaVersionDefinition {
-	return &GroupDefinitionSchemaVersionDefinition{
+// NewVersionDefinition creates a new VersionDefinition object.
+func NewVersionDefinition() *VersionDefinition {
+	return &VersionDefinition{
 		Served: (func(input bool) *bool { return &input })(true),
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaVersionDefinition.
-func (GroupDefinitionSchemaVersionDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaVersionDefinition"
+// OpenAPIModelName returns the OpenAPI model name for VersionDefinition.
+func (VersionDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.VersionDefinition"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaVersionOpenAPI struct {
+type VersionOpenAPI struct {
 	// The path values are relative to the version root (eg, they do NOT include /apis/{group}/{version})
-	Paths      map[string]interface{}                                 `json:"paths"`
-	Components *V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents `json:"components,omitempty"`
+	Paths      map[string]interface{} `json:"paths"`
+	Components *OpenAPIComponents     `json:"components,omitempty"`
 }
 
-// NewGroupDefinitionSchemaVersionOpenAPI creates a new GroupDefinitionSchemaVersionOpenAPI object.
-func NewGroupDefinitionSchemaVersionOpenAPI() *GroupDefinitionSchemaVersionOpenAPI {
-	return &GroupDefinitionSchemaVersionOpenAPI{
+// NewVersionOpenAPI creates a new VersionOpenAPI object.
+func NewVersionOpenAPI() *VersionOpenAPI {
+	return &VersionOpenAPI{
 		Paths: map[string]interface{}{},
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaVersionOpenAPI.
-func (GroupDefinitionSchemaVersionOpenAPI) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaVersionOpenAPI"
+// OpenAPIModelName returns the OpenAPI model name for VersionOpenAPI.
+func (VersionOpenAPI) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.VersionOpenAPI"
+}
+
+// +k8s:openapi-gen=true
+type OpenAPIComponents struct {
+	Schemas   map[string]interface{} `json:"schemas,omitempty"`
+	Responses map[string]interface{} `json:"responses,omitempty"`
+	Examples  map[string]interface{} `json:"examples,omitempty"`
+}
+
+// NewOpenAPIComponents creates a new OpenAPIComponents object.
+func NewOpenAPIComponents() *OpenAPIComponents {
+	return &OpenAPIComponents{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for OpenAPIComponents.
+func (OpenAPIComponents) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.OpenAPIComponents"
 }
 
 // Shared properties, hooks and version-specific definitions of a kind.
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaKindDefinition struct {
+type KindDefinition struct {
 	Resource string `json:"resource"`
 	Plural   string `json:"plural"`
 	// Omission makes this kind namespaced.
-	ClusterScoped *GroupDefinitionSchemaClusterScopedKind `json:"clusterScoped,omitempty"`
+	ClusterScoped *ClusterScopedKind `json:"clusterScoped,omitempty"`
 	// folderScoped controls whether resources of this kind are scoped to folders.
 	// Only meaningful when namespaced is true; for cluster-scoped kinds the field is ignored.
 	// Defaults to true (folder-scoped).
 	FolderScoped *bool `json:"folderScoped,omitempty"`
 	// Schemas and field mappings keyed by concrete API version.
-	Versions     map[string]GroupDefinitionSchemaVersionedKindDefinition `json:"versions"`
-	Capabilities *GroupDefinitionSchemaKindCapabilities                  `json:"capabilities,omitempty"`
-	Hooks        *GroupDefinitionSchemaKindHooks                         `json:"hooks,omitempty"`
+	Versions     map[string]VersionedKindDefinition `json:"versions"`
+	Capabilities *KindCapabilities                  `json:"capabilities,omitempty"`
+	Hooks        *KindHooks                         `json:"hooks,omitempty"`
 	// fixedNames are names of objects of this kind that are never stored: the app
 	// answers requests for them itself. A route at exactly <plural>/<name> is
 	// allowed for each.
 	FixedNames []string `json:"fixedNames,omitempty"`
 	// namingStrategy declares what the name of an object of this kind means, and that
 	// access to the object follows from it.
-	NamingStrategy *GroupDefinitionSchemaManifestVersionKindNamingStrategy `json:"namingStrategy,omitempty"`
+	NamingStrategy *NamingStrategy `json:"namingStrategy,omitempty"`
 }
 
-// NewGroupDefinitionSchemaKindDefinition creates a new GroupDefinitionSchemaKindDefinition object.
-func NewGroupDefinitionSchemaKindDefinition() *GroupDefinitionSchemaKindDefinition {
-	return &GroupDefinitionSchemaKindDefinition{
+// NewKindDefinition creates a new KindDefinition object.
+func NewKindDefinition() *KindDefinition {
+	return &KindDefinition{
 		FolderScoped: (func(input bool) *bool { return &input })(true),
-		Versions:     map[string]GroupDefinitionSchemaVersionedKindDefinition{},
+		Versions:     map[string]VersionedKindDefinition{},
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaKindDefinition.
-func (GroupDefinitionSchemaKindDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaKindDefinition"
+// OpenAPIModelName returns the OpenAPI model name for KindDefinition.
+func (KindDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.KindDefinition"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaClusterScopedKind struct {
+type ClusterScopedKind struct {
 	// Allow end users to get and list this cluster-scoped kind.
 	UserReadable bool `json:"userReadable"`
 }
 
-// NewGroupDefinitionSchemaClusterScopedKind creates a new GroupDefinitionSchemaClusterScopedKind object.
-func NewGroupDefinitionSchemaClusterScopedKind() *GroupDefinitionSchemaClusterScopedKind {
-	return &GroupDefinitionSchemaClusterScopedKind{
+// NewClusterScopedKind creates a new ClusterScopedKind object.
+func NewClusterScopedKind() *ClusterScopedKind {
+	return &ClusterScopedKind{
 		UserReadable: false,
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaClusterScopedKind.
-func (GroupDefinitionSchemaClusterScopedKind) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaClusterScopedKind"
+// OpenAPIModelName returns the OpenAPI model name for ClusterScopedKind.
+func (ClusterScopedKind) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.ClusterScopedKind"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaVersionedKindDefinition struct {
-	SelectableFields []string                           `json:"selectableFields,omitempty"`
-	SearchFields     []GroupDefinitionSchemaSearchField `json:"searchFields,omitempty"`
+type VersionedKindDefinition struct {
+	SelectableFields []string      `json:"selectableFields,omitempty"`
+	SearchFields     []SearchField `json:"searchFields,omitempty"`
 	// Embed defines the embedding document independently of search fields.
-	Embed *GroupDefinitionSchemaManifestVersionKindEmbed `json:"embed,omitempty"`
+	Embed *Embed `json:"embed,omitempty"`
 	// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
 	// It must contain an entry matching the kind name.
 	// Other fields may be present to be referenced by $ref tags in a schema,
 	// and references should lead with '#/components/schemas/' just as they would in a standard OpenAPI document.
 	// If route responses in the `routes` section reference a definition in '#/components/schemas',
 	// that schema definition must exist in this section.
-	Schemas GroupDefinitionSchemaManifestVersionKindSchema `json:"schemas"`
+	Schemas RawSchema `json:"schemas"`
 	// Health controls the health endpoint and its details schema.
-	Health *GroupDefinitionSchemaManifestVersionKindHealth `json:"health,omitempty"`
+	Health *Health `json:"health,omitempty"`
 	// Query enables the datasource query subresource.
-	Query                    *GroupDefinitionSchemaManifestVersionKindQuery  `json:"query,omitempty"`
-	Secure                   []GroupDefinitionSchemaSecureValue              `json:"secure,omitempty"`
-	AdditionalPrinterColumns []GroupDefinitionSchemaAdditionalPrinterColumns `json:"additionalPrinterColumns,omitempty"`
+	Query                    *Query                    `json:"query,omitempty"`
+	Secure                   []SecureValue             `json:"secure,omitempty"`
+	AdditionalPrinterColumns []AdditionalPrinterColumn `json:"additionalPrinterColumns,omitempty"`
 	// Routes is a map of subresource route path to spec3.PathProps description of the route.
 	// Currently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.
 	// Invalid payloads will not be parsed correctly and may cause undefined behavior.
 	Routes map[string]interface{} `json:"routes,omitempty"`
 }
 
-// NewGroupDefinitionSchemaVersionedKindDefinition creates a new GroupDefinitionSchemaVersionedKindDefinition object.
-func NewGroupDefinitionSchemaVersionedKindDefinition() *GroupDefinitionSchemaVersionedKindDefinition {
-	return &GroupDefinitionSchemaVersionedKindDefinition{}
+// NewVersionedKindDefinition creates a new VersionedKindDefinition object.
+func NewVersionedKindDefinition() *VersionedKindDefinition {
+	return &VersionedKindDefinition{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaVersionedKindDefinition.
-func (GroupDefinitionSchemaVersionedKindDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaVersionedKindDefinition"
+// OpenAPIModelName returns the OpenAPI model name for VersionedKindDefinition.
+func (VersionedKindDefinition) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.VersionedKindDefinition"
 }
 
 // #SearchField describes a field exposed for search indexing and querying.
@@ -166,7 +183,7 @@ func (GroupDefinitionSchemaVersionedKindDefinition) OpenAPIModelName() string {
 // (github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of
 // truth for both the SDK codegen validator and the runtime search backend.
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaSearchField struct {
+type SearchField struct {
 	// name is the field name as it appears in search documents and queries.
 	Name string `json:"name"`
 	// path is the JSON path within the resource that supplies this field's value
@@ -174,12 +191,12 @@ type GroupDefinitionSchemaSearchField struct {
 	// document builder rather than read directly from the resource.
 	Path *string `json:"path,omitempty"`
 	// type is the value type of the field.
-	Type GroupDefinitionSchemaSearchFieldType `json:"type"`
+	Type SearchFieldType `json:"type"`
 	// array indicates that the field holds a list of values of the given type.
 	Array *bool `json:"array,omitempty"`
 	// capabilities lists what the field can be used for at query time, such as
 	// filtering, full-text search, sorting, or faceting.
-	Capabilities []GroupDefinitionSchemaSearchFieldCapabilities `json:"capabilities"`
+	Capabilities []SearchFieldCapabilities `json:"capabilities"`
 	// emitZeroIfAbsent indexes the type's zero value when path resolves to nothing,
 	// so sort and range queries see every document. Without it, a document missing
 	// the path omits the field entirely.
@@ -188,42 +205,42 @@ type GroupDefinitionSchemaSearchField struct {
 	Description *string `json:"description,omitempty"`
 }
 
-// NewGroupDefinitionSchemaSearchField creates a new GroupDefinitionSchemaSearchField object.
-func NewGroupDefinitionSchemaSearchField() *GroupDefinitionSchemaSearchField {
-	return &GroupDefinitionSchemaSearchField{
+// NewSearchField creates a new SearchField object.
+func NewSearchField() *SearchField {
+	return &SearchField{
 		Array:            (func(input bool) *bool { return &input })(false),
-		Capabilities:     []GroupDefinitionSchemaSearchFieldCapabilities{},
+		Capabilities:     []SearchFieldCapabilities{},
 		EmitZeroIfAbsent: (func(input bool) *bool { return &input })(false),
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaSearchField.
-func (GroupDefinitionSchemaSearchField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaSearchField"
+// OpenAPIModelName returns the OpenAPI model name for SearchField.
+func (SearchField) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.SearchField"
 }
 
 // Kinds with a custom embedding builder omit this section.
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindEmbed struct {
+type Embed struct {
 	// fields supplies inputs, in declaration order, used only to generate the text to be embedded.
 	// Declaring an embedding field does not enable filtering embeddings by that field.
-	Fields []GroupDefinitionSchemaManifestVersionKindEmbedField `json:"fields"`
+	Fields []EmbedField `json:"fields"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindEmbed creates a new GroupDefinitionSchemaManifestVersionKindEmbed object.
-func NewGroupDefinitionSchemaManifestVersionKindEmbed() *GroupDefinitionSchemaManifestVersionKindEmbed {
-	return &GroupDefinitionSchemaManifestVersionKindEmbed{
-		Fields: []GroupDefinitionSchemaManifestVersionKindEmbedField{},
+// NewEmbed creates a new Embed object.
+func NewEmbed() *Embed {
+	return &Embed{
+		Fields: []EmbedField{},
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindEmbed.
-func (GroupDefinitionSchemaManifestVersionKindEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindEmbed"
+// OpenAPIModelName returns the OpenAPI model name for Embed.
+func (Embed) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.Embed"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindEmbedField struct {
+type EmbedField struct {
 	// name labels this input in the embedding document.
 	Name string `json:"name"`
 	// path supplies a string or string array from the resource, using the same
@@ -231,62 +248,62 @@ type GroupDefinitionSchemaManifestVersionKindEmbedField struct {
 	Path string `json:"path"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindEmbedField creates a new GroupDefinitionSchemaManifestVersionKindEmbedField object.
-func NewGroupDefinitionSchemaManifestVersionKindEmbedField() *GroupDefinitionSchemaManifestVersionKindEmbedField {
-	return &GroupDefinitionSchemaManifestVersionKindEmbedField{}
+// NewEmbedField creates a new EmbedField object.
+func NewEmbedField() *EmbedField {
+	return &EmbedField{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindEmbedField.
-func (GroupDefinitionSchemaManifestVersionKindEmbedField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindEmbedField"
-}
-
-// +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindSchema map[string]interface{}
-
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindSchema.
-func (GroupDefinitionSchemaManifestVersionKindSchema) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindSchema"
+// OpenAPIModelName returns the OpenAPI model name for EmbedField.
+func (EmbedField) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.EmbedField"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindHealth struct {
+type RawSchema map[string]interface{}
+
+// OpenAPIModelName returns the OpenAPI model name for RawSchema.
+func (RawSchema) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.RawSchema"
+}
+
+// +k8s:openapi-gen=true
+type Health struct {
 	Endpoint *bool `json:"endpoint,omitempty"`
 	// Details contains HealthCheckDetails and its referenced OpenAPI schemas.
-	Details *GroupDefinitionSchemaManifestVersionKindSchema `json:"details,omitempty"`
+	Details *RawSchema `json:"details,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindHealth creates a new GroupDefinitionSchemaManifestVersionKindHealth object.
-func NewGroupDefinitionSchemaManifestVersionKindHealth() *GroupDefinitionSchemaManifestVersionKindHealth {
-	return &GroupDefinitionSchemaManifestVersionKindHealth{
+// NewHealth creates a new Health object.
+func NewHealth() *Health {
+	return &Health{
 		Endpoint: (func(input bool) *bool { return &input })(true),
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindHealth.
-func (GroupDefinitionSchemaManifestVersionKindHealth) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindHealth"
+// OpenAPIModelName returns the OpenAPI model name for Health.
+func (Health) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.Health"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindQuery struct {
+type Query struct {
 	Endpoint *bool `json:"endpoint,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindQuery creates a new GroupDefinitionSchemaManifestVersionKindQuery object.
-func NewGroupDefinitionSchemaManifestVersionKindQuery() *GroupDefinitionSchemaManifestVersionKindQuery {
-	return &GroupDefinitionSchemaManifestVersionKindQuery{
+// NewQuery creates a new Query object.
+func NewQuery() *Query {
+	return &Query{
 		Endpoint: (func(input bool) *bool { return &input })(true),
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindQuery.
-func (GroupDefinitionSchemaManifestVersionKindQuery) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindQuery"
+// OpenAPIModelName returns the OpenAPI model name for Query.
+func (Query) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.Query"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaSecureValue struct {
+type SecureValue struct {
 	// Key used in the secure value map
 	// "*" indicates that any key will be accepted
 	Key string `json:"key"`
@@ -295,18 +312,18 @@ type GroupDefinitionSchemaSecureValue struct {
 	Description *string `json:"description,omitempty"`
 }
 
-// NewGroupDefinitionSchemaSecureValue creates a new GroupDefinitionSchemaSecureValue object.
-func NewGroupDefinitionSchemaSecureValue() *GroupDefinitionSchemaSecureValue {
-	return &GroupDefinitionSchemaSecureValue{}
+// NewSecureValue creates a new SecureValue object.
+func NewSecureValue() *SecureValue {
+	return &SecureValue{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaSecureValue.
-func (GroupDefinitionSchemaSecureValue) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaSecureValue"
+// OpenAPIModelName returns the OpenAPI model name for SecureValue.
+func (SecureValue) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.SecureValue"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaAdditionalPrinterColumns struct {
+type AdditionalPrinterColumn struct {
 	// name is a human readable name for the column.
 	Name string `json:"name"`
 	// type is an OpenAPI type definition for this column.
@@ -327,72 +344,72 @@ type GroupDefinitionSchemaAdditionalPrinterColumns struct {
 	JsonPath string `json:"jsonPath"`
 }
 
-// NewGroupDefinitionSchemaAdditionalPrinterColumns creates a new GroupDefinitionSchemaAdditionalPrinterColumns object.
-func NewGroupDefinitionSchemaAdditionalPrinterColumns() *GroupDefinitionSchemaAdditionalPrinterColumns {
-	return &GroupDefinitionSchemaAdditionalPrinterColumns{}
+// NewAdditionalPrinterColumn creates a new AdditionalPrinterColumn object.
+func NewAdditionalPrinterColumn() *AdditionalPrinterColumn {
+	return &AdditionalPrinterColumn{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaAdditionalPrinterColumns.
-func (GroupDefinitionSchemaAdditionalPrinterColumns) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaAdditionalPrinterColumns"
+// OpenAPIModelName returns the OpenAPI model name for AdditionalPrinterColumn.
+func (AdditionalPrinterColumn) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.AdditionalPrinterColumn"
 }
 
 // KindCapabilities applies to every version of this kind.
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaKindCapabilities struct {
-	Embed        *GroupDefinitionSchemaResourceEmbed                   `json:"embed,omitempty"`
-	Storage      *GroupDefinitionSchemaManifestVersionKindStorage      `json:"storage,omitempty"`
-	Search       *GroupDefinitionSchemaManifestVersionKindSearch       `json:"search,omitempty"`
-	Provisioning *GroupDefinitionSchemaManifestVersionKindProvisioning `json:"provisioning,omitempty"`
-	Ui           *GroupDefinitionSchemaManifestVersionKindUI           `json:"ui,omitempty"`
+type KindCapabilities struct {
+	Embed        *ResourceEmbed `json:"embed,omitempty"`
+	Storage      *Storage       `json:"storage,omitempty"`
+	Search       *Search        `json:"search,omitempty"`
+	Provisioning *Provisioning  `json:"provisioning,omitempty"`
+	Ui           *UI            `json:"ui,omitempty"`
 }
 
-// NewGroupDefinitionSchemaKindCapabilities creates a new GroupDefinitionSchemaKindCapabilities object.
-func NewGroupDefinitionSchemaKindCapabilities() *GroupDefinitionSchemaKindCapabilities {
-	return &GroupDefinitionSchemaKindCapabilities{}
+// NewKindCapabilities creates a new KindCapabilities object.
+func NewKindCapabilities() *KindCapabilities {
+	return &KindCapabilities{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaKindCapabilities.
-func (GroupDefinitionSchemaKindCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaKindCapabilities"
+// OpenAPIModelName returns the OpenAPI model name for KindCapabilities.
+func (KindCapabilities) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.KindCapabilities"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaResourceEmbed struct {
+type ResourceEmbed struct {
 	// reembedVersion is a manual revision for requesting re-embedding of existing resources, shared by all API versions.
 	// Increase it when a backfill is needed; changing the declared inputs does not require a bump by itself.
 	ReembedVersion int64 `json:"reembedVersion"`
 }
 
-// NewGroupDefinitionSchemaResourceEmbed creates a new GroupDefinitionSchemaResourceEmbed object.
-func NewGroupDefinitionSchemaResourceEmbed() *GroupDefinitionSchemaResourceEmbed {
-	return &GroupDefinitionSchemaResourceEmbed{}
+// NewResourceEmbed creates a new ResourceEmbed object.
+func NewResourceEmbed() *ResourceEmbed {
+	return &ResourceEmbed{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaResourceEmbed.
-func (GroupDefinitionSchemaResourceEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaResourceEmbed"
+// OpenAPIModelName returns the OpenAPI model name for ResourceEmbed.
+func (ResourceEmbed) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.ResourceEmbed"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindStorage struct {
+type Storage struct {
 	// listKeys controls whether generic list-keys endpoints are served. Omission defaults to enabled.
 	ListKeys *bool `json:"listKeys,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindStorage creates a new GroupDefinitionSchemaManifestVersionKindStorage object.
-func NewGroupDefinitionSchemaManifestVersionKindStorage() *GroupDefinitionSchemaManifestVersionKindStorage {
-	return &GroupDefinitionSchemaManifestVersionKindStorage{}
+// NewStorage creates a new Storage object.
+func NewStorage() *Storage {
+	return &Storage{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindStorage.
-func (GroupDefinitionSchemaManifestVersionKindStorage) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindStorage"
+// OpenAPIModelName returns the OpenAPI model name for Storage.
+func (Storage) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.Storage"
 }
 
-// #ManifestVersionKindSearch declares which search endpoints are served for a kind.
+// #Search declares which search endpoints are served for a kind.
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindSearch struct {
+type Search struct {
 	// endpoint declares whether the kind serves the /search endpoint.
 	Endpoint *bool `json:"endpoint,omitempty"`
 	// trash declares whether the kind serves the /trash endpoint,
@@ -404,9 +421,9 @@ type GroupDefinitionSchemaManifestVersionKindSearch struct {
 	Global *bool `json:"global,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindSearch creates a new GroupDefinitionSchemaManifestVersionKindSearch object.
-func NewGroupDefinitionSchemaManifestVersionKindSearch() *GroupDefinitionSchemaManifestVersionKindSearch {
-	return &GroupDefinitionSchemaManifestVersionKindSearch{
+// NewSearch creates a new Search object.
+func NewSearch() *Search {
+	return &Search{
 		Endpoint: (func(input bool) *bool { return &input })(true),
 		Trash:    (func(input bool) *bool { return &input })(true),
 		Hybrid:   (func(input bool) *bool { return &input })(false),
@@ -414,31 +431,31 @@ func NewGroupDefinitionSchemaManifestVersionKindSearch() *GroupDefinitionSchemaM
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindSearch.
-func (GroupDefinitionSchemaManifestVersionKindSearch) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindSearch"
+// OpenAPIModelName returns the OpenAPI model name for Search.
+func (Search) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.Search"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindProvisioning struct {
+type Provisioning struct {
 	// enabled declares whether provisioning manages resources of this kind.
 	Enabled *bool `json:"enabled,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindProvisioning creates a new GroupDefinitionSchemaManifestVersionKindProvisioning object.
-func NewGroupDefinitionSchemaManifestVersionKindProvisioning() *GroupDefinitionSchemaManifestVersionKindProvisioning {
-	return &GroupDefinitionSchemaManifestVersionKindProvisioning{
+// NewProvisioning creates a new Provisioning object.
+func NewProvisioning() *Provisioning {
+	return &Provisioning{
 		Enabled: (func(input bool) *bool { return &input })(true),
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindProvisioning.
-func (GroupDefinitionSchemaManifestVersionKindProvisioning) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindProvisioning"
+// OpenAPIModelName returns the OpenAPI model name for Provisioning.
+func (Provisioning) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.Provisioning"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindUI struct {
+type UI struct {
 	// icon is the name of a Grafana UI icon for the kind.
 	Icon *string `json:"icon,omitempty"`
 	// route is the path of the page of one resource, such as "/a/my-app/widgets/{name}".
@@ -453,70 +470,70 @@ type GroupDefinitionSchemaManifestVersionKindUI struct {
 	LabelPlural *string `json:"labelPlural,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindUI creates a new GroupDefinitionSchemaManifestVersionKindUI object.
-func NewGroupDefinitionSchemaManifestVersionKindUI() *GroupDefinitionSchemaManifestVersionKindUI {
-	return &GroupDefinitionSchemaManifestVersionKindUI{}
+// NewUI creates a new UI object.
+func NewUI() *UI {
+	return &UI{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindUI.
-func (GroupDefinitionSchemaManifestVersionKindUI) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindUI"
-}
-
-// +k8s:openapi-gen=true
-type GroupDefinitionSchemaKindHooks struct {
-	Mutation    *GroupDefinitionSchemaAdmissionHook     `json:"mutation,omitempty"`
-	Validation  []GroupDefinitionSchemaAdmissionHook    `json:"validation,omitempty"`
-	Conversions []GroupDefinitionSchemaObjectConversion `json:"conversions,omitempty"`
-}
-
-// NewGroupDefinitionSchemaKindHooks creates a new GroupDefinitionSchemaKindHooks object.
-func NewGroupDefinitionSchemaKindHooks() *GroupDefinitionSchemaKindHooks {
-	return &GroupDefinitionSchemaKindHooks{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaKindHooks.
-func (GroupDefinitionSchemaKindHooks) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaKindHooks"
+// OpenAPIModelName returns the OpenAPI model name for UI.
+func (UI) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.UI"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaAdmissionHook struct {
-	Operations []GroupDefinitionSchemaAdmissionOperation   `json:"operations"`
-	Default    *GroupDefinitionSchemaHookHandler           `json:"default,omitempty"`
-	Versions   map[string]GroupDefinitionSchemaHookHandler `json:"versions,omitempty"`
+type KindHooks struct {
+	Mutation    *AdmissionHook     `json:"mutation,omitempty"`
+	Validation  []AdmissionHook    `json:"validation,omitempty"`
+	Conversions []ObjectConversion `json:"conversions,omitempty"`
 }
 
-// NewGroupDefinitionSchemaAdmissionHook creates a new GroupDefinitionSchemaAdmissionHook object.
-func NewGroupDefinitionSchemaAdmissionHook() *GroupDefinitionSchemaAdmissionHook {
-	return &GroupDefinitionSchemaAdmissionHook{
-		Operations: []GroupDefinitionSchemaAdmissionOperation{},
+// NewKindHooks creates a new KindHooks object.
+func NewKindHooks() *KindHooks {
+	return &KindHooks{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for KindHooks.
+func (KindHooks) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.KindHooks"
+}
+
+// +k8s:openapi-gen=true
+type AdmissionHook struct {
+	Operations []AdmissionOperation   `json:"operations"`
+	Default    *HookHandler           `json:"default,omitempty"`
+	Versions   map[string]HookHandler `json:"versions,omitempty"`
+}
+
+// NewAdmissionHook creates a new AdmissionHook object.
+func NewAdmissionHook() *AdmissionHook {
+	return &AdmissionHook{
+		Operations: []AdmissionOperation{},
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaAdmissionHook.
-func (GroupDefinitionSchemaAdmissionHook) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaAdmissionHook"
+// OpenAPIModelName returns the OpenAPI model name for AdmissionHook.
+func (AdmissionHook) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.AdmissionHook"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaAdmissionOperation string
+type AdmissionOperation string
 
 const (
-	GroupDefinitionSchemaAdmissionOperationCreate  GroupDefinitionSchemaAdmissionOperation = "CREATE"
-	GroupDefinitionSchemaAdmissionOperationUpdate  GroupDefinitionSchemaAdmissionOperation = "UPDATE"
-	GroupDefinitionSchemaAdmissionOperationDelete  GroupDefinitionSchemaAdmissionOperation = "DELETE"
-	GroupDefinitionSchemaAdmissionOperationConnect GroupDefinitionSchemaAdmissionOperation = "CONNECT"
-	GroupDefinitionSchemaAdmissionOperationAll     GroupDefinitionSchemaAdmissionOperation = "*"
+	AdmissionOperationCreate  AdmissionOperation = "CREATE"
+	AdmissionOperationUpdate  AdmissionOperation = "UPDATE"
+	AdmissionOperationDelete  AdmissionOperation = "DELETE"
+	AdmissionOperationConnect AdmissionOperation = "CONNECT"
+	AdmissionOperationAll     AdmissionOperation = "*"
 )
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaAdmissionOperation.
-func (GroupDefinitionSchemaAdmissionOperation) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaAdmissionOperation"
+// OpenAPIModelName returns the OpenAPI model name for AdmissionOperation.
+func (AdmissionOperation) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.AdmissionOperation"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaHookHandler struct {
+type HookHandler struct {
 	Engine      string  `json:"engine"`
 	Description *string `json:"description,omitempty"`
 	Script      *string `json:"script,omitempty"`
@@ -524,19 +541,19 @@ type GroupDefinitionSchemaHookHandler struct {
 	Message     *string `json:"message,omitempty"`
 }
 
-// NewGroupDefinitionSchemaHookHandler creates a new GroupDefinitionSchemaHookHandler object.
-func NewGroupDefinitionSchemaHookHandler() *GroupDefinitionSchemaHookHandler {
-	return &GroupDefinitionSchemaHookHandler{}
+// NewHookHandler creates a new HookHandler object.
+func NewHookHandler() *HookHandler {
+	return &HookHandler{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaHookHandler.
-func (GroupDefinitionSchemaHookHandler) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaHookHandler"
+// OpenAPIModelName returns the OpenAPI model name for HookHandler.
+func (HookHandler) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.HookHandler"
 }
 
 // A plugin rule without source and target is the default for this kind.
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaObjectConversion struct {
+type ObjectConversion struct {
 	Source      *string `json:"source,omitempty"`
 	Target      *string `json:"target,omitempty"`
 	Description *string `json:"description,omitempty"`
@@ -544,55 +561,55 @@ type GroupDefinitionSchemaObjectConversion struct {
 	Script      *string `json:"script,omitempty"`
 }
 
-// NewGroupDefinitionSchemaObjectConversion creates a new GroupDefinitionSchemaObjectConversion object.
-func NewGroupDefinitionSchemaObjectConversion() *GroupDefinitionSchemaObjectConversion {
-	return &GroupDefinitionSchemaObjectConversion{}
+// NewObjectConversion creates a new ObjectConversion object.
+func NewObjectConversion() *ObjectConversion {
+	return &ObjectConversion{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaObjectConversion.
-func (GroupDefinitionSchemaObjectConversion) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaObjectConversion"
+// OpenAPIModelName returns the OpenAPI model name for ObjectConversion.
+func (ObjectConversion) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.ObjectConversion"
 }
 
-// #ManifestVersionKindNamingStrategy declares what the name of an object of a kind means.
+// #NamingStrategy declares what the name of an object of a kind means.
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindNamingStrategy struct {
+type NamingStrategy struct {
 	// mode is the strategy: "owner" names objects for their owner (user-<id>, team-<id> or namespace).
 	Mode string `json:"mode"`
 	// owner holds the settings of the "owner" strategy.
-	Owner *GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner `json:"owner,omitempty"`
+	Owner *OwnerNamingStrategy `json:"owner,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindNamingStrategy creates a new GroupDefinitionSchemaManifestVersionKindNamingStrategy object.
-func NewGroupDefinitionSchemaManifestVersionKindNamingStrategy() *GroupDefinitionSchemaManifestVersionKindNamingStrategy {
-	return &GroupDefinitionSchemaManifestVersionKindNamingStrategy{
+// NewNamingStrategy creates a new NamingStrategy object.
+func NewNamingStrategy() *NamingStrategy {
+	return &NamingStrategy{
 		Mode: "owner",
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindNamingStrategy.
-func (GroupDefinitionSchemaManifestVersionKindNamingStrategy) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindNamingStrategy"
+// OpenAPIModelName returns the OpenAPI model name for NamingStrategy.
+func (NamingStrategy) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.NamingStrategy"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner struct {
+type OwnerNamingStrategy struct {
 	// owners are the kinds of owner a name can have.
-	Owners []GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners `json:"owners"`
+	Owners []OwnerNamingStrategyOwners `json:"owners"`
 	// allowOrgAdmin lets an org admin do anything to the kind, whoever owns the object.
 	AllowOrgAdmin *bool `json:"allowOrgAdmin,omitempty"`
 }
 
-// NewGroupDefinitionSchemaManifestVersionKindNamingStrategyOwner creates a new GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner object.
-func NewGroupDefinitionSchemaManifestVersionKindNamingStrategyOwner() *GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner {
-	return &GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner{
-		Owners: []GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners{},
+// NewOwnerNamingStrategy creates a new OwnerNamingStrategy object.
+func NewOwnerNamingStrategy() *OwnerNamingStrategy {
+	return &OwnerNamingStrategy{
+		Owners: []OwnerNamingStrategyOwners{},
 	}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner.
-func (GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindNamingStrategyOwner"
+// OpenAPIModelName returns the OpenAPI model name for OwnerNamingStrategy.
+func (OwnerNamingStrategy) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.OwnerNamingStrategy"
 }
 
 // +k8s:openapi-gen=true
@@ -616,8 +633,8 @@ func (Runnable) OpenAPIModelName() string {
 
 // +k8s:openapi-gen=true
 type Roles struct {
-	Declare  map[string]Role        `json:"declare,omitempty"`
-	Bindings *V1alpha1RolesBindings `json:"bindings,omitempty"`
+	Declare  map[string]Role `json:"declare,omitempty"`
+	Bindings *RoleBindings   `json:"bindings,omitempty"`
 }
 
 // NewRoles creates a new Roles object.
@@ -665,6 +682,24 @@ func NewRoleKind() *RoleKind {
 // OpenAPIModelName returns the OpenAPI model name for RoleKind.
 func (RoleKind) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.RoleKind"
+}
+
+// +k8s:openapi-gen=true
+type RoleBindings struct {
+	Viewer []string `json:"viewer,omitempty"`
+	Editor []string `json:"editor,omitempty"`
+	// TODO: Consider additional binding groups when host support is defined.
+	Admin []string `json:"admin,omitempty"`
+}
+
+// NewRoleBindings creates a new RoleBindings object.
+func NewRoleBindings() *RoleBindings {
+	return &RoleBindings{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for RoleBindings.
+func (RoleBindings) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.RoleBindings"
 }
 
 // +k8s:openapi-gen=true
@@ -728,7 +763,7 @@ type Spec struct {
 	Description *string `json:"description,omitempty"`
 	Version     *string `json:"version,omitempty"`
 	// APIs declares the plugin ID group, its .datasource.grafana.app group, and groups ending in .ext.grafana.app.
-	Apis []API `json:"apis"`
+	Apis []GroupDefinition `json:"apis"`
 	// Server declares that this plugin serves handlers over gRPC.
 	Server bool `json:"server"`
 	// Named background tasks available for target selection.
@@ -741,7 +776,7 @@ type Spec struct {
 // NewSpec creates a new Spec object.
 func NewSpec() *Spec {
 	return &Spec{
-		Apis: []API{},
+		Apis: []GroupDefinition{},
 	}
 }
 
@@ -751,84 +786,49 @@ func (Spec) OpenAPIModelName() string {
 }
 
 // +k8s:openapi-gen=true
-type V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents struct {
-	Schemas   map[string]interface{} `json:"schemas,omitempty"`
-	Responses map[string]interface{} `json:"responses,omitempty"`
-	Examples  map[string]interface{} `json:"examples,omitempty"`
-}
-
-// NewV1alpha1GroupDefinitionSchemaVersionOpenAPIComponents creates a new V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents object.
-func NewV1alpha1GroupDefinitionSchemaVersionOpenAPIComponents() *V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents {
-	return &V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents.
-func (V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.V1alpha1GroupDefinitionSchemaVersionOpenAPIComponents"
-}
-
-// +k8s:openapi-gen=true
-type V1alpha1RolesBindings struct {
-	Viewer []string `json:"viewer,omitempty"`
-	Editor []string `json:"editor,omitempty"`
-	// TODO: Consider additional binding groups when host support is defined.
-	Admin []string `json:"admin,omitempty"`
-}
-
-// NewV1alpha1RolesBindings creates a new V1alpha1RolesBindings object.
-func NewV1alpha1RolesBindings() *V1alpha1RolesBindings {
-	return &V1alpha1RolesBindings{}
-}
-
-// OpenAPIModelName returns the OpenAPI model name for V1alpha1RolesBindings.
-func (V1alpha1RolesBindings) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.V1alpha1RolesBindings"
-}
-
-// +k8s:openapi-gen=true
-type GroupDefinitionSchemaSearchFieldType string
+type SearchFieldType string
 
 const (
-	GroupDefinitionSchemaSearchFieldTypeString  GroupDefinitionSchemaSearchFieldType = "string"
-	GroupDefinitionSchemaSearchFieldTypeInt64   GroupDefinitionSchemaSearchFieldType = "int64"
-	GroupDefinitionSchemaSearchFieldTypeDouble  GroupDefinitionSchemaSearchFieldType = "double"
-	GroupDefinitionSchemaSearchFieldTypeBoolean GroupDefinitionSchemaSearchFieldType = "boolean"
-	GroupDefinitionSchemaSearchFieldTypeDate    GroupDefinitionSchemaSearchFieldType = "date"
+	SearchFieldTypeString  SearchFieldType = "string"
+	SearchFieldTypeInt64   SearchFieldType = "int64"
+	SearchFieldTypeDouble  SearchFieldType = "double"
+	SearchFieldTypeBoolean SearchFieldType = "boolean"
+	SearchFieldTypeDate    SearchFieldType = "date"
 )
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaSearchFieldType.
-func (GroupDefinitionSchemaSearchFieldType) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaSearchFieldType"
+// OpenAPIModelName returns the OpenAPI model name for SearchFieldType.
+func (SearchFieldType) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.SearchFieldType"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaSearchFieldCapabilities string
+type SearchFieldCapabilities string
 
 const (
-	GroupDefinitionSchemaSearchFieldCapabilitiesFilter   GroupDefinitionSchemaSearchFieldCapabilities = "filter"
-	GroupDefinitionSchemaSearchFieldCapabilitiesText     GroupDefinitionSchemaSearchFieldCapabilities = "text"
-	GroupDefinitionSchemaSearchFieldCapabilitiesPartial  GroupDefinitionSchemaSearchFieldCapabilities = "partial"
-	GroupDefinitionSchemaSearchFieldCapabilitiesSort     GroupDefinitionSchemaSearchFieldCapabilities = "sort"
-	GroupDefinitionSchemaSearchFieldCapabilitiesFacet    GroupDefinitionSchemaSearchFieldCapabilities = "facet"
-	GroupDefinitionSchemaSearchFieldCapabilitiesRetrieve GroupDefinitionSchemaSearchFieldCapabilities = "retrieve"
-	GroupDefinitionSchemaSearchFieldCapabilitiesUnranked GroupDefinitionSchemaSearchFieldCapabilities = "unranked"
+	SearchFieldCapabilitiesFilter   SearchFieldCapabilities = "filter"
+	SearchFieldCapabilitiesText     SearchFieldCapabilities = "text"
+	SearchFieldCapabilitiesPartial  SearchFieldCapabilities = "partial"
+	SearchFieldCapabilitiesSort     SearchFieldCapabilities = "sort"
+	SearchFieldCapabilitiesFacet    SearchFieldCapabilities = "facet"
+	SearchFieldCapabilitiesRetrieve SearchFieldCapabilities = "retrieve"
+	SearchFieldCapabilitiesUnranked SearchFieldCapabilities = "unranked"
 )
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaSearchFieldCapabilities.
-func (GroupDefinitionSchemaSearchFieldCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaSearchFieldCapabilities"
+// OpenAPIModelName returns the OpenAPI model name for SearchFieldCapabilities.
+func (SearchFieldCapabilities) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.SearchFieldCapabilities"
 }
 
 // +k8s:openapi-gen=true
-type GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners string
+type OwnerNamingStrategyOwners string
 
 const (
-	GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwnersUser      GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners = "user"
-	GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwnersTeam      GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners = "team"
-	GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwnersNamespace GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners = "namespace"
+	OwnerNamingStrategyOwnersUser      OwnerNamingStrategyOwners = "user"
+	OwnerNamingStrategyOwnersTeam      OwnerNamingStrategyOwners = "team"
+	OwnerNamingStrategyOwnersNamespace OwnerNamingStrategyOwners = "namespace"
 )
 
-// OpenAPIModelName returns the OpenAPI model name for GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners.
-func (GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.GroupDefinitionSchemaManifestVersionKindNamingStrategyOwnerOwners"
+// OpenAPIModelName returns the OpenAPI model name for OwnerNamingStrategyOwners.
+func (OwnerNamingStrategyOwners) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.pluginmanifest.v1alpha1.OwnerNamingStrategyOwners"
 }

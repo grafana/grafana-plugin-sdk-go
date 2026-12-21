@@ -16,7 +16,7 @@ func TestPluginAccessGoPreservesBindingsAndValues(t *testing.T) {
 			"z": {Title: "manifest.Role", Kinds: []manifest.RoleKind{{Group: "one.ext.grafana.app", Kind: "Widget", PermissionSet: new("viewer")}}},
 			"a": {Description: "app.route"},
 		},
-		Bindings: &manifest.ManifestRoleBindings{Admin: []string{"a", "z"}},
+		Bindings: &manifest.RoleBindings{Admin: []string{"a", "z"}},
 	}
 	access := manifest.PluginAccess{
 		Kinds:       []manifest.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get"}}},

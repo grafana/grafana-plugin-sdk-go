@@ -31,7 +31,7 @@ func TestVersionKindRejectsSharedProperties(t *testing.T) {
 }
 
 func TestRejectVersionKinds(t *testing.T) {
-	var spec Spec
+	var spec GroupDefinition
 	raw := `{"versions":[
  {"name":"v1","kinds":[{"kind":"Widget","namespaced":true,"fixedNames":["current"]}]},
  {"name":"v2","kinds":[{"kind":"Widget","namespaced":true,"fixedNames":["other"]}]}

@@ -197,11 +197,11 @@ type VersionedKind struct {
 	Embed                    *KindEmbed                `json:"embed,omitempty"`
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
-	Schema       cue.Value                                    `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
-	Query        *KindQueryData                               `json:"query,omitempty"`
-	Health       *KindHealthCheck                             `json:"health,omitempty"`
-	SecureValues []sdkmanifest.ManifestVersionKindSecureValue `json:"secure,omitempty"`
-	Routes       map[string]map[string]CustomRoute            `json:"routes,omitempty"`
+	Schema       cue.Value                         `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
+	Query        *KindQueryData                    `json:"query,omitempty"`
+	Health       *KindHealthCheck                  `json:"health,omitempty"`
+	SecureValues []sdkmanifest.SecureValue         `json:"secure,omitempty"`
+	Routes       map[string]map[string]CustomRoute `json:"routes,omitempty"`
 }
 
 // KindQueryData configures the datasource query endpoint.

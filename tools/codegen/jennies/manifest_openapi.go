@@ -90,7 +90,7 @@ func buildVersionOpenAPI(version *sdkmanifest.VersionDefinition, defs map[string
 	}
 	version.OpenAPI = sdkmanifest.VersionOpenAPI{
 		Paths:      paths,
-		Components: sdkmanifest.ManifestVersionOpenAPIComponents{Schemas: kindRouteSchemas.schemas},
+		Components: sdkmanifest.OpenAPIComponents{Schemas: kindRouteSchemas.schemas},
 	}
 	return nil
 }

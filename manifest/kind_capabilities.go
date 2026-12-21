@@ -3,24 +3,24 @@ package manifest
 // KindCapabilities configures behavior shared by all versions of a kind.
 type KindCapabilities struct {
 	// Embed sets the revision shared by all version-specific embedding documents.
-	Embed *ManifestResourceEmbed
+	Embed *ResourceEmbed
 
 	// Storage declares storage-related behavior for this kind.
-	Storage *ManifestVersionKindStorage
+	Storage *Storage
 
 	// Search declares which search endpoints are served for this kind.
 	// A nil value, or a nil field within it, means the endpoint takes its default.
-	Search *ManifestVersionKindSearch
+	Search *Search
 
 	// Provisioning declares whether provisioning (Git Sync) manages this kind.
-	Provisioning *ManifestVersionKindProvisioning
+	Provisioning *Provisioning
 
 	// UI declares how user interfaces display this kind.
-	UI *ManifestVersionKindUI
+	UI *UI
 }
 
-// ManifestResourceEmbed configures declarative embeddings across all API versions of a resource.
-type ManifestResourceEmbed struct {
+// ResourceEmbed configures declarative embeddings across all API versions of a resource.
+type ResourceEmbed struct {
 	// ReembedVersion is a manual revision for requesting re-embedding of existing resources.
 	// Increase it when a backfill is needed; changing the declared inputs does not require a bump by itself.
 	ReembedVersion int
@@ -64,16 +64,16 @@ func (m KindCapabilities) IsProvisionable() bool {
 		m.Provisioning.Enabled == nil || *m.Provisioning.Enabled
 }
 
-// ManifestVersionKindStorage declares storage-related behavior for a kind.
-type ManifestVersionKindStorage struct {
+// Storage declares storage-related behavior for a kind.
+type Storage struct {
 	// ListKeys controls whether the kind serves generic list-keys endpoints. Nil defaults to true.
 	ListKeys *bool
 }
 
-// ManifestVersionKindSearch declares which search endpoints are served for a kind.
+// Search declares which search endpoints are served for a kind.
 // Each field is a pointer so that an unset value can keep the endpoint's default.
 // The /search, /trash, and /search/hybrid paths remain reserved for the kind when endpoints are disabled.
-type ManifestVersionKindSearch struct {
+type Search struct {
 	// Endpoint declares whether the kind serves the /search endpoint. A nil value defaults to true.
 	Endpoint *bool
 	// Trash declares whether the kind serves the /trash endpoint. A nil value defaults to true.
@@ -88,14 +88,14 @@ type ManifestVersionKindSearch struct {
 	Global *bool
 }
 
-// ManifestVersionKindProvisioning declares whether provisioning (Git Sync) manages a kind.
-type ManifestVersionKindProvisioning struct {
+// Provisioning declares whether provisioning (Git Sync) manages a kind.
+type Provisioning struct {
 	// Enabled declares whether provisioning manages resources of this kind. A nil value defaults to true.
 	Enabled *bool
 }
 
-// ManifestVersionKindUI declares how user interfaces display a kind.
-type ManifestVersionKindUI struct {
+// UI declares how user interfaces display a kind.
+type UI struct {
 	// Icon is the name of a Grafana UI icon for the kind.
 	Icon string
 	// Route is the path of the page of one resource, such as "/a/my-app/widgets/{name}".

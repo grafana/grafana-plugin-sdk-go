@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/stretchr/testify/require"
@@ -36,9 +36,9 @@ func TestBuildMatchesGrafana(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			raw, err := os.ReadFile("testdata/served/" + name + "-manifest.json") // #nosec G304 -- fixed fixture names above
 			require.NoError(t, err)
-			var manifest v1alpha1.GroupDefinition
+			var manifest v1alpha1.PluginManifest
 			require.NoError(t, json.Unmarshal(raw, &manifest))
-			data, err := manifest.Spec.ToGroupDefinition()
+			data, err := manifest.Spec.Apis[0].ToGroupDefinition()
 			require.NoError(t, err)
 			before, err := json.Marshal(data, json.Deterministic(true))
 			require.NoError(t, err)
@@ -46,7 +46,7 @@ func TestBuildMatchesGrafana(t *testing.T) {
 			if name == "testapp" {
 				version = "v1"
 			}
-			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: manifest.GetName()})
+			doc, err := Build(&data, version, BuildOptions{BuildVersion: "13.4.0-local", PluginID: manifest.Spec.Id})
 			require.NoError(t, err)
 			got, err := json.Marshal(doc, json.Deterministic(true))
 			require.NoError(t, err)
@@ -87,7 +87,7 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 // Small in-memory inputs cover variations that do not need a full Grafana snapshot.
 func smallServedManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
-	var spec v1alpha1.Spec
+	var spec v1alpha1.GroupDefinition
 	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}}}`), &spec))
 	manifest, err := spec.ToGroupDefinition()
 	require.NoError(t, err)
@@ -130,11 +130,11 @@ func buildFocusedDocument(t *testing.T, manifest sdkmanifest.GroupDefinition) *s
 func TestBuildEndpointOptOuts(t *testing.T) {
 	raw, err := os.ReadFile("testdata/served/dashboard-manifest.json")
 	require.NoError(t, err)
-	var object v1alpha1.GroupDefinition
+	var object v1alpha1.PluginManifest
 	require.NoError(t, json.Unmarshal(raw, &object))
 	for _, endpoint := range []string{"search", "trash", "hybrid", "keys"} {
 		t.Run(endpoint, func(t *testing.T) {
-			manifest, err := object.Spec.ToGroupDefinition()
+			manifest, err := object.Spec.Apis[0].ToGroupDefinition()
 			require.NoError(t, err)
 			kind := manifest.Kinds["Dashboard"]
 			switch endpoint {
@@ -145,7 +145,7 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			case "hybrid":
 				kind.Capabilities.Search.Hybrid = new(false)
 			case "keys":
-				kind.Capabilities.Storage = &sdkmanifest.ManifestVersionKindStorage{ListKeys: new(false)}
+				kind.Capabilities.Storage = &sdkmanifest.Storage{ListKeys: new(false)}
 			}
 			manifest.Kinds["Dashboard"] = kind
 			doc := buildFocusedDocument(t, manifest)

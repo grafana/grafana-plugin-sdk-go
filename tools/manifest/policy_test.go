@@ -11,7 +11,7 @@ func TestReplaceGroupRoles(t *testing.T) {
 	old := sdkmanifest.PluginRoles{Declare: map[string]sdkmanifest.Role{
 		"reader":  {Title: "Reader", Kinds: []sdkmanifest.RoleKind{{Group: "updated", Kind: "Widget", Verbs: []string{"get"}}, {Group: "other", Kind: "Widget", Verbs: []string{"get"}}}},
 		"removed": {Title: "Removed", Kinds: []sdkmanifest.RoleKind{{Group: "updated", Kind: "OldKind", Verbs: []string{"get"}}}},
-	}, Bindings: &sdkmanifest.ManifestRoleBindings{Viewer: []string{"reader", "removed"}}}
+	}, Bindings: &sdkmanifest.RoleBindings{Viewer: []string{"reader", "removed"}}}
 	before := old.DeepCopy()
 	replacement := sdkmanifest.PluginRoles{Declare: map[string]sdkmanifest.Role{"reader": {Title: "Reader", Kinds: []sdkmanifest.RoleKind{{Group: "updated", Kind: "Widget", Verbs: []string{"list"}}}}}}
 	result, err := replaceGroupRoles(old, replacement, "updated")

@@ -58,7 +58,7 @@ func Components(v *sdkmanifest.RawSchema) (*openapi3.Components, error) {
 // It will error if the underlying schema cannot be parsed as valid openAPI.
 //
 //nolint:funlen
-func KubeDefinitions(v *sdkmanifest.RawSchema, gvk schema.GroupVersionKind, ref common.ReferenceCallback, pkgPrefix string, secureValues ...sdkmanifest.ManifestVersionKindSecureValue) (map[string]common.OpenAPIDefinition, error) {
+func KubeDefinitions(v *sdkmanifest.RawSchema, gvk schema.GroupVersionKind, ref common.ReferenceCallback, pkgPrefix string, secureValues ...sdkmanifest.SecureValue) (map[string]common.OpenAPIDefinition, error) {
 	// Convert the kin-openapi to kube-openapi
 	oapi, err := Components(v)
 	if err != nil {

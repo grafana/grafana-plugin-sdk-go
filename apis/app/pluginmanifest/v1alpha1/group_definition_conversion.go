@@ -16,10 +16,10 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
-// ToGroupDefinition is a function which converts this specific version of the Spec (v1alpha1)
-// to the generic sdkmanifest.GroupDefinition type for use inside a sdkmanifest.PluginManifest.
-// nolint:gocognit,funlen,gocyclo
-func (s *Spec) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
+// ToGroupDefinition converts one inline API to the runtime model.
+//
+//nolint:gocognit,funlen,gocyclo
+func (s *GroupDefinition) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 	data := sdkmanifest.GroupDefinition{
 		Group:    s.Group,
 		Versions: make([]sdkmanifest.VersionDefinition, len(s.Versions)),
@@ -60,10 +60,10 @@ func (s *Spec) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 		for version, kind := range kind.Versions {
 			k := sdkmanifest.VersionedKindDefinition{SelectableFields: kind.SelectableFields}
 			if kind.Query != nil {
-				k.Query = &sdkmanifest.ManifestVersionKindQuery{Endpoint: kind.Query.Endpoint}
+				k.Query = &sdkmanifest.Query{Endpoint: kind.Query.Endpoint}
 			}
 			if kind.Health != nil {
-				k.Health = &sdkmanifest.ManifestVersionKindHealth{Endpoint: kind.Health.Endpoint}
+				k.Health = &sdkmanifest.Health{Endpoint: kind.Health.Endpoint}
 				if kind.Health.Details != nil {
 					var err error
 					k.Health.Details, err = sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
@@ -74,9 +74,9 @@ func (s *Spec) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 			}
 			// PrinterColumns
 			if kind.AdditionalPrinterColumns != nil {
-				k.AdditionalPrinterColumns = make([]sdkmanifest.ManifestVersionKindAdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
+				k.AdditionalPrinterColumns = make([]sdkmanifest.AdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
 				for i, col := range kind.AdditionalPrinterColumns {
-					translated := sdkmanifest.ManifestVersionKindAdditionalPrinterColumn{
+					translated := sdkmanifest.AdditionalPrinterColumn{
 						Name:     col.Name,
 						Type:     col.Type,
 						JSONPath: col.JsonPath,
@@ -95,7 +95,7 @@ func (s *Spec) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 				}
 			}
 			for _, value := range kind.Secure {
-				entry := sdkmanifest.ManifestVersionKindSecureValue{Key: value.Key}
+				entry := sdkmanifest.SecureValue{Key: value.Key}
 				if value.Description != nil {
 					entry.Description = *value.Description
 				}
@@ -103,9 +103,9 @@ func (s *Spec) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 			}
 			// SearchFields
 			if len(kind.SearchFields) > 0 {
-				k.SearchFields = make([]sdkmanifest.ManifestVersionKindSearchField, len(kind.SearchFields))
+				k.SearchFields = make([]sdkmanifest.SearchField, len(kind.SearchFields))
 				for i, sf := range kind.SearchFields {
-					translated := sdkmanifest.ManifestVersionKindSearchField{
+					translated := sdkmanifest.SearchField{
 						Name:         sf.Name,
 						Type:         string(sf.Type),
 						Capabilities: make([]string, len(sf.Capabilities)),
@@ -129,9 +129,9 @@ func (s *Spec) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 				}
 			}
 			if kind.Embed != nil {
-				k.Embed = &sdkmanifest.ManifestVersionKindEmbed{}
+				k.Embed = &sdkmanifest.Embed{}
 				if kind.Embed.Fields != nil {
-					k.Embed.Fields = make([]sdkmanifest.ManifestVersionKindEmbedField, len(kind.Embed.Fields))
+					k.Embed.Fields = make([]sdkmanifest.EmbedField, len(kind.Embed.Fields))
 					for i, field := range kind.Embed.Fields {
 						k.Embed.Fields[i].Name = field.Name
 						k.Embed.Fields[i].Path = field.Path
@@ -211,16 +211,16 @@ func (s *Spec) ToGroupDefinition() (sdkmanifest.GroupDefinition, error) {
 	return data, data.Validate()
 }
 
-// SpecFromGroupDefinition is a function which converts an instance of sdkmanifest.GroupDefinition
-// to this specific version of the Spec (v1alpha1).
-// nolint:gocognit,funlen,gocyclo
-func SpecFromGroupDefinition(data sdkmanifest.GroupDefinition) (*Spec, error) {
-	manifestSpec := Spec{
+// GroupDefinitionFromManifest converts a runtime group to an inline v1alpha1 API.
+//
+//nolint:gocognit,funlen,gocyclo
+func GroupDefinitionFromManifest(data sdkmanifest.GroupDefinition) (*GroupDefinition, error) {
+	group := GroupDefinition{
 		Group:    data.Group,
 		Versions: make([]VersionDefinition, 0),
 	}
 	if len(data.Kinds) > 0 {
-		manifestSpec.Kinds = make(map[string]KindDefinition, len(data.Kinds))
+		group.Kinds = make(map[string]KindDefinition, len(data.Kinds))
 	}
 	for name, kind := range data.Kinds {
 		d := KindDefinition{Plural: kind.Plural, Resource: kind.Resource}
@@ -252,16 +252,16 @@ func SpecFromGroupDefinition(data sdkmanifest.GroupDefinition) (*Spec, error) {
 				if endpoint == nil {
 					endpoint = new(true)
 				}
-				k.Query = &ManifestVersionKindQuery{Endpoint: endpoint}
+				k.Query = &Query{Endpoint: endpoint}
 			}
 			if kind.Health != nil {
 				endpoint := kind.Health.Endpoint
 				if endpoint == nil {
 					endpoint = new(true)
 				}
-				k.Health = &ManifestVersionKindHealth{Endpoint: endpoint}
+				k.Health = &Health{Endpoint: endpoint}
 				if kind.Health.Details != nil {
-					details := ManifestVersionKindSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
+					details := RawSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
 					k.Health.Details = &details
 				}
 			}
@@ -269,9 +269,9 @@ func SpecFromGroupDefinition(data sdkmanifest.GroupDefinition) (*Spec, error) {
 				k.Schemas = kind.Schema.AsOpenAPI3SchemasMap()
 			}
 			if len(kind.AdditionalPrinterColumns) > 0 {
-				k.AdditionalPrinterColumns = make([]AdditionalPrinterColumns, len(kind.AdditionalPrinterColumns))
+				k.AdditionalPrinterColumns = make([]AdditionalPrinterColumn, len(kind.AdditionalPrinterColumns))
 				for i := 0; i < len(kind.AdditionalPrinterColumns); i++ {
-					k.AdditionalPrinterColumns[i] = AdditionalPrinterColumns{
+					k.AdditionalPrinterColumns[i] = AdditionalPrinterColumn{
 						Name:        kind.AdditionalPrinterColumns[i].Name,
 						Type:        kind.AdditionalPrinterColumns[i].Type,
 						Format:      &kind.AdditionalPrinterColumns[i].Format,
@@ -316,9 +316,9 @@ func SpecFromGroupDefinition(data sdkmanifest.GroupDefinition) (*Spec, error) {
 				}
 			}
 			if kind.Embed != nil {
-				k.Embed = NewManifestVersionKindEmbed()
+				k.Embed = NewEmbed()
 				if kind.Embed.Fields != nil {
-					k.Embed.Fields = make([]ManifestVersionKindEmbedField, len(kind.Embed.Fields))
+					k.Embed.Fields = make([]EmbedField, len(kind.Embed.Fields))
 					for i, field := range kind.Embed.Fields {
 						k.Embed.Fields[i].Name = field.Name
 						k.Embed.Fields[i].Path = field.Path
@@ -334,15 +334,15 @@ func SpecFromGroupDefinition(data sdkmanifest.GroupDefinition) (*Spec, error) {
 			}
 			d.Versions[version] = k
 		}
-		manifestSpec.Kinds[name] = d
+		group.Kinds[name] = d
 	}
 	if data.PreferredVersion != "" {
-		manifestSpec.PreferredVersion = &data.PreferredVersion
+		group.PreferredVersion = &data.PreferredVersion
 	}
 	// Versions
 	for _, version := range data.Versions {
 		if version.Rewrite != "" {
-			manifestSpec.Versions = append(manifestSpec.Versions, VersionDefinition{Name: version.Name, Rewrite: &version.Rewrite})
+			group.Versions = append(group.Versions, VersionDefinition{Name: version.Name, Rewrite: &version.Rewrite})
 			continue
 		}
 		ver := VersionDefinition{
@@ -377,18 +377,18 @@ func SpecFromGroupDefinition(data sdkmanifest.GroupDefinition) (*Spec, error) {
 		}
 
 		// Routes
-		manifestSpec.Versions = append(manifestSpec.Versions, ver)
+		group.Versions = append(group.Versions, ver)
 	}
-	return &manifestSpec, nil
+	return &group, nil
 }
 
-func namingStrategyToGroupDefinition(in *ManifestVersionKindNamingStrategy) *sdkmanifest.ManifestKindNamingStrategy {
+func namingStrategyToGroupDefinition(in *NamingStrategy) *sdkmanifest.NamingStrategy {
 	if in == nil {
 		return nil
 	}
-	out := &sdkmanifest.ManifestKindNamingStrategy{Mode: in.Mode}
+	out := &sdkmanifest.NamingStrategy{Mode: in.Mode}
 	if in.Owner != nil {
-		out.Owner = &sdkmanifest.ManifestKindNamingStrategyOwner{
+		out.Owner = &sdkmanifest.OwnerNamingStrategy{
 			Owners:        make([]resource.Owner, 0, len(in.Owner.Owners)),
 			AllowOrgAdmin: in.Owner.AllowOrgAdmin != nil && *in.Owner.AllowOrgAdmin,
 		}
@@ -399,17 +399,17 @@ func namingStrategyToGroupDefinition(in *ManifestVersionKindNamingStrategy) *sdk
 	return out
 }
 
-func namingStrategyFromGroupDefinition(in *sdkmanifest.ManifestKindNamingStrategy) *ManifestVersionKindNamingStrategy {
+func namingStrategyFromGroupDefinition(in *sdkmanifest.NamingStrategy) *NamingStrategy {
 	if in == nil {
 		return nil
 	}
-	out := &ManifestVersionKindNamingStrategy{Mode: in.Mode}
+	out := &NamingStrategy{Mode: in.Mode}
 	if in.Owner != nil {
-		out.Owner = &ManifestVersionKindNamingStrategyOwner{
-			Owners: make([]ManifestVersionKindNamingStrategyOwnerOwners, 0, len(in.Owner.Owners)),
+		out.Owner = &OwnerNamingStrategy{
+			Owners: make([]OwnerNamingStrategyOwners, 0, len(in.Owner.Owners)),
 		}
 		for _, owner := range in.Owner.Owners {
-			out.Owner.Owners = append(out.Owner.Owners, ManifestVersionKindNamingStrategyOwnerOwners(owner))
+			out.Owner.Owners = append(out.Owner.Owners, OwnerNamingStrategyOwners(owner))
 		}
 		if in.Owner.AllowOrgAdmin {
 			out.Owner.AllowOrgAdmin = new(true)
@@ -477,19 +477,19 @@ func capabilitiesToSDK(c *KindCapabilities) sdkmanifest.KindCapabilities {
 		return out
 	}
 	if c.Embed != nil {
-		out.Embed = &sdkmanifest.ManifestResourceEmbed{ReembedVersion: int(c.Embed.ReembedVersion)}
+		out.Embed = &sdkmanifest.ResourceEmbed{ReembedVersion: int(c.Embed.ReembedVersion)}
 	}
 	if c.Storage != nil {
-		out.Storage = &sdkmanifest.ManifestVersionKindStorage{ListKeys: c.Storage.ListKeys}
+		out.Storage = &sdkmanifest.Storage{ListKeys: c.Storage.ListKeys}
 	}
 	if search := c.Search; search != nil {
-		out.Search = &sdkmanifest.ManifestVersionKindSearch{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
+		out.Search = &sdkmanifest.Search{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
 	}
 	if c.Provisioning != nil {
-		out.Provisioning = &sdkmanifest.ManifestVersionKindProvisioning{Enabled: c.Provisioning.Enabled}
+		out.Provisioning = &sdkmanifest.Provisioning{Enabled: c.Provisioning.Enabled}
 	}
 	if ui := c.Ui; ui != nil {
-		out.UI = &sdkmanifest.ManifestVersionKindUI{Icon: stringValue(ui.Icon), Route: stringValue(ui.Route), CreateRoute: stringValue(ui.CreateRoute), Label: stringValue(ui.Label), LabelPlural: stringValue(ui.LabelPlural)}
+		out.UI = &sdkmanifest.UI{Icon: stringValue(ui.Icon), Route: stringValue(ui.Route), CreateRoute: stringValue(ui.CreateRoute), Label: stringValue(ui.Label), LabelPlural: stringValue(ui.LabelPlural)}
 	}
 	return out
 }
@@ -503,16 +503,16 @@ func capabilitiesFromSDK(c sdkmanifest.KindCapabilities) *KindCapabilities {
 		out.Embed = &ResourceEmbed{ReembedVersion: int64(c.Embed.ReembedVersion)}
 	}
 	if c.Storage != nil {
-		out.Storage = &ManifestVersionKindStorage{ListKeys: c.Storage.ListKeys}
+		out.Storage = &Storage{ListKeys: c.Storage.ListKeys}
 	}
 	if search := c.Search; search != nil {
-		out.Search = &ManifestVersionKindSearch{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
+		out.Search = &Search{Endpoint: search.Endpoint, Trash: search.Trash, Global: search.Global, Hybrid: search.Hybrid}
 	}
 	if c.Provisioning != nil {
-		out.Provisioning = &ManifestVersionKindProvisioning{Enabled: c.Provisioning.Enabled}
+		out.Provisioning = &Provisioning{Enabled: c.Provisioning.Enabled}
 	}
 	if ui := c.UI; ui != nil {
-		out.Ui = &ManifestVersionKindUI{Icon: optionalString(ui.Icon), Route: optionalString(ui.Route), CreateRoute: optionalString(ui.CreateRoute), Label: optionalString(ui.Label), LabelPlural: optionalString(ui.LabelPlural)}
+		out.Ui = &UI{Icon: optionalString(ui.Icon), Route: optionalString(ui.Route), CreateRoute: optionalString(ui.CreateRoute), Label: optionalString(ui.Label), LabelPlural: optionalString(ui.LabelPlural)}
 	}
 	return out
 }

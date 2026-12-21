@@ -155,7 +155,7 @@ func defaultPluginRoles(id, name string, groups []manifest.GroupDefinition) mani
 
 // defaultPluginBindings binds conventional roles cumulatively, if declared.
 // Custom role names require explicit bindings.
-func defaultPluginBindings(id string, roles map[string]manifest.Role) *manifest.ManifestRoleBindings {
+func defaultPluginBindings(id string, roles map[string]manifest.Role) *manifest.RoleBindings {
 	declared := func(names ...string) []string {
 		var result []string
 		for _, name := range names {
@@ -166,7 +166,7 @@ func defaultPluginBindings(id string, roles map[string]manifest.Role) *manifest.
 		}
 		return result
 	}
-	bindings := &manifest.ManifestRoleBindings{
+	bindings := &manifest.RoleBindings{
 		Viewer: declared("reader"),
 		Editor: declared("reader", "editor"),
 		Admin:  declared("reader", "editor", "admin"),

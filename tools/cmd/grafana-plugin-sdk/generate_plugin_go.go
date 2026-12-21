@@ -122,7 +122,7 @@ func writePluginPolicy(out *bytes.Buffer, access manifest.PluginAccess, roles ma
 		out.WriteString("},\n")
 	}
 	if b := roles.Bindings; b != nil {
-		fmt.Fprintf(out, "Bindings: &manifest.ManifestRoleBindings{Viewer: %#v, Editor: %#v, Admin: %#v},\n", b.Viewer, b.Editor, b.Admin)
+		fmt.Fprintf(out, "Bindings: &manifest.RoleBindings{Viewer: %#v, Editor: %#v, Admin: %#v},\n", b.Viewer, b.Editor, b.Admin)
 	}
 	out.WriteString("},\n")
 	out.WriteString("Access: manifest.PluginAccess{\n")

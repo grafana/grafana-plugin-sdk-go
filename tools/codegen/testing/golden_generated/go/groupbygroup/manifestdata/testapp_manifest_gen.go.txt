@@ -71,16 +71,16 @@ var appManifestData = sdkmanifest.GroupDefinition{
 			Plural:   "TestKinds",
 
 			Capabilities: sdkmanifest.KindCapabilities{
-				Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 1},
-				Search: &sdkmanifest.ManifestVersionKindSearch{
+				Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 1},
+				Search: &sdkmanifest.Search{
 					Hybrid: new(true),
 					Global: new(true),
 				},
 			},
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v1": {
-					Embed: &sdkmanifest.ManifestVersionKindEmbed{
-						Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+					Embed: &sdkmanifest.Embed{
+						Fields: []sdkmanifest.EmbedField{
 							{
 								Name: "details",
 								Path: "spec.stringField",
@@ -91,7 +91,7 @@ var appManifestData = sdkmanifest.GroupDefinition{
 					SelectableFields: []string{
 						".spec.stringField",
 					},
-					SearchFields: []sdkmanifest.ManifestVersionKindSearchField{
+					SearchFields: []sdkmanifest.SearchField{
 						{
 							Name:         "stringField",
 							Path:         "spec.stringField",
@@ -103,8 +103,8 @@ var appManifestData = sdkmanifest.GroupDefinition{
 				},
 
 				"v2": {
-					Embed: &sdkmanifest.ManifestVersionKindEmbed{
-						Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+					Embed: &sdkmanifest.Embed{
+						Fields: []sdkmanifest.EmbedField{
 							{
 								Name: "details",
 								Path: "spec.unionNull.str",
@@ -118,11 +118,11 @@ var appManifestData = sdkmanifest.GroupDefinition{
 						".spec.unionNull.str",
 						".spec.unionNull2.str",
 					},
-					SecureValues: []sdkmanifest.ManifestVersionKindSecureValue{
+					SecureValues: []sdkmanifest.SecureValue{
 						{Key: "apiKey", Description: "note this only exists in the v2 schema!"},
 						{Key: "token", Description: ""},
 					},
-					SearchFields: []sdkmanifest.ManifestVersionKindSearchField{
+					SearchFields: []sdkmanifest.SearchField{
 						{
 							Name:         "stringField",
 							Path:         "spec.stringField",
@@ -147,7 +147,7 @@ var appManifestData = sdkmanifest.GroupDefinition{
 						".spec.intField",
 						".spec.boolField",
 					},
-					SearchFields: []sdkmanifest.ManifestVersionKindSearchField{
+					SearchFields: []sdkmanifest.SearchField{
 						{
 							Name:         "stringField",
 							Path:         "spec.stringField",
@@ -589,25 +589,25 @@ var appManifestData = sdkmanifest.GroupDefinition{
 			FixedNames: []string{
 				"current",
 			},
-			NamingStrategy: &sdkmanifest.ManifestKindNamingStrategy{
+			NamingStrategy: &sdkmanifest.NamingStrategy{
 				Mode: "owner",
-				Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{
+				Owner: &sdkmanifest.OwnerNamingStrategy{
 					Owners:        []resource.Owner{"namespace", "user"},
 					AllowOrgAdmin: true,
 				},
 			},
 
 			Capabilities: sdkmanifest.KindCapabilities{
-				Storage: &sdkmanifest.ManifestVersionKindStorage{
+				Storage: &sdkmanifest.Storage{
 					ListKeys: new(false),
 				},
-				Search: &sdkmanifest.ManifestVersionKindSearch{
+				Search: &sdkmanifest.Search{
 					Trash: new(false),
 				},
-				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{
+				Provisioning: &sdkmanifest.Provisioning{
 					Enabled: new(false),
 				},
-				UI: &sdkmanifest.ManifestVersionKindUI{
+				UI: &sdkmanifest.UI{
 					Icon:        "apps",
 					Route:       "/a/test-app/testkind2s/{name}",
 					CreateRoute: "/a/test-app/testkind2s/new",

@@ -10,7 +10,7 @@ import (
 // testSettingsKind is the minimal Settings kind an app plugin declares in its own group.
 func testSettingsKind() VersionedKindDefinition {
 	return VersionedKindDefinition{
-		Health: &ManifestVersionKindHealth{Endpoint: new(true)},
+		Health: &Health{Endpoint: new(true)},
 	}
 }
 

@@ -61,9 +61,9 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v1": {
-					Health: &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(true), Details: &healthDetailsTestappAppSettingsv1},
+					Health: &sdkmanifest.Health{Endpoint: new(true), Details: &healthDetailsTestappAppSettingsv1},
 					Schema: &versionSchemaTestappAppSettingsv1,
-					SecureValues: []sdkmanifest.ManifestVersionKindSecureValue{
+					SecureValues: []sdkmanifest.SecureValue{
 						{Key: "apiToken", Description: "API token used by Grafana Router for upstream requests."},
 					},
 					Routes: map[string]spec3.PathProps{
@@ -207,8 +207,8 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 			Plural:   "Widgets",
 
 			Capabilities: sdkmanifest.KindCapabilities{
-				Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 1},
-				UI: &sdkmanifest.ManifestVersionKindUI{
+				Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 1},
+				UI: &sdkmanifest.UI{
 					Icon:        "apps",
 					Label:       "widget",
 					LabelPlural: "widgets",
@@ -216,8 +216,8 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 			},
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v1": {
-					Embed: &sdkmanifest.ManifestVersionKindEmbed{
-						Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+					Embed: &sdkmanifest.Embed{
+						Fields: []sdkmanifest.EmbedField{
 							{
 								Name: "title",
 								Path: "spec.title",
@@ -288,8 +288,8 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 				},
 
 				"v1alpha1": {
-					Embed: &sdkmanifest.ManifestVersionKindEmbed{
-						Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+					Embed: &sdkmanifest.Embed{
+						Fields: []sdkmanifest.EmbedField{
 							{
 								Name: "title",
 								Path: "spec.title",

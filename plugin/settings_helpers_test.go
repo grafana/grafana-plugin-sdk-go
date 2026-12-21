@@ -9,7 +9,7 @@ import (
 // settingsKind is the minimal Settings kind an app plugin declares in its own group.
 func settingsKind() sdkmanifest.VersionedKindDefinition {
 	return sdkmanifest.VersionedKindDefinition{
-		Health: &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(true)},
+		Health: &sdkmanifest.Health{Endpoint: new(true)},
 	}
 }
 

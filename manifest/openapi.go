@@ -44,10 +44,10 @@ type VersionOpenAPI struct {
 	// They do NOT include /apis/{group}/{version}
 	Paths map[string]spec3.PathProps `json:"paths,omitempty,omitzero"`
 	// Additional schemas and responses referenced by the above paths
-	Components ManifestVersionOpenAPIComponents `json:"components,omitzero"`
+	Components OpenAPIComponents `json:"components,omitzero"`
 }
 
-type ManifestVersionOpenAPIComponents struct {
+type OpenAPIComponents struct {
 	// Schemas holds reusable Schema Objects
 	Schemas map[string]spec.Schema `json:"schemas,omitempty"`
 
@@ -64,7 +64,7 @@ func (o VersionOpenAPI) IsZero() bool {
 }
 
 // IsZero reports whether there are no reusable schemas, responses, or examples.
-func (c ManifestVersionOpenAPIComponents) IsZero() bool {
+func (c OpenAPIComponents) IsZero() bool {
 	return len(c.Schemas) == 0 && len(c.Responses) == 0 && len(c.Examples) == 0
 }
 
@@ -83,7 +83,7 @@ func KubeOpenAPIReferenceReplacerFunc(pkgPrefix string, gvk schema.GroupVersionK
 
 // SecureValuesOpenAPISchema describes an optional map of inline secure values.
 // Only manifest-declared keys are allowed unless a "*" entry enables arbitrary keys.
-func SecureValuesOpenAPISchema(values []ManifestVersionKindSecureValue) spec.Schema {
+func SecureValuesOpenAPISchema(values []SecureValue) spec.Schema {
 	return secureValuesOpenAPISchema(values, func() spec.Schema {
 		return sdkresource.InlineSecureValue{}.OpenAPIDefinition().Schema
 	})
@@ -91,13 +91,13 @@ func SecureValuesOpenAPISchema(values []ManifestVersionKindSecureValue) spec.Sch
 
 // SecureValuesOpenAPISchemaWithReference describes secure values using a shared value schema.
 // The caller must include the referenced definition in the OpenAPI document.
-func SecureValuesOpenAPISchemaWithReference(values []ManifestVersionKindSecureValue, ref spec.Ref) spec.Schema {
+func SecureValuesOpenAPISchemaWithReference(values []SecureValue, ref spec.Ref) spec.Schema {
 	return secureValuesOpenAPISchema(values, func() spec.Schema {
 		return spec.Schema{Ref: ref}
 	})
 }
 
-func secureValuesOpenAPISchema(values []ManifestVersionKindSecureValue, newValueSchema func() spec.Schema) spec.Schema {
+func secureValuesOpenAPISchema(values []SecureValue, newValueSchema func() spec.Schema) spec.Schema {
 	additional := &spec.SchemaOrBool{Allows: false}
 	properties := make(map[string]spec.Schema, len(values))
 	for _, value := range values {

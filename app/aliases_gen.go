@@ -8,6 +8,11 @@ import (
 	"k8s.io/kube-openapi/pkg/validation/spec"
 )
 
+// AdditionalPrinterColumn is [manifest.AdditionalPrinterColumn].
+//
+//go:fix inline
+type AdditionalPrinterColumn = manifest.AdditionalPrinterColumn
+
 // AdmissionHook is [manifest.AdmissionHook].
 //
 //go:fix inline
@@ -23,10 +28,25 @@ type AdmissionOperation = manifest.AdmissionOperation
 //go:fix inline
 type ClusterScopedKind = manifest.ClusterScopedKind
 
+// Embed is [manifest.Embed].
+//
+//go:fix inline
+type Embed = manifest.Embed
+
+// EmbedField is [manifest.EmbedField].
+//
+//go:fix inline
+type EmbedField = manifest.EmbedField
+
 // GroupDefinition is [manifest.GroupDefinition].
 //
 //go:fix inline
 type GroupDefinition = manifest.GroupDefinition
+
+// Health is [manifest.Health].
+//
+//go:fix inline
+type Health = manifest.Health
 
 // HookHandler is [manifest.HookHandler].
 //
@@ -58,90 +78,25 @@ type KindPermission = manifest.KindPermission
 //go:fix inline
 type KindPermissionAction = manifest.KindPermissionAction
 
-// ManifestKindNamingStrategy is [manifest.ManifestKindNamingStrategy].
+// NamingStrategy is [manifest.NamingStrategy].
 //
 //go:fix inline
-type ManifestKindNamingStrategy = manifest.ManifestKindNamingStrategy
-
-// ManifestKindNamingStrategyOwner is [manifest.ManifestKindNamingStrategyOwner].
-//
-//go:fix inline
-type ManifestKindNamingStrategyOwner = manifest.ManifestKindNamingStrategyOwner
-
-// ManifestResourceEmbed is [manifest.ManifestResourceEmbed].
-//
-//go:fix inline
-type ManifestResourceEmbed = manifest.ManifestResourceEmbed
-
-// ManifestRoleBindings is [manifest.ManifestRoleBindings].
-//
-//go:fix inline
-type ManifestRoleBindings = manifest.ManifestRoleBindings
-
-// ManifestVersionKindAdditionalPrinterColumn is [manifest.ManifestVersionKindAdditionalPrinterColumn].
-//
-//go:fix inline
-type ManifestVersionKindAdditionalPrinterColumn = manifest.ManifestVersionKindAdditionalPrinterColumn
-
-// ManifestVersionKindEmbed is [manifest.ManifestVersionKindEmbed].
-//
-//go:fix inline
-type ManifestVersionKindEmbed = manifest.ManifestVersionKindEmbed
-
-// ManifestVersionKindEmbedField is [manifest.ManifestVersionKindEmbedField].
-//
-//go:fix inline
-type ManifestVersionKindEmbedField = manifest.ManifestVersionKindEmbedField
-
-// ManifestVersionKindHealth is [manifest.ManifestVersionKindHealth].
-//
-//go:fix inline
-type ManifestVersionKindHealth = manifest.ManifestVersionKindHealth
-
-// ManifestVersionKindProvisioning is [manifest.ManifestVersionKindProvisioning].
-//
-//go:fix inline
-type ManifestVersionKindProvisioning = manifest.ManifestVersionKindProvisioning
-
-// ManifestVersionKindQuery is [manifest.ManifestVersionKindQuery].
-//
-//go:fix inline
-type ManifestVersionKindQuery = manifest.ManifestVersionKindQuery
-
-// ManifestVersionKindSearch is [manifest.ManifestVersionKindSearch].
-//
-//go:fix inline
-type ManifestVersionKindSearch = manifest.ManifestVersionKindSearch
-
-// ManifestVersionKindSearchField is [manifest.ManifestVersionKindSearchField].
-//
-//go:fix inline
-type ManifestVersionKindSearchField = manifest.ManifestVersionKindSearchField
-
-// ManifestVersionKindSecureValue is [manifest.ManifestVersionKindSecureValue].
-//
-//go:fix inline
-type ManifestVersionKindSecureValue = manifest.ManifestVersionKindSecureValue
-
-// ManifestVersionKindStorage is [manifest.ManifestVersionKindStorage].
-//
-//go:fix inline
-type ManifestVersionKindStorage = manifest.ManifestVersionKindStorage
-
-// ManifestVersionKindUI is [manifest.ManifestVersionKindUI].
-//
-//go:fix inline
-type ManifestVersionKindUI = manifest.ManifestVersionKindUI
-
-// ManifestVersionOpenAPIComponents is [manifest.ManifestVersionOpenAPIComponents].
-//
-//go:fix inline
-type ManifestVersionOpenAPIComponents = manifest.ManifestVersionOpenAPIComponents
+type NamingStrategy = manifest.NamingStrategy
 
 // ObjectConversion is [manifest.ObjectConversion].
 //
 //go:fix inline
 type ObjectConversion = manifest.ObjectConversion
+
+// OpenAPIComponents is [manifest.OpenAPIComponents].
+//
+//go:fix inline
+type OpenAPIComponents = manifest.OpenAPIComponents
+
+// OwnerNamingStrategy is [manifest.OwnerNamingStrategy].
+//
+//go:fix inline
+type OwnerNamingStrategy = manifest.OwnerNamingStrategy
 
 // Permission is [manifest.Permission].
 //
@@ -163,15 +118,35 @@ type PluginManifest = manifest.PluginManifest
 //go:fix inline
 type PluginRoles = manifest.PluginRoles
 
+// Provisioning is [manifest.Provisioning].
+//
+//go:fix inline
+type Provisioning = manifest.Provisioning
+
+// Query is [manifest.Query].
+//
+//go:fix inline
+type Query = manifest.Query
+
 // RawSchema is [manifest.RawSchema].
 //
 //go:fix inline
 type RawSchema = manifest.RawSchema
 
+// ResourceEmbed is [manifest.ResourceEmbed].
+//
+//go:fix inline
+type ResourceEmbed = manifest.ResourceEmbed
+
 // Role is [manifest.Role].
 //
 //go:fix inline
 type Role = manifest.Role
+
+// RoleBindings is [manifest.RoleBindings].
+//
+//go:fix inline
+type RoleBindings = manifest.RoleBindings
 
 // RoleKind is [manifest.RoleKind].
 //
@@ -182,6 +157,31 @@ type RoleKind = manifest.RoleKind
 //
 //go:fix inline
 type Runnable = manifest.Runnable
+
+// Search is [manifest.Search].
+//
+//go:fix inline
+type Search = manifest.Search
+
+// SearchField is [manifest.SearchField].
+//
+//go:fix inline
+type SearchField = manifest.SearchField
+
+// SecureValue is [manifest.SecureValue].
+//
+//go:fix inline
+type SecureValue = manifest.SecureValue
+
+// Storage is [manifest.Storage].
+//
+//go:fix inline
+type Storage = manifest.Storage
+
+// UI is [manifest.UI].
+//
+//go:fix inline
+type UI = manifest.UI
 
 // VersionDefinition is [manifest.VersionDefinition].
 //
@@ -222,21 +222,6 @@ const AdmissionOperationDelete = manifest.AdmissionOperationDelete
 //
 //go:fix inline
 const AdmissionOperationUpdate = manifest.AdmissionOperationUpdate
-
-// ManifestRolePermissionSetAdmin is [manifest.ManifestRolePermissionSetAdmin].
-//
-//go:fix inline
-const ManifestRolePermissionSetAdmin = manifest.ManifestRolePermissionSetAdmin
-
-// ManifestRolePermissionSetEditor is [manifest.ManifestRolePermissionSetEditor].
-//
-//go:fix inline
-const ManifestRolePermissionSetEditor = manifest.ManifestRolePermissionSetEditor
-
-// ManifestRolePermissionSetViewer is [manifest.ManifestRolePermissionSetViewer].
-//
-//go:fix inline
-const ManifestRolePermissionSetViewer = manifest.ManifestRolePermissionSetViewer
 
 // NamingStrategyModeOwner is [manifest.NamingStrategyModeOwner].
 //
@@ -288,6 +273,21 @@ const OpenAPIExtensionUsesKubernetesListMeta = manifest.OpenAPIExtensionUsesKube
 //go:fix inline
 const OpenAPIExtensionUsesKubernetesObjectMeta = manifest.OpenAPIExtensionUsesKubernetesObjectMeta
 
+// PermissionSetAdmin is [manifest.PermissionSetAdmin].
+//
+//go:fix inline
+const PermissionSetAdmin = manifest.PermissionSetAdmin
+
+// PermissionSetEditor is [manifest.PermissionSetEditor].
+//
+//go:fix inline
+const PermissionSetEditor = manifest.PermissionSetEditor
+
+// PermissionSetViewer is [manifest.PermissionSetViewer].
+//
+//go:fix inline
+const PermissionSetViewer = manifest.PermissionSetViewer
+
 // SettingsKind is [manifest.SettingsKind].
 //
 //go:fix inline
@@ -324,14 +324,14 @@ func RawSchemaFromMap(openAPISchema map[string]any, kindName string) (*RawSchema
 // SecureValuesOpenAPISchema calls [manifest.SecureValuesOpenAPISchema].
 //
 //go:fix inline
-func SecureValuesOpenAPISchema(values []ManifestVersionKindSecureValue) spec.Schema {
+func SecureValuesOpenAPISchema(values []SecureValue) spec.Schema {
 	return manifest.SecureValuesOpenAPISchema(values)
 }
 
 // SecureValuesOpenAPISchemaWithReference calls [manifest.SecureValuesOpenAPISchemaWithReference].
 //
 //go:fix inline
-func SecureValuesOpenAPISchemaWithReference(values []ManifestVersionKindSecureValue, ref spec.Ref) spec.Schema {
+func SecureValuesOpenAPISchemaWithReference(values []SecureValue, ref spec.Ref) spec.Schema {
 	return manifest.SecureValuesOpenAPISchemaWithReference(values, ref)
 }
 

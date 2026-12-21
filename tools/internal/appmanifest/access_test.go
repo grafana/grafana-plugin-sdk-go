@@ -14,7 +14,7 @@ func TestAccessAcrossLegacyGroups(t *testing.T) {
 		Declare: map[string]manifest.Role{"reader": {Title: "Reader", Description: "Read both", Kinds: []manifest.RoleKind{
 			{Group: "one.ext.grafana.app", Kind: "Widget", PermissionSet: new("viewer")},
 			{Group: "two.ext.grafana.app", Kind: "Widget", Verbs: []string{"get"}},
-		}}}, Bindings: &manifest.ManifestRoleBindings{Viewer: []string{"reader"}},
+		}}}, Bindings: &manifest.RoleBindings{Viewer: []string{"reader"}},
 	}, Access: manifest.PluginAccess{
 		Kinds:       []manifest.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get"}}},
 		Permissions: []manifest.Permission{{Action: "plugins.app:access", Scope: "plugins:id:sample"}},

@@ -408,14 +408,14 @@ func TestKubeDefinitions_SecureValues(t *testing.T) {
 	require.NoError(t, err)
 	for _, test := range []struct {
 		name   string
-		values []sdkmanifest.ManifestVersionKindSecureValue
+		values []sdkmanifest.SecureValue
 	}{
-		{name: "multiple keys", values: []sdkmanifest.ManifestVersionKindSecureValue{
+		{name: "multiple keys", values: []sdkmanifest.SecureValue{
 			{Key: "apiKey", Description: "API key supplied by the service."},
 			{Key: "token"},
 		}},
 		{name: "nil"},
-		{name: "empty", values: []sdkmanifest.ManifestVersionKindSecureValue{}},
+		{name: "empty", values: []sdkmanifest.SecureValue{}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			definitions, err := KubeDefinitions(vs, gvk, ref, "test.grafana.app/v1", test.values...)

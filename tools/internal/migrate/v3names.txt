@@ -538,6 +538,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/logging
 	TraceIDKey
 	WithContextualAttributesForOutgoingContext	func(ctx context.Context, logParams []any) context.Context
 github.com/grafana/grafana-plugin-sdk-go/v3/manifest
+	AdditionalPrinterColumn
 	AdmissionHook
 	AdmissionOperation
 	AdmissionOperationAny
@@ -546,7 +547,10 @@ github.com/grafana/grafana-plugin-sdk-go/v3/manifest
 	AdmissionOperationDelete
 	AdmissionOperationUpdate
 	ClusterScopedKind
+	Embed
+	EmbedField
 	GroupDefinition
+	Health
 	HookHandler
 	KindCapabilities
 	KindDefinition
@@ -554,29 +558,12 @@ github.com/grafana/grafana-plugin-sdk-go/v3/manifest
 	KindPermission
 	KindPermissionAction
 	KubeOpenAPIReferenceReplacerFunc	func(pkgPrefix string, gvk k8s.io/apimachinery/pkg/runtime/schema.GroupVersionKind) func(string) string
-	ManifestKindNamingStrategy
-	ManifestKindNamingStrategyOwner
-	ManifestResourceEmbed
-	ManifestRoleBindings
-	ManifestRolePermissionSetAdmin
-	ManifestRolePermissionSetEditor
-	ManifestRolePermissionSetViewer
-	ManifestVersionKindAdditionalPrinterColumn
-	ManifestVersionKindEmbed
-	ManifestVersionKindEmbedField
-	ManifestVersionKindHealth
-	ManifestVersionKindProvisioning
-	ManifestVersionKindQuery
-	ManifestVersionKindSearch
-	ManifestVersionKindSearchField
-	ManifestVersionKindSecureValue
-	ManifestVersionKindStorage
-	ManifestVersionKindUI
-	ManifestVersionOpenAPIComponents
 	MergeAccess	func(a github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginAccess, b github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginAccess) github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginAccess
 	MergeRoles	func(a github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginRoles, b github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginRoles) (github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginRoles, error)
+	NamingStrategy
 	NamingStrategyModeOwner
 	ObjectConversion
+	OpenAPIComponents
 	OpenAPIExtensionAllowMissingParent
 	OpenAPIExtensionAnyMethod
 	OpenAPIExtensionAuthzResource
@@ -586,19 +573,32 @@ github.com/grafana/grafana-plugin-sdk-go/v3/manifest
 	OpenAPIExtensionProxy
 	OpenAPIExtensionUsesKubernetesListMeta
 	OpenAPIExtensionUsesKubernetesObjectMeta
+	OwnerNamingStrategy
 	Permission
+	PermissionSetAdmin
+	PermissionSetEditor
+	PermissionSetViewer
 	PluginAccess
 	PluginManifest
 	PluginRoles
+	Provisioning
+	Query
 	RawSchema
 	RawSchemaFromMap	func(openAPISchema map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/manifest.RawSchema, error)
+	ResourceEmbed
 	Role
+	RoleBindings
 	RoleKind
 	Runnable
-	SecureValuesOpenAPISchema	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/manifest.ManifestVersionKindSecureValue) k8s.io/kube-openapi/pkg/validation/spec.Schema
-	SecureValuesOpenAPISchemaWithReference	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/manifest.ManifestVersionKindSecureValue, ref k8s.io/kube-openapi/pkg/validation/spec.Ref) k8s.io/kube-openapi/pkg/validation/spec.Schema
+	Search
+	SearchField
+	SecureValue
+	SecureValuesOpenAPISchema	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/manifest.SecureValue) k8s.io/kube-openapi/pkg/validation/spec.Schema
+	SecureValuesOpenAPISchemaWithReference	func(values []github.com/grafana/grafana-plugin-sdk-go/v3/manifest.SecureValue, ref k8s.io/kube-openapi/pkg/validation/spec.Ref) k8s.io/kube-openapi/pkg/validation/spec.Schema
 	SettingsKind
+	Storage
 	TokenExchangeAudiences	func(m github.com/grafana/grafana-plugin-sdk-go/v3/manifest.PluginManifest) []string
+	UI
 	ValidatePluginID	func(id string) error
 	VersionDefinition
 	VersionOpenAPI

@@ -60,7 +60,7 @@ func TestSearchFieldsConversion(t *testing.T) {
 	ptr := func(s string) *string { return &s }
 	truePtr := func() *bool { b := true; return &b }
 
-	md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {SearchFields: []sdkmanifest.ManifestVersionKindSearchField{
+	md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {SearchFields: []sdkmanifest.SearchField{
 		{
 			Name:         "email",
 			Path:         "spec.email",
@@ -254,18 +254,18 @@ func TestSearchEndpointsConversion(t *testing.T) {
 
 	for _, tc := range []struct {
 		name   string
-		search *sdkmanifest.ManifestVersionKindSearch
+		search *sdkmanifest.Search
 	}{
 		{name: "unset", search: nil},
-		{name: "empty", search: &sdkmanifest.ManifestVersionKindSearch{}},
-		{name: "search opt-out", search: &sdkmanifest.ManifestVersionKindSearch{Endpoint: boolPtr(false)}},
-		{name: "trash opt-out", search: &sdkmanifest.ManifestVersionKindSearch{Trash: boolPtr(false)}},
-		{name: "explicit true", search: &sdkmanifest.ManifestVersionKindSearch{Endpoint: boolPtr(true), Trash: boolPtr(true)}},
-		{name: "hybrid opt-in", search: &sdkmanifest.ManifestVersionKindSearch{Hybrid: boolPtr(true)}},
-		{name: "hybrid explicit false", search: &sdkmanifest.ManifestVersionKindSearch{Hybrid: boolPtr(false)}},
-		{name: "hybrid opt-in with search opt-out", search: &sdkmanifest.ManifestVersionKindSearch{Endpoint: boolPtr(false), Hybrid: boolPtr(true)}},
-		{name: "global opt-in", search: &sdkmanifest.ManifestVersionKindSearch{Global: boolPtr(true)}},
-		{name: "global explicit false", search: &sdkmanifest.ManifestVersionKindSearch{Global: boolPtr(false)}},
+		{name: "empty", search: &sdkmanifest.Search{}},
+		{name: "search opt-out", search: &sdkmanifest.Search{Endpoint: boolPtr(false)}},
+		{name: "trash opt-out", search: &sdkmanifest.Search{Trash: boolPtr(false)}},
+		{name: "explicit true", search: &sdkmanifest.Search{Endpoint: boolPtr(true), Trash: boolPtr(true)}},
+		{name: "hybrid opt-in", search: &sdkmanifest.Search{Hybrid: boolPtr(true)}},
+		{name: "hybrid explicit false", search: &sdkmanifest.Search{Hybrid: boolPtr(false)}},
+		{name: "hybrid opt-in with search opt-out", search: &sdkmanifest.Search{Endpoint: boolPtr(false), Hybrid: boolPtr(true)}},
+		{name: "global opt-in", search: &sdkmanifest.Search{Global: boolPtr(true)}},
+		{name: "global explicit false", search: &sdkmanifest.Search{Global: boolPtr(false)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Capabilities: sdkmanifest.KindCapabilities{Search: tc.search}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}}},
@@ -294,12 +294,12 @@ func TestExtensionsConversion(t *testing.T) {
 	}{
 		{name: "unset"},
 		{name: "empty", extensions: sdkmanifest.KindCapabilities{}},
-		{name: "partial ui", extensions: sdkmanifest.KindCapabilities{UI: &sdkmanifest.ManifestVersionKindUI{Icon: "apps"}}},
+		{name: "partial ui", extensions: sdkmanifest.KindCapabilities{UI: &sdkmanifest.UI{Icon: "apps"}}},
 		{
 			name: "provisioning and ui",
 			extensions: sdkmanifest.KindCapabilities{
-				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{Enabled: new(true)},
-				UI: &sdkmanifest.ManifestVersionKindUI{
+				Provisioning: &sdkmanifest.Provisioning{Enabled: new(true)},
+				UI: &sdkmanifest.UI{
 					Icon: "apps", Route: "/a/foo/widgets/{name}", CreateRoute: "/a/foo/widgets/new", Label: "widget", LabelPlural: "widgets",
 				},
 			},
@@ -307,19 +307,19 @@ func TestExtensionsConversion(t *testing.T) {
 		{
 			name: "empty blocks",
 			extensions: sdkmanifest.KindCapabilities{
-				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{},
+				Provisioning: &sdkmanifest.Provisioning{},
 			},
 		},
 		{
 			name: "provisioning disabled",
 			extensions: sdkmanifest.KindCapabilities{
-				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{Enabled: new(false)},
+				Provisioning: &sdkmanifest.Provisioning{Enabled: new(false)},
 			},
 		},
 		{
 			name: "provisioning enabled",
 			extensions: sdkmanifest.KindCapabilities{
-				Provisioning: &sdkmanifest.ManifestVersionKindProvisioning{Enabled: new(true)},
+				Provisioning: &sdkmanifest.Provisioning{Enabled: new(true)},
 			},
 		},
 	} {
@@ -346,16 +346,16 @@ func TestEmbedConversion(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		reembedVersion int
-		embed          *sdkmanifest.ManifestVersionKindEmbed
+		embed          *sdkmanifest.Embed
 		wantJSON       string
-		wantRoundTrip  *sdkmanifest.ManifestVersionKindEmbed
+		wantRoundTrip  *sdkmanifest.Embed
 	}{
 		{name: "custom builder omits embedding declarations"},
 		{
 			name:           "initial re-embedding version",
 			reembedVersion: 1,
-			embed: &sdkmanifest.ManifestVersionKindEmbed{
-				Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+			embed: &sdkmanifest.Embed{
+				Fields: []sdkmanifest.EmbedField{
 					{Name: "title", Path: "spec.title"},
 				},
 			},
@@ -364,8 +364,8 @@ func TestEmbedConversion(t *testing.T) {
 		{
 			name:           "increased re-embedding version with multiple fields",
 			reembedVersion: 3,
-			embed: &sdkmanifest.ManifestVersionKindEmbed{
-				Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+			embed: &sdkmanifest.Embed{
+				Fields: []sdkmanifest.EmbedField{
 					{Name: "title", Path: "spec.title"},
 					{Name: "tags", Path: "spec.tags"},
 				},
@@ -375,18 +375,18 @@ func TestEmbedConversion(t *testing.T) {
 		{
 			name:           "empty fields",
 			reembedVersion: 1,
-			embed: &sdkmanifest.ManifestVersionKindEmbed{
-				Fields: []sdkmanifest.ManifestVersionKindEmbedField{},
+			embed: &sdkmanifest.Embed{
+				Fields: []sdkmanifest.EmbedField{},
 			},
 			wantJSON: `{"fields":[]}`,
 		},
 		{
 			name:           "zero-value embedding declaration",
 			reembedVersion: 1,
-			embed:          &sdkmanifest.ManifestVersionKindEmbed{},
+			embed:          &sdkmanifest.Embed{},
 			wantJSON:       `{"fields":[]}`,
-			wantRoundTrip: &sdkmanifest.ManifestVersionKindEmbed{
-				Fields: []sdkmanifest.ManifestVersionKindEmbedField{},
+			wantRoundTrip: &sdkmanifest.Embed{
+				Fields: []sdkmanifest.EmbedField{},
 			},
 		},
 		{
@@ -395,7 +395,7 @@ func TestEmbedConversion(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Embed: tc.embed, SearchFields: []sdkmanifest.ManifestVersionKindSearchField{{
+			md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Embed: tc.embed, SearchFields: []sdkmanifest.SearchField{{
 				Name:         "category",
 				Path:         "spec.category",
 				Type:         "string",
@@ -409,7 +409,7 @@ func TestEmbedConversion(t *testing.T) {
 			}
 			if tc.reembedVersion != 0 {
 				foo := md.Kinds["Foo"]
-				foo.Capabilities.Embed = &sdkmanifest.ManifestResourceEmbed{ReembedVersion: tc.reembedVersion}
+				foo.Capabilities.Embed = &sdkmanifest.ResourceEmbed{ReembedVersion: tc.reembedVersion}
 				md.Kinds["Foo"] = foo
 			}
 
@@ -453,11 +453,11 @@ func TestEmbedConversion(t *testing.T) {
 }
 
 func TestEmbedConversion_SharedReembedVersion(t *testing.T) {
-	md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Embed: &sdkmanifest.ManifestVersionKindEmbed{Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+	md := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Foo": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Embed: &sdkmanifest.Embed{Fields: []sdkmanifest.EmbedField{
 		{Name: "title", Path: "spec.title"},
-	}}}, "v2": {Embed: &sdkmanifest.ManifestVersionKindEmbed{Fields: []sdkmanifest.ManifestVersionKindEmbedField{
+	}}}, "v2": {Embed: &sdkmanifest.Embed{Fields: []sdkmanifest.EmbedField{
 		{Name: "title", Path: "spec.details.title"},
-	}}}}, Resource: "foos", Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 3}}}, "Child": {Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ManifestResourceEmbed{ReembedVersion: 7}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "children", Resource: "children"}},
+	}}}}, Resource: "foos", Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 3}}}, "Child": {Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 7}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "children", Resource: "children"}},
 		AppName: "testapp",
 		Group:   "testapp.grafana.app",
 		Versions: []sdkmanifest.VersionDefinition{
@@ -508,7 +508,7 @@ func TestListKeysConversion(t *testing.T) {
 			}}}
 			if tc.value != nil {
 				foo := data.Kinds["Foo"]
-				foo.Capabilities.Storage = &sdkmanifest.ManifestVersionKindStorage{ListKeys: tc.value}
+				foo.Capabilities.Storage = &sdkmanifest.Storage{ListKeys: tc.value}
 				data.Kinds["Foo"] = foo
 			}
 			spec, err := SpecFromManifestData(data)
@@ -553,17 +553,17 @@ func TestFixedNamesConversion(t *testing.T) {
 func TestNamingStrategyConversion(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
-		strategy *sdkmanifest.ManifestKindNamingStrategy
+		strategy *sdkmanifest.NamingStrategy
 	}{
 		{name: "omitted"},
-		{name: "mode only", strategy: &sdkmanifest.ManifestKindNamingStrategy{Mode: sdkmanifest.NamingStrategyModeOwner}},
-		{name: "owners only", strategy: &sdkmanifest.ManifestKindNamingStrategy{
+		{name: "mode only", strategy: &sdkmanifest.NamingStrategy{Mode: sdkmanifest.NamingStrategyModeOwner}},
+		{name: "owners only", strategy: &sdkmanifest.NamingStrategy{
 			Mode:  sdkmanifest.NamingStrategyModeOwner,
-			Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{Owners: []resource.Owner{resource.UserResourceOwner}},
+			Owner: &sdkmanifest.OwnerNamingStrategy{Owners: []resource.Owner{resource.UserResourceOwner}},
 		}},
-		{name: "everything", strategy: &sdkmanifest.ManifestKindNamingStrategy{
+		{name: "everything", strategy: &sdkmanifest.NamingStrategy{
 			Mode: sdkmanifest.NamingStrategyModeOwner,
-			Owner: &sdkmanifest.ManifestKindNamingStrategyOwner{
+			Owner: &sdkmanifest.OwnerNamingStrategy{
 				Owners:        []resource.Owner{resource.NamespaceResourceOwner, resource.UserResourceOwner, resource.TeamResourceOwner},
 				AllowOrgAdmin: true,
 			},
@@ -644,7 +644,7 @@ func TestHealthDetailsConversion(t *testing.T) {
 		"Features":           map[string]any{"type": "object", "properties": map[string]any{"enabled": map[string]any{"type": "boolean"}}},
 	}, "HealthCheckDetails")
 	require.NoError(t, err)
-	data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.ManifestVersionKindHealth{Endpoint: new(true), Details: details}}}}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
+	data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.Health{Endpoint: new(true), Details: details}}}}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
 	converted, err := SpecFromManifestData(data)
 	require.NoError(t, err)
 	encoded, err := json.Marshal(converted)
@@ -659,7 +659,7 @@ func TestHealthDetailsConversion(t *testing.T) {
 
 func TestQueryEndpointConversion(t *testing.T) {
 	for _, endpoint := range []*bool{nil, new(true), new(false)} {
-		data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"DataSource": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.ManifestVersionKindHealth{}, Query: &sdkmanifest.ManifestVersionKindQuery{Endpoint: endpoint}}}, Resource: "datasources"}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
+		data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"DataSource": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.Health{}, Query: &sdkmanifest.Query{Endpoint: endpoint}}}, Resource: "datasources"}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
 		converted, err := SpecFromManifestData(data)
 		require.NoError(t, err)
 		restored, err := converted.ToManifestData()

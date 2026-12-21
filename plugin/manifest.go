@@ -10,7 +10,6 @@ import (
 
 	"k8s.io/kube-openapi/pkg/spec3"
 
-	groupv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/groupdefinition/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 
 	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/pluginmanifest/v1alpha1"
@@ -76,15 +75,14 @@ func ReadPluginManifest(r io.Reader, options ...ManifestLoadOption) (sdkmanifest
 	return manifest, nil
 }
 
-// Use the group codec for inline APIs. Partial loading needs the raw paths
-// before decoding, while writing uses the GroupDefinition spec directly.
-type manifestSpecV1Alpha1[T any] struct {
+// Keep groups untyped until partial loading has inspected the route declarations.
+type rawManifestSpec struct {
 	pluginv1alpha1.Spec
-	APIs []T `json:"apis"`
+	APIs []map[string]any `json:"apis"`
 }
 
 func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkmanifest.PluginManifest, error) {
-	var spec manifestSpecV1Alpha1[map[string]any]
+	var spec rawManifestSpec
 	err := json.Unmarshal(raw, &spec, manifestutil.JSONNumbers, json.RejectUnknownMembers(true))
 	if err != nil {
 		return sdkmanifest.PluginManifest{}, fmt.Errorf("read PluginManifest spec: %w", err)
@@ -191,7 +189,7 @@ func readGroupDefinition(group map[string]any, options manifestLoadOptions) (sdk
 	if err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}
-	var spec groupv1alpha1.Spec
+	var spec pluginv1alpha1.GroupDefinition
 	if err := json.Unmarshal(data, &spec, manifestutil.JSONNumbers); err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}
