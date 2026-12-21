@@ -189,7 +189,6 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 		PreferredVersion: m.Properties().PreferredVersion,
 	}
 
-	rules := m.Properties().Conversions
 	manifest.Kinds = map[string]sdkapp.KindDefinition{}
 	if m.Properties().Embed != nil {
 		manifest.Embed = make(map[string]sdkapp.ManifestResourceEmbed, len(m.Properties().Embed))
@@ -285,24 +284,20 @@ func buildManifestData(m codegen.GroupDefinition, includeSchemas bool) (*sdkapp.
 	}
 	slices.SortFunc(manifest.Versions, func(a, b sdkapp.ManifestVersion) int { return strings.Compare(a.Name, b.Name) })
 
-	for name, h := range m.Properties().Hooks {
+	hooks := m.Properties().Hooks
+	for _, name := range slices.Sorted(maps.Keys(hooks)) {
 		d, ok := manifest.Kinds[name]
 		if !ok {
 			return nil, fmt.Errorf("unknown hook kind %s/%s", manifest.Group, name)
 		}
-		if d.Hooks.Mutation != nil || len(d.Hooks.Validation) > 0 {
-			return nil, fmt.Errorf("%s: use either kind admission operations or plugin.hooks", name)
+		h := hooks[name]
+		if h.Mutation != nil || len(h.Validation) > 0 {
+			if d.Hooks.Mutation != nil || len(d.Hooks.Validation) > 0 {
+				return nil, fmt.Errorf("%s: use either kind admission operations or group-level kind hooks", name)
+			}
+			d.Hooks.Mutation, d.Hooks.Validation = h.Mutation, h.Validation
 		}
-		d.Hooks = h
-		manifest.Kinds[name] = d
-	}
-	for _, name := range slices.Sorted(maps.Keys(rules)) {
-		conversions := rules[name]
-		d, ok := manifest.Kinds[name]
-		if !ok {
-			return nil, fmt.Errorf("unknown source kind %s/%s", manifest.Group, name)
-		}
-		d.Hooks.Conversions = conversions
+		d.Hooks.Conversions = h.Conversions
 		manifest.Kinds[name] = d
 	}
 	if _, err := admission.New(manifest, nil); err != nil {

@@ -74,11 +74,6 @@ func (p *Parser) PluginTypesParser() codegen.Parser[codegen.GroupDefinition] {
 						return nil, fmt.Errorf("%s/%s: %w", props.FullGroup, name, err)
 					}
 				}
-				for name, rules := range props.Conversions {
-					if err := errors.Join(manifestcheck.Scripts(app.KindHooks{Conversions: rules})...); err != nil {
-						return nil, fmt.Errorf("%s/%s: %w", props.FullGroup, name, err)
-					}
-				}
 			}
 			groups = append(groups, apis...)
 		}
@@ -100,6 +95,9 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 	apiMap := document.LookupPath(cue.MakePath(cue.Str("apis")))
 	if apiMap.Kind() != cue.StructKind {
 		return cue.Value{}, nil, fmt.Errorf("%q must be a PluginManifest root with an apis map keyed by API group", selector)
+	}
+	if document.LookupPath(cue.MakePath(cue.Str("conversions"))).Exists() {
+		return cue.Value{}, nil, fmt.Errorf("move plugin.conversions to plugin.apis.<group>.kinds.<Kind>.hooks.conversions")
 	}
 	document = document.Unify(p.pluginManifestDef)
 	if err := document.Err(); err != nil {
@@ -132,7 +130,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 		if !expanded {
 			versions = value
 		}
-		concrete, rewrites, err := splitVersionRewrites(versions)
+		concrete, rewrites, err := splitVersionRewrites(versions, expanded)
 		if err != nil {
 			return cue.Value{}, nil, fmt.Errorf("plugin manifest %q API %q: %w", selector, group, err)
 		}
@@ -142,7 +140,11 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 				return cue.Value{}, nil, err
 			}
 		} else {
+			kinds := value.LookupPath(cue.MakePath(cue.Str("kinds")))
 			value = value.Context().CompileString("{}").FillPath(cue.MakePath(cue.Str("versions")), concrete)
+			if kinds.Exists() {
+				value = value.FillPath(cue.MakePath(cue.Str("kinds")), kinds)
+			}
 		}
 		if !value.LookupPath(cue.MakePath(cue.Str("appName"))).Exists() {
 			name := strings.TrimSuffix(group, ".ext.grafana.app")
@@ -168,12 +170,6 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []codegen.Grou
 		if counts[api.Properties().Group] > 1 {
 			api.(*codegen.SimpleManifest).Group = api.Properties().FullGroup
 		}
-	}
-	if err := attachHooks(document, apis); err != nil {
-		return cue.Value{}, nil, fmt.Errorf("plugin manifest %q hooks: %w", selector, err)
-	}
-	if err := attachConversions(document, apis); err != nil {
-		return cue.Value{}, nil, fmt.Errorf("plugin manifest %q conversions: %w", selector, err)
 	}
 	return document, apis, nil
 }
@@ -238,8 +234,8 @@ func pluginSpecJSON(value cue.Value, apis, access, roles jsontext.Value) (jsonte
 		name := fields.Selector().Unquoted()
 		var raw jsontext.Value
 		switch name {
-		case "config", "conversions", "hooks":
-			// Settings generate Go config. Conversion rules live on the groups.
+		case "config":
+			// Settings generate Go config.
 			continue
 		case "apis":
 			raw = apis

@@ -102,6 +102,9 @@ func (p *Parser) parseAPI(val cue.Value) (codegen.GroupDefinition, error) {
 	if err := val.Decode(&manifest); err != nil {
 		return nil, err
 	}
+	if err := attachHooks(val.LookupPath(cue.MakePath(cue.Str("kinds"))), manifest); err != nil {
+		return nil, err
+	}
 	for _, version := range manifest.AllVersions {
 		for i := range version.AllKinds {
 			kind := version.AllKinds[i]
@@ -174,7 +177,7 @@ func validateCUEFields(api cue.Value) error {
 				return err
 			}
 			if old := kind.LookupPath(cue.MakePath(cue.Str("conversion"))); old.Exists() {
-				return fmt.Errorf("%s: remove conversion and declare plugin.conversions for plugin callbacks", old.Path())
+				return fmt.Errorf("%s: remove conversion and declare kinds.<Kind>.hooks.conversions for plugin callbacks", old.Path())
 			}
 			webhook := kind.LookupPath(cue.MakePath(cue.Str("conversionWebhookProps")))
 			if webhook.Exists() {

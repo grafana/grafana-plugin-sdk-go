@@ -11,7 +11,7 @@ settingsAPI: versions: v0alpha1: kinds: [{
 
 testPlugin: {
 	id: "test-app"
-	conversions: "testapp.ext.grafana.app": TestKind: default: engine: "plugin"
+	apis: "testapp.ext.grafana.app": kinds: TestKind: hooks: conversions: default: engine: "plugin"
 	server: true
 	apis: {
 		"test-app": settingsAPI & {appName: "test-settings"}
@@ -21,7 +21,7 @@ testPlugin: {
 
 customPlugin: {
 	id: "custom-app"
-	conversions: "customapp.ext.grafana.app": CustomKind: default: engine: "plugin"
+	apis: "customapp.ext.grafana.app": kinds: CustomKind: hooks: conversions: default: engine: "plugin"
 	server: true
 	apis: {
 		"custom-app": settingsAPI & {appName: "custom-settings"}

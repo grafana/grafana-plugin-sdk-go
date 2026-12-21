@@ -14,7 +14,7 @@ plugin: {
 	// declare each API group+version
 	apis: {
 		// app/instance
-		"testapp-app": {
+		"testapp-app": versions: {
 			v1: {
 				preferred: true
 				kinds: [settingsv1, widgetv1]

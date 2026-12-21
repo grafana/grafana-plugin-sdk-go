@@ -27,7 +27,7 @@ plugin: {
 			secure: [{key: "certificate"}]
 		}]
 	}
-	conversions: "example-app": Connection: {
+	apis: "example-app": kinds: Connection: hooks: conversions: {
 		source: v1alpha1: target: v1beta1: {
 			engine: "risor"
 			script: """

@@ -21,7 +21,7 @@ var conversionPlugin = `plugin: {
   }
   ` + settingsAPICue("sample-app") + `
  }
- conversions: "one.ext.grafana.app": Widget: source: v1: target: v2: {
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: v1: target: v2: {
   description: "Rename title"
   engine: "risor"
   script: """
@@ -29,7 +29,7 @@ var conversionPlugin = `plugin: {
    {...object, spec: {...rest, displayName: title}}
    """
  }
- conversions: "one.ext.grafana.app": Widget: source: v2: target: v1: {
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: v2: target: v1: {
   engine: "risor"
   script: """
    const {displayName, ...rest} = object.spec;
@@ -61,8 +61,8 @@ func TestPluginConversions(t *testing.T) {
 }
 
 func TestGenerationRequiresConversionPaths(t *testing.T) {
-	withoutRules, _, _ := strings.Cut(conversionPlugin, " conversions:")
-	forwardOnly, _, _ := strings.Cut(conversionPlugin, ` conversions: "one.ext.grafana.app": Widget: source: v2:`)
+	withoutRules, _, _ := strings.Cut(conversionPlugin, ` apis: "one.ext.grafana.app": kinds:`)
+	forwardOnly, _, _ := strings.Cut(conversionPlugin, ` apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: v2:`)
 	for _, tc := range []struct{ name, source, missing string }{
 		{"no rules", withoutRules + "}", "Widget v1 to v2, Widget v2 to v1"},
 		{"missing reverse", forwardOnly + "}", "Widget v2 to v1"},
@@ -83,13 +83,13 @@ func TestGenerationRequiresConversionPaths(t *testing.T) {
 
 func TestInvalidPluginConversions(t *testing.T) {
 	for _, tc := range []struct{ name, old, newValue, want string }{
-		{"group", `conversions: "one.ext.grafana.app"`, `conversions: "other.ext.grafana.app"`, "unknown source"},
-		{"kind", "Widget: source: v1: target", "Missing: source: v1: target", "unknown source"},
-		{"alias source", "Widget: source: v1: target", "Widget: source: v3: target", "unknown source"},
+		{"old path", `apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions:`, `conversions: "one.ext.grafana.app": Widget:`, "move plugin.conversions"},
+		{"kind", "Widget: hooks: conversions: source: v1: target", "Missing: hooks: conversions: source: v1: target", "unknown hook kind"},
+		{"alias source", "source: v1: target", "source: v3: target", "unknown source"},
 		{"alias target", "target: v2:", "target: v3:", "concrete target"},
 		{"unknown target", "target: v2:", "target: v9:", "concrete target"},
 		{"self", "target: v2:", "target: v1:", "invalid conversion"},
-		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "plugin.conversions"},
+		{"old flag", `kind: "Widget"`, `kind: "Widget", conversion: true`, "hooks.conversions"},
 		{"noop with script", `"risor"`, `"noop"`, "forbids script"},
 		{"plugin with script", `"risor"`, `"plugin"`, "script"},
 		{"engine", `"risor"`, `"other"`, "unsupported engine"},
@@ -106,8 +106,8 @@ func TestInvalidPluginConversions(t *testing.T) {
 }
 
 func TestPluginConversionDefault(t *testing.T) {
-	source := strings.Split(conversionPlugin, " conversions:")[0] + `
- conversions: "one.ext.grafana.app": Widget: {
+	source := strings.Split(conversionPlugin, ` apis: "one.ext.grafana.app": kinds:`)[0] + `
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: {
   default: {engine: "plugin", description: "Other versions"}
   source: v1: target: v2: engine: "plugin"
  }
@@ -143,8 +143,8 @@ func TestSharedKindProperties(t *testing.T) {
 }
 
 func TestEmptyConversionVersionsAreNotADefault(t *testing.T) {
-	source := strings.Replace(strings.Split(conversionPlugin, " conversions:")[0], "server: false", "server: true", 1) + `
- conversions: "one.ext.grafana.app": Widget: source: "": target: "": engine: "plugin"
+	source := strings.Replace(strings.Split(conversionPlugin, ` apis: "one.ext.grafana.app": kinds:`)[0], "server: false", "server: true", 1) + `
+ apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: source: "": target: "": engine: "plugin"
 }`
 	_, err := pluginParser(t, source).PluginManifestParser().Parse()
 	require.ErrorContains(t, err, "empty version")

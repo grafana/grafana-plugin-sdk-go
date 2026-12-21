@@ -7,7 +7,7 @@ import (
 )
 
 // splitVersionRewrites keeps aliases out of the kind and client generators.
-func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, error) {
+func splitVersionRewrites(versions cue.Value, expanded bool) (cue.Value, map[string]string, error) {
 	fields, err := versions.Fields()
 	if err != nil {
 		return cue.Value{}, nil, err
@@ -17,6 +17,9 @@ func splitVersionRewrites(versions cue.Value) (cue.Value, map[string]string, err
 	names := make(map[string]bool)
 	for fields.Next() {
 		name := fields.Selector().Unquoted()
+		if !expanded && name == "kinds" {
+			continue // Shared kind definitions sit alongside the shorthand versions.
+		}
 		names[name] = true
 		version := fields.Value()
 		rewrite := version.LookupPath(cue.MakePath(cue.Str("rewrite")))

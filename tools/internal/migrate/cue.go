@@ -74,7 +74,7 @@ func conversionChange(parents []string, value *ast.BasicLit, line int) (cueChang
 	}
 	note := "Remove the kind's conversion flag. Multi-version kinds require conversion paths in both directions."
 	if value.Value == "true" {
-		note += " Declare `plugin: conversions: \"my-app\": Widget: default: engine: \"plugin\"` once for the kind."
+		note += " Declare `plugin: apis: \"my-app\": kinds: Widget: hooks: conversions: default: engine: \"plugin\"` once for the kind."
 	}
 	return cueChange{line: line, name: "Kind `conversion`", note: note}, true
 }

@@ -196,7 +196,7 @@ clients until that work is ported.
 
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a
-list of validation rules in `plugin.hooks`, or use `app.AdmissionHook` on
+list of validation rules in `plugin.apis.<group>.kinds.<Kind>.hooks`, or use `app.AdmissionHook` on
 `app.KindDefinition.Hooks`. Prefer Risor for local validation and mutation. Use `engine: "plugin"` for a backend callback.
 
 A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
@@ -457,7 +457,7 @@ Role route lists are also unsupported. Declare the route's `authz` requirement a
 matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
 
 Remove the kind-level `conversion` flag. For `true`, declare
-`plugin: conversions: "my-app": Widget: default: engine: "plugin"` once for
+`plugin: apis: "my-app": kinds: Widget: hooks: conversions: default: engine: "plugin"` once for
 the group and kind. Register the handler on `RunOpts.Handlers.Conversion`.
 A [Risor rule](../specs/router-conversions.md) can handle an individual
 version pair locally. Generation requires a path in both directions between

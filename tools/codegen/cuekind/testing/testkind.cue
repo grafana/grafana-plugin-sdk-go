@@ -5,7 +5,6 @@ import "time"
 testManifest: {
 	appName: "test-app"
 	embed: testkinds: reembedVersion: 1
-	kinds: [testKind, testKind2]
 	versions: {
 		"v1": testManifestV1
 		"v2": testManifestV2

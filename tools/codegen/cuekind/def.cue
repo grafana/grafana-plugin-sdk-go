@@ -613,7 +613,30 @@ Version: S={
 	}
 }
 
+#ConversionRules: {
+	default?: close({
+		engine:       string
+		description?: string
+	})
+	source?: [string]: close({
+		target: struct.MinFields(1) & {
+			[string]: close({
+				description?: string
+				engine:       string
+				script?:      string & !=""
+			})
+		}
+	})
+}
+
+#KindHooks: {
+	mutation?: #AdmissionHook
+	validation?: [...#AdmissionHook]
+	conversions?: #ConversionRules
+}
+
 Manifest: S={
+	kinds?: [string]: close({hooks: #KindHooks})
 	appName: =~"^([a-z][a-z0-9-]*[a-z0-9])$"
 	// embed configures declarative embeddings by resource name (the lowercase plural) within this app's group.
 	// Each resource has one re-embedding version shared by all of its API versions.
@@ -653,18 +676,7 @@ Manifest: S={
 	// fullGroup is used as the API group name in the GVK.
 	// It is computed from information in the plugin trait, using plugin.id unless groupName is specified.
 	// The length of the computed group + the length of the name (plus 1) cannot exceed 63 characters.
-	// This length restriction is checked via _computedGroupKind
 	fullGroup: _computedGroups[0] & =~"^([a-z][a-z0-9-.]{0,61}[a-z0-9])$"
-
-	_computedGroupKinds: [
-		for x in S.kinds {
-			let computed = S.machineName+"."+group & =~"^([a-z][a-z0-9-.]{0,63}[a-z0-9])$"
-			if computed =~ "^([a-z][a-z0-9-.]{0,63}[a-z0-9])$" {
-				computed
-			}
-		},
-	]
-
 }
 
 // PluginManifest is the authoring model. The generator adds the versioned wire
@@ -678,26 +690,6 @@ PluginManifest: close({
 	// Process settings are compiled into Go at build time.
 	config?: {[string]: _}
 	apis: {[string]: _}
-	hooks?: [string]: [string]: close({
-		mutation?: #AdmissionHook
-		validation?: [...#AdmissionHook]
-	})
-	// Group and kind select the default and the direct version pairs.
-	conversions?: [string]: [string]: close({
-		default?: close({
-			engine:       string
-			description?: string
-		})
-		source?: [string]: close({
-			target: struct.MinFields(1) & {
-				[string]: close({
-					description?: string
-					engine:       string
-					script?:      string & !=""
-				})
-			}
-		})
-	})
 	runnable?: [...close({
 		target:       string
 		description?: string

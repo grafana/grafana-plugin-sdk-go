@@ -12,7 +12,7 @@ pairs to the backend. For example, rename a Widget field locally for one
 direction and use the backend for the reverse direction.
 
 ```cue
-plugin: conversions: "one.ext.grafana.app": Widget: {
+plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: {
     default: engine: "plugin"
     source: v1: target: v2: {
         description: "Rename title"
@@ -32,7 +32,7 @@ and versions that omit the kind do not participate. For a direction that
 only changes the version, use `noop` without a script.
 
 ```cue
-plugin: conversions: "one.ext.grafana.app": Widget: {
+plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: conversions: {
     source: v1: target: v2: engine: "noop"
     source: v2: target: v1: engine: "noop"
 }
