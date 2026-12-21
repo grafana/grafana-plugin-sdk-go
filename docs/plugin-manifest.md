@@ -360,16 +360,17 @@ package kinds
 config: {
     codegen: {
         goGenPath: "pkg/apis"
-        tsEnabled: false
+        rtkGenPath: "src/generated"
     }
     definitions: pluginManifestPath: "src/plugin.api.json"
 }
 ```
 
 The generator adds the `app.grafana.app/v1alpha1` PluginManifest envelope.
-Configuration is omitted from JSON. `config.codegen.goEnabled` and
-`config.codegen.tsEnabled` default to true and control generation for the whole
-plugin; kind-specific settings can further restrict generation.
+Configuration is omitted from JSON. Go generation defaults to enabled.
+Set `config.codegen.tsEnabled: true` to generate TypeScript resource types.
+Set `config.codegen.rtkGenPath` to [export OpenAPI and generate RTK Query
+clients](openapi.md#generate-rtk-query-clients) independently.
 
 Each API group requires a `versions` map. Put shared properties in the
 group's optional `kinds` map, keyed by the kind name. These include

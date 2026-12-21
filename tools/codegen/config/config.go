@@ -35,6 +35,7 @@ type CodegenConfig struct {
 	GoModGenPath                   string
 	GoGenPath                      string
 	TsGenPath                      string
+	RTKGenPath                     string `json:"rtkGenPath"`
 	EnableK8sPostProcessing        bool
 	EnableOperatorStatusGeneration bool
 }

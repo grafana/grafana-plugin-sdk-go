@@ -100,12 +100,24 @@ to watch chunks arrive, `admission/default` to see the mutation as a diff, and
 
 ## Generate OpenAPI and RTK clients
 
-From the repository root, after generating the kinds:
+The `rtkGenPath` in [config.cue](kinds/config.cue) enables RTK clients for
+all four served group/version pairs. From the repository root, install the
+pinned generator once and run the usual generation target.
+
+```sh
+npm ci --prefix testapp
+mage kinds
+```
+
+Each `testapp/src/generated/<group>/<version>/` directory contains the
+served `openapi.json`, `baseAPI.gen.ts` and `endpoints.gen.ts`.
+
+To use a custom base API after generating the kinds, run the two steps separately.
 
 ```sh
 go -C tools run ./cmd/grafana-plugin-sdk write-openapi \
   ../testapp/pkg/plugin.api.json --group testapp-app -o ../testapp/openapi/generated
-npx @rtk-query/codegen-openapi testapp/openapi/rtk-config.json
+(cd testapp && npx @rtk-query/codegen-openapi openapi/rtk-config.json)
 ```
 
 The first command writes the full served document for each API version without

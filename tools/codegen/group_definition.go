@@ -21,7 +21,8 @@ type GroupDefinition interface {
 }
 
 type GroupDefinitionProperties struct {
-	Hooks map[string]sdkmanifest.KindHooks `json:"-"`
+	PluginID string                           `json:"-"`
+	Hooks    map[string]sdkmanifest.KindHooks `json:"-"`
 	// VersionRewrites are manifest-only aliases; no code is generated for them.
 	VersionRewrites  map[string]string                       `json:"-"`
 	Capabilities     map[string]sdkmanifest.KindCapabilities `json:"-"`
@@ -99,10 +100,17 @@ func (m *SimpleManifest) Versions() []Version {
 	return versions
 }
 
+// VersionCodegenProperties configures one group/version client and resource defaults.
+type VersionCodegenProperties struct {
+	RTK *bool                   `json:"rtk,omitempty"`
+	TS  KindCodegenTSProperties `json:"ts"`
+	Go  KindCodegenGoProperties `json:"go"`
+}
+
 type VersionProperties struct {
-	Name    string                `json:"name"`
-	Served  bool                  `json:"served"`
-	Codegen KindCodegenProperties `json:"codegen"`
+	Name    string                   `json:"name"`
+	Served  bool                     `json:"served"`
+	Codegen VersionCodegenProperties `json:"codegen"`
 
 	// ImportOpenAPIFile is an optional OpenAPI document path relative to the CUE source directory.
 	ImportOpenAPIFile string `json:"importOpenAPIFile,omitempty"`

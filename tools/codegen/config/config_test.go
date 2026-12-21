@@ -47,6 +47,8 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	assert.True(t, cfg.Codegen.GoEnabled)
 	assert.Equal(t, "pkg/apis/", cfg.Codegen.GoGenPath)
 	assert.Equal(t, "plugin/src/generated/", cfg.Codegen.TsGenPath)
+	assert.False(t, cfg.Codegen.TsEnabled)
+	assert.Empty(t, cfg.Codegen.RTKGenPath)
 	assert.False(t, cfg.Codegen.EnableK8sPostProcessing)
 	assert.True(t, cfg.Codegen.EnableOperatorStatusGeneration)
 
@@ -78,6 +80,7 @@ func TestPluginConfig(t *testing.T) {
 	require.Equal(t, []string{"plugin"}, cfg.ManifestSelectors)
 	require.Equal(t, "testapp/pkg/apis", cfg.Codegen.GoGenPath)
 	require.False(t, cfg.Codegen.TsEnabled)
+	require.Equal(t, "testapp/src/generated", cfg.Codegen.RTKGenPath)
 	require.True(t, cfg.Codegen.GoEnabled)
 	require.Equal(t, "testapp/pkg/plugin.api.json", cfg.Definitions.PluginManifestPath)
 	require.Equal(t, "group", cfg.Kinds.Grouping)

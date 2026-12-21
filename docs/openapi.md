@@ -154,7 +154,48 @@ these endpoints through HealthService, including health on ordinary kinds.
 
 ## Generate RTK Query clients
 
-Use the output as `schemaFile` for
+Set `rtkGenPath` to generate a client for every served group/version pair.
+Rewrite aliases share the target version's client.
+
+```cue
+config: codegen: rtkGenPath: "src/generated"
+```
+
+Install `@rtk-query/codegen-openapi@2` as a dev dependency in the frontend
+project. Run `grafana-plugin-sdk generate` with Node.js on the path. The CLI
+looks for the generator from the output directory and the working directory.
+
+Omit `rtkGenPath` to leave clients disabled by default. A version can override
+either default with `codegen.rtk`. For example, to exclude one version:
+
+```cue
+plugin: apis: "testapp-app": versions: v1alpha1: codegen: rtk: false
+```
+
+If you enable a single version without `rtkGenPath`, the client root defaults
+to `<tsGenPath>/rtk`. TypeScript resource generation has its own switch,
+`tsEnabled`, which defaults to false.
+
+Each client directory, such as `src/generated/testapp-app/v1/`, contains three files.
+
+- `openapi.json` contains the served paths and schemas from the same renderer as
+  `write-openapi`. It retains namespace parameters and absolute paths.
+- `baseAPI.gen.ts` uses Grafana's `createBaseQuery` and supplies the current
+  namespace for namespaced requests. Cluster requests use the group/version root.
+- `endpoints.gen.ts` exports `generatedAPI` and React query, lazy query and
+  mutation hooks. The generator shortens schema names such as
+  `testapp-app.v1.Widget` to `Widget` and qualifies conflicting names.
+  Like Grafana's default generator it excludes per-resource
+  search, hybrid search and trash endpoints.
+
+The client imports `@grafana/api-clients` and `@reduxjs/toolkit/query/react`.
+Register `generatedAPI.reducer` at `generatedAPI.reducerPath` and append
+`generatedAPI.middleware` to the Redux store middleware for each client.
+See the [test app configuration](../testapp/kinds/config.cue) for a build that generates Go and RTK together.
+
+### Use a custom base API
+
+For a plugin with an existing RTK slice, use the output of `write-openapi` as `schemaFile` for
 [`@rtk-query/codegen-openapi`](https://redux-toolkit.js.org/rtk-query/usage/code-generation).
 An example configuration:
 

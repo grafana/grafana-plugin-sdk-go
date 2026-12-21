@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "devDependencies": {
+    "@rtk-query/codegen-openapi": "2.0.0"
+  }
+}

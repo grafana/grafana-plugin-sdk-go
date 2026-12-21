@@ -470,6 +470,8 @@ func TestStrictPluginAPIFields(t *testing.T) {
 		`conversions:[{engine:"plugin"}]`,
 		`unknown:true`,
 		`versions: v1: {typo:true}`,
+		`versions: v1: codegen: ts: rtk: true`,
+		`kinds: Widget: versions: v1: {schema:spec:{}, codegen:rtk:true}`,
 		`versions: next: {}`,
 		`kinds: Widget: versions:v1:{schema:spec:{},hooks:{}}`,
 		`kinds: Widget: versions:v1:{schema:spec:{},mutation:{}}`,
@@ -483,6 +485,24 @@ plugin: apis: "sample.ext.grafana.app": {`+field+`}`)
 			require.Error(t, err)
 		})
 	}
+}
+
+func TestRTKPerGroupVersion(t *testing.T) {
+	decl := samplePlugin + `
+plugin: apis: "sample.ext.grafana.app": versions: {v1: {}, v2: {}}`
+	p := pluginParser(t, decl+`
+plugin: apis: "sample.ext.grafana.app": versions: v1: codegen: rtk: true`)
+	apis, err := p.PluginManifestParser().Parse()
+	require.NoError(t, err)
+	require.Nil(t, apis[0].Versions()[0].Properties().Codegen.RTK)
+	require.Equal(t, new(true), apis[1].Versions()[0].Properties().Codegen.RTK)
+	require.Nil(t, apis[1].Versions()[1].Properties().Codegen.RTK)
+
+	plain, err := pluginParser(t, decl).PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	configured, err := p.PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	require.Equal(t, plain, configured)
 }
 
 func TestPreferredVersion(t *testing.T) {
