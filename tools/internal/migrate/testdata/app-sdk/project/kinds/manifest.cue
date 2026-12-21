@@ -30,6 +30,8 @@ widgetv1: {
 	scope: "Cluster"
 	userReadable: true
 	search: trash: false
+	validation: operations: ["create", "update"]
+	mutation: operations: ["*"]
 	embed: fields: [{name: "name", path: "spec.name"}]
 	schema: {
 		spec: {

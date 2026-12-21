@@ -198,7 +198,13 @@ clients until that work is ported.
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a
 list of validation rules in `plugin.apis.<group>.kinds.<Kind>.hooks`, or use `manifest.AdmissionHook` on
-`manifest.KindDefinition.Hooks`. Prefer Risor for local validation and mutation. Use `engine: "plugin"` for a backend callback.
+`manifest.KindDefinition.Hooks`. Prefer Risor for local validation and mutation: Grafana runs the rule
+without calling the plugin. Use `engine: "plugin"` for a backend callback, which is called on each write.
+
+The `plugin.cue` that `migrate` writes turns a kind's app-sdk `validation` and `mutation` into
+plugin hooks for the versions that declared them, with the operations in upper case, so the app's
+Go validators and mutators keep working. Move each check or default that depends only on the
+object to a Risor rule, then delete its Go function.
 
 A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
 and admission functions. app-sdk's `plugin/appadapter` serves them on v3.
@@ -362,6 +368,49 @@ app-sdk CLI, which writes app-sdk imports. Until create-plugin switches, point t
 CLI in `package.json`, as the example apps do:
 `"generate:kinds": "go tool grafana-plugin-sdk generate --source kinds"`.
 
+### Conversions
+
+An app-sdk converter is Go code that the operator's webhook runs. In v3, declare each direction
+as a rule in `plugin.cue`, and Grafana runs it without calling the plugin. Use a
+[Risor](../specs/router-conversions.md) script that ports the converter, or `engine: "noop"` when a
+direction changes only the version. For the todo app's converter, which turns `completed` into a
+`status` and back:
+
+```cue
+plugin: apis: "exampletodoapp.ext.grafana.app": kinds: Todo: hooks: conversions: {
+    source: v1: target: v2: {
+        description: "Replace completed with status"
+        engine:      "risor"
+        script: """
+            const {completed, ...spec} = object.spec;
+            {...object, spec: {...spec, status: if (completed) {"completed"} else {"pending"}}}
+            """
+    }
+    source: v2: target: v1: {
+        description: "Replace status with completed"
+        engine:      "risor"
+        script: """
+            const {status, ...spec} = object.spec;
+            {...object, spec: {...spec, completed: status == "completed"}}
+            """
+    }
+}
+```
+
+Generation requires a path in both directions between all concrete versions of a kind, and names
+the directions that have none. Test the rules with
+[`conversion/conversiontest`](../specs/router-conversions.md#round-trips), then delete the converter.
+
+A plugin callback (`engine: "plugin"`, served by `RunOpts.Handlers.Conversion` with
+`pluginproto.ConversionServiceServer`) is called for every converted object, each item of a list
+included. Keep it for conversions a script cannot express, such as integers wider than
+±(2^53 − 1): `source: v2: target: v1: engine: "plugin"` for one direction, or
+`default: engine: "plugin"` for the directions no rule covers.
+
+`migrate` reports the `conversion` flag, the `Converters` of `simple.AppConfig` and each use of
+`k8s.Converter` with these steps. The `plugin.cue` it writes declares no conversions, so `generate`
+names each direction that needs a rule.
+
 ## Resource clients
 
 `TypedClient`, `NewTypedClient`, `NamespacedClient`, `NewNamespaced`, `UpdateObject`,
@@ -466,13 +515,10 @@ import rejects populated `roleBindings.additional` instead of dropping it.
 Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
 matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
 
-Remove the kind-level `conversion` flag. For `true`, declare
-`plugin: apis: "my-app": kinds: Widget: hooks: conversions: default: engine: "plugin"` once for
-the group and kind. Register the handler on `RunOpts.Handlers.Conversion`.
-A [Risor rule](../specs/router-conversions.md) can handle an individual
-version pair locally. Generation requires a path in both directions between
-all concrete versions of a kind. Use `engine: "noop"` to change only the version. Legacy JSON import promotes a true flag to a plugin
-default. Export requires a plugin default for any kind with conversion rules.
+Remove the kind-level `conversion` flag and declare the kind's conversions in
+`plugin.cue` (see [Conversions](#conversions)). Legacy JSON import promotes a true flag to a plugin
+default, which keeps the app's converter working until rules replace it. Export requires a plugin
+default for any kind with conversion rules.
 
 Legacy AppManifest wire types remain in app-sdk. Use
 `grafana-plugin-sdk manifest --app-manifest old-manifest.json` to import legacy JSON

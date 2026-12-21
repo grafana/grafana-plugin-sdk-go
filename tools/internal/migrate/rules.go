@@ -166,7 +166,8 @@ func newAppSDKSource() *source {
 		noApp       = "Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`."
 		noCodec     = "Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`. `resource.Kind` has only its `Schema`."
 		noStore     = "Use the generated `<Kind>Client` or `resourceclient.Client`."
-		noAdmission = "Serve validators and mutators with `appadapter.NewKindAdmissionAdapter`, a `KindAdmission` per kind with its `ValidateFunc` and `MutateFunc`, " +
+		noAdmission = "Move a check or default that depends only on the object to a Risor rule in the kind's `hooks` " +
+			"(`mutation`, `validation`), which Grafana runs without calling the plugin. Serve the rest with `appadapter.NewKindAdmissionAdapter`, a `KindAdmission` per kind with its `ValidateFunc` and `MutateFunc`, " +
 			"in `RunOpts.Handlers.Admission`; or implement `pluginproto.AdmissionServiceServer` with the generated requests and responses."
 		keepAdmission = "`appadapter.AdmissionRequest` carries it."
 		keepRoute     = "Serve the handler with `appadapter.Route`, or add app-sdk's route maps to an `http.ServeMux` with " +
@@ -176,7 +177,6 @@ func newAppSDKSource() *source {
 		kubeConfig = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
 		buildGen   = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` " +
 			"in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's."
-		noConvert   = "Implement `pluginproto.ConversionServiceServer` and set `RunOpts.Handlers.Conversion`."
 		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
 		manifestLoc = "Load the whole PluginManifest with plugin.LoadPluginManifest or plugin.ReadPluginManifest, or use generated PluginManifest(). API groups are manifest.GroupDefinition values in Manifest.APIs."
@@ -320,8 +320,8 @@ func newAppSDKSource() *source {
 	}
 	symbols = append(symbols, each("metrics", ActionManual, "Register collectors with `metrics.Register` on `prometheus.DefaultRegisterer`.", "#imports",
 		"Provider", "Exporter", "ExporterConfig")...)
-	symbols = append(symbols, each("k8s", ActionManual, noConvert, "#imports", "Converter", "RawKind")...)
-	symbols = append(symbols, each("app", ActionManual, noConvert, "#imports", "ConversionRequest", "RawObject")...)
+	symbols = append(symbols, each("k8s", ActionManual, noteDeclareConversions, "#conversions", "Converter", "RawKind")...)
+	symbols = append(symbols, each("app", ActionManual, noteDeclareConversions, "#conversions", "ConversionRequest", "RawObject")...)
 
 	symbols = append(symbols, each("app", ActionManual, "Declare mutation and validation under plugin.apis.<group>.kinds.<Kind>.hooks in CUE, or use manifest.AdmissionHook on manifest.KindDefinition.Hooks.", "#routes-and-admission",
 		"AdmissionCapabilities", "MutationCapability", "ValidationCapability")...)
