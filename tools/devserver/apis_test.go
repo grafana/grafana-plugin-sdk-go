@@ -263,7 +263,8 @@ func TestAPIsRoutes(t *testing.T) {
 		code, _, _ := f.do(t, http.MethodGet, settingsPath+"/instance/resources/test/a/b", "")
 		require.Equal(t, 201, code)
 		req := <-f.route.requests
-		require.Equal(t, "resources/test/a/b", req.GetPath())
+		require.Equal(t, "resources/test/{path:*}", req.GetPath())
+		require.Equal(t, settingsPath+"/instance/resources/test/a/b", req.GetUrl())
 		require.Equal(t, "app", req.GetResource().GetResource())
 	})
 
@@ -315,7 +316,7 @@ func TestAPIsRoutes(t *testing.T) {
 		code, _, _ = f.do(t, http.MethodGet, path, "")
 		require.Equal(t, http.StatusCreated, code)
 		req := <-f.route.requests
-		require.Equal(t, "resources/test/a/", req.GetPath())
+		require.Equal(t, "resources/test/{path:*}", req.GetPath())
 		require.Equal(t, path, req.GetUrl())
 	})
 

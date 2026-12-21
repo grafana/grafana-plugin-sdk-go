@@ -177,7 +177,7 @@ func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
 			if version.Name != "v1" {
 				continue
 			}
-			parsed, problems := sdkroutes.Parse(version, sdkroutes.Options{Kinds: group.Kinds})
+			parsed, problems := sdkroutes.Parse(group, version.Name, sdkroutes.Options{})
 			require.Empty(t, problems)
 			for _, route := range parsed {
 				if route.Operations.Get == nil || route.Operations.Get.OperationId != "describeWidget" {

@@ -132,7 +132,7 @@ func (s *authenticatedRouteServer) CallRoute(req *pluginproto.CallRouteRequest, 
 		}
 	}
 	ctx = requestcontext.WithNamespace(ctx, req.GetNamespace())
-	return s.RouteServiceServer.CallRoute(req, &requestNamespaceStream[pluginproto.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
+	return s.RouteServiceServer.CallRoute(WithRouteNamespace(req), &requestNamespaceStream[pluginproto.CallRouteResponse]{ServerStreamingServer: stream, ctx: ctx})
 }
 
 type authenticatedHealthServer struct {

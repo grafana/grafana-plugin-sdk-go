@@ -3,6 +3,7 @@ package grpcplugin
 import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 )
@@ -29,14 +30,7 @@ func validateRequestGroupVersion(request any) error {
 			if err := require("resource", parent.GetGroup(), parent.GetVersion()); err != nil {
 				return err
 			}
-			if parent.GetGroup() != req.GetGroup() {
-				return status.Error(codes.InvalidArgument, "parent group does not match route group")
-			}
-			// Older app-sdk hosts omit resource.namespace. The request namespace
-			// remains authoritative, but a supplied parent must not contradict it.
-			if parent.GetNamespace() != "" && parent.GetNamespace() != req.GetNamespace() {
-				return status.Error(codes.InvalidArgument, "parent namespace does not match route namespace")
-			}
+			return ValidateRouteScope(req)
 		}
 	case *pluginproto.QueryChunkedDataRequest:
 		return require("resource", req.GetResource().GetGroup(), req.GetResource().GetVersion())
@@ -46,4 +40,29 @@ func validateRequestGroupVersion(request any) error {
 		}
 	}
 	return nil
+}
+
+// ValidateRouteScope rejects contradictory scopes before dispatch to a handler.
+func ValidateRouteScope(req *pluginproto.CallRouteRequest) error {
+	parent := req.GetResource()
+	if parent == nil {
+		return nil
+	}
+	if parent.GetGroup() != "" && req.GetGroup() != "" && parent.GetGroup() != req.GetGroup() {
+		return status.Error(codes.InvalidArgument, "parent group does not match route group")
+	}
+	if parent.HasNamespace() && parent.GetNamespace() != req.GetNamespace() {
+		return status.Error(codes.InvalidArgument, "parent namespace does not match route namespace")
+	}
+	return nil
+}
+
+// WithRouteNamespace fills the parent namespace omitted by older hosts.
+// Keep the caller's request intact, including when dispatching directly in tests.
+func WithRouteNamespace(req *pluginproto.CallRouteRequest) *pluginproto.CallRouteRequest {
+	if parent := req.GetResource(); parent != nil && !parent.HasNamespace() && req.GetNamespace() != "" {
+		req = proto.CloneOf(req)
+		req.GetResource().SetNamespace(req.GetNamespace())
+	}
+	return req
 }

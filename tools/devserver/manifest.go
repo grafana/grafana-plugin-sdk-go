@@ -179,7 +179,7 @@ func describeManifestVersion(api sdkmanifest.GroupDefinition, version sdkmanifes
 	if err != nil {
 		return view, fmt.Errorf("%s/%s: %w", api.Group, version.Name, err)
 	}
-	parsed, problems := routes.Parse(version, routes.Options{Kinds: api.Kinds})
+	parsed, problems := routes.Parse(api, version.Name, routes.Options{})
 	if len(problems) > 0 && options.ReportRouteProblem == nil {
 		return view, problems[0]
 	}

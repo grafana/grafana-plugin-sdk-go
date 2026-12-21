@@ -266,7 +266,7 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 		return nil, err
 	}
 	p.info.Call, p.info.Route = "route", route.Declared
-	p.route = routeCall(p.info, in, strings.Join(rest, "/"), rawQuery, nil)
+	p.route = routeCall(p.info, in, route.RequestPath(), strings.Join(rest, "/"), rawQuery, nil)
 	return p, nil
 }
 
@@ -300,7 +300,7 @@ func findKind(api sdkmanifest.GroupDefinition, version sdkmanifest.VersionDefini
 // after the namespace. With kind set, only that kind's routes match. A route Grafana's proxy runs
 // is a 501, since the dev server does not proxy.
 func matchRoute(api sdkmanifest.GroupDefinition, version sdkmanifest.VersionDefinition, method, namespace string, rest []string, kindName string) (routes.Route, error) {
-	parsed, _ := routes.Parse(version, routes.Options{Kinds: api.Kinds})
+	parsed, _ := routes.Parse(api, version.Name, routes.Options{})
 	mux := http.NewServeMux()
 	byPattern := map[string]routes.Route{}
 	for _, route := range parsed {
@@ -404,16 +404,18 @@ func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version 
 	// A route on the object. The plugin gets the object's name, without the variant.
 	rest = append([]string{kind.Resource, name}, sub...)
 	route, err := matchRoute(p.api, version, in.method, namespace, rest, kindName)
+	path := route.RequestPath()
 	if e, ok := errors.AsType[*apiError](err); ok && e.Code == http.StatusNotFound && sub[0] == "resources" && isPluginSettings(kindName, kind) {
 		// Grafana sends any request below a plugin's settings resources to the plugin, as v0 sent
 		// CallResource, whether the plugin declares the route or not.
-		route, err = routes.Route{Declared: kind.Resource + "/{name}/resources"}, nil
+		route.Declared, err = kind.Resource+"/{name}/resources", nil
+		path = strings.Join(sub, "/")
 	}
 	if err != nil {
 		return nil, err
 	}
 	p.info.Call, p.info.Route = "route", route.Declared
-	p.route = routeCall(p.info, in, strings.Join(sub, "/"), rawQuery, resource)
+	p.route = routeCall(p.info, in, path, strings.Join(sub, "/"), rawQuery, resource)
 	return p, nil
 }
 
@@ -571,9 +573,8 @@ func (s *Server) atVersion(ctx context.Context, objects []savedObject, api sdkma
 	return raws, refs, nil
 }
 
-// routeCall builds the CallRouteRequest for a route. sub is the route's path, after the object for
-// a route on one.
-func routeCall(info callInfo, in incoming, sub, rawQuery string, parent *pluginproto.ResourceObject) *pluginproto.CallRouteRequest {
+// routeCall sends the declared pattern in Path and the concrete request in Url.
+func routeCall(info callInfo, in incoming, pattern, sub, rawQuery string, parent *pluginproto.ResourceObject) *pluginproto.CallRouteRequest {
 	u := "/apis/" + info.Group + "/" + info.Version
 	if info.Namespace != "" {
 		u += "/namespaces/" + info.Namespace
@@ -590,7 +591,7 @@ func routeCall(info callInfo, in incoming, sub, rawQuery string, parent *pluginp
 		Version:   new(info.Version),
 		Namespace: new(info.Namespace),
 		Method:    new(in.method),
-		Path:      new(sub),
+		Path:      new(pattern),
 		Url:       new(u),
 		Headers:   stringLists(in.headers),
 		Resource:  parent,
@@ -714,7 +715,7 @@ func savedRequests(manifest *sdkmanifest.PluginManifest, o savedObject) []savedR
 	if hasQuery(entry) {
 		requests = append(requests, savedRequest{Method: http.MethodPost, Path: item + "/query", Label: "query", Body: sampleQueryBody()})
 	}
-	parsed, _ := routes.Parse(version, routes.Options{Kinds: api.Kinds})
+	parsed, _ := routes.Parse(api, version.Name, routes.Options{})
 	for _, route := range parsed {
 		if route.Kind == nil || route.Kind.Resource != o.Resource {
 			continue

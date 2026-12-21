@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/grpcplugin"
 )
 
 // ManageInstances registers instances for one API group and resource across versions.
@@ -37,7 +38,7 @@ func (config *RunOpts) ManageInstances(resource schema.GroupResource, factory In
 	}
 	registered[resource] = struct{}{}
 	previousClose := config.Close
-	config.Handlers = manager.config().Handlers
+	config.Handlers = manager.handlers()
 	config.Close = sync.OnceValue(func() error {
 		err := manager.close()
 		if previousClose != nil {
@@ -49,94 +50,62 @@ func (config *RunOpts) ManageInstances(resource schema.GroupResource, factory In
 	return nil
 }
 
-func (r *instanceManager) config() RunOpts {
+func (r *instanceManager) handlers() Handlers {
 	h := r.direct
-	h.CallRoute = r.routeHandler()
-	h.QueryChunkedData = r.dataQuery()
-	h.CheckHealth = r.health()
-	return RunOpts{Handlers: h, Close: r.close}
+	h.CallRoute = r
+	h.QueryChunkedData = r
+	h.CheckHealth = r
+	return h
 }
 
-// dataQuery returns a service that dispatches queries using their settings parent.
-func (r *instanceManager) dataQuery() pluginproto.DataServiceServer {
-	return &instanceDataHandler{manager: r}
-}
-
-// routeHandler returns a service for routes carrying a parent. Routes without a
-// parent use the direct handler, when configured. Parents must include group and
-// version, and their namespace must match the request, including an empty namespace.
-func (r *instanceManager) routeHandler() pluginproto.RouteServiceServer {
-	return &instanceRouteHandler{manager: r}
-}
-
-// health returns the resource health handler. Run keeps resource-less health
-// checks on the process's Healthy callback without consulting this instance.
-func (r *instanceManager) health() pluginproto.HealthServiceServer {
-	return CheckHealthHandlerFunc(r.checkHealth)
-}
-
-type instanceDataHandler struct {
-	pluginproto.UnimplementedDataServiceServer
-	manager *instanceManager
-}
-
-func (h *instanceDataHandler) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
-	if !h.manager.matches(req.GetResource()) {
-		if h.manager.direct.QueryChunkedData != nil {
-			return h.manager.direct.QueryChunkedData.QueryChunkedData(req, stream)
+func (r *instanceManager) QueryChunkedData(req *pluginproto.QueryChunkedDataRequest, stream grpc.ServerStreamingServer[pluginproto.QueryChunkedDataResponse]) error {
+	if !r.matches(req.GetResource()) {
+		if r.direct.QueryChunkedData != nil {
+			return r.direct.QueryChunkedData.QueryChunkedData(req, stream)
 		}
 		return unmanagedResourceError(req.GetResource())
 	}
-	entry, err := h.manager.acquire(stream.Context(), req.GetResource())
+	entry, err := r.acquire(stream.Context(), req.GetResource())
 	if err != nil {
 		return err
 	}
-	defer h.manager.release(entry)
+	defer r.release(entry)
 	if entry.handlers.QueryChunkedData == nil {
-		if h.manager.direct.QueryChunkedData != nil {
-			return h.manager.direct.QueryChunkedData.QueryChunkedData(req, stream)
+		if r.direct.QueryChunkedData != nil {
+			return r.direct.QueryChunkedData.QueryChunkedData(req, stream)
 		}
 		return status.Error(codes.Unimplemented, "instance does not serve data queries")
 	}
 	return entry.handlers.QueryChunkedData.QueryChunkedData(req, stream)
 }
 
-type instanceRouteHandler struct {
-	pluginproto.UnimplementedRouteServiceServer
-	manager *instanceManager
-}
-
-func (h *instanceRouteHandler) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
-	parent := req.GetResource()
-	if parent != nil {
-		if parent.GetNamespace() != req.GetNamespace() {
-			return status.Error(codes.InvalidArgument, "parent namespace does not match route namespace")
-		}
-		if parent.GetGroup() != "" && req.GetGroup() != "" && parent.GetGroup() != req.GetGroup() {
-			return status.Error(codes.InvalidArgument, "parent group does not match route group")
-		}
+func (r *instanceManager) CallRoute(req *pluginproto.CallRouteRequest, stream grpc.ServerStreamingServer[pluginproto.CallRouteResponse]) error {
+	if err := grpcplugin.ValidateRouteScope(req); err != nil {
+		return err
 	}
-	if !h.manager.matches(parent) {
-		if h.manager.direct.CallRoute != nil {
-			return h.manager.direct.CallRoute.CallRoute(req, stream)
+	req = grpcplugin.WithRouteNamespace(req)
+	parent := req.GetResource()
+	if !r.matches(parent) {
+		if r.direct.CallRoute != nil {
+			return r.direct.CallRoute.CallRoute(req, stream)
 		}
 		return unmanagedResourceError(parent)
 	}
-	entry, err := h.manager.acquire(stream.Context(), parent)
+	entry, err := r.acquire(stream.Context(), parent)
 	if err != nil {
 		return err
 	}
-	defer h.manager.release(entry)
+	defer r.release(entry)
 	if entry.handlers.CallRoute == nil {
-		if h.manager.direct.CallRoute != nil {
-			return h.manager.direct.CallRoute.CallRoute(req, stream)
+		if r.direct.CallRoute != nil {
+			return r.direct.CallRoute.CallRoute(req, stream)
 		}
 		return status.Error(codes.Unimplemented, "instance does not serve routes")
 	}
 	return entry.handlers.CallRoute.CallRoute(req, stream)
 }
 
-func (r *instanceManager) checkHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
+func (r *instanceManager) CheckHealth(ctx context.Context, req *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	if !r.matches(req.GetResource()) {
 		if r.direct.CheckHealth != nil {
 			return r.direct.CheckHealth.CheckHealth(ctx, req)

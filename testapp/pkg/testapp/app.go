@@ -31,7 +31,7 @@ func Configure(cfg manifestdata.Config) (plugin.RunOpts, error) {
 			Admission:        h,
 			Conversion:       h,
 			QueryChunkedData: h,
-			CallRoute:        plugin.CallRouteHandlerFunc(routes.NewHandler(newRoutes(nil)).CallRoute),
+			CallRoute:        routes.NewHandler(newRoutes(nil)),
 			CheckHealth:      h,
 		},
 	}

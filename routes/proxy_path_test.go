@@ -15,7 +15,7 @@ func TestMatchProxyPathForwarding(t *testing.T) {
 	version := sdkmanifest.VersionDefinition{Name: "v1", OpenAPI: sdkmanifest.VersionOpenAPI{Paths: map[string]spec3.PathProps{
 		"/proxy/items/{path:*}": {Get: &spec3.Operation{}},
 	}}}
-	parsed, problems := Parse(version, Options{})
+	parsed, problems := parseTestVersion(version, nil, Options{})
 	require.Empty(t, problems)
 	mux := http.NewServeMux()
 	for _, route := range parsed {

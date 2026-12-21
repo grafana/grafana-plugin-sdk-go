@@ -50,7 +50,7 @@ func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 			}
 		}
 	}
-	var defs map[string]sdkmanifest.KindDefinition
+	var group sdkmanifest.GroupDefinition
 	var version *sdkmanifest.VersionDefinition
 	for _, api := range m.APIs {
 		if api.Group != legacy.ID {
@@ -60,7 +60,7 @@ func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 			if v.Name == "v0alpha1" && v.Served {
 				copy := v
 				version = &copy
-				defs = api.Kinds
+				group = api
 				break
 			}
 		}
@@ -68,7 +68,7 @@ func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 	if version == nil {
 		return errors.Join(append(errs, errors.New("plugin.json settings API requires a served v0alpha1 version in the plugin-ID group"))...)
 	}
-	kind := defs["Settings"]
+	kind := group.Kinds["Settings"]
 	if _, ok := kind.Versions[version.Name]; !ok || kind.Resource != "app" || kind.ClusterScoped != nil || !kind.HasFixedName("instance") {
 		errs = append(errs, errors.New("plugin.json settings API requires namespaced app/Settings with fixed name instance"))
 	}
@@ -78,11 +78,11 @@ func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 	}
 	expected := *version
 	expected.OpenAPI.Paths = expectedPaths
-	want, problems := routes.Parse(expected, routes.Options{Kinds: defs})
+	want, problems := parseSettingsRoutes(expected)
 	for _, p := range problems {
 		errs = append(errs, p)
 	}
-	got, problems := routes.Parse(*version, routes.Options{Kinds: defs})
+	got, problems := routes.Parse(group, version.Name, routes.Options{})
 	for _, p := range problems {
 		errs = append(errs, p)
 	}

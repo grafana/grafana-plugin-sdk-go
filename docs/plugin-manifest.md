@@ -250,7 +250,10 @@ Declare independent endpoints under `versions.v1.routes.namespaced` or
 `versions.v1.routes.cluster` in CUE. Generation writes those endpoints to
 `versions[].openapi.paths` in JSON. Use `version.ResolvedPaths(group.Kinds)`
 to get a combined map in Go. The returned map shares the original operations.
-`routes.Parse` and OpenAPI export resolve the paths automatically.
+`routes.Parse(group, "v1", routes.Options{})` and OpenAPI export resolve the paths
+automatically. For the namespaced Widget, `route.Declared` is
+`/namespaces/{namespace}/widgets/{name}/describe` and `route.RequestPath()`
+is `describe`. Use `route.Pattern` for ServeMux and `route.SpecPath` for OpenAPI.
 
 The AppManifest importer translates version and kind routes. If OpenAPI paths
 already exist, the importer discards the old routes and their schemas. Otherwise

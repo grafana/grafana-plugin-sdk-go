@@ -88,7 +88,7 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 		Name:    "v0alpha1",
 		OpenAPI: sdkmanifest.VersionOpenAPI{Paths: paths},
 	}
-	parsed, problems := routes.Parse(version, routes.Options{Kinds: settingsDefinitions()})
+	parsed, problems := parseSettingsRoutes(version)
 	if len(problems) > 0 {
 		return nil, fmt.Errorf("plugin.json routes: %w", problems[0])
 	}
@@ -179,4 +179,8 @@ func legacyProxyMethods(method string) ([]string, error) {
 		return []string{method}, nil
 	}
 	return nil, fmt.Errorf("unsupported proxy method %q", method)
+}
+
+func parseSettingsRoutes(v sdkmanifest.VersionDefinition) ([]routes.Route, []routes.Problem) {
+	return routes.Parse(sdkmanifest.GroupDefinition{Versions: []sdkmanifest.VersionDefinition{v}, Kinds: settingsDefinitions()}, v.Name, routes.Options{})
 }

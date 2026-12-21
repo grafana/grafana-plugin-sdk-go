@@ -4,7 +4,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
-	"net/http"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
@@ -20,7 +19,7 @@ func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkmanifest
 	if err := resolvePartialDocument(doc); err != nil {
 		return err
 	}
-	accepted, problems := routes.Parse(version, routes.Options{Kinds: defs, ReservedResources: []string{"app"}, UnservedMethods: []string{http.MethodTrace}})
+	accepted, problems := parseCustomRoutes(version, defs)
 	for _, problem := range problems {
 		report(problem)
 	}
