@@ -200,7 +200,9 @@ with `config.codegen.goServerEnabled: true`. Implement the generated interfaces 
 register them on a shared mux. Use plain request params and response fields.
 Set `responseMetadata: typeMeta: true` for a resource-shaped response or
 `responseKind` to reuse an existing kind. For [go-restful routes](../plugin-manifest.md#generate-routes-from-go-restful),
-declare Grafana access checks with `Metadata` on the Go route.
+declare Grafana access checks with `Metadata` on the Go route. Pass clients and
+other dependencies in a single struct to `WebServices`. Bind handler methods
+there and use the clients inside the handlers. Generation passes the zero struct.
 
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a

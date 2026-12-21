@@ -63,3 +63,20 @@ func TestConflictingMetadata(t *testing.T) {
 	_, err := OpenAPI("sample.ext.grafana.app", "v1", ws)
 	require.ErrorContains(t, err, "both Metadata and AddExtension")
 }
+
+func TestFromFactory(t *testing.T) {
+	const group = "sample.ext.grafana.app"
+	type handlers struct{ greet func(string) string }
+	want, err := FromFactory(group, "v1", provider.WebServices)
+	require.NoError(t, err)
+	got, err := FromFactory(group, "v1", func(h handlers) []*restful.WebService {
+		require.Nil(t, h.greet)
+		return provider.WebServices()
+	})
+	require.NoError(t, err)
+	require.JSONEq(t, string(want), string(got))
+	for _, invalid := range []any{nil, (func() []*restful.WebService)(nil), func(*handlers) []*restful.WebService { return nil }, func(handlers) error { return nil }, func(string, int) {}} {
+		_, err := FromFactory(group, "v1", invalid)
+		require.ErrorContains(t, err, "WebServices must take")
+	}
+}

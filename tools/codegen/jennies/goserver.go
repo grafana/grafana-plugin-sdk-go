@@ -33,21 +33,16 @@ type ServerJenny struct {
 func (*ServerJenny) JennyName() string { return "GoServer" }
 
 type serverFile struct {
-	Package                         string
-	Handlers                        map[string][]serverMethod
-	HasKind, HasQuery, HasNonString bool
+	Package          string
+	Handlers         map[string][]serverMethod
+	HasKind, HasBody bool
 }
 
 type serverMethod struct {
 	templates.GoClientCustomRoute
 	Pattern, Parameter, Argument     string
-	Query                            []queryParam
+	RequiredQuery                    []string
 	RequiredHeaders, RequiredCookies []string
-}
-
-type queryParam struct {
-	Name                    string
-	Required, Array, String bool
 }
 
 func (g *ServerJenny) Generate(api *codegen.GroupDefinition) (codejen.Files, error) {
@@ -154,10 +149,7 @@ func (s *serverFile) addPath(group string, v *codegen.Version, path routes.Route
 		if err := m.parameters(op.Request.Parameters); err != nil {
 			return err
 		}
-		for _, param := range m.Query {
-			s.HasNonString = s.HasNonString || !param.String
-		}
-		s.HasQuery = s.HasQuery || len(m.Query) > 0
+		s.HasBody = s.HasBody || m.HasBody
 		s.HasKind = s.HasKind || prefix != ""
 		s.Handlers[prefix] = append(s.Handlers[prefix], m)
 	}
@@ -177,27 +169,24 @@ func (m *serverMethod) parameters(params []codegen.CustomRouteParam) error {
 				m.RequiredCookies = append(m.RequiredCookies, p.Name)
 			}
 		case codegen.CustomRouteParamInQuery:
-			q, err := serverQuery(p)
-			if err != nil {
+			if err := validateServerQuery(p); err != nil {
 				return err
 			}
-			m.Query = append(m.Query, q)
+			if required {
+				m.RequiredQuery = append(m.RequiredQuery, p.Name)
+			}
 		}
 	}
 	return nil
 }
 
-func serverQuery(p codegen.CustomRouteParam) (queryParam, error) {
-	q := queryParam{Name: p.Name, Required: p.Required != nil && *p.Required}
+func validateServerQuery(p codegen.CustomRouteParam) error {
 	value := p.Schema
 	if value.Exists() && value.IncompleteKind() == cue.ListKind {
-		q.Array = true
 		value = value.LookupPath(cue.MakePath(cue.AnyIndex))
 	}
-	if !value.Exists() || value.IncompleteKind() == cue.StringKind {
-		q.String = true
-	} else if value.IncompleteKind() & ^(cue.NumberKind|cue.BoolKind) != 0 {
-		return q, fmt.Errorf("unsupported query parameter %q: %s", p.Name, value.IncompleteKind())
+	if value.Exists() && value.IncompleteKind() != cue.StringKind && value.IncompleteKind() & ^(cue.NumberKind|cue.BoolKind) != 0 {
+		return fmt.Errorf("unsupported query parameter %q: %s", p.Name, value.IncompleteKind())
 	}
-	return q, nil
+	return nil
 }

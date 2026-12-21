@@ -13,10 +13,15 @@ type Greeting struct {
 	Message string `json:"message"`
 }
 
-// WebServices is used both by the generator and the running plugin.
-func WebServices() []*restful.WebService {
+// Handlers receives its dependencies from the plugin at runtime.
+type Handlers struct {
+	Greet func(string) string
+}
+
+// WebServices binds methods without using dependencies during generation.
+func WebServices(h Handlers) []*restful.WebService {
 	ws := new(restful.WebService).Path("/apis/testapp.ext.grafana.app/v1alpha1").Produces(restful.MIME_JSON)
-	ws.Route(ws.GET("/greet/{person}").To(greet).
+	ws.Route(ws.GET("/greet/{person}").To(h.greet).
 		Operation("greetPerson").
 		Metadata(routes.ExtensionAuthzResource, "greetings").
 		Metadata(routes.ExtensionAuthzVerb, "get").
@@ -26,6 +31,6 @@ func WebServices() []*restful.WebService {
 	return []*restful.WebService{ws}
 }
 
-func greet(req *restful.Request, res *restful.Response) {
-	_ = res.WriteEntity(Greeting{Message: "Hello, " + req.PathParameter("person") + "!"})
+func (h Handlers) greet(req *restful.Request, res *restful.Response) {
+	_ = res.WriteEntity(Greeting{Message: h.Greet(req.PathParameter("person"))})
 }
