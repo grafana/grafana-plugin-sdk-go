@@ -13,19 +13,9 @@ func NewCreateReconcileRequestResponse() *CreateReconcileRequestResponse {
 	return &CreateReconcileRequestResponse{}
 }
 
-// OpenAPIModelName returns the OpenAPI model name for CreateReconcileRequestResponse.
-func (CreateReconcileRequestResponse) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.testapp.v3.CreateReconcileRequestResponse"
-}
-
 type CreateReconcileRequestResponseStatus string
 
 const (
 	CreateReconcileRequestResponseStatusSuccess CreateReconcileRequestResponseStatus = "success"
 	CreateReconcileRequestResponseStatusFailure CreateReconcileRequestResponseStatus = "failure"
 )
-
-// OpenAPIModelName returns the OpenAPI model name for CreateReconcileRequestResponseStatus.
-func (CreateReconcileRequestResponseStatus) OpenAPIModelName() string {
-	return "codegen-tests.pkg.generated.testapp.v3.CreateReconcileRequestResponseStatus"
-}

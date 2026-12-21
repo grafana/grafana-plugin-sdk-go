@@ -83,7 +83,17 @@ func TestCustomRouteGoTypesAreFormatted(t *testing.T) {
 		require.NoError(t, err, f.RelativePath)
 		assert.Equal(t, string(formatted), string(f.Data), "%s is not formatted", f.RelativePath)
 	}
-	assert.Contains(t, paths, "v1/gethello_request_params_object_gen.go", "the request params wrapper is generated")
+	assert.NotContains(t, paths, "v1/gethello_request_params_object_gen.go")
+	assert.Contains(t, paths, "v1/gethello_response_object_types_gen.go")
+	route.ResponseMetadata = codegen.CustomRouteResponseMetadata{}
+	files, err = jenny.generateCustomRouteKinds("v1", "v1", "", route, func(name string) string { return name })
+	require.NoError(t, err)
+	require.Len(t, files, 3)
+	for _, f := range files {
+		assert.NotContains(t, string(f.Data), "OpenAPIModelName")
+		assert.NotContains(t, string(f.Data), "runtime.Object")
+		assert.NotContains(t, string(f.Data), "TypeMeta")
+	}
 }
 
 func TestOpenMapResponseType(t *testing.T) {

@@ -78,6 +78,7 @@ to fetch `/apis/testapp-app/v1/widgetpresets/compact` without a namespace.
 | Mutation | [admission.go](pkg/testapp/admission.go) | Trims a `v1` widget's title, sorts and deduplicates its tags, and labels it with its size. |
 | Validation | [admission.go](pkg/testapp/admission.go) | Rejects a `v1` widget without a title or with more than five tags. |
 | Managed route on a kind | [app.go](pkg/testapp/app.go), [routes.go](pkg/testapp/routes.go) | `GET …/namespaces/{ns}/widgets/{name}/describe` uses a cached, decoded widget revision. |
+| CUE route bindings | [config.cue](kinds/config.cue), [routes.go](pkg/testapp/routes.go) | `goServerEnabled` generates the server interfaces and mux registration for both API groups. The plugin implements the methods. |
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
 | Go-first route | [greeting/routes.go](pkg/greeting/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/greet/Alice` uses the same go-restful service at generation time and runtime. [plugin.cue](kinds/plugin.cue) selects the package with `goRestful`. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.ext.grafana.app/v1alpha1/echo` returns the message in the body. |

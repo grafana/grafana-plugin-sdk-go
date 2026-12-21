@@ -504,6 +504,61 @@ the CUE declaration order. API entries use the GroupDefinition field order. The 
 requires a single root. Invalid roots fail before files are written, including
 when manifest output is disabled. The legacy AppManifest schema is kept separately for temporary compatibility.
 
+## Generate Go route servers
+
+Set `config.codegen.goServerEnabled: true` to generate `server_gen.go` alongside the Go
+clients. The default is false. A group version can override it with `codegen.goServer`.
+For example, to generate handlers for just one version, leave the global default
+and enable that version.
+
+```cue
+plugin: apis: "sample.ext.grafana.app": versions: v1: {
+    codegen: goServer: true
+    routes: cluster: "/echo": POST: {
+        operationId: "echo"
+        request: body: message: string
+        response: message: string
+    }
+}
+```
+
+Implement the generated interface in a plugin-owned file. The generator writes the
+interface and HTTP bindings. Your implementation stays in your package across runs.
+
+```go
+type server struct{}
+
+func (*server) Echo(ctx context.Context, req v1.EchoRequest) (*v1.EchoResponse, error) {
+    return &v1.EchoResponse{Message: req.Body.Message}, nil
+}
+
+func newMux() *http.ServeMux {
+    mux := http.NewServeMux()
+    v1.RegisterRoutes(mux, &server{})
+    return mux
+}
+```
+
+Set `handlers.CallRoute = routes.NewHandler(newMux())`. Each registration function
+accepts the same mux, so versions and kinds can share it. A version's `RouteServer`
+uses the client signatures. Namespaced methods receive the namespace after the context.
+A kind gets its own interface and registration function, such as `WidgetRouteServer`
+and `RegisterWidgetRoutes`. Its methods take a `resource.Identifier`. Access the original
+request and parent through `routes.RequestFromContext(ctx)`.
+
+Bindings read path values, scalar and repeated query parameters, headers and JSON bodies.
+They check required query parameters, headers and cookies and return HTTP 400 for
+decoding errors. Handlers remain responsible for business validation. Successful results
+are JSON with HTTP 200. API status errors retain their HTTP status and message.
+Other errors produce a generic HTTP 500. Use an HTTP handler for streaming or custom
+response formats. Proxy and imported OpenAPI operations have no generated bindings.
+
+Route data uses plain Go types by default. Use `responseKind` for an existing kind.
+For custom responses, `responseMetadata.typeMeta: true` adds `apiVersion` and `kind`.
+Object and list metadata imply type metadata.
+
+See [the test app](../testapp/pkg/testapp/routes.go) for a mux combining CUE and Go routes.
+
 ## Generate routes from go-restful
 
 Set `goRestful` on a group version to the local Go package that owns its routes.
@@ -540,6 +595,25 @@ func greet(req *restful.Request, res *restful.Response) {
     _ = res.WriteEntity(Greeting{Message: "Hello, " + req.PathParameter("person")})
 }
 ```
+
+To declare Grafana checks, use the constants from the SDK's `routes` package.
+For example, a preview operation on a widget can require read access to its
+preview subresource and accept a missing parent.
+
+```go
+ws.Route(ws.POST("/namespaces/{namespace}/widgets/{name}/preview").
+    To(preview).
+    Operation("previewWidget").
+    Metadata(routes.ExtensionAuthzResource, "widgets").
+    Metadata(routes.ExtensionAuthzSubresource, "preview").
+    Metadata(routes.ExtensionAuthzVerb, "get").
+    Metadata(routes.ExtensionAllowMissingParent, true).
+    Metadata(routes.ExtensionLongRunning, true))
+```
+
+Use a unique operation ID for each method and path. The exporter only copies these
+five metadata keys. Declare a key once, through either `Metadata` or `AddExtension`.
+The host applies the checks. Long-running routes can outlive the usual request timeout.
 
 Register the services with the existing HTTP adapter in the plugin.
 
@@ -689,7 +763,6 @@ own paths below `/resources`, as plugin.json apps do, declares them this way.
 ```cue
 routes: "/resources/{path:*}": "*": {
  operationId: "resourcesGetPath"
- responseMetadata: typeMeta: false
  request: {}
  response: {[string]: _}
 }

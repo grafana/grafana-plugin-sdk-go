@@ -173,8 +173,9 @@ func newAppSDKSource() *source {
 		kubeConfig = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
 		buildGen   = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` " +
 			"in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's."
-		customRoute = "Serve routes as an `http.Handler` with `routes.NewHandler`, set in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`. " +
-			"Declare the routes in CUE, or build them as go-restful services and name their package in the version's `goRestful`, which generates their OpenAPI."
+		customRoute = "Serve routes with `routes.NewHandler` in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`. " +
+			"For CUE routes, enable `config.codegen.goServerEnabled` and implement the generated interfaces. " +
+			"For go-restful services, name their package in the version's `goRestful`, which generates their OpenAPI."
 		runners     = "Register background tasks in `RunOpts.Runnables`: each is a `plugin.Runnable` (`Target`, `Run`, `HealthCheck`), and `plugin.Run` owns their lifecycle. Declare each target and description in `Manifest.Runnables`; Target names use 1-15 lowercase letters, digits or hyphens, starting and ending with a letter or digit; all and none are reserved."
 		manifestLoc = "Load the whole PluginManifest with manifestio.Load or manifestio.Read, or use generated PluginManifest(). API groups are manifest.GroupDefinition values in Manifest.APIs."
 		annotations = "Use `resource.Accessor(obj)` and the `resource.AnnoKey…` constants."

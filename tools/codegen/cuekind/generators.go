@@ -45,6 +45,7 @@ func TypeScriptResourceGenerator() *codejen.JennyList[*codegen.GroupDefinition] 
 type ManifestGoGeneratorConfig struct {
 	// UniqueNames distinguishes manifest symbols when multiple APIs share a package.
 	UniqueNames        bool
+	GoServerEnabled    bool
 	Package            string
 	IncludeSchemas     bool
 	ProjectRepo        string
@@ -71,7 +72,8 @@ func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[*code
 			SkipImportsProcess: cfg.SkipImportsProcess,
 			OpenAPINamer:       modelNamer(cfg.ProjectRepo, cfg.GoGenPath),
 		},
-		&jennies.ClientJenny{SkipImportsProcess: cfg.SkipImportsProcess})
+		&jennies.ClientJenny{SkipImportsProcess: cfg.SkipImportsProcess},
+		&jennies.ServerJenny{Enabled: cfg.GoServerEnabled})
 	return g
 }
 

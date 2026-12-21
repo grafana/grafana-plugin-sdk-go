@@ -195,6 +195,13 @@ clients until that work is ported.
 
 ## Routes and admission
 
+For CUE routes, enable [generated Go handlers](../plugin-manifest.md#generate-go-route-servers)
+with `config.codegen.goServerEnabled: true`. Implement the generated interfaces and
+register them on a shared mux. Use plain request params and response fields.
+Set `responseMetadata: typeMeta: true` for a resource-shaped response or
+`responseKind` to reuse an existing kind. For [go-restful routes](../plugin-manifest.md#generate-routes-from-go-restful),
+declare Grafana access checks with `Metadata` on the Go route.
+
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a
 list of validation rules in `plugin.apis.<group>.kinds.<Kind>.hooks`, or use `manifest.AdmissionHook` on

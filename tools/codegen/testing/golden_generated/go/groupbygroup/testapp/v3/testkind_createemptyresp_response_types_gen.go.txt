@@ -1,0 +1,10 @@
+// Code generated - EDITING IS FUTILE. DO NOT EDIT.
+
+package v3
+
+type CreateEmptyRespResponse struct{}
+
+// NewCreateEmptyRespResponse creates a new CreateEmptyRespResponse object.
+func NewCreateEmptyRespResponse() *CreateEmptyRespResponse {
+	return &CreateEmptyRespResponse{}
+}

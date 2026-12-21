@@ -40,6 +40,7 @@ func TestParseConfigDefaultFallback(t *testing.T) {
 	assert.Equal(t, "pkg/apis/", cfg.Codegen.GoGenPath)
 	assert.Equal(t, "plugin/src/generated/", cfg.Codegen.TsGenPath)
 	assert.False(t, cfg.Codegen.TsEnabled)
+	assert.False(t, cfg.Codegen.GoServerEnabled)
 	assert.Empty(t, cfg.Codegen.RTKGenPath)
 
 	assert.Equal(t, "github.com/example/module", cfg.Codegen.GoModule)
@@ -64,6 +65,7 @@ func TestPluginConfig(t *testing.T) {
 	require.NoError(t, err)
 	cfg, err := Load(c, "")
 	require.NoError(t, err)
+	require.True(t, cfg.Codegen.GoServerEnabled)
 	require.Equal(t, "testapp/pkg/apis", cfg.Codegen.GoGenPath)
 	require.False(t, cfg.Codegen.TsEnabled)
 	require.Equal(t, "testapp/src/generated", cfg.Codegen.RTKGenPath)
