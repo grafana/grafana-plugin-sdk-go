@@ -785,7 +785,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	NewHandler	func(handler net/http.Handler) github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.RouteServiceServer
 	Operations	func(props *k8s.io/kube-openapi/pkg/spec3.PathProps) map[string]*k8s.io/kube-openapi/pkg/spec3.Operation
 	Options
-	Parse	func(version github.com/grafana/grafana-plugin-sdk-go/v3/manifest.VersionDefinition, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) ([]github.com/grafana/grafana-plugin-sdk-go/v3/routes.Route, []github.com/grafana/grafana-plugin-sdk-go/v3/routes.Problem)
+	Parse	func(group github.com/grafana/grafana-plugin-sdk-go/v3/manifest.GroupDefinition, version string, opts github.com/grafana/grafana-plugin-sdk-go/v3/routes.Options) ([]github.com/grafana/grafana-plugin-sdk-go/v3/routes.Route, []github.com/grafana/grafana-plugin-sdk-go/v3/routes.Problem)
 	Problem
 	ProxyAuthTypeAzure
 	ProxyAuthTypeGCE
