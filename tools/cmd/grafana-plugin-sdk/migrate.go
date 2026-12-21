@@ -91,6 +91,12 @@ func runRewrite(out io.Writer, opts migrate.Options) error {
 	for _, f := range res.Files {
 		_, _ = fmt.Fprintf(out, "  %s\n", f)
 	}
+	if len(res.Removed) > 0 {
+		_, _ = fmt.Fprintf(out, "\nRemoved %d files that grafana-app-sdk generated in a package per kind; generate writes a package per API group and version:\n", len(res.Removed))
+		for _, f := range res.Removed {
+			_, _ = fmt.Fprintf(out, "  %s\n", f)
+		}
+	}
 	if len(res.LoadErrors) > 0 {
 		_, _ = fmt.Fprintf(out, "\nThe packages did not all load (%d errors), so some uses were left as they were.\n", len(res.LoadErrors))
 	}

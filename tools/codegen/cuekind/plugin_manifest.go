@@ -64,6 +64,14 @@ func (p *Parser) ParseTypes() ([]*codegen.GroupDefinition, error) {
 	return apis, nil
 }
 
+// ParseGroups reads the plugin's API groups as Go generation names them, without validating
+// hooks or conversion coverage. The migrate command uses it to find the packages that
+// generation will write before the plugin's declarations are complete.
+func (p *Parser) ParseGroups() ([]*codegen.GroupDefinition, error) {
+	_, apis, err := p.parsePluginManifest(DefaultManifestSelector)
+	return apis, err
+}
+
 // PluginManifestJSON generates a versioned PluginManifest with inline API groups.
 func (p *Parser) PluginManifestJSON(selector string, includeSchemas bool) ([]byte, error) {
 	document, apis, err := p.parsePluginManifest(selector)

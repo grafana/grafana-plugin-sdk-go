@@ -401,7 +401,7 @@ func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) (string, bool) {
 		}
 		k := r.textOf(kind)
 		if group == "" {
-			group = k + ".Group()"
+			group = k + ".Group"
 		}
 		var adm []string
 		for name, val := range fields {

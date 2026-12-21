@@ -417,8 +417,15 @@ the migration tool can make automatically.
   Grafana serves them for plugin.json apps (see
   [Routes for every method](../plugin-manifest.md#routes-for-every-method)).
 - Remove `config.kinds`, including `grouping`. Go packages now follow
-  `<goGenPath>/<shortGroup>/<version>`. Move imports of per-kind packages to
-  the group package. For Widget, use `WidgetSpec` and `WidgetKind()`. Remove obsolete generated files.
+  `<goGenPath>/<shortGroup>/<version>`, with the full group in place of the short one when two
+  API groups share it, such as `exampleokrapp_ext_grafana_app` beside the Settings group
+  `example-okr-app`. A kind's schema types take the kind's name: `Spec` becomes `WidgetSpec`,
+  `NewSpec` becomes `NewWidgetSpec`, and `Kind()` and `Schema()` become `WidgetKind()`.
+  `migrate` does this: it moves imports of app-sdk's per-kind packages
+  (`<goGenPath>/widget/v1`) and of its per-group route package to the group package, renames
+  the names, and deletes the files app-sdk generated there and its `manifestdata/<app>_manifest.go`.
+  It keeps other files in those directories. Methods of app-sdk's kind schema that are fields of
+  v3's `resource.Kind` become field reads: `kind.Plural()` becomes `kind.Resource`.
 - Remove `config.codegen.enableK8sPostProcessing`. Use `grafana-plugin-sdk write-openapi`
   to export the served schema. A kind version keeps its `additionalPrinterColumns`, which
   Grafana's API server uses when it lists objects as a table.
