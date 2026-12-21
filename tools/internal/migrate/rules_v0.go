@@ -62,6 +62,7 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend("Removed: settings are a versioned object sent with each request (`GetResource()`). "+
 		"`httpsettings` reads its `jsonData` and decrypted secure values.", moved,
 		"AppInstanceSettings", "DataSourceInstanceSettings")...)
+	symbols = append(symbols, backend("Use pluginproto.StatusResult for admission and conversion responses. Return a gRPC status for a failed call.", moved, "StatusResult")...)
 	symbols = append(symbols, backend(route, apps,
 		"CallResourceHandler", "CallResourceHandlerFunc", "CallResourceRequest", "CallResourceResponse", "CallResourceResponseSender")...)
 	symbols = append(symbols, backend(health, apps,

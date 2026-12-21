@@ -2,8 +2,6 @@ package backend
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
 )
@@ -61,13 +59,13 @@ func PluginError(err error) error {
 // DownstreamErrorf creates a new error with status [ErrorSourceDownstream] and formats
 // according to a format specifier and returns the string as a value that satisfies error.
 func DownstreamErrorf(format string, a ...any) error {
-	return DownstreamError(fmt.Errorf(format, a...))
+	return status.DownstreamErrorf(format, a...)
 }
 
 // PluginErrorf creates a new error with status [ErrorSourcePlugin] and formats
 // according to a format specifier and returns the string as a value that satisfies error.
 func PluginErrorf(format string, a ...any) error {
-	return PluginError(fmt.Errorf(format, a...))
+	return status.PluginErrorf(format, a...)
 }
 
 // InitErrorSource initializes the mutable error source used by HTTP transports.
@@ -96,31 +94,13 @@ func WithDownstreamErrorSource(ctx context.Context) error {
 	return status.WithDownstreamSource(ctx)
 }
 
-// Response returns an error DataResponse with error and source of the error if present.
-// If the error does not have a source, it keeps the ErrorSource empty.
+// ErrorResponseWithErrorSource keeps the source supplied locally or by a plugin.
 func ErrorResponseWithErrorSource(err error) DataResponse {
-	if e, ok := errors.AsType[ErrorWithSource](err); ok {
-		return DataResponse{
-			Error:       err,
-			ErrorSource: e.ErrorSource(),
-		}
-	}
-	return DataResponse{
-		Error: err,
-	}
+	return DataResponse{Error: err, ErrorSource: status.ExplicitSource(err)}
 }
 
-// ErrorSourceFromError extracts an explicit source or classifies a cancellation
-// or timeout as downstream. Unclassified errors retain an unspecified source.
+// ErrorSourceFromError reads an explicit source from a wrapped error or a gRPC
+// status. Otherwise it classifies cancellations and timeouts as downstream.
 func ErrorSourceFromError(err error) ErrorSource {
-	if e, ok := errors.AsType[ErrorWithSource](err); ok && e.ErrorSource() != "" {
-		return e.ErrorSource()
-	}
-	if IsDownstreamError(err) {
-		return ErrorSourceDownstream
-	}
-	if IsPluginError(err) {
-		return ErrorSourcePlugin
-	}
-	return ""
+	return status.SourceFromError(err)
 }

@@ -701,6 +701,8 @@ github.com/grafana/grafana-plugin-sdk-go/v3/resource
 	SchemalessClient
 	SelectableField
 	SourceProperties
+	StatusError	func(result *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.StatusResult) error
+	StatusResult	func(err error) *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.StatusResult
 	TeamOwner	func(teamUID string) github.com/grafana/grafana-plugin-sdk-go/v3/resource.OwnerReference
 	TeamResourceOwner
 	TypedList

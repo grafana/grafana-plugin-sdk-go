@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	sdkstatus "github.com/grafana/grafana-plugin-sdk-go/v3/internal/status"
 )
 
 // ClientV3Options configures how requests to a plugin are authenticated.
@@ -176,7 +177,7 @@ func dispense[T any](rpcClient plugin.ClientProtocol, key string) (T, error) {
 // does not register the admission service; its requests are allowed.
 func (c *clientV3) AdmissionReview(ctx context.Context, in *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
 	rsp, err := c.admission.AdmissionReview(ctx, in)
-	if status.Code(err) == codes.Unimplemented {
+	if status.Code(err) == codes.Unimplemented && sdkstatus.ExplicitSource(err) == "" {
 		return pluginproto.AdmissionReviewResponse_builder{Allowed: new(true)}.Build(), nil
 	}
 	return rsp, err

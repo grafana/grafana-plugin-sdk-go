@@ -447,6 +447,10 @@ names each direction that needs a rule.
 
 ## Resource clients
 
+Use `resource.StatusResult(err)` to report an admission denial or conversion failure.
+Use `resource.StatusError(result)` to read the API error, including its field causes.
+For failed gRPC calls, `backend.ErrorSourceFromError(err)` reads the source.
+
 `TypedClient`, `NewTypedClient`, `NamespacedClient`, `NewNamespaced`, `UpdateObject`,
 and `ErrMissingResourceVersion` move from `resource` to `resourceclient`.
 
