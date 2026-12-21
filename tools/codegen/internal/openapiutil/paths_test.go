@@ -26,9 +26,9 @@ func TestMergePaths(t *testing.T) {
 		assert.Equal(t, "getFoo", got["/foo"].Get.OperationId)
 	})
 
-	t.Run("source operations override target per method", func(t *testing.T) {
+	t.Run("distinct methods share a path", func(t *testing.T) {
 		target := map[string]spec3.PathProps{
-			"/foo": {Get: op("oldGet"), Post: op("keptPost")},
+			"/foo": {Post: op("keptPost")},
 			"/bar": {Get: op("untouched")},
 		}
 		got, err := MergePaths(target, map[string]spec3.PathProps{
@@ -38,5 +38,9 @@ func TestMergePaths(t *testing.T) {
 		assert.Equal(t, "newGet", got["/foo"].Get.OperationId)
 		assert.Equal(t, "keptPost", got["/foo"].Post.OperationId)
 		assert.Equal(t, "untouched", got["/bar"].Get.OperationId)
+	})
+	t.Run("duplicate method", func(t *testing.T) {
+		_, err := MergePaths(map[string]spec3.PathProps{"/foo": {Get: op("first")}}, map[string]spec3.PathProps{"/foo": {Get: op("second")}})
+		require.ErrorContains(t, err, "conflicting route declarations for GET /foo")
 	})
 }

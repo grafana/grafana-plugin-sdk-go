@@ -26,7 +26,6 @@ manifest: {
         v1: {
             kinds: [{kind: "Widget", schema: spec: title: string}]
             routes: cluster: "/query": {
-                GET: {operationId: "getCueQuery", response: {original: string}}
                 POST: {operationId: "createCuePost", response: {retained: string}}
             }
         }
@@ -104,7 +103,7 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
 			// External operations never become inputs to the type generators.
-			assert.Equal(t, "getCueQuery", manifest.Versions["v1"].Routes.Cluster["/query"]["GET"].OperationID)
+			assert.Equal(t, "createCuePost", manifest.Versions["v1"].Routes.Cluster["/query"]["POST"].OperationID)
 			assert.Empty(t, manifest.Versions["v1"].Routes.Namespaced)
 			delete(files, "openapi.v1."+encoding)
 			baseCue, err := LoadCue(files)
@@ -386,22 +385,23 @@ manifest: {
 			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
+			if external {
+				require.ErrorContains(t, err, "conflicting route declarations for GET /query")
+				return
+			}
 			require.NoError(t, err)
 			for _, includeSchemas := range []bool{false, true} {
 				data, err := roundTripGroup(manifest, includeSchemas)
 				require.NoError(t, err)
 				doc := data.Versions[0].OpenAPI
 				require.NotNil(t, doc.Paths)
-				require.Contains(t, doc.Paths, "/widgets/{name}/details")
+				require.NotContains(t, doc.Paths, "/widgets/{name}/details")
+				require.Contains(t, data.Kinds["Widget"].Versions["v1"].Routes, "/details")
 				require.Contains(t, doc.Paths, "/query")
 				query := doc.Paths["/query"]
 				assert.Equal(t, "inlinePost", query.Post.OperationId)
-				if external {
-					assert.Equal(t, "externalQuery", query.Get.OperationId)
-				} else {
-					assert.Equal(t, "inlineGet", query.Get.OperationId)
-					assert.Equal(t, "#/components/schemas/InlineResult", query.Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
-				}
+				assert.Equal(t, "inlineGet", query.Get.OperationId)
+				assert.Equal(t, "#/components/schemas/InlineResult", query.Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
 				assert.Contains(t, doc.Components.Schemas, "InlineResult")
 			}
 		})
@@ -416,7 +416,6 @@ manifest: {
   kinds: []
   openapi: paths: "/query": {
    parameters: [{name: "q", in: "query", schema: {type: "string"}}]
-   get: {operationId: "inlineGet"}
    post: {operationId: "inlinePost"}
   }
  }

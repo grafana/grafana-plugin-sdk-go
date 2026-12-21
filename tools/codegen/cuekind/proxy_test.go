@@ -72,7 +72,9 @@ func TestManifestGenerator_Proxy(t *testing.T) {
 						require.ErrorContains(t, err, "v1 GET "+source.path+": invalid "+routes.ExtensionProxy)
 					} else {
 						require.NoError(t, err)
-						op := data.Versions[0].OpenAPI.Paths[source.path].Get
+						paths, err := data.Versions[0].ResolvedPaths(data.Kinds)
+						require.NoError(t, err)
+						op := paths[source.path].Get
 						require.NotNil(t, op)
 						target, declared, err := routes.ProxyTargetFromOperation(op)
 						require.NoError(t, err)

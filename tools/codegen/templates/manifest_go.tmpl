@@ -12,7 +12,6 @@ jsonv1 "encoding/json"
     sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
     "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
     "k8s.io/kube-openapi/pkg/spec3"
-    "k8s.io/kube-openapi/pkg/validation/spec"
 
 )
 
@@ -32,133 +31,6 @@ jsonv1 "encoding/json"
         {{ end -}}
     },{{ end }}
 }{{ end }}
-
-{{ define "schema" }}
-SchemaProps: spec.SchemaProps{
-    {{ if .Type }}Type: []string{ {{ range $index, $type := .Type }}{{ if $index }}, {{ end }}"{{$type}}"{{ end }} },{{ end }}{{ if .Format }}
-    Format: "{{.Format}}",{{ end }}{{ if .Description }}
-    Description: {{ goString .Description }},{{ end }}{{ if .Enum }}
-    Enum: []interface{}{ {{ range .Enum }}
-        "{{.}}",{{ end }}
-    },{{ end }}{{ if .Properties }}
-    Properties: map[string]spec.Schema{ {{ range $key, $prop := .Properties }}
-        "{{$key}}": { {{ template "schema" $prop }}
-        },{{ end }}
-    },{{ end }}{{ if .AdditionalProperties }}{{ if or .AdditionalProperties.Schema .AdditionalProperties.Allows }}
-    AdditionalProperties: &spec.SchemaOrBool{ {{ if .AdditionalProperties.Schema }}
-        Schema: &spec.Schema{ {{ template "schema" .AdditionalProperties.Schema }}
-        },{{ else }}
-        Allows: {{ .AdditionalProperties.Allows }},{{ end }}
-    },{{ end }}{{ end }}{{ if .Required }}
-    Required: []string{ {{ range .Required }}
-        "{{.}}",{{ end }}
-    },{{ end }}{{ if .Items }}
-    Items: &spec.SchemaOrArray{ {{ if .Items.Schema }}
-        Schema: &spec.Schema{ {{ template "schema" .Items.Schema }} },
-        {{ else if .Items.Array }}Schemas: []spec.Schema{ {{ range .Items.Array }}
-            { {{ template "schema" . }} },{{ end }}
-        },
-        {{ end }} },{{ end }}{{ if (refString .Ref) }}
-    Ref: spec.MustCreateRef("{{ .Ref | refString }}"),{{ end }}
-},{{ if .Extensions }}
-VendorExtensible: spec.VendorExtensible{
-    Extensions: spec.Extensions{ {{ range $key, $val := .Extensions }}
-        "{{ $key }}": {{goValue $val}},{{ end }}
-    },
-},{{ end }}{{ end }}
-
-{{ define "parameter" }}
-{ {{ if .Name }}
-    ParameterProps: spec3.ParameterProps{
-        Name: "{{.Name}}",{{ end }}{{ if .In }}
-        In: "{{.In}}",{{ end }}{{ if .Description }}
-        Description: {{ goString .Description }},{{ end }}{{ if .Required }}
-        Required: {{.Required}},{{ end }}{{ if .Schema }}
-        Schema: &spec.Schema{ {{ template "schema" .Schema }}
-        },
-    },{{ end }}
-},{{ end }}
-
-{{ define "mediaTypeContent" }}
-MediaTypeProps: spec3.MediaTypeProps{
-    {{ if .Schema }}Schema: &spec.Schema{ {{ template "schema" .Schema }} },{{ end }}
-    {{ if .Example }}Example: {{ printf "%#v" .Example }},{{ end }}
-    {{ if .Examples }}Examples: map[string]*spec3.Example{
-        {{ range $key, $example := .Examples }}"{{$key}}": {
-            ExampleProps: spec3.ExampleProps{
-                {{ if $example.Summary }}Summary: "{{$example.Summary}}",{{ end }}
-                {{ if $example.Description }}Description: {{ goString $example.Description }},{{ end }}
-                {{ if $example.Value }}Value: map[string]interface{}{
-                    {{- range $k, $v := $example.Value }}
-                    "{{$k}}": {{- if eq (printf "%T" $v) "string" -}}"{{$v}}"{{- else -}}{{printf "%#v" $v}}{{- end -}},
-                    {{- end }}
-                },{{ end }}
-                {{ if $example.ExternalValue }}ExternalValue: "{{$example.ExternalValue}}",{{ end }}
-            },
-        },{{ end }}
-    },{{ end }}
-},{{ end }}
-
-{{ define "responses" }}
-ResponsesProps: spec3.ResponsesProps{
-    {{ if .Default }}Default: {{ template "response" .Default }},{{ end }}
-    {{ if .StatusCodeResponses }}StatusCodeResponses: map[int]*spec3.Response{ {{ range $code, $response := .StatusCodeResponses }}
-        {{$code}}: {{ template "response" $response }},{{ end }}
-    },{{ end }}
-},{{ end }}
-
-{{ define "response" }}
-&spec3.Response{
-    ResponseProps: spec3.ResponseProps{
-        {{ if .Description }}Description: {{ goString .Description }},{{ end }}
-        {{ if .Content }}Content: map[string]*spec3.MediaType{ {{ range $contentType, $mediaType := .Content }}
-            "{{$contentType}}": { {{ template "mediaTypeContent" $mediaType }} },{{ end }}
-        },{{ end }}
-    },
-}{{ end }}
-
-{{ define "requestBody" }}
-RequestBodyProps: spec3.RequestBodyProps{
-    {{ if .Description }}Description: {{ goString .Description }},{{ end }}
-    {{ if .Required }}Required: {{.Required}},{{ end }}
-    {{ if .Content }}Content: map[string]*spec3.MediaType{ {{ range $contentType, $mediaType := .Content }}
-        "{{$contentType}}": { {{ template "mediaTypeContent" $mediaType }} },{{ end }}
-    },{{ end }}
-},{{ end }}
-
-{{ define "operation" }}
-OperationProps: spec3.OperationProps{
-    {{ if .Summary }}Summary: "{{.Summary}}",{{ end }}
-    {{ if .Description }}Description: {{ goString .Description }},{{ end }}
-    {{ if .OperationId }}OperationId: "{{.OperationId}}",{{ end }}
-    {{ if .Tags }}Tags: []string{ {{ range $index, $tag := .Tags }}{{ if $index }}, {{ end }}"{{$tag}}"{{ end }} },{{ end }}
-    {{ if .ExternalDocs }}ExternalDocs: &spec3.ExternalDocumentation{
-        {{ if .ExternalDocs.URL }}URL: "{{.ExternalDocs.URL}}",{{ end }}
-        {{ if .ExternalDocs.Description }}Description: {{ goString .ExternalDocs.Description }},{{ end }}
-    },{{ end }}
-    {{ if .Parameters }}Parameters: []*spec3.Parameter{ {{ range .Parameters }}
-        {{ template "parameter" . }}{{ end }}
-    },{{ end }}
-    {{ if .RequestBody }}RequestBody: &spec3.RequestBody{ {{ template "requestBody" .RequestBody }} },{{ end }}
-    {{ if .Responses }}Responses: &spec3.Responses{ {{ template "responses" .Responses }} },{{ end }}
-    {{ if .Deprecated }}Deprecated: {{.Deprecated}},{{ end }}
-    {{ if .SecurityRequirement }}SecurityRequirement: []map[string][]string{ {{ range .SecurityRequirement }}
-        { {{ range $key, $scopes := . }}
-            "{{$key}}": []string{ {{ range $index, $scope := $scopes }}{{ if $index }}, {{ end }}"{{$scope}}"{{ end }} },{{ end }}
-        },{{ end }}
-    },{{ end }}
-    {{ if .Servers }}Servers: []*spec3.Server{ {{ range .Servers }}
-        {
-            {{ if .URL }}URL: "{{.URL}}",{{ end }}
-            {{ if .Description }}Description: {{ goString .Description }},{{ end }}
-        },{{ end }}
-    },{{ end }}
-},{{ if .Extensions }}
-VendorExtensible: spec.VendorExtensible{
-    Extensions: spec.Extensions{ {{ range $key, $val := .Extensions }}
-        "{{ $key }}": {{goValue $val}},{{ end }}
-    },
-},{{ end }}{{ end }}
 
 {{- if .HasVersionSchemas }}
 var ({{ range $name, $kind := .ManifestData.Kinds }}{{ range $version, $entry := .Versions }}{{ if .Schema }}
@@ -258,31 +130,13 @@ var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
                         Description: {{ goString .Description }},{{ end }}
                     },{{ end }}
                 },{{end}}{{ if .Routes }}
-                Routes: {{ if index $.OpenAPIVersions $version }}func() map[string]spec3.PathProps {
+                Routes: func() map[string]spec3.PathProps {
                     var routes map[string]spec3.PathProps
                     if err := json.Unmarshal([]byte({{ goString ($.ToJSONString .Routes) }}), &routes, jsonv1.DefaultOptionsV1()); err != nil {
                         panic(err)
                     }
                     return routes
-                }(),{{ else }}map[string]spec3.PathProps{ {{ range $path, $props := .Routes }}{{ if $props }}
-                    "{{$path}}": { {{ if $props.Summary }}
-                        Summary: "{{$props.Summary}}",{{ end }}{{ if $props.Description }}
-                        Description: {{ goString $props.Description }},{{ end }}{{ if $props.Parameters }}
-                        Parameters: []spec3.Parameter{ {{ range $props.Parameters }}
-                            {{ template "parameter" . }}{{ end }}
-                        },{{ end }}{{ if $props.Get }}
-                        Get: &spec3.Operation{ {{ template "operation" $props.Get }}
-                        },{{ end }}{{ if $props.Post }}
-                        Post: &spec3.Operation{ {{ template "operation" $props.Post }}
-                        },{{ end }}{{ if $props.Put }}
-                        Put: &spec3.Operation{ {{ template "operation" $props.Put }}
-                        },{{ end }}{{ if $props.Delete }}
-                        Delete: &spec3.Operation{ {{ template "operation" $props.Delete }}
-                        },{{ end }}{{ if $props.Patch }}
-                        Patch: &spec3.Operation{ {{ template "operation" $props.Patch }}
-                        },{{ end }}
-                    },{{ end }}{{ end }}
-                },{{end}}{{end}}
+                }(),{{end}}
             },
             {{ end }} },{{ if or .Hooks.Mutation .Hooks.Validation .Hooks.Conversions }}
             Hooks: sdkmanifest.KindHooks{

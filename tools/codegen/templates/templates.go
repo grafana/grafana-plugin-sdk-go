@@ -6,14 +6,11 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"text/template"
-
-	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
@@ -33,15 +30,11 @@ var (
 		"list": func(items ...any) []any {
 			return items
 		},
-		"refString": func(ref spec.Ref) string {
-			return ref.String()
-		},
 		// goString renders s as a valid, fully-escaped Go double-quoted string
 		// literal (including the surrounding quotes). strconv.Quote escapes quotes,
 		// newlines, backslashes and control characters, so descriptions sourced
 		// from multi-line CUE doc comments produce parseable Go.
 		"goString": strconv.Quote,
-		"goValue":  goValue,
 		// goBoolPtr renders a *bool as a Go expression that evaluates to a *bool.
 		// A nil pointer renders as "nil".
 		"goBoolPtr": func(b *bool) string {
@@ -190,10 +183,9 @@ func WriteWrappedType(metadata WrappedTypeMetadata, out io.Writer) error {
 }
 
 type ManifestGoFileMetadata struct {
-	NameSuffix      string
-	OpenAPIVersions map[string]bool
-	Package         string
-	ManifestData    sdkmanifest.GroupDefinition
+	NameSuffix   string
+	Package      string
+	ManifestData sdkmanifest.GroupDefinition
 }
 
 func (ManifestGoFileMetadata) ToAdmissionOperationName(input sdkmanifest.AdmissionOperation) string {
@@ -366,26 +358,6 @@ func ToPackageName(input string) string {
 		return pkgName + "_pkg"
 	}
 	return pkgName
-}
-
-// goValue emits JSON-shaped extension values as Go literals using any.
-func goValue(value any) string {
-	switch v := value.(type) {
-	case map[string]any:
-		fields := make([]string, 0, len(v))
-		for _, key := range slices.Sorted(maps.Keys(v)) {
-			fields = append(fields, strconv.Quote(key)+":"+goValue(v[key]))
-		}
-		return "map[string]any{" + strings.Join(fields, ",") + "}"
-	case []any:
-		items := make([]string, len(v))
-		for i, item := range v {
-			items[i] = goValue(item)
-		}
-		return "[]any{" + strings.Join(items, ",") + "}"
-	default:
-		return fmt.Sprintf("%#v", value)
-	}
 }
 
 // ManifestNameSuffix distinguishes generated manifests for multiple API groups.

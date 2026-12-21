@@ -4,13 +4,16 @@ package openapiutil
 import (
 	jsonv1 "encoding/json"
 	"encoding/json/v2"
+	"fmt"
+	"maps"
+	"slices"
 
 	"k8s.io/kube-openapi/pkg/spec3"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-// MergePaths merges source into target at the path-field level: an operation in
-// source replaces the same operation in target, while operations only present in
-// target are retained. target is modified in place (and allocated if nil).
+// MergePaths combines distinct operations on each path and rejects duplicate methods.
 func MergePaths(target, source map[string]spec3.PathProps) (map[string]spec3.PathProps, error) {
 	if len(source) == 0 {
 		return target, nil
@@ -18,7 +21,19 @@ func MergePaths(target, source map[string]spec3.PathProps) (map[string]spec3.Pat
 	if target == nil {
 		target = make(map[string]spec3.PathProps, len(source))
 	}
-	for path, props := range source {
+	for _, path := range slices.Sorted(maps.Keys(source)) {
+		props := source[path]
+		existing, ok := target[path]
+		if !ok {
+			target[path] = props
+			continue
+		}
+		ops := routes.Operations(&existing)
+		for _, method := range slices.Sorted(maps.Keys(routes.Operations(&props))) {
+			if ops[method] != nil {
+				return nil, fmt.Errorf("conflicting route declarations for %s %s", method, path)
+			}
+		}
 		base, err := json.Marshal(target[path], jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return nil, err

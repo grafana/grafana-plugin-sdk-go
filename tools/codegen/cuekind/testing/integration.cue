@@ -7,9 +7,7 @@ integrationManifest: {
 	}
 }
 
-// The generated manifest's openapi section combines custom routes from four
-// sources: kind routes, version-level routes, inline OpenAPI, and an OpenAPI file.
-// Route names identify their source so the integration snapshot shows the merge.
+// Kind routes stay on Foo. Scoped routes and both OpenAPI sources belong to the version.
 integrationV1: {
 	// File-based OpenAPI contributes cluster and namespaced paths and the Report schema.
 	importOpenAPIFile: "integration.openapi.json"
@@ -29,7 +27,7 @@ integrationV1: {
 				list: #LinkedListNode
 			}
 		}
-		// Kind routes become /namespaces/{namespace}/foos/{name}/... in openapi.paths.
+		// The router mounts these paths below /namespaces/{namespace}/foos/{name}/.
 		routes: {
 			"/sub-kind-from-cue": {
 				"GET": {
@@ -72,7 +70,7 @@ integrationV1: {
 			".spec.nullable.target",
 		]
 	}]
-	// Legacy version-level routes also populate openapi.paths. Keep these here
+	// Version-level routes also populate openapi.paths. Keep these here
 	// to verify that they are combined with the inline and file-based definitions.
 	routes: {
 		namespaced: {
