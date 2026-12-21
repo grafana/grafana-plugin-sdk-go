@@ -279,19 +279,22 @@ for you to replace with v3's `plugin.Run(Configure)`, where `Configure` calls th
 ### Routes from go-restful
 
 A plugin that builds its routes as [go-restful](https://github.com/emicklei/go-restful) services
-can generate their OpenAPI from the same code. Export `WebServices() []*restful.WebService` from
-the package that builds them, and name the package on the group version:
+can generate their OpenAPI from the same code. Export `WebServices` from the package that builds
+them, and name the package on the group version:
 
 ```cue
 plugin: apis: "example.ext.grafana.app": versions: v1: goRestful: "./pkg/greeting"
 ```
 
-`generate` calls `WebServices` and adds the routes and their request and response types to
-`plugin.api.json`, beside the routes declared in CUE. The plugin serves the same services:
+`WebServices` returns `[]*restful.WebService`. It takes no arguments, or one struct with the
+handlers' dependencies, such as clients. `generate` calls it with the zero struct and adds the
+routes and their request and response types to `plugin.api.json`, beside the routes declared in
+CUE. It does not call the handlers. The plugin serves the same services, built with its live
+dependencies:
 
 ```go
 container := restful.NewContainer()
-for _, ws := range greeting.WebServices() {
+for _, ws := range greeting.WebServices(greeting.Deps{Folders: folders}) {
 	container.Add(ws)
 }
 opts.Handlers.CallRoute = routes.NewHandler(container)
@@ -299,9 +302,11 @@ opts.Handlers.CallRoute = routes.NewHandler(container)
 
 This replaces an OpenAPI document saved from the services and imported with `importOpenAPIFile`:
 delete the document and the code or test that wrote it. `migrate --check` points at the
-`importOpenAPIFile` of a module that requires go-restful. See
+`importOpenAPIFile` of a module that requires go-restful. `generate` builds the package, so it
+must compile before the first run: if it imports the app's own generated code, generate once
+without `goRestful`, fix the code, then add it. See
 [Generate routes from go-restful](../plugin-manifest.md#generate-routes-from-go-restful) for
-the path rules and how to pass dependencies to the handlers.
+the path rules.
 
 ## Objects and metadata
 

@@ -201,13 +201,14 @@ func restfulRoutes(p *project, guide string) []Finding {
 	if p.restful == nil {
 		return nil
 	}
-	const serve = "`generate` calls `WebServices` and adds the routes and their types to plugin.api.json. " +
-		"The plugin serves the same services: add them to a `restful.Container` and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(container)`."
+	const serve = "`WebServices` returns `[]*restful.WebService` and takes no arguments or one struct of dependencies, such as clients; " +
+		"`generate` passes the zero struct and adds the routes and their types to plugin.api.json. " +
+		"The plugin serves the same services, built with its live dependencies: add them to a `restful.Container` and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(container)`."
 	if len(p.openAPI) > 0 {
 		return []Finding{{
 			Name: "OpenAPI document imported with go-restful in the module", Action: ActionManual, Guide: guide + "#routes-from-go-restful",
 			Note: "If the document was saved from the plugin's go-restful services, generate the routes from them: export " +
-				"`WebServices() []*restful.WebService` from the package that builds the services, set `goRestful: \"./pkg/<package>\"` " +
+				"`WebServices` from the package that builds the services, set `goRestful: \"./pkg/<package>\"` " +
 				"on the version in place of `importOpenAPIFile`, and delete the document and the code that saved it. " + serve,
 			Uses: p.openAPI,
 		}}
@@ -215,7 +216,7 @@ func restfulRoutes(p *project, guide string) []Finding {
 	return []Finding{{
 		Name: "go-restful services", Action: ActionManual, Guide: guide + "#routes-from-go-restful",
 		Note: "To describe the routes of the plugin's go-restful services in plugin.api.json, export " +
-			"`WebServices() []*restful.WebService` from the package that builds them and set `goRestful: \"./pkg/<package>\"` on the group version. " + serve,
+			"`WebServices` from the package that builds them and set `goRestful: \"./pkg/<package>\"` on the group version. " + serve,
 		Uses: []Pos{*p.restful},
 	}}
 }
