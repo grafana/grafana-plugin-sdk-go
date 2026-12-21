@@ -8,7 +8,8 @@ func v0Rules() (packages, symbols []Rule) {
 		moved = v0Guide + "#where-things-moved"
 		apps  = v0Guide + "#apps-move-the-v2-handlers"
 		route = "Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. " +
-			"To describe the routes in plugin.api.json, declare them in CUE, or build them as go-restful services and name their package in the version's `goRestful`."
+			"To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, " +
+			"or build them as go-restful services and name their package in the version's `goRestful`."
 		health = "Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function."
 		config = "Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`."
 	)
