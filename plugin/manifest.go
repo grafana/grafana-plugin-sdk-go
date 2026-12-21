@@ -143,14 +143,15 @@ func readGroupDefinition(spec pluginv1alpha1.PluginManifestGroupDefinition, opti
 		return sdkmanifest.GroupDefinition{}, errors.New("versions must be an array")
 	}
 	if options.partial {
-		options.filterRawPaths(spec)
+		if err := options.filterRawPaths(spec); err != nil {
+			return sdkmanifest.GroupDefinition{}, err
+		}
 	}
 	converted, err := spec.ToGroupDefinition()
 	if err != nil && (!options.partial || converted.Group == "") {
 		return sdkmanifest.GroupDefinition{}, err
 	}
 	for i := range converted.Versions {
-		manifestutil.NormalizeRoutes(&converted.Versions[i], converted.Kinds)
 		if err := options.filter(converted, &converted.Versions[i]); err != nil {
 			return sdkmanifest.GroupDefinition{}, err
 		}

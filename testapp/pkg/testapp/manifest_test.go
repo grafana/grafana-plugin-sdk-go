@@ -205,6 +205,7 @@ func TestWidgetDiscovery(t *testing.T) {
 	require.Contains(t, response.Spec.Versions, "v1")
 	require.Contains(t, response.Spec.Versions, "v1alpha1")
 	require.NotNil(t, response.Spec.Hooks)
+	require.Contains(t, response.Spec.Versions["v1"].Routes, "/describe")
 
 	var written bytes.Buffer
 	require.NoError(t, plugin.WritePluginManifest(m, &written))

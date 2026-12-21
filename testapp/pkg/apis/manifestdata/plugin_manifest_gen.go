@@ -14,9 +14,9 @@ func PluginManifest() manifest.PluginManifest {
 	return manifest.PluginManifest{
 		ID: "testapp-app", Title: "Plugin SDK test app", Description: "Demonstrates the plugin SDK APIs and background tasks.", Version: "", Server: true,
 		APIs: []manifest.GroupDefinition{
-			localPluginAPI(appManifestDataTestappApp.DeepCopy()),
-			localPluginAPI(appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy()),
-			localPluginAPI(appManifestDataTestappExtGrafanaApp.DeepCopy()),
+			appManifestDataTestappApp.DeepCopy(),
+			appManifestDataTestappAppDatasourceGrafanaApp.DeepCopy(),
+			appManifestDataTestappExtGrafanaApp.DeepCopy(),
 		},
 		Runnables: []manifest.Runnable{
 			{Target: "watcher", Description: "watch system events and do stuff (dummy for now)"},
@@ -45,18 +45,6 @@ func PluginManifest() manifest.PluginManifest {
 			Kinds: []manifest.KindPermission{manifest.KindPermission{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get", "list"}}}, Delegated: []manifest.KindPermission{manifest.KindPermission{Group: "dashboard.grafana.app", Resource: "dashboards", Actions: []manifest.KindPermissionAction{"get", "list"}}}, Permissions: []manifest.Permission{manifest.Permission{Action: "dashboards:read", Scope: "dashboards:uid:*"}},
 		},
 	}
-}
-
-// localPluginAPI receives an independent copy. Its OpenAPI already includes all
-// generated routes, so discard the legacy copies just as the manifest loader does.
-func localPluginAPI(data manifest.GroupDefinition) manifest.GroupDefinition {
-	for _, def := range data.Kinds {
-		for version, kind := range def.Versions {
-			kind.Routes = nil
-			def.Versions[version] = kind
-		}
-	}
-	return data
 }
 
 // Config holds the plugin's process settings.

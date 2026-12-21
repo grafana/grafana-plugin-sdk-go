@@ -665,7 +665,7 @@ func TestBuiltinReservationsMatchManifest(t *testing.T) {
 			version := testVersion(map[string]spec3.PathProps{"namespaces/{namespace}/things/{name}/" + subresource: get()})
 			defs := testDefinitions()
 			defs["Thing"].Versions["v1"] = sdkmanifest.VersionedKindDefinition{Routes: map[string]spec3.PathProps{subresource: get()}}
-			manifest := sdkmanifest.GroupDefinition{Kinds: defs, Group: "example.grafana.app", Versions: []sdkmanifest.VersionDefinition{version}}
+			manifest := sdkmanifest.GroupDefinition{Kinds: defs, Group: "example.grafana.app", Versions: []sdkmanifest.VersionDefinition{{Name: "v1", Served: true}}}
 			manifestErr := manifest.Validate()
 			_, problems := Parse(version, Options{Kinds: testDefinitions()})
 			if subresource == "describe" {

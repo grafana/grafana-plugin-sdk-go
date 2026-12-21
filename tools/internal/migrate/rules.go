@@ -277,7 +277,7 @@ func newAppSDKSource() *source {
 		symbolMove("/app.ManifestVersionKindUI", "/manifest.UI", "#api-definitions-and-legacy-manifests"),
 		symbolMove("/app.ManifestVersionOpenAPIComponents", "/manifest.OpenAPIComponents", "#api-definitions-and-legacy-manifests"),
 		symbolMove("/app.ManifestVersionOpenAPI", "/manifest.VersionOpenAPI", "#api-definitions-and-legacy-manifests"),
-		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use manifest.VersionDefinition.OpenAPI for paths and reusable components. CUE scoped route authoring remains supported.", "#api-definitions-and-legacy-manifests"),
+		rule(p+"/app.ManifestVersionRoutes", ActionManual, "Use manifest.VersionDefinition.OpenAPI for version routes and reusable components. Keep object routes in manifest.VersionedKindDefinition.Routes. Use version.ResolvedPaths(group.Kinds) for the combined paths.", "#api-definitions-and-legacy-manifests"),
 		rule(p+"/app.ManifestOperatorInfo", ActionStay, noOperator, "#not-in-v3"),
 		rule(p+"/app.ManifestOperatorWebhookProperties", ActionStay, noOperator, "#not-in-v3"),
 		rule(p+"/app.ManifestKind", ActionManual, "Use manifest.KindDefinition in GroupDefinition.Kinds and manifest.VersionedKindDefinition in KindDefinition.Versions, keyed by version.", "#api-definitions-and-legacy-manifests"),

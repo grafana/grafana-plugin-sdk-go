@@ -58,6 +58,21 @@ func (m GroupDefinition) KindNamesForVersion(version string) []string {
 	return names
 }
 
+// ResolvedPaths returns a new map of version-relative routes, including object
+// routes declared on kinds. The operations are shared with the manifest.
+func (v VersionDefinition) ResolvedPaths(kinds map[string]KindDefinition) (map[string]spec3.PathProps, error) {
+	paths := make(map[string]spec3.PathProps, len(v.OpenAPI.Paths))
+	maps.Copy(paths, v.OpenAPI.Paths)
+	for _, name := range (GroupDefinition{Kinds: kinds}).KindNamesForVersion(v.Name) {
+		kind := kinds[name]
+		prefix := routepolicy.KindRoutePrefix(kind.Resource, kind.ClusterScoped != nil)
+		if err := routepolicy.AddKindPaths(paths, prefix, kind.Versions[v.Name].Routes); err != nil {
+			return nil, fmt.Errorf("kind %q version %q: %w", name, v.Name, err)
+		}
+	}
+	return paths, nil
+}
+
 // Validate checks group and kind declarations across versions.
 //
 //nolint:gocognit,funlen,gocyclo
@@ -68,6 +83,9 @@ func (m *GroupDefinition) Validate() error {
 	hasPreferredVersion := false
 	var errs error
 	for _, version := range m.Versions {
+		if _, err := version.ResolvedPaths(m.Kinds); err != nil {
+			errs = multierror.Append(errs, err)
+		}
 		namespacedRoutes := make(map[string]struct{})
 		clusterRoutes := make(map[string]struct{})
 		if version.Name == m.PreferredVersion {
@@ -158,10 +176,7 @@ func (m *GroupDefinition) validateKindRoutes() error {
 					errs = multierror.Append(errs, fmt.Errorf("kind %q version %q: custom route %q conflicts with the built-in %q subresource", name, version.Name, rpath, strings.ToLower(sub)))
 				}
 			}
-			prefix := "/" + kind.Resource + "/{name}/"
-			if kind.ClusterScoped == nil {
-				prefix = "/namespaces/{namespace}" + prefix
-			}
+			prefix := routepolicy.KindRoutePrefix(kind.Resource, kind.ClusterScoped != nil)
 			for _, path := range slices.Sorted(maps.Keys(version.OpenAPI.Paths)) {
 				if relative, ok := strings.CutPrefix("/"+strings.TrimPrefix(path, "/"), prefix); ok {
 					if sub := firstSegment(relative); routepolicy.IsBuiltinSubresource(sub) {

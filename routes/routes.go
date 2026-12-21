@@ -157,7 +157,7 @@ func Validate(manifest *sdkmanifest.GroupDefinition, opts Options) error {
 	return errors.Join(errs...)
 }
 
-// Parse resolves the paths in a version's OpenAPI section, in path order. A
+// Parse resolves version and kind routes in path order. A
 // path that cannot be served is reported and left out, and of two paths
 // matching the same requests the first is kept.
 func Parse(version sdkmanifest.VersionDefinition, opts Options) ([]Route, []Problem) {
@@ -184,7 +184,10 @@ func Parse(version sdkmanifest.VersionDefinition, opts Options) ([]Route, []Prob
 		problems = append(problems, Problem{Version: version.Name, Path: path, Method: method, Reason: reason})
 	}
 
-	declared := version.OpenAPI.Paths
+	declared, err := version.ResolvedPaths(opts.Kinds)
+	if err != nil {
+		return nil, []Problem{{Version: version.Name, Reason: err.Error()}}
+	}
 	routes := make([]Route, 0, len(declared))
 	// shapes holds each accepted route's published path with its parameter
 	// names blanked, since OpenAPI does not allow two templated paths that

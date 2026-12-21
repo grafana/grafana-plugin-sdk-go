@@ -33,7 +33,9 @@ func TestWriteManifestPreservesOperationExtensionNumbers(t *testing.T) {
 		loaded, err := ReadPluginManifest(&out)
 		require.NoError(t, err)
 		found := false
-		for _, path := range loaded.APIs[0].Versions[0].OpenAPI.Paths {
+		resolved, err := loaded.APIs[0].Versions[0].ResolvedPaths(loaded.APIs[0].Kinds)
+		require.NoError(t, err)
+		for _, path := range resolved {
 			if path.Get != nil && path.Get.Extensions["x-number"] != nil {
 				require.Equal(t, number, path.Get.Extensions["x-number"])
 				found = true

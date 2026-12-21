@@ -8,7 +8,6 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -183,7 +182,7 @@ func TestBuildRoutesOnly(t *testing.T) {
 	require.Equal(t, []string{"string"}, []string(doc.Components.Schemas["Hello"].Properties["message"].Type))
 }
 
-func TestBuildNormalizedKindRoutes(t *testing.T) {
+func TestBuildKindRoutes(t *testing.T) {
 	manifest := smallServedManifest(t)
 	version := &manifest.Versions[0]
 	modern := routesOnlyManifest(t).Versions[0].OpenAPI
@@ -192,7 +191,6 @@ func TestBuildNormalizedKindRoutes(t *testing.T) {
 	k := manifest.Kinds["Widget"].Versions[version.Name]
 	require.NoError(t, json.Unmarshal([]byte(`{"reload":{"post":{"operationId":"reload","responses":{"204":{"description":"No content"}}}}}`), &k.Routes))
 	manifest.Kinds["Widget"].Versions[version.Name] = k
-	manifestutil.NormalizeRoutes(version, manifest.Kinds)
 	doc := buildFocusedDocument(t, manifest)
 	root := "/apis/example.grafana.app/v1/"
 	require.Equal(t, "hello", doc.Paths.Paths[root+"hello"].Get.OperationId)
