@@ -173,7 +173,10 @@ import "strings"
 }
 
 #Query: {
+	// Validation for query types
 	queryTypes?: [...#QueryType]
+
+	// Example queries
 	examples?: [...#QueryExample]
 }
 
@@ -181,11 +184,11 @@ import "strings"
 	name: string & strings.MinRunes(1)
 	description?: string
 	discriminators?: [...#QueryDiscriminator]
-	// The OpenAPI object schema for the plugin fields of a single query.
 	schema: #RawSchema
 }
 
 #QueryDiscriminator: {
+	// Typically "queryType", but it can be anything in the request
 	field: string & strings.MinRunes(1)
 	value: string
 }

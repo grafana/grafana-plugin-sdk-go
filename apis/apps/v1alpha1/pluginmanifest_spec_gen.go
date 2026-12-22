@@ -303,8 +303,10 @@ func (PluginManifestHealth) OpenAPIModelName() string {
 }
 
 type PluginManifestQuery struct {
-	QueryTypes []PluginManifestQueryType    `json:"queryTypes,omitempty"`
-	Examples   []PluginManifestQueryExample `json:"examples,omitempty"`
+	// Validation for query types
+	QueryTypes []PluginManifestQueryType `json:"queryTypes,omitempty"`
+	// Example queries
+	Examples []PluginManifestQueryExample `json:"examples,omitempty"`
 }
 
 // NewPluginManifestQuery creates a new PluginManifestQuery object.
@@ -321,8 +323,7 @@ type PluginManifestQueryType struct {
 	Name           string                             `json:"name"`
 	Description    *string                            `json:"description,omitempty"`
 	Discriminators []PluginManifestQueryDiscriminator `json:"discriminators,omitempty"`
-	// The OpenAPI object schema for the plugin fields of a single query.
-	Schema PluginManifestRawSchema `json:"schema"`
+	Schema         PluginManifestRawSchema            `json:"schema"`
 }
 
 // NewPluginManifestQueryType creates a new PluginManifestQueryType object.
@@ -336,6 +337,7 @@ func (PluginManifestQueryType) OpenAPIModelName() string {
 }
 
 type PluginManifestQueryDiscriminator struct {
+	// Typically "queryType", but it can be anything in the request
 	Field string `json:"field"`
 	Value string `json:"value"`
 }
