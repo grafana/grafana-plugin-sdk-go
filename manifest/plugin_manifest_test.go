@@ -114,3 +114,31 @@ func TestPluginGroups(t *testing.T) {
 		})
 	}
 }
+
+func TestStoredGroupLength(t *testing.T) {
+	// 128 characters: a label of 63, a label of 48, and .ext.grafana.app.
+	longest := strings.Repeat("a", 63) + "." + strings.Repeat("a", 48) + ".ext.grafana.app"
+	tooLong := strings.Repeat("a", 63) + "." + strings.Repeat("a", 49) + ".ext.grafana.app"
+	widgets := map[string]KindDefinition{"Widget": {Resource: "widgets", Versions: map[string]VersionedKindDefinition{"v1": {}}}}
+	for _, tc := range []struct {
+		name  string
+		api   GroupDefinition
+		error string
+	}{
+		{"longest group with kinds", GroupDefinition{Group: longest, Kinds: widgets, Versions: []VersionDefinition{{Name: "v1"}}}, ""},
+		{"long group without kinds", GroupDefinition{Group: strings.Repeat("a.", 60) + tooLong}, ""},
+		{"group with kinds too long", GroupDefinition{Group: tooLong, Kinds: widgets, Versions: []VersionDefinition{{Name: "v1"}}},
+			"has kinds and is longer than 128 characters"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := testPluginManifest("example-app")
+			m.APIs = append(m.APIs, tc.api)
+			err := m.Validate()
+			if tc.error == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tc.error)
+			}
+		})
+	}
+}

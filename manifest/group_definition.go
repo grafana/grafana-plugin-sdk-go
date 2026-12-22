@@ -73,6 +73,12 @@ func (v VersionDefinition) ResolvedPaths(kinds map[string]KindDefinition) (map[s
 	return paths, nil
 }
 
+// resourceMinLength and resourceMaxLength bound the length of a resource that Grafana stores.
+const (
+	resourceMinLength = 3
+	resourceMaxLength = 40
+)
+
 // Validate checks group and kind declarations across versions.
 //
 //nolint:gocognit,funlen,gocyclo
@@ -112,9 +118,13 @@ func (m *GroupDefinition) Validate() error {
 				errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has no resource", name, version.Name))
 			}
 			if kind.Resource != "" {
-				// The resource is used as a path segment in the k8s GroupVersionResource URL, so it must be a valid lowercase DNS label
+				// The resource is a path segment in the API URL, so it must be a lowercase DNS label.
+				// Grafana stores resources of 3 to 40 characters that start with a letter.
 				if msgs := validation.IsDNS1123Label(kind.Resource); len(msgs) > 0 {
 					errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has an invalid resource '%s': %s", name, version.Name, kind.Resource, strings.Join(msgs, "; ")))
+				} else if n := len(kind.Resource); n < resourceMinLength || n > resourceMaxLength || kind.Resource[0] < 'a' || kind.Resource[0] > 'z' {
+					errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has an invalid resource '%s': use %d to %d characters that start with a letter",
+						name, version.Name, kind.Resource, resourceMinLength, resourceMaxLength))
 				}
 			}
 			if kind.ClusterScoped != nil {

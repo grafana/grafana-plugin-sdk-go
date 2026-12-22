@@ -377,9 +377,9 @@ SchemaWithOperatorState: Schema & {
 // Kind represents an arbitrary kind which can be used for code generation
 Kind: S={
 	kind:  =~"^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z0-9])$"
-	// group is the API group: a DNS subdomain of at most 253 characters, as Kubernetes requires.
-	// A data source's group is <plugin id>.datasource.grafana.app.
-	group: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & strings.MaxRunes(253)
+	// group is the API group: a DNS subdomain of at most 128 characters, the longest group Grafana
+	// stores objects under. A data source's group is <plugin id>.datasource.grafana.app.
+	group: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & strings.MaxRunes(128)
 	// manifestGroup is a group shortname used for package naming in codegen
 	// TODO: remove this when all jenny pipelines use the manifest, or keep around for convenience?
 	manifestGroup: string
@@ -393,8 +393,10 @@ Kind: S={
 	// Folder scope defaults to true for namespaced kinds.
 	folderScoped: bool | *true
 	machineName: strings.ToLower(strings.Replace(S.kind, "-", "_", -1))
-	// resource is the lowercase DNS label used in the API path.
-	resource: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" | *(strings.ToLower(S.kind) + "s")
+	// resource is the name used in the API path: 3 to 40 lowercase letters, digits or hyphens that
+	// start with a letter and end with a letter or digit, as Grafana stores it.
+	resource: =~"^[a-z]([-a-z0-9]*[a-z0-9])?$" & strings.MinRunes(3) & strings.MaxRunes(40)
+	resource: string | *(strings.ToLower(S.kind) + "s")
 	// Kind versions can override the group version's resource generation defaults.
 	codegen: {
 		rtk?: _|_
@@ -630,7 +632,9 @@ Manifest: S={
 // PluginManifest is the authoring model. The generator adds the versioned wire
 // envelope and replaces each CUE API declaration with an inline GroupDefinition value.
 PluginManifest: close({
-	id:           string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & =~"-(app|datasource)$" & strings.MaxRunes(253)
+	// id is a DNS subdomain of at most 63 characters that ends in -app or -datasource. An app's ID
+	// names its settings group, so it has no dots.
+	id: string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & strings.MaxRunes(63) & =~"^([-a-z0-9]+-app|.+-datasource)$"
 	title?:       string
 	description?: string
 	version?:     string
