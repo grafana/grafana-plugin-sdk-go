@@ -36,6 +36,10 @@ func source(ctx context.Context) old.Source {
 	return old.SourceDownstream
 }
 
+func manifestGroup(m *old.PluginManifest) string {
+	return m.GroupVersionKind().Group + old.APIGroup
+}
+
 func run() error {
 	return plugin.RunOpts{Handlers: plugin.Handlers{CheckHealth: health{}}}.Run()
 }

@@ -144,7 +144,7 @@ func TestExplicitAppManifestExport(t *testing.T) {
 		return cmd.Execute()
 	}
 	require.ErrorIs(t, run(), os.ErrNotExist)
-	raw := []byte(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-datasource","server":true,"apis":[{"group":"example.ext.grafana.app","versions":[{"name":"v1","served":true}]}]}}`)
+	raw := []byte(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-datasource","server":true,"apis":[{"group":"example.ext.grafana.app","versions":[{"name":"v1","served":true}]}]}}`)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.api.json"), raw, 0600))
 	require.Error(t, run("--update"))
 	require.Error(t, run("--app-manifest", "input.json"))

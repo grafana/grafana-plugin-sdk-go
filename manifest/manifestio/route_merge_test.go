@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 )
 
-const mixedKindRoutes = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":true,"apis":[{"group":"sample-app","versions":[{"name":"v1","served":true,"openapi":{"paths":{"/hello":{"get":{"operationId":"hello"}}}}}],"kinds":{` + settingsKindJSON + `,"Widget":{"resource":"widgets","versions":{"v1":{"schemas":{},"routes":{"/preview":{"get":{"operationId":"preview"}}}}}}}}]}}`
+const mixedKindRoutes = `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":true,"apis":[{"group":"sample-app","versions":[{"name":"v1","served":true,"openapi":{"paths":{"/hello":{"get":{"operationId":"hello"}}}}}],"kinds":{` + settingsKindJSON + `,"Widget":{"resource":"widgets","versions":{"v1":{"schemas":{},"routes":{"/preview":{"get":{"operationId":"preview"}}}}}}}}]}}`
 
 func TestNativeKindAndVersionRoutes(t *testing.T) {
 	for _, partial := range []bool{false, true} {

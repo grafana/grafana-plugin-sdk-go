@@ -46,7 +46,7 @@ func TestKindCapabilitiesSchema(t *testing.T) {
 	require.Error(t, version.Unify(value).Validate())
 	require.NoError(t, version.Unify(ctx.CompileString(`{schemas:{Widget:{}}, selectableFields:["spec.title"], searchFields:[], embed:{fields:[{name:"title",path:"spec.title"}]}}`)).Validate(cue.Concrete(true)))
 	for _, invalid := range []string{
-		`{searchFields:[]}`, `{selectableFields:[]}`, `{embed:{reembedVersion:0}}`, `{kind:"Widget"}`, `{apiVersion:"app.grafana.app/v1alpha1"}`, `{metadata:{}}`, `{spec:{}}`, `{status:{}}`, `{routes:{}}`, `{schemas:{}}`,
+		`{searchFields:[]}`, `{selectableFields:[]}`, `{embed:{reembedVersion:0}}`, `{kind:"Widget"}`, `{apiVersion:"apps.grafana.app/v1alpha1"}`, `{metadata:{}}`, `{spec:{}}`, `{status:{}}`, `{routes:{}}`, `{schemas:{}}`,
 		`{search:{endpoint:"yes"}}`, `{searchFields:[{name:"x",type:"unknown",capabilities:[]}]}`, `{selectableFields:[1]}`, `{storage:{listKeys:"yes"}}`, `{embed:{fields:[{name:"x",path:""}]}}`,
 	} {
 		require.Error(t, schema.Unify(ctx.CompileString(invalid)).Validate(cue.Concrete(true)), invalid)
@@ -110,7 +110,7 @@ func TestKindDefinitionResponseSchema(t *testing.T) {
 	inline := root.LookupPath(cue.ParsePath("#KindDefinition"))
 	const fields = `resource:"widgets",versions:v1:schemas:Widget:type:"object"`
 	const identity = `plugin:"example-app",group:"example.ext.grafana.app",kind:"Widget",`
-	value := ctx.CompileString(`{apiVersion:"app.grafana.app/v1alpha1",kind:"KindDefinition",spec:{` + identity + fields + `}}`)
+	value := ctx.CompileString(`{apiVersion:"apps.grafana.app/v1alpha1",kind:"KindDefinition",spec:{` + identity + fields + `}}`)
 	require.NoError(t, response.Unify(value).Validate(cue.Concrete(true)))
 	require.Error(t, inline.Unify(value.LookupPath(cue.ParsePath("spec"))).Validate())
 	require.Error(t, response.Unify(ctx.CompileString(`{spec:{`+fields+`}}`)).Validate(cue.Concrete(true)))

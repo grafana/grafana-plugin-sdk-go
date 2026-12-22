@@ -53,9 +53,9 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.Equal(t, "sample-app", manifest.APIs[0].Group)
 	require.Equal(t, "sample.ext.grafana.app", manifest.APIs[1].Group)
 	require.Contains(t, string(raw), `"kind": "PluginManifest"`)
-	require.Contains(t, string(raw), `"apiVersion": "app.grafana.app/v1alpha1"`)
+	require.Contains(t, string(raw), `"apiVersion": "apps.grafana.app/v1alpha1"`)
 	require.NotContains(t, string(raw), `"kind": "GroupDefinition"`)
-	require.Equal(t, 1, bytes.Count(raw, []byte(`"apiVersion": "app.grafana.app/v1alpha1"`)))
+	require.Equal(t, 1, bytes.Count(raw, []byte(`"apiVersion": "apps.grafana.app/v1alpha1"`)))
 }
 
 func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
@@ -63,7 +63,7 @@ func TestPluginManifestRejectsInvalidRoots(t *testing.T) {
 		"array":              strings.Replace(samplePlugin, sampleAPIs, `apis: [{appName: "sample-app", versions: v1: {}}]`, 1),
 		"group conflict":     strings.Replace(samplePlugin, `{versions: v1: {}}`, `{appName: "sample-app", groupOverride: "other.ext.grafana.app", versions: v1: {}}`, 1),
 		"old root":           `plugin: {appName: "sample-app", versions: v1: {}}`,
-		"wire envelope":      `plugin: {apiVersion: "app.grafana.app/v1alpha1", kind: "PluginManifest", spec: {id: "sample-app", server: true, apis: []}}`,
+		"wire envelope":      `plugin: {apiVersion: "apps.grafana.app/v1alpha1", kind: "PluginManifest", spec: {id: "sample-app", server: true, apis: []}}`,
 		"missing server":     strings.Replace(samplePlugin, "server: true", "", 1),
 		"missing APIs":       strings.Replace(samplePlugin, sampleAPIs, "", 1),
 		"unknown property":   strings.Replace(samplePlugin, "server: true", "server: true, typo: true", 1),
@@ -525,7 +525,7 @@ func TestPreferredVersion(t *testing.T) {
 }
 
 func TestTypesOnlyPluginIdentity(t *testing.T) {
-	const api = `plugin: apis: "app.grafana.app": versions: v1: {}`
+	const api = `plugin: apis: "apps.grafana.app": versions: v1: {}`
 	p := pluginParser(t, api+`
 plugin: {id: "invalid", server:false}`)
 	_, err := p.ParseTypes()

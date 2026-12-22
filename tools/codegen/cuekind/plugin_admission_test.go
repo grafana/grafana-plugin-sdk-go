@@ -73,17 +73,17 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: hooks: validation: [{
 }
 
 func TestTypesOnlyValidatesHooks(t *testing.T) {
-	const source = `plugin: apis: "app.grafana.app": {
+	const source = `plugin: apis: "apps.grafana.app": {
  versions:{v1:{},v2:{}}
  kinds: Widget: versions: {v1:schema:spec:{},v2:schema:spec:{}}
  }`
 	_, err := pluginParser(t, source).ParseTypes()
 	require.ErrorContains(t, err, "missing conversion paths")
 	const valid = source + `
- plugin: apis: "app.grafana.app": kinds: Widget: hooks: conversions: default: engine:"plugin"`
+ plugin: apis: "apps.grafana.app": kinds: Widget: hooks: conversions: default: engine:"plugin"`
 	_, err = pluginParser(t, valid).ParseTypes()
 	require.NoError(t, err)
 	_, err = pluginParser(t, valid+`
- plugin: apis: "app.grafana.app": kinds: Widget: hooks: validation:[{operations:["CREATE"],versions:v3:engine:"plugin"}]`).ParseTypes()
+ plugin: apis: "apps.grafana.app": kinds: Widget: hooks: validation:[{operations:["CREATE"],versions:v3:engine:"plugin"}]`).ParseTypes()
 	require.ErrorContains(t, err, `unknown version "v3"`)
 }

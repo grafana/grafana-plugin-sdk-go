@@ -27,7 +27,7 @@ func TestKindDefinitionResponse(t *testing.T) {
 	raw, err := json.Marshal(obj)
 	require.NoError(t, err)
 	require.JSONEq(t, `{
-		"apiVersion":"app.grafana.app/v1alpha1","kind":"KindDefinition",
+		"apiVersion":"apps.grafana.app/v1alpha1","kind":"KindDefinition",
 		"spec":{"plugin":"example-app","group":"example.ext.grafana.app","kind":"Widget",
 		"resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}
 	}`, string(raw))
@@ -53,7 +53,7 @@ func TestKindDefinitionOmitsDefaultSchema(t *testing.T) {
 	raw, err := json.Marshal(obj)
 	require.NoError(t, err)
 	require.JSONEq(t, `{
-		"apiVersion":"app.grafana.app/v1alpha1","kind":"KindDefinition",
+		"apiVersion":"apps.grafana.app/v1alpha1","kind":"KindDefinition",
 		"spec":{"plugin":"example-app","group":"example.ext.grafana.app","kind":"Widget",
 		"resource":"widgets","versions":{"v1":{},"v2":{}}}
 	}`, string(raw))

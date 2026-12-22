@@ -15,7 +15,7 @@ import (
 )
 
 const chainManifest = `{
- "apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest",
+ "apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest",
  "spec":{"id":"example-datasource","server":true,"apis":[{
    "group":"example.ext.grafana.app","preferredVersion":"v2",
    "versions":[{"name":"v0","served":true},{"name":"v1","served":true},{"name":"v2","served":true}],

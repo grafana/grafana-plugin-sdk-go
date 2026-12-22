@@ -6,7 +6,7 @@
 
 ```json
 {
-  "apiVersion": "app.grafana.app/v1alpha1",
+  "apiVersion": "apps.grafana.app/v1alpha1",
   "kind": "PluginManifest",
   "spec": {
     "id": "example-datasource",
@@ -97,7 +97,8 @@ checks requested permissions for server readiness. The build ID can select
 construction. The manifest must still supply its own ID.
 
 The loader converts versioned files into the runtime `manifest.PluginManifest` type.
-The supported format is `app.grafana.app/v1alpha1`. Each entry in `spec.apis`
+The supported format is `apps.grafana.app/v1alpha1`, in the same API group as
+AppManifest. Each entry in `spec.apis`
 declares `group` and `versions` directly. Resource wrappers inside the array
 are rejected. The plugin's release `spec.version` and each group's served
 API versions are independent of the document format version.
@@ -124,7 +125,7 @@ The top-level `kind` identifies the response type. The declared kind name goes i
 
 ```json
 {
-  "apiVersion": "app.grafana.app/v1alpha1",
+  "apiVersion": "apps.grafana.app/v1alpha1",
   "kind": "KindDefinition",
   "spec": {
     "plugin": "example-datasource",
@@ -137,7 +138,7 @@ The top-level `kind` identifies the response type. The declared kind name goes i
 ```
 
 Use `v1alpha1.NewKindDefinition(m, group, kind)` from
-[`apis/app/v1alpha1`](../apis/app/v1alpha1)
+[`apis/apps/v1alpha1`](../apis/apps/v1alpha1)
 to build the response. The SDK derives the three identifiers from the plugin ID,
 API group and kind map key. The definition lives in the manifest and has no
 separate storage, object metadata or status.
@@ -399,7 +400,7 @@ config: {
 }
 ```
 
-The generator adds the `app.grafana.app/v1alpha1` PluginManifest envelope.
+The generator adds the `apps.grafana.app/v1alpha1` PluginManifest envelope.
 Configuration is omitted from JSON. Go generation defaults to enabled.
 Set `config.codegen.tsEnabled: true` to generate TypeScript resource types.
 Set `config.codegen.rtkGenPath` to [export OpenAPI and generate RTK Query

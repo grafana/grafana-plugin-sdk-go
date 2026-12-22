@@ -56,7 +56,7 @@ func (o *PluginManifest) DeepCopyInto(dst *PluginManifest) {
 }
 
 func (PluginManifest) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifest"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifest"
 }
 
 // Interface compliance compile-time check
@@ -98,7 +98,7 @@ func (o *PluginManifestList) DeepCopyInto(dst *PluginManifestList) {
 }
 
 func (PluginManifestList) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestList"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestList"
 }
 
 // Interface compliance compile-time check

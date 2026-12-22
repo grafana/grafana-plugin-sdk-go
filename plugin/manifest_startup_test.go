@@ -12,7 +12,7 @@ import (
 )
 
 func TestPartialManifestStartsValidServer(t *testing.T) {
-	m, err := manifestio.Read(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"group":"example-app","kinds":{`+settingsKindJSON+`},"versions":[{"name":"v1","served":true,"openapi":{"paths":{"/good":{"get":{}},"/bad/{":{"get":{}}}}}]}]}}`), manifestio.WithPartialRoutes(func(manifestio.RouteProblem) {}))
+	m, err := manifestio.Read(strings.NewReader(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"group":"example-app","kinds":{`+settingsKindJSON+`},"versions":[{"name":"v1","served":true,"openapi":{"paths":{"/good":{"get":{}},"/bad/{":{"get":{}}}}}]}]}}`), manifestio.WithPartialRoutes(func(manifestio.RouteProblem) {}))
 	require.NoError(t, err)
 	old := manage
 	t.Cleanup(func() { manage = old })

@@ -8,7 +8,7 @@ import (
 
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 )
 
 // Write writes m as a versioned PluginManifest containing GroupDefinitions.

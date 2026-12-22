@@ -2,7 +2,7 @@ package kinds
 
 import "strings"
 
-plugin: apis: "app.grafana.app": {
+plugin: apis: "apps.grafana.app": {
 	versions: v1alpha1: {
 		codegen: ts: enabled: false
 	}
