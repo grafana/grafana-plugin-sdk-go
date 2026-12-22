@@ -14,7 +14,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 

@@ -10,7 +10,7 @@ import (
 )
 
 func partialDocument(paths string) string {
-	return `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"group":"example-app","kinds":{` + settingsKindJSON + `},"versions":[{"name":"v1","served":true,"openapi":{"paths":` + paths + `}}]}]}}`
+	return `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[{"group":"example-app","kinds":{` + settingsKindJSON + `},"versions":[{"name":"v1","served":true,"openapi":{"paths":` + paths + `}}]}]}}`
 }
 
 func TestPartialManifestRoutes(t *testing.T) {

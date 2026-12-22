@@ -298,7 +298,7 @@ func TestValidateGeneratedPluginManifest(t *testing.T) {
 }
 
 func TestGenerateTypesOnly(t *testing.T) {
-	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: apis: "app.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: {schema: spec: title:string}}`))
+	c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`plugin: apis: "apps.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: {schema: spec: title:string}}`))
 	require.NoError(t, err)
 	parser, err := cuekind.NewParser(c)
 	require.NoError(t, err)

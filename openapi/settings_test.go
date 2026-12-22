@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	v1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	"github.com/stretchr/testify/require"

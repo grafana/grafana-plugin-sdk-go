@@ -5,6 +5,7 @@ package old
 import (
 	"context"
 
+	appsv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -39,6 +40,14 @@ func NewClientRegistry(api resourceclient.APIClient, clientConfig resourceclient
 func NewTypedClient[T runtime.Object, L resource.ListObject](cli resource.Client, kind resource.Kind) *resourceclient.TypedClient[T, L] {
 	return resourceclient.NewTypedClient[T, L](cli, kind)
 }
+
+// A moved generated package: a type and a constant.
+
+//go:fix inline
+type PluginManifest = appsv1alpha1.PluginManifest
+
+//go:fix inline
+const APIGroup = appsv1alpha1.APIGroup
 
 // Renamed names: types, constants and functions with new names.
 

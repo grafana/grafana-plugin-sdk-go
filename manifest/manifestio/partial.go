@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	pluginv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/routepolicy"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"

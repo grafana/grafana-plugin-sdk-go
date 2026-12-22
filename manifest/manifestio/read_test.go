@@ -79,7 +79,7 @@ func TestReadManifestErrors(t *testing.T) {
 	raw, err := os.ReadFile("testdata/plugin.api.json")
 	require.NoError(t, err)
 	for _, tc := range []struct{ name, from, to, message string }{
-		{"plugin version", "app.grafana.app/v1alpha1", "app.grafana.app/v9", "unsupported PluginManifest apiVersion"},
+		{"plugin version", "apps.grafana.app/v1alpha1", "apps.grafana.app/v9", "unsupported PluginManifest apiVersion"},
 
 		{"plugin kind", "PluginManifest", "SomethingElse", "expected PluginManifest"},
 		{"ownership", "example.ext.grafana.app", "other.grafana.app", "must match plugin ID"},
@@ -94,9 +94,9 @@ func TestReadManifestErrors(t *testing.T) {
 		})
 	}
 	for _, input := range []string{"", "null", "[]", "{}", string(raw) + "{}",
-		`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":null}`,
-		`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app"}}`,
-		`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[null]}}`,
+		`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":null}`,
+		`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app"}}`,
+		`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[null]}}`,
 	} {
 		_, err := Read(strings.NewReader(input))
 		require.Error(t, err, input)
@@ -105,7 +105,7 @@ func TestReadManifestErrors(t *testing.T) {
 
 func TestReadManifestPreservesProxy(t *testing.T) {
 	const input = `{
-		"apiVersion":"app.grafana.app/v1alpha1", "kind":"PluginManifest",
+		"apiVersion":"apps.grafana.app/v1alpha1", "kind":"PluginManifest",
 		"spec":{"id":"example-app","server":true,"apis":[{
 			"group":"example-app","kinds":{` + settingsKindJSON + `},"versions":[{
 				"name":"v1","openapi":{"paths":{"/proxy":{"post":{
@@ -135,18 +135,18 @@ func TestReadManifestCapabilities(t *testing.T) {
 	require.True(t, m.Server)
 	require.Equal(t, []sdkmanifest.Runnable{{Target: "sync", Description: "Synchronize remote data."}}, m.Runnables)
 	for _, value := range []string{`"true"`, `1`, `{}`} {
-		_, err := Read(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","apis":[],"server":` + value + `}}`))
+		_, err := Read(strings.NewReader(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","apis":[],"server":` + value + `}}`))
 		require.Error(t, err)
 	}
 }
 
 func TestRunnableTargetIsRequired(t *testing.T) {
-	_, err := Read(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
+	_, err := Read(strings.NewReader(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[],"runnable":[{"name":"worker","description":"Old name field"}]}}`))
 	require.ErrorContains(t, err, "unknown object member")
 }
 
 func TestRunnableDescriptionOptional(t *testing.T) {
-	manifest, err := Read(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[` + settingsAPIJSON + `],"runnable":[{"target":"worker"}]}}`))
+	manifest, err := Read(strings.NewReader(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[` + settingsAPIJSON + `],"runnable":[{"target":"worker"}]}}`))
 	require.NoError(t, err)
 	require.Equal(t, []sdkmanifest.Runnable{{Target: "worker"}}, manifest.Runnables)
 }
@@ -166,28 +166,28 @@ func TestManifestStructuralErrorsRemainFatal(t *testing.T) {
 			if partial {
 				opts = append(opts, WithPartialRoutes(func(RouteProblem) { t.Error("structural errors must not be reported as skipped routes") }))
 			}
-			m, err := Read(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":`+spec+`}`), opts...)
+			m, err := Read(strings.NewReader(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":`+spec+`}`), opts...)
 			require.Error(t, err, spec)
 			require.Equal(t, sdkmanifest.PluginManifest{}, m)
 		}
 	}
 	for _, server := range []string{"false", "true"} {
-		m, err := Read(strings.NewReader(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example-app","apis":[` + settingsAPIJSON + `],"server":` + server + `}}`))
+		m, err := Read(strings.NewReader(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","metadata":{"name":"example"},"status":{},"spec":{"id":"example-app","apis":[` + settingsAPIJSON + `],"server":` + server + `}}`))
 		require.NoError(t, err)
 		require.Equal(t, server == "true", m.Server)
 	}
 }
 
 func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
-	const valid = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[{"apiVersion":"GROUP_VERSION","kind":"GROUP_KIND","spec":{"group":"example-app","versions":[]}}]}}`
+	const valid = `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":false,"apis":[{"apiVersion":"GROUP_VERSION","kind":"GROUP_KIND","spec":{"group":"example-app","versions":[]}}]}}`
 	for _, kind := range []string{"AppManifest", "GroupDefinition"} {
-		input := strings.NewReplacer("GROUP_VERSION", "app.grafana.app/v1alpha1", "GROUP_KIND", kind).Replace(valid)
+		input := strings.NewReplacer("GROUP_VERSION", "apps.grafana.app/v1alpha1", "GROUP_KIND", kind).Replace(valid)
 		got, err := Read(strings.NewReader(input))
 		require.ErrorContains(t, err, `unknown object member name "apiVersion"`)
 		require.Equal(t, sdkmanifest.PluginManifest{}, got)
 	}
-	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app"} {
-		input := strings.ReplaceAll(valid, "app.grafana.app/v1alpha1", oldGroup+"/v1alpha1")
+	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app", "app.grafana.app"} {
+		input := strings.ReplaceAll(valid, "apps.grafana.app/v1alpha1", oldGroup+"/v1alpha1")
 		got, err := Read(strings.NewReader(input))
 		require.ErrorContains(t, err, "unsupported PluginManifest apiVersion")
 		require.Equal(t, sdkmanifest.PluginManifest{}, got)
@@ -195,7 +195,7 @@ func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
 }
 
 func TestManifestRejectsInvalidDeclarations(t *testing.T) {
-	const source = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{
+	const source = `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{
  "id":"test-datasource","server":true,"apis":[{
  "group":"test-datasource","versions":[{"name":"v1"}],
  "kinds":{"Widget":{"resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"properties":{"spec":{"type":"string"}}}}}}}}
@@ -248,7 +248,7 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 }
 
 func TestReadPreferredVersion(t *testing.T) {
-	const prefix = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-datasource","server":false,"apis":[{"group":"example-datasource","versions":`
+	const prefix = `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-datasource","server":false,"apis":[{"group":"example-datasource","versions":`
 	const suffix = `}]}}`
 	for _, tc := range []struct{ versions, want string }{
 		{`[{"name":"v10"},{"name":"v2"},{"name":"v20","served":false},{"name":"v30","rewrite":"v10"}]`, "v10"},

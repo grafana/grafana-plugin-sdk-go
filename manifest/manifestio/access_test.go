@@ -43,7 +43,7 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 
 func TestGroupAccessMustBePromoted(t *testing.T) {
 	for _, field := range []string{"roles", "roleBindings", "extraPermissions"} {
-		raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":{}}]}}`
+		raw := `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":{}}]}}`
 		_, err := Read(strings.NewReader(raw))
 		require.ErrorContains(t, err, field)
 	}
@@ -61,7 +61,7 @@ func TestManifestRejectsOldPolicyFields(t *testing.T) {
 		{"reader", `"roles":{"reader":{"title":"Reader"}}`},
 	} {
 		t.Run(tc.field+tc.policy, func(t *testing.T) {
-			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[],` + tc.policy + `}}`
+			raw := `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[],` + tc.policy + `}}`
 			m, err := Read(strings.NewReader(raw))
 			require.ErrorContains(t, err, tc.field)
 			require.Equal(t, manifest.PluginManifest{}, m)
@@ -72,7 +72,7 @@ func TestManifestRejectsOldPolicyFields(t *testing.T) {
 func TestManifestRejectsOperatorMetadata(t *testing.T) {
 	for _, field := range []string{"operator", "operatorURL", "dryRunKinds"} {
 		t.Run(field, func(t *testing.T) {
-			raw := `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":null}]}}`
+			raw := `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[],"` + field + `":null}]}}`
 			m, err := Read(strings.NewReader(raw))
 			require.ErrorContains(t, err, field)
 			require.Equal(t, manifest.PluginManifest{}, m)

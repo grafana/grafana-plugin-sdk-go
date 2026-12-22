@@ -9,10 +9,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// PluginManifestKind describes PluginManifest in app.grafana.app/v1alpha1.
+// PluginManifestKind describes PluginManifest in apps.grafana.app/v1alpha1.
 func PluginManifestKind() resource.Kind {
 	return resource.Kind{
-		Group:         "app.grafana.app",
+		Group:         "apps.grafana.app",
 		Version:       "v1alpha1",
 		Kind:          "PluginManifest",
 		Resource:      "pluginmanifests",

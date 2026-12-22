@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -36,6 +37,10 @@ func source(ctx context.Context) backend.ErrorSource {
 		return backend.ErrorSourceFromContext(ctx)
 	}
 	return backend.ErrorSourceDownstream
+}
+
+func manifestGroup(m *v1alpha1.PluginManifest) string {
+	return m.GroupVersionKind().Group + v1alpha1.APIGroup
 }
 
 func run() error {

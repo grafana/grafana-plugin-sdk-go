@@ -1,5 +1,5 @@
 {
-  "apiVersion": "app.grafana.app/v1alpha1",
+  "apiVersion": "apps.grafana.app/v1alpha1",
   "kind": "PluginManifest",
   "spec": {
     "id": "testapp-app",

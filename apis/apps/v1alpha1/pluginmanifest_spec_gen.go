@@ -22,7 +22,7 @@ func NewPluginManifestGroupDefinition() *PluginManifestGroupDefinition {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestGroupDefinition.
 func (PluginManifestGroupDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestGroupDefinition"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestGroupDefinition"
 }
 
 type PluginManifestVersionDefinition struct {
@@ -46,7 +46,7 @@ func NewPluginManifestVersionDefinition() *PluginManifestVersionDefinition {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestVersionDefinition.
 func (PluginManifestVersionDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestVersionDefinition"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestVersionDefinition"
 }
 
 type PluginManifestVersionOpenAPI struct {
@@ -64,7 +64,7 @@ func NewPluginManifestVersionOpenAPI() *PluginManifestVersionOpenAPI {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestVersionOpenAPI.
 func (PluginManifestVersionOpenAPI) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestVersionOpenAPI"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestVersionOpenAPI"
 }
 
 type PluginManifestOpenAPIComponents struct {
@@ -80,7 +80,7 @@ func NewPluginManifestOpenAPIComponents() *PluginManifestOpenAPIComponents {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestOpenAPIComponents.
 func (PluginManifestOpenAPIComponents) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestOpenAPIComponents"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestOpenAPIComponents"
 }
 
 // Shared properties, hooks and version-specific definitions of a kind.
@@ -114,7 +114,7 @@ func NewPluginManifestKindDefinition() *PluginManifestKindDefinition {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestKindDefinition.
 func (PluginManifestKindDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestKindDefinition"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestKindDefinition"
 }
 
 type PluginManifestClusterScopedKind struct {
@@ -131,7 +131,7 @@ func NewPluginManifestClusterScopedKind() *PluginManifestClusterScopedKind {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestClusterScopedKind.
 func (PluginManifestClusterScopedKind) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestClusterScopedKind"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestClusterScopedKind"
 }
 
 type PluginManifestVersionedKindDefinition struct {
@@ -168,7 +168,7 @@ func NewPluginManifestVersionedKindDefinition() *PluginManifestVersionedKindDefi
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestVersionedKindDefinition.
 func (PluginManifestVersionedKindDefinition) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestVersionedKindDefinition"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestVersionedKindDefinition"
 }
 
 type PluginManifestAdditionalPrinterColumn struct {
@@ -196,7 +196,7 @@ func NewPluginManifestAdditionalPrinterColumn() *PluginManifestAdditionalPrinter
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestAdditionalPrinterColumn.
 func (PluginManifestAdditionalPrinterColumn) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestAdditionalPrinterColumn"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestAdditionalPrinterColumn"
 }
 
 // #SearchField describes a field exposed for search indexing and querying.
@@ -237,7 +237,7 @@ func NewPluginManifestSearchField() *PluginManifestSearchField {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestSearchField.
 func (PluginManifestSearchField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestSearchField"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestSearchField"
 }
 
 // Kinds with a custom embedding builder omit this section.
@@ -256,7 +256,7 @@ func NewPluginManifestEmbed() *PluginManifestEmbed {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestEmbed.
 func (PluginManifestEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestEmbed"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestEmbed"
 }
 
 type PluginManifestEmbedField struct {
@@ -274,14 +274,14 @@ func NewPluginManifestEmbedField() *PluginManifestEmbedField {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestEmbedField.
 func (PluginManifestEmbedField) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestEmbedField"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestEmbedField"
 }
 
 type PluginManifestRawSchema map[string]interface{}
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestRawSchema.
 func (PluginManifestRawSchema) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestRawSchema"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestRawSchema"
 }
 
 type PluginManifestHealth struct {
@@ -299,7 +299,7 @@ func NewPluginManifestHealth() *PluginManifestHealth {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestHealth.
 func (PluginManifestHealth) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestHealth"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestHealth"
 }
 
 type PluginManifestQuery struct {
@@ -315,7 +315,7 @@ func NewPluginManifestQuery() *PluginManifestQuery {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestQuery.
 func (PluginManifestQuery) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestQuery"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestQuery"
 }
 
 type PluginManifestSecureValue struct {
@@ -334,7 +334,7 @@ func NewPluginManifestSecureValue() *PluginManifestSecureValue {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestSecureValue.
 func (PluginManifestSecureValue) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestSecureValue"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestSecureValue"
 }
 
 // KindCapabilities applies to every version of this kind.
@@ -353,7 +353,7 @@ func NewPluginManifestKindCapabilities() *PluginManifestKindCapabilities {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestKindCapabilities.
 func (PluginManifestKindCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestKindCapabilities"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestKindCapabilities"
 }
 
 type PluginManifestResourceEmbed struct {
@@ -369,7 +369,7 @@ func NewPluginManifestResourceEmbed() *PluginManifestResourceEmbed {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestResourceEmbed.
 func (PluginManifestResourceEmbed) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestResourceEmbed"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestResourceEmbed"
 }
 
 type PluginManifestStorage struct {
@@ -384,7 +384,7 @@ func NewPluginManifestStorage() *PluginManifestStorage {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestStorage.
 func (PluginManifestStorage) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestStorage"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestStorage"
 }
 
 // #Search declares which search endpoints are served for a kind.
@@ -412,7 +412,7 @@ func NewPluginManifestSearch() *PluginManifestSearch {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestSearch.
 func (PluginManifestSearch) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestSearch"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestSearch"
 }
 
 type PluginManifestProvisioning struct {
@@ -429,7 +429,7 @@ func NewPluginManifestProvisioning() *PluginManifestProvisioning {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestProvisioning.
 func (PluginManifestProvisioning) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestProvisioning"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestProvisioning"
 }
 
 type PluginManifestUI struct {
@@ -454,7 +454,7 @@ func NewPluginManifestUI() *PluginManifestUI {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestUI.
 func (PluginManifestUI) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestUI"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestUI"
 }
 
 type PluginManifestKindHooks struct {
@@ -470,7 +470,7 @@ func NewPluginManifestKindHooks() *PluginManifestKindHooks {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestKindHooks.
 func (PluginManifestKindHooks) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestKindHooks"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestKindHooks"
 }
 
 type PluginManifestAdmissionHook struct {
@@ -488,7 +488,7 @@ func NewPluginManifestAdmissionHook() *PluginManifestAdmissionHook {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestAdmissionHook.
 func (PluginManifestAdmissionHook) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestAdmissionHook"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestAdmissionHook"
 }
 
 type PluginManifestAdmissionOperation string
@@ -503,7 +503,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestAdmissionOperation.
 func (PluginManifestAdmissionOperation) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestAdmissionOperation"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestAdmissionOperation"
 }
 
 type PluginManifestHookHandler struct {
@@ -521,7 +521,7 @@ func NewPluginManifestHookHandler() *PluginManifestHookHandler {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestHookHandler.
 func (PluginManifestHookHandler) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestHookHandler"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestHookHandler"
 }
 
 // A plugin rule without source and target is the default for this kind.
@@ -540,7 +540,7 @@ func NewPluginManifestObjectConversion() *PluginManifestObjectConversion {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestObjectConversion.
 func (PluginManifestObjectConversion) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestObjectConversion"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestObjectConversion"
 }
 
 // #NamingStrategy declares what the name of an object of a kind means.
@@ -561,7 +561,7 @@ func NewPluginManifestNamingStrategy() *PluginManifestNamingStrategy {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestNamingStrategy.
 func (PluginManifestNamingStrategy) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestNamingStrategy"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestNamingStrategy"
 }
 
 type PluginManifestOwnerNamingStrategy struct {
@@ -580,7 +580,7 @@ func NewPluginManifestOwnerNamingStrategy() *PluginManifestOwnerNamingStrategy {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestOwnerNamingStrategy.
 func (PluginManifestOwnerNamingStrategy) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestOwnerNamingStrategy"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestOwnerNamingStrategy"
 }
 
 type PluginManifestRunnable struct {
@@ -598,7 +598,7 @@ func NewPluginManifestRunnable() *PluginManifestRunnable {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestRunnable.
 func (PluginManifestRunnable) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestRunnable"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestRunnable"
 }
 
 type PluginManifestRoles struct {
@@ -613,7 +613,7 @@ func NewPluginManifestRoles() *PluginManifestRoles {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestRoles.
 func (PluginManifestRoles) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestRoles"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestRoles"
 }
 
 type PluginManifestRole struct {
@@ -629,7 +629,7 @@ func NewPluginManifestRole() *PluginManifestRole {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestRole.
 func (PluginManifestRole) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestRole"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestRole"
 }
 
 // Generation resolves optional groups in source CUE. Output groups are explicit.
@@ -648,7 +648,7 @@ func NewPluginManifestRoleKind() *PluginManifestRoleKind {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestRoleKind.
 func (PluginManifestRoleKind) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestRoleKind"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestRoleKind"
 }
 
 type PluginManifestRoleBindings struct {
@@ -665,7 +665,7 @@ func NewPluginManifestRoleBindings() *PluginManifestRoleBindings {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestRoleBindings.
 func (PluginManifestRoleBindings) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestRoleBindings"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestRoleBindings"
 }
 
 type PluginManifestAccess struct {
@@ -684,7 +684,7 @@ func NewPluginManifestAccess() *PluginManifestAccess {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestAccess.
 func (PluginManifestAccess) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestAccess"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestAccess"
 }
 
 type PluginManifestKindPermission struct {
@@ -700,7 +700,7 @@ func NewPluginManifestKindPermission() *PluginManifestKindPermission {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestKindPermission.
 func (PluginManifestKindPermission) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestKindPermission"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestKindPermission"
 }
 
 type PluginManifestPermission struct {
@@ -715,7 +715,7 @@ func NewPluginManifestPermission() *PluginManifestPermission {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestPermission.
 func (PluginManifestPermission) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestPermission"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestPermission"
 }
 
 type PluginManifestSpec struct {
@@ -744,7 +744,7 @@ func NewPluginManifestSpec() *PluginManifestSpec {
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestSpec.
 func (PluginManifestSpec) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestSpec"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestSpec"
 }
 
 type PluginManifestSearchFieldType string
@@ -759,7 +759,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestSearchFieldType.
 func (PluginManifestSearchFieldType) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestSearchFieldType"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestSearchFieldType"
 }
 
 type PluginManifestSearchFieldCapabilities string
@@ -776,7 +776,7 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestSearchFieldCapabilities.
 func (PluginManifestSearchFieldCapabilities) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestSearchFieldCapabilities"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestSearchFieldCapabilities"
 }
 
 type PluginManifestOwnerNamingStrategyOwners string
@@ -789,5 +789,5 @@ const (
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestOwnerNamingStrategyOwners.
 func (PluginManifestOwnerNamingStrategyOwners) OpenAPIModelName() string {
-	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.app.v1alpha1.PluginManifestOwnerNamingStrategyOwners"
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestOwnerNamingStrategyOwners"
 }

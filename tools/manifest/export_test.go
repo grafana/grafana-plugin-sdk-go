@@ -28,7 +28,7 @@ func settingsGroupJSON() string {
 }
 
 func pluginManifestJSON(apis ...string) []byte {
-	return []byte(`{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + strings.Join(apis, ",") + `]}}`)
+	return []byte(`{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"example-app","server":true,"apis":[` + strings.Join(apis, ",") + `]}}`)
 }
 
 func TestWriteAppSDKManifest(t *testing.T) {

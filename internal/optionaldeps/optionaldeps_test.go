@@ -128,7 +128,7 @@ func TestEnvLinksOnlyTheStandardLibrary(t *testing.T) {
 
 // Native declarations and loading must not depend on temporary AppManifest compatibility.
 func TestNativeAPIsDoNotLinkAppManifestCompatibility(t *testing.T) {
-	for pkg, deps := range listDeps(t, module+"/manifest", module+"/manifest/manifestio", module+"/plugin", module+"/apis/app/...") {
+	for pkg, deps := range listDeps(t, module+"/manifest", module+"/manifest/manifestio", module+"/plugin", module+"/apis/...") {
 		for _, dep := range deps {
 			if strings.HasPrefix(dep, "github.com/grafana/grafana-app-sdk/") ||
 				strings.HasPrefix(dep, "github.com/grafana/grafana-plugin-sdk-go/tools/") {

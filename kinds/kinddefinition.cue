@@ -217,7 +217,7 @@ import "strings"
 // A discovery query returns this view of a kind. The manifest supplies the identifiers
 // through the plugin ID, group and kind map key.
 #KindDefinitionResponse: {
-	apiVersion: "app.grafana.app/v1alpha1"
+	apiVersion: "apps.grafana.app/v1alpha1"
 	kind:       "KindDefinition"
 	spec: {
 		plugin: string
