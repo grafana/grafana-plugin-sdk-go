@@ -90,3 +90,27 @@ func TestDatasourcePluginDoesNotRequireSettings(t *testing.T) {
 	require.NoError(t, PluginManifest{ID: "example-datasource"}.Validate())
 	require.NoError(t, PluginManifest{ID: "example-datasource", APIs: []GroupDefinition{{Group: "example-datasource.datasource.grafana.app"}}}.Validate())
 }
+
+func TestPluginGroups(t *testing.T) {
+	const id = "example-app"
+	for group, ok := range map[string]bool{
+		"example.ext.grafana.app": true,
+		// Groups that apps already deployed with app-sdk keep.
+		"example.ext.grafana.com":            true,
+		"example-app.datasource.grafana.app": true,
+		"ext.grafana.com":                    false,
+		"example.grafana.com":                false,
+		"example.ext.grafana.net":            false,
+	} {
+		t.Run(group, func(t *testing.T) {
+			m := testPluginManifest(id)
+			m.APIs = append(m.APIs, GroupDefinition{Group: group})
+			err := m.Validate()
+			if ok {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, "must match plugin ID")
+			}
+		})
+	}
+}

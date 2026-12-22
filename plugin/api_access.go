@@ -28,10 +28,10 @@ const (
 	// serving an app plugin's API group. A token on behalf of a user carries only
 	// the user's permissions that it delegates, so it must delegate this one.
 	appAccessPermission = "plugins.app:access"
-
-	// pluginGroupSuffix ends the API groups of app plugins.
-	pluginGroupSuffix = ".ext.grafana.app"
 )
+
+// pluginGroupSuffixes end the API groups of app plugins, as manifest validation allows them.
+var pluginGroupSuffixes = []string{".ext.grafana.app", ".ext.grafana.com"}
 
 // apiAccessCheck reports whether the access policy behind the Cloud Access
 // Policy (CAP) token grants what the manifest's Access requests:
@@ -172,8 +172,10 @@ func (c *apiAccessCheck) exchangeOnce(ctx context.Context) (*authn.Claims[authn.
 func inPluginGroup(kinds ...[]sdkmanifest.KindPermission) bool {
 	for _, list := range kinds {
 		for _, kind := range list {
-			if name, ok := strings.CutSuffix(kind.Group, pluginGroupSuffix); ok && name != "" {
-				return true
+			for _, suffix := range pluginGroupSuffixes {
+				if name, ok := strings.CutSuffix(kind.Group, suffix); ok && name != "" {
+					return true
+				}
 			}
 		}
 	}

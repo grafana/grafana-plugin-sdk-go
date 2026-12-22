@@ -153,7 +153,8 @@ Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks th
 Authentication uses shared settings and `RunOpts.Manifest`, a `manifest.PluginManifest` containing the plugin ID
 and owned groups. Use `manifestdata.PluginManifest()`, load `plugin.api.json` with `manifestio.Load`, or embed it and call
 `manifestio.Read`. The ID is required. Groups must equal the ID, equal
-`<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
+`<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app` (or `.ext.grafana.com`, for a
+group already deployed);
 see [Plugin manifests](../plugin-manifest.md).
 `manifest.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 

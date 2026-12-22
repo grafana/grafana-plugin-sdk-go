@@ -72,7 +72,8 @@ The example uses a datasource plugin. An app plugin must declare the namespaced
 `Settings` kind with resource `app` in the group named by its plugin ID.
 `apis` is an array and can be empty for a datasource. Each group must equal the plugin ID
 (for its settings API), equal `<pluginID>.datasource.grafana.app`, or be a valid DNS
-subdomain ending in `.ext.grafana.app`.
+subdomain ending in `.ext.grafana.app`. An app whose API is already deployed in a group ending in
+`.ext.grafana.com` keeps that group.
 Group names must be unique. Dependency groups in a GroupDefinition's permissions
 are not owned groups and do not have this restriction.
 
@@ -424,8 +425,8 @@ In Go, use `group.Kinds["Widget"].Versions["v1"]` for the schema and
 `group.Kinds["Widget"].Hooks` for the rules.
 
 The quoted map key sets the group. An explicit
-`groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`
-or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order. Multi-API Go manifest filenames use the full
+`groupOverride` must agree with it. Without `appName`, generated names use the group with the `.ext.grafana.app`,
+`.ext.grafana.com` or `.grafana.app` suffix removed and remaining dots replaced by hyphens. Groups are emitted in sorted order. Multi-API Go manifest filenames use the full
 group name. If API groups share a short package name, their generated package
 paths use the full group with punctuation replaced by underscores. TypeScript
 output adds a full group folder when multiple APIs are generated:

@@ -187,6 +187,14 @@ func TestAPIAccessCheck(t *testing.T) {
 			wantErr:   "the access policy does not delegate plugins.app:access",
 		},
 		{
+			name: "delegation into a .ext.grafana.com app group needs app access",
+			permissions: &sdkmanifest.PluginAccess{
+				Delegated: []sdkmanifest.KindPermission{{Group: "example.ext.grafana.com", Resource: "widgets", Actions: []sdkmanifest.KindPermissionAction{"get"}}},
+			},
+			delegated: []string{"example.ext.grafana.com/widgets:get"},
+			wantErr:   "the access policy does not delegate plugins.app:access",
+		},
+		{
 			name: "delegated app access",
 			permissions: &sdkmanifest.PluginAccess{
 				Kinds:     []sdkmanifest.KindPermission{agents("get")},
