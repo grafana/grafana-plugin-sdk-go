@@ -40,8 +40,12 @@ type Runnable struct {
 // labelValueMaxLength is the length limit of a Kubernetes label value.
 const labelValueMaxLength = 63
 
-// ValidatePluginID checks that id is a DNS subdomain that ends in -app or -datasource. A data
-// source's ID is at most 63 characters: Grafana stores every data source in one collection and
+// storedGroupMaxLength is the length limit of a group that Grafana stores objects under.
+const storedGroupMaxLength = 128
+
+// ValidatePluginID checks that id is a DNS subdomain that ends in -app or -datasource. An app's ID
+// names its settings group, so it is a DNS label: at most 63 characters, with no dots. A data
+// source's ID is at most 63 characters too: Grafana stores every data source in one collection and
 // tells them apart by a label whose value is the ID.
 func ValidatePluginID(id string) error {
 	if problems := validation.IsDNS1123Subdomain(id); len(problems) > 0 {
@@ -49,6 +53,11 @@ func ValidatePluginID(id string) error {
 	}
 	if !strings.HasSuffix(id, "-app") && !strings.HasSuffix(id, "-datasource") {
 		return fmt.Errorf("plugin ID %q must end in -app or -datasource", id)
+	}
+	if strings.HasSuffix(id, "-app") {
+		if problems := validation.IsDNS1123Label(id); len(problems) > 0 {
+			return fmt.Errorf("app plugin ID %q must be a DNS label, as it names the settings group: %s", id, strings.Join(problems, "; "))
+		}
 	}
 	if strings.HasSuffix(id, "-datasource") && len(id) > labelValueMaxLength {
 		return fmt.Errorf("data source plugin ID %q is longer than %d characters", id, labelValueMaxLength)
@@ -79,6 +88,9 @@ func (d PluginManifest) Validate() error {
 		group := manifest.Group
 		if problems := validation.IsDNS1123Subdomain(group); len(problems) > 0 {
 			return fmt.Errorf("invalid group %q: %s", group, strings.Join(problems, "; "))
+		}
+		if len(manifest.Kinds) > 0 && len(group) > storedGroupMaxLength {
+			return fmt.Errorf("group %q has kinds and is longer than %d characters, the longest group Grafana stores objects under", group, storedGroupMaxLength)
 		}
 		if group != d.ID && group != d.ID+".datasource.grafana.app" && !manifestutil.ExternalGroup(group) {
 			return fmt.Errorf("group %q must match plugin ID %q, its .datasource.grafana.app group, or end in %s", group, d.ID, strings.Join(manifestutil.ExternalGroupSuffixes, " or "))

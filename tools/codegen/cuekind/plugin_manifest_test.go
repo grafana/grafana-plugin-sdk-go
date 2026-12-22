@@ -236,7 +236,9 @@ func TestPluginManifestFieldOrder(t *testing.T) {
 }
 
 func TestPluginIDSuffix(t *testing.T) {
-	for _, id := range []string{"example-app", "example-datasource", "org.example-app"} {
+	// Every ID has at most 63 characters, and an app's ID, which names its settings group, has no dots.
+	for _, id := range []string{"example-app", "example-datasource", "org.example-datasource",
+		strings.Repeat("a", 59) + "-app", strings.Repeat("a", 52) + "-datasource"} {
 		apis := ""
 		if strings.HasSuffix(id, "-app") {
 			apis = settingsAPICue(id)
@@ -245,7 +247,8 @@ func TestPluginIDSuffix(t *testing.T) {
 		_, err := p.PluginManifestJSON("plugin", true)
 		require.NoError(t, err, id)
 	}
-	for _, id := range []string{"example", "example-panel", "app.grafana.app", "Example-app", "org..example-app"} {
+	for _, id := range []string{"example", "example-panel", "app.grafana.app", "Example-app", "org..example-app", "org.example-app",
+		strings.Repeat("a", 60) + "-app", strings.Repeat("a", 53) + "-datasource"} {
 		p := pluginParser(t, `plugin: {id:"`+id+`", server:false, apis:{}}`)
 		_, err := p.PluginManifestJSON("plugin", true)
 		require.Error(t, err, id)

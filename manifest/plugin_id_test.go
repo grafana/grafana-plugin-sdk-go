@@ -8,10 +8,10 @@ import (
 )
 
 var (
-	validPluginIDs = []string{"example-app", "example-datasource", "org.example-app", strings.Repeat("a", 249) + "-app",
+	validPluginIDs = []string{"example-app", "example-datasource", "org.example-datasource", strings.Repeat("a", 59) + "-app",
 		strings.Repeat("a", 52) + "-datasource"}
-	invalidPluginIDs = []string{"", "example", "example-panel", "app.grafana.app", "Example-app", "-app", "org..example-app", strings.Repeat("a", 250) + "-app",
-		strings.Repeat("a", 53) + "-datasource"}
+	invalidPluginIDs = []string{"", "example", "example-panel", "app.grafana.app", "Example-app", "-app", "org..example-app", "org.example-app",
+		strings.Repeat("a", 60) + "-app", strings.Repeat("a", 53) + "-datasource"}
 )
 
 func TestValidatePluginID(t *testing.T) {
@@ -24,6 +24,7 @@ func TestValidatePluginID(t *testing.T) {
 	require.ErrorContains(t, ValidatePluginID("example-panel"), "must end in -app or -datasource")
 	require.ErrorContains(t, ValidatePluginID("Example-app"), "invalid plugin ID")
 	require.ErrorContains(t, ValidatePluginID(strings.Repeat("a", 53)+"-datasource"), "longer than 63 characters")
+	require.ErrorContains(t, ValidatePluginID("org.example-app"), "must be a DNS label")
 }
 
 func TestPluginID(t *testing.T) {

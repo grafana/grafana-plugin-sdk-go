@@ -15,8 +15,9 @@ pluginManifest: {
 	codegen: ts: enabled: false
 	schema: {
 		spec: {
-			// ID identifies the plugin and its settings API group.
-			id:           string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & =~"-(app|datasource)$" & strings.MaxRunes(253)
+			// ID identifies the plugin and its settings API group: at most 63 characters, ending in -app
+			// or -datasource. An app's ID names its settings group, so it has no dots.
+			id:           string & =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & strings.MaxRunes(63) & =~"^([-a-z0-9]+-app|.+-datasource)$"
 			title?:       string
 			description?: string
 			version?:     string

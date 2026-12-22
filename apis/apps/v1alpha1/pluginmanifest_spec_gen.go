@@ -721,7 +721,8 @@ func (PluginManifestPermission) OpenAPIModelName() string {
 }
 
 type PluginManifestSpec struct {
-	// ID identifies the plugin and its settings API group.
+	// ID identifies the plugin and its settings API group: at most 63 characters, ending in -app
+	// or -datasource. An app's ID names its settings group, so it has no dots.
 	Id          string  `json:"id"`
 	Title       *string `json:"title,omitempty"`
 	Description *string `json:"description,omitempty"`

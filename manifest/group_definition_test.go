@@ -3,6 +3,7 @@ package manifest
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/go-multierror"
@@ -65,6 +66,28 @@ func TestGroupDefinition_Validate(t *testing.T) {
 		},
 		expectedErr: multierror.Append(nil,
 			errors.New("kind 'Foo' in version 'v1' has an invalid resource 'Foos': a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')")),
+	}, {
+		name: "longest resource",
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: strings.Repeat("a", 40)}},
+			Versions: []VersionDefinition{{Name: "v1"}}},
+	}, {
+		name: "resource too short",
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "fo"}},
+			Versions: []VersionDefinition{{Name: "v1"}}},
+		expectedErr: multierror.Append(nil,
+			errors.New("kind 'Foo' in version 'v1' has an invalid resource 'fo': use 3 to 40 characters that start with a letter")),
+	}, {
+		name: "resource too long",
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: strings.Repeat("a", 41)}},
+			Versions: []VersionDefinition{{Name: "v1"}}},
+		expectedErr: multierror.Append(nil,
+			errors.New("kind 'Foo' in version 'v1' has an invalid resource '"+strings.Repeat("a", 41)+"': use 3 to 40 characters that start with a letter")),
+	}, {
+		name: "resource starts with a digit",
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "1foos"}},
+			Versions: []VersionDefinition{{Name: "v1"}}},
+		expectedErr: multierror.Append(nil,
+			errors.New("kind 'Foo' in version 'v1' has an invalid resource '1foos': use 3 to 40 characters that start with a letter")),
 	}, {
 		name: "conflicting routes and kinds",
 		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "bars", ClusterScoped: &ClusterScopedKind{}}, "Foobar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "foobars", ClusterScoped: &ClusterScopedKind{}}},
