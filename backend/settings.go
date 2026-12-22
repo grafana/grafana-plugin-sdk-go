@@ -10,8 +10,11 @@ import (
 // SettingsJSONData returns the plugin's own settings in a settings object, as JSON: the spec of
 // an app's Settings, whose fields are the app's settings, or the spec.jsonData of a DataSource.
 // It is what plugin SDK v0 called JSONData. It returns nil if the object has none, or if its JSON
-// does not parse. Decode the result into the plugin's settings type, or decode the whole object
-// into the type generated for the settings kind.
+// does not parse.
+//
+// It exists for code ported from plugin SDK v0, where migrate replaces each read of JSONData with
+// it. Code written for v3 decodes GetRaw() into the type generated for the plugin's settings kind,
+// which declares the settings and reports a decoding error.
 func SettingsJSONData(obj *pluginproto.ResourceObject) []byte {
 	raw := obj.GetRaw()
 	if len(raw) == 0 {
