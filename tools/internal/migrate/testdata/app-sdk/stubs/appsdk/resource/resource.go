@@ -18,6 +18,7 @@ func (m StaticMetadata) Identifier() Identifier { return Identifier{m.Namespace,
 // Object is an app-sdk object.
 type Object interface {
 	GetStaticMetadata() StaticMetadata
+	GetSpec() any
 }
 
 // Client is an app-sdk client.
@@ -108,6 +109,9 @@ type UntypedObject struct{ StaticMetadata }
 // GetStaticMetadata returns the object's metadata.
 func (o *UntypedObject) GetStaticMetadata() StaticMetadata { return o.StaticMetadata }
 
+// GetSpec returns the object's spec.
+func (o *UntypedObject) GetSpec() any { return nil }
+
 // UntypedList is a list of untyped objects.
 type UntypedList struct{}
 
@@ -151,6 +155,9 @@ type AdmissionUserInfo struct{ Username string }
 // AdmissionRequest is an admission request.
 type AdmissionRequest struct {
 	Action    AdmissionAction
+	Kind      string
+	Group     string
+	Version   string
 	UserInfo  AdmissionUserInfo
 	Object    Object
 	OldObject Object

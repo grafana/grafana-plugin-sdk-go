@@ -56,6 +56,13 @@ func (sizes) Validate(_ context.Context, req *app.AdmissionRequest) error {
 	if req.Object == nil && req.OldObject == nil {
 		return errors.New("no gizmo")
 	}
+	if req.Kind != "Gizmo" {
+		return errors.New("not a gizmo: " + req.Group + "/" + req.Version)
+	}
+	meta := req.Object.GetStaticMetadata()
+	if meta.Name == "" || req.Object.GetSpec() == nil {
+		return errors.New("no name or spec")
+	}
 	return nil
 }
 

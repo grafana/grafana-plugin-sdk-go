@@ -3,11 +3,11 @@ package app
 
 import "github.com/grafana/grafana-app-sdk/resource"
 
-// AdmissionRequest is an admission request.
-type AdmissionRequest = resource.AdmissionRequest
+// AdmissionRequest is an admission request: a type of its own, as in app-sdk.
+type AdmissionRequest resource.AdmissionRequest
 
 // MutatingResponse is a mutating admission response.
-type MutatingResponse = resource.MutatingResponse
+type MutatingResponse resource.MutatingResponse
 
 // Manifest is an app manifest.
 type Manifest struct{}

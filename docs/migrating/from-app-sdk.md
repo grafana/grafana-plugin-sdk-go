@@ -302,7 +302,9 @@ the results `(app.App, error)` that returns the app made by `simple.NewApp(simpl
   ```
 
   `req.Object` and `req.OldObject` become `object` and `oldObject`, which hold the generated types,
-  so `object.(*v1.Foo)` still works. `req.Action` becomes `req.GetOperation()`, and
+  so `object.(*v1.Foo)` still works. A call of a method that `metav1.Object` does not have, such
+  as `GetSpec`, is marked: assert the generated type to read the spec. `req.Action` becomes
+  `req.GetOperation()`, `req.Kind`, `req.Group` and `req.Version` read `req.GetKind()`, and
   `&app.MutatingResponse{UpdatedObject: x}` becomes `x`: a mutator returns the mutated object, or
   nil to keep it. A call that passes the request to another such function passes the objects too.
   `migrate` marks `req.UserInfo`: read the caller with `types.AuthInfoFrom(ctx)`.

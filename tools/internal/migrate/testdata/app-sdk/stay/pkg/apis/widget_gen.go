@@ -9,3 +9,6 @@ type Widget struct{}
 
 // GetStaticMetadata returns the widget's metadata.
 func (*Widget) GetStaticMetadata() resource.StaticMetadata { return resource.StaticMetadata{} }
+
+// GetSpec returns the widget's spec.
+func (*Widget) GetSpec() any { return nil }

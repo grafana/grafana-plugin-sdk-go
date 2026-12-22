@@ -1,4 +1,4 @@
-Rewrote 23 uses and marked 18 in 4 files.
+Rewrote 22 uses and marked 18 in 4 files.
 -- pkg/app/app.go --
 // Package app is an app with a typed client.
 package app
