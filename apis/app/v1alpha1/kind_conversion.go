@@ -78,7 +78,7 @@ func kindFromSDK(name string, kind sdkmanifest.KindDefinition) (PluginManifestKi
 	d.Versions = make(map[string]PluginManifestVersionedKindDefinition, len(kind.Versions))
 
 	for version, entry := range kind.Versions {
-		v, err := versionedKindFromSDK(entry)
+		v, err := versionedKindFromSDK(name, entry)
 		if err != nil {
 			return d, fmt.Errorf("%s/%s: %w", name, version, err)
 		}
@@ -90,15 +90,15 @@ func kindFromSDK(name string, kind sdkmanifest.KindDefinition) (PluginManifestKi
 func versionedKindToSDK(name string, kind PluginManifestVersionedKindDefinition) (sdkmanifest.VersionedKindDefinition, error) {
 	k := sdkmanifest.VersionedKindDefinition{SelectableFields: kind.SelectableFields, AdditionalPrinterColumns: printerColumnsToSDK(kind.AdditionalPrinterColumns)}
 
-	if kind.Schemas == nil {
-		return k, fmt.Errorf("kind version requires a schemas object")
-	}
-	if len(kind.Schemas) > 0 {
-		schema, err := sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(kind.Schemas)), name)
+	// Without schemas, or with ones that match the default, the kind has the default schema.
+	if kind.Schemas != nil && len(*kind.Schemas) > 0 {
+		schema, err := sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(*kind.Schemas)), name)
 		if err != nil {
 			return k, err
 		}
-		k.Schema = schema
+		if !schema.IsDefault(name) {
+			k.Schema = schema
+		}
 	}
 	if kind.Query != nil {
 		k.Query = &sdkmanifest.Query{Endpoint: kind.Query.Endpoint}
@@ -147,7 +147,7 @@ func defaultEndpoint(endpoint *bool) *bool {
 	return endpoint
 }
 
-func versionedKindFromSDK(kind sdkmanifest.VersionedKindDefinition) (PluginManifestVersionedKindDefinition, error) {
+func versionedKindFromSDK(name string, kind sdkmanifest.VersionedKindDefinition) (PluginManifestVersionedKindDefinition, error) {
 	k := PluginManifestVersionedKindDefinition{SelectableFields: kind.SelectableFields, AdditionalPrinterColumns: printerColumnsFromSDK(kind.AdditionalPrinterColumns)}
 	if kind.Query != nil {
 		k.Query = &PluginManifestQuery{Endpoint: defaultEndpoint(kind.Query.Endpoint)}
@@ -159,9 +159,9 @@ func versionedKindFromSDK(kind sdkmanifest.VersionedKindDefinition) (PluginManif
 			k.Health.Details = &details
 		}
 	}
-	k.Schemas = PluginManifestRawSchema{}
-	if kind.Schema != nil && *kind.Schema != nil {
-		k.Schemas = kind.Schema.AsOpenAPI3SchemasMap()
+	// A schema that matches the default is left out.
+	if !kind.Schema.IsDefault(name) {
+		k.Schemas = new(PluginManifestRawSchema(kind.Schema.AsOpenAPI3SchemasMap()))
 	}
 
 	k.Secure = convertSlice(kind.SecureValues, func(v sdkmanifest.SecureValue) PluginManifestSecureValue {

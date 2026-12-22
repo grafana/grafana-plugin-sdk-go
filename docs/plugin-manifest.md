@@ -23,7 +23,7 @@
           "Widget": {
             "resource": "widgets",
             "plural": "Widgets",
-            "versions": {"v1": {"schemas": {"Widget": {"type": "object"}}}}
+            "versions": {"v1": {}}
           }
         }
       }
@@ -34,7 +34,10 @@
 
 Import `github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio` and use `manifestio.Read` or `manifestio.Load` to validate a document.
 Both reject unknown manifest fields, including when partial route loading is enabled.
-Each kind version requires a `schemas` object. Use `{}` when generating without schemas.
+A kind version without `schemas`, as `Widget` above, is an object with a required `spec` that
+holds any JSON object, with the standard `apiVersion`, `kind` and `metadata` (`manifest.DefaultSchema`). Its
+declared `schemas` must contain an entry named after the kind: an object with a `spec` property.
+`manifestio.Read` rejects a kind schema of another shape.
 
 The plugin ID is required: a lowercase DNS-style name of at most 253 characters,
 ending in `-app` or `-datasource`. Title, description, and plugin release version are optional.
@@ -108,7 +111,9 @@ preference stays empty.
 
 Define resource names, scope, capabilities and hooks once under
 `apis.<group>.kinds.<Kind>`. Each version in the generated JSON has a `schemas`
-object keyed by schema name. An empty object represents omitted schemas.
+object keyed by schema name. The generator and `manifestio.Write` leave it out when it matches the
+default: a kind that declares no spec, or `spec: {...}`, and with `definitions.manifestSchemas: false`.
+The Go type of such a spec is `map[string]any`.
 
 
 ## Kind discovery
@@ -127,7 +132,7 @@ The top-level `kind` identifies the response type. The declared kind name goes i
     "kind": "Widget",
     "resource": "widgets",
     "plural": "Widgets",
-    "versions": {"v1": {"schemas": {"Widget": {"type": "object"}}}}
+    "versions": {"v1": {}}
   }
 }
 ```

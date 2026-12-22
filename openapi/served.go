@@ -284,15 +284,11 @@ func validateServedManifest(manifest *sdkmanifest.GroupDefinition) error {
 func addKind(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkmanifest.KindDefinition, contracts map[string]routeContract) error {
 	group, version := gvk.Group, gvk.Version
 	entry := kind.Versions[version]
-	defs := map[string]common.OpenAPIDefinition{}
-	var err error
-	if entry.Schema != nil {
-		defs, err = KubeDefinitions(entry.Schema, gvk, func(name string) spec.Ref {
-			return spec.MustCreateRef("#/components/schemas/" + name)
-		}, group+"."+version, entry.SecureValues...)
-		if err != nil {
-			return fmt.Errorf("kind %s: %w", gvk.Kind, err)
-		}
+	defs, err := KubeDefinitions(entry.SchemaOrDefault(gvk.Kind), gvk, func(name string) spec.Ref {
+		return spec.MustCreateRef("#/components/schemas/" + name)
+	}, group+"."+version, entry.SecureValues...)
+	if err != nil {
+		return fmt.Errorf("kind %s: %w", gvk.Kind, err)
 	}
 	for name, def := range defs {
 		s := def.Schema
@@ -300,10 +296,8 @@ func addKind(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind 
 	}
 	name := group + "." + version + "." + gvk.Kind
 	s := defs[name].Schema
-	if entry.Schema != nil {
-		s.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind}})
-		doc.Components.Schemas[name] = &s
-	}
+	s.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind}})
+	doc.Components.Schemas[name] = &s
 	variant := "namespaced"
 	if kind.ClusterScoped != nil {
 		variant = "cluster"
@@ -334,26 +328,8 @@ func addKind(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind 
 	if err = json.Unmarshal(raw, &contract); err != nil {
 		return err
 	}
-	if entry.Schema != nil {
-		contract.List.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind + "List"}})
-		doc.Components.Schemas[name+"List"] = contract.List
-	} else {
-		const generic = "k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
-		raw, err = json.Marshal(contract)
-		if err != nil {
-			return err
-		}
-		raw = []byte(strings.NewReplacer(name+"List", generic+"List", name, generic).Replace(string(raw)))
-		contract = routeContract{}
-		if err = json.Unmarshal(raw, &contract); err != nil {
-			return err
-		}
-		for _, suffix := range []string{"", "List"} {
-			schema := &spec.Schema{Type: []string{"object"}}
-			schema.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind + suffix}})
-			doc.Components.Schemas[strings.ReplaceAll(generic, "~1", "/")+suffix] = schema
-		}
-	}
+	contract.List.AddExtension("x-kubernetes-group-version-kind", []any{map[string]any{"group": group, "version": version, "kind": gvk.Kind + "List"}})
+	doc.Components.Schemas[name+"List"] = contract.List
 	return addKindPaths(doc, root, gvk, kind, contract, defs)
 }
 
@@ -374,7 +350,7 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 				op.Description = strings.ReplaceAll(op.Description, " a "+gvk.Kind, " an "+gvk.Kind)
 			}
 		}
-		if p.Post != nil && path == resourcePath(kind) && kind.Versions[version].Schema != nil {
+		if p.Post != nil && path == resourcePath(kind) {
 			example := map[string]any{"apiVersion": group + "/" + version, "kind": gvk.Kind, "metadata": map[string]any{"generateName": "x"}}
 			if kind.ClusterScoped == nil && (kind.FolderScoped == nil || *kind.FolderScoped) {
 				example["metadata"].(map[string]any)["annotations"] = map[string]any{"grafana.app/folder": "{folder-name}"}
@@ -385,11 +361,6 @@ func addKindPaths(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, 
 			}
 			for _, media := range p.Post.RequestBody.Content {
 				media.Example = example
-			}
-		}
-		if kind.Versions[version].Schema == nil && path == resourcePath(kind) && p.Post != nil && p.Post.RequestBody != nil {
-			for _, media := range p.Post.RequestBody.Content {
-				media.Example = nil
 			}
 		}
 		doc.Paths.Paths[root+path] = p

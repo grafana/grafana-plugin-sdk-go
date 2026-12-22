@@ -198,7 +198,7 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 	const source = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{
  "id":"test-datasource","server":true,"apis":[{
  "group":"test-datasource","versions":[{"name":"v1"}],
- "kinds":{"Widget":{"resource":"widgets","plural":"Widgets","versions":{"v1":{"schemas":{"Widget":{}}}}}}
+ "kinds":{"Widget":{"resource":"widgets","plural":"Widgets","versions":{"v1":{"schemas":{"Widget":{"properties":{"spec":{"type":"string"}}}}}}}}
  }]}}`
 	for _, opts := range [][]Option{nil, {WithPartialRoutes(func(RouteProblem) { t.Error("unexpected route omission") })}} {
 		_, err := Read(strings.NewReader(source), opts...)
@@ -212,7 +212,6 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 			{`"plural":`, `"capabilities":{"selectableFields":[]},"plural":`, "selectableFields"},
 			{`"plural":`, `"hooks":{"conversions":[{"engine":"plugin","from":"v1"}]},"plural":`, "from"},
 			{`"schemas":`, `"resource":"widgets","schemas":`, "resource"},
-			{`"schemas":{"Widget":{}}`, `"schemas":null`, "schemas"},
 			{`"group":`, `"appName":"old","group":`, "appName"},
 			{`"group":`, `"hooks":{},"group":`, "hooks"},
 			{`"group":`, `"conversions":[],"group":`, "conversions"},
@@ -225,9 +224,9 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 			{`"plural":`, `"clusterScoped":{},"folderScoped":true,"plural":`, "folderScoped"},
 			{`"plural":`, `"namingStrategy":{"mode":"legacy"},"plural":`, "unknown naming strategy"},
 			{`"plural":`, `"namingStrategy":{"mode":"owner","owner":{"owners":["fake"]}},"plural":`, "unknown owner"},
-			{`{"schemas":{"Widget":{}}}`, `null`, "schemas"},
-			{`{"schemas":{"Widget":{}}}`, `{}`, "schemas"},
-			{`"Widget":{}`, `"Widget":42`, "must be an object"},
+			{`"Widget":{"properties"`, `"Widget":42,"Other":{"properties"`, "must be an object"},
+			{`"Widget":{"properties"`, `"Widget":{"type":"string","properties"`, "must be an object"},
+			{`"properties":{"spec":`, `"properties":{"other":`, "must have a spec property"},
 			{`"schemas":`, `"health":{"details":{"components":{"schemas":{"HealthCheckDetails":{}}}}},"schemas":`, "HealthCheckDetails"},
 			{`"schemas":`, `"secure":[{}],"schemas":`, "requires a key"},
 			{`"schemas":`, `"secure":[{"key":"token"},{"key":"token"}],"schemas":`, "duplicate secure key"},
@@ -237,6 +236,12 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 			raw := strings.Replace(source, tc.from, tc.to, 1)
 			_, err := Read(strings.NewReader(raw), opts...)
 			require.ErrorContains(t, err, tc.want, tc.to)
+		}
+		// A version without schemas, or with the default, has the default schema.
+		for _, schemas := range []string{`null`, `{}`, `{"Widget":{"type":"object","properties":{"spec":{"type":"object","additionalProperties":true}}}}`} {
+			m, err := Read(strings.NewReader(strings.Replace(source, `"schemas":`+`{"Widget":{"properties":{"spec":{"type":"string"}}}}`, `"schemas":`+schemas, 1)), opts...)
+			require.NoError(t, err, schemas)
+			require.Nil(t, m.APIs[0].Kinds["Widget"].Versions["v1"].Schema, schemas)
 		}
 	}
 }
