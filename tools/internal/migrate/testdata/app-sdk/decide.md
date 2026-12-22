@@ -1,12 +1,12 @@
 # Migration check: grafana-app-sdk to v3
 
-**Port only if the app can do without what v3 does not have yet** (see What the app loses). Alternatively retain the configured app-sdk watcher runner with `appadapter.Runnable` in `RunOpts.Runnables`; that compatibility path keeps app-sdk dependencies.
+**Port only if the plugin can do without what v3 does not have yet** (see What the plugin loses). Alternatively retain the configured app-sdk watcher runner with `appadapter.Runnable` in `RunOpts.Runnables`; that compatibility path keeps app-sdk dependencies.
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
 In all: 2 uses with a one-to-one replacement, 7 uses to change by hand, and 0 generated packages to regenerate.
 
-## What the app loses
+## What the plugin loses
 
 - `operator`: Watchers and reconcilers: Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses. Used at pkg/app/app.go:6.
 - `resource.Client.Watch`: The clients have no `Watch`. Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses. Used at pkg/app/app.go:14.

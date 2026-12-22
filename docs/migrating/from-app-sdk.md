@@ -10,10 +10,12 @@ at the v3 version you will require:
 
 ```sh
 go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
-  migrate --from app-sdk --check ./...
+  migrate --check ./...
 ```
 
-`migrate` is not in `v3.0.0-alpha.1`: use a later tag, or a commit of the `v3` branch.
+`migrate` is not in `v3.0.0-alpha.1`: use a later tag, or a commit of the `v3` branch. Up to
+`v3.0.0-alpha.6`, add `--from app-sdk`. Later versions find the SDKs the plugin uses, and move a
+plugin on plugin SDK v0 and grafana-app-sdk in one run.
 
 Add `--json` for a report to process. Its verdict is `stay` (stay on grafana-app-sdk), `blocked` (a
 dependency has to move first), `decide` (choose whether to retain app-sdk watchers through an adapter or finish a native port) or `ready`.
@@ -22,7 +24,7 @@ To start the port, run it without `--check`, on a clean working tree:
 
 ```sh
 go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
-  migrate --from app-sdk ./...
+  migrate ./...
 ```
 
 It rewrites the app's own files: import paths, names that move to another package,
@@ -153,7 +155,8 @@ Set `Healthy` and `Ready` for additional process probes; `CheckHealth` checks th
 Authentication uses shared settings and `RunOpts.Manifest`, a `manifest.PluginManifest` containing the plugin ID
 and owned groups. Use `manifestdata.PluginManifest()`, load `plugin.api.json` with `manifestio.Load`, or embed it and call
 `manifestio.Read`. The ID is required. Groups must equal the ID, equal
-`<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app`;
+`<pluginID>.datasource.grafana.app`, or end in `.ext.grafana.app` (or `.ext.grafana.com`, for a
+group already deployed);
 see [Plugin manifests](../plugin-manifest.md).
 `manifest.TokenExchangeAudiences` is for outgoing calls, including dependency groups.
 
@@ -409,7 +412,7 @@ longer writes beside `plugin_manifest_gen.go`.
 
 A frontend-only app, with `goEnabled: false` and no Go module, runs the CLI at a version:
 `go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> generate --source kinds`.
-`migrate --from app-sdk` rewrites its CUE sources.
+`migrate` rewrites its CUE sources.
 
 ### Operator state
 

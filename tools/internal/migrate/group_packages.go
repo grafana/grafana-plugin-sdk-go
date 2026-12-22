@@ -108,7 +108,7 @@ func loadGroupPackages(root string, p *project, module string) *groupPackages {
 		fullGroup = api.FullGroup
 		g.hooks[api.FullGroup] = api.Hooks
 		short := strings.NewReplacer(".", "", "-", "").Replace(
-			strings.TrimSuffix(strings.TrimSuffix(api.FullGroup, ".ext.grafana.app"), ".grafana.app"))
+			strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(api.FullGroup, ".ext.grafana.app"), ".ext.grafana.com"), ".grafana.app"))
 		for _, v := range api.SortedVersions() {
 			to := prefix + "/" + filepath.ToSlash(jennies.GetGeneratedGoTypePath(api.Group, v.Name))
 			move(prefix+"/"+jennies.ToPackageName(short)+"/"+jennies.ToPackageName(v.Name), to, "")

@@ -23,22 +23,46 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 	return err
 }
 
+// sdkOf names the SDK of the findings with action a: grafana-app-sdk if any is app-sdk's,
+// otherwise plugin SDK v0.
+func (r *Report) sdkOf(a Action) string {
+	for _, f := range slices.Concat(r.Imports, r.Symbols) {
+		if f.Action == a && isAppSDK(f.Name) {
+			return "grafana-app-sdk"
+		}
+	}
+	return "plugin SDK v0"
+}
+
 func (r *Report) writeVerdict(b *strings.Builder) {
 	fmt.Fprintf(b, "# Migration check: %s to v3\n\n", r.Title)
 	switch r.Verdict {
 	case VerdictStay:
 		fmt.Fprintf(b, "**Stay on %s.** The plugin uses what v3 does not have (see Blockers). "+
-			"Port it only if it can do without them.\n", r.Title)
+			"Port it only if it can do without them.\n", r.sdkOf(ActionStay))
 	case VerdictDecide:
-		b.WriteString("**Port only if the app can do without what v3 does not have yet** (see What the app loses). " +
-			"Alternatively retain the configured app-sdk watcher runner with `appadapter.Runnable` in `RunOpts.Runnables`; that compatibility path keeps app-sdk dependencies.\n")
+		b.WriteString("**Port only if the plugin can do without what v3 does not have yet** (see What the plugin loses).")
+		if r.sdkOf(ActionDrop) == "grafana-app-sdk" {
+			b.WriteString(" Alternatively retain the configured app-sdk watcher runner with `appadapter.Runnable` in `RunOpts.Runnables`; that compatibility path keeps app-sdk dependencies.")
+		}
+		b.WriteString("\n")
 	case VerdictBlocked:
-		b.WriteString("**Blocked.** Modules the plugin depends on still use grafana-app-sdk or plugin SDK v0, " +
-			"and have to move to v3 first (see Blockers).\n")
+		b.WriteString("**Blocked** (see Blockers).")
+		if r.hasAction(ActionBlocked) {
+			b.WriteString(" The plugin uses what v3 does not support yet: it can move once v3 does.")
+		}
+		if slices.ContainsFunc(r.Dependencies, func(d Dependency) bool { return d.Replace == "" }) {
+			b.WriteString(" Modules the plugin depends on still use grafana-app-sdk or plugin SDK v0, and have to move to v3 first.")
+		}
+		b.WriteString("\n")
 	default:
 		b.WriteString("**Ready to port.**\n")
 	}
-	if r.NoGoModule {
+	switch {
+	case r.NoCUE:
+		b.WriteString("\nThe plugin has no Go module and no CUE sources: only the APIs its plugin.json declares move, " +
+			"to plugin.api.json (see Project files).\n")
+	case r.NoGoModule:
 		b.WriteString("\nThe app has no Go module: only its CUE sources and build scripts move. Generate with " +
 			"`go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> generate --source kinds`.\n")
 	}
@@ -60,7 +84,7 @@ func (r *Report) writeBlockers(b *strings.Builder) {
 	var blockers, drops []Finding
 	for _, f := range slices.Concat(r.Imports, r.Symbols) {
 		switch f.Action {
-		case ActionStay:
+		case ActionStay, ActionBlocked:
 			blockers = append(blockers, f)
 		case ActionDrop:
 			drops = append(drops, f)
@@ -95,7 +119,7 @@ func (r *Report) writeBlockers(b *strings.Builder) {
 		}
 	}
 	if len(drops) > 0 {
-		b.WriteString("\n## What the app loses\n\n")
+		b.WriteString("\n## What the plugin loses\n\n")
 		for _, f := range drops {
 			fmt.Fprintf(b, "- %s: %s Used at %s.\n", shortName(f.Name), f.Note, uses(f.Uses))
 		}
@@ -151,7 +175,7 @@ func (r *Report) writeGenerated(b *strings.Builder) {
 func (r *Report) manualCount() int {
 	n := 0
 	for _, f := range slices.Concat(r.Imports, r.Symbols, r.Project) {
-		if f.Action != ActionMove && f.Action != ActionRewrite && f.Action != ActionDrop && f.Action != ActionStay && f.Action != ActionKeep {
+		if f.Action != ActionMove && f.Action != ActionRewrite && f.Action != ActionDrop && f.Action != ActionStay && f.Action != ActionBlocked && f.Action != ActionKeep {
 			n += len(f.Uses)
 		}
 	}
@@ -206,7 +230,14 @@ func plural(n int, noun string) string {
 
 // listed reports whether a finding goes in the Imports and Names tables. Blockers and
 // what the app loses have their own sections.
-func listed(f Finding) bool { return f.Action != ActionStay && f.Action != ActionDrop }
+func listed(f Finding) bool {
+	return f.Action != ActionStay && f.Action != ActionBlocked && f.Action != ActionDrop
+}
+
+// hasAction reports whether a finding of the plugin's code has action a.
+func (r *Report) hasAction(a Action) bool {
+	return slices.ContainsFunc(slices.Concat(r.Imports, r.Symbols), func(f Finding) bool { return f.Action == a })
+}
 
 func countListed(fs []Finding) int {
 	n := 0
@@ -242,7 +273,9 @@ func what(f Finding) string {
 	case ActionStay:
 		s = "**Stay.** " + f.Note
 	case ActionKeep:
-		s = "**Keep.** " + f.Note
+		s = "**Fallback: stays on app-sdk.** " + f.Note
+	case ActionBlocked:
+		s = "**Blocked.** " + f.Note
 	case ActionDrop:
 		s = "**Lost.** " + f.Note
 	case ActionMissing:

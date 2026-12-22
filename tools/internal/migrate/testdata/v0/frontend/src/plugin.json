@@ -1,0 +1,15 @@
+{
+  "type": "app",
+  "name": "Example frontend app",
+  "id": "example-frontend-app",
+  "backend": false,
+  "info": {
+    "author": { "name": "Example" },
+    "version": "1.0.0",
+    "updated": "2026-01-01"
+  },
+  "includes": [
+    { "type": "datasource", "name": "Example data source", "path": "example-datasource/plugin.json" },
+    { "type": "page", "name": "Home", "path": "/a/example-frontend-app/home", "addToNav": true }
+  ]
+}

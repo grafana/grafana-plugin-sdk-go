@@ -126,7 +126,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []*codegen.Gro
 		if err != nil {
 			return cue.Value{}, nil, err
 		}
-		name := strings.TrimSuffix(group, ".ext.grafana.app")
+		name := strings.TrimSuffix(strings.TrimSuffix(group, ".ext.grafana.app"), ".ext.grafana.com")
 		name = strings.TrimSuffix(name, ".grafana.app")
 		short := strings.NewReplacer(".", "", "-", "").Replace(name)
 		value = value.FillPath(cue.ParsePath("group"), short)

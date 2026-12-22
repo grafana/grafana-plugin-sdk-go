@@ -1,0 +1,108 @@
+Rewrote 13 uses and marked 7 in 2 files.
+-- pkg/main.go --
+package main
+
+import (
+	"context"
+	"os"
+
+	"example.com/datasource/pkg/plugin"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+)
+
+func main() {
+	if err := pluginv3.Run(configure); err != nil {
+		logging.DefaultLogger.Error(err.Error())
+		os.Exit(1)
+	}
+}
+
+// configure registers the plugin's instances for its settings.
+func configure(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
+	opts := pluginv3.RunOpts{
+		// TODO(v3): Manifest: Declare the plugin's settings kind in CUE and generate plugin.api.json, then set Manifest to the generated `manifestdata.PluginManifest()`.
+		Manifest: manifest.PluginManifest{ID: "example-datasource", Server: true},
+	}
+	// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read `spec.jsonData` from `GetRaw()`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
+	err := opts.ManageInstances(schema.GroupResource{Group: "example-datasource.datasource.grafana.app", Resource: "datasources"}, func(ctx context.Context, settings *pluginproto.ResourceObject) (pluginv3.Instance, error) {
+		logging.DefaultLogger.Debug("new instance", "uid", settings.UID)
+		return plugin.NewDatasource(ctx, settings)
+	})
+	return opts, err
+}
+-- pkg/plugin/datasource.go --
+// Package plugin is the example data source's backend.
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	backendv3 "github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+)
+
+type settings struct {
+	Region string `json:"region"`
+}
+
+// Datasource answers the example data source's queries.
+type Datasource struct {
+	settings settings
+	apiKey   string
+}
+
+// TODO(v3): `plugin.Instance`: The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build.
+// TODO(v3): `backend.DataSourceInstanceSettings.JSONData` (v0): The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls.
+
+// NewDatasource makes a data source instance from its settings.
+func NewDatasource(_ context.Context, is *pluginproto.ResourceObject) (plugin.Instance, error) {
+	var s settings
+	if len(is.JSONData) > 0 {
+		if err := json.Unmarshal(is.JSONData, &s); err != nil {
+			return plugin.Instance{}, fmt.Errorf("parsing settings: %w", err)
+		}
+	}
+	inst := &Datasource{settings: s, apiKey: is.GetDecryptedSecureValues()["apiKey"]}
+	return plugin.Instance{
+		QueryChunkedData: inst,
+		CheckHealth:      inst,
+	}, nil
+}
+
+// TODO(v3): `backend.QueryDataRequest` (v0): Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.DataServiceServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.
+
+// QueryData answers each query with one frame.
+func (d *Datasource) QueryData(_ context.Context, req *backend.QueryDataRequest) (*backendv3.QueryDataResponse, error) {
+	resp := backendv3.NewQueryDataResponse()
+	for _, q := range req.Queries {
+		frame := data.NewFrame("response", data.NewField("region", nil, []string{d.settings.Region}))
+		resp.Responses[q.RefID] = backendv3.DataResponse{Frames: data.Frames{frame}}
+	}
+	return resp, nil
+}
+
+// TODO(v3): `backend.CheckHealthRequest` (v0), `backend.CheckHealthResult` (v0), `backend.HealthStatusError` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
+
+// CheckHealth reports whether the data source has an API key.
+func (d *Datasource) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	if d.apiKey == "" {
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "no API key"}, nil
+	}
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk}, nil
+}
+
+// TODO(v3): `backend.RunStreamRequest` (v0), `backend.StreamSender` (v0): No v3 service for streams yet: report the dependency. The plugin can move once v3 serves streams, or without them.
+
+// RunStream sends the region once.
+func (d *Datasource) RunStream(_ context.Context, _ *backend.RunStreamRequest, sender *backend.StreamSender) error {
+	return sender.SendFrame(data.NewFrame("region", data.NewField("region", nil, []string{d.settings.Region})))
+}

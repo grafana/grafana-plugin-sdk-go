@@ -1,0 +1,14 @@
+{
+  "type": "datasource",
+  "name": "Example data source",
+  "id": "example-frontend-datasource",
+  "backend": false,
+  "routes": [
+    { "method": "GET", "path": "summary", "reqRole": "Viewer" }
+  ],
+  "info": {
+    "author": { "name": "Example" },
+    "version": "1.0.0",
+    "updated": "2026-01-01"
+  }
+}

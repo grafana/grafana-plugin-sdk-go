@@ -14,6 +14,65 @@ github.com/grafana/grafana-plugin-sdk-go/tools/v3/build
 	Test	func() error
 	TestRace	func() error
 	Watch	func() error
+github.com/grafana/grafana-plugin-sdk-go/v3/backend
+	ChunkedDataCallback
+	ChunkedDataWriter
+	DataFrameFormat
+	DataFrameFormat_ARROW
+	DataFrameFormat_JSON
+	DataQuery
+	DataResponse
+	DefaultErrorSource
+	DownstreamError	func(err error) error
+	DownstreamErrorf	func(format string, a ...any) error
+	ErrDataResponse	func(status github.com/grafana/grafana-plugin-sdk-go/v3/backend.Status, message string) github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataResponse
+	ErrDataResponseWithSource	func(status github.com/grafana/grafana-plugin-sdk-go/v3/backend.Status, src github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource, message string) github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataResponse
+	ErrorResponseWithErrorSource	func(err error) github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataResponse
+	ErrorSource
+	ErrorSourceDownstream
+	ErrorSourceFromContext	func(ctx context.Context) github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource
+	ErrorSourceFromError	func(err error) github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource
+	ErrorSourceFromHTTPStatus	func(statusCode int) github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource
+	ErrorSourcePlugin
+	ErrorWithSource
+	FrameResponse	func(f github.com/grafana/grafana-plugin-sdk-go/v3/data.Framer) *github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataResponse
+	FrameResponseWithError	func(f github.com/grafana/grafana-plugin-sdk-go/v3/data.Framer, err error) *github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataResponse
+	FrameResponseWithErrorAndSource	func(f github.com/grafana/grafana-plugin-sdk-go/v3/data.Framer, err error, source github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource) *github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataResponse
+	InitErrorSource	func(ctx context.Context) context.Context
+	IsDownstreamError	func(err error) bool
+	IsDownstreamHTTPError	func(err error) bool
+	IsPluginError	func(err error) bool
+	NewChunkedDataWriter	func(format github.com/grafana/grafana-plugin-sdk-go/v3/backend.DataFrameFormat, write github.com/grafana/grafana-plugin-sdk-go/v3/backend.ChunkedDataCallback) github.com/grafana/grafana-plugin-sdk-go/v3/backend.ChunkedDataWriter
+	NewErrorWithSource	func(err error, source github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource) github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorWithSource
+	NewQueryDataResponse	func() *github.com/grafana/grafana-plugin-sdk-go/v3/backend.QueryDataResponse
+	ObserveChunkedErrors	func(w github.com/grafana/grafana-plugin-sdk-go/v3/backend.ChunkedDataWriter, onError func(refID string, status github.com/grafana/grafana-plugin-sdk-go/v3/backend.Status, err error, source github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource)) github.com/grafana/grafana-plugin-sdk-go/v3/backend.ChunkedDataWriter
+	PluginError	func(err error) error
+	PluginErrorf	func(format string, a ...any) error
+	QueryDataResponse
+	RequestStatus
+	RequestStatusCancelled
+	RequestStatusError
+	RequestStatusFromError	func(err error) github.com/grafana/grafana-plugin-sdk-go/v3/backend.RequestStatus
+	RequestStatusFromErrorString	func(errString string) github.com/grafana/grafana-plugin-sdk-go/v3/backend.RequestStatus
+	RequestStatusFromQueryDataResponse	func(res *github.com/grafana/grafana-plugin-sdk-go/v3/backend.QueryDataResponse, err error) github.com/grafana/grafana-plugin-sdk-go/v3/backend.RequestStatus
+	RequestStatusOK
+	Responses
+	Status
+	StatusBadGateway
+	StatusBadRequest
+	StatusForbidden
+	StatusInternal
+	StatusNotFound
+	StatusNotImplemented
+	StatusOK
+	StatusTimeout
+	StatusTooManyRequests
+	StatusUnauthorized
+	StatusUnknown
+	StatusValidationFailed
+	TimeRange
+	WithDownstreamErrorSource	func(ctx context.Context) error
+	WithErrorSource	func(ctx context.Context, s github.com/grafana/grafana-plugin-sdk-go/v3/backend.ErrorSource) error
 github.com/grafana/grafana-plugin-sdk-go/v3/backend/gtime
 	FormatInterval	func(inter time.Duration) string
 	GetIntervalFrom	func(dsInterval string, queryInterval string, queryIntervalMS int64, defaultInterval time.Duration) (time.Duration, error)

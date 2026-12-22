@@ -11,9 +11,11 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/semver"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -93,6 +95,9 @@ var (
 
 const restfulPath = "github.com/emicklei/go-restful/v3"
 
+// minAppSDK is the first grafana-app-sdk release that links with v3.
+const minAppSDK = "v0.67.0"
+
 // scanProject walks the module root for the files the port changes besides Go code: mage
 // files, the codegen config, package.json scripts, go.mod and generated TypeScript.
 func scanProject(root string, guide string) (*project, error) {
@@ -129,12 +134,13 @@ func scanProject(root string, guide string) (*project, error) {
 			}
 		case strings.HasSuffix(d.Name(), ".cue") && !strings.HasPrefix(rel, "cue.mod/") && !strings.Contains(rel, "/cue.mod/"):
 			return p.scanCUE(file, rel, add)
-		case rel == "src/plugin.json" || rel == "plugin.json":
+		case isPluginJSON(rel):
 			if p.pluginJSON == "" || rel == "src/plugin.json" {
 				p.pluginJSON = rel
 			}
 			finding := checkPluginManifest(root, rel, guide)
 			p.findings = append(p.findings, finding)
+			p.findings = append(p.findings, includedDatasources(root, rel)...)
 		case rel == "package.json":
 			return scanLines(file, func(n int, line string) {
 				if strings.Contains(line, "generate-kinds.mjs") || strings.Contains(line, "grafana-app-sdk generate") {
@@ -270,6 +276,23 @@ func scanGoMod(file, rel, guide string) ([]Finding, *Pos, error) {
 	if len(requires.Uses) > 0 {
 		findings = append(findings, requires)
 	}
+	// A replaced requirement's version does not say which code the module builds with.
+	// ParseLax drops replace directives: read them from a full parse.
+	replaced := false
+	if full, err := modfile.Parse(file, data, nil); err == nil {
+		replaced = slices.ContainsFunc(full.Replace, func(r *modfile.Replace) bool { return r.Old.Path == appSDKPath })
+	}
+	for _, r := range mf.Require {
+		if r.Mod.Path == appSDKPath && !replaced && semver.Compare(r.Mod.Version, minAppSDK) < 0 {
+			findings = append(findings, Finding{
+				Name: "grafana-app-sdk before " + minAppSDK, Action: ActionManual, Guide: guideBase + "README.md#4-check-the-result",
+				Note: "A port moves every use of grafana-app-sdk to v3 and drops the module. Where a use has to stay on app-sdk for now, " +
+					"require " + minAppSDK + " or later: grafana-app-sdk " + r.Mod.Version + " has its own copy of the `grafana.plugin.v3` " +
+					"protobuf package, which conflicts with v3's when the plugin starts.",
+				Uses: []Pos{{File: rel, Line: r.Syntax.Start.Line}},
+			})
+		}
+	}
 	for _, t := range mf.Tool {
 		if isAppSDK(t.Path) {
 			findings = append(findings, Finding{
@@ -281,6 +304,26 @@ func scanGoMod(file, rel, guide string) ([]Finding, *Pos, error) {
 		}
 	}
 	return findings, restful, nil
+}
+
+// isPluginJSON reports whether rel, a path from the module root, is the plugin's plugin.json: in
+// src/, in the src/ of a directory of the root, such as plugin/src/, or in the root. The
+// plugin.json files of the plugins an app includes are further down.
+func isPluginJSON(rel string) bool {
+	if rel == "plugin.json" || rel == "src/plugin.json" {
+		return true
+	}
+	dir, ok := strings.CutSuffix(rel, "/src/plugin.json")
+	return ok && !strings.Contains(dir, "/")
+}
+
+// hasPluginJSON reports whether dir has the plugin.json of a plugin, as isPluginJSON finds it.
+func hasPluginJSON(dir string) bool {
+	if fileExists(filepath.Join(dir, "plugin.json")) || fileExists(filepath.Join(dir, "src", "plugin.json")) {
+		return true
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, "*", "src", "plugin.json"))
+	return len(matches) > 0
 }
 
 // hasCUE reports whether dir has CUE sources of its own, outside cue.mod and node_modules.

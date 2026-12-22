@@ -21,12 +21,12 @@ func TestV3Names(t *testing.T) {
 		t.Skip("loads and type-checks packages")
 	}
 	var targets []string
-	for _, r := range appSDK.packages {
+	for _, r := range rules.packages {
 		if r.Action == ActionMove && r.To != "" && !slices.Contains(targets, r.To) {
 			targets = append(targets, r.To)
 		}
 	}
-	for _, r := range appSDK.symbols {
+	for _, r := range rules.symbols {
 		if r.Action != ActionMove || strings.HasPrefix(r.Name, "*.") || token.IsIdentifier(r.To) || isAppSDK(r.To) {
 			continue
 		}
@@ -82,7 +82,7 @@ func TestV3Names(t *testing.T) {
 // package declares.
 func TestSymbolMoves(t *testing.T) {
 	names := v3Names()
-	for _, r := range appSDK.symbols {
+	for _, r := range rules.symbols {
 		if r.Action != ActionMove || strings.HasPrefix(r.Name, "*.") || token.IsIdentifier(r.To) || isAppSDK(r.To) {
 			continue // member renames: see TestMemberRenames
 		}
@@ -105,7 +105,7 @@ func TestMemberRenames(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks packages")
 	}
-	for _, r := range appSDK.symbols {
+	for _, r := range rules.symbols {
 		if r.Action != ActionMove || !token.IsIdentifier(r.To) {
 			continue
 		}
@@ -115,7 +115,7 @@ func TestMemberRenames(t *testing.T) {
 			t.Errorf("%s: a member rename is named <path>.<Type>.<Member>", r.Name)
 			continue
 		}
-		pr, ok := appSDK.packageRule(r.Name[:slash+1] + parts[0])
+		pr, ok := rules.packageRule(r.Name[:slash+1] + parts[0])
 		if !ok || pr.Action != ActionMove {
 			t.Errorf("%s: its package does not move to v3", r.Name)
 			continue

@@ -2,9 +2,11 @@ package migrate
 
 import (
 	"bytes"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 
@@ -70,4 +72,36 @@ func inspectPluginManifest(root, file string) (string, error) {
 		groups = "1 API group"
 	}
 	return fmt.Sprintf("Legacy declarations can produce %s. Run `%s` to create %s, preserving the source files. This does not port Go handlers or CUE declarations.", groups, command, filepath.ToSlash(native)), nil
+}
+
+// includedDatasources reports the data sources an app's plugin.json includes. Each is a plugin of
+// its own, with a plugin.json the manifest command does not convert.
+func includedDatasources(root, file string) []Finding {
+	data, err := os.ReadFile(filepath.Join(root, file)) // #nosec G304 -- the checked project's plugin.json.
+	if err != nil {
+		return nil
+	}
+	var pj struct {
+		Includes []struct {
+			Type string `json:"type"`
+			Path string `json:"path"`
+		} `json:"includes"`
+	}
+	if json.Unmarshal(data, &pj) != nil {
+		return nil
+	}
+	var findings []Finding
+	for _, inc := range pj.Includes {
+		if inc.Type != "datasource" || inc.Path == "" {
+			continue
+		}
+		included := path.Join(path.Dir(filepath.ToSlash(file)), inc.Path)
+		findings = append(findings, Finding{
+			Name: "Included data source", Action: ActionManual, Guide: v0Guide + "#datasource-settings",
+			Note: "`" + included + "` is a data source plugin of its own, and `manifest` converts only an app's plugin.json. " +
+				"Declare its DataSource kind, with its routes, in CUE, and generate its plugin.api.json.",
+			Uses: []Pos{{File: included, Line: 1}},
+		})
+	}
+	return findings
 }

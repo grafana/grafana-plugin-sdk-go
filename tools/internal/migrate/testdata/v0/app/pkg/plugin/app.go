@@ -1,0 +1,57 @@
+// Package plugin is the example app's backend.
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/resource/httpadapter"
+)
+
+type appSettings struct {
+	APIURL string `json:"apiUrl"`
+}
+
+// App serves the example app's resources.
+type App struct {
+	backend.CallResourceHandler
+
+	apiURL string
+	token  string
+	client *http.Client
+}
+
+// NewApp makes an app instance from the app's settings.
+func NewApp(ctx context.Context, settings backend.AppInstanceSettings) (instancemgmt.Instance, error) {
+	return newApp(ctx, settings, http.DefaultClient)
+}
+
+func newApp(_ context.Context, settings backend.AppInstanceSettings, client *http.Client) (instancemgmt.Instance, error) {
+	var s appSettings
+	if err := json.Unmarshal(settings.JSONData, &s); err != nil {
+		return nil, err
+	}
+	a := App{apiURL: s.APIURL, token: settings.DecryptedSecureJSONData["apiToken"], client: client}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/projects", a.handleProjects)
+	a.CallResourceHandler = httpadapter.New(mux)
+	log.DefaultLogger.Info("app started", "api", a.apiURL)
+	return &a, nil
+}
+
+// Dispose closes the app's connections.
+func (a *App) Dispose() {
+	a.client.CloseIdleConnections()
+}
+
+// CheckHealth reports whether the app's API is configured.
+func (a *App) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	if a.apiURL == "" {
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "no API URL"}, nil
+	}
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "ok"}, nil
+}

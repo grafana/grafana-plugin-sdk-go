@@ -38,6 +38,9 @@ type RewriteResult struct {
 	// NoGoModule is set for a frontend-only app, with CUE sources and no Go module: Rewrite
 	// rewrote only the CUE sources.
 	NoGoModule bool `json:"noGoModule,omitempty"`
+	// NoCUE is set for a frontend-only plugin without CUE sources: nothing is rewritten, and its
+	// plugin.json APIs move with the manifest command.
+	NoCUE bool `json:"noCUE,omitempty"`
 }
 
 // todoMarker starts the comment Rewrite writes above a use to change by hand.
@@ -54,11 +57,11 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	proj, err := scanProject(l.root, l.src.guide)
+	proj, err := scanProject(l.root, appSDKGuide)
 	if err != nil {
 		return nil, err
 	}
-	res := &RewriteResult{Files: []string{}, NoGoModule: l.noGo}
+	res := &RewriteResult{Files: []string{}, NoGoModule: l.noGo, NoCUE: l.noCUE}
 	// The CUE goes first: the Go rewrite reads the plugin.cue it writes to find the packages
 	// v3 generates.
 	n, marked, cueFiles, err := rewriteCUE(l.root, proj)
@@ -184,6 +187,9 @@ type fileRewriter struct {
 	pkgPath string
 	// wired are the app factories rewriteAppWiring rewrote, by their function.
 	wired map[types.Object]*appWiring
+	// litTodos are the TODO(v3) notes of the v0 factory literals, which rewriteV0Manage writes
+	// where the literal goes.
+	litTodos map[*ast.FuncLit][]todo
 }
 
 // shared is what the rewrite of one file reads from the module's other packages, or leaves
@@ -295,6 +301,11 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.generatedNames(pkg.PkgPath, generated)
 	r.rewriteAppWiring(generated)
 	r.rewriteProviders()
+	// The factories first: a factory literal that moves to configure takes their edits along.
+	r.rewriteV0Factories()
+	r.rewriteV0Manage()
+	r.restoreLitTodos()
+	r.markV0Changes()
 	r.markObjectParams()
 	r.markAppSDKFields()
 	r.markTestGenerators(regs)
@@ -589,7 +600,7 @@ type todo struct {
 func (r *fileRewriter) markManual() {
 	note := func(pos token.Pos, name string, rule Rule) {
 		switch rule.Action {
-		case ActionManual, ActionMissing, ActionDrop, ActionStay:
+		case ActionManual, ActionMissing, ActionDrop, ActionStay, ActionBlocked:
 		default:
 			return
 		}
@@ -763,6 +774,9 @@ func (r *fileRewriter) ensureImport(p string) string {
 		return is.name
 	}
 	name, alias := packageName(p), ""
+	if name != path.Base(p) {
+		alias = name // such as pluginproto for genproto/v3/plugin
+	}
 	for n := 1; r.nameTaken(name); n++ {
 		name = packageName(p) + "v3"
 		if n > 1 {

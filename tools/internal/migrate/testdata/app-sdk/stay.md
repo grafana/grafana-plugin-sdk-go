@@ -13,7 +13,7 @@ In all: 0 uses with a one-to-one replacement, 2 uses to change by hand, and 1 ge
 - `operator.Operator`: The app runs its own operator or informers, which v3 does not have. Used at pkg/app/app.go:12.
 - Module `example.com/sharedlib@v0.0.0` imports `github.com/grafana/grafana-app-sdk/resource`. Move it to v3 first, or replace it. Used at pkg/app/app.go:5.
 
-## What the app loses
+## What the plugin loses
 
 - `operator`: Watchers and reconcilers: Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses. Used at pkg/app/app.go:7.
 

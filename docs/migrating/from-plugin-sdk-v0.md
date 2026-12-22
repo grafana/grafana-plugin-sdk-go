@@ -3,6 +3,50 @@
 For plugins built on `github.com/grafana/grafana-plugin-sdk-go` v0, which serves plugin protocol v2.
 Start with [the steps every port follows](README.md): plan first, and report what is missing.
 
+## Start with the migration check
+
+The check changes nothing. It lists every use of plugin SDK v0, and of grafana-app-sdk if the plugin
+also uses it, with where each goes in v3, what v3 does not have, and the modules that have to move
+first. Run it outside the plugin's module graph, at the v3 version you will require:
+
+```sh
+go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
+  migrate --check ./...
+```
+
+Its verdict is `blocked` when a dependency such as `sqlds` still takes v0 types, or when the plugin
+uses streams, which v3 does not serve yet, and otherwise `ready`. A plugin that also uses
+grafana-app-sdk gets that SDK's verdicts too. The port moves it to v3 alone, and keeps app-sdk only
+where the report names a fallback.
+
+To start the port, run it without `--check`, on a clean working tree:
+
+```sh
+go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
+  migrate ./...
+```
+
+It rewrites the plugin's own files:
+
+- Import paths, such as `backend/log` to `logging` and `data` to v3's `data`. The names v3's
+  `backend` keeps, such as `DataResponse`, move to it; the rest keep the v0 import.
+- `app.Manage(id, factory, app.ManageOpts{})` and `datasource.Manage` become `plugin.Run(configure)`.
+  `configure` registers the factory for the settings resource with `opts.ManageInstances`: the app's
+  `app` resource in the group named by its ID, or a data source's `datasources` in
+  `<id>.datasource.grafana.app`. A factory held in a variable moves into `configure`.
+- Each function that returns `(instancemgmt.Instance, error)` returns `(plugin.Instance, error)`. Its
+  settings parameter becomes the settings object, `*pluginproto.ResourceObject`, and
+  `DecryptedSecureJSONData` becomes `GetDecryptedSecureValues()`. `return x, nil` returns a
+  `plugin.Instance` with `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` for the v0
+  methods `x` has, and `Close` calling `x.Dispose()` (see [Startup and instance
+  cleanup](#startup-and-instance-cleanup)).
+- `httpadapter.New(mux)` becomes `routes.NewHandler(mux)`, `log.DefaultLogger.FromContext(ctx)`
+  becomes `WithContext(ctx)`, and calls of `backend.SetupPluginEnvironment` go.
+
+Above each declaration with uses to change by hand, it writes a `// TODO(v3):` comment that says what
+to do: the handlers that still take v0 types, `PluginContext`, reads of `JSONData`, and the manifest
+`configure` sets. Review the diff, work through the comments, then run the check again.
+
 ## What changes
 
 In v0, the `backend` package puts hand-written types and a middleware chain between the wire and the
@@ -24,7 +68,7 @@ The other changes follow from that and from multi-tenant serving:
 | --- | --- |
 | App with `CallResource` and `CheckHealth` handlers | Ready. Move the handlers to v3 routes and health checks (below). |
 | App that also uses grafana-app-sdk | Ready. Follow [From grafana-app-sdk](from-app-sdk.md), and move the v2 handlers as below. |
-| Datasource | Set `Handlers.QueryChunkedData` and `Handlers.CheckHealth` to handlers on the generated types. Stream has no v3 service yet; report any dependency on it. |
+| Datasource | Set `Handlers.QueryChunkedData` and `Handlers.CheckHealth` to handlers on the generated types. Streams have no v3 service yet, so a data source that uses them is blocked: report the dependency. |
 
 Grafana must also call the v3 services. Today it forwards app `resources` calls to `CallRoute` only
 with [grafana#140081](https://github.com/grafana/grafana/pull/140081), and does not call v3
@@ -123,7 +167,7 @@ The spec requires a `jsonData` object, which can be empty. Declare secure keys s
 | `backend.CallResourceHandler` | `RunOpts.Handlers.CallRoute`, optionally using `routes.NewHandler(http.Handler)` |
 | `backend.CheckHealthHandler` | `RunOpts.Handlers.CheckHealth` |
 | `backend.QueryDataHandler` | `RunOpts.Handlers.QueryChunkedData`, implementing `pluginproto.DataServiceServer`. |
-| `backend.StreamHandler` | No v3 service yet: report it. |
+| `backend.StreamHandler` | No v3 service yet: the plugin is blocked until v3 has one. Report it. |
 | `NewTracingMiddleware`, the metrics middleware | Removed. `plugin.Run` traces and measures each call. |
 | `backend.HandlerMiddleware`, `backend.Handler`, `BaseHandler` | Removed. Cross-cutting work is a gRPC interceptor in `plugin.Run`. Report any middleware the plugin adds. |
 | `backend/log` | `logging` |
