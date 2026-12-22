@@ -20,7 +20,7 @@ func New(w operator.ResourceWatcher, c resource.Client, _ *rest.Config) (*simple
 }
 
 // NewApp builds the app with a validator and its watcher, which v3 does not run: migrate
-// keeps the watcher, unused, and serves the validator.
+// keeps both, unused, with notes on their v3 handlers.
 func NewApp(w operator.ResourceWatcher) (app.App, error) {
 	a, err := simple.NewApp(simple.AppConfig{
 		ManagedKinds: []simple.AppManagedKind{{

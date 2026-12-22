@@ -11,9 +11,8 @@ import (
 )
 
 const (
-	simpleNewApp   = appSDKPath + "/simple.NewApp"
-	appSDKApp      = appSDKPath + "/app.App"
-	appAdapterPath = appSDKPath + "/plugin/appadapter"
+	simpleNewApp = appSDKPath + "/simple.NewApp"
+	appSDKApp    = appSDKPath + "/app.App"
 
 	noteWiring = "Rewritten to return `plugin.RunOpts` with the app's handlers. Call this function from the configure function " +
 		"passed to v3's `plugin.Run`, in place of `simple.NewAppProvider` and app-sdk's `plugin.Run`."
@@ -27,7 +26,16 @@ const (
 		"(`engine: \"risor\"`), or `engine: \"noop\"` when only the version changes. Grafana runs these rules without calling the plugin. " +
 		"A plugin callback (`engine: \"plugin\"`, served by `RunOpts.Handlers.Conversion`) is called for every converted object, " +
 		"each item of a list included: keep it for conversions a script cannot express."
-	noteRunnables = "Declare each target in the plugin manifest's runnables (`runnable` in plugin.cue), or rename it to one that is declared."
+	noteRunnables = "Each runner is a `plugin.Runnable`: give it `Target() string`, returning a target declared in the plugin manifest's runnables " +
+		"(`runnable` in plugin.cue), and `HealthCheck(context.Context) error`. `plugin.Run` starts it and checks its health."
+	noteAdmission = "The app-sdk validators and mutators are kept, unused, in `_ = []any{…}`. Move each check or default that depends only on " +
+		"the object to a Risor rule in the kind's `hooks` (plugin.cue), which Grafana runs without calling the plugin. Serve the rest from " +
+		"`Handlers.Admission`: a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether " +
+		"it is allowed, with the mutated object. Then delete them."
+	noteRoutes = "The app-sdk route maps are kept, unused, in `_ = []any{…}`. Enable `config.codegen.goServerEnabled` for the routes in " +
+		"plugin.cue, implement the generated interfaces, and register them on an `http.ServeMux` with the generated `Register…Routes`, " +
+		"served by `Handlers.CallRoute` through `routes.NewHandler(mux)`. Routes that only read and write the app's own kinds can go: " +
+		"Grafana serves the kinds. Then delete them."
 )
 
 // appWiring is an app-sdk app factory that migrate rewrites to return plugin.RunOpts: a
@@ -48,21 +56,19 @@ type appWiring struct {
 	returns    []*ast.ReturnStmt
 
 	// What the rewrite writes, from the config.
-	pre        []string // statements before handlers, such as the route mux
-	admission  []string // appadapter.KindAdmission literals
 	callRoute  string
 	unused     []string // app-sdk values kept for the TODO, unused
 	watchers   bool
 	converters bool
+	admission  bool
+	routes     bool
 	dropped    []ast.Node // values the rewrite drops
-	mux        string
-	manifest   bool // the RunOpts it returns set Manifest
+	manifest   bool       // the RunOpts it returns set Manifest
 }
 
 // rewriteAppWiring rewrites the app-sdk app factories of the file to return plugin.RunOpts
 // (see appWiring). It runs after the other passes, so the code it moves carries their edits.
 func (r *fileRewriter) rewriteAppWiring(generated string) {
-	r.dropKindAssertions()
 	ast.Inspect(r.file, func(n ast.Node) bool {
 		var ft *ast.FuncType
 		var body *ast.BlockStmt
@@ -288,7 +294,6 @@ func (r *fileRewriter) findAppUses(w *appWiring) bool {
 
 // writeWiring writes the rewrite of w, unless its config has a field it does not know.
 func (r *fileRewriter) writeWiring(w *appWiring, generated string) {
-	var group string
 	for _, el := range w.config.Elts {
 		kv, ok := el.(*ast.KeyValueExpr)
 		if !ok {
@@ -302,11 +307,9 @@ func (r *fileRewriter) writeWiring(w *appWiring, generated string) {
 		case "Name", "KubeConfig", "ClientGenerator":
 			w.dropped = append(w.dropped, kv.Value)
 		case "ManagedKinds":
-			g, ok := r.managedKinds(w, kv.Value)
-			if !ok {
+			if !r.managedKinds(w, kv.Value) {
 				return
 			}
-			group = g
 		case "UnmanagedKinds":
 			if !r.unmanagedKinds(w, kv.Value) {
 				return
@@ -314,46 +317,19 @@ func (r *fileRewriter) writeWiring(w *appWiring, generated string) {
 		case "Converters":
 			w.unused = append(w.unused, r.textOf(kv.Value))
 			w.converters = true
-		case "VersionedCustomRoutes", "Handler":
+		case "VersionedCustomRoutes":
+			w.unused = append(w.unused, r.textOf(kv.Value))
+			w.routes = true
+		case "Handler":
+			w.callRoute = r.textOf(kv.Value)
 		default:
 			return
 		}
-	}
-	// Routes need the mux, and versioned routes the group, which the kinds give.
-	for _, el := range w.config.Elts {
-		kv := el.(*ast.KeyValueExpr)
-		switch kv.Key.(*ast.Ident).Name {
-		case "VersionedCustomRoutes":
-			if group == "" {
-				return
-			}
-			w.pre = append(w.pre, r.adapter()+".HandleVersionedRoutes("+r.muxName(w)+", "+group+", "+r.textOf(kv.Value)+")")
-		case "Handler":
-			w.callRoute = r.textOf(kv.Value)
-		}
-	}
-	if w.mux != "" {
-		if w.callRoute != "" {
-			w.pre = append(w.pre, w.mux+`.Handle("/", `+w.callRoute+")")
-		}
-		w.pre = append([]string{w.mux + " := " + r.ensureImport("net/http") + ".NewServeMux()"}, w.pre...)
-		w.callRoute = w.mux
 	}
 	if !r.dropUnusedLocals(w) {
 		return
 	}
 	r.applyWiring(w, generated)
-}
-
-// adapter returns the name of the appadapter import.
-func (r *fileRewriter) adapter() string { return r.ensureImport(appAdapterPath) }
-
-// muxName returns the name of the route mux, choosing it on first use.
-func (r *fileRewriter) muxName(w *appWiring) string {
-	if w.mux == "" {
-		w.mux = r.freeName(r.funcScope(w.body), w.newApp.Pos(), "mux")
-	}
-	return w.mux
 }
 
 // funcScope returns the scope of a function body.
@@ -375,56 +351,53 @@ func (r *fileRewriter) funcScope(body *ast.BlockStmt) *types.Scope {
 	return scope
 }
 
-// managedKinds reads simple.AppConfig.ManagedKinds, and returns the group of its kinds as an
-// expression.
-func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) (string, bool) {
+// managedKinds reads simple.AppConfig.ManagedKinds: their validators, mutators, route maps,
+// watchers and reconcilers stay, unused.
+func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) bool {
 	lit, ok := ast.Unparen(v).(*ast.CompositeLit)
 	if !ok {
-		return "", false
+		return false
 	}
-	group := ""
 	for _, el := range lit.Elts {
 		mk, ok := ast.Unparen(el).(*ast.CompositeLit)
 		if !ok {
-			return "", false
+			return false
 		}
 		fields := make(map[string]ast.Expr)
 		for _, f := range mk.Elts {
 			kv, ok := f.(*ast.KeyValueExpr)
 			if !ok {
-				return "", false
+				return false
 			}
 			key, _ := kv.Key.(*ast.Ident)
 			if key == nil {
-				return "", false
+				return false
 			}
 			fields[key.Name] = kv.Value
 		}
 		kind, ok := fields["Kind"]
 		if !ok {
-			return "", false
+			return false
 		}
-		k := r.textOf(kind)
-		if group == "" {
-			group = k + ".Group"
-		}
-		var adm []string
-		for name, val := range fields {
-			switch name {
+		// In source order, as they are kept.
+		for _, f := range mk.Elts {
+			kv := f.(*ast.KeyValueExpr)
+			val := kv.Value
+			switch kv.Key.(*ast.Ident).Name {
 			case "Kind":
-			case "Validator":
-				adm = append(adm, "ValidateFunc: "+r.admissionFunc(val, "ValidateFunc", "Validate"))
-			case "Mutator":
-				adm = append(adm, "MutateFunc: "+r.admissionFunc(val, "MutateFunc", "Mutate"))
+			case "Validator", "Mutator":
+				w.unused = append(w.unused, r.textOf(val))
+				w.admission = true
 			case "Watcher", "Reconciler":
 				w.unused = append(w.unused, r.textOf(val))
 				w.watchers = true
 			case "ReconcileOptions":
 				w.dropped = append(w.dropped, val)
 			case "CustomRoutes":
-				w.pre = append(w.pre, r.adapter()+".HandleKindRoutes("+r.muxName(w)+", "+k+", "+r.textOf(val)+")")
+				w.unused = append(w.unused, r.textOf(val))
+				w.routes = true
 			default:
-				return "", false
+				return false
 			}
 		}
 		if v, ok := fields["Validator"]; ok {
@@ -433,28 +406,8 @@ func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) (string, bool) {
 		if m, ok := fields["Mutator"]; ok {
 			r.checkAdmission(kind, m, true)
 		}
-		if len(adm) > 0 {
-			slices.Sort(adm) // MutateFunc, then ValidateFunc
-			slices.Reverse(adm)
-			w.admission = append(w.admission, r.adapter()+".KindAdmission{Kind: "+k+", "+strings.Join(adm, ", ")+"}")
-		}
 	}
-	return group, true
-}
-
-// admissionFunc returns the function a simple.Validator or simple.Mutator value calls:
-// field of &simple.Validator{ValidateFunc: f}, or the method of another value.
-func (r *fileRewriter) admissionFunc(v ast.Expr, field, method string) string {
-	if u, ok := ast.Unparen(v).(*ast.UnaryExpr); ok && u.Op == token.AND {
-		if lit, ok := u.X.(*ast.CompositeLit); ok && len(lit.Elts) == 1 && r.isSimple(lit.Type) {
-			if kv, ok := lit.Elts[0].(*ast.KeyValueExpr); ok {
-				if key, ok := kv.Key.(*ast.Ident); ok && key.Name == field {
-					return r.textOf(kv.Value)
-				}
-			}
-		}
-	}
-	return r.textOf(v) + "." + method
+	return true
 }
 
 // isSimple reports whether t names a type of app-sdk's simple package.
@@ -601,16 +554,10 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 	scope := r.funcScope(w.body)
 	handlers := r.freeName(scope, w.newApp.Pos(), "handlers")
 	var b strings.Builder
-	for _, s := range w.pre {
-		b.WriteString(s + "\n")
-	}
 	if len(w.unused) > 0 {
 		b.WriteString("_ = []any{" + strings.Join(w.unused, ", ") + "} // TODO(v3) above\n")
 	}
 	b.WriteString(handlers + " := " + plugin + ".Handlers{\n")
-	if len(w.admission) > 0 {
-		b.WriteString("Admission: " + r.adapter() + ".NewKindAdmissionAdapter(\n" + strings.Join(w.admission, ",\n") + ",\n),\n")
-	}
 	if w.callRoute != "" {
 		b.WriteString("CallRoute: " + r.ensureImport(v3Path+"/routes") + ".NewHandler(" + w.callRoute + "),\n")
 	}
@@ -649,11 +596,10 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 	if len(w.runnables) > 0 {
 		var rs []string
 		for _, s := range w.runnables {
-			arg := s.X.(*ast.CallExpr).Args[0]
-			rs = append(rs, r.adapter()+".Runnable("+`"`+targetName(arg)+`", `+r.textOf(arg)+")")
+			rs = append(rs, r.textOf(s.X.(*ast.CallExpr).Args[0]))
 		}
 		opts = append(opts, "Runnables: []"+plugin+".Runnable{"+strings.Join(rs, ", ")+"}")
-		r.addTodo(w.runnables[0].Pos(), appAdapterPath+".Runnable", noteRunnables)
+		r.addTodo(w.runnables[0].Pos(), "AddRunnable", noteRunnables)
 	}
 	for _, ret := range w.returns {
 		if id, ok := ast.Unparen(ret.Results[0]).(*ast.Ident); ok && isNil(r.info, id) {
@@ -712,34 +658,12 @@ func (r *fileRewriter) wiredNotes(w *appWiring) {
 	if w.converters {
 		r.addTodo(w.newApp.Pos(), "Converters", noteConverters)
 	}
-}
-
-// targetName returns a runnable target name for the value e: its variable or field name, in
-// lowercase letters and digits, at most 15 long.
-func targetName(e ast.Expr) string {
-	name := ""
-	switch e := ast.Unparen(e).(type) {
-	case *ast.Ident:
-		name = e.Name
-	case *ast.SelectorExpr:
-		name = e.Sel.Name
-	case *ast.UnaryExpr:
-		return targetName(e.X)
+	if w.admission {
+		r.addTodo(w.newApp.Pos(), "Admission", noteAdmission)
 	}
-	var b strings.Builder
-	for _, c := range strings.ToLower(name) {
-		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
-			b.WriteRune(c)
-		}
+	if w.routes {
+		r.addTodo(w.newApp.Pos(), "Routes", noteRoutes)
 	}
-	t := strings.TrimLeft(b.String(), "0123456789")
-	if len(t) > 15 {
-		t = t[:15]
-	}
-	if t == "" {
-		return "runner"
-	}
-	return t
 }
 
 // manifestData returns the name the file imports the generated manifestdata package under,
@@ -771,34 +695,6 @@ func (r *fileRewriter) leadingComment(n ast.Node) token.Pos {
 		}
 	}
 	return n.Pos()
-}
-
-// dropKindAssertions deletes the declarations var _ simple.KindValidator = … and
-// var _ simple.KindMutator = …: a validator or mutator whose request is now
-// appadapter.AdmissionRequest no longer implements them, and appadapter.KindAdmission
-// checks the methods' signatures where they are set.
-func (r *fileRewriter) dropKindAssertions() {
-	for _, d := range r.file.Decls {
-		gd, ok := d.(*ast.GenDecl)
-		if !ok || gd.Tok != token.VAR || len(gd.Specs) != 1 || gd.Lparen.IsValid() {
-			continue
-		}
-		vs := gd.Specs[0].(*ast.ValueSpec)
-		if len(vs.Names) != 1 || vs.Names[0].Name != "_" || vs.Type == nil {
-			continue
-		}
-		sel, ok := vs.Type.(*ast.SelectorExpr)
-		if !ok || !r.isSimple(sel) || (sel.Sel.Name != "KindValidator" && sel.Sel.Name != "KindMutator") {
-			continue
-		}
-		start := gd.Pos()
-		if gd.Doc != nil {
-			start = gd.Doc.Pos()
-		}
-		r.edits = append(r.edits, edit{r.offset(start), r.offset(gd.End()), ""})
-		r.skip[gd] = true
-		r.uses++
-	}
 }
 
 // wholeLines widens the source between start and end to the lines it is on, with the

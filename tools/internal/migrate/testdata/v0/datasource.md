@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md
 
-In all: 4 uses with a one-to-one replacement, 20 uses to change by hand, and 0 generated packages to regenerate.
+In all: 3 uses with a one-to-one replacement, 20 uses to change by hand, and 0 generated packages to regenerate.
 
 ## Blockers
 
@@ -17,7 +17,7 @@ In all: 4 uses with a one-to-one replacement, 20 uses to change by hand, and 0 g
 | --- | --- | --- |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/datasource` | `datasource.Manage` becomes `plugin.Run(Configure)`, with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:9 |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt` | Call `opts.ManageInstances(groupResource, factory)` to cache handlers by parent revision. Set optional cache defaults with `opts.InstanceDefaults = plugin.InstanceConfig{...}`. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:10, pkg/plugin/datasource.go:10 |
-| `github.com/grafana/grafana-plugin-sdk-go/backend` | `github.com/grafana/grafana-plugin-sdk-go/v3/backend` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:8, pkg/plugin/datasource.go:9 |
+| `github.com/grafana/grafana-plugin-sdk-go/backend` | `github.com/grafana/grafana-plugin-sdk-go/v3/backend` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/plugin/datasource.go:9 |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/log` | `github.com/grafana/grafana-plugin-sdk-go/v3/logging` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:11 |
 | `github.com/grafana/grafana-plugin-sdk-go/data` | `github.com/grafana/grafana-plugin-sdk-go/v3/data` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/plugin/datasource.go:11 |
 

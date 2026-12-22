@@ -1,4 +1,4 @@
-Rewrote 2 uses and marked 7 in 1 files.
+Rewrote 2 uses and marked 8 in 1 files.
 -- pkg/app/app.go --
 // Package app is an app with a watcher.
 package app
@@ -8,7 +8,6 @@ package app
 // TODO(v3): `k8s.io/client-go/rest`: Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`.
 import (
 	"github.com/grafana/grafana-app-sdk/operator"
-	"github.com/grafana/grafana-app-sdk/plugin/appadapter"
 	"github.com/grafana/grafana-app-sdk/simple"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
@@ -30,15 +29,12 @@ func New(w operator.ResourceWatcher, c resource.Client, _ *rest.Config) (*simple
 // TODO(v3): `ValidateFunc`: It only logs and returns, so it changes nothing, but Grafana calls the plugin for it on each write. Delete it, and `validation` or `mutation` in the kind's CUE, which plugin.cue turns into a plugin hook.
 // TODO(v3): `simple.NewApp`: Rewritten to return `plugin.RunOpts` with the app's handlers. Call this function from the configure function passed to v3's `plugin.Run`, in place of `simple.NewAppProvider` and app-sdk's `plugin.Run`.
 // TODO(v3): `Watcher`: v3 has no watchers or reconcilers: the app-sdk ones are kept, unused, in `_ = []any{…}`. Move their work to admission, to a `plugin.Runnable` that lists the resources it needs, or to Grafana, then delete them.
+// TODO(v3): `Admission`: The app-sdk validators and mutators are kept, unused, in `_ = []any{…}`. Move each check or default that depends only on the object to a Risor rule in the kind's `hooks` (plugin.cue), which Grafana runs without calling the plugin. Serve the rest from `Handlers.Admission`: a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether it is allowed, with the mutated object. Then delete them.
 
 // NewApp builds the app with a validator and its watcher, which v3 does not run: migrate
-// keeps the watcher, unused, and serves the validator.
+// keeps both, unused, with notes on their v3 handlers.
 func NewApp(w operator.ResourceWatcher) (plugin.RunOpts, error) {
-	_ = []any{w} // TODO(v3) above
-	handlers := plugin.Handlers{
-		Admission: appadapter.NewKindAdmissionAdapter(
-			appadapter.KindAdmission{Kind: "Widget", ValidateFunc: func(any) error { return nil }},
-		),
-	}
+	_ = []any{w, &simple.Validator{ValidateFunc: func(any) error { return nil }}} // TODO(v3) above
+	handlers := plugin.Handlers{}
 	return plugin.RunOpts{Handlers: handlers}, nil
 }

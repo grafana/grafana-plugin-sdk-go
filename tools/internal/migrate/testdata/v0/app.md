@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md
 
-In all: 9 uses with a one-to-one replacement, 26 uses to change by hand, and 0 generated packages to regenerate.
+In all: 6 uses with a one-to-one replacement, 26 uses to change by hand, and 0 generated packages to regenerate.
 
 ## Imports
 
@@ -13,7 +13,6 @@ In all: 9 uses with a one-to-one replacement, 26 uses to change by hand, and 0 g
 | `github.com/grafana/grafana-plugin-sdk-go/backend/app` | `app.Manage` becomes `plugin.Run(Configure)`, and the v2 handlers become routes and a health check. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/main.go:7 |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt` | Call `opts.ManageInstances(groupResource, factory)` to cache handlers by parent revision. Set optional cache defaults with `opts.InstanceDefaults = plugin.InstanceConfig{...}`. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/plugin/app.go:10 |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/resource/httpadapter` | Serve the `http.Handler` as a route with `routes.NewHandler`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/plugin/app.go:12 |
-| `github.com/grafana/grafana-plugin-sdk-go/backend` | `github.com/grafana/grafana-plugin-sdk-go/v3/backend` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/plugin/app.go:9, pkg/plugin/app_test.go:7, pkg/plugin/routes.go:7 |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/log` | `github.com/grafana/grafana-plugin-sdk-go/v3/logging` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:8, pkg/plugin/app.go:11, pkg/plugin/app_test.go:8, pkg/plugin/routes.go:8 |
 
 ## Names

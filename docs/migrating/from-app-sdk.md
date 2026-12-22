@@ -124,8 +124,8 @@ these packages, including in generated code:
 | `metrics.Provider`, `PrometheusCollectors()` | `metrics.Register` on `prometheus.DefaultRegisterer` |
 | `k8s.Converter`, `k8s.RawKind` | Implement `pluginproto.ConversionServiceServer` directly. |
 | Webhook servers for admission and conversion | Set `RunOpts.Handlers.Admission` and `RunOpts.Handlers.Conversion` to generated service implementations. |
-| `resource.AdmissionRequest`, validating/mutating admission controllers | Keep the functions with app-sdk's `appadapter.KindAdmission`, or implement `pluginproto.AdmissionServiceServer` (see [Routes and admission](#routes-and-admission)). |
-| `app.CustomRouteRequest` route handlers, `AppManagedKind.CustomRoutes`, `AppConfig.VersionedCustomRoutes` | Keep the handlers and serve them with app-sdk's `appadapter` (see [Routes and admission](#routes-and-admission)). |
+| `resource.AdmissionRequest`, validating/mutating admission controllers | Risor rules in the kind's `hooks`, and `pluginproto.AdmissionServiceServer` in `RunOpts.Handlers.Admission` for the rest (see [Routes and admission](#routes-and-admission)). |
+| `app.CustomRouteRequest` route handlers, `AppManagedKind.CustomRoutes`, `AppConfig.VersionedCustomRoutes` | Generated route interfaces or an `http.Handler`, served with `routes.NewHandler` (see [Routes and admission](#routes-and-admission)). |
 | `MultiRunner`, `SingletonRunner`, `DynamicMultiRunner` | Register background tasks in `RunOpts.Runnables`; `plugin.Run` owns their lifecycle. |
 | Mage build targets (`grafana-plugin-sdk-go/build`) | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` |
 | Generated `RemoteManifest()`, `app.NewAPIServerManifest`, `app.NewOnDiskManifest`, `Manifest.Location` and `ManifestLocation` | Use `manifestio.Load`, `manifestio.Read`, or generated `PluginManifest()`. API groups are `manifest.GroupDefinition` values in `manifest.PluginManifest.APIs`; there is no per-group loader or public local helper. |
@@ -177,7 +177,7 @@ Declare the target with the plugin's other runnables:
 
 ```cue
 plugin: {
-	server: true // the plugin serves the adapted handlers
+	server: true // the plugin serves its v3 handlers
 	runnable: [{target: "informers", description: "app-sdk watchers and reconcilers"}]
 }
 ```
@@ -185,17 +185,17 @@ plugin: {
 ```go
 opts := plugin.RunOpts{
 	Manifest:  apis.PluginManifest(),
-	Handlers:  appadapter.Handlers(a),
+	Handlers:  handlers, // v3 routes and admission
 	Runnables: []plugin.Runnable{a},
 }
 ```
 
-`a` is the initialized `*simple.App`, `apis` the plugin's generated package and `appadapter`
-app-sdk's `plugin/appadapter`. Register only one runnable that starts the informers: `a` and
-`a.Runner()` both do. Leave the watcher
-code, its app-sdk resource types and its client configuration as they are, and run `migrate` with
-package patterns that exclude those packages. The plugin keeps linking app-sdk and its watch
-clients until that work is ported.
+`a` is the initialized `*simple.App`, `apis` the plugin's generated package and `handlers` the
+plugin's v3 handlers (see [Routes and admission](#routes-and-admission)). Register only one
+runnable that starts the informers: `a` and `a.Runner()` both do. Leave the watcher code, its
+app-sdk resource types and its client configuration as they are, and run `migrate` with package
+patterns that exclude those packages. The plugin keeps linking app-sdk and its watch clients until
+that work is ported.
 
 ## Routes and admission
 
@@ -226,69 +226,69 @@ with a `TODO(v3)` comment in `plugin.cue`, and `--check` reports it. Check that 
 the added operations. For validation, you can instead declare a rule for each version, with its own
 operations.
 
-A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
-and admission functions. app-sdk's `plugin/appadapter` serves them on v3.
+Then port the app-sdk route handlers and admission functions to v3 handlers. `migrate` marks each
+one with a `TODO(v3)` comment.
 
-Route handlers keep their signature,
-`func(context.Context, app.CustomRouteResponseWriter, *app.CustomRouteRequest) error`. Add them to
-an `http.ServeMux` and serve it with `routes.NewHandler`:
+A route handler, `func(context.Context, app.CustomRouteResponseWriter, *app.CustomRouteRequest) error`,
+becomes a method of the interface generated for its CUE route. A kind's routes
+(`AppManagedKind.CustomRoutes`) get their own interface, such as `FooRouteServer`, and a version's
+routes (`AppConfig.VersionedCustomRoutes`) get `RouteServer`. Register them on one mux and serve
+it with `routes.NewHandler`:
 
 ```go
 mux := http.NewServeMux()
-appadapter.HandleVersionedRoutes(mux, "example.ext.grafana.app", versionedRoutes) // AppConfig.VersionedCustomRoutes
-appadapter.HandleKindRoutes(mux, v1.FooKind(), fooRoutes)                         // AppManagedKind.CustomRoutes
-mux.Handle("GET /apis/example.ext.grafana.app/v1/namespaces/{namespace}/other", appadapter.Route(other))
+v1.RegisterFooRoutes(mux, server) // AppManagedKind.CustomRoutes
+v1.RegisterRoutes(mux, server)    // AppConfig.VersionedCustomRoutes
 
 opts := plugin.RunOpts{
 	Handlers: plugin.Handlers{
 		CallRoute: routes.NewHandler(mux),
-		Admission: appadapter.NewKindAdmissionAdapter(appadapter.KindAdmission{
-			Kind:         v1.FooKind(),
-			ValidateFunc: validateFoo,
-			MutateFunc:   mutateFoo,
-		}),
+		Admission: admission{},
 	},
 }
 ```
 
-`appadapter.Route` fills the `CustomRouteRequest` from the call: its resource identifier, the
-parent resource of a subresource route and its decrypted secure values. It puts
-`resource.RouteRequestInfo` in the context, so `resource.RouteRequestInfoFrom(ctx)` keeps working.
-A returned error becomes a Kubernetes `Status` response, as in app-sdk.
+A handler that is not generated is an `http.Handler` on the same mux. It reads the call, with its
+resource identifier, parent object and secure values, from `routes.RequestFromContext(ctx)`. A
+route that only reads and writes the app's own kinds can go: Grafana serves the kinds under
+`/apis/<group>/<version>/`.
 
-A handler's request keeps app-sdk's types, such as the `resource.FullIdentifier` in
-`ResourceIdentifier`. Where code fills one with a literal, as a test does, `migrate` keeps that
+Until a handler is ported, its request keeps app-sdk's types, such as the `resource.FullIdentifier`
+in `ResourceIdentifier`. Where code fills one with a literal, as a test does, `migrate` keeps that
 literal on app-sdk. It marks other values whose type moves to v3, which no longer fit the field.
 
-Admission functions take `appadapter.AdmissionRequest` and return `appadapter.MutatingResponse`
-in place of `resource.AdmissionRequest` and `resource.MutatingResponse`. They have the same
-fields, but the objects are an `appadapter.Object`: the metadata, `GetSpec` and `SetSpec` of
-app-sdk's `resource.Object`, which the v3 generated kinds implement. A type assertion such as
-`req.Object.(*v1.Foo)` names the generated Go type. `UserInfo` comes from the caller in the context.
-A `ValidateFunc` denies the request by returning an error; a `resource.AdmissionError` keeps its
-status code and reason. To add a warning to the response, call `appadapter.Warn(ctx, message)`.
-`migrate` moves the request and response types and keeps the other admission and route names.
+`Handlers.Admission` is a `pluginproto.AdmissionServiceServer`, which Grafana calls for the kinds
+whose hooks use `engine: "plugin"`. Its `AdmissionReview` takes the operation, the kind, and the
+object and old object as JSON (`GetObjectBytes`, `GetOldObjectBytes`), which decode into the
+generated types. It returns an `AdmissionReviewResponse`:
+
+- To admit the object, set `Allowed`. A mutation puts the whole mutated object, as JSON, in
+  `ObjectBytes`.
+- To deny it, set an `Error`: a `pluginproto.StatusResult` with the status code and reason that
+  a `resource.AdmissionError` carried.
+- `Warnings` adds warnings to the response.
+
+The caller is in the context (`types.AuthInfoFrom(ctx)`), in place of `UserInfo`. See
+[the test app](../../testapp/pkg/testapp/admission.go) for a mutation and validation in one
+handler.
 
 ### App wiring
 
 `migrate` writes these handlers for an app built with `simple.NewApp`. It rewrites a function with
 the results `(app.App, error)` that returns the app made by `simple.NewApp(simple.AppConfig{…})`:
 
-- Each managed kind's `Validator` and `Mutator` become an `appadapter.KindAdmission` in
-  `Handlers.Admission`. A `&simple.Validator{ValidateFunc: f}` gives `f`; another validator gives its
-  `Validate` method.
-- `VersionedCustomRoutes`, each kind's `CustomRoutes` and `Handler` go on an `http.ServeMux`, served
-  with `routes.NewHandler` as `Handlers.CallRoute`.
-- Each `AddRunnable(r)` becomes `appadapter.Runnable("<target>", r)` in `RunOpts.Runnables`, with a
-  target named after `r`. Declare it in the plugin manifest's `runnable`.
-- Watchers, reconcilers, unmanaged kinds and converters are kept, unused, in `_ = []any{…}`, since
-  v3 runs no watchers (see [Background work and health](#background-work-and-health)). Implement
-  `Handlers.Conversion` for the converters.
+- `Handler` is served with `routes.NewHandler` as `Handlers.CallRoute`.
+- Each `AddRunnable(r)` puts `r` in `RunOpts.Runnables`. A `plugin.Runnable` also has
+  `Target() string`, returning a target declared in the plugin manifest's `runnable`, and
+  `HealthCheck(context.Context) error`: add them to `r`'s type.
+- Each managed kind's `Validator` and `Mutator`, its `CustomRoutes`, and `VersionedCustomRoutes` are
+  kept, unused, in `_ = []any{…}`, with a `TODO(v3)` comment for their v3 handlers (see
+  [Routes and admission](#routes-and-admission)). Delete them once they are ported.
+- Watchers, reconcilers, unmanaged kinds and converters are kept, unused, there too, since
+  v3 runs no watchers (see [Background work and health](#background-work-and-health)). Port the
+  converters to conversion rules (see [Conversions](#conversions)).
 - `Name`, `KubeConfig` and `ClientGenerator` go, with a variable that only they used.
 - The function returns `plugin.RunOpts`, with `Manifest` from the generated `manifestdata.PluginManifest()`.
-
-`var _ simple.KindValidator = …` and `var _ simple.KindMutator = …` go too: `KindAdmission` checks
-the signatures.
 
 `migrate` also rewrites the provider that wraps the function,
 `func New(…) app.Provider { return simple.NewAppProvider(manifestdata.LocalManifest(), nil, newApp) }`,
