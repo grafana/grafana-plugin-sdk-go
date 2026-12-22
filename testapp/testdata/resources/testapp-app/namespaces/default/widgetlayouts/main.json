@@ -1,0 +1,6 @@
+{
+  "apiVersion": "testapp-app/v1",
+  "kind": "WidgetLayout",
+  "metadata": {"name": "main", "namespace": "default", "resourceVersion": "1"},
+  "spec": {"columns": 3, "rows": [["w1", "w2"]]}
+}

@@ -39,6 +39,9 @@ plugin: {
 					clusterScoped: userReadable: true
 					versions: v1: widgetPresetv1
 				}
+
+				// A layout is JSON that the frontend owns. With no schema, its spec holds any JSON object.
+				WidgetLayout: versions: v1: {}
 			}
 		}
 

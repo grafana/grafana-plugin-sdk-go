@@ -170,6 +170,13 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 				},
 			},
 		},
+		"WidgetLayout": {
+			Resource: "widgetlayouts",
+
+			Versions: map[string]sdkmanifest.VersionedKindDefinition{
+				"v1": {},
+			},
+		},
 		"WidgetPreset": {
 			Resource:      "widgetpresets",
 			ClusterScoped: &sdkmanifest.ClusterScopedKind{UserReadable: true},

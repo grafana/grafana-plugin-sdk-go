@@ -3,9 +3,12 @@ package cuekind
 import (
 	"go/parser"
 	"go/token"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 )
 
 func TestSchemalessKindGeneration(t *testing.T) {
@@ -45,6 +48,14 @@ func TestSchemalessKindGeneration(t *testing.T) {
 	require.NoError(t, err)
 	for kind := range data.Kinds {
 		require.Nil(t, data.Kinds[kind].Versions["v1"].Schema, kind)
+	}
+
+	// The Go manifest leaves out the default schema too, so it matches plugin.api.json.
+	goManifest, err := (&jennies.ManifestGoGenerator{Package: "manifestdata", IncludeSchemas: true, SkipImportsProcess: true}).Generate(manifest)
+	require.NoError(t, err)
+	require.Len(t, goManifest, 1)
+	for kind, declared := range map[string]bool{"Plain": false, "Open": false, "Secured": true, "Titled": true} {
+		require.Equal(t, declared, strings.Contains(string(goManifest[0].Data), "rawSchema"+kind+"v1 "), kind)
 	}
 
 	// Both get a spec type that holds any JSON object.
