@@ -11,8 +11,11 @@ import (
 
 // VersionedKindDefinition describes the schema and field mappings of a kind in one version.
 type VersionedKindDefinition struct {
-	// Schema is the schema of this version, as an OpenAPI document. Nil, or a schema without
-	// entries, is DefaultSchema: an object with a required spec that holds any JSON object.
+	// Schema is the schema of this version, as OpenAPI components.schemas keyed by name. It must
+	// contain an entry named after the kind: an object with a spec property. The other entries are
+	// the schemas it references with #/components/schemas/<name>. Nil, or a schema without entries,
+	// is DefaultSchema: the standard metadata and a required, unstructured spec, which holds any
+	// JSON object.
 	Schema *RawSchema
 	// Health configures the health subresource and its details schema.
 	Health *Health
