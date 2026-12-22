@@ -220,6 +220,9 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				if err != nil {
 					return ManifestData{}, err
 				}
+				if vk.Schema.IsDefault(kind.Kind) {
+					vk.Schema = nil
+				}
 			}
 			// Routes
 			if len(kind.Routes) > 0 {
@@ -496,9 +499,8 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 			}
 			k.FixedNames = slices.Clone(kind.FixedNames)
 			k.NamingStrategy = namingStrategyFromManifestData(kind.NamingStrategy)
-			if vk.Schema != nil {
-				k.Schemas = vk.Schema.AsOpenAPI3SchemasMap()
-			}
+			// app-sdk requires a schema: a kind without one has the default.
+			k.Schemas = vk.SchemaOrDefault(name).AsOpenAPI3SchemasMap()
 			if kind.Plural != "" {
 				k.Plural = &kind.Plural
 			}

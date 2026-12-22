@@ -1,11 +1,16 @@
 // Package app is a stub of grafana-app-sdk's app package.
 package app
 
+import "github.com/grafana/grafana-app-sdk/resource"
+
 // Manifest is an app manifest.
 type Manifest struct{}
 
 // CustomRouteRequest is a custom route request.
-type CustomRouteRequest struct{ Path string }
+type CustomRouteRequest struct {
+	Path               string
+	ResourceIdentifier resource.FullIdentifier
+}
 
 // CustomRouteResponseWriter writes a custom route response.
 type CustomRouteResponseWriter interface{ Write([]byte) (int, error) }

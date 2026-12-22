@@ -9,6 +9,9 @@ type StaticMetadata struct{ Namespace, Name string }
 // Identifier is an object's namespace and name.
 type Identifier struct{ Namespace, Name string }
 
+// FullIdentifier identifies an object and its kind.
+type FullIdentifier struct{ Namespace, Name, Group, Version, Kind, Plural string }
+
 // Identifier returns the namespace and name.
 func (m StaticMetadata) Identifier() Identifier { return Identifier{m.Namespace, m.Name} }
 
