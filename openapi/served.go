@@ -171,14 +171,26 @@ func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOpti
 	if err := addCustomRoutesPartial(doc, root, v, withoutKindRoutes(manifest.Kinds, version), opts.ReportRouteProblem); err != nil {
 		return nil, err
 	}
-	raw, err = json.Marshal(doc)
+	resolved, err := resolveDocument(doc)
 	if err != nil {
 		return nil, err
 	}
-	if _, err = openapi3.NewLoader().LoadFromData(raw); err != nil {
-		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
+	if err := validateQueryExamples(resolved, root, manifest.Kinds["DataSource"], version); err != nil {
+		return nil, err
 	}
 	return doc, nil
+}
+
+func resolveDocument(doc *spec3.OpenAPI) (*openapi3.T, error) {
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return nil, err
+	}
+	resolved, err := openapi3.NewLoader().LoadFromData(raw)
+	if err != nil {
+		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
+	}
+	return resolved, nil
 }
 
 // Parsing the resolved paths still requires kind metadata for mounting.
@@ -432,6 +444,24 @@ func withoutAnyMethodCopies(props spec3.PathProps) spec3.PathProps {
 	return props
 }
 
+func checkSubresource(route routes.Route, version string, existing *spec3.Path) error {
+	if route.Kind == nil {
+		return nil
+	}
+	entry := route.Kind.Versions[version]
+	switch route.Subresource {
+	case "query":
+		if entry.Query != nil {
+			return fmt.Errorf("custom route conflicts with the DataSource query endpoint")
+		}
+	case "health":
+		if entry.Health != nil || existing != nil {
+			return fmt.Errorf("health for %s is served by diagnostics, not a custom route", route.KindName)
+		}
+	}
+	return nil
+}
+
 func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition) error {
 	parsed, problems := parseCustomRoutes(v, defs)
 	if len(problems) > 0 {
@@ -452,8 +482,8 @@ func addCustomRoutes(doc *spec3.OpenAPI, root string, v sdkmanifest.VersionDefin
 				}
 			}
 		}
-		if route.Kind != nil && route.Subresource == "health" && (route.Kind.Versions[v.Name].Health != nil || doc.Paths.Paths[root+"/"+route.SpecPath] != nil) {
-			return fmt.Errorf("health for %s is served by diagnostics, not a custom route", route.KindName)
+		if err := checkSubresource(route, v.Name, doc.Paths.Paths[root+"/"+route.SpecPath]); err != nil {
+			return err
 		}
 		if route.Kind != nil && isDataSource(route.KindName, *route.Kind) && strings.HasPrefix(route.Subresource, "resources/") {
 			delete(doc.Paths.Paths, root+resourcePath(*route.Kind)+"/{name}/resources")

@@ -8,8 +8,10 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/require"
+	"k8s.io/kube-openapi/pkg/spec3"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
@@ -140,4 +142,63 @@ func TestQueryRequestModels(t *testing.T) {
 	require.Error(t, mixed.VisitJSON(batch(metrics, map[string]any{"queryType": "logs", "limit": "ten"})))
 	require.Error(t, mixed.VisitJSON(batch(map[string]any{"queryType": "other", "expr": "up"})))
 	require.Error(t, mixed.VisitJSON(batch(map[string]any{"refId": false, "queryType": "metrics", "expr": "up"})))
+}
+
+func TestInvalidQueryDeclarations(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		field string
+		typ   string
+		save  map[string]any
+		want  string
+	}{
+		{"shared field", "refId", "integer", nil, "refId"},
+		{"missing required field", "expr", "string", map[string]any{}, "example \"Bad\""},
+		{"wrong field type", "rows", "integer", map[string]any{"rows": "many"}, "example \"Bad\""},
+		{"conflicting selector", "mode", "string", map[string]any{"mode": "other"}, "mode"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := settingsManifest(t)
+			def, entry := healthKind(t, "DataSource", "datasources", "Namespaced")
+			model := sdkmanifest.QueryType{Name: "wave", Schema: map[string]any{
+				"type": "object", "required": []string{tc.field},
+				"properties": map[string]any{tc.field: map[string]any{"type": tc.typ}},
+			}}
+			if tc.field == "mode" {
+				model.Discriminators = []sdkmanifest.QueryDiscriminator{{Field: "mode", Value: "wave"}}
+			}
+			entry.Query = &sdkmanifest.Query{QueryTypes: []sdkmanifest.QueryType{model}}
+			if tc.save != nil {
+				entry.Query.Examples = []sdkmanifest.QueryExample{{Name: "Bad", SaveModel: tc.save}}
+			}
+			setTestKind(&m, "DataSource", def, entry)
+			_, err := Build(&m, "", BuildOptions{})
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
+}
+
+func TestQueryRejectsConflictingRoute(t *testing.T) {
+	m := settingsManifest(t)
+	def, entry := healthKind(t, "DataSource", "datasources", "Namespaced")
+	entry.Query = &sdkmanifest.Query{Examples: []sdkmanifest.QueryExample{{Name: "Wave"}}}
+	entry.Routes = map[string]spec3.PathProps{"/query": {Post: &spec3.Operation{OperationId: "replaceQuery"}}}
+	setTestKind(&m, "DataSource", def, entry)
+	_, err := Build(&m, "", BuildOptions{})
+	require.ErrorContains(t, err, "query")
+}
+
+func TestQueryExampleNumbers(t *testing.T) {
+	var q sdkmanifest.Query
+	require.NoError(t, json.Unmarshal([]byte(`{"queryTypes":[{"name":"wave","schema":{"type":"object","properties":{"rows":{"type":"integer"}}}}],"examples":[{"name":"Wave","saveModel":{"rows":10,"nested":[9007199254740993]}}]}`), &q, manifestutil.JSONNumbers))
+	m := settingsManifest(t)
+	def, entry := healthKind(t, "DataSource", "datasources", "Namespaced")
+	entry.Query = &q
+	setTestKind(&m, "DataSource", def, entry)
+	doc, err := Build(&m, "", BuildOptions{})
+	require.NoError(t, err)
+	raw, err := json.Marshal(doc)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"rows":10`)
+	require.Contains(t, string(raw), `"nested":[9007199254740993]`)
 }
