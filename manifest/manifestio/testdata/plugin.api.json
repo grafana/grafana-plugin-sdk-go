@@ -30,11 +30,6 @@
               "v1": {
                 "health": {
                   "endpoint": true
-                },
-                "schemas": {
-                  "Settings": {
-                    "type": "object"
-                  }
                 }
               }
             }

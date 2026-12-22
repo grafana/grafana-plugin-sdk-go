@@ -24,7 +24,7 @@ func groupJSON(group, version string) string {
 // settingsGroupJSON returns the native group named by the plugin ID, with the Settings kind that
 // every app plugin declares.
 func settingsGroupJSON() string {
-	return `{"group":"example-app","versions":[{"name":"v1","served":true}],"kinds":{"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"health":{"endpoint":true},"schemas":{"Settings":{"type":"object"}}}}}}}`
+	return `{"group":"example-app","versions":[{"name":"v1","served":true}],"kinds":{"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"health":{"endpoint":true}}}}}}`
 }
 
 func pluginManifestJSON(apis ...string) []byte {

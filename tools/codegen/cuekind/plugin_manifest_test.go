@@ -2,6 +2,7 @@ package cuekind
 
 import (
 	"bytes"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 
@@ -594,4 +595,35 @@ func TestPrinterColumns(t *testing.T) {
 	restored, err := manifestio.Read(&written)
 	require.NoError(t, err)
 	require.Equal(t, manifest, restored)
+}
+
+func TestPluginManifestOmitsDefaultSchemas(t *testing.T) {
+	source := `plugin: {
+		id: "example-datasource"
+		server: true
+		apis: "example.ext.grafana.app": {
+			versions: v1: {}
+			kinds: {
+			Plain: versions: v1: {}
+			Open: versions: v1: schema: spec: {...}
+			Titled: versions: v1: schema: spec: title: string
+			}
+		}
+	}`
+	raw, err := pluginParser(t, source).PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	var doc struct {
+		Spec struct {
+			APIs []struct {
+				Kinds map[string]struct {
+					Versions map[string]map[string]any `json:"versions"`
+				} `json:"kinds"`
+			} `json:"apis"`
+		} `json:"spec"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	kinds := doc.Spec.APIs[0].Kinds
+	require.NotContains(t, kinds["Plain"].Versions["v1"], "schemas")
+	require.NotContains(t, kinds["Open"].Versions["v1"], "schemas")
+	require.Contains(t, kinds["Titled"].Versions["v1"], "schemas")
 }

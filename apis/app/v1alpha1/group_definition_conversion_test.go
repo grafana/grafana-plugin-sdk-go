@@ -27,7 +27,7 @@ func TestWireDecodingUsesCallerOptions(t *testing.T) {
 	require.ErrorContains(t, json.Unmarshal(raw, &kind, json.RejectUnknownMembers(true)), "extra")
 }
 
-func TestGroupConversionRequiresKindSchemas(t *testing.T) {
+func TestGroupConversionDefaultsKindSchemas(t *testing.T) {
 	group := PluginManifestGroupDefinition{
 		Group:    "example.ext.grafana.app",
 		Versions: []PluginManifestVersionDefinition{{Name: "v1"}},
@@ -35,9 +35,7 @@ func TestGroupConversionRequiresKindSchemas(t *testing.T) {
 			"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]PluginManifestVersionedKindDefinition{"v1": {}}},
 		},
 	}
-	_, err := group.ToGroupDefinition()
-	require.ErrorContains(t, err, "Widget/v1: kind version requires a schemas object")
-	group.Kinds["Widget"].Versions["v1"] = PluginManifestVersionedKindDefinition{Schemas: PluginManifestRawSchema{}}
-	_, err = group.ToGroupDefinition()
+	converted, err := group.ToGroupDefinition()
 	require.NoError(t, err)
+	require.Nil(t, converted.Kinds["Widget"].Versions["v1"].Schema)
 }

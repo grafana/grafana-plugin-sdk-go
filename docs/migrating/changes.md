@@ -37,8 +37,10 @@ which links to the pages for earlier alphas.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `v1alpha1.PluginManifestVersionedKindDefinition.Schemas` of type `PluginManifestRawSchema` | `*PluginManifestRawSchema`, nil when the version has no schemas | v3-optional-kind-schema |
 
 ## Behavior changes
 
 | Change | What to do | Commit |
 | --- | --- | --- |
+| A kind version may leave out `schemas`. It then has `manifest.DefaultSchema`: the standard metadata and a spec that holds any JSON object. The OpenAPI document shows that, not `Unstructured`. The generator and `manifestio.Write` leave out a schema that matches it, and a kind with no spec gets a `map[string]any` spec type. A declared kind schema must be an object with a `spec` property: `manifestio.Read` and `Validate` reject others. | Add a `spec` property to a kind schema without one, or remove the schema. To read a version's schema, call `SchemaOrDefault(kind)` instead of reading `Schema`, which is nil for the default. Regenerate the kind code. | v3-optional-kind-schema |

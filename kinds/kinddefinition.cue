@@ -34,12 +34,13 @@ import "strings"
 	embed?: #Embed
 
 	// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
-	// It must contain an entry matching the kind name.
+	// It must contain an entry matching the kind name, an object with a spec property.
+	// Without it, the kind is an object whose spec holds any JSON object.
 	// Other fields may be present to be referenced by $ref tags in a schema,
 	// and references should lead with '#/components/schemas/' just as they would in a standard OpenAPI document.
 	// If route responses in the `routes` section reference a definition in '#/components/schemas',
 	// that schema definition must exist in this section.
-	schemas: #RawSchema
+	schemas?: #RawSchema
 	// Health controls the health endpoint and its details schema.
 	health?: #Health
 	// Query enables the datasource query subresource.

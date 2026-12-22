@@ -11,7 +11,8 @@ import (
 
 // VersionedKindDefinition describes the schema and field mappings of a kind in one version.
 type VersionedKindDefinition struct {
-	// Schema is the schema of this version, as an OpenAPI document.
+	// Schema is the schema of this version, as an OpenAPI document. Nil, or a schema without
+	// entries, is DefaultSchema: an object whose spec holds any JSON object.
 	Schema *RawSchema
 	// Health configures the health subresource and its details schema.
 	Health *Health
@@ -112,9 +113,20 @@ type SearchField struct {
 	Description string
 }
 
+// SchemaOrDefault returns k.Schema, or DefaultSchema(kind) when k declares none.
+func (k VersionedKindDefinition) SchemaOrDefault(kind string) *RawSchema {
+	if k.Schema == nil || len(*k.Schema) == 0 {
+		return DefaultSchema(kind)
+	}
+	return k.Schema
+}
+
 func (k VersionedKindDefinition) validate(name string) error {
 	if k.Schema != nil {
 		if err := k.Schema.validate(name); err != nil {
+			return err
+		}
+		if err := k.Schema.validateKind(name); err != nil {
 			return err
 		}
 	}
