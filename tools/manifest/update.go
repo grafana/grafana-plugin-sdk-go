@@ -45,13 +45,20 @@ func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 		return err
 	}
 
-	var doc map[string]jsontext.Value
-	if err := json.Unmarshal(current, &doc); err != nil {
+	// Keep apiVersion and kind first while preserving the remaining envelope fields.
+	var doc struct {
+		APIVersion string                    `json:"apiVersion"`
+		Kind       string                    `json:"kind"`
+		Metadata   jsontext.Value            `json:"metadata,omitzero"`
+		Spec       map[string]jsontext.Value `json:"spec"`
+		Status     jsontext.Value            `json:"status,omitzero"`
+	}
+	if err := json.Unmarshal(current, &doc, json.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("%s: %w", target, err)
 	}
-	var spec map[string]jsontext.Value
-	if err := json.Unmarshal(doc["spec"], &spec); err != nil {
-		return fmt.Errorf("%s: spec: %w", target, err)
+	spec := doc.Spec
+	if spec == nil {
+		return fmt.Errorf("%s: missing PluginManifest spec", target)
 	}
 	var apis []jsontext.Value
 	if raw, ok := spec["apis"]; ok {
@@ -106,9 +113,6 @@ func (o Options) Update(pluginDir string, appManifestFiles ...string) error {
 		}
 	}
 	if spec["apis"], err = json.Marshal(apis); err != nil {
-		return err
-	}
-	if doc["spec"], err = json.Marshal(spec, json.Deterministic(true)); err != nil {
 		return err
 	}
 	out, err := json.Marshal(doc, json.Deterministic(true), jsontext.WithIndent("  "))

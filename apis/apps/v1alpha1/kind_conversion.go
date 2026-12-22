@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
@@ -52,6 +53,10 @@ func kindToSDK(name string, kind PluginManifestKindDefinition) (sdkmanifest.Kind
 
 func kindFromSDK(name string, kind sdkmanifest.KindDefinition) (PluginManifestKindDefinition, error) {
 	d := PluginManifestKindDefinition{Resource: kind.Resource}
+	// Older PluginManifest readers require plural. Resources are lowercase DNS labels.
+	if r := kind.Resource; r != "" {
+		d.Plural = new(strings.ToUpper(r[:1]) + r[1:])
+	}
 	hooks := kind.Hooks
 	if !hooks.IsZero() {
 		d.Hooks = &PluginManifestKindHooks{}

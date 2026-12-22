@@ -5,6 +5,8 @@ import "strings"
 // Shared properties, hooks and version-specific definitions of a kind.
 #KindDefinition: {
 	resource: string
+	// Deprecated: emitted temporarily for older PluginManifest readers. Ignored on input.
+	plural?: string
 	// Omission makes this kind namespaced.
 	clusterScoped?: #ClusterScopedKind
 	// folderScoped controls whether resources of this kind are scoped to folders.

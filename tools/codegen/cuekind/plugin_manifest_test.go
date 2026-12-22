@@ -52,8 +52,9 @@ func TestPluginManifestGeneration(t *testing.T) {
 	require.Len(t, manifest.APIs, 2)
 	require.Equal(t, "sample-app", manifest.APIs[0].Group)
 	require.Equal(t, "sample.ext.grafana.app", manifest.APIs[1].Group)
-	require.Contains(t, string(raw), `"kind": "PluginManifest"`)
-	require.Contains(t, string(raw), `"apiVersion": "apps.grafana.app/v1alpha1"`)
+	require.True(t, bytes.HasPrefix(raw, []byte(`{
+  "apiVersion": "apps.grafana.app/v1alpha1",
+  "kind": "PluginManifest",`)), string(raw))
 	require.NotContains(t, string(raw), `"kind": "GroupDefinition"`)
 	require.Equal(t, 1, bytes.Count(raw, []byte(`"apiVersion": "apps.grafana.app/v1alpha1"`)))
 }

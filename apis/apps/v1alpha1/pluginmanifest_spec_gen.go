@@ -86,6 +86,8 @@ func (PluginManifestOpenAPIComponents) OpenAPIModelName() string {
 // Shared properties, hooks and version-specific definitions of a kind.
 type PluginManifestKindDefinition struct {
 	Resource string `json:"resource"`
+	// Deprecated: emitted temporarily for older PluginManifest readers. Ignored on input.
+	Plural *string `json:"plural,omitempty"`
 	// Omission makes this kind namespaced.
 	ClusterScoped *PluginManifestClusterScopedKind `json:"clusterScoped,omitempty"`
 	// folderScoped controls whether resources of this kind are scoped to folders.
