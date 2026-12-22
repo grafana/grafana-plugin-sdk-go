@@ -372,9 +372,10 @@ Report anything below that the app depends on, with where it is used.
 - **CRD registration** (`resource.Manager`) and CRD output.
 - **AppManifest v1alpha1.** v1alpha2 is the only manifest version.
 - **Modules built on app-sdk types**, such as `github.com/grafana/grafana/apps/folder`. Their clients do
-  not take a v3 client generator. Do not copy their kinds into the app either: an app generates code
+  not take a v3 client registry. Do not copy their kinds into the app either: an app generates code
   only for the kinds it hosts. Call other apps' APIs with a schemaless client (see
-  [APIs the app does not host](#apis-the-app-does-not-host)).
+  [APIs the app does not host](#apis-the-app-does-not-host)); `migrate` moves their clients to v3's
+  typed client first.
 
 ## Kinds and code generation
 
@@ -606,6 +607,35 @@ id.Name = ""
 list := &resource.UntypedList{}
 err = folders.List(ctx, id, resource.ListOptions{}, list, &resource.UntypedObject{})
 ```
+
+`migrate` takes a step before that. Where the app builds a client that a package generated for
+app-sdk outside `goGenPath`, such as Grafana's folder module or a copy of it in the app, with
+`New<Kind>ClientFromGenerator` given a variable that becomes a registry, it writes a constructor for
+v3's typed client of the same object type, and calls it:
+
+```go
+func newFolderClient(registry *resourceclient.ClientRegistry) (*resourceclient.TypedClient[*folderv1.Folder, *resource.UntypedList], error) {
+    k := folderv1.FolderKind()
+    kind := resource.Kind{
+        Group: k.Group(), Version: k.Version(), Kind: k.Kind(), Resource: k.Resource(),
+        ClusterScoped: k.Scope() == "Cluster",
+        NewObject: func() runtime.Object { return &folderv1.Folder{} },
+        NewList:   func() resource.ListObject { return &resource.UntypedList{} },
+    }
+    client, err := registry.ClientFor(kind)
+    if err != nil {
+        return nil, err
+    }
+    return resourceclient.NewTypedClient[*folderv1.Folder, *resource.UntypedList](client, kind), nil
+}
+```
+
+Each `*folderv1.FolderClient` becomes `*resourceclient.TypedClient[*folderv1.Folder, *resource.UntypedList]`.
+`Get`, `Create`, `Update`, `Patch` and `Delete` keep their signatures. `List` and `ListAll` return
+untyped items, and there is no `UpdateStatus`: `migrate` marks those calls. A kind whose constructor
+is given anything else, or that the app also builds with `New<Kind>Client`, keeps its app-sdk client.
+The app still links grafana-app-sdk through the package of the types until it moves to a schemaless
+client.
 
 ## Things to watch for
 

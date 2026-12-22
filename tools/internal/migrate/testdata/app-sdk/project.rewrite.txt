@@ -1,4 +1,4 @@
-Rewrote 49 uses and marked 32 in 10 files.
+Rewrote 54 uses and marked 34 in 11 files.
 Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
@@ -175,6 +175,95 @@ plugin: {
 		kinds: manifest.extraPermissions.accessKinds
 	}
 	// manifest.operatorURL is not used: v3 has no operator; admission and conversion are plugin handlers.
+}
+-- pkg/foreign/sync.go --
+// Package foreign uses clients that another package generated for app-sdk, for kinds the app does
+// not host.
+package foreign
+
+import (
+	"context"
+
+	"github.com/grafana/grafana-app-sdk/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
+	resourcev3 "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"k8s.io/apimachinery/pkg/runtime"
+
+	folderv1 "example.com/project/pkg/foreign/folder/v1"
+)
+
+// Syncer reads folders. Its client becomes v3's typed client for the copied Folder type.
+type Syncer struct {
+	Folders *resourceclient.TypedClient[*folderv1.Folder, *resourcev3.UntypedList]
+}
+
+// New builds the syncer on a generator that becomes a registry.
+func New(gen *resourceclient.ClientRegistry) (*Syncer, error) {
+	folders, err := newFolderClient(gen)
+	if err != nil {
+		return nil, err
+	}
+	return &Syncer{Folders: folders}, nil
+}
+
+// Title gets a folder's title.
+func (s *Syncer) Title(ctx context.Context, namespace, name string) (string, error) {
+	f, err := s.Folders.Get(ctx, resourcev3.Identifier{Namespace: namespace, Name: name})
+	if err != nil {
+		return "", err
+	}
+	return f.Spec.Title, nil
+}
+
+// TODO(v3): `List`: This is v3's typed client for a kind that a package generated for grafana-app-sdk: `List` and `ListAll` return a `*resource.UntypedList`, whose items are `*resource.UntypedObject`, and there is no `UpdateStatus`. Read the items untyped, or use a client generated for v3 once the kind's owner publishes one.
+
+// Count lists folders: v3's typed client lists them untyped, so it is marked.
+func (s *Syncer) Count(ctx context.Context, namespace string) int {
+	l, err := s.Folders.List(ctx, namespace)
+	if err != nil {
+		return 0
+	}
+	return len(l.Items)
+}
+
+// Run builds the syncer from the plugin's generator, which becomes a registry.
+func Run() error {
+	grafana, err := grafanaclient.New()
+	if err != nil {
+		return err
+	}
+	gen := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+	_, err = New(gen)
+	return err
+}
+
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+
+// Gadgets has no error to return, so its generator stays, and so does the gadget client.
+func Gadgets() *folderv1.GadgetClient {
+	gen := plugin.BuildClientGenerator("kubeconfig")
+	c, _ := folderv1.NewGadgetClientFromGenerator(gen)
+	return c
+}
+
+// newFolderClient returns v3's typed client for the Folder kind of folderv1, which was generated for grafana-app-sdk. Its List returns untyped items.
+func newFolderClient(registry *resourceclient.ClientRegistry) (*resourceclient.TypedClient[*folderv1.Folder, *resourcev3.UntypedList], error) {
+	k := folderv1.FolderKind()
+	kind := resourcev3.Kind{
+		Group:         k.Group(),
+		Version:       k.Version(),
+		Kind:          k.Kind(),
+		Resource:      k.Resource(),
+		ClusterScoped: k.Scope() == "Cluster",
+		NewObject:     func() runtime.Object { return &folderv1.Folder{} },
+		NewList:       func() resourcev3.ListObject { return &resourcev3.UntypedList{} },
+	}
+	client, err := registry.ClientFor(kind)
+	if err != nil {
+		return nil, err
+	}
+	return resourceclient.NewTypedClient[*folderv1.Folder, *resourcev3.UntypedList](client, kind), nil
 }
 -- pkg/main.go --
 // Command project is an app with v0 health checks and Grafana's folder kind.

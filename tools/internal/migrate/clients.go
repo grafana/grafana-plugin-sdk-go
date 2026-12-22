@@ -52,12 +52,13 @@ type registries struct {
 // plugin.BuildClientGenerator, which buildRegistries replaces.
 //
 // Generated code outside goGenPath, such as a client copied from another app, is neither
-// rewritten nor regenerated, so what it declares keeps taking a generator.
+// rewritten nor regenerated, so what it declares keeps taking a generator, except for the
+// client constructors of foreign kinds, which rewriteForeignClients replaces.
 //
 // A file is in each variant of its package, such as the package and its test variant, so
 // the declarations are found by position, and a use in any variant counts: a use is direct
 // only if it is in each variant that has it.
-func registryVars(pkgs []*packages.Package, goGenPath string) registries {
+func registryVars(pkgs []*packages.Package, goGenPath string, foreign foreignKinds) registries {
 	used, bad := make(map[string]bool), make(map[string]bool)
 	regs := registries{vars: make(map[string]bool), direct: make(map[string]bool),
 		helpers: make(map[string]string), keptHelpers: make(map[string]bool), helperCalls: make(map[string]string)}
@@ -69,7 +70,13 @@ func registryVars(pkgs []*packages.Package, goGenPath string) registries {
 			continue
 		}
 		inModule := func(obj types.Object) bool {
-			if obj == nil || obj.Pkg() == nil || kept[pkg.Fset.Position(obj.Pos()).Filename] {
+			if obj == nil || obj.Pkg() == nil {
+				return false
+			}
+			if m := fromGenerator.FindStringSubmatch(obj.Name()); m != nil && foreign[obj.Pkg().Path()+"."+m[1]] {
+				return true // rewriteForeignClients gives it the registry
+			}
+			if kept[pkg.Fset.Position(obj.Pos()).Filename] {
 				return false
 			}
 			p, m := obj.Pkg().Path(), pkg.Module.Path
