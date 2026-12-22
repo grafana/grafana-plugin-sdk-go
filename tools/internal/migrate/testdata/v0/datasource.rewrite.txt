@@ -1,4 +1,4 @@
-Rewrote 14 uses and marked 6 in 2 files.
+Rewrote 17 uses and marked 6 in 2 files.
 -- pkg/main.go --
 package main
 
@@ -42,9 +42,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	backendv3 "github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpclient"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/backend/httpsettings"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -58,24 +61,44 @@ type settings struct {
 type Datasource struct {
 	settings settings
 	apiKey   string
+	client   *http.Client
 }
 
 // TODO(v3): `plugin.Instance`: The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build.
-// TODO(v3): `backend.DataSourceInstanceSettings.JSONData` (v0): The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls.
 
 // NewDatasource makes a data source instance from its settings.
-func NewDatasource(_ context.Context, is *pluginproto.ResourceObject) (plugin.Instance, error) {
-	var s settings
-	if len(is.JSONData) > 0 {
-		if err := json.Unmarshal(is.JSONData, &s); err != nil {
-			return plugin.Instance{}, fmt.Errorf("parsing settings: %w", err)
-		}
+func NewDatasource(ctx context.Context, is *pluginproto.ResourceObject) (plugin.Instance, error) {
+	s, err := parseSettings(is)
+	if err != nil {
+		return plugin.Instance{}, err
 	}
-	inst := &Datasource{settings: s, apiKey: is.GetDecryptedSecureValues()["apiKey"]}
+	opts, err := httpsettings.Options(is)
+	if err != nil {
+		return plugin.Instance{}, fmt.Errorf("http client options: %w", err)
+	}
+	client, err := httpclient.New(opts)
+	if err != nil {
+		return plugin.Instance{}, err
+	}
+	inst := &Datasource{settings: s, apiKey: is.GetDecryptedSecureValues()["apiKey"], client: client}
 	return plugin.Instance{
 		QueryChunkedData: inst,
 		CheckHealth:      inst,
 	}, nil
+}
+
+// TODO(v3): `backend.DataSourceInstanceSettings.JSONData` (v0): The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls.
+
+// parseSettings reads the data source's jsonData. It takes the settings object after the
+// rewrite, and the factory passes the object in place of its address.
+func parseSettings(is *pluginproto.ResourceObject) (settings, error) {
+	var s settings
+	if len(is.JSONData) > 0 {
+		if err := json.Unmarshal(is.JSONData, &s); err != nil {
+			return s, fmt.Errorf("parsing settings: %w", err)
+		}
+	}
+	return s, nil
 }
 
 // TODO(v3): `backend.QueryDataRequest` (v0): Set `RunOpts.Handlers.QueryChunkedData` to a `pluginproto.DataServiceServer`, or use `plugin.QueryChunkedDataHandlerFunc`. Rewrite unary QueryData to stream chunks.

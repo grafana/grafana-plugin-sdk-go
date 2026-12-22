@@ -254,8 +254,14 @@ func (r *fileRewriter) rewriteV0Factories() {
 	ast.Inspect(r.file, func(n ast.Node) bool {
 		switch f := n.(type) {
 		case *ast.FuncDecl:
-			if f.Body != nil && r.v0Factory(f.Type) {
+			switch {
+			case f.Body == nil:
+			case r.v0Factory(f.Type):
 				r.rewriteV0Factory(f.Type, f.Body)
+			default:
+				// A function that takes the settings, such as one that parses them, takes the
+				// settings object, as the factories that pass it on do.
+				r.rewriteV0SettingsUses(f.Body, r.rewriteSettingsParams(f.Type))
 			}
 		case *ast.FuncLit:
 			if r.v0Factory(f.Type) {
@@ -303,21 +309,7 @@ func (r *fileRewriter) rewriteV0Factory(ft *ast.FuncType, body *ast.BlockStmt) {
 	r.edits = append(r.edits, edit{r.offset(inst.Pos()), r.offset(inst.End()), plugin + ".Instance"})
 	r.uses++
 
-	settings := make(map[types.Object]bool)
-	for _, p := range ft.Params.List {
-		if !r.isNamed(p.Type, v0AppSettings) && !r.isNamed(p.Type, v0DSSettings) {
-			continue
-		}
-		proto := r.ensureImport(v3Path + "/genproto/v3/plugin")
-		r.edits = append(r.edits, edit{r.offset(p.Type.Pos()), r.offset(p.Type.End()), "*" + proto + ".ResourceObject"})
-		r.uses++
-		for _, name := range p.Names {
-			if obj := r.info.Defs[name]; obj != nil {
-				settings[obj] = true
-			}
-		}
-	}
-	r.rewriteV0SettingsUses(body, settings)
+	r.rewriteV0SettingsUses(body, r.rewriteSettingsParams(ft))
 
 	scope := r.funcScope(body)
 	wired := false
@@ -503,56 +495,164 @@ func (r *fileRewriter) indentAt(at int) string {
 	return string(r.data[start:end])
 }
 
-// rewriteV0SettingsUses rewrites the reads of a v0 settings parameter that the settings object
-// has, settings.DecryptedSecureJSONData, and marks the factory if the parameter has other uses
-// than settings.JSONData, which its rule marks.
+// settingsMethods are the methods of v0 settings that httpsettings has a function for, which takes
+// the settings object in place of the method's context.
+var settingsMethods = map[string]string{
+	"HTTPClientOptions":       "Options",
+	"ProxyClient":             "ProxyClient",
+	"ProxyOptionsFromContext": "ProxyOptions",
+}
+
+// rewriteSettingsParams rewrites the parameters of ft that are v0 settings, or pointers to them,
+// to the settings object, and returns their variables.
+func (r *fileRewriter) rewriteSettingsParams(ft *ast.FuncType) map[types.Object]bool {
+	settings := make(map[types.Object]bool)
+	if ft.Params == nil {
+		return settings
+	}
+	for _, p := range ft.Params.List {
+		if !v0SettingsType(r.info.TypeOf(p.Type)) {
+			continue
+		}
+		proto := r.ensureImport(v3Path + "/genproto/v3/plugin")
+		r.edits = append(r.edits, edit{r.offset(p.Type.Pos()), r.offset(p.Type.End()), "*" + proto + ".ResourceObject"})
+		r.uses++
+		for _, name := range p.Names {
+			if obj := r.info.Defs[name]; obj != nil {
+				settings[obj] = true
+			}
+		}
+	}
+	return settings
+}
+
+// v0SettingsType reports whether t is plugin SDK v0's app or data source settings, or a pointer to
+// them.
+func v0SettingsType(t types.Type) bool {
+	if p, ok := t.(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	n, ok := types.Unalias(t).(*types.Named)
+	if !ok || n.Obj().Pkg() == nil {
+		return false
+	}
+	name := n.Obj().Pkg().Path() + "." + n.Obj().Name()
+	return name == v0AppSettings || name == v0DSSettings
+}
+
+// rewriteV0SettingsUses rewrites the uses of a v0 settings parameter that the settings object has:
+// settings.DecryptedSecureJSONData, the HTTP and proxy options, and passing it to a function of
+// the module that takes settings, which is rewritten too. It marks the function if the parameter
+// has other uses than settings.JSONData, which its rule marks.
 func (r *fileRewriter) rewriteV0SettingsUses(body *ast.BlockStmt, settings map[types.Object]bool) {
 	if len(settings) == 0 {
 		return
 	}
 	handled := make(map[*ast.Ident]bool)
 	ast.Inspect(body, func(n ast.Node) bool {
-		sel, ok := n.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-		id, ok := ast.Unparen(sel.X).(*ast.Ident)
-		if !ok || !settings[r.info.Uses[id]] {
-			return true
-		}
-		switch sel.Sel.Name {
-		case "DecryptedSecureJSONData":
-			r.edits = append(r.edits, edit{r.offset(sel.Pos()), r.offset(sel.End()), id.Name + ".GetDecryptedSecureValues()"})
-			r.uses++
-			handled[id] = true
-		case "JSONData":
-			handled[id] = true
+		switch x := n.(type) {
+		case *ast.CallExpr:
+			r.rewriteSettingsCall(x, settings, handled)
+		case *ast.SelectorExpr:
+			id, ok := ast.Unparen(x.X).(*ast.Ident)
+			if !ok || !settings[r.info.Uses[id]] {
+				return true
+			}
+			switch x.Sel.Name {
+			case "DecryptedSecureJSONData":
+				r.edits = append(r.edits, edit{r.offset(x.Pos()), r.offset(x.End()), id.Name + ".GetDecryptedSecureValues()"})
+				r.uses++
+				handled[id] = true
+			case "JSONData":
+				handled[id] = true
+			}
 		}
 		return true
 	})
 	for id, obj := range r.info.Uses {
-		if settings[obj] && r.inFile(id) && id.Pos() >= body.Pos() && id.Pos() < body.End() && !handled[id] && !r.passedToFactory(body, id) {
+		if settings[obj] && r.inFile(id) && id.Pos() >= body.Pos() && id.Pos() < body.End() && !handled[id] {
 			r.addTodo(id.Pos(), id.Name, noteV0Settings)
 			return
 		}
 	}
 }
 
-// passedToFactory reports whether id is an argument of a call to a factory of the module, whose
-// settings parameter is rewritten too.
-func (r *fileRewriter) passedToFactory(body *ast.BlockStmt, id *ast.Ident) bool {
-	found := false
-	ast.Inspect(body, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok || found {
-			return !found
+// rewriteSettingsCall rewrites a call of a v0 settings method that httpsettings has, and the
+// settings arguments of a call that passes them on, and records the settings it handles.
+func (r *fileRewriter) rewriteSettingsCall(call *ast.CallExpr, settings map[types.Object]bool, handled map[*ast.Ident]bool) {
+	if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok {
+		id, ok := ast.Unparen(sel.X).(*ast.Ident)
+		if to, known := settingsMethods[sel.Sel.Name]; ok && known && settings[r.info.Uses[id]] && len(call.Args) == 1 && pureArg(call.Args[0]) {
+			pkg := r.ensureImport(v3Path + "/backend/httpsettings")
+			r.dropEditsWithin(r.offset(call.Pos()), r.offset(call.End()))
+			r.edits = append(r.edits, edit{r.offset(call.Pos()), r.offset(call.End()), pkg + "." + to + "(" + id.Name + ")"})
+			r.uses++
+			handled[id] = true
+			return
 		}
-		for _, a := range call.Args {
-			if a == id && r.factoryCall(call) {
-				found = true
+	}
+	sig, ok := types.Unalias(r.info.TypeOf(call.Fun)).(*types.Signature)
+	if !ok || !r.passesSettings(call) {
+		return
+	}
+	for i, a := range call.Args {
+		if i >= sig.Params().Len() || !v0SettingsType(sig.Params().At(i).Type()) {
+			continue
+		}
+		// The settings object is a pointer: a call that takes the settings' address, or the
+		// settings a pointer points to, passes it as it is.
+		var op token.Pos
+		switch x := ast.Unparen(a).(type) {
+		case *ast.UnaryExpr:
+			if x.Op == token.AND {
+				op, a = x.OpPos, x.X
 			}
+		case *ast.StarExpr:
+			op, a = x.Star, x.X
 		}
+		id, ok := ast.Unparen(a).(*ast.Ident)
+		if !ok || !settings[r.info.Uses[id]] {
+			continue
+		}
+		if op.IsValid() {
+			r.edits = append(r.edits, edit{r.offset(op), r.offset(op) + 1, ""})
+		}
+		handled[id] = true
+	}
+}
+
+// passesSettings reports whether call calls a function whose settings parameters the rewrite
+// changes too: a v0 factory, or a function or method of the module.
+func (r *fileRewriter) passesSettings(call *ast.CallExpr) bool {
+	if r.v0FactoryCall(call) {
 		return true
-	})
-	return found
+	}
+	var id *ast.Ident
+	switch f := ast.Unparen(call.Fun).(type) {
+	case *ast.Ident:
+		id = f
+	case *ast.SelectorExpr:
+		id = f.Sel
+	default:
+		return false
+	}
+	fn, ok := r.info.Uses[id].(*types.Func)
+	return ok && fn.Pkg() != nil && r.inModule(fn)
+}
+
+// pureArg reports whether dropping e drops nothing but a value: a variable or a constant, or a
+// call of package context, such as context.Background().
+func pureArg(e ast.Expr) bool {
+	switch x := ast.Unparen(e).(type) {
+	case *ast.Ident, *ast.BasicLit:
+		return true
+	case *ast.CallExpr:
+		sel, ok := x.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		pkg, ok := sel.X.(*ast.Ident)
+		return ok && pkg.Name == "context" && len(x.Args) == 0
+	}
+	return false
 }
