@@ -28,11 +28,11 @@ If the instance does not supply a service, its direct handler is used when prese
 otherwise the request returns `Unimplemented`. Admission and conversion stay direct.
 Invalid scope, negative limits or duplicate registrations return an error without changing the config.
 Call `opts.ManageInstances` again for each additional kind, using its
-`Kind().GroupResource()` and factory. Set direct handlers and custom
+`<Kind>Kind().GroupResource()` and factory. Set direct handlers and custom
 `Close` before registering instances: registration wraps both and preserves prior cleanup.
 If a registration fails, return `opts, err` so `plugin.Run` can close earlier registrations.
 
-The `schema.GroupResource` group and plural resource name are required and match exactly. Only parents
+The `schema.GroupResource` group and resource name (`KindDefinition.Resource`) are required and match exactly. Only parents
 with that group and resource use the factory. All API versions and namespaces of
 that resource type share this registration, with separate cache entries by parent
 identity and revision. Other resource types go directly to the supplied handlers,
@@ -74,7 +74,7 @@ when construction returns; manage longer-lived work through the cleanup callback
 
 The key is **namespace + group + API version + resource + name + RV**. Namespace
 may be empty for a cluster-scoped parent. Group, API version, resource, name and RV are required for every managed service.
-The resource is the plural API resource name, not the kind. A route parent’s namespace must equal the route request namespace, even
+The resource is the kind's resource name (`KindDefinition.Resource`), not the kind. A route parent’s namespace must equal the route request namespace, even
 when either is empty. Missing group/version or conflicting namespace/group fields
 are rejected; the adapter does not fill or rewrite parent fields.
 
@@ -128,7 +128,7 @@ as the plugin ID, so keep these keys under `[plugin.testapp-app]`.
 Files passed to `plugin.Run` with `--config` also support nested sections. The SDK
 applies the following layers in order, overriding only the fields supplied.
 Set `RunOpts.Manifest.ID` before calling `ManageInstances`. Resources use the
-plural name followed by the full API group, across all versions and namespaces.
+resource name followed by the full API group, across all versions and namespaces.
 
 ```ini
 [plugin.instances]
@@ -221,7 +221,7 @@ through `metrics.Register` on the default Prometheus registerer:
 | `plugins_instance_construction_failures_total` | Factory errors, including cancellation and recovered panics. |
 | `plugins_instance_evictions_total{reason}` | Entries retired, counted once, with reason `revision`, `idle`, `ttl`, `capacity`, `construction_failed`, `canceled` or `shutdown`. |
 
-All metrics have `group` (API group) and `resource` (plural resource name) labels.
+All metrics have `group` (API group) and `resource` (the kind's resource name) labels.
 Evictions also have `reason`. Namespace, name, API version and revision are not labels.
 Series are created when a resource type is first used. Shutdown drains the instance's gauge
 contributions to zero; counters remain cumulative.

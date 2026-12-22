@@ -199,11 +199,6 @@ that work is ported.
 
 ## Routes and admission
 
-Remove `authz.subresource` and any corresponding Go route metadata. Declared checks use
-only the resource and verb. Update role grants that targeted a subresource. `migrate --check`
-lists each `authz.subresource`, the role grants that name one, and the
-`x-grafana-declared-authz-subresource` extension in hand-written Go and JSON.
-
 For CUE routes, enable [generated Go handlers](../plugin-manifest.md#generate-go-route-servers)
 with `config.codegen.goServerEnabled: true`. Implement the generated interfaces and
 register them on a shared mux. Use plain request params and response fields.
@@ -212,6 +207,11 @@ Set `responseMetadata: typeMeta: true` for a resource-shaped response or
 declare Grafana access checks with `Metadata` on the Go route. Pass clients and
 other dependencies in a single struct to `WebServices`. Bind handler methods
 there and use the clients inside the handlers. Generation passes the zero struct.
+
+A route's `authz` declares a resource and a verb, and Grafana checks those. Drop `authz.subresource`
+and the Go route metadata for it, and grant the kind's verbs in roles. `migrate --check` lists each
+`authz.subresource`, the role grants that name one, and `x-grafana-declared-authz-subresource` in
+hand-written Go and JSON.
 
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a
@@ -458,7 +458,7 @@ the migration tool can make automatically.
   `/resources` and `/resources/{path:*}` with the method `"*"`, which answer every method, as
   Grafana serves them for plugin.json apps (see
   [Routes for every method](../plugin-manifest.md#routes-for-every-method)).
-- Remove `config.kinds`, including `grouping`. Go packages now follow
+- Remove `config.kinds`, including `grouping`. Go packages follow
   `<goGenPath>/<shortGroup>/<version>`, with the full group in place of the short one when two
   API groups share it, such as `exampleokrapp_ext_grafana_app` beside the Settings group
   `example-okr-app`. A kind's schema types take the kind's name: `Spec` becomes `WidgetSpec`,
@@ -472,9 +472,13 @@ the migration tool can make automatically.
   to export the served schema. A kind version keeps its `additionalPrinterColumns`, which
   Grafana's API server uses when it lists objects as a table.
 - Remove `definitions.encoding`, `definitions.genCRDs`, `definitions.manifestVersion`, `definitions.crdEncoding` and
-  `definitions.crdPath`. The config schema is closed, so they are errors now. Replace
+  `definitions.crdPath`. The config schema is closed, so they are errors. Replace
   `definitions.manifestFileName` with `pluginManifestPath`, the path of plugin.api.json.
 - Omit scope for namespaced kinds. Set `clusterScoped: {}` for cluster-wide kinds.
+- Remove `pluralName`. `resource` is the only path name and defaults to the lowercase kind plus `s`;
+  set it for an irregular plural, such as `resource: "people"` for `Person`. Put display text in
+  `capabilities.ui.labelPlural`. `migrate` sets `resource` from a custom `pluralName` in the
+  `plugin.cue` it writes.
 - Set `operationId` on each route. Move `request.query` fields into `request.parameters`.
   For example, `query: {limit?: int | *10}` becomes
   `parameters: [{name: "limit", in: "query", schema: int | *10}]`. Set `required: true` for required fields.
@@ -685,10 +689,7 @@ kind and the version fails validation. Key `GroupDefinition.Kinds` by kind
 name and `KindDefinition.Versions` by version. For example, the schema at
 `plugin.apis.<group>.kinds.Widget.versions.v1` in CUE becomes
 `group.Kinds["Widget"].Versions["v1"].Schema` in Go.
-Keep the old `resource` value. If omitted, migrate a custom `pluralName` to a
-lowercase `resource`, such as `People` to `people`. Use `capabilities.ui.labelPlural`
-for a plural display name. Legacy AppManifest export writes the resource name
-to both `resource` and `plural`.
+Legacy AppManifest export writes the resource name to both `resource` and `plural`.
 
 Put resource, scope, user readability, admission, fixed names, naming strategy
 and conversions in `manifest.KindDefinition`. Use `group.KindNamesForVersion("v1")` to list
@@ -711,7 +712,7 @@ Move `roles` and `roleBindings` to `PluginManifest.Roles.Declare` and `.Bindings
 (`plugin.access.kinds` and `.delegated`). Kind role grants use explicit groups in JSON; generation can
 infer an omitted CUE group only from a unique owned group. External grants require a group.
 Access applies across every version, so grants have no version field. `manifest.TokenExchangeAudiences`
-now takes the whole PluginManifest. Temporary AppManifest import performs this promotion automatically.
+takes the whole PluginManifest. Temporary AppManifest import performs this promotion automatically.
 Only viewer, editor and admin bindings are supported. Additional bindings are deferred; legacy
 import rejects populated `roleBindings.additional` instead of dropping it.
 Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
@@ -745,7 +746,7 @@ GroupDefinition no longer carries `AppName` or `AppDisplayName`; use the enclosi
 PluginManifest’s ID and name. Plugin IDs must end in `-app` or `-datasource`.
 Legacy export fills its app names from the supplied plugin properties.
 
-Version routes now live only in `VersionDefinition.OpenAPI`: paths in `.Paths` and
+Version routes live in `VersionDefinition.OpenAPI`: paths in `.Paths` and
 reusable schemas in `.Components.Schemas`. CUE still supports `routes.namespaced`
 and `routes.cluster`; generation expands them into version-relative OpenAPI paths.
 Native JSON rejects version `routes`. Legacy AppManifest import translates it.

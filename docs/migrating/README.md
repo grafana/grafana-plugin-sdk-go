@@ -7,7 +7,9 @@ These guides are written for coding agents that port a plugin to
   (plugin protocol v2), such as datasources and apps with `CallResource` or `CheckHealth` handlers.
 - [From grafana-app-sdk](from-app-sdk.md): apps built on `github.com/grafana/grafana-app-sdk`.
   Apps that run their own operator or informers, or use client-go clientsets, stay on
-  grafana-app-sdk. Apps with watchers or reconcilers move only if they can do without them.
+  grafana-app-sdk. Apps with watchers or reconcilers move without them, or keep them on app-sdk's
+  runner through `appadapter.Runnable` as a fallback (see
+  [Retaining app-sdk watchers](from-app-sdk.md#retaining-app-sdk-watchers-during-migration)).
 
 Both guides describe v3 as it is now. A plugin already on v3 that moves to a newer tag or commit
 follows [Changes between v3 versions](changes.md) instead.
@@ -71,13 +73,13 @@ One report for each missing piece is easier to track than one long list. Link th
 Follow the plan. Do not copy SDK code into the plugin to fill a gap you reported. Wait for the answer,
 or leave a `TODO(v3): <issue link>` where the code would go.
 
-Require v3 at its newest alpha tag, [`v3.0.0-alpha.1`](https://github.com/grafana/grafana-plugin-sdk-go/tree/v3.0.0-alpha.1)
-or a later `v3.0.0-alpha.N`. The runtime and tools modules are tagged together; use the same version
+Require v3 at its newest alpha tag, `v3.0.0-alpha.N` (see the
+[tags](https://github.com/grafana/grafana-plugin-sdk-go/tags)). The runtime and tools modules are tagged together; use the same version
 for both:
 
 ```sh
-go get github.com/grafana/grafana-plugin-sdk-go/v3@v3.0.0-alpha.1
-go get github.com/grafana/grafana-plugin-sdk-go/tools/v3@v3.0.0-alpha.1   # only if the plugin uses the build tools or codegen
+go get github.com/grafana/grafana-plugin-sdk-go/v3@<version>
+go get github.com/grafana/grafana-plugin-sdk-go/tools/v3@<version>   # only if the plugin uses the build tools or codegen
 ```
 
 To build on a change that is not tagged yet, use a commit of the `v3` branch for both modules.
@@ -96,5 +98,5 @@ To build on a change that is not tagged yet, use a commit of the `v3` branch for
 - If you can, run the plugin in Grafana and exercise what it serves.
 
 Write down what you changed, what you could not port and the issues you opened, next to the change (in
-the pull request description, or in a `PLUGIN_SDK_V4.md` as the
+the pull request description, or in a `PLUGIN_SDK_V3.md` as the
 [app-examples](https://github.com/grafana/app-examples) ports do).
