@@ -112,7 +112,8 @@ func TestAdmissionOperationsAcrossVersions(t *testing.T) {
 	written, marked, err := writePluginCUE(root, p)
 	require.NoError(t, err)
 	require.Equal(t, "kinds/plugin.cue", written)
-	require.Equal(t, 2, marked)
+	// The two hooks, and the settings schema.
+	require.Equal(t, 3, marked)
 	data, err := os.ReadFile(filepath.Join(root, "kinds", "plugin.cue")) // #nosec G304 -- a file of this test
 	require.NoError(t, err)
 	require.Equal(t, 2, strings.Count(string(data), todoMarker+"`Widget` lists different"), string(data))

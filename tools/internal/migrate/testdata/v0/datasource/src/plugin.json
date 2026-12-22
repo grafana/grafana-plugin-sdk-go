@@ -1,13 +1,9 @@
 {
-  "type": "datasource",
-  "name": "Example data source",
-  "id": "example-datasource",
-  "backend": true,
-  "executable": "gpx_example_datasource",
+  "type": "app",
+  "name": "Example app",
+  "id": "example-app",
+  "includes": [{ "type": "datasource", "name": "Example data source", "path": "datasource/plugin.json" }],
   "info": {
     "version": "1.0.0"
-  },
-  "routes": [
-    { "path": "summary", "method": "GET", "reqRole": "Viewer", "url": "{{ .JsonData.url }}/summary" }
-  ]
+  }
 }

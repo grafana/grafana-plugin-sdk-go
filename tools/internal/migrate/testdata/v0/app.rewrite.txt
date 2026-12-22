@@ -1,4 +1,4 @@
-Rewrote 41 uses and marked 16 in 8 files.
+Rewrote 41 uses and marked 17 in 8 files.
 -- kinds/config.cue --
 package kinds
 

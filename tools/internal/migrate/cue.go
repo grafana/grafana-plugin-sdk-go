@@ -155,7 +155,12 @@ func cueConfigChange(data []byte, parents []string, label string, field *ast.Fie
 	inConfig := len(parents) == 2 && parents[0] == "config" && parents[1] == "definitions"
 	switch {
 	case label == "manifestSelectors" && slices.Equal(parents, []string{"config"}):
-		return cueChange{line: line, name: "Plugin roots", note: "Remove `config.manifestSelectors`. Generate each plugin from a separate CUE package with one `plugin` root.", guide: "#kinds-and-code-generation"}, true
+		c := cueChange{line: line, name: "Plugin roots", note: "Remove `config.manifestSelectors`. Generate each plugin from a separate CUE package with one `plugin` root.", guide: "#kinds-and-code-generation"}
+		// One selector names the manifest root that plugin.cue refers to: the field just goes.
+		if list, ok := field.Value.(*ast.ListLit); ok && len(list.Elts) <= 1 {
+			c.edits = []edit{removeField(data, field)}
+		}
+		return c, true
 	case label == "kinds" && slices.Equal(parents, []string{"config"}):
 		return cueChange{line: line, name: "Go package grouping",
 			note: "Remove `config.kinds`: v3 generates one Go package per API group and version. Update the Go imports of generated kinds.", guide: "#kinds-and-code-generation",
@@ -525,7 +530,7 @@ for v, version in manifest.versions {
 				}
 				let shared = "^(folderScoped|fixedNames|namingStrategy)$"
 				for key, value in k if key =~ shared {(key): value}
-				let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, strings.ToLower(k.kind) + "s"])[0]
+				let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, if k.plural != _|_ {strings.ToLower(k.plural)}, strings.ToLower(k.kind) + "s"])[0]
 				resource: resourceName
 				if k.search != _|_ {capabilities: search: k.search}
 				if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
@@ -550,7 +555,7 @@ for v, version in manifest.versions {
 				// converted object, each item of a list included. TODO(v3): declare a Risor or noop rule
 				// for each direction in hooks: conversions. generate names each direction without one.
 				versions: (v): {
-					for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|pluralMachineName|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
+					for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|plural|pluralMachineName|apiResource|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
 						(key): value
 					}
 				}
@@ -607,13 +612,13 @@ func writePluginCUE(root string, p *project) (string, int, error) {
 			fmt.Fprintf(&b, "%s: %s\n", f.name, strconv.Quote(f.value))
 		}
 	}
-	fmt.Fprintf(&b, "server: %t\n", pj.Backend == nil || *pj.Backend)
+	fmt.Fprintf(&b, "server: %t\n", pj.Backend != nil && *pj.Backend) // Grafana starts no backend without "backend": true
 	b.WriteString("apis: {\n")
 	if strings.HasSuffix(pj.ID, "-app") && group != pj.ID {
 		// The resources routes of a backend and the proxy routes, as plugin.json declares them.
 		routes, n := pluginJSONRoutes(raw)
 		b.WriteString(settingsCUE(pj.ID, routes))
-		marked += n
+		marked += n + 1 // and the settings schema
 	}
 	fmt.Fprintf(&b, "%s: {\n", strconv.Quote(group))
 	if slices.Contains(m.fields, "preferredVersion") {
@@ -651,6 +656,7 @@ func writePluginCUE(root string, p *project) (string, int, error) {
 			fmt.Fprintf(&b, "// manifest.%s is not used: v3 has no operator; admission and conversion are plugin handlers.\n", f)
 		default:
 			fmt.Fprintf(&b, "// TODO(v3): manifest.%s has no place here yet; see docs/plugin-manifest.md.\n", f)
+			marked++
 		}
 	}
 	b.WriteString("}\n")

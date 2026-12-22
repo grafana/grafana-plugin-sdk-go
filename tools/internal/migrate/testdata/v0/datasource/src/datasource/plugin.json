@@ -1,0 +1,15 @@
+{
+  "type": "datasource",
+  "name": "Example data source",
+  "id": "example-datasource",
+  "backend": true,
+  "executable": "gpx_example_datasource",
+  "info": {
+    "version": "1.0.0"
+  },
+  "routes": [
+    { "path": "summary", "method": "GET", "reqRole": "Viewer", "url": "{{ .JsonData.url }}/summary" },
+    { "path": "api/v1/special/*", "method": "GET", "reqRole": "Viewer", "url": "{{ .JsonData.url }}/special" },
+    { "path": "api/*", "reqRole": "Editor", "url": "{{ .JsonData.url }}/api" }
+  ]
+}

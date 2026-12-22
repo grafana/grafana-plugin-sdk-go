@@ -116,13 +116,19 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    with a note on their v3 handlers: the rewrite writes no app-sdk adapters.
 
    For plugin SDK v0, the wiring moves too:
-   - A plugin with a `plugin.json`, a go.mod and no CUE sources, and no `plugin.api.json` or
-     `app-sdk-manifest.json` beside `plugin.json`, gets `kinds/`: `plugin.cue` with the Settings
-     kind of an app or the DataSource kind of a data source, open schemas marked `TODO(v3)`, and
-     the routes `manifestio.SettingsFromPluginJSON` converts from `plugin.json`; `config.cue`,
-     which writes `plugin.api.json` beside `plugin.json`; and `cue.mod`. `configure` then sets
-     `Manifest` to the generated `manifestdata.PluginManifest()`. `--check` reports it in place of
-     the plugin.json manifest conversion.
+   - Each app or data source `plugin.json` without a `plugin.api.json` or `app-sdk-manifest.json`
+     beside it gets a CUE package: `plugin.cue` with the Settings kind of an app or the DataSource
+     kind of a data source, open schemas marked `TODO(v3)`, and the routes
+     `manifestio.SettingsFromPluginJSON` converts from `plugin.json`; `config.cue`, which writes
+     `plugin.api.json` beside `plugin.json`; and `cue.mod`. The plugin the Go code serves, the one
+     whose type matches its `Manage` call, gets `kinds/` when the project has no CUE sources.
+     Every other plugin, such as a data source an app includes, gets `kinds/<id>/` and generates
+     Go code into `pkg/apis/<id>/`. Without a Go module, the package sets `goEnabled: false`.
+     `configure` then sets `Manifest` to the generated `manifestdata.PluginManifest()`. `--check`
+     reports each package in place of the plugin.json manifest conversion.
+   - When the routes do not convert because Grafana would match a request differently, each route
+     is converted on its own, with a `TODO(v3)` comment naming the request. A route with no `url`
+     is left out with a comment, and `--check` reports it.
    - `app.Manage(id, factory, app.ManageOpts{})` and `datasource.Manage` become `plugin.Run(configure)`.
      The added `configure` registers the factory with `opts.ManageInstances` for the settings
      resource: `<id>`/`app` for an app, `<id>.datasource.grafana.app`/`datasources` for a data

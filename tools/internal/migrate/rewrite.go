@@ -61,6 +61,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	proj.pickPluginJSON(l.root, v0ManageType(l.pkgs))
 	res := &RewriteResult{Files: []string{}, NoGoModule: l.noGo, NoCUE: l.noCUE}
 	// The CUE goes first: the Go rewrite reads the plugin.cue it writes to find the packages
 	// v3 generates.
@@ -71,15 +72,13 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	res.Uses += n
 	res.Marked += marked
 	res.Files = append(res.Files, cueFiles...)
-	kindsFiles, kindsMarked, err := writeV0Kinds(l.root, proj)
+	kindsFiles, kindsPackages, kindsMarked, err := writeV0Kinds(l.root, proj)
 	if err != nil {
 		return nil, err
 	}
-	if len(kindsFiles) > 0 {
-		res.Uses++
-		res.Marked += kindsMarked
-		res.Files = append(res.Files, kindsFiles...)
-	}
+	res.Uses += kindsPackages
+	res.Marked += kindsMarked
+	res.Files = append(res.Files, kindsFiles...)
 	groups := loadGroupPackages(l.root, proj, mainModule(l.pkgs))
 	errs := make(map[string]bool)
 	done := make(map[string]bool)
@@ -91,6 +90,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 		registry = registryVars(l.pkgs, proj.goGenPath, foreign)
 	}
 	sh := newShared(l.pkgs, foreign)
+	sh.pluginID = proj.pluginID(l.root)
 	// main packages go last: rewriting a provider elsewhere lets main call v3's plugin.Run.
 	pkgs := slices.Clone(l.pkgs)
 	slices.SortStableFunc(pkgs, func(a, b *packages.Package) int {
@@ -220,6 +220,8 @@ type shared struct {
 	// helpers are the constructors written for foreign kinds, by the app's package path and the
 	// kind, separated by a NUL.
 	helpers map[string]*foreignHelper
+	// pluginID is the ID in the plugin.json of the plugin that the Go code serves, if any.
+	pluginID string
 }
 
 // funcSource is a function's declaration and the type information of its package.

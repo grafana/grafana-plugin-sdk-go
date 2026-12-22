@@ -1,4 +1,4 @@
-Rewrote 64 uses and marked 38 in 12 files.
+Rewrote 65 uses and marked 39 in 12 files.
 Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
@@ -78,6 +78,9 @@ widgetv1: {
 // gizmov1 declares no admission, but the Go code validates it.
 gizmov1: {
 	kind: "Gizmo"
+	// Older app-sdk kinds name the plural plural, and mark a resource kind with apiResource.
+	plural:      "Gizmoes"
+	apiResource: {}
 	schema: spec: size: int
 }
 -- kinds/plugin.cue --
@@ -154,7 +157,7 @@ plugin: {
 							}
 							let shared = "^(folderScoped|fixedNames|namingStrategy)$"
 							for key, value in k if key =~ shared {(key): value}
-							let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, strings.ToLower(k.kind) + "s"])[0]
+							let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, if k.plural != _|_ {strings.ToLower(k.plural)}, strings.ToLower(k.kind) + "s"])[0]
 							resource: resourceName
 							if k.search != _|_ {capabilities: search: k.search}
 							if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
@@ -177,7 +180,7 @@ plugin: {
 							// converted object, each item of a list included. TODO(v3): declare a Risor or noop rule
 							// for each direction in hooks: conversions. generate names each direction without one.
 							versions: (v): {
-								for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|pluralMachineName|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
+								for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|plural|pluralMachineName|apiResource|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
 									(key): value
 								}
 							}

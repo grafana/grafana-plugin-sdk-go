@@ -1,2 +1,83 @@
-Rewrote 0 uses and marked 0 in 0 files.
+Rewrote 2 uses and marked 3 in 6 files.
 No Go module.
+-- kinds/config.cue --
+package kinds
+
+// Generation settings. Paths are relative to the module root: generate with
+// go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> generate --source kinds
+config: {
+	// The project has no Go module. Generate Go types once it has one.
+	codegen: goEnabled:              false
+	definitions: pluginManifestPath: "src/plugin.api.json"
+}
+-- kinds/cue.mod/module.cue --
+module: "grafana.app/plugins/example-frontend-app/kinds"
+language: version: "v0.11.0"
+-- kinds/example-frontend-datasource/config.cue --
+package kinds
+
+// Generation settings. Paths are relative to the module root: generate with
+// go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> generate --source kinds/example-frontend-datasource
+config: {
+	// The project has no Go module. Generate Go types once it has one.
+	codegen: goEnabled:              false
+	definitions: pluginManifestPath: "src/example-datasource/plugin.api.json"
+}
+-- kinds/example-frontend-datasource/cue.mod/module.cue --
+module: "grafana.app/plugins/example-frontend-datasource/kinds/example-frontend-datasource"
+language: version: "v0.11.0"
+-- kinds/example-frontend-datasource/plugin.cue --
+package kinds
+
+// plugin is the root that the v3 CLI generates from: the plugin's properties, and its
+// settings as a kind. Written by migrate from plugin.json.
+plugin: {
+	id:      "example-frontend-datasource"
+	title:   "Example data source"
+	version: "1.0.0"
+	server:  false
+	apis: {
+		"example-frontend-datasource.datasource.grafana.app": {
+			versions: v0alpha1: {}
+			kinds: DataSource: versions: v0alpha1: {
+				// TODO(v3): describe the data source's settings (plugin.json jsonData) in spec.jsonData.
+				schema: spec: jsonData: {...}
+				secure: [{key: "*"}]
+				query: {}
+				health: {}
+				routes: {
+					// TODO(v3): plugin.json declares the route /summary with no url: Grafana forwards it nowhere, and checks its role and action for no other call. Declare the route it stands for here, or remove it from plugin.json.
+				}
+			}
+		}
+	}
+}
+-- kinds/plugin.cue --
+package kinds
+
+// plugin is the root that the v3 CLI generates from: the plugin's properties, and its
+// settings as a kind. Written by migrate from plugin.json.
+plugin: {
+	id:      "example-frontend-app"
+	title:   "Example frontend app"
+	version: "1.0.0"
+	server:  false
+	apis: {
+		"example-frontend-app": {
+			versions: v0alpha1: {}
+			kinds: Settings: {
+				// Settings are the app's settings in Grafana, one object named instance per namespace.
+				resource:     "app"
+				folderScoped: false
+				fixedNames: ["instance"]
+				capabilities: search: {endpoint: false, trash: false}
+				versions: v0alpha1: {
+					health: endpoint: true
+					secure: [{key: "*"}]
+					// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
+					schema: spec: {...}
+				}
+			}
+		}
+	}
+}

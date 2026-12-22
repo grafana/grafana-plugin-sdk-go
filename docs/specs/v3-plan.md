@@ -72,8 +72,20 @@ chunks. Grafana does not call `v3-data` yet.
   `types.AuthInfoFrom(ctx)` has neither.
 - [ ] A replacement for `GrafanaCfg.PluginAppClientSecret`, for apps that send it to their own
   services rather than calling Grafana with `grafanaclient`.
-- [ ] Proxy routes in `plugin.json` that `manifestio.FromPluginJSON` converts: routes ending in `/*`,
+- [x] Proxy routes in `plugin.json` that `manifestio.FromPluginJSON` converts: routes ending in `/*`,
   URLs templated over `jsonData`, and one path declared twice with different roles for read and write.
+- [ ] Grafana runs the templates in `x-grafana-proxy` URLs and headers as it does for `plugin.json`
+  routes, including `if`/`else` and variables.
+- [ ] `plugin.json` routes where Grafana matches a request to another route than the ServeMux
+  patterns: a wildcard such as `a/b/*` declared before `a/*`, which takes `a/b`. The conversion
+  rejects them; `migrate` converts each route on its own and marks the request.
+- [ ] A CUE route that declares `"*"` and a narrower GET route below it: `"*"` declares HEAD, which
+  ServeMux finds as specific as the GET's. `migrate` writes the methods one by one and marks
+  OPTIONS.
+- [ ] A route's `reqAction` has no CUE declaration: it stays in `x-grafana-proxy`. CUE `authz`
+  takes a resource and verb.
+- [ ] Codegen limits `<kind>.<group>` to 65 characters, so a data source ID can have at most 31:
+  `datasource.<id>.datasource.grafana.app`. Longer IDs are common.
 - [ ] `manifestio.FromPluginJSON` converts a data source's `plugin.json`, including a data source that
   an app includes. It converts only app plugins today.
 - [x] `migrate` writes the Settings or DataSource kind and `plugin.cue` from `plugin.json`.

@@ -19,7 +19,7 @@ func main() {
 		log.DefaultLogger.Debug("new instance", "uid", settings.UID)
 		return plugin.NewDatasource(ctx, settings)
 	}
-	if err := datasource.Manage("example-datasource", factory, datasource.ManageOpts{}); err != nil {
+	if err := datasource.Manage("example-legacy-datasource", factory, datasource.ManageOpts{}); err != nil {
 		log.DefaultLogger.Error(err.Error())
 		os.Exit(1)
 	}
