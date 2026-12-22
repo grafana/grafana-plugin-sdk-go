@@ -217,6 +217,7 @@ func TestBuildSchemaless(t *testing.T) {
 	widget := doc.Components.Schemas[name]
 	require.NotNil(t, widget)
 	require.Contains(t, widget.Properties, "metadata")
+	require.Contains(t, widget.Required, "spec")
 	spec := widget.Properties["spec"]
 	require.Equal(t, []string{"object"}, []string(spec.Type))
 	require.True(t, spec.AdditionalProperties.Allows)

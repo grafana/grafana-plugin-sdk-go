@@ -38,6 +38,8 @@ func TestDefaultSchema(t *testing.T) {
 			"Foo":  map[string]any{"properties": map[string]any{"spec": map[string]any{"$ref": "#/components/schemas/spec"}}, "required": []string{"spec"}},
 			"spec": open,
 		}, true},
+		{"spec not required", map[string]any{"Foo": map[string]any{"type": "object", "properties": map[string]any{"spec": open}}}, true},
+		{"other required", map[string]any{"Foo": map[string]any{"required": []string{"spec", "status"}, "properties": map[string]any{"spec": open}}}, false},
 		{"preserved", map[string]any{"Foo": map[string]any{"properties": map[string]any{
 			"spec": map[string]any{"type": "object", "x-kubernetes-preserve-unknown-fields": true},
 		}}}, true},

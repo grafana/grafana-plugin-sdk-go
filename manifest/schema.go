@@ -49,11 +49,13 @@ func (s RawSchema) validate(kind string) error {
 // AsOpenAPI3SchemasMap returns the underlying components.schemas map.
 func (s RawSchema) AsOpenAPI3SchemasMap() map[string]any { return s }
 
-// DefaultSchema returns the schema of a kind version that declares none: an object with a spec
-// that holds any JSON object. As for every kind, the API server adds apiVersion, kind and metadata.
+// DefaultSchema returns the schema of a kind version that declares none: an object with a required
+// spec that holds any JSON object. As for every kind, the API server adds apiVersion, kind and
+// metadata.
 func DefaultSchema(kind string) *RawSchema {
 	return &RawSchema{kind: map[string]any{
-		"type": "object",
+		"type":     "object",
+		"required": []string{"spec"},
 		"properties": map[string]any{
 			"spec": map[string]any{"type": "object", "additionalProperties": true},
 		},
@@ -62,7 +64,8 @@ func DefaultSchema(kind string) *RawSchema {
 
 // IsDefault reports whether s describes the objects that DefaultSchema(kind) does: an object
 // whose only property is a spec that holds any JSON object. The spec may be a reference to
-// another schema in s, and the object may require it. A nil or empty s is the default.
+// another schema in s. A schema that does not list spec as required is the default too, which
+// requires it. A nil or empty s is the default.
 func (s *RawSchema) IsDefault(kind string) bool {
 	if s == nil || len(*s) == 0 {
 		return true

@@ -34,8 +34,8 @@
 
 Import `github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio` and use `manifestio.Read` or `manifestio.Load` to validate a document.
 Both reject unknown manifest fields, including when partial route loading is enabled.
-A kind version without `schemas`, as `Widget` above, is an object whose `spec` holds any JSON
-object, with the standard `apiVersion`, `kind` and `metadata` (`manifest.DefaultSchema`). Its
+A kind version without `schemas`, as `Widget` above, is an object with a required `spec` that
+holds any JSON object, with the standard `apiVersion`, `kind` and `metadata` (`manifest.DefaultSchema`). Its
 declared `schemas` must contain an entry named after the kind: an object with a `spec` property.
 `manifestio.Read` rejects a kind schema of another shape.
 
