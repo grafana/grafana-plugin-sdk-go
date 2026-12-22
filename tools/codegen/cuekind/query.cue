@@ -13,7 +13,9 @@ package cuekind
 	maxDataPoints?: int64
 	// Suggested interval between points in milliseconds.
 	intervalMs?: number
-	hide?:       bool
+	// When true, Grafana hides this query's results from the panel.
+	// The query may still run as input to an expression.
+	hide?: bool
 	// If supplied, the UID must match the data source in the path.
 	datasource?: {
 		uid?:        string

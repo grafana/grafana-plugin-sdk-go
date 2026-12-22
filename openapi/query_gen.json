@@ -21,6 +21,7 @@
 				"type": "number"
 			},
 			"hide": {
+				"description": "When true, Grafana hides this query's results from the panel.\nThe query may still run as input to an expression.",
 				"type": "boolean"
 			},
 			"datasource": {
