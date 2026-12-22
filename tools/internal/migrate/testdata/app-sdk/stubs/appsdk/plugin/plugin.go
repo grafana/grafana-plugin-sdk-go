@@ -15,8 +15,9 @@ func Run(...any) error { return nil }
 // WithPluginID sets the plugin ID.
 func WithPluginID(string) Option { return func() {} }
 
-// BuildClientGenerator returns a client generator for a kubeconfig.
-func BuildClientGenerator(string) resource.ClientGenerator { return nil }
+// BuildClientGenerator returns a client generator for a kubeconfig: the stub takes a string or
+// client-go's rest.Config.
+func BuildClientGenerator(any) resource.ClientGenerator { return nil }
 
 // WithClientGenerator sets the client generator.
 func WithClientGenerator(resource.ClientGenerator) Option { return func() {} }

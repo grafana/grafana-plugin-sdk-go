@@ -1,6 +1,8 @@
 // Package resource is a stub of grafana-app-sdk's resource package.
 package resource
 
+import "io"
+
 // StaticMetadata is the stub of app-sdk's static metadata.
 type StaticMetadata struct{ Namespace, Name string }
 
@@ -33,7 +35,28 @@ type Schema interface {
 }
 
 // Kind is an app-sdk kind.
-type Kind struct{ Schema }
+type Kind struct {
+	Schema
+	Codecs map[KindEncoding]Codec
+}
+
+// Codec reads and writes objects.
+type Codec interface {
+	Read(in io.Reader, into Object) error
+	Write(out io.Writer, obj Object) error
+}
+
+// JSONCodec is the JSON codec.
+type JSONCodec struct{}
+
+// Read reads an object.
+func (*JSONCodec) Read(io.Reader, Object) error { return nil }
+
+// Write writes an object.
+func (*JSONCodec) Write(io.Writer, Object) error { return nil }
+
+// NewJSONCodec returns the JSON codec.
+func NewJSONCodec() *JSONCodec { return &JSONCodec{} }
 
 // Read reads an object.
 func (Kind) Read(encoding KindEncoding) (Object, error) { return nil, nil }
@@ -58,6 +81,9 @@ const (
 
 // SimpleSchema is a schema.
 type SimpleSchema struct{}
+
+// Plural returns the plural.
+func (*SimpleSchema) Plural() string { return "" }
 
 // SimpleSchemaOption sets a schema option.
 type SimpleSchemaOption func(*SimpleSchema)
@@ -92,6 +118,18 @@ func NewSimpleSchema(group, version string, zeroVal Object, zeroList ListObject,
 
 // WithKind sets the kind.
 func WithKind(kind string) func(*SimpleSchema) { return nil }
+
+// WithPlural sets the plural.
+func WithPlural(plural string) func(*SimpleSchema) { return nil }
+
+// WithResource sets the resource.
+func WithResource(resource string) func(*SimpleSchema) { return nil }
+
+// SelectableField is a field selector.
+type SelectableField struct{ FieldSelector string }
+
+// WithSelectableFields sets the selectable fields.
+func WithSelectableFields(fields []SelectableField) func(*SimpleSchema) { return nil }
 
 // AdmissionAction is an admission action.
 type AdmissionAction string
