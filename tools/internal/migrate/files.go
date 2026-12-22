@@ -85,6 +85,7 @@ type project struct {
 	mage       []string // Go files with the mage build tag, which packages.Load leaves out
 	restful    *Pos     // the go.mod requirement of go-restful, if any
 	openAPI    []Pos    // the CUE fields that import a saved OpenAPI document
+	subs       subresourceUses
 }
 
 var (
@@ -132,6 +133,7 @@ func scanProject(root string, guide string) (*project, error) {
 			if isMageFile(file) {
 				p.mage = append(p.mage, file)
 			}
+			p.scanSubresources(file, rel)
 		case strings.HasSuffix(d.Name(), ".cue") && !strings.HasPrefix(rel, "cue.mod/") && !strings.Contains(rel, "/cue.mod/"):
 			return p.scanCUE(file, rel, add)
 		case isPluginJSON(rel):
@@ -158,6 +160,8 @@ func scanProject(root string, guide string) (*project, error) {
 			p.findings = append(p.findings, fs...)
 			p.restful = restful
 			return err
+		case strings.HasSuffix(d.Name(), ".json"):
+			p.scanSubresources(file, rel)
 		}
 		return nil
 	})
@@ -173,6 +177,7 @@ func scanProject(root string, guide string) (*project, error) {
 		p.goGenPath = appSDKGoGenPath
 	}
 	p.findings = append(p.findings, restfulRoutes(p, guide)...)
+	p.findings = append(p.findings, p.subs.findings(guide, len(p.cue) > 0)...)
 	if p.config != nil {
 		for _, mm := range admissionMismatches(root, path.Dir(p.config.File)) {
 			var uses []Pos
@@ -198,6 +203,7 @@ func scanProject(root string, guide string) (*project, error) {
 func (p *project) scanCUE(file, rel string, add func(file string, line int, name, note, anchor string)) error {
 	p.cue = append(p.cue, rel)
 	if data, err := os.ReadFile(file); err == nil { // #nosec G304 G122 -- a CUE file of the checked project
+		p.subs.scanCUE(rel, data)
 		changes, _ := cueChanges(rel, data)
 		for _, c := range changes {
 			add(rel, c.line, c.name, c.guidance(), c.section())
@@ -217,6 +223,13 @@ func (p *project) scanCUE(file, rel string, add func(file string, line int, name
 			p.openAPI = append(p.openAPI, Pos{File: rel, Line: n})
 		}
 	})
+}
+
+// scanSubresources records the declared route subresource extension in a Go or JSON file.
+func (p *project) scanSubresources(file, rel string) {
+	if data, err := os.ReadFile(file); err == nil { // #nosec G304 G122 -- a file of the checked project
+		p.subs.scanFile(rel, data)
+	}
 }
 
 // restfulRoutes suggests generating the routes of go-restful services with goRestful, in place

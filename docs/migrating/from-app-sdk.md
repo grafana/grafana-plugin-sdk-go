@@ -200,7 +200,9 @@ that work is ported.
 ## Routes and admission
 
 Remove `authz.subresource` and any corresponding Go route metadata. Declared checks use
-only the resource and verb. Update role grants that targeted a subresource.
+only the resource and verb. Update role grants that targeted a subresource. `migrate --check`
+lists each `authz.subresource`, the role grants that name one, and the
+`x-grafana-declared-authz-subresource` extension in hand-written Go and JSON.
 
 For CUE routes, enable [generated Go handlers](../plugin-manifest.md#generate-go-route-servers)
 with `config.codegen.goServerEnabled: true`. Implement the generated interfaces and
