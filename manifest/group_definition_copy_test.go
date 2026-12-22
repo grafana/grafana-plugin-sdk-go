@@ -39,7 +39,7 @@ func TestManifestDataDeepCopy(t *testing.T) {
 func TestConcurrentKindReads(t *testing.T) {
 	group := GroupDefinition{
 		Kinds: map[string]KindDefinition{
-			"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets", FixedNames: []string{"current"}},
+			"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "widgets", FixedNames: []string{"current"}},
 		},
 		Versions: []VersionDefinition{{Name: "v1"}},
 	}

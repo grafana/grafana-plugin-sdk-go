@@ -108,9 +108,6 @@ func (m *GroupDefinition) Validate() error {
 				errs = multierror.Append(errs, fmt.Errorf("kind %s in version %s requires health.endpoint to be true", name, version.Name))
 			}
 
-			if kind.Plural == "" {
-				errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has no plural", name, version.Name))
-			}
 			if kind.Resource == "" {
 				errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has no resource", name, version.Name))
 			}

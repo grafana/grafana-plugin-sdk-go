@@ -16,7 +16,7 @@ func testSettingsKind() VersionedKindDefinition {
 
 // testSettingsAPI returns the group named group with the Settings kind.
 func testSettingsAPI(group string) GroupDefinition {
-	return GroupDefinition{Kinds: map[string]KindDefinition{"Settings": {Versions: map[string]VersionedKindDefinition{"v0alpha1": testSettingsKind()}, Plural: "Settings", Resource: "app"}}, Group: group, Versions: []VersionDefinition{{
+	return GroupDefinition{Kinds: map[string]KindDefinition{"Settings": {Versions: map[string]VersionedKindDefinition{"v0alpha1": testSettingsKind()}, Resource: "app"}}, Group: group, Versions: []VersionDefinition{{
 		Name: "v0alpha1", Served: true,
 	}}}
 }
@@ -52,7 +52,7 @@ func TestAppPluginRequiresSettings(t *testing.T) {
 		}, ""},
 		{"no APIs", func() PluginManifest { return PluginManifest{ID: id} }, missing},
 		{"own group without settings", func() PluginManifest {
-			return PluginManifest{ID: id, APIs: []GroupDefinition{{Group: id, Kinds: map[string]KindDefinition{"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}}, Versions: []VersionDefinition{{Name: "v1", Served: true}}}}}
+			return PluginManifest{ID: id, APIs: []GroupDefinition{{Group: id, Kinds: map[string]KindDefinition{"Widget": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "widgets"}}, Versions: []VersionDefinition{{Name: "v1", Served: true}}}}}
 		}, missing},
 		{"settings in another group", func() PluginManifest {
 			return PluginManifest{ID: id, APIs: []GroupDefinition{testSettingsAPI("example.ext.grafana.app")}}

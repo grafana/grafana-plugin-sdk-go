@@ -77,9 +77,6 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.GroupDefinition, error) {
 	for _, version := range manifest.Versions {
 		for _, kind := range version.Kinds {
 			if kind.Kind == "DataSource" {
-				if kind.PluralName != "DataSources" {
-					return nil, fmt.Errorf("DataSource pluralName must be %q, got %q", "DataSources", kind.PluralName)
-				}
 				if kind.Resource != "datasources" {
 					return nil, fmt.Errorf("DataSource resource must be %q, got %q", "datasources", kind.Resource)
 				}

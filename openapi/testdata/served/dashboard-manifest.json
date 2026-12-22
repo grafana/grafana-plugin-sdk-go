@@ -16,7 +16,6 @@
         "preferredVersion": "v1",
         "kinds": {
           "Dashboard": {
-            "plural": "Contracts",
             "resource": "dashboards",
             "versions": {
               "v1": {

@@ -21,7 +21,7 @@ func TestWriteManifestPreservesOperationExtensionNumbers(t *testing.T) {
 		version := sdkmanifest.VersionDefinition{Name: "v0alpha1", Served: true}
 		defs := settingsAPI("sample-app").Kinds
 		if kindRoute {
-			defs["Widget"] = sdkmanifest.KindDefinition{Plural: "Widgets", Resource: "widgets", Versions: map[string]sdkmanifest.VersionedKindDefinition{version.Name: {Routes: paths}}}
+			defs["Widget"] = sdkmanifest.KindDefinition{Resource: "widgets", Versions: map[string]sdkmanifest.VersionedKindDefinition{version.Name: {Routes: paths}}}
 		} else {
 			version.OpenAPI.Paths = paths
 		}

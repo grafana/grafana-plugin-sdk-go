@@ -28,7 +28,7 @@ func healthKind(t *testing.T, kind, resource, scope string) (sdkmanifest.KindDef
 		cluster = &sdkmanifest.ClusterScopedKind{}
 	}
 	return sdkmanifest.KindDefinition{
-		Plural: kind + "s", Resource: resource, ClusterScoped: cluster,
+		Resource: resource, ClusterScoped: cluster,
 	}, sdkmanifest.VersionedKindDefinition{Schema: s, Health: &sdkmanifest.Health{Details: details}}
 }
 

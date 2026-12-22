@@ -67,7 +67,6 @@ var appManifestData = sdkmanifest.GroupDefinition{
 	Kinds: map[string]sdkmanifest.KindDefinition{
 		"TestKind": {
 			Resource: "testkinds",
-			Plural:   "TestKinds",
 
 			Capabilities: sdkmanifest.KindCapabilities{
 				Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 1},
@@ -209,7 +208,6 @@ var appManifestData = sdkmanifest.GroupDefinition{
 		},
 		"TestKind2": {
 			Resource: "testkind2s",
-			Plural:   "TestKind2s",
 
 			FixedNames: []string{
 				"current",

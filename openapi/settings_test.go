@@ -16,7 +16,7 @@ import (
 func settingsManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
 	var object v1alpha1.PluginManifestGroupDefinition
-	require.NoError(t, json.Unmarshal([]byte(`{"group":"example-app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"schemas":{"Settings":{"type":"object","properties":{"spec":{"properties":{"url":{"format":"uri","type":"string"},"retries":{"type":"integer"}},"type":"object","required":["url"]}}}},"health":{"endpoint":true}}}}}}`), &object))
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example-app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Settings":{"resource":"app","versions":{"v1":{"schemas":{"Settings":{"type":"object","properties":{"spec":{"properties":{"url":{"format":"uri","type":"string"},"retries":{"type":"integer"}},"type":"object","required":["url"]}}}},"health":{"endpoint":true}}}}}}`), &object))
 	m, err := object.ToGroupDefinition()
 	require.NoError(t, err)
 	return m

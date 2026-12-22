@@ -19,7 +19,6 @@ plugin: {
 			versions: {v1: {}, v1alpha1: {}}
 			kinds: {
 				Settings: {
-					pluralName: "Settings"
 					resource:   "app"
 					versions: v1: settingsv1
 				}
@@ -53,7 +52,6 @@ plugin: {
 		"testapp-app.datasource.grafana.app": {
 			versions: v0alpha1: {}
 			kinds: DataSource: {
-				pluralName: "DataSources"
 				resource:   "datasources"
 				versions: v0alpha1: datasourcev1
 			}

@@ -22,7 +22,6 @@
         "kinds": {
           "Widget": {
             "resource": "widgets",
-            "plural": "Widgets",
             "versions": {"v1": {}}
           }
         }
@@ -132,7 +131,6 @@ The top-level `kind` identifies the response type. The declared kind name goes i
     "group": "example.ext.grafana.app",
     "kind": "Widget",
     "resource": "widgets",
-    "plural": "Widgets",
     "versions": {"v1": {}}
   }
 }
@@ -375,7 +373,6 @@ plugin: {
         "example.ext.grafana.app": {
             versions: v1: {}
             kinds: Widget: {
-                pluralName: "Widgets"
                 resource: "widgets"
                 versions: v1: schema: spec: title: string
             }
@@ -415,11 +412,16 @@ See [Widget in the test app](../testapp/kinds/plugin.cue).
 
 Each API group requires a `versions` map. Put shared properties in the
 group's optional `kinds` map, keyed by the kind name. These include
-`pluralName`, `resource`, `clusterScoped`, `folderScoped`,
+`resource`, `clusterScoped`, `folderScoped`,
 `fixedNames`, `namingStrategy`, `capabilities` and `hooks`. Each kind's `versions` map holds its
 schema and field mappings for each version it supports. The key must name a
 concrete version in the group. Group versions carry routes and serving
 settings, including rewrites. A group can also serve routes without kinds.
+
+The required `resource` field sets the URL path segment. CUE defaults it to the
+lowercase kind name followed by `s`. Override it for irregular names, such as
+`resource: "people"` for `Person`. Use `capabilities.ui.label` and
+`capabilities.ui.labelPlural` for display text.
 
 In Go, use `group.Kinds["Widget"].Versions["v1"]` for the schema and
 `group.Kinds["Widget"].Hooks` for the rules.
@@ -834,8 +836,7 @@ Both are optional. Legacy derivation maps `plugin.json` `name` to `title` and
 `info.description` to `description`; compatibility checks compare these fields when
 they are present in `plugin.json`.
 
-A CUE kind named `DataSource` must use `pluralName: "DataSources"`,
-`resource: "datasources"` and the default namespaced scope. These are the defaults
+A CUE kind named `DataSource` must use `resource: "datasources"` and the default namespaced scope. These are the defaults
 when omitted. Generation rejects conflicting values before producing JSON.
 
 `DataSource` must explicitly declare both `health` and `query`.

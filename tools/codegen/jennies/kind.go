@@ -38,7 +38,7 @@ func (s *KindGenerator) Generate(appManifest *codegen.GroupDefinition) (codejen.
 			Group:            appManifest.FullGroup,
 			Version:          version.Name,
 			Kind:             kind.Kind,
-			Resource:         kindResource(kind),
+			Resource:         kind.Resource,
 			ClusterScoped:    kind.ClusterScoped != nil,
 			SelectableFields: sf,
 			FuncPrefix:       prefix,

@@ -48,18 +48,17 @@ func TestGroupDefinition_Validate(t *testing.T) {
 		},
 		expectedErr: multierror.Append(nil, errors.New(`unknown preferred version: "V1"`)),
 	}, {
-		name: "missing plural and resource",
+		name: "missing resource",
 		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}}},
 			Versions: []VersionDefinition{{
 				Name: "v1",
 			}},
 		},
 		expectedErr: multierror.Append(nil,
-			errors.New("kind 'Foo' in version 'v1' has no plural"),
 			errors.New("kind 'Foo' in version 'v1' has no resource")),
 	}, {
 		name: "invalid resource name",
-		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Foos", Resource: "Foos"}},
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "Foos"}},
 			Versions: []VersionDefinition{{
 				Name: "v1",
 			}},
@@ -68,7 +67,7 @@ func TestGroupDefinition_Validate(t *testing.T) {
 			errors.New("kind 'Foo' in version 'v1' has an invalid resource 'Foos': a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')")),
 	}, {
 		name: "conflicting routes and kinds",
-		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "foos", Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}, "Foobar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "foobars", Resource: "foobars", ClusterScoped: &ClusterScopedKind{}}},
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "bars", ClusterScoped: &ClusterScopedKind{}}, "Foobar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "foobars", ClusterScoped: &ClusterScopedKind{}}},
 			Versions: []VersionDefinition{{
 				Name: "v1",
 				OpenAPI: VersionOpenAPI{
@@ -86,9 +85,9 @@ func TestGroupDefinition_Validate(t *testing.T) {
 		name: "search and trash routes remain reserved after opt-out",
 		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Capabilities: KindCapabilities{Search: &Search{
 			Endpoint: new(false),
-		}}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "foos", Resource: "foos"}, "Bar": {Capabilities: KindCapabilities{Search: &Search{
+		}}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "foos"}, "Bar": {Capabilities: KindCapabilities{Search: &Search{
 			Trash: new(false),
-		}}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
+		}}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
 			Versions: []VersionDefinition{{
 				Name: "v1",
 				OpenAPI: VersionOpenAPI{
@@ -109,7 +108,7 @@ func TestGroupDefinition_Validate(t *testing.T) {
 			"/render": {Get: &spec3.Operation{Extensions: spec.Extensions{
 				OpenAPIExtensionAuthzResource: "foos/render",
 			}}},
-		}}}, Plural: "Foos", Resource: "foos"}},
+		}}}, Resource: "foos"}},
 			Versions: []VersionDefinition{{Name: "v1"}},
 		},
 		expectedErr: multierror.Append(nil,
@@ -122,7 +121,7 @@ func TestGroupDefinition_Validate(t *testing.T) {
 			"/status/foo":   {},
 			"/SCALE":        {},
 			"/statusreport": {},
-		}}}, Plural: "Foos", Resource: "foos"}},
+		}}}, Resource: "foos"}},
 			Versions: []VersionDefinition{{
 				Name: "v1",
 			}},
@@ -134,7 +133,7 @@ func TestGroupDefinition_Validate(t *testing.T) {
 			errors.New(`kind "Foo" version "v1": custom route "status/bar" conflicts with the built-in "status" subresource`)),
 	}, {
 		name: "status and scale version routes are reserved",
-		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "foos", Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
+		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
 			Versions: []VersionDefinition{{
 				Name: "v1",
 				OpenAPI: VersionOpenAPI{
@@ -167,7 +166,7 @@ func TestGroupDefinition_ValidateHybridRoutes(t *testing.T) {
 		{name: "enabled", search: &Search{Hybrid: new(true)}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			manifest := GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Capabilities: KindCapabilities{Search: tt.search}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Foos", Resource: "foos"}, "Bar": {Capabilities: KindCapabilities{Search: tt.search}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
+			manifest := GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Capabilities: KindCapabilities{Search: tt.search}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "foos"}, "Bar": {Capabilities: KindCapabilities{Search: tt.search}, Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
 				Versions: []VersionDefinition{{
 					Name: "v1",
 					OpenAPI: VersionOpenAPI{
@@ -283,7 +282,7 @@ func TestGroupDefinition_ValidateEmbed(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			manifest := GroupDefinition{Kinds: map[string]KindDefinition{}}
 			name := "Foo"
-			def := KindDefinition{Plural: "Foos", Resource: "foos", Capabilities: KindCapabilities{Embed: tt.embed}}
+			def := KindDefinition{Resource: "foos", Capabilities: KindCapabilities{Embed: tt.embed}}
 			def.Versions = map[string]VersionedKindDefinition{}
 			manifest.Kinds[name] = def
 			for i, kind := range tt.kindVersions {
@@ -340,7 +339,7 @@ func TestSettingsRequireHealth(t *testing.T) {
 	} {
 		for _, health := range []*Health{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
 			t.Run(fmt.Sprintf("%s/%v", kind.name, health), func(t *testing.T) {
-				m := GroupDefinition{Kinds: map[string]KindDefinition{kind.name: {Versions: map[string]VersionedKindDefinition{"v1": {Health: health}}, Resource: kind.resource, Plural: kind.resource}}, Group: "test.grafana.app", Versions: []VersionDefinition{{Name: "v1", Served: true}}}
+				m := GroupDefinition{Kinds: map[string]KindDefinition{kind.name: {Versions: map[string]VersionedKindDefinition{"v1": {Health: health}}, Resource: kind.resource}}, Group: "test.grafana.app", Versions: []VersionDefinition{{Name: "v1", Served: true}}}
 				err := m.Validate()
 				if kind.required && health == nil {
 					require.ErrorContains(t, err, "requires health")
@@ -358,14 +357,14 @@ func TestSettingsRequireHealth(t *testing.T) {
 
 func TestDuplicateKindResource(t *testing.T) {
 	g := GroupDefinition{Group: "example.test", Kinds: map[string]KindDefinition{
-		"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Things", Resource: "things"}, "Other": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Others", Resource: "things"},
+		"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "things"}, "Other": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "things"},
 	}, Versions: []VersionDefinition{{Name: "v1", Served: true}}}
 	require.ErrorContains(t, g.Validate(), "duplicate resource")
 }
 
 func TestResolvedPaths(t *testing.T) {
 	for _, cluster := range []bool{false, true} {
-		kind := KindDefinition{Resource: "widgets", Plural: "Widgets", Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{"/describe": {Get: &spec3.Operation{OperationId: "describe"}}}}}}
+		kind := KindDefinition{Resource: "widgets", Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{"/describe": {Get: &spec3.Operation{OperationId: "describe"}}}}}}
 		path := "/namespaces/{namespace}/widgets/{name}/describe"
 		if cluster {
 			kind.ClusterScoped = &ClusterScopedKind{}
@@ -392,7 +391,7 @@ func TestGroupDefinition_ValidatePrinterColumns(t *testing.T) {
 		return GroupDefinition{
 			Versions: []VersionDefinition{{Name: "v1", Served: true}},
 			Kinds: map[string]KindDefinition{"Widget": {
-				Plural: "Widgets", Resource: "widgets",
+				Resource: "widgets",
 				Versions: map[string]VersionedKindDefinition{"v1": {AdditionalPrinterColumns: columns}},
 			}},
 		}

@@ -101,7 +101,7 @@ func TestParseManifestKindProperties(t *testing.T) {
 		}
 	}
 	assert.Equal(t, "TestKind", testKind.Kind)
-	assert.Equal(t, "TestKinds", testKind.PluralName)
+	assert.Equal(t, "testkinds", testKind.Resource)
 
 	// v1 TestKind declares a single string search field with several capabilities.
 	require.Len(t, testKind.SearchFields, 1)
@@ -293,11 +293,6 @@ func TestParseManifestInvalidCases(t *testing.T) {
 			name:        "printer column missing fields",
 			selector:    "invalidPrinterColumnMissingFields",
 			errContains: `additionalPrinterColumns.0.type`,
-		},
-		{
-			name:        "invalid pluralName",
-			selector:    "invalidPluralName",
-			errContains: `pluralName: 2 errors in empty disjunction`,
 		},
 		// Kind-level route validation
 		{
@@ -631,12 +626,12 @@ func TestParseManifestResource(t *testing.T) {
 	for _, tc := range []struct {
 		name, declaration string
 		wantResource      string
-		wantMachinePlural string
 		invalid           bool
 	}{
-		{name: "default", declaration: ``, wantResource: "foos", wantMachinePlural: "foos"},
-		{name: "hyphenated plural keeps the dash", declaration: `pluralName: "Foo-Bars"`, wantResource: "foo-bars", wantMachinePlural: "foo_bars"},
-		{name: "override", declaration: `resource: "custom"`, wantResource: "custom", wantMachinePlural: "foos"},
+		{name: "default", declaration: ``, wantResource: "foos"},
+		{name: "hyphenated resource", declaration: `resource: "foo-bars"`, wantResource: "foo-bars"},
+		{name: "override", declaration: `resource: "custom"`, wantResource: "custom"},
+		{name: "removed pluralName", declaration: `pluralName: "People"`, invalid: true},
 		{name: "not a DNS label", declaration: `resource: "Foo_Bars"`, invalid: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -660,7 +655,6 @@ func TestParseManifestResource(t *testing.T) {
 			kinds := manifest.Versions["v1"].Kinds
 			require.Len(t, kinds, 1)
 			assert.Equal(t, tc.wantResource, kinds[0].Resource)
-			assert.Equal(t, tc.wantMachinePlural, kinds[0].PluralMachineName)
 		})
 	}
 }

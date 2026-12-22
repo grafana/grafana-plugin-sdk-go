@@ -144,7 +144,7 @@ func TestManifestRefresh(t *testing.T) {
 func TestManifestAdmissionWildcard(t *testing.T) {
 	api := sdkmanifest.GroupDefinition{Group: "test-app"}
 	version := sdkmanifest.VersionDefinition{Name: "v1", Served: true}
-	api.Kinds = map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets",
+	api.Kinds = map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, Resource: "widgets",
 		Hooks: sdkmanifest.KindHooks{Validation: []sdkmanifest.AdmissionHook{{Default: &sdkmanifest.HookHandler{Engine: "plugin"}, Operations: []sdkmanifest.AdmissionOperation{sdkmanifest.AdmissionOperationAny}}}},
 	}}
 	api.Versions = []sdkmanifest.VersionDefinition{version}

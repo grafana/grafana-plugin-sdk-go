@@ -55,7 +55,6 @@ directly, without an extra `jsonData` wrapper:
 
 ```cue
 plugin: apis: "example-app": kinds: Settings: {
-    pluralName: "Settings"
     resource: "app"
     versions: v1: {
         health: endpoint: true

@@ -53,7 +53,6 @@ within that group and kind.
 {
   "kinds": {
     "Widget": {
-      "plural": "Widgets",
       "resource": "widgets",
       "versions": {"v1": {}, "v2": {}},
       "hooks": {

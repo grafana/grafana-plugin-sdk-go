@@ -51,7 +51,7 @@ _pluginAPI: {
 					if k.fixedNames != _|_ {fixedNames: k.fixedNames}
 					if k.namingStrategy != _|_ {namingStrategy: k.namingStrategy}
 					versions: (v): {
-						for key, value in k if key != "versions" && key != "kind" && key != "plural" && key != "fixedNames" && key != "namingStrategy" {(key): value}
+						for key, value in k if key != "versions" && key != "kind" && key != "fixedNames" && key != "namingStrategy" {(key): value}
 					}
 				}
 			}

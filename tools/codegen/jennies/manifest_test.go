@@ -43,7 +43,7 @@ func TestProcessKindVersion_Embed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, mver, err := processKindVersion(codegen.VersionedKind{
 				Kind:         "Foo",
-				PluralName:   "Foos",
+				Resource:     "foos",
 				FolderScoped: true,
 				Embed:        tc.embed,
 			}, "v1", false)
@@ -60,7 +60,7 @@ func TestProcessKindVersion_IndependentSearchAndEmbedFields(t *testing.T) {
 
 	_, mver, err := processKindVersion(codegen.VersionedKind{
 		Kind:         "Foo",
-		PluralName:   "Foos",
+		Resource:     "foos",
 		FolderScoped: true,
 		Schema:       schema,
 		SearchFields: []codegen.SearchField{
@@ -109,9 +109,9 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 					"v1": {
 						Name: "v1",
 						Kinds: []codegen.VersionedKind{{
-							Kind:       "Foo",
-							PluralName: "Foos",
-							Schema:     ctx.CompileString(`spec: { title: string }`),
+							Kind:     "Foo",
+							Resource: "foos",
+							Schema:   ctx.CompileString(`spec: { title: string }`),
 							Embed: &codegen.KindEmbed{
 								Fields: []codegen.EmbedField{{Name: "title", Path: "spec.title"}},
 							},
@@ -120,9 +120,9 @@ func TestBuildManifestData_GlobalEmbedReembedVersion(t *testing.T) {
 					"v2": {
 						Name: "v2",
 						Kinds: []codegen.VersionedKind{{
-							Kind:       "Foo",
-							PluralName: "Foos",
-							Schema:     ctx.CompileString(`spec: { displayName: string }`),
+							Kind:     "Foo",
+							Resource: "foos",
+							Schema:   ctx.CompileString(`spec: { displayName: string }`),
 							Embed: &codegen.KindEmbed{
 								Fields: []codegen.EmbedField{{Name: "title", Path: "spec.displayName"}},
 							},
@@ -223,9 +223,9 @@ func TestBuildManifestData_RejectsReservedKindRoutes(t *testing.T) {
 			"v1": {
 				Name: "v1",
 				Kinds: []codegen.VersionedKind{{
-					Kind:       "Foo",
-					PluralName: "foos",
-					Schema:     schema,
+					Kind:     "Foo",
+					Resource: "foos",
+					Schema:   schema,
 				}},
 				Routes: codegen.VersionCustomRoutes{
 					Namespaced: map[string]map[string]codegen.CustomRoute{

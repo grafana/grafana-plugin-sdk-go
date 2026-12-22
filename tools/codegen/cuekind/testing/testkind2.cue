@@ -2,7 +2,6 @@ package testing
 
 testKind2: {
 	kind: "TestKind2"
-	plural: "testkind2s"
 	codegen: ts: enabled: false
 	fixedNames: ["current"]
 	namingStrategy: {

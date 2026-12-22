@@ -267,20 +267,6 @@ invalidRoleEmptyTitle: {
 	}
 }
 
-// pluralName must match ^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z])$ if explicitly set
-invalidPluralName: {
-	group: "pluralapp"
-	versions: {
-		"v1": {
-			kinds: [{
-				kind:       "PluralKind"
-				pluralName: "lowercase-bad!"
-				schema: spec: field: string
-			}]
-		}
-	}
-}
-
 // #RoleKind.kind must be a plain kind name, not a subresource
 invalidRoleKindSubresource: {
 	group: "roleapp"

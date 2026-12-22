@@ -13,7 +13,7 @@ import (
 )
 
 func kindToSDK(name string, kind PluginManifestKindDefinition) (sdkmanifest.KindDefinition, error) {
-	d := sdkmanifest.KindDefinition{Plural: kind.Plural, Resource: kind.Resource}
+	d := sdkmanifest.KindDefinition{Resource: kind.Resource}
 	if hooks := kind.Hooks; hooks != nil {
 		if hooks.Mutation != nil {
 			d.Hooks.Mutation = new(admissionToSDK(*hooks.Mutation))
@@ -51,7 +51,7 @@ func kindToSDK(name string, kind PluginManifestKindDefinition) (sdkmanifest.Kind
 }
 
 func kindFromSDK(name string, kind sdkmanifest.KindDefinition) (PluginManifestKindDefinition, error) {
-	d := PluginManifestKindDefinition{Plural: kind.Plural, Resource: kind.Resource}
+	d := PluginManifestKindDefinition{Resource: kind.Resource}
 	hooks := kind.Hooks
 	if !hooks.IsZero() {
 		d.Hooks = &PluginManifestKindHooks{}

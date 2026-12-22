@@ -13,7 +13,7 @@ func settingsKind() sdkmanifest.VersionedKindDefinition {
 
 // settingsAPI returns the group named by the plugin ID, with the Settings kind.
 func settingsAPI(id string) sdkmanifest.GroupDefinition {
-	return sdkmanifest.GroupDefinition{Kinds: map[string]sdkmanifest.KindDefinition{"Settings": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": settingsKind()}, Plural: "Settings", Resource: "app"}}, Group: id, Versions: []sdkmanifest.VersionDefinition{{
+	return sdkmanifest.GroupDefinition{Kinds: map[string]sdkmanifest.KindDefinition{"Settings": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": settingsKind()}, Resource: "app"}}, Group: id, Versions: []sdkmanifest.VersionDefinition{{
 		Name: "v0alpha1", Served: true,
 	}}}
 }
@@ -24,4 +24,4 @@ func appManifest(id string) sdkmanifest.PluginManifest {
 }
 
 // settingsKindJSON is settingsKind in a plugin.api.json document.
-const settingsKindJSON = `"Settings":{"plural":"Settings","resource":"app","versions":{"v1":{"schemas":{},"health":{"endpoint":true}}}}`
+const settingsKindJSON = `"Settings":{"resource":"app","versions":{"v1":{"schemas":{},"health":{"endpoint":true}}}}`

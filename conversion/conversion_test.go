@@ -19,7 +19,7 @@ func group(t *testing.T, source string) manifest.GroupDefinition {
 		{Name: "v1", Served: true},
 		{Name: "v2", Served: true},
 	}}
-	g.Kinds = map[string]manifest.KindDefinition{"Thing": {Versions: map[string]manifest.VersionedKindDefinition{"v1": k, "v2": k}, Plural: "Things", Resource: "things", Hooks: manifest.KindHooks{Conversions: []manifest.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}}
+	g.Kinds = map[string]manifest.KindDefinition{"Thing": {Versions: map[string]manifest.VersionedKindDefinition{"v1": k, "v2": k}, Resource: "things", Hooks: manifest.KindHooks{Conversions: []manifest.ObjectConversion{{Source: "v1", Target: "v2", Engine: "risor", Script: source}}}}}
 	return g
 }
 
@@ -120,7 +120,7 @@ func TestInvalidConversion(t *testing.T) {
 
 func TestGroupConversions(t *testing.T) {
 	g := group(t, "object")
-	g.Kinds["Other"] = manifest.KindDefinition{Versions: map[string]manifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "Others", Resource: "others", Hooks: manifest.KindHooks{Conversions: []manifest.ObjectConversion{g.Kinds["Thing"].Hooks.Conversions[0]}}}
+	g.Kinds["Other"] = manifest.KindDefinition{Versions: map[string]manifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Resource: "others", Hooks: manifest.KindHooks{Conversions: []manifest.ObjectConversion{g.Kinds["Thing"].Hooks.Conversions[0]}}}
 	c, err := New(g, nil)
 	require.NoError(t, err)
 	require.NotNil(t, c.lookup("Thing", "v1", "v2"))

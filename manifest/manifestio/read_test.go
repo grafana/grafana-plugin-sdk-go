@@ -198,19 +198,20 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 	const source = `{"apiVersion":"app.grafana.app/v1alpha1","kind":"PluginManifest","spec":{
  "id":"test-datasource","server":true,"apis":[{
  "group":"test-datasource","versions":[{"name":"v1"}],
- "kinds":{"Widget":{"resource":"widgets","plural":"Widgets","versions":{"v1":{"schemas":{"Widget":{"properties":{"spec":{"type":"string"}}}}}}}}
+ "kinds":{"Widget":{"resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"properties":{"spec":{"type":"string"}}}}}}}}
  }]}}`
 	for _, opts := range [][]Option{nil, {WithPartialRoutes(func(RouteProblem) { t.Error("unexpected route omission") })}} {
 		_, err := Read(strings.NewReader(source), opts...)
 		require.NoError(t, err)
 		for _, tc := range []struct{ from, to, want string }{
 			{`"name":"v1"`, `"name":"v1","kinds":[]`, "kinds"},
-			{`"plural":`, `"namespaced":true,"plural":`, "namespaced"},
-			{`"plural":`, `"userReadable":true,"plural":`, "userReadable"},
-			{`"plural":`, `"scope":"Cluster","plural":`, "scope"},
-			{`"plural":`, `"clusterScoped":true,"plural":`, "clusterScoped"},
-			{`"plural":`, `"capabilities":{"selectableFields":[]},"plural":`, "selectableFields"},
-			{`"plural":`, `"hooks":{"conversions":[{"engine":"plugin","from":"v1"}]},"plural":`, "from"},
+			{`"resource":`, `"plural":"Widgets","resource":`, "plural"},
+			{`"resource":`, `"namespaced":true,"resource":`, "namespaced"},
+			{`"resource":`, `"userReadable":true,"resource":`, "userReadable"},
+			{`"resource":`, `"scope":"Cluster","resource":`, "scope"},
+			{`"resource":`, `"clusterScoped":true,"resource":`, "clusterScoped"},
+			{`"resource":`, `"capabilities":{"selectableFields":[]},"resource":`, "selectableFields"},
+			{`"resource":`, `"hooks":{"conversions":[{"engine":"plugin","from":"v1"}]},"resource":`, "from"},
 			{`"schemas":`, `"resource":"widgets","schemas":`, "resource"},
 			{`"group":`, `"appName":"old","group":`, "appName"},
 			{`"group":`, `"hooks":{},"group":`, "hooks"},
@@ -221,9 +222,9 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 			{`{"name":"v1"}`, `{"name":"v1"},null`, "invalid API version"},
 			{`"v1"`, `"next"`, "invalid API version"},
 			{`"resource":"widgets",`, "", "no resource"},
-			{`"plural":`, `"clusterScoped":{},"folderScoped":true,"plural":`, "folderScoped"},
-			{`"plural":`, `"namingStrategy":{"mode":"legacy"},"plural":`, "unknown naming strategy"},
-			{`"plural":`, `"namingStrategy":{"mode":"owner","owner":{"owners":["fake"]}},"plural":`, "unknown owner"},
+			{`"resource":`, `"clusterScoped":{},"folderScoped":true,"resource":`, "folderScoped"},
+			{`"resource":`, `"namingStrategy":{"mode":"legacy"},"resource":`, "unknown naming strategy"},
+			{`"resource":`, `"namingStrategy":{"mode":"owner","owner":{"owners":["fake"]}},"resource":`, "unknown owner"},
 			{`"Widget":{"properties"`, `"Widget":42,"Other":{"properties"`, "must be an object"},
 			{`"Widget":{"properties"`, `"Widget":{"type":"string","properties"`, "must be an object"},
 			{`"properties":{"spec":`, `"properties":{"other":`, "must have a spec property"},

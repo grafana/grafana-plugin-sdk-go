@@ -205,7 +205,6 @@
         "preferredVersion": "v1alpha1",
         "kinds": {
           "Widget": {
-            "plural": "Widgets",
             "resource": "widgets",
             "versions": {
               "v1": {

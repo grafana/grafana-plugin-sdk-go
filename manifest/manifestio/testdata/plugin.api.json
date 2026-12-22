@@ -24,7 +24,6 @@
         ],
         "kinds": {
           "Settings": {
-            "plural": "Settings",
             "resource": "app",
             "versions": {
               "v1": {

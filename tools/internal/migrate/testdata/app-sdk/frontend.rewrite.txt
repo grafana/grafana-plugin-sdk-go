@@ -30,7 +30,6 @@ plugin: {
 			versions: v0alpha1: {}
 			kinds: Settings: {
 				// Settings are the app's settings in Grafana, one object named instance per namespace.
-				pluralName:   "Settings"
 				resource:     "app"
 				folderScoped: false
 				fixedNames: ["instance"]
@@ -70,8 +69,10 @@ plugin: {
 								clusterScoped: k.clusterScoped
 								if k.userReadable != _|_ {clusterScoped: userReadable: k.userReadable}
 							}
-							let shared = "^(resource|pluralName|folderScoped|fixedNames|namingStrategy)$"
+							let shared = "^(folderScoped|fixedNames|namingStrategy)$"
 							for key, value in k if key =~ shared {(key): value}
+							let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, strings.ToLower(k.kind) + "s"])[0]
+							resource: resourceName
 							if k.search != _|_ {capabilities: search: k.search}
 							if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
 							if k.extensions != _|_ {capabilities: k.extensions}
@@ -92,7 +93,7 @@ plugin: {
 							// converted object, each item of a list included. TODO(v3): declare a Risor or noop rule
 							// for each direction in hooks: conversions. generate names each direction without one.
 							versions: (v): {
-								for key, value in k if key !~ shared && key !~ "^(kind|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
+								for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|pluralMachineName|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
 									(key): value
 								}
 							}

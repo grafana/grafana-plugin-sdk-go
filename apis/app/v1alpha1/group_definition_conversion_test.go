@@ -34,7 +34,7 @@ func TestGroupConversionDefaultsKindSchemas(t *testing.T) {
 		Group:    "example.ext.grafana.app",
 		Versions: []PluginManifestVersionDefinition{{Name: "v1"}},
 		Kinds: map[string]PluginManifestKindDefinition{
-			"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]PluginManifestVersionedKindDefinition{"v1": {}}},
+			"Widget": {Resource: "widgets", Versions: map[string]PluginManifestVersionedKindDefinition{"v1": {}}},
 		},
 	}
 	converted, err := group.ToGroupDefinition()
@@ -50,7 +50,7 @@ func TestGroupConversionKeepsDeclaredSchemas(t *testing.T) {
 	group := manifest.GroupDefinition{
 		Group:    "example.ext.grafana.app",
 		Versions: []manifest.VersionDefinition{{Name: "v1"}, {Name: "v2"}},
-		Kinds: map[string]manifest.KindDefinition{"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]manifest.VersionedKindDefinition{
+		Kinds: map[string]manifest.KindDefinition{"Widget": {Resource: "widgets", Versions: map[string]manifest.VersionedKindDefinition{
 			"v1": {Schema: manifest.DefaultSchema("Widget")},
 			"v2": {Schema: &declared},
 		}}},
@@ -69,7 +69,7 @@ func TestGroupConversionChecksKindSchemaShape(t *testing.T) {
 	group := PluginManifestGroupDefinition{
 		Group:    "example.ext.grafana.app",
 		Versions: []PluginManifestVersionDefinition{{Name: "v1"}},
-		Kinds: map[string]PluginManifestKindDefinition{"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]PluginManifestVersionedKindDefinition{
+		Kinds: map[string]PluginManifestKindDefinition{"Widget": {Resource: "widgets", Versions: map[string]PluginManifestVersionedKindDefinition{
 			"v1": {Schemas: &PluginManifestRawSchema{"Widget": map[string]any{"type": "object", "properties": map[string]any{"status": map[string]any{}}}}},
 		}}},
 	}

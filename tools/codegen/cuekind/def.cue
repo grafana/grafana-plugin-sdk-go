@@ -346,7 +346,7 @@ SchemaWithOperatorState: Schema & {
 	// label is the English name of the kind as it reads inside a sentence, such as "widget".
 	// Without it, user interfaces use kind.
 	label?: string
-	// labelPlural is the plural of label, such as "widgets". Without it, user interfaces use pluralName.
+	// labelPlural is the plural of label, such as "widgets".
 	labelPlural?: string
 }
 
@@ -383,18 +383,16 @@ Kind: S={
 	manifestGroup: string
 	// Omit clusterScoped for a namespaced kind.
 	clusterScoped?: #ClusterScopedKind
+	pluralName?: _|_
+	pluralMachineName?: _|_
 	scope?: _|_
 	namespaced?: _|_
 	userReadable?: _|_
 	// Folder scope defaults to true for namespaced kinds.
 	folderScoped: bool | *true
-	machineName:       strings.ToLower(strings.Replace(S.kind, "-", "_", -1))
-	pluralName:        =~"^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z])$" | *(S.kind + "s")
-	pluralMachineName: strings.ToLower(strings.Replace(S.pluralName, "-", "_", -1))
-	// resource is the lowercase name the kind is served under in the API path
-	// (/apis/<group>/<version>/namespaces/<ns>/<resource>). It defaults to the lowercased pluralName
-	// (which, unlike pluralMachineName, keeps any '-'), and must be a valid DNS-1123 label.
-	resource: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" | *strings.ToLower(S.pluralName)
+	machineName: strings.ToLower(strings.Replace(S.kind, "-", "_", -1))
+	// resource is the lowercase DNS label used in the API path.
+	resource: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" | *(strings.ToLower(S.kind) + "s")
 	// Kind versions can override the group version's resource generation defaults.
 	codegen: {
 		rtk?: _|_
@@ -447,7 +445,7 @@ Kind: S={
 	// searchFields is a list of fields exposed for search indexing and querying
 	searchFields?: [...#SearchField]
 	// fixedNames are names of objects of this kind that are never stored: the app
-	// answers requests for them itself. A route at exactly <plural>/<name>, declared
+	// answers requests for them itself. A route at exactly <resource>/<name>, declared
 	// at the version level, is allowed for each; it would otherwise be rejected for
 	// shadowing the kind's own resource. A name is a Kubernetes object name.
 	fixedNames?: [...=~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"]
@@ -551,7 +549,7 @@ Version: S={
 		_codegen:      S.codegen
 	} & Kind]
 	// routes is a map of path patterns to custom routes that will be exposed as resources for this version.
-	// entries here should not conflict with the plural names for any kinds for this version.
+	// entries here should not conflict with the resource names for any kinds for this version.
 	routes?: {
 		// namespaced is the map of namespaced custom routes (includes a namespace in the path)
 		namespaced: #CustomRouteCapability
@@ -589,7 +587,6 @@ Version: S={
 Manifest: S={
 	// Group-wide properties constrain the matching kind in every version.
 	kinds: [string]: close({
-		pluralName?:    string
 		resource?:      string
 		clusterScoped?: #ClusterScopedKind
 		folderScoped?:  bool

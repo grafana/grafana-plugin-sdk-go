@@ -64,7 +64,6 @@ var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
     Kinds: map[string]sdkmanifest.KindDefinition{ {{ range $name, $kind := .ManifestData.Kinds }}
         {{ goString $name }}: {
             Resource: {{ goString .Resource }},
-            Plural: {{ goString .Plural }},
             {{ if .ClusterScoped }}ClusterScoped: &sdkmanifest.ClusterScopedKind{UserReadable: {{ .ClusterScoped.UserReadable }}},{{end}}{{ if .FolderScoped }}
             FolderScoped: {{ goBoolPtr .FolderScoped }},{{ end }}{{ if .FixedNames }}
                 FixedNames: []string{ {{ range .FixedNames }}

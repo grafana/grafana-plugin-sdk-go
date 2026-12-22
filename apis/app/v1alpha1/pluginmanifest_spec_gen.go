@@ -86,7 +86,6 @@ func (PluginManifestOpenAPIComponents) OpenAPIModelName() string {
 // Shared properties, hooks and version-specific definitions of a kind.
 type PluginManifestKindDefinition struct {
 	Resource string `json:"resource"`
-	Plural   string `json:"plural"`
 	// Omission makes this kind namespaced.
 	ClusterScoped *PluginManifestClusterScopedKind `json:"clusterScoped,omitempty"`
 	// folderScoped controls whether resources of this kind are scoped to folders.
@@ -97,7 +96,7 @@ type PluginManifestKindDefinition struct {
 	Capabilities *PluginManifestKindCapabilities                  `json:"capabilities,omitempty"`
 	Hooks        *PluginManifestKindHooks                         `json:"hooks,omitempty"`
 	// fixedNames are names of objects of this kind that are never stored: the app
-	// answers requests for them itself. A route at exactly <plural>/<name> is
+	// answers requests for them itself. A route at exactly <resource>/<name> is
 	// allowed for each.
 	FixedNames []string `json:"fixedNames,omitempty"`
 	// namingStrategy declares what the name of an object of this kind means, and that
@@ -444,7 +443,7 @@ type PluginManifestUI struct {
 	// label is the English name of the kind as it reads inside a sentence, such as "widget".
 	// Without it, user interfaces use kind.
 	Label *string `json:"label,omitempty"`
-	// labelPlural is the plural of label, such as "widgets". Without it, user interfaces use plural.
+	// labelPlural is the plural of label, such as "widgets".
 	LabelPlural *string `json:"labelPlural,omitempty"`
 }
 

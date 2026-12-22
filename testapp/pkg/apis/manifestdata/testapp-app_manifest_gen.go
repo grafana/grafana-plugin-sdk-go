@@ -48,7 +48,6 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 	Kinds: map[string]sdkmanifest.KindDefinition{
 		"Settings": {
 			Resource: "app",
-			Plural:   "Settings",
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v1": {
@@ -69,7 +68,6 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 		},
 		"Widget": {
 			Resource: "widgets",
-			Plural:   "Widgets",
 
 			Capabilities: sdkmanifest.KindCapabilities{
 				Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 1},
@@ -174,7 +172,6 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 		},
 		"WidgetPreset": {
 			Resource:      "widgetpresets",
-			Plural:        "WidgetPresets",
 			ClusterScoped: &sdkmanifest.ClusterScopedKind{UserReadable: true},
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{

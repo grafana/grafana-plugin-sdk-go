@@ -22,7 +22,7 @@ func TestAccessRoleKindSubresources(t *testing.T) {
 		"/approve/{id}": {Post: &spec3.Operation{Extensions: spec.Extensions{
 			OpenAPIExtensionAuthzResource: "bars",
 		}}},
-	}}}, Plural: "Foos", Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
+	}}}, Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
 		Versions: []VersionDefinition{{
 			Name: "v1",
 			OpenAPI: VersionOpenAPI{

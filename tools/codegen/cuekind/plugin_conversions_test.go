@@ -162,7 +162,7 @@ func TestEmptyConversionVersionsAreNotADefault(t *testing.T) {
 func TestGroupKindProperties(t *testing.T) {
 	const shared = `
 plugin: apis: "one.ext.grafana.app": kinds: Widget: {
-	pluralName: "Gadgets"
+	resource: "gadgets"
 	clusterScoped: userReadable: true
 	fixedNames: ["example"]
 }`
@@ -171,7 +171,6 @@ plugin: apis: "one.ext.grafana.app": kinds: Widget: {
 	require.NoError(t, err)
 	for _, version := range apis[0].SortedVersions() {
 		widget := version.Kinds[0]
-		require.Equal(t, "Gadgets", widget.PluralName)
 		require.Equal(t, "gadgets", widget.Resource)
 		require.NotNil(t, widget.ClusterScoped)
 		require.True(t, widget.ClusterScoped.UserReadable)
