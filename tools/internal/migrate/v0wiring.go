@@ -320,7 +320,12 @@ func (r *fileRewriter) rewriteV0Factory(ft *ast.FuncType, body *ast.BlockStmt) {
 			if call, ok := ret.Results[0].(*ast.CallExpr); ok && r.factoryCall(call) {
 				return
 			}
-			r.addTodo(ret.Pos(), "instancemgmt.Instance", noteV0Return)
+			v3, ok := r.wireV0CallReturn(ret, plugin, scope)
+			if !ok {
+				r.addTodo(ret.Pos(), "instancemgmt.Instance", noteV0Return)
+				return
+			}
+			wired = wired || !v3
 		case 2:
 			if id, ok := ret.Results[0].(*ast.Ident); ok && id.Name == "nil" {
 				r.edits = append(r.edits, edit{r.offset(id.Pos()), r.offset(id.End()), plugin + ".Instance{}"})
@@ -426,11 +431,6 @@ func (r *fileRewriter) wireV0Return(ret *ast.ReturnStmt, plugin string, scope *t
 	if t == nil || types.IsInterface(t) {
 		return false, false
 	}
-	has := func(name string) bool {
-		obj, _, _ := types.LookupFieldOrMethod(t, true, nil, name)
-		_, ok := obj.(*types.Func)
-		return ok
-	}
 	var value, recv, decl string
 	switch v := ast.Unparen(x).(type) {
 	case *ast.Ident:
@@ -447,6 +447,32 @@ func (r *fileRewriter) wireV0Return(ret *ast.ReturnStmt, plugin string, scope *t
 		name := r.freeName(scope.Innermost(ret.Pos()), ret.Pos(), "inst")
 		r.declared[name] = true
 		value, recv, decl = name, name, name+" := "+r.textOf(x)
+	}
+	text, v3, ok := r.instanceLiteral(t, plugin, value, recv)
+	if !ok {
+		return false, false
+	}
+	start, end := r.offset(x.Pos()), r.offset(x.End())
+	if decl != "" {
+		r.dropEditsWithin(start, end)
+		// Declare the variable on the line before the return.
+		at := r.offset(ret.Pos())
+		r.edits = append(r.edits, edit{at, at, decl + "\n" + r.indentAt(at)})
+	}
+	r.edits = append(r.edits, edit{start, end, text})
+	r.uses++
+	return v3, true
+}
+
+// instanceLiteral returns a plugin.Instance literal with the handlers a value of type t has: its
+// CallResource, CheckHealth and QueryData methods set to value, and Dispose, called on recv, as
+// Close. It reports false if t has none of the methods, and whether each handler it sets is
+// already v3's.
+func (r *fileRewriter) instanceLiteral(t types.Type, plugin, value, recv string) (text string, v3, ok bool) {
+	has := func(name string) bool {
+		obj, _, _ := types.LookupFieldOrMethod(t, true, nil, name)
+		_, ok := obj.(*types.Func)
+		return ok
 	}
 	var fields []string
 	v3 = true
@@ -467,19 +493,63 @@ func (r *fileRewriter) wireV0Return(ret *ast.ReturnStmt, plugin string, scope *t
 		fields = append(fields, "Close: func() error {\n"+recv+".Dispose()\nreturn nil\n}")
 	}
 	if len(fields) == 0 {
+		return "", false, false
+	}
+	return plugin + ".Instance{\n" + strings.Join(fields, ",\n") + ",\n}", v3, true
+}
+
+// wireV0CallReturn rewrites return f(…), where f returns (T, error) and T has the v0 handler
+// methods, to keep f's result and its error in new variables, return the error, and then return a
+// plugin.Instance with T's handlers. The call stays in place, with the edits made in it. It
+// reports false if the call returns something else, and whether each handler it sets is already
+// v3's.
+func (r *fileRewriter) wireV0CallReturn(ret *ast.ReturnStmt, plugin string, scope *types.Scope) (v3, ok bool) {
+	call, ok := ast.Unparen(ret.Results[0]).(*ast.CallExpr)
+	if !ok || scope == nil {
 		return false, false
 	}
-	text := plugin + ".Instance{\n" + strings.Join(fields, ",\n") + ",\n}"
-	start, end := r.offset(x.Pos()), r.offset(x.End())
-	if decl != "" {
-		r.dropEditsWithin(start, end)
-		// Declare the variable on the line before the return.
-		at := r.offset(ret.Pos())
-		r.edits = append(r.edits, edit{at, at, decl + "\n" + r.indentAt(at)})
+	res, ok := r.info.TypeOf(call).(*types.Tuple)
+	if !ok || res.Len() != 2 || types.IsInterface(res.At(0).Type()) || !isErrorType(res.At(1).Type()) {
+		return false, false
 	}
-	r.edits = append(r.edits, edit{start, end, text})
+	inner := scope.Innermost(ret.Pos())
+	name := r.blockName(inner, ret.Pos(), "inst", nil)
+	// := reuses an err of the same block.
+	errName := r.blockName(inner, ret.Pos(), "err", isErrorType)
+	text, v3, ok := r.instanceLiteral(res.At(0).Type(), plugin, name, name)
+	if !ok {
+		return false, false
+	}
+	at := r.offset(ret.Pos())
+	indent := r.indentAt(at)
+	r.edits = append(r.edits,
+		edit{at, r.offset(call.Pos()), name + ", " + errName + " := "},
+		edit{r.offset(call.End()), r.offset(ret.End()), "\n" + indent + "if " + errName + " != nil {\n" + indent + "\treturn " + plugin + ".Instance{}, " + errName +
+			"\n" + indent + "}\n" + indent + "return " + text + ", nil"})
 	r.uses++
 	return v3, true
+}
+
+// blockName returns a name for a variable that a statement at pos declares in block: base, unless
+// the block or an import of the file has it, or a name freeName finds. The variable may shadow one
+// of an outer block: its scope starts after the statement, which can still use the outer one. If
+// reuse is set, a variable of the block whose type it accepts is reused.
+func (r *fileRewriter) blockName(block *types.Scope, pos token.Pos, base string, reuse func(types.Type) bool) string {
+	imported := false
+	for _, is := range r.imports {
+		imported = imported || is.name == base
+	}
+	if obj := block.Lookup(base); !imported && (obj == nil || (reuse != nil && reuse(obj.Type()))) {
+		return base
+	}
+	name := r.freeName(block, pos, base)
+	r.declared[name] = true
+	return name
+}
+
+// isErrorType reports whether t is the predeclared error type.
+func isErrorType(t types.Type) bool {
+	return types.Identical(t, types.Universe.Lookup("error").Type())
 }
 
 // indentAt returns the indentation of the line with offset at.

@@ -125,7 +125,9 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
      `backend.SettingsJSONData(settings)`, and `DecryptedSecureJSONData` becomes
      `GetDecryptedSecureValues()`. Each `return x, nil` returns a `plugin.Instance`, with
      `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` when its type has the v0 method,
-     and `Close` calling `x.Dispose()`.
+     and `Close` calling `x.Dispose()`. `return f(…)`, where `f` returns `(T, error)` and `T` has
+     the v0 methods, keeps the result and the error in new variables, returns the error, and then
+     returns a `plugin.Instance` with the result's handlers.
    - A v0 factory type in a parameter, result, field or variable becomes `plugin.InstanceFactoryFunc`.
    - A function or method of the module with a v0 settings parameter, by value or pointer, takes the
      settings object too, and the factories that pass the settings to it drop `&` and `*`.

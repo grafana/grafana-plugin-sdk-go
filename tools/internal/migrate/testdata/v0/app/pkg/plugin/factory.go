@@ -39,6 +39,29 @@ func NewProxyFactory(target string) func(context.Context, backend.AppInstanceSet
 	}
 }
 
+// NewSettingsProxy returns what a constructor returns, which is not an instance: the return
+// becomes a plugin.Instance with the proxy's handlers.
+func NewSettingsProxy(_ context.Context, settings backend.AppInstanceSettings) (instancemgmt.Instance, error) {
+	return newProxy(settings)
+}
+
+// ProxyFactory returns a factory literal that returns what newProxy returns. The literal's err
+// shadows the function's.
+func ProxyFactory() (app.InstanceFactoryFunc, error) {
+	var err error
+	return func(_ context.Context, settings backend.AppInstanceSettings) (instancemgmt.Instance, error) {
+		return newProxy(settings)
+	}, err
+}
+
+// newProxy makes a proxy to the target in the settings.
+func newProxy(settings backend.AppInstanceSettings) (*proxy, error) {
+	if len(settings.JSONData) == 0 {
+		return nil, errors.New("no target")
+	}
+	return &proxy{target: string(settings.JSONData), handler: httpadapter.New(http.NotFoundHandler())}, nil
+}
+
 // proxy calls its handler's CallResource, so the handler stays v0's, marked.
 type proxy struct {
 	target  string

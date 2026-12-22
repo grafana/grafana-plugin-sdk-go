@@ -1,4 +1,4 @@
-Rewrote 29 uses and marked 14 in 5 files.
+Rewrote 40 uses and marked 17 in 5 files.
 -- pkg/main.go --
 package main
 
@@ -146,6 +146,7 @@ import (
 	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	backendv3 "github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
@@ -188,6 +189,49 @@ func NewProxyFactory(target string) plugin.InstanceFactoryFunc {
 			CheckHealth: inst,
 		}, nil
 	}
+}
+
+// TODO(v3): `plugin.Instance`: The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build.
+
+// NewSettingsProxy returns what a constructor returns, which is not an instance: the return
+// becomes a plugin.Instance with the proxy's handlers.
+func NewSettingsProxy(_ context.Context, settings *pluginproto.ResourceObject) (plugin.Instance, error) {
+	inst, err := newProxy(settings)
+	if err != nil {
+		return plugin.Instance{}, err
+	}
+	return plugin.Instance{
+		CallRoute:   inst,
+		CheckHealth: inst,
+	}, nil
+}
+
+// TODO(v3): `plugin.Instance`: The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build.
+
+// ProxyFactory returns a factory literal that returns what newProxy returns. The literal's err
+// shadows the function's.
+func ProxyFactory() (plugin.InstanceFactoryFunc, error) {
+	var err error
+	return func(_ context.Context, settings *pluginproto.ResourceObject) (plugin.Instance, error) {
+		inst, err := newProxy(settings)
+		if err != nil {
+			return plugin.Instance{}, err
+		}
+		return plugin.Instance{
+			CallRoute:   inst,
+			CheckHealth: inst,
+		}, nil
+	}, err
+}
+
+// TODO(v3): `routes.NewHandler`: `routes.NewHandler` returns a `pluginproto.RouteServiceServer`: serve it as the instance's `CallRoute`, or as `RunOpts.Handlers.CallRoute`, not as a v0 `CallResourceHandler`.
+
+// newProxy makes a proxy to the target in the settings.
+func newProxy(settings *pluginproto.ResourceObject) (*proxy, error) {
+	if len(backendv3.SettingsJSONData(settings)) == 0 {
+		return nil, errors.New("no target")
+	}
+	return &proxy{target: string(backendv3.SettingsJSONData(settings)), handler: routes.NewHandler(http.NotFoundHandler())}, nil
 }
 
 // TODO(v3): `backend.CallResourceHandler` (v0): Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, or build them as go-restful services and name their package in the version's `goRestful`.

@@ -40,7 +40,8 @@ It rewrites the plugin's own files:
   `GetDecryptedSecureValues()`. `return x, nil` returns a
   `plugin.Instance` with `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` for the v0
   methods `x` has, and `Close` calling `x.Dispose()` (see [Startup and instance
-  cleanup](#startup-and-instance-cleanup)).
+  cleanup](#startup-and-instance-cleanup)). `return newX(settings)`, where `newX` returns
+  `(*X, error)`, returns the error first, and then a `plugin.Instance` with the handlers of `*X`.
 - A parameter, result, field or variable with a factory's type, such as `app.InstanceFactoryFunc`,
   becomes a `plugin.InstanceFactoryFunc`.
 - A function of the plugin with a settings parameter, such as one that parses the settings, takes
