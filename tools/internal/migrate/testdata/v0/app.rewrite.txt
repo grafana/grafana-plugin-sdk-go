@@ -1,0 +1,176 @@
+Rewrote 13 uses and marked 12 in 4 files.
+-- pkg/main.go --
+package main
+
+import (
+	"os"
+
+	"example.com/app/pkg/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+)
+
+func main() {
+	if err := pluginv3.Run(configure); err != nil {
+		logging.DefaultLogger.Error(err.Error())
+		os.Exit(1)
+	}
+}
+
+// configure registers the instances that plugin.NewApp makes for the plugin's settings.
+func configure(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
+	opts := pluginv3.RunOpts{
+		// TODO(v3): Manifest: Declare the plugin's settings kind in CUE and generate plugin.api.json, then set Manifest to the generated `manifestdata.PluginManifest()`.
+		Manifest: manifest.PluginManifest{ID: "example-app", Server: true},
+	}
+	err := opts.ManageInstances(schema.GroupResource{Group: "example-app", Resource: "app"}, plugin.NewApp)
+	return opts, err
+}
+-- pkg/plugin/app.go --
+// Package plugin is the example app's backend.
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+)
+
+type appSettings struct {
+	APIURL string `json:"apiUrl"`
+}
+
+// TODO(v3): `backend.CallResourceHandler` (v0): Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, or build them as go-restful services and name their package in the version's `goRestful`.
+
+// App serves the example app's resources.
+type App struct {
+	backend.CallResourceHandler
+
+	apiURL string
+	token  string
+	client *http.Client
+}
+
+// NewApp makes an app instance from the app's settings.
+func NewApp(ctx context.Context, settings *pluginproto.ResourceObject) (plugin.Instance, error) {
+	return newApp(ctx, settings, http.DefaultClient)
+}
+
+// TODO(v3): `plugin.Instance`: The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build.
+// TODO(v3): `routes.NewHandler`: `routes.NewHandler` returns a `pluginproto.RouteServiceServer`: serve it as the instance's `CallRoute`, or as `RunOpts.Handlers.CallRoute`, not as a v0 `CallResourceHandler`.
+// TODO(v3): `backend.AppInstanceSettings.JSONData` (v0): The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls.
+func newApp(_ context.Context, settings *pluginproto.ResourceObject, client *http.Client) (plugin.Instance, error) {
+	var s appSettings
+	if err := json.Unmarshal(settings.JSONData, &s); err != nil {
+		return plugin.Instance{}, err
+	}
+	a := App{apiURL: s.APIURL, token: settings.GetDecryptedSecureValues()["apiToken"], client: client}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/projects", a.handleProjects)
+	a.CallResourceHandler = routes.NewHandler(mux)
+	logging.DefaultLogger.Info("app started", "api", a.apiURL)
+	return plugin.Instance{
+		CallRoute:   &a,
+		CheckHealth: &a,
+		Close: func() error {
+			a.Dispose()
+			return nil
+		},
+	}, nil
+}
+
+// Dispose closes the app's connections.
+func (a *App) Dispose() {
+	a.client.CloseIdleConnections()
+}
+
+// TODO(v3): `backend.CheckHealthRequest` (v0), `backend.CheckHealthResult` (v0), `backend.HealthStatusError` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
+
+// CheckHealth reports whether the app's API is configured.
+func (a *App) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	if a.apiURL == "" {
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "no API URL"}, nil
+	}
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "ok"}, nil
+}
+-- pkg/plugin/app_test.go --
+package plugin
+
+import (
+	"context"
+	"testing"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+)
+
+// testLogger records the messages of a test.
+type testLogger struct{ messages []string }
+
+func (l *testLogger) Debug(msg string, _ ...any) { l.messages = append(l.messages, msg) }
+func (l *testLogger) Info(msg string, _ ...any)  { l.messages = append(l.messages, msg) }
+func (l *testLogger) Warn(msg string, _ ...any)  { l.messages = append(l.messages, msg) }
+func (l *testLogger) Error(msg string, _ ...any) { l.messages = append(l.messages, msg) }
+
+// TODO(v3): `logging.Logger`: v3's `logging.Logger` has `With(args ...any) Logger` and `WithContext(context.Context) Logger` in place of v0's `FromContext`: a type that implements the logger needs both.
+
+// FromContext returns the logger.
+func (l *testLogger) FromContext(context.Context) logging.Logger { return l }
+
+// TODO(v3): `backend.AppInstanceSettings` (v0): Removed: settings are a versioned object sent with each request (`GetResource()`). `httpsettings` reads its `jsonData` and decrypted secure values.
+// TODO(v3): `backend.CheckHealthRequest` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
+func TestCheckHealth(t *testing.T) {
+	inst, err := NewApp(context.Background(), backend.AppInstanceSettings{JSONData: []byte(`{"apiUrl":"http://api"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := inst.(*App).CheckHealth(context.Background(), &backend.CheckHealthRequest{})
+	if err != nil || res.Status != backend.HealthStatusOk {
+		t.Fatalf("health: %v, %v", res, err)
+	}
+}
+-- pkg/plugin/routes.go --
+package plugin
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
+)
+
+// TODO(v3): `backend.PluginConfigFromContext` (v0): Removed: the request carries the namespace and the settings object.
+// TODO(v3): `backend.PluginContext.OrgID` (v0): Removed: the request's namespace names the tenant.
+// TODO(v3): `backend.PluginContext.User` (v0): The caller is `types.AuthInfoFrom(ctx)`, with its UID, name and groups. v3 has no email or org role for the caller yet: report it if the plugin needs them.
+
+// handleProjects forwards a project request for the caller.
+func (a *App) handleProjects(w http.ResponseWriter, r *http.Request) {
+	pc := backend.PluginConfigFromContext(r.Context())
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, a.apiURL+"/projects", nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+a.token)
+	req.Header.Set("X-Org-Id", strconv.FormatInt(pc.OrgID, 10))
+	if pc.User != nil {
+		req.Header.Set("X-User-Email", pc.User.Email)
+	}
+	resp, err := a.client.Do(req)
+	if err != nil {
+		logging.DefaultLogger.WithContext(r.Context()).Warn("projects request failed", "error", err)
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	w.WriteHeader(resp.StatusCode)
+}

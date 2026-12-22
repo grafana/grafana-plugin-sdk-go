@@ -60,9 +60,23 @@ chunks. Grafana does not call `v3-data` yet.
   datasources, with the datasource settings object as the request's `ResourceObject`.
 - [ ] Grafana calls v3 `CheckHealth` with the settings object, and `CollectMetrics`.
 - [ ] Port one datasource end to end (canary: `ryantxu/noaa-datasource`), and finish
-  [the v0 guide](../migrating/from-plugin-sdk-v0.md) and `migrate --from v0` from what it needs.
+  [the v0 guide](../migrating/from-plugin-sdk-v0.md) and `migrate` from what it needs.
 - [ ] Wire the shared `DataSource` settings and health declarations into Grafana.
 - [ ] A `grafana.plugin.v3` service for streams, when a ported datasource needs one.
+
+### Porting v0 plugins
+
+`migrate` rewrites a v0 plugin's wiring and marks its handlers. Ports of v0 apps also need:
+
+- [ ] The caller's email and org role. v0 handlers read them from `PluginContext.User`;
+  `types.AuthInfoFrom(ctx)` has neither.
+- [ ] A replacement for `GrafanaCfg.PluginAppClientSecret`, for apps that send it to their own
+  services rather than calling Grafana with `grafanaclient`.
+- [ ] Proxy routes in `plugin.json` that `manifestio.FromPluginJSON` converts: routes ending in `/*`,
+  URLs templated over `jsonData`, and one path declared twice with different roles for read and write.
+- [ ] `manifestio.FromPluginJSON` converts a data source's `plugin.json`, including a data source that
+  an app includes. It converts only app plugins today.
+- [ ] `migrate` writes the Settings or DataSource kind and `plugin.cue` from `plugin.json`.
 
 ### TODO — Validate reserved names in OpenAPI exports
 
@@ -112,7 +126,7 @@ These are settled. Changing one means updating this table.
 | Migration runner adapter | app-sdk's `plugin/appadapter.Runnable(target, runner)` runs an initialized app-sdk runner, with its configured watchers and reconcilers, as a `plugin.Runnable`, forwarding cancellation, errors and health checks. An initialized `*simple.App` is itself a runnable with target `informers` that runs and checks only its informers. The plugin declares the target in its manifest as usual. This path keeps app-sdk and its watch clients in the plugin; the SDK gains no watch dependencies or leader election. |
 | AppManifest compatibility | app-sdk owns the AppManifest schema and the public conversions (`app/pluginmanifest`). The migration tools keep a private copy of the wire types and converter in `tools/internal/appmanifest`, so the tools module does not depend on app-sdk. Import appends groups and unions process-level access; export projects one AppManifest per group and omits plugin-only properties. No bundle or lossless round trip. Native loading rejects embedded AppManifests. |
 | Plugin manifest in builds | `generate --plugin-dir` checks the CUE PluginManifest against `plugin.json` and writes `plugin.api.json`. App builds validate the existing file. Explicit `manifest` commands derive or update it from other formats. `manifest --export-app-manifest` writes one API to `app-sdk-manifest.json` for hosts that require it. The plugin.json adapters live in `internal/plugincompat` behind the explicit adapters in `manifest/manifestio`. |
-| App settings | Every app plugin (ID ending in `-app`) declares the namespaced `app` resource of kind `Settings` in the API group named by its ID. `PluginManifest.Validate` enforces it, so generation, `manifestio.Read` and `plugin.Run` reject an app without it; `manifest.ValidatePluginID` checks only the ID. Datasource plugins are exempt. `migrate --from app-sdk` declares the group in the `plugin.cue` it writes, `manifest --update` imports an AppManifest beside the settings group that `plugin.json` derives, and app-sdk's `plugin.Run` adds that group to the manifest it builds from the AppManifest. `app-sdk-manifest.json` leaves a group that holds only Settings out, since Grafana reads an app's settings from `plugin.json`. |
+| App settings | Every app plugin (ID ending in `-app`) declares the namespaced `app` resource of kind `Settings` in the API group named by its ID. `PluginManifest.Validate` enforces it, so generation, `manifestio.Read` and `plugin.Run` reject an app without it; `manifest.ValidatePluginID` checks only the ID. Datasource plugins are exempt. `migrate` declares the group in the `plugin.cue` it writes, `manifest --update` imports an AppManifest beside the settings group that `plugin.json` derives, and app-sdk's `plugin.Run` adds that group to the manifest it builds from the AppManifest. `app-sdk-manifest.json` leaves a group that holds only Settings out, since Grafana reads an app's settings from `plugin.json`. |
 | Legacy plugin definitions | `manifestio.FromPluginJSON` converts an app's `plugin.json`: the plugin ID API with v0alpha1 `app`/`Settings`, backend resource routes and proxy routes, and legacy IAM grants on `PluginManifest.Access.Permissions` (temporary). Grafana uses the same converter through `manifestio.SettingsFromPluginJSON` for installed apps, including older IDs without the `-app` suffix. Explicit legacy resource and proxy paths take precedence. When `plugin.api.json` exists, callers load it, even if it is invalid. Hosts forward proxy paths with `routes.MatchProxyPath` or equivalent legacy matching. v0 `PluginSchema` is not supported. |
 | RTK Query clients | Setting `config.codegen.rtkGenPath` enables a client per served group/version. Each version can override this with `codegen.rtk`. Both clients and TypeScript resource types (`tsEnabled`) default to off. The CLI exports the served OpenAPI document and uses the plugin’s local `@rtk-query/codegen-openapi` to generate React hooks. Only opted-in builds need Node.js. |
 | Operator state | A kind opts in with `operatorState: true` in CUE. Generation merges `status.operatorStates` and `status.additionalFields` into each version of that kind. Other kinds keep only the status fields declared by the plugin. The switch is local to code generation. |
@@ -166,7 +180,7 @@ These are settled. Changing one means updating this table.
 | Grafana | Grafana supports both lines: a v3 client next to the v0 one. |
 | Names | Where v3 has the same concept as plugin SDK v0, it uses v0's name: `plugin.Run` and `RunOpts`, `Handlers.QueryChunkedData`, `Handlers.CheckHealth` and `Handlers.CallRoute`, `plugin.Instance`, `plugin.InstanceFactoryFunc` and `RunOpts.ManageInstances`. Instance cleanup is an explicit `Close` callback. |
 | Renames | Do not introduce aliases for intermediate names added within the same unmerged branch. The app API packages consolidated under `apis/app/v1alpha1` use direct import updates without aliases. Otherwise, before GA, a moved package keeps its old path as `//go:fix inline` aliases until the second alpha tag after the move; `internal/cmd/genalias` writes them and `grafana-plugin-sdk fix` applies them. A single renamed or removed name gets a `changes.md` row, not an alias. |
-| Migration | Plugins move from grafana-app-sdk or plugin SDK v0 with `grafana-plugin-sdk migrate --from app-sdk` or `--from v0`, not `//go:fix inline`, which would need v3 imports in those modules. See [the migration tool](migrate-tool.md). The guides describe v3 as it is now. Apps with watchers or reconcilers move only if they can do without them. Canaries: app-examples' `example-todo-app` and `example-appsdktest-app`, and `ryantxu/noaa-datasource`. |
+| Migration | Plugins move from grafana-app-sdk, plugin SDK v0 or both with `grafana-plugin-sdk migrate`, not `//go:fix inline`, which would need v3 imports in those modules. `migrate` finds the SDKs a plugin uses and moves both in one run. The target is a plugin on v3 alone: app-sdk's adapters (`plugin/appadapter`) are a fallback for code that needs app-sdk for now. See [the migration tool](migrate-tool.md). The guides describe v3 as it is now. Apps with watchers or reconcilers move only if they can do without them. Canaries: app-examples' `example-todo-app` and `example-appsdktest-app`, and `ryantxu/noaa-datasource`. |
 | Before GA | Nothing alerts v0 developers: no deprecation markers on v0, and only prerelease v3 tags (`v3.0.0-alpha.N`). |
 
 ## The protobuf types are the API

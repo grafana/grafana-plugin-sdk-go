@@ -41,7 +41,8 @@ func funcSignature(obj types.Object, qual func(path string) string) string {
 	if !ok || fn.Signature().Recv() != nil {
 		return ""
 	}
-	return types.TypeString(fn.Signature(), func(p *types.Package) string { return qual(p.Path()) })
+	// interface{} and any are the same type: v0 writes one, v3 the other.
+	return strings.ReplaceAll(types.TypeString(fn.Signature(), func(p *types.Package) string { return qual(p.Path()) }), "interface{}", "any")
 }
 
 // v3PathOf returns the import path that a package moves to in v3, or path if it does not move.

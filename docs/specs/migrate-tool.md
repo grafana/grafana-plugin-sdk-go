@@ -1,13 +1,15 @@
 # Migration tool
 
-A command in the tools module that moves a plugin to v3, from grafana-app-sdk or from plugin SDK v0.
+A command in the tools module that moves a plugin to v3, from plugin SDK v0, grafana-app-sdk or
+both. The target is a plugin on v3 alone. app-sdk's adapters (`plugin/appadapter`) are a fallback
+for code that needs app-sdk for now.
 
 Code already on v3 that moves to a newer commit is not a migration. It follows
 [Changes between v3 versions](../migrating/changes.md), and `grafana-plugin-sdk fix` applies the
 `//go:fix inline` aliases that v3's package moves keep (see the Renames decision in
 [the plan](v3-plan.md)).
 
-Status: in progress (`--from app-sdk`: check, rewrite and mark) · Last updated: 2026-12-20
+Status: in progress (check, rewrite and mark, for both SDKs) · Last updated: 2026-12-22
 
 ## Why
 
@@ -24,8 +26,9 @@ source is the only way to automate the mechanical part.
 
 | Reader | Uses |
 | --- | --- |
-| An app on grafana-app-sdk, without informers, watchers, operators or raw Kubernetes clients | `migrate --from app-sdk`, then [From grafana-app-sdk](../migrating/from-app-sdk.md) |
-| A plugin on plugin SDK v0 | `migrate --from v0`, then [From plugin SDK v0](../migrating/from-plugin-sdk-v0.md) |
+| An app on grafana-app-sdk, without informers, watchers, operators or raw Kubernetes clients | `migrate`, then [From grafana-app-sdk](../migrating/from-app-sdk.md) |
+| A plugin on plugin SDK v0 | `migrate`, then [From plugin SDK v0](../migrating/from-plugin-sdk-v0.md) |
+| A plugin on both | `migrate`, then [the steps every port follows](../migrating/README.md), which link to both guides |
 
 The guides and the tool describe v3 as it is now, never its history. A plugin coming from app-sdk or
 v0 never reads `changes.md`.
@@ -38,8 +41,13 @@ app-sdk, or ports without them. The check says which, and changes nothing.
 ## Command
 
 ```sh
-grafana-plugin-sdk migrate --from app-sdk|v0 [--check [--json]] [packages]
+grafana-plugin-sdk migrate [--check [--json]] [packages]
 ```
+
+`migrate` finds which SDKs the plugin's own files import, and applies the rules for both in one
+run: a plugin on v0 that also uses app-sdk for kinds or clients moves at once. The report names the
+SDKs it found (`from` in the JSON) and links to the guide for each. `--from` is deprecated and
+ignored.
 
 Build the CLI outside the plugin's module graph. If the plugin adds the tools module as a `tool`
 dependency before it is ported, minimal version selection can raise the Kubernetes and apimachinery
@@ -49,14 +57,13 @@ Run it with `go run`, which builds it outside the plugin's module:
 
 ```sh
 go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \
-  migrate --from app-sdk --check ./...
+  migrate --check ./...
 ```
 
 This needs a version whose `tools/go.mod` has no `replace`: a tag after `v3.0.0-alpha.1`, or a commit
 of the `v3` branch after the switch to `go.work`.
 
-`--from app-sdk` checks with `--check`, and otherwise runs steps 2 and 3. `--from v0` names the guide
-to follow instead.
+With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
 
 ### Steps
 
@@ -82,7 +89,7 @@ to follow instead.
    | --- | --- |
    | `stay` | The app runs its own operator or informers, or uses client-go clientsets, controller-runtime or CRDs. |
    | `blocked` | A module the app depends on still imports grafana-app-sdk or plugin SDK v0. |
-   | `decide` | The app has watchers or reconcilers, which v3 cannot run yet. It can move only if it can do without them, as the example apps did. |
+   | `decide` | The plugin has watchers or reconcilers, or v0 streams, which v3 cannot serve yet. It can move only if it can do without them, as the example apps did. |
    | `ready` | Everything else. Some uses still need changes by hand. |
 
    Uses in generated files are not listed: the report lists the files, which regenerating replaces.
@@ -91,17 +98,33 @@ to follow instead.
    `resource.IdentifierOf(obj)`. The edits are made on the source text, then the file is formatted.
    A name with a rule of its own that is not a move, a name the v3 package does not declare, and a
    function whose signature differs keep the old import; the file's other uses of that package
-   move to the new path. A *keep* rule names code the source SDK serves on v3 through its
-   adapters, such as app-sdk's route handlers and admission types with `plugin/appadapter`:
-   the name keeps its import, and the report lists it without counting it as a change. Generated files are left for regenerating, but uses of generated names
+   move to the new path. A *keep* rule names a fallback: code app-sdk serves on v3 through its
+   adapters, such as route handlers and admission types with `plugin/appadapter`. The name keeps
+   its import, and the report lists it as a fallback, without counting it as a change. Generated files are left for regenerating, but uses of generated names
    in the app's own code follow the v3 generator: `New<X>ClientFromGenerator` becomes
    `New<X>ClientFromRegistry`. The CUE sources are changed so that v3 codegen accepts them:
    `scope` becomes `namespaced`, a route's `name` becomes `operationId`, the removed codegen
    config fields go, `goGenPath` keeps app-sdk's layout, and `plugin.cue` is written beside an
    app-sdk `manifest` root, referring to it. A file already canonical stays canonical.
+
+   For plugin SDK v0, the wiring moves too:
+   - `app.Manage(id, factory, app.ManageOpts{})` and `datasource.Manage` become `plugin.Run(configure)`.
+     The added `configure` registers the factory with `opts.ManageInstances` for the settings
+     resource: `<id>`/`app` for an app, `<id>.datasource.grafana.app`/`datasources` for a data
+     source. The factory is a function, or a function literal that uses no other local variables,
+     which moves into `configure`. Calls with options are marked.
+   - A function that returns `(instancemgmt.Instance, error)` returns `(plugin.Instance, error)`.
+     Its settings parameter becomes `*pluginproto.ResourceObject`, and `DecryptedSecureJSONData`
+     becomes `GetDecryptedSecureValues()`. Each `return x, nil` returns a `plugin.Instance`, with
+     `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` when its type has the v0 method,
+     and `Close` calling `x.Dispose()`.
+   - `httpadapter.New(mux)` becomes `routes.NewHandler(mux)`, and `log.Logger.FromContext` becomes
+     `WithContext`. Calls of `backend.SetupPluginEnvironment` are deleted.
+   - v0's `backend` is split: the names v3's `backend` declares, such as `DataResponse`, move; the
+     handler, settings and `PluginContext` types keep the v0 import and are marked.
 3. **Mark.** Where no mechanical rewrite exists, write `// TODO(v3): <names>: <what>` above the
    top-level declaration with the uses, one line for each note: `PluginContext`, `CallResource` to
-   a route, `simple.App` wiring. A file with a `TODO(v3)` comment is not rewritten again.
+   a route, handlers that still take v0 types, `simple.App` wiring. A file with a `TODO(v3)` comment is not rewritten again.
 4. **Finish.** Require v3 at the tag the tool came from and drop grafana-app-sdk or v0; regenerate the
    kinds with v3 codegen; delete generated files v3 no longer writes, such as `*_codec_gen.go` and
    `types.metadata.gen.ts`; check that the binary links neither app-sdk nor v0.
@@ -148,11 +171,16 @@ a checked-in expectation, so the gap only shrinks.
 
 ## Tasks
 
-- [x] `migrate --from app-sdk --check`, in `tools/internal/migrate`, with the verdicts above. On the
+- [x] `migrate --check` for grafana-app-sdk, in `tools/internal/migrate`, with the verdicts above. On the
   app-examples apps before #153: todo and okr `decide`, appsdktest and aisdk `ready`
   (appsdktest calls the folder API without `grafana/apps/folder`).
-- [ ] `migrate --from v0 --check`.
+- [x] `migrate --check` for plugin SDK v0, with one rule set for both SDKs, found from the
+  plugin's imports.
 - [x] The rule engine for app-sdk: import paths, names, metadata chains, with golden tests.
+- [x] The v0 wiring rewrite: `Manage` to `plugin.Run(configure)` with `ManageInstances`, instance
+  factories to `plugin.Instance`, `httpadapter.New` to `routes.NewHandler`.
+- [ ] Write the Settings or DataSource kind and `plugin.cue` from a v0 plugin's `plugin.json`,
+  including its proxy routes.
 - [x] `TODO(v3)` markers.
 - [ ] Canary CI job for the three canaries.
 - [ ] The finish steps: go.mod, regenerate, delete stale files, link check. The report lists them;

@@ -21,8 +21,9 @@ func v0Rules() (packages, symbols []Rule) {
 	}
 
 	packages = []Rule{
-		manual("/backend", "v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, "+
-			"settings types or v2 handlers. The names below say where each use goes.", moved),
+		// v3's backend keeps the data responses and error sources. The names it does not have, such as
+		// PluginContext, the settings types and the v2 handlers, have rules of their own.
+		move("/backend", "/backend"),
 		manual("/backend/app", "`app.Manage` becomes `plugin.Run(Configure)`, and the v2 handlers become routes and a health check.", apps),
 		manual("/backend/datasource", "`datasource.Manage` becomes `plugin.Run(Configure)`, with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
 		manual("/backend/instancemgmt", "Call `opts.ManageInstances(groupResource, factory)` to cache handlers by parent revision. Set optional cache defaults with `opts.InstanceDefaults = plugin.InstanceConfig{...}`. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered.", moved),
@@ -47,6 +48,8 @@ func v0Rules() (packages, symbols []Rule) {
 		manual("/experimental/featuretoggles", "Use `featureflags.New()`, an OpenFeature client.", moved),
 		{Name: p + "/experimental/...", Action: ActionMissing, Note: "Removed from v3. Report it if the plugin needs it.", Guide: moved},
 		manual("/genproto/pluginv2", "v3 serves only the `grafana.plugin.v3` services.", moved),
+		manual("/config", "Removed: there is no Grafana config in the context. Declare application settings in CUE or Go and receive them in `Configure`; "+
+			"read feature toggles with `featureflags.New()`, and HTTP and proxy settings with `httpsettings`.", moved),
 	}
 
 	backend := func(note, guide string, names ...string) []Rule {
@@ -76,10 +79,44 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend("Use `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)` with Manifest and the handlers set. Use `manifestdata.PluginManifest()` or load plugin.api.json with manifestio.Load or manifestio.Read. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
 		"Serve", "ServeOpts")...)
 	symbols = append(symbols, backend(config, moved, "GrafanaConfig", "GrafanaConfigFromContext", "UserAgent")...)
+	// Streams have no v3 service: like app-sdk's watchers, the plugin moves only without them.
+	for _, n := range []string{"StreamHandler", "SubscribeStreamHandler", "PublishStreamHandler", "RunStreamHandler",
+		"SubscribeStreamRequest", "PublishStreamRequest", "RunStreamRequest", "StreamSender", "StreamPacketSender"} {
+		symbols = append(symbols, Rule{Name: p + "/backend." + n, Action: ActionDrop, Guide: moved,
+			Note: "No v3 service for streams yet. The plugin can move only if it can do without them; report the dependency."})
+	}
+	// The fields of a v0 request that a v3 request does not have.
+	user := "The caller is `types.AuthInfoFrom(ctx)`, with its UID, name and groups. v3 has no email or org role for the caller yet: report it if the plugin needs them."
+	factory := "Use `plugin.InstanceFactoryFunc`, which takes the settings object and returns a `plugin.Instance` with the handlers and `Close`. " +
+		"migrate without --check rewrites the functions that return `(instancemgmt.Instance, error)`."
+	settings := "The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls."
+	symbols = append(symbols,
+		manual("/backend.PluginContext.User", user, moved),
+		manual("/backend.User", user, moved),
+		manual("/backend.PluginContext.OrgID", "Removed: the request's namespace names the tenant.", moved),
+		manual("/backend.PluginContext.AppInstanceSettings", settings, moved),
+		manual("/backend.PluginContext.DataSourceInstanceSettings", settings, moved),
+		manual("/backend.PluginContext.GrafanaConfig", config, moved),
+		manual("/backend.AppInstanceSettings.JSONData", settings, moved),
+		manual("/backend.AppInstanceSettings.DecryptedSecureJSONData", settings, moved),
+		manual("/backend.DataSourceInstanceSettings.JSONData", settings, moved),
+		manual("/backend.DataSourceInstanceSettings.DecryptedSecureJSONData", settings, moved),
+		manual("/config.GrafanaCfg.PluginAppClientSecret", "No v3 equivalent yet: v3 plugins call Grafana with `grafanaclient`, which exchanges the plugin's token. Report it if the plugin sends the secret elsewhere.", moved),
+		manual("/backend.GrafanaCfg.PluginAppClientSecret", "No v3 equivalent yet: v3 plugins call Grafana with `grafanaclient`, which exchanges the plugin's token. Report it if the plugin sends the secret elsewhere.", moved),
+		manual("/backend.SetupPluginEnvironment", "Remove the call: `plugin.Run` sets up the plugin's environment. migrate without --check does this.", moved),
+		Rule{Name: p + "/backend/log.Logger.FromContext", To: "WithContext", Action: ActionMove, Guide: moved},
+		Rule{Name: p + "/backend.Logger", To: v3Path + "/logging.DefaultLogger", Action: ActionMove, Guide: moved},
+		Rule{Name: p + "/backend/resource/httpadapter.New", To: v3Path + "/routes.NewHandler", Action: ActionMove, Guide: apps},
+	)
 	symbols = append(symbols,
 		manual("/backend/instancemgmt.InstanceDisposer", "Set `plugin.Instance.Close` explicitly; wrap Dispose() in a func() error that returns nil.", v0Guide+"#startup-and-instance-cleanup"),
-		manual("/backend/app.Manage", "Use `plugin.Run(Configure)`.", apps),
-		manual("/backend/datasource.Manage", "Use `plugin.Run(Configure)` with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
+		manual("/backend/app.Manage", "Use `plugin.Run(Configure)`, and register the factory for the app's settings with `opts.ManageInstances`. "+
+			"migrate without --check does this for a call without options, with a factory that is a function or a function literal.", apps),
+		manual("/backend/datasource.Manage", "Use `plugin.Run(Configure)`, and register the factory for the data source's settings with `opts.ManageInstances`. "+
+			"migrate without --check does this for a call without options, with a factory that is a function or a function literal.", moved),
+		manual("/backend/app.InstanceFactoryFunc", factory, v0Guide+"#startup-and-instance-cleanup"),
+		manual("/backend/datasource.InstanceFactoryFunc", factory, v0Guide+"#startup-and-instance-cleanup"),
+		manual("/backend/instancemgmt.Instance", factory, v0Guide+"#startup-and-instance-cleanup"),
 		manual("/backend/auth.GetEnv", "Declare application settings in CUE or Go and receive them in `Configure`. SDK clients load shared settings automatically.", moved),
 		env("EnvVarAPIAccessRouterURL", "APIAccessRouterURL"),
 		env("EnvVarAPIAccessCAFile", "APIAccessCAFile"),

@@ -11,16 +11,16 @@ import (
 	"unicode"
 )
 
-// TestCheckAppSDK checks the apps in testdata/app-sdk against stub grafana-app-sdk,
-// client-go and shared library modules, and compares the reports with the .md files
-// next to them. Set UPDATE_GOLDEN=1 to rewrite those files.
-func TestCheckAppSDK(t *testing.T) {
+// TestCheck checks the plugins in testdata/app-sdk and testdata/v0 against stub SDK, client-go
+// and shared library modules, and compares the reports with the .md files next to them. Set
+// UPDATE_GOLDEN=1 to rewrite those files.
+func TestCheck(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks packages")
 	}
 	// Copy the modules, so the go command can write to them.
 	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "app-sdk"))); err != nil {
+	if err := os.CopyFS(dir, os.DirFS("testdata")); err != nil {
 		t.Fatal(err)
 	}
 	env := append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOPROXY=off")
@@ -29,14 +29,17 @@ func TestCheckAppSDK(t *testing.T) {
 		app     string
 		verdict Verdict
 	}{
-		{"stay", VerdictStay},
-		{"decide", VerdictDecide},
-		{"ready", VerdictReady},
-		{"project", VerdictReady},
-		{"frontend", VerdictReady},
+		{"app-sdk/stay", VerdictStay},
+		{"app-sdk/decide", VerdictDecide},
+		{"app-sdk/ready", VerdictReady},
+		{"app-sdk/project", VerdictReady},
+		{"app-sdk/frontend", VerdictReady},
+		{"v0/app", VerdictReady},
+		{"v0/datasource", VerdictDecide},
+		{"v0/frontend", VerdictReady},
 	} {
 		t.Run(tc.app, func(t *testing.T) {
-			report, err := Check(Options{From: "app-sdk", Dir: filepath.Join(dir, tc.app), Env: env})
+			report, err := Check(Options{Dir: filepath.Join(dir, tc.app), Env: env})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -50,7 +53,7 @@ func TestCheckAppSDK(t *testing.T) {
 			if err := report.WriteMarkdown(&got); err != nil {
 				t.Fatal(err)
 			}
-			golden := filepath.Join("testdata", "app-sdk", tc.app+".md")
+			golden := filepath.Join("testdata", tc.app+".md")
 			if os.Getenv("UPDATE_GOLDEN") != "" {
 				if err := os.WriteFile(golden, got.Bytes(), 0o600); err != nil {
 					t.Fatal(err)
@@ -73,7 +76,7 @@ func TestCheckNoModule(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the go command")
 	}
-	_, err := Check(Options{From: "app-sdk", Dir: t.TempDir(), Env: append(os.Environ(), "GOWORK=off")})
+	_, err := Check(Options{Dir: t.TempDir(), Env: append(os.Environ(), "GOWORK=off")})
 	if err == nil {
 		t.Fatal("no error for a directory without Go packages")
 	}
@@ -87,13 +90,14 @@ func TestPackageRule(t *testing.T) {
 		"github.com/grafana/grafana-app-sdk/operator/sub":             ActionDrop,
 		"github.com/grafana/grafana-app-sdk/k8s/cache":                ActionStay,
 		"github.com/grafana/grafana-app-sdk/plugin/client/v3":         ActionUnmapped,
-		"github.com/grafana/grafana-plugin-sdk-go/backend":            ActionManual,
+		"github.com/grafana/grafana-plugin-sdk-go/backend":            ActionMove,
+		"github.com/grafana/grafana-plugin-sdk-go/backend/app":        ActionManual,
 		"k8s.io/client-go/kubernetes":                                 ActionStay,
 		"k8s.io/client-go/rest":                                       ActionManual,
 		"github.com/grafana/grafana-plugin-sdk-go/v3/resource":        "",
 		"k8s.io/apimachinery/pkg/runtime":                             "",
 	} {
-		r, ok := appSDK.packageRule(path)
+		r, ok := rules.packageRule(path)
 		if !ok {
 			r.Action = ""
 		}
@@ -119,13 +123,9 @@ func TestRuleGuides(t *testing.T) {
 			}
 		}
 	}
-	for _, r := range slices.Concat(appSDK.packages, slices.Collect(maps.Values(appSDK.symbols))) {
-		url := r.Guide
-		if strings.HasPrefix(url, "#") {
-			url = appSDK.guide + url
-		}
-		if url != "" && !anchors[url] {
-			t.Errorf("%s links to %s, which is not a heading", r.Name, url)
+	for _, r := range slices.Concat(rules.packages, slices.Collect(maps.Values(rules.symbols))) {
+		if url := r.Guide; url != "" && !anchors[url] {
+			t.Errorf("%s links to %s, which is not a heading", r.Name, r.Guide)
 		}
 	}
 }

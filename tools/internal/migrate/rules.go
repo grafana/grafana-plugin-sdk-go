@@ -4,7 +4,10 @@
 // becomes in v3, and the section of the migration guide that explains it.
 package migrate
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Action is what a plugin does with a use of the source SDK.
 type Action string
@@ -24,9 +27,9 @@ const (
 	ActionDrop Action = "drop"
 	// ActionStay means the plugin should stay on the source SDK.
 	ActionStay Action = "stay"
-	// ActionKeep keeps a name of the source SDK that works with v3 through the source SDK's
-	// adapters, such as a custom route handler's request that app-sdk's plugin/appadapter
-	// serves. Nothing changes; the file keeps the source SDK's import for it.
+	// ActionKeep is a fallback: a name of grafana-app-sdk that works with v3 through app-sdk's
+	// adapters, such as a custom route handler's request that plugin/appadapter serves. Nothing
+	// changes; the file keeps app-sdk's import for it until the code moves to v3.
 	ActionKeep Action = "keep"
 	// ActionUnmapped is a package of the source SDK that the rules do not cover.
 	ActionUnmapped Action = "unmapped"
@@ -62,12 +65,9 @@ const (
 
 // source is the rule set for one SDK that plugins migrate from.
 type source struct {
-	name     string // the --from value
-	title    string // the SDK's name, for reports
-	guide    string // the URL of its guide
 	packages []Rule // by import path
 	symbols  map[string]Rule
-	// owns reports whether an import path belongs to the source SDK. Packages it
+	// owns reports whether an import path belongs to a source SDK. Packages it
 	// owns that have no rule are reported as ActionUnmapped.
 	owns func(path string) bool
 }
@@ -109,13 +109,6 @@ func (s *source) packageRule(path string) (Rule, bool) {
 	if bestLen >= 0 {
 		return best, true
 	}
-	if isV0(path) {
-		return Rule{
-			Name:   path,
-			Action: ActionManual,
-			Note:   "Plugin SDK v0 cannot be linked with v3. Port this use with the plugin SDK v0 guide.",
-		}, true
-	}
 	if s.owns(path) {
 		return Rule{
 			Name:   path,
@@ -126,10 +119,34 @@ func (s *source) packageRule(path string) (Rule, bool) {
 	return Rule{}, false
 }
 
-// appSDK is the rule set for grafana-app-sdk.
-var appSDK = newAppSDKSource()
+// rules are the migration rules for both source SDKs. A plugin on plugin SDK v0 often uses
+// grafana-app-sdk too, for kinds and clients, so one migration moves both.
+var rules = newRules()
 
-func newAppSDKSource() *source {
+func newRules() *source {
+	packages, symbols := appSDKRules()
+	for _, list := range [][]Rule{packages, symbols} {
+		for i, r := range list {
+			if strings.HasPrefix(r.Guide, "#") {
+				list[i].Guide = appSDKGuide + r.Guide
+			}
+		}
+	}
+	v0Packages, v0Symbols := v0Rules()
+	s := &source{
+		packages: slices.Concat(packages, v0Packages),
+		symbols:  make(map[string]Rule, len(symbols)+len(v0Symbols)),
+		// Packages of either SDK without a rule are reported as not covered.
+		owns: func(path string) bool { return isAppSDK(path) || isV0(path) },
+	}
+	for _, r := range slices.Concat(symbols, v0Symbols) {
+		s.symbols[r.Name] = r
+	}
+	return s
+}
+
+// appSDKRules returns the rules for grafana-app-sdk.
+func appSDKRules() (packages, symbols []Rule) {
 	const p = appSDKPath
 	moved := func(name, to, guide string) Rule {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: guide}
@@ -187,7 +204,7 @@ func newAppSDKSource() *source {
 		idToken     = "Removed: the caller is in the context (`types.AuthInfoFrom(ctx)`), and `grafanaclient` exchanges tokens for outgoing calls."
 	)
 
-	packages := []Rule{
+	packages = []Rule{
 		moved("/app", "/manifest", "#imports"),
 		rule(p+"/app/appmanifest/v1alpha1", ActionMissing, "AppManifest `v1alpha1` is not in v3. Use `v1alpha2`.", "#not-in-v3"),
 		rule(p+"/app/appmanifest/v1alpha2", ActionManual, "AppManifest wire types remain in app-sdk. Use manifest --app-manifest to import legacy JSON into plugin.api.json, or app-sdk/app/pluginmanifest for programmatic conversion.", "#api-definitions-and-legacy-manifests"),
@@ -206,6 +223,10 @@ func newAppSDKSource() *source {
 			"For a fully native port, write v3 handlers and runnables instead.", "#routes-and-admission"),
 		moved("/plugin/genproto/grafana/plugin/v3", "/genproto/v3/plugin", "#imports"),
 		rule(p+"/plugin/httpadapter", ActionMissing, "Serve the `http.Handler` as a route with `routes.NewHandler`.", "#not-in-v3"),
+		// Earlier app-sdk versions served an app's routes over plugin SDK v0's CallResource.
+		rule(p+"/plugin/router", ActionMissing, "Serve the routes from an `http.ServeMux` with `routes.NewHandler` in `RunOpts.Handlers.CallRoute`. "+
+			"Routes that only read and write the app's own kinds can go: Grafana serves the kinds under `/apis/<group>/<version>/`.", "#routes-and-admission"),
+		rule(p+"/plugin/kubeconfig", ActionMissing, "The settings carry no kubeconfig in v3. Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.", "#resource-clients"),
 		moved("/resource", "/resource", "#objects-and-metadata"),
 		rule(p+"/resourcebus/...", ActionMissing, noEvents, "#not-in-v3"),
 		moved("/routes", "/routes", "#imports"),
@@ -222,7 +243,7 @@ func newAppSDKSource() *source {
 		rule("k8s.io/apiextensions-apiserver/...", ActionStay, "CRDs are not in v3.", "#not-in-v3"),
 	}
 
-	symbols := []Rule{
+	symbols = []Rule{
 		// Resource events: the app moves only if it can do without them.
 		rule(p+"/simple.AppManagedKind.Watcher", ActionDrop, noEvents, "#not-in-v3"),
 		rule(p+"/simple.AppManagedKind.Reconciler", ActionDrop, noEvents, "#not-in-v3"),
@@ -480,20 +501,5 @@ func newAppSDKSource() *source {
 		rule("*.SetCommonMetadata", ActionManual, accessor, "#objects-and-metadata"),
 	}...)
 
-	v0Packages, v0Symbols := v0Rules()
-	packages = append(packages, v0Packages...)
-	symbols = append(symbols, v0Symbols...)
-
-	s := &source{
-		name:     "app-sdk",
-		title:    "grafana-app-sdk",
-		guide:    appSDKGuide,
-		packages: packages,
-		symbols:  make(map[string]Rule, len(symbols)),
-		owns:     isAppSDK,
-	}
-	for _, r := range symbols {
-		s.symbols[r.Name] = r
-	}
-	return s
+	return packages, symbols
 }

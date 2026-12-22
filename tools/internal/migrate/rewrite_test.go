@@ -15,21 +15,21 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
 
-// TestRewrite rewrites copies of apps in testdata/app-sdk, and compares the files it writes
+// TestRewrite rewrites copies of plugins in testdata/app-sdk and testdata/v0, and compares the files it writes
 // with the .rewrite.txt file next to each app. Set UPDATE_GOLDEN=1 to rewrite those files.
 func TestRewrite(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks packages")
 	}
 	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "app-sdk"))); err != nil {
+	if err := os.CopyFS(dir, os.DirFS("testdata")); err != nil {
 		t.Fatal(err)
 	}
 	env := append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOPROXY=off")
 
-	for _, app := range []string{"ready", "project", "decide", "frontend"} {
+	for _, app := range []string{"app-sdk/ready", "app-sdk/project", "app-sdk/decide", "app-sdk/frontend", "v0/app", "v0/datasource", "v0/frontend"} {
 		t.Run(app, func(t *testing.T) {
-			opts := Options{From: "app-sdk", Dir: filepath.Join(dir, app), Env: env}
+			opts := Options{Dir: filepath.Join(dir, app), Env: env}
 			res, err := Rewrite(opts)
 			if err != nil {
 				t.Fatal(err)
@@ -52,7 +52,7 @@ func TestRewrite(t *testing.T) {
 				}
 				fmt.Fprintf(&b, "-- %s --\n%s", f, data)
 			}
-			golden := filepath.Join("testdata", "app-sdk", app+".rewrite.txt")
+			golden := filepath.Join("testdata", app+".rewrite.txt")
 			if os.Getenv("UPDATE_GOLDEN") != "" {
 				if err := os.WriteFile(golden, []byte(b.String()), 0o600); err != nil {
 					t.Fatal(err)
@@ -66,7 +66,7 @@ func TestRewrite(t *testing.T) {
 				t.Errorf("rewritten files differ from %s:\n%s", golden, b.String())
 			}
 
-			if app == "project" {
+			if app == "app-sdk/project" {
 				checkMigratedKinds(t, filepath.Join(opts.Dir, "kinds"))
 			}
 

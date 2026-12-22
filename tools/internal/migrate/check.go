@@ -32,8 +32,6 @@ const (
 
 // Options configures a check.
 type Options struct {
-	// From is the source SDK: "app-sdk".
-	From string
 	// Dir is the directory to load packages from. Empty means the current directory.
 	Dir string
 	// Env is the environment of the go command. Nil means the current environment.
@@ -70,18 +68,15 @@ type loaded struct {
 	root     string // the main module's directory
 	patterns []string
 	pkgs     []*packages.Package
-	// noGo is set for a frontend-only app: a directory with CUE sources and no Go module.
+	// noGo is set for a frontend-only plugin: a directory with CUE sources or a plugin.json, and
+	// no Go module.
 	noGo bool
+	// noCUE is set for a frontend-only plugin without CUE sources.
+	noCUE bool
 }
 
 func load(opts Options) (*loaded, error) {
-	var src *source
-	switch opts.From {
-	case appSDK.name:
-		src = appSDK
-	default:
-		return nil, fmt.Errorf("no migration rules for %q", opts.From)
-	}
+	src := rules
 	patterns := opts.Patterns
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
@@ -102,9 +97,10 @@ func load(opts Options) (*loaded, error) {
 		return nil, err
 	}
 	if !slices.ContainsFunc(pkgs, func(p *packages.Package) bool { return len(p.GoFiles) > 0 }) {
-		// A frontend-only app has kinds but no Go module: only its CUE sources move.
-		if !fileExists(filepath.Join(dir, "go.mod")) && hasCUE(dir) {
-			return &loaded{src: src, dir: dir, root: dir, patterns: patterns, noGo: true}, nil
+		// A frontend-only plugin has no Go module: only its CUE sources, or the APIs its
+		// plugin.json declares, move.
+		if !fileExists(filepath.Join(dir, "go.mod")) && (hasCUE(dir) || hasPluginJSON(dir)) {
+			return &loaded{src: src, dir: dir, root: dir, patterns: patterns, noGo: true, noCUE: !hasCUE(dir)}, nil
 		}
 		msg := fmt.Sprintf("no Go packages match %s in %s", strings.Join(patterns, " "), dir)
 		if len(pkgs) > 0 && len(pkgs[0].Errors) > 0 {
@@ -143,10 +139,11 @@ const grafanaApps = "github.com/grafana/grafana/apps/"
 
 // Report is the result of a check.
 type Report struct {
-	From    string  `json:"from"`
-	Title   string  `json:"title"`
-	Guide   string  `json:"guide"`
-	Verdict Verdict `json:"verdict"`
+	// From are the SDKs the plugin uses: "v0" for plugin SDK v0, "app-sdk" for grafana-app-sdk.
+	From    []string `json:"from"`
+	Title   string   `json:"title"`
+	Guide   string   `json:"guide"`
+	Verdict Verdict  `json:"verdict"`
 	// Imports are the packages of the source SDK, plugin SDK v0 and Kubernetes that
 	// the plugin's own code imports.
 	Imports []Finding `json:"imports"`
@@ -172,6 +169,9 @@ type Report struct {
 	// NoGoModule is set for a frontend-only app, with CUE sources and no Go module: only the
 	// CUE sources and the build scripts move.
 	NoGoModule bool `json:"noGoModule,omitempty"`
+	// NoCUE is set for a frontend-only plugin without CUE sources either: only the APIs its
+	// plugin.json declares move, to plugin.api.json.
+	NoCUE bool `json:"noCUE,omitempty"`
 }
 
 // Check reports what a plugin uses of the source SDK and where each use goes in v3.
@@ -182,7 +182,7 @@ func Check(opts Options) (*Report, error) {
 		return nil, err
 	}
 	src, dir, root, pkgs, patterns := l.src, l.dir, l.root, l.pkgs, l.patterns
-	proj, err := scanProject(root, src.guide)
+	proj, err := scanProject(root, appSDKGuide)
 	if err != nil {
 		return nil, err
 	}
@@ -238,6 +238,15 @@ func Check(opts Options) (*Report, error) {
 	r := c.report(deps)
 	r.Project = proj.findings
 	r.NoGoModule = l.noGo
+	r.Title, r.Guide = describeSources(r.From)
+	switch {
+	case l.noCUE:
+		r.NoCUE = true
+		r.Title = "a frontend plugin"
+	case l.noGo:
+		r.From = []string{sourceAppSDK} // a frontend-only app has only app-sdk's CUE kinds
+		r.Title, r.Guide = describeSources(r.From)
+	}
 	return r, nil
 }
 
@@ -510,8 +519,6 @@ func (c *checker) add(kind string, r Rule, pos token.Position) {
 	if f == nil {
 		f = &Finding{Name: r.Name, Action: r.Action, To: r.To, Note: r.Note}
 		switch {
-		case strings.HasPrefix(r.Guide, "#"):
-			f.Guide = c.src.guide + r.Guide
 		case r.Guide != "":
 			f.Guide = r.Guide
 		case r.Action != ActionUnmapped && isV0(r.Name):
@@ -531,9 +538,7 @@ func (c *checker) rel(file string) string {
 
 func (c *checker) report(deps []Dependency) *Report {
 	r := &Report{
-		From:         c.src.name,
-		Title:        c.src.title,
-		Guide:        c.src.guide,
+		From:         c.sources(),
 		Imports:      []Finding{},
 		Symbols:      []Finding{},
 		Dependencies: deps,
@@ -571,6 +576,44 @@ func (c *checker) report(deps []Dependency) *Report {
 		r.Verdict = VerdictReady
 	}
 	return r
+}
+
+// The SDKs a plugin migrates from, as Report.From names them.
+const (
+	sourceV0     = "v0"
+	sourceAppSDK = "app-sdk"
+)
+
+// sources returns the SDKs whose packages the plugin's own files import.
+func (c *checker) sources() []string {
+	var v0, app bool
+	for path := range c.importUses {
+		v0 = v0 || isV0(path)
+		app = app || isAppSDK(path)
+	}
+	var from []string
+	if v0 {
+		from = append(from, sourceV0)
+	}
+	if app {
+		from = append(from, sourceAppSDK)
+	}
+	return from
+}
+
+// describeSources returns the name of the SDKs a plugin migrates from, for the report's
+// title, and the guide to follow.
+func describeSources(from []string) (title, guide string) {
+	switch {
+	case slices.Equal(from, []string{sourceV0}):
+		return "plugin SDK v0", v0Guide
+	case slices.Equal(from, []string{sourceAppSDK}):
+		return "grafana-app-sdk", appSDKGuide
+	case len(from) == 0:
+		return "plugin SDK v0 or grafana-app-sdk", guideBase + "README.md"
+	default:
+		return "plugin SDK v0 and grafana-app-sdk", guideBase + "README.md"
+	}
 }
 
 // actionOrder sorts findings with the most serious first.

@@ -1,10 +1,10 @@
-# Migration check: grafana-app-sdk to v3
+# Migration check: plugin SDK v0 and grafana-app-sdk to v3
 
 **Ready to port.**
 
-Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
+Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/README.md
 
-In all: 17 uses with a one-to-one replacement, 94 uses to change by hand, and 6 generated packages to regenerate.
+In all: 18 uses with a one-to-one replacement, 93 uses to change by hand, and 6 generated packages to regenerate.
 
 ## Modules to replace
 
@@ -17,12 +17,12 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 | Package | In v3 | Used at |
 | --- | --- | --- |
 | `github.com/grafana/grafana-app-sdk/simple` | Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#what-changes)) | pkg/wiring/wiring.go:11 |
-| `github.com/grafana/grafana-plugin-sdk-go/backend` | v3's `backend` keeps the data responses and error sources, but has no `PluginContext`, settings types or v2 handlers. The names below say where each use goes. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:9 |
 | `github.com/grafana/grafana-plugin-sdk-go/backend/auth` | Environment names are in `env`. Declare application settings in CUE or Go and receive them in `Configure`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:10 |
 | `k8s.io/client-go/rest` | Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/stubkinds/stubkinds_test.go:8 |
 | `github.com/grafana/grafana-app-sdk/app` | `github.com/grafana/grafana-plugin-sdk-go/v3/manifest` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/wiring/wiring.go:8 |
 | `github.com/grafana/grafana-app-sdk/plugin` | `github.com/grafana/grafana-plugin-sdk-go/v3/plugin` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/foreign/sync.go:8, pkg/main.go:7, pkg/stubkinds/stubkinds.go:7, pkg/stubkinds/stubkinds_test.go:6, pkg/widgets/widgets.go:5, and 2 more |
 | `github.com/grafana/grafana-app-sdk/resource` | `github.com/grafana/grafana-plugin-sdk-go/v3/resource` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#objects-and-metadata)) | pkg/foreign/sync.go:9, pkg/main.go:8, pkg/stubkinds/stubkinds.go:8, pkg/stubkinds/stubkinds_test.go:7, pkg/widgets/widgets.go:6, and 1 more |
+| `github.com/grafana/grafana-plugin-sdk-go/backend` | `github.com/grafana/grafana-plugin-sdk-go/v3/backend` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/main.go:9 |
 | `github.com/grafana/grafana-plugin-sdk-go/build` | `github.com/grafana/grafana-plugin-sdk-go/tools/v3/build` ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | Magefile.go:7 |
 
 ## Names

@@ -1,0 +1,56 @@
+// Package plugin is the example data source's backend.
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
+	"github.com/grafana/grafana-plugin-sdk-go/data"
+)
+
+type settings struct {
+	Region string `json:"region"`
+}
+
+// Datasource answers the example data source's queries.
+type Datasource struct {
+	settings settings
+	apiKey   string
+}
+
+// NewDatasource makes a data source instance from its settings.
+func NewDatasource(_ context.Context, is backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
+	var s settings
+	if len(is.JSONData) > 0 {
+		if err := json.Unmarshal(is.JSONData, &s); err != nil {
+			return nil, fmt.Errorf("parsing settings: %w", err)
+		}
+	}
+	return &Datasource{settings: s, apiKey: is.DecryptedSecureJSONData["apiKey"]}, nil
+}
+
+// QueryData answers each query with one frame.
+func (d *Datasource) QueryData(_ context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
+	resp := backend.NewQueryDataResponse()
+	for _, q := range req.Queries {
+		frame := data.NewFrame("response", data.NewField("region", nil, []string{d.settings.Region}))
+		resp.Responses[q.RefID] = backend.DataResponse{Frames: data.Frames{frame}}
+	}
+	return resp, nil
+}
+
+// CheckHealth reports whether the data source has an API key.
+func (d *Datasource) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	if d.apiKey == "" {
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "no API key"}, nil
+	}
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk}, nil
+}
+
+// RunStream sends the region once.
+func (d *Datasource) RunStream(_ context.Context, _ *backend.RunStreamRequest, sender *backend.StreamSender) error {
+	return sender.SendFrame(data.NewFrame("region", data.NewField("region", nil, []string{d.settings.Region})))
+}
