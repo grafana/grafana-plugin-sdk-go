@@ -1,4 +1,4 @@
-Rewrote 20 uses and marked 15 in 4 files.
+Rewrote 16 uses and marked 22 in 4 files.
 -- pkg/app/app.go --
 // Package app is an app with a typed client.
 package app
@@ -46,12 +46,15 @@ func TestStore(t *testing.T) {
 	var _ resource.Store
 }
 
+// TODO(v3): `app.CustomRouteRequest`: Serve routes from an `http.Handler` and read the call with `routes.RequestFromContext(ctx)`, or implement the interfaces that `config.codegen.goServerEnabled` generates for CUE routes.
+
 // echoRequest fills app-sdk's route request, which stays, so its identifier stays app-sdk's.
 func echoRequest(namespace string) *app.CustomRouteRequest {
 	return &app.CustomRouteRequest{Path: "/echo", ResourceIdentifier: resource.FullIdentifier{Namespace: namespace}}
 }
 
 // TODO(v3): `resource.FullIdentifier`: It fills a field of an app-sdk type that stays, which keeps app-sdk's type, but the value's type moves to v3. Build app-sdk's value here, or move the code off the app-sdk type.
+// TODO(v3): `app.CustomRouteRequest`: Serve routes from an `http.Handler` and read the call with `routes.RequestFromContext(ctx)`, or implement the interfaces that `config.codegen.goServerEnabled` generates for CUE routes.
 
 // requestFor fills it with an identifier made elsewhere, whose type moves to v3.
 func requestFor(id resourcev3.FullIdentifier) app.CustomRouteRequest {
@@ -71,9 +74,10 @@ import (
 	"errors"
 
 	"github.com/grafana/grafana-app-sdk/app"
-	"github.com/grafana/grafana-app-sdk/plugin/appadapter"
 	"github.com/grafana/grafana-app-sdk/resource"
 )
+
+// TODO(v3): `app.CustomRouteResponseWriter`, `app.CustomRouteRequest`: Serve routes from an `http.Handler` and read the call with `routes.RequestFromContext(ctx)`, or implement the interfaces that `config.codegen.goServerEnabled` generates for CUE routes.
 
 // Echo is a custom route handler.
 func Echo(ctx context.Context, w app.CustomRouteResponseWriter, r *app.CustomRouteRequest) error {
@@ -81,31 +85,37 @@ func Echo(ctx context.Context, w app.CustomRouteResponseWriter, r *app.CustomRou
 	return err
 }
 
+// TODO(v3): `resource.AdmissionRequest`: Admission takes a `pluginproto.AdmissionReviewRequest`: the operation, the kind, and the object and old object as JSON (`GetObjectBytes`, `GetOldObjectBytes`). The caller is in the context: `types.AuthInfoFrom(ctx)`.
+// TODO(v3): `resource.AdmissionActionCreate`: Use the request's `GetOperation()`: `pluginproto.AdmissionReviewRequest_OPERATION_CREATE`, `_UPDATE` or `_DELETE`.
+
 // Validate denies creating objects without a name.
-func Validate(ctx context.Context, req *appadapter.AdmissionRequest) error {
+func Validate(ctx context.Context, req *resource.AdmissionRequest) error {
 	if req.Action == resource.AdmissionActionCreate && req.Object.GetName() == "" {
 		return errors.New("name is required")
 	}
 	return nil
 }
 
+// TODO(v3): `resource.AdmissionRequest`: Admission takes a `pluginproto.AdmissionReviewRequest`: the operation, the kind, and the object and old object as JSON (`GetObjectBytes`, `GetOldObjectBytes`). The caller is in the context: `types.AuthInfoFrom(ctx)`.
+// TODO(v3): `resource.MutatingResponse`: Return a `pluginproto.AdmissionReviewResponse` that is `Allowed`, with the whole mutated object as JSON in `ObjectBytes`.
+
 // Mutate returns the object as it is.
-func Mutate(ctx context.Context, req *appadapter.AdmissionRequest) (*appadapter.MutatingResponse, error) {
-	return &appadapter.MutatingResponse{UpdatedObject: req.Object}, nil
+func Mutate(ctx context.Context, req *resource.AdmissionRequest) (*resource.MutatingResponse, error) {
+	return &resource.MutatingResponse{UpdatedObject: req.Object}, nil
 }
 -- pkg/app/meta.go --
 package app
 
 import "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 
-// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 
 // Path reads the metadata through a variable, which the rewrite replaces with reads of obj.
 func Path(obj resource.Object) string {
 	return obj.GetNamespace() + "/" + obj.GetName()
 }
 
-// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 type request struct{ Object resource.Object }
 
 // RequestName reads the metadata of an object in a field.
@@ -118,7 +128,7 @@ func Resource(kind resource.Kind) string {
 	return "/" + kind.Resource
 }
 
-// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
 
 // Swap reads the metadata after obj changes: the variable stays.
@@ -128,7 +138,7 @@ func Swap(obj, other resource.Object) string {
 	return meta.Name + obj.GetName()
 }
 
-// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
 
 // Whole uses the metadata itself: the variable stays.
@@ -137,7 +147,7 @@ func Whole(obj resource.Object) resource.Identifier {
 	return meta.Identifier()
 }
 
-// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 // TODO(v3): `obj.GetStaticMetadata`: Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`.
 
 // Later reads the metadata in a function literal: the variable stays.

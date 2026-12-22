@@ -98,14 +98,18 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    `resource.IdentifierOf(obj)`. The edits are made on the source text, then the file is formatted.
    A name with a rule of its own that is not a move, a name the v3 package does not declare, and a
    function whose signature differs keep the old import; the file's other uses of that package
-   move to the new path. A *keep* rule names a fallback: code app-sdk serves on v3 through its
-   adapters, such as route handlers and admission types with `plugin/appadapter`. The name keeps
-   its import, and the report lists it as a fallback, without counting it as a change. Generated files are left for regenerating, but uses of generated names
+   move to the new path. A *keep* rule names a fallback: code that already uses app-sdk's
+   adapters (`plugin/appadapter`), which serve app-sdk code on v3. The name keeps its import, and the report lists it as a fallback, without counting it as a change. Generated files are left for regenerating, but uses of generated names
    in the app's own code follow the v3 generator: `New<X>ClientFromGenerator` becomes
    `New<X>ClientFromRegistry`. The CUE sources are changed so that v3 codegen accepts them:
    `scope` becomes `namespaced`, a route's `name` becomes `operationId`, the removed codegen
    config fields go, `goGenPath` keeps app-sdk's layout, and `plugin.cue` is written beside an
    app-sdk `manifest` root, referring to it. A file already canonical stays canonical.
+
+   For grafana-app-sdk, a function that returns `(app.App, error)` from `simple.NewApp` returns
+   `plugin.RunOpts`. `Handler` is served with `routes.NewHandler`, and `AddRunnable` values go to
+   `RunOpts.Runnables`. Validators, mutators, route maps, watchers and converters are kept, unused,
+   with a note on their v3 handlers: the rewrite writes no app-sdk adapters.
 
    For plugin SDK v0, the wiring moves too:
    - `app.Manage(id, factory, app.ManageOpts{})` and `datasource.Manage` become `plugin.Run(configure)`.

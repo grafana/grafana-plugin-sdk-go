@@ -175,10 +175,6 @@ func appSDKRules() (packages, symbols []Rule) {
 	symbolMove := func(name, to, guide string) Rule {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: guide}
 	}
-	// adapted is a name that moves to app-sdk's plugin/appadapter, which serves it on v3.
-	adapted := func(name, to string) Rule {
-		return Rule{Name: p + name, To: p + to, Action: ActionMove, Guide: "#routes-and-admission"}
-	}
 	const (
 		noEvents    = "Native v3 delivers no resource events yet. Retain existing watchers with app-sdk plugin.Run, or appadapter.Runnable around the configured App runner in v3 RunOpts.Runnables. This keeps app-sdk dependencies and watch clients. For a fully native port, leave it unwired with TODO(resourcebus) and record what the app loses."
 		noOperator  = "The app runs its own operator or informers, which v3 does not have."
@@ -187,11 +183,16 @@ func appSDKRules() (packages, symbols []Rule) {
 		noCodec     = "Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`."
 		noStore     = "Use the generated `<Kind>Client` or `resourceclient.Client`."
 		noAdmission = "Move a check or default that depends only on the object to a Risor rule in the kind's `hooks` " +
-			"(`mutation`, `validation`), which Grafana runs without calling the plugin. Serve the rest with `appadapter.NewKindAdmissionAdapter`, a `KindAdmission` per kind with its `ValidateFunc` and `MutateFunc`, " +
-			"in `RunOpts.Handlers.Admission`; or implement `pluginproto.AdmissionServiceServer` with the generated requests and responses."
-		keepAdmission = "`appadapter.AdmissionRequest` carries it."
-		keepRoute     = "Serve the handler with `appadapter.Route`, or add app-sdk's route maps to an `http.ServeMux` with " +
-			"`appadapter.HandleVersionedRoutes` and `appadapter.HandleKindRoutes`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`."
+			"(`mutation`, `validation`), which Grafana runs without calling the plugin. Serve the rest from `RunOpts.Handlers.Admission`: " +
+			"a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether it is allowed, with the mutated object."
+		admissionRequest = "Admission takes a `pluginproto.AdmissionReviewRequest`: the operation, the kind, and the object and old object as JSON " +
+			"(`GetObjectBytes`, `GetOldObjectBytes`). The caller is in the context: `types.AuthInfoFrom(ctx)`."
+		mutatingResponse = "Return a `pluginproto.AdmissionReviewResponse` that is `Allowed`, with the whole mutated object as JSON in `ObjectBytes`."
+		routeHandler     = "Serve routes from an `http.Handler` and read the call with `routes.RequestFromContext(ctx)`, " +
+			"or implement the interfaces that `config.codegen.goServerEnabled` generates for CUE routes."
+		routeMap = "Declare the routes in plugin.cue, enable `config.codegen.goServerEnabled`, and implement the generated interfaces. " +
+			"Register them on an `http.ServeMux` with the generated `Register…Routes`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`. " +
+			"Routes that only read and write the app's own kinds can go: Grafana serves the kinds under `/apis/<group>/<version>/`."
 		accessor   = "Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`."
 		tracer     = "Removed: `plugin.Run` sets up tracing. Use `otel.Tracer(name)`."
 		kubeConfig = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
@@ -221,9 +222,8 @@ func appSDKRules() (packages, symbols []Rule) {
 		moved("/metrics", "/metrics", "#imports"),
 		rule(p+"/operator/...", ActionDrop, "Watchers and reconcilers: "+noEvents, "#not-in-v3"),
 		moved("/plugin", "/plugin", "#imports"),
-		rule(p+"/plugin/appadapter", ActionKeep, "app-sdk's adapters serve app-sdk code on v3: `Handlers` and `Runnable` for a configured App, "+
-			"`Route`, `HandleVersionedRoutes`, `HandleKindRoutes` and `NewKindAdmissionAdapter` for route handlers and admission functions. "+
-			"For a fully native port, write v3 handlers and runnables instead.", "#routes-and-admission"),
+		rule(p+"/plugin/appadapter", ActionKeep, "app-sdk's adapters serve app-sdk code on v3, and keep app-sdk in the plugin. "+
+			"Use them only for what v3 does not have yet, such as watchers and reconcilers (`Runnable`), and port the rest to v3 handlers and runnables.", "#background-work-and-health"),
 		moved("/plugin/genproto/grafana/plugin/v3", "/genproto/v3/plugin", "#imports"),
 		rule(p+"/plugin/httpadapter", ActionMissing, "Serve the `http.Handler` as a route with `routes.NewHandler`.", "#not-in-v3"),
 		// Earlier app-sdk versions served an app's routes over plugin SDK v0's CallResource.
@@ -236,8 +236,8 @@ func appSDKRules() (packages, symbols []Rule) {
 		moved("/searchfields", "/searchfields", "#imports"),
 		rule(p+"/simple", ActionManual, noApp, "#what-changes"),
 		rule(p+"/simple.NewApp", ActionManual, "`migrate` rewrites a function with the results `(app.App, error)` that returns "+
-			"`simple.NewApp(simple.AppConfig{…})` to return `plugin.RunOpts`: validators and mutators go to `appadapter.NewKindAdmissionAdapter`, "+
-			"routes to `routes.NewHandler`, and runnables to `appadapter.Runnable`. Elsewhere, build the same `plugin.Handlers` by hand. "+
+			"`simple.NewApp(simple.AppConfig{…})` to return `plugin.RunOpts`: the `Handler` goes to `routes.NewHandler` and runnables to `RunOpts.Runnables`, "+
+			"and validators, mutators and route maps stay, unused, with notes on their v3 handlers. Elsewhere, build the `plugin.Handlers` by hand. "+
 			noApp, "#app-wiring"),
 		rule("k8s.io/client-go/...", ActionStay, "v3 has no Kubernetes client: calls to Grafana go through `resourceclient` over plain HTTP.", "#not-in-v3"),
 		rule("k8s.io/client-go/rest", ActionManual, restConfig, "#imports"),
@@ -358,18 +358,16 @@ func appSDKRules() (packages, symbols []Rule) {
 		"AdmissionCapabilities", "MutationCapability", "ValidationCapability")...)
 	// Routes.
 	symbols = append(symbols, rule(p+"/app.RouteHandlerProvider", ActionManual, customRoute, "#what-changes"))
-	symbols = append(symbols, each("app", ActionKeep, keepRoute, "#routes-and-admission",
+	symbols = append(symbols, each("app", ActionManual, routeHandler, "#routes-and-admission",
 		"CustomRouteRequest", "CustomRouteResponseWriter")...)
 	symbols = append(symbols,
-		rule(p+"/simple.AppManagedKind.CustomRoutes", ActionManual,
-			"Add the map to an `http.ServeMux` with `appadapter.HandleKindRoutes(mux, kind, routes)`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`.", "#routes-and-admission"),
-		rule(p+"/simple.AppConfig.VersionedCustomRoutes", ActionManual,
-			"Add the map to an `http.ServeMux` with `appadapter.HandleVersionedRoutes(mux, group, routes)`, and set `RunOpts.Handlers.CallRoute` to `routes.NewHandler(mux)`.", "#routes-and-admission"))
+		rule(p+"/simple.AppManagedKind.CustomRoutes", ActionManual, routeMap, "#routes-and-admission"),
+		rule(p+"/simple.AppConfig.VersionedCustomRoutes", ActionManual, routeMap, "#routes-and-admission"))
 	symbols = append(symbols, each("k8s", ActionManual, customRoute, "#what-changes",
 		"CustomRouteHandler", "NewCustomRouteHandler", "CustomRouteHandlerConfig")...)
 	symbols = append(symbols, rule(p+"/k8s.CustomRouteCaller", ActionManual, "Use the generated client's route methods, or `resourceclient.CustomRouteClient`.", "#resource-clients"))
-	symbols = append(symbols, each("resource", ActionKeep,
-		"In a handler that `appadapter.Route` serves, which puts the request info in the context. Elsewhere, read the call with `routes.RequestFromContext(ctx)`.", "#routes-and-admission",
+	symbols = append(symbols, each("resource", ActionManual,
+		"Read the call with `routes.RequestFromContext(ctx)`, or take the parameters of the interface `goServerEnabled` generates.", "#routes-and-admission",
 		"RouteRequestInfo", "WithRouteRequestInfo", "RouteRequestInfoFrom")...)
 
 	// Runners.
@@ -422,32 +420,28 @@ func appSDKRules() (packages, symbols []Rule) {
 		rule(p+"/app/manifestdata.NewGoTypeAssociator", ActionManual, "Use PluginManifest() for registration and generated kind helpers directly.", "#manifest-type-associations"),
 
 		// Admission.
-		adapted("/resource.AdmissionRequest", "/plugin/appadapter.AdmissionRequest"),
-		adapted("/resource.MutatingResponse", "/plugin/appadapter.MutatingResponse"),
-		adapted("/app.AdmissionRequest", "/plugin/appadapter.AdmissionRequest"),
-		adapted("/app.MutatingResponse", "/plugin/appadapter.MutatingResponse"),
-		rule(p+"/simple.AppManagedKind.Validator", ActionManual,
-			"Move its `ValidateFunc` to the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
-		rule(p+"/simple.AppManagedKind.Mutator", ActionManual,
-			"Move its `MutateFunc` to the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
-		rule(p+"/simple.Validator", ActionManual,
-			"Set its `ValidateFunc` in the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
-		rule(p+"/simple.Mutator", ActionManual,
-			"Set its `MutateFunc` in the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
-		rule(p+"/simple.KindValidator", ActionManual,
-			"Set the `Validate` method as the `ValidateFunc` of the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
-		rule(p+"/simple.KindMutator", ActionManual,
-			"Set the `Mutate` method as the `MutateFunc` of the kind's `appadapter.KindAdmission`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/resource.AdmissionRequest", ActionManual, admissionRequest, "#routes-and-admission"),
+		rule(p+"/app.AdmissionRequest", ActionManual, admissionRequest, "#routes-and-admission"),
+		rule(p+"/resource.MutatingResponse", ActionManual, mutatingResponse, "#routes-and-admission"),
+		rule(p+"/app.MutatingResponse", ActionManual, mutatingResponse, "#routes-and-admission"),
+		rule(p+"/simple.AppManagedKind.Validator", ActionManual, "Port its `ValidateFunc`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.AppManagedKind.Mutator", ActionManual, "Port its `MutateFunc`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.Validator", ActionManual, "Port its `ValidateFunc`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.Mutator", ActionManual, "Port its `MutateFunc`. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.KindValidator", ActionManual, "Port the `Validate` method. "+noAdmission, "#routes-and-admission"),
+		rule(p+"/simple.KindMutator", ActionManual, "Port the `Mutate` method. "+noAdmission, "#routes-and-admission"),
 		rule(p+"/resource.ValidatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
 		rule(p+"/resource.MutatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
 		rule(p+"/resource.SimpleValidatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
 		rule(p+"/resource.SimpleMutatingAdmissionController", ActionManual, noAdmission, "#routes-and-admission"),
 	}...)
-	symbols = append(symbols, each("resource", ActionKeep, keepAdmission, "#routes-and-admission",
-		"AdmissionAction", "AdmissionActionCreate", "AdmissionActionUpdate", "AdmissionActionDelete", "AdmissionActionConnect",
-		"AdmissionUserInfo")...)
-	symbols = append(symbols, rule(p+"/resource.AdmissionError", ActionKeep,
-		"The adapters deny the request with its status code and reason.", "#routes-and-admission"))
+	symbols = append(symbols, each("resource", ActionManual,
+		"Use the request's `GetOperation()`: `pluginproto.AdmissionReviewRequest_OPERATION_CREATE`, `_UPDATE` or `_DELETE`.", "#routes-and-admission",
+		"AdmissionAction", "AdmissionActionCreate", "AdmissionActionUpdate", "AdmissionActionDelete", "AdmissionActionConnect")...)
+	symbols = append(symbols, rule(p+"/resource.AdmissionUserInfo", ActionManual,
+		"The caller is in the context: `types.AuthInfoFrom(ctx)`.", "#routes-and-admission"))
+	symbols = append(symbols, rule(p+"/resource.AdmissionError", ActionManual,
+		"Deny the request with an `AdmissionReviewResponse` whose `Error` is a `pluginproto.StatusResult` with the status code and reason.", "#routes-and-admission"))
 	symbols = append(symbols, each("app", ActionManual, noAdmission, "#routes-and-admission",
 		"ValidatingAdmissionController", "MutatingAdmissionController")...)
 	symbols = append(symbols, each("k8s", ActionManual, noAdmission, "#imports",

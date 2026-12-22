@@ -7,7 +7,7 @@ import (
 )
 
 const noteObjectParam = "v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a " +
-	"typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take " +
+	"typed object: generated types do not implement it. Take " +
 	"`runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata."
 
 // markObjectParams marks app-sdk's resource.Object where it is the type of a parameter, result,
@@ -76,12 +76,27 @@ func (r *fileRewriter) markAppSDKFields() {
 			}
 		}
 		tn := typeNameOf(r.info.TypeOf(v))
-		if tn == nil || !r.movesToV3(tn) {
+		if tn == nil || !r.movesToV3(tn) || r.readsStayingField(v) {
 			return
 		}
 		name := tn.Pkg().Path() + "." + tn.Name()
 		r.addTodo(v.Pos(), name, noteAppSDKField)
 	}, r.fills)
+}
+
+// readsStayingField reports whether v reads a field of an app-sdk type that stays, such as
+// the Object of an app-sdk AdmissionRequest: its type stays app-sdk's.
+func (r *fileRewriter) readsStayingField(v ast.Expr) bool {
+	sel, ok := ast.Unparen(v).(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	s, ok := r.info.Selections[sel]
+	if !ok || s.Kind() != types.FieldVal {
+		return false
+	}
+	tn := typeNameOf(s.Recv())
+	return tn != nil && r.staysOnAppSDK(tn)
 }
 
 // appSDKFields calls f with each value in a composite literal of an app-sdk type that stays,
@@ -123,7 +138,8 @@ func (r *fileRewriter) movedTypeName(t ast.Expr) (*ast.Ident, bool) {
 	return sel.Sel, true
 }
 
-// staysOnAppSDK reports whether a rule keeps the app-sdk type tn on app-sdk.
+// staysOnAppSDK reports whether the rewrite leaves the app-sdk type tn on app-sdk: its rule
+// neither moves nor rewrites it.
 func (r *fileRewriter) staysOnAppSDK(tn *types.TypeName) bool {
 	if tn.Pkg() == nil || !isAppSDK(tn.Pkg().Path()) {
 		return false
@@ -132,7 +148,7 @@ func (r *fileRewriter) staysOnAppSDK(tn *types.TypeName) bool {
 	if !ok {
 		rule, ok = r.src.packageRule(tn.Pkg().Path())
 	}
-	return ok && (rule.Action == ActionKeep || rule.Action == ActionStay)
+	return ok && rule.Action != ActionMove && rule.Action != ActionRewrite
 }
 
 // movesToV3 reports whether the app-sdk type tn moves with its package to a v3 type of the

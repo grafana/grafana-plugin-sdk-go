@@ -344,9 +344,9 @@ func (c *checker) checkImports(fset *token.FileSet, info *types.Info, file *ast.
 	return covered
 }
 
-// followsPackage reports whether file uses a name from the import spec that is not kept or
-// moved on its own: one without a rule, or with a rule to change it by hand. It reports true
-// for an import with no uses it can see, such as a blank or dot import.
+// followsPackage reports whether file uses a name from the import spec that has no rule of
+// its own, and so follows the package's. It reports true for an import with no uses it can
+// see, such as a blank or dot import.
 func (c *checker) followsPackage(info *types.Info, file *ast.File, spec *ast.ImportSpec, path string) bool {
 	obj := info.Implicits[spec]
 	if spec.Name != nil {
@@ -364,7 +364,7 @@ func (c *checker) followsPackage(info *types.Info, file *ast.File, spec *ast.Imp
 		}
 		if id, ok := x.X.(*ast.Ident); ok && info.Uses[id] == pn {
 			used = true
-			if r, ok := c.src.symbolRule(path+"."+x.Sel.Name, info.Uses[x.Sel]); !ok || r.Action != ActionKeep && r.Action != ActionMove {
+			if _, ok := c.src.symbolRule(path+"."+x.Sel.Name, info.Uses[x.Sel]); !ok {
 				follows = true
 			}
 		}

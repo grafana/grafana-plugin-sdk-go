@@ -52,7 +52,7 @@ func Provider() app.Provider {
 	return simple.NewAppProvider(manifestdata.LocalManifest(), nil, New)
 }
 
-// New builds the app. Its validator, mutator and routes become v3 handlers.
+// New builds the app. Its validator, mutator and routes stay, unused, with notes on their v3 handlers.
 func New(cfg app.Config) (app.App, error) {
 	// gen feeds AppConfig.ClientGenerator, which goes, and the generated client, which gets
 	// the registry built in its place.
