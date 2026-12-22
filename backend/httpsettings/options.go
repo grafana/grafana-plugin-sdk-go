@@ -16,9 +16,9 @@ const (
 	secureDataCustomOptionsKey = "grafanaSecureData"
 )
 
-// Options builds outbound HTTP options from a settings resource's spec.jsonData and
-// decrypted secure values. A nil resource uses the default HTTP options.
-// Basic authentication is configured by jsonData.basicAuth and jsonData.basicAuthUser,
+// Options builds outbound HTTP options from a settings resource's settings and decrypted secure
+// values. An app's settings are the spec of its Settings, and a data source's its spec.jsonData. A nil resource uses the default HTTP options.
+// Basic authentication is configured by the settings' basicAuth and basicAuthUser,
 // with basicAuthPassword in the decrypted secure values.
 func Options(obj *pluginproto.ResourceObject) (httpclient.Options, error) {
 	httpSettings, err := readSettings(obj)
@@ -36,18 +36,35 @@ func Options(obj *pluginproto.ResourceObject) (httpclient.Options, error) {
 	return opts, err
 }
 
+// appResource is the resource of an app's Settings, whose spec holds the app's settings.
+const appResource = "app"
+
+// readSettings reads the plugin's settings from a settings resource: the spec of an app's
+// Settings, or the spec.jsonData of a data source.
 func readSettings(obj *pluginproto.ResourceObject) (*settings, error) {
-	var object struct {
-		Spec struct {
-			JSONData jsontext.Value `json:"jsonData"`
-		} `json:"spec"`
-	}
-	if len(obj.GetRaw()) > 0 {
-		if err := json.Unmarshal(obj.GetRaw(), &object); err != nil {
+	var jsonData jsontext.Value
+	if raw := obj.GetRaw(); len(raw) > 0 {
+		var err error
+		if obj.GetResource() == appResource {
+			var object struct {
+				Spec jsontext.Value `json:"spec"`
+			}
+			err = json.Unmarshal(raw, &object)
+			jsonData = object.Spec
+		} else {
+			var object struct {
+				Spec struct {
+					JSONData jsontext.Value `json:"jsonData"`
+				} `json:"spec"`
+			}
+			err = json.Unmarshal(raw, &object)
+			jsonData = object.Spec.JSONData
+		}
+		if err != nil {
 			return nil, fmt.Errorf("HTTP settings: %w", err)
 		}
 	}
-	return parse(object.Spec.JSONData, obj.GetDecryptedSecureValues())
+	return parse(jsonData, obj.GetDecryptedSecureValues())
 }
 
 func setCustomOptions(opts *httpclient.Options, httpSettings *settings) {
@@ -62,7 +79,8 @@ func setCustomOptions(opts *httpclient.Options, httpSettings *settings) {
 	}
 }
 
-// JSONData returns spec.jsonData from options built by [Options], or nil.
+// JSONData returns the settings that [Options] read, an app's spec or a data source's
+// spec.jsonData, from the options it built, or nil.
 func JSONData(opts httpclient.Options) map[string]any {
 	jsonData, _ := opts.CustomOptions[dataCustomOptionsKey].(map[string]any)
 	return jsonData
@@ -75,7 +93,7 @@ func SecureJSONData(opts httpclient.Options) map[string]string {
 }
 
 // ProxyOptions returns the secure socks proxy options for a settings resource, or nil
-// when spec.jsonData.enableSecureSocksProxy is false. The proxy client configuration comes
+// when its settings do not set enableSecureSocksProxy. The proxy client configuration comes
 // from the GF_SECURE_SOCKS_DATASOURCE_PROXY_* environment variables (see package env).
 func ProxyOptions(obj *pluginproto.ResourceObject) (*proxy.Options, error) {
 	s, err := readSettings(obj)

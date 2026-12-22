@@ -10,12 +10,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// settingsResource is a data source's settings, with jsonData in spec.jsonData.
 func settingsResource(jsonData string, secure map[string]string) *pluginproto.ResourceObject {
 	return pluginproto.ResourceObject_builder{
 		Group:                 new("example.grafana.app"),
+		Resource:              new("datasources"),
 		Name:                  new("settings-name"),
 		Namespace:             new("tenant-a"),
-		Raw:                   []byte(`{"apiVersion":"example.grafana.app/v1","kind":"Settings","metadata":{"name":"settings-name","namespace":"tenant-a"},"spec":{"jsonData":` + jsonData + `}}`),
+		Raw:                   []byte(`{"apiVersion":"example.grafana.app/v1","kind":"DataSource","metadata":{"name":"settings-name","namespace":"tenant-a"},"spec":{"title":"A","jsonData":` + jsonData + `}}`),
+		DecryptedSecureValues: secure,
+	}.Build()
+}
+
+// appSettings is an app's Settings, whose spec holds the app's settings.
+func appSettings(spec string, secure map[string]string) *pluginproto.ResourceObject {
+	return pluginproto.ResourceObject_builder{
+		Group:                 new("example-app"),
+		Resource:              new("app"),
+		Name:                  new("instance"),
+		Namespace:             new("tenant-a"),
+		Raw:                   []byte(`{"apiVersion":"example-app/v1","kind":"Settings","metadata":{"name":"instance","namespace":"tenant-a"},"spec":` + spec + `}`),
 		DecryptedSecureValues: secure,
 	}.Build()
 }
@@ -44,6 +58,24 @@ func TestOptions(t *testing.T) {
 		require.Equal(t, secure, SecureJSONData(opts))
 		require.Equal(t, map[string]string{"datasource_name": "settings-name", "datasource_uid": "settings-name", "datasource_type": "example.grafana.app"}, opts.Labels)
 	})
+	t.Run("app settings are the spec", func(t *testing.T) {
+		secure := map[string]string{"basicAuthPassword": "password"}
+		opts, err := Options(appSettings(`{"basicAuth":true,"basicAuthUser":"user","timeout":12,"custom":"value"}`, secure))
+		require.NoError(t, err)
+		require.Equal(t, &httpclient.BasicAuthOptions{User: "user", Password: "password"}, opts.BasicAuth)
+		require.Equal(t, 12*time.Second, opts.Timeouts.Timeout)
+		require.Equal(t, "value", JSONData(opts)["custom"])
+
+		// An app's spec has no jsonData wrapper: a field of that name is one of its settings.
+		opts, err = Options(appSettings(`{"jsonData":{"basicAuth":true}}`, nil))
+		require.NoError(t, err)
+		require.Nil(t, opts.BasicAuth)
+
+		proxyOpts, err := ProxyOptions(appSettings(`{"enableSecureSocksProxy":true}`, nil))
+		require.NoError(t, err)
+		require.NotNil(t, proxyOpts)
+		require.Equal(t, "instance", proxyOpts.Auth.Username)
+	})
 	t.Run("raw secure fields are not decrypted values", func(t *testing.T) {
 		obj := settingsResource(`{"basicAuth":true,"basicAuthUser":"user","basicAuthPassword":"ignored"}`, nil)
 		opts, err := Options(obj)
@@ -58,6 +90,11 @@ func TestOptions(t *testing.T) {
 			_, err = ProxyOptions(obj)
 			require.Error(t, err, raw)
 			_, err = ProxyClient(obj)
+			require.Error(t, err, raw)
+		}
+		for _, raw := range []string{`{`, `{"spec":1}`, `{"spec":[]}`, `{"spec":"bad"}`} {
+			obj := pluginproto.ResourceObject_builder{Resource: new("app"), Raw: []byte(raw)}.Build()
+			_, err := Options(obj)
 			require.Error(t, err, raw)
 		}
 	})

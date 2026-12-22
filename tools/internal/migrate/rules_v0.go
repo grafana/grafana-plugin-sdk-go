@@ -93,7 +93,7 @@ func v0Rules() (packages, symbols []Rule) {
 	jsonData := "Read it with `backend.SettingsJSONData(obj)`: an app's settings are the spec of its Settings object, and a data source's the `spec.jsonData` of its DataSource. " +
 		"migrate without --check rewrites the reads on the settings parameter of a factory, or of a function of the plugin that takes the settings."
 	rewritesSettings := "migrate without --check rewrites the calls on the settings parameter of a factory, or of a function of the plugin that takes the settings."
-	httpOptions := "Use `httpsettings.Options(obj)` with the settings object: it reads the HTTP settings from `spec.jsonData` and the decrypted secure values. " + rewritesSettings
+	httpOptions := "Use `httpsettings.Options(obj)` with the settings object: it reads the HTTP settings from an app's Settings `spec` or a data source's `spec.jsonData`, and the decrypted secure values. " + rewritesSettings
 	symbols = append(symbols,
 		manual("/backend.PluginContext.User", user, moved),
 		manual("/backend.User", user, moved),
