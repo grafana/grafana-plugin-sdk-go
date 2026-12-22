@@ -600,7 +600,7 @@ type todo struct {
 func (r *fileRewriter) markManual() {
 	note := func(pos token.Pos, name string, rule Rule) {
 		switch rule.Action {
-		case ActionManual, ActionMissing, ActionDrop, ActionStay:
+		case ActionManual, ActionMissing, ActionDrop, ActionStay, ActionBlocked:
 		default:
 			return
 		}

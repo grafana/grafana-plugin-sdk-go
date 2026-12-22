@@ -25,6 +25,9 @@ const (
 	// ActionDrop has no v3 equivalent, and the app loses it if it moves to v3, such as a
 	// watcher or reconciler. The app can move only if it can do without.
 	ActionDrop Action = "drop"
+	// ActionBlocked is what v3 does not support yet, such as plugin SDK v0's streams. The plugin
+	// can move once v3 does.
+	ActionBlocked Action = "blocked"
 	// ActionStay means the plugin should stay on the source SDK.
 	ActionStay Action = "stay"
 	// ActionKeep is a fallback: a name of grafana-app-sdk that works with v3 through app-sdk's

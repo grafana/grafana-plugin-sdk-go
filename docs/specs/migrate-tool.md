@@ -88,8 +88,8 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    | Verdict | When |
    | --- | --- |
    | `stay` | The app runs its own operator or informers, or uses client-go clientsets, controller-runtime or CRDs. |
-   | `blocked` | A module the app depends on still imports grafana-app-sdk or plugin SDK v0. |
-   | `decide` | The plugin has watchers or reconcilers, or v0 streams, which v3 cannot serve yet. It can move only if it can do without them, as the example apps did. |
+   | `blocked` | A module the plugin depends on still imports grafana-app-sdk or plugin SDK v0, or the plugin uses what v3 does not support yet, such as v0 streams. |
+   | `decide` | The app has watchers or reconcilers, which v3 cannot run yet. It can move only if it can do without them, as the example apps did. |
    | `ready` | Everything else. Some uses still need changes by hand. |
 
    Uses in generated files are not listed: the report lists the files, which regenerating replaces.

@@ -47,8 +47,14 @@ func (r *Report) writeVerdict(b *strings.Builder) {
 		}
 		b.WriteString("\n")
 	case VerdictBlocked:
-		b.WriteString("**Blocked.** Modules the plugin depends on still use grafana-app-sdk or plugin SDK v0, " +
-			"and have to move to v3 first (see Blockers).\n")
+		b.WriteString("**Blocked** (see Blockers).")
+		if r.hasAction(ActionBlocked) {
+			b.WriteString(" The plugin uses what v3 does not support yet: it can move once v3 does.")
+		}
+		if slices.ContainsFunc(r.Dependencies, func(d Dependency) bool { return d.Replace == "" }) {
+			b.WriteString(" Modules the plugin depends on still use grafana-app-sdk or plugin SDK v0, and have to move to v3 first.")
+		}
+		b.WriteString("\n")
 	default:
 		b.WriteString("**Ready to port.**\n")
 	}
@@ -78,7 +84,7 @@ func (r *Report) writeBlockers(b *strings.Builder) {
 	var blockers, drops []Finding
 	for _, f := range slices.Concat(r.Imports, r.Symbols) {
 		switch f.Action {
-		case ActionStay:
+		case ActionStay, ActionBlocked:
 			blockers = append(blockers, f)
 		case ActionDrop:
 			drops = append(drops, f)
@@ -169,7 +175,7 @@ func (r *Report) writeGenerated(b *strings.Builder) {
 func (r *Report) manualCount() int {
 	n := 0
 	for _, f := range slices.Concat(r.Imports, r.Symbols, r.Project) {
-		if f.Action != ActionMove && f.Action != ActionRewrite && f.Action != ActionDrop && f.Action != ActionStay && f.Action != ActionKeep {
+		if f.Action != ActionMove && f.Action != ActionRewrite && f.Action != ActionDrop && f.Action != ActionStay && f.Action != ActionBlocked && f.Action != ActionKeep {
 			n += len(f.Uses)
 		}
 	}
@@ -224,7 +230,14 @@ func plural(n int, noun string) string {
 
 // listed reports whether a finding goes in the Imports and Names tables. Blockers and
 // what the app loses have their own sections.
-func listed(f Finding) bool { return f.Action != ActionStay && f.Action != ActionDrop }
+func listed(f Finding) bool {
+	return f.Action != ActionStay && f.Action != ActionBlocked && f.Action != ActionDrop
+}
+
+// hasAction reports whether a finding of the plugin's code has action a.
+func (r *Report) hasAction(a Action) bool {
+	return slices.ContainsFunc(slices.Concat(r.Imports, r.Symbols), func(f Finding) bool { return f.Action == a })
+}
 
 func countListed(fs []Finding) int {
 	n := 0
@@ -261,6 +274,8 @@ func what(f Finding) string {
 		s = "**Stay.** " + f.Note
 	case ActionKeep:
 		s = "**Fallback: stays on app-sdk.** " + f.Note
+	case ActionBlocked:
+		s = "**Blocked.** " + f.Note
 	case ActionDrop:
 		s = "**Lost.** " + f.Note
 	case ActionMissing:

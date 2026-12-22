@@ -1,15 +1,15 @@
 # Migration check: plugin SDK v0 to v3
 
-**Port only if the plugin can do without what v3 does not have yet** (see What the plugin loses).
+**Blocked** (see Blockers). The plugin uses what v3 does not support yet: it can move once v3 does.
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md
 
 In all: 4 uses with a one-to-one replacement, 20 uses to change by hand, and 0 generated packages to regenerate.
 
-## What the plugin loses
+## Blockers
 
-- `backend.RunStreamRequest` (v0): No v3 service for streams yet. The plugin can move only if it can do without them; report the dependency. Used at pkg/plugin/datasource.go:54.
-- `backend.StreamSender` (v0): No v3 service for streams yet. The plugin can move only if it can do without them; report the dependency. Used at pkg/plugin/datasource.go:54.
+- `backend.RunStreamRequest` (v0): No v3 service for streams yet: report the dependency. The plugin can move once v3 serves streams, or without them. Used at pkg/plugin/datasource.go:54.
+- `backend.StreamSender` (v0): No v3 service for streams yet: report the dependency. The plugin can move once v3 serves streams, or without them. Used at pkg/plugin/datasource.go:54.
 
 ## Imports
 

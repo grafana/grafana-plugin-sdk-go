@@ -79,11 +79,11 @@ func v0Rules() (packages, symbols []Rule) {
 	symbols = append(symbols, backend("Use `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)` with Manifest and the handlers set. Use `manifestdata.PluginManifest()` or load plugin.api.json with manifestio.Load or manifestio.Read. Set Manifest.Server true for handlers and declare background tasks in Manifest.Runnables.", moved,
 		"Serve", "ServeOpts")...)
 	symbols = append(symbols, backend(config, moved, "GrafanaConfig", "GrafanaConfigFromContext", "UserAgent")...)
-	// Streams have no v3 service: like app-sdk's watchers, the plugin moves only without them.
+	// Streams have no v3 service yet: a plugin that uses them waits for one.
 	for _, n := range []string{"StreamHandler", "SubscribeStreamHandler", "PublishStreamHandler", "RunStreamHandler",
 		"SubscribeStreamRequest", "PublishStreamRequest", "RunStreamRequest", "StreamSender", "StreamPacketSender"} {
-		symbols = append(symbols, Rule{Name: p + "/backend." + n, Action: ActionDrop, Guide: moved,
-			Note: "No v3 service for streams yet. The plugin can move only if it can do without them; report the dependency."})
+		symbols = append(symbols, Rule{Name: p + "/backend." + n, Action: ActionBlocked, Guide: moved,
+			Note: "No v3 service for streams yet: report the dependency. The plugin can move once v3 serves streams, or without them."})
 	}
 	// The fields of a v0 request that a v3 request does not have.
 	user := "The caller is `types.AuthInfoFrom(ctx)`, with its UID, name and groups. v3 has no email or org role for the caller yet: report it if the plugin needs them."

@@ -24,7 +24,8 @@ const (
 	// VerdictDecide means the app can be ported only if it can do without what v3
 	// does not have yet, such as its watchers and reconcilers.
 	VerdictDecide Verdict = "decide"
-	// VerdictBlocked means modules the plugin depends on must move to v3 first.
+	// VerdictBlocked means modules the plugin depends on must move to v3 first, or the plugin
+	// uses what v3 does not support yet.
 	VerdictBlocked Verdict = "blocked"
 	// VerdictStay means the plugin uses what v3 does not have, and should stay on the source SDK.
 	VerdictStay Verdict = "stay"
@@ -568,7 +569,7 @@ func (c *checker) report(deps []Dependency) *Report {
 	switch {
 	case has(ActionStay):
 		r.Verdict = VerdictStay
-	case slices.ContainsFunc(deps, func(d Dependency) bool { return d.Replace == "" }):
+	case has(ActionBlocked), slices.ContainsFunc(deps, func(d Dependency) bool { return d.Replace == "" }):
 		r.Verdict = VerdictBlocked
 	case has(ActionDrop):
 		r.Verdict = VerdictDecide
@@ -618,7 +619,7 @@ func describeSources(from []string) (title, guide string) {
 
 // actionOrder sorts findings with the most serious first.
 func actionOrder(a Action) int {
-	return slices.Index([]Action{ActionStay, ActionDrop, ActionMissing, ActionUnmapped, ActionManual, ActionRewrite, ActionMove, ActionKeep}, a)
+	return slices.Index([]Action{ActionStay, ActionBlocked, ActionDrop, ActionMissing, ActionUnmapped, ActionManual, ActionRewrite, ActionMove, ActionKeep}, a)
 }
 
 func sortedKeys(m map[string]bool) []string {

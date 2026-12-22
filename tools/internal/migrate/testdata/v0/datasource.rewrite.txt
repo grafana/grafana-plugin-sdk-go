@@ -100,7 +100,7 @@ func (d *Datasource) CheckHealth(_ context.Context, _ *backend.CheckHealthReques
 	return &backend.CheckHealthResult{Status: backend.HealthStatusOk}, nil
 }
 
-// TODO(v3): `backend.RunStreamRequest` (v0), `backend.StreamSender` (v0): No v3 service for streams yet. The plugin can move only if it can do without them; report the dependency.
+// TODO(v3): `backend.RunStreamRequest` (v0), `backend.StreamSender` (v0): No v3 service for streams yet: report the dependency. The plugin can move once v3 serves streams, or without them.
 
 // RunStream sends the region once.
 func (d *Datasource) RunStream(_ context.Context, _ *backend.RunStreamRequest, sender *backend.StreamSender) error {

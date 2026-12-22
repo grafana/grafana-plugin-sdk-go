@@ -35,7 +35,7 @@ func TestCheck(t *testing.T) {
 		{"app-sdk/project", VerdictReady},
 		{"app-sdk/frontend", VerdictReady},
 		{"v0/app", VerdictReady},
-		{"v0/datasource", VerdictDecide},
+		{"v0/datasource", VerdictBlocked},
 		{"v0/frontend", VerdictReady},
 	} {
 		t.Run(tc.app, func(t *testing.T) {
