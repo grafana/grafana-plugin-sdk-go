@@ -60,8 +60,8 @@ go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@
   migrate --check ./...
 ```
 
-This needs a version whose `tools/go.mod` has no `replace`: a tag after `v3.0.0-alpha.1`, or a commit
-of the `v3` branch after the switch to `go.work`.
+This needs a version whose `tools/go.mod` has no `replace`: a tag after `v3.0.0-alpha.1`, or a later commit
+of the `v3` branch.
 
 With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
 
@@ -92,7 +92,7 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    | --- | --- |
    | `stay` | The app runs its own operator or informers, or uses client-go clientsets, controller-runtime or CRDs. |
    | `blocked` | A module the plugin depends on still imports grafana-app-sdk or plugin SDK v0, or the plugin uses what v3 does not support yet, such as v0 streams. |
-   | `decide` | The app has watchers or reconcilers, which v3 cannot run yet. It can move only if it can do without them, as the example apps did. |
+   | `decide` | The app has watchers or reconcilers, which v3 cannot run yet. It moves without them, as the example apps did, or keeps them on app-sdk's runner through `appadapter.Runnable` as a fallback. |
    | `ready` | Everything else. Some uses still need changes by hand. |
 
    Uses in generated files are not listed: the report lists the files, which regenerating replaces.
@@ -105,7 +105,7 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    adapters (`plugin/appadapter`), which serve app-sdk code on v3. The name keeps its import, and the report lists it as a fallback, without counting it as a change. Generated files are left for regenerating, but uses of generated names
    in the app's own code follow the v3 generator: `New<X>ClientFromGenerator` becomes
    `New<X>ClientFromRegistry`. The CUE sources are changed so that v3 codegen accepts them:
-   `scope` becomes `namespaced`, a route's `name` becomes `operationId`, the removed codegen
+   `scope` goes for a namespaced kind and becomes `clusterScoped: {}` for a cluster-wide one, a route's `name` becomes `operationId`, the removed codegen
    config fields go, `goGenPath` keeps app-sdk's layout, and `plugin.cue` is written beside an
    app-sdk `manifest` root, referring to it. A file already canonical stays canonical.
 
@@ -176,8 +176,9 @@ The tool does not build the plugin for you after step 4. The report ends with th
 
 ## Canaries
 
-On every `v3` commit, CI runs `migrate` on a pinned commit of each canary, then builds and tests it. A
-failure means the change needs a rule or a guide edit in the same pull request.
+A CI job is to run `migrate` on a pinned commit of each canary on every `v3` commit, then build and
+test it (see Tasks). A failure will mean the change needs a rule or a guide edit in the same pull
+request.
 
 | Canary | Source | Pinned at |
 | --- | --- | --- |
@@ -185,7 +186,7 @@ failure means the change needs a rule or a guide edit in the same pull request.
 | [app-examples](https://github.com/grafana/app-examples) `example-appsdktest-app` | grafana-app-sdk, with v0 handlers | `aea6ead` (main, before #153) |
 | [noaa-datasource](https://github.com/ryantxu/noaa-datasource) | plugin SDK v0 `v0.303.3` | `e4099a6` |
 
-Until the tool rewrites a canary completely, CI compares the report and the `TODO(v3)` markers with
+Until the tool rewrites a canary completely, the job is to compare the report and the `TODO(v3)` markers with
 a checked-in expectation, so the gap only shrinks.
 
 ## Tasks
