@@ -75,12 +75,34 @@ func TestManifestValidation(t *testing.T) {
 	require.Error(t, (sdkmanifest.PluginManifest{ID: "example-app", APIs: []sdkmanifest.GroupDefinition{{Group: "example-app", PreferredVersion: "missing"}}}).Validate())
 }
 
+func TestPluginManifestCompatibility(t *testing.T) {
+	const current = "apps.grafana.app/v1alpha1"
+	raw, err := os.ReadFile("testdata/plugin.api.json")
+	require.NoError(t, err)
+	for _, version := range []string{current, "app.grafana.app/v1alpha1"} {
+		base := strings.Replace(string(raw), current, version, 1)
+		withPlural := strings.Replace(base, `"resource": "app"`, `"resource": "app", "plural": "Settings"`, 1)
+		for _, input := range []string{base, withPlural} {
+			m, err := Read(strings.NewReader(input))
+			require.NoError(t, err)
+			require.Equal(t, "app", m.APIs[0].Kinds["Settings"].Resource)
+
+			var out bytes.Buffer
+			require.NoError(t, Write(&out, m))
+			require.True(t, strings.HasPrefix(out.String(), `{
+  "apiVersion": "apps.grafana.app/v1alpha1",
+  "kind": "PluginManifest",`), out.String())
+			require.Contains(t, out.String(), `"plural": "App"`)
+		}
+	}
+}
+
 func TestReadManifestErrors(t *testing.T) {
 	raw, err := os.ReadFile("testdata/plugin.api.json")
 	require.NoError(t, err)
 	for _, tc := range []struct{ name, from, to, message string }{
 		{"plugin version", "apps.grafana.app/v1alpha1", "apps.grafana.app/v9", "unsupported PluginManifest apiVersion"},
-
+		{"legacy group version", "apps.grafana.app/v1alpha1", "app.grafana.app/v9", "unsupported PluginManifest apiVersion"},
 		{"plugin kind", "PluginManifest", "SomethingElse", "expected PluginManifest"},
 		{"ownership", "example.ext.grafana.app", "other.grafana.app", "must match plugin ID"},
 		{"duplicate group", "example.ext.grafana.app", "example-app", "duplicate group"},
@@ -186,7 +208,7 @@ func TestNativeManifestRejectsLegacyDocuments(t *testing.T) {
 		require.ErrorContains(t, err, `unknown object member name "apiVersion"`)
 		require.Equal(t, sdkmanifest.PluginManifest{}, got)
 	}
-	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app", "app.grafana.app"} {
+	for _, oldGroup := range []string{"plugins.grafana.app", "api.grafana.app"} {
 		input := strings.ReplaceAll(valid, "apps.grafana.app/v1alpha1", oldGroup+"/v1alpha1")
 		got, err := Read(strings.NewReader(input))
 		require.ErrorContains(t, err, "unsupported PluginManifest apiVersion")
@@ -205,7 +227,7 @@ func TestManifestRejectsInvalidDeclarations(t *testing.T) {
 		require.NoError(t, err)
 		for _, tc := range []struct{ from, to, want string }{
 			{`"name":"v1"`, `"name":"v1","kinds":[]`, "kinds"},
-			{`"resource":`, `"plural":"Widgets","resource":`, "plural"},
+			{`"resource":`, `"plural":42,"resource":`, "plural"},
 			{`"resource":`, `"namespaced":true,"resource":`, "namespaced"},
 			{`"resource":`, `"userReadable":true,"resource":`, "userReadable"},
 			{`"resource":`, `"scope":"Cluster","resource":`, "scope"},

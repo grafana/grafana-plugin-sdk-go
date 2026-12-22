@@ -97,8 +97,12 @@ checks requested permissions for server readiness. The build ID can select
 construction. The manifest must still supply its own ID.
 
 The loader converts versioned files into the runtime `manifest.PluginManifest` type.
-The supported format is `apps.grafana.app/v1alpha1`, in the same API group as
-AppManifest. Each entry in `spec.apis`
+Writers use `apps.grafana.app/v1alpha1`. The loader also accepts
+`app.grafana.app/v1alpha1`. For older readers, writers temporarily include
+`plural` with the first letter of `resource` capitalized. For example, the
+resource `app` produces `App`. The loader ignores `plural` and requires `resource`.
+
+Each entry in `spec.apis`
 declares `group` and `versions` directly. Resource wrappers inside the array
 are rejected. The plugin's release `spec.version` and each group's served
 API versions are independent of the document format version.

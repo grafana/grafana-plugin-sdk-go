@@ -60,7 +60,7 @@ func Read(r io.Reader, options ...Option) (sdkmanifest.PluginManifest, error) {
 	}
 	var manifest sdkmanifest.PluginManifest
 	switch envelope.APIVersion {
-	case pluginv1alpha1.GroupVersion.String():
+	case pluginv1alpha1.GroupVersion.String(), "app.grafana.app/v1alpha1":
 		manifest, err = readManifestV1Alpha1(envelope.Spec, opts)
 	default:
 		err = fmt.Errorf("unsupported PluginManifest apiVersion %q", envelope.APIVersion)

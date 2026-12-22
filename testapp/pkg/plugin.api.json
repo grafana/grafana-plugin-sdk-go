@@ -21,6 +21,7 @@
         "kinds": {
           "Settings": {
             "resource": "app",
+            "plural": "App",
             "versions": {
               "v1": {
                 "schemas": {
@@ -245,6 +246,7 @@
           },
           "Widget": {
             "resource": "widgets",
+            "plural": "Widgets",
             "versions": {
               "v1": {
                 "embed": {
@@ -559,12 +561,14 @@
           },
           "WidgetLayout": {
             "resource": "widgetlayouts",
+            "plural": "Widgetlayouts",
             "versions": {
               "v1": {}
             }
           },
           "WidgetPreset": {
             "resource": "widgetpresets",
+            "plural": "Widgetpresets",
             "clusterScoped": {
               "userReadable": true
             },
@@ -620,6 +624,7 @@
         "kinds": {
           "DataSource": {
             "resource": "datasources",
+            "plural": "Datasources",
             "versions": {
               "v0alpha1": {
                 "schemas": {

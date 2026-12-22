@@ -75,6 +75,21 @@ func TestUpdateCreatesMissingFile(t *testing.T) {
 	require.Contains(t, string(raw), "9007199254740993")
 }
 
+func TestUpdateWritesAPIVersionAndKindFirst(t *testing.T) {
+	dir := setupPlugin(t)
+	require.NoError(t, Ensure(dir))
+	_, raw := readManifest(t, dir)
+	raw = bytes.Replace(raw, []byte("{"), []byte(`{"metadata":{"name":"example-app"},`), 1)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "plugin.api.json"), raw, 0600))
+
+	require.NoError(t, Update(dir))
+	_, updated := readManifest(t, dir)
+	require.True(t, bytes.HasPrefix(updated, []byte(`{
+  "apiVersion": "apps.grafana.app/v1alpha1",
+  "kind": "PluginManifest",`)), string(updated))
+	require.Contains(t, string(updated), `"name": "example-app"`)
+}
+
 func TestUpdateReplacesTheSameGroupAndKeepsTheRest(t *testing.T) {
 	dir := setupPlugin(t)
 	extra := filepath.Join(dir, "app-sdk-manifest.json")
