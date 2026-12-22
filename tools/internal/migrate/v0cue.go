@@ -335,7 +335,8 @@ func pluginJSONRoutes(raw []byte) (string, int) {
 				if narrower {
 					fmt.Fprintf(&b, "%splugin.json forwards %s %s, which only \"*\" declares, and \"*\" here would take HEAD requests from the routes below it.\n", todoMarker, m, rel)
 				} else {
-					fmt.Fprintf(&b, "%splugin.json forwards %s %s, which a CUE route cannot declare: declare it with \"*\".\n", todoMarker, m, rel)
+					fmt.Fprintf(&b, "%splugin.json forwards %s %s, which a CUE route cannot declare. The path declares each of its methods, "+
+						"not \"*\", which would forward every method with one route.\n", todoMarker, m, rel)
 				}
 				marked++
 			}
