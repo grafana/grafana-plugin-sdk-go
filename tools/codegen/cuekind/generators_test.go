@@ -16,7 +16,7 @@ import (
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 

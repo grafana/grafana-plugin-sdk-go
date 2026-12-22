@@ -13,7 +13,7 @@ import (
 	cuejson "cuelang.org/go/encoding/json"
 	"github.com/stretchr/testify/require"
 
-	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/app/v1alpha1"
+	pluginapi "github.com/grafana/grafana-plugin-sdk-go/v3/apis/apps/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 )
