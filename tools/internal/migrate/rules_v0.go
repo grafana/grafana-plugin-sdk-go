@@ -90,6 +90,8 @@ func v0Rules() (packages, symbols []Rule) {
 	factory := "Use `plugin.InstanceFactoryFunc`, which takes the settings object and returns a `plugin.Instance` with the handlers and `Close`. " +
 		"migrate without --check rewrites the functions that return `(instancemgmt.Instance, error)`."
 	settings := "The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls."
+	rewritesSettings := "migrate without --check rewrites the calls on the settings parameter of a factory, or of a function of the plugin that takes the settings."
+	httpOptions := "Use `httpsettings.Options(obj)` with the settings object: it reads the HTTP settings from `spec.jsonData` and the decrypted secure values. " + rewritesSettings
 	symbols = append(symbols,
 		manual("/backend.PluginContext.User", user, moved),
 		manual("/backend.User", user, moved),
@@ -101,6 +103,12 @@ func v0Rules() (packages, symbols []Rule) {
 		manual("/backend.AppInstanceSettings.DecryptedSecureJSONData", settings, moved),
 		manual("/backend.DataSourceInstanceSettings.JSONData", settings, moved),
 		manual("/backend.DataSourceInstanceSettings.DecryptedSecureJSONData", settings, moved),
+		manual("/backend.AppInstanceSettings.HTTPClientOptions", httpOptions, moved),
+		manual("/backend.DataSourceInstanceSettings.HTTPClientOptions", httpOptions, moved),
+		manual("/backend.DataSourceInstanceSettings.ProxyClient", "Use `httpsettings.ProxyClient(obj)` with the settings object. "+rewritesSettings, moved),
+		manual("/backend.DataSourceInstanceSettings.ProxyOptionsFromContext", "Use `httpsettings.ProxyOptions(obj)` with the settings object. "+rewritesSettings, moved),
+		manual("/backend.DataSourceInstanceSettings.ProxyOptions", "Use `httpsettings.ProxyOptions(obj)` with the settings object: "+
+			"the shared proxy settings come from the environment, not a `proxy.ClientCfg`.", moved),
 		manual("/config.GrafanaCfg.PluginAppClientSecret", "No v3 equivalent yet: v3 plugins call Grafana with `grafanaclient`, which exchanges the plugin's token. Report it if the plugin sends the secret elsewhere.", moved),
 		manual("/backend.GrafanaCfg.PluginAppClientSecret", "No v3 equivalent yet: v3 plugins call Grafana with `grafanaclient`, which exchanges the plugin's token. Report it if the plugin sends the secret elsewhere.", moved),
 		manual("/backend.SetupPluginEnvironment", "Remove the call: `plugin.Run` sets up the plugin's environment. migrate without --check does this.", moved),

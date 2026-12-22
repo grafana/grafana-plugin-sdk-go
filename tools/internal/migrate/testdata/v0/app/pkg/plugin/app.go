@@ -31,8 +31,8 @@ func NewApp(ctx context.Context, settings backend.AppInstanceSettings) (instance
 }
 
 func newApp(_ context.Context, settings backend.AppInstanceSettings, client *http.Client) (instancemgmt.Instance, error) {
-	var s appSettings
-	if err := json.Unmarshal(settings.JSONData, &s); err != nil {
+	s, err := parseSettings(settings)
+	if err != nil {
 		return nil, err
 	}
 	a := App{apiURL: s.APIURL, token: settings.DecryptedSecureJSONData["apiToken"], client: client}
@@ -41,6 +41,13 @@ func newApp(_ context.Context, settings backend.AppInstanceSettings, client *htt
 	a.CallResourceHandler = httpadapter.New(mux)
 	log.DefaultLogger.Info("app started", "api", a.apiURL)
 	return &a, nil
+}
+
+// parseSettings reads the app's jsonData. It takes the settings object after the rewrite.
+func parseSettings(settings backend.AppInstanceSettings) (appSettings, error) {
+	var s appSettings
+	err := json.Unmarshal(settings.JSONData, &s)
+	return s, err
 }
 
 // Dispose closes the app's connections.

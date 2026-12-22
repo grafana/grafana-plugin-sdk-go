@@ -123,6 +123,11 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
      `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` when its type has the v0 method,
      and `Close` calling `x.Dispose()`.
    - A v0 factory type in a parameter, result, field or variable becomes `plugin.InstanceFactoryFunc`.
+   - A function or method of the module with a v0 settings parameter, by value or pointer, takes the
+     settings object too, and the factories that pass the settings to it drop `&` and `*`.
+     `HTTPClientOptions(ctx)`, `ProxyClient(ctx)` and `ProxyOptionsFromContext(ctx)` on the settings
+     become `httpsettings.Options`, `ProxyClient` and `ProxyOptions` of the object. Reads of
+     `JSONData` are marked.
    - `httpadapter.New(mux)` becomes `routes.NewHandler(mux)`, and `log.Logger.FromContext` becomes
      `WithContext`. Calls of `backend.SetupPluginEnvironment` are deleted. A `CallResourceHandler`
      field that is only set to `httpadapter.New(…)` becomes a `pluginproto.RouteServiceServer`.

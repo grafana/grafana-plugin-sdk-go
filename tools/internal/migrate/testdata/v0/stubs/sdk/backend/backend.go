@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 )
 
@@ -24,12 +25,22 @@ type AppInstanceSettings struct {
 	Updated                 time.Time
 }
 
+// HTTPClientOptions returns the HTTP options of the app's settings.
+func (s *AppInstanceSettings) HTTPClientOptions(context.Context) (httpclient.Options, error) {
+	return httpclient.Options{}, nil
+}
+
 // DataSourceInstanceSettings are a data source's settings.
 type DataSourceInstanceSettings struct {
 	UID, Name, URL          string
 	JSONData                json.RawMessage
 	DecryptedSecureJSONData map[string]string
 	Updated                 time.Time
+}
+
+// HTTPClientOptions returns the HTTP options of the data source's settings.
+func (s *DataSourceInstanceSettings) HTTPClientOptions(context.Context) (httpclient.Options, error) {
+	return httpclient.Options{}, nil
 }
 
 // PluginContext is a request's plugin context.

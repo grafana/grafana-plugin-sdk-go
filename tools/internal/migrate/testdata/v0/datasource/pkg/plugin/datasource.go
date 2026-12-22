@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/httpclient"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 )
@@ -19,17 +21,36 @@ type settings struct {
 type Datasource struct {
 	settings settings
 	apiKey   string
+	client   *http.Client
 }
 
 // NewDatasource makes a data source instance from its settings.
-func NewDatasource(_ context.Context, is backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
+func NewDatasource(ctx context.Context, is backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
+	s, err := parseSettings(&is)
+	if err != nil {
+		return nil, err
+	}
+	opts, err := is.HTTPClientOptions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("http client options: %w", err)
+	}
+	client, err := httpclient.New(opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Datasource{settings: s, apiKey: is.DecryptedSecureJSONData["apiKey"], client: client}, nil
+}
+
+// parseSettings reads the data source's jsonData. It takes the settings object after the
+// rewrite, and the factory passes the object in place of its address.
+func parseSettings(is *backend.DataSourceInstanceSettings) (settings, error) {
 	var s settings
 	if len(is.JSONData) > 0 {
 		if err := json.Unmarshal(is.JSONData, &s); err != nil {
-			return nil, fmt.Errorf("parsing settings: %w", err)
+			return s, fmt.Errorf("parsing settings: %w", err)
 		}
 	}
-	return &Datasource{settings: s, apiKey: is.DecryptedSecureJSONData["apiKey"]}, nil
+	return s, nil
 }
 
 // QueryData answers each query with one frame.

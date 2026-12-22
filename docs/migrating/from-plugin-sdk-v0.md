@@ -42,6 +42,10 @@ It rewrites the plugin's own files:
   cleanup](#startup-and-instance-cleanup)).
 - A parameter, result, field or variable with a factory's type, such as `app.InstanceFactoryFunc`,
   becomes a `plugin.InstanceFactoryFunc`.
+- A function of the plugin with a settings parameter, such as one that parses the settings, takes
+  the settings object too. A call that passes `&settings` passes the object as it is.
+  `settings.HTTPClientOptions(ctx)` becomes `httpsettings.Options(settings)`, and `ProxyClient(ctx)`
+  and `ProxyOptionsFromContext(ctx)` become `httpsettings.ProxyClient` and `httpsettings.ProxyOptions`.
 - `httpadapter.New(mux)` becomes `routes.NewHandler(mux)`, `log.DefaultLogger.FromContext(ctx)`
   becomes `WithContext(ctx)`, and calls of `backend.SetupPluginEnvironment` go. A
   `backend.CallResourceHandler` field that is only set to `httpadapter.New(…)` becomes a
