@@ -70,7 +70,7 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 	defs := settingsDefinitions()
 	defs["Settings"].Versions[version.Name] = sdkmanifest.VersionedKindDefinition{
 		Schema:       schema,
-		Health:       &sdkmanifest.Health{Endpoint: new(true)},
+		Health:       &sdkmanifest.Health{},
 		SecureValues: []sdkmanifest.SecureValue{{Key: "*"}},
 	}
 

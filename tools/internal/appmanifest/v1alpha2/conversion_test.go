@@ -672,7 +672,7 @@ func TestHealthDetailsConversion(t *testing.T) {
 		"Features":           map[string]any{"type": "object", "properties": map[string]any{"enabled": map[string]any{"type": "boolean"}}},
 	}, "HealthCheckDetails")
 	require.NoError(t, err)
-	data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.Health{Endpoint: new(true), Details: details}}}}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
+	data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"Widget": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.Health{Details: *details}}}}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
 	converted, err := SpecFromManifestData(data)
 	require.NoError(t, err)
 	encoded, err := json.Marshal(converted)
@@ -686,14 +686,13 @@ func TestHealthDetailsConversion(t *testing.T) {
 }
 
 func TestQueryEndpointConversion(t *testing.T) {
-	for _, endpoint := range []*bool{nil, new(true), new(false)} {
-		data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"DataSource": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.Health{}, Query: &sdkmanifest.Query{Endpoint: endpoint}}}, Resource: "datasources"}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
+	for _, query := range []*sdkmanifest.Query{nil, {}} {
+		data := ManifestData{Kinds: map[string]sdkmanifest.KindDefinition{"DataSource": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Health: &sdkmanifest.Health{}, Query: query}}, Resource: "datasources"}}, Versions: []sdkmanifest.VersionDefinition{{Name: "v1"}}}
 		converted, err := SpecFromManifestData(data)
 		require.NoError(t, err)
 		restored, err := converted.ToManifestData()
 		require.NoError(t, err)
-		require.NotNil(t, restored.Kinds["DataSource"].Versions["v1"].Query)
-		require.Equal(t, endpoint == nil || *endpoint, *restored.Kinds["DataSource"].Versions["v1"].Query.Endpoint)
+		require.Equal(t, query, restored.Kinds["DataSource"].Versions["v1"].Query)
 	}
 }
 

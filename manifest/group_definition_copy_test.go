@@ -11,7 +11,7 @@ import (
 
 func TestManifestDataDeepCopy(t *testing.T) {
 	schema := &RawSchema{"nested": map[string]any{"values": []any{"original", nil}}}
-	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {Schema: schema, Health: &Health{Details: schema}}}}},
+	original := GroupDefinition{Kinds: map[string]KindDefinition{"Thing": {Versions: map[string]VersionedKindDefinition{"v1": {Schema: schema, Health: &Health{Details: *schema}}}}},
 		Versions: []VersionDefinition{{
 			Name: "v1",
 			OpenAPI: VersionOpenAPI{Components: OpenAPIComponents{

@@ -27,9 +27,7 @@
             "resource": "app",
             "versions": {
               "v1": {
-                "health": {
-                  "endpoint": true
-                }
+                "health": {}
               }
             }
           }

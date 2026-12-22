@@ -121,7 +121,6 @@
                   }
                 },
                 "health": {
-                  "endpoint": true,
                   "details": {
                     "HealthCheckDetails": {
                       "description": "The details schema",
@@ -639,7 +638,6 @@
                   }
                 },
                 "health": {
-                  "endpoint": true,
                   "details": {
                     "HealthCheckDetails": {
                       "description": "The details schema",
@@ -670,7 +668,41 @@
                   }
                 },
                 "query": {
-                  "endpoint": true
+                  "queryTypes": [
+                    {
+                      "name": "wave",
+                      "schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "chunks": {
+                            "type": "integer"
+                          },
+                          "delayMs": {
+                            "type": "integer"
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "integer"
+                          },
+                          "spectrum": {
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    }
+                  ],
+                  "examples": [
+                    {
+                      "name": "Wave",
+                      "queryType": "wave",
+                      "saveModel": {
+                        "rows": 10
+                      }
+                    }
+                  ]
                 }
               }
             }

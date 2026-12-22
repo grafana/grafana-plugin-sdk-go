@@ -53,6 +53,20 @@ no second copy of the full settings document in testdata.
 `pkg/tests/apis/openapi_snapshots/grafana-testdata-datasource.datasource.grafana.app-v0alpha1.json`.
 It keeps datasource CRUD and host-owned subresources, omits the testdata plugin's
 custom resource routes and examples, and substitutes Grafana's generic datasource
-spec for testdata's spec. A manifest replaces that generic spec when it declares
-one. Query requests retain the host's generic query shape; plugin-specific query
-schema generation is separate from health details.
+spec for testdata's spec. The renderer inserts the plugin's `spec.jsonData`.
+
+## Data source queries
+
+The SDK builds the query operation in [query.go](../query.go). The importer leaves
+out Grafana's TestData query operation and its three schemas. Grafana builds the
+request from [query type definitions](https://github.com/grafana/grafana/blob/1c723c3d4fb64943620239bf2f2008a4ed0547ce/pkg/registry/apis/query/queryschema/oas_helper.go).
+The v3 manifest accepts [query types and examples](../../docs/openapi.md#datasource-queries)
+independently. With no types, queries accept arbitrary plugin fields. With multiple
+types, the renderer uses `oneOf` on `queries.items` so a batch can mix types.
+Each type in a union defaults to a `queryType` discriminator matching its name.
+
+For a data source with queries enabled, the renderer sets the response group
+and version. The JSON response maps each `refId` to its frames or error.
+[Grafana's handler](https://github.com/grafana/grafana/blob/1c723c3d4fb64943620239bf2f2008a4ed0547ce/pkg/registry/apis/datasource/sub_query.go)
+can return query results or a Kubernetes Status on failure. The SDK dev server
+joins chunks before returning JSON. The contract covers this JSON response.

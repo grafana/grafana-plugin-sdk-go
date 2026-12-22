@@ -62,6 +62,15 @@ func TestEmbeddedPluginManifest(t *testing.T) {
 	groups := make(map[string]bool)
 	for _, got := range config.Manifest.APIs {
 		groups[got.Group] = true
+		if got.Group == "testapp-app.datasource.grafana.app" {
+			query := got.Kinds["DataSource"].Versions["v0alpha1"].Query
+			require.NotNil(t, query)
+			require.Len(t, query.QueryTypes, 1)
+			require.Equal(t, "wave", query.QueryTypes[0].Name)
+			require.Contains(t, query.QueryTypes[0].Schema["properties"], "rows")
+			require.Len(t, query.Examples, 1)
+			require.Equal(t, 10.0, query.Examples[0].SaveModel["rows"])
+		}
 	}
 	require.Equal(t, map[string]bool{
 		"testapp-app":                        true,

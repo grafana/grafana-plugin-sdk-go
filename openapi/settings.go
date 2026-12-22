@@ -102,11 +102,11 @@ func addPluginSettings(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionK
 	if len(entry.SecureValues) > 0 {
 		contract.Schemas[model].Properties["secure"] = sdkmanifest.SecureValuesOpenAPISchema(entry.SecureValues)
 	}
-	if isDataSource(gvk.Kind, kind) && (entry.Query == nil || (entry.Query.Endpoint != nil && !*entry.Query.Endpoint)) {
-		delete(contract.Paths, root+resourcePath(kind)+"/{name}/query")
-	}
 	maps.Copy(doc.Paths.Paths, contract.Paths)
 	maps.Copy(doc.Components.Schemas, contract.Schemas)
+	if isDataSource(gvk.Kind, kind) {
+		return addDataSourceQuery(doc, root, gvk, kind)
+	}
 	return nil
 }
 

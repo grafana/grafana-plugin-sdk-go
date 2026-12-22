@@ -360,16 +360,12 @@ func TestSettingsRequireHealth(t *testing.T) {
 	}{
 		{"Settings", "app", true}, {"DataSource", "datasources", true}, {"Widget", "widgets", false},
 	} {
-		for _, health := range []*Health{nil, {}, {Endpoint: new(true)}, {Endpoint: new(false)}} {
+		for _, health := range []*Health{nil, {}} {
 			t.Run(fmt.Sprintf("%s/%v", kind.name, health), func(t *testing.T) {
 				m := GroupDefinition{Kinds: map[string]KindDefinition{kind.name: {Versions: map[string]VersionedKindDefinition{"v1": {Health: health}}, Resource: kind.resource}}, Group: "test.grafana.app", Versions: []VersionDefinition{{Name: "v1", Served: true}}}
 				err := m.Validate()
 				if kind.required && health == nil {
 					require.ErrorContains(t, err, "requires health")
-					return
-				}
-				if kind.required && health.Endpoint != nil && !*health.Endpoint {
-					require.ErrorContains(t, err, "requires health.endpoint to be true")
 					return
 				}
 				require.NoError(t, err)

@@ -288,16 +288,13 @@ func (PluginManifestRawSchema) OpenAPIModelName() string {
 }
 
 type PluginManifestHealth struct {
-	Endpoint *bool `json:"endpoint,omitempty"`
 	// Details contains HealthCheckDetails and its referenced OpenAPI schemas.
 	Details *PluginManifestRawSchema `json:"details,omitempty"`
 }
 
 // NewPluginManifestHealth creates a new PluginManifestHealth object.
 func NewPluginManifestHealth() *PluginManifestHealth {
-	return &PluginManifestHealth{
-		Endpoint: (func(input bool) *bool { return &input })(true),
-	}
+	return &PluginManifestHealth{}
 }
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestHealth.
@@ -306,19 +303,71 @@ func (PluginManifestHealth) OpenAPIModelName() string {
 }
 
 type PluginManifestQuery struct {
-	Endpoint *bool `json:"endpoint,omitempty"`
+	QueryTypes []PluginManifestQueryType    `json:"queryTypes,omitempty"`
+	Examples   []PluginManifestQueryExample `json:"examples,omitempty"`
 }
 
 // NewPluginManifestQuery creates a new PluginManifestQuery object.
 func NewPluginManifestQuery() *PluginManifestQuery {
-	return &PluginManifestQuery{
-		Endpoint: (func(input bool) *bool { return &input })(true),
-	}
+	return &PluginManifestQuery{}
 }
 
 // OpenAPIModelName returns the OpenAPI model name for PluginManifestQuery.
 func (PluginManifestQuery) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestQuery"
+}
+
+type PluginManifestQueryType struct {
+	Name           string                             `json:"name"`
+	Description    *string                            `json:"description,omitempty"`
+	Discriminators []PluginManifestQueryDiscriminator `json:"discriminators,omitempty"`
+	// The OpenAPI object schema for the plugin fields of a single query.
+	Schema PluginManifestRawSchema `json:"schema"`
+}
+
+// NewPluginManifestQueryType creates a new PluginManifestQueryType object.
+func NewPluginManifestQueryType() *PluginManifestQueryType {
+	return &PluginManifestQueryType{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for PluginManifestQueryType.
+func (PluginManifestQueryType) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestQueryType"
+}
+
+type PluginManifestQueryDiscriminator struct {
+	Field string `json:"field"`
+	Value string `json:"value"`
+}
+
+// NewPluginManifestQueryDiscriminator creates a new PluginManifestQueryDiscriminator object.
+func NewPluginManifestQueryDiscriminator() *PluginManifestQueryDiscriminator {
+	return &PluginManifestQueryDiscriminator{}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for PluginManifestQueryDiscriminator.
+func (PluginManifestQueryDiscriminator) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestQueryDiscriminator"
+}
+
+type PluginManifestQueryExample struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+	QueryType   *string `json:"queryType,omitempty"`
+	// A query as saved in a dashboard.
+	SaveModel map[string]interface{} `json:"saveModel"`
+}
+
+// NewPluginManifestQueryExample creates a new PluginManifestQueryExample object.
+func NewPluginManifestQueryExample() *PluginManifestQueryExample {
+	return &PluginManifestQueryExample{
+		SaveModel: map[string]interface{}{},
+	}
+}
+
+// OpenAPIModelName returns the OpenAPI model name for PluginManifestQueryExample.
+func (PluginManifestQueryExample) OpenAPIModelName() string {
+	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestQueryExample"
 }
 
 type PluginManifestSecureValue struct {

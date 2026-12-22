@@ -395,7 +395,7 @@ func settingsCUE(id, routes string) string {
 	fixedNames: ["instance"]
 	capabilities: search: {endpoint: false, trash: false}
 	versions: v0alpha1: {
-	health: endpoint: true
+	health: {}
 	secure: [{key: "*"}]
 	// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
 	schema: spec: {...}` + routes + `

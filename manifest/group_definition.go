@@ -110,9 +110,6 @@ func (m *GroupDefinition) Validate() error {
 			if settings && entry.Health == nil {
 				errs = multierror.Append(errs, fmt.Errorf("kind %s in version %s requires health", name, version.Name))
 			}
-			if settings && entry.Health != nil && entry.Health.Endpoint != nil && !*entry.Health.Endpoint {
-				errs = multierror.Append(errs, fmt.Errorf("kind %s in version %s requires health.endpoint to be true", name, version.Name))
-			}
 
 			if kind.Resource == "" {
 				errs = multierror.Append(errs, fmt.Errorf("kind '%s' in version '%s' has no resource", name, version.Name))

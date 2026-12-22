@@ -36,7 +36,9 @@ jsonv1 "encoding/json"
 var ({{ range $name, $kind := .ManifestData.Kinds }}{{ range $version, $entry := .Versions }}{{ if .Schema }}
     rawSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} = []byte({{$.ToJSONBacktickString .Schema}})
     versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} sdkmanifest.RawSchema
-    _ = json.Unmarshal(rawSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, &versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Health }}{{ if .Health.Details }}
+    _ = json.Unmarshal(rawSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, &versionSchema{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, jsonv1.DefaultOptionsV1()){{end}}{{ if .Query }}
+    query{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} sdkmanifest.Query
+    _ = json.Unmarshal([]byte({{$.ToJSONBacktickString .Query}}), &query{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}){{end}}{{ if .Health }}{{ if .Health.Details }}
     rawHealthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} = []byte({{$.ToJSONBacktickString .Health.Details}})
     healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}} sdkmanifest.RawSchema
     _ = json.Unmarshal(rawHealthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}}, jsonv1.DefaultOptionsV1()){{end}}{{end}}{{end}}{{end}}
@@ -101,8 +103,8 @@ var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
                 }, {{ end }}{{ end }}
             Versions: map[string]sdkmanifest.VersionedKindDefinition{ {{ range $version, $entry := .Versions }}
             {{ goString $version }}: { {{ if .Query }}
- Query: &sdkmanifest.Query{Endpoint: {{ goBoolPtr .Query.Endpoint }}},{{ end }}{{ if .Health }}
- Health: &sdkmanifest.Health{Endpoint: {{ goBoolPtr .Health.Endpoint }},{{ if .Health.Details }} Details: &healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}},{{ end }}},{{ end }}{{ if .Embed }}
+ Query: &query{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}},{{ end }}{{ if .Health }}
+ Health: &sdkmanifest.Health{ {{ if .Health.Details }} Details: healthDetails{{$.NameSuffix}}{{$name}}{{$.ToPackageName $version}},{{ end }}},{{ end }}{{ if .Embed }}
                 Embed: &sdkmanifest.Embed{
                     Fields: []sdkmanifest.EmbedField{ {{ range .Embed.Fields }}
                         {

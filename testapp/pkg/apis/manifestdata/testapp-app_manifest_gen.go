@@ -51,7 +51,7 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v1": {
-					Health: &sdkmanifest.Health{Endpoint: new(true), Details: &healthDetailsTestappAppSettingsv1},
+					Health: &sdkmanifest.Health{Details: healthDetailsTestappAppSettingsv1},
 					Schema: &versionSchemaTestappAppSettingsv1,
 					SecureValues: []sdkmanifest.SecureValue{
 						{Key: "apiToken", Description: "API token used by Grafana Router for upstream requests."},

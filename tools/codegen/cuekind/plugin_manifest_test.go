@@ -312,7 +312,7 @@ func TestSettingsAndDataSourceRequiredCapabilities(t *testing.T) {
 		{name: "settings disabled health", kind: "Settings", resource: "app", fields: `health: {endpoint: false}`, wantError: "health.endpoint"},
 		{name: "other settings resource", kind: "Settings", resource: "settings", shared: `clusterScoped: {},`},
 		{name: "datasource missing health", kind: "DataSource", resource: "datasources", fields: `query: {}`, wantError: "health: field is required"},
-		{name: "datasource missing query", kind: "DataSource", resource: "datasources", fields: `health: {}`, wantError: "query: field is required"},
+		{name: "datasource missing query", kind: "DataSource", resource: "datasources", fields: `health: {}`},
 		{name: "datasource disabled health", kind: "DataSource", resource: "datasources", fields: `health: {endpoint: false}, query: {}`, wantError: "health.endpoint"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

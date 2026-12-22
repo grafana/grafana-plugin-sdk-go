@@ -16,6 +16,8 @@ var (
 	rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1        = []byte(`{"DataSourceJsonData":{"additionalProperties":true,"properties":{"region":{"type":"string"}},"type":"object"}}`)
 	versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkmanifest.RawSchema
 	_                                                                = json.Unmarshal(rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
+	queryTestappAppDatasourceGrafanaAppDataSourcev0alpha1            sdkmanifest.Query
+	_                                                                = json.Unmarshal([]byte(`{"queryTypes":[{"name":"wave","schema":{"additionalProperties":false,"properties":{"chunks":{"type":"integer"},"delayMs":{"type":"integer"},"error":{"type":"string"},"rows":{"type":"integer"},"spectrum":{"type":"integer"}},"type":"object"}}],"examples":[{"name":"Wave","queryType":"wave","saveModel":{"rows":10}}]}`), &queryTestappAppDatasourceGrafanaAppDataSourcev0alpha1)
 	rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1 = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false}}`)
 	healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkmanifest.RawSchema
 	_                                                                = json.Unmarshal(rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
@@ -36,8 +38,8 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkmanifest.GroupDefinition{
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v0alpha1": {
-					Query:  &sdkmanifest.Query{Endpoint: new(true)},
-					Health: &sdkmanifest.Health{Endpoint: new(true), Details: &healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
+					Query:  &queryTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
+					Health: &sdkmanifest.Health{Details: healthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1},
 					Schema: &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1,
 				},
 			},

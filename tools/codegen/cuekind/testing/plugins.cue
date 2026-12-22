@@ -6,7 +6,7 @@ settingsAPI: versions: v0alpha1: {}
 settingsAPI: kinds: Settings: resource: "app"
 settingsAPI: kinds: Settings: versions: v0alpha1: {
 	schema: spec: {}
-	health: endpoint: true
+	health: {}
 }
 
 testPlugin: {

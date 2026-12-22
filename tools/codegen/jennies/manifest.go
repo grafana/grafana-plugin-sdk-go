@@ -262,10 +262,10 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 	}
 	mver := sdkmanifest.VersionedKindDefinition{SecureValues: vk.SecureValues}
 	if vk.Query != nil {
-		mver.Query = &sdkmanifest.Query{Endpoint: new(vk.Query.Endpoint)}
+		mver.Query = &sdkmanifest.Query{}
 	}
 	if vk.Health != nil {
-		mver.Health = &sdkmanifest.Health{Endpoint: new(vk.Health.Endpoint)}
+		mver.Health = &sdkmanifest.Health{}
 	}
 	// FolderScoped defaults to true, so only carry an explicit opt-out (false) to keep
 	// the manifest data clean; a nil pointer is interpreted as folder-scoped downstream.
@@ -300,7 +300,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		for key, val := range additionalSchemas {
 			schemas[key] = val
 		}
-		if vk.Health != nil && vk.Health.Endpoint && vk.Health.Details.Exists() && vk.Health.Details.IncompleteKind() != cue.TopKind {
+		if vk.Health != nil && vk.Health.Details.Exists() && vk.Health.Details.IncompleteKind() != cue.TopKind {
 			health, additional, err := cueSchemaToSpecSchemaProps(vk.Health.Details, "HealthCheckDetails")
 			if err != nil {
 				return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, fmt.Errorf("health.details for %s: %w", vk.Kind, err)
@@ -309,9 +309,23 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 			for name, props := range additional {
 				healthSchemas[name] = spec.Schema{SchemaProps: props}
 			}
-			mver.Health.Details, err = sdkmanifest.RawSchemaFromMap(healthSchemas, "HealthCheckDetails")
-			if err != nil {
-				return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, err
+			mver.Health.Details = healthSchemas
+		}
+		if vk.Query != nil {
+			mver.Query.Examples = vk.Query.Examples
+			for _, model := range vk.Query.QueryTypes {
+				raw, err := cueToOpenAPIBytes(model.Schema, "Query")
+				if err != nil {
+					return def, mver, fmt.Errorf("query type %q: %w", model.Name, err)
+				}
+				var doc simpleOpenAPIDoc[map[string]any]
+				if err := json.Unmarshal(raw, &doc); err != nil {
+					return def, mver, err
+				}
+				mver.Query.QueryTypes = append(mver.Query.QueryTypes, sdkmanifest.QueryType{
+					Name: model.Name, Description: model.Description,
+					Discriminators: model.Discriminators, Schema: doc.Components.Schemas["Query"],
+				})
 			}
 		}
 		if err := kindOpenAPISchemas(vk, schemas); err != nil {
