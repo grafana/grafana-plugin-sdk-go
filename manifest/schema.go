@@ -24,9 +24,21 @@ func RawSchemaFromMap(schemas map[string]any, kindName string) (*RawSchema, erro
 	return &s, nil
 }
 
+// DataSource manifests describe only spec.jsonData. Older manifests have a full DataSource root.
+func (s RawSchema) rootName(kind string) string {
+	if kind == "DataSource" && s[kind] == nil {
+		return "DataSourceJsonData"
+	}
+	return kind
+}
+
 func (s RawSchema) validate(kind string) error {
-	if _, ok := s[kind]; !ok && len(s) > 0 {
-		return fmt.Errorf("schemas must contain an entry named %q", kind)
+	root := s.rootName(kind)
+	if kind == "DataSource" && s[kind] != nil && s["DataSourceJsonData"] != nil {
+		return fmt.Errorf("DataSourceJsonData and DataSource cannot both be declared")
+	}
+	if _, ok := s[root]; !ok && len(s) > 0 {
+		return fmt.Errorf("schemas must contain an entry named %q", root)
 	}
 	for _, name := range slices.Sorted(maps.Keys(s)) {
 		switch schema := s[name].(type) {
@@ -64,7 +76,8 @@ func DefaultSchema(kind string) *RawSchema {
 
 // IsDefault reports whether s describes the objects that DefaultSchema(kind) does: an object
 // whose only property is a spec that holds any JSON object, possibly by reference to another
-// schema in s. The spec need not be listed as required. A nil or empty s is the default.
+// schema in s. The spec need not be listed as required. For DataSource, an open jsonData object is the default.
+// A nil or empty s is the default.
 func (s *RawSchema) IsDefault(kind string) bool {
 	if s == nil || len(*s) == 0 {
 		return true
@@ -73,8 +86,14 @@ func (s *RawSchema) IsDefault(kind string) bool {
 	if err != nil {
 		return false
 	}
-	used := map[string]bool{kind: true}
-	root, ok := resolveSchema(schemas, schemas[kind], used)
+	name := s.rootName(kind)
+	used := map[string]bool{name: true}
+	root, ok := resolveSchema(schemas, schemas[name], used)
+	if name != kind {
+		// The shared spec already declares jsonData as an open object.
+		return ok && len(used) == len(schemas) && (isOpenObject(root) ||
+			onlyKeys(root, "type") && objectType(root, false))
+	}
 	if !ok || !onlyKeys(root, "type", "properties", "required") || !objectType(root, false) {
 		return false
 	}
@@ -86,20 +105,21 @@ func (s *RawSchema) IsDefault(kind string) bool {
 		return false
 	}
 	spec, ok := resolveSchema(schemas, props["spec"], used)
-	if !ok || !onlyKeys(spec, "type", "additionalProperties", "x-kubernetes-preserve-unknown-fields") || !objectType(spec, true) {
+	return ok && len(used) == len(schemas) && isOpenObject(spec)
+}
+
+func isOpenObject(spec map[string]any) bool {
+	if !onlyKeys(spec, "type", "additionalProperties", "x-kubernetes-preserve-unknown-fields") || !objectType(spec, true) {
 		return false
 	}
 	// Kubernetes drops the fields an object schema does not declare unless it is open.
 	open, hasOpen := spec["additionalProperties"]
 	preserve, hasPreserve := spec["x-kubernetes-preserve-unknown-fields"]
-	if hasOpen && open != true && !reflect.DeepEqual(open, map[string]any{}) || hasPreserve && preserve != true || !hasOpen && !hasPreserve {
-		return false
-	}
-	return len(used) == len(schemas)
+	return (hasOpen || hasPreserve) && (!hasPreserve || preserve == true) &&
+		(!hasOpen || open == true || reflect.DeepEqual(open, map[string]any{}))
 }
 
-// validateKind checks that the schema named kind is an object with a spec property, the shape of
-// a Kubernetes object.
+// validateKind checks the object root or the plugin-defined DataSource settings.
 func (s RawSchema) validateKind(kind string) error {
 	if len(s) == 0 {
 		return nil
@@ -108,9 +128,13 @@ func (s RawSchema) validateKind(kind string) error {
 	if err != nil {
 		return err
 	}
-	root, ok := resolveSchema(schemas, schemas[kind], map[string]bool{})
+	name := s.rootName(kind)
+	root, ok := resolveSchema(schemas, schemas[name], map[string]bool{})
 	if !ok || !objectType(root, false) {
-		return fmt.Errorf("schema %q must be an object", kind)
+		return fmt.Errorf("schema %q must be an object", name)
+	}
+	if name != kind {
+		return nil
 	}
 	if props, _ := root["properties"].(map[string]any); props["spec"] == nil {
 		return fmt.Errorf("schema %q must have a spec property", kind)

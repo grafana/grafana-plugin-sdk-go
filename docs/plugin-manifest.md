@@ -35,8 +35,11 @@ Import `github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio` and use
 Both reject unknown manifest fields, including when partial route loading is enabled.
 A kind version without `schemas`, as `Widget` above, is an object with a required `spec` that
 holds any JSON object, with the standard `apiVersion`, `kind` and `metadata` (`manifest.DefaultSchema`). Its
-declared `schemas` must contain an entry named after the kind: an object with a `spec` property.
-`manifestio.Read` rejects a kind schema of another shape.
+declared `schemas` must contain an object named after the kind with a `spec` property.
+`DataSource` is the exception. Its `schemas.DataSourceJsonData` describes only the object
+in `spec.jsonData`. Generation omits this entry when `jsonData` accepts any JSON object.
+When rendering OpenAPI, the SDK adds the shared DataSource fields.
+Readers also accept older manifests with a full `schemas.DataSource` entry.
 
 The plugin ID is required: a lowercase DNS-style name of at most 63 characters,
 ending in `-app` or `-datasource`. An app's ID names its settings group, so it has no dots. Grafana

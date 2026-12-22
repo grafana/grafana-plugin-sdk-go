@@ -59,7 +59,7 @@ func addPluginSettings(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionK
 	// A nil or empty schema is the default: the contract's settings model stays as it is.
 	if entry.Schema != nil && len(*entry.Schema) > 0 {
 		name := group + "." + version + "." + gvk.Kind
-		defs, err := KubeDefinitions(entry.Schema, gvk, func(name string) spec.Ref {
+		defs, err := KubeDefinitions(entry.SchemaOrDefault(gvk.Kind), gvk, func(name string) spec.Ref {
 			return spec.MustCreateRef("#/components/schemas/" + name)
 		}, group+"."+version, entry.SecureValues...)
 		if err != nil {
@@ -71,8 +71,7 @@ func addPluginSettings(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionK
 			return fmt.Errorf("plugin settings schema requires a spec property")
 		}
 		if isDataSource(gvk.Kind, kind) {
-			// Generated manifests reference a separate spec component. Handwritten
-			// manifests can also declare the spec inline.
+			// Older manifests may reference a separate spec component.
 			if ref := settingsSpec.Ref.String(); ref != "" {
 				def, ok := defs[strings.TrimPrefix(ref, "#/components/schemas/")]
 				if !ok {

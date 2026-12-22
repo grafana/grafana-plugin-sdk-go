@@ -138,3 +138,36 @@ func TestDefaultSchemaRequiresSpec(t *testing.T) {
 	(*DefaultSchema("Foo"))["Bar"] = map[string]any{}
 	require.Len(t, *DefaultSchema("Foo"), 1)
 }
+
+func TestDataSourceSchema(t *testing.T) {
+	schemas := RawSchema{
+		"DataSourceJsonData": map[string]any{"$ref": "#/components/schemas/Config"},
+		"Config":             map[string]any{"type": "object"},
+	}
+	version := VersionedKindDefinition{Schema: &schemas}
+	require.NoError(t, version.validate("DataSource"))
+	require.Error(t, version.validate("Widget"))
+	full := version.SchemaOrDefault("DataSource")
+	require.Contains(t, *full, "DataSource")
+	require.Contains(t, *full, "Config")
+	require.NotContains(t, *full, "DataSourceJsonData")
+	require.NotContains(t, schemas, "DataSource")
+	require.NoError(t, VersionedKindDefinition{Schema: full}.validate("DataSource"))
+
+	schemas["Config"] = map[string]any{"type": "string"}
+	require.ErrorContains(t, version.validate("DataSource"), "must be an object")
+	schemas["DataSource"] = map[string]any{}
+	require.ErrorContains(t, version.validate("DataSource"), "cannot both be declared")
+}
+
+func TestDefaultDataSourceJSONData(t *testing.T) {
+	for _, data := range []map[string]any{
+		{}, {"type": "object"}, {"type": "object", "additionalProperties": true},
+		{"type": "object", "additionalProperties": map[string]any{}},
+	} {
+		s := RawSchema{"DataSourceJsonData": data}
+		require.True(t, s.IsDefault("DataSource"))
+		s["RouteResponse"] = map[string]any{"type": "string"}
+		require.False(t, s.IsDefault("DataSource"))
+	}
+}
