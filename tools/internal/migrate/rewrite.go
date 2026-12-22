@@ -70,8 +70,14 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	groups := loadGroupPackages(l.root, proj, mainModule(l.pkgs))
 	errs := make(map[string]bool)
 	done := make(map[string]bool)
-	registry := registryVars(l.pkgs, proj.goGenPath)
-	sh := newShared(l.pkgs)
+	// A foreign kind's constructor is rewritten only where it is given a registry, which in turn
+	// depends on which constructors take one.
+	foreign := foreignClients(l.pkgs, proj.goGenPath)
+	registry := registryVars(l.pkgs, proj.goGenPath, foreign)
+	for foreign.prune(l.pkgs, proj.goGenPath, registry) {
+		registry = registryVars(l.pkgs, proj.goGenPath, foreign)
+	}
+	sh := newShared(l.pkgs, foreign)
 	// main packages go last: rewriting a provider elsewhere lets main call v3's plugin.Run.
 	pkgs := slices.Clone(l.pkgs)
 	slices.SortStableFunc(pkgs, func(a, b *packages.Package) int {
@@ -160,6 +166,8 @@ type fileRewriter struct {
 	registry map[types.Object]bool
 	// redirected are the uses of a generator that take the registry buildRegistries adds.
 	redirected map[*ast.Ident]bool
+	// locals are the names of the variables the rewrite adds to each block.
+	locals map[*ast.BlockStmt]map[string]bool
 	// errReturns are the edits that return the zero values of their function's results with
 	// an error, which rewriteAppWiring writes again when it changes the results.
 	errReturns []errReturn
@@ -182,6 +190,11 @@ type shared struct {
 	// providers are the functions rewritten from an app-sdk app.Provider to a configure function
 	// for v3's plugin.Run, by package path and name.
 	providers map[string]bool
+	// foreign are the kinds whose app-sdk generated clients become v3 typed clients.
+	foreign foreignKinds
+	// helpers are the constructors written for foreign kinds, by the app's package path and the
+	// kind, separated by a NUL.
+	helpers map[string]*foreignHelper
 }
 
 // funcSource is a function's declaration and the type information of its package.
@@ -190,8 +203,9 @@ type funcSource struct {
 	info *types.Info
 }
 
-func newShared(pkgs []*packages.Package) *shared {
-	sh := &shared{funcs: make(map[types.Object]funcSource), providers: make(map[string]bool)}
+func newShared(pkgs []*packages.Package, foreign foreignKinds) *shared {
+	sh := &shared{funcs: make(map[types.Object]funcSource), providers: make(map[string]bool),
+		foreign: foreign, helpers: make(map[string]*foreignHelper)}
 	for _, pkg := range pkgs {
 		if pkg.Module == nil || !pkg.Module.Main || pkg.TypesInfo == nil {
 			continue
@@ -246,6 +260,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		declared:   make(map[string]bool),
 		registry:   make(map[types.Object]bool),
 		redirected: make(map[*ast.Ident]bool),
+		locals:     make(map[*ast.BlockStmt]map[string]bool),
 		groups:     groups,
 		sh:         sh,
 		pkgPath:    pkg.PkgPath,
@@ -267,13 +282,16 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.skip = r.registryTypes(regs.vars)
 	r.buildRegistries(regs, r.skip)
 	r.helperRegistries(regs)
+	r.buildInlineRegistries(regs)
 	r.inlineMetadata()
 	r.edits = append(r.edits, r.collect(file)...)
 	r.rewriteKindLiterals()
+	r.rewriteForeignClients()
 	r.generatedNames(pkg.PkgPath, generated)
 	r.rewriteAppWiring(generated)
 	r.rewriteProviders()
 	r.markObjectParams()
+	r.markTestGenerators(regs)
 	r.markManual()
 	if r.uses == 0 && len(r.todos) == 0 {
 		return 0, 0, nil

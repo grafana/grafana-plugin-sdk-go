@@ -43,6 +43,10 @@ type registries struct {
 	// helperCalls are the calls of a helper whose result can be a registry, by the position of
 	// the called name: the name of the registry helper to call.
 	helperCalls map[string]string
+	// inline are the plugin.BuildClientGenerator(…) calls, by position, that are the argument
+	// for a parameter that becomes a registry, in a function that returns an error:
+	// buildInlineRegistries builds a registry before the statement and passes it instead.
+	inline map[string]bool
 }
 
 // registryVars finds the variables, parameters and fields of type resource.ClientGenerator in
@@ -52,16 +56,19 @@ type registries struct {
 // plugin.BuildClientGenerator, which buildRegistries replaces.
 //
 // Generated code outside goGenPath, such as a client copied from another app, is neither
-// rewritten nor regenerated, so what it declares keeps taking a generator.
+// rewritten nor regenerated, so what it declares keeps taking a generator, except for the
+// client constructors of foreign kinds, which rewriteForeignClients replaces.
 //
 // A file is in each variant of its package, such as the package and its test variant, so
 // the declarations are found by position, and a use in any variant counts: a use is direct
 // only if it is in each variant that has it.
-func registryVars(pkgs []*packages.Package, goGenPath string) registries {
+func registryVars(pkgs []*packages.Package, goGenPath string, foreign foreignKinds) registries {
 	used, bad := make(map[string]bool), make(map[string]bool)
 	regs := registries{vars: make(map[string]bool), direct: make(map[string]bool),
-		helpers: make(map[string]string), keptHelpers: make(map[string]bool), helperCalls: make(map[string]string)}
+		helpers: make(map[string]string), keptHelpers: make(map[string]bool), helperCalls: make(map[string]string),
+		inline: make(map[string]bool)}
 	var calls []helperCall
+	var inline []inlineCall
 	kept := keptGenerated(pkgs, goGenPath)
 	seen, direct := make(map[string]int), make(map[string]int)
 	for _, pkg := range pkgs {
@@ -69,14 +76,21 @@ func registryVars(pkgs []*packages.Package, goGenPath string) registries {
 			continue
 		}
 		inModule := func(obj types.Object) bool {
-			if obj == nil || obj.Pkg() == nil || kept[pkg.Fset.Position(obj.Pos()).Filename] {
+			if obj == nil || obj.Pkg() == nil {
+				return false
+			}
+			if m := fromGenerator.FindStringSubmatch(obj.Name()); m != nil && foreign[obj.Pkg().Path()+"."+m[1]] {
+				return true // rewriteForeignClients gives it the registry
+			}
+			if kept[pkg.Fset.Position(obj.Pos()).Filename] {
 				return false
 			}
 			p, m := obj.Pkg().Path(), pkg.Module.Path
 			return p == m || strings.HasPrefix(p, m+"/")
 		}
-		u, b, d, all, hc := registryUses(pkg, inModule)
+		u, b, d, all, hc, ic := registryUses(pkg, inModule)
 		calls = append(calls, hc...)
+		inline = append(inline, ic...)
 		for v := range u {
 			used[declKey(pkg.Fset, v)] = true
 		}
@@ -101,7 +115,25 @@ func registryVars(pkgs []*packages.Package, goGenPath string) registries {
 		}
 	}
 	regs.helperRegistries(calls, bad)
+	for _, c := range inline {
+		if !bad[declKey(c.fset, c.param)] {
+			regs.inline[declKey(c.fset, c.call)] = true
+		}
+	}
 	return regs
+}
+
+// inlineCall is a plugin.BuildClientGenerator(…) call that is the argument for param, in a
+// function that returns an error.
+type inlineCall struct {
+	call  *ast.CallExpr
+	param types.Object
+	fset  *token.FileSet
+}
+
+// isTestFile reports whether the file at pos is a test file.
+func isTestFile(fset *token.FileSet, pos token.Pos) bool {
+	return strings.HasSuffix(fset.Position(pos).Filename, "_test.go")
 }
 
 // helperCall is a call of a generator helper that is the argument for param, a parameter of a
@@ -260,7 +292,7 @@ func keptGenerated(pkgs []*packages.Package, goGenPath string) map[string]bool {
 // registryUses returns the resource.ClientGenerator variables of pkg that are used, those
 // that cannot change type, the uses that can take a registry directly, and every use.
 // inModule reports whether a function or field can change to take a registry.
-func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used, bad map[types.Object]bool, direct, all map[*ast.Ident]bool, calls []helperCall) {
+func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used, bad map[types.Object]bool, direct, all map[*ast.Ident]bool, calls []helperCall, inline []inlineCall) {
 	info := pkg.TypesInfo
 	vars := make(map[types.Object]bool)
 	for id, obj := range info.Defs {
@@ -271,7 +303,7 @@ func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used
 	used, bad = make(map[types.Object]bool), make(map[types.Object]bool)
 	direct, all = make(map[*ast.Ident]bool), make(map[*ast.Ident]bool)
 	if len(vars) == 0 {
-		return used, bad, direct, all, nil
+		return used, bad, direct, all, nil, nil
 	}
 	var passes []pass
 	for _, file := range pkg.Syntax {
@@ -303,6 +335,8 @@ func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used
 				if expr == ast.Expr(id) {
 					p.id = id
 				}
+				// A test that hands on a generator does not keep the code it tests on one.
+				p.test = isTestFile(pkg.Fset, id.Pos()) && !isTestFile(pkg.Fset, to.Pos())
 				passes = append(passes, p)
 			} else if to != nil {
 				bad[obj] = true // a field or variable of another type
@@ -311,7 +345,7 @@ func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used
 		})
 	}
 	helpers := generatorHelpers(pkg)
-	given, calls := givenGenerators(info, pkg.Syntax, vars, helpers, pkg.Types)
+	given, calls, inline := givenGenerators(pkg.Fset, info, pkg.Syntax, vars, helpers, pkg.Types)
 	// A helper called other than as such an argument keeps returning a generator.
 	for obj, fd := range helpers {
 		n := 0
@@ -336,16 +370,24 @@ func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used
 	for i := range calls {
 		calls[i].fset, calls[i].scope = pkg.Fset, pkg.Types.Scope()
 	}
-	return used, bad, direct, all, calls
+	for i := range inline {
+		inline[i].fset = pkg.Fset
+	}
+	return used, bad, direct, all, calls, inline
 }
 
 // givenGenerators returns the parameters and fields that are given a generator other than one
-// of vars, such as the result of a call: they keep taking a generator. A call of one of
-// helpers given to a parameter of a function in package local is not one of them: it is
-// returned, and calls the registry helper if the parameter becomes a registry.
-func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]bool, helpers map[types.Object]*ast.FuncDecl, local *types.Package) (map[types.Object]bool, []helperCall) {
+// of vars, such as the result of a call: they keep taking a generator. These are not:
+//
+//   - a call of one of helpers given to a parameter of a function in package local: it is
+//     returned, and calls the registry helper if the parameter becomes a registry;
+//   - a plugin.BuildClientGenerator(…) call in a function that returns an error: it is
+//     returned, and becomes a registry built before its statement if the parameter becomes one;
+//   - what a test gives to code outside the tests, which the rewrite marks instead.
+func givenGenerators(fset *token.FileSet, info *types.Info, files []*ast.File, vars map[types.Object]bool, helpers map[types.Object]*ast.FuncDecl, local *types.Package) (map[types.Object]bool, []helperCall, []inlineCall) {
 	out := make(map[types.Object]bool)
 	var calls []helperCall
+	var inline []inlineCall
 	helperOf := func(e ast.Expr) (*ast.FuncDecl, *ast.Ident) {
 		call, ok := ast.Unparen(e).(*ast.CallExpr)
 		if !ok {
@@ -370,7 +412,16 @@ func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]
 		return true
 	}
 	for _, file := range files {
+		test := isTestFile(fset, file.Package)
+		// A test's value given to code outside the tests is marked, not kept.
+		fromTest := func(p types.Object) bool { return test && !isTestFile(fset, p.Pos()) }
+		var stack []ast.Node
 		ast.Inspect(file, func(n ast.Node) bool {
+			if n == nil {
+				stack = stack[:len(stack)-1]
+				return true
+			}
+			stack = append(stack, n)
 			switch n := n.(type) {
 			case *ast.CallExpr:
 				for _, arg := range n.Args {
@@ -380,19 +431,34 @@ func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]
 					}
 					if h, id := helperOf(arg); h != nil && p.Pkg() == local {
 						calls = append(calls, helperCall{helper: h, call: id, param: p})
-					} else if other(arg) {
+					} else if c, ok := buildCall(info, arg); ok {
+						// A call that cannot become a registry is marked, as a variable from one is.
+						if _, ok := errorReturn(info, stack); ok && !test {
+							inline = append(inline, inlineCall{call: c, param: p})
+						}
+					} else if other(arg) && !fromTest(p) {
 						out[p] = true
 					}
 				}
 			case *ast.KeyValueExpr:
-				if key, ok := n.Key.(*ast.Ident); ok && info.Uses[key] != nil && other(n.Value) {
+				if key, ok := n.Key.(*ast.Ident); ok && info.Uses[key] != nil && other(n.Value) && !fromTest(info.Uses[key]) {
 					out[info.Uses[key]] = true
 				}
 			}
 			return true
 		})
 	}
-	return out, calls
+	return out, calls, inline
+}
+
+// buildCall returns arg if it is a plugin.BuildClientGenerator(…) call.
+func buildCall(info *types.Info, arg ast.Expr) (*ast.CallExpr, bool) {
+	call, ok := ast.Unparen(arg).(*ast.CallExpr)
+	if !ok {
+		return nil, false
+	}
+	fn := typeutil.Callee(info, call)
+	return call, fn != nil && fn.Pkg() != nil && fn.Pkg().Path()+"."+fn.Name() == buildClientGenerator
 }
 
 // pass is a use that hands a generator to another variable of the same type: the use is fine
@@ -400,6 +466,9 @@ func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]
 type pass struct {
 	from, to types.Object
 	id       *ast.Ident // the use, if it is the variable itself
+	// test is a use in a test that hands the value to code outside the tests: a generator
+	// there does not keep that code on one, and the rewrite marks the use.
+	test bool
 }
 
 // spreadBad marks the variables of local that cannot change type through passes: a value
@@ -410,7 +479,7 @@ func spreadBad(passes []pass, bad map[types.Object]bool, direct map[*ast.Ident]b
 	for changed := true; changed; {
 		changed = false
 		for _, p := range passes {
-			if bad[p.from] == bad[p.to] || p.to.Pkg() != local || (bad[p.from] && sources[p.from]) {
+			if bad[p.from] == bad[p.to] || p.to.Pkg() != local || (bad[p.from] && (sources[p.from] || p.test)) {
 				continue
 			}
 			bad[p.from], bad[p.to] = true, true
@@ -699,7 +768,7 @@ func (r *fileRewriter) buildRegistry(a *ast.AssignStmt, parents []ast.Node, regs
 	if !ok {
 		return
 	}
-	errAssign, ok := r.laterErr(scope, block, a)
+	errAssign, ok := r.laterErr(scope, block, a.Pos())
 	if !ok {
 		return
 	}
@@ -707,10 +776,10 @@ func (r *fileRewriter) buildRegistry(a *ast.AssignStmt, parents []ast.Node, regs
 	if replace && r.dropsVar(call, parents) {
 		return
 	}
-	client := r.freeName(scope, a.Pos(), "grafana")
+	client := r.newLocal(block, scope, a.Pos(), "grafana")
 	name := lhs.Name
 	if !replace {
-		name = r.freeName(scope, a.Pos(), "registry")
+		name = r.newLocal(block, scope, a.Pos(), "registry")
 	}
 	gc := r.ensureImport(v3Path + "/grafanaclient")
 	rc := r.ensureImport(v3Path + "/resourceclient")
@@ -771,10 +840,10 @@ func (r *fileRewriter) freeName(scope *types.Scope, pos token.Pos, base string) 
 	}
 }
 
-// laterErr checks the err that the client's line, before a, declares in block: a later line
+// laterErr checks the err that the client's line, before at, declares in block: a later line
 // of block that declares err as its only new variable must assign it instead, and it returns
 // that line. It reports false if err cannot be declared there.
-func (r *fileRewriter) laterErr(scope *types.Scope, block *ast.BlockStmt, a *ast.AssignStmt) (*ast.AssignStmt, bool) {
+func (r *fileRewriter) laterErr(scope *types.Scope, block *ast.BlockStmt, at token.Pos) (*ast.AssignStmt, bool) {
 	obj := scope.Lookup("err")
 	if obj == nil {
 		return nil, true
@@ -782,7 +851,7 @@ func (r *fileRewriter) laterErr(scope *types.Scope, block *ast.BlockStmt, a *ast
 	if !types.Identical(obj.Type(), types.Universe.Lookup("error").Type()) {
 		return nil, false
 	}
-	if obj.Pos() < a.Pos() {
+	if obj.Pos() < at {
 		return nil, true
 	}
 	def, only, ok := r.definingAssign(block, obj)
@@ -999,4 +1068,160 @@ func (r *fileRewriter) helperRegistries(regs registries) {
 			r.edits = append(r.edits, edit{r.offset(id.Pos()), r.offset(id.End()), name})
 		}
 	}
+}
+
+const noteTestGenerator = "This test gives an app-sdk generator to code that now takes a `*resourceclient.ClientRegistry`. " +
+	"Build the registry with `resourceclient.NewClientRegistry` on `resourceclient.NewHTTPAPIClient` for a test server, " +
+	"or on `grafanaclient.New`."
+
+// buildInlineRegistries replaces each plugin.BuildClientGenerator(…) call that regs.inline
+// names with a registry built before its statement, as buildRegistries does for a variable:
+//
+//	grafana, err := grafanaclient.New()
+//	if err != nil {
+//		return nil, err
+//	}
+//	registry := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+//	clients, err := newClientTester(registry)
+func (r *fileRewriter) buildInlineRegistries(regs registries) {
+	if len(regs.inline) == 0 {
+		return
+	}
+	var stack []ast.Node
+	ast.Inspect(r.file, func(n ast.Node) bool {
+		if n == nil {
+			stack = stack[:len(stack)-1]
+			return true
+		}
+		stack = append(stack, n)
+		if call, ok := n.(*ast.CallExpr); ok && regs.inline[declKey(r.fset, call)] {
+			r.buildInlineRegistry(call, stack[:len(stack)-1])
+		}
+		return true
+	})
+}
+
+func (r *fileRewriter) buildInlineRegistry(call *ast.CallExpr, parents []ast.Node) {
+	// The statement of a block that holds the call: the registry goes before it.
+	var stmt ast.Stmt
+	at := -1
+	for i := len(parents) - 1; i >= 1; i-- {
+		if _, ok := parents[i-1].(*ast.BlockStmt); ok {
+			stmt, _ = parents[i].(ast.Stmt)
+			at = i - 1
+			break
+		}
+	}
+	if stmt == nil {
+		return
+	}
+	if _, loop := stmt.(*ast.ForStmt); loop {
+		return // the call may run more than once
+	}
+	block := parents[at].(*ast.BlockStmt)
+	scope := r.blockScope(block, parents[:at+1])
+	if scope == nil {
+		return
+	}
+	ret, ok := errorReturn(r.info, parents)
+	if !ok {
+		return
+	}
+	errAssign, ok := r.laterErr(scope, block, stmt.Pos())
+	if !ok || r.dropsVar(call, parents) {
+		return
+	}
+	client := r.newLocal(block, scope, stmt.Pos(), "grafana")
+	name := r.newLocal(block, scope, stmt.Pos(), "registry")
+	gc := r.ensureImport(v3Path + "/grafanaclient")
+	rc := r.ensureImport(v3Path + "/resourceclient")
+	build := func(ret []string) string {
+		return client + ", err := " + gc + ".New()\n" +
+			"if err != nil {\n" +
+			"return " + strings.Join(append(slices.Clone(ret), "err"), ", ") + "\n" +
+			"}\n" +
+			name + " := " + rc + ".NewClientRegistry(" + client + ", " + rc + ".DefaultClientConfig())\n"
+	}
+	// The zero values change if rewriteAppWiring changes the function's results: only a
+	// function declaration's.
+	if _, lit := innermostFunc(parents).(*ast.FuncLit); !lit {
+		r.errReturns = append(r.errReturns, errReturn{len(r.edits), stmt.Pos(), build})
+	}
+	r.edits = append(r.edits,
+		edit{r.offset(stmt.Pos()), r.offset(stmt.Pos()), build(ret)},
+		edit{r.offset(call.Pos()), r.offset(call.End()), name})
+	if errAssign != nil {
+		r.edits = append(r.edits, edit{r.offset(errAssign.TokPos), r.offset(errAssign.TokPos) + len(":="), "="})
+	}
+	r.skip[call] = true
+	r.dropQualifier(call.Fun)
+	r.uses++
+}
+
+// innermostFunc returns the innermost function declaration or literal in parents.
+func innermostFunc(parents []ast.Node) ast.Node {
+	for _, n := range slices.Backward(parents) {
+		switch n.(type) {
+		case *ast.FuncDecl, *ast.FuncLit:
+			return n
+		}
+	}
+	return nil
+}
+
+// newLocal returns a name for a variable declared in block at pos that freeName allows and that
+// no other variable this rewrite adds to block has.
+func (r *fileRewriter) newLocal(block *ast.BlockStmt, scope *types.Scope, pos token.Pos, base string) string {
+	taken := r.locals[block]
+	if taken == nil {
+		taken = make(map[string]bool)
+		r.locals[block] = taken
+	}
+	name := r.freeName(scope, pos, base)
+	for i := 2; taken[name]; i++ {
+		name = r.freeName(scope, pos, base+strconv.Itoa(i))
+	}
+	taken[name] = true
+	return name
+}
+
+// markTestGenerators marks the calls in a test file that give an app-sdk generator to a
+// parameter that becomes a registry, when the argument does not become one.
+func (r *fileRewriter) markTestGenerators(regs registries) {
+	if !isTestFile(r.fset, r.file.Package) {
+		return
+	}
+	ast.Inspect(r.file, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		for _, arg := range call.Args {
+			p, ok := paramFor(r.info, call, arg)
+			if !ok || isNil(r.info, arg) || isTestFile(r.fset, p.Pos()) || !regs.vars[declKey(r.fset, p)] {
+				continue
+			}
+			if !r.becomesRegistry(arg, regs) {
+				r.addTodo(arg.Pos(), "resource.ClientGenerator", noteTestGenerator)
+			}
+		}
+		return true
+	})
+}
+
+// becomesRegistry reports whether arg, a generator, is a registry after this file's rewrite.
+func (r *fileRewriter) becomesRegistry(arg ast.Expr, regs registries) bool {
+	switch a := ast.Unparen(arg).(type) {
+	case *ast.Ident:
+		return r.registry[r.info.Uses[a]] || r.redirected[a]
+	case *ast.SelectorExpr:
+		return r.registry[r.info.Uses[a.Sel]]
+	case *ast.CallExpr:
+		if regs.inline[declKey(r.fset, a)] {
+			return true
+		}
+		id, ok := ast.Unparen(a.Fun).(*ast.Ident)
+		return ok && regs.helperCalls[declKey(r.fset, id)] != ""
+	}
+	return false
 }

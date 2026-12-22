@@ -1,4 +1,4 @@
-Rewrote 49 uses and marked 32 in 10 files.
+Rewrote 57 uses and marked 35 in 11 files.
 Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
@@ -176,6 +176,95 @@ plugin: {
 	}
 	// manifest.operatorURL is not used: v3 has no operator; admission and conversion are plugin handlers.
 }
+-- pkg/foreign/sync.go --
+// Package foreign uses clients that another package generated for app-sdk, for kinds the app does
+// not host.
+package foreign
+
+import (
+	"context"
+
+	"github.com/grafana/grafana-app-sdk/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
+	resourcev3 "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"k8s.io/apimachinery/pkg/runtime"
+
+	folderv1 "example.com/project/pkg/foreign/folder/v1"
+)
+
+// Syncer reads folders. Its client becomes v3's typed client for the copied Folder type.
+type Syncer struct {
+	Folders *resourceclient.TypedClient[*folderv1.Folder, *resourcev3.UntypedList]
+}
+
+// New builds the syncer on a generator that becomes a registry.
+func New(gen *resourceclient.ClientRegistry) (*Syncer, error) {
+	folders, err := newFolderClient(gen)
+	if err != nil {
+		return nil, err
+	}
+	return &Syncer{Folders: folders}, nil
+}
+
+// Title gets a folder's title.
+func (s *Syncer) Title(ctx context.Context, namespace, name string) (string, error) {
+	f, err := s.Folders.Get(ctx, resourcev3.Identifier{Namespace: namespace, Name: name})
+	if err != nil {
+		return "", err
+	}
+	return f.Spec.Title, nil
+}
+
+// TODO(v3): `List`: This is v3's typed client for a kind that a package generated for grafana-app-sdk: `List` and `ListAll` return a `*resource.UntypedList`, whose items are `*resource.UntypedObject`, and there is no `UpdateStatus`. Read the items untyped, or use a client generated for v3 once the kind's owner publishes one.
+
+// Count lists folders: v3's typed client lists them untyped, so it is marked.
+func (s *Syncer) Count(ctx context.Context, namespace string) int {
+	l, err := s.Folders.List(ctx, namespace)
+	if err != nil {
+		return 0
+	}
+	return len(l.Items)
+}
+
+// Run builds the syncer from the plugin's generator, which becomes a registry.
+func Run() error {
+	grafana, err := grafanaclient.New()
+	if err != nil {
+		return err
+	}
+	gen := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+	_, err = New(gen)
+	return err
+}
+
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+
+// Gadgets has no error to return, so its generator stays, and so does the gadget client.
+func Gadgets() *folderv1.GadgetClient {
+	gen := plugin.BuildClientGenerator("kubeconfig")
+	c, _ := folderv1.NewGadgetClientFromGenerator(gen)
+	return c
+}
+
+// newFolderClient returns v3's typed client for the Folder kind of folderv1, which was generated for grafana-app-sdk. Its List returns untyped items.
+func newFolderClient(registry *resourceclient.ClientRegistry) (*resourceclient.TypedClient[*folderv1.Folder, *resourcev3.UntypedList], error) {
+	k := folderv1.FolderKind()
+	kind := resourcev3.Kind{
+		Group:         k.Group(),
+		Version:       k.Version(),
+		Kind:          k.Kind(),
+		Resource:      k.Resource(),
+		ClusterScoped: k.Scope() == "Cluster",
+		NewObject:     func() runtime.Object { return &folderv1.Folder{} },
+		NewList:       func() resourcev3.ListObject { return &resourcev3.UntypedList{} },
+	}
+	client, err := registry.ClientFor(kind)
+	if err != nil {
+		return nil, err
+	}
+	return resourceclient.NewTypedClient[*folderv1.Folder, *resourcev3.UntypedList](client, kind), nil
+}
 -- pkg/main.go --
 // Command project is an app with v0 health checks and Grafana's folder kind.
 package main
@@ -308,7 +397,7 @@ import (
 )
 
 // TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
-// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
 
 // testClientGenerator returns a generator for a test API server. Escape keeps taking it, so a
 // registry helper goes beside it for List.
@@ -335,7 +424,7 @@ func serverRegistry(url string) *resourceclient.ClientRegistry {
 }
 
 // TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
-// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
 
 // tokenGenerator sets a token, which the registry helper does not, so it stays a generator.
 func tokenGenerator(host string) resource.ClientGenerator {
@@ -405,8 +494,8 @@ func Escapes(gen resource.ClientGenerator) plugin.Option {
 // TODO(v3): `plugin.WithClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
 
 // Wire hands one generator to app-sdk and to the app's own code. The generator stays for the
-// option, the copied client and Count, and a registry built beside it goes to the service and
-// the generated client.
+// option and the copied client, and a registry built beside it goes to the service, the
+// generated client and Count.
 func Wire() (plugin.Option, *Service, error) {
 	gen := plugin.BuildClientGenerator("kubeconfig")
 	grafana, err := grafanaclient.New()
@@ -424,11 +513,11 @@ func Wire() (plugin.Option, *Service, error) {
 	if _, err := copied.NewThingClientFromGenerator(gen); err != nil {
 		return nil, nil, err
 	}
-	_ = Count(gen)
+	_ = Count(registry)
 	return plugin.WithClientGenerator(gen), svc, nil
 }
 
-// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
 
 // Background returns no error to report a failed client with, so its generator stays marked.
 func Background() {
@@ -436,14 +525,42 @@ func Background() {
 	_, _ = New(gen)
 }
 
-// TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
-
-// Count is given an app-sdk generator by its test, so it keeps taking one.
-func Count(gen resource.ClientGenerator) int {
+// Count takes a registry. Its test gives it an app-sdk generator, which migrate marks.
+func Count(gen *resourceclient.ClientRegistry) int {
 	if gen == nil {
 		return 0
 	}
 	return 1
+}
+
+// Inline builds the generator in the call, so the registry is built before the statement.
+func Inline() (*Service, error) {
+	grafana, err := grafanaclient.New()
+	if err != nil {
+		return nil, err
+	}
+	registry := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+	svc, err := New(registry)
+	return svc, err
+}
+
+// Provide builds the generator in the call of a function literal that returns an error.
+func Provide() func() (*Service, error) {
+	return func() (*Service, error) {
+		grafana, err := grafanaclient.New()
+		if err != nil {
+			return nil, err
+		}
+		registry := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+		return New(registry)
+	}
+}
+
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+
+// InlineBackground returns no error to report a failed client with, so its call stays marked.
+func InlineBackground() {
+	_, _ = New(plugin.BuildClientGenerator("kubeconfig"))
 }
 -- pkg/widgets/widgets_test.go --
 package widgets
@@ -454,7 +571,8 @@ import (
 	"github.com/grafana/grafana-app-sdk/plugin"
 )
 
-// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+// TODO(v3): `resource.ClientGenerator`: This test gives an app-sdk generator to code that now takes a `*resourceclient.ClientRegistry`. Build the registry with `resourceclient.NewClientRegistry` on `resourceclient.NewHTTPAPIClient` for a test server, or on `grafanaclient.New`.
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
 func TestCount(t *testing.T) {
 	if Count(plugin.BuildClientGenerator("kubeconfig")) > 1 {
 		t.Fatal("more than one generator")
