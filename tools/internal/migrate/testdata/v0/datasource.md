@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md
 
-In all: 4 uses with a one-to-one replacement, 25 uses to change by hand, and 0 generated packages to regenerate.
+In all: 4 uses with a one-to-one replacement, 26 uses to change by hand, and 0 generated packages to regenerate.
 
 ## Blockers
 
@@ -44,4 +44,5 @@ In all: 4 uses with a one-to-one replacement, 25 uses to change by hand, and 0 g
 | File | In v3 | Used at |
 | --- | --- | --- |
 | Requirements in go.mod | Require `github.com/grafana/grafana-plugin-sdk-go/v3` and `…/tools/v3` at the same version. Once nothing imports these modules, `go mod tidy` drops them; then check that the binary links none of them. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/README.md#4-check-the-result)) | go.mod:5 |
-| Plugin kinds | Without `--check`, migrate writes `kinds/plugin.cue` with the data source's `DataSource` kind, in `example-datasource.datasource.grafana.app`, and the routes plugin.json declares. Describe the settings in its schema, then run `go tool grafana-plugin-sdk generate --source kinds`, which writes `pkg/apis/` and `src/plugin.api.json`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#plugin-kinds)) | src/plugin.json:1 |
+| Plugin kinds | Without `--check`, migrate writes `kinds/example-app/plugin.cue` with the app's `Settings` kind, in the group named by its ID, and the routes plugin.json declares. Describe the settings in its schema, then run `go tool grafana-plugin-sdk generate --source kinds/example-app`, which writes `pkg/apis/example-app/` and `src/plugin.api.json`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#plugin-kinds)) | src/plugin.json:1 |
+| Plugin kinds | Without `--check`, migrate writes `kinds/plugin.cue` with the data source's `DataSource` kind, in `example-datasource.datasource.grafana.app`, and the routes plugin.json declares. Describe the settings in its schema, then run `go tool grafana-plugin-sdk generate --source kinds`, which writes `pkg/apis/` and `src/datasource/plugin.api.json`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#plugin-kinds)) | src/datasource/plugin.json:1 |

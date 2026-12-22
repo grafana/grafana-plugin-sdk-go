@@ -1,4 +1,4 @@
-Rewrote 5 uses and marked 0 in 2 files.
+Rewrote 5 uses and marked 1 in 2 files.
 No Go module.
 -- kinds/config.cue --
 package kinds
@@ -71,7 +71,7 @@ plugin: {
 							}
 							let shared = "^(folderScoped|fixedNames|namingStrategy)$"
 							for key, value in k if key =~ shared {(key): value}
-							let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, strings.ToLower(k.kind) + "s"])[0]
+							let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, if k.plural != _|_ {strings.ToLower(k.plural)}, strings.ToLower(k.kind) + "s"])[0]
 							resource: resourceName
 							if k.search != _|_ {capabilities: search: k.search}
 							if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
@@ -93,7 +93,7 @@ plugin: {
 							// converted object, each item of a list included. TODO(v3): declare a Risor or noop rule
 							// for each direction in hooks: conversions. generate names each direction without one.
 							versions: (v): {
-								for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|pluralMachineName|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
+								for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|plural|pluralMachineName|apiResource|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
 									(key): value
 								}
 							}

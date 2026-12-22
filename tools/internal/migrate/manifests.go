@@ -8,7 +8,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/internal/appmanifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
@@ -74,9 +76,9 @@ func inspectPluginManifest(root, file string) (string, error) {
 	return fmt.Sprintf("Legacy declarations can produce %s. Run `%s` to create %s, preserving the source files. This does not port Go handlers or CUE declarations.", groups, command, filepath.ToSlash(native)), nil
 }
 
-// includedDatasources reports the data sources an app's plugin.json includes. Each is a plugin of
-// its own, with a plugin.json the manifest command does not convert.
-func includedDatasources(root, file string) []Finding {
+// includedPluginJSONs returns the plugin.json files of the data sources that an app's plugin.json
+// includes, relative to the module root. Each is a plugin of its own.
+func includedPluginJSONs(root, file string) []string {
 	data, err := os.ReadFile(filepath.Join(root, file)) // #nosec G304 -- the checked project's plugin.json.
 	if err != nil {
 		return nil
@@ -90,12 +92,21 @@ func includedDatasources(root, file string) []Finding {
 	if json.Unmarshal(data, &pj) != nil {
 		return nil
 	}
-	var findings []Finding
+	var files []string
 	for _, inc := range pj.Includes {
 		if inc.Type != "datasource" || inc.Path == "" {
 			continue
 		}
-		included := path.Join(path.Dir(filepath.ToSlash(file)), inc.Path)
+		files = append(files, path.Join(path.Dir(filepath.ToSlash(file)), inc.Path))
+	}
+	return files
+}
+
+// includedDatasources reports the data sources an app's plugin.json includes. Each is a plugin of
+// its own, with a plugin.json the manifest command does not convert.
+func includedDatasources(root, file string) []Finding {
+	var findings []Finding
+	for _, included := range includedPluginJSONs(root, file) {
 		findings = append(findings, Finding{
 			Name: "Included data source", Action: ActionManual, Guide: v0Guide + "#datasource-settings",
 			Note: "`" + included + "` is a data source plugin of its own, and `manifest` converts only an app's plugin.json. " +
@@ -104,4 +115,48 @@ func includedDatasources(root, file string) []Finding {
 		})
 	}
 	return findings
+}
+
+// routesWithoutURL reports the proxy routes of a plugin.json that have no url. Grafana forwards
+// them nowhere, and checks their role and action for no other call.
+func routesWithoutURL(root, file string) []Finding {
+	data, err := os.ReadFile(filepath.Join(root, file)) // #nosec G304 -- the checked project's plugin.json.
+	if err != nil {
+		return nil
+	}
+	var pj struct {
+		Routes []struct {
+			Path string `json:"path"`
+			URL  string `json:"url"`
+		} `json:"routes"`
+	}
+	if json.Unmarshal(data, &pj) != nil {
+		return nil
+	}
+	lines := strings.Split(string(data), "\n")
+	var uses []Pos
+	for _, route := range pj.Routes {
+		if route.URL != "" || route.Path == "" {
+			continue
+		}
+		line := 1
+		for i, l := range lines {
+			if strings.Contains(l, `"path"`) && strings.Contains(l, strconv.Quote(route.Path)) {
+				line = i + 1
+				break
+			}
+		}
+		if !slices.Contains(uses, Pos{File: file, Line: line}) {
+			uses = append(uses, Pos{File: file, Line: line})
+		}
+	}
+	if len(uses) == 0 {
+		return nil
+	}
+	return []Finding{{
+		Name: "Proxy route with no URL", Action: ActionManual, Guide: v0Guide + "#plugin-kinds",
+		Note: "Grafana forwards a route with no `url` nowhere, and checks its `reqRole` and `reqAction` for no other call, " +
+			"such as the plugin's resources. migrate leaves it out of plugin.cue. Declare the route it stands for, or remove it from plugin.json.",
+		Uses: uses,
+	}}
 }

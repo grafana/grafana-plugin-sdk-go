@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"slices"
@@ -82,12 +83,24 @@ func (r *fileRewriter) rewriteV0Manage() {
 		r.declared[name] = true
 
 		id := r.textOf(call.Args[0])
+		literal, isLiteral := "", false
+		if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			literal, _ = strconv.Unquote(lit.Value)
+			isLiteral = true
+		}
+		// plugin.json has the plugin's ID: Grafana registers its settings under it.
+		if tv, ok := r.info.Types[call.Args[0]]; ok && tv.Value != nil && tv.Value.Kind() == constant.String && r.sh.pluginID != "" {
+			if got := constant.StringVal(tv.Value); got != r.sh.pluginID {
+				notes = append(notes, todoMarker+"Manage named the plugin "+strconv.Quote(got)+
+					": its settings are registered under the ID in plugin.json. Use that ID where the code uses the other.")
+				id, literal, isLiteral = strconv.Quote(r.sh.pluginID), r.sh.pluginID, true
+			}
+		}
 		group, resource := id, "app"
 		if !app {
 			resource = "datasources"
-			if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-				s, _ := strconv.Unquote(lit.Value)
-				group = strconv.Quote(s + ".datasource.grafana.app")
+			if isLiteral {
+				group = strconv.Quote(literal + ".datasource.grafana.app")
 			} else {
 				group = id + ` + ".datasource.grafana.app"`
 			}

@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/README.md
 
-In all: 7 uses with a one-to-one replacement, 100 uses to change by hand, and 6 generated packages to regenerate.
+In all: 7 uses with a one-to-one replacement, 101 uses to change by hand, and 6 generated packages to regenerate.
 
 ## Modules to replace
 
@@ -74,6 +74,7 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 | `manifestFileName` in the codegen config | Replace it with `pluginManifestPath`, the path of plugin.api.json. Use `manifest --export-app-manifest` only for hosts that need app-sdk-manifest.json. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:8 |
 | `goGenPath` in the codegen config | Not set: v3 writes Go code to `pkg/apis/` by default, where grafana-app-sdk wrote to `pkg/generated/`. Set `goGenPath: "pkg/generated/"` to keep the layout. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:10 |
 | TypeScript types in the codegen config | Not set: grafana-app-sdk generated TypeScript types for each kind, and v3 generates them only with `tsEnabled: true`. With the Settings group, they go under a folder per group: update imports such as `generated/<kind>/<version>/` to `generated/<group>/<kind>/<version>/`. Set `tsEnabled: true` to keep the frontend's types. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:10 |
+| Plugin roots | Remove `config.manifestSelectors`. Generate each plugin from a separate CUE package with one `plugin` root. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/config.cue:14 |
 | Route `name` | Rename it to `operationId`. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/manifest.cue:21 |
 | `scope` in a kind | Replace it with `clusterScoped: {}`. migrate without --check does this. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/manifest.cue:30 |
 | The kinds script in package.json | It runs the grafana-app-sdk CLI, which writes app-sdk imports. Run `go tool grafana-plugin-sdk generate --source kinds` instead. Use plugin.cue with a plugin root: move the API declarations into an apis map keyed by group, add id and server, and keep generation settings in config.cue. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | package.json:5 |

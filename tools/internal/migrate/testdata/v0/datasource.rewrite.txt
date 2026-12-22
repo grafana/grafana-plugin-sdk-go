@@ -1,4 +1,4 @@
-Rewrote 21 uses and marked 5 in 5 files.
+Rewrote 22 uses and marked 10 in 8 files.
 -- kinds/config.cue --
 package kinds
 
@@ -6,11 +6,52 @@ package kinds
 // go tool grafana-plugin-sdk generate --source kinds
 config: {
 	codegen: goGenPath:              "pkg/apis/"
-	definitions: pluginManifestPath: "src/plugin.api.json"
+	definitions: pluginManifestPath: "src/datasource/plugin.api.json"
 }
 -- kinds/cue.mod/module.cue --
 module: "example.com/datasource/kinds"
 language: version: "v0.11.0"
+-- kinds/example-app/config.cue --
+package kinds
+
+// Generation settings. Paths are relative to the module root: generate with
+// go tool grafana-plugin-sdk generate --source kinds/example-app
+config: {
+	codegen: goGenPath:              "pkg/apis/example-app/"
+	definitions: pluginManifestPath: "src/plugin.api.json"
+}
+-- kinds/example-app/cue.mod/module.cue --
+module: "example.com/datasource/kinds/example-app"
+language: version: "v0.11.0"
+-- kinds/example-app/plugin.cue --
+package kinds
+
+// plugin is the root that the v3 CLI generates from: the plugin's properties, and its
+// settings as a kind. Written by migrate from plugin.json.
+plugin: {
+	id:      "example-app"
+	title:   "Example app"
+	version: "1.0.0"
+	server:  false
+	apis: {
+		"example-app": {
+			versions: v0alpha1: {}
+			kinds: Settings: {
+				// Settings are the app's settings in Grafana, one object named instance per namespace.
+				resource:     "app"
+				folderScoped: false
+				fixedNames: ["instance"]
+				capabilities: search: {endpoint: false, trash: false}
+				versions: v0alpha1: {
+					health: endpoint: true
+					secure: [{key: "*"}]
+					// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
+					schema: spec: {...}
+				}
+			}
+		}
+	}
+}
 -- kinds/plugin.cue --
 package kinds
 
@@ -33,7 +74,45 @@ plugin: {
 				// The backend serves every method below resources, as plugin.json declares it.
 				// Declare the routes it serves in their place once they are known, here or as
 				// go-restful services named by goRestful on v0alpha1.
+				// TODO(v3): Grafana and these routes do not match GET "api/v1/special" alike: Grafana takes the first plugin.json route that matches, with what follows a final * as the forwarded path. Each route below is converted on its own: check the ones that match it.
 				routes: {
+					"/proxy/api/v1/special/{path:*}": GET: {
+						operationId: "proxyGetApiV1SpecialPath"
+						extensions: "x-grafana-proxy": {"reqRole": "Viewer", "url": "{{ .JsonData.url }}/special"}
+						request: {}
+						response: {[string]: _}
+					}
+					"/proxy/api/{path:*}": GET: {
+						operationId: "proxyGetApiPath"
+						extensions: "x-grafana-proxy": {"reqRole": "Editor", "url": "{{ .JsonData.url }}/api"}
+						request: {}
+						response: {[string]: _}
+					}
+					"/proxy/api/{path:*}": POST: {
+						operationId: "proxyPostApiPath"
+						extensions: "x-grafana-proxy": {"reqRole": "Editor", "url": "{{ .JsonData.url }}/api"}
+						request: {}
+						response: {[string]: _}
+					}
+					"/proxy/api/{path:*}": PUT: {
+						operationId: "proxyPutApiPath"
+						extensions: "x-grafana-proxy": {"reqRole": "Editor", "url": "{{ .JsonData.url }}/api"}
+						request: {}
+						response: {[string]: _}
+					}
+					"/proxy/api/{path:*}": PATCH: {
+						operationId: "proxyPatchApiPath"
+						extensions: "x-grafana-proxy": {"reqRole": "Editor", "url": "{{ .JsonData.url }}/api"}
+						request: {}
+						response: {[string]: _}
+					}
+					"/proxy/api/{path:*}": DELETE: {
+						operationId: "proxyDeleteApiPath"
+						extensions: "x-grafana-proxy": {"reqRole": "Editor", "url": "{{ .JsonData.url }}/api"}
+						request: {}
+						response: {[string]: _}
+					}
+					// TODO(v3): plugin.json forwards OPTIONS /proxy/api/{path:*}, which only "*" declares, and "*" here would take HEAD requests from the routes below it.
 					"/proxy/summary": GET: {
 						operationId: "proxyGetSummary"
 						extensions: "x-grafana-proxy": {"reqRole": "Viewer", "url": "{{ .JsonData.url }}/summary"}
@@ -89,6 +168,7 @@ func configure(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
 		Manifest: manifestdata.PluginManifest(),
 	}
 	// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read what v0 called `JSONData` with `backend.SettingsJSONData`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
+	// TODO(v3): Manage named the plugin "example-legacy-datasource": its settings are registered under the ID in plugin.json. Use that ID where the code uses the other.
 	err := opts.ManageInstances(schema.GroupResource{Group: "example-datasource.datasource.grafana.app", Resource: "datasources"}, func(ctx context.Context, settings *pluginproto.ResourceObject) (pluginv3.Instance, error) {
 		logging.DefaultLogger.Debug("new instance", "uid", settings.UID)
 		return plugin.NewDatasource(ctx, settings)

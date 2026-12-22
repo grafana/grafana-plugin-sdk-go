@@ -442,7 +442,8 @@ Your own `schema.status` fields are preserved either way.
 Update CUE before regenerating. Run `migrate --check` to see which changes
 the migration tool can make automatically.
 
-- Use a single `plugin` root in `plugin.cue`. Remove `config.manifestSelectors`.
+- Use a single `plugin` root in `plugin.cue`. Remove `config.manifestSelectors`; `migrate` removes
+  one that names a single root.
   Give each plugin its own CUE package. Move the old API
   declaration (`appName`, `versions`, etc.) into an `apis` map keyed by API group and declare the plugin's
   `id`, `server`, and runnables directly on the root. Keep generation settings in
@@ -478,8 +479,9 @@ the migration tool can make automatically.
 - Omit scope for namespaced kinds. Set `clusterScoped: {}` for cluster-wide kinds.
 - Remove `pluralName`. `resource` is the only path name and defaults to the lowercase kind plus `s`;
   set it for an irregular plural, such as `resource: "people"` for `Person`. Put display text in
-  `capabilities.ui.labelPlural`. `migrate` sets `resource` from a custom `pluralName` in the
-  `plugin.cue` it writes.
+  `capabilities.ui.labelPlural`. `migrate` sets `resource` from a custom `pluralName`, or the
+  `plural` of older app-sdk kinds, in the `plugin.cue` it writes, and leaves out their
+  `apiResource` field.
 - Set `operationId` on each route. Move `request.query` fields into `request.parameters`.
   For example, `query: {limit?: int | *10}` becomes
   `parameters: [{name: "limit", in: "query", schema: int | *10}]`. Set `required: true` for required fields.

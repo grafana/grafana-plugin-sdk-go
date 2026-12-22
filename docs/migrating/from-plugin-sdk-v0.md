@@ -161,7 +161,9 @@ The query adapter requires the streaming `QueryChunkedData` signature; a v0 unar
 ### Plugin kinds
 
 v3 generates the plugin's types, `plugin.api.json` and `manifestdata.PluginManifest()` from CUE.
-For a plugin without CUE sources, `migrate` writes the `kinds` package from `plugin.json`:
+For a plugin without CUE sources, `migrate` writes the `kinds` package from `plugin.json`. The
+plugin the Go code serves is the one whose type matches its `Manage` call: in a project with an
+app that includes a data source, the backend may be the data source's.
 
 - `kinds/plugin.cue` declares the plugin's `id`, `title`, `description`, `version` and `server`,
   and its settings kind: for an app, a `Settings` kind with the resource `app` in the group named
@@ -172,12 +174,28 @@ For a plugin without CUE sources, `migrate` writes the `kinds` package from `plu
   method answers every method (`"*"`). A plugin with `"backend": true` also gets `/resources` and
   `/resources/{path:*}` for every method, as Grafana serves them today. Declare the routes the
   backend serves in their place once they are known.
+- Some routes get a `TODO(v3)` comment in place of a route:
+  - a route with no `url`, which Grafana forwards nowhere and whose role and action it checks for
+    no other call, such as the plugin's resources;
+  - a method a CUE route cannot declare (HEAD, OPTIONS or TRACE), including OPTIONS on a wildcard
+    with narrower routes below it, where `"*"` would also take their HEAD requests;
+  - when Grafana would send a request to another route than the converted ones, as when
+    `api/v1/special/*` comes before `api/*` and Grafana sends `api/v1/special` to `api/*`. Each
+    route is then converted on its own: check the ones that match the request.
 - `kinds/config.cue` writes Go code to `pkg/apis/` and `plugin.api.json` beside `plugin.json`.
+- `Manage` takes the plugin ID. When it differs from the ID in `plugin.json`, `configure` registers
+  the settings under the `plugin.json` ID, which Grafana uses, with a `TODO(v3)` comment.
 
-Then generate:
+Each other app or data source, such as a data source that the app includes, gets a CUE module of
+its own in `kinds/<id>/`, which writes Go code to `pkg/apis/<id>/` and its `plugin.api.json`
+beside its `plugin.json`. A project without a Go module generates `plugin.api.json` alone
+(`codegen: goEnabled: false`).
+
+Then generate each package:
 
 ```sh
 go tool grafana-plugin-sdk generate --source kinds
+go tool grafana-plugin-sdk generate --source kinds/<id>
 ```
 
 ### Datasource settings

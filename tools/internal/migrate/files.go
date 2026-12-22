@@ -79,13 +79,16 @@ type project struct {
 	config    *Pos // the codegen config's codegen field, if found
 	findings  []Finding
 	cue       []string // CUE files outside cue.mod
-	// pluginJSON is the plugin.json in src/ or the module root, if there is one.
+	// pluginJSON is the plugin.json of the plugin that the Go code serves: the one in src/ or the
+	// module root, or the one pickPluginJSON chooses.
 	pluginJSON string
-	stale      []string // generated TypeScript files that v3 no longer writes
-	mage       []string // Go files with the mage build tag, which packages.Load leaves out
-	restful    *Pos     // the go.mod requirement of go-restful, if any
-	openAPI    []Pos    // the CUE fields that import a saved OpenAPI document
-	subs       subresourceUses
+	// pluginJSONs are the plugin.json files of the project, and of the data sources they include.
+	pluginJSONs []string
+	stale       []string // generated TypeScript files that v3 no longer writes
+	mage        []string // Go files with the mage build tag, which packages.Load leaves out
+	restful     *Pos     // the go.mod requirement of go-restful, if any
+	openAPI     []Pos    // the CUE fields that import a saved OpenAPI document
+	subs        subresourceUses
 }
 
 var (
@@ -140,6 +143,11 @@ func scanProject(root string, guide string) (*project, error) {
 			if p.pluginJSON == "" || rel == "src/plugin.json" {
 				p.pluginJSON = rel
 			}
+			p.pluginJSONs = append(p.pluginJSONs, rel)
+			p.pluginJSONs = append(p.pluginJSONs, includedPluginJSONs(root, rel)...)
+			for _, file := range append([]string{rel}, includedPluginJSONs(root, rel)...) {
+				p.findings = append(p.findings, routesWithoutURL(root, file)...)
+			}
 			finding := checkPluginManifest(root, rel, guide)
 			p.findings = append(p.findings, finding)
 			p.findings = append(p.findings, includedDatasources(root, rel)...)
@@ -175,9 +183,6 @@ func scanProject(root string, guide string) (*project, error) {
 			"Not set: v3 writes Go code to `pkg/apis/` by default, where grafana-app-sdk wrote to `pkg/generated/`. "+
 				"Set `goGenPath: \"pkg/generated/\"` to keep the layout.", "#kinds-and-code-generation")
 		p.goGenPath = appSDKGoGenPath
-	}
-	if pj, _, ok := v0KindsPlugin(root, p); ok {
-		p.noteV0Kinds(pj)
 	}
 	p.findings = append(p.findings, restfulRoutes(p, guide)...)
 	p.findings = append(p.findings, p.subs.findings(guide, len(p.cue) > 0)...)

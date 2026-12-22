@@ -44,5 +44,8 @@ widgetv1: {
 // gizmov1 declares no admission, but the Go code validates it.
 gizmov1: {
 	kind: "Gizmo"
+	// Older app-sdk kinds name the plural plural, and mark a resource kind with apiResource.
+	plural:      "Gizmoes"
+	apiResource: {}
 	schema: spec: size: int
 }

@@ -187,6 +187,8 @@ func Check(opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	proj.pickPluginJSON(root, v0ManageType(pkgs))
+	proj.noteV0Kinds(root)
 
 	c := &checker{
 		src:        src,

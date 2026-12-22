@@ -11,4 +11,5 @@ config: {
 		goEnabled: true
 		tsGenPath: "src/generated/"
 	}
+	manifestSelectors: ["manifest"]
 }

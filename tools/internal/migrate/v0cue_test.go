@@ -3,6 +3,7 @@ package migrate
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -23,7 +24,7 @@ func TestPluginJSONRoutes(t *testing.T) {
 	}
 }
 
-func TestV0KindsPlugin(t *testing.T) {
+func TestV0KindsTargets(t *testing.T) {
 	root := t.TempDir()
 	write := func(name, text string) {
 		t.Helper()
@@ -35,21 +36,43 @@ func TestV0KindsPlugin(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	dirs := func(p *project) []string {
+		var dirs []string
+		for _, target := range v0KindsTargets(root, p) {
+			dirs = append(dirs, target.dir+" "+target.goGen)
+		}
+		return dirs
+	}
 	write("go.mod", "module example.com/app\n")
-	write("src/plugin.json", `{"type": "app", "id": "example-app"}`)
-	p := &project{pluginJSON: "src/plugin.json"}
-	if _, _, ok := v0KindsPlugin(root, p); !ok {
-		t.Fatal("an app with no CUE should get kinds")
+	write("src/plugin.json", `{"type": "app", "id": "example-app", "includes": [{"type": "datasource", "path": "datasource/plugin.json"}]}`)
+	write("src/datasource/plugin.json", `{"type": "datasource", "id": "example-datasource", "backend": true}`)
+	p := &project{pluginJSON: "src/plugin.json", pluginJSONs: []string{"src/plugin.json", "src/datasource/plugin.json"}}
+	if got, want := dirs(p), []string{"kinds pkg/apis/", "kinds/example-datasource pkg/apis/example-datasource/"}; !slices.Equal(got, want) {
+		t.Errorf("app with a data source: got %q, want %q", got, want)
 	}
-	write("src/plugin.api.json", "{}")
-	if _, _, ok := v0KindsPlugin(root, p); ok {
-		t.Error("an app with plugin.api.json should not get kinds")
+
+	// The Go code serves the data source: it gets kinds/.
+	p.pickPluginJSON(root, "datasource")
+	if got, want := dirs(p), []string{"kinds pkg/apis/", "kinds/example-app pkg/apis/example-app/"}; !slices.Equal(got, want) {
+		t.Errorf("data source served by Go: got %q, want %q", got, want)
 	}
-	if err := os.Remove(filepath.Join(root, "src/plugin.api.json")); err != nil {
+
+	write("src/datasource/plugin.api.json", "{}")
+	if got, want := dirs(p), []string{"kinds/example-app pkg/apis/example-app/"}; !slices.Equal(got, want) {
+		t.Errorf("data source with plugin.api.json: got %q, want %q", got, want)
+	}
+
+	// Without a Go module, generate writes plugin.api.json alone.
+	if err := os.Remove(filepath.Join(root, "go.mod")); err != nil {
 		t.Fatal(err)
 	}
+	if got, want := dirs(p), []string{"kinds/example-app "}; !slices.Equal(got, want) {
+		t.Errorf("no Go module: got %q, want %q", got, want)
+	}
+
 	write("src/plugin.json", `{"type": "panel", "id": "example-panel"}`)
-	if _, _, ok := v0KindsPlugin(root, p); ok {
-		t.Error("a panel should not get kinds")
+	p = &project{pluginJSON: "src/plugin.json", pluginJSONs: []string{"src/plugin.json"}}
+	if got := dirs(p); len(got) != 0 {
+		t.Errorf("a panel should get no kinds, got %q", got)
 	}
 }
