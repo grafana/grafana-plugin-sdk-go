@@ -37,13 +37,21 @@ type Runnable struct {
 	Description string
 }
 
-// ValidatePluginID checks that id is a DNS subdomain that ends in -app or -datasource.
+// labelValueMaxLength is the length limit of a Kubernetes label value.
+const labelValueMaxLength = 63
+
+// ValidatePluginID checks that id is a DNS subdomain that ends in -app or -datasource. A data
+// source's ID is at most 63 characters: Grafana stores every data source in one collection and
+// tells them apart by a label whose value is the ID.
 func ValidatePluginID(id string) error {
 	if problems := validation.IsDNS1123Subdomain(id); len(problems) > 0 {
 		return fmt.Errorf("invalid plugin ID %q: %s", id, strings.Join(problems, "; "))
 	}
 	if !strings.HasSuffix(id, "-app") && !strings.HasSuffix(id, "-datasource") {
 		return fmt.Errorf("plugin ID %q must end in -app or -datasource", id)
+	}
+	if strings.HasSuffix(id, "-datasource") && len(id) > labelValueMaxLength {
+		return fmt.Errorf("data source plugin ID %q is longer than %d characters", id, labelValueMaxLength)
 	}
 	return nil
 }

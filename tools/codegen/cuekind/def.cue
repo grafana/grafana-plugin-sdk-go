@@ -377,7 +377,9 @@ SchemaWithOperatorState: Schema & {
 // Kind represents an arbitrary kind which can be used for code generation
 Kind: S={
 	kind:  =~"^([A-Z][a-zA-Z0-9-]{0,61}[a-zA-Z0-9])$"
-	group: =~"^([a-z][a-z0-9-.]{0,61}[a-z0-9])$"
+	// group is the API group: a DNS subdomain of at most 253 characters, as Kubernetes requires.
+	// A data source's group is <plugin id>.datasource.grafana.app.
+	group: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & strings.MaxRunes(253)
 	// manifestGroup is a group shortname used for package naming in codegen
 	// TODO: remove this when all jenny pipelines use the manifest, or keep around for convenience?
 	manifestGroup: string
@@ -485,8 +487,6 @@ Kind: S={
 	// routes is a map of path patterns to custom routes that will be exposed as subresources for this kind.
 	// entries here should not conflict with subresources (like spec and status) in the schema for the kind.
 	routes?: #CustomRouteCapability
-
-	_computedGroupKind: S.machineName+"."+group & =~"^([a-z][a-z0-9-.]{0,63}[a-z0-9])$"
 }
 
 Version: S={
