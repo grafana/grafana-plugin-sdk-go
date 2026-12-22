@@ -79,6 +79,9 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    - project files: codegen config fields v3 removed, a `goGenPath` that is not set (app-sdk wrote
      `pkg/generated/`, v3 writes `pkg/apis/`), the `package.json` kinds script, mage files and
      `go.mod` requirements;
+   - declared route subresources, which v3 does not check: each route's `authz.subresource`, the
+     role grants of `Kind/<subresource>` for a subresource that no route path of the kind starts
+     with, and `x-grafana-declared-authz-subresource` in hand-written Go and JSON;
    - generated code: the directories to regenerate, generated files outside `goGenPath`, and
      files v3 no longer writes, such as `*_codec_gen.go` and `types.metadata.gen.ts`.
 
