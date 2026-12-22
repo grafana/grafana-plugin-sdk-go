@@ -2,6 +2,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/grafana/grafana-app-sdk/app"
 	"github.com/grafana/grafana-app-sdk/operator"
 	"github.com/grafana/grafana-app-sdk/resource"
@@ -26,7 +28,7 @@ func NewApp(w operator.ResourceWatcher) (app.App, error) {
 		ManagedKinds: []simple.AppManagedKind{{
 			Kind:      "Widget",
 			Watcher:   w,
-			Validator: &simple.Validator{ValidateFunc: func(any) error { return nil }},
+			Validator: &simple.Validator{ValidateFunc: func(context.Context, *app.AdmissionRequest) error { return nil }},
 		}},
 	})
 	if err != nil {

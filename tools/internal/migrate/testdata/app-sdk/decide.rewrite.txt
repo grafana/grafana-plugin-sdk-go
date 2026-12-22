@@ -1,4 +1,4 @@
-Rewrote 2 uses and marked 8 in 1 files.
+Rewrote 3 uses and marked 8 in 1 files.
 -- pkg/app/app.go --
 // Package app is an app with a watcher.
 package app
@@ -7,10 +7,14 @@ package app
 // TODO(v3): `simple`: Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`.
 // TODO(v3): `k8s.io/client-go/rest`: Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`.
 import (
+	"context"
+
 	"github.com/grafana/grafana-app-sdk/operator"
 	"github.com/grafana/grafana-app-sdk/simple"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
 )
 
@@ -34,7 +38,9 @@ func New(w operator.ResourceWatcher, c resource.Client, _ *rest.Config) (*simple
 // NewApp builds the app with a validator and its watcher, which v3 does not run: migrate
 // keeps both, unused, with notes on their v3 handlers.
 func NewApp(w operator.ResourceWatcher) (plugin.RunOpts, error) {
-	_ = []any{w, &simple.Validator{ValidateFunc: func(any) error { return nil }}} // TODO(v3) above
+	_ = []any{w, func(context.Context, *pluginproto.AdmissionReviewRequest, metav1.Object, metav1.Object) error {
+		return nil
+	}} // TODO(v3) above
 	handlers := plugin.Handlers{}
 	return plugin.RunOpts{Handlers: handlers}, nil
 }

@@ -112,8 +112,15 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
 
    For grafana-app-sdk, a function that returns `(app.App, error)` from `simple.NewApp` returns
    `plugin.RunOpts`. `Handler` is served with `routes.NewHandler`, and `AddRunnable` values go to
-   `RunOpts.Runnables`. Validators, mutators, route maps, watchers and converters are kept, unused,
-   with a note on their v3 handlers: the rewrite writes no app-sdk adapters.
+   `RunOpts.Runnables`. The validators and mutators of kinds whose hooks plugin.cue declares with
+   engine `plugin` go to `Handlers.Admission`: an `admissionHooks` type, written once per package,
+   whose `AdmissionReview` decodes the objects with the kind's `NewObject` and calls them for the
+   declared operations. Each function that takes `*app.AdmissionRequest` takes
+   `(req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object)` in its place, and a
+   mutator returns the mutated object or nil. `metav1.Object` keeps assertions to the generated
+   types working, which v3's `resource.Object` would not. Other validators and mutators, route maps,
+   watchers and converters are kept, unused, with a note on their v3 handlers: the rewrite writes no
+   app-sdk adapters.
 
    For plugin SDK v0, the wiring moves too:
    - Each app or data source `plugin.json` without a `plugin.api.json` or `app-sdk-manifest.json`

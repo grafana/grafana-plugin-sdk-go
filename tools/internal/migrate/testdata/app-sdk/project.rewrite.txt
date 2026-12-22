@@ -1,4 +1,4 @@
-Rewrote 65 uses and marked 39 in 12 files.
+Rewrote 78 uses and marked 38 in 12 files.
 Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
@@ -647,16 +647,22 @@ func TestCount(t *testing.T) {
 // Package wiring builds an app-sdk app, which migrate rewrites to return plugin.RunOpts.
 package wiring
 
-// TODO(v3): `simple`: Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`.
 import (
+	"context"
+	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net/http"
+	"slices"
 
 	"github.com/grafana/grafana-app-sdk/simple"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	resourcev3 "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"example.com/project/pkg/generated/manifestdata"
 	widgetv1 "example.com/project/pkg/generated/project/v1"
@@ -671,24 +677,36 @@ type jobs struct{}
 
 func (jobs) Run() error { return nil }
 
+// mutator keeps a widget on create, and records who wrote it, which v3 reads from the context.
 type mutator struct{}
 
-func (mutator) Mutate(o any) (any, error) { return o, nil }
+// TODO(v3): `app.AdmissionRequest.UserInfo`: The caller is in the context: `types.AuthInfoFrom(ctx)`, from `github.com/grafana/authlib/types`.
+func (mutator) Mutate(_ context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) (metav1.Object, error) {
+	if !creating(req, object, oldObject) {
+		return nil, nil
+	}
+	if object == nil || req.UserInfo.Username == "" {
+		return nil, errors.New("no widget or no user")
+	}
+	return object, nil
+}
 
-// TODO(v3): `simple.KindMutator`: Port the `Mutate` method. Move a check or default that depends only on the object to a Risor rule in the kind's `hooks` (`mutation`, `validation`), which Grafana runs without calling the plugin. Serve the rest from `RunOpts.Handlers.Admission`: a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether it is allowed, with the mutated object.
-var _ simple.KindMutator = mutator{}
+// creating reports whether req creates an object.
+func creating(req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) bool {
+	return req.GetOperation() == pluginproto.AdmissionReviewRequest_OPERATION_CREATE
+}
 
 // validate only logs: it changes nothing, so migrate marks it to delete.
-func validate(any) error {
-	slog.Debug("validate")
+func validate(ctx context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) error {
+	slog.DebugContext(ctx, "validate")
 	return nil
 }
 
 // sizes checks gizmos, whose CUE declares no validation hook, so Grafana never calls it.
 type sizes struct{}
 
-func (sizes) Validate(o any) error {
-	if o == nil {
+func (sizes) Validate(_ context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) error {
+	if object == nil && oldObject == nil {
 		return errors.New("no gizmo")
 	}
 	return nil
@@ -697,7 +715,7 @@ func (sizes) Validate(o any) error {
 // TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
 
 // describe takes an app-sdk object, which becomes v3's resource.Object, a view of one.
-func describe(obj resource.Object) string { return obj.GetName() }
+func describe(obj resourcev3.Object) string { return obj.GetName() }
 
 // Provider is the app's provider, which becomes the configure function for v3's plugin.Run.
 func Provider() func(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
@@ -707,9 +725,9 @@ func Provider() func(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
 }
 
 // TODO(v3): `Gizmo validator`: plugin.cue declares no validation hook for the kind, so Grafana never calls this validator, as app-sdk did not without `validation` in the kind's CUE. Declare its checks as Risor rules in `hooks: validation`, or add `validation: operations` to the kind to call the plugin on each write, or delete it.
-// TODO(v3): `validate`, `mutator.Mutate`: It only logs and returns, so it changes nothing, but Grafana calls the plugin for it on each write. Delete it, and `validation` or `mutation` in the kind's CUE, which plugin.cue turns into a plugin hook.
+// TODO(v3): `validate`: It only logs and returns, so it changes nothing, but Grafana calls the plugin for it on each write. Delete it, and `validation` or `mutation` in the kind's CUE, which plugin.cue turns into a plugin hook.
 // TODO(v3): `AddRunnable`: Each runner is a `plugin.Runnable`: give it `Target() string`, returning a target declared in the plugin manifest's runnables (`runnable` in plugin.cue), and `HealthCheck(context.Context) error`. `plugin.Run` starts it and checks its health.
-// TODO(v3): `Admission`: The app-sdk validators and mutators are kept, unused, in `_ = []any{…}`. Move each check or default that depends only on the object to a Risor rule in the kind's `hooks` (plugin.cue), which Grafana runs without calling the plugin. Serve the rest from `Handlers.Admission`: a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether it is allowed, with the mutated object. Then delete them.
+// TODO(v3): `Admission`: `Handlers.Admission` calls the validators and mutators of the kinds whose hooks plugin.cue declares with engine `plugin`. The others are kept, unused, in `_ = []any{…}`: Grafana does not call the plugin for them. Move each check or default that depends only on the object to a Risor rule in the kind's `hooks`, or declare a plugin hook for the kind and add the function to the admission hooks. Then delete them.
 // TODO(v3): `Routes`: The app-sdk route maps are kept, unused, in `_ = []any{…}`. Enable `config.codegen.goServerEnabled` for the routes in plugin.cue, implement the generated interfaces, and register them on an `http.ServeMux` with the generated `Register…Routes`, served by `Handlers.CallRoute` through `routes.NewHandler(mux)`. Routes that only read and write the app's own kinds can go: Grafana serves the kinds. Then delete them.
 
 // New builds the app. Its validator, mutator and routes stay, unused, with notes on their v3 handlers.
@@ -722,7 +740,95 @@ func New() (pluginv3.RunOpts, error) {
 	if _, err := widgetv1.NewWidgetClientFromRegistry(registry); err != nil {
 		return pluginv3.RunOpts{}, err
 	}
-	_ = []any{sizes{}, &simple.Validator{ValidateFunc: validate}, mutator{}, simple.AppCustomRouteHandlers{"/spin": func() {}}, map[string]simple.AppVersionRouteHandlers{"v1": {"/report": func() {}}}} // TODO(v3) above
-	handlers := pluginv3.Handlers{}
+	_ = []any{sizes{}, simple.AppCustomRouteHandlers{"/spin": func() {}}, map[string]simple.AppVersionRouteHandlers{"v1": {"/report": func() {}}}} // TODO(v3) above
+	handlers := pluginv3.Handlers{
+		Admission: admissionHooks{
+			{
+				kind:               widgetv1.WidgetKind(),
+				mutate:             mutator{}.Mutate,
+				mutateOperations:   []pluginproto.AdmissionReviewRequest_Operation{pluginproto.AdmissionReviewRequest_OPERATION_CREATE, pluginproto.AdmissionReviewRequest_OPERATION_UPDATE},
+				validate:           validate,
+				validateOperations: []pluginproto.AdmissionReviewRequest_Operation{pluginproto.AdmissionReviewRequest_OPERATION_CREATE, pluginproto.AdmissionReviewRequest_OPERATION_UPDATE},
+			},
+		},
+	}
 	return pluginv3.RunOpts{Manifest: manifestdata.PluginManifest(), Handlers: handlers, Runnables: []pluginv3.Runnable{jobs{}}}, nil
+}
+
+// admissionHook is the admission of one kind version, whose hooks plugin.cue declares with engine "plugin".
+type admissionHook struct {
+	kind resourcev3.Kind
+	// mutate runs first, for mutateOperations. It returns the mutated object, or nil to keep it.
+	mutate             func(context.Context, *pluginproto.AdmissionReviewRequest, metav1.Object, metav1.Object) (metav1.Object, error)
+	mutateOperations   []pluginproto.AdmissionReviewRequest_Operation
+	validate           func(context.Context, *pluginproto.AdmissionReviewRequest, metav1.Object, metav1.Object) error
+	validateOperations []pluginproto.AdmissionReviewRequest_Operation
+}
+
+// admissionHooks serves the app's admission hooks for Handlers.Admission. Grafana calls the plugin once for
+// a request, for both its mutation and its validation.
+type admissionHooks []admissionHook
+
+// AdmissionReview decodes the object and old object into the kind's type, mutates the object
+// and validates it. An error of a hook denies the request.
+func (hooks admissionHooks) AdmissionReview(ctx context.Context, req *pluginproto.AdmissionReviewRequest) (*pluginproto.AdmissionReviewResponse, error) {
+	k := req.GetKind()
+	for _, h := range hooks {
+		if h.kind.Group != k.GetGroup() || h.kind.Version != k.GetVersion() || h.kind.Kind != k.GetKind() {
+			continue
+		}
+		object, err := h.decode(req.GetObjectBytes())
+		if err != nil {
+			return nil, fmt.Errorf("object: %w", err)
+		}
+		oldObject, err := h.decode(req.GetOldObjectBytes())
+		if err != nil {
+			return nil, fmt.Errorf("old object: %w", err)
+		}
+		rsp := pluginproto.AdmissionReviewResponse_builder{Allowed: new(true)}.Build()
+		if h.mutate != nil && slices.Contains(h.mutateOperations, req.GetOperation()) {
+			mutated, err := h.mutate(ctx, req, object, oldObject)
+			if err != nil {
+				return hooks.deny(err), nil
+			}
+			if mutated != nil {
+				raw, err := json.Marshal(mutated)
+				if err != nil {
+					return nil, err
+				}
+				rsp.SetObjectBytes(raw)
+				object = mutated
+			}
+		}
+		if h.validate != nil && slices.Contains(h.validateOperations, req.GetOperation()) {
+			if err := h.validate(ctx, req, object, oldObject); err != nil {
+				return hooks.deny(err), nil
+			}
+		}
+		return rsp, nil
+	}
+	return nil, fmt.Errorf("no admission hooks for %s/%s %s", k.GetGroup(), k.GetVersion(), k.GetKind())
+}
+
+// deny denies a request with err.
+func (admissionHooks) deny(err error) *pluginproto.AdmissionReviewResponse {
+	return pluginproto.AdmissionReviewResponse_builder{Allowed: new(false), Error: pluginproto.StatusResult_builder{
+		Status: new("Failure"), Reason: new("BadRequest"), Message: new(err.Error()), Code: new(int32(http.StatusBadRequest)),
+	}.Build()}.Build()
+}
+
+// decode decodes raw into the kind's type, or returns nil if raw is empty.
+func (h admissionHook) decode(raw []byte) (metav1.Object, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	obj := h.kind.NewObject()
+	if err := json.Unmarshal(raw, obj); err != nil {
+		return nil, err
+	}
+	m, ok := obj.(metav1.Object)
+	if !ok {
+		return nil, fmt.Errorf("%T has no object metadata", obj)
+	}
+	return m, nil
 }

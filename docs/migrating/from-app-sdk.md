@@ -231,8 +231,9 @@ with a `TODO(v3)` comment in `plugin.cue`, and `--check` reports it. Check that 
 the added operations. For validation, you can instead declare a rule for each version, with its own
 operations.
 
-Then port the app-sdk route handlers and admission functions to v3 handlers. `migrate` marks each
-one with a `TODO(v3)` comment.
+Then port the app-sdk route handlers and admission functions to v3 handlers. `migrate` writes the
+admission handler for an app built with `simple.NewApp` (see [App wiring](#app-wiring)), and marks
+each other one with a `TODO(v3)` comment.
 
 A route handler, `func(context.Context, app.CustomRouteResponseWriter, *app.CustomRouteRequest) error`,
 becomes a method of the interface generated for its CUE route. A kind's routes
@@ -286,7 +287,26 @@ the results `(app.App, error)` that returns the app made by `simple.NewApp(simpl
 - Each `AddRunnable(r)` puts `r` in `RunOpts.Runnables`. A `plugin.Runnable` also has
   `Target() string`, returning a target declared in the plugin manifest's `runnable`, and
   `HealthCheck(context.Context) error`: add them to `r`'s type.
-- Each managed kind's `Validator` and `Mutator`, its `CustomRoutes`, and `VersionedCustomRoutes` are
+- A managed kind's `Validator` and `Mutator` go to `Handlers.Admission` when plugin.cue declares
+  the kind's hook with `engine: "plugin"` and the value is a `simple.Validator{ValidateFunc: f}`, a
+  `simple.Mutator{MutateFunc: f}`, or a value whose `Validate` or `Mutate` method the module
+  declares. `migrate` writes an `admissionHooks` type in the package. Its `AdmissionReview` finds
+  the hook by the request's kind, decodes the object and old object into the kind's type, runs the
+  mutation and then the validation for the operations plugin.cue declares, and denies the request
+  with status 400 when a hook returns an error.
+- Each function that takes `*app.AdmissionRequest` takes the v3 request and the decoded objects:
+
+  ```go
+  func validate(ctx context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) error
+  func (m mutator) Mutate(ctx context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) (metav1.Object, error)
+  ```
+
+  `req.Object` and `req.OldObject` become `object` and `oldObject`, which hold the generated types,
+  so `object.(*v1.Foo)` still works. `req.Action` becomes `req.GetOperation()`, and
+  `&app.MutatingResponse{UpdatedObject: x}` becomes `x`: a mutator returns the mutated object, or
+  nil to keep it. A call that passes the request to another such function passes the objects too.
+  `migrate` marks `req.UserInfo`: read the caller with `types.AuthInfoFrom(ctx)`.
+- The other validators and mutators, each kind's `CustomRoutes`, and `VersionedCustomRoutes` are
   kept, unused, in `_ = []any{…}`, with a `TODO(v3)` comment for their v3 handlers (see
   [Routes and admission](#routes-and-admission)). Delete them once they are ported.
 - Watchers, reconcilers, unmanaged kinds and converters are kept, unused, there too, since

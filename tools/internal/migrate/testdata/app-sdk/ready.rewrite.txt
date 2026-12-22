@@ -1,4 +1,4 @@
-Rewrote 16 uses and marked 22 in 4 files.
+Rewrote 23 uses and marked 18 in 4 files.
 -- pkg/app/app.go --
 // Package app is an app with a typed client.
 package app
@@ -74,7 +74,8 @@ import (
 	"errors"
 
 	"github.com/grafana/grafana-app-sdk/app"
-	"github.com/grafana/grafana-app-sdk/resource"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // TODO(v3): `app.CustomRouteResponseWriter`, `app.CustomRouteRequest`: Serve routes from an `http.Handler` and read the call with `routes.RequestFromContext(ctx)`, or implement the interfaces that `config.codegen.goServerEnabled` generates for CUE routes.
@@ -85,23 +86,17 @@ func Echo(ctx context.Context, w app.CustomRouteResponseWriter, r *app.CustomRou
 	return err
 }
 
-// TODO(v3): `resource.AdmissionRequest`: Admission takes a `pluginproto.AdmissionReviewRequest`: the operation, the kind, and the object and old object as JSON (`GetObjectBytes`, `GetOldObjectBytes`). The caller is in the context: `types.AuthInfoFrom(ctx)`.
-// TODO(v3): `resource.AdmissionActionCreate`: Use the request's `GetOperation()`: `pluginproto.AdmissionReviewRequest_OPERATION_CREATE`, `_UPDATE` or `_DELETE`.
-
 // Validate denies creating objects without a name.
-func Validate(ctx context.Context, req *resource.AdmissionRequest) error {
-	if req.Action == resource.AdmissionActionCreate && req.Object.GetName() == "" {
+func Validate(ctx context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) error {
+	if req.GetOperation() == pluginproto.AdmissionReviewRequest_OPERATION_CREATE && object.GetName() == "" {
 		return errors.New("name is required")
 	}
 	return nil
 }
 
-// TODO(v3): `resource.AdmissionRequest`: Admission takes a `pluginproto.AdmissionReviewRequest`: the operation, the kind, and the object and old object as JSON (`GetObjectBytes`, `GetOldObjectBytes`). The caller is in the context: `types.AuthInfoFrom(ctx)`.
-// TODO(v3): `resource.MutatingResponse`: Return a `pluginproto.AdmissionReviewResponse` that is `Allowed`, with the whole mutated object as JSON in `ObjectBytes`.
-
 // Mutate returns the object as it is.
-func Mutate(ctx context.Context, req *resource.AdmissionRequest) (*resource.MutatingResponse, error) {
-	return &resource.MutatingResponse{UpdatedObject: req.Object}, nil
+func Mutate(ctx context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) (metav1.Object, error) {
+	return object, nil
 }
 -- pkg/app/meta.go --
 package app
