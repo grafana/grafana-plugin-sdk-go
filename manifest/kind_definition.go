@@ -10,7 +10,7 @@ import (
 
 // KindDefinition describes a single kind across all versions of a group.
 type KindDefinition struct {
-	// Resource is the lowercase path segment for this kind (e.g. "issues").
+	// Resource is the kind's lowercase name in API paths and its GroupVersionResource, such as "issues".
 	Resource string
 
 	// ClusterScoped configures a cluster-wide kind. Nil means namespaced.

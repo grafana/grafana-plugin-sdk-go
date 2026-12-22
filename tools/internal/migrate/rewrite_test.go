@@ -108,3 +108,24 @@ func checkMigratedKinds(t *testing.T, dir string) {
 	require.Equal(t, []manifest.AdmissionOperation{"*"}, widget.Hooks.Mutation.Operations)
 	require.Equal(t, "plugin", widget.Hooks.Mutation.Versions["v1"].Engine)
 }
+
+// TestReturnWithAfterRemovedEdits checks that an error return is found after a pass removes an
+// edit before it, and is skipped once a pass removes the return itself.
+func TestReturnWithAfterRemovedEdits(t *testing.T) {
+	build := func(ret []string) string { return "return " + strings.Join(append(ret, "err"), ", ") }
+	ret := edit{start: 20, end: 20, text: build(nil)}
+	r := &fileRewriter{edits: []edit{{start: 5, end: 9, text: "x"}, ret, {start: 30, end: 34, text: "y"}}}
+	r.errReturns = []errReturn{{edit: ret, text: build}}
+
+	r.edits = r.edits[1:]
+	r.returnWith(&r.errReturns[0], []string{"plugin.Instance{}"})
+	require.Equal(t, []edit{{start: 20, end: 20, text: "return plugin.Instance{}, err"}, {start: 30, end: 34, text: "y"}}, r.edits)
+
+	// A second rewrite finds the edit by its new text.
+	r.returnWith(&r.errReturns[0], []string{"plugin.RunOpts{}"})
+	require.Equal(t, "return plugin.RunOpts{}, err", r.edits[0].text)
+
+	r.edits = r.edits[1:]
+	r.returnWith(&r.errReturns[0], []string{"plugin.Instance{}"})
+	require.Equal(t, []edit{{start: 30, end: 34, text: "y"}}, r.edits)
+}

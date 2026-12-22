@@ -212,7 +212,8 @@ func (m *GroupDefinition) validateRoleKinds(name string, kinds []RoleKind) error
 	return errs
 }
 
-// routeSubresources collects custom routes by their owning resource.
+// routeSubresources returns, by resource, the first path segment of each custom kind route, which a
+// role grants as Kind/segment. It reports declared authz resources that contain a slash.
 func (m *GroupDefinition) routeSubresources() (map[string]map[string]bool, error) {
 	var errs error
 	subresources := make(map[string]map[string]bool)

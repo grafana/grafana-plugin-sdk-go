@@ -63,9 +63,8 @@ func DefaultSchema(kind string) *RawSchema {
 }
 
 // IsDefault reports whether s describes the objects that DefaultSchema(kind) does: an object
-// whose only property is a spec that holds any JSON object. The spec may be a reference to
-// another schema in s. A schema that does not list spec as required is the default too, which
-// requires it. A nil or empty s is the default.
+// whose only property is a spec that holds any JSON object, possibly by reference to another
+// schema in s. The spec need not be listed as required. A nil or empty s is the default.
 func (s *RawSchema) IsDefault(kind string) bool {
 	if s == nil || len(*s) == 0 {
 		return true

@@ -26,7 +26,7 @@ func v0Rules() (packages, symbols []Rule) {
 		move("/backend", "/backend"),
 		manual("/backend/app", "`app.Manage` becomes `plugin.Run(Configure)`, and the v2 handlers become routes and a health check.", apps),
 		manual("/backend/datasource", "`datasource.Manage` becomes `plugin.Run(Configure)`, with `RunOpts.Handlers.QueryChunkedData` and `RunOpts.Handlers.CheckHealth`.", moved),
-		manual("/backend/instancemgmt", "Call `opts.ManageInstances(groupResource, factory)` to cache handlers by parent revision. Set optional cache defaults with `opts.InstanceDefaults = plugin.InstanceConfig{...}`. Wire instance cleanup explicitly with `Instance.Close`; a handler's `Dispose()` is not discovered.", moved),
+		manual("/backend/instancemgmt", "Call `opts.ManageInstances(groupResource, factory)` to cache handlers by parent revision. Set optional cache defaults with `opts.InstanceDefaults = plugin.InstanceConfig{...}`. Wire instance cleanup with `Instance.Close`: v3 does not call `Dispose()`, and migrate sets `Close` where a factory returns a value that has it.", moved),
 		manual("/backend/resource/httpadapter", "Serve the `http.Handler` as a route with `routes.NewHandler`.", apps),
 		manual("/backend/auth", "Environment names are in `env`. Declare application settings in CUE or Go and receive them in `Configure`.", moved),
 		manual("/backend/tracing", "Use `otel.Tracer(\"<package path>\")`: `plugin.Run` sets up the provider.", moved),

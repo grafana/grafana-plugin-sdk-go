@@ -343,7 +343,10 @@ func hasPluginJSON(dir string) bool {
 func hasCUE(dir string) bool {
 	found := false
 	_ = fs.WalkDir(os.DirFS(dir), ".", func(_ string, d fs.DirEntry, err error) error {
-		if err != nil || found {
+		if found {
+			return fs.SkipAll
+		}
+		if err != nil {
 			return filepath.SkipDir
 		}
 		if d.IsDir() {

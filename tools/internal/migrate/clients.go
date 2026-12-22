@@ -791,15 +791,17 @@ func (r *fileRewriter) buildRegistry(a *ast.AssignStmt, parents []ast.Node, regs
 			name + " := " + rc + ".NewClientRegistry(" + client + ", " + rc + ".DefaultClientConfig())"
 	}
 	text := build(ret)
-	r.errReturns = append(r.errReturns, errReturn{len(r.edits), a.Pos(), build})
 	if replace {
-		r.edits = append(r.edits, edit{r.offset(a.Pos()), r.offset(a.End()), text})
+		e := edit{r.offset(a.Pos()), r.offset(a.End()), text}
+		r.errReturns = append(r.errReturns, errReturn{e, a.Pos(), build})
+		r.edits = append(r.edits, e)
 		skip[a] = true
 		r.registry[x] = true
 		r.dropQualifier(call.Fun)
 	} else {
-		r.errReturns[len(r.errReturns)-1].text = func(ret []string) string { return "\n" + build(ret) }
-		r.edits = append(r.edits, edit{r.offset(a.End()), r.offset(a.End()), "\n" + text})
+		e := edit{r.offset(a.End()), r.offset(a.End()), "\n" + text}
+		r.errReturns = append(r.errReturns, errReturn{e, a.Pos(), func(ret []string) string { return "\n" + build(ret) }})
+		r.edits = append(r.edits, e)
 		skip[call.Fun] = true
 		for _, id := range redirect {
 			r.edits = append(r.edits, edit{r.offset(id.Pos()), r.offset(id.End()), name})
@@ -1144,10 +1146,9 @@ func (r *fileRewriter) buildInlineRegistry(call *ast.CallExpr, parents []ast.Nod
 	}
 	// The zero values change if rewriteAppWiring or rewriteV0Factories changes the function's
 	// results.
-	r.errReturns = append(r.errReturns, errReturn{len(r.edits), stmt.Pos(), build})
-	r.edits = append(r.edits,
-		edit{r.offset(stmt.Pos()), r.offset(stmt.Pos()), build(ret)},
-		edit{r.offset(call.Pos()), r.offset(call.End()), name})
+	e := edit{r.offset(stmt.Pos()), r.offset(stmt.Pos()), build(ret)}
+	r.errReturns = append(r.errReturns, errReturn{e, stmt.Pos(), build})
+	r.edits = append(r.edits, e, edit{r.offset(call.Pos()), r.offset(call.End()), name})
 	if errAssign != nil {
 		r.edits = append(r.edits, edit{r.offset(errAssign.TokPos), r.offset(errAssign.TokPos) + len(":="), "="})
 	}
