@@ -556,6 +556,13 @@ Call kind-specific methods such as `UpdateStatus` on `widgets`.
 returns an error, when every use of `x` can take a registry. When some uses must stay app-sdk's, such
 as `simple.AppConfig`'s `ClientGenerator` while the app is still wired through `simple`, it keeps `x`
 and adds the registry after it as `registry`, for the generated clients and the app's own functions.
+A `plugin.BuildClientGenerator(…)` call given straight to the app's own function, as in
+`newClients(plugin.BuildClientGenerator(cfg))`, gets the same lines before its statement, and the
+function is given `registry`.
+
+A test that gives a generator to the app's code does not keep that code on app-sdk: the function
+takes a registry, and `migrate` marks the test's call. Build the registry there on
+`resourceclient.NewHTTPAPIClient` for a test server, as below, or on `grafanaclient.New`.
 
 A test helper that returns `plugin.BuildClientGenerator(rest.Config{Host: host, APIPath: "/apis"})`
 gets a registry helper for the same server, named after it (`testClientGenerator` gives

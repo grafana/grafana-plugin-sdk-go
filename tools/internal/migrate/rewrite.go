@@ -166,6 +166,8 @@ type fileRewriter struct {
 	registry map[types.Object]bool
 	// redirected are the uses of a generator that take the registry buildRegistries adds.
 	redirected map[*ast.Ident]bool
+	// locals are the names of the variables the rewrite adds to each block.
+	locals map[*ast.BlockStmt]map[string]bool
 	// errReturns are the edits that return the zero values of their function's results with
 	// an error, which rewriteAppWiring writes again when it changes the results.
 	errReturns []errReturn
@@ -258,6 +260,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		declared:   make(map[string]bool),
 		registry:   make(map[types.Object]bool),
 		redirected: make(map[*ast.Ident]bool),
+		locals:     make(map[*ast.BlockStmt]map[string]bool),
 		groups:     groups,
 		sh:         sh,
 		pkgPath:    pkg.PkgPath,
@@ -279,6 +282,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.skip = r.registryTypes(regs.vars)
 	r.buildRegistries(regs, r.skip)
 	r.helperRegistries(regs)
+	r.buildInlineRegistries(regs)
 	r.inlineMetadata()
 	r.edits = append(r.edits, r.collect(file)...)
 	r.rewriteKindLiterals()
@@ -287,6 +291,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.rewriteAppWiring(generated)
 	r.rewriteProviders()
 	r.markObjectParams()
+	r.markTestGenerators(regs)
 	r.markManual()
 	if r.uses == 0 && len(r.todos) == 0 {
 		return 0, 0, nil

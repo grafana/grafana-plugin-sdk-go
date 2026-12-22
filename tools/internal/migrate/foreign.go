@@ -155,6 +155,9 @@ func givenRegistry(fset *token.FileSet, info *types.Info, arg ast.Expr, regs reg
 		obj := info.Uses[a.Sel]
 		return obj != nil && typed[declKey(fset, obj)] && regs.vars[declKey(fset, obj)]
 	case *ast.CallExpr:
+		if regs.inline[declKey(fset, a)] {
+			return true
+		}
 		id, ok := ast.Unparen(a.Fun).(*ast.Ident)
 		return ok && regs.helperCalls[declKey(fset, id)] != ""
 	}
