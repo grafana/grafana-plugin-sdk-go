@@ -9,3 +9,6 @@ const HealthStatusOk HealthStatus = 1
 
 // CheckHealthResult is a v2 health check result.
 type CheckHealthResult struct{ Status HealthStatus }
+
+// AppInstanceSettings are an app instance's settings.
+type AppInstanceSettings struct{ JSONData []byte }

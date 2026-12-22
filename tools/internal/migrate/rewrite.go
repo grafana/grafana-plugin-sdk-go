@@ -190,6 +190,12 @@ type fileRewriter struct {
 	// litTodos are the TODO(v3) notes of the v0 factory literals, which rewriteV0Manage writes
 	// where the literal goes.
 	litTodos map[*ast.FuncLit][]todo
+	// syntax are the files of the package.
+	syntax []*ast.File
+	// fieldsOfRoutes are the backend.CallResourceHandler fields that become
+	// pluginproto.RouteServiceServer, and routeCalls the httpadapter.New calls that set them.
+	fieldsOfRoutes map[types.Object]bool
+	routeCalls     map[*ast.CallExpr]bool
 }
 
 // shared is what the rewrite of one file reads from the module's other packages, or leaves
@@ -275,6 +281,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		sh:         sh,
 		pkgPath:    pkg.PkgPath,
 		wired:      make(map[types.Object]*appWiring),
+		syntax:     pkg.Syntax,
 	}
 	if bytes.Contains(data, []byte(todoMarker)) {
 		return 0, 0, nil // rewritten before
@@ -303,6 +310,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.rewriteProviders()
 	// The factories first: a factory literal that moves to configure takes their edits along.
 	r.rewriteV0Factories()
+	r.rewriteV0Handlers()
 	r.rewriteV0Manage()
 	r.restoreLitTodos()
 	r.markV0Changes()

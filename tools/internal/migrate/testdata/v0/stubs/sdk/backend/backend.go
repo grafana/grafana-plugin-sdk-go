@@ -67,6 +67,11 @@ type CallResourceHandler interface {
 	CallResource(ctx context.Context, req *CallResourceRequest, sender CallResourceResponseSender) error
 }
 
+// CheckHealthHandler handles health checks.
+type CheckHealthHandler interface {
+	CheckHealth(ctx context.Context, req *CheckHealthRequest) (*CheckHealthResult, error)
+}
+
 // HealthStatus is a health check status.
 type HealthStatus int
 
