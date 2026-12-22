@@ -1,4 +1,4 @@
-Rewrote 13 uses and marked 12 in 4 files.
+Rewrote 27 uses and marked 15 in 5 files.
 -- pkg/main.go --
 package main
 
@@ -37,7 +37,6 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -48,11 +47,9 @@ type appSettings struct {
 	APIURL string `json:"apiUrl"`
 }
 
-// TODO(v3): `backend.CallResourceHandler` (v0): Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, or build them as go-restful services and name their package in the version's `goRestful`.
-
 // App serves the example app's resources.
 type App struct {
-	backend.CallResourceHandler
+	pluginproto.RouteServiceServer
 
 	apiURL string
 	token  string
@@ -64,8 +61,6 @@ func NewApp(ctx context.Context, settings *pluginproto.ResourceObject) (plugin.I
 	return newApp(ctx, settings, http.DefaultClient)
 }
 
-// TODO(v3): `plugin.Instance`: The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build.
-// TODO(v3): `routes.NewHandler`: `routes.NewHandler` returns a `pluginproto.RouteServiceServer`: serve it as the instance's `CallRoute`, or as `RunOpts.Handlers.CallRoute`, not as a v0 `CallResourceHandler`.
 // TODO(v3): `backend.AppInstanceSettings.JSONData` (v0): The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls.
 func newApp(_ context.Context, settings *pluginproto.ResourceObject, client *http.Client) (plugin.Instance, error) {
 	var s appSettings
@@ -75,7 +70,7 @@ func newApp(_ context.Context, settings *pluginproto.ResourceObject, client *htt
 	a := App{apiURL: s.APIURL, token: settings.GetDecryptedSecureValues()["apiToken"], client: client}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/projects", a.handleProjects)
-	a.CallResourceHandler = routes.NewHandler(mux)
+	a.RouteServiceServer = routes.NewHandler(mux)
 	logging.DefaultLogger.Info("app started", "api", a.apiURL)
 	return plugin.Instance{
 		CallRoute:   &a,
@@ -92,14 +87,12 @@ func (a *App) Dispose() {
 	a.client.CloseIdleConnections()
 }
 
-// TODO(v3): `backend.CheckHealthRequest` (v0), `backend.CheckHealthResult` (v0), `backend.HealthStatusError` (v0), `backend.HealthStatusOk` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
-
 // CheckHealth reports whether the app's API is configured.
-func (a *App) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+func (a *App) CheckHealth(_ context.Context, _ *pluginproto.CheckHealthRequest) (*pluginproto.CheckHealthResponse, error) {
 	if a.apiURL == "" {
-		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "no API URL"}, nil
+		return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_ERROR.Enum(), Message: new("no API URL")}.Build(), nil
 	}
-	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "ok"}, nil
+	return pluginproto.CheckHealthResponse_builder{Status: pluginproto.CheckHealthResponse_HEALTH_STATUS_OK.Enum(), Message: new("ok")}.Build(), nil
 }
 -- pkg/plugin/app_test.go --
 package plugin
@@ -136,6 +129,84 @@ func TestCheckHealth(t *testing.T) {
 	if err != nil || res.Status != backend.HealthStatusOk {
 		t.Fatalf("health: %v, %v", res, err)
 	}
+}
+-- pkg/plugin/factory.go --
+package plugin
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
+)
+
+// The app's handlers move to v3's interfaces: migrate rewrites these assertions.
+var (
+	_ pluginproto.RouteServiceServer  = (*App)(nil)
+	_ pluginproto.HealthServiceServer = (*App)(nil)
+)
+
+// TODO(v3): `backend.AppInstanceSettings` (v0): Removed: settings are a versioned object sent with each request (`GetResource()`). `httpsettings` reads its `jsonData` and decrypted secure values.
+
+// Settings holds the settings the last instance was made with.
+type Settings struct{ last backend.AppInstanceSettings }
+
+// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read `spec.jsonData` from `GetRaw()`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
+
+// WithSettings returns a factory that records the settings, then makes the instance with next.
+// Both factory types become plugin.InstanceFactoryFunc.
+func WithSettings(s *Settings, next plugin.InstanceFactoryFunc) plugin.InstanceFactoryFunc {
+	return func(ctx context.Context, settings *pluginproto.ResourceObject) (plugin.Instance, error) {
+		s.last = settings
+		return next(ctx, settings)
+	}
+}
+
+// TODO(v3): `plugin.Instance`: The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build.
+// TODO(v3): `routes.NewHandler`: `routes.NewHandler` returns a `pluginproto.RouteServiceServer`: serve it as the instance's `CallRoute`, or as `RunOpts.Handlers.CallRoute`, not as a v0 `CallResourceHandler`.
+
+// NewProxyFactory returns a factory whose result type is the factory's function type.
+func NewProxyFactory(target string) plugin.InstanceFactoryFunc {
+	return func(context.Context, *pluginproto.ResourceObject) (plugin.Instance, error) {
+		if target == "" {
+			return plugin.Instance{}, errors.New("no target")
+		}
+		inst := &proxy{target: target, handler: routes.NewHandler(http.NotFoundHandler())}
+		return plugin.Instance{
+			CallRoute:   inst,
+			CheckHealth: inst,
+		}, nil
+	}
+}
+
+// TODO(v3): `backend.CallResourceHandler` (v0): Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, or build them as go-restful services and name their package in the version's `goRestful`.
+
+// proxy calls its handler's CallResource, so the handler stays v0's, marked.
+type proxy struct {
+	target  string
+	handler backend.CallResourceHandler
+}
+
+// TODO(v3): `backend.CallResourceRequest` (v0), `backend.CallResourceResponseSender` (v0): Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, or build them as go-restful services and name their package in the version's `goRestful`.
+
+// CallResource serves the proxy's resources.
+func (p *proxy) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
+	return p.handler.CallResource(ctx, req, sender)
+}
+
+// TODO(v3): `backend.CheckHealthRequest` (v0), `backend.CheckHealthResult` (v0), `backend.HealthStatusOk` (v0), `backend.HealthStatusError` (v0): Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function.
+
+// CheckHealth sets the status from a variable, so it stays v0's, marked.
+func (p *proxy) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	status := backend.HealthStatusOk
+	if p.target == "" {
+		status = backend.HealthStatusError
+	}
+	return &backend.CheckHealthResult{Status: status}, nil
 }
 -- pkg/plugin/routes.go --
 package plugin

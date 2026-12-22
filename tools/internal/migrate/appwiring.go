@@ -547,7 +547,7 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 	plugin := r.ensureImport(v3Path + "/plugin")
 	// The function now returns plugin.RunOpts, also where another pass added a return.
 	for _, e := range r.errReturns {
-		if e.pos > w.body.Lbrace && e.pos < w.body.Rbrace {
+		if e.pos > w.body.Lbrace && e.pos < w.body.Rbrace && r.innermostBody(e.pos) == w.body {
 			r.edits[e.edit].text = e.text([]string{plugin + ".RunOpts{}"})
 		}
 	}

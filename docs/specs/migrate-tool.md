@@ -122,8 +122,12 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
      becomes `GetDecryptedSecureValues()`. Each `return x, nil` returns a `plugin.Instance`, with
      `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` when its type has the v0 method,
      and `Close` calling `x.Dispose()`.
+   - A v0 factory type in a parameter, result, field or variable becomes `plugin.InstanceFactoryFunc`.
    - `httpadapter.New(mux)` becomes `routes.NewHandler(mux)`, and `log.Logger.FromContext` becomes
-     `WithContext`. Calls of `backend.SetupPluginEnvironment` are deleted.
+     `WithContext`. Calls of `backend.SetupPluginEnvironment` are deleted. A `CallResourceHandler`
+     field that is only set to `httpadapter.New(…)` becomes a `pluginproto.RouteServiceServer`.
+   - A `CheckHealth` method that does not read its request and returns only `CheckHealthResult`
+     literals moves to v3's health types, and the handler assertions follow.
    - v0's `backend` is split: the names v3's `backend` declares, such as `DataResponse`, move; the
      handler, settings and `PluginContext` types keep the v0 import and are marked.
 3. **Mark.** Where no mechanical rewrite exists, write `// TODO(v3): <names>: <what>` above the

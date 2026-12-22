@@ -1,4 +1,4 @@
-Rewrote 56 uses and marked 38 in 11 files.
+Rewrote 64 uses and marked 38 in 12 files.
 Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
@@ -457,6 +457,53 @@ func TestList(t *testing.T) {
 	_ = Escape(testClientGenerator("http://localhost"))
 	_ = Escape(tokenGenerator("http://localhost"))
 }
+-- pkg/v2/instance.go --
+// Package v2 serves the app's v2 calls from an instance that calls Grafana's API.
+package v2
+
+import (
+	"context"
+
+	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/grafanaclient"
+	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+
+	widgetv1 "example.com/project/pkg/generated/project/v1"
+)
+
+// NewInstanceFactory returns the v2 instance factory. The registry built for the generator
+// returns an error, which the factory returns with a plugin.Instance.
+func NewInstanceFactory(kubeConfig string) pluginv3.InstanceFactoryFunc {
+	return func(context.Context, *pluginproto.ResourceObject) (pluginv3.Instance, error) {
+		grafana, err := grafanaclient.New()
+		if err != nil {
+			return pluginv3.Instance{}, err
+		}
+		registry := resourceclient.NewClientRegistry(grafana, resourceclient.DefaultClientConfig())
+		client, err := newClient(registry)
+		if err != nil {
+			return pluginv3.Instance{}, err
+		}
+		inst := &instance{client: client}
+		return pluginv3.Instance{
+			Close: func() error {
+				inst.Dispose()
+				return nil
+			},
+		}, nil
+	}
+}
+
+// newClient makes the instance's client: its generator becomes a registry.
+func newClient(gen *resourceclient.ClientRegistry) (*widgetv1.WidgetClient, error) {
+	return widgetv1.NewWidgetClientFromRegistry(gen)
+}
+
+type instance struct{ client *widgetv1.WidgetClient }
+
+// Dispose implements instancemgmt.InstanceDisposer.
+func (i *instance) Dispose() {}
 -- pkg/widgets/widgets.go --
 // Package widgets lists widgets with the generated client.
 package widgets

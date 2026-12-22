@@ -40,8 +40,16 @@ It rewrites the plugin's own files:
   `plugin.Instance` with `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` for the v0
   methods `x` has, and `Close` calling `x.Dispose()` (see [Startup and instance
   cleanup](#startup-and-instance-cleanup)).
+- A parameter, result, field or variable with a factory's type, such as `app.InstanceFactoryFunc`,
+  becomes a `plugin.InstanceFactoryFunc`.
 - `httpadapter.New(mux)` becomes `routes.NewHandler(mux)`, `log.DefaultLogger.FromContext(ctx)`
-  becomes `WithContext(ctx)`, and calls of `backend.SetupPluginEnvironment` go.
+  becomes `WithContext(ctx)`, and calls of `backend.SetupPluginEnvironment` go. A
+  `backend.CallResourceHandler` field that is only set to `httpadapter.New(…)` becomes a
+  `pluginproto.RouteServiceServer`: embedded, it gives the type `CallRoute`.
+- A `CheckHealth` method that does not read its request, and returns `backend.CheckHealthResult`
+  literals, takes and returns v3's `CheckHealthRequest` and `CheckHealthResponse`. The assertions
+  `var _ backend.CallResourceHandler = …` and `var _ backend.CheckHealthHandler = …` then name the
+  v3 interfaces.
 
 Above each declaration with uses to change by hand, it writes a `// TODO(v3):` comment that says what
 to do: the handlers that still take v0 types, `PluginContext`, reads of `JSONData`, and the manifest

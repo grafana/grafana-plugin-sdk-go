@@ -1142,11 +1142,9 @@ func (r *fileRewriter) buildInlineRegistry(call *ast.CallExpr, parents []ast.Nod
 			"}\n" +
 			name + " := " + rc + ".NewClientRegistry(" + client + ", " + rc + ".DefaultClientConfig())\n"
 	}
-	// The zero values change if rewriteAppWiring changes the function's results: only a
-	// function declaration's.
-	if _, lit := innermostFunc(parents).(*ast.FuncLit); !lit {
-		r.errReturns = append(r.errReturns, errReturn{len(r.edits), stmt.Pos(), build})
-	}
+	// The zero values change if rewriteAppWiring or rewriteV0Factories changes the function's
+	// results.
+	r.errReturns = append(r.errReturns, errReturn{len(r.edits), stmt.Pos(), build})
 	r.edits = append(r.edits,
 		edit{r.offset(stmt.Pos()), r.offset(stmt.Pos()), build(ret)},
 		edit{r.offset(call.Pos()), r.offset(call.End()), name})
@@ -1156,17 +1154,6 @@ func (r *fileRewriter) buildInlineRegistry(call *ast.CallExpr, parents []ast.Nod
 	r.skip[call] = true
 	r.dropQualifier(call.Fun)
 	r.uses++
-}
-
-// innermostFunc returns the innermost function declaration or literal in parents.
-func innermostFunc(parents []ast.Node) ast.Node {
-	for _, n := range slices.Backward(parents) {
-		switch n.(type) {
-		case *ast.FuncDecl, *ast.FuncLit:
-			return n
-		}
-	}
-	return nil
 }
 
 // newLocal returns a name for a variable declared in block at pos that freeName allows and that

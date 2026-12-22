@@ -232,7 +232,7 @@ func (r *fileRewriter) markV0Changes() {
 	ast.Inspect(r.file, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CallExpr:
-			if r.calls(x, v0HTTPAdapterNew) {
+			if r.calls(x, v0HTTPAdapterNew) && !r.setsRouteField(x) {
 				r.addTodo(x.Pos(), "routes.NewHandler", noteV0Route)
 			}
 		case *ast.FuncDecl:
@@ -325,7 +325,7 @@ func (r *fileRewriter) rewriteV0Factory(ft *ast.FuncType, body *ast.BlockStmt) {
 		switch len(ret.Results) {
 		case 1:
 			// return f(…), with f a factory of the module, which is rewritten as well.
-			if call, ok := ret.Results[0].(*ast.CallExpr); ok && r.moduleFactory(call) {
+			if call, ok := ret.Results[0].(*ast.CallExpr); ok && r.factoryCall(call) {
 				return
 			}
 			r.addTodo(ret.Pos(), "instancemgmt.Instance", noteV0Return)
@@ -334,19 +334,51 @@ func (r *fileRewriter) rewriteV0Factory(ft *ast.FuncType, body *ast.BlockStmt) {
 				r.edits = append(r.edits, edit{r.offset(id.Pos()), r.offset(id.End()), plugin + ".Instance{}"})
 				return
 			}
-			if call, ok := ret.Results[0].(*ast.CallExpr); ok && r.moduleFactory(call) {
+			if call, ok := ret.Results[0].(*ast.CallExpr); ok && r.factoryCall(call) {
 				return
 			}
-			if !r.wireV0Return(ret, plugin, scope) {
+			v3, ok := r.wireV0Return(ret, plugin, scope)
+			if !ok {
 				r.addTodo(ret.Pos(), "instancemgmt.Instance", noteV0Return)
 				return
 			}
-			wired = true
+			wired = wired || !v3
 		}
 	})
+	// A return that another pass added, such as after building a registry, returns the instance too.
+	for _, e := range r.errReturns {
+		if e.pos > body.Lbrace && e.pos < body.Rbrace && r.innermostBody(e.pos) == body {
+			r.edits[e.edit].text = e.text([]string{plugin + ".Instance{}"})
+		}
+	}
 	if wired {
 		r.addTodo(ft.Pos(), "plugin.Instance", noteV0Handlers)
 	}
+}
+
+// factoryCall reports whether call calls a v0 factory that the rewrite makes a v3 one: a factory
+// function of the module, or a variable of a v0 factory type.
+func (r *fileRewriter) factoryCall(call *ast.CallExpr) bool {
+	return r.moduleFactory(call) || r.v0FactoryCall(call)
+}
+
+// innermostBody returns the body of the innermost function of the file around pos.
+func (r *fileRewriter) innermostBody(pos token.Pos) *ast.BlockStmt {
+	var body *ast.BlockStmt
+	ast.Inspect(r.file, func(n ast.Node) bool {
+		var b *ast.BlockStmt
+		switch f := n.(type) {
+		case *ast.FuncDecl:
+			b = f.Body
+		case *ast.FuncLit:
+			b = f.Body
+		}
+		if b != nil && pos > b.Lbrace && pos < b.Rbrace {
+			body = b
+		}
+		return n == nil || (pos >= n.Pos() && pos < n.End())
+	})
+	return body
 }
 
 // inspectBody calls f for each return statement of a function body, outside the function
@@ -395,12 +427,12 @@ func (r *fileRewriter) inModule(fn *types.Func) bool {
 // wireV0Return rewrites return x, nil to return a plugin.Instance with the handlers x has: its
 // CallResource, CheckHealth and QueryData methods, and Dispose as Close. A value other than a
 // variable or its address is held in a new variable first. It reports false if x's type has
-// none of the methods.
-func (r *fileRewriter) wireV0Return(ret *ast.ReturnStmt, plugin string, scope *types.Scope) bool {
+// none of the methods, and whether each handler it sets is already v3's.
+func (r *fileRewriter) wireV0Return(ret *ast.ReturnStmt, plugin string, scope *types.Scope) (v3, ok bool) {
 	x := ret.Results[0]
 	t := r.info.TypeOf(x)
 	if t == nil || types.IsInterface(t) {
-		return false
+		return false, false
 	}
 	has := func(name string) bool {
 		obj, _, _ := types.LookupFieldOrMethod(t, true, nil, name)
@@ -418,25 +450,32 @@ func (r *fileRewriter) wireV0Return(ret *ast.ReturnStmt, plugin string, scope *t
 	}
 	if value == "" {
 		if scope == nil {
-			return false
+			return false, false
 		}
 		name := r.freeName(scope.Innermost(ret.Pos()), ret.Pos(), "inst")
 		r.declared[name] = true
 		value, recv, decl = name, name, name+" := "+r.textOf(x)
 	}
 	var fields []string
-	for _, h := range []struct{ method, field string }{
-		{"CallResource", "CallRoute"}, {"QueryData", "QueryChunkedData"}, {"CheckHealth", "CheckHealth"},
+	v3 = true
+	for _, h := range []struct {
+		method, field string
+		v3            func(types.Type) bool
+	}{
+		{"CallResource", "CallRoute", r.servesRoutes},
+		{"QueryData", "QueryChunkedData", func(types.Type) bool { return false }},
+		{"CheckHealth", "CheckHealth", r.servesHealth},
 	} {
 		if has(h.method) {
 			fields = append(fields, h.field+": "+value)
+			v3 = v3 && h.v3(t)
 		}
 	}
 	if has("Dispose") {
 		fields = append(fields, "Close: func() error {\n"+recv+".Dispose()\nreturn nil\n}")
 	}
 	if len(fields) == 0 {
-		return false
+		return false, false
 	}
 	text := plugin + ".Instance{\n" + strings.Join(fields, ",\n") + ",\n}"
 	start, end := r.offset(x.Pos()), r.offset(x.End())
@@ -448,7 +487,7 @@ func (r *fileRewriter) wireV0Return(ret *ast.ReturnStmt, plugin string, scope *t
 	}
 	r.edits = append(r.edits, edit{start, end, text})
 	r.uses++
-	return true
+	return v3, true
 }
 
 // indentAt returns the indentation of the line with offset at.
@@ -509,7 +548,7 @@ func (r *fileRewriter) passedToFactory(body *ast.BlockStmt, id *ast.Ident) bool 
 			return !found
 		}
 		for _, a := range call.Args {
-			if a == id && r.moduleFactory(call) {
+			if a == id && r.factoryCall(call) {
 				found = true
 			}
 		}

@@ -252,6 +252,9 @@ func countListed(fs []Finding) int {
 // shortName formats a name as Markdown code without the SDK's module path, as in
 // `resource.Kind.Read`, and says what "*.Method" means.
 func shortName(name string) string {
+	if strings.HasPrefix(name, "`") {
+		return name // already short, as a note's names are
+	}
 	if expr, ok := strings.CutPrefix(name, "*."); ok {
 		return "`obj." + expr + "`"
 	}
