@@ -240,13 +240,48 @@ func TestImportKindsWithoutSchemas(t *testing.T) {
 	widget := func(schemas string) string {
 		return `{"kind":"Widget","plural":"Widgets","scope":"Namespaced"` + schemas + `}`
 	}
-	for name, schemas := range map[string]string{"none": ``, "empty": `,"schemas":{}`} {
+	for name, schemas := range map[string]string{
+		"none":  ``,
+		"empty": `,"schemas":{}`,
+		// The default schema, as an app-sdk manifest spells it, is read as no schema.
+		"default": `,"schemas":{"Widget":{"type":"object","required":["spec"],"properties":{"spec":{"type":"object","additionalProperties":true}}}}`,
+	} {
 		t.Run(name, func(t *testing.T) {
 			raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[` + appcompat.LegacySettingsKind + `,` + widget(schemas) + `]}]}}`
 			manifest, err := appcompat.ImportAppManifests(sdkmanifest.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
 			require.NoError(t, err)
 			version := manifest.APIs[0].Kinds["Widget"].Versions["v1"]
 			require.Nil(t, version.Schema)
+
+			// app-sdk requires a schema: the export writes the default, which reads back as none.
+			docs, err := appcompat.ExportAppManifests(manifest)
+			require.NoError(t, err)
+			require.Len(t, docs, 1)
+			var doc struct {
+				Spec struct {
+					Versions []struct {
+						Kinds []struct {
+							Kind    string         `json:"kind"`
+							Schemas map[string]any `json:"schemas"`
+						} `json:"kinds"`
+					} `json:"versions"`
+				} `json:"spec"`
+			}
+			require.NoError(t, json.Unmarshal(docs[0], &doc))
+			var exported map[string]any
+			for _, k := range doc.Spec.Versions[0].Kinds {
+				if k.Kind == "Widget" {
+					exported = k.Schemas
+				}
+			}
+			want, err := json.Marshal(sdkmanifest.DefaultSchema("Widget").AsOpenAPI3SchemasMap())
+			require.NoError(t, err)
+			got, err := json.Marshal(exported)
+			require.NoError(t, err)
+			require.JSONEq(t, string(want), string(got))
+			again, err := appcompat.ImportAppManifests(sdkmanifest.PluginManifest{ID: "test-app"}, bytes.NewReader(docs[0]))
+			require.NoError(t, err)
+			require.Nil(t, again.APIs[0].Kinds["Widget"].Versions["v1"].Schema)
 		})
 	}
 	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[` + appcompat.LegacySettingsKind + `,` + widget(`,"schemas":{"Widget":{"type":"object"}}`) + `]}]}}`

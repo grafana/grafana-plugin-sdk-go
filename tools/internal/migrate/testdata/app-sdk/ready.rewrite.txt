@@ -1,4 +1,4 @@
-Rewrote 18 uses and marked 14 in 4 files.
+Rewrote 20 uses and marked 15 in 4 files.
 -- pkg/app/app.go --
 // Package app is an app with a typed client.
 package app
@@ -36,12 +36,32 @@ package app
 import (
 	"testing"
 
+	"github.com/grafana/grafana-app-sdk/app"
 	"github.com/grafana/grafana-app-sdk/resource"
+	resourcev3 "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
 // TODO(v3): `resource.Store`: Use the generated `<Kind>Client` or `resourceclient.Client`.
 func TestStore(t *testing.T) {
 	var _ resource.Store
+}
+
+// echoRequest fills app-sdk's route request, which stays, so its identifier stays app-sdk's.
+func echoRequest(namespace string) *app.CustomRouteRequest {
+	return &app.CustomRouteRequest{Path: "/echo", ResourceIdentifier: resource.FullIdentifier{Namespace: namespace}}
+}
+
+// TODO(v3): `resource.FullIdentifier`: It fills a field of an app-sdk type that stays, which keeps app-sdk's type, but the value's type moves to v3. Build app-sdk's value here, or move the code off the app-sdk type.
+
+// requestFor fills it with an identifier made elsewhere, whose type moves to v3.
+func requestFor(id resourcev3.FullIdentifier) app.CustomRouteRequest {
+	return app.CustomRouteRequest{ResourceIdentifier: id}
+}
+
+func TestEcho(t *testing.T) {
+	if echoRequest("default").ResourceIdentifier.Namespace != requestFor(resourcev3.FullIdentifier{Namespace: "default"}).ResourceIdentifier.Namespace {
+		t.Fatal("namespace differs")
+	}
 }
 -- pkg/app/handlers.go --
 package app

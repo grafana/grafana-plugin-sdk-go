@@ -127,6 +127,23 @@ plugin: {
 			}
 		}
 		"project.ext.grafana.app": {
+			// A kind's mutation or validation hook has one operations list for all its versions: the
+			// operations of each version whose app-sdk kind declared the hook.
+			let admissionOps = {
+				for v, version in manifest.versions if version.kinds != _|_ for k in version.kinds {
+					(k.kind): {
+						if k.mutation != _|_ {mutation: {for op in k.mutation.operations {(strings.ToUpper(op)): true}}}
+						if k.validation != _|_ {validation: {for op in k.validation.operations {(strings.ToUpper(op)): true}}}
+					}
+				}
+			}
+
+			// "*" stands alone: it covers the named operations.
+			let hookOps = {
+				for kind, hooks in admissionOps {
+					(kind): {for hook, ops in hooks {(hook): ([if ops["*"] != _|_ {["*"]}, [for op, _ in ops {op}]])[0]}}
+				}
+			}
 			for v, version in manifest.versions {
 				versions: (v): {for key, value in version if key != "kinds" {(key): value}}
 				if version.kinds != _|_ {
@@ -149,11 +166,11 @@ plugin: {
 							// TODO(v3): move checks and defaults that depend only on the object to Risor rules.
 							// app-sdk accepts lower-case operations; v3 names them as Kubernetes does.
 							if k.mutation != _|_ {hooks: mutation: {
-								operations: [for op in k.mutation.operations {strings.ToUpper(op)}]
+								operations: hookOps[k.kind].mutation
 								versions: (v): engine: "plugin"
 							}}
 							if k.validation != _|_ {hooks: validation: [{
-								operations: [for op in k.validation.operations {strings.ToUpper(op)}]
+								operations: hookOps[k.kind].validation
 								versions: (v): engine: "plugin"
 							}]}
 

@@ -216,6 +216,13 @@ plugin hooks for the versions that declared them, with the operations in upper c
 Go validators and mutators keep working. Move each check or default that depends only on the
 object to a Risor rule, then delete its Go function.
 
+A kind's hook has one list of operations for all its versions. When the app-sdk versions of a kind
+list different operations, `plugin.cue` declares all of them for each version that has the hook, so
+a version's Go handler is also called for operations it did not list. `migrate` marks each such kind
+with a `TODO(v3)` comment in `plugin.cue`, and `--check` reports it. Check that each handler accepts
+the added operations. For validation, you can instead declare a rule for each version, with its own
+operations.
+
 A plugin that builds its own `RunOpts` without a `*simple.App` can keep its app-sdk route handlers
 and admission functions. app-sdk's `plugin/appadapter` serves them on v3.
 
@@ -245,6 +252,10 @@ opts := plugin.RunOpts{
 parent resource of a subresource route and its decrypted secure values. It puts
 `resource.RouteRequestInfo` in the context, so `resource.RouteRequestInfoFrom(ctx)` keeps working.
 A returned error becomes a Kubernetes `Status` response, as in app-sdk.
+
+A handler's request keeps app-sdk's types, such as the `resource.FullIdentifier` in
+`ResourceIdentifier`. Where code fills one with a literal, as a test does, `migrate` keeps that
+literal on app-sdk. It marks other values whose type moves to v3, which no longer fit the field.
 
 Admission functions take `appadapter.AdmissionRequest` and return `appadapter.MutatingResponse`
 in place of `resource.AdmissionRequest` and `resource.MutatingResponse`. They have the same

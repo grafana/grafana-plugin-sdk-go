@@ -328,14 +328,15 @@ func dropBlankLine(data []byte, start, end int) int {
 // rewriteCUE applies the changes cueChanges finds to the CUE files, and writes plugin.cue
 // beside an app-sdk `manifest` root that has no v3 `plugin` root. It returns the number of
 // changes and the files it wrote.
-func rewriteCUE(root string, p *project) (int, []string, error) {
+// It also returns the number of TODO(v3) comments it wrote in plugin.cue.
+func rewriteCUE(root string, p *project) (int, int, []string, error) {
 	n := 0
 	var files []string
 	for _, rel := range p.cue {
 		file := filepath.Join(root, rel)
 		data, err := os.ReadFile(file) // #nosec G304 -- a CUE file of the project being migrated
 		if err != nil {
-			return 0, nil, err
+			return 0, 0, nil, err
 		}
 		changes, err := cueChanges(rel, data)
 		if err != nil {
@@ -356,7 +357,7 @@ func rewriteCUE(root string, p *project) (int, []string, error) {
 			}
 		}
 		if err := os.WriteFile(file, out, 0o600); err != nil { // #nosec G703 -- a file of the project being migrated
-			return 0, nil, err
+			return 0, 0, nil, err
 		}
 		for _, c := range changes {
 			if len(c.edits) > 0 {
@@ -365,15 +366,15 @@ func rewriteCUE(root string, p *project) (int, []string, error) {
 		}
 		files = append(files, rel)
 	}
-	written, err := writePluginCUE(root, p)
+	written, marked, err := writePluginCUE(root, p)
 	if err != nil {
-		return 0, nil, err
+		return 0, 0, nil, err
 	}
 	if written != "" {
 		n++
 		files = append(files, written)
 	}
-	return n, files, nil
+	return n, marked, files, nil
 }
 
 // settingsCUE declares the Settings kind that every app plugin has, in the group named by
@@ -517,7 +518,23 @@ func manifestGroup(root string, p *project, m appSDKManifest) string {
 
 // writeVersionedKinds groups legacy version declarations by kind.
 func writeVersionedKinds(b *strings.Builder, hasEmbed bool) {
-	b.WriteString(`for v, version in manifest.versions {
+	b.WriteString(`// A kind's mutation or validation hook has one operations list for all its versions: the
+// operations of each version whose app-sdk kind declared the hook.
+let admissionOps = {
+    for v, version in manifest.versions if version.kinds != _|_ for k in version.kinds {
+        (k.kind): {
+            if k.mutation != _|_ {mutation: {for op in k.mutation.operations {(strings.ToUpper(op)): true}}}
+            if k.validation != _|_ {validation: {for op in k.validation.operations {(strings.ToUpper(op)): true}}}
+        }
+    }
+}
+// "*" stands alone: it covers the named operations.
+let hookOps = {
+    for kind, hooks in admissionOps {
+        (kind): {for hook, ops in hooks {(hook): ([if ops["*"] != _|_ {["*"]}, [for op, _ in ops {op}]])[0]}}
+    }
+}
+for v, version in manifest.versions {
     versions: (v): {for key, value in version if key != "kinds" {(key): value}}
     if version.kinds != _|_ {
         for k in version.kinds {
@@ -542,11 +559,11 @@ func writeVersionedKinds(b *strings.Builder, hasEmbed bool) {
 				// TODO(v3): move checks and defaults that depend only on the object to Risor rules.
 				// app-sdk accepts lower-case operations; v3 names them as Kubernetes does.
 				if k.mutation != _|_ {hooks: mutation: {
-					operations: [for op in k.mutation.operations {strings.ToUpper(op)}]
+					operations: hookOps[k.kind].mutation
 					versions: (v): engine: "plugin"
 				}}
 				if k.validation != _|_ {hooks: validation: [{
-					operations: [for op in k.validation.operations {strings.ToUpper(op)}]
+					operations: hookOps[k.kind].validation
 					versions: (v): engine: "plugin"
 				}]}
 				// A kind's conversion flag has no callback here: the plugin would be called for every
@@ -565,15 +582,16 @@ func writeVersionedKinds(b *strings.Builder, hasEmbed bool) {
 }
 
 // writePluginCUE writes plugin.cue, the v3 root that generate reads, from an app-sdk
-// `manifest` root. The new root refers to the old one, so the kinds are declared once.
-func writePluginCUE(root string, p *project) (string, error) {
+// `manifest` root. The new root refers to the old one, so the kinds are declared once. It
+// returns the file and the number of TODO(v3) comments in it.
+func writePluginCUE(root string, p *project) (string, int, error) {
 	m, ok := findAppSDKManifest(root, p)
 	if !ok || p.pluginJSON == "" {
-		return "", nil
+		return "", 0, nil
 	}
 	raw, err := os.ReadFile(filepath.Join(root, p.pluginJSON)) // #nosec G304 -- the project's plugin.json
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	var pj struct {
 		ID      string `json:"id"`
@@ -585,12 +603,13 @@ func writePluginCUE(root string, p *project) (string, error) {
 		} `json:"info"`
 	}
 	if err := json.Unmarshal(raw, &pj); err != nil || pj.ID == "" {
-		return "", nil
+		return "", 0, nil
 	}
 	group := manifestGroup(root, p, m)
 	if group == "" {
-		return "", nil
+		return "", 0, nil
 	}
+	marked := 0
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "package %s\n\n", m.pkg)
@@ -619,6 +638,10 @@ func writePluginCUE(root string, p *project) (string, error) {
 		b.WriteString("preferredVersion: manifest.preferredVersion\n")
 	}
 	if slices.Contains(m.fields, "versions") {
+		for _, mm := range admissionMismatches(root, m.dir) {
+			b.WriteString(todoMarker + mm.note() + "\n")
+			marked++
+		}
 		writeVersionedKinds(&b, hasEmbed)
 	}
 	b.WriteString("}\n}\n")
@@ -651,14 +674,14 @@ func writePluginCUE(root string, p *project) (string, error) {
 	b.WriteString("}\n")
 	out, err := format.Source([]byte(b.String()))
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	rel := path.Join(m.dir, "plugin.cue")
 	if _, err := os.Stat(filepath.Join(root, rel)); err == nil {
-		return "", nil // never overwrite a file
+		return "", 0, nil // never overwrite a file
 	}
 	if err := os.WriteFile(filepath.Join(root, rel), out, 0o600); err != nil { // #nosec G703 -- in the project's CUE package
-		return "", err
+		return "", 0, err
 	}
-	return rel, nil
+	return rel, marked, nil
 }

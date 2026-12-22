@@ -61,11 +61,12 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	res := &RewriteResult{Files: []string{}, NoGoModule: l.noGo}
 	// The CUE goes first: the Go rewrite reads the plugin.cue it writes to find the packages
 	// v3 generates.
-	n, cueFiles, err := rewriteCUE(l.root, proj)
+	n, marked, cueFiles, err := rewriteCUE(l.root, proj)
 	if err != nil {
 		return nil, err
 	}
 	res.Uses += n
+	res.Marked += marked
 	res.Files = append(res.Files, cueFiles...)
 	groups := loadGroupPackages(l.root, proj, mainModule(l.pkgs))
 	errs := make(map[string]bool)
@@ -160,6 +161,9 @@ type fileRewriter struct {
 	// split are the packages that move but whose import stays, because the file uses names
 	// from them that do not move: the other names move to the new path, by package.
 	split map[*types.PkgName]string
+	// fills are the names of app-sdk types whose literals fill a field of an app-sdk type that
+	// stays: they stay on app-sdk with it (see appSDKFills).
+	fills map[*ast.Ident]bool
 	// declared are the names the file declares, which a new import must not take.
 	declared map[string]bool
 	// registry are the resource.ClientGenerator variables that become client registries.
@@ -277,6 +281,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		}
 	}
 	r.readImports()
+	r.fills = r.appSDKFills()
 	r.moveImports()
 	r.moveGeneratedImports()
 	r.skip = r.registryTypes(regs.vars)
@@ -291,6 +296,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.rewriteAppWiring(generated)
 	r.rewriteProviders()
 	r.markObjectParams()
+	r.markAppSDKFields()
 	r.markTestGenerators(regs)
 	r.markManual()
 	if r.uses == 0 && len(r.todos) == 0 {
@@ -494,9 +500,12 @@ func (r *fileRewriter) renameMember(x *ast.SelectorExpr) (edit, bool) {
 	return edit{}, false
 }
 
-// stays reports whether a rule says the name sel, from package pn, does not move with its
-// package.
+// stays reports whether the name sel, from package pn, does not move with its package: a rule
+// says so, or it is the type of a literal that fills a field of an app-sdk type that stays.
 func (r *fileRewriter) stays(pn *types.PkgName, sel *ast.Ident) bool {
+	if r.fills[sel] {
+		return true
+	}
 	rule, ok := r.src.symbolRule(pn.Imported().Path()+"."+sel.Name, r.info.Uses[sel])
 	return ok && rule.Action != ActionMove
 }

@@ -167,6 +167,18 @@ func scanProject(root string, guide string) (*project, error) {
 		p.goGenPath = appSDKGoGenPath
 	}
 	p.findings = append(p.findings, restfulRoutes(p, guide)...)
+	if p.config != nil {
+		for _, mm := range admissionMismatches(root, path.Dir(p.config.File)) {
+			var uses []Pos
+			for _, v := range mm.versions {
+				uses = append(uses, v.pos)
+			}
+			p.findings = append(p.findings, Finding{
+				Name: "Admission operations that differ between versions", Action: ActionManual,
+				Note: mm.note(), Guide: guide + "#routes-and-admission", Uses: uses,
+			})
+		}
+	}
 	if m, ok := findAppSDKManifest(root, p); ok {
 		add(path.Join(m.dir, "plugin.cue"), 1, "The `manifest` root in CUE",
 			"v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access. Set `operatorState: true` on each kind that needs `status.operatorStates`.",
