@@ -380,9 +380,6 @@ Kind: S={
 	// group is the API group: a DNS subdomain of at most 128 characters, the longest group Grafana
 	// stores objects under. A data source's group is <plugin id>.datasource.grafana.app.
 	group: =~"^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" & strings.MaxRunes(128)
-	// manifestGroup is a group shortname used for package naming in codegen
-	// TODO: remove this when all jenny pipelines use the manifest, or keep around for convenience?
-	manifestGroup: string
 	// Omit clusterScoped for a namespaced kind.
 	clusterScoped?: #ClusterScopedKind
 	pluralName?: _|_
@@ -466,19 +463,7 @@ Kind: S={
 	query?: #QueryData
 	if S.kind == "DataSource" && S.resource == "datasources" {
 		query!: #QueryData
-		// Shared by every DataSource version. Plugins describe the contents of jsonData.
-		schema: spec: close({
-			title:            string
-			access?:          "direct" | "proxy"
-			readOnly?:        bool
-			url?:             string
-			user?:            string
-			database?:        string
-			basicAuth?:       bool
-			basicAuthUser?:   string
-			withCredentials?: bool
-			jsonData:         {}
-		})
+		schema: spec: _dataSourceSpec
 	}
 	if S.kind != "DataSource" || S.resource != "datasources" {
 		query?: null // Conflicts with #QueryData when present on other kinds.
@@ -546,9 +531,8 @@ Version: S={
 		}
 	}
 	kinds: [...{
-		group:         S.group
-		manifestGroup: S.manifestGroup
-		_codegen:      S.codegen
+		group:    S.group
+		_codegen: S.codegen
 	} & Kind]
 	// routes is a map of path patterns to custom routes that will be exposed as resources for this version.
 	// entries here should not conflict with the resource names for any kinds for this version.
@@ -586,7 +570,10 @@ Version: S={
 	userReadable: bool | *false
 }
 
-Manifest: S={
+// GroupDefinition describes one API group and its concrete versions.
+GroupDefinition: S={
+	group: string
+
 	// Group-wide properties constrain the matching kind in every version.
 	kinds: [string]: close({
 		resource?:      string
@@ -606,14 +593,12 @@ Manifest: S={
 			ui?: #KindUI
 		})
 	})
-	group:             string
-	fullGroup:         string
+
 	preferredVersion?: string & strings.MinRunes(1)
 	versions: {
 		[V=string]: {
-			name:          V
-			group:         S.fullGroup
-			manifestGroup: S.group
+			name:  V
+			group: S.group
 			kinds: [...{
 				kind: string
 				if S.kinds[kind] != _|_ {

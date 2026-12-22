@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1        = []byte(`{"DataSource":{"properties":{"spec":{"$ref":"#/components/schemas/spec"}},"required":["spec"]},"spec":{"additionalProperties":false,"properties":{"access":{"enum":["direct","proxy"],"type":"string"},"basicAuth":{"type":"boolean"},"basicAuthUser":{"type":"string"},"database":{"type":"string"},"jsonData":{"additionalProperties":true,"properties":{"region":{"type":"string"}},"type":"object"},"readOnly":{"type":"boolean"},"title":{"type":"string"},"url":{"type":"string"},"user":{"type":"string"},"withCredentials":{"type":"boolean"}},"required":["title","jsonData"],"type":"object"}}`)
+	rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1        = []byte(`{"DataSourceJsonData":{"additionalProperties":true,"properties":{"region":{"type":"string"}},"type":"object"}}`)
 	versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1    sdkmanifest.RawSchema
 	_                                                                = json.Unmarshal(rawSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, &versionSchemaTestappAppDatasourceGrafanaAppDataSourcev0alpha1, jsonv1.DefaultOptionsV1())
 	rawHealthDetailsTestappAppDatasourceGrafanaAppDataSourcev0alpha1 = []byte(`{"HealthCheckDetails":{"description":"The details schema","type":"object","required":["application","features"],"properties":{"application":{"type":"string"},"features":{"type":"object","required":["rulerApiEnabled"],"properties":{"rulerApiEnabled":{"type":"boolean"}},"additionalProperties":false}},"additionalProperties":false}}`)

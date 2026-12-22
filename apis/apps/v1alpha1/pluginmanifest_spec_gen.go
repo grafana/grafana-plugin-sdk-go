@@ -145,7 +145,8 @@ type PluginManifestVersionedKindDefinition struct {
 	// Embed defines the embedding document independently of search fields.
 	Embed *PluginManifestEmbed `json:"embed,omitempty"`
 	// Schemas is the components.schemas section of an OpenAPI document describing this Kind.
-	// It must contain an entry matching the kind name, an object with a spec property.
+	// DataSource uses DataSourceJsonData for the object in spec.jsonData.
+	// Other kinds use the kind name for an object with a spec property.
 	// Without it, the kind is an object whose spec holds any JSON object.
 	// Other fields may be present to be referenced by $ref tags in a schema,
 	// and references should lead with '#/components/schemas/' just as they would in a standard OpenAPI document.

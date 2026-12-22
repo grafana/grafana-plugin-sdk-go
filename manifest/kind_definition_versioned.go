@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -11,8 +12,9 @@ import (
 
 // VersionedKindDefinition describes the schema and field mappings of a kind in one version.
 type VersionedKindDefinition struct {
-	// Schema is the schema of this version, as OpenAPI components.schemas keyed by name. It must
-	// contain an entry named after the kind: an object with a spec property. The other entries are
+	// Schema is the schema of this version, as OpenAPI components.schemas keyed by name.
+	// DataSource uses DataSourceJsonData for the object in spec.jsonData.
+	// Other kinds use the kind name for an object with a spec property. The other entries are
 	// the schemas it references with #/components/schemas/<name>. Nil, or a schema without entries,
 	// is DefaultSchema: the standard metadata and a required, unstructured spec, which holds any
 	// JSON object.
@@ -116,10 +118,23 @@ type SearchField struct {
 	Description string
 }
 
-// SchemaOrDefault returns k.Schema, or DefaultSchema(kind) when k declares none.
+// SchemaOrDefault returns an object schema for OpenAPI and legacy AppManifest export.
+// It wraps DataSourceJsonData in spec.jsonData and uses DefaultSchema for absent schemas.
 func (k VersionedKindDefinition) SchemaOrDefault(kind string) *RawSchema {
 	if k.Schema == nil || len(*k.Schema) == 0 {
 		return DefaultSchema(kind)
+	}
+	if root := k.Schema.rootName(kind); root != kind {
+		schemas := maps.Clone(*k.Schema)
+		data := schemas[root]
+		delete(schemas, root)
+		schemas[kind] = map[string]any{
+			"type": "object", "required": []string{"spec"},
+			"properties": map[string]any{
+				"spec": map[string]any{"type": "object", "properties": map[string]any{"jsonData": data}},
+			},
+		}
+		return &schemas
 	}
 	return k.Schema
 }
