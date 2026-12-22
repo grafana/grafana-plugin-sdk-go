@@ -64,6 +64,14 @@ chunks. Grafana does not call `v3-data` yet.
 - [ ] Wire the shared `DataSource` settings and health declarations into Grafana.
 - [ ] A `grafana.plugin.v3` service for streams, when a ported datasource needs one.
 
+### TODO — Validate reserved names in OpenAPI exports
+
+Have `openapi.Build` reject kind and resource names that Grafana cannot register.
+Check both the kind and its generated list name against reserved types such as
+`Status` and `WatchEvent`. Reserve `app` for the plugin's Settings resource.
+Add tests that reject a custom `Status` kind and an external group claiming
+`app`, and accept the plugin's own Settings API.
+
 ### Before GA
 
 - [ ] Port `appsdktest` with the migration command. Use the remaining manual edits to improve the migration rules.
