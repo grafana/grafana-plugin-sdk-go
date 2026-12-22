@@ -37,8 +37,8 @@ func Escapes(gen resource.ClientGenerator) plugin.Option {
 }
 
 // Wire hands one generator to app-sdk and to the app's own code. The generator stays for the
-// option, the copied client and Count, and a registry built beside it goes to the service and
-// the generated client.
+// option and the copied client, and a registry built beside it goes to the service, the
+// generated client and Count.
 func Wire() (plugin.Option, *Service, error) {
 	gen := plugin.BuildClientGenerator("kubeconfig")
 	svc, err := New(gen)
@@ -61,10 +61,28 @@ func Background() {
 	_, _ = New(gen)
 }
 
-// Count is given an app-sdk generator by its test, so it keeps taking one.
+// Count takes a registry. Its test gives it an app-sdk generator, which migrate marks.
 func Count(gen resource.ClientGenerator) int {
 	if gen == nil {
 		return 0
 	}
 	return 1
+}
+
+// Inline builds the generator in the call, so the registry is built before the statement.
+func Inline() (*Service, error) {
+	svc, err := New(plugin.BuildClientGenerator("kubeconfig"))
+	return svc, err
+}
+
+// Provide builds the generator in the call of a function literal that returns an error.
+func Provide() func() (*Service, error) {
+	return func() (*Service, error) {
+		return New(plugin.BuildClientGenerator("kubeconfig"))
+	}
+}
+
+// InlineBackground returns no error to report a failed client with, so its call stays marked.
+func InlineBackground() {
+	_, _ = New(plugin.BuildClientGenerator("kubeconfig"))
 }

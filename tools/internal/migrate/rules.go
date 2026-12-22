@@ -175,8 +175,8 @@ func newAppSDKSource() *source {
 		accessor   = "Use the `metav1.Object` methods, `resource.IdentifierOf` or `resource.FullIdentifierOf`, or `resource.Accessor(obj)`."
 		tracer     = "Removed: `plugin.Run` sets up tracing. Use `otel.Tracer(name)`."
 		kubeConfig = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`."
-		buildGen   = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` " +
-			"in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's."
+		buildGen   = "Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, " +
+			"and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's."
 		customRoute = "Serve routes with `routes.NewHandler` in `RunOpts.Handlers.CallRoute`. Read the call with `routes.RequestFromContext(ctx)`. " +
 			"For CUE routes, enable `config.codegen.goServerEnabled` and implement the generated interfaces. " +
 			"For go-restful services, name their package in the version's `goRestful`, which generates their OpenAPI."

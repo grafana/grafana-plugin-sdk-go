@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md
 
-In all: 17 uses with a one-to-one replacement, 91 uses to change by hand, and 6 generated packages to regenerate.
+In all: 17 uses with a one-to-one replacement, 94 uses to change by hand, and 6 generated packages to regenerate.
 
 ## Modules to replace
 
@@ -33,7 +33,7 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 | `app.App` | Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/wiring/wiring.go:56 |
 | `app.Config` | Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/wiring/wiring.go:56 |
 | `app.Provider` | Build dependencies and handlers in `Configure` and call `plugin.Run(Configure)`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/wiring/wiring.go:51 |
-| `plugin.BuildClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/foreign/sync.go:48, pkg/foreign/sync.go:55, pkg/stubkinds/stubkinds_test.go:14, pkg/stubkinds/stubkinds_test.go:19, pkg/stubkinds/stubkinds_test.go:24, and 5 more |
+| `plugin.BuildClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)`, and for the call given to the app's own function, in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#resource-clients)) | pkg/foreign/sync.go:48, pkg/foreign/sync.go:55, pkg/stubkinds/stubkinds_test.go:14, pkg/stubkinds/stubkinds_test.go:19, pkg/stubkinds/stubkinds_test.go:24, and 8 more |
 | `plugin.Run` | Call `plugin.Run(Configure)`, where `Configure` takes a generated or hand-written config struct or `plugin.StandardConfig` and returns `(plugin.RunOpts, error)`. Set `RunOpts.Manifest` from `manifestdata.PluginManifest()` or load the JSON manifest. Use `WithPartialRoutes(report)` when loading to omit invalid routes with diagnostics. Set Server true for handlers and match Runnables to the declared tasks. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#what-changes)) | pkg/main.go:20 |
 | `plugin.WithClientGenerator` | Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#imports)) | pkg/stubkinds/stubkinds.go:54, pkg/widgets/widgets.go:36, pkg/widgets/widgets.go:55 |
 | `plugin.WithPluginID` | Set the required ID in `RunOpts.Manifest` (`manifest.PluginManifest`). Use `manifestdata.PluginManifest()` or load plugin.api.json with `manifestio.Load` or `manifestio.Read`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#background-work-and-health)) | pkg/main.go:20 |
