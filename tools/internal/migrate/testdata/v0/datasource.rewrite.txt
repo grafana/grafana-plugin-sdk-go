@@ -1,4 +1,4 @@
-Rewrote 17 uses and marked 6 in 2 files.
+Rewrote 20 uses and marked 6 in 2 files.
 -- pkg/main.go --
 package main
 
@@ -27,7 +27,7 @@ func configure(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
 		// TODO(v3): Manifest: Declare the plugin's settings kind in CUE and generate plugin.api.json, then set Manifest to the generated `manifestdata.PluginManifest()`.
 		Manifest: manifest.PluginManifest{ID: "example-datasource", Server: true},
 	}
-	// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read `spec.jsonData` from `GetRaw()`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
+	// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read what v0 called `JSONData` with `backend.SettingsJSONData`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
 	err := opts.ManageInstances(schema.GroupResource{Group: "example-datasource.datasource.grafana.app", Resource: "datasources"}, func(ctx context.Context, settings *pluginproto.ResourceObject) (pluginv3.Instance, error) {
 		logging.DefaultLogger.Debug("new instance", "uid", settings.UID)
 		return plugin.NewDatasource(ctx, settings)
@@ -87,14 +87,18 @@ func NewDatasource(ctx context.Context, is *pluginproto.ResourceObject) (plugin.
 	}, nil
 }
 
-// TODO(v3): `backend.DataSourceInstanceSettings.JSONData` (v0): The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls.
+// TODO(v3): `backend.DataSourceInstanceSettings.JSONData` (v0): Read it with `backend.SettingsJSONData(obj)`: an app's settings are the spec of its Settings object, and a data source's the `spec.jsonData` of its DataSource. migrate without --check rewrites the reads on the settings parameter of a factory, or of a function of the plugin that takes the settings.
 
 // parseSettings reads the data source's jsonData. It takes the settings object after the
 // rewrite, and the factory passes the object in place of its address.
 func parseSettings(is *pluginproto.ResourceObject) (settings, error) {
+	if backendv3.SettingsJSONData(is) == nil {
+		// A write of JSONData stays v0's, marked.
+		is.JSONData = json.RawMessage(`{}`)
+	}
 	var s settings
-	if len(is.JSONData) > 0 {
-		if err := json.Unmarshal(is.JSONData, &s); err != nil {
+	if len(backendv3.SettingsJSONData(is)) > 0 {
+		if err := json.Unmarshal(backendv3.SettingsJSONData(is), &s); err != nil {
 			return s, fmt.Errorf("parsing settings: %w", err)
 		}
 	}

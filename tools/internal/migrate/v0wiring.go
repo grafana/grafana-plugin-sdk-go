@@ -26,8 +26,8 @@ const (
 const (
 	noteV0Handlers = "The returned `plugin.Instance` takes v3 handlers: until the handlers move from plugin SDK v0's types to " +
 		"routes (`routes.NewHandler`), `pluginproto.HealthServiceServer` and `pluginproto.DataServiceServer`, the instance does not build."
-	noteV0Settings = "The settings are now the settings object, `*pluginproto.ResourceObject`: read `spec.jsonData` from `GetRaw()`, " +
-		"the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to."
+	noteV0Settings = "The settings are now the settings object, `*pluginproto.ResourceObject`: read what v0 called `JSONData` with " +
+		"`backend.SettingsJSONData`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to."
 	noteV0Return = "Return a `plugin.Instance` with the handlers, and its cleanup as `Close`."
 	noteV0Route  = "`routes.NewHandler` returns a `pluginproto.RouteServiceServer`: serve it as the instance's `CallRoute`, " +
 		"or as `RunOpts.Handlers.CallRoute`, not as a v0 `CallResourceHandler`."
@@ -541,14 +541,32 @@ func v0SettingsType(t types.Type) bool {
 }
 
 // rewriteV0SettingsUses rewrites the uses of a v0 settings parameter that the settings object has:
-// settings.DecryptedSecureJSONData, the HTTP and proxy options, and passing it to a function of
-// the module that takes settings, which is rewritten too. It marks the function if the parameter
-// has other uses than settings.JSONData, which its rule marks.
+// reads of settings.JSONData, settings.DecryptedSecureJSONData, the HTTP and proxy options, and
+// passing it to a function of the module that takes settings, which is rewritten too. It marks the
+// function if the parameter has other uses than these and writes of settings.JSONData, which its
+// rule marks.
 func (r *fileRewriter) rewriteV0SettingsUses(body *ast.BlockStmt, settings map[types.Object]bool) {
 	if len(settings) == 0 {
 		return
 	}
 	handled := make(map[*ast.Ident]bool)
+	// The settings fields the function writes or takes the address of, which stay marked.
+	written := make(map[ast.Expr]bool)
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			for _, l := range x.Lhs {
+				written[ast.Unparen(l)] = true
+			}
+		case *ast.UnaryExpr:
+			if x.Op == token.AND {
+				written[ast.Unparen(x.X)] = true
+			}
+		case *ast.IncDecStmt:
+			written[ast.Unparen(x.X)] = true
+		}
+		return true
+	})
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CallExpr:
@@ -564,7 +582,13 @@ func (r *fileRewriter) rewriteV0SettingsUses(body *ast.BlockStmt, settings map[t
 				r.uses++
 				handled[id] = true
 			case "JSONData":
+				// Its rule marks the writes.
 				handled[id] = true
+				if !written[x] {
+					backend := r.ensureImport(v3Path + "/backend")
+					r.edits = append(r.edits, edit{r.offset(x.Pos()), r.offset(x.End()), backend + ".SettingsJSONData(" + id.Name + ")"})
+					r.uses++
+				}
 			}
 		}
 		return true

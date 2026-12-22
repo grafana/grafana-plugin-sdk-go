@@ -89,7 +89,9 @@ func v0Rules() (packages, symbols []Rule) {
 	user := "The caller is `types.AuthInfoFrom(ctx)`, with its UID, name and groups. v3 has no email or org role for the caller yet: report it if the plugin needs them."
 	factory := "Use `plugin.InstanceFactoryFunc`, which takes the settings object and returns a `plugin.Instance` with the handlers and `Close`. " +
 		"migrate without --check rewrites the functions that return `(instancemgmt.Instance, error)`."
-	settings := "The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls."
+	settings := "The settings object is the request's resource (`GetResource()`): read what v0 called `JSONData` with `backend.SettingsJSONData`, and the decrypted secure values with `GetDecryptedSecureValues()`."
+	jsonData := "Read it with `backend.SettingsJSONData(obj)`: an app's settings are the spec of its Settings object, and a data source's the `spec.jsonData` of its DataSource. " +
+		"migrate without --check rewrites the reads on the settings parameter of a factory, or of a function of the plugin that takes the settings."
 	rewritesSettings := "migrate without --check rewrites the calls on the settings parameter of a factory, or of a function of the plugin that takes the settings."
 	httpOptions := "Use `httpsettings.Options(obj)` with the settings object: it reads the HTTP settings from `spec.jsonData` and the decrypted secure values. " + rewritesSettings
 	symbols = append(symbols,
@@ -99,9 +101,9 @@ func v0Rules() (packages, symbols []Rule) {
 		manual("/backend.PluginContext.AppInstanceSettings", settings, moved),
 		manual("/backend.PluginContext.DataSourceInstanceSettings", settings, moved),
 		manual("/backend.PluginContext.GrafanaConfig", config, moved),
-		manual("/backend.AppInstanceSettings.JSONData", settings, moved),
+		manual("/backend.AppInstanceSettings.JSONData", jsonData, moved),
 		manual("/backend.AppInstanceSettings.DecryptedSecureJSONData", settings, moved),
-		manual("/backend.DataSourceInstanceSettings.JSONData", settings, moved),
+		manual("/backend.DataSourceInstanceSettings.JSONData", jsonData, moved),
 		manual("/backend.DataSourceInstanceSettings.DecryptedSecureJSONData", settings, moved),
 		manual("/backend.AppInstanceSettings.HTTPClientOptions", httpOptions, moved),
 		manual("/backend.DataSourceInstanceSettings.HTTPClientOptions", httpOptions, moved),
