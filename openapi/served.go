@@ -171,7 +171,6 @@ func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOpti
 	if err := addCustomRoutesPartial(doc, root, v, withoutKindRoutes(manifest.Kinds, version), opts.ReportRouteProblem); err != nil {
 		return nil, err
 	}
-	addGenericModelKinds(doc, manifest)
 	raw, err = json.Marshal(doc)
 	if err != nil {
 		return nil, err
@@ -180,24 +179,6 @@ func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOpti
 		return nil, fmt.Errorf("resolve served OpenAPI references: %w", err)
 	}
 	return doc, nil
-}
-
-func addGenericModelKinds(doc *spec3.OpenAPI, manifest *sdkmanifest.GroupDefinition) {
-	// Generic models carry the GVKs of every served version, as in Grafana's scheme.
-	for _, suffix := range []string{"", "List"} {
-		if generic := doc.Components.Schemas["k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"+suffix]; generic != nil {
-			gvks := []any{}
-			for _, v := range manifest.Versions {
-				if !v.Served {
-					continue
-				}
-				for _, kindName := range manifest.KindNamesForVersion(v.Name) {
-					gvks = append(gvks, map[string]any{"group": manifest.Group, "version": v.Name, "kind": kindName + suffix})
-				}
-			}
-			generic.AddExtension("x-kubernetes-group-version-kind", gvks)
-		}
-	}
 }
 
 // Parsing the resolved paths still requires kind metadata for mounting.

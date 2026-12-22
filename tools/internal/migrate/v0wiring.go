@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// The plugin SDK v0 names the v0 wiring rewrites.
+// The plugin SDK v0 names that the v0 wiring rewrites look for.
 const (
 	v0AppManage        = v0Path + "/backend/app.Manage"
 	v0DatasourceManage = v0Path + "/backend/datasource.Manage"
@@ -343,9 +343,9 @@ func (r *fileRewriter) rewriteV0Factory(ft *ast.FuncType, body *ast.BlockStmt) {
 		}
 	})
 	// A return that another pass added, such as after building a registry, returns the instance too.
-	for _, e := range r.errReturns {
+	for i, e := range r.errReturns {
 		if e.pos > body.Lbrace && e.pos < body.Rbrace && r.innermostBody(e.pos) == body {
-			r.edits[e.edit].text = e.text([]string{plugin + ".Instance{}"})
+			r.returnWith(&r.errReturns[i], []string{plugin + ".Instance{}"})
 		}
 	}
 	if wired {
@@ -663,11 +663,16 @@ func (r *fileRewriter) rewriteV0SettingsUses(body *ast.BlockStmt, settings map[t
 		}
 		return true
 	})
+	// Mark the first use left, so that the note names the same settings on every run.
+	var first *ast.Ident
 	for id, obj := range r.info.Uses {
-		if settings[obj] && r.inFile(id) && id.Pos() >= body.Pos() && id.Pos() < body.End() && !handled[id] {
-			r.addTodo(id.Pos(), id.Name, noteV0Settings)
-			return
+		if settings[obj] && r.inFile(id) && id.Pos() >= body.Pos() && id.Pos() < body.End() && !handled[id] &&
+			(first == nil || id.Pos() < first.Pos()) {
+			first = id
 		}
+	}
+	if first != nil {
+		r.addTodo(first.Pos(), first.Name, noteV0Settings)
 	}
 }
 

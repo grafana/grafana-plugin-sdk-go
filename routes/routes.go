@@ -31,8 +31,8 @@ const (
 	NameParameter = "name"
 
 	// ExtensionAuthzResource and ExtensionAuthzVerb
-	// declare, on an operation, the access check a request must pass. They are
-	// written by app-sdk codegen from a route's authz section.
+	// declare, on an operation, the access check a request must pass. The
+	// generator writes them from a route's authz.
 	ExtensionAuthzResource = sdkmanifest.OpenAPIExtensionAuthzResource
 	ExtensionAuthzVerb     = "x-grafana-declared-authz-verb"
 

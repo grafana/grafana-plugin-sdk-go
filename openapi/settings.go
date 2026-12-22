@@ -56,7 +56,8 @@ func addPluginSettings(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionK
 	if err := json.Unmarshal(raw, &contract); err != nil {
 		return err
 	}
-	if entry.Schema != nil {
+	// A nil or empty schema is the default: the contract's settings model stays as it is.
+	if entry.Schema != nil && len(*entry.Schema) > 0 {
 		name := group + "." + version + "." + gvk.Kind
 		defs, err := KubeDefinitions(entry.Schema, gvk, func(name string) spec.Ref {
 			return spec.MustCreateRef("#/components/schemas/" + name)

@@ -17,9 +17,9 @@ const (
 )
 
 // Options builds outbound HTTP options from a settings resource's settings and decrypted secure
-// values. An app's settings are the spec of its Settings, and a data source's its spec.jsonData. A nil resource uses the default HTTP options.
-// Basic authentication is configured by the settings' basicAuth and basicAuthUser,
-// with basicAuthPassword in the decrypted secure values.
+// values: the spec of an app's Settings, or the spec.jsonData of a DataSource. A nil resource
+// uses the default HTTP options. Basic authentication is configured by the settings' basicAuth
+// and basicAuthUser, with basicAuthPassword in the decrypted secure values.
 func Options(obj *pluginproto.ResourceObject) (httpclient.Options, error) {
 	httpSettings, err := readSettings(obj)
 	if err != nil {

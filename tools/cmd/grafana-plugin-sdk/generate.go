@@ -146,7 +146,8 @@ func generateWithServices(newParser func(restfulLoader) (*cuekind.Parser, error)
 	}
 	files, err = generateKindsCue(parser, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("with the Go code regenerated: %w", err)
+		return nil, fmt.Errorf("with the Go code regenerated, which has no routes of %s until the package builds and generate runs again: %w",
+			buildErr.Package, err)
 	}
 	return files, nil
 }

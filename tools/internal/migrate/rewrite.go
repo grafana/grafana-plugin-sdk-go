@@ -942,11 +942,22 @@ func (r *fileRewriter) deleteUnusedImports(fset *token.FileSet, file *ast.File) 
 	}
 }
 
-// errReturn is an edit, by its index in edits, that returns with an error at pos.
+// errReturn is an edit that returns with an error at pos. It is found by its span and text, since
+// other passes remove edits.
 type errReturn struct {
-	edit int
+	edit edit
 	pos  token.Pos
 	text func(ret []string) string
+}
+
+// returnWith rewrites the edit of e to return ret. It does nothing if another pass removed the edit.
+func (r *fileRewriter) returnWith(e *errReturn, ret []string) {
+	i := slices.Index(r.edits, e.edit)
+	if i < 0 {
+		return
+	}
+	r.edits[i].text = e.text(ret)
+	e.edit = r.edits[i]
 }
 
 // allUsesGo reports whether an edit removes or replaces each use of the import spec, which

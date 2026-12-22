@@ -5,22 +5,9 @@ import (
 	"strings"
 
 	"k8s.io/apimachinery/pkg/util/validation"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 )
-
-// groupSuffixes end the API groups a plugin can own besides its ID and its datasource group.
-// Apps that were deployed with a .ext.grafana.com group keep it: a group cannot change once
-// objects are stored in it.
-var groupSuffixes = []string{".ext.grafana.app", ".ext.grafana.com"}
-
-// externalGroup reports whether group ends in one of groupSuffixes after a non-empty name.
-func externalGroup(group string) bool {
-	for _, suffix := range groupSuffixes {
-		if prefix, ok := strings.CutSuffix(group, suffix); ok && prefix != "" {
-			return true
-		}
-	}
-	return false
-}
 
 // PluginManifest declares a plugin's properties and the API groups it owns.
 // Load this declaration with manifestio.Load or manifestio.Read.
@@ -85,8 +72,8 @@ func (d PluginManifest) Validate() error {
 		if problems := validation.IsDNS1123Subdomain(group); len(problems) > 0 {
 			return fmt.Errorf("invalid group %q: %s", group, strings.Join(problems, "; "))
 		}
-		if group != d.ID && group != d.ID+".datasource.grafana.app" && !externalGroup(group) {
-			return fmt.Errorf("group %q must match plugin ID %q, its .datasource.grafana.app group, or end in %s", group, d.ID, strings.Join(groupSuffixes, " or "))
+		if group != d.ID && group != d.ID+".datasource.grafana.app" && !manifestutil.ExternalGroup(group) {
+			return fmt.Errorf("group %q must match plugin ID %q, its .datasource.grafana.app group, or end in %s", group, d.ID, strings.Join(manifestutil.ExternalGroupSuffixes, " or "))
 		}
 		if _, exists := seen[group]; exists {
 			return fmt.Errorf("duplicate group %q", group)

@@ -12,6 +12,7 @@ import (
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/authlib/authz"
 
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/pluginconfig/settings"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
@@ -29,9 +30,6 @@ const (
 	// the user's permissions that it delegates, so it must delegate this one.
 	appAccessPermission = "plugins.app:access"
 )
-
-// pluginGroupSuffixes end the API groups of app plugins, as manifest validation allows them.
-var pluginGroupSuffixes = []string{".ext.grafana.app", ".ext.grafana.com"}
 
 // apiAccessCheck reports whether the access policy behind the Cloud Access
 // Policy (CAP) token grants what the manifest's Access requests:
@@ -172,10 +170,8 @@ func (c *apiAccessCheck) exchangeOnce(ctx context.Context) (*authn.Claims[authn.
 func inPluginGroup(kinds ...[]sdkmanifest.KindPermission) bool {
 	for _, list := range kinds {
 		for _, kind := range list {
-			for _, suffix := range pluginGroupSuffixes {
-				if name, ok := strings.CutSuffix(kind.Group, suffix); ok && name != "" {
-					return true
-				}
+			if manifestutil.ExternalGroup(kind.Group) {
+				return true
 			}
 		}
 	}
