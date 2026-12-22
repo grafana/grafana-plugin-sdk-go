@@ -1,4 +1,66 @@
-Rewrote 20 uses and marked 6 in 2 files.
+Rewrote 21 uses and marked 5 in 5 files.
+-- kinds/config.cue --
+package kinds
+
+// Generation settings. Paths are relative to the module root: generate with
+// go tool grafana-plugin-sdk generate --source kinds
+config: {
+	codegen: goGenPath:              "pkg/apis/"
+	definitions: pluginManifestPath: "src/plugin.api.json"
+}
+-- kinds/cue.mod/module.cue --
+module: "example.com/datasource/kinds"
+language: version: "v0.11.0"
+-- kinds/plugin.cue --
+package kinds
+
+// plugin is the root that the v3 CLI generates from: the plugin's properties, and its
+// settings as a kind. Written by migrate from plugin.json.
+plugin: {
+	id:      "example-datasource"
+	title:   "Example data source"
+	version: "1.0.0"
+	server:  true
+	apis: {
+		"example-datasource.datasource.grafana.app": {
+			versions: v0alpha1: {}
+			kinds: DataSource: versions: v0alpha1: {
+				// TODO(v3): describe the data source's settings (plugin.json jsonData) in spec.jsonData.
+				schema: spec: jsonData: {...}
+				secure: [{key: "*"}]
+				query: {}
+				health: {}
+				// The backend serves every method below resources, as plugin.json declares it.
+				// Declare the routes it serves in their place once they are known, here or as
+				// go-restful services named by goRestful on v0alpha1.
+				routes: {
+					"/proxy/summary": GET: {
+						operationId: "proxyGetSummary"
+						extensions: "x-grafana-proxy": {"reqRole": "Viewer", "url": "{{ .JsonData.url }}/summary"}
+						request: {}
+						response: {[string]: _}
+					}
+					"/proxy/summary/": GET: {
+						operationId: "proxyGetSummaryTrailingSlash"
+						extensions: "x-grafana-proxy": {"reqRole": "Viewer", "url": "{{ .JsonData.url }}/summary"}
+						request: {}
+						response: {[string]: _}
+					}
+					"/resources": "*": {
+						operationId: "resourcesGet"
+						request: {}
+						response: {[string]: _}
+					}
+					"/resources/{path:*}": "*": {
+						operationId: "resourcesGetPath"
+						request: {}
+						response: {[string]: _}
+					}
+				}
+			}
+		}
+	}
+}
 -- pkg/main.go --
 package main
 
@@ -6,10 +68,10 @@ import (
 	"context"
 	"os"
 
+	"example.com/datasource/pkg/apis/manifestdata"
 	"example.com/datasource/pkg/plugin"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -24,8 +86,7 @@ func main() {
 // configure registers the plugin's instances for its settings.
 func configure(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
 	opts := pluginv3.RunOpts{
-		// TODO(v3): Manifest: Declare the plugin's settings kind in CUE and generate plugin.api.json, then set Manifest to the generated `manifestdata.PluginManifest()`.
-		Manifest: manifest.PluginManifest{ID: "example-datasource", Server: true},
+		Manifest: manifestdata.PluginManifest(),
 	}
 	// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read what v0 called `JSONData` with `backend.SettingsJSONData`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
 	err := opts.ManageInstances(schema.GroupResource{Group: "example-datasource.datasource.grafana.app", Resource: "datasources"}, func(ctx context.Context, settings *pluginproto.ResourceObject) (pluginv3.Instance, error) {

@@ -454,9 +454,10 @@ the migration tool can make automatically.
   `manifest.versions`, `manifest.extraPermissions` and `manifest.roles`, so each kind stays declared
   once. Every app declares a `Settings` kind in the group named by its plugin ID, which
   app-sdk took from plugin.json; `plugin.cue` declares it with an open `spec`. Describe the
-  app's settings there. For a plugin.json with `"backend": true`, the Settings kind also declares
-  `/resources` and `/resources/{path:*}` with the method `"*"`, which answer every method, as
-  Grafana serves them for plugin.json apps (see
+  app's settings there. The Settings kind declares the proxy routes of plugin.json under
+  `/proxy/<path>`, with the `x-grafana-proxy` extension. For a plugin.json with `"backend": true`,
+  it also declares `/resources` and `/resources/{path:*}` with the method `"*"`, which answer every
+  method, as Grafana serves them for plugin.json apps (see
   [Routes for every method](../plugin-manifest.md#routes-for-every-method)).
 - Remove `config.kinds`, including `grouping`. Go packages follow
   `<goGenPath>/<shortGroup>/<version>`, with the full group in place of the short one when two

@@ -76,7 +76,7 @@ chunks. Grafana does not call `v3-data` yet.
   URLs templated over `jsonData`, and one path declared twice with different roles for read and write.
 - [ ] `manifestio.FromPluginJSON` converts a data source's `plugin.json`, including a data source that
   an app includes. It converts only app plugins today.
-- [ ] `migrate` writes the Settings or DataSource kind and `plugin.cue` from `plugin.json`.
+- [x] `migrate` writes the Settings or DataSource kind and `plugin.cue` from `plugin.json`.
 
 ### Reserved names in OpenAPI exports
 

@@ -77,7 +77,6 @@ func (r *fileRewriter) rewriteV0Manage() {
 			return true
 		}
 		plugin := r.ensureImport(v3Path + "/plugin")
-		manifest := r.ensureImport(v3Path + "/manifest")
 		schema := r.ensureImport(schemaPath)
 		name := r.freeName(fileScope.Parent(), token.NoPos, "configure")
 		r.declared[name] = true
@@ -105,8 +104,15 @@ func (r *fileRewriter) rewriteV0Manage() {
 		}
 		b.WriteString("func " + name + "(" + plugin + ".StandardConfig) (" + plugin + ".RunOpts, error) {\n")
 		b.WriteString("\topts := " + plugin + ".RunOpts{\n")
-		b.WriteString("\t\t" + todoMarker + "Manifest: " + noteV0Config + "\n")
-		b.WriteString("\t\tManifest: " + manifest + ".PluginManifest{ID: " + id + ", Server: true},\n\t}\n")
+		if r.groups != nil && r.groups.manifest != "" {
+			// generate writes it from the plugin.cue that declares the settings kind.
+			b.WriteString("\t\tManifest: " + r.ensureImport(r.groups.manifest) + ".PluginManifest(),\n\t}\n")
+		} else {
+			manifest := r.ensureImport(v3Path + "/manifest")
+			b.WriteString("\t\t" + todoMarker + "Manifest: " + noteV0Config + "\n")
+			b.WriteString("\t\tManifest: " + manifest + ".PluginManifest{ID: " + id + ", Server: true},\n\t}\n")
+			r.marked++
+		}
 		for _, note := range notes {
 			b.WriteString("\t" + note + "\n")
 			r.marked++
@@ -117,7 +123,6 @@ func (r *fileRewriter) rewriteV0Manage() {
 		r.edits = append(r.edits, edit{at, at, b.String()})
 		r.skip[call] = true
 		r.uses++
-		r.marked++
 		return false
 	})
 }

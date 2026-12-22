@@ -33,6 +33,9 @@ type groupPackages struct {
 	group map[string]string
 	// hooks are the admission hooks the CUE declares, by API group and kind.
 	hooks map[string]map[string]sdkmanifest.KindHooks
+	// manifest is the path of the generated manifestdata package, whose PluginManifest()
+	// declares the plugin and its API groups.
+	manifest string
 }
 
 // kindOf returns the API group and kind of a call to a generated kind function: app-sdk's
@@ -91,7 +94,7 @@ func loadGroupPackages(root string, p *project, module string) *groupPackages {
 		return nil
 	}
 	g := &groupPackages{moved: map[string]string{}, kinds: map[string]string{}, names: names, gen: strings.Trim(cfg.Codegen.GoGenPath, "/"),
-		group: map[string]string{}, hooks: map[string]map[string]sdkmanifest.KindHooks{}}
+		group: map[string]string{}, hooks: map[string]map[string]sdkmanifest.KindHooks{}, manifest: prefix + "/manifestdata"}
 	var fullGroup string
 	move := func(old, to, kind string) {
 		g.group[to] = fullGroup
