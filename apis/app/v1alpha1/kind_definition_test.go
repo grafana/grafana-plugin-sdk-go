@@ -41,3 +41,20 @@ func TestKindDefinitionResponse(t *testing.T) {
 	_, err = NewKindDefinition(m, "missing.ext.grafana.app", "Widget")
 	require.Error(t, err)
 }
+
+func TestKindDefinitionOmitsDefaultSchema(t *testing.T) {
+	const group = "example.ext.grafana.app"
+	m := manifest.PluginManifest{ID: "example-app", APIs: []manifest.GroupDefinition{{Group: group, Kinds: map[string]manifest.KindDefinition{"Widget": {
+		Plural: "Widgets", Resource: "widgets",
+		Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: manifest.DefaultSchema("Widget")}, "v2": {}},
+	}}}}}
+	obj, err := NewKindDefinition(m, group, "Widget")
+	require.NoError(t, err)
+	raw, err := json.Marshal(obj)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+		"apiVersion":"app.grafana.app/v1alpha1","kind":"KindDefinition",
+		"spec":{"plugin":"example-app","group":"example.ext.grafana.app","kind":"Widget",
+		"resource":"widgets","plural":"Widgets","versions":{"v1":{},"v2":{}}}
+	}`, string(raw))
+}

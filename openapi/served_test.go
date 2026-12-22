@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -252,4 +253,37 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 			require.Equal(t, "getThingV1", path.Get.OperationId)
 		})
 	}
+}
+
+func TestBuildWithoutSchemasInJSON(t *testing.T) {
+	var wire v1alpha1.PluginManifestGroupDefinition
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{
+		"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{}}},
+		"Gadget":{"plural":"Gadgets","resource":"gadgets","versions":{"v1":{"schemas":{"Gadget":{"type":"object","properties":{
+			"spec":{"type":"object","properties":{"title":{"type":"string"}}},
+			"status":{"type":"object","properties":{"ready":{"type":"boolean"}}}}}}}}}}}`), &wire))
+	manifest, err := wire.ToGroupDefinition()
+	require.NoError(t, err)
+	require.Nil(t, manifest.Kinds["Widget"].Versions["v1"].Schema)
+	doc := buildFocusedDocument(t, manifest)
+
+	widget := doc.Components.Schemas["example.grafana.app.v1.Widget"]
+	require.NotNil(t, widget)
+	require.ElementsMatch(t, []string{"apiVersion", "kind", "metadata", "spec"}, widget.Required)
+	require.ElementsMatch(t, []string{"apiVersion", "kind", "metadata", "spec"}, slices.Collect(maps.Keys(widget.Properties)))
+	require.Equal(t, []any{map[string]any{"group": "example.grafana.app", "version": "v1", "kind": "Widget"}}, widget.Extensions["x-kubernetes-group-version-kind"])
+	require.Contains(t, doc.Components.Schemas, "example.grafana.app.v1.WidgetList")
+
+	// The create example follows the default schema.
+	root := "/apis/example.grafana.app/v1/namespaces/{namespace}/"
+	create := doc.Paths.Paths[root+"widgets"].Post
+	require.NotNil(t, create)
+	for _, media := range create.RequestBody.Content {
+		example, ok := media.Example.(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "example.grafana.app/v1", example["apiVersion"])
+		require.Equal(t, map[string]any{}, example["spec"])
+	}
+	require.NotContains(t, doc.Paths.Paths, root+"widgets/{name}/status")
+	require.Contains(t, doc.Paths.Paths, root+"gadgets/{name}/status")
 }
