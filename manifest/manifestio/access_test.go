@@ -18,7 +18,7 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 	}, Access: manifest.PluginAccess{
 		Kinds:       []manifest.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get"}}},
 		Permissions: []manifest.Permission{{Action: "read", Scope: "all"}},
-	}, APIs: []manifest.GroupDefinition{{Group: "sample-app", Kinds: map[string]manifest.KindDefinition{"Widget": {Versions: map[string]manifest.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}, "Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app", Plural: "Settings"}}, Versions: []manifest.VersionDefinition{{Name: "v1"}}}}}
+	}, APIs: []manifest.GroupDefinition{{Group: "sample-app", Kinds: map[string]manifest.KindDefinition{"Widget": {Versions: map[string]manifest.VersionedKindDefinition{"v1": {}}, Resource: "widgets"}, "Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app"}}, Versions: []manifest.VersionDefinition{{Name: "v1"}}}}}
 	var out bytes.Buffer
 	require.NoError(t, Write(&out, m))
 	loaded, err := Read(bytes.NewReader(out.Bytes()))
@@ -85,8 +85,8 @@ func TestWritePluginManifestKindDefaults(t *testing.T) {
 		Group: "sample-app", PreferredVersion: "v1",
 		Versions: []manifest.VersionDefinition{{Name: "v0", Rewrite: "v1"}, {Name: "v1", Served: true}},
 		Kinds: map[string]manifest.KindDefinition{
-			"Settings": {Resource: "app", Plural: "Settings", Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}},
-			"Widget": {Resource: "widgets", Plural: "Widgets", FixedNames: []string{"current"}, Versions: map[string]manifest.VersionedKindDefinition{"v1": {}},
+			"Settings": {Resource: "app", Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}},
+			"Widget": {Resource: "widgets", FixedNames: []string{"current"}, Versions: map[string]manifest.VersionedKindDefinition{"v1": {}},
 				Capabilities: manifest.KindCapabilities{Storage: &manifest.Storage{ListKeys: new(false)}}},
 		},
 	}}}

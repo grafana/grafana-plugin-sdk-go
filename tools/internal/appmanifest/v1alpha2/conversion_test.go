@@ -145,6 +145,30 @@ func TestFolderScopedConversion(t *testing.T) {
 	}
 }
 
+func TestLegacyResourceName(t *testing.T) {
+	for _, tc := range []struct {
+		resource *string
+		want     string
+	}{
+		{nil, "people"},
+		{new("contacts"), "contacts"},
+	} {
+		legacy := AppManifestSpec{Versions: []AppManifestManifestVersion{{
+			Name: "v1", Kinds: []AppManifestManifestVersionKind{{
+				Kind: "Person", Plural: new("People"), Resource: tc.resource,
+			}},
+		}}}
+		data, err := legacy.ToManifestData()
+		require.NoError(t, err)
+		require.Equal(t, tc.want, data.Kinds["Person"].Resource)
+		exported, err := SpecFromManifestData(data)
+		require.NoError(t, err)
+		kind := exported.Versions[0].Kinds[0]
+		require.Equal(t, new(tc.want), kind.Resource)
+		require.Equal(t, new(tc.want), kind.Plural)
+	}
+}
+
 func TestAppManifestSpec_ToManifestData(t *testing.T) {
 	t.Run("successful conversion", func(t *testing.T) {
 		// Legacy version arrays become separate shared and version-specific maps.
@@ -163,7 +187,7 @@ func TestAppManifestSpec_ToManifestData(t *testing.T) {
 			AppName:          "issue-tracker-project",
 			Group:            "issuetrackerproject.ext.grafana.com",
 			PreferredVersion: "v1",
-			Kinds:            map[string]sdkmanifest.KindDefinition{"Issue": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Schema: schema}}, Plural: "Issues", Resource: "issues"}},
+			Kinds:            map[string]sdkmanifest.KindDefinition{"Issue": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {Schema: schema}}, Resource: "issues"}},
 			Versions:         []sdkmanifest.VersionDefinition{{Name: "v1", Served: true}},
 		}
 		v1md, err := v1alpha2.ToManifestData()
@@ -400,7 +424,7 @@ func TestEmbedConversion(t *testing.T) {
 				Path:         "spec.category",
 				Type:         "string",
 				Capabilities: []string{"filter"},
-			}}}}, Plural: "Foos", Resource: "foos"}},
+			}}}}, Resource: "foos"}},
 				AppName: "foo",
 				Versions: []sdkmanifest.VersionDefinition{{
 					Name:   "v1",
@@ -457,7 +481,7 @@ func TestEmbedConversion_SharedReembedVersion(t *testing.T) {
 		{Name: "title", Path: "spec.title"},
 	}}}, "v2": {Embed: &sdkmanifest.Embed{Fields: []sdkmanifest.EmbedField{
 		{Name: "title", Path: "spec.details.title"},
-	}}}}, Resource: "foos", Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 3}}}, "Child": {Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 7}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "children", Resource: "children"}},
+	}}}}, Resource: "foos", Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 3}}}, "Child": {Capabilities: sdkmanifest.KindCapabilities{Embed: &sdkmanifest.ResourceEmbed{ReembedVersion: 7}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Resource: "children"}},
 		AppName: "testapp",
 		Group:   "testapp.grafana.app",
 		Versions: []sdkmanifest.VersionDefinition{
@@ -674,7 +698,7 @@ func TestQueryEndpointConversion(t *testing.T) {
 }
 
 func TestLegacyConversionDefault(t *testing.T) {
-	data := ManifestData{Group: "example.test", Kinds: map[string]sdkmanifest.KindDefinition{"Thing": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Plural: "Things", Resource: "things", Hooks: sdkmanifest.KindHooks{Conversions: []sdkmanifest.ObjectConversion{{Engine: "plugin"}}}}}}
+	data := ManifestData{Group: "example.test", Kinds: map[string]sdkmanifest.KindDefinition{"Thing": {Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Resource: "things", Hooks: sdkmanifest.KindHooks{Conversions: []sdkmanifest.ObjectConversion{{Engine: "plugin"}}}}}}
 	for _, v := range []string{"v1", "v2"} {
 		data.Versions = append(data.Versions, sdkmanifest.VersionDefinition{Name: v, Served: true})
 	}

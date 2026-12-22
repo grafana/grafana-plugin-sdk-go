@@ -38,7 +38,6 @@ var appManifestData = sdkmanifest.GroupDefinition{
 	Kinds: map[string]sdkmanifest.KindDefinition{
 		"CustomKind": {
 			Resource: "customkinds",
-			Plural:   "CustomKinds",
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v0": {

@@ -16,7 +16,6 @@
         "preferredVersion": "v2alpha1",
         "kinds": {
           "Example": {
-            "plural": "Examples",
             "resource": "examples",
             "versions": {
               "v2alpha1": {

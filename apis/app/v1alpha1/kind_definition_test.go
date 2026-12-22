@@ -18,7 +18,7 @@ func TestKindDefinitionResponse(t *testing.T) {
 	m := manifest.PluginManifest{ID: "example-app", APIs: []manifest.GroupDefinition{
 		{Group: "other.ext.grafana.app", Kinds: map[string]manifest.KindDefinition{"Widget": {Resource: "other"}}},
 		{Group: group, Kinds: map[string]manifest.KindDefinition{"Widget": {
-			Plural: "Widgets", Resource: "widgets",
+			Resource: "widgets",
 			Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: schema}},
 		}}},
 	}}
@@ -29,7 +29,7 @@ func TestKindDefinitionResponse(t *testing.T) {
 	require.JSONEq(t, `{
 		"apiVersion":"app.grafana.app/v1alpha1","kind":"KindDefinition",
 		"spec":{"plugin":"example-app","group":"example.ext.grafana.app","kind":"Widget",
-		"resource":"widgets","plural":"Widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}
+		"resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}
 	}`, string(raw))
 	var decoded KindDefinition
 	require.NoError(t, json.Unmarshal(raw, &decoded, json.RejectUnknownMembers(true)))
@@ -45,7 +45,7 @@ func TestKindDefinitionResponse(t *testing.T) {
 func TestKindDefinitionOmitsDefaultSchema(t *testing.T) {
 	const group = "example.ext.grafana.app"
 	m := manifest.PluginManifest{ID: "example-app", APIs: []manifest.GroupDefinition{{Group: group, Kinds: map[string]manifest.KindDefinition{"Widget": {
-		Plural: "Widgets", Resource: "widgets",
+		Resource: "widgets",
 		Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: manifest.DefaultSchema("Widget")}, "v2": {}},
 	}}}}}
 	obj, err := NewKindDefinition(m, group, "Widget")
@@ -55,6 +55,6 @@ func TestKindDefinitionOmitsDefaultSchema(t *testing.T) {
 	require.JSONEq(t, `{
 		"apiVersion":"app.grafana.app/v1alpha1","kind":"KindDefinition",
 		"spec":{"plugin":"example-app","group":"example.ext.grafana.app","kind":"Widget",
-		"resource":"widgets","plural":"Widgets","versions":{"v1":{},"v2":{}}}
+		"resource":"widgets","versions":{"v1":{},"v2":{}}}
 	}`, string(raw))
 }

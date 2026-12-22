@@ -256,11 +256,10 @@ func TestDataSourceKindConstraints(t *testing.T) {
 		name, kind, fields, wantError string
 	}{
 		{name: "defaults", kind: "DataSource"},
-		{name: "explicit", kind: "DataSource", fields: `pluralName: "DataSources", resource: "datasources"`},
-		{name: "wrong plural", kind: "DataSource", fields: `pluralName: "Sources", resource: "datasources"`, wantError: `DataSource pluralName must be "DataSources"`},
+		{name: "explicit", kind: "DataSource", fields: `resource: "datasources"`},
 		{name: "wrong resource", kind: "DataSource", fields: `resource: "sources"`, wantError: `DataSource resource must be "datasources"`},
 		{name: "cluster scoped", kind: "DataSource", fields: `clusterScoped: {}`, wantError: "DataSource must be namespaced"},
-		{name: "other kind unaffected", kind: "Widget", fields: `pluralName: "Sources", resource: "sources", clusterScoped: {}`},
+		{name: "other kind unaffected", kind: "Widget", fields: `resource: "sources", clusterScoped: {}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			versionFields := ""
@@ -288,7 +287,6 @@ func TestDataSourceKindConstraints(t *testing.T) {
 			require.NoError(t, err)
 			if tc.kind == "DataSource" {
 				kind := manifest.APIs[0].Kinds[tc.kind]
-				require.Equal(t, "DataSources", kind.Plural)
 				require.Equal(t, "datasources", kind.Resource)
 				require.Nil(t, kind.ClusterScoped)
 			}

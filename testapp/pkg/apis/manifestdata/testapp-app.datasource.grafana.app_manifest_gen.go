@@ -33,7 +33,6 @@ var appManifestDataTestappAppDatasourceGrafanaApp = sdkmanifest.GroupDefinition{
 	Kinds: map[string]sdkmanifest.KindDefinition{
 		"DataSource": {
 			Resource: "datasources",
-			Plural:   "DataSources",
 
 			Versions: map[string]sdkmanifest.VersionedKindDefinition{
 				"v0alpha1": {

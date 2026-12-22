@@ -10,11 +10,8 @@ import (
 
 // KindDefinition describes a single kind across all versions of a group.
 type KindDefinition struct {
-	// Resource is the all-lowercase plural used as the resource in the k8s GroupVersionResource URL (e.g. "issues").
+	// Resource is the lowercase path segment for this kind (e.g. "issues").
 	Resource string
-
-	// Plural is the capitalized, human readable plural version of `kind` (e.g. "Issues"). Plural is required.
-	Plural string
 
 	// ClusterScoped configures a cluster-wide kind. Nil means namespaced.
 	ClusterScoped *ClusterScopedKind
@@ -26,7 +23,7 @@ type KindDefinition struct {
 	FolderScoped *bool
 
 	// FixedNames are names of objects of this kind that are never stored: the app
-	// answers requests for them itself. A route at exactly <plural>/<name> is
+	// answers requests for them itself. A route at exactly <resource>/<name> is
 	// allowed for each, which would otherwise be rejected for shadowing the
 	// kind's own resource.
 	FixedNames []string

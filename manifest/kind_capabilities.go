@@ -106,6 +106,6 @@ type UI struct {
 	// Label is the English name of the kind as it reads inside a sentence, such as "widget".
 	// Without it, user interfaces use Kind in lower case.
 	Label string
-	// LabelPlural is the plural of Label, such as "widgets". Without it, user interfaces use Plural.
+	// LabelPlural is the plural of Label, such as "widgets".
 	LabelPlural string
 }

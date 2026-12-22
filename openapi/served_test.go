@@ -90,7 +90,7 @@ func TestBuildRejectsUnresolvedReferences(t *testing.T) {
 func smallServedManifest(t *testing.T) sdkmanifest.GroupDefinition {
 	t.Helper()
 	var spec v1alpha1.PluginManifestGroupDefinition
-	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}}}`), &spec))
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{"Widget":{"resource":"widgets","versions":{"v1":{"schemas":{"Widget":{"type":"object","properties":{"spec":{"type":"object"}}}}}}}}}`), &spec))
 	manifest, err := spec.ToGroupDefinition()
 	require.NoError(t, err)
 	return manifest
@@ -258,8 +258,8 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 func TestBuildWithoutSchemasInJSON(t *testing.T) {
 	var wire v1alpha1.PluginManifestGroupDefinition
 	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{
-		"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{}}},
-		"Gadget":{"plural":"Gadgets","resource":"gadgets","versions":{"v1":{"schemas":{"Gadget":{"type":"object","properties":{
+		"Widget":{"resource":"widgets","versions":{"v1":{}}},
+		"Gadget":{"resource":"gadgets","versions":{"v1":{"schemas":{"Gadget":{"type":"object","properties":{
 			"spec":{"type":"object","properties":{"title":{"type":"string"}}},
 			"status":{"type":"object","properties":{"ready":{"type":"boolean"}}}}}}}}}}}`), &wire))
 	manifest, err := wire.ToGroupDefinition()

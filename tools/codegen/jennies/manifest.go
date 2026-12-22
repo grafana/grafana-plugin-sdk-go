@@ -249,7 +249,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, err
 	}
 	def := sdkmanifest.KindDefinition{
-		Plural: vk.PluralName, Resource: kindResource(vk), ClusterScoped: vk.ClusterScoped,
+		Resource: vk.Resource, ClusterScoped: vk.ClusterScoped,
 	}
 	mver := sdkmanifest.VersionedKindDefinition{SecureValues: vk.SecureValues}
 	if vk.Query != nil {

@@ -15,7 +15,6 @@ integrationV1: {
 	// CRUD++ for managed kinds
 	kinds: [{
 		kind:   "Foo"
-		plural: "foos"
 		schema: {
 			#LinkedListNode: {
 				value: string
@@ -44,7 +43,6 @@ integrationV1: {
 	}, {
 		// Selectable fields through a discriminated union (named definitions).
 		kind:   "Notification"
-		plural: "notifications"
 		schema: {
 			#RoutingType: "Direct" | "Tree"
 			#DirectRoute: {

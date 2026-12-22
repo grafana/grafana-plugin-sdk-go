@@ -19,7 +19,7 @@ const chainManifest = `{
  "spec":{"id":"example-datasource","server":true,"apis":[{
    "group":"example.ext.grafana.app","preferredVersion":"v2",
    "versions":[{"name":"v0","served":true},{"name":"v1","served":true},{"name":"v2","served":true}],
-   "kinds":{"Thing":{"resource":"things","plural":"Things","versions":{
+   "kinds":{"Thing":{"resource":"things","versions":{
      "v0":{"schemas":{"Thing":{"type":"object","properties":{"spec":{"type":"object"}}}}},
      "v1":{"schemas":{"Thing":{"type":"object","properties":{"spec":{"type":"object"}}}}},
      "v2":{"schemas":{"Thing":{"type":"object","properties":{"spec":{"type":"object"}}}}}

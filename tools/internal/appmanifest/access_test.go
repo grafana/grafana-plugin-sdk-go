@@ -20,7 +20,7 @@ func TestAccessAcrossLegacyGroups(t *testing.T) {
 		Permissions: []manifest.Permission{{Action: "plugins.app:access", Scope: "plugins:id:sample"}},
 	}, APIs: []manifest.GroupDefinition{settingsAPI("sample-app")}}
 	for _, group := range []string{"one.ext.grafana.app", "two.ext.grafana.app"} {
-		m.APIs = append(m.APIs, manifest.GroupDefinition{Kinds: map[string]manifest.KindDefinition{"Widget": {Versions: map[string]manifest.VersionedKindDefinition{"v1": {}}, Plural: "Widgets", Resource: "widgets"}}, Group: group, Versions: []manifest.VersionDefinition{{Name: "v1"}}})
+		m.APIs = append(m.APIs, manifest.GroupDefinition{Kinds: map[string]manifest.KindDefinition{"Widget": {Versions: map[string]manifest.VersionedKindDefinition{"v1": {}}, Resource: "widgets"}}, Group: group, Versions: []manifest.VersionDefinition{{Name: "v1"}}})
 	}
 	docs, err := ExportAppManifests(m)
 	require.NoError(t, err)

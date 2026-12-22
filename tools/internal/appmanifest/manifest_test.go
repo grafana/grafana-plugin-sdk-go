@@ -93,10 +93,10 @@ func TestMixedRoutesSurviveAppManifestRoundTrip(t *testing.T) {
 		"/hello": {Get: &spec3.Operation{OperationId: "hello"}},
 	}
 	group.Kinds = map[string]sdkmanifest.KindDefinition{
-		"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]sdkmanifest.VersionedKindDefinition{
+		"Widget": {Resource: "widgets", Versions: map[string]sdkmanifest.VersionedKindDefinition{
 			"v1": {Routes: map[string]spec3.PathProps{"/describe": {Get: &spec3.Operation{OperationId: "describeWidget"}}}},
 		}},
-		"Global": {Resource: "globals", Plural: "Globals", ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Versions: map[string]sdkmanifest.VersionedKindDefinition{
+		"Global": {Resource: "globals", ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Versions: map[string]sdkmanifest.VersionedKindDefinition{
 			"v1": {Routes: map[string]spec3.PathProps{"/inspect": {Post: &spec3.Operation{OperationId: "inspectGlobal"}}}},
 		}},
 	}

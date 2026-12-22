@@ -175,11 +175,7 @@ func parseVersion(group sdkmanifest.GroupDefinition, version sdkmanifest.Version
 	}
 	kinds := map[string]string{}
 	for _, name := range group.KindNamesForVersion(version.Name) {
-		kind := group.Kinds[name]
-		resource := kind.Resource
-		if resource == "" {
-			resource = strings.ToLower(kind.Plural)
-		}
+		resource := group.Kinds[name].Resource
 		if resource != "" {
 			if other, exists := kinds[resource]; exists {
 				return nil, []Problem{{Version: version.Name, Reason: fmt.Sprintf("duplicate resource %q for kinds %s and %s", resource, other, name)}}

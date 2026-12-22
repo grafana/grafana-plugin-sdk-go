@@ -40,9 +40,9 @@ func TestWriteOmitsDefaultSchemas(t *testing.T) {
 		}),
 		"Declared": declared,
 	}
-	kinds := map[string]manifest.KindDefinition{"Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app", Plural: "Settings"}}
+	kinds := map[string]manifest.KindDefinition{"Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app"}}
 	for name, s := range versions {
-		kinds[name] = manifest.KindDefinition{Resource: strings.ToLower(name) + "s", Plural: name + "s", Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: s}}}
+		kinds[name] = manifest.KindDefinition{Resource: strings.ToLower(name) + "s", Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: s}}}
 	}
 	m := manifest.PluginManifest{ID: "sample-app", APIs: []manifest.GroupDefinition{{Group: "sample-app", Kinds: kinds, Versions: []manifest.VersionDefinition{{Name: "v1"}}}}}
 
@@ -86,8 +86,8 @@ func TestWriteRejectsKindSchemaWithoutSpec(t *testing.T) {
 	s, err := manifest.RawSchemaFromMap(map[string]any{"Widget": map[string]any{"type": "object"}}, "Widget")
 	require.NoError(t, err)
 	m := manifest.PluginManifest{ID: "sample-app", APIs: []manifest.GroupDefinition{{Group: "sample-app", Versions: []manifest.VersionDefinition{{Name: "v1"}}, Kinds: map[string]manifest.KindDefinition{
-		"Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app", Plural: "Settings"},
-		"Widget":   {Resource: "widgets", Plural: "Widgets", Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: s}}},
+		"Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app"},
+		"Widget":   {Resource: "widgets", Versions: map[string]manifest.VersionedKindDefinition{"v1": {Schema: s}}},
 	}}}}
 	var out bytes.Buffer
 	require.ErrorContains(t, Write(&out, m), `kind "Widget" version "v1": schema "Widget" must have a spec property`)

@@ -683,7 +683,12 @@ kind and the version fails validation. Key `GroupDefinition.Kinds` by kind
 name and `KindDefinition.Versions` by version. For example, the schema at
 `plugin.apis.<group>.kinds.Widget.versions.v1` in CUE becomes
 `group.Kinds["Widget"].Versions["v1"].Schema` in Go.
-Put plural, resource, scope, user readability, admission, fixed names, naming strategy
+Keep the old `resource` value. If omitted, migrate a custom `pluralName` to a
+lowercase `resource`, such as `People` to `people`. Use `capabilities.ui.labelPlural`
+for a plural display name. Legacy AppManifest export writes the resource name
+to both `resource` and `plural`.
+
+Put resource, scope, user readability, admission, fixed names, naming strategy
 and conversions in `manifest.KindDefinition`. Use `group.KindNamesForVersion("v1")` to list
 kind names in order. For each name, read `kind := group.Kinds[name]` and
 `kind.Versions["v1"]`. Move storage, search

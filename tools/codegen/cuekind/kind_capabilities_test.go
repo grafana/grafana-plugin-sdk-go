@@ -108,7 +108,7 @@ func TestKindDefinitionResponseSchema(t *testing.T) {
 	response := root.LookupPath(cue.ParsePath("#KindDefinitionResponse"))
 	require.NoError(t, response.Err())
 	inline := root.LookupPath(cue.ParsePath("#KindDefinition"))
-	const fields = `plural:"Widgets",resource:"widgets",versions:v1:schemas:Widget:type:"object"`
+	const fields = `resource:"widgets",versions:v1:schemas:Widget:type:"object"`
 	const identity = `plugin:"example-app",group:"example.ext.grafana.app",kind:"Widget",`
 	value := ctx.CompileString(`{apiVersion:"app.grafana.app/v1alpha1",kind:"KindDefinition",spec:{` + identity + fields + `}}`)
 	require.NoError(t, response.Unify(value).Validate(cue.Concrete(true)))

@@ -7,7 +7,7 @@ import (
 // settingsAPI returns the group named by the plugin ID, with the minimal Settings kind an app
 // plugin declares. It survives an export and import unchanged.
 func settingsAPI(id string) manifest.GroupDefinition {
-	return manifest.GroupDefinition{Group: id, Kinds: map[string]manifest.KindDefinition{manifest.SettingsKind: {Versions: map[string]manifest.VersionedKindDefinition{"v0alpha1": {Health: &manifest.Health{Endpoint: new(true)}}}, Plural: "Settings", Resource: "app"}}, PreferredVersion: "v0alpha1", Versions: []manifest.VersionDefinition{{
+	return manifest.GroupDefinition{Group: id, Kinds: map[string]manifest.KindDefinition{manifest.SettingsKind: {Versions: map[string]manifest.VersionedKindDefinition{"v0alpha1": {Health: &manifest.Health{Endpoint: new(true)}}}, Resource: "app"}}, PreferredVersion: "v0alpha1", Versions: []manifest.VersionDefinition{{
 		Name: "v0alpha1", Served: true,
 	}}}
 }

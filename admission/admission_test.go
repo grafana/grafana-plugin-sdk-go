@@ -14,7 +14,7 @@ import (
 )
 
 func group(h manifest.KindHooks) manifest.GroupDefinition {
-	g := manifest.GroupDefinition{Group: "example.test", Kinds: map[string]manifest.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets", Versions: map[string]manifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Hooks: h}}}
+	g := manifest.GroupDefinition{Group: "example.test", Kinds: map[string]manifest.KindDefinition{"Widget": {Resource: "widgets", Versions: map[string]manifest.VersionedKindDefinition{"v1": {}, "v2": {}}, Hooks: h}}}
 	for _, version := range []string{"v1", "v2"} {
 		g.Versions = append(g.Versions, manifest.VersionDefinition{Name: version, Served: true})
 	}

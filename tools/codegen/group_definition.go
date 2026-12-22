@@ -85,11 +85,7 @@ type VersionedKind struct {
 	// Resource is the lowercase API resource name where the kinds are served.
 	Resource string `json:"resource"`
 	// MachineName is the machine version of the Kind, which follows the regex: /^[a-z]+[a-z0-9]*$/
-	MachineName string `json:"machineName"`
-	// PluralMachineName is the plural of the MachineName
-	PluralMachineName string `json:"pluralMachineName"`
-	// PluralName is the plural of the Kind
-	PluralName    string                         `json:"pluralName"`
+	MachineName   string                         `json:"machineName"`
 	ClusterScoped *sdkmanifest.ClusterScopedKind `json:"clusterScoped,omitempty"`
 	FolderScoped  bool                           `json:"folderScoped"`
 

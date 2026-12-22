@@ -17,7 +17,7 @@ import (
 func get() spec3.PathProps { return spec3.PathProps{Get: &spec3.Operation{}} }
 
 func testDefinitions(fixed ...string) map[string]sdkmanifest.KindDefinition {
-	return map[string]sdkmanifest.KindDefinition{"Thing": {Plural: "Things", Resource: "things", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}, "Node": {ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Plural: "Nodes", Resource: "nodes", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}}
+	return map[string]sdkmanifest.KindDefinition{"Thing": {Resource: "things", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}, "Node": {ClusterScoped: &sdkmanifest.ClusterScopedKind{}, Resource: "nodes", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}, FixedNames: fixed}}
 }
 
 func testVersion(paths map[string]spec3.PathProps) sdkmanifest.VersionDefinition {
@@ -617,7 +617,7 @@ func TestParseFixedNames(t *testing.T) {
 	})
 }
 
-func TestParseUsesKindResourceNotPlural(t *testing.T) {
+func TestParseUsesExplicitKindResource(t *testing.T) {
 	version := sdkmanifest.VersionDefinition{
 		Name: "v1",
 		OpenAPI: sdkmanifest.VersionOpenAPI{Paths: map[string]spec3.PathProps{
@@ -625,7 +625,7 @@ func TestParseUsesKindResourceNotPlural(t *testing.T) {
 			"/namespaces/{namespace}/widgets/{name}/reload":    get(),
 		}},
 	}
-	routes, _ := parseTestVersion(version, map[string]sdkmanifest.KindDefinition{"Widget": {Plural: "Widgets", Resource: "widgets-v2", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}}}, Options{})
+	routes, _ := parseTestVersion(version, map[string]sdkmanifest.KindDefinition{"Widget": {Resource: "widgets-v2", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v1": {}}}}, Options{})
 	got := byDeclared(routes)
 	kindRoute := got["/namespaces/{namespace}/widgets-v2/{name}/reload"]
 	require.NotNil(t, kindRoute.Kind)
@@ -633,7 +633,7 @@ func TestParseUsesKindResourceNotPlural(t *testing.T) {
 	require.Equal(t, "reload", kindRoute.Subresource)
 	other, ok := got["/namespaces/{namespace}/widgets/{name}/reload"]
 	if ok {
-		require.Nil(t, other.Kind, "the lowercased Plural is not the served resource")
+		require.Nil(t, other.Kind, "only the declared resource identifies the kind")
 	}
 }
 

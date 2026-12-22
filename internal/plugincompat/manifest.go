@@ -105,5 +105,5 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkmanifest.PluginManife
 }
 
 func settingsDefinitions() map[string]sdkmanifest.KindDefinition {
-	return map[string]sdkmanifest.KindDefinition{"Settings": {Capabilities: sdkmanifest.KindCapabilities{Search: &sdkmanifest.Search{Endpoint: new(false), Trash: new(false)}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": {}}, Plural: "Settings", Resource: "app", FolderScoped: new(false), FixedNames: []string{"instance"}}}
+	return map[string]sdkmanifest.KindDefinition{"Settings": {Capabilities: sdkmanifest.KindCapabilities{Search: &sdkmanifest.Search{Endpoint: new(false), Trash: new(false)}}, Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": {}}, Resource: "app", FolderScoped: new(false), FixedNames: []string{"instance"}}}
 }

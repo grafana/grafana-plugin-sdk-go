@@ -4,8 +4,7 @@ import "strings"
 
 // Shared properties, hooks and version-specific definitions of a kind.
 #KindDefinition: {
-	resource:     string
-	plural:       string
+	resource: string
 	// Omission makes this kind namespaced.
 	clusterScoped?: #ClusterScopedKind
 	// folderScoped controls whether resources of this kind are scoped to folders.
@@ -16,7 +15,7 @@ import "strings"
 	capabilities?: #KindCapabilities
 	hooks?: #KindHooks
 	// fixedNames are names of objects of this kind that are never stored: the app
-	// answers requests for them itself. A route at exactly <plural>/<name> is
+	// answers requests for them itself. A route at exactly <resource>/<name> is
 	// allowed for each.
 	fixedNames?: [...string]
 	// namingStrategy declares what the name of an object of this kind means, and that
@@ -150,7 +149,7 @@ import "strings"
 	// label is the English name of the kind as it reads inside a sentence, such as "widget".
 	// Without it, user interfaces use kind.
 	label?: string
-	// labelPlural is the plural of label, such as "widgets". Without it, user interfaces use plural.
+	// labelPlural is the plural of label, such as "widgets".
 	labelPlural?: string
 }
 #ResourceEmbed: {

@@ -70,7 +70,6 @@ testManifestV4: {
 
 testKind: {
 	kind:   "TestKind"
-	plural: "testkinds"
 
 
 	versions: {

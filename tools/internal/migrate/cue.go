@@ -404,7 +404,6 @@ func settingsCUE(id string, backend bool) string {
  versions: v0alpha1: {}
  kinds: Settings: {
 	// Settings are the app's settings in Grafana, one object named instance per namespace.
-	pluralName:   "Settings"
 	resource:     "app"
 	folderScoped: false
 	fixedNames: ["instance"]
@@ -543,16 +542,16 @@ for v, version in manifest.versions {
 					clusterScoped: k.clusterScoped
 					if k.userReadable != _|_ {clusterScoped: userReadable: k.userReadable}
 				}
-				let shared = "^(resource|pluralName|folderScoped|fixedNames|namingStrategy)$"
+				let shared = "^(folderScoped|fixedNames|namingStrategy)$"
 				for key, value in k if key =~ shared {(key): value}
+				let resourceName = ([if k.resource != _|_ {k.resource}, if k.pluralName != _|_ {strings.ToLower(k.pluralName)}, strings.ToLower(k.kind) + "s"])[0]
+				resource: resourceName
 				if k.search != _|_ {capabilities: search: k.search}
 				if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
 				if k.extensions != _|_ {capabilities: k.extensions}
 `)
 	if hasEmbed {
-		b.WriteString(`				let plural = ([if k.pluralName != _|_ {k.pluralName}, k.kind + "s"])[0]
-				let resourceName = ([if k.resource != _|_ {k.resource}, strings.ToLower(plural)])[0]
-				if manifest.embed[resourceName] != _|_ {capabilities: embed: manifest.embed[resourceName]}
+		b.WriteString(`				if manifest.embed[resourceName] != _|_ {capabilities: embed: manifest.embed[resourceName]}
 `)
 	}
 	b.WriteString(`				// The app-sdk validator and mutator stay plugin callbacks, called on each write.
@@ -570,7 +569,7 @@ for v, version in manifest.versions {
 				// converted object, each item of a list included. TODO(v3): declare a Risor or noop rule
 				// for each direction in hooks: conversions. generate names each direction without one.
 				versions: (v): {
-					for key, value in k if key !~ shared && key !~ "^(kind|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
+					for key, value in k if key !~ shared && key !~ "^(kind|resource|pluralName|pluralMachineName|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
 						(key): value
 					}
 				}
