@@ -4,6 +4,7 @@ import (
 	"go/format"
 	"testing"
 
+	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -104,4 +105,12 @@ func TestOpenMapResponseType(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(generated), "type LookupResponse map[string]any")
 	require.NotContains(t, string(generated), "struct{}")
+}
+
+func TestUndeclaredSpecType(t *testing.T) {
+	value := cuecontext.New().CompileString(`{spec: _}`).LookupPath(cue.ParsePath("spec"))
+	generated, err := GoTypesFromCUE(value, CUEGoConfig{PackageName: "example", Name: "Spec", NamePrefix: "Gadget"}, 0, nil)
+	require.NoError(t, err)
+	require.Contains(t, string(generated), "type GadgetSpec map[string]any")
+	require.Contains(t, string(generated), "func NewGadgetSpec() *GadgetSpec")
 }

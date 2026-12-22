@@ -3,7 +3,9 @@ package openapi
 import (
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -208,16 +210,21 @@ func TestBuildSchemaless(t *testing.T) {
 	manifest := smallServedManifest(t)
 	manifest.Kinds["Widget"].Versions[manifest.Versions[0].Name] = sdkmanifest.VersionedKindDefinition{}
 	doc := buildFocusedDocument(t, manifest)
-	const name = "k8s.io/apimachinery/pkg/apis/meta/v1/unstructured.Unstructured"
-	const ref = "#/components/schemas/k8s.io~1apimachinery~1pkg~1apis~1meta~1v1~1unstructured.Unstructured"
+	const name = "example.grafana.app.v1.Widget"
 	root := "/apis/example.grafana.app/v1/namespaces/{namespace}/widgets"
-	for _, suffix := range []string{"", "List"} {
-		require.Contains(t, doc.Components.Schemas, name+suffix, "schema keys must not be JSON-pointer escaped")
-	}
-	require.Equal(t, ref+"List", doc.Paths.Paths[root].Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
-	require.Equal(t, ref, doc.Paths.Paths[root+"/{name}"].Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
+	require.Equal(t, "#/components/schemas/"+name+"List", doc.Paths.Paths[root].Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
+	require.Equal(t, "#/components/schemas/"+name, doc.Paths.Paths[root+"/{name}"].Get.Responses.StatusCodeResponses[200].Content["application/json"].Schema.Ref.String())
 	require.NotContains(t, doc.Paths.Paths, root+"/{name}/status")
-	require.NotContains(t, doc.Components.Schemas, "example.grafana.app.v1.Widget")
+	widget := doc.Components.Schemas[name]
+	require.NotNil(t, widget)
+	require.Contains(t, widget.Properties, "metadata")
+	require.Contains(t, widget.Required, "spec")
+	spec := widget.Properties["spec"]
+	require.Equal(t, []string{"object"}, []string(spec.Type))
+	require.True(t, spec.AdditionalProperties.Allows)
+	for schema := range doc.Components.Schemas {
+		require.NotContains(t, schema, "unstructured.Unstructured")
+	}
 }
 
 func TestBuildPreservesKindVersionSuffix(t *testing.T) {
@@ -228,7 +235,7 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 			kind := def.Versions[manifest.Versions[0].Name]
 			manifest.Versions[0].Name = "v2alpha1"
 			manifest.PreferredVersion = "v2alpha1"
-			schemas := kind.Schema.AsOpenAPI3SchemasMap()
+			schemas := maps.Clone(kind.SchemaOrDefault("Widget").AsOpenAPI3SchemasMap())
 			schemas["ThingV1"] = schemas["Widget"]
 			delete(schemas, "Widget")
 			var err error
@@ -246,4 +253,37 @@ func TestBuildPreservesKindVersionSuffix(t *testing.T) {
 			require.Equal(t, "getThingV1", path.Get.OperationId)
 		})
 	}
+}
+
+func TestBuildWithoutSchemasInJSON(t *testing.T) {
+	var wire v1alpha1.PluginManifestGroupDefinition
+	require.NoError(t, json.Unmarshal([]byte(`{"group":"example.grafana.app","versions":[{"name":"v1","served":true}],"preferredVersion":"v1","kinds":{
+		"Widget":{"plural":"Widgets","resource":"widgets","versions":{"v1":{}}},
+		"Gadget":{"plural":"Gadgets","resource":"gadgets","versions":{"v1":{"schemas":{"Gadget":{"type":"object","properties":{
+			"spec":{"type":"object","properties":{"title":{"type":"string"}}},
+			"status":{"type":"object","properties":{"ready":{"type":"boolean"}}}}}}}}}}}`), &wire))
+	manifest, err := wire.ToGroupDefinition()
+	require.NoError(t, err)
+	require.Nil(t, manifest.Kinds["Widget"].Versions["v1"].Schema)
+	doc := buildFocusedDocument(t, manifest)
+
+	widget := doc.Components.Schemas["example.grafana.app.v1.Widget"]
+	require.NotNil(t, widget)
+	require.ElementsMatch(t, []string{"apiVersion", "kind", "metadata", "spec"}, widget.Required)
+	require.ElementsMatch(t, []string{"apiVersion", "kind", "metadata", "spec"}, slices.Collect(maps.Keys(widget.Properties)))
+	require.Equal(t, []any{map[string]any{"group": "example.grafana.app", "version": "v1", "kind": "Widget"}}, widget.Extensions["x-kubernetes-group-version-kind"])
+	require.Contains(t, doc.Components.Schemas, "example.grafana.app.v1.WidgetList")
+
+	// The create example follows the default schema.
+	root := "/apis/example.grafana.app/v1/namespaces/{namespace}/"
+	create := doc.Paths.Paths[root+"widgets"].Post
+	require.NotNil(t, create)
+	for _, media := range create.RequestBody.Content {
+		example, ok := media.Example.(map[string]any)
+		require.True(t, ok)
+		require.Equal(t, "example.grafana.app/v1", example["apiVersion"])
+		require.Equal(t, map[string]any{}, example["spec"])
+	}
+	require.NotContains(t, doc.Paths.Paths, root+"widgets/{name}/status")
+	require.Contains(t, doc.Paths.Paths, root+"gadgets/{name}/status")
 }

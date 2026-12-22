@@ -547,6 +547,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/manifest
 	AdmissionOperationDelete
 	AdmissionOperationUpdate
 	ClusterScopedKind
+	DefaultSchema	func(kind string) *github.com/grafana/grafana-plugin-sdk-go/v3/manifest.RawSchema
 	Embed
 	EmbedField
 	GroupDefinition

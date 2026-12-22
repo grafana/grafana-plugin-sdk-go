@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
 func TestKindScope(t *testing.T) {
@@ -27,7 +29,7 @@ func TestWireDecodingUsesCallerOptions(t *testing.T) {
 	require.ErrorContains(t, json.Unmarshal(raw, &kind, json.RejectUnknownMembers(true)), "extra")
 }
 
-func TestGroupConversionRequiresKindSchemas(t *testing.T) {
+func TestGroupConversionDefaultsKindSchemas(t *testing.T) {
 	group := PluginManifestGroupDefinition{
 		Group:    "example.ext.grafana.app",
 		Versions: []PluginManifestVersionDefinition{{Name: "v1"}},
@@ -35,9 +37,42 @@ func TestGroupConversionRequiresKindSchemas(t *testing.T) {
 			"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]PluginManifestVersionedKindDefinition{"v1": {}}},
 		},
 	}
-	_, err := group.ToGroupDefinition()
-	require.ErrorContains(t, err, "Widget/v1: kind version requires a schemas object")
-	group.Kinds["Widget"].Versions["v1"] = PluginManifestVersionedKindDefinition{Schemas: PluginManifestRawSchema{}}
-	_, err = group.ToGroupDefinition()
+	converted, err := group.ToGroupDefinition()
 	require.NoError(t, err)
+	require.Nil(t, converted.Kinds["Widget"].Versions["v1"].Schema)
+}
+
+func TestGroupConversionKeepsDeclaredSchemas(t *testing.T) {
+	declared := manifest.RawSchema{"Widget": map[string]any{"type": "object", "properties": map[string]any{
+		"spec":   map[string]any{"type": "object", "additionalProperties": true},
+		"status": map[string]any{"type": "object", "additionalProperties": true},
+	}}}
+	group := manifest.GroupDefinition{
+		Group:    "example.ext.grafana.app",
+		Versions: []manifest.VersionDefinition{{Name: "v1"}, {Name: "v2"}},
+		Kinds: map[string]manifest.KindDefinition{"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]manifest.VersionedKindDefinition{
+			"v1": {Schema: manifest.DefaultSchema("Widget")},
+			"v2": {Schema: &declared},
+		}}},
+	}
+	wire, err := GroupDefinitionFromManifest(group)
+	require.NoError(t, err)
+	require.Nil(t, wire.Kinds["Widget"].Versions["v1"].Schemas)
+	require.Equal(t, PluginManifestRawSchema(declared), *wire.Kinds["Widget"].Versions["v2"].Schemas)
+	back, err := wire.ToGroupDefinition()
+	require.NoError(t, err)
+	require.Nil(t, back.Kinds["Widget"].Versions["v1"].Schema)
+	require.Equal(t, &declared, back.Kinds["Widget"].Versions["v2"].Schema)
+}
+
+func TestGroupConversionChecksKindSchemaShape(t *testing.T) {
+	group := PluginManifestGroupDefinition{
+		Group:    "example.ext.grafana.app",
+		Versions: []PluginManifestVersionDefinition{{Name: "v1"}},
+		Kinds: map[string]PluginManifestKindDefinition{"Widget": {Resource: "widgets", Plural: "Widgets", Versions: map[string]PluginManifestVersionedKindDefinition{
+			"v1": {Schemas: &PluginManifestRawSchema{"Widget": map[string]any{"type": "object", "properties": map[string]any{"status": map[string]any{}}}}},
+		}}},
+	}
+	_, err := group.ToGroupDefinition()
+	require.ErrorContains(t, err, `schema "Widget" must have a spec property`)
 }

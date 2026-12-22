@@ -235,3 +235,21 @@ func TestImportRejectsNilReader(t *testing.T) {
 	require.Equal(t, sdkmanifest.PluginManifest{}, result)
 	require.Empty(t, properties.APIs)
 }
+
+func TestImportKindsWithoutSchemas(t *testing.T) {
+	widget := func(schemas string) string {
+		return `{"kind":"Widget","plural":"Widgets","scope":"Namespaced"` + schemas + `}`
+	}
+	for name, schemas := range map[string]string{"none": ``, "empty": `,"schemas":{}`} {
+		t.Run(name, func(t *testing.T) {
+			raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[` + appcompat.LegacySettingsKind + `,` + widget(schemas) + `]}]}}`
+			manifest, err := appcompat.ImportAppManifests(sdkmanifest.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
+			require.NoError(t, err)
+			version := manifest.APIs[0].Kinds["Widget"].Versions["v1"]
+			require.Nil(t, version.Schema)
+		})
+	}
+	raw := `{"apiVersion":"apps.grafana.app/v1alpha2","kind":"AppManifest","spec":{"appName":"test-app","group":"test-app","versions":[{"name":"v1","served":true,"kinds":[` + appcompat.LegacySettingsKind + `,` + widget(`,"schemas":{"Widget":{"type":"object"}}`) + `]}]}}`
+	_, err := appcompat.ImportAppManifests(sdkmanifest.PluginManifest{ID: "test-app"}, strings.NewReader(raw))
+	require.ErrorContains(t, err, `schema "Widget" must have a spec property`)
+}

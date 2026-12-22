@@ -207,8 +207,8 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 					}
 				}
 			}
-			// Schema
-			if kind.Schemas != nil {
+			// Schema. Without one, the kind has manifest.DefaultSchema.
+			if len(kind.Schemas) > 0 {
 				toParse := make(map[string]any)
 				maps.Copy(toParse, kind.Schemas)
 				if _, ok := toParse[kind.Kind]; !ok && len(toParse) > 0 {
