@@ -56,6 +56,15 @@ func (g *ManifestGoGenerator) Generate(appManifest *codegen.GroupDefinition) (co
 	if manifestData.Group == "" {
 		return nil, errors.New("API group is required")
 	}
+	// As in plugin.api.json, a schema that matches the default is left out.
+	for name, kind := range manifestData.Kinds {
+		for version, entry := range kind.Versions {
+			if entry.Schema.IsDefault(name) {
+				entry.Schema = nil
+				kind.Versions[version] = entry
+			}
+		}
+	}
 
 	buf := bytes.Buffer{}
 	suffix := ""

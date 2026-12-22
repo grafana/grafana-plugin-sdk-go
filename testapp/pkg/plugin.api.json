@@ -557,6 +557,12 @@
               ]
             }
           },
+          "WidgetLayout": {
+            "resource": "widgetlayouts",
+            "versions": {
+              "v1": {}
+            }
+          },
           "WidgetPreset": {
             "resource": "widgetpresets",
             "clusterScoped": {

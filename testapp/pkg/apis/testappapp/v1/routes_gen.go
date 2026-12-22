@@ -2,8 +2,10 @@
 
 package v1
 
+// ProxySettingsGetSomethingResponse holds any JSON object.
 type ProxySettingsGetSomethingResponse map[string]any
 
+// NewProxySettingsGetSomethingResponse creates an empty ProxySettingsGetSomethingResponse.
 func NewProxySettingsGetSomethingResponse() *ProxySettingsGetSomethingResponse {
 	v := make(ProxySettingsGetSomethingResponse)
 	return &v
@@ -13,8 +15,10 @@ type GetSettingsResourceTestResponse struct {
 	Url string `json:"url"`
 }
 
+// GetSettingsResourceTestWithPathResponse holds any JSON object.
 type GetSettingsResourceTestWithPathResponse map[string]any
 
+// NewGetSettingsResourceTestWithPathResponse creates an empty GetSettingsResourceTestWithPathResponse.
 func NewGetSettingsResourceTestWithPathResponse() *GetSettingsResourceTestWithPathResponse {
 	v := make(GetSettingsResourceTestWithPathResponse)
 	return &v

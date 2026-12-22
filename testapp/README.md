@@ -55,7 +55,7 @@ The watcher and reconciler run under the dev server too. Set `GF_APP_TARGET=none
 
 ## What it has
 
-Three API groups: `testapp-app` for Settings, Widget and WidgetPreset,
+Three API groups: `testapp-app` for Settings, Widget, WidgetPreset and WidgetLayout,
 `testapp-app.datasource.grafana.app` for DataSource, and
 `testapp.ext.grafana.app` for custom routes and imported OpenAPI schemas.
 
@@ -70,6 +70,10 @@ Three API groups: `testapp-app` for Settings, Widget and WidgetPreset,
 [plugin.cue](kinds/plugin.cue) sets `clusterScoped: {userReadable: true}`
 so users can get and list shared presets. Try the [sample request](testdata/requests/http/widget-preset.json)
 to fetch `/apis/testapp-app/v1/widgetpresets/compact` without a namespace.
+
+[WidgetLayout](kinds/plugin.cue) declares no schema. Its version has the default schema, the
+standard metadata and a spec that holds any JSON object, and its generated `WidgetLayoutSpec` is a
+`map[string]any`. The [sample request](testdata/requests/http/widget-layout.json) reads the saved layout `main`.
 
 | Feature | Where | What it does |
 | --- | --- | --- |

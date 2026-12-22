@@ -13,6 +13,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
+	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
 
@@ -25,6 +26,21 @@ func TestDataSourceSpec(t *testing.T) {
 	require.Equal(t, "proxy", string(*spec.Access))
 	require.Nil(t, spec.Url)
 	require.Equal(t, "west", *spec.JsonData.Region)
+}
+
+func TestWidgetLayoutWithoutSchema(t *testing.T) {
+	// WidgetLayout declares no schema, so its version has the default one, and its spec is a map.
+	group := manifestdata.PluginManifest().APIs[0]
+	version := group.Kinds["WidgetLayout"].Versions["v1"]
+	require.Nil(t, version.Schema)
+	require.Equal(t, sdkmanifest.DefaultSchema("WidgetLayout"), version.SchemaOrDefault("WidgetLayout"))
+
+	data, err := os.ReadFile("../../testdata/resources/testapp-app/namespaces/default/widgetlayouts/main.json")
+	require.NoError(t, err)
+	var layout testappv1.WidgetLayout
+	require.NoError(t, json.Unmarshal(data, &layout))
+	require.Equal(t, "main", layout.GetName())
+	require.InDelta(t, 3, layout.Spec["columns"], 0)
 }
 
 func TestEmbeddedPluginManifest(t *testing.T) {
