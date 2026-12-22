@@ -157,33 +157,14 @@ func (o manifestLoadOptions) filterRawPaths(group pluginv1alpha1.PluginManifestG
 	return nil
 }
 
-// declaredRolePaths snapshots route identities before partial filtering. It only
-// retains paths and authz targets, so an undecodable operation can still explain
-// why a previously valid role grant must be omitted.
+// declaredRolePaths snapshots route paths before partial filtering removes invalid operations.
 func declaredRolePaths(group pluginv1alpha1.PluginManifestGroupDefinition) []map[string]spec3.PathProps {
 	result := make([]map[string]spec3.PathProps, len(group.Versions))
 	for i, version := range group.Versions {
 		paths := make(map[string]spec3.PathProps)
 		add := func(rawPaths map[string]any, prefix string) {
-			for path, rawProps := range rawPaths {
-				path = prefix + strings.TrimPrefix(path, "/")
-				props, _ := rawProps.(map[string]any)
-				// Flatten authz targets into synthetic kind paths used only for validating
-				// role references. No synthetic paths are added to the loaded manifest.
-				paths[path] = spec3.PathProps{}
-				for _, method := range []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"} {
-					op, _ := props[method].(map[string]any)
-					resource, _ := op[sdkmanifest.OpenAPIExtensionAuthzResource].(string)
-					sub, explicitSub := op[sdkmanifest.OpenAPIExtensionAuthzSubresource].(string)
-					if !explicitSub {
-						if _, rest, ok := strings.Cut(path, "/{name}/"); ok {
-							sub, _, _ = strings.Cut(rest, "/")
-						}
-					}
-					if resource != "" && sub != "" && !strings.ContainsAny(resource+sub, "/") {
-						paths["/"+resource+"/{name}/"+sub] = spec3.PathProps{}
-					}
-				}
+			for path := range rawPaths {
+				paths[prefix+strings.TrimPrefix(path, "/")] = spec3.PathProps{}
 			}
 		}
 		add(versionPaths(version), "/")

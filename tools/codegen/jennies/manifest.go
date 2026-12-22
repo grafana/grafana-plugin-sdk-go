@@ -464,9 +464,6 @@ func customRouteExtensions(route codegen.CustomRoute) spec.Extensions {
 	maps.Copy(extensions, route.Extensions)
 	if route.Authz != nil {
 		extensions[sdkroutes.ExtensionAuthzResource] = route.Authz.Resource
-		if route.Authz.Subresource != nil {
-			extensions[sdkroutes.ExtensionAuthzSubresource] = *route.Authz.Subresource
-		}
 		if route.Authz.Verb != nil {
 			extensions[sdkroutes.ExtensionAuthzVerb] = *route.Authz.Verb
 		}

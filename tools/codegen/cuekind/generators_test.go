@@ -305,7 +305,7 @@ func TestPluginManifest_RoleKinds(t *testing.T) {
 	}{
 		{name: "kind", roleKind: "Foo"},
 		{name: "kind route", roleKind: "Foo/reconcile"},
-		{name: "declared authz subresource", roleKind: "Foo/render"},
+		{name: "kind route with authz", roleKind: "Foo/preview"},
 		{name: "unknown route", roleKind: "Foo/missing", errContains: `kind "Foo/missing" names "missing", which is not a custom route of Foo`},
 		{name: "status", roleKind: "Foo/status", errContains: `built-in "status"`},
 		{name: "scale", roleKind: "Foo/Scale", errContains: `built-in "scale"`},
@@ -318,7 +318,7 @@ func TestPluginManifest_RoleKinds(t *testing.T) {
 						schema: spec: title: string
 						routes: {
 							"/reconcile": POST: {operationId: "createReconcile", request: {}, response: {}}
-							"/preview": GET: {operationId: "getPreview", request: {}, response: {}, authz: {resource: "foos", subresource: "render"}}
+							"/preview": GET: {operationId: "getPreview", request: {}, response: {}, authz: {resource: "foos"}}
 						}
 					}
  }

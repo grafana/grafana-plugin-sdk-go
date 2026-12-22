@@ -199,6 +199,9 @@ that work is ported.
 
 ## Routes and admission
 
+Remove `authz.subresource` and any corresponding Go route metadata. Declared checks use
+only the resource and verb. Update role grants that targeted a subresource.
+
 For CUE routes, enable [generated Go handlers](../plugin-manifest.md#generate-go-route-servers)
 with `config.codegen.goServerEnabled: true`. Implement the generated interfaces and
 register them on a shared mux. Use plain request params and response fields.
@@ -705,7 +708,7 @@ now takes the whole PluginManifest. Temporary AppManifest import performs this p
 Only viewer, editor and admin bindings are supported. Additional bindings are deferred; legacy
 import rejects populated `roleBindings.additional` instead of dropping it.
 Role route lists are also unsupported. Declare the route's `authz` requirement and grant the
-matching kind/subresource verbs in the role; legacy import rejects populated role route lists.
+matching kind verbs in the role; legacy import rejects populated role route lists.
 
 Remove the kind-level `conversion` flag and declare the kind's conversions in
 `plugin.cue` (see [Conversions](#conversions)). Legacy JSON import promotes a true flag to a plugin

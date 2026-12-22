@@ -627,7 +627,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/manifest
 	OpenAPIExtensionAllowMissingParent
 	OpenAPIExtensionAnyMethod
 	OpenAPIExtensionAuthzResource
-	OpenAPIExtensionAuthzSubresource
 	OpenAPIExtensionLongRunning
 	OpenAPIExtensionPrefix
 	OpenAPIExtensionProxy
@@ -807,7 +806,6 @@ github.com/grafana/grafana-plugin-sdk-go/v3/routes
 	ExtensionAllowMissingParent
 	ExtensionAnyMethod
 	ExtensionAuthzResource
-	ExtensionAuthzSubresource
 	ExtensionAuthzVerb
 	ExtensionLongRunning
 	ExtensionProxy

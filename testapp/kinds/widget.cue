@@ -35,8 +35,8 @@ widgetv1: {
 		"/describe": {
 			"GET": {
 				operationId: "describeWidget"
-				// The route declares the permission; reader grants Widget/describe.
-				authz: {resource: "widgets", subresource: "describe", verb: "get"}
+				// The reader role grants access to widgets.
+				authz: {resource: "widgets", verb: "get"}
 				summary: "Describes a widget in one sentence."
 				request: {}
 				response: {

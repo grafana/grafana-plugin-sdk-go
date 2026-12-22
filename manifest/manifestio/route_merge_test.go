@@ -80,17 +80,12 @@ func TestPartialRolesKeepGrantServedByAnotherVersion(t *testing.T) {
 	require.Len(t, m.Roles.Declare["reader"].Kinds, 1)
 }
 
-func TestPartialRolesAuthzTarget(t *testing.T) {
+func TestPartialRolesAuthzTargetDoesNotDeclareRoute(t *testing.T) {
 	for _, verb := range []string{"get", "bogus"} {
-		raw := strings.Replace(mixedKindRoutes, `"server":true`, `"server":true,"roles":{"declare":{"reader":{"title":"Reader","kinds":[{"group":"sample-app","kind":"Widget/render","verbs":["get"]}]}}}`, 1)
-		raw = strings.Replace(raw, `"get":{"operationId":"preview"}`, `"get":{"x-grafana-declared-authz-resource":"widgets","x-grafana-declared-authz-subresource":"render","x-grafana-declared-authz-verb":"`+verb+`"}`, 1)
-		m, err := Read(strings.NewReader(raw), WithPartialRoutes(func(RouteProblem) {}))
-		require.NoError(t, err)
-		if verb == "get" {
-			require.Len(t, m.Roles.Declare["reader"].Kinds, 1)
-		} else {
-			require.Empty(t, m.Roles.Declare["reader"].Kinds)
-		}
+		raw := strings.Replace(mixedKindRoutes, `"server":true`, `"server":true,"roles":{"declare":{"reader":{"title":"Reader","kinds":[{"group":"sample-app","kind":"Settings/preview","verbs":["get"]}]}}}`, 1)
+		raw = strings.Replace(raw, `"get":{"operationId":"preview"}`, `"get":{"x-grafana-declared-authz-resource":"app","x-grafana-declared-authz-verb":"`+verb+`"}`, 1)
+		_, err := Read(strings.NewReader(raw), WithPartialRoutes(func(RouteProblem) {}))
+		require.ErrorContains(t, err, "Settings/preview")
 	}
 }
 

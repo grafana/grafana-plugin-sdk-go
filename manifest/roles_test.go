@@ -19,9 +19,8 @@ func TestRoleRejectsEmptyVerbs(t *testing.T) {
 func TestAccessRoleKindSubresources(t *testing.T) {
 	group := GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{
 		"/render": {Get: &spec3.Operation{}},
-		"/approve-request": {Post: &spec3.Operation{Extensions: spec.Extensions{
-			OpenAPIExtensionAuthzResource:    "foos",
-			OpenAPIExtensionAuthzSubresource: "approve",
+		"/approve/{id}": {Post: &spec3.Operation{Extensions: spec.Extensions{
+			OpenAPIExtensionAuthzResource: "bars",
 		}}},
 	}}}, Plural: "Foos", Resource: "foos"}, "Bar": {Versions: map[string]VersionedKindDefinition{"v1": {}}, Plural: "Bars", Resource: "bars", ClusterScoped: &ClusterScopedKind{}}},
 		Versions: []VersionDefinition{{
@@ -29,8 +28,7 @@ func TestAccessRoleKindSubresources(t *testing.T) {
 			OpenAPI: VersionOpenAPI{
 				Paths: map[string]spec3.PathProps{
 					"/namespaces/{namespace}/foos/bulk": {Post: &spec3.Operation{Extensions: spec.Extensions{
-						OpenAPIExtensionAuthzResource:    "foos",
-						OpenAPIExtensionAuthzSubresource: "bulk",
+						OpenAPIExtensionAuthzResource: "foos",
 					}}},
 					"/namespaces/{namespace}/foos/{name}/preview/{id}": {Get: &spec3.Operation{}},
 					"bars/{name}/count": {Get: &spec3.Operation{}},
@@ -38,11 +36,11 @@ func TestAccessRoleKindSubresources(t *testing.T) {
 		}},
 	}
 	group.Group = "example.ext.grafana.app"
-	for _, kind := range []string{"Foo", "foo", "Foo/render", "Foo/preview", "Foo/approve", "Foo/bulk", "Bar/count"} {
+	for _, kind := range []string{"Foo", "foo", "Foo/render", "Foo/preview", "Foo/approve", "Bar/count"} {
 		access := PluginRoles{Declare: map[string]Role{"reader": {Kinds: []RoleKind{{Group: group.Group, Kind: kind, Verbs: []string{"get"}}}}}}
 		require.NoError(t, access.Validate([]GroupDefinition{group}), kind)
 	}
-	for _, kind := range []string{"Foo/status", "Foo/Scale", "Foo/missing", "Foo/render/x", "Foo/Render", "Baz"} {
+	for _, kind := range []string{"Bar/approve", "Foo/bulk", "Foo/status", "Foo/Scale", "Foo/missing", "Foo/render/x", "Foo/Render", "Baz"} {
 		access := PluginRoles{Declare: map[string]Role{"reader": {Kinds: []RoleKind{{Group: group.Group, Kind: kind, Verbs: []string{"get"}}}}}}
 		require.ErrorContains(t, access.Validate([]GroupDefinition{group}), kind)
 	}

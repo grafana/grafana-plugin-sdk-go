@@ -37,6 +37,7 @@ which links to the pages for earlier alphas.
 
 | Before | Now | Commit |
 | --- | --- | --- |
+| `authz.subresource`, `codegen.CustomRouteAuthz.Subresource`, `manifest.OpenAPIExtensionAuthzSubresource`, `routes.ExtensionAuthzSubresource` | Remove these declarations and regenerate. Declared checks use only the resource and verb. Review matching role grants. | [#2012](https://github.com/grafana/grafana-plugin-sdk-go/pull/2012) |
 | `v1alpha1.PluginManifestVersionedKindDefinition.Schemas` of type `PluginManifestRawSchema` | `*PluginManifestRawSchema`, nil when the version has no schemas | [#2006](https://github.com/grafana/grafana-plugin-sdk-go/pull/2006) |
 
 ## Behavior changes

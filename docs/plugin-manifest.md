@@ -615,22 +615,20 @@ func (h Handlers) greet(req *restful.Request, res *restful.Response) {
 ```
 
 To declare Grafana checks, use the constants from the SDK's `routes` package.
-For example, a preview operation on a widget can require read access to its
-preview subresource and accept a missing parent.
+For example, a preview operation on a widget can require read access to widgets and accept a missing parent.
 
 ```go
 ws.Route(ws.POST("/namespaces/{namespace}/widgets/{name}/preview").
     To(preview).
     Operation("previewWidget").
     Metadata(routes.ExtensionAuthzResource, "widgets").
-    Metadata(routes.ExtensionAuthzSubresource, "preview").
     Metadata(routes.ExtensionAuthzVerb, "get").
     Metadata(routes.ExtensionAllowMissingParent, true).
     Metadata(routes.ExtensionLongRunning, true))
 ```
 
 Use a unique operation ID for each method and path. The exporter only copies these
-five metadata keys. Declare a key once, through either `Metadata` or `AddExtension`.
+four metadata keys. Declare a key once, through either `Metadata` or `AddExtension`.
 The host applies the checks. Long-running routes can outlive the usual request timeout.
 
 Register the services with the existing HTTP adapter in the plugin.
@@ -733,7 +731,7 @@ roles: {
  declare: reader: {
   title: "Example reader"
   description: "Read and describe widgets."
-  kinds: [{kind: "Widget", permissionSet: "viewer"}, {kind: "Widget/describe", verbs: ["get"]}]
+  kinds: [{kind: "Widget", permissionSet: "viewer"}]
  }
  bindings: viewer: ["reader"]
 }
@@ -804,22 +802,23 @@ For example, on the Widget kind:
 ```cue
 routes: "/describe": GET: {
  operationId: "describeWidget"
- authz: {resource: "widgets", subresource: "describe", verb: "get"}
+ authz: {resource: "widgets", verb: "get"}
  request: {}
  response: {description: string}
 }
 ```
 
-A role grants that check with `{kind: "Widget/describe", verbs: ["get"]}` in its `kinds`
+A role grants that check with `{kind: "Widget", verbs: ["get"]}` in its `kinds`
 list. The group is the route's API group; the referenced kind must belong to that group.
-The generator emits `x-grafana-declared-authz-resource`, `-subresource`, and `-verb` extensions.
+The generator emits `x-grafana-declared-authz-resource` and `x-grafana-declared-authz-verb`.
+The check uses the resource and verb only. The route path does not set a subresource.
 The Grafana host uses those declarations when authorizing requests. This does not add a new
 permission check inside the plugin's handler or make the local devserver an authorization server.
 
 `roles.declare.<name>.routes` is unsupported. Legacy AppManifest import rejects populated role
 route lists, since route names alone cannot be faithfully translated into permission grants.
-The test app's `Widget/describe` route demonstrates the matching declaration and grant;
-its standalone hello and echo routes retain their existing app-access checks.
+The test app's describe route checks read access to widgets. The reader role grants it
+through the Widget viewer permission set.
 
 Kinds are namespaced by default. Declare `clusterScoped: {}` for a cluster-wide
 kind or `clusterScoped: {userReadable: true}` to allow end users to get and list it.

@@ -91,8 +91,6 @@ plugin: {
 					{kind: "Widget", permissionSet: "viewer"},
 					// Explicit groups also work, including the datasource group.
 					{group: "testapp-app.datasource.grafana.app", kind: "DataSource", permissionSet: "viewer"},
-					// Grant a custom subresource with explicit verbs instead of a permission set.
-					{kind: "Widget/describe", verbs: ["get"]},
 				]
 			}
 			editor: {

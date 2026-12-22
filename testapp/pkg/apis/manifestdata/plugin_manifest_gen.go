@@ -36,7 +36,6 @@ func PluginManifest() manifest.PluginManifest {
 				"testapp-app:reader": {Title: "Test app reader", Description: "Read widgets and datasource settings, and describe widgets.", Kinds: []manifest.RoleKind{
 					{Group: "testapp-app", Kind: "Widget", Verbs: []string(nil), PermissionSet: new("viewer")},
 					{Group: "testapp-app.datasource.grafana.app", Kind: "DataSource", Verbs: []string(nil), PermissionSet: new("viewer")},
-					{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}},
 				}},
 			},
 			Bindings: &manifest.RoleBindings{Viewer: []string{"testapp-app:reader"}, Editor: []string{"testapp-app:reader", "testapp-app:editor"}, Admin: []string{"testapp-app:reader", "testapp-app:editor", "testapp-app:admin"}},
