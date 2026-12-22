@@ -57,18 +57,10 @@ type AdditionalPrinterColumn struct {
 	JSONPath string
 }
 
-// Query configures the datasource query endpoint.
-type Query struct {
-	// Endpoint defaults to true when Query is present.
-	Endpoint *bool
-}
-
 // Health configures the health endpoint.
 type Health struct {
-	// Endpoint defaults to true when Health is present. Plugin settings require true.
-	Endpoint *bool
 	// Details contains HealthCheckDetails and any schemas it references.
-	Details *RawSchema
+	Details RawSchema
 }
 
 // SecureValue describes a secure value used by a kind.
@@ -148,7 +140,12 @@ func (k VersionedKindDefinition) validate(name string) error {
 			return err
 		}
 	}
-	if k.Health != nil && k.Health.Details != nil {
+	if k.Query != nil {
+		if err := k.Query.validate(); err != nil {
+			return err
+		}
+	}
+	if k.Health != nil && len(k.Health.Details) > 0 {
 		if err := k.Health.Details.validate("HealthCheckDetails"); err != nil {
 			return fmt.Errorf("health details: %w", err)
 		}

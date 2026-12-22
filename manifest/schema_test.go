@@ -124,7 +124,7 @@ func TestIsDefaultEdgeCases(t *testing.T) {
 
 func TestKindSchemaShapeSkipsHealthDetails(t *testing.T) {
 	details := RawSchema{"HealthCheckDetails": map[string]any{"type": "object", "properties": map[string]any{"version": map[string]any{"type": "string"}}}}
-	require.NoError(t, VersionedKindDefinition{Health: &Health{Details: &details}}.validate("Foo"))
+	require.NoError(t, VersionedKindDefinition{Health: &Health{Details: details}}.validate("Foo"))
 	// The default needs no check, and an empty schema is the default.
 	require.NoError(t, VersionedKindDefinition{Schema: new(RawSchema{})}.validate("Foo"))
 	require.NoError(t, VersionedKindDefinition{Schema: DefaultSchema("Foo")}.validate("Foo"))

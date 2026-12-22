@@ -2,7 +2,7 @@ package openapi
 
 import (
 	"encoding/json/v2"
-	"fmt"
+
 	"strings"
 	"testing"
 
@@ -29,7 +29,7 @@ func healthKind(t *testing.T, kind, resource, scope string) (sdkmanifest.KindDef
 	}
 	return sdkmanifest.KindDefinition{
 		Resource: resource, ClusterScoped: cluster,
-	}, sdkmanifest.VersionedKindDefinition{Schema: s, Health: &sdkmanifest.Health{Details: details}}
+	}, sdkmanifest.VersionedKindDefinition{Schema: s, Health: &sdkmanifest.Health{Details: *details}}
 }
 
 func setTestKind(m *sdkmanifest.GroupDefinition, name string, def sdkmanifest.KindDefinition, entry sdkmanifest.VersionedKindDefinition) {
@@ -103,16 +103,18 @@ func TestDataSourceSettingsContract(t *testing.T) {
 
 func TestKindHealthConfiguration(t *testing.T) {
 	for _, tc := range []struct{ kind, resource string }{{"Settings", "app"}, {"DataSource", "datasources"}, {"Widget", "widgets"}} {
-		for _, endpoint := range []bool{true, false} {
-			t.Run(tc.kind+"/"+fmt.Sprint(endpoint), func(t *testing.T) {
+		for label, health := range map[string]*sdkmanifest.Health{
+			"omitted": nil, "untyped": {}, "empty details": {Details: sdkmanifest.RawSchema{}},
+		} {
+			t.Run(tc.kind+"/"+label, func(t *testing.T) {
 				m := settingsManifest(t)
 				def, kind := healthKind(t, tc.kind, tc.resource, "Namespaced")
-				kind.Schema = nil // An endpoint endpoint does not require a details schema.
-				kind.Health = &sdkmanifest.Health{Endpoint: new(endpoint)}
+				kind.Schema = nil // An endpoint does not require a details schema.
+				kind.Health = health
 				setTestKind(&m, tc.kind, def, kind)
 				doc, err := Build(&m, "", BuildOptions{})
-				if !endpoint && tc.resource != "widgets" {
-					require.ErrorContains(t, err, "requires health.endpoint to be true")
+				if health == nil && tc.resource != "widgets" {
+					require.ErrorContains(t, err, "requires health")
 					return
 				}
 
@@ -122,7 +124,7 @@ func TestKindHealthConfiguration(t *testing.T) {
 					item = "/instance"
 				}
 				path := "/apis/example-app/v1/namespaces/{namespace}/" + tc.resource + item + "/health"
-				if !endpoint {
+				if health == nil {
 					require.NotContains(t, doc.Paths.Paths, path)
 					return
 				}
@@ -169,6 +171,8 @@ func TestDatasourceWithoutQueryDeclaration(t *testing.T) {
 	require.NoError(t, err)
 	root := "/apis/example-app/v1/namespaces/{namespace}/datasources/{name}"
 	require.NotContains(t, doc.Paths.Paths, root+"/query")
+	require.NotContains(t, doc.Components.Schemas, "QueryRequestSchema")
+	require.NotContains(t, doc.Components.Schemas, "QueryFrame")
 	require.Contains(t, doc.Paths.Paths, root+"/health")
 	require.Contains(t, doc.Paths.Paths, root+"/resources")
 }

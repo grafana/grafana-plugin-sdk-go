@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/encoding/openapi"
 	"github.com/grafana/codejen"
 	"golang.org/x/tools/imports"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -262,10 +263,10 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 	}
 	mver := sdkmanifest.VersionedKindDefinition{SecureValues: vk.SecureValues}
 	if vk.Query != nil {
-		mver.Query = &sdkmanifest.Query{Endpoint: new(vk.Query.Endpoint)}
+		mver.Query = &sdkmanifest.Query{}
 	}
 	if vk.Health != nil {
-		mver.Health = &sdkmanifest.Health{Endpoint: new(vk.Health.Endpoint)}
+		mver.Health = &sdkmanifest.Health{}
 	}
 	// FolderScoped defaults to true, so only carry an explicit opt-out (false) to keep
 	// the manifest data clean; a nil pointer is interpreted as folder-scoped downstream.
@@ -300,7 +301,7 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		for key, val := range additionalSchemas {
 			schemas[key] = val
 		}
-		if vk.Health != nil && vk.Health.Endpoint && vk.Health.Details.Exists() && vk.Health.Details.IncompleteKind() != cue.TopKind {
+		if vk.Health != nil && vk.Health.Details.Exists() && vk.Health.Details.IncompleteKind() != cue.TopKind {
 			health, additional, err := cueSchemaToSpecSchemaProps(vk.Health.Details, "HealthCheckDetails")
 			if err != nil {
 				return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, fmt.Errorf("health.details for %s: %w", vk.Kind, err)
@@ -309,9 +310,19 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 			for name, props := range additional {
 				healthSchemas[name] = spec.Schema{SchemaProps: props}
 			}
-			mver.Health.Details, err = sdkmanifest.RawSchemaFromMap(healthSchemas, "HealthCheckDetails")
-			if err != nil {
-				return sdkmanifest.KindDefinition{}, sdkmanifest.VersionedKindDefinition{}, err
+			mver.Health.Details = healthSchemas
+		}
+		if vk.Query != nil {
+			mver.Query.Examples = vk.Query.Examples
+			for _, model := range vk.Query.QueryTypes {
+				schema, err := querySchema(model.Schema)
+				if err != nil {
+					return def, mver, fmt.Errorf("query type %q: %w", model.Name, err)
+				}
+				mver.Query.QueryTypes = append(mver.Query.QueryTypes, sdkmanifest.QueryType{
+					Name: model.Name, Description: model.Description,
+					Discriminators: model.Discriminators, Schema: schema,
+				})
 			}
 		}
 		if err := kindOpenAPISchemas(vk, schemas); err != nil {
@@ -427,6 +438,45 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		"required":   []string{keySpec},
 	}
 	return nil
+}
+
+// Each query type carries one standalone OpenAPI 3.0 object. Expand CUE
+// definitions here so nested fields need no external components.
+func querySchema(model cue.Value) (map[string]any, error) {
+	def := model.Context().CompileString("#Query: _").FillPath(cue.MakePath(cue.Def("Query")), model)
+	raw, err := openapi.Gen(def, &openapi.Config{Version: "3.0.0", ExpandReferences: true})
+	if err != nil {
+		return nil, err
+	}
+	var doc simpleOpenAPIDoc[map[string]any]
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	root := doc.Components.Schemas["Query"]
+	if root == nil {
+		return nil, fmt.Errorf("missing query schema")
+	}
+	preserveClosedObjects(model, root)
+	return root, nil
+}
+
+// The CUE exporter omits additionalProperties for closed objects. Carry
+// closedness through nested properties and array elements as well.
+func preserveClosedObjects(value cue.Value, schema map[string]any) {
+	if !value.Exists() || schema == nil {
+		return
+	}
+	if schema["type"] == "object" && !value.Allows(cue.AnyString) {
+		schema["additionalProperties"] = false
+	}
+	properties, _ := schema["properties"].(map[string]any)
+	for name, field := range properties {
+		child, _ := field.(map[string]any)
+		preserveClosedObjects(value.LookupPath(cue.MakePath(cue.Str(name).Optional())), child)
+	}
+	if items, ok := schema["items"].(map[string]any); ok {
+		preserveClosedObjects(value.LookupPath(cue.MakePath(cue.AnyIndex)), items)
+	}
 }
 
 // DataSource plugins supply only the object stored in spec.jsonData.

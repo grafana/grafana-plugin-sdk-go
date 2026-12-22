@@ -2,6 +2,7 @@ package v1alpha1
 
 import (
 	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -106,16 +107,22 @@ func versionedKindToSDK(name string, kind PluginManifestVersionedKindDefinition)
 		}
 	}
 	if kind.Query != nil {
-		k.Query = &sdkmanifest.Query{Endpoint: kind.Query.Endpoint}
+		k.Query = &sdkmanifest.Query{
+			QueryTypes: convertSlice(kind.Query.QueryTypes, func(q PluginManifestQueryType) sdkmanifest.QueryType {
+				return sdkmanifest.QueryType{Name: q.Name, Description: stringValue(q.Description), Schema: q.Schema,
+					Discriminators: convertSlice(q.Discriminators, func(d PluginManifestQueryDiscriminator) sdkmanifest.QueryDiscriminator {
+						return sdkmanifest.QueryDiscriminator(d)
+					})}
+			}),
+			Examples: convertSlice(kind.Query.Examples, func(e PluginManifestQueryExample) sdkmanifest.QueryExample {
+				return sdkmanifest.QueryExample{Name: e.Name, Description: stringValue(e.Description), QueryType: stringValue(e.QueryType), SaveModel: e.SaveModel}
+			}),
+		}
 	}
 	if kind.Health != nil {
-		k.Health = &sdkmanifest.Health{Endpoint: kind.Health.Endpoint}
-		if kind.Health.Details != nil {
-			var err error
-			k.Health.Details, err = sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
-			if err != nil {
-				return k, fmt.Errorf("health.details: %w", err)
-			}
+		k.Health = &sdkmanifest.Health{}
+		if kind.Health.Details != nil && len(*kind.Health.Details) > 0 {
+			k.Health.Details = sdkmanifest.RawSchema(maps.Clone(*kind.Health.Details))
 		}
 	}
 
@@ -145,21 +152,37 @@ func versionedKindToSDK(name string, kind PluginManifestVersionedKindDefinition)
 	return k, nil
 }
 
-func defaultEndpoint(endpoint *bool) *bool {
-	if endpoint == nil {
-		return new(true)
-	}
-	return endpoint
+// UnmarshalJSONFrom preserves query numbers when decoding a group directly,
+// without going through the plugin manifest reader.
+func (q *PluginManifestQuery) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type plain PluginManifestQuery
+	return json.UnmarshalDecode(dec, (*plain)(q), manifestutil.JSONNumbers)
+}
+
+// MarshalJSONTo keeps empty query and health objects, which enable their routes.
+func (k PluginManifestVersionedKindDefinition) MarshalJSONTo(enc *jsontext.Encoder) error {
+	type plain PluginManifestVersionedKindDefinition
+	return json.MarshalEncode(enc, plain(k), jsonv1.OmitEmptyWithLegacySemantics(true))
 }
 
 func versionedKindFromSDK(name string, kind sdkmanifest.VersionedKindDefinition) (PluginManifestVersionedKindDefinition, error) {
 	k := PluginManifestVersionedKindDefinition{SelectableFields: kind.SelectableFields, AdditionalPrinterColumns: printerColumnsFromSDK(kind.AdditionalPrinterColumns)}
 	if kind.Query != nil {
-		k.Query = &PluginManifestQuery{Endpoint: defaultEndpoint(kind.Query.Endpoint)}
+		k.Query = &PluginManifestQuery{
+			QueryTypes: convertSlice(kind.Query.QueryTypes, func(q sdkmanifest.QueryType) PluginManifestQueryType {
+				return PluginManifestQueryType{Name: q.Name, Description: optionalString(q.Description), Schema: q.Schema,
+					Discriminators: convertSlice(q.Discriminators, func(d sdkmanifest.QueryDiscriminator) PluginManifestQueryDiscriminator {
+						return PluginManifestQueryDiscriminator(d)
+					})}
+			}),
+			Examples: convertSlice(kind.Query.Examples, func(e sdkmanifest.QueryExample) PluginManifestQueryExample {
+				return PluginManifestQueryExample{Name: e.Name, Description: optionalString(e.Description), QueryType: optionalString(e.QueryType), SaveModel: e.SaveModel}
+			}),
+		}
 	}
 	if kind.Health != nil {
-		k.Health = &PluginManifestHealth{Endpoint: defaultEndpoint(kind.Health.Endpoint)}
-		if kind.Health.Details != nil {
+		k.Health = &PluginManifestHealth{}
+		if len(kind.Health.Details) > 0 {
 			details := PluginManifestRawSchema(kind.Health.Details.AsOpenAPI3SchemasMap())
 			k.Health.Details = &details
 		}

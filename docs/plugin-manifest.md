@@ -851,7 +851,7 @@ they are present in `plugin.json`.
 A CUE kind named `DataSource` must use `resource: "datasources"` and the default namespaced scope. These are the defaults
 when omitted. Generation rejects conflicting values before producing JSON.
 
-`DataSource` must explicitly declare both `health` and `query`.
+`DataSource` must declare `health`. Declare [`query`](openapi.md#datasource-queries) to expose the query endpoint.
 `Settings` with resource `app` must be namespaced and explicitly declare `health`.
 Health cannot be disabled for either kind.
 

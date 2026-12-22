@@ -173,11 +173,35 @@ import "strings"
 }
 
 #Query: {
-	endpoint?: bool | *true
+	// Validation for query types
+	queryTypes?: [...#QueryType]
+
+	// Example queries
+	examples?: [...#QueryExample]
+}
+
+#QueryType: {
+	name: string & strings.MinRunes(1)
+	description?: string
+	discriminators?: [...#QueryDiscriminator]
+	schema: #RawSchema
+}
+
+#QueryDiscriminator: {
+	// Typically "queryType", but it can be anything in the request
+	field: string & strings.MinRunes(1)
+	value: string
+}
+
+#QueryExample: {
+	name: string & strings.MinRunes(1)
+	description?: string
+	queryType?: string
+	// A query as saved in a dashboard.
+	saveModel: [string]: _
 }
 
 #Health: {
-	endpoint?: bool | *true
 	// Details contains HealthCheckDetails and its referenced OpenAPI schemas.
 	details?: #RawSchema
 }

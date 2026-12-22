@@ -13,3 +13,19 @@ _dataSourceSpec: close({
 	withCredentials?: bool
 	jsonData:         {}
 })
+
+// An empty query declaration accepts any query model.
+#QueryData: {
+	queryTypes?: [...{
+		name:         string
+		description?: string
+		discriminators?: [...{field: string, value: string}]
+		schema: {...}
+	}]
+	examples?: [...{
+		name:         string
+		description?: string
+		queryType?:   string
+		saveModel: {...}
+	}]
+}

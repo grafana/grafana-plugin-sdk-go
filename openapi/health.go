@@ -21,20 +21,16 @@ func addKindHealth(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind,
 	if isAppSettings(gvk.Kind, kind) {
 		item = resourcePath(kind) + "/instance"
 	}
-	if health != nil && health.Endpoint != nil && !*health.Endpoint {
-		delete(doc.Paths.Paths, root+item+"/health")
-		return nil
-	}
 	prefix := group + "." + version
 
 	detailsName := sdkmanifest.KubeOpenAPIReferenceReplacerFunc(prefix, gvk)("HealthCheckDetails")
-	declared := health != nil && health.Details != nil
+	declared := health != nil && len(health.Details) > 0
 	if !declared && isPluginSettings(gvk.Kind, kind) {
 		// Keep Grafana's untyped health contract when no details schema is declared.
 		return nil
 	}
 	if declared {
-		components, err := Components(health.Details)
+		components, err := Components(&health.Details)
 		if err != nil {
 			return fmt.Errorf("health.details for %s: %w", gvk.Kind, err)
 		}

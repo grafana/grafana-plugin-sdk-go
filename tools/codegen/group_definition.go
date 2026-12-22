@@ -109,13 +109,21 @@ type VersionedKind struct {
 
 // KindQueryData configures the datasource query endpoint.
 type KindQueryData struct {
-	Endpoint bool `json:"endpoint"`
+	QueryTypes []KindQueryType            `json:"queryTypes,omitempty"`
+	Examples   []sdkmanifest.QueryExample `json:"examples,omitempty"`
+}
+
+// KindQueryType keeps the model in CUE until OpenAPI generation.
+type KindQueryType struct {
+	Name           string                           `json:"name"`
+	Description    string                           `json:"description,omitempty"`
+	Discriminators []sdkmanifest.QueryDiscriminator `json:"discriminators,omitempty"`
+	Schema         cue.Value                        `json:"schema"`
 }
 
 // KindHealthCheck configures a kind's diagnostics endpoint and details schema.
 type KindHealthCheck struct {
-	Endpoint bool      `json:"endpoint"`
-	Details  cue.Value `json:"details"`
+	Details cue.Value `json:"details"`
 }
 
 // VersionedKinds yields each version and kind in generation order.

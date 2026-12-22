@@ -2,10 +2,8 @@ package openapi
 
 import (
 	"encoding/json/v2"
-	"fmt"
 	"maps"
 
-	"github.com/getkin/kin-openapi/openapi3"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -16,7 +14,7 @@ func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkmanifest
 		return addCustomRoutes(doc, root, version, defs)
 	}
 	// Errors in built-in kinds and shared schemas cannot be attributed to a route.
-	if err := resolvePartialDocument(doc); err != nil {
+	if _, err := resolveDocument(doc); err != nil {
 		return err
 	}
 	accepted, problems := parseCustomRoutes(version, defs)
@@ -61,17 +59,6 @@ func addCustomRoutesPartial(doc *spec3.OpenAPI, root string, version sdkmanifest
 	return nil
 }
 
-func resolvePartialDocument(doc *spec3.OpenAPI) error {
-	raw, err := json.Marshal(doc)
-	if err != nil {
-		return err
-	}
-	if _, err := openapi3.NewLoader().LoadFromData(raw); err != nil {
-		return fmt.Errorf("resolve served OpenAPI references: %w", err)
-	}
-	return nil
-}
-
 // Candidate changes are isolated: rejecting a path must not remove a built-in
 // resource route or alter proxy extensions used by a later attempt.
 func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkmanifest.VersionDefinition, defs map[string]sdkmanifest.KindDefinition) (*spec3.Paths, error) {
@@ -88,7 +75,7 @@ func partialRouteCandidate(doc *spec3.OpenAPI, root string, version sdkmanifest.
 	if err := addCustomRoutes(&candidate, root, version, defs); err != nil {
 		return nil, err
 	}
-	if err := resolvePartialDocument(&candidate); err != nil {
+	if _, err := resolveDocument(&candidate); err != nil {
 		return nil, err
 	}
 	return candidate.Paths, nil

@@ -356,14 +356,14 @@ func (s *Server) resolveKind(ctx context.Context, p *plan, in incoming, version 
 	}
 	sub := rest[2:]
 	switch {
-	case len(sub) == 1 && sub[0] == "health" && hasHealth(kind.Versions[version.Name]):
+	case len(sub) == 1 && sub[0] == "health" && kind.Versions[version.Name].Health != nil:
 		if in.method != http.MethodGet {
 			return nil, &apiError{Code: http.StatusMethodNotAllowed, Reason: "MethodNotAllowed", Message: "health: use GET"}
 		}
 		p.info.Call = "health"
 		p.health = pluginproto.CheckHealthRequest_builder{Resource: resource, Headers: stringLists(in.headers)}.Build()
 		return p, nil
-	case len(sub) == 1 && sub[0] == "query" && hasQuery(kind.Versions[version.Name]):
+	case len(sub) == 1 && sub[0] == "query" && kind.Versions[version.Name].Query != nil:
 		if in.method != http.MethodPost {
 			return nil, &apiError{Code: http.StatusMethodNotAllowed, Reason: "MethodNotAllowed", Message: "query: use POST"}
 		}
@@ -679,10 +679,10 @@ func savedRequests(manifest *loadedManifest, o savedObject) []savedRequest {
 		return requests
 	}
 	entry := api.Kinds[kindName].Versions[version.Name]
-	if hasHealth(entry) {
+	if entry.Health != nil {
 		requests = append(requests, savedRequest{Method: http.MethodGet, Path: item + "/health", Label: "health"})
 	}
-	if hasQuery(entry) {
+	if entry.Query != nil {
 		requests = append(requests, savedRequest{Method: http.MethodPost, Path: item + "/query", Label: "query", Body: sampleQueryBody()})
 	}
 	parsed, _ := routes.Parse(api.GroupDefinition, version.Name, routes.Options{})
@@ -705,16 +705,6 @@ func savedRequests(manifest *loadedManifest, o savedObject) []savedRequest {
 // source's DataSource.
 func isPluginSettings(kindName string, kind sdkmanifest.KindDefinition) bool {
 	return (kindName == "Settings" && kind.Resource == "app") || (kindName == "DataSource" && kind.Resource == "datasources")
-}
-
-// hasHealth reports whether a kind declares a health endpoint: health, without endpoint: false.
-func hasHealth(kind sdkmanifest.VersionedKindDefinition) bool {
-	return kind.Health != nil && (kind.Health.Endpoint == nil || *kind.Health.Endpoint)
-}
-
-// hasQuery reports whether a kind declares a query endpoint.
-func hasQuery(kind sdkmanifest.VersionedKindDefinition) bool {
-	return kind.Query != nil && (kind.Query.Endpoint == nil || *kind.Query.Endpoint)
 }
 
 func sampleQueryBody() map[string]any {

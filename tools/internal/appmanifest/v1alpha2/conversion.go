@@ -61,17 +61,13 @@ func (s *AppManifestSpec) ToManifestData() (ManifestData, error) {
 				k.ClusterScoped = &sdkmanifest.ClusterScopedKind{UserReadable: kind.UserReadable != nil && *kind.UserReadable}
 			}
 			k.FolderScoped = kind.FolderScoped
-			if kind.Query != nil {
-				vk.Query = &sdkmanifest.Query{Endpoint: kind.Query.Endpoint}
+			if kind.Query != nil && (kind.Query.Endpoint == nil || *kind.Query.Endpoint) {
+				vk.Query = &sdkmanifest.Query{}
 			}
-			if kind.Health != nil {
-				vk.Health = &sdkmanifest.Health{Endpoint: kind.Health.Endpoint}
+			if kind.Health != nil && (kind.Health.Endpoint == nil || *kind.Health.Endpoint) {
+				vk.Health = &sdkmanifest.Health{}
 				if kind.Health.Details != nil {
-					var err error
-					vk.Health.Details, err = sdkmanifest.RawSchemaFromMap(maps.Clone(map[string]any(*kind.Health.Details)), "HealthCheckDetails")
-					if err != nil {
-						return ManifestData{}, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
-					}
+					vk.Health.Details = sdkmanifest.RawSchema(maps.Clone(*kind.Health.Details))
 				}
 			}
 			if kind.Storage != nil {
@@ -476,19 +472,11 @@ func SpecFromManifestData(data ManifestData) (*AppManifestSpec, error) {
 				FolderScoped:     kind.FolderScoped,
 			}
 			if vk.Query != nil {
-				endpoint := vk.Query.Endpoint
-				if endpoint == nil {
-					endpoint = new(true)
-				}
-				k.Query = &AppManifestManifestVersionKindQuery{Endpoint: endpoint}
+				k.Query = &AppManifestManifestVersionKindQuery{Endpoint: new(true)}
 			}
 			if vk.Health != nil {
-				endpoint := vk.Health.Endpoint
-				if endpoint == nil {
-					endpoint = new(true)
-				}
-				k.Health = &AppManifestManifestVersionKindHealth{Endpoint: endpoint}
-				if vk.Health.Details != nil {
+				k.Health = &AppManifestManifestVersionKindHealth{Endpoint: new(true)}
+				if len(vk.Health.Details) > 0 {
 					details := AppManifestManifestVersionKindSchema(vk.Health.Details.AsOpenAPI3SchemasMap())
 					k.Health.Details = &details
 				}

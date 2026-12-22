@@ -57,7 +57,7 @@ directly, without an extra `jsonData` wrapper:
 plugin: apis: "example-app": kinds: Settings: {
     resource: "app"
     versions: v1: {
-        health: endpoint: true
+        health: {}
         schema: spec: {
             endpoint: string
             retries?: int & >=0
@@ -103,7 +103,7 @@ its settings API; generating the document does not register server handlers.
 
 A namespaced kind with resource `datasources` and kind `DataSource` uses Grafana's
 datasource contract. It retains collection operations and named instances at
-`/datasources/{name}`, including health, query, access and resources endpoints.
+`/datasources/{name}`, including health, access, resources and an optional query endpoint.
 It does not receive generic search, trash, list-keys or status endpoints. The SDK
 owns `DataSourceSpec`, including its required fields `title` and `jsonData`.
 Within `schema.spec`, generation accepts only `jsonData`. Redeclaring `url` or adding
@@ -114,8 +114,8 @@ object to the named fields. Secure values stay at the top level.
 Resource routes reach `Handlers.CallRoute`, while proxy declarations are executed by
 Grafana Router. Other kind/resource combinations keep ordinary resource behavior.
 
-Any kind can configure health with an object. `endpoint` defaults to true when
-`health` is present, and `details` is the response schema:
+Declare `health: {}` for an untyped health check. Use `details` to describe
+the response data.
 
 ```cue
 health: details: {
@@ -124,12 +124,8 @@ health: details: {
 }
 ```
 
-Use `health: {endpoint: false}` to omit `/health` for ordinary kinds. App
-Settings (`app`/`Settings`) and datasource settings (`datasources`/`DataSource`)
-must explicitly declare `health`; omitting it or setting `endpoint: false` is rejected
-by both CUE codegen and manifest validation.
-`health: {}` enables an untyped endpoint. Without `health`, ordinary kinds have no
-health endpoint.
+App settings (`app`/`Settings`) and datasource settings (`datasources`/`DataSource`)
+must declare `health`. Other kinds can omit it to skip the endpoint.
 
 Codegen emits `<Kind>HealthCheckDetails` Go types and a `HealthCheckDetails`
 component in `health.details`, together with any referenced schemas. This is
@@ -141,7 +137,7 @@ types and constraints. The envelope's `apiVersion` is the manifest group/version
 
 App health is `/app/instance/health`; datasource health is
 `/datasources/{name}/health`. Ordinary namespaced or cluster-scoped kinds get a
-health endpoint when `health.endpoint` enables it. App and datasource contracts retain
+health endpoint when they declare `health`. App and datasource contracts retain
 their existing untyped health endpoint when no details schema is declared.
 
 Handlers continue to return `pluginproto.CheckHealthResponse`, serializing their
@@ -270,8 +266,39 @@ No Grafana repository changes are included here.
 
 ## Datasource queries
 
-A `datasources`/`DataSource` CUE kind must explicitly declare `query: {}` to
-publish `/datasources/{name}/query` in generated OpenAPI. The `endpoint` field
-defaults to true; `query: {endpoint: false}` omits that endpoint. Other kinds
-cannot declare `query`. Query execution
-uses `Handlers.QueryChunkedData` and the generated QueryChunkedData protocol.
+Declare `query: {}` on a `datasources`/`DataSource` version to publish
+`POST /datasources/{name}/query` with an open query model. Omit `query` to skip
+the endpoint. Only data sources can declare it.
+
+Both `queryTypes` and `examples` are optional. Each schema describes the plugin
+fields of a single query. For example, a plugin can support two models.
+
+```cue
+query: {
+    queryTypes: [
+        {name: "metrics", schema: {expr: string}},
+        {name: "logs", schema: {limit: int}},
+    ]
+    examples: [{
+        name: "Active targets"
+        queryType: "metrics"
+        saveModel: {expr: "up"}
+    }]
+}
+```
+
+The generated manifest stores the models and saved examples under `query`.
+The full OpenAPI document adds [common fields](../tools/codegen/cuekind/query.cue)
+such as `refId` and `intervalMs`. The generator inlines nested CUE definitions and
+preserves literal choices. Use `close({expr: string})` to restrict a
+model to `expr` and the shared fields.
+One model applies directly to each item in `queries`. Multiple models use
+`oneOf` per item, so a batch can mix types. By default, each model in a union
+requires `queryType` equal to its name. Set `discriminators` on a model to use
+other required values, such as `[{field: "mode", value: "range"}]`.
+
+OpenAPI wraps each saved example in a request with a time range and applies
+the selected model's discriminators. Generation reports incompatible discriminators,
+invalid examples and conflicts with the SDK's query schema names.
+The response maps each `refId` to frames, status and errors in `results`.
+Execution uses `Handlers.QueryChunkedData`.

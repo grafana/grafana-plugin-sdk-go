@@ -18,8 +18,13 @@ contract = {'paths': doc['paths'], 'schemas': doc['components']['schemas']}
 source = Path(sys.argv[1]) / 'pkg/tests/apis/openapi_snapshots/grafana-testdata-datasource.datasource.grafana.app-v0alpha1.json'
 doc = json.loads(source.read_text())
 paths = {p: v for p, v in doc['paths'].items()
-         if '/resources/' not in p}
+         if '/resources/' not in p and not p.endswith('/datasources/{name}/query')}
 schemas = doc['components']['schemas']
+# v3 supplies the query operation and its models in openapi/query.go.
+for key in ('QueryRequestSchema',
+            'com.github.grafana.grafana-plugin-sdk-go.backend.DataResponse',
+            'com.github.grafana.grafana.pkg.apis.datasource.v0alpha1.QueryDataResponse'):
+    del schemas[key]
 schemas['DataSourceSpec'] = schemas['com.github.grafana.grafana.pkg.apis.datasource.v0alpha1.UnstructuredSpec']
 def without_examples(value):
     if isinstance(value, dict):

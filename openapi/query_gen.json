@@ -1,0 +1,71 @@
+{
+	"DataQuery": {
+		"description": "A single query. Plugin fields appear alongside these common fields.",
+		"type": "object",
+		"properties": {
+			"refId": {
+				"description": "Identifier unique within the request. It is the key in results.",
+				"type": "string"
+			},
+			"queryType": {
+				"description": "Selects a query model supported by the plugin.",
+				"type": "string"
+			},
+			"maxDataPoints": {
+				"description": "Maximum number of points requested per series.",
+				"type": "integer",
+				"format": "int64"
+			},
+			"intervalMs": {
+				"description": "Suggested interval between points in milliseconds.",
+				"type": "number"
+			},
+			"hide": {
+				"description": "When true, Grafana hides this query's results from the panel.\nThe query may still run as input to an expression.",
+				"type": "boolean"
+			},
+			"datasource": {
+				"description": "If supplied, the UID must match the data source in the path.",
+				"type": "object",
+				"properties": {
+					"uid": {
+						"type": "string"
+					},
+					"type": {
+						"type": "string"
+					},
+					"apiVersion": {
+						"type": "string"
+					}
+				}
+			},
+			"timeRange": {
+				"description": "Overrides the request time range for this query.",
+				"type": "object",
+				"required": [
+					"from",
+					"to"
+				],
+				"properties": {
+					"from": {
+						"$ref": "#/components/schemas/QueryTime"
+					},
+					"to": {
+						"$ref": "#/components/schemas/QueryTime"
+					}
+				}
+			}
+		}
+	},
+	"QueryTime": {
+		"description": "Grafana time expression such as now-1h, an RFC 3339 timestamp, or epoch milliseconds.",
+		"oneOf": [
+			{
+				"type": "string"
+			},
+			{
+				"type": "integer"
+			}
+		]
+	}
+}

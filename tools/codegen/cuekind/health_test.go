@@ -53,20 +53,20 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 	for _, endpoint := range []bool{true, false} {
 		t.Run(fmt.Sprint(endpoint), func(t *testing.T) {
 			c := testingCue(t)
-			config := "{}" // Checks the default endpoint=true with no details schema.
-			if !endpoint {
-				config = "{endpoint:false}"
+			config := ""
+			if endpoint {
+				config = ",health:{}"
 			}
-			c.Root = c.Root.Context().CompileString(`manifest:{group: "health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string},health:` + config + `}]}`)
+			c.Root = c.Root.Context().CompileString(`manifest:{group: "health",versions:v1:kinds:[{kind:"Widget",resource:"widgets",schema:spec:{title:string}` + config + `}]}`)
 			parser, err := NewParser(c)
 			require.NoError(t, err)
 			manifest, err := parser.ParseManifest("manifest")
 			require.NoError(t, err)
-			require.Equal(t, endpoint, manifest.Versions["v1"].Kinds[0].Health.Endpoint)
+			require.Equal(t, endpoint, manifest.Versions["v1"].Kinds[0].Health != nil)
 			data, err := roundTripGroup(manifest, true)
 			require.NoError(t, err)
-			require.NotNil(t, data.Kinds["Widget"].Versions[data.Versions[0].Name].Health)
-			require.Equal(t, endpoint, *data.Kinds["Widget"].Versions[data.Versions[0].Name].Health.Endpoint)
+
+			require.Equal(t, endpoint, data.Kinds["Widget"].Versions[data.Versions[0].Name].Health != nil)
 			doc, err := openapi.Build(&data, "v1", openapi.BuildOptions{})
 			require.NoError(t, err)
 			_, exists := doc.Paths.Paths["/apis/"+data.Group+"/v1/namespaces/{namespace}/widgets/{name}/health"]
@@ -77,17 +77,17 @@ func TestHealthConfigurationRoundTrip(t *testing.T) {
 			for _, file := range goFiles {
 				if strings.Contains(string(file.Data), "sdkmanifest.Health") {
 					found = true
-					require.Contains(t, string(file.Data), "Endpoint: new("+fmt.Sprint(endpoint)+")")
+					require.NotContains(t, string(file.Data), "Endpoint:")
 				}
 			}
-			require.True(t, found, "embedded manifest carries the flag")
+			require.Equal(t, endpoint, found)
 		})
 	}
 }
 
 func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 	for _, kind := range []struct{ name, resource string }{{"Settings", "app"}, {"DataSource", "datasources"}} {
-		for _, config := range []string{"", ",health:{endpoint:false}", ",health:{}", ",health:{endpoint:true}", ",health:{details:{message:string}}"} {
+		for _, config := range []string{"", ",health:{endpoint:false}", ",health:{}", ",health:{details:{message:string}}"} {
 			t.Run(kind.name+config, func(t *testing.T) {
 				c := testingCue(t)
 				query := ""
@@ -105,7 +105,6 @@ func TestPluginSettingsRequireHealthEndpoint(t *testing.T) {
 				require.NoError(t, err)
 				health := manifest.Versions["v1"].Kinds[0].Health
 				require.NotNil(t, health)
-				require.True(t, health.Endpoint)
 			})
 		}
 	}

@@ -7,7 +7,7 @@ import (
 // settingsKind is the minimal Settings kind an app plugin declares in its own group.
 func settingsKind() sdkmanifest.VersionedKindDefinition {
 	return sdkmanifest.VersionedKindDefinition{
-		Health: &sdkmanifest.Health{Endpoint: new(true)},
+		Health: &sdkmanifest.Health{},
 	}
 }
 
@@ -24,4 +24,4 @@ func appManifest(id string) sdkmanifest.PluginManifest {
 }
 
 // settingsKindJSON is settingsKind in a plugin.api.json document.
-const settingsKindJSON = `"Settings":{"resource":"app","versions":{"v1":{"schemas":{},"health":{"endpoint":true}}}}`
+const settingsKindJSON = `"Settings":{"resource":"app","versions":{"v1":{"schemas":{},"health":{}}}}`

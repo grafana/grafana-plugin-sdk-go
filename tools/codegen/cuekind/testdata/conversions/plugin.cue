@@ -4,7 +4,7 @@ plugin: {
 	id: "example-app"
 	server: false
 	apis: "example-app": versions: {v1alpha1: {}, v1beta1: {}, v1: {}, v2: {}}
-	apis: "example-app": kinds: Settings: {resource: "app", versions: v1: {schema: spec: {}, health: endpoint: true}}
+	apis: "example-app": kinds: Settings: {resource: "app", versions: v1: {schema: spec: {}, health: {}}}
 	apis: "example-app": kinds: Connection: versions: {
 		v1alpha1: {
 			schema: spec: {title: string, retries?: int}

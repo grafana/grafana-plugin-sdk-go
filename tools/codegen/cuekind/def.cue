@@ -313,19 +313,10 @@ SchemaWithOperatorState: Schema & {
 	global?: bool
 }
 
-// #HealthCheck configures backend health check support
+// #HealthCheck enables /health with an optional details schema.
 #HealthCheck: {
-	// enable the /health route.
-	endpoint: bool | *true
-
 	// The details schema
 	details: _
-}
-
-// #QueryData enables the query endpoint (only supported for datasources)
-#QueryData: {
-	// Enable the /query route.
-	endpoint: bool | *true
 }
 
 // #KindProvisioning declares whether provisioning (Git Sync) manages a kind.
@@ -456,13 +447,12 @@ Kind: S={
 	// Enable a health check endpoint. App Settings and DataSources must declare health explicitly.
 	health?: #HealthCheck
 	if (S.kind == "Settings" && S.resource == "app") || (S.kind == "DataSource" && S.resource == "datasources") {
-		health!: #HealthCheck & {endpoint: true}
+		health!: #HealthCheck
 	}
 
 	// enable the query endpoint
 	query?: #QueryData
 	if S.kind == "DataSource" && S.resource == "datasources" {
-		query!: #QueryData
 		schema: spec: _dataSourceSpec
 	}
 	if S.kind != "DataSource" || S.resource != "datasources" {

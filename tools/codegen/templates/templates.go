@@ -224,7 +224,7 @@ func (ManifestGoFileMetadata) ToPackageName(input string) string {
 func (m ManifestGoFileMetadata) HasVersionSchemas() bool {
 	for _, def := range m.ManifestData.Kinds {
 		for _, k := range def.Versions {
-			if k.Schema != nil || (k.Health != nil && k.Health.Details != nil) {
+			if k.Schema != nil || (k.Health != nil && len(k.Health.Details) > 0) || k.Query != nil {
 				return true
 			}
 		}

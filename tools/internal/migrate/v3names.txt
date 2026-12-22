@@ -643,6 +643,9 @@ github.com/grafana/grafana-plugin-sdk-go/v3/manifest
 	PluginRoles
 	Provisioning
 	Query
+	QueryDiscriminator
+	QueryExample
+	QueryType
 	RawSchema
 	RawSchemaFromMap	func(schemas map[string]any, kindName string) (*github.com/grafana/grafana-plugin-sdk-go/v3/manifest.RawSchema, error)
 	ResourceEmbed

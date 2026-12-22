@@ -861,64 +861,6 @@
         }
       ]
     },
-    "/apis/grafana-testdata-datasource.datasource.grafana.app/v0alpha1/namespaces/{namespace}/datasources/{name}/query": {
-      "parameters": [
-        {
-          "description": "DataSource identifier",
-          "in": "path",
-          "name": "name",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "uniqueItems": true
-          }
-        },
-        {
-          "description": "object name and auth scope, such as for teams and projects",
-          "in": "path",
-          "name": "namespace",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "uniqueItems": true
-          }
-        }
-      ],
-      "post": {
-        "description": "Query the TestData datasources",
-        "operationId": "queryDataSource",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QueryRequestSchema"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/com.github.grafana.grafana.pkg.apis.datasource.v0alpha1.QueryDataResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "DataSource"
-        ],
-        "x-kubernetes-action": "connect",
-        "x-kubernetes-group-version-kind": {
-          "group": "grafana-testdata-datasource.datasource.grafana.app",
-          "kind": "QueryDataResponse",
-          "version": "v0alpha1"
-        }
-      }
-    },
     "/apis/grafana-testdata-datasource.datasource.grafana.app/v0alpha1/namespaces/{namespace}/datasources/{name}/resources": {
       "get": {
         "operationId": "get_resources",
@@ -1062,37 +1004,6 @@
       ],
       "type": "object"
     },
-    "QueryRequestSchema": {
-      "additionalProperties": false,
-      "description": "Schema for a set of queries sent to the query method",
-      "properties": {
-        "$schema": {
-          "description": "helper",
-          "type": "string"
-        },
-        "debug": {
-          "type": "boolean"
-        },
-        "from": {
-          "description": "From Start time in epoch timestamps in milliseconds or relative using Grafana time units.",
-          "type": "string"
-        },
-        "queries": {
-          "items": {
-            "type": "object"
-          },
-          "type": "array"
-        },
-        "to": {
-          "description": "To end time in epoch timestamps in milliseconds or relative using Grafana time units.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "queries"
-      ],
-      "type": "object"
-    },
     "com.github.grafana.grafana-app-sdk.resource.InlineSecureValue": {
       "additionalProperties": false,
       "not": {
@@ -1144,11 +1055,6 @@
           "type": "boolean"
         }
       },
-      "type": "object"
-    },
-    "com.github.grafana.grafana-plugin-sdk-go.backend.DataResponse": {
-      "additionalProperties": true,
-      "description": "todo... improve schema",
       "type": "object"
     },
     "com.github.grafana.grafana.pkg.apimachinery.apis.common.v0alpha1.Unstructured": {
@@ -1277,37 +1183,6 @@
         {
           "group": "grafana-testdata-datasource.datasource.grafana.app",
           "kind": "HealthCheckResult",
-          "version": "v0alpha1"
-        }
-      ]
-    },
-    "com.github.grafana.grafana.pkg.apis.datasource.v0alpha1.QueryDataResponse": {
-      "description": "Wraps backend.QueryDataResponse, however it includes TypeMeta and implements runtime.Object",
-      "properties": {
-        "apiVersion": {
-          "description": "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
-          "type": "string"
-        },
-        "kind": {
-          "description": "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
-          "type": "string"
-        },
-        "results": {
-          "additionalProperties": {
-            "$ref": "#/components/schemas/com.github.grafana.grafana-plugin-sdk-go.backend.DataResponse"
-          },
-          "description": "Responses is a map of RefIDs (Unique Query ID) to *DataResponse.",
-          "type": "object"
-        }
-      },
-      "required": [
-        "results"
-      ],
-      "type": "object",
-      "x-kubernetes-group-version-kind": [
-        {
-          "group": "grafana-testdata-datasource.datasource.grafana.app",
-          "kind": "QueryDataResponse",
           "version": "v0alpha1"
         }
       ]

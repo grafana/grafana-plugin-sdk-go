@@ -65,7 +65,7 @@ func (c *CustomRouteGoTypesJenny) Generate(group *codegen.GroupDefinition) (code
 			return nil
 		}
 		for _, kind := range version.Kinds {
-			if kind.Health != nil && kind.Health.Endpoint && kind.Health.Details.Exists() && kind.Health.Details.IncompleteKind() != cue.TopKind && kind.Codegen.Go.Enabled {
+			if kind.Health != nil && kind.Health.Details.Exists() && kind.Health.Details.IncompleteKind() != cue.TopKind && kind.Codegen.Go.Enabled {
 				generated, err := GoTypesFromCUE(kind.Health.Details, CUEGoConfig{PackageName: ToPackageName(version.Name), Name: "HealthCheckDetails", NamePrefix: exportField(kind.Kind)}, 0, namer(kind.Kind))
 				if err != nil {
 					return nil, fmt.Errorf("health.details for %s: %w", kind.Kind, err)
