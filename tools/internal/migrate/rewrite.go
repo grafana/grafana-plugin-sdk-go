@@ -71,6 +71,15 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	res.Uses += n
 	res.Marked += marked
 	res.Files = append(res.Files, cueFiles...)
+	kindsFiles, kindsMarked, err := writeV0Kinds(l.root, proj)
+	if err != nil {
+		return nil, err
+	}
+	if len(kindsFiles) > 0 {
+		res.Uses++
+		res.Marked += kindsMarked
+		res.Files = append(res.Files, kindsFiles...)
+	}
 	groups := loadGroupPackages(l.root, proj, mainModule(l.pkgs))
 	errs := make(map[string]bool)
 	done := make(map[string]bool)

@@ -1,0 +1,21 @@
+{
+  "type": "app",
+  "name": "Example app",
+  "id": "example-app",
+  "backend": true,
+  "executable": "gpx_example_app",
+  "info": {
+    "description": "An example app with a backend",
+    "version": "1.0.0"
+  },
+  "routes": [
+    {
+      "path": "api",
+      "method": "GET",
+      "reqRole": "Viewer",
+      "url": "{{ .JsonData.apiUrl }}/api",
+      "headers": [{ "name": "Authorization", "content": "Bearer {{ .SecureJsonData.apiToken }}" }]
+    },
+    { "path": "upload/*", "url": "{{ .JsonData.apiUrl }}/upload" }
+  ]
+}

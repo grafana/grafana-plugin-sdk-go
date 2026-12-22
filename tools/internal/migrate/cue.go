@@ -378,28 +378,9 @@ func rewriteCUE(root string, p *project) (int, int, []string, error) {
 }
 
 // settingsCUE declares the Settings kind that every app plugin has, in the group named by
-// its ID: the settings Grafana stores for the app, as plugin.json conversion declares them.
-// The Settings of an app with a backend has its resources routes, which answer every method.
-func settingsCUE(id string, backend bool) string {
-	routes := ""
-	if backend {
-		routes = `
-	// The backend serves every method below resources, as plugin.json declares it.
-	// Declare the routes it serves in their place once they are known, here or as
-	// go-restful services named by goRestful on v0alpha1.
-	routes: {
-		"/resources": "*": {
-			operationId: "resourcesGet"
-			request: {}
-			response: {[string]: _}
-		}
-		"/resources/{path:*}": "*": {
-			operationId: "resourcesGetPath"
-			request: {}
-			response: {[string]: _}
-		}
-	}`
-	}
+// its ID: the settings Grafana stores for the app, as plugin.json conversion declares them, with
+// routes, the routes field that pluginJSONRoutes returns.
+func settingsCUE(id, routes string) string {
 	return strconv.Quote(id) + `: {
  versions: v0alpha1: {}
  kinds: Settings: {
@@ -629,8 +610,10 @@ func writePluginCUE(root string, p *project) (string, int, error) {
 	fmt.Fprintf(&b, "server: %t\n", pj.Backend == nil || *pj.Backend)
 	b.WriteString("apis: {\n")
 	if strings.HasSuffix(pj.ID, "-app") && group != pj.ID {
-		// Grafana serves resources only for a plugin.json that says it has a backend.
-		b.WriteString(settingsCUE(pj.ID, pj.Backend != nil && *pj.Backend))
+		// The resources routes of a backend and the proxy routes, as plugin.json declares them.
+		routes, n := pluginJSONRoutes(raw)
+		b.WriteString(settingsCUE(pj.ID, routes))
+		marked += n
 	}
 	fmt.Fprintf(&b, "%s: {\n", strconv.Quote(group))
 	if slices.Contains(m.fields, "preferredVersion") {

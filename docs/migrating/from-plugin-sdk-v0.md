@@ -31,10 +31,14 @@ It rewrites the plugin's own files:
 
 - Import paths, such as `backend/log` to `logging` and `data` to v3's `data`. The names v3's
   `backend` keeps, such as `DataResponse`, move to it; the rest keep the v0 import.
+- A plugin with a `plugin.json` and no CUE sources gets a `kinds` package to generate from: the
+  app's `Settings` kind, or the data source's `DataSource` kind, with the routes `plugin.json`
+  declares, in `kinds/plugin.cue` (see [Plugin kinds](#plugin-kinds)).
 - `app.Manage(id, factory, app.ManageOpts{})` and `datasource.Manage` become `plugin.Run(configure)`.
   `configure` registers the factory for the settings resource with `opts.ManageInstances`: the app's
   `app` resource in the group named by its ID, or a data source's `datasources` in
-  `<id>.datasource.grafana.app`. A factory held in a variable moves into `configure`.
+  `<id>.datasource.grafana.app`. A factory held in a variable moves into `configure`, which
+  sets `Manifest` to the generated `manifestdata.PluginManifest()`.
 - Each function that returns `(instancemgmt.Instance, error)` returns `(plugin.Instance, error)`. Its
   settings parameter becomes the settings object, `*pluginproto.ResourceObject`. A read of
   `JSONData` becomes `backend.SettingsJSONData(settings)`, and `DecryptedSecureJSONData` becomes
@@ -59,8 +63,7 @@ It rewrites the plugin's own files:
   v3 interfaces.
 
 Above each declaration with uses to change by hand, it writes a `// TODO(v3):` comment that says what
-to do: the handlers that still take v0 types, `PluginContext`, writes of `JSONData`, and the manifest
-`configure` sets. Review the diff, work through the comments, then run the check again.
+to do: the handlers that still take v0 types, `PluginContext`, writes of `JSONData`, and the settings schema in `kinds/plugin.cue`. Review the diff, work through the comments, then run the check again.
 
 ## What changes
 
@@ -154,6 +157,28 @@ Here `ds` implements the generated data and health service interfaces. If it alr
 `plugin.CheckHealthHandlerFunc` adapt functions using the generated request and response types.
 The query adapter requires the streaming `QueryChunkedData` signature; a v0 unary
 `QueryData` function must be rewritten to send chunks.
+
+### Plugin kinds
+
+v3 generates the plugin's types, `plugin.api.json` and `manifestdata.PluginManifest()` from CUE.
+For a plugin without CUE sources, `migrate` writes the `kinds` package from `plugin.json`:
+
+- `kinds/plugin.cue` declares the plugin's `id`, `title`, `description`, `version` and `server`,
+  and its settings kind: for an app, a `Settings` kind with the resource `app` in the group named
+  by its ID; for a data source, a `DataSource` kind in `<id>.datasource.grafana.app`. The schema
+  is open, with a `TODO(v3)` comment: describe the settings that the plugin keeps in `jsonData`.
+- Each proxy route in `plugin.json` becomes a route under `/proxy/<path>`, with its role, URL and
+  headers in the `x-grafana-proxy` extension, and a variant with a trailing slash. A route with no
+  method answers every method (`"*"`). A plugin with `"backend": true` also gets `/resources` and
+  `/resources/{path:*}` for every method, as Grafana serves them today. Declare the routes the
+  backend serves in their place once they are known.
+- `kinds/config.cue` writes Go code to `pkg/apis/` and `plugin.api.json` beside `plugin.json`.
+
+Then generate:
+
+```sh
+go tool grafana-plugin-sdk generate --source kinds
+```
 
 ### Datasource settings
 

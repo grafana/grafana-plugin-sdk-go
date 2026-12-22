@@ -176,6 +176,9 @@ func scanProject(root string, guide string) (*project, error) {
 				"Set `goGenPath: \"pkg/generated/\"` to keep the layout.", "#kinds-and-code-generation")
 		p.goGenPath = appSDKGoGenPath
 	}
+	if pj, _, ok := v0KindsPlugin(root, p); ok {
+		p.noteV0Kinds(pj)
+	}
 	p.findings = append(p.findings, restfulRoutes(p, guide)...)
 	p.findings = append(p.findings, p.subs.findings(guide, len(p.cue) > 0)...)
 	if p.config != nil {

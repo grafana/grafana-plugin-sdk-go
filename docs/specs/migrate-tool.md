@@ -107,7 +107,8 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    `New<X>ClientFromRegistry`. The CUE sources are changed so that v3 codegen accepts them:
    `scope` goes for a namespaced kind and becomes `clusterScoped: {}` for a cluster-wide one, a route's `name` becomes `operationId`, the removed codegen
    config fields go, `goGenPath` keeps app-sdk's layout, and `plugin.cue` is written beside an
-   app-sdk `manifest` root, referring to it. A file already canonical stays canonical.
+   app-sdk `manifest` root, referring to it, with the proxy routes of `plugin.json`. A file
+   already canonical stays canonical.
 
    For grafana-app-sdk, a function that returns `(app.App, error)` from `simple.NewApp` returns
    `plugin.RunOpts`. `Handler` is served with `routes.NewHandler`, and `AddRunnable` values go to
@@ -115,6 +116,13 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    with a note on their v3 handlers: the rewrite writes no app-sdk adapters.
 
    For plugin SDK v0, the wiring moves too:
+   - A plugin with a `plugin.json`, a go.mod and no CUE sources, and no `plugin.api.json` or
+     `app-sdk-manifest.json` beside `plugin.json`, gets `kinds/`: `plugin.cue` with the Settings
+     kind of an app or the DataSource kind of a data source, open schemas marked `TODO(v3)`, and
+     the routes `manifestio.SettingsFromPluginJSON` converts from `plugin.json`; `config.cue`,
+     which writes `plugin.api.json` beside `plugin.json`; and `cue.mod`. `configure` then sets
+     `Manifest` to the generated `manifestdata.PluginManifest()`. `--check` reports it in place of
+     the plugin.json manifest conversion.
    - `app.Manage(id, factory, app.ManageOpts{})` and `datasource.Manage` become `plugin.Run(configure)`.
      The added `configure` registers the factory with `opts.ManageInstances` for the settings
      resource: `<id>`/`app` for an app, `<id>.datasource.grafana.app`/`datasources` for a data
@@ -199,7 +207,7 @@ a checked-in expectation, so the gap only shrinks.
 - [x] The rule engine for app-sdk: import paths, names, metadata chains, with golden tests.
 - [x] The v0 wiring rewrite: `Manage` to `plugin.Run(configure)` with `ManageInstances`, instance
   factories to `plugin.Instance`, `httpadapter.New` to `routes.NewHandler`.
-- [ ] Write the Settings or DataSource kind and `plugin.cue` from a v0 plugin's `plugin.json`,
+- [x] Write the Settings or DataSource kind and `plugin.cue` from a v0 plugin's `plugin.json`,
   including its proxy routes.
 - [x] `TODO(v3)` markers.
 - [ ] Canary CI job for the three canaries.

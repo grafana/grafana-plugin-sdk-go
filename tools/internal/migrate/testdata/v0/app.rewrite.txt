@@ -1,13 +1,88 @@
-Rewrote 40 uses and marked 17 in 5 files.
+Rewrote 41 uses and marked 16 in 8 files.
+-- kinds/config.cue --
+package kinds
+
+// Generation settings. Paths are relative to the module root: generate with
+// go tool grafana-plugin-sdk generate --source kinds
+config: {
+	codegen: goGenPath:              "pkg/apis/"
+	definitions: pluginManifestPath: "src/plugin.api.json"
+}
+-- kinds/cue.mod/module.cue --
+module: "example.com/app/kinds"
+language: version: "v0.11.0"
+-- kinds/plugin.cue --
+package kinds
+
+// plugin is the root that the v3 CLI generates from: the plugin's properties, and its
+// settings as a kind. Written by migrate from plugin.json.
+plugin: {
+	id:          "example-app"
+	title:       "Example app"
+	description: "An example app with a backend"
+	version:     "1.0.0"
+	server:      true
+	apis: {
+		"example-app": {
+			versions: v0alpha1: {}
+			kinds: Settings: {
+				// Settings are the app's settings in Grafana, one object named instance per namespace.
+				resource:     "app"
+				folderScoped: false
+				fixedNames: ["instance"]
+				capabilities: search: {endpoint: false, trash: false}
+				versions: v0alpha1: {
+					health: endpoint: true
+					secure: [{key: "*"}]
+					// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
+					schema: spec: {...}
+					// The backend serves every method below resources, as plugin.json declares it.
+					// Declare the routes it serves in their place once they are known, here or as
+					// go-restful services named by goRestful on v0alpha1.
+					routes: {
+						"/proxy/api": GET: {
+							operationId: "proxyGetApi"
+							extensions: "x-grafana-proxy": {"reqRole": "Viewer", "url": "{{ .JsonData.apiUrl }}/api", "headers": [{"name": "Authorization", "content": "Bearer {{ .SecureJsonData.apiToken }}"}]}
+							request: {}
+							response: {[string]: _}
+						}
+						"/proxy/api/": GET: {
+							operationId: "proxyGetApiTrailingSlash"
+							extensions: "x-grafana-proxy": {"reqRole": "Viewer", "url": "{{ .JsonData.apiUrl }}/api", "headers": [{"name": "Authorization", "content": "Bearer {{ .SecureJsonData.apiToken }}"}]}
+							request: {}
+							response: {[string]: _}
+						}
+						"/proxy/upload/{path:*}": "*": {
+							operationId: "proxyGetUploadPath"
+							extensions: "x-grafana-proxy": {"url": "{{ .JsonData.apiUrl }}/upload"}
+							request: {}
+							response: {[string]: _}
+						}
+						"/resources": "*": {
+							operationId: "resourcesGet"
+							request: {}
+							response: {[string]: _}
+						}
+						"/resources/{path:*}": "*": {
+							operationId: "resourcesGetPath"
+							request: {}
+							response: {[string]: _}
+						}
+					}
+				}
+			}
+		}
+	}
+}
 -- pkg/main.go --
 package main
 
 import (
 	"os"
 
+	"example.com/app/pkg/apis/manifestdata"
 	"example.com/app/pkg/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 	pluginv3 "github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -22,8 +97,7 @@ func main() {
 // configure registers the instances that plugin.NewApp makes for the plugin's settings.
 func configure(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
 	opts := pluginv3.RunOpts{
-		// TODO(v3): Manifest: Declare the plugin's settings kind in CUE and generate plugin.api.json, then set Manifest to the generated `manifestdata.PluginManifest()`.
-		Manifest: manifest.PluginManifest{ID: "example-app", Server: true},
+		Manifest: manifestdata.PluginManifest(),
 	}
 	err := opts.ManageInstances(schema.GroupResource{Group: "example-app", Resource: "app"}, plugin.NewApp)
 	return opts, err
