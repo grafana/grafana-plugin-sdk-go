@@ -8,8 +8,10 @@ import (
 )
 
 var (
-	validPluginIDs   = []string{"example-app", "example-datasource", "org.example-app", strings.Repeat("a", 249) + "-app"}
-	invalidPluginIDs = []string{"", "example", "example-panel", "app.grafana.app", "Example-app", "-app", "org..example-app", strings.Repeat("a", 250) + "-app"}
+	validPluginIDs = []string{"example-app", "example-datasource", "org.example-app", strings.Repeat("a", 249) + "-app",
+		strings.Repeat("a", 52) + "-datasource"}
+	invalidPluginIDs = []string{"", "example", "example-panel", "app.grafana.app", "Example-app", "-app", "org..example-app", strings.Repeat("a", 250) + "-app",
+		strings.Repeat("a", 53) + "-datasource"}
 )
 
 func TestValidatePluginID(t *testing.T) {
@@ -21,6 +23,7 @@ func TestValidatePluginID(t *testing.T) {
 	}
 	require.ErrorContains(t, ValidatePluginID("example-panel"), "must end in -app or -datasource")
 	require.ErrorContains(t, ValidatePluginID("Example-app"), "invalid plugin ID")
+	require.ErrorContains(t, ValidatePluginID(strings.Repeat("a", 53)+"-datasource"), "longer than 63 characters")
 }
 
 func TestPluginID(t *testing.T) {

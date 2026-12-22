@@ -39,7 +39,8 @@ declared `schemas` must contain an entry named after the kind: an object with a 
 `manifestio.Read` rejects a kind schema of another shape.
 
 The plugin ID is required: a lowercase DNS-style name of at most 253 characters,
-ending in `-app` or `-datasource`. Title, description, and plugin release version are optional.
+ending in `-app` or `-datasource`. A data source's ID is at most 63 characters: Grafana stores every
+data source in one collection, told apart by a label whose value is the ID. Title, description, and plugin release version are optional.
 `server` declares whether this plugin serves gRPC handlers. It must be true when
 `RunOpts.Handlers` or `RegisterGRPCServices` is configured. `server` must be set explicitly to a boolean. With false, `all` runs only the
 background tasks, without a gRPC server. With no tasks, the process completes.
@@ -72,7 +73,8 @@ The example uses a datasource plugin. An app plugin must declare the namespaced
 `apis` is an array and can be empty for a datasource. Each group must equal the plugin ID
 (for its settings API), equal `<pluginID>.datasource.grafana.app`, or be a valid DNS
 subdomain ending in `.ext.grafana.app`. An app whose API is already deployed in a group ending in
-`.ext.grafana.com` keeps that group.
+`.ext.grafana.com` keeps that group. A group is a DNS subdomain of at most 253 characters; a kind
+adds no limit to it.
 Group names must be unique. Dependency groups in a GroupDefinition's permissions
 are not owned groups and do not have this restriction.
 
