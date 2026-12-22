@@ -489,7 +489,6 @@ func TestGoRestfulRouteMetadata(t *testing.T) {
 		ws.Route(ws.POST("/namespaces/{namespace}/widgets/{name}/preview").
 			Operation("previewWidget").
 			Metadata(routes.ExtensionAuthzResource, "widgets").
-			Metadata(routes.ExtensionAuthzSubresource, "preview").
 			Metadata(routes.ExtensionAuthzVerb, "get").
 			Metadata(routes.ExtensionLongRunning, true).
 			Metadata(routes.ExtensionAllowMissingParent, true).
@@ -508,7 +507,7 @@ func TestGoRestfulRouteMetadata(t *testing.T) {
 	require.Equal(t, "Widget", parsed[0].KindName)
 	check := parsed[0].Authz["POST"]
 	require.Equal(t, "widgets", check.Resource)
-	require.Equal(t, "preview", check.Subresource)
+	require.Empty(t, check.Subresource)
 	require.Equal(t, "get", check.Verb)
 	op := parsed[0].Operations.Post
 	require.True(t, routes.IsLongRunning(op))

@@ -269,15 +269,13 @@ func TestCustomRouteExtensions(t *testing.T) {
 			name: "full authz",
 			route: codegen.CustomRoute{
 				Authz: &codegen.CustomRouteAuthz{
-					Resource:    "foos",
-					Subresource: new("reconcile"),
-					Verb:        new("create"),
+					Resource: "foos",
+					Verb:     new("create"),
 				},
 			},
 			want: spec.Extensions{
-				routes.ExtensionAuthzResource:    "foos",
-				routes.ExtensionAuthzSubresource: "reconcile",
-				routes.ExtensionAuthzVerb:        "create",
+				routes.ExtensionAuthzResource: "foos",
+				routes.ExtensionAuthzVerb:     "create",
 			},
 		},
 		{

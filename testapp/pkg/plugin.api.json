@@ -380,7 +380,6 @@
                       },
                       "summary": "Describes a widget in one sentence.",
                       "x-grafana-declared-authz-resource": "widgets",
-                      "x-grafana-declared-authz-subresource": "describe",
                       "x-grafana-declared-authz-verb": "get"
                     }
                   }
@@ -959,13 +958,6 @@
               "group": "testapp-app.datasource.grafana.app",
               "kind": "DataSource",
               "permissionSet": "viewer"
-            },
-            {
-              "group": "testapp-app",
-              "kind": "Widget/describe",
-              "verbs": [
-                "get"
-              ]
             }
           ]
         }

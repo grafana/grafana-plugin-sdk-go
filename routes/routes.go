@@ -30,12 +30,11 @@ const (
 	// a kind subresource route.
 	NameParameter = "name"
 
-	// ExtensionAuthzResource, ExtensionAuthzSubresource and ExtensionAuthzVerb
+	// ExtensionAuthzResource and ExtensionAuthzVerb
 	// declare, on an operation, the access check a request must pass. They are
 	// written by app-sdk codegen from a route's authz section.
-	ExtensionAuthzResource    = sdkmanifest.OpenAPIExtensionAuthzResource
-	ExtensionAuthzSubresource = sdkmanifest.OpenAPIExtensionAuthzSubresource
-	ExtensionAuthzVerb        = "x-grafana-declared-authz-verb"
+	ExtensionAuthzResource = sdkmanifest.OpenAPIExtensionAuthzResource
+	ExtensionAuthzVerb     = "x-grafana-declared-authz-verb"
 
 	// ExtensionAllowMissingParent declares, on an operation of a route of an object, that the route
 	// is served even when no object is stored under the name in its path.
@@ -103,6 +102,7 @@ type Route struct {
 
 	// Authz holds the access check each operation declares, by method. Group,
 	// Namespace and Name are left for the server to fill in for each request.
+	// Declared checks leave Subresource empty, including on kind routes.
 	// Verb is always set: the declared one, or the one the method implies.
 	Authz map[string]authlib.CheckRequest
 }
@@ -306,27 +306,18 @@ func authzCheck(method string, op *spec3.Operation) (authlib.CheckRequest, bool,
 	if err != nil {
 		return authlib.CheckRequest{}, false, err
 	}
-	subresource, hasSubresource, err := stringExtension(op, ExtensionAuthzSubresource)
-	if err != nil {
-		return authlib.CheckRequest{}, false, err
-	}
 	verb, hasVerb, err := stringExtension(op, ExtensionAuthzVerb)
 	if err != nil {
 		return authlib.CheckRequest{}, false, err
 	}
 	if !hasResource {
-		if hasSubresource || hasVerb {
-			return authlib.CheckRequest{}, false, fmt.Errorf("an authz subresource or verb needs %s", ExtensionAuthzResource)
+		if hasVerb {
+			return authlib.CheckRequest{}, false, fmt.Errorf("an authz verb needs %s", ExtensionAuthzResource)
 		}
 		return authlib.CheckRequest{}, false, nil
 	}
-	// A slash separates a resource from its subresource, so neither may contain one.
 	if strings.Contains(resource, "/") {
-		return authlib.CheckRequest{}, false, fmt.Errorf("%s must be a resource name, not %q; declare the subresource in %s",
-			ExtensionAuthzResource, resource, ExtensionAuthzSubresource)
-	}
-	if strings.Contains(subresource, "/") {
-		return authlib.CheckRequest{}, false, fmt.Errorf("%s must be a single path segment, not %q", ExtensionAuthzSubresource, subresource)
+		return authlib.CheckRequest{}, false, fmt.Errorf("%s must be a resource name, not %q", ExtensionAuthzResource, resource)
 	}
 	if !hasVerb {
 		if verb = impliedVerbs[method]; verb == "" {
@@ -337,7 +328,7 @@ func authzCheck(method string, op *spec3.Operation) (authlib.CheckRequest, bool,
 		return authlib.CheckRequest{}, false, fmt.Errorf("%s must be one of %s, not %q",
 			ExtensionAuthzVerb, strings.Join(authzVerbs, ", "), verb)
 	}
-	return authlib.CheckRequest{Verb: verb, Resource: resource, Subresource: subresource}, true, nil
+	return authlib.CheckRequest{Verb: verb, Resource: resource}, true, nil
 }
 
 func booleanExtension(op *spec3.Operation, key string) error {

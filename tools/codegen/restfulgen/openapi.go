@@ -69,7 +69,7 @@ func OpenAPI(group, version string, services ...*restful.WebService) ([]byte, er
 			}
 			delete(byID, op.OperationID)
 			for _, key := range []string{
-				routes.ExtensionAuthzResource, routes.ExtensionAuthzSubresource, routes.ExtensionAuthzVerb,
+				routes.ExtensionAuthzResource, routes.ExtensionAuthzVerb,
 				routes.ExtensionLongRunning, routes.ExtensionAllowMissingParent,
 			} {
 				if value, ok := route.Metadata[key]; ok {

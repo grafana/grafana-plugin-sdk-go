@@ -103,8 +103,6 @@ type CustomRouteResponseMetadata struct {
 type CustomRouteAuthz struct {
 	// Resource is the resource the authz check is performed against.
 	Resource string `json:"resource"`
-	// Subresource is the subresource the authz check is performed against, if applicable.
-	Subresource *string `json:"subresource,omitempty"`
 	// Verb is the verb the authz check is performed with, if it differs from the one implied by the route's method.
 	Verb *string `json:"verb,omitempty"`
 }

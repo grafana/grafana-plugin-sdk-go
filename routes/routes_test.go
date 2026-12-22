@@ -338,8 +338,8 @@ func TestParseAuthz(t *testing.T) {
 		return o
 	}
 	routes, problems := parseTestVersion(testVersion(map[string]spec3.PathProps{
-		"/namespaces/{namespace}/things/{name}/reconcile": {
-			Post: op(map[string]any{ExtensionAuthzResource: "things", ExtensionAuthzSubresource: "reconcile"}),
+		"/namespaces/{namespace}/things/{name}/reconcile/{id}": {
+			Post: op(map[string]any{ExtensionAuthzResource: "things"}),
 			Get:  op(map[string]any{ExtensionAuthzResource: "things", ExtensionAuthzVerb: "list"}),
 			Put:  op(nil),
 		},
@@ -354,10 +354,10 @@ func TestParseAuthz(t *testing.T) {
 	got := byDeclared(routes)
 
 	require.Equal(t, map[string]authlib.CheckRequest{
-		http.MethodPost: {Verb: "create", Resource: "things", Subresource: "reconcile"},
+		http.MethodPost: {Verb: "create", Resource: "things"},
 		http.MethodGet:  {Verb: "list", Resource: "things"},
-	}, got["/namespaces/{namespace}/things/{name}/reconcile"].Authz, "an operation without a declaration needs no check")
-	require.NotNil(t, got["/namespaces/{namespace}/things/{name}/reconcile"].Operations.Put)
+	}, got["/namespaces/{namespace}/things/{name}/reconcile/{id}"].Authz, "an operation without a declaration needs no check")
+	require.NotNil(t, got["/namespaces/{namespace}/things/{name}/reconcile/{id}"].Operations.Put)
 
 	report := got["/report"]
 	require.Equal(t, map[string]authlib.CheckRequest{
@@ -368,7 +368,7 @@ func TestParseAuthz(t *testing.T) {
 		"an operation whose check cannot be read is not served without it")
 
 	require.Equal(t, map[string]string{
-		"DELETE /report": "an authz subresource or verb needs x-grafana-declared-authz-resource",
+		"DELETE /report": "an authz verb needs x-grafana-declared-authz-resource",
 		"PATCH /report":  `x-grafana-declared-authz-verb must be one of get, list, watch, create, update, patch, delete, deletecollection, get_permissions, set_permissions, not "approve"`,
 		"POST /report":   "x-grafana-declared-authz-resource must be a non-empty string",
 		"OPTIONS /trace": "OPTIONS implies no verb, so x-grafana-declared-authz-verb must be set",
@@ -376,8 +376,7 @@ func TestParseAuthz(t *testing.T) {
 	}, reasons(problems))
 }
 
-// Each declared authz extension must be a non-empty string; the subresource
-// and verb are checked as the resource is.
+// Each declared authz extension must be a non-empty string.
 func TestParseAuthzExtensionTypes(t *testing.T) {
 	op := func(ext map[string]any) spec3.PathProps {
 		o := &spec3.Operation{}
@@ -387,18 +386,18 @@ func TestParseAuthzExtensionTypes(t *testing.T) {
 		return spec3.PathProps{Get: o}
 	}
 	_, problems := parseTestVersion(testVersion(map[string]spec3.PathProps{
-		"/a": op(map[string]any{ExtensionAuthzResource: "reports", ExtensionAuthzSubresource: 7}),
+		"/a": op(map[string]any{ExtensionAuthzResource: "reports", ExtensionAuthzVerb: 7}),
 		"/b": op(map[string]any{ExtensionAuthzResource: "reports", ExtensionAuthzVerb: ""}),
 	}), testDefinitions(), Options{})
 	require.Equal(t, map[string]string{
-		"GET /a": "x-grafana-declared-authz-subresource must be a non-empty string",
+		"GET /a": "x-grafana-declared-authz-verb must be a non-empty string",
 		"/a":     "no operation is served",
 		"GET /b": "x-grafana-declared-authz-verb must be a non-empty string",
 		"/b":     "no operation is served",
 	}, reasons(problems))
 }
 
-// A declared resource or subresource containing a slash names no real check,
+// A declared resource containing a slash names no real check,
 // so the operation is not served.
 func TestParseAuthzRejectsSlashes(t *testing.T) {
 	op := func(ext map[string]any) spec3.PathProps {
@@ -410,13 +409,10 @@ func TestParseAuthzRejectsSlashes(t *testing.T) {
 	}
 	_, problems := parseTestVersion(testVersion(map[string]spec3.PathProps{
 		"/namespaces/{namespace}/things/{name}/a": op(map[string]any{ExtensionAuthzResource: "things/a"}),
-		"/namespaces/{namespace}/things/{name}/b": op(map[string]any{ExtensionAuthzResource: "things", ExtensionAuthzSubresource: "b/c"}),
 	}), testDefinitions(), Options{})
 	require.Equal(t, map[string]string{
-		"GET /namespaces/{namespace}/things/{name}/a": `x-grafana-declared-authz-resource must be a resource name, not "things/a"; declare the subresource in x-grafana-declared-authz-subresource`,
+		"GET /namespaces/{namespace}/things/{name}/a": `x-grafana-declared-authz-resource must be a resource name, not "things/a"`,
 		"/namespaces/{namespace}/things/{name}/a":     "no operation is served",
-		"GET /namespaces/{namespace}/things/{name}/b": `x-grafana-declared-authz-subresource must be a single path segment, not "b/c"`,
-		"/namespaces/{namespace}/things/{name}/b":     "no operation is served",
 	}, reasons(problems))
 }
 
@@ -489,7 +485,7 @@ func TestParseMalformedHeadCheckDropsGet(t *testing.T) {
 	require.Len(t, routes, 1)
 	require.Equal(t, spec3.PathProps{Post: post}, routes[0].Operations)
 	require.Equal(t, map[string]string{
-		"HEAD /report": "an authz subresource or verb needs x-grafana-declared-authz-resource",
+		"HEAD /report": "an authz verb needs x-grafana-declared-authz-resource",
 		"GET /report":  "it would also answer HEAD, whose extensions are invalid",
 	}, reasons(problems))
 }

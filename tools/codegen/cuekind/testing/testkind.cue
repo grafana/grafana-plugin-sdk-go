@@ -205,7 +205,6 @@ testKind: {
 						responseMetadata: typeMeta: false
 						authz: {
 							resource:    "testkinds"
-							subresource: "reconcile"
 							verb:        "create"
 						}
 					}

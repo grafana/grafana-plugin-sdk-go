@@ -16,10 +16,8 @@ const (
 	OpenAPIExtensionUsesKubernetesObjectMeta = OpenAPIExtensionPrefix + "-uses-kubernetes-object-metadata"
 	OpenAPIExtensionUsesKubernetesListMeta   = OpenAPIExtensionPrefix + "-uses-kubernetes-list-metadata"
 
-	// OpenAPIExtensionAuthzResource and OpenAPIExtensionAuthzSubresource declare, on a route operation,
-	// the resource and subresource its access check is made against.
-	OpenAPIExtensionAuthzResource    = "x-grafana-declared-authz-resource"
-	OpenAPIExtensionAuthzSubresource = "x-grafana-declared-authz-subresource"
+	// OpenAPIExtensionAuthzResource declares the resource checked for a route operation.
+	OpenAPIExtensionAuthzResource = "x-grafana-declared-authz-resource"
 
 	// OpenAPIExtensionAllowMissingParent declares, on a kind subresource route operation, that the
 	// route is served even when no object is stored under the name in its path.

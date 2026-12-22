@@ -215,9 +215,7 @@ func (m *GroupDefinition) validateRoleKinds(name string, kinds []RoleKind) error
 	return errs
 }
 
-// routeSubresources returns, by resource, the subresources custom routes are authorized against:
-// the first path segment of each kind route, or the subresource a route's authz declares.
-// It reports declared resources and subresources that contain a slash, as neither can name a real check.
+// routeSubresources collects custom routes by their owning resource.
 func (m *GroupDefinition) routeSubresources() (map[string]map[string]bool, error) {
 	var errs error
 	subresources := make(map[string]map[string]bool)
@@ -238,21 +236,10 @@ func (m *GroupDefinition) routeSubresources() (map[string]map[string]bool, error
 				continue
 			}
 			declared, _ := op.Extensions.GetString(OpenAPIExtensionAuthzResource)
-			declaredSub, ok := op.Extensions.GetString(OpenAPIExtensionAuthzSubresource)
 			if strings.Contains(declared, "/") {
-				errs = multierror.Append(errs, fmt.Errorf("%s: %s must be a resource name, not %q; declare the subresource in %s",
-					where, OpenAPIExtensionAuthzResource, declared, OpenAPIExtensionAuthzSubresource))
-				continue
+				errs = multierror.Append(errs, fmt.Errorf("%s: %s must be a resource name, not %q",
+					where, OpenAPIExtensionAuthzResource, declared))
 			}
-			if strings.Contains(declaredSub, "/") {
-				errs = multierror.Append(errs, fmt.Errorf("%s: %s must be a single path segment, not %q",
-					where, OpenAPIExtensionAuthzSubresource, declaredSub))
-				continue
-			}
-			if !ok {
-				declaredSub = sub
-			}
-			add(declared, declaredSub)
 		}
 	}
 	for _, version := range m.Versions {

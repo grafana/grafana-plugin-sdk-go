@@ -194,9 +194,8 @@ func TestParseManifestRoutes(t *testing.T) {
 		// Route authz, fully and partially specified
 		require.NotNil(t, v3Kind.Routes["/reconcile"]["POST"].Authz)
 		assert.Equal(t, codegen.CustomRouteAuthz{
-			Resource:    "testkinds",
-			Subresource: new("reconcile"),
-			Verb:        new("create"),
+			Resource: "testkinds",
+			Verb:     new("create"),
 		}, *v3Kind.Routes["/reconcile"]["POST"].Authz)
 		require.NotNil(t, v3Kind.Routes["/search"]["GET"].Authz)
 		assert.Equal(t, codegen.CustomRouteAuthz{

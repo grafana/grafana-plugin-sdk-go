@@ -171,7 +171,7 @@ func TestKindCapabilities(t *testing.T) {
 func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
 	manifest := manifestdata.PluginManifest()
 	reader := manifest.Roles.Declare["testapp-app:reader"]
-	require.Contains(t, reader.Kinds, sdkmanifest.RoleKind{Group: "testapp-app", Kind: "Widget/describe", Verbs: []string{"get"}})
+	require.Contains(t, reader.Kinds, sdkmanifest.RoleKind{Group: "testapp-app", Kind: "Widget", PermissionSet: new("viewer")})
 	var found bool
 	for _, group := range manifest.APIs {
 		if group.Group != "testapp-app" {
@@ -190,7 +190,8 @@ func TestWidgetRouteAuthorizationDeclaration(t *testing.T) {
 				check, ok := route.Authz["GET"]
 				require.True(t, ok)
 				require.Equal(t, "widgets", check.Resource)
-				require.Equal(t, "describe", check.Subresource)
+				require.Equal(t, "describe", route.Subresource)
+				require.Empty(t, check.Subresource)
 				require.Equal(t, "get", check.Verb)
 				found = true
 			}

@@ -104,27 +104,16 @@ func TestGroupDefinition_Validate(t *testing.T) {
 			errors.New("namespaced custom route '/foos/search' conflicts with reserved 'search' route for kind 'foos'"),
 			errors.New("cluster-scoped custom route '/BARS/TRASH/' conflicts with reserved 'trash' route for kind 'bars'")),
 	}, {
-		name: "declared authz resource and subresource cannot contain a slash",
+		name: "declared authz resource cannot contain a slash",
 		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{
 			"/render": {Get: &spec3.Operation{Extensions: spec.Extensions{
 				OpenAPIExtensionAuthzResource: "foos/render",
 			}}},
 		}}}, Plural: "Foos", Resource: "foos"}},
-			Versions: []VersionDefinition{{
-				Name: "v1",
-				OpenAPI: VersionOpenAPI{
-					Paths: map[string]spec3.PathProps{
-
-						"/namespaces/{namespace}/foos/{name}/preview": {Get: &spec3.Operation{Extensions: spec.Extensions{
-							OpenAPIExtensionAuthzResource:    "foos",
-							OpenAPIExtensionAuthzSubresource: "preview/large",
-						}}},
-					}},
-			}},
+			Versions: []VersionDefinition{{Name: "v1"}},
 		},
 		expectedErr: multierror.Append(nil,
-			errors.New(`kind "Foo" version "v1" route "/render": x-grafana-declared-authz-resource must be a resource name, not "foos/render"; declare the subresource in x-grafana-declared-authz-subresource`),
-			errors.New(`version "v1" route "/namespaces/{namespace}/foos/{name}/preview": x-grafana-declared-authz-subresource must be a single path segment, not "preview/large"`)),
+			errors.New(`kind "Foo" version "v1" route "/render": x-grafana-declared-authz-resource must be a resource name, not "foos/render"`)),
 	}, {
 		name: "kind routes conflicting with built-in subresources",
 		data: GroupDefinition{Kinds: map[string]KindDefinition{"Foo": {Versions: map[string]VersionedKindDefinition{"v1": {Routes: map[string]spec3.PathProps{

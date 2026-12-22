@@ -92,7 +92,7 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 					Schema: &versionSchemaTestappAppWidgetv1,
 					Routes: func() map[string]spec3.PathProps {
 						var routes map[string]spec3.PathProps
-						if err := json.Unmarshal([]byte("{\"/describe\":{\"get\":{\"summary\":\"Describes a widget in one sentence.\",\"operationId\":\"describeWidget\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"description\"],\"properties\":{\"description\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}},\"x-grafana-declared-authz-resource\":\"widgets\",\"x-grafana-declared-authz-subresource\":\"describe\",\"x-grafana-declared-authz-verb\":\"get\"}}}"), &routes, jsonv1.DefaultOptionsV1()); err != nil {
+						if err := json.Unmarshal([]byte("{\"/describe\":{\"get\":{\"summary\":\"Describes a widget in one sentence.\",\"operationId\":\"describeWidget\",\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"required\":[\"description\"],\"properties\":{\"description\":{\"type\":\"string\"}},\"additionalProperties\":false}}}}},\"x-grafana-declared-authz-resource\":\"widgets\",\"x-grafana-declared-authz-verb\":\"get\"}}}"), &routes, jsonv1.DefaultOptionsV1()); err != nil {
 							panic(err)
 						}
 						return routes
