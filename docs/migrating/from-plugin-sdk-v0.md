@@ -35,8 +35,9 @@ It rewrites the plugin's own files:
   `app` resource in the group named by its ID, or a data source's `datasources` in
   `<id>.datasource.grafana.app`. A factory held in a variable moves into `configure`.
 - Each function that returns `(instancemgmt.Instance, error)` returns `(plugin.Instance, error)`. Its
-  settings parameter becomes the settings object, `*pluginproto.ResourceObject`, and
-  `DecryptedSecureJSONData` becomes `GetDecryptedSecureValues()`. `return x, nil` returns a
+  settings parameter becomes the settings object, `*pluginproto.ResourceObject`. A read of
+  `JSONData` becomes `backend.SettingsJSONData(settings)`, and `DecryptedSecureJSONData` becomes
+  `GetDecryptedSecureValues()`. `return x, nil` returns a
   `plugin.Instance` with `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` for the v0
   methods `x` has, and `Close` calling `x.Dispose()` (see [Startup and instance
   cleanup](#startup-and-instance-cleanup)).
@@ -56,7 +57,7 @@ It rewrites the plugin's own files:
   v3 interfaces.
 
 Above each declaration with uses to change by hand, it writes a `// TODO(v3):` comment that says what
-to do: the handlers that still take v0 types, `PluginContext`, reads of `JSONData`, and the manifest
+to do: the handlers that still take v0 types, `PluginContext`, writes of `JSONData`, and the manifest
 `configure` sets. Review the diff, work through the comments, then run the check again.
 
 ## What changes
@@ -186,6 +187,7 @@ The spec requires a `jsonData` object, which can be empty. Declare secure keys s
 | `backend/tracing.DefaultTracer()` | `otel.Tracer("<your package path>")` |
 | Prometheus collectors on a custom registry | `metrics.Register` on `prometheus.DefaultRegisterer` |
 | `backend/httpclient` | `backend/httpclient` |
+| `settings.JSONData` | `backend.SettingsJSONData(resource)`: the spec of an app's Settings, which holds what v0 called `jsonData`, or the `spec.jsonData` of a DataSource. Decode it into the plugin's settings type, or decode `GetRaw()` into the type generated for the settings kind. |
 | `settings.HTTPClientOptions(ctx)`, `ProxyOptions` | `backend/httpsettings`: `Options(req.GetResource())`, `ProxyOptions(resource)`, `ProxyClient(resource)`. HTTP settings, including `basicAuth` and `basicAuthUser`, live in `spec.jsonData`; passwords, TLS material and custom header values come from `ResourceObject.decrypted_secure_values`. Shared proxy settings come from `[secure_socks_datasource_proxy]` or `GF_SECURE_SOCKS_DATASOURCE_PROXY_*`. |
 | `backend/auth` | `auth` |
 | `backend.GrafanaConfig`, `backend.UserAgent`, `backend/useragent` | The SDK loads [shared settings](../configuration.md#common-settings), including `dataproxy.response_limit` and proxy settings. Outbound requests send `Grafana <plugin>/<version>` as their user agent. |

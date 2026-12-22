@@ -57,6 +57,7 @@ github.com/grafana/grafana-plugin-sdk-go/v3/backend
 	RequestStatusFromQueryDataResponse	func(res *github.com/grafana/grafana-plugin-sdk-go/v3/backend.QueryDataResponse, err error) github.com/grafana/grafana-plugin-sdk-go/v3/backend.RequestStatus
 	RequestStatusOK
 	Responses
+	SettingsJSONData	func(obj *github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin.ResourceObject) []byte
 	Status
 	StatusBadGateway
 	StatusBadRequest

@@ -121,8 +121,9 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
      source. The factory is a function, or a function literal that uses no other local variables,
      which moves into `configure`. Calls with options are marked.
    - A function that returns `(instancemgmt.Instance, error)` returns `(plugin.Instance, error)`.
-     Its settings parameter becomes `*pluginproto.ResourceObject`, and `DecryptedSecureJSONData`
-     becomes `GetDecryptedSecureValues()`. Each `return x, nil` returns a `plugin.Instance`, with
+     Its settings parameter becomes `*pluginproto.ResourceObject`, a read of `JSONData` becomes
+     `backend.SettingsJSONData(settings)`, and `DecryptedSecureJSONData` becomes
+     `GetDecryptedSecureValues()`. Each `return x, nil` returns a `plugin.Instance`, with
      `CallRoute`, `CheckHealth` and `QueryChunkedData` set to `x` when its type has the v0 method,
      and `Close` calling `x.Dispose()`.
    - A v0 factory type in a parameter, result, field or variable becomes `plugin.InstanceFactoryFunc`.
@@ -130,7 +131,7 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
      settings object too, and the factories that pass the settings to it drop `&` and `*`.
      `HTTPClientOptions(ctx)`, `ProxyClient(ctx)` and `ProxyOptionsFromContext(ctx)` on the settings
      become `httpsettings.Options`, `ProxyClient` and `ProxyOptions` of the object. Reads of
-     `JSONData` are marked.
+     `JSONData` become `backend.SettingsJSONData(settings)`; writes are marked.
    - `httpadapter.New(mux)` becomes `routes.NewHandler(mux)`, and `log.Logger.FromContext` becomes
      `WithContext`. Calls of `backend.SetupPluginEnvironment` are deleted. A `CallResourceHandler`
      field that is only set to `httpadapter.New(…)` becomes a `pluginproto.RouteServiceServer`.

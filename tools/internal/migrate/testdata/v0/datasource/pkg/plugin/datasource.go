@@ -44,6 +44,10 @@ func NewDatasource(ctx context.Context, is backend.DataSourceInstanceSettings) (
 // parseSettings reads the data source's jsonData. It takes the settings object after the
 // rewrite, and the factory passes the object in place of its address.
 func parseSettings(is *backend.DataSourceInstanceSettings) (settings, error) {
+	if is.JSONData == nil {
+		// A write of JSONData stays v0's, marked.
+		is.JSONData = json.RawMessage(`{}`)
+	}
 	var s settings
 	if len(is.JSONData) > 0 {
 		if err := json.Unmarshal(is.JSONData, &s); err != nil {

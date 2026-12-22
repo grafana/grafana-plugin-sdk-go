@@ -1,4 +1,4 @@
-Rewrote 28 uses and marked 15 in 5 files.
+Rewrote 29 uses and marked 14 in 5 files.
 -- pkg/main.go --
 package main
 
@@ -37,6 +37,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	backendv3 "github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	pluginproto "github.com/grafana/grafana-plugin-sdk-go/v3/genproto/v3/plugin"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/logging"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/plugin"
@@ -81,12 +82,10 @@ func newApp(_ context.Context, settings *pluginproto.ResourceObject, client *htt
 	}, nil
 }
 
-// TODO(v3): `backend.AppInstanceSettings.JSONData` (v0): The settings object is the request's resource (`GetResource()`): `spec.jsonData`, with the decrypted secure values in `decrypted_secure_values` on route calls.
-
 // parseSettings reads the app's jsonData. It takes the settings object after the rewrite.
 func parseSettings(settings *pluginproto.ResourceObject) (appSettings, error) {
 	var s appSettings
-	err := json.Unmarshal(settings.JSONData, &s)
+	err := json.Unmarshal(backendv3.SettingsJSONData(settings), &s)
 	return s, err
 }
 
@@ -163,7 +162,7 @@ var (
 // Settings holds the settings the last instance was made with.
 type Settings struct{ last backend.AppInstanceSettings }
 
-// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read `spec.jsonData` from `GetRaw()`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
+// TODO(v3): `settings`: The settings are now the settings object, `*pluginproto.ResourceObject`: read what v0 called `JSONData` with `backend.SettingsJSONData`, the decrypted secure values with `GetDecryptedSecureValues()`, and HTTP options with `httpsettings.Options`. Change the code it is passed to.
 
 // WithSettings returns a factory that records the settings, then makes the instance with next.
 // Both factory types become plugin.InstanceFactoryFunc.
