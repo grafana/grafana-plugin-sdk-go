@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +21,8 @@ const (
 	noteAdmissionCall = "This function takes the `pluginproto.AdmissionReviewRequest` and the decoded object and old object " +
 		"(`metav1.Object`) in place of app-sdk's request: pass them."
 	noteAdmissionReturn = "Return the mutated object, or nil to keep the object as it is: AdmissionReview encodes it for Grafana."
+	noteAdmissionObject = "The object is a `metav1.Object`, which holds the kind's generated type: assert it to that type " +
+		"(`object.(*v1.Foo)`) to read its spec or status, or read them with `resource.Accessor(object)`."
 	noteAdmissionAction = "v3's admission operations are CREATE, UPDATE and DELETE (`pluginproto.AdmissionReviewRequest_OPERATION_*`): " +
 		"Grafana does not call admission hooks for CONNECT."
 )
@@ -27,6 +30,19 @@ const (
 // metav1Path is the package of Kubernetes object metadata, whose Object the rewritten admission
 // functions take.
 const metav1Path = "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+// metaObjectMethods are the methods of metav1.Object, which the rewritten admission functions'
+// objects have. app-sdk's resource.Object has these and more, such as GetSpec.
+var metaObjectMethods = map[string]bool{
+	"GetNamespace": true, "SetNamespace": true, "GetName": true, "SetName": true, "GetGenerateName": true,
+	"SetGenerateName": true, "GetUID": true, "SetUID": true, "GetResourceVersion": true, "SetResourceVersion": true,
+	"GetGeneration": true, "SetGeneration": true, "GetSelfLink": true, "SetSelfLink": true,
+	"GetCreationTimestamp": true, "SetCreationTimestamp": true, "GetDeletionTimestamp": true,
+	"SetDeletionTimestamp": true, "GetDeletionGracePeriodSeconds": true, "SetDeletionGracePeriodSeconds": true,
+	"GetLabels": true, "SetLabels": true, "GetAnnotations": true, "SetAnnotations": true, "GetFinalizers": true,
+	"SetFinalizers": true, "GetOwnerReferences": true, "SetOwnerReferences": true, "GetManagedFields": true,
+	"SetManagedFields": true,
+}
 
 // admissionOperations maps app-sdk's admission actions to v3's operations.
 var admissionOperations = map[string]string{
@@ -50,9 +66,10 @@ type admissionFunc struct {
 //	func(ctx context.Context, req *pluginproto.AdmissionReviewRequest, object, oldObject metav1.Object) error
 //
 // A mutator's *MutatingResponse result becomes the mutated object. In their bodies, req.Object
-// and req.OldObject become the parameters, req.Action becomes req.GetOperation() and app-sdk's
-// admission actions become v3's operations; a call that passes the request on to another such
-// function passes the objects too. Other uses of the request are marked.
+// and req.OldObject become the parameters, req.Action becomes req.GetOperation(), req.Kind,
+// req.Group and req.Version read req.GetKind(), and app-sdk's admission actions become v3's
+// operations; a call that passes the request on to another such function passes the objects
+// too. Other uses of the request are marked.
 func (r *fileRewriter) rewriteAdmissionFuncs() {
 	funcs := make(map[*types.Var]*admissionFunc)
 	ast.Inspect(r.file, func(n ast.Node) bool {
@@ -209,61 +226,35 @@ func (r *fileRewriter) rewriteAdmissionFunc(ft *ast.FuncType, body *ast.BlockStm
 
 // rewriteRequestUses rewrites the uses of a rewritten function's request in its body.
 func (r *fileRewriter) rewriteRequestUses(body *ast.BlockStmt, af *admissionFunc) {
+	r.rewriteCopiedRequestUses(body, af)
 	handled := make(map[*ast.Ident]bool)
-	replace := func(n ast.Node, text, name string) {
-		start, end := r.offset(n.Pos()), r.offset(n.End())
-		if r.composeEdit(start, end, text) {
-			r.uses++
-			return
-		}
-		if r.edited(start, end) {
-			r.addTodo(n.Pos(), name, noteAdmissionField)
-			return
-		}
-		r.edits = append(r.edits, edit{start, end, text})
-		r.uses++
-	}
-	isReq := func(e ast.Expr) (*ast.Ident, bool) {
-		id, ok := ast.Unparen(e).(*ast.Ident)
-		return id, ok && r.info.Uses[id] == af.req
-	}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CallExpr:
 			fn, _ := typeutil.Callee(r.info, x).(*types.Func)
 			for i, arg := range x.Args {
-				id, ok := isReq(arg)
+				id, ok := r.isRequest(arg, af)
 				if !ok {
 					continue
 				}
 				handled[id] = true
 				if fn != nil && r.rewritesAdmission(fn) && r.isAdmissionRequest(r.paramType(fn, i)) {
-					replace(id, id.Name+", "+af.object+", "+af.oldObject, "app.AdmissionRequest")
+					r.replaceRequestUse(id, id.Name+", "+af.object+", "+af.oldObject, "app.AdmissionRequest")
 				} else {
 					r.addTodo(x.Pos(), "app.AdmissionRequest", noteAdmissionCall)
 				}
 			}
 		case *ast.SelectorExpr:
-			if id, ok := isReq(x.X); ok {
+			r.markObjectMethod(x, af)
+			if id, ok := r.isRequest(x.X, af); ok {
 				handled[id] = true
-				switch x.Sel.Name {
-				case "Object":
-					replace(x, af.object, "app.AdmissionRequest")
-				case "OldObject":
-					replace(x, af.oldObject, "app.AdmissionRequest")
-				case "Action":
-					replace(x, id.Name+".GetOperation()", "app.AdmissionRequest")
-				case "UserInfo":
-					r.addTodo(x.Pos(), "app.AdmissionRequest.UserInfo", noteAdmissionUser)
-				default:
-					r.addTodo(x.Pos(), "app.AdmissionRequest."+x.Sel.Name, noteAdmissionField)
-				}
+				r.rewriteRequestField(x, id, af)
 				return false
 			}
 			if c, ok := r.info.Uses[x.Sel].(*types.Const); ok && c.Pkg() != nil && c.Pkg().Path() == appSDKPath+"/resource" {
 				if op, ok := admissionOperations[c.Name()]; ok {
 					r.dropTypeQualifier(x)
-					replace(x, r.ensureImport(v3Path+"/genproto/v3/plugin")+".AdmissionReviewRequest_"+op, "resource."+c.Name())
+					r.replaceRequestUse(x, r.ensureImport(v3Path+"/genproto/v3/plugin")+".AdmissionReviewRequest_"+op, "resource."+c.Name())
 					return false
 				}
 				if strings.HasPrefix(c.Name(), "AdmissionAction") {
@@ -277,6 +268,74 @@ func (r *fileRewriter) rewriteRequestUses(body *ast.BlockStmt, af *admissionFunc
 		}
 		return true
 	})
+}
+
+// rewriteCopiedRequestUses rewrites the request's uses in the text that another pass writes
+// within body, such as req.Object.GetName() for meta.Name where meta := req.Object.GetStaticMetadata().
+func (r *fileRewriter) rewriteCopiedRequestUses(body *ast.BlockStmt, af *admissionFunc) {
+	start, end := r.offset(body.Pos()), r.offset(body.End())
+	for i, e := range r.edits {
+		if e.text != "" && e.start >= start && e.end <= end {
+			r.edits[i].text = replaceRequestUses(e.text, af.req.Name(), af)
+		}
+	}
+}
+
+// rewriteRequestField rewrites a read of a field of the request id: req.Object, req.Action and
+// so on. Other fields are marked.
+func (r *fileRewriter) rewriteRequestField(x *ast.SelectorExpr, id *ast.Ident, af *admissionFunc) {
+	switch x.Sel.Name {
+	case "Object":
+		r.replaceRequestUse(x, af.object, "app.AdmissionRequest")
+	case "OldObject":
+		r.replaceRequestUse(x, af.oldObject, "app.AdmissionRequest")
+	case "Action":
+		r.replaceRequestUse(x, id.Name+".GetOperation()", "app.AdmissionRequest")
+	case "Kind", "Group", "Version":
+		r.replaceRequestUse(x, id.Name+".GetKind().Get"+x.Sel.Name+"()", "app.AdmissionRequest")
+	case "UserInfo":
+		r.addTodo(x.Pos(), "app.AdmissionRequest.UserInfo", noteAdmissionUser)
+	default:
+		r.addTodo(x.Pos(), "app.AdmissionRequest."+x.Sel.Name, noteAdmissionField)
+	}
+}
+
+// markObjectMethod marks a call of a method of app-sdk's resource.Object on req.Object or
+// req.OldObject that metav1.Object does not have, such as GetSpec, unless another pass rewrites it.
+func (r *fileRewriter) markObjectMethod(x *ast.SelectorExpr, af *admissionFunc) {
+	sel, ok := ast.Unparen(x.X).(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Object" && sel.Sel.Name != "OldObject" || metaObjectMethods[x.Sel.Name] {
+		return
+	}
+	if _, ok := r.isRequest(sel.X, af); !ok || r.edited(r.offset(x.Pos()), r.offset(x.End())) {
+		return
+	}
+	if _, isMethod := r.info.Uses[x.Sel].(*types.Func); isMethod {
+		r.addTodo(x.Pos(), "app.AdmissionRequest.Object."+x.Sel.Name, noteAdmissionObject)
+	}
+}
+
+// isRequest reports whether e is the rewritten function's request.
+func (r *fileRewriter) isRequest(e ast.Expr, af *admissionFunc) (*ast.Ident, bool) {
+	id, ok := ast.Unparen(e).(*ast.Ident)
+	return id, ok && r.info.Uses[id] == af.req
+}
+
+// replaceRequestUse replaces n, a use of the request, with text. It marks n, named name, where
+// another pass changes part of it.
+func (r *fileRewriter) replaceRequestUse(n ast.Node, text, name string) {
+	start, end := r.offset(n.Pos()), r.offset(n.End())
+	if r.covered(start, end) {
+		// In an edit of another pass: rewriteCopiedRequestUses rewrote its text, or it deletes the
+		// use, as for meta := req.Object.GetStaticMetadata().
+		return
+	}
+	if r.edited(start, end) {
+		r.addTodo(n.Pos(), name, noteAdmissionField)
+		return
+	}
+	r.edits = append(r.edits, edit{start, end, text})
+	r.uses++
 }
 
 // rewriteMutatingReturns rewrites the results at index i of the returns of a mutator's body,
@@ -347,20 +406,22 @@ func (r *fileRewriter) dropTypeQualifier(t ast.Expr) {
 	})
 }
 
-// composeEdit replaces the source between start and end with text inside the edit of another pass
-// that contains it and keeps that source as it is, such as the receiver req.Object of the edit that
-// rewrites req.Object.GetStaticMetadata().Name. It reports whether there is such an edit.
-func (r *fileRewriter) composeEdit(start, end int, text string) bool {
-	for i, e := range r.edits {
-		if e.start > start || e.end < end || e.start == start && e.end == end {
-			continue
+// replaceRequestUses rewrites req.Object, req.OldObject and req.Action in text, Go source that
+// another pass wrote, for a rewritten function whose request is named name.
+func replaceRequestUses(text, name string, af *admissionFunc) string {
+	for field, with := range map[string]string{"Object": af.object, "OldObject": af.oldObject, "Action": name + ".GetOperation()"} {
+		re := regexp.MustCompile(`(^|[^\w.])` + regexp.QuoteMeta(name+"."+field) + `\b`)
+		text = re.ReplaceAllString(text, "${1}"+with)
+	}
+	return text
+}
+
+// covered reports whether an edit of another pass replaces the source between start and end.
+func (r *fileRewriter) covered(start, end int) bool {
+	for _, e := range r.edits {
+		if e.start <= start && end <= e.end && (e.start < start || end < e.end) {
+			return true
 		}
-		kept := string(r.data[e.start:end])
-		if !strings.HasPrefix(e.text, kept) {
-			return false
-		}
-		r.edits[i].text = string(r.data[e.start:start]) + text + e.text[len(kept):]
-		return true
 	}
 	return false
 }
@@ -375,8 +436,8 @@ func (r *fileRewriter) edited(start, end int) bool {
 	return false
 }
 
-// isAdmissionRequest reports whether t is app-sdk's *resource.AdmissionRequest, which app's
-// AdmissionRequest aliases.
+// isAdmissionRequest reports whether t is app-sdk's *resource.AdmissionRequest or
+// *app.AdmissionRequest, which app defines from it.
 func (r *fileRewriter) isAdmissionRequest(t types.Type) bool {
 	return isAppSDKPointer(t, "AdmissionRequest")
 }
@@ -394,7 +455,11 @@ func isAppSDKPointer(t types.Type, name string) bool {
 		return false
 	}
 	n, ok := types.Unalias(p.Elem()).(*types.Named)
-	return ok && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == appSDKPath+"/resource" && n.Obj().Name() == name
+	if !ok || n.Obj().Pkg() == nil || n.Obj().Name() != name {
+		return false
+	}
+	pkg := n.Obj().Pkg().Path()
+	return pkg == appSDKPath+"/resource" || pkg == appSDKPath+"/app"
 }
 
 // rewritesAdmission reports whether rewriteAdmissionFuncs rewrites fn, a function or method that
