@@ -15,11 +15,20 @@ func (p *Parser) ParseManifest(manifestSelector string) (*codegen.GroupDefinitio
 		}
 	}
 
-	// Low-level generator tests supply the projected group directly.
+	// Low-level fixtures use short names for external API groups.
 	short, err := val.LookupPath(cue.ParsePath("group")).String()
 	if err != nil {
 		return nil, err
 	}
-	val = val.FillPath(cue.ParsePath("fullGroup"), short+".ext.grafana.app")
-	return p.parseAPI(val)
+	fields, err := val.Fields()
+	if err != nil {
+		return nil, err
+	}
+	api := val.Context().CompileString("{}").FillPath(cue.ParsePath("group"), short+".ext.grafana.app")
+	for fields.Next() {
+		if fields.Selector().Unquoted() != "group" {
+			api = api.FillPath(cue.MakePath(fields.Selector()), fields.Value())
+		}
+	}
+	return p.parseAPI(api)
 }

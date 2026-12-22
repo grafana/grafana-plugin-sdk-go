@@ -40,6 +40,10 @@ func TestPluginManifestGeneration(t *testing.T) {
 	apis, _, err := p.ParsePlugin(true)
 	require.NoError(t, err)
 	require.Len(t, apis, 2)
+	require.Equal(t, "sampleapp", apis[0].Group)
+	require.Equal(t, "sample-app", apis[0].FullGroup)
+	require.Equal(t, "sample", apis[1].Group)
+	require.Equal(t, "sample.ext.grafana.app", apis[1].FullGroup)
 	raw, err := p.PluginManifestJSON("plugin", true)
 	require.NoError(t, err)
 	manifest, err := manifestio.Read(bytes.NewReader(raw))
@@ -405,12 +409,41 @@ func TestInvalidDataSourceSpec(t *testing.T) {
 	}
 }
 
+func TestDefaultDataSourceJSONData(t *testing.T) {
+	for _, declaration := range []string{"", "schema: spec: jsonData: {}", "schema: spec: jsonData: {...}", "schema: spec: jsonData: {[string]: _}"} {
+		raw, err := dataSourceParser(t, declaration).PluginManifestJSON("plugin", true)
+		require.NoError(t, err)
+		require.NotContains(t, string(raw), `"schemas"`)
+		m, err := manifestio.Read(bytes.NewReader(raw))
+		require.NoError(t, err)
+		require.Nil(t, m.APIs[0].Kinds["DataSource"].Versions["v1"].Schema)
+		doc, err := openapi.Build(&m.APIs[0], "v1", openapi.BuildOptions{})
+		require.NoError(t, err)
+		require.True(t, doc.Components.Schemas["DataSourceSpec"].Properties["jsonData"].AdditionalProperties.Allows)
+	}
+}
+
+func TestConstrainedDataSourceJSONData(t *testing.T) {
+	for _, declaration := range []string{"close({})", "{[string]: string}"} {
+		raw, err := dataSourceParser(t, "schema: spec: jsonData: "+declaration).PluginManifestJSON("plugin", true)
+		require.NoError(t, err)
+		m, err := manifestio.Read(bytes.NewReader(raw))
+		require.NoError(t, err)
+		schema := m.APIs[0].Kinds["DataSource"].Versions["v1"].Schema
+		require.NotNil(t, schema)
+		components, err := openapi.Components(schema)
+		require.NoError(t, err)
+		data := components.Schemas["DataSourceJsonData"].Value
+		require.Error(t, data.VisitJSON(map[string]any{"other": true}))
+		require.Equal(t, declaration != "close({})", data.VisitJSON(map[string]any{"other": "value"}) == nil)
+	}
+}
+
 func TestDataSourceSpec(t *testing.T) {
 	for _, tc := range []struct {
 		name, declaration string
 		open              bool
 	}{
-		{"default", "", true},
 		{"typed", "schema: spec: jsonData: {region?: string}", false},
 		{"open", "schema: spec: jsonData: {region?: string, [string]: _}", true},
 		{"optional", "schema: spec: jsonData?: {region: string}", false},
@@ -425,21 +458,25 @@ func TestDataSourceSpec(t *testing.T) {
 			require.NoError(t, err)
 			components, err := openapi.Components(manifest.APIs[0].Kinds["DataSource"].Versions["v1"].Schema)
 			require.NoError(t, err)
-			spec := components.Schemas["spec"].Value
+			require.NotContains(t, components.Schemas, "DataSource")
+			require.NotContains(t, components.Schemas, "spec")
+			require.Contains(t, components.Schemas, "DataSourceJsonData")
+			data := components.Schemas["DataSourceJsonData"].Value
+			doc, err := openapi.Build(&manifest.APIs[0], "v1", openapi.BuildOptions{})
+			require.NoError(t, err)
+			spec := doc.Components.Schemas["DataSourceSpec"]
 			require.ElementsMatch(t, []string{"title", "jsonData"}, spec.Required)
 			require.Len(t, spec.Properties, 10)
-			require.Equal(t, []any{"direct", "proxy"}, spec.Properties["access"].Value.Enum)
+			require.Equal(t, []any{"direct", "proxy"}, spec.Properties["access"].Enum)
+			require.Contains(t, spec.Properties["jsonData"].Properties, "region")
 			for _, name := range []string{"title", "url", "user", "database", "basicAuthUser"} {
-				require.True(t, spec.Properties[name].Value.Type.Is("string"), name)
+				require.Equal(t, "string", spec.Properties[name].Type[0], name)
 			}
 			for _, name := range []string{"basicAuth", "readOnly", "withCredentials"} {
-				require.True(t, spec.Properties[name].Value.Type.Is("boolean"), name)
+				require.Equal(t, "boolean", spec.Properties[name].Type[0], name)
 			}
-			data := spec.Properties["jsonData"].Value
 			require.True(t, data.Type.Is("object"))
-			if tc.declaration != "" {
-				require.Error(t, data.VisitJSON(map[string]any{"region": true}))
-			}
+			require.Error(t, data.VisitJSON(map[string]any{"region": true}))
 			err = data.VisitJSON(map[string]any{"region": "west", "other": []any{true, "x"}})
 			if tc.open {
 				require.NoError(t, err)

@@ -25,7 +25,7 @@ func TestHealthCheckDetailsGeneration(t *testing.T) {
 	kind := data.Kinds["DataSource"].Versions[data.Versions[0].Name]
 	require.NotNil(t, kind.Health.Details)
 	require.Contains(t, kind.Health.Details.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
-	require.NotContains(t, kind.Schema.AsOpenAPI3SchemasMap(), "HealthCheckDetails")
+	require.Nil(t, kind.Schema)
 	doc, err := openapi.Build(&data, "v1", openapi.BuildOptions{})
 	require.NoError(t, err)
 	require.Contains(t, doc.Paths.Paths, "/apis/"+data.Group+"/v1/namespaces/{namespace}/datasources/{name}/health")

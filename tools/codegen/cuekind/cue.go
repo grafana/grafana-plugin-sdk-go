@@ -15,7 +15,7 @@ import (
 
 const modulePath = "github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
 
-//go:embed def.cue cue.mod/module.cue
+//go:embed *.cue cue.mod/module.cue
 var overlayFS embed.FS
 
 type Cue struct {

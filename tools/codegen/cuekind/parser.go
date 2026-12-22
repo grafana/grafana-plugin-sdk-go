@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
@@ -18,21 +19,21 @@ type Parser struct {
 	// GoRestful supplies OpenAPI for a local Go package. Parsing alone never runs Go code.
 	GoRestful         func(pkg, group, version string) ([]byte, error)
 	root              cue.Value
-	manifestDef       cue.Value
+	groupDef          cue.Value
 	pluginManifestDef cue.Value
 	files             fs.FS
 }
 
 // NewParser creates a parser for the provided CUE source.
 func NewParser(c *Cue) (*Parser, error) {
-	manifestDef := c.Defs.LookupPath(cue.ParsePath("Manifest"))
-	if err := manifestDef.Err(); err != nil {
-		return nil, fmt.Errorf("could not load manifest definition: %w", err)
+	groupDef := c.Defs.LookupPath(cue.ParsePath("GroupDefinition"))
+	if err := groupDef.Err(); err != nil {
+		return nil, fmt.Errorf("could not load GroupDefinition: %w", err)
 	}
 
 	return &Parser{
 		root:              c.Root,
-		manifestDef:       manifestDef,
+		groupDef:          groupDef,
 		pluginManifestDef: c.Defs.LookupPath(cue.MakePath(cue.Str("PluginManifest"))),
 		files:             c.files,
 	}, nil
@@ -53,7 +54,7 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.GroupDefinition, error) {
 		}
 	}
 
-	val = val.Unify(p.manifestDef)
+	val = val.Unify(p.groupDef)
 	if val.Err() != nil {
 		return nil, val.Err()
 	}
@@ -61,6 +62,10 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.GroupDefinition, error) {
 	if err := val.Decode(manifest); err != nil {
 		return nil, err
 	}
+	// CUE uses the API group throughout. Only Go package paths need a short name.
+	manifest.FullGroup = manifest.Group
+	name := strings.TrimSuffix(strings.TrimSuffix(manifest.Group, ".ext.grafana.app"), ".ext.grafana.com")
+	manifest.Group = strings.NewReplacer(".", "", "-", "").Replace(strings.TrimSuffix(name, ".grafana.app"))
 	if len(manifest.Versions) == 0 {
 		return nil, errors.New("API requires at least one concrete version")
 	}

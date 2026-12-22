@@ -126,11 +126,7 @@ func (p *Parser) parsePluginManifest(selector string) (cue.Value, []*codegen.Gro
 		if err != nil {
 			return cue.Value{}, nil, err
 		}
-		name := strings.TrimSuffix(strings.TrimSuffix(group, ".ext.grafana.app"), ".ext.grafana.com")
-		name = strings.TrimSuffix(name, ".grafana.app")
-		short := strings.NewReplacer(".", "", "-", "").Replace(name)
-		value = value.FillPath(cue.ParsePath("group"), short)
-		value = value.FillPath(cue.ParsePath("fullGroup"), group)
+		value = value.FillPath(cue.ParsePath("group"), group)
 		api, err := p.parseAPI(value)
 		if err != nil {
 			return cue.Value{}, nil, fmt.Errorf("plugin manifest %q API %q: %w", selector, group, err)

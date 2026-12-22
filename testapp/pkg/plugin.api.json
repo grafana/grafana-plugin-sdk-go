@@ -628,64 +628,13 @@
             "versions": {
               "v0alpha1": {
                 "schemas": {
-                  "DataSource": {
+                  "DataSourceJsonData": {
+                    "additionalProperties": true,
                     "properties": {
-                      "spec": {
-                        "$ref": "#/components/schemas/spec"
+                      "region": {
+                        "type": "string"
                       }
                     },
-                    "required": [
-                      "spec"
-                    ]
-                  },
-                  "spec": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "access": {
-                        "enum": [
-                          "direct",
-                          "proxy"
-                        ],
-                        "type": "string"
-                      },
-                      "basicAuth": {
-                        "type": "boolean"
-                      },
-                      "basicAuthUser": {
-                        "type": "string"
-                      },
-                      "database": {
-                        "type": "string"
-                      },
-                      "jsonData": {
-                        "additionalProperties": true,
-                        "properties": {
-                          "region": {
-                            "type": "string"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "readOnly": {
-                        "type": "boolean"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "url": {
-                        "type": "string"
-                      },
-                      "user": {
-                        "type": "string"
-                      },
-                      "withCredentials": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "title",
-                      "jsonData"
-                    ],
                     "type": "object"
                   }
                 },

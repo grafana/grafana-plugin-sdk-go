@@ -354,6 +354,9 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 // kindOpenAPISchemas adds the OpenAPI schemas of a kind's version to schemas: one for each field of
 // the kind's schema other than its metadata, and one for the kind itself, which references them.
 func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error {
+	if vk.Kind == "DataSource" {
+		return dataSourceSchemas(vk.Schema, schemas)
+	}
 	// Generate openAPI schemas for each non-definition field in the schema, then combine them into one OpenAPI document for the object
 	// If we attempt to generate openAPI for the entire schema, definitions will be included (and listed as required fields)
 	// for the object in the resulting OpenAPI document.
@@ -400,9 +403,6 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		if err != nil {
 			return err
 		}
-		if vk.Kind == "DataSource" && field == keySpec {
-			preserveOpenJSONData(it.Value(), oapiProps.Components.Schemas[keySpec])
-		}
 		for k, v := range oapiProps.Components.Schemas {
 			if entry, ok := kindProps[k]; ok {
 				p, ok := entry.(map[string]any)
@@ -429,17 +429,32 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 	return nil
 }
 
-// Cog closes structs with named fields even when the plugin also declares
-// [string]: _. Keep those additional jsonData properties in OpenAPI.
-func preserveOpenJSONData(specValue cue.Value, schema map[string]any) {
-	extra := specValue.LookupPath(cue.MakePath(cue.Str("jsonData"), cue.AnyString))
-	if !extra.Exists() || extra.IncompleteKind() != cue.TopKind {
-		return
+// DataSource plugins supply only the object stored in spec.jsonData.
+func dataSourceSchemas(schema cue.Value, schemas map[string]any) error {
+	const name = "DataSourceJsonData"
+	data := schema.LookupPath(cue.MakePath(cue.Str(keySpec), cue.Str("jsonData")))
+	raw, err := cueToOpenAPIBytes(data, name)
+	if err != nil {
+		return err
 	}
-	properties, _ := schema["properties"].(map[string]any)
-	if data, ok := properties["jsonData"].(map[string]any); ok && data["$ref"] == nil {
-		data["additionalProperties"] = true
+	var doc simpleOpenAPIDoc[map[string]any]
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return err
 	}
+	// Cog closes structs with named fields and opens empty structs. Respect
+	// explicit [string]: _ and close({}) in the plugin declaration.
+	root := doc.Components.Schemas[name]
+	if root != nil && root["$ref"] == nil {
+		if extra := data.LookupPath(cue.MakePath(cue.AnyString)); extra.Exists() && extra.IncompleteKind() == cue.TopKind {
+			root["additionalProperties"] = true
+		} else if root["properties"] == nil && !data.Allows(cue.AnyString) {
+			root["additionalProperties"] = false
+		}
+	}
+	for key, value := range doc.Components.Schemas {
+		schemas[key] = value
+	}
+	return nil
 }
 
 func searchFieldsToManifest(fields []codegen.SearchField) []sdkmanifest.SearchField {
