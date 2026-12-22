@@ -35,6 +35,9 @@ type RewriteResult struct {
 	// LoadErrors are errors from loading the packages. Files of packages that did not
 	// type-check are rewritten only where the type information allows.
 	LoadErrors []string `json:"loadErrors,omitempty"`
+	// NoGoModule is set for a frontend-only app, with CUE sources and no Go module: Rewrite
+	// rewrote only the CUE sources.
+	NoGoModule bool `json:"noGoModule,omitempty"`
 }
 
 // todoMarker starts the comment Rewrite writes above a use to change by hand.
@@ -55,7 +58,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	res := &RewriteResult{Files: []string{}}
+	res := &RewriteResult{Files: []string{}, NoGoModule: l.noGo}
 	// The CUE goes first: the Go rewrite reads the plugin.cue it writes to find the packages
 	// v3 generates.
 	n, cueFiles, err := rewriteCUE(l.root, proj)
@@ -68,7 +71,13 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	errs := make(map[string]bool)
 	done := make(map[string]bool)
 	registry := registryVars(l.pkgs, proj.goGenPath)
-	for _, pkg := range l.pkgs {
+	sh := newShared(l.pkgs)
+	// main packages go last: rewriting a provider elsewhere lets main call v3's plugin.Run.
+	pkgs := slices.Clone(l.pkgs)
+	slices.SortStableFunc(pkgs, func(a, b *packages.Package) int {
+		return cmp.Compare(boolInt(a.Name == "main"), boolInt(b.Name == "main"))
+	})
+	for _, pkg := range pkgs {
 		for _, e := range pkg.Errors {
 			errs[e.Error()] = true
 		}
@@ -82,7 +91,7 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 				continue
 			}
 			done[name] = true
-			uses, marked, err := rewriteFile(l.src, pkg, file, name, generatedPrefix(pkg.Module.Path, proj.goGenPath), registry, groups)
+			uses, marked, err := rewriteFile(l.src, pkg, file, name, generatedPrefix(pkg.Module.Path, proj.goGenPath), registry, groups, sh)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", relPath(l.root, name), err)
 			}
@@ -158,6 +167,53 @@ type fileRewriter struct {
 	skip map[ast.Node]bool
 	// groups maps app-sdk's per-kind generated packages to v3's per-group ones, or is nil.
 	groups *groupPackages
+	// sh is what the rewrites of the module's files share.
+	sh      *shared
+	pkgPath string
+	// wired are the app factories rewriteAppWiring rewrote, by their function.
+	wired map[types.Object]*appWiring
+}
+
+// shared is what the rewrite of one file reads from the module's other packages, or leaves
+// for them.
+type shared struct {
+	// funcs are the function and method declarations of the main module's packages.
+	funcs map[types.Object]funcSource
+	// providers are the functions rewritten from an app-sdk app.Provider to a configure function
+	// for v3's plugin.Run, by package path and name.
+	providers map[string]bool
+}
+
+// funcSource is a function's declaration and the type information of its package.
+type funcSource struct {
+	decl *ast.FuncDecl
+	info *types.Info
+}
+
+func newShared(pkgs []*packages.Package) *shared {
+	sh := &shared{funcs: make(map[types.Object]funcSource), providers: make(map[string]bool)}
+	for _, pkg := range pkgs {
+		if pkg.Module == nil || !pkg.Module.Main || pkg.TypesInfo == nil {
+			continue
+		}
+		for _, file := range pkg.Syntax {
+			for _, d := range file.Decls {
+				if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
+					if obj := pkg.TypesInfo.Defs[fd.Name]; obj != nil {
+						sh.funcs[obj] = funcSource{fd, pkg.TypesInfo}
+					}
+				}
+			}
+		}
+	}
+	return sh
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 type importSpec struct {
@@ -170,7 +226,7 @@ type importSpec struct {
 
 // rewriteFile rewrites a file in place, and returns the number of uses it replaced and of
 // TODO(v3) comments it wrote.
-func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, regs registries, groups *groupPackages) (int, int, error) {
+func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, generated string, regs registries, groups *groupPackages, sh *shared) (int, int, error) {
 	data, err := os.ReadFile(name) // #nosec G304 -- a file of the module being rewritten
 	if err != nil {
 		return 0, 0, err
@@ -191,6 +247,9 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 		registry:   make(map[types.Object]bool),
 		redirected: make(map[*ast.Ident]bool),
 		groups:     groups,
+		sh:         sh,
+		pkgPath:    pkg.PkgPath,
+		wired:      make(map[types.Object]*appWiring),
 	}
 	if bytes.Contains(data, []byte(todoMarker)) {
 		return 0, 0, nil // rewritten before
@@ -211,6 +270,8 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.edits = append(r.edits, r.collect(file)...)
 	r.generatedNames(pkg.PkgPath, generated)
 	r.rewriteAppWiring(generated)
+	r.rewriteProviders()
+	r.markObjectParams()
 	r.markManual()
 	if r.uses == 0 && len(r.todos) == 0 {
 		return 0, 0, nil

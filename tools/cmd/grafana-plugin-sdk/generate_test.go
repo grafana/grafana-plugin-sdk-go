@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -317,4 +319,58 @@ func TestGenerateTypesOnly(t *testing.T) {
 	cfg.Codegen.TypesOnly = false
 	_, err = generateKindsCue(parser, cfg)
 	require.Error(t, err, "deployable plugins require an ID and server declaration")
+}
+
+// TestGenerateRetriesGoRestful covers a goRestful package that does not build until the code
+// generate writes exists: generate writes the Go code without its routes, then loads them.
+func TestGenerateRetriesGoRestful(t *testing.T) {
+	c, err := cuekind.LoadCue(os.DirFS("../../../testapp/kinds"))
+	require.NoError(t, err)
+	cfg, err := config.Load(c, "")
+	require.NoError(t, err)
+	cfg.Codegen.RTKGenPath = ""
+	cfg.Codegen.GoModule = "github.com/grafana/grafana-plugin-sdk-go/v3"
+
+	written := map[string]bool{}
+	write := func(name string, _ []byte) error {
+		require.Equal(t, ".go", filepath.Ext(name), "only Go code is written before the routes load")
+		written[name] = true
+		return nil
+	}
+	stub := testAppParser(t, c).GoRestful
+	load := func(pkg, group, version string) ([]byte, error) {
+		if len(written) == 0 {
+			return nil, &restfulgen.BuildError{Package: pkg, Err: errors.New("undefined: v1alpha1.Greeting")}
+		}
+		return stub(pkg, group, version)
+	}
+	newParser := func(goRestful restfulLoader) (*cuekind.Parser, error) {
+		parser, err := cuekind.NewParser(c)
+		if err != nil {
+			return nil, err
+		}
+		parser.GoRestful = goRestful
+		return parser, nil
+	}
+	var log strings.Builder
+	files, err := generateWithServices(newParser, load, cfg, write, &log)
+	require.NoError(t, err)
+	require.NotEmpty(t, written)
+	require.Contains(t, log.String(), "./testapp/pkg/greeting does not build")
+	var routes bool
+	for _, f := range files {
+		if f.RelativePath == cfg.Definitions.PluginManifestPath {
+			routes = strings.Contains(string(f.Data), "greetPerson")
+		}
+	}
+	require.True(t, routes, "the manifest has the goRestful routes")
+
+	// A package that still does not build fails generate, and says the code was regenerated.
+	clear(written)
+	written["x.go"] = false
+	_, err = generateWithServices(newParser, func(pkg, _, _ string) ([]byte, error) {
+		return nil, &restfulgen.BuildError{Package: pkg, Err: errors.New("still broken")}
+	}, cfg, func(string, []byte) error { return nil }, io.Discard)
+	require.ErrorContains(t, err, "with the Go code regenerated")
+	require.ErrorContains(t, err, "still broken")
 }

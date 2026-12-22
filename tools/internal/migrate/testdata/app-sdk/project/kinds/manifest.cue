@@ -14,7 +14,7 @@ manifest: {
 }
 
 v1: {
-	kinds: [widgetv1]
+	kinds: [widgetv1, gizmov1]
 	routes: namespaced: {
 		"/reports": {
 			"GET": {
@@ -39,4 +39,10 @@ widgetv1: {
 			name: string
 		}
 	}
+}
+
+// gizmov1 declares no admission, but the Go code validates it.
+gizmov1: {
+	kind: "Gizmo"
+	schema: spec: size: int
 }

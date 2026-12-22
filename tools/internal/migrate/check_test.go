@@ -33,6 +33,7 @@ func TestCheckAppSDK(t *testing.T) {
 		{"decide", VerdictDecide},
 		{"ready", VerdictReady},
 		{"project", VerdictReady},
+		{"frontend", VerdictReady},
 	} {
 		t.Run(tc.app, func(t *testing.T) {
 			report, err := Check(Options{From: "app-sdk", Dir: filepath.Join(dir, tc.app), Env: env})
@@ -66,7 +67,8 @@ func TestCheckAppSDK(t *testing.T) {
 	}
 }
 
-// TestCheckNoModule checks that a directory without Go packages is an error, not a report.
+// TestCheckNoModule checks that a directory without Go packages or CUE sources is an error, not
+// a report.
 func TestCheckNoModule(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the go command")

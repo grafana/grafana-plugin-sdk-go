@@ -101,6 +101,12 @@ func runRewrite(out io.Writer, opts migrate.Options) error {
 		_, _ = fmt.Fprintf(out, "\nThe packages did not all load (%d errors), so some uses were left as they were.\n", len(res.LoadErrors))
 	}
 	v := sdkVersion()
+	if res.NoGoModule {
+		_, _ = fmt.Fprintf(out, "\nThe app has no Go module, so only its CUE sources moved. Next: regenerate "+
+			"(go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@%s generate --source kinds), "+
+			"and follow docs/migrating/from-app-sdk.md.\n", v)
+		return nil
+	}
 	_, _ = fmt.Fprintf(out, "\nNext: require the SDK and its tools at the same version "+
 		"(go get github.com/grafana/grafana-plugin-sdk-go/v3@%s github.com/grafana/grafana-plugin-sdk-go/tools/v3@%s), "+
 		"regenerate (go tool grafana-plugin-sdk generate --source kinds), "+

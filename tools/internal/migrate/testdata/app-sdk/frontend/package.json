@@ -1,0 +1,6 @@
+{
+  "name": "frontend-app",
+  "scripts": {
+    "generate:kinds": "node ./.config/app-sdk/generate-kinds.mjs"
+  }
+}

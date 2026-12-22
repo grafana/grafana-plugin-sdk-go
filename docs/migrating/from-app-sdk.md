@@ -273,8 +273,24 @@ the results `(app.App, error)` that returns the app made by `simple.NewApp(simpl
 - The function returns `plugin.RunOpts`, with `Manifest` from the generated `manifestdata.PluginManifest()`.
 
 `var _ simple.KindValidator = …` and `var _ simple.KindMutator = …` go too: `KindAdmission` checks
-the signatures. The function's callers, `simple.NewAppProvider` and app-sdk's `plugin.Run`, stay
-for you to replace with v3's `plugin.Run(Configure)`, where `Configure` calls the function.
+the signatures.
+
+`migrate` also rewrites the provider that wraps the function,
+`func New(…) app.Provider { return simple.NewAppProvider(manifestdata.LocalManifest(), nil, newApp) }`,
+or with a function literal that calls `newApp(cfg, …)`. `New` then returns the configure function for
+v3's `plugin.Run`, and `newApp` loses its `app.Config` parameter. It does so when `newApp` no longer
+reads that parameter and nothing else calls it. In `main`, app-sdk's `plugin.Run(New(…))` becomes v3's
+`plugin.Run(New(…))` when its only other option is `WithPluginID`, which the manifest holds. Other
+options, such as `WithAppFunc` for v2 handlers, stay for you to move.
+
+`migrate` marks two kinds of admission handlers:
+
+- A validator or mutator of a kind whose CUE declares no `validation` or `mutation`. Grafana calls
+  only declared hooks, so the handler never runs, as it did not with app-sdk. Declare its checks as
+  rules, declare the hook to call the plugin, or delete the handler.
+- A handler that only logs and returns: `nil` from a validator, the request's object from a
+  mutator. Grafana still calls the plugin for it on each write. Delete it, and `validation` or
+  `mutation` in the kind's CUE.
 
 ### Routes from go-restful
 
@@ -302,9 +318,9 @@ opts.Handlers.CallRoute = routes.NewHandler(container)
 
 This replaces an OpenAPI document saved from the services and imported with `importOpenAPIFile`:
 delete the document and the code or test that wrote it. `migrate --check` points at the
-`importOpenAPIFile` of a module that requires go-restful. `generate` builds the package, so it
-must compile before the first run: if it imports the app's own generated code, generate once
-without `goRestful`, fix the code, then add it. See
+`importOpenAPIFile` of a module that requires go-restful. `generate` builds the package. When it
+does not build, as when it imports generated code that is not written yet, `generate` writes the Go
+code without its routes, then builds it again. See
 [Generate routes from go-restful](../plugin-manifest.md#generate-routes-from-go-restful) for
 the path rules.
 
@@ -316,7 +332,7 @@ annotation keys.
 
 | app-sdk | v3 |
 | --- | --- |
-| `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status and the Grafana annotation helpers. |
+| `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status and the Grafana annotation helpers. `migrate` moves the name and marks each parameter, result, field and variable of that type. |
 | `kind.Codec(resource.KindEncodingJSON)`, `resource.KindEncodingYAML`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. A plugin reads and writes no other encoding: YAML and the rest belong to Grafana's router. |
 | `obj.GetStaticMetadata().Name` (`.Namespace`) | `obj.GetName()` (`GetNamespace()`). A variable `meta := obj.GetStaticMetadata()` that is only read for its fields becomes those fields' replacements, unless `obj` is used before the last read. |
 | `resource.Schema`, `resource.SimpleSchema`, `resource.NewSimpleSchema` and schema options | Use the generated `WidgetKind()`. For a hand-written `resource.Kind` set `Group`, `Version`, `Kind`, `Resource`, `NewObject` and `NewList`. Each factory must return a fresh instance. Set `ClusterScoped: true` for cluster resources. |
@@ -376,6 +392,10 @@ Add `--plugin-dir src` (`mage generate:kinds` adds it for an app) to write the C
 [Plugin manifests](../plugin-manifest.md#keeping-pluginapijson-current). The generator also deletes
 the generated files it no longer writes in each kind's directory, and the group manifests it no
 longer writes beside `plugin_manifest_gen.go`.
+
+A frontend-only app, with `goEnabled: false` and no Go module, runs the CLI at a version:
+`go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> generate --source kinds`.
+`migrate --from app-sdk` rewrites its CUE sources.
 
 ### Operator state
 

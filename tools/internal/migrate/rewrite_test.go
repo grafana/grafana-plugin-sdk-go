@@ -27,7 +27,7 @@ func TestRewrite(t *testing.T) {
 	}
 	env := append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOPROXY=off")
 
-	for _, app := range []string{"ready", "project", "decide"} {
+	for _, app := range []string{"ready", "project", "decide", "frontend"} {
 		t.Run(app, func(t *testing.T) {
 			opts := Options{From: "app-sdk", Dir: filepath.Join(dir, app), Env: env}
 			res, err := Rewrite(opts)
@@ -39,6 +39,9 @@ func TestRewrite(t *testing.T) {
 			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "Rewrote %d uses and marked %d in %d files.\n", res.Uses, res.Marked, len(res.Files))
+			if res.NoGoModule {
+				b.WriteString("No Go module.\n")
+			}
 			for _, f := range res.Removed {
 				fmt.Fprintf(&b, "Removed %s\n", f)
 			}

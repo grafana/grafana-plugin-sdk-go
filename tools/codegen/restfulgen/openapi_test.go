@@ -37,6 +37,16 @@ func TestLoader(t *testing.T) {
 	}
 }
 
+func TestLoaderBuildError(t *testing.T) {
+	t.Setenv("GOWORK", "off")
+	_, err := Loader(t.Context())("./testdata/broken", "sample.ext.grafana.app", "v1")
+	require.True(t, IsBuildError(err), "%v", err)
+	require.ErrorContains(t, err, "build ./testdata/broken")
+	require.ErrorContains(t, err, "notGeneratedYet")
+	_, err = Loader(t.Context())("./testdata/missing", "sample.ext.grafana.app", "v1")
+	require.True(t, IsBuildError(err), "%v", err)
+}
+
 func TestInvalidServices(t *testing.T) {
 	ws := provider.WebServices()[0]
 	_, err := OpenAPI("other.ext.grafana.app", "v1", ws)

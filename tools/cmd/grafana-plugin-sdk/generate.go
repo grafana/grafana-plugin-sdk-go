@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -72,12 +74,15 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		cfg.Definitions.PluginManifestPath = filepath.Join(pluginDir, "plugin.api.json")
 	}
 
-	parser, err := cuekind.NewParser(source)
-	if err != nil {
-		return err
+	newParser := func(goRestful restfulLoader) (*cuekind.Parser, error) {
+		parser, err := cuekind.NewParser(source)
+		if err != nil {
+			return nil, err
+		}
+		parser.GoRestful = goRestful
+		return parser, nil
 	}
-	parser.GoRestful = restfulgen.Loader(cmd.Context())
-	files, err := generateKindsCue(parser, cfg)
+	files, err := generateWithServices(newParser, restfulgen.Loader(cmd.Context()), cfg, writeFile, cmd.ErrOrStderr())
 	if err != nil {
 		return err
 	}
@@ -95,6 +100,55 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		}
 	}
 	return removeStaleGeneratedFiles(files, cfg)
+}
+
+// noRoutes stands in for a goRestful package's routes while generate writes the Go code the
+// package needs to build.
+var noRoutes = []byte(`{"openapi":"3.0.0","info":{"title":"generate","version":"0"},"paths":{}}`)
+
+// restfulLoader returns the OpenAPI of a goRestful package's services.
+type restfulLoader = func(pkg, group, version string) ([]byte, error)
+
+// generateWithServices generates with the goRestful packages' services. A goRestful package
+// that uses the generated code may not build until the code is regenerated, such as after an SDK
+// update or on the first run. Then generateWithServices writes the generated Go code without the
+// package's routes, and generates again.
+func generateWithServices(newParser func(restfulLoader) (*cuekind.Parser, error), load restfulLoader, cfg *config.Config,
+	write func(string, []byte) error, log io.Writer) (codejen.Files, error) {
+	parser, err := newParser(load)
+	if err != nil {
+		return nil, err
+	}
+	files, loadErr := generateKindsCue(parser, cfg)
+	var buildErr *restfulgen.BuildError
+	if !errors.As(loadErr, &buildErr) || !cfg.Codegen.GoEnabled {
+		return files, loadErr
+	}
+	_, _ = fmt.Fprintf(log, "goRestful package %s does not build, so generate writes the Go code without its routes first: %v\n",
+		buildErr.Package, buildErr.Err)
+	parser, err = newParser(func(string, string, string) ([]byte, error) { return noRoutes, nil })
+	if err != nil {
+		return nil, err
+	}
+	code, err := generateKindsCue(parser, cfg)
+	if err != nil {
+		return nil, errors.Join(loadErr, err)
+	}
+	for _, f := range code {
+		if filepath.Ext(f.RelativePath) == ".go" {
+			if err := write(f.RelativePath, f.Data); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if parser, err = newParser(load); err != nil {
+		return nil, err
+	}
+	files, err = generateKindsCue(parser, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("with the Go code regenerated: %w", err)
+	}
+	return files, nil
 }
 
 func generationInputs(parser *cuekind.Parser, cfg *config.Config) ([]*codegen.GroupDefinition, []byte, error) {

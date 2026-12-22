@@ -53,5 +53,8 @@ func (*App) Runner() app.Runnable { return nil }
 // AddRunnable adds background work.
 func (*App) AddRunnable(app.Runnable) {}
 
+// NewAppProvider returns a provider of apps that newApp makes.
+func NewAppProvider(app.Manifest, any, func(app.Config) (app.App, error)) app.Provider { return nil }
+
 // NewApp returns an App.
 func NewApp(AppConfig) (*App, error) { return &App{}, nil }

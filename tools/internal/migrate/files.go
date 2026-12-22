@@ -97,6 +97,7 @@ const restfulPath = "github.com/emicklei/go-restful/v3"
 // files, the codegen config, package.json scripts, go.mod and generated TypeScript.
 func scanProject(root string, guide string) (*project, error) {
 	p := &project{}
+	hasGoMod := fileExists(filepath.Join(root, "go.mod"))
 	add := func(file string, line int, name, note, anchor string) {
 		p.findings = append(p.findings, Finding{
 			Name: name, Action: ActionManual, Note: note, Guide: guide + anchor,
@@ -137,9 +138,13 @@ func scanProject(root string, guide string) (*project, error) {
 		case rel == "package.json":
 			return scanLines(file, func(n int, line string) {
 				if strings.Contains(line, "generate-kinds.mjs") || strings.Contains(line, "grafana-app-sdk generate") {
+					cli := "go tool grafana-plugin-sdk"
+					if !hasGoMod {
+						cli = "go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version>"
+					}
 					add(rel, n, "The kinds script in package.json",
 						"It runs the grafana-app-sdk CLI, which writes app-sdk imports. Run "+
-							"`go tool grafana-plugin-sdk generate --source kinds` instead. Use plugin.cue with a plugin root: move the API declarations into an apis map keyed by group, add id and server, and keep generation settings in config.cue.", "#kinds-and-code-generation")
+							"`"+cli+" generate --source kinds` instead. Use plugin.cue with a plugin root: move the API declarations into an apis map keyed by group, add id and server, and keep generation settings in config.cue.", "#kinds-and-code-generation")
 				}
 			})
 		case rel == "go.mod":
@@ -154,7 +159,8 @@ func scanProject(root string, guide string) (*project, error) {
 		return nil, err
 	}
 	// A codegen config with no goGenPath writes where app-sdk did not: v3 defaults to pkg/apis/.
-	if p.config != nil && p.goGenPath == "" {
+	// An app without a Go module generates no Go code.
+	if p.config != nil && p.goGenPath == "" && hasGoMod {
 		add(p.config.File, p.config.Line, goGenPathChange,
 			"Not set: v3 writes Go code to `pkg/apis/` by default, where grafana-app-sdk wrote to `pkg/generated/`. "+
 				"Set `goGenPath: \"pkg/generated/\"` to keep the layout.", "#kinds-and-code-generation")
@@ -263,6 +269,26 @@ func scanGoMod(file, rel, guide string) ([]Finding, *Pos, error) {
 		}
 	}
 	return findings, restful, nil
+}
+
+// hasCUE reports whether dir has CUE sources of its own, outside cue.mod and node_modules.
+func hasCUE(dir string) bool {
+	found := false
+	_ = fs.WalkDir(os.DirFS(dir), ".", func(_ string, d fs.DirEntry, err error) error {
+		if err != nil || found {
+			return filepath.SkipDir
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case "node_modules", "cue.mod", "dist", ".git":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		found = strings.HasSuffix(d.Name(), ".cue")
+		return nil
+	})
+	return found
 }
 
 func fileExists(name string) bool {

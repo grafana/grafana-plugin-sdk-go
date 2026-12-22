@@ -575,7 +575,10 @@ plugin: apis: "sample.ext.grafana.app": versions: v1: {
 ```
 
 Export `WebServices` from that package. It can take one struct of dependencies,
-or no arguments if the routes have none. Give each operation
+or no arguments if the routes have none. `generate` builds a small program that
+calls it. If the package does not build, such as when it uses generated code
+that `generate` has not written yet, `generate` writes the Go code without its
+routes and builds the package again. Give each operation
 a stable name with `Operation` and describe its parameters and response types.
 
 ```go

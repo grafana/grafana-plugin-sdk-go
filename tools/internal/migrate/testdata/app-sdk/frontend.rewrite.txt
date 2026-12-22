@@ -1,0 +1,88 @@
+Rewrote 5 uses and marked 0 in 2 files.
+No Go module.
+-- kinds/config.cue --
+package kinds
+
+config: {
+	definitions: {
+		path:               "src"
+		pluginManifestPath: "src/plugin.api.json"
+	}
+	codegen: {
+		tsEnabled: true
+		goEnabled: false
+		tsGenPath: "src/generated/"
+	}
+}
+-- kinds/plugin.cue --
+package kinds
+
+import "strings"
+
+// plugin is the root that the v3 CLI generates from. It refers to the app-sdk
+// declarations in manifest, so each kind is declared once. Written by migrate.
+plugin: {
+	id:     "frontend-app"
+	title:  "Frontend"
+	server: false
+	apis: {
+		"frontend-app": {
+			versions: v0alpha1: {}
+			kinds: Settings: {
+				// Settings are the app's settings in Grafana, one object named instance per namespace.
+				pluralName:   "Settings"
+				resource:     "app"
+				folderScoped: false
+				fixedNames: ["instance"]
+				capabilities: search: {endpoint: false, trash: false}
+				versions: v0alpha1: {
+					health: endpoint: true
+					secure: [{key: "*"}]
+					// TODO(v3): describe the app's settings (plugin.json jsonData) in spec.
+					schema: spec: {...}
+				}
+			}
+		}
+		"frontend.ext.grafana.app": {
+			for v, version in manifest.versions {
+				versions: (v): {for key, value in version if key != "kinds" {(key): value}}
+				if version.kinds != _|_ {
+					for k in version.kinds {
+						kinds: (k.kind): {
+							if k.clusterScoped != _|_ {
+								clusterScoped: k.clusterScoped
+								if k.userReadable != _|_ {clusterScoped: userReadable: k.userReadable}
+							}
+							let shared = "^(resource|pluralName|folderScoped|fixedNames|namingStrategy)$"
+							for key, value in k if key =~ shared {(key): value}
+							if k.search != _|_ {capabilities: search: k.search}
+							if k.listKeys != _|_ {capabilities: storage: listKeys: k.listKeys}
+							if k.extensions != _|_ {capabilities: k.extensions}
+
+							// The app-sdk validator and mutator stay plugin callbacks, called on each write.
+							// TODO(v3): move checks and defaults that depend only on the object to Risor rules.
+							// app-sdk accepts lower-case operations; v3 names them as Kubernetes does.
+							if k.mutation != _|_ {hooks: mutation: {
+								operations: [for op in k.mutation.operations {strings.ToUpper(op)}]
+								versions: (v): engine: "plugin"
+							}}
+							if k.validation != _|_ {hooks: validation: [{
+								operations: [for op in k.validation.operations {strings.ToUpper(op)}]
+								versions: (v): engine: "plugin"
+							}]}
+
+							// A kind's conversion flag has no callback here: the plugin would be called for every
+							// converted object, each item of a list included. TODO(v3): declare a Risor or noop rule
+							// for each direction in hooks: conversions. generate names each direction without one.
+							versions: (v): {
+								for key, value in k if key !~ shared && key !~ "^(kind|clusterScoped|userReadable|search|listKeys|extensions|conversion|mutation|validation)$" {
+									(key): value
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

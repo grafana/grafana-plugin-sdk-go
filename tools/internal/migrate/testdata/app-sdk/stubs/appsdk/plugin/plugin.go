@@ -9,8 +9,11 @@ type Option func()
 // WithKubeConfig sets a kube config.
 func WithKubeConfig(string) Option { return func() {} }
 
-// Run runs a plugin.
-func Run(...Option) error { return nil }
+// Run runs a plugin: an app.Provider, then options.
+func Run(...any) error { return nil }
+
+// WithPluginID sets the plugin ID.
+func WithPluginID(string) Option { return func() {} }
 
 // BuildClientGenerator returns a client generator for a kubeconfig.
 func BuildClientGenerator(string) resource.ClientGenerator { return nil }

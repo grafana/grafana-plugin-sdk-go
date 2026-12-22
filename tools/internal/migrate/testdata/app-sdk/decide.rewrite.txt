@@ -1,4 +1,4 @@
-Rewrote 2 uses and marked 6 in 1 files.
+Rewrote 2 uses and marked 7 in 1 files.
 -- pkg/app/app.go --
 // Package app is an app with a watcher.
 package app
@@ -27,6 +27,7 @@ func New(w operator.ResourceWatcher, c resource.Client, _ *rest.Config) (*simple
 	})
 }
 
+// TODO(v3): `ValidateFunc`: It only logs and returns, so it changes nothing, but Grafana calls the plugin for it on each write. Delete it, and `validation` or `mutation` in the kind's CUE, which plugin.cue turns into a plugin hook.
 // TODO(v3): `simple.NewApp`: Rewritten to return `plugin.RunOpts` with the app's handlers. Call this function from the configure function passed to v3's `plugin.Run`, in place of `simple.NewAppProvider` and app-sdk's `plugin.Run`.
 // TODO(v3): `Watcher`: v3 has no watchers or reconcilers: the app-sdk ones are kept, unused, in `_ = []any{…}`. Move their work to admission, to a `plugin.Runnable` that lists the resources it needs, or to Grafana, then delete them.
 
