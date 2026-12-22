@@ -31,6 +31,8 @@ type groupPackages struct {
 	gen   string                     // goGenPath, relative to the module root
 	// group is the API group of each app-sdk and v3 generated package, by path.
 	group map[string]string
+	// version is the API version of each app-sdk per-kind and v3 generated package, by path.
+	version map[string]string
 	// hooks are the admission hooks the CUE declares, by API group and kind.
 	hooks map[string]map[string]sdkmanifest.KindHooks
 	// manifest is the path of the generated manifestdata package, whose PluginManifest()
@@ -94,10 +96,14 @@ func loadGroupPackages(root string, p *project, module string) *groupPackages {
 		return nil
 	}
 	g := &groupPackages{moved: map[string]string{}, kinds: map[string]string{}, names: names, gen: strings.Trim(cfg.Codegen.GoGenPath, "/"),
-		group: map[string]string{}, hooks: map[string]map[string]sdkmanifest.KindHooks{}, manifest: prefix + "/manifestdata"}
-	var fullGroup string
+		group: map[string]string{}, version: map[string]string{}, hooks: map[string]map[string]sdkmanifest.KindHooks{}, manifest: prefix + "/manifestdata"}
+	var fullGroup, version string
 	move := func(old, to, kind string) {
 		g.group[to] = fullGroup
+		g.version[to] = version
+		if kind != "" {
+			g.version[old] = version
+		}
 		if old == to || names[old] != nil {
 			return // v3 writes a package at the same path
 		}
@@ -113,6 +119,7 @@ func loadGroupPackages(root string, p *project, module string) *groupPackages {
 		short := strings.NewReplacer(".", "", "-", "").Replace(
 			strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(api.FullGroup, ".ext.grafana.app"), ".ext.grafana.com"), ".grafana.app"))
 		for _, v := range api.SortedVersions() {
+			version = v.Name
 			to := prefix + "/" + filepath.ToSlash(jennies.GetGeneratedGoTypePath(api.Group, v.Name))
 			move(prefix+"/"+jennies.ToPackageName(short)+"/"+jennies.ToPackageName(v.Name), to, "")
 			for _, k := range v.Kinds {

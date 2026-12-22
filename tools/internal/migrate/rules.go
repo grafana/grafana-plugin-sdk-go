@@ -184,7 +184,8 @@ func appSDKRules() (packages, symbols []Rule) {
 		noStore     = "Use the generated `<Kind>Client` or `resourceclient.Client`."
 		noAdmission = "Move a check or default that depends only on the object to a Risor rule in the kind's `hooks` " +
 			"(`mutation`, `validation`), which Grafana runs without calling the plugin. Serve the rest from `RunOpts.Handlers.Admission`: " +
-			"a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether it is allowed, with the mutated object."
+			"a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether it is allowed, with the mutated object. migrate writes one for the kinds " +
+			"whose hooks plugin.cue declares with engine `plugin`, when their validators and mutators are functions or methods of the module."
 		admissionRequest = "Admission takes a `pluginproto.AdmissionReviewRequest`: the operation, the kind, and the object and old object as JSON " +
 			"(`GetObjectBytes`, `GetOldObjectBytes`). The caller is in the context: `types.AuthInfoFrom(ctx)`."
 		mutatingResponse = "Return a `pluginproto.AdmissionReviewResponse` that is `Allowed`, with the whole mutated object as JSON in `ObjectBytes`."

@@ -2,6 +2,7 @@
 package wiring
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 
@@ -22,23 +23,37 @@ type jobs struct{}
 
 func (jobs) Run() error { return nil }
 
+// mutator keeps a widget on create, and records who wrote it, which v3 reads from the context.
 type mutator struct{}
 
-func (mutator) Mutate(o any) (any, error) { return o, nil }
+func (mutator) Mutate(_ context.Context, req *app.AdmissionRequest) (*app.MutatingResponse, error) {
+	if !creating(req) {
+		return nil, nil
+	}
+	if req.Object == nil || req.UserInfo.Username == "" {
+		return nil, errors.New("no widget or no user")
+	}
+	return &app.MutatingResponse{UpdatedObject: req.Object}, nil
+}
 
 var _ simple.KindMutator = mutator{}
 
+// creating reports whether req creates an object.
+func creating(req *app.AdmissionRequest) bool {
+	return req.Action == resource.AdmissionActionCreate
+}
+
 // validate only logs: it changes nothing, so migrate marks it to delete.
-func validate(any) error {
-	slog.Debug("validate")
+func validate(ctx context.Context, req *app.AdmissionRequest) error {
+	slog.DebugContext(ctx, "validate")
 	return nil
 }
 
 // sizes checks gizmos, whose CUE declares no validation hook, so Grafana never calls it.
 type sizes struct{}
 
-func (sizes) Validate(o any) error {
-	if o == nil {
+func (sizes) Validate(_ context.Context, req *app.AdmissionRequest) error {
+	if req.Object == nil && req.OldObject == nil {
 		return errors.New("no gizmo")
 	}
 	return nil

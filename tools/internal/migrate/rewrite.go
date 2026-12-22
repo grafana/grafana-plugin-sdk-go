@@ -317,6 +317,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.rewriteKindLiterals()
 	r.rewriteForeignClients()
 	r.generatedNames(pkg.PkgPath, generated)
+	r.rewriteAdmissionFuncs()
 	r.rewriteAppWiring(generated)
 	r.rewriteProviders()
 	// The factories first: a factory literal that moves to configure takes their edits along.
@@ -873,6 +874,12 @@ func rewriteMageFile(src *source, name string) (int, error) {
 func packageName(p string) string {
 	if strings.HasSuffix(p, "/genproto/v3/plugin") {
 		return "pluginproto"
+	}
+	switch p {
+	case "encoding/json/v2":
+		return "json"
+	case metav1Path:
+		return "metav1"
 	}
 	return path.Base(p)
 }

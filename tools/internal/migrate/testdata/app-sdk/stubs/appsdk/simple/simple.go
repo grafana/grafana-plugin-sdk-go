@@ -2,22 +2,42 @@
 package simple
 
 import (
+	"context"
+
 	"github.com/grafana/grafana-app-sdk/app"
 	"github.com/grafana/grafana-app-sdk/operator"
 	"github.com/grafana/grafana-app-sdk/resource"
 )
 
 // KindValidator validates objects.
-type KindValidator interface{ Validate(any) error }
+type KindValidator interface {
+	Validate(context.Context, *app.AdmissionRequest) error
+}
 
 // KindMutator mutates objects.
-type KindMutator interface{ Mutate(any) (any, error) }
+type KindMutator interface {
+	Mutate(context.Context, *app.AdmissionRequest) (*app.MutatingResponse, error)
+}
 
 // Validator calls ValidateFunc.
-type Validator struct{ ValidateFunc func(any) error }
+type Validator struct {
+	ValidateFunc func(context.Context, *app.AdmissionRequest) error
+}
 
 // Validate calls ValidateFunc.
-func (v *Validator) Validate(o any) error { return v.ValidateFunc(o) }
+func (v *Validator) Validate(ctx context.Context, req *app.AdmissionRequest) error {
+	return v.ValidateFunc(ctx, req)
+}
+
+// Mutator calls MutateFunc.
+type Mutator struct {
+	MutateFunc func(context.Context, *app.AdmissionRequest) (*app.MutatingResponse, error)
+}
+
+// Mutate calls MutateFunc.
+func (m *Mutator) Mutate(ctx context.Context, req *app.AdmissionRequest) (*app.MutatingResponse, error) {
+	return m.MutateFunc(ctx, req)
+}
 
 // AppCustomRouteHandlers are a kind's custom routes.
 type AppCustomRouteHandlers map[string]func()

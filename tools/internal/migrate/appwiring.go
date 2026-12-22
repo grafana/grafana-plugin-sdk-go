@@ -32,6 +32,10 @@ const (
 		"the object to a Risor rule in the kind's `hooks` (plugin.cue), which Grafana runs without calling the plugin. Serve the rest from " +
 		"`Handlers.Admission`: a `pluginproto.AdmissionServiceServer`, whose `AdmissionReview` reads the object as JSON and returns whether " +
 		"it is allowed, with the mutated object. Then delete them."
+	noteAdmissionWired = "`Handlers.Admission` calls the validators and mutators of the kinds whose hooks plugin.cue declares with engine " +
+		"`plugin`. The others are kept, unused, in `_ = []any{…}`: Grafana does not call the plugin for them. Move each check or default " +
+		"that depends only on the object to a Risor rule in the kind's `hooks`, or declare a plugin hook for the kind and add the function " +
+		"to the admission hooks. Then delete them."
 	noteRoutes = "The app-sdk route maps are kept, unused, in `_ = []any{…}`. Enable `config.codegen.goServerEnabled` for the routes in " +
 		"plugin.cue, implement the generated interfaces, and register them on an `http.ServeMux` with the generated `Register…Routes`, " +
 		"served by `Handlers.CallRoute` through `routes.NewHandler(mux)`. Routes that only read and write the app's own kinds can go: " +
@@ -60,10 +64,12 @@ type appWiring struct {
 	unused     []string // app-sdk values kept for the TODO, unused
 	watchers   bool
 	converters bool
-	admission  bool
+	admission  bool // validators or mutators are kept, unused
 	routes     bool
-	dropped    []ast.Node // values the rewrite drops
-	manifest   bool       // the RunOpts it returns set Manifest
+	// hooks are the validators and mutators that the AdmissionReview handler calls.
+	hooks    []admissionHookEntry
+	dropped  []ast.Node // values the rewrite drops
+	manifest bool       // the RunOpts it returns set Manifest
 }
 
 // rewriteAppWiring rewrites the app-sdk app factories of the file to return plugin.RunOpts
@@ -351,8 +357,9 @@ func (r *fileRewriter) funcScope(body *ast.BlockStmt) *types.Scope {
 	return scope
 }
 
-// managedKinds reads simple.AppConfig.ManagedKinds: their validators, mutators, route maps,
-// watchers and reconcilers stay, unused.
+// managedKinds reads simple.AppConfig.ManagedKinds. Their validators and mutators that the CUE
+// declares as plugin hooks are called by an AdmissionReview handler (see admissionHookFor); the
+// others, their route maps, watchers and reconcilers stay, unused.
 func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) bool {
 	lit, ok := ast.Unparen(v).(*ast.CompositeLit)
 	if !ok {
@@ -379,6 +386,10 @@ func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) bool {
 		if !ok {
 			return false
 		}
+		hook, wired := r.admissionHookFor(kind, fields["Validator"], fields["Mutator"])
+		if wired {
+			w.hooks = append(w.hooks, hook)
+		}
 		// In source order, as they are kept.
 		for _, f := range mk.Elts {
 			kv := f.(*ast.KeyValueExpr)
@@ -386,7 +397,10 @@ func (r *fileRewriter) managedKinds(w *appWiring, v ast.Expr) bool {
 			switch kv.Key.(*ast.Ident).Name {
 			case "Kind":
 			case "Validator", "Mutator":
-				w.unused = append(w.unused, r.textOf(val))
+				if val == hook.validateField || val == hook.mutateField {
+					continue // the AdmissionReview handler calls it, and keeps the locals it uses
+				}
+				w.unused = append(w.unused, r.unusedAdmission(val))
 				w.admission = true
 			case "Watcher", "Reconciler":
 				w.unused = append(w.unused, r.textOf(val))
@@ -561,6 +575,9 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 	if w.callRoute != "" {
 		b.WriteString("CallRoute: " + r.ensureImport(v3Path+"/routes") + ".NewHandler(" + w.callRoute + "),\n")
 	}
+	if len(w.hooks) > 0 {
+		b.WriteString("Admission: " + r.admissionReview(w.hooks) + ",\n")
+	}
 	b.WriteString("}")
 
 	var removed []ast.Node
@@ -658,7 +675,9 @@ func (r *fileRewriter) wiredNotes(w *appWiring) {
 	if w.converters {
 		r.addTodo(w.newApp.Pos(), "Converters", noteConverters)
 	}
-	if w.admission {
+	if w.admission && len(w.hooks) > 0 {
+		r.addTodo(w.newApp.Pos(), "Admission", noteAdmissionWired)
+	} else if w.admission {
 		r.addTodo(w.newApp.Pos(), "Admission", noteAdmission)
 	}
 	if w.routes {

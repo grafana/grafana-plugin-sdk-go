@@ -137,13 +137,23 @@ func WithSelectableFields(fields []SelectableField) func(*SimpleSchema) { return
 // AdmissionAction is an admission action.
 type AdmissionAction string
 
-// AdmissionActionCreate is a create.
-const AdmissionActionCreate AdmissionAction = "CREATE"
+// The admission actions.
+const (
+	AdmissionActionCreate  AdmissionAction = "CREATE"
+	AdmissionActionUpdate  AdmissionAction = "UPDATE"
+	AdmissionActionDelete  AdmissionAction = "DELETE"
+	AdmissionActionConnect AdmissionAction = "CONNECT"
+)
+
+// AdmissionUserInfo is the user of an admission request.
+type AdmissionUserInfo struct{ Username string }
 
 // AdmissionRequest is an admission request.
 type AdmissionRequest struct {
-	Action AdmissionAction
-	Object Object
+	Action    AdmissionAction
+	UserInfo  AdmissionUserInfo
+	Object    Object
+	OldObject Object
 }
 
 // MutatingResponse is a mutating admission response.
