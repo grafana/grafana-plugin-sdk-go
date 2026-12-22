@@ -168,17 +168,27 @@ func Build(manifest *sdkmanifest.GroupDefinition, version string, opts BuildOpti
 	}
 	doc.Components.Responses = v.OpenAPI.Components.Responses
 	doc.Components.Examples = v.OpenAPI.Components.Examples
+	// Install query components after route schemas so collisions are visible.
+	dataSource := manifest.Kinds["DataSource"]
+	gvk := schema.GroupVersionKind{Group: manifest.Group, Version: version, Kind: "DataSource"}
+	if err := addDataSourceQuery(doc, root, gvk, dataSource); err != nil {
+		return nil, err
+	}
 	if err := addCustomRoutesPartial(doc, root, v, withoutKindRoutes(manifest.Kinds, version), opts.ReportRouteProblem); err != nil {
 		return nil, err
 	}
-	resolved, err := resolveDocument(doc)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateQueryExamples(resolved, root, manifest.Kinds["DataSource"], version); err != nil {
+	if err := validateServedDocument(doc, root, dataSource, version); err != nil {
 		return nil, err
 	}
 	return doc, nil
+}
+
+func validateServedDocument(doc *spec3.OpenAPI, root string, dataSource sdkmanifest.KindDefinition, version string) error {
+	resolved, err := resolveDocument(doc)
+	if err != nil {
+		return err
+	}
+	return validateQueryRequest(resolved, root, dataSource, version)
 }
 
 func resolveDocument(doc *spec3.OpenAPI) (*openapi3.T, error) {

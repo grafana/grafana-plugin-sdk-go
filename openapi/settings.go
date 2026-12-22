@@ -104,9 +104,6 @@ func addPluginSettings(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionK
 	}
 	maps.Copy(doc.Paths.Paths, contract.Paths)
 	maps.Copy(doc.Components.Schemas, contract.Schemas)
-	if isDataSource(gvk.Kind, kind) {
-		return addDataSourceQuery(doc, root, gvk, kind)
-	}
 	return nil
 }
 

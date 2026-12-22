@@ -9,13 +9,13 @@ datasourcev1: {
 	query: {
 		queryTypes: [{
 			name: "wave"
-			schema: {
+			schema: close({
 				chunks?:   int
 				rows?:     int
 				delayMs?:  int
 				error?:    string
 				spectrum?: int
-			}
+			})
 		}]
 		examples: [{name: "Wave", queryType: "wave", saveModel: {rows: 10}}]
 	}

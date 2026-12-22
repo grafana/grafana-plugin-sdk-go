@@ -69,7 +69,9 @@ func TestEmbeddedPluginManifest(t *testing.T) {
 			require.Equal(t, "wave", query.QueryTypes[0].Name)
 			require.Contains(t, query.QueryTypes[0].Schema["properties"], "rows")
 			require.Len(t, query.Examples, 1)
-			require.Equal(t, 10.0, query.Examples[0].SaveModel["rows"])
+			saved, err := json.Marshal(query.Examples[0].SaveModel)
+			require.NoError(t, err)
+			require.JSONEq(t, `{"rows":10}`, string(saved))
 		}
 	}
 	require.Equal(t, map[string]bool{

@@ -1,8 +1,12 @@
 package manifest
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
+
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 )
 
 // Query configures the datasource query endpoint.
@@ -11,6 +15,13 @@ type Query struct {
 	QueryTypes []QueryType `json:"queryTypes,omitempty"`
 	// Examples are saved queries to show in OpenAPI.
 	Examples []QueryExample `json:"examples,omitempty"`
+}
+
+// UnmarshalJSONFrom keeps numbers in embedded query examples and schemas
+// at the same precision as the plugin.api.json reader.
+func (q *Query) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type plain Query
+	return json.UnmarshalDecode(dec, (*plain)(q), manifestutil.JSONNumbers)
 }
 
 // QueryType describes one plugin query model.

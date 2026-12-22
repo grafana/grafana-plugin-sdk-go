@@ -152,6 +152,13 @@ func versionedKindToSDK(name string, kind PluginManifestVersionedKindDefinition)
 	return k, nil
 }
 
+// UnmarshalJSONFrom preserves query numbers when decoding a group directly,
+// without going through the plugin manifest reader.
+func (q *PluginManifestQuery) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	type plain PluginManifestQuery
+	return json.UnmarshalDecode(dec, (*plain)(q), manifestutil.JSONNumbers)
+}
+
 // MarshalJSONTo keeps empty query and health objects, which enable their routes.
 func (k PluginManifestVersionedKindDefinition) MarshalJSONTo(enc *jsontext.Encoder) error {
 	type plain PluginManifestVersionedKindDefinition

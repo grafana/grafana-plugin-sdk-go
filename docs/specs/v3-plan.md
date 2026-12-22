@@ -61,7 +61,10 @@ in OpenAPI. Each query accepts plugin fields alongside the common fields. The re
 each `refId` to its status, errors and frames. The SDK joins streamed chunks for JSON clients.
 A version declares the route with `query: {}`. Both query types and saved examples are optional.
 OpenAPI combines each plugin model with common query fields and uses `oneOf` per query
-when there are multiple models. The SDK defines the envelopes directly in Go.
+when there are multiple models. `mage kinds` generates the shared field schemas from
+`tools/codegen/cuekind/query.cue`. The renderer embeds them and builds the envelopes
+in Go. Plugin query models inline referenced CUE definitions. Generation rejects
+component name collisions and validates discriminators and examples after resolving references.
 Presence enables query and health routes. An empty health details map means untyped details.
 
 - [ ] Grafana's v3 client dispenses `v3-data`, and the query service calls `QueryChunkedData` for v3

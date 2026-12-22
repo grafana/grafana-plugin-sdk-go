@@ -22,6 +22,9 @@ func Build() error {
 // on kinds/ and testapp/kinds/. It also writes the test app's plugin.api.json,
 // Go manifest and configuration type. Each source declares its outputs.
 func Kinds() error {
+	if err := sh.RunV("go", "-C", "tools", "run", "./internal/cmd/genquery"); err != nil {
+		return err
+	}
 	dir, err := os.MkdirTemp("", "grafana-plugin-sdk-")
 	if err != nil {
 		return err

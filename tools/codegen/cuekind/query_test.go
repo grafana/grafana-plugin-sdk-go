@@ -1,6 +1,7 @@
 package cuekind
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 	"testing"
@@ -69,6 +70,53 @@ func TestQueryOnlySupportedForDataSources(t *testing.T) {
 			require.NoError(t, err)
 			_, err = parser.ParseManifest("manifest")
 			require.ErrorContains(t, err, "query")
+		})
+	}
+}
+
+func TestQueryModelConstraints(t *testing.T) {
+	for _, tc := range []struct {
+		name, schema, example, wantError string
+	}{
+		{"nested definition", `{filter:#Filter}`, `{filter:{key:"app"}}`, ""},
+		{"invalid nested field", `{filter:#Filter}`, `{filter:{key:3}}`, "key"},
+		{"literal", `{mode:"range"}`, `{mode:"instant"}`, "mode"},
+		{"union", `{mode:"range"|"instant"}`, `{mode:"invalid"}`, "mode"},
+		{"open object", `{expr:string,[string]:_}`, `{expr:"up",extra:1}`, ""},
+		{"closed object", `close({})`, `{extra:1}`, "extra"},
+		{"closed nested object", `{filter:#Filter}`, `{filter:{key:"app",extra:1}}`, "extra"},
+		{"large integer", `{id:int}`, `{id:9007199254740993}`, ""},
+		{"closed array item", `{filters:[...#Filter]}`, `{filters:[{key:"app",extra:1}]}`, "extra"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := testingCue(t)
+			c.Root = c.Root.Context().CompileString(fmt.Sprintf(`
+#Filter: {key:string}
+manifest: {group:"query",versions:v1:kinds:[{
+	kind:"DataSource",resource:"datasources",health:{},schema:spec:{}
+	query: {
+		queryTypes:[{name:"metrics",schema:%s}]
+		examples:[{name:"Sample",saveModel:%s}]
+	}
+}]}`, tc.schema, tc.example))
+			parser, err := NewParser(c)
+			require.NoError(t, err)
+			m, err := parser.ParseManifest("manifest")
+			require.NoError(t, err)
+			group, err := roundTripGroup(m, true)
+			require.NoError(t, err)
+			doc, err := openapi.Build(&group, "v1", openapi.BuildOptions{})
+			if tc.wantError != "" {
+				require.ErrorContains(t, err, `query example "Sample"`)
+				require.ErrorContains(t, err, tc.wantError)
+				return
+			}
+			require.NoError(t, err)
+			if tc.name == "large integer" {
+				raw, err := json.Marshal(doc)
+				require.NoError(t, err)
+				require.Contains(t, string(raw), `"id":9007199254740993`)
+			}
 		})
 	}
 }

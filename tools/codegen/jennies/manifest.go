@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/encoding/openapi"
 	"github.com/grafana/codejen"
 	"golang.org/x/tools/imports"
 	"k8s.io/kube-openapi/pkg/spec3"
@@ -314,17 +315,13 @@ func processKindVersion(vk codegen.VersionedKind, version string, includeSchema 
 		if vk.Query != nil {
 			mver.Query.Examples = vk.Query.Examples
 			for _, model := range vk.Query.QueryTypes {
-				raw, err := cueToOpenAPIBytes(model.Schema, "Query")
+				schema, err := querySchema(model.Schema)
 				if err != nil {
 					return def, mver, fmt.Errorf("query type %q: %w", model.Name, err)
 				}
-				var doc simpleOpenAPIDoc[map[string]any]
-				if err := json.Unmarshal(raw, &doc); err != nil {
-					return def, mver, err
-				}
 				mver.Query.QueryTypes = append(mver.Query.QueryTypes, sdkmanifest.QueryType{
 					Name: model.Name, Description: model.Description,
-					Discriminators: model.Discriminators, Schema: doc.Components.Schemas["Query"],
+					Discriminators: model.Discriminators, Schema: schema,
 				})
 			}
 		}
@@ -441,6 +438,45 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		"required":   []string{keySpec},
 	}
 	return nil
+}
+
+// Each query type carries one standalone OpenAPI 3.0 object. Expand CUE
+// definitions here so nested fields need no external components.
+func querySchema(model cue.Value) (map[string]any, error) {
+	def := model.Context().CompileString("#Query: _").FillPath(cue.MakePath(cue.Def("Query")), model)
+	raw, err := openapi.Gen(def, &openapi.Config{Version: "3.0.0", ExpandReferences: true})
+	if err != nil {
+		return nil, err
+	}
+	var doc simpleOpenAPIDoc[map[string]any]
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	root := doc.Components.Schemas["Query"]
+	if root == nil {
+		return nil, fmt.Errorf("missing query schema")
+	}
+	preserveClosedObjects(model, root)
+	return root, nil
+}
+
+// The CUE exporter omits additionalProperties for closed objects. Carry
+// closedness through nested properties and array elements as well.
+func preserveClosedObjects(value cue.Value, schema map[string]any) {
+	if !value.Exists() || schema == nil {
+		return
+	}
+	if schema["type"] == "object" && !value.Allows(cue.AnyString) {
+		schema["additionalProperties"] = false
+	}
+	properties, _ := schema["properties"].(map[string]any)
+	for name, field := range properties {
+		child, _ := field.(map[string]any)
+		preserveClosedObjects(value.LookupPath(cue.MakePath(cue.Str(name).Optional())), child)
+	}
+	if items, ok := schema["items"].(map[string]any); ok {
+		preserveClosedObjects(value.LookupPath(cue.MakePath(cue.AnyIndex)), items)
+	}
 }
 
 // DataSource plugins supply only the object stored in spec.jsonData.

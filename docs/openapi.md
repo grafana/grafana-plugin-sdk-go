@@ -288,12 +288,17 @@ query: {
 ```
 
 The generated manifest stores the models and saved examples under `query`.
-The full OpenAPI document adds common fields such as `refId` and `intervalMs`.
+The full OpenAPI document adds [common fields](../tools/codegen/cuekind/query.cue)
+such as `refId` and `intervalMs`. The generator inlines nested CUE definitions and
+preserves literal choices. Use `close({expr: string})` to restrict a
+model to `expr` and the shared fields.
 One model applies directly to each item in `queries`. Multiple models use
 `oneOf` per item, so a batch can mix types. By default, each model in a union
 requires `queryType` equal to its name. Set `discriminators` on a model to use
 other required values, such as `[{field: "mode", value: "range"}]`.
 
 OpenAPI wraps each saved example in a request with a time range and applies
-the selected model's discriminators. The response maps each `refId` to frames,
-status and errors in `results`. Execution uses `Handlers.QueryChunkedData`.
+the selected model's discriminators. Generation reports incompatible discriminators,
+invalid examples and conflicts with the SDK's query schema names.
+The response maps each `refId` to frames, status and errors in `results`.
+Execution uses `Handlers.QueryChunkedData`.

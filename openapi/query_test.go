@@ -9,9 +9,9 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/require"
 	"k8s.io/kube-openapi/pkg/spec3"
+	"k8s.io/kube-openapi/pkg/validation/spec"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
-	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/manifestutil"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
@@ -190,7 +190,7 @@ func TestQueryRejectsConflictingRoute(t *testing.T) {
 
 func TestQueryExampleNumbers(t *testing.T) {
 	var q sdkmanifest.Query
-	require.NoError(t, json.Unmarshal([]byte(`{"queryTypes":[{"name":"wave","schema":{"type":"object","properties":{"rows":{"type":"integer"}}}}],"examples":[{"name":"Wave","saveModel":{"rows":10,"nested":[9007199254740993]}}]}`), &q, manifestutil.JSONNumbers))
+	require.NoError(t, json.Unmarshal([]byte(`{"queryTypes":[{"name":"wave","schema":{"type":"object","properties":{"rows":{"type":"integer"}}}}],"examples":[{"name":"Wave","saveModel":{"rows":10,"nested":[9007199254740993]}}]}`), &q))
 	m := settingsManifest(t)
 	def, entry := healthKind(t, "DataSource", "datasources", "Namespaced")
 	entry.Query = &q
@@ -201,4 +201,43 @@ func TestQueryExampleNumbers(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"rows":10`)
 	require.Contains(t, string(raw), `"nested":[9007199254740993]`)
+}
+
+func TestQueryComponentCollision(t *testing.T) {
+	for _, name := range []string{"DataQuery", "QueryTime", queryRequestModel, queryResponseModel, "QueryResult", "QueryFrame", "QueryFrameField"} {
+		t.Run(name, func(t *testing.T) {
+			m := settingsManifest(t)
+			def, entry := healthKind(t, "DataSource", "datasources", "Namespaced")
+			entry.Query = &sdkmanifest.Query{}
+			setTestKind(&m, "DataSource", def, entry)
+			m.Versions[0].OpenAPI.Components.Schemas = map[string]spec.Schema{name: *spec.StringProperty()}
+			_, err := Build(&m, "", BuildOptions{})
+			require.ErrorContains(t, err, name)
+		})
+	}
+}
+
+func TestQueryDiscriminatorConstraints(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		field      string
+		constraint map[string]any
+	}{
+		{"default discriminator", "queryType", map[string]any{"type": "string", "enum": []string{"other"}}},
+		{"explicit discriminator", "mode", map[string]any{"type": "string", "pattern": "^other$"}},
+		{"shared numeric field", "intervalMs", map[string]any{"type": "integer"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := settingsManifest(t)
+			def, entry := healthKind(t, "DataSource", "datasources", "Namespaced")
+			model := sdkmanifest.QueryType{Name: "metrics", Schema: map[string]any{"type": "object", "properties": map[string]any{tc.field: tc.constraint}}}
+			if tc.field != "queryType" {
+				model.Discriminators = []sdkmanifest.QueryDiscriminator{{Field: tc.field, Value: "metrics"}}
+			}
+			entry.Query = &sdkmanifest.Query{QueryTypes: []sdkmanifest.QueryType{model, {Name: "logs", Schema: map[string]any{"type": "object"}}}}
+			setTestKind(&m, "DataSource", def, entry)
+			_, err := Build(&m, "", BuildOptions{})
+			require.ErrorContains(t, err, `discriminator "`+tc.field+`" excludes "metrics"`)
+		})
+	}
 }
