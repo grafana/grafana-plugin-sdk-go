@@ -174,11 +174,19 @@ app that includes a data source, the backend may be the data source's.
   method answers every method (`"*"`). A plugin with `"backend": true` also gets `/resources` and
   `/resources/{path:*}` for every method, as Grafana serves them today. Declare the routes the
   backend serves in their place once they are known.
+- Templates in a route's URL, headers and URL parameters stay as written. Grafana runs them as it
+  runs those of `plugin.json` routes: `.JsonData` is an app's Settings `spec` or a data source's
+  `spec.jsonData`, and `.SecureJsonData` its decrypted secure values. A route's `reqAction` also
+  stays in `x-grafana-proxy`, and Grafana checks it.
+- Keep the routes in `plugin.json`. Grafana serves an app's proxy routes from `plugin.api.json`
+  only with the `appplugins.handleProxyRequests` feature toggle, and a data source's proxy forwards
+  with the routes of its `plugin.json`.
 - Some routes get a `TODO(v3)` comment in place of a route:
   - a route with no `url`, which Grafana forwards nowhere and whose role and action it checks for
     no other call, such as the plugin's resources;
-  - a method a CUE route cannot declare (HEAD, OPTIONS or TRACE), including OPTIONS on a wildcard
-    with narrower routes below it, where `"*"` would also take their HEAD requests;
+  - a method a CUE route cannot declare (HEAD, OPTIONS or TRACE). A path declares `"*"` only when
+    one route forwards all its methods and no narrower route lies below it, since `"*"` would also
+    take their HEAD requests. Otherwise it declares each method, and its OPTIONS is marked;
   - when Grafana would send a request to another route than the converted ones, as when
     `api/v1/special/*` comes before `api/*` and Grafana sends `api/v1/special` to `api/*`. Each
     route is then converted on its own: check the ones that match the request.

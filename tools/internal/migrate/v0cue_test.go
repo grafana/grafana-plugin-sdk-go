@@ -22,6 +22,21 @@ func TestPluginJSONRoutes(t *testing.T) {
 	if strings.Contains(routes, "/resources") {
 		t.Errorf("a plugin with no backend should have no resources routes:\n%s", routes)
 	}
+
+	// A route with no method beside a GET of the same path: each method is declared, and OPTIONS,
+	// which only "*" could declare, is marked.
+	routes, _ = pluginJSONRoutes([]byte(`{"type": "datasource", "id": "example-datasource", "routes": [
+		{"path": "api/*", "method": "GET", "url": "https://example.com/read"},
+		{"path": "api/*", "url": "https://example.com/write"}]}`))
+	for _, want := range []string{`"/proxy/api/{path:*}": GET: {`, `"/proxy/api/{path:*}": POST: {`, `"/proxy/api/{path:*}": DELETE: {`,
+		`plugin.json forwards OPTIONS /proxy/api/{path:*}, which a CUE route cannot declare. The path declares each of its methods`} {
+		if !strings.Contains(routes, want) {
+			t.Errorf("GET beside a route with no method: no %q in\n%s", want, routes)
+		}
+	}
+	if strings.Contains(routes, `"*": {`) {
+		t.Errorf("GET beside a route with no method should not declare \"*\":\n%s", routes)
+	}
 }
 
 func TestV0KindsTargets(t *testing.T) {
