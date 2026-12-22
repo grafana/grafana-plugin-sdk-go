@@ -31,7 +31,8 @@ variable that is only read for its fields, and
 the generated client constructors (`New<Kind>ClientFromGenerator` becomes `…FromRegistry`), and the
 `resource.ClientGenerator` parameters and fields that only pass the value on to the app's own code
 and generated clients (they become `*resourceclient.ClientRegistry`), and the
-`plugin.BuildClientGenerator` call that made the value (see [Resource clients](#resource-clients)). It
+`plugin.BuildClientGenerator` call that made the value (see [Resource clients](#resource-clients)), and
+a `resource.Kind` literal built with `resource.NewSimpleSchema` (see [Objects and metadata](#objects-and-metadata)). It
 also changes the CUE sources as [Kinds and code generation](#kinds-and-code-generation) lists. A
 name that v3 does not have, or a function whose signature changes, keeps its old import. Above each declaration with uses to
 change by hand, it writes a `// TODO(v3):` comment that says what to do. It leaves generated files:
@@ -335,7 +336,8 @@ annotation keys.
 | `resource.Object` as the type of a typed object (client, codec, schema, admission and list signatures) | `runtime.Object`. `resource.Object` is now what `resource.Accessor(obj)` returns: `metav1.Object` with the GVK, spec, status and the Grafana annotation helpers. `migrate` moves the name and marks each parameter, result, field and variable of that type. |
 | `kind.Codec(resource.KindEncodingJSON)`, `resource.KindEncodingYAML`, `resource.JSONCodec`, `kind.Read`, `kind.Write`, the generated `<Kind>JSONCodec` | Objects are always JSON: `resource.ReadJSON(r, obj)` and `resource.WriteJSON(w, obj)`. A plugin reads and writes no other encoding: YAML and the rest belong to Grafana's router. |
 | `obj.GetStaticMetadata().Name` (`.Namespace`) | `obj.GetName()` (`GetNamespace()`). A variable `meta := obj.GetStaticMetadata()` that is only read for its fields becomes those fields' replacements, unless `obj` is used before the last read. |
-| `resource.Schema`, `resource.SimpleSchema`, `resource.NewSimpleSchema` and schema options | Use the generated `WidgetKind()`. For a hand-written `resource.Kind` set `Group`, `Version`, `Kind`, `Resource`, `NewObject` and `NewList`. Each factory must return a fresh instance. Set `ClusterScoped: true` for cluster resources. |
+| `resource.Schema`, `resource.SimpleSchema`, `resource.NewSimpleSchema` and schema options | Use the generated `WidgetKind()`. For a hand-written `resource.Kind` set `Group`, `Version`, `Kind`, `Resource`, `NewObject` and `NewList`. Each factory must return a fresh instance. Set `ClusterScoped: true` for cluster resources. `migrate` rewrites a `resource.Kind{Schema: resource.NewSimpleSchema(…), Codecs: …}` literal whose objects are `&T{}` or `new(T)` to these fields, with the kind and resource names `NewSimpleSchema` would derive. It marks one with `WithSelectableFields`. |
+| `resource.Kind`'s `Codecs` | Removed: clients read and write JSON with the kind's `NewObject` and `NewList`. `migrate` drops the field, and marks a codec other than `resource.NewJSONCodec()`, which nothing calls any more. |
 | `kind.Plural()`, `schema.Plural()` | `kind.Resource` holds the explicit resource name used in the API path. |
 | `resource.TypedObject` and object wrappers | Use generated types, `TypedSpecObject` or `TypedSpecStatusObject`. Pass the original object directly to `resource.Accessor`. |
 | `obj.GetStaticMetadata().Identifier()` | `resource.IdentifierOf(obj)` |
@@ -553,6 +555,24 @@ Call kind-specific methods such as `UpdateStatus` on `widgets`.
 returns an error, when every use of `x` can take a registry. When some uses must stay app-sdk's, such
 as `simple.AppConfig`'s `ClientGenerator` while the app is still wired through `simple`, it keeps `x`
 and adds the registry after it as `registry`, for the generated clients and the app's own functions.
+
+A test helper that returns `plugin.BuildClientGenerator(rest.Config{Host: host, APIPath: "/apis"})`
+gets a registry helper for the same server, named after it (`testClientGenerator` gives
+`testRegistry`), and the calls that pass its result to a function that now takes a registry call
+the new helper:
+
+```go
+func testRegistry(host string) *resourceclient.ClientRegistry {
+    api, err := resourceclient.NewHTTPAPIClient(host, nil)
+    if err != nil {
+        panic(err)
+    }
+    return resourceclient.NewClientRegistry(api, resourceclient.DefaultClientConfig())
+}
+```
+
+The old helper stays while a call still needs a generator, and goes when none does.
+
 Calls made outside a request, such as a report runner's, then need a request namespace (see
 [Background work and health](#background-work-and-health)).
 

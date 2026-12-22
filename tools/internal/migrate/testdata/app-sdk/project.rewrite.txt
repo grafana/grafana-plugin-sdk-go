@@ -1,4 +1,4 @@
-Rewrote 33 uses and marked 20 in 8 files.
+Rewrote 49 uses and marked 32 in 10 files.
 Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
@@ -215,6 +215,142 @@ func main() {
 	_ = widgetv1.WidgetJSONCodec{}
 	_ = []sdkres.SimpleSchemaOption{sdkres.WithScope(sdkres.NamespacedScope), sdkres.WithScope(sdkres.ClusterScope)}
 	_ = sdkres.NewSimpleSchema("widget.example.app", "v1", &resource.UntypedObject{}, &resource.UntypedList{}, sdkres.WithKind("Widget"), sdkres.WithScope(sdkres.ClusterScope))
+}
+-- pkg/stubkinds/stubkinds.go --
+// Package stubkinds builds kinds by hand to list APIs without generated code.
+package stubkinds
+
+import (
+	"io"
+	"strings"
+
+	"github.com/grafana/grafana-app-sdk/plugin"
+	"github.com/grafana/grafana-app-sdk/resource"
+	resourcev3 "github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"k8s.io/apimachinery/pkg/runtime"
+)
+
+// TODO(v3): `resource.Kind.Codecs`: v3 kinds have no codecs: clients read and write JSON with the kind's `NewObject` and `NewList`, so the codec this kind set is no longer called. Move what it did to the object's type, or delete it.
+
+// Stub is a namespaced kind with an item codec of its own, which v3 no longer calls.
+func Stub(group, version, kind, plural string) resourcev3.Kind {
+	return resourcev3.Kind{
+		Group:     group,
+		Version:   version,
+		Kind:      kind,
+		Resource:  strings.ToLower(plural),
+		NewObject: func() runtime.Object { return &resourcev3.UntypedObject{} },
+		NewList:   func() resourcev3.ListObject { return &resourcev3.UntypedList{} },
+	}
+}
+
+// GadgetKind is cluster-scoped, and NewSimpleSchema names it and its resource.
+var GadgetKind = resourcev3.Kind{
+	Group:         "gadget.example.app",
+	Version:       "v1",
+	Kind:          "Gadget",
+	Resource:      "gadgets",
+	ClusterScoped: true,
+	NewObject:     func() runtime.Object { return &Gadget{} },
+	NewList:       func() resourcev3.ListObject { return new(GadgetList) },
+}
+
+// TODO(v3): `resource.NewSimpleSchema`, `resource.WithSelectableFields`: Use the generated `<Kind>Kind()` or a `resource.Kind` literal with explicit `Resource`, `NewObject` and `NewList`. Set `ClusterScoped: true` for cluster resources.
+
+// SelectableKind sets selectable fields, which v3's Kind types differently, so it stays marked.
+var SelectableKind = resourcev3.Kind{
+	Schema: resource.NewSimpleSchema("gadget.example.app", "v1", &Gadget{}, &GadgetList{},
+		resource.WithSelectableFields([]resourcev3.SelectableField{{FieldSelector: "spec.name"}})),
+}
+
+// Gadget is an object.
+type Gadget struct{ resourcev3.UntypedObject }
+
+// GadgetList is a list of gadgets.
+type GadgetList struct{ resourcev3.UntypedList }
+
+// TODO(v3): `resource.Codec`: Objects are always JSON: use `resource.ReadJSON` and `resource.WriteJSON`.
+
+// countCodec reads an item without decoding it.
+type countCodec struct{ resource.Codec }
+
+// TODO(v3): `resource.Object`: v3's `resource.Object` is the view of an object that `resource.Accessor` returns, not a typed object: generated types and an admission request's `appadapter.Object` do not implement it. Take `runtime.Object` or the concrete type, and call `resource.Accessor(obj)` for its metadata.
+
+// Read reads nothing.
+func (countCodec) Read(io.Reader, resourcev3.Object) error { return nil }
+
+// List builds a client for a stub kind. Its tests give it a generator from a helper, which
+// becomes a registry helper, so it takes a registry.
+func List(gen *resourceclient.ClientRegistry) (resourcev3.Client, error) {
+	return gen.ClientFor(Stub("gadget.example.app", "v1", "Gadget", "gadgets"))
+}
+
+// TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
+// TODO(v3): `plugin.Option`: Not in v3's `plugin` package. See the guide for what replaces it.
+// TODO(v3): `plugin.WithClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`.
+
+// Escape hands its generator to app-sdk, so it keeps taking one.
+func Escape(gen resource.ClientGenerator) plugin.Option {
+	return plugin.WithClientGenerator(gen)
+}
+-- pkg/stubkinds/stubkinds_test.go --
+package stubkinds
+
+// TODO(v3): `k8s.io/client-go/rest`: Build the client for Grafana with `grafanaclient.New`: v3 needs no `rest.Config`.
+import (
+	"testing"
+
+	"github.com/grafana/grafana-app-sdk/plugin"
+	"github.com/grafana/grafana-app-sdk/resource"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resourceclient"
+	"k8s.io/client-go/rest"
+)
+
+// TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+
+// testClientGenerator returns a generator for a test API server. Escape keeps taking it, so a
+// registry helper goes beside it for List.
+func testClientGenerator(host string) resource.ClientGenerator {
+	return plugin.BuildClientGenerator(rest.Config{Host: host, APIPath: "/apis"})
+}
+
+// testRegistry returns a v3 client registry for the API server that testClientGenerator reaches.
+func testRegistry(host string) *resourceclient.ClientRegistry {
+	api, err := resourceclient.NewHTTPAPIClient(host, nil)
+	if err != nil {
+		panic(err)
+	}
+	return resourceclient.NewClientRegistry(api, resourceclient.DefaultClientConfig())
+}
+
+// serverRegistry returns a v3 client registry for a test API server.
+func serverRegistry(url string) *resourceclient.ClientRegistry {
+	api, err := resourceclient.NewHTTPAPIClient(url, nil)
+	if err != nil {
+		panic(err)
+	}
+	return resourceclient.NewClientRegistry(api, resourceclient.DefaultClientConfig())
+}
+
+// TODO(v3): `resource.ClientGenerator`: Removed: build a `resourceclient.ClientRegistry`, and regenerate clients to use their `FromRegistry` constructors.
+// TODO(v3): `plugin.BuildClientGenerator`: Call `grafanaclient.New`, then `resourceclient.NewClientRegistry`. `migrate` does this for `x := plugin.BuildClientGenerator(…)` in a function that returns an error, and keeps `x` only for the uses that must stay app-sdk's.
+
+// tokenGenerator sets a token, which the registry helper does not, so it stays a generator.
+func tokenGenerator(host string) resource.ClientGenerator {
+	return plugin.BuildClientGenerator(rest.Config{Host: host, BearerToken: "token"})
+}
+
+func TestList(t *testing.T) {
+	if _, err := List(testRegistry("http://localhost")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := List(serverRegistry("http://localhost")); err != nil {
+		t.Fatal(err)
+	}
+	_ = Escape(testClientGenerator("http://localhost"))
+	_ = Escape(tokenGenerator("http://localhost"))
 }
 -- pkg/widgets/widgets.go --
 // Package widgets lists widgets with the generated client.

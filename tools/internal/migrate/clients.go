@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,6 +33,16 @@ type registries struct {
 	// argument to a function of the app's own code or its generated clients in another package,
 	// or the receiver of ClientFor.
 	direct map[string]bool
+	// helpers are the test helpers that return a generator for a test API server (see
+	// generatorHelpers), by the position of their name: the name of the helper that returns a
+	// registry for the calls that can take one.
+	helpers map[string]string
+	// keptHelpers are the helpers that a call still takes a generator from: the registry
+	// helper goes beside them. The others are replaced by it.
+	keptHelpers map[string]bool
+	// helperCalls are the calls of a helper whose result can be a registry, by the position of
+	// the called name: the name of the registry helper to call.
+	helperCalls map[string]string
 }
 
 // registryVars finds the variables, parameters and fields of type resource.ClientGenerator in
@@ -48,7 +59,9 @@ type registries struct {
 // only if it is in each variant that has it.
 func registryVars(pkgs []*packages.Package, goGenPath string) registries {
 	used, bad := make(map[string]bool), make(map[string]bool)
-	regs := registries{vars: make(map[string]bool), direct: make(map[string]bool)}
+	regs := registries{vars: make(map[string]bool), direct: make(map[string]bool),
+		helpers: make(map[string]string), keptHelpers: make(map[string]bool), helperCalls: make(map[string]string)}
+	var calls []helperCall
 	kept := keptGenerated(pkgs, goGenPath)
 	seen, direct := make(map[string]int), make(map[string]int)
 	for _, pkg := range pkgs {
@@ -62,7 +75,8 @@ func registryVars(pkgs []*packages.Package, goGenPath string) registries {
 			p, m := obj.Pkg().Path(), pkg.Module.Path
 			return p == m || strings.HasPrefix(p, m+"/")
 		}
-		u, b, d, all := registryUses(pkg, inModule)
+		u, b, d, all, hc := registryUses(pkg, inModule)
+		calls = append(calls, hc...)
 		for v := range u {
 			used[declKey(pkg.Fset, v)] = true
 		}
@@ -86,7 +100,136 @@ func registryVars(pkgs []*packages.Package, goGenPath string) registries {
 			regs.vars[k] = true
 		}
 	}
+	regs.helperRegistries(calls, bad)
 	return regs
+}
+
+// helperCall is a call of a generator helper that is the argument for param, a parameter of a
+// function in the same package.
+type helperCall struct {
+	helper *ast.FuncDecl
+	call   *ast.Ident // the called name
+	param  types.Object
+	fset   *token.FileSet
+	scope  *types.Scope // the package's
+}
+
+// helperRegistries names the registry helper for each generator helper that a call can take a
+// registry from, because the parameter it is given to becomes a registry, and records those
+// calls.
+func (regs registries) helperRegistries(calls []helperCall, bad map[string]bool) {
+	names := make(map[string]string)
+	for _, c := range calls {
+		h := declKey(c.fset, c.helper.Name)
+		if c.param == nil || bad[declKey(c.fset, c.param)] {
+			regs.keptHelpers[h] = true
+			continue
+		}
+		if _, ok := names[h]; !ok {
+			names[h] = registryHelperName(c.helper.Name.Name, c.scope)
+		}
+		regs.helperCalls[declKey(c.fset, c.call)] = names[h]
+	}
+	maps.Copy(regs.helpers, names)
+}
+
+// registryHelperName returns the name for the helper that returns a registry in place of the
+// generator helper name, one the package does not declare.
+func registryHelperName(name string, scope *types.Scope) string {
+	base := name + "Registry"
+	for _, g := range []string{"ClientGenerator", "Generator"} {
+		if strings.Contains(name, g) {
+			base = strings.Replace(name, g, "Registry", 1)
+			break
+		}
+	}
+	out := base
+	for i := 2; scope.Lookup(out) != nil; i++ {
+		out = base + strconv.Itoa(i)
+	}
+	return out
+}
+
+// restConfig is client-go's configuration for a Kubernetes API server.
+const restConfig = "k8s.io/client-go/rest.Config"
+
+// generatorHelpers returns the functions of pkg's test files that return a generator for a test
+// API server, which v3's resourceclient.NewHTTPAPIClient reaches in the same way:
+//
+//	func f(…) resource.ClientGenerator {
+//		return plugin.BuildClientGenerator(rest.Config{Host: host, APIPath: "/apis"})
+//	}
+//
+// with APIPath "/apis" or not set.
+func generatorHelpers(pkg *packages.Package) map[types.Object]*ast.FuncDecl {
+	out := make(map[types.Object]*ast.FuncDecl)
+	for _, file := range pkg.Syntax {
+		if !strings.HasSuffix(pkg.Fset.Position(file.Package).Filename, "_test.go") {
+			continue
+		}
+		for _, d := range file.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Recv != nil || fd.Body == nil {
+				continue
+			}
+			if _, ok := helperHost(pkg.TypesInfo, fd); ok {
+				out[pkg.TypesInfo.Defs[fd.Name]] = fd
+			}
+		}
+	}
+	return out
+}
+
+// helperHost returns the Host of the rest.Config that fd, a generator helper, builds its
+// generator from.
+func helperHost(info *types.Info, fd *ast.FuncDecl) (ast.Expr, bool) {
+	res := fd.Type.Results
+	if res == nil || len(res.List) != 1 || len(res.List[0].Names) > 0 || !isClientGenerator(info.TypeOf(res.List[0].Type)) {
+		return nil, false
+	}
+	if len(fd.Body.List) != 1 {
+		return nil, false
+	}
+	ret, ok := fd.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(ret.Results) != 1 {
+		return nil, false
+	}
+	call, ok := ast.Unparen(ret.Results[0]).(*ast.CallExpr)
+	if !ok || len(call.Args) != 1 {
+		return nil, false
+	}
+	if fn := typeutil.Callee(info, call); fn == nil || fn.Pkg() == nil || fn.Pkg().Path()+"."+fn.Name() != buildClientGenerator {
+		return nil, false
+	}
+	lit, ok := ast.Unparen(call.Args[0]).(*ast.CompositeLit)
+	if !ok {
+		return nil, false
+	}
+	n, ok := types.Unalias(info.TypeOf(lit)).(*types.Named)
+	if !ok || n.Obj().Pkg() == nil || n.Obj().Pkg().Path()+"."+n.Obj().Name() != restConfig {
+		return nil, false
+	}
+	var host ast.Expr
+	for _, e := range lit.Elts {
+		kv, ok := e.(*ast.KeyValueExpr)
+		if !ok {
+			return nil, false
+		}
+		key, _ := kv.Key.(*ast.Ident)
+		switch {
+		case key == nil:
+			return nil, false
+		case key.Name == "Host":
+			host = kv.Value
+		case key.Name == "APIPath":
+			if tv := info.Types[kv.Value]; tv.Value == nil || tv.Value.ExactString() != strconv.Quote("/apis") {
+				return nil, false
+			}
+		default:
+			return nil, false
+		}
+	}
+	return host, host != nil
 }
 
 // declKey is where obj is declared, the same in each variant of its package.
@@ -117,7 +260,7 @@ func keptGenerated(pkgs []*packages.Package, goGenPath string) map[string]bool {
 // registryUses returns the resource.ClientGenerator variables of pkg that are used, those
 // that cannot change type, the uses that can take a registry directly, and every use.
 // inModule reports whether a function or field can change to take a registry.
-func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used, bad map[types.Object]bool, direct, all map[*ast.Ident]bool) {
+func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used, bad map[types.Object]bool, direct, all map[*ast.Ident]bool, calls []helperCall) {
 	info := pkg.TypesInfo
 	vars := make(map[types.Object]bool)
 	for id, obj := range info.Defs {
@@ -128,7 +271,7 @@ func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used
 	used, bad = make(map[types.Object]bool), make(map[types.Object]bool)
 	direct, all = make(map[*ast.Ident]bool), make(map[*ast.Ident]bool)
 	if len(vars) == 0 {
-		return used, bad, direct, all
+		return used, bad, direct, all, nil
 	}
 	var passes []pass
 	for _, file := range pkg.Syntax {
@@ -167,17 +310,53 @@ func registryUses(pkg *packages.Package, inModule func(types.Object) bool) (used
 			return true
 		})
 	}
-	for v := range givenGenerators(info, pkg.Syntax, vars) {
+	helpers := generatorHelpers(pkg)
+	given, calls := givenGenerators(info, pkg.Syntax, vars, helpers, pkg.Types)
+	// A helper called other than as such an argument keeps returning a generator.
+	for obj, fd := range helpers {
+		n := 0
+		for _, c := range calls {
+			if c.helper == fd {
+				n++
+			}
+		}
+		for _, o := range info.Uses {
+			if o == obj {
+				n--
+			}
+		}
+		if n < 0 {
+			calls = append(calls, helperCall{helper: fd})
+		}
+	}
+	for v := range given {
 		bad[v] = true
 	}
 	spreadBad(passes, bad, direct, generatorSources(info, pkg.Syntax), pkg.Types)
-	return used, bad, direct, all
+	for i := range calls {
+		calls[i].fset, calls[i].scope = pkg.Fset, pkg.Types.Scope()
+	}
+	return used, bad, direct, all, calls
 }
 
 // givenGenerators returns the parameters and fields that are given a generator other than one
-// of vars, such as the result of a call: they keep taking a generator.
-func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]bool) map[types.Object]bool {
+// of vars, such as the result of a call: they keep taking a generator. A call of one of
+// helpers given to a parameter of a function in package local is not one of them: it is
+// returned, and calls the registry helper if the parameter becomes a registry.
+func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]bool, helpers map[types.Object]*ast.FuncDecl, local *types.Package) (map[types.Object]bool, []helperCall) {
 	out := make(map[types.Object]bool)
+	var calls []helperCall
+	helperOf := func(e ast.Expr) (*ast.FuncDecl, *ast.Ident) {
+		call, ok := ast.Unparen(e).(*ast.CallExpr)
+		if !ok {
+			return nil, nil
+		}
+		id, ok := ast.Unparen(call.Fun).(*ast.Ident)
+		if !ok {
+			return nil, nil
+		}
+		return helpers[info.Uses[id]], id
+	}
 	other := func(e ast.Expr) bool {
 		if !isClientGenerator(info.TypeOf(e)) || isNil(info, e) {
 			return false
@@ -195,7 +374,13 @@ func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]
 			switch n := n.(type) {
 			case *ast.CallExpr:
 				for _, arg := range n.Args {
-					if p, ok := paramFor(info, n, arg); ok && other(arg) {
+					p, ok := paramFor(info, n, arg)
+					if !ok {
+						continue
+					}
+					if h, id := helperOf(arg); h != nil && p.Pkg() == local {
+						calls = append(calls, helperCall{helper: h, call: id, param: p})
+					} else if other(arg) {
 						out[p] = true
 					}
 				}
@@ -207,7 +392,7 @@ func givenGenerators(info *types.Info, files []*ast.File, vars map[types.Object]
 			return true
 		})
 	}
-	return out
+	return out, calls
 }
 
 // pass is a use that hands a generator to another variable of the same type: the use is fine
@@ -746,4 +931,72 @@ func (r *fileRewriter) dropsVar(call *ast.CallExpr, parents []ast.Node) bool {
 		}
 	}
 	return false
+}
+
+// helperRegistries writes the registry helper for each generator helper of the file that
+// regs names one for, and points the calls that take a registry at it:
+//
+//	func testRegistry(host string) *resourceclient.ClientRegistry {
+//		api, err := resourceclient.NewHTTPAPIClient(host, nil)
+//		if err != nil {
+//			panic(err)
+//		}
+//		return resourceclient.NewClientRegistry(api, resourceclient.DefaultClientConfig())
+//	}
+//
+// It goes after the helper, or in its place when no call still takes a generator from it.
+// The helper's parameters stay, so that its Host expression can use them.
+func (r *fileRewriter) helperRegistries(regs registries) {
+	for _, d := range r.file.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		name, ok := regs.helpers[declKey(r.fset, fd.Name)]
+		if !ok {
+			continue
+		}
+		host, ok := helperHost(r.info, fd)
+		if !ok {
+			continue
+		}
+		// The helper's body is new, so only its parameters and the names around it count.
+		scope := r.info.Scopes[fd.Type]
+		free := func(base string) string {
+			name := base
+			for i := 2; ; i++ {
+				if _, obj := scope.LookupParent(name, fd.Body.Lbrace); obj == nil {
+					return name
+				}
+				name = base + strconv.Itoa(i)
+			}
+		}
+		api, err := free("api"), free("err")
+		rc := r.ensureImport(v3Path + "/resourceclient")
+		params := string(r.data[r.offset(fd.Type.Params.Opening)+1 : r.offset(fd.Type.Params.Closing)])
+		fn := func(name string) string {
+			return "func " + name + "(" + params + ") *" + rc + ".ClientRegistry {\n" +
+				api + ", " + err + " := " + rc + ".NewHTTPAPIClient(" + r.textOf(host) + ", nil)\n" +
+				"if " + err + " != nil {\npanic(" + err + ")\n}\n" +
+				"return " + rc + ".NewClientRegistry(" + api + ", " + rc + ".DefaultClientConfig())\n}"
+		}
+		doc := "// " + name + " returns a v3 client registry for the API server that " + fd.Name.Name + " reaches.\n"
+		if regs.keptHelpers[declKey(r.fset, fd.Name)] {
+			r.edits = append(r.edits, edit{r.offset(fd.End()), r.offset(fd.End()), "\n\n" + doc + fn(name)})
+		} else {
+			start := fd.Pos()
+			if fd.Doc != nil {
+				start = fd.Doc.Pos()
+			}
+			doc = "// " + name + " returns a v3 client registry for a test API server.\n"
+			r.edits = append(r.edits, edit{r.offset(start), r.offset(fd.End()), doc + fn(name)})
+			r.skip[fd] = true
+		}
+		r.uses++
+	}
+	for id := range r.info.Uses {
+		if name := regs.helperCalls[declKey(r.fset, id)]; name != "" && r.inFile(id) {
+			r.edits = append(r.edits, edit{r.offset(id.Pos()), r.offset(id.End()), name})
+		}
+	}
 }

@@ -2,4 +2,4 @@
 package rest
 
 // Config is a Kubernetes client configuration.
-type Config struct{ Host string }
+type Config struct{ Host, APIPath, BearerToken string }
