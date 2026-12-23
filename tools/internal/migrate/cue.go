@@ -130,6 +130,10 @@ func cueFieldChange(data []byte, parents []string, label string, field *ast.Fiel
 			note: "Remove `config.codegen.enableOperatorStatusGeneration`: grafana-app-sdk added `status.operatorStates` to every kind unless it was false. " +
 				"Set `operatorState: true` on each kind that needs the field.", guide: "#operator-state",
 			edits: []edit{removeField(data, field)}}, true
+	case label == "subresource" && len(parents) > 0 && parents[len(parents)-1] == "authz" && slices.Contains(parents, "routes"):
+		return cueChange{line: line, name: "Route `authz.subresource`",
+			note:  "Remove it: v3 checks a declared route by its resource and verb only, and its CUE schema rejects the field.",
+			guide: "#routes-and-admission", edits: []edit{removeStructField(data, field)}}, true
 	case label == "conversion":
 		return conversionChange(parents, value, line)
 	case label == "scope":
@@ -199,6 +203,44 @@ func removeField(data []byte, field *ast.Field) edit {
 	}
 	start, end := lineSpan(data, start, field.End().Offset())
 	return edit{start: start, end: dropBlankLine(data, start, end)}
+}
+
+// removeStructField deletes a field and the comma after it. A field alone on its lines takes them
+// with it; the last field of a struct on one line takes the comma before it.
+func removeStructField(data []byte, field *ast.Field) edit {
+	return removeListElement(data, field.Pos().Offset(), field.End().Offset())
+}
+
+// removeListElement deletes the element of a struct or list at [start, end) and the comma after
+// it. An element alone on its lines takes them with it; the last element on a line takes the
+// comma before it.
+func removeListElement(data []byte, start, end int) edit {
+	elemEnd := end
+	if i := skipBlanks(data, end); i < len(data) && data[i] == ',' {
+		end = i + 1
+	}
+	if ls, le := lineSpan(data, start, end); ls != start || le != end {
+		return edit{start: ls, end: dropBlankLine(data, ls, le)}
+	}
+	if end > elemEnd {
+		return edit{start: start, end: skipBlanks(data, end)}
+	}
+	i := start
+	for i > 0 && (data[i-1] == ' ' || data[i-1] == '\t') {
+		i--
+	}
+	if i > 0 && data[i-1] == ',' {
+		start = i - 1
+	}
+	return edit{start: start, end: end}
+}
+
+// skipBlanks returns the offset of the first byte at or after i that is not a space or a tab.
+func skipBlanks(data []byte, i int) int {
+	for i < len(data) && (data[i] == ' ' || data[i] == '\t') {
+		i++
+	}
+	return i
 }
 
 // tsEnabledChange keeps the TypeScript types that grafana-app-sdk generated for every kind:
@@ -332,10 +374,10 @@ func dropBlankLine(data []byte, start, end int) int {
 
 // rewriteCUE applies the changes cueChanges finds to the CUE files, and writes plugin.cue
 // beside an app-sdk `manifest` root that has no v3 `plugin` root. It returns the number of
-// changes, the number of TODO(v3) comments it wrote in plugin.cue, the files it wrote, and
+// changes, the number of TODO(v3) comments it wrote, the files it wrote, and
 // whether it wrote a plugin.cue, which declares the targets of the module's runners.
 func rewriteCUE(root string, p *project) (int, int, []string, bool, error) {
-	n := 0
+	n, marked := 0, 0
 	var files []string
 	for _, rel := range p.cue {
 		file := filepath.Join(root, rel)
@@ -351,6 +393,13 @@ func rewriteCUE(root string, p *project) (int, int, []string, bool, error) {
 		for _, c := range changes {
 			edits = append(edits, c.edits...)
 		}
+		grants := p.subs.grantEdits(rel, data)
+		for _, e := range grants {
+			if strings.Contains(e.text, "TODO(v3)") {
+				marked++
+			}
+		}
+		edits = append(edits, grants...)
 		if len(edits) == 0 {
 			continue
 		}
@@ -371,10 +420,11 @@ func rewriteCUE(root string, p *project) (int, int, []string, bool, error) {
 		}
 		files = append(files, rel)
 	}
-	written, marked, err := writePluginCUE(root, p)
+	written, inPlugin, err := writePluginCUE(root, p)
 	if err != nil {
 		return 0, 0, nil, false, err
 	}
+	marked += inPlugin
 	if written != "" {
 		n++
 		files = append(files, written)

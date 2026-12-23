@@ -33,6 +33,8 @@ type subresourceUses struct {
 type roleGrant struct {
 	pos Pos
 	sub string
+	// elem is the grant's element of the role's kinds list, nil if the grant is not one.
+	elem *ast.StructLit
 }
 
 // scanCUE records the authz.subresource fields of a CUE file and its role grants of a kind and
@@ -43,7 +45,9 @@ func (u *subresourceUses) scanCUE(rel string, data []byte) {
 		return
 	}
 	var labels []string
+	var nodes []ast.Node
 	ast.Walk(f, func(n ast.Node) bool {
+		nodes = append(nodes, n)
 		field, ok := n.(*ast.Field)
 		if !ok {
 			return true
@@ -68,16 +72,30 @@ func (u *subresourceUses) scanCUE(rel string, data []byte) {
 			}
 		case label == "kind" && isString && slices.Contains(labels, "roles"):
 			if _, sub, ok := strings.Cut(s, "/"); ok {
-				u.grants = append(u.grants, roleGrant{at, sub})
+				u.grants = append(u.grants, roleGrant{pos: at, sub: sub, elem: listElement(nodes)})
 			}
 		}
 		labels = append(labels, label)
 		return true
 	}, func(n ast.Node) {
+		nodes = nodes[:len(nodes)-1]
 		if _, ok := n.(*ast.Field); ok {
 			labels = labels[:len(labels)-1]
 		}
 	})
+}
+
+// listElement returns the struct that holds the field on top of the walk's nodes when the struct
+// is an element of a list.
+func listElement(nodes []ast.Node) *ast.StructLit {
+	if len(nodes) < 3 {
+		return nil
+	}
+	st, ok := nodes[len(nodes)-2].(*ast.StructLit)
+	if _, inList := nodes[len(nodes)-3].(*ast.ListLit); !ok || !inList {
+		return nil
+	}
+	return st
 }
 
 // routeSegment returns the first path segment of the kind route an authz field is in, from the
@@ -118,15 +136,62 @@ func (u *subresourceUses) scanFile(rel string, data []byte) {
 	}
 }
 
+// noteSubresourceGrant is what to do with a role's grant of a subresource that a route declared.
+const noteSubresourceGrant = "In v3 a role's `Kind/name` grants a route of the kind whose path starts with `name`, and no route of the kind does: " +
+	"grant the verb on the kind, which the route's check uses now, if the role needs the route."
+
+// grantEdits removes each role grant in a CUE file that names a subresource a route declared:
+// it grants no route in v3, and generate rejects it. A TODO(v3) comment above the line keeps the
+// grant. A grant that is not an element of a list stays, with the comment.
+func (u *subresourceUses) grantEdits(rel string, data []byte) []edit {
+	var edits []edit
+	for _, g := range u.grants {
+		if g.pos.File != rel || !u.unrouted[g.sub] {
+			continue
+		}
+		note := noteSubresourceGrant
+		at := lineStart(data, g.pos.Line)
+		var remove []edit
+		if g.elem != nil {
+			start, end := g.elem.Pos().Offset(), g.elem.End().Offset()
+			note = "migrate removed `" + string(data[start:end]) + "`. " + note
+			remove = append(remove, removeListElement(data, start, end))
+			at = bytes.LastIndexByte(data[:remove[0].start], '\n') + 1
+		}
+		if at < 0 {
+			continue
+		}
+		line := data[at:]
+		if i := bytes.IndexByte(line, '\n'); i >= 0 {
+			line = line[:i]
+		}
+		indent := line[:len(line)-len(bytes.TrimLeft(line, " \t"))]
+		edits = append(edits, edit{start: at, end: at,
+			text: string(indent) + "// TODO(v3): Role grant of a declared subresource: " + note + "\n"})
+		// After the comment: an edit that starts where an earlier one ends is applied after it.
+		edits = append(edits, remove...)
+	}
+	return edits
+}
+
+// lineStart returns the offset of a 1-based line, or -1 if data has fewer lines.
+func lineStart(data []byte, line int) int {
+	off := 0
+	for range line - 1 {
+		i := bytes.IndexByte(data[off:], '\n')
+		if i < 0 {
+			return -1
+		}
+		off += i + 1
+	}
+	return off
+}
+
 // findings reports the uses. A plugin with CUE files generates its JSON from them: its JSON is
 // reported only if no CUE file declares a subresource.
 func (u *subresourceUses) findings(guide string, hasCUE bool) []Finding {
 	const regrant = "Grant the resource's verb to the roles that need the route."
 	var fs []Finding
-	if len(u.declared) > 0 {
-		fs = append(fs, Finding{Name: "Route `authz.subresource`", Action: ActionManual, Guide: guide + "#routes-and-admission", Uses: u.declared,
-			Note: "Remove it and regenerate: v3 checks a declared route by its resource and verb only, and its CUE schema rejects the field. " + regrant})
-	}
 	var grants []Pos
 	for _, g := range u.grants {
 		if u.unrouted[g.sub] {
@@ -135,8 +200,7 @@ func (u *subresourceUses) findings(guide string, hasCUE bool) []Finding {
 	}
 	if len(grants) > 0 {
 		fs = append(fs, Finding{Name: "Role grant of a declared subresource", Action: ActionManual, Guide: guide + "#routes-and-admission", Uses: grants,
-			Note: "In v3 a role's `Kind/name` grants a route of the kind whose path starts with `name`, and no route of the kind does: " +
-				"grant the verb on the kind, which the route's check uses now."})
+			Note: noteSubresourceGrant + " v3 rejects the grant. migrate without --check removes it and keeps it in a TODO(v3) comment."})
 	}
 	raw := u.goUses
 	if !hasCUE || len(u.declared) == 0 {

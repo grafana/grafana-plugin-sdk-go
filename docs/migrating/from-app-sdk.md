@@ -208,10 +208,12 @@ declare Grafana access checks with `Metadata` on the Go route. Pass clients and
 other dependencies in a single struct to `WebServices`. Bind handler methods
 there and use the clients inside the handlers. Generation passes the zero struct.
 
-A route's `authz` declares a resource and a verb, and Grafana checks those. Drop `authz.subresource`
-and the Go route metadata for it, and grant the kind's verbs in roles. `migrate --check` lists each
-`authz.subresource`, the role grants that name one, and `x-grafana-declared-authz-subresource` in
-hand-written Go and JSON.
+A route's `authz` declares a resource and a verb, and Grafana checks those. `migrate` removes each
+route's `authz.subresource` from the CUE. It also removes each role grant such as `Widget/approve`
+that names one: in v3, `Kind/name` grants only a route of the kind whose path starts with `name`, and
+generate rejects any other. A TODO(v3) comment keeps the removed grant. Grant the kind's verb to the
+roles that need the route. Remove `x-grafana-declared-authz-subresource` from hand-written Go and
+JSON, which `migrate --check` lists.
 
 Replace `AdmissionCapabilities`, `MutationCapability` and `ValidationCapability`
 with [kind hooks](../specs/router-admission.md). Declare one mutation and a

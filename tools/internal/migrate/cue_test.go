@@ -92,6 +92,57 @@ gadget: {
 	}
 }
 
+// TestRouteSubresourceMigration checks that each layout of a route's authz.subresource loses the
+// field and the comma that went with it.
+func TestRouteSubresourceMigration(t *testing.T) {
+	in := `package kinds
+
+v1: routes: namespaced: {
+	"/a": GET: authz: {resource: "widgets", subresource: "a", verb: "get"}
+	"/b": GET: authz: {resource:"widgets",subresource:"b",verb:"get"}
+	"/c": GET: authz: {resource: "widgets", subresource: "c"}
+	"/d": GET: authz: {
+		resource:    "widgets"
+		subresource: "d"
+		verb:        "get"
+	}
+	"/e": GET: authz: {
+		resource: "widgets",
+		subresource: "e",
+	}
+}
+`
+	want := `package kinds
+
+v1: routes: namespaced: {
+	"/a": GET: authz: {resource: "widgets", verb: "get"}
+	"/b": GET: authz: {resource:"widgets",verb:"get"}
+	"/c": GET: authz: {resource: "widgets"}
+	"/d": GET: authz: {
+		resource:    "widgets"
+		verb:        "get"
+	}
+	"/e": GET: authz: {
+		resource: "widgets",
+	}
+}
+`
+	changes, err := cueChanges("routes.cue", []byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var edits []edit
+	for _, c := range changes {
+		edits = append(edits, c.edits...)
+	}
+	if len(changes) != 5 {
+		t.Errorf("got %d changes, want 5", len(changes))
+	}
+	if got := string(applyEdits([]byte(in), edits, 0)); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestRouteQueryMigration(t *testing.T) {
 	changes, err := cueChanges("routes.cue", []byte(`package kinds
  routes: "/search": get: request: query: q: string
