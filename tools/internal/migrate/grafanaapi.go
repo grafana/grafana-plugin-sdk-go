@@ -24,7 +24,6 @@ var grafanaAPITargets = map[string]string{
 	"dashboards":      "`/apis/dashboard.grafana.app/`",
 	"search":          "the search of `/apis/dashboard.grafana.app/`",
 	"datasources":     "the data source's group, `/apis/<type>.datasource.grafana.app/`",
-	"ds":              "`/apis/query.grafana.app/v0alpha1/namespaces/{namespace}/query`, which takes the same request",
 	"teams":           "`/apis/iam.grafana.app/`",
 	"users":           "`/apis/iam.grafana.app/`",
 	"serviceaccounts": "`/apis/iam.grafana.app/`",
@@ -89,6 +88,10 @@ func literalRule(file, lit string) (Rule, bool) {
 			"or call its `Settings` kind under `/apis/<plugin id>/`. For another plugin's API, call its group under `/apis/`. " + callGrafana
 	case first == "ds" && second != "query":
 		return Rule{}, false
+	case first == "ds":
+		note = legacyAPI + "Run the queries with `queryclient`, made from the plugin's `grafanaclient` in `Configure`: " +
+			"`Query` sends the same request to `datasource.grafana.app` and returns a `backend.QueryDataResponse`. " +
+			"Pass the request's context, so the queries run as the caller."
 	case grafanaAPITargets[first] != "":
 		note = legacyAPI + "Call " + grafanaAPITargets[first] + " instead. " + callGrafana
 	default:
