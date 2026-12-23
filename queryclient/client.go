@@ -6,6 +6,10 @@
 // request's namespace, and returns the results by refId. The query service runs queries of any
 // data source, and expressions, in one request.
 //
+// Grafana answers with the whole response as JSON, or streams it as JSON lines (text/jsonl) when
+// it can stream the request. Query asks for either, reads the one the response's Content-Type
+// names, and collects a stream into the response Grafana sends when it does not stream.
+//
 // Make one Client from the plugin's grafanaclient.Client in Configure, and pass each call the
 // context of the request it is made for. A call in a handler queries as its caller. A call with
 // auth.AsApp, or from background work with auth.WithRequestNamespace, queries as the plugin.
@@ -35,6 +39,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -172,6 +177,10 @@ type wireRequest struct {
 
 // Query runs the request's queries and returns their results by refId.
 //
+// Grafana streams the results of a request it can stream, such as one to a single data source
+// without expressions, and Query collects them: the response is the one Grafana sends when it
+// does not stream.
+//
 // A query that fails has its error and status in its result: Grafana answers with every result,
 // and Query returns them without an error, even when the response's HTTP status is not 200.
 // Query returns an error when the request is not valid, when Grafana cannot be called, or when
@@ -189,7 +198,8 @@ func (c *Client) Query(ctx context.Context, req Request) (*backend.QueryDataResp
 		return nil, fmt.Errorf("query: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Accept", "application/json")
+	// Grafana streams the response when it can, and sends it whole otherwise.
+	httpReq.Header.Set("Accept", jsonLines+", application/json")
 	resp, err := c.api.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("query: %w", err)
@@ -197,11 +207,19 @@ func (c *Client) Query(ctx context.Context, req Request) (*backend.QueryDataResp
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode/100 == 2 {
-		rsp := &backend.QueryDataResponse{}
-		if err := json.UnmarshalRead(resp.Body, rsp); err != nil {
-			return nil, fmt.Errorf("query: read the response: %w", err)
+		mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+		switch mediaType {
+		case jsonLines:
+			return readJSONLines(resp.Body, req.Queries)
+		case "application/json", "":
+			rsp := &backend.QueryDataResponse{}
+			if err := json.UnmarshalRead(resp.Body, rsp); err != nil {
+				return nil, fmt.Errorf("query: read the response: %w", err)
+			}
+			return rsp, nil
+		default:
+			return nil, fmt.Errorf("query: the response is %s, and queryclient reads JSON and JSON lines", mediaType)
 		}
-		return rsp, nil
 	}
 	// Failed queries come with the others' results, and the status of the first failure.
 	data, err := io.ReadAll(resp.Body)

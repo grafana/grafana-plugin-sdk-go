@@ -37,7 +37,7 @@ func serve(t *testing.T, status int, body string) (*queryclient.Client, *map[str
 		require.Equal(t, http.MethodPost, r.Method)
 		require.Equal(t, "/apis/query.grafana.app/v0alpha1/namespaces/stacks-1/query", r.URL.Path)
 		require.Equal(t, "application/json", r.Header.Get("Content-Type"))
-		require.Equal(t, "application/json", r.Header.Get("Accept"))
+		require.Equal(t, "text/jsonl, application/json", r.Header.Get("Accept"))
 		require.NoError(t, json.UnmarshalRead(r.Body, &got))
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
