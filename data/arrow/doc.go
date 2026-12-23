@@ -25,6 +25,8 @@
 //     set a format gets Arrow from a plugin that imports this package and JSON from one that
 //     does not. Each response says which format its frames have.
 //   - A request for backend.DataFrameFormat_JSON gets JSON either way.
+//   - queryclient.Client.Query also accepts Grafana's protobuf query response, whose frames are
+//     Arrow, and reads it with the registered codec. Without it, Query asks only for JSON.
 //
 // Stream packets (backend.StreamSender and backend.NewInitialFrame) are always JSON.
 //

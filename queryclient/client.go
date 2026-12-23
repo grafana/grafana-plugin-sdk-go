@@ -10,6 +10,14 @@
 // it can stream the request. Query asks for either, reads the one the response's Content-Type
 // names, and collects a stream into the response Grafana sends when it does not stream.
 //
+// A plugin that imports data/arrow also accepts a protobuf response with Arrow frames
+// (application/vnd.grafana.pluginv2.QueryDataResponse), which is smaller and faster to read:
+//
+//	import _ "github.com/grafana/grafana-plugin-sdk-go/v3/data/arrow"
+//
+// Without the import, Query does not ask for it, and a response with Arrow frames fails with an
+// error that names the import.
+//
 // Make one Client from the plugin's grafanaclient.Client in Configure, and pass each call the
 // context of the request it is made for. A call in a handler queries as its caller. A call with
 // auth.AsApp, or from background work with auth.WithRequestNamespace, queries as the plugin.
@@ -44,6 +52,7 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/internal/arrowcodec"
 )
 
 // Path is the query service's path. grafanaclient replaces {namespace} with the request's
@@ -198,16 +207,24 @@ func (c *Client) Query(ctx context.Context, req Request) (*backend.QueryDataResp
 		return nil, fmt.Errorf("query: %w", err)
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	// Grafana streams the response when it can, and sends it whole otherwise.
-	httpReq.Header.Set("Accept", jsonLines+", application/json")
+	httpReq.Header.Set("Accept", accept())
 	resp, err := c.api.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("query: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	// ParseMediaType lowercases the type, and media types are compared without case.
+	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if strings.EqualFold(mediaType, protobufResponse) {
+		// The results come with the status of the first failure, as in JSON.
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, fmt.Errorf("query: read the response: %w", err)
+		}
+		return readProtobuf(b)
+	}
 	if resp.StatusCode/100 == 2 {
-		mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		switch mediaType {
 		case jsonLines:
 			return readJSONLines(resp.Body, req.Queries)
@@ -218,7 +235,7 @@ func (c *Client) Query(ctx context.Context, req Request) (*backend.QueryDataResp
 			}
 			return rsp, nil
 		default:
-			return nil, fmt.Errorf("query: the response is %s, and queryclient reads JSON and JSON lines", mediaType)
+			return nil, fmt.Errorf("query: the response is %s, and queryclient reads JSON, JSON lines and protobuf", mediaType)
 		}
 	}
 	// Failed queries come with the others' results, and the status of the first failure.
@@ -231,6 +248,16 @@ func (c *Client) Query(ctx context.Context, req Request) (*backend.QueryDataResp
 		return rsp, nil
 	}
 	return nil, newError(resp.StatusCode, data)
+}
+
+// accept is the Accept header of a query request. Grafana streams the response as JSON lines when
+// it can, and sends it whole otherwise. A program that imports data/arrow also accepts the
+// protobuf response, whose frames are Arrow: without the import, Query could not read them.
+func accept() string {
+	if arrowcodec.Arrow != nil {
+		return protobufResponse + ", " + jsonLines + ", application/json"
+	}
+	return jsonLines + ", application/json"
 }
 
 func (r Request) validate() error {

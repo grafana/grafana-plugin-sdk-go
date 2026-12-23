@@ -21,7 +21,7 @@ import (
 func serveType(t *testing.T, contentType, body string) *queryclient.Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "text/jsonl, application/json", r.Header.Get("Accept"))
+		require.Contains(t, r.Header.Get("Accept"), "text/jsonl, application/json")
 		w.Header().Set("Content-Type", contentType)
 		_, _ = io.WriteString(w, body)
 	}))
@@ -131,5 +131,5 @@ func TestQueryStreamedInvalid(t *testing.T) {
 
 func TestQueryUnknownType(t *testing.T) {
 	_, err := serveType(t, "application/vnd.apache.arrow.stream", "ARROW1").Query(context.Background(), twoQueries)
-	require.EqualError(t, err, "query: the response is application/vnd.apache.arrow.stream, and queryclient reads JSON and JSON lines")
+	require.EqualError(t, err, "query: the response is application/vnd.apache.arrow.stream, and queryclient reads JSON, JSON lines and protobuf")
 }
