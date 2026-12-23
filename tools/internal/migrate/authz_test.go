@@ -76,6 +76,68 @@ var ext = map[string]any{"x-grafana-declared-authz-subresource": "approve"}
 		require.Equal(t, []Pos{{File: "pkg/plugin/ext.go", Line: 3}}, got["`x-grafana-declared-authz-subresource`"])
 	})
 
+	t.Run("rewrite", func(t *testing.T) {
+		dir := t.TempDir()
+		write(dir, map[string]string{"kinds/widget.cue": kinds, "kinds/roles.cue": roles})
+		p, err := scanProject(dir, "guide")
+		require.NoError(t, err)
+		_, marked, _, _, err := rewriteCUE(dir, p)
+		require.NoError(t, err)
+		require.Equal(t, 2, marked)
+		got, err := os.ReadFile(filepath.Join(dir, "kinds/widget.cue")) // #nosec G304 -- a file of this test
+		require.NoError(t, err)
+		require.NotContains(t, string(got), "subresource")
+		got, err = os.ReadFile(filepath.Join(dir, "kinds/roles.cue")) // #nosec G304 -- a file of this test
+		require.NoError(t, err)
+		todo := func(grant string) string {
+			return "\t// TODO(v3): Role grant of a declared subresource: migrate removed `" + grant + "`. " + noteSubresourceGrant + "\n"
+		}
+		require.Equal(t, `package kinds
+
+manifest: roles: reader: kinds: [
+	{kind: "Widget/describe", verbs: ["get"]},
+`+todo(`{kind: "Widget/approve", verbs: ["create"]}`)+todo(`{kind: "Widget/bulk", verbs: ["create"]}`)+`	{kind: "Widget", permissionSet: "viewer"},
+]
+`, string(got))
+		// Checked again, the routes declare no subresource and the grants are marked.
+		p, err = scanProject(dir, "guide")
+		require.NoError(t, err)
+		require.Empty(t, byName(p.findings)["Route `authz.subresource`"])
+		require.Empty(t, byName(p.findings)["Role grant of a declared subresource"])
+	})
+
+	t.Run("rewrite inline", func(t *testing.T) {
+		dir := t.TempDir()
+		write(dir, map[string]string{"kinds/widget.cue": `package kinds
+
+manifest: {
+	roles: "app:approver": {
+		title: "Approver"
+		kinds: [{kind: "Widget/approve", verbs: ["create"]}]
+	}
+	versions: v1: routes: namespaced: "/approve": POST: authz: {resource: "widgets", subresource: "approve", verb: "create"}
+}
+`})
+		p, err := scanProject(dir, "guide")
+		require.NoError(t, err)
+		_, marked, _, _, err := rewriteCUE(dir, p)
+		require.NoError(t, err)
+		require.Equal(t, 1, marked)
+		got, err := os.ReadFile(filepath.Join(dir, "kinds/widget.cue")) // #nosec G304 -- a file of this test
+		require.NoError(t, err)
+		require.Equal(t, `package kinds
+
+manifest: {
+	roles: "app:approver": {
+		title: "Approver"
+		// TODO(v3): Role grant of a declared subresource: migrate removed `+"`"+`{kind: "Widget/approve", verbs: ["create"]}`+"`. "+noteSubresourceGrant+`
+		kinds: []
+	}
+	versions: v1: routes: namespaced: "/approve": POST: authz: {resource: "widgets", verb: "create"}
+}
+`, string(got))
+	})
+
 	t.Run("json", func(t *testing.T) {
 		dir := t.TempDir()
 		write(dir, map[string]string{"manifest.json": manifestJSON})
