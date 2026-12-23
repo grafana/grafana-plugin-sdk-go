@@ -332,16 +332,16 @@ func dropBlankLine(data []byte, start, end int) int {
 
 // rewriteCUE applies the changes cueChanges finds to the CUE files, and writes plugin.cue
 // beside an app-sdk `manifest` root that has no v3 `plugin` root. It returns the number of
-// changes and the files it wrote.
-// It also returns the number of TODO(v3) comments it wrote in plugin.cue.
-func rewriteCUE(root string, p *project) (int, int, []string, error) {
+// changes, the number of TODO(v3) comments it wrote in plugin.cue, the files it wrote, and
+// whether it wrote a plugin.cue, which declares the targets of the module's runners.
+func rewriteCUE(root string, p *project) (int, int, []string, bool, error) {
 	n := 0
 	var files []string
 	for _, rel := range p.cue {
 		file := filepath.Join(root, rel)
 		data, err := os.ReadFile(file) // #nosec G304 -- a CUE file of the project being migrated
 		if err != nil {
-			return 0, 0, nil, err
+			return 0, 0, nil, false, err
 		}
 		changes, err := cueChanges(rel, data)
 		if err != nil {
@@ -362,7 +362,7 @@ func rewriteCUE(root string, p *project) (int, int, []string, error) {
 			}
 		}
 		if err := os.WriteFile(file, out, 0o600); err != nil { // #nosec G703 -- a file of the project being migrated
-			return 0, 0, nil, err
+			return 0, 0, nil, false, err
 		}
 		for _, c := range changes {
 			if len(c.edits) > 0 {
@@ -373,13 +373,25 @@ func rewriteCUE(root string, p *project) (int, int, []string, error) {
 	}
 	written, marked, err := writePluginCUE(root, p)
 	if err != nil {
-		return 0, 0, nil, err
+		return 0, 0, nil, false, err
 	}
 	if written != "" {
 		n++
 		files = append(files, written)
 	}
-	return n, marked, files, nil
+	return n, marked, files, written != "", nil
+}
+
+// writeRunnables declares the targets of the runners that the app adds.
+func writeRunnables(b *strings.Builder, runners []*runner) {
+	if len(runners) == 0 {
+		return
+	}
+	b.WriteString("runnable: [\n")
+	for _, rn := range runners {
+		fmt.Fprintf(b, "{target: %s, description: %s},\n", strconv.Quote(rn.target), strconv.Quote(rn.description()))
+	}
+	b.WriteString("]\n")
 }
 
 // settingsCUE declares the Settings kind that every app plugin has, in the group named by
@@ -613,6 +625,7 @@ func writePluginCUE(root string, p *project) (string, int, error) {
 		}
 	}
 	fmt.Fprintf(&b, "server: %t\n", pj.Backend != nil && *pj.Backend) // Grafana starts no backend without "backend": true
+	writeRunnables(&b, p.runners)
 	b.WriteString("apis: {\n")
 	if strings.HasSuffix(pj.ID, "-app") && group != pj.ID {
 		// The resources routes of a backend and the proxy routes, as plugin.json declares them.

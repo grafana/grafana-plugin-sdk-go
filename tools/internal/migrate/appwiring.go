@@ -613,10 +613,13 @@ func (r *fileRewriter) applyWiring(w *appWiring, generated string) {
 	if len(w.runnables) > 0 {
 		var rs []string
 		for _, s := range w.runnables {
-			rs = append(rs, r.textOf(s.X.(*ast.CallExpr).Args[0]))
+			arg := s.X.(*ast.CallExpr).Args[0]
+			rs = append(rs, r.textOf(arg))
+			if !r.completed(arg) {
+				r.addTodo(s.Pos(), "AddRunnable", noteRunnables)
+			}
 		}
 		opts = append(opts, "Runnables: []"+plugin+".Runnable{"+strings.Join(rs, ", ")+"}")
-		r.addTodo(w.runnables[0].Pos(), "AddRunnable", noteRunnables)
 	}
 	for _, ret := range w.returns {
 		if id, ok := ast.Unparen(ret.Results[0]).(*ast.Ident); ok && isNil(r.info, id) {

@@ -286,7 +286,12 @@ the results `(app.App, error)` that returns the app made by `simple.NewApp(simpl
 - `Handler` is served with `routes.NewHandler` as `Handlers.CallRoute`.
 - Each `AddRunnable(r)` puts `r` in `RunOpts.Runnables`. A `plugin.Runnable` also has
   `Target() string`, returning a target declared in the plugin manifest's `runnable`, and
-  `HealthCheck(context.Context) error`: add them to `r`'s type.
+  `HealthCheck(context.Context) error`. When the module declares `r`'s type and its
+  `Run(context.Context) error`, `migrate` adds the methods it lacks after `Run`, and declares the
+  target in the `plugin.cue` it writes. The target is the type's name in lower case with hyphens,
+  such as `api-test-job` for `apiTestJob`. For a type named `Runner`, it is the package's name.
+  The `HealthCheck` it adds returns nil and is marked: make it report whether the runner works.
+  A type added twice, or one whose `Target` does not return a constant, keeps its note.
 - A managed kind's `Validator` and `Mutator` go to `Handlers.Admission` when plugin.cue declares
   the kind's hook with `engine: "plugin"` and the value is a `simple.Validator{ValidateFunc: f}`, a
   `simple.Mutator{MutateFunc: f}`, or a value whose `Validate` or `Mutate` method the module

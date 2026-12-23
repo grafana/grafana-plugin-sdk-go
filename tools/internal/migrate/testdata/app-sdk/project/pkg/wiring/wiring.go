@@ -19,9 +19,10 @@ import (
 // Manifest is the app's manifest.
 var Manifest = manifestdata.LocalManifest
 
+// jobs is background work, which migrate gives a target and a health check.
 type jobs struct{}
 
-func (jobs) Run() error { return nil }
+func (jobs) Run(context.Context) error { return nil }
 
 // mutator keeps a widget on create, and records who wrote it, which v3 reads from the context.
 type mutator struct{}
@@ -101,5 +102,6 @@ func New(cfg app.Config) (app.App, error) {
 		return nil, err
 	}
 	a.AddRunnable(jobs{})
+	a.AddRunnable(&sweeper{})
 	return a, nil
 }

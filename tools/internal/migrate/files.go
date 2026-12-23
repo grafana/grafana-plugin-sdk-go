@@ -89,6 +89,8 @@ type project struct {
 	restful     *Pos     // the go.mod requirement of go-restful, if any
 	openAPI     []Pos    // the CUE fields that import a saved OpenAPI document
 	subs        subresourceUses
+	// runners are the module's runners that an app-sdk app adds, which plugin.cue declares.
+	runners []*runner
 }
 
 var (
