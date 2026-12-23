@@ -93,6 +93,11 @@ func checkMigratedKinds(t *testing.T, dir string) {
 	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
 	require.Len(t, m.APIs, 2)
+	// The app's runners, in the order it adds them, with the target each Target method returns.
+	require.Equal(t, []manifest.Runnable{
+		{Target: "jobs", Description: "Runs wiring.jobs."},
+		{Target: "sweeper", Description: "Runs wiring.sweeper."},
+	}, m.Runnables)
 	widget := m.APIs[1].Kinds["Widget"]
 	require.NotNil(t, widget.ClusterScoped)
 	require.True(t, widget.ClusterScoped.UserReadable)

@@ -63,9 +63,10 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	}
 	proj.pickPluginJSON(l.root, v0ManageType(l.pkgs))
 	res := &RewriteResult{Files: []string{}, NoGoModule: l.noGo, NoCUE: l.noCUE}
+	proj.runners = findRunners(l.pkgs)
 	// The CUE goes first: the Go rewrite reads the plugin.cue it writes to find the packages
 	// v3 generates.
-	n, marked, cueFiles, err := rewriteCUE(l.root, proj)
+	n, marked, cueFiles, declared, err := rewriteCUE(l.root, proj)
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +92,10 @@ func Rewrite(opts Options) (*RewriteResult, error) {
 	}
 	sh := newShared(l.pkgs, foreign)
 	sh.pluginID = proj.pluginID(l.root)
+	for _, rn := range proj.runners {
+		sh.runners[rn.run] = rn
+	}
+	sh.runnablesDeclared = declared
 	// main packages go last: rewriting a provider elsewhere lets main call v3's plugin.Run.
 	pkgs := slices.Clone(l.pkgs)
 	slices.SortStableFunc(pkgs, func(a, b *packages.Package) int {
@@ -222,6 +227,10 @@ type shared struct {
 	helpers map[string]*foreignHelper
 	// pluginID is the ID in the plugin.json of the plugin that the Go code serves, if any.
 	pluginID string
+	// runners are the runners that completeRunners completes, by their Run method, and
+	// runnablesDeclared says whether the plugin.cue that migrate wrote declares their targets.
+	runners           map[types.Object]*runner
+	runnablesDeclared bool
 }
 
 // funcSource is a function's declaration and the type information of its package.
@@ -232,7 +241,7 @@ type funcSource struct {
 
 func newShared(pkgs []*packages.Package, foreign foreignKinds) *shared {
 	sh := &shared{funcs: make(map[types.Object]funcSource), providers: make(map[string]bool),
-		foreign: foreign, helpers: make(map[string]*foreignHelper)}
+		foreign: foreign, helpers: make(map[string]*foreignHelper), runners: make(map[types.Object]*runner)}
 	for _, pkg := range pkgs {
 		if pkg.Module == nil || !pkg.Module.Main || pkg.TypesInfo == nil {
 			continue
@@ -319,6 +328,7 @@ func rewriteFile(src *source, pkg *packages.Package, file *ast.File, name, gener
 	r.generatedNames(pkg.PkgPath, generated)
 	r.rewriteAdmissionFuncs()
 	r.rewriteAppWiring(generated)
+	r.completeRunners()
 	r.rewriteProviders()
 	// The factories first: a factory literal that moves to configure takes their edits along.
 	r.rewriteV0Factories()

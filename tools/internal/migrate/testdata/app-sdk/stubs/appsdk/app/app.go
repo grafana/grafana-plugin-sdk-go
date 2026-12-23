@@ -1,7 +1,11 @@
 // Package app is a stub of grafana-app-sdk's app package.
 package app
 
-import "github.com/grafana/grafana-app-sdk/resource"
+import (
+	"context"
+
+	"github.com/grafana/grafana-app-sdk/resource"
+)
 
 // AdmissionRequest is an admission request: a type of its own, as in app-sdk.
 type AdmissionRequest resource.AdmissionRequest
@@ -22,7 +26,7 @@ type CustomRouteRequest struct {
 type CustomRouteResponseWriter interface{ Write([]byte) (int, error) }
 
 // Runnable is background work.
-type Runnable interface{ Run() error }
+type Runnable interface{ Run(context.Context) error }
 
 // App is an app.
 type App interface{ Runner() Runnable }

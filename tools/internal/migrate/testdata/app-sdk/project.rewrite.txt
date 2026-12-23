@@ -1,4 +1,4 @@
-Rewrote 83 uses and marked 39 in 12 files.
+Rewrote 85 uses and marked 40 in 13 files.
 Removed pkg/generated/gizmo/v1/gizmo_schema_gen.go
 Removed pkg/generated/widget/v1/constants.go
 Removed pkg/generated/widget/v1/widget_client_gen.go
@@ -96,6 +96,10 @@ plugin: {
 	description: "Tracks projects."
 	version:     "%VERSION%"
 	server:      true
+	runnable: [
+		{target: "jobs", description: "Runs wiring.jobs."},
+		{target: "sweeper", description: "Runs wiring.sweeper."},
+	]
 	apis: {
 		"project-app": {
 			versions: v0alpha1: {}
@@ -643,6 +647,26 @@ func TestCount(t *testing.T) {
 		t.Fatal("more than one generator")
 	}
 }
+-- pkg/wiring/sweeper.go --
+package wiring
+
+import "context"
+
+// sweeper removes stale widgets. It names its own target, and migrate adds its health check.
+type sweeper struct{}
+
+// Target names the sweeper.
+func (*sweeper) Target() string { return "sweeper" }
+
+func (*sweeper) Run(ctx context.Context) error {
+	<-ctx.Done()
+	return nil
+}
+
+// TODO(v3): `HealthCheck`: migrate wrote it to return nil. Report whether the runner works: `plugin.Run` calls it for /healthz while `Run` runs.
+
+// HealthCheck reports whether the runner is healthy.
+func (*sweeper) HealthCheck(context.Context) error { return nil }
 -- pkg/wiring/wiring.go --
 // Package wiring builds an app-sdk app, which migrate rewrites to return plugin.RunOpts.
 package wiring
@@ -673,9 +697,18 @@ import (
 // Manifest is the app's manifest.
 var Manifest = manifestdata.LocalManifest
 
+// jobs is background work, which migrate gives a target and a health check.
 type jobs struct{}
 
-func (jobs) Run() error { return nil }
+func (jobs) Run(context.Context) error { return nil }
+
+// Target names the runner in the plugin manifest's runnables.
+func (jobs) Target() string { return "jobs" }
+
+// TODO(v3): `HealthCheck`: migrate wrote it to return nil. Report whether the runner works: `plugin.Run` calls it for /healthz while `Run` runs.
+
+// HealthCheck reports whether the runner is healthy.
+func (jobs) HealthCheck(context.Context) error { return nil }
 
 // mutator keeps a widget on create, and records who wrote it, which v3 reads from the context.
 type mutator struct{}
@@ -733,7 +766,6 @@ func Provider() func(pluginv3.StandardConfig) (pluginv3.RunOpts, error) {
 
 // TODO(v3): `Gizmo validator`: plugin.cue declares no validation hook for the kind, so Grafana never calls this validator, as app-sdk did not without `validation` in the kind's CUE. Declare its checks as Risor rules in `hooks: validation`, or add `validation: operations` to the kind to call the plugin on each write, or delete it.
 // TODO(v3): `validate`: It only logs and returns, so it changes nothing, but Grafana calls the plugin for it on each write. Delete it, and `validation` or `mutation` in the kind's CUE, which plugin.cue turns into a plugin hook.
-// TODO(v3): `AddRunnable`: Each runner is a `plugin.Runnable`: give it `Target() string`, returning a target declared in the plugin manifest's runnables (`runnable` in plugin.cue), and `HealthCheck(context.Context) error`. `plugin.Run` starts it and checks its health.
 // TODO(v3): `Admission`: `Handlers.Admission` calls the validators and mutators of the kinds whose hooks plugin.cue declares with engine `plugin`. The others are kept, unused, in `_ = []any{…}`: Grafana does not call the plugin for them. Move each check or default that depends only on the object to a Risor rule in the kind's `hooks`, or declare a plugin hook for the kind and add the function to the admission hooks. Then delete them.
 // TODO(v3): `Routes`: The app-sdk route maps are kept, unused, in `_ = []any{…}`. Enable `config.codegen.goServerEnabled` for the routes in plugin.cue, implement the generated interfaces, and register them on an `http.ServeMux` with the generated `Register…Routes`, served by `Handlers.CallRoute` through `routes.NewHandler(mux)`. Routes that only read and write the app's own kinds can go: Grafana serves the kinds. Then delete them.
 
@@ -759,7 +791,7 @@ func New() (pluginv3.RunOpts, error) {
 			},
 		},
 	}
-	return pluginv3.RunOpts{Manifest: manifestdata.PluginManifest(), Handlers: handlers, Runnables: []pluginv3.Runnable{jobs{}}}, nil
+	return pluginv3.RunOpts{Manifest: manifestdata.PluginManifest(), Handlers: handlers, Runnables: []pluginv3.Runnable{jobs{}, &sweeper{}}}, nil
 }
 
 // admissionHook is the admission of one kind version, whose hooks plugin.cue declares with engine "plugin".
