@@ -35,7 +35,7 @@ func serve(t *testing.T, status int, body string) (*queryclient.Client, *map[str
 	got := map[string]any{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, http.MethodPost, r.Method)
-		require.Equal(t, "/apis/query.grafana.app/v0alpha1/namespaces/stacks-1/query", r.URL.Path)
+		require.Equal(t, "/apis/datasource.grafana.app/v0alpha1/namespaces/stacks-1/query", r.URL.Path)
 		require.Equal(t, "application/json", r.Header.Get("Content-Type"))
 		require.Equal(t, "text/jsonl, application/json", r.Header.Get("Accept"))
 		require.NoError(t, json.UnmarshalRead(r.Body, &got))
@@ -51,7 +51,7 @@ func TestQuery(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("sends the request and reads the results", func(t *testing.T) {
-		client, got := serve(t, http.StatusOK, `{"kind":"QueryDataResponse","apiVersion":"query.grafana.app/v0alpha1","results":{"A":{"status":200,"frames":[]}}}`)
+		client, got := serve(t, http.StatusOK, `{"kind":"QueryDataResponse","apiVersion":"datasource.grafana.app/v0alpha1","results":{"A":{"status":200,"frames":[]}}}`)
 		rsp, err := client.Query(ctx, queryclient.Request{
 			From: "now-1h",
 			To:   "now",

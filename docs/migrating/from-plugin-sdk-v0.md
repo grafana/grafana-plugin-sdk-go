@@ -281,7 +281,7 @@ the caller.
   only on a server that serves them. Report a call that has no `/apis/` equivalent yet.
 - Run data source queries with `queryclient` in place of `/api/ds/query`. Make it from the plugin's
   `grafanaclient` in `Configure` (`queryclient.New(api)`). `Query` takes the request `/api/ds/query`
-  took, sends it to `query.grafana.app`, and returns a `backend.QueryDataResponse`. When Grafana
+  took, sends it to `datasource.grafana.app`, and returns a `backend.QueryDataResponse`. When Grafana
   streams the answer, `Query` collects it into the same response. A query that fails has its error
   in its result, and the other results still come back.
 - Remove the code that reads, verifies or forwards `X-Grafana-Id`, `X-Grafana-User` or

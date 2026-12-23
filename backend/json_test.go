@@ -183,7 +183,7 @@ func TestQueryDataWithoutResponses(t *testing.T) {
 // Grafana's query APIs send the response's type with the results.
 func TestQueryDataResponseWithTypeMeta(t *testing.T) {
 	var qdr backend.QueryDataResponse
-	err := json.Unmarshal([]byte(`{"kind":"QueryDataResponse","apiVersion":"query.grafana.app/v0alpha1","results":{"A":{"status":400,"error":"bad query"}}}`), &qdr)
+	err := json.Unmarshal([]byte(`{"kind":"QueryDataResponse","apiVersion":"datasource.grafana.app/v0alpha1","results":{"A":{"status":400,"error":"bad query"}}}`), &qdr)
 	require.NoError(t, err)
 	require.Equal(t, backend.Status(400), qdr.Responses["A"].Status)
 	require.EqualError(t, qdr.Responses["A"].Error, "bad query")

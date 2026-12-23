@@ -90,7 +90,7 @@ func literalRule(file, lit string) (Rule, bool) {
 		return Rule{}, false
 	case first == "ds":
 		note = legacyAPI + "Run the queries with `queryclient`, made from the plugin's `grafanaclient` in `Configure`: " +
-			"`Query` sends the same request to `query.grafana.app` and returns a `backend.QueryDataResponse`. " +
+			"`Query` sends the same request to `datasource.grafana.app` and returns a `backend.QueryDataResponse`. " +
 			"Pass the request's context, so the queries run as the caller."
 	case grafanaAPITargets[first] != "":
 		note = legacyAPI + "Call " + grafanaAPITargets[first] + " instead. " + callGrafana

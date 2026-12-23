@@ -2,7 +2,7 @@
 // calls to /api/ds/query.
 //
 // Query sends the request that /api/ds/query takes to
-// /apis/query.grafana.app/v0alpha1/namespaces/{namespace}/query, where {namespace} is the
+// /apis/datasource.grafana.app/v0alpha1/namespaces/{namespace}/query, where {namespace} is the
 // request's namespace, and returns the results by refId. The query service runs queries of any
 // data source, and expressions, in one request.
 //
@@ -48,7 +48,7 @@ import (
 
 // Path is the query service's path. grafanaclient replaces {namespace} with the request's
 // namespace.
-const Path = "/apis/query.grafana.app/v0alpha1/namespaces/{namespace}/query"
+const Path = "/apis/datasource.grafana.app/v0alpha1/namespaces/{namespace}/query"
 
 // APIClient sends requests to Grafana's API server. *grafanaclient.Client implements it.
 type APIClient interface {
