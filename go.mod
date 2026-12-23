@@ -18,7 +18,7 @@ require (
 	github.com/gobwas/glob v0.2.3
 	github.com/google/go-cmp v0.7.0
 	github.com/grafana/authlib v0.0.0-20261219071304-dc464b17feec
-	github.com/grafana/authlib/types v0.0.0-20261219071304-dc464b17feec
+	github.com/grafana/authlib/types v0.0.0-20261223095400-7d635b73a2e7
 	github.com/grafana/otel-profiling-go v0.7.0
 	github.com/grafana/pyroscope-go/godeltaprof v0.1.12
 	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.1
