@@ -10,11 +10,13 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-// FromPluginJSON is a temporary migration helper for app plugins that
+// FromPluginJSON is a temporary migration helper for app and data source plugins that
 // do not yet ship plugin.api.json. Callers must use Read whenever that
 // document is available; readers provide no filesystem context to check for it.
 // Do not use this helper as a fallback for an invalid plugin.api.json.
-// Its API uses the plugin ID as its group and declares app/Settings at v0alpha1.
+// For an app, its API uses the plugin ID as its group and declares app/Settings at v0alpha1.
+// For a data source, its API is <id>.datasource.grafana.app and declares datasources/DataSource
+// at v0alpha1, with the plugin.json routes on the kind.
 // Additional APIs can be appended to sdkmanifest.PluginManifest.APIs by the caller.
 // WithPartialRoutes skips invalid legacy declarations and reports their original indexes.
 func FromPluginJSON(r io.Reader, options ...Option) (sdkmanifest.PluginManifest, error) {
@@ -38,7 +40,7 @@ func SettingsFromPluginJSON(r io.Reader, paths map[string]spec3.PathProps) (sdkm
 	return plugincompat.DeriveSettingsFromPluginJSON(r, paths)
 }
 
-// ValidatePluginJSON checks that the manifest retains the app plugin identity,
+// ValidatePluginJSON checks that the manifest retains the app or data source plugin identity,
 // IAM grants and routes declared in plugin.json. Additional APIs and routes are
 // allowed, provided they do not change how legacy requests are forwarded.
 // It does not modify the manifest or derive a replacement.

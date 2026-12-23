@@ -12,9 +12,10 @@ import (
 	"k8s.io/kube-openapi/pkg/spec3"
 )
 
-// NameSettingsOperations fills missing IDs on legacy app settings routes.
+// NameSettingsOperations fills missing IDs on the legacy resource and proxy routes below root,
+// the path of an app's settings or a data source.
 // Callers own the path map, but the operations may belong to a shared manifest.
-func NameSettingsOperations(paths map[string]spec3.PathProps) {
+func NameSettingsOperations(paths map[string]spec3.PathProps, root string) {
 	used := map[string]bool{}
 	for _, props := range paths {
 		for _, slot := range OperationSlots(&props) {
@@ -26,7 +27,7 @@ func NameSettingsOperations(paths map[string]spec3.PathProps) {
 	// Different paths can produce the same name. Reserve declared IDs first
 	// and break ties in path order, independent of plugin.json route order.
 	for _, path := range slices.Sorted(maps.Keys(paths)) {
-		relative, ok := strings.CutPrefix(strings.TrimPrefix(path, "/"), "namespaces/{namespace}/app/{name}/")
+		relative, ok := strings.CutPrefix(path, root+"/")
 		subresource, tail, _ := strings.Cut(relative, "/")
 		if !ok || (subresource != "resources" && subresource != "proxy") {
 			continue

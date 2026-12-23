@@ -41,7 +41,7 @@ and kind `Settings` includes the plugin instance settings API described below.
 Every custom method must have an `operationId` before rendering. The app
 settings contract takes precedence over route components with the same name.
 
-When converting legacy app settings, `manifestio.FromPluginJSON`
+When converting legacy app or data source settings, `manifestio.FromPluginJSON`
 and `manifestio.SettingsFromPluginJSON` derive missing resource and
 proxy IDs from the subresource, method and path. For example, `GET /resources/{path:*}` becomes `resourcesGetPath`.
 Declared IDs take precedence. Trailing slash aliases receive a `TrailingSlash`

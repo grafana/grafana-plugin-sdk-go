@@ -61,7 +61,7 @@ func DerivePartial(reader io.Reader, report func(string, routes.Problem)) (sdkma
 		}
 		if err != nil {
 			problem := routes.Problem{Version: "v0alpha1", Path: path, Reason: err.Error()}
-			report(legacy.ID, problem)
+			report(result.APIs[0].Group, problem)
 		}
 	}
 	return result, nil

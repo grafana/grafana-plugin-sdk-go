@@ -62,12 +62,12 @@ func (legacyProxyProbeHandler) ServeHTTP(http.ResponseWriter, *http.Request) {}
 // verifyLegacyProxyRoutes checks representative requests through the actual
 // ServeMux patterns and the proxy forwarding adapter. Probes cover route
 // precedence, empty wildcard tails, redirects and trailing slash behavior.
-func verifyLegacyProxyRoutes(declarations []*pluginjson.Route, parsed []routes.Route, indices map[*spec3.Operation]int) error {
+func verifyLegacyProxyRoutes(declarations []*pluginjson.Route, object string, parsed []routes.Route, indices map[*spec3.Operation]int) error {
 	if len(declarations) == 0 {
 		return nil
 	}
 	mux := http.NewServeMux()
-	root := legacySettingsRoot + "/proxy/"
+	root := object + "/proxy/"
 	for _, route := range parsed {
 		if !strings.HasPrefix(route.Declared, root) {
 			continue

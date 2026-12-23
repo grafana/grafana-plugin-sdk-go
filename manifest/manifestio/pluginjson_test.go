@@ -1,6 +1,9 @@
 package manifestio
 
 import (
+	"bytes"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -131,4 +134,70 @@ func TestLegacyProxyParameterNames(t *testing.T) {
 	for i, name := range []string{"name_", "_123", "id", "id_4", "path"} {
 		require.Equal(t, name, op.Parameters[i].Name)
 	}
+}
+
+const dataSourcePluginJSON = `{
+ "id":"example-datasource","type":"datasource","name":"Example","info":{"version":"1.2.3","description":"An example data source."},
+ "backend":true,
+ "iam":{"permissions":[{"action":"folders:read","scope":"folders:*"}]},
+ "routes":[
+  {"path":"api/*","reqRole":"Editor","url":"{{ .JsonData.url }}/api"},
+  {"path":"summary","method":"GET","url":"{{ .JsonData.url }}/summary"}
+ ]
+}`
+
+func TestDeriveManifestFromDataSourcePluginJSON(t *testing.T) {
+	manifest, err := FromPluginJSON(strings.NewReader(dataSourcePluginJSON))
+	require.NoError(t, err)
+	require.Equal(t, "example-datasource", manifest.ID)
+	require.Equal(t, "Example", manifest.Title)
+	require.Equal(t, "An example data source.", manifest.Description)
+	require.Equal(t, "1.2.3", manifest.Version)
+	require.True(t, manifest.Server)
+	require.Equal(t, []sdkmanifest.Permission{{Action: "folders:read", Scope: "folders:*"}}, manifest.Access.Permissions)
+	require.Len(t, manifest.APIs, 1)
+	api := manifest.APIs[0]
+	require.Equal(t, "example-datasource.datasource.grafana.app", api.Group)
+	require.Equal(t, "v0alpha1", api.PreferredVersion)
+	require.Empty(t, api.Versions[0].OpenAPI.Paths, "the routes belong to the DataSource kind")
+	kind := api.Kinds["DataSource"]
+	require.Equal(t, "datasources", kind.Resource)
+	require.Nil(t, kind.ClusterScoped)
+	version := kind.Versions["v0alpha1"]
+	require.NotNil(t, version.Query)
+	require.NotNil(t, version.Health)
+	require.Equal(t, []sdkmanifest.SecureValue{{Key: "*"}}, version.SecureValues)
+	require.Equal(t, map[string]any{"type": "object", "additionalProperties": true}, (*version.Schema)["DataSourceJsonData"])
+	require.ElementsMatch(t, []string{"/proxy/api/{path:*}", "/proxy/summary", "/proxy/summary/", "/resources", "/resources/{path:*}"}, slices.Collect(maps.Keys(version.Routes)))
+	op := version.Routes["/proxy/summary"].Get
+	require.Equal(t, "proxyGetSummary", op.OperationId)
+	target, ok, err := routes.ProxyTargetFromOperation(op)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, "{{ .JsonData.url }}/summary", target.URL)
+	require.NotNil(t, version.Routes["/proxy/api/{path:*}"].Delete, "a route with no method forwards every method")
+
+	var out bytes.Buffer
+	require.NoError(t, Write(&out, manifest))
+	read, err := Read(&out)
+	require.NoError(t, err)
+	require.NoError(t, ValidatePluginJSON(read, strings.NewReader(dataSourcePluginJSON)))
+}
+
+func TestDeriveManifestFromDataSourcePluginJSONFrontend(t *testing.T) {
+	manifest, err := FromPluginJSON(strings.NewReader(`{"id":"example-datasource","type":"datasource"}`))
+	require.NoError(t, err)
+	require.False(t, manifest.Server)
+	require.Empty(t, manifest.APIs[0].Kinds["DataSource"].Versions["v0alpha1"].Routes)
+	require.NoError(t, ValidatePluginJSON(manifest, strings.NewReader(`{"id":"example-datasource","type":"datasource"}`)))
+}
+
+func TestPartialDataSourceRoutes(t *testing.T) {
+	raw := `{"type":"datasource","id":"example-datasource","routes":[{"path":"one","url":"https://one.example.com"},{"path":"bad","method":"BANANA","url":"https://bad.example.com"}]}`
+	var problems []RouteProblem
+	m, err := FromPluginJSON(strings.NewReader(raw), WithPartialRoutes(func(p RouteProblem) { problems = append(problems, p) }))
+	require.NoError(t, err)
+	require.Len(t, problems, 1)
+	require.Equal(t, "example-datasource.datasource.grafana.app", problems[0].Group)
+	require.Contains(t, m.APIs[0].Kinds["DataSource"].Versions["v0alpha1"].Routes, "/proxy/one")
 }
