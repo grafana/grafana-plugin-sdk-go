@@ -137,7 +137,7 @@ func asAPIError(err error) *apiError {
 
 // callInfo says what an HTTP request called. It is the first event of POST /api/http.
 type callInfo struct {
-	// Call is health, query, route, get or list.
+	// Call is health, query, route, discovery, get or list.
 	Call   string `json:"call"`
 	Method string `json:"method"`
 	Path   string `json:"path"`
@@ -178,10 +178,7 @@ type plan struct {
 	objects [][]byte
 }
 
-// resolve turns an HTTP request into the call Grafana would make. ctx carries the access token,
-// for the conversions a saved object at another version needs.
-func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan, error) {
-	rawPath, rawQuery, _ := strings.Cut(in.path, "?")
+func apiPathSegments(rawPath string) ([]string, error) {
 	segments := strings.Split(strings.TrimPrefix(rawPath, "/"), "/")
 	if len(segments) < 3 || segments[0] != "apis" || segments[1] == "" || segments[2] == "" {
 		return nil, badRequest("path %q: use /apis/{group}/{version}/…", rawPath)
@@ -191,6 +188,17 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 		if (seg == "" && i != len(segments)-1) || seg == "." || seg == ".." {
 			return nil, badRequest("path %q has an empty, . or .. segment", rawPath)
 		}
+	}
+	return segments, nil
+}
+
+// resolve turns an HTTP request into the call Grafana would make. ctx carries the access token,
+// for the conversions a saved object at another version needs.
+func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan, error) {
+	rawPath, rawQuery, _ := strings.Cut(in.path, "?")
+	segments, err := apiPathSegments(rawPath)
+	if err != nil {
+		return nil, err
 	}
 	manifest, err := s.readManifest()
 	if err != nil {
@@ -217,6 +225,16 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 	if !version.Served {
 		return nil, notFound("%s/%s is not served", group, version.Name)
 	}
+	if len(rest) == 0 || (len(rest) == 1 && rest[0] == "") {
+		if in.method != http.MethodGet {
+			return nil, &apiError{Code: http.StatusMethodNotAllowed, Reason: "MethodNotAllowed", Message: "discovery: use GET"}
+		}
+		if in.resource != nil {
+			return nil, badRequest("resource: %s names no object", rawPath)
+		}
+		p.info.Call = "discovery"
+		return p, nil
+	}
 	namespace := ""
 	if len(rest) >= 2 && rest[0] == "namespaces" && rest[1] != "" {
 		namespace, rest = rest[1], rest[2:]
@@ -225,6 +243,11 @@ func (s *Server) resolve(ctx context.Context, in incoming, now time.Time) (*plan
 	var kindName string
 	if len(rest) > 0 {
 		kindName = api.findKind(version, rest[0], namespace != "")
+	}
+	// A status GET returns the full object. Keep the original path in the trace.
+	if kindName != "" && in.method == http.MethodGet && len(rest) == 3 && rest[2] == "status" &&
+		hasStatus(api.Kinds[kindName].Versions[version.Name], kindName) {
+		rest = rest[:2]
 	}
 	// Saved reads can run entirely in the dev server for frontend-only apps.
 	if !manifest.Server && (in.method != http.MethodGet || len(rest) > 2 || kindName == "") {
@@ -654,6 +677,17 @@ func queryCall(in incoming, now time.Time) (*pluginproto.QueryChunkedDataRequest
 		Headers: stringLists(in.headers),
 		Format:  new(pluginproto.DataFrameFormat_DATA_FRAME_FORMAT_JSON),
 	}.Build(), nil
+}
+
+// hasStatus checks the root schema from the manifest file, as the OpenAPI builder does.
+func hasStatus(entry sdkmanifest.VersionedKindDefinition, kindName string) bool {
+	if entry.Schema == nil {
+		return false
+	}
+	root, _ := entry.Schema.AsOpenAPI3SchemasMap()[kindName].(map[string]any)
+	properties, _ := root["properties"].(map[string]any)
+	_, ok := properties["status"]
+	return ok
 }
 
 // savedRequests returns the requests the manifest declares on a saved object, at its version.

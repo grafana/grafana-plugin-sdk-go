@@ -1,0 +1,42 @@
+body {
+  margin: 0;
+  font: 14px system-ui, sans-serif;
+}
+
+body > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  background: #181b1f;
+  color: #ddd;
+  padding: 12px 20px;
+}
+
+body > header a {
+  color: white;
+  font-weight: 600;
+}
+
+body > header select {
+  margin-left: 6px;
+  padding: 6px;
+  max-width: 75vw;
+}
+
+.swagger-ui .response-trace {
+  display: inline-block;
+  margin-top: 12px;
+  color: #1756a9;
+  font-weight: 600;
+}
+
+.swagger-ui .unsupported-method {
+  margin: 12px 20px;
+  padding: 10px 14px;
+  border-left: 4px solid #c47a00;
+  background: #fff4d6;
+  color: #633900;
+  font-weight: 600;
+  line-height: 1.5;
+}
