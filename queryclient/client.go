@@ -222,7 +222,15 @@ func (c *Client) Query(ctx context.Context, req Request) (*backend.QueryDataResp
 		if err != nil {
 			return nil, fmt.Errorf("query: read the response: %w", err)
 		}
-		return readProtobuf(b)
+		rsp, err := readProtobuf(b)
+		if err != nil {
+			return nil, err
+		}
+		// An empty byte slice is a valid protobuf message, even on an HTTP failure.
+		if resp.StatusCode/100 != 2 && len(rsp.Responses) == 0 {
+			return nil, &Error{StatusCode: resp.StatusCode}
+		}
+		return rsp, nil
 	}
 	if resp.StatusCode/100 == 2 {
 		switch mediaType {
@@ -232,6 +240,10 @@ func (c *Client) Query(ctx context.Context, req Request) (*backend.QueryDataResp
 			rsp := &backend.QueryDataResponse{}
 			if err := json.UnmarshalRead(resp.Body, rsp); err != nil {
 				return nil, fmt.Errorf("query: read the response: %w", err)
+			}
+			// The backend decoder initializes the map only when it sees "results".
+			if rsp.Responses == nil {
+				return nil, errors.New("query: read the response: missing results")
 			}
 			return rsp, nil
 		default:
@@ -271,6 +283,8 @@ func (r Request) validate() error {
 			return fmt.Errorf("query: queries[%d] has no RefID", i)
 		case refIDs[q.RefID]:
 			return fmt.Errorf("query: RefID %q is used twice", q.RefID)
+		case q.TimeRange != nil && (q.TimeRange.From == "" || q.TimeRange.To == ""):
+			return fmt.Errorf("query %q: incomplete time range: set both From and To on TimeRange", q.RefID)
 		case q.TimeRange == nil && (r.From == "" || r.To == ""):
 			return fmt.Errorf("query %q: no time range: set From and To on the request, or TimeRange on the query", q.RefID)
 		}

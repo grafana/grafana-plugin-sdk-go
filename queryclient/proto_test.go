@@ -155,6 +155,15 @@ func TestQueryProtobufWithoutArrow(t *testing.T) {
 	require.Equal(t, 2, rsp.Responses["A"].Frames[0].Rows())
 }
 
+func TestQueryProtobufHTTPFailureWithoutResults(t *testing.T) {
+	client, _ := serveBytes(t, http.StatusBadGateway, protobufType, nil)
+	rsp, err := client.Query(t.Context(), twoQueries)
+	var status *queryclient.Error
+	require.ErrorAs(t, err, &status)
+	require.Equal(t, http.StatusBadGateway, status.StatusCode)
+	require.Nil(t, rsp)
+}
+
 func TestQueryProtobufInvalid(t *testing.T) {
 	for name, tc := range map[string]struct {
 		body []byte

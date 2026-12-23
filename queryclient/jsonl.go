@@ -1,11 +1,13 @@
 package queryclient
 
 import (
+	"bufio"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
@@ -57,20 +59,24 @@ func readJSONLines(body io.Reader, queries []Query) (*backend.QueryDataResponse,
 			c.responses[q.RefID] = backend.DataResponse{Status: backend.StatusOK}
 		}
 	}
-	dec := jsontext.NewDecoder(body)
-	for records := 0; ; records++ {
+	// Each line must be one complete record. A frame can exceed Scanner's 64 KiB default.
+	lines := bufio.NewScanner(body)
+	lines.Buffer(nil, math.MaxInt)
+	records := 0
+	for lines.Scan() {
 		var rec record
-		err := json.UnmarshalDecode(dec, &rec)
-		if errors.Is(err, io.EOF) {
-			return &backend.QueryDataResponse{Responses: c.responses}, nil
-		}
-		if err != nil {
+		if err := json.Unmarshal(lines.Bytes(), &rec); err != nil {
 			return nil, fmt.Errorf("query: read the response stream after %d records: %w", records, err)
 		}
 		if err := c.add(rec); err != nil {
 			return nil, err
 		}
+		records++
 	}
+	if err := lines.Err(); err != nil {
+		return nil, fmt.Errorf("query: read the response stream after %d records: %w", records, err)
+	}
+	return &backend.QueryDataResponse{Responses: c.responses}, nil
 }
 
 func (c *collector) add(rec record) error {
@@ -89,6 +95,9 @@ func (c *collector) add(rec record) error {
 		return errors.New("query: the response stream has a record without a refId")
 	}
 	var status int32
+	if rec.Status.Kind() == 'n' {
+		return fmt.Errorf("query %q: status: expected a number, got null", rec.RefID)
+	}
 	if len(rec.Status) > 0 {
 		if err := json.Unmarshal(rec.Status, &status); err != nil {
 			return fmt.Errorf("query %q: status: %w", rec.RefID, err)
@@ -134,17 +143,22 @@ func (c *collector) addFrame(rec record) (*data.Frame, error) {
 	if by, ok := c.continued[key]; ok {
 		return nil, fmt.Errorf("frame %q continued it, so it takes no more chunks", by)
 	}
-	if frame, ok := c.frames[key]; ok {
-		// A later chunk has only rows.
-		return nil, data.AppendJSONData(frame, rec.Frame)
+	// The general frame decoder also accepts schema-only frames. A query chunk
+	// must carry data, even when its columns have zero rows.
+	var chunk struct {
+		Schema *struct{} `json:"schema"`
+		Data   *struct{} `json:"data"`
 	}
-	var first struct {
-		Schema jsontext.Value `json:"schema"`
-	}
-	if err := json.Unmarshal(rec.Frame, &first); err != nil {
+	if err := json.Unmarshal(rec.Frame, &chunk); err != nil {
 		return nil, err
 	}
-	if first.Schema == nil {
+	if chunk.Data == nil {
+		return nil, errors.New("the chunk has no data")
+	}
+	if frame, ok := c.frames[key]; ok {
+		return nil, data.AppendJSONData(frame, rec.Frame)
+	}
+	if chunk.Schema == nil {
 		return nil, errors.New("the first chunk has no schema")
 	}
 	frame := &data.Frame{}

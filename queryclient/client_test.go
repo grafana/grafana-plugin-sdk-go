@@ -131,8 +131,25 @@ func TestQuery(t *testing.T) {
 	})
 }
 
+func TestQueryMissingResults(t *testing.T) {
+	for _, body := range []string{`{}`, `null`, `{"kind":"QueryDataResponse","apiVersion":"datasource.grafana.app/v0alpha1"}`} {
+		client, _ := serve(t, http.StatusOK, body)
+		rsp, err := client.Query(t.Context(), twoQueries)
+		require.ErrorContains(t, err, "missing results", body)
+		require.Nil(t, rsp)
+	}
+
+	// An explicit empty result set is valid, for example when all queries are hidden.
+	client, _ := serve(t, http.StatusOK, `{"results":{}}`)
+	rsp, err := client.Query(t.Context(), queryclient.Request{
+		From: "now-1h", To: "now", Queries: []queryclient.Query{{RefID: "H", Hide: true}},
+	})
+	require.NoError(t, err)
+	require.Empty(t, rsp.Responses)
+}
+
 func TestQueryInvalid(t *testing.T) {
-	client := queryclient.New(fakeAPI{url: "http://invalid.test"})
+	client, _ := serve(t, http.StatusOK, `{"results":{}}`)
 	for name, tc := range map[string]struct {
 		req  queryclient.Request
 		want string
@@ -152,6 +169,14 @@ func TestQueryInvalid(t *testing.T) {
 		"no time range": {
 			req:  queryclient.Request{Queries: []queryclient.Query{{RefID: "A"}}},
 			want: `query "A": no time range: set From and To on the request, or TimeRange on the query`,
+		},
+		"missing local start": {
+			req:  queryclient.Request{Queries: []queryclient.Query{{RefID: "A", TimeRange: &queryclient.TimeRange{To: "now"}}}},
+			want: `query "A": incomplete time range`,
+		},
+		"partial override of a complete request range": {
+			req:  queryclient.Request{From: "now-1h", To: "now", Queries: []queryclient.Query{{RefID: "A", TimeRange: &queryclient.TimeRange{From: "now-5m"}}}},
+			want: `query "A": incomplete time range`,
 		},
 		"a model that is not an object": {
 			req:  queryclient.Request{From: "now-1h", To: "now", Queries: []queryclient.Query{{RefID: "A", Model: "up"}}},

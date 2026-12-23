@@ -64,6 +64,28 @@ func TestQueryStreamed(t *testing.T) {
 	require.NotContains(t, got.Responses, "H")
 }
 
+func TestQueryStreamedLargeRecord(t *testing.T) {
+	value := strings.Repeat("x", 128<<10)
+	body := lines(`{"refId":"A","frame":{"schema":{"fields":[{"name":"message","typeInfo":{"frame":"string"}}]},"data":{"values":[["` + value + `"]]}}}`)
+	rsp, err := serveType(t, "text/jsonl", body).Query(t.Context(), twoQueries)
+	require.NoError(t, err)
+	require.Equal(t, value, rsp.Responses["A"].Frames[0].Fields[0].At(0))
+}
+
+func TestQueryStreamInterruptedAfterRecord(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/jsonl")
+		// End the HTTP body early, but on a complete record boundary.
+		w.Header().Set("Content-Length", "1024")
+		_, _ = io.WriteString(w, lines(`{"refId":"A","status":200}`))
+	}))
+	t.Cleanup(srv.Close)
+	client := queryclient.New(fakeAPI{url: srv.URL})
+	rsp, err := client.Query(t.Context(), twoQueries)
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	require.Nil(t, rsp)
+}
+
 func TestQueryStreamedContinuation(t *testing.T) {
 	client := serveType(t, "text/jsonl", lines(
 		`{"refId":"A","frameId":"1","frame":{"schema":{"refId":"A","fields":[{"name":"time","type":"time","typeInfo":{"frame":"time.Time"}},{"name":"a","type":"number","typeInfo":{"frame":"float64"}}]},"data":{"values":[[1000],[1]]}}}`,
@@ -115,6 +137,11 @@ func TestQueryStreamedInvalid(t *testing.T) {
 	}{
 		"no refId":              {lines(`{"status":200}`), "a record without a refId"},
 		"a null frame":          {lines(`{"refId":"A","frameId":"1","frame":null}`), "the frame is null"},
+		"null schema":           {lines(`{"refId":"A","frame":{"schema":null,"data":{"values":[]}}}`), "the first chunk has no schema"},
+		"missing frame data":    {lines(`{"refId":"A","frame":{"schema":{"fields":[]}}}`), "no data"},
+		"empty later chunk":     {lines(first, `{"refId":"A","frameId":"1","frame":{}}`), "no data"},
+		"null status":           {lines(first, `{"refId":"A","status":null}`), "status"},
+		"two records on a line": {lines(first + `{"refId":"B","status":200}`), "after 0 records"},
 		"no schema":             {lines(`{"refId":"A","frameId":"1","frame":{"data":{"values":[[1]]}}}`), "the first chunk has no schema"},
 		"a schema again":        {lines(first, first), "may not include the schema"},
 		"a string status":       {lines(`{"refId":"A","status":"200"}`), `query "A": status`},
@@ -123,7 +150,8 @@ func TestQueryStreamedInvalid(t *testing.T) {
 		"a broken line":         {first + "\n" + `{"refId":"A"`, "after 1 records"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := serveType(t, "text/jsonl", tc.body).Query(context.Background(), twoQueries)
+			rsp, err := serveType(t, "text/jsonl", tc.body).Query(t.Context(), twoQueries)
+			require.Nil(t, rsp)
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
