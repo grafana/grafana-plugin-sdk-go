@@ -62,6 +62,9 @@ type CallResourceRequest struct {
 	Body          []byte
 }
 
+// GetHTTPHeader returns the first value of a request header.
+func (*CallResourceRequest) GetHTTPHeader(string) string { return "" }
+
 // CallResourceResponse is a resource call's response.
 type CallResourceResponse struct {
 	Status int

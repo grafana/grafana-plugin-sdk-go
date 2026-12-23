@@ -265,6 +265,33 @@ The spec requires a `jsonData` object, which can be empty. Declare secure keys s
 | Any other `experimental/...` package | Removed. Report it if the plugin needs it. |
 | json-iterator, `GF_PLUGIN_JSON_V2` | `encoding/json/v2`. Output matches json-iterator except exponents -7 to -9 (`1e-7`) and the `\b`/`\f` escapes. |
 
+### Calls to Grafana
+
+A v3 plugin calls Grafana with `grafanaclient`, made once in `Configure`. Each call takes the context
+of the request it is made for: in a handler it acts as the caller, `auth.AsApp(ctx)` makes it act as
+the plugin in the request's namespace, and background work sets a namespace with
+`auth.WithRequestNamespace`. The plugin holds no token and needs no Grafana URL. The manifest's
+`access` declares what those calls may do: `kinds` for calls as the plugin, `delegated` for calls as
+the caller.
+
+- Move calls to Grafana's legacy `/api/` paths to their `/apis/` equivalents, which take the tenant
+  from the path: `/api/folders` to `folder.grafana.app`, `/api/dashboards` and `/api/search` to
+  `dashboard.grafana.app`, `/api/datasources` to the data source's `<type>.datasource.grafana.app`,
+  `/api/ds/query` to `query.grafana.app`, and `/api/teams`, `/api/users` and `/api/serviceaccounts`
+  to `iam.grafana.app`. Legacy paths work only on a server that serves them. Report a call that has no
+  `/apis/` equivalent yet.
+- Remove the code that reads, verifies or forwards `X-Grafana-Id`, `X-Grafana-User` or
+  `X-Grafana-Org-Id`. The SDK verifies each request's caller before the handler runs, and the
+  handler reads it with `types.AuthInfoFrom(ctx)`. To call a service for the caller, use delegation:
+  `grafanaclient`, or an HTTP client wrapped with `auth.NewTransportWrapper`, exchanges the caller's
+  token for the API it calls.
+- Remove the code that fetches `/api/signing-keys/keys` and checks tokens with the keys. Call Grafana
+  with `grafanaclient` instead: it gets the caller's or the plugin's token for each call, so the
+  plugin manages no keys.
+
+`migrate --check` lists these string literals in the plugin's Go code, and `migrate` marks each with
+a `TODO(v3)` comment.
+
 ### Handler errors
 
 Return a gRPC status for a failed call. For example, `backend.DownstreamError(status.Error(codes.Unavailable, "service unavailable"))` retains the code and marks the source.

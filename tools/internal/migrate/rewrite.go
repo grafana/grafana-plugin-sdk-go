@@ -655,6 +655,12 @@ func (r *fileRewriter) markManual() {
 		if r.skip[n] {
 			return false
 		}
+		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			if rule, ok := literalRule(r.fset.Position(lit.Pos()).Filename, lit.Value); ok {
+				note(lit.Pos(), rule.Name, rule)
+			}
+			return true
+		}
 		x, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true

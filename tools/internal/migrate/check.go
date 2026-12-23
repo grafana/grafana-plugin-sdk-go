@@ -308,6 +308,11 @@ func (c *checker) checkPackage(pkg *packages.Package) {
 				c.checkSelector(pkg, x)
 			case *ast.CompositeLit:
 				c.checkCompositeLit(pkg, x)
+			case *ast.BasicLit:
+				pos := pkg.Fset.Position(x.Pos())
+				if r, ok := literalRule(pos.Filename, x.Value); ok && x.Kind == token.STRING {
+					c.add("literal", r, pos)
+				}
 			}
 			return true
 		})
