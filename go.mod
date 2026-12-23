@@ -14,7 +14,7 @@ require (
 	github.com/go-openapi/spec v1.0.4
 	github.com/go-openapi/strfmt v0.28.1
 	github.com/go-openapi/swag/loading v0.31.0
-	github.com/go-openapi/validate v1.0.6
+	github.com/go-openapi/validate v1.0.7
 	github.com/gobwas/glob v0.2.3
 	github.com/google/go-cmp v0.7.0
 	github.com/grafana/authlib v0.0.0-20261223105153-485b6cc7d6c8
@@ -72,7 +72,7 @@ require (
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/go-openapi/analysis v1.0.4 // indirect
+	github.com/go-openapi/analysis v1.0.5 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/errors v0.22.9 // indirect
 	github.com/go-openapi/go-yaml v0.0.7 // indirect
@@ -80,7 +80,7 @@ require (
 	github.com/go-openapi/swag v0.29.2 // indirect
 	github.com/go-openapi/swag/cmdutils v0.29.2 // indirect
 	github.com/go-openapi/swag/conv v0.31.0 // indirect
-	github.com/go-openapi/swag/fileutils v0.30.1 // indirect
+	github.com/go-openapi/swag/fileutils v0.31.0 // indirect
 	github.com/go-openapi/swag/jsonutils v0.31.0 // indirect
 	github.com/go-openapi/swag/mangling v0.31.0 // indirect
 	github.com/go-openapi/swag/netutils v0.29.2 // indirect
@@ -88,7 +88,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.31.0 // indirect
 	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.31.0 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/gogo/googleapis v1.4.1 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
