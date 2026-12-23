@@ -96,3 +96,54 @@ func TestLegacyBackendRequiresServer(t *testing.T) {
 		require.NoError(t, ValidatePluginJSON(m, strings.NewReader(source)))
 	}
 }
+
+const compatibleDataSource = `{"id":"example-datasource","name":"Example","type":"datasource","backend":true,"routes":[{"path":"api/*","method":"GET","url":"https://upstream.example.com","reqRole":"Admin"}]}`
+
+func TestValidateDataSourcePluginJSON(t *testing.T) {
+	const kind, version = "DataSource", "v0alpha1"
+	routeOf := func(m *sdkmanifest.PluginManifest) map[string]spec3.PathProps {
+		return m.APIs[0].Kinds[kind].Versions[version].Routes
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*sdkmanifest.PluginManifest)
+		want   string
+	}{
+		{"unchanged", func(*sdkmanifest.PluginManifest) {}, ""},
+		{"server", func(m *sdkmanifest.PluginManifest) { m.Server = false }, "backend requires"},
+		{"plugin-ID group", func(m *sdkmanifest.PluginManifest) { m.APIs[0].Group = "example-datasource" }, "in group example-datasource.datasource.grafana.app"},
+		{"missing route", func(m *sdkmanifest.PluginManifest) { delete(routeOf(m), "/proxy/api/{path:*}") }, "missing"},
+		{"missing resources", func(m *sdkmanifest.PluginManifest) { delete(routeOf(m), "/resources/{path:*}") }, "missing"},
+		{"changed target", func(m *sdkmanifest.PluginManifest) {
+			routeOf(m)["/proxy/api/{path:*}"].Get.Extensions[routes.ExtensionProxy] = routes.ProxyTarget{URL: "https://other.example.com", ReqRole: "Admin"}
+		}, "conflicts"},
+		{"route on the version", func(m *sdkmanifest.PluginManifest) {
+			paths := map[string]spec3.PathProps{}
+			for rel, props := range routeOf(m) {
+				paths["/namespaces/{namespace}/datasources/{name}"+rel] = props
+			}
+			v := m.APIs[0].Kinds[kind].Versions[version]
+			v.Routes = nil
+			m.APIs[0].Kinds[kind].Versions[version] = v
+			m.APIs[0].Versions[0].OpenAPI.Paths = paths
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, err := DeriveManifestFromPluginJSON(strings.NewReader(compatibleDataSource))
+			require.NoError(t, err)
+			tc.change(&m)
+			err = ValidatePluginJSON(m, strings.NewReader(compatibleDataSource))
+			if tc.want == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidatePluginJSONRejectsOtherTypes(t *testing.T) {
+	m, err := DeriveManifestFromPluginJSON(strings.NewReader(compatibleLegacy))
+	require.NoError(t, err)
+	require.ErrorContains(t, ValidatePluginJSON(m, strings.NewReader(`{"id":"example-app","type":"panel"}`)), "app and datasource plugins")
+}

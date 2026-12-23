@@ -98,5 +98,5 @@ func TestProxyCompatibilityDetectsMissingAlias(t *testing.T) {
 	delete(version.OpenAPI.Paths, legacySettingsRoot+"/proxy/foo/")
 	parsed, problems := routes.Parse(manifest.APIs[0], version.Name, routes.Options{})
 	require.Empty(t, problems)
-	require.ErrorContains(t, verifyLegacyProxyRoutes(legacy.Routes, parsed, map[*spec3.Operation]int{version.OpenAPI.Paths[legacySettingsRoot+"/proxy/foo"].Get: 0}), `GET "foo/" changes legacy matching`)
+	require.ErrorContains(t, verifyLegacyProxyRoutes(legacy.Routes, legacySettingsRoot, parsed, map[*spec3.Operation]int{version.OpenAPI.Paths[legacySettingsRoot+"/proxy/foo"].Get: 0}), `GET "foo/" changes legacy matching`)
 }

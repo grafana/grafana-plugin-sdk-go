@@ -17,7 +17,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 )
 
-// ValidatePluginJSON checks that the manifest retains the app plugin identity,
+// ValidatePluginJSON checks that the manifest retains the app or data source plugin identity,
 // IAM grants and routes declared in plugin.json. Additional APIs and routes are
 // allowed, provided they do not change how legacy requests are forwarded.
 // It does not modify the manifest or derive a replacement.
@@ -26,8 +26,9 @@ func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-	if legacy.Type != "app" {
-		return fmt.Errorf("plugin.json compatibility supports only app plugins")
+	object, err := objectFor(legacy.Type)
+	if err != nil {
+		return err
 	}
 	if err := m.Validate(); err != nil {
 		return err
@@ -53,7 +54,7 @@ func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 	var group sdkmanifest.GroupDefinition
 	var version *sdkmanifest.VersionDefinition
 	for _, api := range m.APIs {
-		if api.Group != legacy.ID {
+		if api.Group != object.group(legacy.ID) {
 			continue
 		}
 		for _, v := range api.Versions {
@@ -66,19 +67,26 @@ func ValidatePluginJSON(m sdkmanifest.PluginManifest, r io.Reader) error {
 		}
 	}
 	if version == nil {
-		return errors.Join(append(errs, errors.New("plugin.json settings API requires a served v0alpha1 version in the plugin-ID group"))...)
+		return errors.Join(append(errs, fmt.Errorf("plugin.json settings API requires a served v0alpha1 version in group %s", object.group(legacy.ID)))...)
 	}
-	kind := group.Kinds["Settings"]
-	if _, ok := kind.Versions[version.Name]; !ok || kind.Resource != "app" || kind.ClusterScoped != nil || !kind.HasFixedName("instance") {
-		errs = append(errs, errors.New("plugin.json settings API requires namespaced app/Settings with fixed name instance"))
+	if object.kind == dataSourceObject.kind {
+		kind := group.Kinds["DataSource"]
+		if _, ok := kind.Versions[version.Name]; !ok || kind.Resource != "datasources" || kind.ClusterScoped != nil {
+			errs = append(errs, errors.New("plugin.json data source API requires namespaced datasources/DataSource"))
+		}
+	} else {
+		kind := group.Kinds["Settings"]
+		if _, ok := kind.Versions[version.Name]; !ok || kind.Resource != "app" || kind.ClusterScoped != nil || !kind.HasFixedName("instance") {
+			errs = append(errs, errors.New("plugin.json settings API requires namespaced app/Settings with fixed name instance"))
+		}
 	}
-	expectedPaths, err := legacyAppRoutes(legacy, nil)
+	expectedPaths, err := legacyRoutes(legacy, object, nil)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}
 	expected := *version
 	expected.OpenAPI.Paths = expectedPaths
-	want, problems := parseSettingsRoutes(expected)
+	want, problems := object.parse(expected)
 	for _, p := range problems {
 		errs = append(errs, p)
 	}

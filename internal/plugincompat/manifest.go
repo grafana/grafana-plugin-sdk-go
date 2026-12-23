@@ -1,4 +1,4 @@
-// Package plugincompat translates app settings, permissions and routes from plugin.json.
+// Package plugincompat translates app and data source settings, permissions and routes from plugin.json.
 package plugincompat
 
 import (
@@ -13,7 +13,7 @@ import (
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-// DeriveManifestFromPluginJSON imports an app plugin with all its routes.
+// DeriveManifestFromPluginJSON imports an app or data source plugin with all its routes.
 func DeriveManifestFromPluginJSON(r io.Reader) (sdkmanifest.PluginManifest, error) {
 	legacy, err := pluginjson.Read(r)
 	if err != nil {
@@ -54,7 +54,7 @@ func DeriveSettingsFromPluginJSON(r io.Reader, paths map[string]spec3.PathProps)
 
 func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.PathProps) (sdkmanifest.GroupDefinition, error) {
 	if legacy.Type != "app" {
-		return sdkmanifest.GroupDefinition{}, fmt.Errorf("plugin.json conversion supports only app plugins, got %q", legacy.Type)
+		return sdkmanifest.GroupDefinition{}, fmt.Errorf("plugin.json settings conversion supports only app plugins, got %q", legacy.Type)
 	}
 	schema, err := sdkmanifest.RawSchemaFromMap(map[string]any{
 		"Settings": map[string]any{
@@ -74,7 +74,7 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 		SecureValues: []sdkmanifest.SecureValue{{Key: "*"}},
 	}
 
-	version.OpenAPI.Paths, err = legacyAppRoutes(legacy, paths)
+	version.OpenAPI.Paths, err = legacyRoutes(legacy, appObject, paths)
 	if err != nil {
 		return sdkmanifest.GroupDefinition{}, err
 	}
@@ -83,8 +83,45 @@ func settingsFromPluginJSON(legacy *pluginjson.Plugin, paths map[string]spec3.Pa
 	}, nil
 }
 
+// dataSourceFromPluginJSON returns a data source's group: its DataSource kind at v0alpha1, with
+// an open jsonData, any secure values, the query and health endpoints, and the routes of
+// plugin.json on the kind.
+func dataSourceFromPluginJSON(legacy *pluginjson.Plugin) (sdkmanifest.GroupDefinition, error) {
+	schema, err := sdkmanifest.RawSchemaFromMap(map[string]any{
+		"DataSourceJsonData": map[string]any{"type": "object", "additionalProperties": true},
+	}, "DataSource")
+	if err != nil {
+		return sdkmanifest.GroupDefinition{}, err
+	}
+	paths, err := legacyRoutes(legacy, dataSourceObject, nil)
+	if err != nil {
+		return sdkmanifest.GroupDefinition{}, err
+	}
+	version := sdkmanifest.VersionDefinition{Name: "v0alpha1", Served: true}
+	defs := dataSourceDefinitions()
+	defs["DataSource"].Versions[version.Name] = sdkmanifest.VersionedKindDefinition{
+		Schema:       schema,
+		Health:       &sdkmanifest.Health{},
+		Query:        &sdkmanifest.Query{},
+		SecureValues: []sdkmanifest.SecureValue{{Key: "*"}},
+		Routes:       dataSourceObject.relative(paths),
+	}
+	return sdkmanifest.GroupDefinition{
+		Group: dataSourceObject.group(legacy.ID), Kinds: defs, PreferredVersion: version.Name, Versions: []sdkmanifest.VersionDefinition{version},
+	}, nil
+}
+
 func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkmanifest.PluginManifest, error) {
-	group, err := settingsFromPluginJSON(legacy, nil)
+	object, err := objectFor(legacy.Type)
+	if err != nil {
+		return sdkmanifest.PluginManifest{}, err
+	}
+	var group sdkmanifest.GroupDefinition
+	if object.kind == dataSourceObject.kind {
+		group, err = dataSourceFromPluginJSON(legacy)
+	} else {
+		group, err = settingsFromPluginJSON(legacy, nil)
+	}
 	if err != nil {
 		return sdkmanifest.PluginManifest{}, err
 	}
@@ -102,6 +139,10 @@ func manifestFromPluginJSON(legacy *pluginjson.Plugin) (sdkmanifest.PluginManife
 		return sdkmanifest.PluginManifest{}, fmt.Errorf("plugin.json: %w", err)
 	}
 	return manifest, nil
+}
+
+func dataSourceDefinitions() map[string]sdkmanifest.KindDefinition {
+	return map[string]sdkmanifest.KindDefinition{"DataSource": {Resource: "datasources", Versions: map[string]sdkmanifest.VersionedKindDefinition{"v0alpha1": {}}}}
 }
 
 func settingsDefinitions() map[string]sdkmanifest.KindDefinition {

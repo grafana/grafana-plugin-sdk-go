@@ -213,11 +213,16 @@ must enforce this precedence.
 Legacy `backend` becomes `server`. Legacy files do not declare runnable tasks; add those explicitly.
 
 Use `manifestio.FromPluginJSON(reader)` with an open file or embedded data, and pass the returned manifest to `RunOpts.Manifest`.
-Only app plugins are supported.
+It converts app and data source plugins.
 
-Conversion declares the plugin ID as an API group with a `v0alpha1`
+For an app, conversion declares the plugin ID as an API group with a `v0alpha1`
 namespaced `app` resource of kind `Settings`. Its fixed name is `instance`,
 its spec accepts arbitrary settings, and it supports secure values and health.
+For a data source, it declares the `<id>.datasource.grafana.app` group with a `v0alpha1`
+`datasources` resource of kind `DataSource`. Its `jsonData` accepts arbitrary settings,
+and it supports secure values, query and health. Its routes are declared on the kind, below
+`/namespaces/{namespace}/datasources/{name}`. A data source that an app includes has a
+`plugin.json` of its own: convert it on its own.
 Backend plugins also get resource routes: `/resources` and `/resources/{path:*}`, each
 a GET operation that answers every method (see [Routes for every method](#routes-for-every-method)).
 Proxy routes retain their targets,
@@ -721,8 +726,8 @@ The same step is available as
 `tools/v3/manifest.Ensure(pluginDir, appManifestFiles...)`.
 Schedule it before frontend packaging so both JSON files are bundled.
 
-`manifestio.ValidatePluginJSON(manifest, reader)` checks app identity, legacy IAM grants,
-the settings API, and required route shapes and methods (including HEAD fallback).
+`manifestio.ValidatePluginJSON(manifest, reader)` checks app or data source identity, legacy IAM grants,
+the settings or data source API, and required route shapes and methods (including HEAD fallback).
 Additional APIs and routes are allowed. Added routes intersecting legacy routes
 must retain their proxy configuration, authorization checks and forwarded suffix.
 The comparison is conservative: replacing a legacy route with differently shaped

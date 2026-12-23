@@ -20,9 +20,65 @@ import (
 
 const legacySettingsRoot = "/namespaces/{namespace}/app/{name}"
 
+// legacyObject is the object that plugin.json's routes become subresources of: an app's
+// Settings or a data source's DataSource.
+type legacyObject struct {
+	kind        string
+	resource    string
+	groupSuffix string
+	kinds       func() map[string]sdkmanifest.KindDefinition
+}
+
+var (
+	appObject        = legacyObject{kind: "Settings", resource: "app", kinds: settingsDefinitions}
+	dataSourceObject = legacyObject{kind: "DataSource", resource: "datasources", groupSuffix: ".datasource.grafana.app", kinds: dataSourceDefinitions}
+)
+
+func objectFor(pluginType string) (legacyObject, error) {
+	switch pluginType {
+	case "app":
+		return appObject, nil
+	case "datasource":
+		return dataSourceObject, nil
+	}
+	return legacyObject{}, fmt.Errorf("plugin.json conversion supports app and datasource plugins, got %q", pluginType)
+}
+
+// root is the object's path, which its routes are below.
+func (o legacyObject) root() string {
+	return "/namespaces/{namespace}/" + o.resource + "/{name}"
+}
+
+// group is the API group of the plugin with this ID.
+func (o legacyObject) group(id string) string {
+	return id + o.groupSuffix
+}
+
+// relative returns the paths below the object's root as routes of its kind.
+func (o legacyObject) relative(paths map[string]spec3.PathProps) map[string]spec3.PathProps {
+	var relative map[string]spec3.PathProps
+	for path, props := range paths {
+		if rel, ok := strings.CutPrefix(path, o.root()); ok {
+			if relative == nil {
+				relative = make(map[string]spec3.PathProps)
+			}
+			relative[rel] = props
+		}
+	}
+	return relative
+}
+
+func (o legacyObject) parse(v sdkmanifest.VersionDefinition) ([]routes.Route, []routes.Problem) {
+	return routes.Parse(sdkmanifest.GroupDefinition{Versions: []sdkmanifest.VersionDefinition{v}, Kinds: o.kinds()}, v.Name, routes.Options{})
+}
+
 var legacyMethods = []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
 
-func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathProps) (map[string]spec3.PathProps, error) {
+// legacyRoutes converts the resource and proxy routes of plugin.json to paths below the
+// object's root, and checks that they match requests as Grafana matches plugin.json routes.
+// The declared paths replace them.
+func legacyRoutes(legacy *pluginjson.Plugin, object legacyObject, declared map[string]spec3.PathProps) (map[string]spec3.PathProps, error) {
+	root := object.root()
 	paths := make(map[string]spec3.PathProps)
 	declarations := make(map[*spec3.Operation]int)
 	type proxyPath struct {
@@ -38,7 +94,7 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 			if strings.Contains(suffix, "{") {
 				operation.Parameters = []*spec3.Parameter{legacyPathParameter("path")}
 			}
-			paths[legacySettingsRoot+suffix] = spec3.PathProps{Get: operation}
+			paths[root+suffix] = spec3.PathProps{Get: operation}
 		}
 	}
 	for i, route := range legacy.Routes {
@@ -60,7 +116,7 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 		} else {
 			byShape[shape] = proxyPath{path, parameters}
 		}
-		key := legacySettingsRoot + "/proxy" + path
+		key := root + "/proxy" + path
 		props := paths[key]
 		for _, method := range methods {
 			slot := manifestutil.OperationSlots(&props)[method]
@@ -88,15 +144,15 @@ func legacyAppRoutes(legacy *pluginjson.Plugin, declared map[string]spec3.PathPr
 		Name:    "v0alpha1",
 		OpenAPI: sdkmanifest.VersionOpenAPI{Paths: paths},
 	}
-	parsed, problems := parseSettingsRoutes(version)
+	parsed, problems := object.parse(version)
 	if len(problems) > 0 {
 		return nil, fmt.Errorf("plugin.json routes: %w", problems[0])
 	}
-	if err := verifyLegacyProxyRoutes(legacy.Routes, parsed, declarations); err != nil {
+	if err := verifyLegacyProxyRoutes(legacy.Routes, root, parsed, declarations); err != nil {
 		return nil, err
 	}
 	maps.Copy(paths, declared)
-	manifestutil.NameSettingsOperations(paths)
+	manifestutil.NameSettingsOperations(paths, root)
 	return paths, nil
 }
 
@@ -179,8 +235,4 @@ func legacyProxyMethods(method string) ([]string, error) {
 		return []string{method}, nil
 	}
 	return nil, fmt.Errorf("unsupported proxy method %q", method)
-}
-
-func parseSettingsRoutes(v sdkmanifest.VersionDefinition) ([]routes.Route, []routes.Problem) {
-	return routes.Parse(sdkmanifest.GroupDefinition{Versions: []sdkmanifest.VersionDefinition{v}, Kinds: settingsDefinitions()}, v.Name, routes.Options{})
 }
