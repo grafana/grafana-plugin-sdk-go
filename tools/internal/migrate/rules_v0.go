@@ -1,5 +1,12 @@
 package migrate
 
+// noteClientSecret replaces the service-account token that v0 apps call Grafana with.
+const noteClientSecret = "Call Grafana with `grafanaclient` instead: make one client with `grafanaclient.New()` in `Configure`, " +
+	"and pass each call the context of the request it is made for. A call in a handler acts as its caller; wrap the context " +
+	"with `auth.AsApp` to act as the plugin in the request's namespace, and give background work a namespace with " +
+	"`auth.WithRequestNamespace`. The plugin holds no token: drop the header built from the secret. Report it if the plugin " +
+	"sends the secret to another service."
+
 // v0Rules returns the rules for plugin SDK v0, which apps on grafana-app-sdk also use for their
 // v2 handlers, settings and logging. Their guide links point at the plugin SDK v0 guide.
 func v0Rules() (packages, symbols []Rule) {
@@ -111,8 +118,8 @@ func v0Rules() (packages, symbols []Rule) {
 		manual("/backend.DataSourceInstanceSettings.ProxyOptionsFromContext", "Use `httpsettings.ProxyOptions(obj)` with the settings object. "+rewritesSettings, moved),
 		manual("/backend.DataSourceInstanceSettings.ProxyOptions", "Use `httpsettings.ProxyOptions(obj)` with the settings object: "+
 			"the shared proxy settings come from the environment, not a `proxy.ClientCfg`.", moved),
-		manual("/config.GrafanaCfg.PluginAppClientSecret", "No v3 equivalent yet: v3 plugins call Grafana with `grafanaclient`, which exchanges the plugin's token. Report it if the plugin sends the secret elsewhere.", moved),
-		manual("/backend.GrafanaCfg.PluginAppClientSecret", "No v3 equivalent yet: v3 plugins call Grafana with `grafanaclient`, which exchanges the plugin's token. Report it if the plugin sends the secret elsewhere.", moved),
+		manual("/config.GrafanaCfg.PluginAppClientSecret", noteClientSecret, moved),
+		manual("/backend.GrafanaCfg.PluginAppClientSecret", noteClientSecret, moved),
 		manual("/backend.SetupPluginEnvironment", "Remove the call: `plugin.Run` sets up the plugin's environment. migrate without --check does this.", moved),
 		Rule{Name: p + "/backend/log.Logger.FromContext", To: "WithContext", Action: ActionMove, Guide: moved},
 		Rule{Name: p + "/backend.Logger", To: v3Path + "/logging.DefaultLogger", Action: ActionMove, Guide: moved},

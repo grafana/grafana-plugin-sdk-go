@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md
 
-In all: 8 uses with a one-to-one replacement, 57 uses to change by hand, and 0 generated packages to regenerate.
+In all: 8 uses with a one-to-one replacement, 59 uses to change by hand, and 0 generated packages to regenerate.
 
 ## Imports
 
@@ -28,6 +28,8 @@ In all: 8 uses with a one-to-one replacement, 57 uses to change by hand, and 0 g
 | `backend.CheckHealthHandler` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/plugin/factory.go:17 |
 | `backend.CheckHealthRequest` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/plugin/app.go:59, pkg/plugin/app_test.go:27, pkg/plugin/factory.go:77 |
 | `backend.CheckHealthResult` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/plugin/app.go:59, pkg/plugin/app.go:61, pkg/plugin/app.go:63, pkg/plugin/factory.go:77, pkg/plugin/factory.go:82 |
+| `backend.GrafanaCfg.PluginAppClientSecret` (v0) | Call Grafana with `grafanaclient` instead: make one client with `grafanaclient.New()` in `Configure`, and pass each call the context of the request it is made for. A call in a handler acts as its caller; wrap the context with `auth.AsApp` to act as the plugin in the request's namespace, and give background work a namespace with `auth.WithRequestNamespace`. The plugin holds no token: drop the header built from the secret. Report it if the plugin sends the secret to another service. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/plugin/app.go:68 |
+| `backend.GrafanaConfigFromContext` (v0) | Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/plugin/app.go:68 |
 | `backend.HealthStatusError` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/plugin/app.go:61, pkg/plugin/factory.go:80 |
 | `backend.HealthStatusOk` (v0) | Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#apps-move-the-v2-handlers)) | pkg/plugin/app.go:63, pkg/plugin/app_test.go:28, pkg/plugin/factory.go:78 |
 | `backend.PluginConfigFromContext` (v0) | Removed: the request carries the namespace and the settings object. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-plugin-sdk-v0.md#where-things-moved)) | pkg/plugin/routes.go:13 |

@@ -140,3 +140,12 @@ type StreamSender struct{}
 
 // SendFrame sends a frame.
 func (*StreamSender) SendFrame(*data.Frame) error { return nil }
+
+// GrafanaCfg is the configuration Grafana sends with a request.
+type GrafanaCfg struct{}
+
+// GrafanaConfigFromContext returns the configuration Grafana sent with the request.
+func GrafanaConfigFromContext(context.Context) *GrafanaCfg { return &GrafanaCfg{} }
+
+// PluginAppClientSecret returns the app's service-account token.
+func (*GrafanaCfg) PluginAppClientSecret() (string, error) { return "", nil }
