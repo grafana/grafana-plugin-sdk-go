@@ -331,15 +331,15 @@ func dataSourceCUE(group, routes string) string {
 }
 
 // legacySettingsRoot is the path of the settings object that manifestio.SettingsFromPluginJSON
-// declares plugin.json routes under.
+// declares an app's plugin.json routes under.
 const legacySettingsRoot = "/namespaces/{namespace}/app/{name}"
 
 // cueMethods are the methods a CUE route can declare, besides "*".
 var cueMethods = []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
 
 // pluginJSONRoutes returns the routes field of a settings kind version for the routes that
-// plugin.json declares, as manifestio.SettingsFromPluginJSON converts them, so that generate
-// --plugin-dir finds them compatible: the resources routes of a plugin with a backend, which answer
+// plugin.json declares, as manifestio converts them, so that generate --plugin-dir finds them
+// compatible: the resources routes of a plugin with a backend, which answer
 // every method, and the proxy routes. It returns "" if there are none. A route that CUE cannot
 // declare, a route with no url, and plugin.json routes that do not convert, get a TODO(v3)
 // comment, which it counts.
@@ -358,7 +358,7 @@ func pluginJSONRoutes(raw []byte) (string, int) {
 	var b strings.Builder
 	marked := 0
 	b.WriteString("\n")
-	if _, ok := paths[legacySettingsRoot+"/resources"]; ok {
+	if _, ok := paths["/resources"]; ok {
 		b.WriteString("// The backend serves every method below resources, as plugin.json declares it.\n")
 		b.WriteString("// Declare the routes it serves in their place once they are known, here or as\n")
 		b.WriteString("// go-restful services named by goRestful on v0alpha1.\n")
@@ -370,12 +370,8 @@ func pluginJSONRoutes(raw []byte) (string, int) {
 	}
 	noURL := make(map[string]bool)
 	b.WriteString("routes: {\n")
-	for _, key := range slices.Sorted(maps.Keys(paths)) {
-		rel, ok := strings.CutPrefix(key, legacySettingsRoot)
-		if !ok {
-			continue
-		}
-		props := paths[key]
+	for _, rel := range slices.Sorted(maps.Keys(paths)) {
+		props := paths[rel]
 		for _, slot := range operationSlots(&props) {
 			if target, ok := proxyTarget(*slot); ok && target.URL == "" {
 				noURL[strings.TrimSuffix(strings.TrimPrefix(rel, "/proxy"), "/")] = true
@@ -387,7 +383,7 @@ func pluginJSONRoutes(raw []byte) (string, int) {
 			http.MethodPatch: props.Patch, http.MethodDelete: props.Delete,
 		}
 		other := map[string]*spec3.Operation{http.MethodHead: props.Head, http.MethodOptions: props.Options, http.MethodTrace: props.Trace}
-		narrower := hasNarrower(paths, key)
+		narrower := hasNarrower(paths, rel)
 		if anyMethod(props) && !narrower {
 			// One operation answers every method, as plugin.json forwards them all.
 			fmt.Fprintf(&b, "%s: \"*\": %s\n", strconv.Quote(rel), cueRoute(props.Get))
@@ -419,25 +415,42 @@ func pluginJSONRoutes(raw []byte) (string, int) {
 	return b.String(), marked
 }
 
-// convertPluginJSONRoutes converts the routes of a plugin.json as manifestio.SettingsFromPluginJSON
-// does, which reads apps: the routes of a data source convert the same way. When Grafana would
+// convertPluginJSONRoutes converts the routes of a plugin.json as manifestio does, and returns
+// them relative to the settings object: a data source's with manifestio.FromPluginJSON, which
+// declares them on its DataSource kind, and any other's as an app's, with
+// manifestio.SettingsFromPluginJSON, which also reads app IDs without -app. When Grafana would
 // match a request to a different route than the converted routes do, or forward a different path,
 // the conversion fails. It then converts each route alone and keeps the first declaration of each
 // path and method, as plugin.json does, and returns the request that matches differently.
 func convertPluginJSONRoutes(fields map[string]jsontext.Value) (map[string]spec3.PathProps, string, error) {
+	var pluginType string
+	_ = json.Unmarshal(fields["type"], &pluginType) // the caller has read plugin.json
 	convert := func(fields map[string]jsontext.Value) (map[string]spec3.PathProps, error) {
-		fields["type"] = jsontext.Value(`"app"`)
-		app, err := json.Marshal(fields, json.Deterministic(true))
+		if pluginType != "datasource" {
+			fields["type"] = jsontext.Value(`"app"`)
+		}
+		raw, err := json.Marshal(fields, json.Deterministic(true))
 		if err != nil {
 			return nil, err
 		}
-		group, err := manifestio.SettingsFromPluginJSON(bytes.NewReader(app), nil)
+		if pluginType == "datasource" {
+			m, err := manifestio.FromPluginJSON(bytes.NewReader(raw))
+			if err != nil {
+				return nil, err
+			}
+			return m.APIs[0].Kinds["DataSource"].Versions["v0alpha1"].Routes, nil
+		}
+		group, err := manifestio.SettingsFromPluginJSON(bytes.NewReader(raw), nil)
 		if err != nil {
 			return nil, err
 		}
-		var paths map[string]spec3.PathProps
+		paths := make(map[string]spec3.PathProps)
 		for _, v := range group.Versions {
-			paths = v.OpenAPI.Paths
+			for key, props := range v.OpenAPI.Paths {
+				if rel, ok := strings.CutPrefix(key, legacySettingsRoot); ok {
+					paths[rel] = props
+				}
+			}
 		}
 		return paths, nil
 	}

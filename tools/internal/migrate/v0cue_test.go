@@ -37,6 +37,14 @@ func TestPluginJSONRoutes(t *testing.T) {
 	if strings.Contains(routes, `"*": {`) {
 		t.Errorf("GET beside a route with no method should not declare \"*\":\n%s", routes)
 	}
+
+	// A data source's routes convert as manifestio.FromPluginJSON converts the data source,
+	// which needs a v3 data source ID.
+	routes, marked = pluginJSONRoutes([]byte(`{"type": "datasource", "id": "example", "routes": [
+		{"path": "api", "url": "https://example.com"}]}`))
+	if marked != 1 || !strings.Contains(routes, "declare the routes of plugin.json") || !strings.Contains(routes, "-datasource") {
+		t.Errorf("data source ID without -datasource: marked %d in\n%s", marked, routes)
+	}
 }
 
 func TestV0KindsTargets(t *testing.T) {

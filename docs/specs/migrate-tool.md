@@ -125,8 +125,9 @@ With `--check` it stops after step 1, and otherwise runs steps 2 and 3.
    For plugin SDK v0, the wiring moves too:
    - Each app or data source `plugin.json` without a `plugin.api.json` or `app-sdk-manifest.json`
      beside it gets a CUE package: `plugin.cue` with the Settings kind of an app or the DataSource
-     kind of a data source, open schemas marked `TODO(v3)`, and the routes
-     `manifestio.SettingsFromPluginJSON` converts from `plugin.json`; `config.cue`, which writes
+     kind of a data source, open schemas marked `TODO(v3)`, and the routes that
+     `manifestio.SettingsFromPluginJSON` (for an app) or `manifestio.FromPluginJSON` (for a data
+     source) converts from `plugin.json`; `config.cue`, which writes
      `plugin.api.json` beside `plugin.json`; and `cue.mod`. The plugin the Go code serves, the one
      whose type matches its `Manage` call, gets `kinds/` when the project has no CUE sources.
      Every other plugin, such as a data source an app includes, gets `kinds/<id>/` and generates
