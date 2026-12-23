@@ -101,6 +101,10 @@ func readQueryDataResultsJSON(qdr *QueryDataResponse, dec *jsontext.Decoder) err
 				return nil
 			})
 
+		case "kind", "apiVersion":
+			// Grafana's query APIs send the response's type with it.
+			return dec.SkipValue()
+
 		default:
 			return fmt.Errorf("bind l1: unexpected field: %s", name)
 		}

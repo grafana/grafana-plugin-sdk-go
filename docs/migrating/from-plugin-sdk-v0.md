@@ -277,9 +277,12 @@ the caller.
 - Move calls to Grafana's legacy `/api/` paths to their `/apis/` equivalents, which take the tenant
   from the path: `/api/folders` to `folder.grafana.app`, `/api/dashboards` and `/api/search` to
   `dashboard.grafana.app`, `/api/datasources` to the data source's `<type>.datasource.grafana.app`,
-  `/api/ds/query` to `query.grafana.app`, and `/api/teams`, `/api/users` and `/api/serviceaccounts`
-  to `iam.grafana.app`. Legacy paths work only on a server that serves them. Report a call that has no
-  `/apis/` equivalent yet.
+  and `/api/teams`, `/api/users` and `/api/serviceaccounts` to `iam.grafana.app`. Legacy paths work
+  only on a server that serves them. Report a call that has no `/apis/` equivalent yet.
+- Run data source queries with `queryclient` in place of `/api/ds/query`. Make it from the plugin's
+  `grafanaclient` in `Configure` (`queryclient.New(api)`). `Query` takes the request `/api/ds/query`
+  took, sends it to `query.grafana.app`, and returns a `backend.QueryDataResponse`. A query that
+  fails has its error in its result, and the other results still come back.
 - Remove the code that reads, verifies or forwards `X-Grafana-Id`, `X-Grafana-User` or
   `X-Grafana-Org-Id`. The SDK verifies each request's caller before the handler runs, and the
   handler reads it with `types.AuthInfoFrom(ctx)`. To call a service for the caller, use delegation:
