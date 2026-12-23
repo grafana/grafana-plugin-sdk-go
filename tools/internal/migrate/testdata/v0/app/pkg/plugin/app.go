@@ -62,3 +62,8 @@ func (a *App) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*ba
 	}
 	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "ok"}, nil
 }
+
+// grafanaToken returns the app's service-account token, for its calls to Grafana.
+func grafanaToken(ctx context.Context) (string, error) {
+	return backend.GrafanaConfigFromContext(ctx).PluginAppClientSecret()
+}
