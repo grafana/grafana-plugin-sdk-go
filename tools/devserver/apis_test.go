@@ -352,6 +352,54 @@ func TestSavedKindMismatch(t *testing.T) {
 	require.Empty(t, f.conversion.requests, "reject the wrong kind before conversion")
 }
 
+func TestAPIsDiscovery(t *testing.T) {
+	f := newAPIFixture(t)
+	const root = "/apis/testapp-app/v1"
+	code, _, body := f.do(t, http.MethodGet, root+"/", "")
+	require.Equal(t, http.StatusOK, code, string(body))
+	var doc struct {
+		Kind         string `json:"kind"`
+		APIVersion   string `json:"apiVersion"`
+		GroupVersion string `json:"groupVersion"`
+		Resources    []struct {
+			Name         string   `json:"name"`
+			SingularName string   `json:"singularName"`
+			Namespaced   bool     `json:"namespaced"`
+			Kind         string   `json:"kind"`
+			Verbs        []string `json:"verbs"`
+		} `json:"resources"`
+	}
+	require.NoError(t, json.Unmarshal(body, &doc))
+	require.Equal(t, "APIResourceList", doc.Kind)
+	require.Equal(t, "v1", doc.APIVersion)
+	require.Equal(t, "testapp-app/v1", doc.GroupVersion)
+	var names []string
+	for _, r := range doc.Resources {
+		names = append(names, r.Name)
+	}
+	require.Equal(t, []string{"app", "widgetlayouts", "widgetpresets", "widgets", "widgets/status"}, names)
+	require.False(t, doc.Resources[2].Namespaced)
+	widget := doc.Resources[3]
+	require.True(t, widget.Namespaced)
+	require.Equal(t, "Widget", widget.Kind)
+	require.Equal(t, "widget", widget.SingularName)
+	require.Equal(t, []string{"create", "delete", "deletecollection", "get", "list", "patch", "update", "watch"}, widget.Verbs)
+	require.Equal(t, []string{"get", "patch", "update"}, doc.Resources[4].Verbs)
+
+	code, _, withoutSlash := f.do(t, http.MethodGet, root, "")
+	require.Equal(t, http.StatusOK, code)
+	require.JSONEq(t, string(body), string(withoutSlash))
+	events := postStream(t, f.hs.URL+"/api/http", `{"request":{"path":"`+root+`/"}}`)
+	require.Len(t, events, 2)
+	require.Equal(t, "discovery", events[0].Call.Call)
+	require.JSONEq(t, string(body), string(events[1].Result.Response))
+
+	code, _, body = f.do(t, http.MethodGet, extPath, "")
+	require.Equal(t, http.StatusOK, code)
+	require.JSONEq(t, `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"testapp.ext.grafana.app/v1alpha1","resources":[]}`, string(body))
+	require.Empty(t, f.route.requests)
+}
+
 func TestAPIsReadSaved(t *testing.T) {
 	f := newAPIFixture(t)
 
@@ -392,6 +440,22 @@ func TestAPIsReadSaved(t *testing.T) {
 	require.Contains(t, string(body), `"items":[]`)
 }
 
+func TestAPIsReadStatus(t *testing.T) {
+	f := newAPIFixture(t)
+	writeFiles(t, f.dir, map[string]string{
+		"testapp-app/namespaces/default/widgets/w1~ready.json": `{"apiVersion":"testapp-app/v1","kind":"Widget","spec":{"title":"ready"},"status":{"observedGeneration":3}}`,
+	})
+	for _, name := range []string{"w1", "w1~ready", "w2"} {
+		path := widgetsPath + "/" + name
+		code, _, object := f.do(t, http.MethodGet, path, "")
+		require.Equal(t, http.StatusOK, code)
+		code, _, status := f.do(t, http.MethodGet, path+"/status", "")
+		require.Equal(t, http.StatusOK, code, string(status))
+		require.JSONEq(t, string(object), string(status))
+	}
+	require.Empty(t, f.route.requests)
+}
+
 func TestAPIsErrors(t *testing.T) {
 	f := newAPIFixture(t)
 	for _, tc := range []struct {
@@ -401,7 +465,9 @@ func TestAPIsErrors(t *testing.T) {
 	}{
 		{"GET", "/apis/unknown.grafana.app/v1/things", 404, "API group unknown.grafana.app"},
 		{"GET", "/apis/testapp-app/v9/namespaces/default/widgets", 404, "testapp-app/v9"},
+		{"POST", "/apis/testapp-app/v1/", 405, "use GET"},
 		{"GET", "/apis/testapp-app", 400, "/apis/{group}/{version}"},
+		{"GET", settingsPath + "/instance/status", 404, "no such route"},
 		{"GET", "/apis/testapp-app/v1/namespaces/default/widgets/w1/nope", 404, "no such route"},
 		{"GET", "/apis/testapp-app/v1/namespaces/default/widgets/w1/health", 404, "no such route"},
 		{"GET", "/apis/testapp-app/v1/namespaces/default/nothing", 404, "no such route"},

@@ -44,7 +44,7 @@ export function HTTPResult({
           onCancel={onCancel}
         />
       )}
-      {(call?.call === 'get' || call?.call === 'list') && result && (
+      {(call?.call === 'discovery' || call?.call === 'get' || call?.call === 'list') && result && (
         <>
           <ResultHead result={result} />
           {result.response !== undefined && <pre className="body">{pretty(result.response)}</pre>}
@@ -61,6 +61,7 @@ const callNames: Record<CallInfo['call'], string> = {
   health: 'HealthService.CheckHealth',
   query: 'DataService.QueryChunkedData',
   route: 'RouteService.CallRoute',
+  discovery: 'API resource discovery',
   get: 'read of a saved object',
   list: 'list of saved objects',
 };

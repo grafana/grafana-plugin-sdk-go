@@ -169,6 +169,7 @@ func (s *Server) Close() error {
 //
 //	GET  /api/status      whether the plugin is reachable and serving
 //	GET  /api/defaults    sample requests, and access token claims
+//	GET  /api/openapi/{group}/{version}    OpenAPI document for a served version
 //	GET  /api/manifest    the plugin manifest and capabilities (see WithManifestFile)
 //	GET  /api/files       the request files (see WithRequestsDir)
 //	GET  /api/resources   the saved resources (see WithResourcesDir)
@@ -196,6 +197,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	mux.HandleFunc("GET /api/defaults", handleDefaults)
 	mux.HandleFunc("GET /api/files", s.handleFiles)
+	mux.HandleFunc("GET /api/openapi/{group}/{version}", s.handleOpenAPI)
 	mux.HandleFunc("GET /api/manifest", s.handleManifest)
 	mux.HandleFunc("GET /api/resources", s.handleResources)
 	mux.HandleFunc("POST /api/http", s.traced(s.handleHTTP))

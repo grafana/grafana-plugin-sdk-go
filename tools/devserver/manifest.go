@@ -79,8 +79,7 @@ type manifestEndpoint struct {
 	Template string `json:"template,omitempty"`
 }
 
-func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
-	view := manifestView{File: s.manifestFile, APIs: []manifestAPIView{}}
+func (s *Server) loadManifestForRequest(w http.ResponseWriter) (*loadedManifest, bool) {
 	manifest, err := s.readManifest()
 	if err != nil {
 		code := http.StatusUnprocessableEntity
@@ -88,6 +87,45 @@ func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
 			code = http.StatusInternalServerError
 		}
 		writeError(w, code, err)
+		return nil, false
+	}
+	return manifest, true
+}
+
+func (s *Server) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
+	manifest, ok := s.loadManifestForRequest(w)
+	if !ok {
+		return
+	}
+	if manifest == nil {
+		writeError(w, http.StatusNotFound, errors.New("no plugin manifest"))
+		return
+	}
+	api, version, err := manifest.findVersion(r.PathValue("group"), r.PathValue("version"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, err)
+		return
+	}
+	if !version.Served {
+		writeError(w, http.StatusNotFound, fmt.Errorf("version %s is not served", version.Name))
+		return
+	}
+	doc, err := openapi.Build(&api.GroupDefinition, version.Name, openapi.BuildOptions{
+		PluginID: manifest.ID, PluginVersion: manifest.Version,
+		// Skip the same invalid routes listed in Plugin capabilities.
+		ReportRouteProblem: func(routes.Problem) {},
+	})
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, doc)
+}
+
+func (s *Server) handleManifest(w http.ResponseWriter, _ *http.Request) {
+	view := manifestView{File: s.manifestFile, APIs: []manifestAPIView{}}
+	manifest, ok := s.loadManifestForRequest(w)
+	if !ok {
 		return
 	}
 	if manifest == nil {

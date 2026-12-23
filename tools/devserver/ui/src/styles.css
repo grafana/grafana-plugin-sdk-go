@@ -108,6 +108,11 @@ section {
   color: var(--muted);
 }
 
+a.badge {
+  color: var(--accent);
+  margin-right: 6px;
+}
+
 .badge.ok {
   color: var(--ok);
   border-color: var(--ok);

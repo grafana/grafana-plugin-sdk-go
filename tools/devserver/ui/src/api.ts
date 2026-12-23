@@ -105,8 +105,8 @@ export interface SavedRef {
 
 // CallInfo says what an HTTP request called.
 export interface CallInfo {
-  // health, query or route call the plugin; get and list read saved objects.
-  call: 'health' | 'query' | 'route' | 'get' | 'list';
+  // health, query or route call the plugin; discovery reads the manifest, get and list read saved objects.
+  call: 'health' | 'query' | 'route' | 'discovery' | 'get' | 'list';
   method: string;
   path: string;
   group: string;

@@ -9,6 +9,7 @@ import {
   call,
   getManifest,
 } from './api';
+import { firstChoice, pathName, savedOf } from './savedResources';
 import { canonical } from './Diff';
 import { HTTPResult } from './HTTPResult';
 import { JSONEditor, parseJSON } from './JSONEditor';
@@ -19,38 +20,12 @@ import { StatusView } from './Status';
 
 type API = ManifestView['apis'][number];
 
-// pathName is the name of a saved object in a request's path: the name, with its variant.
-function pathName(o: SavedResource): string {
-  return o.variant ? `${o.name}~${o.variant}` : o.name;
-}
-
-// savedOf returns the saved objects of a kind in group: those of its resource, at any version, with
-// one of its fixed names if it has them.
-function savedOf(resources: SavedResource[], group: string, kind: ManifestKind): SavedResource[] {
-  return resources.filter(
-    (o) =>
-      !o.error &&
-      o.group === group &&
-      o.resource === kind.resource &&
-      (!kind.fixedNames || kind.fixedNames.includes(o.name))
-  );
-}
-
-// firstChoice is the object a kind's list starts with: one without a variant in the default
-// namespace, if there is one.
-function firstChoice(objects: SavedResource[]): string | undefined {
-  const preferred =
-    objects.find((o) => !o.variant && (o.namespace ?? 'default') === 'default') ??
-    objects.find((o) => !o.variant) ??
-    objects[0];
-  return preferred?.file;
-}
-
 // endpointRow is an endpoint with the API version that declares it.
 type EndpointRow = { api: API; endpoint: ManifestEndpoint };
 
 interface GroupView {
   group: string;
+  served: string[];
   // unserved are the group's versions that are not served.
   unserved: string[];
   // resources are the group's resources with endpoints the plugin answers, in the order the
@@ -67,10 +42,11 @@ function byGroup(apis: API[], filter: string): GroupView[] {
   for (const api of apis) {
     let group = groups.find((g) => g.group === api.group);
     if (!group) {
-      group = { group: api.group, unserved: [], resources: [] };
+      group = { group: api.group, served: [], unserved: [], resources: [] };
       groups.push(group);
     }
-    if (!api.served) group.unserved.push(api.version);
+    if (api.served) group.served.push(api.version);
+    else group.unserved.push(api.version);
     const sectionFor = (resource: string) => {
       let section = group.resources.find((r) => r.resource === resource);
       if (!section) {
@@ -145,7 +121,7 @@ export function Capabilities({ token }: { token: Token }) {
     if (!kind) return undefined;
     const objects = savedOf(resources, group, kind);
     const file = chosen[`${group}/${kind.resource}`];
-    return objects.find((o) => o.file === file) ?? objects.find((o) => o.file === firstChoice(objects));
+    return objects.find((o) => o.file === file) ?? firstChoice(objects);
   };
 
   return (
@@ -232,6 +208,17 @@ export function Capabilities({ token }: { token: Token }) {
             <div key={group.group} className="capability-api">
               <h3>
                 <code>{group.group}</code>{' '}
+                {group.served.map((version) => (
+                  <a
+                    key={version}
+                    className="badge"
+                    href={`/swagger/?api=${encodeURIComponent(group.group + "/" + version)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Swagger UI · {version}
+                  </a>
+                ))}
                 {group.unserved.map((version) => (
                   <span key={version} className="badge">
                     {version} not served

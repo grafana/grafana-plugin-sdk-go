@@ -15,8 +15,10 @@ export default defineConfig({
     emptyOutDir: true,
     // Fixed names, so the committed dist changes only when its content does.
     rollupOptions: {
+      input: { index: 'index.html', swagger: 'swagger/index.html' },
       output: {
-        entryFileNames: 'assets/index.js',
+        entryFileNames: 'assets/[name].js',
+        chunkFileNames: 'assets/[name].js',
         assetFileNames: 'assets/[name][extname]',
       },
     },

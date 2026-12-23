@@ -39,7 +39,7 @@ It replaces the standalone mode (see [Replacing standalone mode](#replacing-stan
 | Admission and conversion | Stay calls in the shape of their gRPC request, in `requests/admission` and `requests/conversion`. They carry their objects in the request, and name no stored parent. |
 | Streaming | Queries and routes stream their responses. The dev server writes each chunk to the browser as newline-delimited JSON as soon as it arrives, so the UI shows chunks as the plugin sends them. Closing the request cancels the call to the plugin. |
 | Friendly request shapes | Admission and conversion take JSON shaped for people, not raw protobuf JSON: objects are JSON rather than base64, and kinds default to the objects' `apiVersion` and `kind`. HTTP requests take a body as a JSON value or a string, and a query's times can be relative (`now-1h`, `now-7d`). |
-| UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. React is the only runtime dependency (no `@grafana/ui`). The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
+| UI | React and TypeScript, built with Vite, in `tools/devserver/ui`. Swagger UI loads on a separate page. The built `dist` is committed, with fixed file names, and embedded with `//go:embed`, so the CLI builds without node. |
 | Test where listed | The API tab tests each endpoint in its row, one open at a time: it shows the request and the saved object it names, picked per kind, and the result below. An edited object is sent with the request (`resource` in `POST /api/http`), never saved, so the files stay what tests and teammates read. The access token has a tab of its own, since every call sends it. |
 | Request files | A plugin keeps requests in files, in `testdata/requests` (`--requests`), one folder per kind: `token`, `http`, `admission`, `conversion`. A token, admission or conversion file holds what that editor holds, and the editor can load one; it starts with the file named `default`. An `http` file is an HTTP request on the plugin's API, as the API tab sends it; the page does not load them, and the test app's test sends each one. Saved resources are in `testdata/resources` (`--resources`). `testdata` because the go tool ignores it and tests can read it, which a later harness needs. |
 | Templates | JSON string values in a request or in the token claims are Go templates with `${{ }}` delimiters, filled from the dev server's environment: `${{ .Env.API_KEY }}`, or ``${{ env `NAME` `default` }}``. The delimiters leave Prometheus legend formats (`{{instance}}`) and Grafana variables (`${var}`) alone. The dev server renders them when it sends a request, whether it came from a file or was typed in the page, so secrets stay in the environment: not in the files, the browser or its `localStorage`. Only strings are templates, so a value is never JSON-escaped by hand, and numbers stay numbers. |
@@ -137,6 +137,8 @@ The UI uses a JSON API, which also works with `curl`. Every response, the UI's f
 | --- | --- |
 | `GET /api/status` | Whether the plugin is reachable, and its gRPC health status. When that is `NOT_SERVING`, the reason from the plugin's `/readyz` on its admin address, as `NOT_READY`: the plugin still serves calls, but Grafana would wait for it |
 | `GET /api/manifest` | The selected plugin.api.json and its capabilities, read on each request |
+| `GET /apis/{group}/{version}/` | Kubernetes `APIResourceList` for a served version, with or without the trailing slash. The verbs describe Grafana’s API even when the dev server cannot perform them. |
+| `GET /api/openapi/{group}/{version}` | The OpenAPI 3 document for a served version of the selected manifest |
 | `GET /api/files` | The request files, by kind, each with its text and, if it is not a valid request of its kind, why |
 | `GET /api/resources` | The saved resources, each with its file, identity and revision, why it cannot be read, and the requests the manifest declares on it |
 | `GET /api/defaults` | Sample requests for HTTP, admission and conversion, and access token claims |
@@ -222,7 +224,8 @@ gets has the name, namespace and revision its file leaves to its path, as a stor
 `/apis/…` answers as Grafana does: a health check with a `HealthCheckResult`, a query with a
 `QueryDataResponse` that joins the chunks of each frame, a route with the plugin's status, headers
 and body, streamed, an object or a list as JSON, and an error as a Kubernetes `Status`. It sends the
-access token in `token/default.json`, or the default claims. `curl` can call it:
+access token in `token/default.json`, or the default claims. For a version with a `status` field,
+`GET …/{name}/status` returns the same full object as `GET …/{name}`. `curl` can call it:
 
 ```sh
 curl localhost:7700/apis/testapp-app/v1/namespaces/default/app/instance/health
@@ -231,7 +234,7 @@ curl localhost:7700/apis/testapp-app/v1/namespaces/default/app/instance/health
 `POST /api/http` takes `{"request": <the request>, "accessToken": <claims>}`, as the other calls
 do, and answers with a stream. The request can also have a `resource`: the object the path names,
 in place of its saved file, which is how the page sends an edited object without saving it. Its first line says what the request called:
-`{"elapsedMs": …, "call": {"call": "health" | "query" | "route" | "get" | "list", …}}`, with the
+`{"elapsedMs": …, "call": {"call": "health" | "query" | "route" | "discovery" | "get" | "list", …}}`, with the
 group, version, namespace, the saved object's file, name, variant and revision, and the version it
 was converted from. Then come the chunks of a query or a route, and a last line with the result,
 which for a health check or a read holds the response. A request that cannot be resolved is a 4xx
@@ -256,6 +259,25 @@ with a tester: health, query, custom and resource routes, reads of a kind's obje
 admission and conversion. The page lists only those. Writes, search, access and proxy operations
 need the external API server or Grafana's proxy, and CONNECT admission is not in the plugin
 protocol. A manifest with `server: false` can still test local admission and conversion hooks.
+
+Each served version in Plugin capabilities links to Swagger UI at `/swagger/`. The API picker
+updates the URL so you can bookmark a version. The page shows the full HTTP API,
+including schemas and operations that require Grafana. **Try it out** sends requests directly
+to the dev server’s `/apis` paths with the default token. **View trace** opens the request’s trace in a new tab.
+The CLI embeds Swagger UI and disables online validation so the page works offline.
+The page warns when an operation requires Grafana to write resources, list keys or search.
+
+Swagger UI reads saved resources when the page loads. For example, the file
+`testdata/resources/testapp-app/namespaces/default/widgetlayouts/main.json` selects
+`default` and `main` for `/apis/testapp-app/v1/namespaces/{namespace}/widgetlayouts/{name}`.
+The name dropdown lists files in the selected namespace, including variants. The initial
+selection prefers an object without a variant in `default`. With no matching files, the fields
+remain editable as text. Reload the page after adding or removing files.
+
+For `/app/instance` and its subroutes, **Saved instance** selects a settings file in the
+chosen namespace. Selecting `instance~invalid` sends the dev server a path containing
+`/app/instance~invalid`. The plugin receives the settings as `instance`. The picker adds
+no parameter to the OpenAPI document or to the plugin call.
 
 ### Request files
 

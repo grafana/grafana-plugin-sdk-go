@@ -309,3 +309,31 @@ func TestManifestShowsSkippedRoutes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, string(raw), string(after))
 }
+
+func TestOpenAPI(t *testing.T) {
+	s, err := New("localhost:1", WithManifestFile(testAppManifest))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	handler := s.Handler()
+	get := func(path string, status int) string {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost"+path, nil))
+		require.Equal(t, status, response.Code, path)
+		return response.Body.String()
+	}
+	require.Contains(t, get("/swagger/", http.StatusOK), "swagger-ui")
+	var doc struct {
+		OpenAPI    string         `json:"openapi"`
+		Paths      map[string]any `json:"paths"`
+		Components struct {
+			Schemas map[string]any `json:"schemas"`
+		} `json:"components"`
+	}
+	raw := get("/api/openapi/testapp-app/v1", http.StatusOK)
+	require.NoError(t, json.Unmarshal([]byte(raw), &doc))
+	require.True(t, strings.HasPrefix(doc.OpenAPI, "3."))
+	require.Contains(t, doc.Paths, "/apis/testapp-app/v1/namespaces/{namespace}/app/instance/health")
+	require.NotEmpty(t, doc.Components.Schemas)
+	get("/api/openapi/testapp-app/unknown", http.StatusNotFound)
+	get("/api/openapi/unknown/v1", http.StatusNotFound)
+}

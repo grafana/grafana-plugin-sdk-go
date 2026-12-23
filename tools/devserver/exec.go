@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,6 +19,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/encoding/protojson"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/grafana/grafana-plugin-sdk-go/v3/auth"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/data"
@@ -94,6 +96,11 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 			result.Chunks++
 			return events.write(streamEvent{Chunk: describeRouteChunk(res)})
 		})
+		if err != nil {
+			result.setError(err)
+		}
+	case "discovery":
+		result.Response, err = json.Marshal(discoveryResources(p))
 		if err != nil {
 			result.setError(err)
 		}
@@ -176,6 +183,8 @@ func (s *Server) handleAPIs(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, queryDataResponse{Kind: "QueryDataResponse", APIVersion: groupVersion, Results: results.response()})
 	case "route":
 		s.writeRoute(ctx, w, p)
+	case "discovery":
+		writeJSON(w, http.StatusOK, discoveryResources(p))
 	case "get":
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -270,6 +279,36 @@ func (s *Server) defaultAccessToken() (string, error) {
 func writeStatus(w http.ResponseWriter, err error) {
 	e := asAPIError(err)
 	writeJSON(w, e.Code, e.status())
+}
+
+// discoveryResources describes the resources Grafana registers for storage.
+// Custom routes are in OpenAPI, not Kubernetes resource discovery.
+func discoveryResources(p *plan) metav1.APIResourceList {
+	version := p.info.Version
+	list := metav1.APIResourceList{
+		GroupVersion: p.info.Group + "/" + version,
+		APIResources: []metav1.APIResource{},
+	}
+	list.Kind, list.APIVersion = "APIResourceList", "v1"
+	for _, name := range p.api.KindNamesForVersion(version) {
+		kind := p.api.Kinds[name]
+		resource := metav1.APIResource{
+			Name: kind.Resource, SingularName: strings.ToLower(name),
+			Namespaced: kind.ClusterScoped == nil, Kind: name,
+			Verbs: metav1.Verbs{"create", "delete", "deletecollection", "get", "list", "patch", "update", "watch"},
+		}
+		list.APIResources = append(list.APIResources, resource)
+		if hasStatus(kind.Versions[version], name) {
+			list.APIResources = append(list.APIResources, metav1.APIResource{
+				Name: kind.Resource + "/status", Namespaced: resource.Namespaced, Kind: name,
+				Verbs: metav1.Verbs{"get", "patch", "update"},
+			})
+		}
+	}
+	slices.SortFunc(list.APIResources, func(a, b metav1.APIResource) int {
+		return strings.Compare(a.Name, b.Name)
+	})
+	return list
 }
 
 // listJSON returns the objects of a list as a Kubernetes list of the kind.
