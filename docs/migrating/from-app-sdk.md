@@ -482,7 +482,9 @@ the migration tool can make automatically.
   `backend` from plugin.json, and the group from app-sdk-manifest.json, `groupOverride` or
   `appName`, in that order. It refers to
   `manifest.versions`, `manifest.extraPermissions` and `manifest.roles`, so each kind stays declared
-  once. Every app declares a `Settings` kind in the group named by its plugin ID, which
+  once. It copies plugin.json's `iam.permissions` to `access.permissions`, as legacy IAM grants of
+  the plugin's identity, with a `TODO(v3)` comment: replace each with an `access.kinds` or
+  `access.delegated` grant for the API the plugin calls with `grafanaclient`. Every app declares a `Settings` kind in the group named by its plugin ID, which
   app-sdk took from plugin.json; `plugin.cue` declares it with an open `spec`. Describe the
   app's settings there. The Settings kind declares the proxy routes of plugin.json under
   `/proxy/<path>`, with the `x-grafana-proxy` extension. For a plugin.json with `"backend": true`,

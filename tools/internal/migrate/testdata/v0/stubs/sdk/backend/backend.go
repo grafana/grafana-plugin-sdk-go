@@ -62,6 +62,9 @@ type CallResourceRequest struct {
 	Body          []byte
 }
 
+// GetHTTPHeader returns the first value of a request header.
+func (*CallResourceRequest) GetHTTPHeader(string) string { return "" }
+
 // CallResourceResponse is a resource call's response.
 type CallResourceResponse struct {
 	Status int
@@ -149,3 +152,15 @@ func GrafanaConfigFromContext(context.Context) *GrafanaCfg { return &GrafanaCfg{
 
 // PluginAppClientSecret returns the app's service-account token.
 func (*GrafanaCfg) PluginAppClientSecret() (string, error) { return "", nil }
+
+// AppURL returns Grafana's URL.
+func (*GrafanaCfg) AppURL() (string, error) { return "", nil }
+
+// FeatureToggles returns Grafana's feature toggles.
+func (*GrafanaCfg) FeatureToggles() FeatureToggles { return FeatureToggles{} }
+
+// FeatureToggles are Grafana's feature toggles.
+type FeatureToggles struct{}
+
+// IsEnabled reports whether a toggle is enabled.
+func (FeatureToggles) IsEnabled(string) bool { return false }

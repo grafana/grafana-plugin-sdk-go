@@ -1,4 +1,4 @@
-Rewrote 41 uses and marked 19 in 8 files.
+Rewrote 41 uses and marked 25 in 9 files.
 -- kinds/config.cue --
 package kinds
 
@@ -72,6 +72,13 @@ plugin: {
 				}
 			}
 		}
+	}
+	access: {
+		// TODO(v3): plugin.json's iam.permissions, kept as legacy IAM grants of the plugin's identity. Replace each with a grant in `kinds`, for an API the plugin calls as itself, or in `delegated`, for one it calls for its caller, such as `{group: "folder.grafana.app", resource: "folders", actions: ["get", "list"]}`.
+		permissions: [
+			{action: "folders:read", scope: "folders:*"},
+			{action: "alert.provisioning:read"},
+		]
 	}
 }
 -- pkg/main.go --
@@ -178,11 +185,19 @@ func (a *App) CheckHealth(_ context.Context, _ *pluginproto.CheckHealthRequest) 
 }
 
 // TODO(v3): `backend.GrafanaCfg.PluginAppClientSecret` (v0): Call Grafana with `grafanaclient` instead: make one client with `grafanaclient.New()` in `Configure`, and pass each call the context of the request it is made for. A call in a handler acts as its caller; wrap the context with `auth.AsApp` to act as the plugin in the request's namespace, and give background work a namespace with `auth.WithRequestNamespace`. The plugin holds no token: drop the header built from the secret. Report it if the plugin sends the secret to another service.
-// TODO(v3): `backend.GrafanaConfigFromContext` (v0): Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`.
+// TODO(v3): `backend.GrafanaConfigFromContext` (v0): Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`. Call Grafana with `grafanaclient`, which needs neither `AppURL` nor `PluginAppClientSecret`, and read feature toggles with `featureflags.New()`.
 
 // grafanaToken returns the app's service-account token, for its calls to Grafana.
 func grafanaToken(ctx context.Context) (string, error) {
 	return backend.GrafanaConfigFromContext(ctx).PluginAppClientSecret()
+}
+
+// TODO(v3): `backend.GrafanaCfg.FeatureToggles` (v0): Read toggles with the OpenFeature client from `featureflags.New()`, made once at startup: `client.Boolean(ctx, flag, false, openfeature.EvaluationContext{})`. Pass the handler's context: each evaluation targets the request's namespace.
+// TODO(v3): `backend.GrafanaConfigFromContext` (v0): Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`. Call Grafana with `grafanaclient`, which needs neither `AppURL` nor `PluginAppClientSecret`, and read feature toggles with `featureflags.New()`.
+
+// listsFolders reports whether the app lists Grafana's folders.
+func listsFolders(ctx context.Context) bool {
+	return backend.GrafanaConfigFromContext(ctx).FeatureToggles().IsEnabled("exampleFolders")
 }
 -- pkg/plugin/app_test.go --
 package plugin
@@ -341,6 +356,29 @@ func (p *proxy) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*
 		status = backend.HealthStatusError
 	}
 	return &backend.CheckHealthResult{Status: status}, nil
+}
+-- pkg/plugin/grafana.go --
+package plugin
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+)
+
+// TODO(v3): `backend.CallResourceRequest` (v0): Serve it as a route: set `RunOpts.Handlers.CallRoute`, often with `routes.NewHandler(http.Handler)`, or use `plugin.CallRouteHandlerFunc` with the generated streaming signature. To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, or build them as go-restful services and name their package in the version's `goRestful`.
+// TODO(v3): `/api/folders` (Grafana API): Legacy `/api/` paths work only on a server that serves them. Call `/apis/folder.grafana.app/` instead. Call Grafana with `grafanaclient`, passing the request's context, and declare the grant in the manifest's `access`: `kinds` for a call the plugin makes as itself, `delegated` for one it makes for its caller.
+// TODO(v3): `X-Grafana-Id` header: v3 needs no ID token: the SDK verifies each request's caller before the handler runs, and the handler reads it with `types.AuthInfoFrom(ctx)`. To call a service for the caller, use delegation: `grafanaclient` for Grafana's APIs, or a client wrapped with `auth.NewTransportWrapper` for another service, exchanges the caller's token, and the manifest's `access.delegated` declares the grants. Remove the code that reads, verifies or forwards the header.
+
+// foldersRequest asks Grafana for the folders the caller can see, with the caller's ID token.
+func foldersRequest(ctx context.Context, grafanaURL string, req *backend.CallResourceRequest) (*http.Request, error) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, grafanaURL+"/api/folders", nil)
+	if err != nil {
+		return nil, err
+	}
+	r.Header.Set("X-Grafana-Id", req.GetHTTPHeader("X-Grafana-Id"))
+	return r, nil
 }
 -- pkg/plugin/routes.go --
 package plugin

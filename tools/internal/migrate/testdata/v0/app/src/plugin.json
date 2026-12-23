@@ -8,6 +8,12 @@
     "description": "An example app with a backend",
     "version": "1.0.0"
   },
+  "iam": {
+    "permissions": [
+      { "action": "folders:read", "scope": "folders:*" },
+      { "action": "alert.provisioning:read" }
+    ]
+  },
   "routes": [
     {
       "path": "api",

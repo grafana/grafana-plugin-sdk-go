@@ -79,3 +79,9 @@ func (d *Datasource) CheckHealth(_ context.Context, _ *backend.CheckHealthReques
 func (d *Datasource) RunStream(_ context.Context, _ *backend.RunStreamRequest, sender *backend.StreamSender) error {
 	return sender.SendFrame(data.NewFrame("region", data.NewField("region", nil, []string{d.settings.Region})))
 }
+
+// exploreLink links to Grafana's Explore page, which needs Grafana's URL.
+func exploreLink(ctx context.Context) (string, error) {
+	u, err := backend.GrafanaConfigFromContext(ctx).AppURL()
+	return u + "/explore", err
+}

@@ -66,8 +66,13 @@ func TestRewrite(t *testing.T) {
 				t.Errorf("rewritten files differ from %s:\n%s", golden, b.String())
 			}
 
-			if app == "app-sdk/project" {
+			switch app {
+			case "app-sdk/project":
 				checkMigratedKinds(t, filepath.Join(opts.Dir, "kinds"))
+			case "v0/app":
+				// plugin.json's iam.permissions, as legacy IAM grants in the manifest's access.
+				m := migratedManifest(t, filepath.Join(opts.Dir, "kinds"))
+				require.Equal(t, []manifest.Permission{{Action: "folders:read", Scope: "folders:*"}, {Action: "alert.provisioning:read"}}, m.Access.Permissions)
 			}
 
 			// A second run changes nothing.
@@ -82,7 +87,8 @@ func TestRewrite(t *testing.T) {
 	}
 }
 
-func checkMigratedKinds(t *testing.T, dir string) {
+// migratedManifest generates the plugin manifest from the CUE package that migrate wrote in dir.
+func migratedManifest(t *testing.T, dir string) manifest.PluginManifest {
 	t.Helper()
 	source, err := cuekind.LoadCue(os.DirFS(dir))
 	require.NoError(t, err)
@@ -92,7 +98,15 @@ func checkMigratedKinds(t *testing.T, dir string) {
 	require.NoError(t, err)
 	m, err := manifestio.Read(bytes.NewReader(raw))
 	require.NoError(t, err)
+	return m
+}
+
+func checkMigratedKinds(t *testing.T, dir string) {
+	t.Helper()
+	m := migratedManifest(t, dir)
 	require.Len(t, m.APIs, 2)
+	// plugin.json's iam.permissions join the access that refers to the app-sdk manifest.
+	require.Equal(t, []manifest.Permission{{Action: "teams:read", Scope: "teams:*"}}, m.Access.Permissions)
 	// The app's runners, in the order it adds them, with the target each Target method returns.
 	require.Equal(t, []manifest.Runnable{
 		{Target: "jobs", Description: "Runs wiring.jobs."},

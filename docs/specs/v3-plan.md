@@ -84,6 +84,12 @@ Presence enables query and health routes. An empty health details map means unty
 - [ ] A way for an app's own services to call Grafana, for apps that send
   `GrafanaCfg.PluginAppClientSecret` to them. The plugin's own calls to Grafana use `grafanaclient`
   (see Clients).
+- [ ] Blocked: a multi-tenant way for a backend to get Grafana's URL. Decided: a backend has no
+  `GrafanaCfg.AppURL()`. Its calls to Grafana's APIs go through `grafanaclient`, which needs none, and
+  `migrate` reports each `AppURL()` call as a blocker, for a plugin that needs the URL for anything else.
+- [x] `plugin.json`'s `iam.permissions`: `migrate` copies them to the manifest's `access.permissions`,
+  the legacy IAM grants, with a `TODO(v3)` to replace each with an `access.kinds` or
+  `access.delegated` grant for the API the plugin calls.
 - [x] Proxy routes in `plugin.json` that `manifestio.FromPluginJSON` converts: routes ending in `/*`,
   URLs templated over `jsonData`, and one path declared twice with different roles for read and write.
 - [x] Grafana runs the templates in `x-grafana-proxy` URLs and headers as it does for `plugin.json`

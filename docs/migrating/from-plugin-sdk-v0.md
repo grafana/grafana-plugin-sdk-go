@@ -190,6 +190,11 @@ app that includes a data source, the backend may be the data source's.
   - when Grafana would send a request to another route than the converted ones, as when
     `api/v1/special/*` comes before `api/*` and Grafana sends `api/v1/special` to `api/*`. Each
     route is then converted on its own: check the ones that match the request.
+- `plugin.json`'s `iam.permissions`, the grants of the plugin's service account in v0, become
+  `access.permissions` in `kinds/plugin.cue`: legacy IAM grants of the plugin's identity, with a
+  `TODO(v3)` comment. Replace each with a grant in `access.kinds`, for an API the plugin calls as
+  itself with `grafanaclient`, or in `access.delegated`, for one it calls for its caller, such as
+  `{group: "folder.grafana.app", resource: "folders", actions: ["get", "list"]}`.
 - `kinds/config.cue` writes Go code to `pkg/apis/` and `plugin.api.json` beside `plugin.json`.
 - `Manage` takes the plugin ID. When it differs from the ID in `plugin.json`, `configure` registers
   the settings under the `plugin.json` ID, which Grafana uses, with a `TODO(v3)` comment.
@@ -246,6 +251,7 @@ The spec requires a `jsonData` object, which can be empty. Declare secure keys s
 | `backend/auth` | `auth` |
 | `backend.GrafanaConfig`, `backend.UserAgent`, `backend/useragent` | The SDK loads [shared settings](../configuration.md#common-settings), including `dataproxy.response_limit` and proxy settings. Outbound requests send `Grafana <plugin>/<version>` as their user agent. |
 | `GrafanaCfg.PluginAppClientSecret`, the app's service-account token | `grafanaclient.New()`, made once in `Configure`. Pass each call the context of its request: in a handler the call acts as the caller, `auth.AsApp(ctx)` acts as the plugin in the request's namespace, and background work sets `auth.WithRequestNamespace` or uses `grafanaclient.WithAllNamespaces()`. The plugin holds no token. |
+| `GrafanaCfg.AppURL()` | Nothing: v3 gives a backend no Grafana URL. Calls to Grafana's APIs go through `grafanaclient`, which needs none; move each legacy `/api/` call to its `/apis/` equivalent. A plugin that needs the URL for anything else, such as links it builds or a service of its own, is blocked until there is a multi-tenant way to get it. `migrate --check` reports each call as a blocker. |
 | `GrafanaCfg.OpenFeature()`, `GrafanaCfg.FeatureToggles()`, `experimental/featuretoggles` | `featureflags.New()`, an OpenFeature client configured from the environment. It evaluates over OFREP at `GF_INSTANCE_OPENFEATURE_PROVIDER_URL`, else from an explicit `GF_INSTANCE_FEATURE_TOGGLES_ENABLE` list, else over OFREP at Grafana's `/ofrep/v1` under the API server URL. Call it at startup: it fails when the variables name more than one source, or an incomplete one. It is the only way to read feature toggles. The variable names are in `env` (`env.OpenFeatureProviderURL`, …, `env.FeatureTogglesEnable`). |
 | Environment variable names (`backend/proxy`, `logging.PluginLogLevelEnv`, …) | `env`, which lists the SDK’s launch settings. Pass `Configure` to `plugin.Run` to receive the application settings. SDK clients load shared settings automatically. |
 | `httpsettings` forcing TLS 1.3 when Grafana enables `pluginsForceTls13` | Removed. Report it if the plugin needs TLS 1.3 only; it would come back as an environment variable. |
@@ -258,6 +264,33 @@ The spec requires a `jsonData` object, which can be empty. Declare secure keys s
 | `experimental/pluginschema`, `schemabuilder` | Removed. Declare the plugin's APIs in CUE under a `plugin` root, and generate plugin.api.json with the v3 CLI. |
 | Any other `experimental/...` package | Removed. Report it if the plugin needs it. |
 | json-iterator, `GF_PLUGIN_JSON_V2` | `encoding/json/v2`. Output matches json-iterator except exponents -7 to -9 (`1e-7`) and the `\b`/`\f` escapes. |
+
+### Calls to Grafana
+
+A v3 plugin calls Grafana with `grafanaclient`, made once in `Configure`. Each call takes the context
+of the request it is made for: in a handler it acts as the caller, `auth.AsApp(ctx)` makes it act as
+the plugin in the request's namespace, and background work sets a namespace with
+`auth.WithRequestNamespace`. The plugin holds no token and needs no Grafana URL. The manifest's
+`access` declares what those calls may do: `kinds` for calls as the plugin, `delegated` for calls as
+the caller.
+
+- Move calls to Grafana's legacy `/api/` paths to their `/apis/` equivalents, which take the tenant
+  from the path: `/api/folders` to `folder.grafana.app`, `/api/dashboards` and `/api/search` to
+  `dashboard.grafana.app`, `/api/datasources` to the data source's `<type>.datasource.grafana.app`,
+  `/api/ds/query` to `query.grafana.app`, and `/api/teams`, `/api/users` and `/api/serviceaccounts`
+  to `iam.grafana.app`. Legacy paths work only on a server that serves them. Report a call that has no
+  `/apis/` equivalent yet.
+- Remove the code that reads, verifies or forwards `X-Grafana-Id`, `X-Grafana-User` or
+  `X-Grafana-Org-Id`. The SDK verifies each request's caller before the handler runs, and the
+  handler reads it with `types.AuthInfoFrom(ctx)`. To call a service for the caller, use delegation:
+  `grafanaclient`, or an HTTP client wrapped with `auth.NewTransportWrapper`, exchanges the caller's
+  token for the API it calls.
+- Remove the code that fetches `/api/signing-keys/keys` and checks tokens with the keys. Call Grafana
+  with `grafanaclient` instead: it gets the caller's or the plugin's token for each call, so the
+  plugin manages no keys.
+
+`migrate --check` lists these string literals in the plugin's Go code, and `migrate` marks each with
+a `TODO(v3)` comment.
 
 ### Handler errors
 
