@@ -219,6 +219,67 @@ func writeV0Kinds(root string, p *project) ([]string, int, int, error) {
 	return written, len(targets), marked, nil
 }
 
+// iamPermission is a grant in plugin.json's iam.permissions: what v0 gave the plugin's service
+// account.
+type iamPermission struct {
+	Action string `json:"action"`
+	Scope  string `json:"scope"`
+}
+
+// iamPermissions returns the grants in plugin.json's iam.permissions.
+func iamPermissions(raw []byte) []iamPermission {
+	var pj struct {
+		IAM struct {
+			Permissions []iamPermission `json:"permissions"`
+		} `json:"iam"`
+	}
+	if json.Unmarshal(raw, &pj) != nil {
+		return nil
+	}
+	return slices.DeleteFunc(pj.IAM.Permissions, func(p iamPermission) bool { return p.Action == "" })
+}
+
+// noteIAMPermissions is the TODO(v3) comment above the IAM grants that migrate copies to plugin.cue.
+const noteIAMPermissions = "plugin.json's iam.permissions, kept as legacy IAM grants of the plugin's identity. " +
+	"Replace each with a grant in `kinds`, for an API the plugin calls as itself, or in `delegated`, for one it calls " +
+	"for its caller, such as `{group: \"folder.grafana.app\", resource: \"folders\", actions: [\"get\", \"list\"]}`."
+
+// writeIAMPermissions writes the permissions field of plugin.cue's access from plugin.json's
+// iam.permissions, with a TODO(v3) comment.
+func writeIAMPermissions(b *strings.Builder, perms []iamPermission) {
+	b.WriteString(todoMarker + noteIAMPermissions + "\n")
+	b.WriteString("permissions: [\n")
+	for _, p := range perms {
+		if p.Scope == "" {
+			fmt.Fprintf(b, "{action: %s},\n", strconv.Quote(p.Action))
+		} else {
+			fmt.Fprintf(b, "{action: %s, scope: %s},\n", strconv.Quote(p.Action), strconv.Quote(p.Scope))
+		}
+	}
+	b.WriteString("]\n")
+}
+
+// iamFinding reports plugin.json's iam.permissions, which migrate copies to the access of the
+// plugin.cue it writes in dir.
+func iamFinding(file string, raw []byte, dir, guide string) (Finding, bool) {
+	perms := iamPermissions(raw)
+	if len(perms) == 0 {
+		return Finding{}, false
+	}
+	line := 1
+	if before, _, ok := bytes.Cut(raw, []byte(`"iam"`)); ok {
+		line += bytes.Count(before, []byte("\n"))
+	}
+	return Finding{
+		Name: "`iam.permissions` in plugin.json", Action: ActionManual, Guide: guide,
+		Note: "v3 declares what the plugin may call in its manifest's `access`. Without `--check`, migrate copies them " +
+			"to `access.permissions` in `" + path.Join(dir, "plugin.cue") + "`, as legacy IAM grants. " +
+			"Replace each with a grant in `access.kinds`, for an API the plugin calls as itself with `grafanaclient`, " +
+			"or in `access.delegated`, for one it calls for its caller.",
+		Uses: []Pos{{File: file, Line: line}},
+	}, true
+}
+
 // v0PluginCUE returns the plugin.cue that writeV0Kinds writes.
 func v0PluginCUE(pj v0Plugin, raw []byte) (string, int) {
 	routes, marked := pluginJSONRoutes(raw)
@@ -242,7 +303,14 @@ func v0PluginCUE(pj v0Plugin, raw []byte) (string, int) {
 	} else {
 		b.WriteString(dataSourceCUE(pj.group(), routes))
 	}
-	b.WriteString("}\n}\n")
+	b.WriteString("}\n")
+	if perms := iamPermissions(raw); len(perms) > 0 {
+		b.WriteString("access: {\n")
+		writeIAMPermissions(&b, perms)
+		b.WriteString("}\n")
+		marked++
+	}
+	b.WriteString("}\n")
 	return b.String(), marked
 }
 
@@ -494,6 +562,9 @@ func (p *project) noteV0Kinds(root string) {
 		if i >= 0 {
 			p.findings[i] = f
 		} else {
+			p.findings = append(p.findings, f)
+		}
+		if f, ok := iamFinding(t.file, t.raw, t.dir, v0Guide+"#plugin-kinds"); ok {
 			p.findings = append(p.findings, f)
 		}
 	}

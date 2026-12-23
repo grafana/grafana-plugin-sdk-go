@@ -200,12 +200,28 @@ func scanProject(root string, guide string) (*project, error) {
 			})
 		}
 	}
-	if m, ok := findAppSDKManifest(root, p); ok {
-		add(path.Join(m.dir, "plugin.cue"), 1, "The `manifest` root in CUE",
-			"v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access. Set `operatorState: true` on each kind that needs `status.operatorStates`.",
-			"#kinds-and-code-generation")
-	}
+	p.noteAppSDKManifest(root, guide, add)
 	return p, nil
+}
+
+// noteAppSDKManifest reports the app-sdk `manifest` root that migrate writes plugin.cue beside,
+// and the plugin.json iam.permissions it copies there.
+func (p *project) noteAppSDKManifest(root, guide string, add func(file string, line int, name, note, anchor string)) {
+	m, ok := findAppSDKManifest(root, p)
+	if !ok {
+		return
+	}
+	add(path.Join(m.dir, "plugin.cue"), 1, "The `manifest` root in CUE",
+		"v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access. Set `operatorState: true` on each kind that needs `status.operatorStates`.",
+		"#kinds-and-code-generation")
+	if p.pluginJSON == "" {
+		return
+	}
+	if raw, err := os.ReadFile(filepath.Join(root, p.pluginJSON)); err == nil { // #nosec G304 -- the project's plugin.json
+		if f, ok := iamFinding(p.pluginJSON, raw, m.dir, guide+"#kinds-and-code-generation"); ok {
+			p.findings = append(p.findings, f)
+		}
+	}
 }
 
 // scanCUE records a CUE file of the project, the changes it needs, and the codegen settings

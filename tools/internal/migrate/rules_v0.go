@@ -7,6 +7,17 @@ const noteClientSecret = "Call Grafana with `grafanaclient` instead: make one cl
 	"`auth.WithRequestNamespace`. The plugin holds no token: drop the header built from the secret. Report it if the plugin " +
 	"sends the secret to another service."
 
+// noteAppURL is what to do with the Grafana URL that v0 gave a backend: v3 gives it none.
+const noteAppURL = "v3 gives a backend no Grafana URL. Call Grafana's APIs with `grafanaclient`, which needs none: make one client with " +
+	"`grafanaclient.New()` in `Configure`, and pass `NewRequest(ctx, method, path, body)` the path, such as " +
+	"`/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams`, where `{namespace}` becomes the request's namespace. " +
+	"Move each legacy `/api/` call to its `/apis/` equivalent. A plugin that needs the URL for anything else, such as links it builds " +
+	"or a service of its own, waits for a multi-tenant way to get it: report the dependency."
+
+// noteFeatureToggles replaces the feature toggles that v0 read from the Grafana config.
+const noteFeatureToggles = "Read toggles with the OpenFeature client from `featureflags.New()`, made once at startup: " +
+	"`client.Boolean(ctx, flag, false, openfeature.EvaluationContext{})`. Pass the handler's context: each evaluation targets the request's namespace."
+
 // v0Rules returns the rules for plugin SDK v0, which apps on grafana-app-sdk also use for their
 // v2 handlers, settings and logging. Their guide links point at the plugin SDK v0 guide.
 func v0Rules() (packages, symbols []Rule) {
@@ -18,7 +29,8 @@ func v0Rules() (packages, symbols []Rule) {
 			"To describe the routes in plugin.api.json, declare them in CUE, where `config.codegen.goServerEnabled` generates typed handlers for them, " +
 			"or build them as go-restful services and name their package in the version's `goRestful`."
 		health = "Set `RunOpts.Handlers.CheckHealth`. `plugin.CheckHealthHandlerFunc` adapts a function."
-		config = "Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`."
+		config = "Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`. " +
+			"Call Grafana with `grafanaclient`, which needs neither `AppURL` nor `PluginAppClientSecret`, and read feature toggles with `featureflags.New()`."
 	)
 	move := func(name, to string) Rule {
 		return Rule{Name: p + name, To: v3Path + to, Action: ActionMove, Guide: moved}
@@ -56,7 +68,7 @@ func v0Rules() (packages, symbols []Rule) {
 		{Name: p + "/experimental/...", Action: ActionMissing, Note: "Removed from v3. Report it if the plugin needs it.", Guide: moved},
 		manual("/genproto/pluginv2", "v3 serves only the `grafana.plugin.v3` services.", moved),
 		manual("/config", "Removed: there is no Grafana config in the context. Declare application settings in CUE or Go and receive them in `Configure`; "+
-			"read feature toggles with `featureflags.New()`, and HTTP and proxy settings with `httpsettings`.", moved),
+			"call Grafana with `grafanaclient`, read feature toggles with `featureflags.New()`, and HTTP and proxy settings with `httpsettings`.", moved),
 	}
 
 	backend := func(note, guide string, names ...string) []Rule {
@@ -120,6 +132,11 @@ func v0Rules() (packages, symbols []Rule) {
 			"the shared proxy settings come from the environment, not a `proxy.ClientCfg`.", moved),
 		manual("/config.GrafanaCfg.PluginAppClientSecret", noteClientSecret, moved),
 		manual("/backend.GrafanaCfg.PluginAppClientSecret", noteClientSecret, moved),
+		Rule{Name: p + "/config.GrafanaCfg.AppURL", Action: ActionBlocked, Note: noteAppURL, Guide: moved},
+		Rule{Name: p + "/backend.GrafanaCfg.AppURL", Action: ActionBlocked, Note: noteAppURL, Guide: moved},
+		manual("/config.GrafanaCfg.FeatureToggles", noteFeatureToggles, moved),
+		manual("/backend.GrafanaCfg.FeatureToggles", noteFeatureToggles, moved),
+		manual("/config.GrafanaCfg.OpenFeature", noteFeatureToggles, moved),
 		manual("/backend.SetupPluginEnvironment", "Remove the call: `plugin.Run` sets up the plugin's environment. migrate without --check does this.", moved),
 		Rule{Name: p + "/backend/log.Logger.FromContext", To: "WithContext", Action: ActionMove, Guide: moved},
 		Rule{Name: p + "/backend.Logger", To: v3Path + "/logging.DefaultLogger", Action: ActionMove, Guide: moved},

@@ -1,1 +1,1 @@
-{"id":"project-app","type":"app","name":"Project","backend":true,"info":{"description":"Tracks projects.","version":"%VERSION%"}}
+{"id":"project-app","type":"app","name":"Project","backend":true,"info":{"description":"Tracks projects.","version":"%VERSION%"},"iam":{"permissions":[{"action":"teams:read","scope":"teams:*"}]}}

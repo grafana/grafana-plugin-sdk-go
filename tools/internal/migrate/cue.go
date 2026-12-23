@@ -432,6 +432,26 @@ func rewriteCUE(root string, p *project) (int, int, []string, bool, error) {
 	return n, marked, files, written != "", nil
 }
 
+// writeAccess writes plugin.cue's access: the app-sdk manifest's extra permissions, and plugin.json's
+// iam.permissions as legacy IAM grants. It returns the number of TODO(v3) comments it wrote.
+func writeAccess(b *strings.Builder, m appSDKManifest, perms []iamPermission) int {
+	access := slices.DeleteFunc([]string{"accessKinds", "delegatedAccessKinds"}, func(f string) bool { return !slices.Contains(m.extra, f) })
+	if len(access) == 0 && len(perms) == 0 {
+		return 0
+	}
+	b.WriteString("access: {\n")
+	for _, f := range access {
+		fmt.Fprintf(b, "%s: manifest.extraPermissions.%s\n", map[string]string{"accessKinds": "kinds", "delegatedAccessKinds": "delegated"}[f], f)
+	}
+	marked := 0
+	if len(perms) > 0 {
+		writeIAMPermissions(b, perms)
+		marked++
+	}
+	b.WriteString("}\n")
+	return marked
+}
+
 // writeRunnables declares the targets of the runners that the app adds.
 func writeRunnables(b *strings.Builder, runners []*runner) {
 	if len(runners) == 0 {
@@ -695,13 +715,7 @@ func writePluginCUE(root string, p *project) (string, int, error) {
 		writeVersionedKinds(&b, hasEmbed)
 	}
 	b.WriteString("}\n}\n")
-	if access := slices.DeleteFunc([]string{"accessKinds", "delegatedAccessKinds"}, func(f string) bool { return !slices.Contains(m.extra, f) }); len(access) > 0 {
-		b.WriteString("access: {\n")
-		for _, f := range access {
-			fmt.Fprintf(&b, "%s: manifest.extraPermissions.%s\n", map[string]string{"accessKinds": "kinds", "delegatedAccessKinds": "delegated"}[f], f)
-		}
-		b.WriteString("}\n")
-	}
+	marked += writeAccess(&b, m, iamPermissions(raw))
 	if slices.Contains(m.fields, "roles") || slices.Contains(m.fields, "roleBindings") {
 		b.WriteString("roles: {\n")
 		if slices.Contains(m.fields, "roles") {

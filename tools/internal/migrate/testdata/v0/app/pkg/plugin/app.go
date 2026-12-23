@@ -67,3 +67,8 @@ func (a *App) CheckHealth(_ context.Context, _ *backend.CheckHealthRequest) (*ba
 func grafanaToken(ctx context.Context) (string, error) {
 	return backend.GrafanaConfigFromContext(ctx).PluginAppClientSecret()
 }
+
+// listsFolders reports whether the app lists Grafana's folders.
+func listsFolders(ctx context.Context) bool {
+	return backend.GrafanaConfigFromContext(ctx).FeatureToggles().IsEnabled("exampleFolders")
+}

@@ -4,7 +4,7 @@
 
 Follow the guide: https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/README.md
 
-In all: 8 uses with a one-to-one replacement, 108 uses to change by hand, and 6 generated packages to regenerate.
+In all: 8 uses with a one-to-one replacement, 109 uses to change by hand, and 6 generated packages to regenerate.
 
 ## Modules to replace
 
@@ -83,6 +83,7 @@ These modules import grafana-app-sdk or plugin SDK v0, and only the plugin impor
 | The kinds script in package.json | It runs the grafana-app-sdk CLI, which writes app-sdk imports. Run `go tool grafana-plugin-sdk generate --source kinds` instead. Use plugin.cue with a plugin root: move the API declarations into an apis map keyed by group, add id and server, and keep generation settings in config.cue. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | package.json:5 |
 | Plugin API manifest | Legacy declarations can produce 1 API group. Run `grafana-plugin-sdk manifest --plugin-dir "src"` to create src/plugin.api.json, preserving the source files. This does not port Go handlers or CUE declarations. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#api-definitions-and-legacy-manifests)) | src/plugin.json:1 |
 | The `manifest` root in CUE | v3 generates from a `plugin` root, with the plugin ID and the API group. migrate without --check writes plugin.cue, which refers to `manifest` for the kinds and access. Set `operatorState: true` on each kind that needs `status.operatorStates`. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | kinds/plugin.cue:1 |
+| `iam.permissions` in plugin.json | v3 declares what the plugin may call in its manifest's `access`. Without `--check`, migrate copies them to `access.permissions` in `kinds/plugin.cue`, as legacy IAM grants. Replace each with a grant in `access.kinds`, for an API the plugin calls as itself with `grafanaclient`, or in `access.delegated`, for one it calls for its caller. ([guide](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3/docs/migrating/from-app-sdk.md#kinds-and-code-generation)) | src/plugin.json:1 |
 
 ## Generated code
 

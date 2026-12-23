@@ -1,4 +1,4 @@
-Rewrote 22 uses and marked 10 in 8 files.
+Rewrote 22 uses and marked 12 in 8 files.
 -- kinds/config.cue --
 package kinds
 
@@ -271,4 +271,13 @@ func (d *Datasource) CheckHealth(_ context.Context, _ *pluginproto.CheckHealthRe
 // RunStream sends the region once.
 func (d *Datasource) RunStream(_ context.Context, _ *backend.RunStreamRequest, sender *backend.StreamSender) error {
 	return sender.SendFrame(data.NewFrame("region", data.NewField("region", nil, []string{d.settings.Region})))
+}
+
+// TODO(v3): `backend.GrafanaCfg.AppURL` (v0): v3 gives a backend no Grafana URL. Call Grafana's APIs with `grafanaclient`, which needs none: make one client with `grafanaclient.New()` in `Configure`, and pass `NewRequest(ctx, method, path, body)` the path, such as `/apis/iam.grafana.app/v0alpha1/namespaces/{namespace}/teams`, where `{namespace}` becomes the request's namespace. Move each legacy `/api/` call to its `/apis/` equivalent. A plugin that needs the URL for anything else, such as links it builds or a service of its own, waits for a multi-tenant way to get it: report the dependency.
+// TODO(v3): `backend.GrafanaConfigFromContext` (v0): Declare application settings in CUE or Go and receive them in `Configure`. Launch variable names are in `env`. Call Grafana with `grafanaclient`, which needs neither `AppURL` nor `PluginAppClientSecret`, and read feature toggles with `featureflags.New()`.
+
+// exploreLink links to Grafana's Explore page, which needs Grafana's URL.
+func exploreLink(ctx context.Context) (string, error) {
+	u, err := backend.GrafanaConfigFromContext(ctx).AppURL()
+	return u + "/explore", err
 }
