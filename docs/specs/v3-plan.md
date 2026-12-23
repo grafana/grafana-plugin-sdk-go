@@ -74,6 +74,8 @@ Presence enables query and health routes. An empty health details map means unty
   [the v0 guide](../migrating/from-plugin-sdk-v0.md) and `migrate` from what it needs.
 - [ ] Wire the shared `DataSource` settings and health declarations into Grafana.
 - [ ] A `grafana.plugin.v3` service for streams, when a ported datasource needs one.
+- [ ] Discovery in `queryclient`, once Grafana's server exposes it. It does not yet, so the
+  client cannot offer it.
 
 ### Porting v0 plugins
 
