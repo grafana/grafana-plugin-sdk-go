@@ -8,7 +8,7 @@ Start with [the steps every port follows](README.md): plan first, and report wha
 The check changes nothing. It lists every use of plugin SDK v0, and of grafana-app-sdk if the plugin
 also uses it, with where each goes in v3, what v3 does not have, and the modules that have to move
 first. Run it outside the plugin's module graph, at the v3 version you will require. Moving a v0
-plugin needs `v3.0.0-alpha.7` or a later version:
+plugin needs `v3.0.0-alpha.8` or a later version:
 
 ```sh
 go run github.com/grafana/grafana-plugin-sdk-go/tools/v3/cmd/grafana-plugin-sdk@<version> \

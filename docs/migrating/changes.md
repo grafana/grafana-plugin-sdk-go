@@ -4,11 +4,11 @@ For code already on v3 that moves to a newer tag or commit. Porting from grafana
 SDK v0? Skip this page: [the guides](README.md) describe v3 as it is now.
 
 v3 is tagged as alphas, `v3.0.0-alpha.N`. A plugin requires an alpha tag, or a commit of the `v3`
-branch for changes not tagged yet. This page lists the changes since `v3.0.0-alpha.7` that break a
+branch for changes not tagged yet. This page lists the changes since `v3.0.0-alpha.8` that break a
 plugin built on it: what to change in the plugin's code, and the commit that made the change. The
 newest changes are first. When the next alpha is tagged, the list starts again from it. For a plugin
-on `v3.0.0-alpha.6`, the changes up to `v3.0.0-alpha.7` are on
-[this page as tagged](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3.0.0-alpha.7/docs/migrating/changes.md),
+on `v3.0.0-alpha.7`, the changes up to `v3.0.0-alpha.8` are on
+[this page as tagged](https://github.com/grafana/grafana-plugin-sdk-go/blob/v3.0.0-alpha.8/docs/migrating/changes.md),
 which links to the pages for earlier alphas.
 
 ## Moving to a newer version
