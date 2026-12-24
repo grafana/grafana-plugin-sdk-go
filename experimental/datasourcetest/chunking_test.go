@@ -1156,3 +1156,111 @@ func TestAccumulateMergesStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestAccumulateLateNotices(t *testing.T) {
+	ctx := context.Background()
+	n1 := data.Notice{Severity: data.NoticeSeverityInfo, Text: "initial"}
+	n2 := data.Notice{Severity: data.NoticeSeverityWarning, Text: "row limit reached"}
+	n3 := data.Notice{Severity: data.NoticeSeverityWarning, Text: "trailing notice"}
+
+	for name, format := range map[string]backend.DataFrameFormat{
+		"arrow": backend.DataFrameFormat_ARROW,
+		"json":  backend.DataFrameFormat_JSON,
+	} {
+		accumulate := AccumulateArrow
+		if format == backend.DataFrameFormat_JSON {
+			accumulate = AccumulateJSON
+		}
+
+		t.Run(name+"/same frame and zero-row chunk", func(t *testing.T) {
+			var chunks []*pluginv2.QueryChunkedDataResponse
+			w := backend.NewChunkedDataWriter(format, func(chunk *pluginv2.QueryChunkedDataResponse) error {
+				chunks = append(chunks, chunk)
+				return nil
+			})
+
+			require.NoError(t, w.WriteFrame(ctx, "A", "1",
+				data.NewFrame("first", data.NewField("v", nil, []int64{1})).SetMeta(&data.FrameMeta{
+					ExecutedQueryString: "SELECT 1",
+					Notices:             []data.Notice{n1},
+				}),
+			))
+			require.NoError(t, w.WriteFrame(ctx, "A", "1",
+				data.NewFrame("ignored", data.NewField("v", nil, []int64{2})).SetMeta(&data.FrameMeta{
+					ExecutedQueryString: "IGNORED",
+				}),
+			))
+			require.NoError(t, w.WriteFrame(ctx, "A", "1",
+				data.NewFrame("ignored2", data.NewField("v", nil, []int64{3})).SetMeta(&data.FrameMeta{
+					ExecutedQueryString: "IGNORED2",
+					Notices:             []data.Notice{n2},
+				}),
+			))
+			require.NoError(t, w.WriteFrame(ctx, "A", "1",
+				data.NewFrame("ignored3", data.NewField("v", nil, []int64{})).SetMeta(&data.FrameMeta{
+					Notices: []data.Notice{n3},
+				}),
+			))
+
+			got, err := accumulate(chunkSeq(chunks))
+			require.NoError(t, err)
+
+			want := data.NewFrame("first", data.NewField("v", nil, []int64{1, 2, 3})).
+				SetRefID("A").
+				SetMeta(&data.FrameMeta{
+					ExecutedQueryString: "SELECT 1",
+					Notices:             []data.Notice{n1, n2, n3},
+				})
+			if diff := cmp.Diff(data.Frames{want}, got.Responses["A"].Frames, data.FrameTestCompareOptions()...); diff != "" {
+				t.Errorf("frames mismatch (-want +got):\n%s", diff)
+			}
+		})
+
+		t.Run(name+"/continuation frame notices", func(t *testing.T) {
+			var chunks []*pluginv2.QueryChunkedDataResponse
+			w := backend.NewChunkedDataWriter(format, func(chunk *pluginv2.QueryChunkedDataResponse) error {
+				chunks = append(chunks, chunk)
+				return nil
+			})
+
+			require.NoError(t, w.WriteFrame(ctx, "A", "1",
+				data.NewFrame("series", data.NewField("a", nil, []int64{1})).SetMeta(&data.FrameMeta{
+					ExecutedQueryString: "SELECT 1",
+					Notices:             []data.Notice{n1},
+				}),
+			))
+			require.NoError(t, w.WriteFrame(ctx, "A", "2",
+				data.NewFrame("ignored",
+					data.NewField("a", nil, []int64{2}),
+					data.NewField("b", nil, []int64{20}),
+				).SetMeta(&data.FrameMeta{
+					ExecutedQueryString: "IGNORED",
+					Continues:           &data.FrameContinuation{FrameID: "1", Fields: []int{0, -1}},
+					Notices:             []data.Notice{n2},
+				}),
+			))
+			require.NoError(t, w.WriteFrame(ctx, "A", "2",
+				data.NewFrame("ignored",
+					data.NewField("a", nil, []int64{3}),
+					data.NewField("b", nil, []int64{30}),
+				).SetMeta(&data.FrameMeta{
+					Notices: []data.Notice{n3},
+				}),
+			))
+
+			got, err := accumulate(chunkSeq(chunks))
+			require.NoError(t, err)
+
+			want := data.NewFrame("series",
+				data.NewField("a", nil, []int64{1, 2, 3}),
+				data.NewField("b", nil, []int64{0, 20, 30}),
+			).SetRefID("A").SetMeta(&data.FrameMeta{
+				ExecutedQueryString: "SELECT 1",
+				Notices:             []data.Notice{n1, n2, n3},
+			})
+			if diff := cmp.Diff(data.Frames{want}, got.Responses["A"].Frames, data.FrameTestCompareOptions()...); diff != "" {
+				t.Errorf("frames mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
