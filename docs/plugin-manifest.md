@@ -127,6 +127,12 @@ object keyed by schema name. The generator and `manifestio.Write` leave it out w
 default: a kind that declares no spec, or `spec: {...}`, and with `definitions.manifestSchemas: false`.
 The Go type of such a spec is `map[string]any`.
 
+Grafana's API server registers some types in every group, so a kind cannot be named `Status`,
+`WatchEvent`, `ListOptions` or after another of them, nor after another kind's list type
+(`WidgetList` beside `Widget`). The `app` resource belongs to the group named by the plugin ID.
+`GroupDefinition.CheckRegistration` reports these: `openapi.Build` fails on them, and `plugin.Run`
+logs a warning for each group and starts.
+
 
 ## Kind discovery
 

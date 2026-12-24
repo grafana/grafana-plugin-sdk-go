@@ -118,9 +118,11 @@ Presence enables query and health routes. An empty health details map means unty
 ### Reserved names in OpenAPI exports
 
 - [x] Have `openapi.Build` reject kind and resource names that Grafana cannot register.
-  It checks each kind against the types Grafana's API server registers in every group,
-  such as `Status` and `WatchEvent`, and each kind's list name against the other kinds.
-  `app` is reserved for the plugin's Settings, in the plugin-ID group.
+  `GroupDefinition.CheckRegistration` checks each kind against the types Grafana's API server
+  registers in every group, such as `Status` and `WatchEvent`, and each kind's list name against
+  the other kinds. `app` is reserved for the plugin's Settings, in the plugin-ID group.
+  `openapi.Build` fails on them and `plugin.Run` warns.
+- [ ] `generate` fails on them too, once `tools` requires the commit that adds `CheckRegistration`.
 
 ### Before GA
 
