@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -286,4 +287,46 @@ func TestBuildWithoutSchemasInJSON(t *testing.T) {
 	}
 	require.NotContains(t, doc.Paths.Paths, root+"widgets/{name}/status")
 	require.Contains(t, doc.Paths.Paths, root+"gadgets/{name}/status")
+}
+
+func TestBuildRejectsReservedKindNames(t *testing.T) {
+	rename := func(m *sdkmanifest.GroupDefinition, from, to string) {
+		k := m.Kinds[from]
+		v := k.Versions["v1"]
+		schemas := v.Schema.AsOpenAPI3SchemasMap()
+		schemas[to] = schemas[from]
+		delete(schemas, from)
+		k.Resource = strings.ToLower(to) + "s"
+		delete(m.Kinds, from)
+		m.Kinds[to] = k
+	}
+	for _, tc := range []struct{ kind, want string }{
+		{"Status", "registers a type named Status in every group"},
+		{"WatchEvent", "registers a type named WatchEvent in every group"},
+		{"ListOptions", "registers a type named ListOptions in every group"},
+		{"APIGroup", "registers a type named APIGroup in every group"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			m := smallServedManifest(t)
+			rename(&m, "Widget", tc.kind)
+			_, err := Build(&m, "", BuildOptions{})
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
+
+	t.Run("list of another kind", func(t *testing.T) {
+		m := smallServedManifest(t)
+		other := smallServedManifest(t)
+		rename(&other, "Widget", "WidgetList")
+		m.Kinds["WidgetList"] = other.Kinds["WidgetList"]
+		_, err := Build(&m, "", BuildOptions{})
+		require.ErrorContains(t, err, "kind Widget: its list type WidgetList is also a kind")
+	})
+
+	t.Run("other names", func(t *testing.T) {
+		m := smallServedManifest(t)
+		rename(&m, "Widget", "StatusReport")
+		_, err := Build(&m, "", BuildOptions{})
+		require.NoError(t, err)
+	})
 }

@@ -249,6 +249,45 @@ func checkOperationIDs(v *sdkmanifest.VersionDefinition, report func(routes.Prob
 	return nil
 }
 
+// reservedKinds are the kind names that Grafana's API server registers in every group version
+// of a plugin's API, or looks up by name alone: Kubernetes' watch event, options and unversioned
+// types, and Grafana's options for custom routes. A kind cannot take one of these names. The
+// two that end in List are the list types of two others.
+var reservedKinds = map[string]bool{
+	"WatchEvent": true, "ListOptions": true, "GetOptions": true, "DeleteOptions": true,
+	"CreateOptions": true, "UpdateOptions": true, "PatchOptions": true,
+	"Status": true, "APIVersions": true, "APIGroupList": true, "APIGroup": true, "APIResourceList": true,
+	"PartialObjectMetadata": true, "PartialObjectMetadataList": true,
+	"ResourceCallOptions": true,
+}
+
+// settingsGroup reports whether group can hold the plugin's Settings: the group named by the
+// plugin ID, not an external group or the plugin's .datasource.grafana.app group.
+func settingsGroup(group string) bool {
+	return !manifestutil.ExternalGroup(group) && !strings.HasSuffix(group, ".datasource.grafana.app")
+}
+
+// validateKindNames checks the names of the kinds that the versions declare against
+// reservedKinds, and against the list type each kind registers as <Kind>List. Grafana registers
+// every kind of a group in one internal version too, so the names are checked across versions.
+func validateKindNames(manifest *sdkmanifest.GroupDefinition) error {
+	names := map[string]bool{}
+	for _, v := range manifest.Versions {
+		for _, name := range manifest.KindNamesForVersion(v.Name) {
+			names[name] = true
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if reservedKinds[name] {
+			return fmt.Errorf("kind %s: Grafana's API server registers a type named %s in every group", name, name)
+		}
+		if list := name + "List"; names[list] {
+			return fmt.Errorf("kind %s: its list type %s is also a kind", name, list)
+		}
+	}
+	return nil
+}
+
 func validateServedManifest(manifest *sdkmanifest.GroupDefinition) error {
 	if manifest == nil {
 		return fmt.Errorf("manifest is required")
@@ -273,6 +312,9 @@ func validateServedManifest(manifest *sdkmanifest.GroupDefinition) error {
 			if kind.Resource == "app" && (!isAppSettings(kindName, kind) || kind.ClusterScoped != nil) {
 				return fmt.Errorf("resource app must declare namespaced kind Settings")
 			}
+			if kind.Resource == "app" && !settingsGroup(manifest.Group) {
+				return fmt.Errorf("resource app is the plugin's Settings, in the group named by the plugin ID, not in group %s", manifest.Group)
+			}
 			if isDataSource(kindName, kind) && kind.ClusterScoped != nil {
 				return fmt.Errorf("DataSource settings must be namespaced")
 			}
@@ -281,7 +323,7 @@ func validateServedManifest(manifest *sdkmanifest.GroupDefinition) error {
 			}
 		}
 	}
-	return nil
+	return validateKindNames(manifest)
 }
 
 func addKind(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkmanifest.KindDefinition, contracts map[string]routeContract) error {
