@@ -281,7 +281,7 @@ func validateServedManifest(manifest *sdkmanifest.GroupDefinition) error {
 			}
 		}
 	}
-	return nil
+	return manifest.CheckRegistration()
 }
 
 func addKind(doc *spec3.OpenAPI, root string, gvk schema.GroupVersionKind, kind sdkmanifest.KindDefinition, contracts map[string]routeContract) error {

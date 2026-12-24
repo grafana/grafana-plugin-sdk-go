@@ -221,7 +221,15 @@ The SDK does not add RTK or Node dependencies to Go plugin binaries.
 `openapi.Build(manifest, version, openapi.BuildOptions{...})` returns a
 `*spec3.OpenAPI`. An empty version selects the preferred served version.
 `openapi.ServedVersions` lists the available versions. The builder does not
-modify its input. Keep this import in build tooling; `openapi` is deliberately
+modify its input.
+
+`Build` refuses a group that Grafana's API server could not register, as
+`manifest.GroupDefinition.CheckRegistration` reports it. A kind cannot be named
+after a type that Grafana registers in every group, such as `Status`,
+`WatchEvent` or `ListOptions`, and no kind can be named `<Kind>List` after
+another kind's list type. The `app` resource is the plugin's Settings, in the
+group named by the plugin ID: an external group or a `.datasource.grafana.app`
+group cannot declare it. Keep this import in build tooling; `openapi` is deliberately
 outside the plugin runtime dependency graph.
 
 ## Grafana parity and follow-up

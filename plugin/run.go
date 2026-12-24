@@ -127,6 +127,7 @@ func (config RunOpts) Run(options ...LaunchOption) (err error) {
 	if err := config.Manifest.Validate(); err != nil {
 		return fmt.Errorf("plugin manifest: %w", err)
 	}
+	warnRegistration(config.Manifest.APIs)
 
 	launch := launchOptions{}
 	for _, option := range options {
@@ -334,6 +335,16 @@ func manifestGroups(manifests []sdkmanifest.GroupDefinition) []string {
 		}
 	}
 	return groups
+}
+
+// warnRegistration logs a warning for each API group that Grafana's API server cannot register.
+// It does not stop the plugin from starting.
+func warnRegistration(apis []sdkmanifest.GroupDefinition) {
+	for i := range apis {
+		if err := apis[i].CheckRegistration(); err != nil {
+			logging.DefaultLogger.Warn("Grafana cannot register this API group", "group", apis[i].Group, "error", err)
+		}
+	}
 }
 
 // validateManifestImplementations checks the entire configuration, regardless of

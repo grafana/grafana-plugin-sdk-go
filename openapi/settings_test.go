@@ -261,3 +261,15 @@ func TestSettingsGeneratedSchemaPrecedence(t *testing.T) {
 	require.Contains(t, doc.Components.Schemas["SettingsSpec"].Properties, "url")
 	require.Equal(t, spec.StringProperty(), doc.Components.Schemas["Custom"])
 }
+
+func TestAppSettingsReservedForThePlugin(t *testing.T) {
+	m := settingsManifest(t)
+	_, err := Build(&m, "", BuildOptions{PluginID: "example-app"})
+	require.NoError(t, err, "the plugin's own Settings API")
+	for _, group := range []string{"example.ext.grafana.app", "example.ext.grafana.com", "example-app.datasource.grafana.app"} {
+		m := settingsManifest(t)
+		m.Group = group
+		_, err := Build(&m, "", BuildOptions{})
+		require.ErrorContains(t, err, "resource app is the plugin's Settings", group)
+	}
+}
