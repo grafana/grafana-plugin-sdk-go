@@ -95,7 +95,7 @@ func macroTimeTo(query *Query, args []string) (string, error) {
 //	$__timeGroup(time, month) => "datepart(year, time), datepart(month, time)'"
 func macroTimeGroup(_ *Query, args []string) (string, error) {
 	if len(args) != 2 {
-		return "", fmt.Errorf("%w: expected 1 argument, received %d", ErrorBadArgumentCount, len(args))
+		return "", fmt.Errorf("%w: expected 2 arguments, received %d", ErrorBadArgumentCount, len(args))
 	}
 
 	res := ""
@@ -114,6 +114,8 @@ func macroTimeGroup(_ *Query, args []string) (string, error) {
 		fallthrough
 	case "year":
 		res += fmt.Sprintf("datepart(year, %s)", args[0])
+	default:
+		return "", fmt.Errorf("unsupported period %q: expected minute, hour, day, month or year", args[1])
 	}
 
 	return res, nil
