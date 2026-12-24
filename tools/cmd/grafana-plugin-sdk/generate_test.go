@@ -374,3 +374,33 @@ func TestGenerateRetriesGoRestful(t *testing.T) {
 	require.ErrorContains(t, err, "with the Go code regenerated")
 	require.ErrorContains(t, err, "still broken")
 }
+
+// TestGenerateChecksRegistration checks that generate refuses, before it generates any code,
+// the kind names and app resources that Grafana's API server cannot register.
+func TestGenerateChecksRegistration(t *testing.T) {
+	for _, tc := range []struct{ name, kinds, groups, want string }{
+		{"reserved kind", `Status: versions: v1: widget`, "",
+			"API group sample-app: kind Status: Grafana's API server registers a type named Status in every group"},
+		{"list of another kind", `Widget: versions: v1: widget, WidgetList: versions: v1: widget`, "",
+			"API group sample-app: kind Widget: its list type WidgetList is also a kind"},
+		{"app outside the plugin group", "", `"sampleapp.ext.grafana.app": {versions: v1: {}, kinds: Settings: {resource: "app", versions: v1: settings}}`,
+			"API group sampleapp.ext.grafana.app: kind Settings: resource app is the plugin's Settings"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := cuekind.FromCueValue(cuecontext.New().CompileString(`
+ widget: {schema: spec: {title: string}}
+ settings: {health: {}, schema: spec: {title: string}}
+ plugin: {id: "sample-app", server: true, apis: {
+  "sample-app": {versions: v1: {}, kinds: {Settings: {resource: "app", versions: v1: settings}, ` + tc.kinds + `}}
+  ` + tc.groups + `
+ }}
+ `))
+			require.NoError(t, err)
+			parser, err := cuekind.NewParser(c)
+			require.NoError(t, err)
+			files, err := generateKindsCue(parser, testConfig(true))
+			require.ErrorContains(t, err, tc.want)
+			require.Empty(t, files)
+		})
+	}
+}
