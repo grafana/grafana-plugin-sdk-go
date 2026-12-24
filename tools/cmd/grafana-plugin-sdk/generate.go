@@ -14,6 +14,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/restfulgen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/manifest/manifestio"
@@ -163,10 +164,29 @@ func generationInputs(parser *cuekind.Parser, cfg *config.Config) ([]*codegen.Gr
 	return parser.ParsePlugin(cfg.Definitions.ManifestSchemas)
 }
 
+// checkRegistration reports the API groups that Grafana's API server cannot register, with
+// sdkmanifest.GroupDefinition.CheckRegistration, before generate writes any code for them.
+func checkRegistration(apis []*codegen.GroupDefinition) error {
+	var errs []error
+	for _, api := range apis {
+		group, err := jennies.BuildGroupDefinition(api, false)
+		if err != nil {
+			return err
+		}
+		if err := group.CheckRegistration(); err != nil {
+			errs = append(errs, fmt.Errorf("API group %s: %w", api.FullGroup, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 //nolint:funlen,goconst
 func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files, error) {
 	apis, raw, err := generationInputs(parser, cfg)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkRegistration(apis); err != nil {
 		return nil, err
 	}
 	if cfg.Codegen.GoEnabled && len(apis) > 1 {
