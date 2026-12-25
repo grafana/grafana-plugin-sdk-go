@@ -56,12 +56,26 @@ func TestPluginAccessGroupInference(t *testing.T) {
 	require.Equal(t, "plugins.app:access", m.Access.Permissions[0].Action)
 }
 
+func TestPluginAccessCoversWholeGroup(t *testing.T) {
+	p := pluginParser(t, strings.NewReplacer(`resource: "folders"`, `resource: ""`, `resource: "dashboards"`, `resource: ""`).Replace(accessPlugin))
+	raw, err := p.PluginManifestJSON("plugin", true)
+	require.NoError(t, err)
+	m, err := manifestio.Read(bytes.NewReader(raw))
+	require.NoError(t, err)
+	require.Equal(t, "folder.grafana.app", m.Access.Kinds[0].Group)
+	require.Empty(t, m.Access.Kinds[0].Resource)
+	require.Equal(t, "dashboard.grafana.app", m.Access.Delegated[0].Group)
+	require.Empty(t, m.Access.Delegated[0].Resource)
+}
+
 func TestPluginAccessGenerationErrors(t *testing.T) {
 	for _, tc := range []struct{ name, from, to, want string }{
 		{"ambiguous", `Other`, `Widget`, "found 2 matching groups"},
 		{"unknown kind", `kind: "Other", verbs`, `kind: "Unknown", verbs`, "is not declared in plugin.apis"},
 		{"external group required", `group: "folder.grafana.app", `, ``, "requires group"},
 		{"delegated group required", `group: "dashboard.grafana.app", `, ``, "requires group"},
+		{"external resource required", `resource: "folders", `, ``, "kinds[0] requires resource"},
+		{"delegated resource required", `resource: "dashboards", `, ``, "delegated[0] requires resource"},
 		{"version rejected", `kind: "Widget", permissionSet`, `kind: "Widget", version: "v1", permissionSet`, "version"},
 		{"both grants", `permissionSet: "viewer"`, `permissionSet: "viewer", verbs: ["get"]`, "either permissionSet or verbs"},
 		{"unknown group", `kind: "Other", verbs`, `group: "missing.ext.grafana.app", kind: "Other", verbs`, `group "missing.ext.grafana.app" is not declared in plugin.apis`},

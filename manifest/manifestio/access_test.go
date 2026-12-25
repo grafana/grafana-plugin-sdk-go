@@ -17,6 +17,7 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 		Bindings: &manifest.RoleBindings{Viewer: []string{"reader"}},
 	}, Access: manifest.PluginAccess{
 		Kinds:       []manifest.KindPermission{{Group: "folder.grafana.app", Resource: "folders", Actions: []manifest.KindPermissionAction{"get"}}},
+		Delegated:   []manifest.KindPermission{{Group: "dashboard.grafana.app", Actions: []manifest.KindPermissionAction{"get"}}},
 		Permissions: []manifest.Permission{{Action: "read", Scope: "all"}},
 	}, APIs: []manifest.GroupDefinition{{Group: "sample-app", Kinds: map[string]manifest.KindDefinition{"Widget": {Versions: map[string]manifest.VersionedKindDefinition{"v1": {}}, Resource: "widgets"}, "Settings": {Versions: map[string]manifest.VersionedKindDefinition{"v1": settingsKind()}, Resource: "app"}}, Versions: []manifest.VersionDefinition{{Name: "v1"}}}}}
 	var out bytes.Buffer
@@ -38,6 +39,29 @@ func TestPluginAccessRoundTrip(t *testing.T) {
 			_, err := Read(strings.NewReader(raw))
 			require.ErrorContains(t, err, tc.want)
 		})
+	}
+}
+
+func TestAccessResourceIsExplicit(t *testing.T) {
+	for _, list := range []string{"kinds", "delegated"} {
+		for _, tc := range []struct {
+			name, resource string
+			wantErr        bool
+		}{
+			{"empty", `"resource":"",`, false},
+			{"missing", ``, true},
+			{"null", `"resource":null,`, true},
+		} {
+			t.Run(list+" "+tc.name, func(t *testing.T) {
+				raw := `{"apiVersion":"apps.grafana.app/v1alpha1","kind":"PluginManifest","spec":{"id":"sample-app","server":false,"apis":[{"group":"sample-app","versions":[{"name":"v1"}],"kinds":{` + settingsKindJSON + `}}],"access":{"` + list + `":[{"group":"folder.grafana.app",` + tc.resource + `"actions":["get"]}]}}}`
+				_, err := Read(strings.NewReader(raw))
+				if !tc.wantErr {
+					require.NoError(t, err)
+					return
+				}
+				require.ErrorContains(t, err, "spec.access."+list+"[0] requires resource")
+			})
+		}
 	}
 }
 
