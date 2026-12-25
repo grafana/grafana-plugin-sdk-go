@@ -224,6 +224,28 @@ func TestAPIAccessCheck(t *testing.T) {
 			wantErr: "the access policy does not delegate dashboard.grafana.app/dashboards:get",
 		},
 		{
+			name: "delegates every resource of a group",
+			permissions: &sdkmanifest.PluginAccess{
+				Delegated: []sdkmanifest.KindPermission{{Group: "dashboard.grafana.app", Actions: []sdkmanifest.KindPermissionAction{"get", "update"}}},
+			},
+			delegated: []string{"dashboard.grafana.app:get", "dashboard.grafana.app:update"},
+		},
+		{
+			name: "grants every resource of a group",
+			permissions: &sdkmanifest.PluginAccess{
+				Kinds: []sdkmanifest.KindPermission{{Group: "folder.grafana.app", Actions: []sdkmanifest.KindPermissionAction{"get"}}},
+			},
+			granted: []string{"folder.grafana.app:get"},
+		},
+		{
+			name: "one resource does not cover every resource of a group",
+			permissions: &sdkmanifest.PluginAccess{
+				Delegated: []sdkmanifest.KindPermission{{Group: "dashboard.grafana.app", Actions: []sdkmanifest.KindPermissionAction{"get"}}},
+			},
+			delegated: []string{"dashboard.grafana.app/dashboards:get"},
+			wantErr:   "the access policy does not delegate dashboard.grafana.app:get",
+		},
+		{
 			name: "grant and delegation missing",
 			permissions: &sdkmanifest.PluginAccess{
 				Kinds:     []sdkmanifest.KindPermission{folders("get")},

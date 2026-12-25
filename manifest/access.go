@@ -9,6 +9,7 @@ import (
 
 // PluginAccess declares permissions required by the plugin.
 // Access applies across all API versions. Group names in grants are explicit.
+// A grant with an empty Resource covers every resource of its group.
 type PluginAccess struct {
 	// Kinds are granted to the plugin's own identity and delegated on caller tokens.
 	Kinds []KindPermission
@@ -46,8 +47,11 @@ func (a PluginAccess) Validate() error {
 	var errs error
 	for _, list := range [][]KindPermission{a.Kinds, a.Delegated} {
 		for _, grant := range list {
-			if strings.TrimSpace(grant.Group) == "" || strings.TrimSpace(grant.Resource) == "" {
-				errs = errors.Join(errs, errors.New("access kind requires group and resource"))
+			if strings.TrimSpace(grant.Group) == "" {
+				errs = errors.Join(errs, errors.New("access kind requires group"))
+			}
+			if grant.Resource != "" && strings.TrimSpace(grant.Resource) == "" {
+				errs = errors.Join(errs, errors.New("access kind resource must be empty or a resource name"))
 			}
 			for _, action := range grant.Actions {
 				if strings.TrimSpace(string(action)) == "" {
@@ -66,10 +70,22 @@ func (a PluginAccess) Validate() error {
 
 type KindPermissionAction string
 
+// KindPermission requests actions on a resource of an API group.
 type KindPermission struct {
-	Group    string
+	Group string
+	// Resource is the plural resource name, or resource/subresource. Empty covers
+	// every resource of Group.
 	Resource string
 	Actions  []KindPermissionAction
+}
+
+// TokenPermission returns the grant of action as an access token carries it:
+// group/resource:action, or group:action for every resource of the group.
+func (p KindPermission) TokenPermission(action KindPermissionAction) string {
+	if p.Resource == "" {
+		return p.Group + ":" + string(action)
+	}
+	return p.Group + "/" + p.Resource + ":" + string(action)
 }
 
 // Permission is a legacy IAM action/scope grant. This temporary representation

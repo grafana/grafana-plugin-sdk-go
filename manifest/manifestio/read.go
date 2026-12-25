@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 
 	"k8s.io/kube-openapi/pkg/spec3"
 
@@ -77,6 +78,33 @@ func Read(r io.Reader, options ...Option) (sdkmanifest.PluginManifest, error) {
 	return manifest, nil
 }
 
+// requireAccessResources rejects a kind grant that leaves out resource. An empty
+// resource covers the whole group, so it has to be written, not forgotten.
+func requireAccessResources(spec jsontext.Value) error {
+	type grant struct {
+		Resource *string `json:"resource"`
+	}
+	var declared struct {
+		Access struct {
+			Kinds     []grant `json:"kinds"`
+			Delegated []grant `json:"delegated"`
+		} `json:"access"`
+	}
+	if err := json.Unmarshal(spec, &declared); err != nil {
+		return fmt.Errorf("read PluginManifest spec.access: %w", err)
+	}
+	missing := func(g grant) bool { return g.Resource == nil }
+	for _, list := range []struct {
+		name   string
+		grants []grant
+	}{{"kinds", declared.Access.Kinds}, {"delegated", declared.Access.Delegated}} {
+		if i := slices.IndexFunc(list.grants, missing); i >= 0 {
+			return fmt.Errorf(`PluginManifest spec.access.%s[%d] requires resource; use "" for every resource of the group`, list.name, i)
+		}
+	}
+	return nil
+}
+
 func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkmanifest.PluginManifest, error) {
 	// A pointer distinguishes an explicit false from a missing or null server.
 	var spec struct {
@@ -109,6 +137,9 @@ func readManifestV1Alpha1(raw jsontext.Value, options manifestLoadOptions) (sdkm
 			task.Description = *runnable.Description
 		}
 		manifest.Runnables = append(manifest.Runnables, task)
+	}
+	if err := requireAccessResources(raw); err != nil {
+		return sdkmanifest.PluginManifest{}, err
 	}
 	manifest.Access = spec.Access.ToPluginAccess()
 	manifest.Roles = spec.Roles.ToPluginRoles()
