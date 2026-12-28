@@ -20,7 +20,7 @@ require (
 	github.com/grafana/authlib v0.0.0-20261223105153-485b6cc7d6c8
 	github.com/grafana/authlib/types v0.0.0-20261223105153-485b6cc7d6c8
 	github.com/grafana/otel-profiling-go v0.7.0
-	github.com/grafana/pyroscope-go/godeltaprof v0.1.12
+	github.com/grafana/pyroscope-go/godeltaprof v0.1.13
 	github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus v1.1.1
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4
 	github.com/hashicorp/go-hclog v1.6.3
