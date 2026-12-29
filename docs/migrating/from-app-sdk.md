@@ -711,7 +711,8 @@ client.
   `resourceclient.APIClient` or a fake `resource.Client`. Call handlers with `plugin/plugintest`:
   `Admit`, `Convert`, and `CallRoute` with a request from `NewRouteRequest`.
 - **Grafana support.** Grafana loads a v3 app with its existing client, since the service names match.
-  It does not call v3 `CheckHealth` yet, so health checks report "not implemented".
+  Versions that do not call v3 `CheckHealth` report "not implemented" for health checks. Later
+  versions call it for plugins published with a `plugin.api.json`.
 
 ## API definitions and legacy manifests
 
