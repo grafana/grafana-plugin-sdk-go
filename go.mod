@@ -12,7 +12,7 @@ require (
 	github.com/go-openapi/jsonreference v1.0.4
 	github.com/go-openapi/loads v0.27.0
 	github.com/go-openapi/spec v1.0.4
-	github.com/go-openapi/strfmt v0.28.2
+	github.com/go-openapi/strfmt v0.29.0
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/validate v1.1.0
 	github.com/gobwas/glob v0.2.3
