@@ -387,7 +387,8 @@ func servesKindPath(path string, kind sdkmanifest.KindDefinition, hasStatus bool
 	case strings.HasSuffix(path, "/trash"):
 		return kind.Capabilities.HasTrashEndpoint()
 	case strings.HasSuffix(path, "/list-keys"):
-		return kind.Capabilities.HasListKeysEndpoint()
+		// Grafana serves list-keys only at cluster scope, across namespaces.
+		return kind.Capabilities.HasListKeysEndpoint() && !strings.HasPrefix(path, "/namespaces/")
 	default:
 		return true
 	}

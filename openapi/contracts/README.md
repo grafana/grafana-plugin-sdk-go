@@ -2,7 +2,8 @@
 
 `contracts.json` is generated from Grafana's offline `write-openapi` command.
 It holds the complete standard resource operations and common schema definitions,
-plus search, hybrid, trash and list-keys contracts. The renderer substitutes only
+plus search, hybrid, trash and list-keys contracts. The renderer skips the
+namespaced list-keys path, which Grafana no longer serves. The renderer substitutes only
 this generated input; plugin schemas and custom routes are never interpolated.
 
 The source exporter is
