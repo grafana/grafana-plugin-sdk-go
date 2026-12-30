@@ -178,14 +178,14 @@ func inPluginGroup(kinds ...[]sdkmanifest.KindPermission) bool {
 	return false
 }
 
-// uncoveredPermissions returns, as group/resource:action, the actions of kinds
+// uncoveredPermissions returns, as access tokens carry them, the actions of kinds
 // that granted does not allow.
 func uncoveredPermissions(granted []string, kinds ...[]sdkmanifest.KindPermission) []string {
 	var missing []string
 	for _, list := range kinds {
 		for _, kind := range list {
 			for _, action := range kind.Actions {
-				p := fmt.Sprintf("%s/%s:%s", kind.Group, kind.Resource, action)
+				p := kind.TokenPermission(action)
 				if !tokenGrants(granted, kind.Group, kind.Resource, string(action)) && !slices.Contains(missing, p) {
 					missing = append(missing, p)
 				}
@@ -196,7 +196,8 @@ func uncoveredPermissions(granted []string, kinds ...[]sdkmanifest.KindPermissio
 }
 
 // tokenGrants reports whether permissions, as an access token carries them,
-// allow verb on group/resource, matching them as Grafana's API server does.
+// allow verb on group/resource, matching them as Grafana's API server does. Only a
+// permission without a resource allows an empty resource, every resource of group.
 // An access-policy subject makes authz check the policy's own permissions.
 func tokenGrants(permissions []string, group, resource, verb string) bool {
 	info := authn.NewAccessTokenAuthInfo(authn.Claims[authn.AccessTokenClaims]{Subject: "access-policy:readiness", Rest: authn.AccessTokenClaims{Permissions: permissions}})

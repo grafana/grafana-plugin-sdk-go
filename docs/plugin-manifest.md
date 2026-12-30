@@ -778,7 +778,9 @@ An ambiguous or missing match fails generation; specify the group explicitly to 
 An explicit group must be declared in `plugin.apis`, and the referenced kind must belong to that
 group. Generation reports the role, group, and kind when a reference is invalid.
 Generated JSON always includes groups. External `access.kinds` and `access.delegated` require
-an explicit group. Access has no version field. Use either `permissionSet` or `verbs` for a kind grant.
+an explicit group and resource. As in an AppManifest, `resource: ""` covers every resource of the
+group: `{group: "folder.grafana.app", resource: "", actions: ["get"]}`. Leaving `resource` out is an
+error. Access has no version field. Use either `permissionSet` or `verbs` for a kind grant.
 
 When `roles.declare` is omitted, generation supplies plugin-wide reader, editor and admin roles for
 all declared kinds. When `bindings` is omitted, viewer receives reader, editor receives

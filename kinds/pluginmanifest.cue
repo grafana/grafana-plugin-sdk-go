@@ -57,6 +57,7 @@ pluginManifest: {
 			permissions?: [...#Permission]
 		}
 		#Permission: {action: string, scope: string}
+		// An empty resource covers every resource of the group.
 		#KindPermission: {group: string, resource: string, actions?: [...string]}
 		#Role: {
 			title:       string

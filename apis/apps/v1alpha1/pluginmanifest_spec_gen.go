@@ -741,6 +741,7 @@ func (PluginManifestAccess) OpenAPIModelName() string {
 	return "com.github.grafana.grafana-plugin-sdk-go.v3.apis.apps.v1alpha1.PluginManifestAccess"
 }
 
+// An empty resource covers every resource of the group.
 type PluginManifestKindPermission struct {
 	Group    string   `json:"group"`
 	Resource string   `json:"resource"`
