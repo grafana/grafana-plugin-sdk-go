@@ -477,54 +477,6 @@
         }
       ]
     },
-    "/apis/dashboard.grafana.app/v1/namespaces/{namespace}/dashboards/list-keys": {
-      "post": {
-        "tags": [
-          "Keys"
-        ],
-        "description": "List Dashboard keys in a namespace: namespace, name, folder and resourceVersion only, with no object bodies. Requires permission to list the kind in that namespace.",
-        "operationId": "listNamespacedDashboardKeysV1",
-        "parameters": [
-          {
-            "name": "namespace",
-            "in": "path",
-            "description": "workspace",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "example": "default"
-          }
-        ],
-        "requestBody": {
-          "description": "A ListKeyRequest carrying limit, continue and resourceVersion, optionally with apiVersion and kind. Any other field is rejected.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/com.github.grafana.grafana.pkg.apis.storage.v0alpha1.ListKeyRequest"
-              },
-              "example": {
-                "apiVersion": "storage.grafana.app/v0alpha1",
-                "kind": "ListKeyRequest",
-                "limit": 100
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A ListKeyResponse page of keys, each carrying namespace, name, resourceVersion and folder.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/com.github.grafana.grafana.pkg.apis.storage.v0alpha1.ListKeyResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/apis/dashboard.grafana.app/v1/namespaces/{namespace}/dashboards/search": {
       "post": {
         "tags": [

@@ -153,10 +153,11 @@ func TestBuildEndpointOptOuts(t *testing.T) {
 			manifest.Kinds["Dashboard"] = kind
 			doc := buildFocusedDocument(t, manifest)
 			root := "/apis/dashboard.grafana.app/v1/"
-			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid", "keys": "list-keys"} {
+			for name, path := range map[string]string{"search": "search", "trash": "trash", "hybrid": "search/hybrid"} {
 				_, exists := doc.Paths.Paths[root+"namespaces/{namespace}/dashboards/"+path]
 				require.Equal(t, name != endpoint, exists, path)
 			}
+			require.NotContains(t, doc.Paths.Paths, root+"namespaces/{namespace}/dashboards/list-keys", "list-keys is cluster scoped only")
 			_, exists := doc.Paths.Paths[root+"dashboards/list-keys"]
 			require.Equal(t, endpoint != "keys", exists, "cluster list-keys")
 			require.Contains(t, doc.Paths.Paths, root+"namespaces/{namespace}/dashboards/{name}")

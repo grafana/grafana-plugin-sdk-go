@@ -33,6 +33,8 @@ The document includes:
 - Eligible search, trash, hybrid search and list-keys routes. Like Grafana's
   offline exporter, this includes the routes a deployment could enable, subject
   to each kind's opt-outs. A deployed server may disable them with feature flags.
+  List-keys is served only at cluster scope, `POST .../{resource}/list-keys`, for
+  every kind; the namespaced path is not published.
 
 This describes one plugin API group/version. It does not include unrelated
 Grafana API groups or legacy HTTP endpoints. A kind declared with resource `app`
