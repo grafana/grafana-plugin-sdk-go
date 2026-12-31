@@ -9,9 +9,9 @@ require (
 	github.com/elazarl/goproxy v1.9.5
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-jose/go-jose/v4 v4.1.9
-	github.com/go-openapi/jsonreference v1.0.4
+	github.com/go-openapi/jsonreference v1.0.5
 	github.com/go-openapi/loads v0.27.0
-	github.com/go-openapi/spec v1.0.4
+	github.com/go-openapi/spec v1.0.5
 	github.com/go-openapi/strfmt v0.29.0
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/validate v1.2.0
@@ -76,7 +76,7 @@ require (
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/errors v0.22.9 // indirect
 	github.com/go-openapi/go-yaml v0.0.8 // indirect
-	github.com/go-openapi/jsonpointer v1.0.4 // indirect
+	github.com/go-openapi/jsonpointer v1.0.5 // indirect
 	github.com/go-openapi/swag v0.29.2 // indirect
 	github.com/go-openapi/swag/cmdutils v0.29.2 // indirect
 	github.com/go-openapi/swag/conv v0.31.0 // indirect
