@@ -32,6 +32,12 @@ type OAuth2Options struct {
 	Email          string
 	PrivateKey     []byte
 	PrivateKeyID   string
+	// AuthStyle optionally specifies how the client credentials are passed to the token
+	// endpoint, in the Authorization header or in the request body. It applies to the
+	// client-credentials grant only. The zero value, oauth2.AuthStyleAutoDetect, lets
+	// x/oauth2 probe both styles, which doubles the wait against a slow token endpoint;
+	// set it explicitly to avoid the probe.
+	AuthStyle oauth2.AuthStyle
 }
 
 func getOAuth2Client(client *http.Client, oAuth2Options OAuth2Options) (o *http.Client, err error) {
@@ -51,6 +57,7 @@ func getOAuth2ClientCredentialsClient(client *http.Client, options OAuth2Options
 		EndpointParams: sanitizeOAuth2EndpointParams(options),
 		ClientID:       options.ClientID,
 		ClientSecret:   options.ClientSecret,
+		AuthStyle:      options.AuthStyle,
 	}
 	if client == nil {
 		return config.Client(context.Background()), nil
