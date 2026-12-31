@@ -74,6 +74,7 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 			KindName:     exportField(kind.Kind),
 			KindPrefix:   prefix,
 			Subresources: subresources,
+			GoTypes:      version.GoTypes != "",
 		}
 
 		md.CustomRoutes, err = getCustomRoutes(kind.Routes, version)
@@ -112,6 +113,7 @@ func (r *ClientJenny) generateCustomRouteClients(appManifest *codegen.GroupDefin
 		md := templates.GoCustomRouteClientMetadata{
 			PackageName: ToPackageName(version.Name),
 			Group:       appManifest.FullGroup,
+			GoTypes:     version.GoTypes != "",
 			Version:     version.Name,
 		}
 

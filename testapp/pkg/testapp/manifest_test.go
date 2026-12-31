@@ -60,6 +60,11 @@ func TestWidgetNoteFromGoTypes(t *testing.T) {
 	cpy.Spec.Text = "changed"
 	require.NotEqual(t, cpy.Spec, note.Spec)
 
+	// Kubernetes' generators must not take the client for an API type.
+	client, err := os.ReadFile("../apis/testappapp/v1alpha1/widgetnote_client_gen.go")
+	require.NoError(t, err)
+	require.Contains(t, string(client), "// +k8s:deepcopy-gen=false\n// +k8s:openapi-gen=false\ntype WidgetNoteClient struct")
+
 	field := testappv1alpha1.WidgetNoteKind().SelectableFields[0]
 	value, err := field.FieldValueFunc(note)
 	require.NoError(t, err)

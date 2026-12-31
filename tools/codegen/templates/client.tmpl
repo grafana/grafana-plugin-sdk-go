@@ -16,7 +16,11 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
 )
 
-type CustomRouteClient struct {
+{{ if .GoTypes }}// CustomRouteClient calls Grafana's API. Kubernetes' generators, which can run on a package that declares
+// its types in Go, skip it.
+// +k8s:deepcopy-gen=false
+// +k8s:openapi-gen=false
+{{ end }}type CustomRouteClient struct {
 	resource.CustomRouteClient
 }
 

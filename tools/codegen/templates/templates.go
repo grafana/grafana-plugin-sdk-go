@@ -319,6 +319,8 @@ type GoResourceClientMetadata struct {
 	KindName     string
 	KindPrefix   string
 	Subresources []GoResourceClientSubresource
+	// GoTypes is whether the package also holds types written in Go.
+	GoTypes      bool
 	CustomRoutes []GoClientCustomRoute
 }
 
@@ -363,6 +365,8 @@ func WriteGoResourceClient(metadata GoResourceClientMetadata, out io.Writer) err
 }
 
 type GoCustomRouteClientMetadata struct {
+	// GoTypes is whether the package also holds types written in Go.
+	GoTypes          bool
 	PackageName      string
 	NamespacedRoutes []GoClientCustomRoute
 	ClusterRoutes    []GoClientCustomRoute
