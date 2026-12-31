@@ -32,7 +32,11 @@ type ChunkedDataWriter interface {
 }
 
 func NewChunkedDataWriter(format DataFrameFormat, write ChunkedDataCallback) ChunkedDataWriter {
-	return &chunkedDataWriter{format: format, write: write}
+	w := &chunkedDataWriter{format: format, write: write}
+	if format == DataFrameFormat_ARROW {
+		w.arrowEncoder = data.NewArrowEncoder()
+	}
+	return w
 }
 
 type chunkedDataWriter struct {
@@ -42,6 +46,8 @@ type chunkedDataWriter struct {
 	continued map[sentKey]string
 	format    DataFrameFormat
 	write     ChunkedDataCallback
+	// arrowEncoder is scoped to this writer and protected by mu.
+	arrowEncoder *data.ArrowEncoder
 }
 
 // sentKey identifies a frame that the writer already sent. A joined string can collide,
@@ -114,7 +120,7 @@ func (c *chunkedDataWriter) WriteFrame(ctx context.Context, refID string, frameI
 
 	switch c.format {
 	case DataFrameFormat_ARROW:
-		chunk.Frame, err = f.MarshalArrow()
+		chunk.Frame, err = c.arrowEncoder.MarshalArrow(f)
 
 	case DataFrameFormat_JSON:
 		// Only send the schema the first time we see the frame identifier

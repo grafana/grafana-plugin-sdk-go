@@ -515,6 +515,21 @@ func TestMarshalArrowShapes(t *testing.T) {
 	}
 }
 
+func TestArrowEncoderMatchesWireBytesForAllShapes(t *testing.T) {
+	shapes := arrowTestFrames()
+	encoder := data.NewArrowEncoder()
+	for _, shape := range shapes {
+		t.Run(shape.name, func(t *testing.T) {
+			got, err := encoder.MarshalArrow(shape.frame)
+			require.NoError(t, err)
+			want, err := shape.frame.MarshalArrow()
+			require.NoError(t, err)
+			require.Equal(t, want, got, "writer-scoped encoding must preserve Arrow IPC bytes")
+			require.LessOrEqual(t, cap(got), len(got)+len(got)/8)
+		})
+	}
+}
+
 // TestUnmarshalArrowFrameV0297Encoding decodes the 4-byte validity bitmap variant that v0.297.0 wrote for small nullable string and JSON columns.
 func TestUnmarshalArrowFrameV0297Encoding(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("testdata", "nested_json.v0.297.0.arrow")) // #nosec G304 -- Test file is read from testdata directory
