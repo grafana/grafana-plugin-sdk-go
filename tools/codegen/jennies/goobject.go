@@ -31,103 +31,99 @@ type GoObjectGenerator struct {
 func (*GoObjectGenerator) JennyName() string { return "GoObjectGenerator" }
 
 func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.Files, error) {
-	// The kinds that generate completes in the package that declares them.
-	completed := map[string]bool{}
-	for version, kind := range codegen.VersionedKinds(api) {
-		if kind.Go != nil && kind.Go.PackagePath == g.PackagePath(api.Group, version.Name) {
-			completed[kind.Go.PackagePath+"."+kind.Kind] = true
-		}
-	}
-	openAPI := map[string]bool{}
-	for _, version := range api.SortedVersions() {
-		openAPI[version.Name] = g.OpenAPIDefinitions
-		for _, kind := range version.Kinds {
-			openAPI[version.Name] = openAPI[version.Name] && kind.Go != nil
-		}
-	}
 	var files codejen.Files
-	packages := map[string]*codegen.GoPackage{} // by version
-	kinds := map[string][]codegen.GoPackageKind{}
-	written := map[string]bool{} // by version and type: kinds can share a type
-	for version, kind := range codegen.VersionedKinds(api) {
-		t := kind.Go
-		if t == nil {
-			continue
-		}
-		first := func(name string) bool {
-			key := version.Name + "/" + name
-			seen := written[key]
-			written[key] = true
-			return !seen
-		}
-		md := templates.GoObjectMetadata{
-			Package: ToPackageName(version.Name), Kind: kind.Kind, Declared: t.Declared,
-		}
-		if spec, ok := t.Field("spec"); ok {
-			md.SpecType = spec.Type
-		}
-		_, md.HasStatus = t.Field("status")
-		md.SecureMap = len(kind.SecureValues) > 0
-		if t.PackagePath == g.PackagePath(api.Group, version.Name) {
-			if !t.Copyable {
-				md.Copied = []string{"", "List"}
-			}
-			models := append([]string{kind.Kind, kind.Kind + "List"}, t.Models...)
-			if openAPI[version.Name] {
-				models = append(models, t.Package.Tagged...)
-			}
-			packages[version.Name] = t.Package
-			kinds[version.Name] = append(kinds[version.Name], codegen.GoPackageKind{Kind: kind.Kind, SecureMap: md.SecureMap})
-			for _, name := range models {
-				if first(name) && !t.Declared[name+".OpenAPIModelName"] {
-					md.Models = append(md.Models, templates.GoObjectModel{Type: name, Name: g.OpenAPINamer(OpenAPINamerInfo{
-						TypeName: name, ShortGroup: api.Group, Version: version.Name, Kind: kind.Kind,
-					})})
-				}
-			}
-		} else {
-			if !completed[t.PackagePath+"."+kind.Kind] {
-				for _, name := range []string{"", ".DeepCopyObject", "List", "List.DeepCopyObject", "List.GetItems", "List.SetItems"} {
-					if !t.Declared[kind.Kind+name] {
-						return nil, fmt.Errorf("kind %s in version %s: %s does not declare %s%s, and generate writes to %s: declare it, or add a version generated beside the types",
-							kind.Kind, version.Name, t.PackagePath, kind.Kind, name, g.PackagePath(api.Group, version.Name))
-					}
-				}
-			}
-			md.TypesPackage = t.PackagePath
-			for _, name := range append([]string{kind.Kind, kind.Kind + "List"}, t.Models...) {
-				if first(name) {
-					md.Aliases = append(md.Aliases, name)
-				}
-			}
-		}
-		var b bytes.Buffer
-		if err := templates.WriteGoObject(md, &b); err != nil {
-			return nil, err
-		}
-		// Which imports the file needs depends on what the package declares.
-		data, err := imports.Process("", b.Bytes(), &imports.Options{Comments: true, TabIndent: true, TabWidth: 8})
-		if err != nil {
-			return nil, err
-		}
+	add := func(version, name string, data []byte) {
 		files = append(files, codejen.File{
-			RelativePath: filepath.Join(GetGeneratedGoTypePath(api.Group, version.Name), kind.MachineName+"_object_gen.go"),
-			Data:         data,
-			From:         []codejen.NamedJenny{g},
+			RelativePath: filepath.Join(GetGeneratedGoTypePath(api.Group, version), name), Data: data, From: []codejen.NamedJenny{g},
 		})
 	}
-	for _, version := range slices.Sorted(maps.Keys(packages)) {
-		generated, err := packages[version].Files(kinds[version], openAPI[version])
+	for _, version := range api.SortedVersions() {
+		beside := version.GoPackageAt(g.PackagePath(api.Group, version.Name))
+		openAPI := g.OpenAPIDefinitions && !slices.ContainsFunc(version.Kinds, func(k codegen.VersionedKind) bool { return k.Go == nil })
+		var kinds []codegen.GoPackageKind
+		written := map[string]bool{} // kinds can share a type
+		for _, kind := range version.Kinds {
+			if kind.Go == nil {
+				continue
+			}
+			names := append([]string{kind.Kind, kind.Kind + "List"}, kind.Go.Models...)
+			if beside != nil && openAPI {
+				names = append(names, beside.Tagged...)
+			}
+			names = slices.DeleteFunc(names, func(name string) bool {
+				seen := written[name]
+				written[name] = true
+				return seen
+			})
+			md := templates.GoObjectMetadata{
+				Package: ToPackageName(version.Name), Kind: kind.Kind, Declared: kind.Go.Package.Declared, SecureMap: len(kind.SecureValues) > 0,
+			}
+			if spec, ok := kind.Go.Field("spec"); ok {
+				md.SpecType = spec.Type
+			}
+			_, md.HasStatus = kind.Go.Field("status")
+			if beside != nil {
+				g.completeObject(&md, api.Group, version.Name, names, kind.Go)
+				kinds = append(kinds, codegen.GoPackageKind{Kind: kind.Kind, SecureMap: md.SecureMap})
+			} else {
+				if err := g.checkComplete(api, version.Name, kind); err != nil {
+					return nil, err
+				}
+				md.TypesPackage, md.Aliases = kind.Go.Package.Path, names
+			}
+			var b bytes.Buffer
+			if err := templates.WriteGoObject(md, &b); err != nil {
+				return nil, err
+			}
+			// Which imports the file needs depends on what the package declares.
+			data, err := imports.Process("", b.Bytes(), &imports.Options{Comments: true, TabIndent: true, TabWidth: 8})
+			if err != nil {
+				return nil, err
+			}
+			add(version.Name, kind.MachineName+"_object_gen.go", data)
+		}
+		if beside == nil {
+			continue
+		}
+		generated, err := beside.Files(kinds, openAPI)
 		if err != nil {
 			return nil, err
 		}
 		for _, name := range slices.Sorted(maps.Keys(generated)) {
-			files = append(files, codejen.File{
-				RelativePath: filepath.Join(GetGeneratedGoTypePath(api.Group, version), name),
-				Data:         generated[name],
-				From:         []codejen.NamedJenny{g},
-			})
+			add(version.Name, name, generated[name])
 		}
 	}
 	return files, nil
+}
+
+// completeObject adds what the template writes for types in the package itself.
+func (g *GoObjectGenerator) completeObject(md *templates.GoObjectMetadata, group, version string, names []string, t *codegen.GoType) {
+	if !t.Copyable {
+		md.Copied = []string{"", "List"}
+	}
+	for _, name := range names {
+		if !t.Package.Declared[name+".OpenAPIModelName"] {
+			md.Models = append(md.Models, templates.GoObjectModel{Type: name, Name: g.OpenAPINamer(OpenAPINamerInfo{
+				TypeName: name, ShortGroup: group, Version: version, Kind: md.Kind,
+			})})
+		}
+	}
+}
+
+// checkComplete reports a kind whose types are in another package without the methods it needs. The
+// methods are there when the author wrote them, or another version is generated in that package.
+func (g *GoObjectGenerator) checkComplete(api *codegen.GroupDefinition, version string, kind codegen.VersionedKind) error {
+	pkg := kind.Go.Package
+	for other, k := range codegen.VersionedKinds(api) {
+		if k.Kind == kind.Kind && k.Go != nil && k.Go.Package.Path == pkg.Path && g.PackagePath(api.Group, other.Name) == pkg.Path {
+			return nil
+		}
+	}
+	for _, name := range []string{"", ".DeepCopyObject", "List", "List.DeepCopyObject", "List.GetItems", "List.SetItems"} {
+		if !pkg.Declared[kind.Kind+name] {
+			return fmt.Errorf("kind %s in version %s: its goTypes package %s does not declare %s%s, and generate can add it only in the package it writes, %s: move the types there, or declare it",
+				kind.Kind, version, pkg.Path, kind.Kind, name, g.PackagePath(api.Group, version))
+		}
+	}
+	return nil
 }

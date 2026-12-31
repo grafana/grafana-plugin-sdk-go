@@ -20,7 +20,7 @@ func (u *universe) kind(kind string, definitions map[string]map[string]any) (*co
 	if err != nil {
 		return nil, err
 	}
-	out := &codegen.GoType{PackagePath: u.pkg.Path, Schemas: map[string]any{}}
+	out := &codegen.GoType{Schemas: map[string]any{}}
 	roots := map[string]*types.Type{}
 	for _, m := range members {
 		name := jsonName(m)

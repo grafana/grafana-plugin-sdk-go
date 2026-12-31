@@ -539,7 +539,8 @@ when manifest output is disabled. The legacy AppManifest schema is kept separate
 
 A kind's schema can come from Go types instead of CUE. The CUE manifest still declares the group, its
 versions and kinds, and everything else about them. Set `goTypes` on a version to the local package that
-declares the types:
+declares the types. Put them where `generate` writes the version, `<goGenPath>/<group>/<version>`, so that
+it can add methods to them:
 
 ```cue
 plugin: apis: "sample.ext.grafana.app": {
@@ -588,12 +589,26 @@ The schemas come from Kubernetes' openapi-gen, so its rules apply:
 - `// +default=` sets a default. `// +listType=map` and `// +listMapKey=` describe list merging.
 - The schema does not set `additionalProperties: false`, which a CUE schema does.
 
-The keys of a `secure` field that is a struct become the kind's secure keys.
+The keys of a `secure` field that is a struct become the kind's secure keys, so omit `secure` in CUE. If
+Go declares only the spec, or a map of secure values, list the keys in CUE.
+
+### Move a kind from CUE to Go
+
+1. Copy its types from `<kind>_spec_gen.go` and `<kind>_status_gen.go` to a file of your own in the same
+   package, such as `types.go`. You can rename the types they use, but not `<Kind>Spec` and `<Kind>Status`.
+2. Set `goTypes` on the version to that package, and delete the kind's `schema`.
+3. Run `generate`. It removes its own files with the kind's types.
+4. Compare the schemas in the manifest. The copied types do not carry CUE constraints such as enums, limits
+   and defaults: add them as markers.
+
+### Use types from another package
 
 The types can be in another package than the generated code, for example to serve two versions from
 the same types. The generated package then has aliases of them. Go cannot add methods to
 types of another package, so the methods must exist there: declare them, or have a version of the group
 generated in that package, as `v1` is here.
+
+### How it works
 
 `generate` reads the package's source, which need not compile. It then builds and runs a small program
 in the package's directory to get the schemas. The module must require `k8s.io/kube-openapi`, which the

@@ -67,7 +67,7 @@ func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE map[string]bool
 			if kind.Schema.LookupPath(cue.MakePath(cue.Str("status"))).Exists() {
 				return fmt.Errorf("kind %s in version %s: operatorState adds to a status written in CUE: declare the fields in the Go status instead", kind.Kind, version.Name)
 			}
-			if err := mergeSecure(kind); err != nil {
+			if err := secureFromGo(kind); err != nil {
 				return fmt.Errorf("kind %s in version %s: %w", kind.Kind, version.Name, err)
 			}
 			source, err := cueSource(t)
@@ -91,38 +91,23 @@ func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE map[string]bool
 	return nil
 }
 
-// mergeSecure takes the kind's secure keys from its Go type. Keys declared in CUE must be the same.
-func mergeSecure(kind *codegen.VersionedKind) error {
+// secureFromGo takes the kind's secure keys from its Go type. A map of secure values has no keys, so
+// the kind declares them in CUE.
+func secureFromGo(kind *codegen.VersionedKind) error {
 	field, ok := kind.Go.Field("secure")
+	inCUE := len(kind.SecureValues) > 0
 	switch {
-	case !ok && len(kind.SecureValues) > 0 && kind.Go.Declared[kind.Kind]:
+	case !ok && inCUE && kind.Go.Package.Declared[kind.Kind]:
 		return fmt.Errorf("it declares secure keys, and its Go type has no secure field")
 	case !ok:
 		return nil
-	case kind.Go.SecureKeys == nil:
-		if len(kind.SecureValues) == 0 {
-			return fmt.Errorf("its Go field %s is a map: declare the keys with secure", field.Name)
-		}
-		return nil
+	case kind.Go.SecureKeys == nil && !inCUE:
+		return fmt.Errorf("its Go field %s is a map: declare the keys with secure", field.Name)
+	case kind.Go.SecureKeys != nil && inCUE:
+		return fmt.Errorf("the Go field %s has the secure keys: remove secure", field.Name)
 	}
-	fromGo := make([]sdkmanifest.SecureValue, 0, len(kind.Go.SecureKeys))
 	for _, key := range kind.Go.SecureKeys {
-		fromGo = append(fromGo, sdkmanifest.SecureValue{Key: key.Key, Description: key.Description})
-	}
-	if len(kind.SecureValues) == 0 {
-		kind.SecureValues = fromGo
-		return nil
-	}
-	keys := func(values []sdkmanifest.SecureValue) []string {
-		var out []string
-		for _, v := range values {
-			out = append(out, v.Key)
-		}
-		slices.Sort(out)
-		return out
-	}
-	if a, b := keys(kind.SecureValues), keys(fromGo); !slices.Equal(a, b) {
-		return fmt.Errorf("secure declares %v and the Go field %s has %v: remove secure to use the Go keys", a, field.Name, b)
+		kind.SecureValues = append(kind.SecureValues, sdkmanifest.SecureValue{Key: key.Key, Description: key.Description})
 	}
 	return nil
 }

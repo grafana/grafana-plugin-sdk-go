@@ -13,3 +13,11 @@ type NoSpec struct {
 }
 
 type TextSpec string
+
+type HookSpec struct {
+	Calls []func() `json:"calls"`
+}
+
+type TypoSpec struct {
+	Name Strin `json:"name"`
+}

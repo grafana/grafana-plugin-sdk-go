@@ -72,7 +72,7 @@ func TestGenerateGoTypesErrors(t *testing.T) {
 	for _, tc := range []struct{ name, group, want string }{
 		{"unused", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: schema: spec: a: string}`, "every kind has a schema in CUE"},
 		{"operator state", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: {operatorState: true, versions: v1: {}}}`, "declare the fields in the Go status"},
-		{"secure keys", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: secure: [{key: "password"}]}`, "secure declares [password] and the Go field Secure has [token]"},
+		{"secure keys", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: secure: [{key: "password"}]}`, "the Go field Secure has the secure keys: remove secure"},
 		{"selectable field", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: selectableFields: ["spec.parent"]}`, "is not a string, bool, integer or time"},
 		{"search field", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: searchFields: [{name: "x", path: "spec.missing", type: "string"}]}`, "spec.missing"},
 		{"missing", `{versions: v1: goTypes: "./testdata/sample", kinds: Gizmo: versions: v1: {}}`, "declares neither Gizmo nor GizmoSpec"},

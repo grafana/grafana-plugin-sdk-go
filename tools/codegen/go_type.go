@@ -2,11 +2,8 @@ package codegen
 
 // GoType describes a kind whose schema comes from Go types that the author wrote.
 type GoType struct {
-	// PackagePath is the import path of the package that declares the types.
-	PackagePath string
-	// Declared holds what the package declares outside the files generate writes: "Widget",
-	// "NewWidget" and "Widget.DeepCopy", for a type, a function and a method.
-	Declared map[string]bool
+	// Package declares the type. The kinds of a package share it.
+	Package *GoPackage
 	// Fields are the kind's top-level fields other than its type and object metadata, such as
 	// spec, status and secure.
 	Fields []GoTypeField
@@ -18,8 +15,6 @@ type GoType struct {
 	// Copyable reports whether Package.Files writes the deep copy methods of the kind and its
 	// list. It does not when a field has no fixed type, such as any.
 	Copyable bool
-	// Package is shared by the kinds of a package.
-	Package *GoPackage
 	// SecureKeys are the keys of a secure field that is a struct, with their descriptions.
 	SecureKeys []GoSecureKey
 	// Lookup resolves a dot-separated JSON path, such as spec.connection.name, to Go fields.
@@ -28,6 +23,11 @@ type GoType struct {
 
 // GoPackage describes the package that declares a version's kinds.
 type GoPackage struct {
+	// Path is the package's import path.
+	Path string
+	// Declared holds what the package declares outside the files generate writes: "Widget",
+	// "NewWidget" and "Widget.DeepCopy", for a type, a function and a method.
+	Declared map[string]bool
 	// Tagged are the struct types that the package's openapi-gen tags select, such as options and
 	// results that no kind uses.
 	Tagged []string
@@ -73,4 +73,15 @@ func (t *GoType) Field(jsonName string) (GoTypeField, bool) {
 		}
 	}
 	return GoTypeField{}, false
+}
+
+// GoPackageAt returns the package that declares the version's Go types when generate writes to the
+// same one, at an import path. Only then can generate add methods to the types.
+func (v Version) GoPackageAt(path string) *GoPackage {
+	for _, kind := range v.Kinds {
+		if kind.Go != nil && kind.Go.Package.Path == path {
+			return kind.Go.Package
+		}
+	}
+	return nil
 }

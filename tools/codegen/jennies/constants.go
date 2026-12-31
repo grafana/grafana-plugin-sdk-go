@@ -28,10 +28,10 @@ func (c *Constants) Generate(appManifest *codegen.GroupDefinition) (codejen.File
 		if len(v.Kinds) == 0 {
 			continue
 		}
-		declared := map[string]bool{}
-		for _, kind := range v.Kinds {
-			if kind.Go != nil && c.PackagePath != nil && kind.Go.PackagePath == c.PackagePath(appManifest.Group, v.Name) {
-				declared = kind.Go.Declared
+		var declared map[string]bool
+		if c.PackagePath != nil {
+			if pkg := v.GoPackageAt(c.PackagePath(appManifest.Group, v.Name)); pkg != nil {
+				declared = pkg.Declared
 			}
 		}
 		if declared["APIGroup"] && declared["APIVersion"] && declared["GroupVersion"] {
