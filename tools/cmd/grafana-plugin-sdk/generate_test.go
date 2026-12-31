@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"cuelang.org/go/cue/cuecontext"
@@ -14,8 +16,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/gotypes"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/restfulgen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/manifest"
 )
@@ -115,6 +119,23 @@ func TestGenerateRequiresPluginRoot(t *testing.T) {
 	}
 }
 
+const testAppTypes = "./testapp/pkg/apis/testappapp/v1alpha1"
+
+var testDir, _ = os.Getwd()
+
+// testAppGoTypes reads the test app's Go types from the repository root, as mage kinds does.
+var testAppGoTypes = sync.OnceValues(func() (map[string]*codegen.GoType, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chdir(filepath.Join(testDir, "../../..")); err != nil {
+		return nil, err
+	}
+	types, err := gotypes.Loader(context.Background())(testAppTypes, []string{"WidgetNote"})
+	return types, errors.Join(err, os.Chdir(dir))
+})
+
 // testAppParser isolates generator tests from the plugin's Go toolchain.
 // The real provider is exercised by mage kinds and the restfulgen tests.
 func testAppParser(t *testing.T, c *cuekind.Cue) *cuekind.Parser {
@@ -128,6 +149,14 @@ func testAppParser(t *testing.T, c *cuekind.Cue) *cuekind.Parser {
 		ws.Route(ws.GET("/greet/{person}").Operation("greetPerson").
 			To(func(*restful.Request, *restful.Response) {}).Returns(200, "Greeting", nil))
 		return restfulgen.OpenAPI(group, version, ws)
+	}
+	// Load them here: callers change the working directory and PATH.
+	types, err := testAppGoTypes()
+	require.NoError(t, err)
+	parser.GoTypes = func(pkg string, kinds []string) (map[string]*codegen.GoType, error) {
+		require.Equal(t, testAppTypes, pkg)
+		require.Equal(t, []string{"WidgetNote"}, kinds)
+		return types, nil
 	}
 	return parser
 }
@@ -337,7 +366,8 @@ func TestGenerateRetriesGoRestful(t *testing.T) {
 		written[name] = true
 		return nil
 	}
-	stub := testAppParser(t, c).GoRestful
+	stubs := testAppParser(t, c)
+	stub := stubs.GoRestful
 	load := func(pkg, group, version string) ([]byte, error) {
 		if len(written) == 0 {
 			return nil, &restfulgen.BuildError{Package: pkg, Err: errors.New("undefined: v1alpha1.Greeting")}
@@ -350,6 +380,7 @@ func TestGenerateRetriesGoRestful(t *testing.T) {
 			return nil, err
 		}
 		parser.GoRestful = goRestful
+		parser.GoTypes = stubs.GoTypes
 		return parser, nil
 	}
 	var log strings.Builder

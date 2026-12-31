@@ -1,0 +1,276 @@
+package gotypes
+
+import (
+	"fmt"
+	"maps"
+	"path"
+	"reflect"
+	"slices"
+	"strings"
+
+	"k8s.io/gengo/v2/types"
+
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+)
+
+const refPrefix = "#/components/schemas/"
+
+func (u *universe) kind(kind string, definitions map[string]map[string]any) (*codegen.GoType, error) {
+	members, err := u.members(kind)
+	if err != nil {
+		return nil, err
+	}
+	out := &codegen.GoType{PackagePath: u.pkg.Path, Schemas: map[string]any{}}
+	roots := map[string]*types.Type{}
+	for _, m := range members {
+		name := jsonName(m)
+		out.Fields = append(out.Fields, codegen.GoTypeField{JSONName: name, Name: m.Name, Type: u.typeName(m.Type)})
+		roots[name] = m.Type
+		if name == "secure" {
+			if out.SecureKeys, err = secureKeys(m.Type); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if t := underlying(m.Type); t.Kind != types.Struct {
+			return nil, fmt.Errorf("field %s is a %s: a kind's top-level fields are structs", m.Name, m.Type)
+		}
+	}
+	names := schemaNames(u.pkg.Path, definitions)
+	add := func(goName string) (map[string]any, []string) {
+		schema := clean(definitions[goName], names).(map[string]any)
+		return schema, references(definitions[goName])
+	}
+	// The kind's fields are named as they are for kinds written in CUE, and the types they reference
+	// by their Go names.
+	var queue []string
+	models := map[string]bool{}
+	for _, f := range out.Fields {
+		if f.JSONName == "secure" {
+			continue
+		}
+		goName := underlying(roots[f.JSONName]).Name.String()
+		schema, refs := add(goName)
+		out.Schemas[f.JSONName] = schema
+		queue = append(queue, refs...)
+		models[goName] = true
+	}
+	for len(queue) > 0 {
+		goName := queue[0]
+		queue = queue[1:]
+		name := names[goName]
+		if _, ok := out.Schemas[name]; ok {
+			continue
+		}
+		if name == kind {
+			return nil, fmt.Errorf("its fields refer to %s itself", goName)
+		}
+		schema, refs := add(goName)
+		out.Schemas[name] = schema
+		queue = append(queue, refs...)
+		models[goName] = true
+	}
+	for goName := range models {
+		if name, ok := strings.CutPrefix(goName, u.pkg.Path+"."); ok {
+			out.Models = append(out.Models, name)
+		}
+	}
+	slices.Sort(out.Models)
+	out.Lookup = func(p string) ([]codegen.GoPathField, error) { return lookup(roots, p) }
+	return out, nil
+}
+
+// typeName returns the Go expression for a type that the package uses in a kind's top-level field.
+func (u *universe) typeName(t *types.Type) string {
+	if t.Name.Package == u.pkg.Path {
+		return t.Name.Name
+	}
+	return t.String()
+}
+
+// secureKeys returns the keys of a secure struct. A map of secure values has none: the kind
+// declares its keys in CUE.
+func secureKeys(t *types.Type) ([]codegen.GoSecureKey, error) {
+	t = underlying(t)
+	switch t.Kind {
+	case types.Map:
+		return nil, nil
+	case types.Struct:
+	default:
+		return nil, fmt.Errorf("secure is a %s: use a struct or a map of secure values", t)
+	}
+	var out []codegen.GoSecureKey
+	for _, m := range t.Members {
+		name := jsonName(m)
+		if name == "" {
+			continue
+		}
+		var lines []string
+		for _, line := range m.CommentLines {
+			if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "+") {
+				lines = append(lines, line)
+			}
+		}
+		out = append(out, codegen.GoSecureKey{Key: name, Description: strings.Join(lines, " ")})
+	}
+	return out, nil
+}
+
+// schemaNames names each schema after its Go type. Types with the same name in several packages
+// are told apart by their package, except the kinds' own.
+func schemaNames(pkg string, definitions map[string]map[string]any) map[string]string {
+	short := func(goName string) string { return goName[strings.LastIndex(goName, ".")+1:] }
+	count := map[string]int{}
+	for goName := range definitions {
+		count[short(goName)]++
+	}
+	out := make(map[string]string, len(definitions))
+	for goName := range definitions {
+		name := short(goName)
+		dir := strings.TrimSuffix(goName, "."+name)
+		if count[name] > 1 && dir != pkg {
+			name = strings.NewReplacer(".", "", "-", "").Replace(path.Base(path.Dir(dir))+path.Base(dir)) + name
+		}
+		out[goName] = name
+	}
+	return out
+}
+
+// references lists the Go types a schema refers to, in a fixed order.
+func references(value any) []string {
+	var out []string
+	switch value := value.(type) {
+	case map[string]any:
+		for _, key := range slices.Sorted(maps.Keys(value)) {
+			if ref, ok := value[key].(string); ok && key == "$ref" {
+				out = append(out, goName(ref))
+				continue
+			}
+			out = append(out, references(value[key])...)
+		}
+	case []any:
+		for _, item := range value {
+			out = append(out, references(item)...)
+		}
+	}
+	return out
+}
+
+func goName(ref string) string {
+	return strings.NewReplacer("~1", "/", "%2F", "/", "~0", "~").Replace(strings.TrimPrefix(ref, "#/"))
+}
+
+// clean copies a schema that openapi-gen wrote with its references renamed. openapi-gen gives each
+// required field the zero value of its Go type as a default. Those are left out: they
+// would make a required field optional.
+func clean(value any, names map[string]string) any {
+	switch value := value.(type) {
+	case []any:
+		out := make([]any, len(value))
+		for i, item := range value {
+			out[i] = clean(item, names)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(value))
+		for key, item := range value {
+			switch key {
+			case "properties":
+				// The keys are field names, not schema keywords.
+				properties := make(map[string]any)
+				for name, property := range item.(map[string]any) {
+					properties[name] = clean(property, names)
+				}
+				out[key] = properties
+			case "default":
+				if !isZero(item) {
+					out[key] = item
+				}
+			case "enum", "example":
+				out[key] = item
+			case "$ref":
+				out[key] = refPrefix + names[goName(item.(string))]
+			default:
+				out[key] = clean(item, names)
+			}
+		}
+		// OpenAPI 3.0 ignores what is beside a $ref.
+		if ref, ok := out["$ref"]; ok && len(out) > 1 {
+			delete(out, "$ref")
+			out["allOf"] = []any{map[string]any{"$ref": ref}}
+		}
+		return out
+	}
+	return value
+}
+
+func isZero(value any) bool {
+	if m, ok := value.(map[string]any); ok {
+		return len(m) == 0
+	}
+	return value == nil || reflect.ValueOf(value).IsZero()
+}
+
+func lookup(roots map[string]*types.Type, p string) ([]codegen.GoPathField, error) {
+	parts := strings.Split(strings.TrimPrefix(p, "."), ".")
+	t := roots[parts[0]]
+	if t == nil || len(parts) < 2 {
+		return nil, fmt.Errorf("invalid selectable field path: %s", p)
+	}
+	out := []codegen.GoPathField{{Name: strings.ToUpper(parts[0][:1]) + parts[0][1:]}}
+	for _, part := range parts[1:] {
+		m, ok := field(t, part)
+		if !ok {
+			return nil, fmt.Errorf("invalid selectable field path: %s: %s has no field %s", p, t, part)
+		}
+		step := codegen.GoPathField{Name: m.Name}
+		t = m.Type
+		if t.Kind == types.Pointer {
+			step.Pointer = true
+			t = t.Elem
+		}
+		step.Kind = valueKind(t)
+		out = append(out, step)
+	}
+	if out[len(out)-1].Kind == "" {
+		return nil, fmt.Errorf("invalid selectable field path: %s: %s is not a string, bool, integer or time", p, t)
+	}
+	return out, nil
+}
+
+// field finds a struct's field by its JSON name, including those of embedded structs.
+func field(t *types.Type, name string) (types.Member, bool) {
+	t = underlying(t)
+	if t.Kind == types.Pointer {
+		t = underlying(t.Elem)
+	}
+	for _, m := range t.Members {
+		if tag, _ := jsonTag(m); m.Embedded && tag == "" {
+			if found, ok := field(m.Type, name); ok {
+				return found, true
+			}
+			continue
+		}
+		if jsonName(m) == name {
+			return m, true
+		}
+	}
+	return types.Member{}, false
+}
+
+func valueKind(t *types.Type) string {
+	if t.Name == (types.Name{Package: metav1Path, Name: "Time"}) {
+		return "time"
+	}
+	t = underlying(t)
+	if t.Kind != types.Builtin {
+		return ""
+	}
+	switch name := t.Name.Name; {
+	case name == "string", name == "bool":
+		return name
+	case strings.HasPrefix(name, "int"), strings.HasPrefix(name, "uint"):
+		return "int"
+	}
+	return ""
+}

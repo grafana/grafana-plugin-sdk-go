@@ -46,6 +46,7 @@ var (
 	}
 
 	templateResourceObject, _      = template.ParseFS(templates, "resourceobject.tmpl")
+	templateGoObject               = template.Must(template.ParseFS(templates, "goobject.tmpl"))
 	templateKind                   = template.Must(template.ParseFS(templates, "kind.tmpl"))
 	templateWrappedType, _         = template.ParseFS(templates, "wrappedtype.tmpl")
 	templateTSType, _              = template.ParseFS(templates, "tstype.tmpl")
@@ -75,6 +76,42 @@ type SubresourceMetadata struct {
 	TypeName string
 	JSONName string
 	Comment  string
+}
+
+// GoObjectMetadata describes a kind whose types are written in Go.
+type GoObjectMetadata struct {
+	Package string
+	Kind    string
+	// Declared holds the types, functions and methods the author's package declares.
+	Declared map[string]bool
+	SpecType string
+	// Copied are the suffixes of the types that need deep copy methods.
+	Copied    []string
+	HasStatus bool
+	SecureMap bool
+	Models    []GoObjectModel
+	// TypesPackage is set when the types are in another package, which Aliases refer to.
+	TypesPackage string
+	Aliases      []string
+}
+
+// GoObjectModel is a type that needs an OpenAPI model name.
+type GoObjectModel struct{ Type, Name string }
+
+// Missing reports whether the template writes <Kind><suffix>. Methods cannot be added to types of
+// another package.
+func (m GoObjectMetadata) Missing(suffix string) bool {
+	return m.TypesPackage == "" && !m.Declared[m.Kind+suffix]
+}
+
+// MissingNew reports whether the template writes New<Kind>.
+func (m GoObjectMetadata) MissingNew() bool {
+	return m.TypesPackage != "" || !m.Declared["New"+m.Kind]
+}
+
+// WriteGoObject executes the Go object template.
+func WriteGoObject(metadata GoObjectMetadata, out io.Writer) error {
+	return templateGoObject.Execute(out, metadata)
 }
 
 // WriteResourceObject executes the Resource Object template, and writes out the generated go code to out
@@ -144,6 +181,11 @@ type KindSelectableField struct {
 	// Union, when set, replaces the flat path-based emission with per-variant
 	// pointer checks.
 	Union *UnionFieldAccess
+
+	// GoValue is the expression that reads the field from a type written in Go, and GoNilChecks are
+	// the pointers on the way to it. The other properties derive the names from the schema.
+	GoValue     string
+	GoNilChecks []string
 }
 
 func (KindMetadata) ToObjectPath(s string) string {
@@ -237,6 +279,9 @@ func WriteManifestGoFile(metadata ManifestGoFileMetadata, out io.Writer) error {
 }
 
 type ConstantsMetadata struct {
+	// Declared holds the names the package declares already.
+	Declared map[string]bool
+
 	Package string
 	Group   string
 	Version string
@@ -299,6 +344,8 @@ type GoCustomRouteParamValues struct {
 type GoResourceClientSubresource struct {
 	FieldName   string
 	Subresource string
+	// TypeName is the Go type of the field.
+	TypeName string
 }
 
 func WriteGoResourceClient(metadata GoResourceClientMetadata, out io.Writer) error {

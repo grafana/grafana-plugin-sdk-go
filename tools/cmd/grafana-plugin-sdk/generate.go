@@ -14,6 +14,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/config"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/cuekind"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/gotypes"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/restfulgen"
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/templates"
@@ -69,18 +70,23 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 	}
 
 	if pluginDir != "" {
+		if cfg.Codegen.BuiltIn {
+			return fmt.Errorf("--%s does not apply to codegen.builtIn: Grafana's own API groups have no plugin.json", pluginDirFlag)
+		}
 		if !cfg.Definitions.GenManifest {
 			return fmt.Errorf("--%s requires definitions.genManifest: true", pluginDirFlag)
 		}
 		cfg.Definitions.PluginManifestPath = filepath.Join(pluginDir, "plugin.api.json")
 	}
 
+	goTypes := gotypes.Loader(cmd.Context())
 	newParser := func(goRestful restfulLoader) (*cuekind.Parser, error) {
 		parser, err := cuekind.NewParser(source)
 		if err != nil {
 			return nil, err
 		}
 		parser.GoRestful = goRestful
+		parser.GoTypes = goTypes
 		return parser, nil
 	}
 	files, err := generateWithServices(newParser, restfulgen.Loader(cmd.Context()), cfg, writeFile, cmd.ErrOrStderr())
@@ -154,6 +160,13 @@ func generateWithServices(newParser func(restfulLoader) (*cuekind.Parser, error)
 }
 
 func generationInputs(parser *cuekind.Parser, cfg *config.Config) ([]*codegen.GroupDefinition, []byte, error) {
+	if cfg.Codegen.BuiltIn {
+		if cfg.Codegen.TypesOnly {
+			return nil, nil, fmt.Errorf("codegen.builtIn generates a Go manifest and codegen.typesOnly generates none: set one")
+		}
+		apis, err := parser.ParseTypes()
+		return apis, nil, err
+	}
 	if cfg.Codegen.TypesOnly {
 		if cfg.Definitions.GenManifest {
 			return nil, nil, fmt.Errorf("codegen.typesOnly requires definitions.genManifest: false")
@@ -252,11 +265,13 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 		}
 		goManifestFiles = apiFiles
 
-		pluginFiles, err := generatePluginManifestGo(parser, cfg, raw, len(apis) > 1)
-		if err != nil {
-			return nil, err
+		if !cfg.Codegen.BuiltIn {
+			pluginFiles, err := generatePluginManifestGo(parser, cfg, raw, len(apis) > 1)
+			if err != nil {
+				return nil, err
+			}
+			goManifestFiles = append(goManifestFiles, pluginFiles...)
 		}
-		goManifestFiles = append(goManifestFiles, pluginFiles...)
 	}
 
 	allFiles := append(make(codejen.Files, 0), resourceFiles...)
@@ -292,7 +307,7 @@ func generateTypeScript(apis []*codegen.GroupDefinition, cfg *config.Config) (co
 }
 
 func appendPluginManifestFiles(allFiles codejen.Files, raw []byte, cfg *config.Config) (codejen.Files, error) {
-	if !cfg.Definitions.GenManifest {
+	if !cfg.Definitions.GenManifest || cfg.Codegen.BuiltIn {
 		return allFiles, nil
 	}
 

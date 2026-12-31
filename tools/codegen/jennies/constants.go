@@ -12,7 +12,11 @@ import (
 )
 
 // Constants is a Jenny which creates package-wide exported constants
-type Constants struct{}
+type Constants struct {
+	// PackagePath returns the import path of a version's generated package. It is needed for kinds
+	// whose types are written in Go, whose package can declare the same constants.
+	PackagePath func(shortGroup, version string) string
+}
 
 func (*Constants) JennyName() string {
 	return "ConstantsGenerator"
@@ -24,11 +28,21 @@ func (c *Constants) Generate(appManifest *codegen.GroupDefinition) (codejen.File
 		if len(v.Kinds) == 0 {
 			continue
 		}
+		declared := map[string]bool{}
+		for _, kind := range v.Kinds {
+			if kind.Go != nil && c.PackagePath != nil && kind.Go.PackagePath == c.PackagePath(appManifest.Group, v.Name) {
+				declared = kind.Go.Declared
+			}
+		}
+		if declared["APIGroup"] && declared["APIVersion"] && declared["GroupVersion"] {
+			continue
+		}
 		b := bytes.Buffer{}
 		err := templates.WriteConstantsFile(templates.ConstantsMetadata{
-			Package: ToPackageName(v.Name),
-			Group:   appManifest.FullGroup,
-			Version: v.Name,
+			Package:  ToPackageName(v.Name),
+			Group:    appManifest.FullGroup,
+			Version:  v.Name,
+			Declared: declared,
 		}, &b)
 		if err != nil {
 			return nil, err

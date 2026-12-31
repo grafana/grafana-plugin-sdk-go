@@ -37,6 +37,9 @@ _kubeObjectMetadata: {
 #CodegenConfig: {
 	// Generate resource types only, without a deployable manifest or ownership checks.
 	typesOnly: bool | *false
+	// Generate an API group that Grafana itself serves. The plugin root needs no ID or server, and
+	// generate writes the group's Go manifest in place of plugin.api.json.
+	builtIn: bool | *false
 	// Whether to generate go code.
 	// Set this to false for frontend-only apps which have no go module: when false, no go files
 	// are generated. A goRestful provider still requires a Go module and the Go toolchain.
@@ -473,6 +476,10 @@ Version: S={
 	importOpenAPIFile?: string & !=""
 	// Local Go package exporting WebServices with an optional dependency struct.
 	goRestful?: string & =~"^\\./.+"
+	// goTypes is a local Go package that declares this version's kinds, such as
+	// "./pkg/apis/widgets/v1". A kind without a schema takes it from the Go type with its name, or
+	// from its <Kind>Spec and <Kind>Status types.
+	goTypes?: string & =~"^\\./.+"
 	// Inline OpenAPI paths and components, relative to the version root.
 	openapi?: {paths: [string]: _, components?: [string]: _}
 	// served dictates whether this version is served by the apiserver

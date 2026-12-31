@@ -53,6 +53,9 @@ type Version struct {
 	// GoRestful identifies the local package that declares services for this version.
 	GoRestful string `json:"goRestful,omitempty"`
 
+	// GoTypes identifies the local package that declares the kinds without a CUE schema.
+	GoTypes string `json:"goTypes,omitempty"`
+
 	// InlineOpenAPI supplies version-relative paths and components in CUE.
 	InlineOpenAPI map[string]any `json:"openapi,omitempty"`
 
@@ -100,7 +103,9 @@ type VersionedKind struct {
 	Embed                    *KindEmbed                `json:"embed,omitempty"`
 	// Schema is the CUE schema for the version
 	// This should eventually be changed to JSONSchema/OpenAPI(/AST?)
-	Schema       cue.Value                         `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
+	Schema cue.Value `json:"schema"` // TODO: this should eventually be OpenAPI/JSONSchema (ast or bytes?)
+	// Go is set when Schema comes from a Go type instead of CUE.
+	Go           *GoType                           `json:"-"`
 	Query        *KindQueryData                    `json:"query,omitempty"`
 	Health       *KindHealthCheck                  `json:"health,omitempty"`
 	SecureValues []sdkmanifest.SecureValue         `json:"secure,omitempty"`

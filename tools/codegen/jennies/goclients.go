@@ -58,10 +58,16 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 			if sr == "metadata" || sr == "spec" { //nolint:goconst
 				continue
 			}
-			subresources = append(subresources, templates.GoResourceClientSubresource{
+			subresource := templates.GoResourceClientSubresource{
 				FieldName:   exportField(sr),
 				Subresource: sr,
-			})
+				TypeName:    prefix + exportField(sr),
+			}
+			if kind.Go != nil {
+				field, _ := kind.Go.Field(sr)
+				subresource.FieldName, subresource.TypeName = field.Name, field.Type
+			}
+			subresources = append(subresources, subresource)
 		}
 		md := templates.GoResourceClientMetadata{
 			PackageName:  ToPackageName(version.Name),

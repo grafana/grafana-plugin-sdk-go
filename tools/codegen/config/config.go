@@ -20,6 +20,7 @@ type DefinitionsConfig struct {
 
 type CodegenConfig struct {
 	TypesOnly       bool
+	BuiltIn         bool
 	GoEnabled       bool
 	GoServerEnabled bool
 	TsEnabled       bool

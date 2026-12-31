@@ -81,6 +81,9 @@ func (g *GoTypes) Generate(appManifest *codegen.GroupDefinition) (codejen.Files,
 		if g.GenerateOnlyCurrent && appManifest.PreferredVersion != version.Name {
 			continue
 		}
+		if kind.Go != nil {
+			continue // its types are written in Go
+		}
 
 		genCfg := goTypesGenerateFilesConfig{
 			VersionName:   version.Name,

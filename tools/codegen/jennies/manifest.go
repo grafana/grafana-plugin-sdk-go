@@ -368,6 +368,9 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 	if vk.Kind == "DataSource" {
 		return dataSourceSchemas(vk.Schema, schemas)
 	}
+	if vk.Go != nil {
+		return goTypeSchemas(vk, schemas)
+	}
 	// Generate openAPI schemas for each non-definition field in the schema, then combine them into one OpenAPI document for the object
 	// If we attempt to generate openAPI for the entire schema, definitions will be included (and listed as required fields)
 	// for the object in the resulting OpenAPI document.
@@ -427,6 +430,30 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 			"$ref": "#/components/schemas/" + field,
 		}
 	}
+	addObjectSchema(vk, props, schemas)
+	return nil
+}
+
+// goTypeSchemas adds the schemas that openapi-gen wrote for the kind's Go types.
+func goTypeSchemas(vk codegen.VersionedKind, schemas map[string]any) error {
+	for name, schema := range vk.Go.Schemas {
+		if _, exists := schemas[name]; exists {
+			return fmt.Errorf("kind %s: Go type %s has the name of a schema of its routes or health check", vk.Kind, name)
+		}
+		schemas[name] = schema
+	}
+	props := make(map[string]any)
+	for _, field := range vk.Go.Fields {
+		if field.JSONName != "secure" {
+			props[field.JSONName] = map[string]any{"$ref": "#/components/schemas/" + field.JSONName}
+		}
+	}
+	addObjectSchema(vk, props, schemas)
+	return nil
+}
+
+// addObjectSchema adds the kind's own schema, with props for its fields.
+func addObjectSchema(vk codegen.VersionedKind, props, schemas map[string]any) {
 	if len(vk.SecureValues) > 0 {
 		value := resource.InlineSecureValue{}
 		name := value.OpenAPIModelName()
@@ -437,7 +464,6 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		"properties": props,
 		"required":   []string{keySpec},
 	}
-	return nil
 }
 
 // Each query type carries one standalone OpenAPI 3.0 object. Expand CUE

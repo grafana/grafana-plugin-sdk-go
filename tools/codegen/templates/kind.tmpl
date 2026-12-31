@@ -31,7 +31,11 @@ func {{.FuncPrefix}}Kind() resource.Kind {
                 cast, ok := o.(*{{$root.Kind}})
                 if !ok {
                     return "", errors.New("provided object must be of type *{{$root.Kind}}")
-                }{{ range .OptionalFieldsInPath }}
+                }{{ if .GoValue }}{{ range .GoNilChecks }}
+                if cast.{{.}} == nil {
+                    return "", nil
+                }{{ end }}
+                return {{.GoValue}}, nil{{ else }}{{ range .OptionalFieldsInPath }}
                 if cast.{{$root.ToObjectPath .}} == nil {
                     return "", nil
                 }{{ end }}{{ if .Union }}{{ $u := .Union }}{{ $f := . }}{{ if $u.UnionOptional }}
@@ -58,7 +62,7 @@ func {{.FuncPrefix}}Kind() resource.Kind {
                 return fmt.Sprintf("%v", *cast.{{$root.ToObjectPath .Field}}), nil{{ end }}{{ else }}{{ if eq .Type "string" }}
                 return string(cast.{{$root.ToObjectPath .Field}}), nil{{ else if eq .Type "int" }}
                 return fmt.Sprintf("%d", cast.{{$root.ToObjectPath .Field}}), nil{{ else }}
-                return fmt.Sprintf("%v", cast.{{$root.ToObjectPath .Field}}), nil{{ end }}{{ end }}{{ end }}
+                return fmt.Sprintf("%v", cast.{{$root.ToObjectPath .Field}}), nil{{ end }}{{ end }}{{ end }}{{ end }}
             },
         },
         {{ end }} },{{ end }}

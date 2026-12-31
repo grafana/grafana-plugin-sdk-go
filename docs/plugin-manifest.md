@@ -535,6 +535,79 @@ the CUE declaration order. API entries use the GroupDefinition field order. The 
 requires a single root. Invalid roots fail before files are written, including
 when manifest output is disabled. The legacy AppManifest schema is kept separately for temporary compatibility.
 
+## Declare kinds in Go
+
+A kind's schema can come from Go types instead of CUE. The CUE manifest still declares the group, its
+versions and kinds, and everything else about them. Set `goTypes` on a version to the local package that
+declares the types:
+
+```cue
+plugin: apis: "sample.ext.grafana.app": {
+    versions: v1: goTypes: "./pkg/apis/sample/v1"
+    kinds: {
+        Note: versions: v1: selectableFields: ["spec.widget"]
+        Widget: versions: v1: schema: spec: title: string
+    }
+}
+```
+
+A kind with a `schema` keeps it, as `Widget` does. A kind without one is read from Go, so a group can
+move one kind at a time. For a kind whose spec holds any JSON object in such a version, declare
+`schema: spec: _`.
+
+Declare the spec, and a status if the kind has one:
+
+```go
+package v1
+
+// NoteSpec is a remark about a widget.
+type NoteSpec struct {
+    // Widget is the name of the widget the note is about.
+    Widget string `json:"widget"`
+    // +k8s:validation:minLength=1
+    Text string `json:"text"`
+}
+```
+
+`generate` writes `Note`, `NoteList` and the kind, client and manifest beside it. If the package
+declares `Note` itself, as an API with Kubernetes types does, `generate` uses it and writes only the
+functions and methods that are missing, such as `NewNote` and `NoteList.GetItems`. Files from other
+generators, such as `zz_generated.deepcopy.go`, count as declared.
+
+The schemas come from Kubernetes' openapi-gen, so its rules apply:
+
+- A field is required unless it has `omitempty`, `omitzero` or `// +optional`.
+- `// +enum` on a string type lists its constants. The marker must be in the type's own doc comment.
+- `// +k8s:validation:` markers set limits such as `minLength`, `maximum` and `pattern`.
+- `// +default=` sets a default. `// +listType=map` and `// +listMapKey=` describe list merging.
+- The schema does not set `additionalProperties: false`, which a CUE schema does.
+
+The keys of a `secure` field that is a struct become the kind's secure keys.
+
+The types can be in another package than the generated code, for example to serve two versions from
+the same types. The generated package then has aliases of them. Go cannot add methods to
+types of another package, so the methods must exist there: declare them, or have a version of the group
+generated in that package, as `v1` is here.
+
+`generate` reads the package's source, which need not compile. It then builds and runs a small program
+in the package's directory to get the schemas. The module must require `k8s.io/kube-openapi`, which the
+SDK does.
+
+See [the test app's note](../testapp/pkg/apis/testappapp/v1alpha1/widgetnote.go).
+
+## Generate groups that Grafana serves
+
+An API group that is part of Grafana has no plugin. Set `builtIn` and omit the plugin's `id` and
+`server`:
+
+```cue
+config: codegen: builtIn: true
+plugin: apis: "playlist.grafana.app": {...}
+```
+
+`generate` writes the Go types, clients and the group's manifest with its schemas in
+`<goGenPath>/manifestdata`, and no `plugin.api.json`. A plugin without an ID remains an error.
+
 ## Generate Go route servers
 
 Go generation collects CUE route parameters, request bodies and responses in

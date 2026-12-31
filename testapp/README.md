@@ -75,6 +75,11 @@ to fetch `/apis/testapp-app/v1/widgetpresets/compact` without a namespace.
 standard metadata and a spec that holds any JSON object, and its generated `WidgetLayoutSpec` is a
 `map[string]any`. The [sample request](testdata/requests/http/widget-layout.json) reads the saved layout `main`.
 
+[WidgetNote](pkg/apis/testappapp/v1alpha1/widgetnote.go) is declared in Go. `goTypes` in
+[plugin.cue](kinds/plugin.cue) names the package, and generate reads the schema from `WidgetNoteSpec`
+and `WidgetNoteStatus` and writes the object, kind and client beside them. The
+[sample request](testdata/requests/http/widget-note.json) reads the saved note `welcome`.
+
 | Feature | Where | What it does |
 | --- | --- | --- |
 | Kinds and codegen | [kinds/](kinds/), [pkg/apis/](pkg/apis/) | The CUE kinds and manifest, and the Go types, clients and manifest generated from them. |

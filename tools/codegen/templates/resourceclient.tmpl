@@ -35,7 +35,7 @@ func New{{.KindName}}ClientFromRegistry(registry *resourceclient.ClientRegistry)
 }
 
 {{ range .Subresources }}
-func (c *{{$.KindName}}Client) Update{{ .FieldName }}(ctx context.Context, identifier resource.Identifier, new{{ .FieldName }} {{$.KindPrefix}}{{ .FieldName }}, opts resource.UpdateOptions) (*{{$.KindName}}, error) {
+func (c *{{$.KindName}}Client) Update{{ .FieldName }}(ctx context.Context, identifier resource.Identifier, new{{ .FieldName }} {{ .TypeName }}, opts resource.UpdateOptions) (*{{$.KindName}}, error) {
 	opts.Subresource = "{{ .Subresource }}"
 	return c.TypedClient.Update(ctx, &{{$.KindName}}{
 		ObjectMeta: metav1.ObjectMeta{

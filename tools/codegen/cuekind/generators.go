@@ -4,6 +4,7 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -23,11 +24,15 @@ func modelNamer(repo, genPath string) func(jennies.OpenAPINamerInfo) string {
 func ResourceGenerator(projectRepo, generatedAPIPath string) *codejen.JennyList[*codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	namer := modelNamer(projectRepo, generatedAPIPath)
+	packagePath := func(shortGroup, version string) string {
+		return path.Join(projectRepo, filepath.ToSlash(generatedAPIPath), jennies.GetGeneratedGoTypePath(shortGroup, version))
+	}
 	g.Append(
 		&jennies.GoTypes{Depth: 1, AnyAsInterface: true, ExcludeFields: []string{"metadata"}, OpenAPINamer: namer},
 		&jennies.ResourceObjectGenerator{OpenAPINamer: namer},
+		&jennies.GoObjectGenerator{OpenAPINamer: namer, PackagePath: packagePath},
 		&jennies.KindGenerator{},
-		&jennies.Constants{},
+		&jennies.Constants{PackagePath: packagePath},
 	)
 	return g
 }
