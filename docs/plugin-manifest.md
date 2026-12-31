@@ -574,6 +574,12 @@ declares `Note` itself, as an API with Kubernetes types does, `generate` uses it
 functions and methods that are missing, such as `NewNote` and `NoteList.GetItems`. Files from other
 generators, such as `zz_generated.deepcopy.go`, count as declared.
 
+`deepcopy_gen.go` holds the deep copy methods that the package does not declare, written by Kubernetes'
+deepcopy-gen for the kinds and the types they use. A kind with a field that has no fixed type, such as
+`any`, is copied with reflection instead. Put `// +k8s:deepcopy-gen=package` in the package's `doc.go` to
+add the package's other exported types, such as options and results. `// +k8s:deepcopy-gen=false` on a type
+leaves it out.
+
 The schemas come from Kubernetes' openapi-gen, so its rules apply:
 
 - A field is required unless it has `omitempty`, `omitzero` or `// +optional`.
@@ -607,6 +613,15 @@ plugin: apis: "playlist.grafana.app": {...}
 
 `generate` writes the Go types, clients and the group's manifest with its schemas in
 `<goGenPath>/manifestdata`, and no `plugin.api.json`. A plugin without an ID remains an error.
+
+For a version whose kinds are all [declared in Go](#declare-kinds-in-go), it also writes
+`GetOpenAPIDefinitions`, which Grafana's API server reads, in `openapi_gen.go`. The function covers the kinds,
+their lists and the types they use. Put `// +k8s:openapi-gen=true` in the package's `doc.go` to add its
+other exported structs. A version that also has kinds written in CUE does not get the function.
+
+To move a group off `hack/update-codegen.sh`, delete its `zz_generated.*` files, run `generate`, and remove
+the group from the script. Keep the script for a group that uses its clientsets, informers, listers or
+defaulting functions. `generate` does not write openapi-gen's list of API rule violations.
 
 ## Generate Go route servers
 

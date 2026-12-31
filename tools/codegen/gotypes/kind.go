@@ -44,7 +44,6 @@ func (u *universe) kind(kind string, definitions map[string]map[string]any) (*co
 	// The kind's fields are named as they are for kinds written in CUE, and the types they reference
 	// by their Go names.
 	var queue []string
-	models := map[string]bool{}
 	for _, f := range out.Fields {
 		if f.JSONName == "secure" {
 			continue
@@ -53,7 +52,6 @@ func (u *universe) kind(kind string, definitions map[string]map[string]any) (*co
 		schema, refs := add(goName)
 		out.Schemas[f.JSONName] = schema
 		queue = append(queue, refs...)
-		models[goName] = true
 	}
 	for len(queue) > 0 {
 		goName := queue[0]
@@ -68,14 +66,18 @@ func (u *universe) kind(kind string, definitions map[string]map[string]any) (*co
 		schema, refs := add(goName)
 		out.Schemas[name] = schema
 		queue = append(queue, refs...)
-		models[goName] = true
 	}
-	for goName := range models {
-		if name, ok := strings.CutPrefix(goName, u.pkg.Path+"."); ok {
-			out.Models = append(out.Models, name)
+	models := map[types.Name]*types.Type{}
+	for _, m := range members {
+		u.reach(m.Type, models)
+	}
+	for name := range models {
+		if name.Package == u.pkg.Path {
+			out.Models = append(out.Models, name.Name)
 		}
 	}
 	slices.Sort(out.Models)
+	out.Copyable = u.copyableKind(kind, members)
 	out.Lookup = func(p string) ([]codegen.GoPathField, error) { return lookup(roots, p) }
 	return out, nil
 }

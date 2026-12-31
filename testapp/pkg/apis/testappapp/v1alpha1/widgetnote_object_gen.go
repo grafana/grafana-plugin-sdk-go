@@ -43,38 +43,6 @@ func (o *WidgetNote) SetSpec(spec any) error {
 	return nil
 }
 
-// DeepCopyInto copies the object into dst.
-func (o *WidgetNote) DeepCopyInto(dst *WidgetNote) { resource.CopyObjectInto(dst, o) }
-
-// DeepCopy returns a full copy of the object.
-func (o *WidgetNote) DeepCopy() *WidgetNote {
-	if o == nil {
-		return nil
-	}
-	cpy := &WidgetNote{}
-	o.DeepCopyInto(cpy)
-	return cpy
-}
-
-// DeepCopyObject implements runtime.Object.
-func (o *WidgetNote) DeepCopyObject() runtime.Object { return o.DeepCopy() }
-
-// DeepCopyInto copies the object into dst.
-func (o *WidgetNoteList) DeepCopyInto(dst *WidgetNoteList) { resource.CopyObjectInto(dst, o) }
-
-// DeepCopy returns a full copy of the object.
-func (o *WidgetNoteList) DeepCopy() *WidgetNoteList {
-	if o == nil {
-		return nil
-	}
-	cpy := &WidgetNoteList{}
-	o.DeepCopyInto(cpy)
-	return cpy
-}
-
-// DeepCopyObject implements runtime.Object.
-func (o *WidgetNoteList) DeepCopyObject() runtime.Object { return o.DeepCopy() }
-
 // GetItems implements resource.ListObject.
 func (o *WidgetNoteList) GetItems() []runtime.Object {
 	items := make([]runtime.Object, len(o.Items))

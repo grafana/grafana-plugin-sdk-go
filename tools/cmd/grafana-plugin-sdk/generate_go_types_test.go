@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json/v2"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -103,4 +105,122 @@ func TestGenerateBuiltIn(t *testing.T) {
 	require.ErrorContains(t, err, "set one")
 	_, err = generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.BuiltIn = false })
 	require.Error(t, err, "a plugin needs an ID")
+}
+
+const completeGroup = `"gadget.grafana.app": {
+	versions: v1: goTypes: "./testdata/complete/gadget/v1"
+	kinds: {
+		Gadget: versions: v1: {}
+		Note: versions: v1: secure: [{key: "token"}]
+		Loose: versions: v1: {}
+	}
+}`
+
+const completeProgram = `package main
+
+import (
+	"fmt"
+
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/kube-openapi/pkg/validation/spec"
+
+	v1 "` + sampleModule + `/testdata/complete/gadget/v1"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+)
+
+func check(ok bool, what string) {
+	if !ok {
+		panic(what)
+	}
+}
+
+func main() {
+	defs := v1.GetOpenAPIDefinitions(func(path string) spec.Ref { return spec.MustCreateRef("#/" + path) })
+	for _, name := range []string{
+		v1.Gadget{}.OpenAPIModelName(), v1.GadgetList{}.OpenAPIModelName(), v1.GadgetSpec{}.OpenAPIModelName(), v1.GadgetSecure{}.OpenAPIModelName(),
+		v1.Note{}.OpenAPIModelName(), v1.NoteList{}.OpenAPIModelName(), v1.NoteSpec{}.OpenAPIModelName(), v1.NoteStatus{}.OpenAPIModelName(),
+		v1.Loose{}.OpenAPIModelName(), v1.LooseList{}.OpenAPIModelName(), v1.LooseSpec{}.OpenAPIModelName(), v1.FindOptions{}.OpenAPIModelName(), "custom.Link",
+	} {
+		_, ok := defs[name]
+		check(ok, "no definition of "+name)
+	}
+	check(len(defs) == 13, fmt.Sprint(len(defs), " definitions"))
+	gadgetSpec := defs[v1.GadgetSpec{}.OpenAPIModelName()].Schema
+	check(len(gadgetSpec.Required) == 1 && gadgetSpec.Required[0] == "title", "omitzero fields are optional")
+	_, hidden := gadgetSpec.Properties["hidden"]
+	check(!hidden, "unexported fields are left out")
+	secure := defs[v1.Note{}.OpenAPIModelName()].Schema.Properties["secure"]
+	check(secure.AdditionalProperties.Schema.Ref.String() == "#/"+resource.InlineSecureValue{}.OpenAPIModelName(), "secure map")
+
+	var gadget runtime.Object = &v1.Gadget{Spec: v1.GadgetSpec{Parent: &v1.Link{}, Labels: map[string]string{"a": "b"}}}
+	copied := gadget.DeepCopyObject().(*v1.Gadget)
+	copied.Spec.Labels["a"] = "c"
+	check(gadget.(*v1.Gadget).Spec.Labels["a"] == "b", "labels are copied")
+	check(len(copied.Spec.Parent.IDs) == 1, "the author's DeepCopy is used")
+
+	note := &v1.Note{Spec: v1.NoteSpec{Tags: []string{"a"}}, Secure: resource.InlineSecureValues{"token": {Name: "x"}}}
+	list := (&v1.NoteList{Items: []v1.Note{*note}}).DeepCopyObject().(*v1.NoteList)
+	list.Items[0].Spec.Tags[0] = "b"
+	delete(list.Items[0].Secure, "token")
+	check(note.Spec.Tags[0] == "a" && len(note.Secure) == 1, "notes are copied")
+
+	loose := &v1.Loose{Spec: v1.LooseSpec{Values: map[string]any{"a": 1}}}
+	loose.DeepCopyObject().(*v1.Loose).Spec.Values["a"] = 2
+	check(loose.Spec.Values["a"] == 1, "values without a type are copied")
+	(&v1.FindOptions{}).DeepCopy()
+}
+`
+
+// TestGenerateGoTypesComplete builds and runs the code generated beside Go types: the methods and
+// definitions that Kubernetes' generators write for them.
+func TestGenerateGoTypesComplete(t *testing.T) {
+	const dir = "testdata/complete"
+	beside := func(cfg *config.Config) {
+		cfg.Codegen.TsEnabled = false
+		cfg.Codegen.GoGenPath = dir
+	}
+	files, err := generateSample(t, completeGroup, beside)
+	require.NoError(t, err)
+	deepCopy := files[dir+"/gadget/v1/deepcopy_gen.go"]
+	for name, want := range map[string]bool{
+		"(in *Gadget) DeepCopyObject()": true, "(in *NoteList) DeepCopyObject()": true, "(in *FindOptions) DeepCopy()": true,
+		"(in *Link) DeepCopyInto(": true, "(in *Link) DeepCopy()": false, "Internal": false, "Loose": false, "Client": false,
+	} {
+		require.Equal(t, want, strings.Contains(deepCopy, name), name)
+	}
+	require.Contains(t, files[dir+"/gadget/v1/loose_object_gen.go"], "resource.CopyObjectInto")
+	require.NotContains(t, files[dir+"/gadget/v1/note_object_gen.go"], "DeepCopy")
+
+	// An overlay adds the generated files to the package without writing them there.
+	tmp := t.TempDir()
+	overlay := map[string]map[string]string{"Replace": {}}
+	files[dir+"/run/main.go"] = completeProgram
+	for name, data := range files {
+		if path.Ext(name) != ".go" {
+			continue
+		}
+		source := filepath.Join(tmp, strings.ReplaceAll(name, "/", "_"))
+		require.NoError(t, os.WriteFile(source, []byte(data), 0o600))
+		abs, err := filepath.Abs(name)
+		require.NoError(t, err)
+		overlay["Replace"][abs] = source
+	}
+	raw, err := json.Marshal(overlay)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(tmp, "overlay.json"), raw, 0o600))
+	out, err := exec.CommandContext(t.Context(), "go", "run", "-overlay", filepath.Join(tmp, "overlay.json"), "./"+dir+"/run").CombinedOutput() // #nosec G204 -- the go command
+	require.NoError(t, err, string(out))
+
+	// Only Grafana's own groups get the function, and only when it covers every kind.
+	files, err = generateSample(t, completeGroup, func(cfg *config.Config) {
+		beside(cfg)
+		cfg.Codegen.BuiltIn, cfg.Codegen.TypesOnly, cfg.Definitions.GenManifest = false, true, false
+	})
+	require.NoError(t, err)
+	require.Contains(t, files, dir+"/gadget/v1/deepcopy_gen.go")
+	require.NotContains(t, files, dir+"/gadget/v1/openapi_gen.go")
+	files, err = generateSample(t, strings.Replace(completeGroup, "Loose: versions: v1: {}", "Loose: versions: v1: schema: spec: a: string", 1), beside)
+	require.NoError(t, err)
+	require.Contains(t, files, dir+"/gadget/v1/deepcopy_gen.go")
+	require.NotContains(t, files, dir+"/gadget/v1/openapi_gen.go")
 }

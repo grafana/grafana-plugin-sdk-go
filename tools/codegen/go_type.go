@@ -13,12 +13,34 @@ type GoType struct {
 	// Schemas are the OpenAPI schemas of the fields, by JSON name, and of the types they
 	// reference, by Go name.
 	Schemas map[string]any
-	// Models are the struct types of the package that Schemas describes.
+	// Models are the struct types of the package that the kind's fields use.
 	Models []string
+	// Copyable reports whether Package.Files writes the deep copy methods of the kind and its
+	// list. It does not when a field has no fixed type, such as any.
+	Copyable bool
+	// Package is shared by the kinds of a package.
+	Package *GoPackage
 	// SecureKeys are the keys of a secure field that is a struct, with their descriptions.
 	SecureKeys []GoSecureKey
 	// Lookup resolves a dot-separated JSON path, such as spec.connection.name, to Go fields.
 	Lookup func(path string) ([]GoPathField, error)
+}
+
+// GoPackage describes the package that declares a version's kinds.
+type GoPackage struct {
+	// Tagged are the struct types that the package's openapi-gen tags select, such as options and
+	// results that no kind uses.
+	Tagged []string
+	// Files returns the files that Kubernetes' generators write for the package, by name: the deep
+	// copy methods its author did not write, and with openAPI also GetOpenAPIDefinitions.
+	Files func(kinds []GoPackageKind, openAPI bool) (map[string][]byte, error)
+}
+
+// GoPackageKind is a kind whose object generate completes in its author's package.
+type GoPackageKind struct {
+	Kind string
+	// SecureMap reports whether generate writes an object with a map of secure values.
+	SecureMap bool
 }
 
 // GoTypeField is a top-level field of a kind.

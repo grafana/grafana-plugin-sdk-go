@@ -3,7 +3,9 @@ package jennies
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 
 	"golang.org/x/tools/imports"
 
@@ -21,6 +23,9 @@ type GoObjectGenerator struct {
 	OpenAPINamer func(OpenAPINamerInfo) string
 	// PackagePath returns the import path of a version's generated package.
 	PackagePath func(shortGroup, version string) string
+	// OpenAPIDefinitions writes GetOpenAPIDefinitions, which Grafana's API server reads for the
+	// groups it serves itself, for each version whose kinds are all written in Go.
+	OpenAPIDefinitions bool
 }
 
 func (*GoObjectGenerator) JennyName() string { return "GoObjectGenerator" }
@@ -33,7 +38,16 @@ func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.File
 			completed[kind.Go.PackagePath+"."+kind.Kind] = true
 		}
 	}
+	openAPI := map[string]bool{}
+	for _, version := range api.SortedVersions() {
+		openAPI[version.Name] = g.OpenAPIDefinitions
+		for _, kind := range version.Kinds {
+			openAPI[version.Name] = openAPI[version.Name] && kind.Go != nil
+		}
+	}
 	var files codejen.Files
+	packages := map[string]*codegen.GoPackage{} // by version
+	kinds := map[string][]codegen.GoPackageKind{}
 	written := map[string]bool{} // by version and type: kinds can share a type
 	for version, kind := range codegen.VersionedKinds(api) {
 		t := kind.Go
@@ -47,7 +61,7 @@ func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.File
 			return !seen
 		}
 		md := templates.GoObjectMetadata{
-			Package: ToPackageName(version.Name), Kind: kind.Kind, Declared: t.Declared, Copied: []string{"", "List"},
+			Package: ToPackageName(version.Name), Kind: kind.Kind, Declared: t.Declared,
 		}
 		if spec, ok := t.Field("spec"); ok {
 			md.SpecType = spec.Type
@@ -55,7 +69,16 @@ func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.File
 		_, md.HasStatus = t.Field("status")
 		md.SecureMap = len(kind.SecureValues) > 0
 		if t.PackagePath == g.PackagePath(api.Group, version.Name) {
-			for _, name := range append([]string{kind.Kind, kind.Kind + "List"}, t.Models...) {
+			if !t.Copyable {
+				md.Copied = []string{"", "List"}
+			}
+			models := append([]string{kind.Kind, kind.Kind + "List"}, t.Models...)
+			if openAPI[version.Name] {
+				models = append(models, t.Package.Tagged...)
+			}
+			packages[version.Name] = t.Package
+			kinds[version.Name] = append(kinds[version.Name], codegen.GoPackageKind{Kind: kind.Kind, SecureMap: md.SecureMap})
+			for _, name := range models {
 				if first(name) && !t.Declared[name+".OpenAPIModelName"] {
 					md.Models = append(md.Models, templates.GoObjectModel{Type: name, Name: g.OpenAPINamer(OpenAPINamerInfo{
 						TypeName: name, ShortGroup: api.Group, Version: version.Name, Kind: kind.Kind,
@@ -92,6 +115,19 @@ func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.File
 			Data:         data,
 			From:         []codejen.NamedJenny{g},
 		})
+	}
+	for _, version := range slices.Sorted(maps.Keys(packages)) {
+		generated, err := packages[version].Files(kinds[version], openAPI[version])
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range slices.Sorted(maps.Keys(generated)) {
+			files = append(files, codejen.File{
+				RelativePath: filepath.Join(GetGeneratedGoTypePath(api.Group, version), name),
+				Data:         generated[name],
+				From:         []codejen.NamedJenny{g},
+			})
+		}
 	}
 	return files, nil
 }

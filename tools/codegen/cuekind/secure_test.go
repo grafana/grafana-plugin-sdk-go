@@ -72,7 +72,7 @@ func TestSecureValuesGeneration(t *testing.T) {
 		})
 	}
 
-	goFiles, err := ResourceGenerator("example.org/test", "generated").Generate(manifest)
+	goFiles, err := ResourceGenerator("example.org/test", "generated", false).Generate(manifest)
 	require.NoError(t, err)
 	found := false
 	for _, file := range goFiles {

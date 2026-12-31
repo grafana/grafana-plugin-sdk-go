@@ -232,7 +232,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	// Resource
 	var resourceFiles codejen.Files
 	if cfg.Codegen.GoEnabled {
-		resourceFiles, err = cuekind.ResourceGenerator(goModule, goModGenPath).Generate(apis...)
+		resourceFiles, err = cuekind.ResourceGenerator(goModule, goModGenPath, cfg.Codegen.BuiltIn).Generate(apis...)
 		if err != nil {
 			return nil, err
 		}

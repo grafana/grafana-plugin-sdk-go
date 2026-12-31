@@ -145,7 +145,7 @@ func generatedExports(apis []*codegen.GroupDefinition, module, genPath, prefix s
 		&jennies.ClientJenny{SkipImportsProcess: true},
 	)
 	var files codejen.Files
-	for _, gen := range []*codejen.JennyList[*codegen.GroupDefinition]{cuekind.ResourceGenerator(module, genPath), routes} {
+	for _, gen := range []*codejen.JennyList[*codegen.GroupDefinition]{cuekind.ResourceGenerator(module, genPath, false), routes} {
 		f, err := gen.Generate(apis...)
 		if err != nil {
 			return nil, err

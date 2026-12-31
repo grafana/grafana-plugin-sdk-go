@@ -69,6 +69,10 @@ func Loader(ctx context.Context) func(pkg string, kinds []string) (map[string]*c
 		if err != nil {
 			return nil, err
 		}
+		shared := &codegen.GoPackage{Files: universe.files}
+		for _, t := range universe.taggedModels() {
+			shared.Tagged = append(shared.Tagged, t.Name.Name)
+		}
 		out := make(map[string]*codegen.GoType, len(kinds))
 		for _, kind := range kinds {
 			t, err := universe.kind(kind, definitions)
@@ -76,6 +80,7 @@ func Loader(ctx context.Context) func(pkg string, kinds []string) (map[string]*c
 				return nil, fmt.Errorf("kind %s: %w", kind, err)
 			}
 			t.Declared = declared
+			t.Package = shared
 			out[kind] = t
 		}
 		loaded[key] = out
@@ -154,10 +159,13 @@ type universe struct {
 	declared map[string]bool
 	// reached are the struct types that need a schema, by name.
 	reached map[types.Name]*types.Type
+	// written are the object and list types that generate writes.
+	written map[*types.Type]bool
 }
 
 func load(pkg string, kinds []string, declared map[string]bool) (*universe, error) {
-	patterns := []string{pkg}
+	// Every object and list has metadata from metav1.
+	patterns := []string{pkg, metav1Path}
 	for {
 		p := gengoparser.New()
 		if err := p.LoadPackages(patterns...); err != nil {
@@ -174,32 +182,52 @@ func load(pkg string, kinds []string, declared map[string]bool) (*universe, erro
 		if len(path) != 1 {
 			return nil, fmt.Errorf("%s names %d packages", pkg, len(path))
 		}
-		u := &universe{context: c, pkg: c.Universe[path[0]], declared: declared, reached: map[types.Name]*types.Type{}}
+		u := &universe{context: c, pkg: c.Universe[path[0]], declared: declared, reached: map[types.Name]*types.Type{}, written: map[*types.Type]bool{}}
+		u.forgetGenerated()
+		all := map[types.Name]*types.Type{}
 		for _, kind := range kinds {
 			members, err := u.members(kind)
 			if err != nil {
 				return nil, fmt.Errorf("kind %s: %w", kind, err)
 			}
 			for _, m := range members {
+				u.reach(m.Type, all)
 				if jsonName(m) != "secure" {
-					u.reach(m.Type)
+					u.reach(m.Type, u.reached)
 				}
 			}
+		}
+		for _, t := range u.taggedModels() {
+			u.reach(t, all)
 		}
 		// The comments and constants of a package, which hold its descriptions and enums, are read
 		// only when it is loaded by name.
 		loaded := p.UserRequestedPackages()
-		more := []string{pkg}
-		for name := range u.reached {
+		more := []string{pkg, metav1Path}
+		for name := range all {
 			if name.Package != path[0] && !slices.Contains(more, name.Package) {
 				more = append(more, name.Package)
 			}
 		}
-		if len(more) == 1 || !slices.ContainsFunc(more[1:], func(path string) bool { return !slices.Contains(loaded, path) }) {
+		if !slices.ContainsFunc(more[1:], func(path string) bool { return !slices.Contains(loaded, path) }) {
 			return u, nil
 		}
 		slices.Sort(more[1:])
 		patterns = more
+	}
+}
+
+// forgetGenerated removes the methods that generate wrote in an earlier run, so that they are written again.
+func (u *universe) forgetGenerated() {
+	for name, t := range u.pkg.Types {
+		if t.Name.Package != u.pkg.Path || t.Kind == types.Interface || strings.Contains(name, "[") {
+			continue
+		}
+		for method := range t.Methods {
+			if !u.declared[name+"."+method] {
+				delete(t.Methods, method)
+			}
+		}
 	}
 }
 
@@ -252,23 +280,38 @@ func (u *universe) members(kind string) ([]types.Member, error) {
 	return out, nil
 }
 
-// reach collects the struct types that t refers to.
-func (u *universe) reach(t *types.Type) {
+// reach adds the struct types that JSON of t can hold to found.
+func (u *universe) reach(t *types.Type, found map[types.Name]*types.Type) {
 	switch t.Kind {
-	case types.Pointer, types.Slice, types.Array:
-		u.reach(t.Elem)
-	case types.Map:
-		u.reach(t.Elem)
+	case types.Pointer, types.Slice, types.Array, types.Map:
+		u.reach(t.Elem, found)
 	case types.Alias:
-		u.reach(t.Underlying)
+		u.reach(t.Underlying, found)
 	case types.Struct:
-		if t.Name.Package == "" || u.reached[t.Name] != nil {
+		if t.Name.Package == "" || found[t.Name] != nil {
 			return
 		}
-		u.reached[t.Name] = t
+		found[t.Name] = t
 		if describesItself(t) {
 			return
 		}
+		for _, m := range t.Members {
+			if jsonName(m) != "" || m.Embedded {
+				u.reach(m.Type, found)
+			}
+		}
+	}
+}
+
+// normalize changes the fields of the types so that openapi-gen describes them as encoding/json
+// writes them. The function it returns puts the fields back.
+func normalize(all map[types.Name]*types.Type) (restore func()) {
+	members := make(map[*types.Type][]types.Member, len(all))
+	for _, t := range all {
+		if describesItself(t) {
+			continue
+		}
+		members[t] = t.Members
 		// openapi-gen describes unexported fields too, and encoding/json never writes them.
 		t.Members = slices.DeleteFunc(slices.Clone(t.Members), func(m types.Member) bool { return !m.Embedded && !ast.IsExported(m.Name) })
 		for i := range t.Members {
@@ -277,9 +320,11 @@ func (u *universe) reach(t *types.Type) {
 			if hasTagOption(*m, "omitzero") && !hasTagOption(*m, "omitempty") && !hasMarker(m.CommentLines, "required") && !hasMarker(m.CommentLines, "optional") {
 				m.CommentLines = append(slices.Clone(m.CommentLines), "+optional")
 			}
-			if jsonName(*m) != "" || m.Embedded {
-				u.reach(m.Type)
-			}
+		}
+	}
+	return func() {
+		for t, original := range members {
+			t.Members = original
 		}
 	}
 }
@@ -346,13 +391,19 @@ func main() {
 
 // definitions returns the OpenAPI schema of each reached type, by its Go path.
 func (u *universe) definitions(ctx context.Context, pkg string) (map[string]map[string]any, error) {
+	defer normalize(u.reached)()
+	// Name every schema after its Go type. Without the types' own model names, the program does
+	// not import the author's package unless one of its types describes itself.
 	for _, t := range u.reached {
-		// Name every schema after its Go type. Without the types' own model names, the program does
-		// not import the author's package unless one of its types describes itself.
-		delete(t.Methods, "OpenAPIModelName")
+		if name := t.Methods["OpenAPIModelName"]; name != nil {
+			delete(t.Methods, "OpenAPIModelName")
+			defer func() { t.Methods["OpenAPIModelName"] = name }()
+		}
 	}
 	for _, p := range u.context.Universe {
-		p.Comments = slices.DeleteFunc(slices.Clone(p.Comments), func(line string) bool { return strings.Contains(line, "openapi-model-package") })
+		comments := p.Comments
+		p.Comments = slices.DeleteFunc(slices.Clone(comments), func(line string) bool { return strings.Contains(line, "openapi-model-package") })
+		defer func() { p.Comments = comments }()
 	}
 	// The program is inside the package's directory so it can import the internal packages that the
 	// types can. The go command ignores directories that start with a dot.

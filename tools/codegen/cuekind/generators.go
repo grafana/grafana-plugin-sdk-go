@@ -20,8 +20,9 @@ func modelNamer(repo, genPath string) func(jennies.OpenAPINamerInfo) string {
 	}
 }
 
-// ResourceGenerator generates Go resource types for each group and version.
-func ResourceGenerator(projectRepo, generatedAPIPath string) *codejen.JennyList[*codegen.GroupDefinition] {
+// ResourceGenerator generates Go resource types for each group and version. With openAPIDefinitions,
+// versions whose kinds are written in Go also get GetOpenAPIDefinitions.
+func ResourceGenerator(projectRepo, generatedAPIPath string, openAPIDefinitions bool) *codejen.JennyList[*codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	namer := modelNamer(projectRepo, generatedAPIPath)
 	packagePath := func(shortGroup, version string) string {
@@ -30,7 +31,7 @@ func ResourceGenerator(projectRepo, generatedAPIPath string) *codejen.JennyList[
 	g.Append(
 		&jennies.GoTypes{Depth: 1, AnyAsInterface: true, ExcludeFields: []string{"metadata"}, OpenAPINamer: namer},
 		&jennies.ResourceObjectGenerator{OpenAPINamer: namer},
-		&jennies.GoObjectGenerator{OpenAPINamer: namer, PackagePath: packagePath},
+		&jennies.GoObjectGenerator{OpenAPINamer: namer, PackagePath: packagePath, OpenAPIDefinitions: openAPIDefinitions},
 		&jennies.KindGenerator{},
 		&jennies.Constants{PackagePath: packagePath},
 	)

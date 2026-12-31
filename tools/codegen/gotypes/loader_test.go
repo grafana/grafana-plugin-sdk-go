@@ -25,7 +25,7 @@ func TestLoader(t *testing.T) {
 	require.Equal(t, []codegen.GoSecureKey{{Key: "token", Description: "Token signs requests."}}, gadget.SecureKeys)
 	require.True(t, gadget.Declared["GadgetList"])
 	require.False(t, gadget.Declared["Gadget.DeepCopy"])
-	require.Equal(t, []string{"GadgetSpec", "Link", "SharedStatus"}, gadget.Models)
+	require.Equal(t, []string{"Embedded", "GadgetSecure", "GadgetSpec", "Link", "SharedStatus"}, gadget.Models)
 
 	raw, err := json.Marshal(gadget.Schemas["spec"])
 	require.NoError(t, err)

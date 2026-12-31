@@ -116,7 +116,7 @@ func TestManifestExternalOpenAPI(t *testing.T) {
 			require.NoError(t, err)
 			// Compare actual generated files, not just the parser's CUE view.
 			for _, generator := range []*codejen.JennyList[*codegen.GroupDefinition]{
-				ResourceGenerator("example.com/test", "generated"),
+				ResourceGenerator("example.com/test", "generated", false),
 				TypeScriptResourceGenerator(),
 			} {
 				baseline, err := generator.Generate(baseManifest)
